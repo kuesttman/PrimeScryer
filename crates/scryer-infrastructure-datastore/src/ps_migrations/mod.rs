@@ -90,7 +90,12 @@ impl PsMigration {
 }
 
 /// The migrations of this track, in version order. Append only.
-pub const PS_MIGRATIONS: &[PsMigration] = &[];
+pub const PS_MIGRATIONS: &[PsMigration] = &[PsMigration {
+    version: 1,
+    description: "catalog_sources",
+    sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0001_catalog_sources.sql"),
+    postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0001_catalog_sources.sql"),
+}];
 
 /// One row of `ps_schema_migrations`.
 #[derive(Clone, Debug)]

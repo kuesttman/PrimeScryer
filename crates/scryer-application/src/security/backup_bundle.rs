@@ -413,6 +413,26 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "ps_schema_migrations",
         classification: BackupTableClassification::Ignore,
     },
+    BackupTableCatalogEntry {
+        table: "ps_catalog_sources",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_catalog_source_snapshots",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_catalog_offers",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_catalog_matches",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_catalog_review_decisions",
+        classification: BackupTableClassification::Export,
+    },
     // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
     // upgraded through the pre-0122 schema may still carry it. The entry is
@@ -1749,10 +1769,32 @@ pub struct PrimeScryerBackupTable {
 
 // PrimeScryer: begin. One entry per table of the fork's catalog block. Runtime
 // tests check the references against the migrated schema on both engines.
-pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[PrimeScryerBackupTable {
-    table: "ps_schema_migrations",
-    references: &[],
-}];
+pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
+    PrimeScryerBackupTable {
+        table: "ps_schema_migrations",
+        references: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_sources",
+        references: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_source_snapshots",
+        references: &["ps_catalog_sources"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_offers",
+        references: &["ps_catalog_source_snapshots"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_matches",
+        references: &["ps_catalog_offers"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_review_decisions",
+        references: &["ps_catalog_sources"],
+    },
+];
 // PrimeScryer: end.
 
 /// The catalog one backup or restore works against.
