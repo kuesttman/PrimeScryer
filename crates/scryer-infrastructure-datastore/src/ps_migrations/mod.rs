@@ -42,8 +42,9 @@ pub const MIGRATION_TRACK: &str = "primescryer";
 /// The table that records which migrations of this track are applied.
 pub const LEDGER_TABLE: &str = "ps_schema_migrations";
 
-/// Every object this track creates starts with this prefix.
-pub const OBJECT_PREFIX: &str = "ps_";
+/// Every object this track creates starts with this prefix. The backup
+/// catalog owns the constant, so the two never diverge.
+pub const OBJECT_PREFIX: &str = scryer_application::PRIMESCRYER_OBJECT_PREFIX;
 
 /// The algorithm named in the ledger's `checksum_algo` column.
 pub const CHECKSUM_ALGO: &str = "blake3";

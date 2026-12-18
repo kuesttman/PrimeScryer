@@ -51,6 +51,15 @@ const TEST_BROKEN: PsMigration = PsMigration {
     postgres: "CREATE TABLE ps_test_broken (id text PRIMARY KEY NOT NULL);\nINSERT INTO ps_test_missing (id) VALUES ('x');",
 };
 
+/// Version 2 whose SQL succeeds and whose ledger row is written, but whose
+/// commit fails: the self-reference is checked only at commit.
+const TEST_DEFERRED: PsMigration = PsMigration {
+    version: 2,
+    description: "test_deferred",
+    sqlite: "CREATE TABLE ps_test_deferred (id TEXT PRIMARY KEY NOT NULL, parent_id TEXT REFERENCES ps_test_deferred (id) DEFERRABLE INITIALLY DEFERRED);\nINSERT INTO ps_test_deferred (id, parent_id) VALUES ('child', 'missing-parent');",
+    postgres: "CREATE TABLE ps_test_deferred (id text PRIMARY KEY NOT NULL, parent_id text REFERENCES ps_test_deferred (id) DEFERRABLE INITIALLY DEFERRED);\nINSERT INTO ps_test_deferred (id, parent_id) VALUES ('child', 'missing-parent');",
+};
+
 const TEST_TRACK: &[PsMigration] = &[TEST_WIDGETS, TEST_GADGETS];
 
 /// Checksums of released migrations, `(version, BLAKE3 hex)`. A released
@@ -182,6 +191,17 @@ async fn sqlite_table_exists(pool: &SqlitePool, table: &str) -> bool {
             .await
             .expect("read sqlite_master");
     count == 1
+}
+
+/// `(checksum, checksum_algo, description)` of one ledger row.
+async fn sqlite_ledger_row(pool: &SqlitePool, version: i64) -> (Vec<u8>, String, String) {
+    sqlx::query_as(
+        "SELECT checksum, checksum_algo, description FROM ps_schema_migrations WHERE version = ?1",
+    )
+    .bind(version)
+    .fetch_one(pool)
+    .await
+    .expect("read one ledger row")
 }
 
 async fn sqlite_upstream_max(pool: &SqlitePool) -> i64 {
@@ -610,6 +630,7 @@ fn production_registry_is_contiguous_and_confined_to_ps_objects() {
 fn test_registry_passes_the_same_guards() {
     validate_registry(TEST_TRACK).expect("test registry shape");
     assert_track_sql_is_confined(TEST_TRACK);
+    assert_track_sql_is_confined(&[TEST_BROKEN, TEST_DEFERRED]);
     assert!(
         PS_MIGRATIONS
             .iter()
@@ -955,31 +976,38 @@ async fn sqlite_tampered_ledger_stops_the_run_without_repair() {
         .expect("track applied");
     let original = TEST_WIDGETS.checksum();
 
-    let cases: [(&str, &str, &str); 3] = [
+    // Each tamper and the row it must leave behind: the runner refuses and
+    // repairs nothing.
+    let cases: [(&str, &str, (Vec<u8>, String, String)); 3] = [
         (
             "UPDATE ps_schema_migrations SET checksum = X'00' WHERE version = 1",
-            DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
             "ps_0001_test_widgets",
+            (vec![0], "blake3".into(), "test_widgets".into()),
         ),
         (
             "UPDATE ps_schema_migrations SET checksum_algo = 'sha384' WHERE version = 1",
-            DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
             "ps_0001_test_widgets",
+            (original.clone(), "sha384".into(), "test_widgets".into()),
         ),
         (
             "UPDATE ps_schema_migrations SET description = 'test_gizmos' WHERE version = 1",
-            DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
             "ps_0001_test_gizmos",
+            (original.clone(), "blake3".into(), "test_gizmos".into()),
         ),
     ];
-    for (tamper, reason, key) in cases {
+    for (tamper, key, tampered_row) in cases {
         sqlx::query(tamper).execute(&pool).await.expect(tamper);
         for mode in [MigrationMode::Apply, MigrationMode::ValidateOnly] {
             let error = super::sqlite::run_ps_migrations_with(&pool, mode, TEST_TRACK)
                 .await
                 .expect_err(tamper);
-            assert_ledger_refusal(&error, reason, &[key]);
+            assert_ledger_refusal(&error, DATASTORE_MIGRATION_CHECKSUM_MISMATCH, &[key]);
         }
+        assert_eq!(
+            sqlite_ledger_row(&pool, 1).await,
+            tampered_row,
+            "the refusal leaves the tampered row as it was"
+        );
         assert!(sqlite_table_exists(&pool, "ps_test_widgets").await);
         assert!(sqlite_table_exists(&pool, "ps_test_gadgets").await);
         assert_eq!(
@@ -1114,6 +1142,27 @@ async fn sqlite_failed_migration_rolls_back_its_table_and_ledger_row() {
     );
 }
 
+#[tokio::test]
+async fn sqlite_failed_commit_rolls_back_the_written_ledger_row_and_table() {
+    // Version 2 runs its SQL and inserts its ledger row; the deferred foreign
+    // key then fails the commit.
+    let pool = memory_pool().await;
+    let error = super::sqlite::run_ps_migrations_with(
+        &pool,
+        MigrationMode::Apply,
+        &[TEST_WIDGETS, TEST_DEFERRED],
+    )
+    .await
+    .expect_err("the commit of version 2 fails");
+    assert_apply_failure(&error, 2, "ps_0002_test_deferred");
+    assert_eq!(sqlite_ledger(&pool).await, registry_rows(&[TEST_WIDGETS]));
+    assert!(sqlite_table_exists(&pool, "ps_test_widgets").await);
+    assert!(
+        !sqlite_table_exists(&pool, "ps_test_deferred").await,
+        "the table and the ledger row go together"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // PostgreSQL
 // ---------------------------------------------------------------------------
@@ -1208,6 +1257,17 @@ async fn pg_table_exists(pool: &sqlx::PgPool, table: &str) -> bool {
     .fetch_one(pool)
     .await
     .expect("read information_schema")
+}
+
+/// `(checksum, checksum_algo, description)` of one ledger row.
+async fn pg_ledger_row(pool: &sqlx::PgPool, version: i64) -> (Vec<u8>, String, String) {
+    sqlx::query_as(
+        "SELECT checksum, checksum_algo, description FROM ps_schema_migrations WHERE version = $1",
+    )
+    .bind(version)
+    .fetch_one(pool)
+    .await
+    .expect("read one ledger row")
 }
 
 async fn pg_upstream_max(pool: &sqlx::PgPool) -> i64 {
@@ -1461,31 +1521,38 @@ async fn postgres_tampered_ledger_stops_the_run_without_repair() {
         .expect("track applied");
     let original = TEST_WIDGETS.checksum();
 
-    let cases: [(&str, &str, &str); 3] = [
+    // Each tamper and the row it must leave behind: the runner refuses and
+    // repairs nothing.
+    let cases: [(&str, &str, (Vec<u8>, String, String)); 3] = [
         (
             "UPDATE ps_schema_migrations SET checksum = '\\x00'::bytea WHERE version = 1",
-            DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
             "ps_0001_test_widgets",
+            (vec![0], "blake3".into(), "test_widgets".into()),
         ),
         (
             "UPDATE ps_schema_migrations SET checksum_algo = 'sha384' WHERE version = 1",
-            DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
             "ps_0001_test_widgets",
+            (original.clone(), "sha384".into(), "test_widgets".into()),
         ),
         (
             "UPDATE ps_schema_migrations SET description = 'test_gizmos' WHERE version = 1",
-            DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
             "ps_0001_test_gizmos",
+            (original.clone(), "blake3".into(), "test_gizmos".into()),
         ),
     ];
-    for (tamper, reason, key) in cases {
+    for (tamper, key, tampered_row) in cases {
         sqlx::query(tamper).execute(&pool).await.expect(tamper);
         for mode in [MigrationMode::Apply, MigrationMode::ValidateOnly] {
             let error = super::postgres::run_ps_migrations_with(&pool, mode, TEST_TRACK)
                 .await
                 .expect_err(tamper);
-            assert_ledger_refusal(&error, reason, &[key]);
+            assert_ledger_refusal(&error, DATASTORE_MIGRATION_CHECKSUM_MISMATCH, &[key]);
         }
+        assert_eq!(
+            pg_ledger_row(&pool, 1).await,
+            tampered_row,
+            "the refusal leaves the tampered row as it was"
+        );
         assert!(pg_table_exists(&pool, "ps_test_widgets").await);
         assert!(pg_table_exists(&pool, "ps_test_gadgets").await);
         assert_eq!(pg_ledger(&pool).await.len(), 2, "no ledger row is removed");
@@ -1634,6 +1701,35 @@ async fn postgres_failed_migration_rolls_back_its_table_and_ledger_row() {
     assert!(
         !pg_table_exists(&pool, "ps_test_broken").await,
         "the failed migration leaves nothing behind"
+    );
+    pool.close().await;
+    scratch.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_failed_commit_rolls_back_the_written_ledger_row_and_table() {
+    let Some(scratch) =
+        PgScratch::create("postgres_failed_commit_rolls_back_the_written_ledger_row_and_table")
+            .await
+    else {
+        return;
+    };
+    // Version 2 runs its SQL and inserts its ledger row; the deferred foreign
+    // key then fails the commit.
+    let pool = scratch.pool().await;
+    let error = super::postgres::run_ps_migrations_with(
+        &pool,
+        MigrationMode::Apply,
+        &[TEST_WIDGETS, TEST_DEFERRED],
+    )
+    .await
+    .expect_err("the commit of version 2 fails");
+    assert_apply_failure(&error, 2, "ps_0002_test_deferred");
+    assert_eq!(pg_ledger(&pool).await, registry_rows(&[TEST_WIDGETS]));
+    assert!(pg_table_exists(&pool, "ps_test_widgets").await);
+    assert!(
+        !pg_table_exists(&pool, "ps_test_deferred").await,
+        "the table and the ledger row go together"
     );
     pool.close().await;
     scratch.finish().await;
