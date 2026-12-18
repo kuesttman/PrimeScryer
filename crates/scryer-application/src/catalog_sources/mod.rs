@@ -8,6 +8,7 @@
 //! `docs/primescryer/DOMAIN-MODEL.md`.
 
 pub mod domain;
+pub mod key;
 pub mod offer;
 pub mod refusal;
 
@@ -17,5 +18,6 @@ pub use domain::{
     OfferKey, OfferKind, RejectionCounts, Resolution, ReviewDecision, SnapshotStatus,
     SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncOutcome, SyncTrigger, VideoCodec,
 };
+pub use key::{Admission, KEY_VERSION, PreparedOffer, SnapshotKeys, offer_key};
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
 pub use refusal::CatalogRefusal;
