@@ -270,6 +270,7 @@ jobs:
           fi
 
           printf 'authorization: Bearer %s\n' "$token" > "$work/auth.hdr"
+          trap 'rm -f "$work/auth.hdr"' EXIT
           chmod 600 "$work/auth.hdr"
 
           # One search by name and one read by external id, the same
