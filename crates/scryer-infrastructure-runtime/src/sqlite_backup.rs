@@ -8,8 +8,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
     BackupBundleExportRequest, BackupBundleStaging, BackupRestorePreparedBundle,
-    BackupStagingTablesDir, BackupTableClassification, EXPORT_BATCH_SIZE, LogicalBackupExporter,
-    backup_table_part_filename, prepare_backup_restore_payload,
+    BackupStagingTablesDir, BackupTableCatalogEntry, BackupTableClassification, EXPORT_BATCH_SIZE,
+    LogicalBackupExporter, backup_table_part_filename, prepare_backup_restore_payload,
 };
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
@@ -80,8 +80,16 @@ async fn export_backup_tables_from_pool(
     pool: &sqlx::SqlitePool,
     staging: &mut BackupBundleStaging,
 ) -> AppResult<()> {
-    validate_backup_catalog(pool).await?;
-    let export_tables = ordered_export_tables(pool).await?;
+    export_backup_tables_from_pool_in(pool, staging, BACKUP_TABLE_CATALOG).await
+}
+
+async fn export_backup_tables_from_pool_in(
+    pool: &sqlx::SqlitePool,
+    staging: &mut BackupBundleStaging,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<()> {
+    validate_backup_catalog(pool, catalog).await?;
+    let export_tables = ordered_export_tables(pool, catalog).await?;
     let tables_dir = staging.shared_tables_dir();
 
     let mut conn = pool.acquire().await.map_err(|error| {
@@ -128,10 +136,20 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
     bundle_path: &Path,
     passphrase: Option<&str>,
 ) -> AppResult<BackupRestorePreparedBundle> {
+    restore_backup_bundle_into_sqlite_pool_in(pool, bundle_path, passphrase, BACKUP_TABLE_CATALOG)
+        .await
+}
+
+async fn restore_backup_bundle_into_sqlite_pool_in(
+    pool: &sqlx::SqlitePool,
+    bundle_path: &Path,
+    passphrase: Option<&str>,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<BackupRestorePreparedBundle> {
     let payload = prepare_backup_restore_payload(bundle_path, passphrase)?;
-    validate_backup_catalog(pool).await?;
-    let export_tables = ordered_export_tables(pool).await?;
-    let restore_tables = ordered_restore_tables(pool).await?;
+    validate_backup_catalog(pool, catalog).await?;
+    let export_tables = ordered_export_tables(pool, catalog).await?;
+    let restore_tables = ordered_restore_tables(pool, catalog).await?;
     validate_restore_manifest_table_set(
         &payload.manifest().row_counts,
         &export_tables,
@@ -287,10 +305,13 @@ fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
     })
 }
 
-async fn validate_backup_catalog(pool: &sqlx::SqlitePool) -> AppResult<()> {
+async fn validate_backup_catalog(
+    pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<()> {
     let actual_tables = application_tables(pool).await?;
     let mut classified = BTreeSet::new();
-    for entry in BACKUP_TABLE_CATALOG {
+    for entry in catalog {
         classified.insert(entry.table.to_string());
     }
 
@@ -336,13 +357,20 @@ fn is_engine_internal_table(table: &str) -> bool {
     table.starts_with("sqlite_")
 }
 
-async fn ordered_export_tables(pool: &sqlx::SqlitePool) -> AppResult<Vec<String>> {
-    ordered_catalog_tables(pool, &[BackupTableClassification::Export]).await
+async fn ordered_export_tables(
+    pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<Vec<String>> {
+    ordered_catalog_tables(pool, catalog, &[BackupTableClassification::Export]).await
 }
 
-async fn ordered_restore_tables(pool: &sqlx::SqlitePool) -> AppResult<Vec<String>> {
+async fn ordered_restore_tables(
+    pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<Vec<String>> {
     ordered_catalog_tables(
         pool,
+        catalog,
         &[
             BackupTableClassification::Export,
             BackupTableClassification::ResetOnRestore,
@@ -353,9 +381,10 @@ async fn ordered_restore_tables(pool: &sqlx::SqlitePool) -> AppResult<Vec<String
 
 async fn ordered_catalog_tables(
     pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
     classifications: &[BackupTableClassification],
 ) -> AppResult<Vec<String>> {
-    let catalog_tables = BACKUP_TABLE_CATALOG
+    let catalog_tables = catalog
         .iter()
         .filter(|entry| classifications.contains(&entry.classification))
         .map(|entry| entry.table.to_string())
@@ -1422,7 +1451,7 @@ mod tests {
     async fn backup_catalog_classifies_every_migrated_table() {
         let (pool, _temp) = migrated_sqlite_pool().await;
 
-        if let Err(error) = validate_backup_catalog(&pool).await {
+        if let Err(error) = validate_backup_catalog(&pool, BACKUP_TABLE_CATALOG).await {
             panic!(
                 "migrated schema has tables with no BACKUP_TABLE_CATALOG entry, so every backup \
                  would fail at runtime: {error}"
