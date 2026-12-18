@@ -126,9 +126,12 @@ fn nul_and_control_characters_are_refused_before_any_bind() {
     assert_eq!(reason(write(offer)), refusal::ENTRY_DIRECTIVE_MALFORMED);
 }
 
+/// Sets one optional text field of an offer.
+type SetText = fn(&mut NormalizedOffer, String);
+
 #[test]
 fn optional_text_follows_its_column_limit() {
-    let cases: [(usize, fn(&mut NormalizedOffer, String)); 3] = [
+    let cases: [(usize, SetText); 3] = [
         (256, |offer, value| offer.group_title = Some(value)),
         (128, |offer, value| offer.tvg_id = Some(value)),
         (512, |offer, value| offer.tvg_name = Some(value)),
