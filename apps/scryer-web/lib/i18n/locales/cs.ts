@@ -602,6 +602,8 @@ const cs: LocaleDictionary = {
     "Tento balík zálohy je šifrovaný a vyžaduje heslo.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Tato záloha obsahuje něco jiného než soubory a složky, takže ji nelze obnovit.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Záloha obsahuje jen část skupiny propojených tabulek PrimeScryer, takže by obnovení porušilo vazby mezi nimi.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Balík zálohy je neplatný.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
     "Balík zálohy nebyl nalezen.",

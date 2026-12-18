@@ -34,7 +34,9 @@ pub fn strip_nonportable_backup_fields(table: &str, object: &mut JsonMap<String,
 // The restore table-set gate lives beside the catalog it validates against so
 // that inspect-time callers, which cannot reach this crate, run the identical
 // check. Re-exported here to keep every existing caller and test unchanged.
-pub use scryer_application::validate_restore_manifest_table_set;
+pub use scryer_application::{
+    validate_restore_manifest_table_set, validate_restore_manifest_table_set_in,
+};
 
 pub fn normalize_import_object_for_target(
     table: &str,
