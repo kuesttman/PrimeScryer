@@ -26,6 +26,9 @@ use crate::sqlite::SqliteServices;
 
 mod catalog_sources;
 
+/// One `ps_schema_migrations` row as `(checksum, checksum_algo, description)`.
+type LedgerRow = (Vec<u8>, String, String);
+
 // ---------------------------------------------------------------------------
 // Test registry
 // ---------------------------------------------------------------------------
@@ -199,7 +202,7 @@ async fn sqlite_table_exists(pool: &SqlitePool, table: &str) -> bool {
 }
 
 /// `(checksum, checksum_algo, description)` of one ledger row.
-async fn sqlite_ledger_row(pool: &SqlitePool, version: i64) -> (Vec<u8>, String, String) {
+async fn sqlite_ledger_row(pool: &SqlitePool, version: i64) -> LedgerRow {
     sqlx::query_as(
         "SELECT checksum, checksum_algo, description FROM ps_schema_migrations WHERE version = ?1",
     )
@@ -750,7 +753,7 @@ fn assert_track_sql_is_confined(registry: &[PsMigration]) {
             );
             // The upstream primary-key guard exempts versions up to 0211;
             // the track numbers from 1, so it is checked as a post-0211 file.
-            super::key_constraints::validate(i64::MAX, &migration.key(), sql)
+            crate::migrations::assets::key_constraints::validate(i64::MAX, &migration.key(), sql)
                 .unwrap_or_else(|error| panic!("{error}"));
         }
         let (_, sqlite_tables) = ps_sql_check(migration.sqlite);
@@ -1170,7 +1173,7 @@ async fn sqlite_tampered_ledger_stops_the_run_without_repair() {
 
     // Each tamper and the row it must leave behind: the runner refuses and
     // repairs nothing.
-    let cases: [(&str, &str, (Vec<u8>, String, String)); 3] = [
+    let cases: [(&str, &str, LedgerRow); 3] = [
         (
             "UPDATE ps_schema_migrations SET checksum = X'00' WHERE version = 1",
             "ps_0001_test_widgets",
@@ -1452,7 +1455,7 @@ async fn pg_table_exists(pool: &sqlx::PgPool, table: &str) -> bool {
 }
 
 /// `(checksum, checksum_algo, description)` of one ledger row.
-async fn pg_ledger_row(pool: &sqlx::PgPool, version: i64) -> (Vec<u8>, String, String) {
+async fn pg_ledger_row(pool: &sqlx::PgPool, version: i64) -> LedgerRow {
     sqlx::query_as(
         "SELECT checksum, checksum_algo, description FROM ps_schema_migrations WHERE version = $1",
     )
@@ -1715,7 +1718,7 @@ async fn postgres_tampered_ledger_stops_the_run_without_repair() {
 
     // Each tamper and the row it must leave behind: the runner refuses and
     // repairs nothing.
-    let cases: [(&str, &str, (Vec<u8>, String, String)); 3] = [
+    let cases: [(&str, &str, LedgerRow); 3] = [
         (
             "UPDATE ps_schema_migrations SET checksum = '\\x00'::bytea WHERE version = 1",
             "ps_0001_test_widgets",

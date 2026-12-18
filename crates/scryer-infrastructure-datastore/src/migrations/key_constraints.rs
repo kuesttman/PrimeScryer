@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-pub(super) fn validate(version: i64, file: &str, sql: &str) -> Result<(), String> {
+pub(crate) fn validate(version: i64, file: &str, sql: &str) -> Result<(), String> {
     if version <= 211 {
         return Ok(());
     }

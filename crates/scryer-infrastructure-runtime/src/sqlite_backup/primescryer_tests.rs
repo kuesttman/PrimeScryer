@@ -87,7 +87,7 @@ async fn export_parts(
         if skip.contains(&table.as_str()) {
             continue;
         }
-        let (rows, _) = export_table_part(&mut *conn, &table, &tables_dir)
+        let (rows, _) = export_table_part(&mut conn, &table, &tables_dir)
             .await
             .unwrap();
         counts.insert(table, rows);

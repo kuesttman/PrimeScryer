@@ -13,7 +13,8 @@
 # as the workflow_dispatch inputs). The commit body is never interpreted, so a
 # squashed PR description can quote a directive safely:
 #   [ci:full]          full Rust suite (nextest_matrix.py lanes)
-#   [ci:clippy]        workspace Clippy
+#   [ci:clippy]        workspace Clippy (always on in a pull request that
+#                      changes a crate, and when a root file changes)
 #   [ci:web]           force the frontend job
 #   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
 #
@@ -344,8 +345,10 @@ jobs:
           dispatch_full = develop_dispatch and not selector
           full = (directive_full or os.environ.get("INPUT_FULL") == "true" or nightly or dispatch_full
                   or (implicit and (root_hit or bool(base_hit))))
+          # A pull request that changes a crate runs workspace Clippy: a
+          # finding that reaches develop fails every later run that has it on.
           clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true" or nightly
-                    or (implicit and root_hit))
+                    or (implicit and (root_hit or (event == "pull_request" and bool(direct)))))
           web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full
                  or (implicit and smoke) or any(p.startswith(WEB_PREFIXES) for p in changed))
 
@@ -574,6 +577,11 @@ jobs:
           POSTGRES_USER: scryer
           POSTGRES_PASSWORD: scryer
           POSTGRES_DB: scryer
+          # Parallel tests each migrate a whole schema and drop it with
+          # CASCADE, one lock per object. The lock table is shared by every
+          # session, and at the default of 64 slots per backend it runs out
+          # under that load.
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U scryer -d scryer"
@@ -622,6 +630,9 @@ jobs:
           inserted=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
             "select tup_inserted from pg_stat_database where datname = current_database()")
           echo "postgres before: tup_inserted=$inserted"
+          locks=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "show max_locks_per_transaction")
+          echo "postgres before: max_locks_per_transaction=$locks"
+          [ "$locks" = "1024" ]
           echo "PSC_PG_INSERTED_BEFORE=$inserted" >> "$GITHUB_ENV"
       - name: Run nextest
         env:
@@ -757,6 +768,11 @@ jobs:
           POSTGRES_USER: scryer
           POSTGRES_PASSWORD: scryer
           POSTGRES_DB: scryer
+          # Parallel tests each migrate a whole schema and drop it with
+          # CASCADE, one lock per object. The lock table is shared by every
+          # session, and at the default of 64 slots per backend it runs out
+          # under that load.
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U scryer -d scryer"
@@ -803,6 +819,14 @@ jobs:
       - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
         with:
           tool: nextest
+      - name: PostgreSQL lock table before lane
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          locks=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "show max_locks_per_transaction")
+          echo "postgres before lane: max_locks_per_transaction=$locks"
+          [ "$locks" = "1024" ]
       - name: Run lane
         env:
           NEXTEST_LANE: ${{ matrix.id }}

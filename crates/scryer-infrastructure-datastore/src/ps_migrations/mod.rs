@@ -27,13 +27,9 @@ pub mod postgres;
 pub mod sqlite;
 
 #[cfg(test)]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#[allow(clippy::disallowed_methods)]
 mod tests;
-
-// The upstream primary-key authoring guard, shared the way `assets.rs` shares
-// it with the build script. Tests run it over every SQL file of the track.
-#[cfg(test)]
-#[path = "../migrations/key_constraints.rs"]
-mod key_constraints;
 
 /// The name of this track, carried as the `migrationTrack` fact of every
 /// refusal the track raises.
