@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 #[path = "key_constraints.rs"]
-mod key_constraints;
+pub(crate) mod key_constraints;
 
 use crate::migration_hook_ids;
 use blake3::Hasher as Blake3Hasher;

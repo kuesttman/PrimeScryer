@@ -9,14 +9,14 @@ use sqlx::{Column, Row, TypeInfo, ValueRef};
 
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BackupBundleExportRequest, BackupBundleStaging,
-    BackupExportOutcome, BackupRestorePreparedBundle, BackupStagingTablesDir,
-    BackupTableClassification, LogicalBackupExporter, PreparedBackupBundleDirectory,
-    backup_table_part_filename, prepare_backup_restore_payload,
+    BackupCatalog, BackupExportOutcome, BackupRestorePreparedBundle, BackupStagingTablesDir,
+    BackupTableCatalogEntry, BackupTableClassification, LogicalBackupExporter,
+    PreparedBackupBundleDirectory, backup_table_part_filename, prepare_backup_restore_payload,
 };
 
 use crate::backup_import_normalization::{
     ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    validate_restore_manifest_table_set,
+    validate_restore_manifest_table_set_in,
 };
 use crate::postgres::PostgresServices;
 use crate::queries::title_search::rebuild_title_search_projection_pg_on_connection;
@@ -85,8 +85,8 @@ async fn export_backup_tables_from_pool(
     pool: &PgPool,
     staging: &mut BackupBundleStaging,
 ) -> AppResult<()> {
-    validate_backup_catalog(pool).await?;
-    let export_tables = ordered_export_tables(pool).await?;
+    validate_backup_catalog(pool, BACKUP_TABLE_CATALOG).await?;
+    let export_tables = ordered_export_tables(pool, BACKUP_TABLE_CATALOG).await?;
     let tables_dir = staging.shared_tables_dir();
 
     let mut tx = pool.begin().await.map_err(|error| {
@@ -128,6 +128,7 @@ pub async fn restore_backup_bundle_into_postgres_pool(
         &payload.manifest().row_counts,
         payload.manifest().source_migration_key.as_deref(),
         &payload.tables_dir(),
+        BackupCatalog::CURRENT,
     )
     .await?;
 
@@ -149,6 +150,7 @@ pub async fn restore_prepared_backup_directory_into_postgres_pool(
         &payload.manifest().row_counts,
         payload.manifest().source_migration_key.as_deref(),
         &payload.tables_dir(),
+        BackupCatalog::CURRENT,
     )
     .await?;
 
@@ -165,11 +167,23 @@ async fn restore_bundle_parts_into_postgres_pool(
     row_counts: &BTreeMap<String, u64>,
     source_migration_key: Option<&str>,
     tables_dir: &Path,
+    catalog: BackupCatalog<'_>,
 ) -> AppResult<()> {
-    validate_backup_catalog(pool).await?;
-    let export_tables = ordered_export_tables(pool).await?;
-    let restore_tables = ordered_restore_tables(pool).await?;
-    validate_restore_manifest_table_set(row_counts, &export_tables, source_migration_key)?;
+    validate_backup_catalog(pool, catalog.tables).await?;
+    let export_tables = ordered_export_tables(pool, catalog.tables).await?;
+    let restore_tables = ordered_restore_tables(pool, catalog.tables).await?;
+    let table_set = validate_restore_manifest_table_set_in(
+        row_counts,
+        &export_tables,
+        source_migration_key,
+        catalog,
+    )?;
+    // PrimeScryer: a fork table the bundle does not carry is neither cleared
+    // nor imported, so its rows stay as they are.
+    let restore_tables = restore_tables
+        .into_iter()
+        .filter(|table| !table_set.preserves(table))
+        .collect::<Vec<_>>();
 
     let mut tx = pool.begin().await.map_err(|error| {
         AppError::Repository(format!("failed to begin PostgreSQL restore: {error}"))
@@ -271,9 +285,12 @@ async fn restore_bundle_parts_into_postgres_pool(
     Ok(())
 }
 
-async fn validate_backup_catalog(pool: &PgPool) -> AppResult<()> {
+async fn validate_backup_catalog(
+    pool: &PgPool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<()> {
     let actual_tables = application_tables(pool).await?;
-    let classified = BACKUP_TABLE_CATALOG
+    let classified = catalog
         .iter()
         .map(|entry| entry.table.to_string())
         .collect::<BTreeSet<_>>();
@@ -315,13 +332,20 @@ fn is_engine_internal_table(table: &str) -> bool {
     table == "_sqlx_migrations"
 }
 
-async fn ordered_export_tables(pool: &PgPool) -> AppResult<Vec<String>> {
-    ordered_catalog_tables(pool, &[BackupTableClassification::Export]).await
+async fn ordered_export_tables(
+    pool: &PgPool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<Vec<String>> {
+    ordered_catalog_tables(pool, catalog, &[BackupTableClassification::Export]).await
 }
 
-async fn ordered_restore_tables(pool: &PgPool) -> AppResult<Vec<String>> {
+async fn ordered_restore_tables(
+    pool: &PgPool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<Vec<String>> {
     ordered_catalog_tables(
         pool,
+        catalog,
         &[
             BackupTableClassification::Export,
             BackupTableClassification::ResetOnRestore,
@@ -332,9 +356,10 @@ async fn ordered_restore_tables(pool: &PgPool) -> AppResult<Vec<String>> {
 
 async fn ordered_catalog_tables(
     pool: &PgPool,
+    catalog: &[BackupTableCatalogEntry],
     classifications: &[BackupTableClassification],
 ) -> AppResult<Vec<String>> {
-    let catalog_tables = BACKUP_TABLE_CATALOG
+    let catalog_tables = catalog
         .iter()
         .filter(|entry| classifications.contains(&entry.classification))
         .map(|entry| entry.table.to_string())
@@ -1098,8 +1123,8 @@ mod restore_tests {
             .execute(pool)
             .await
             .map_err(repo_err)?;
-            validate_backup_catalog(pool).await?;
-            let tables = ordered_export_tables(pool).await?;
+            validate_backup_catalog(pool, BACKUP_TABLE_CATALOG).await?;
+            let tables = ordered_export_tables(pool, BACKUP_TABLE_CATALOG).await?;
             let staging = BackupBundleStaging::new().unwrap();
             let directory = staging.shared_tables_dir();
             let mut counts = BTreeMap::new();
@@ -1124,6 +1149,7 @@ mod restore_tests {
                     &counts,
                     None,
                     &directory.path(),
+                    BackupCatalog::CURRENT,
                 ))
                 .await?;
             assert_eq!(deadline.import_percent(), Some(100));
@@ -1149,7 +1175,8 @@ mod restore_tests {
                         pool,
                         &counts,
                         None,
-                        &directory.path()
+                        &directory.path(),
+                        BackupCatalog::CURRENT,
                     ))
                     .await
                     .is_err()
@@ -1206,3 +1233,7 @@ mod restore_tests {
         .expect("isolated PostgreSQL restore test must finish")
     }
 }
+
+// PrimeScryer: restore and ordering tests with fixture fork tables.
+#[cfg(test)]
+mod primescryer_tests;
