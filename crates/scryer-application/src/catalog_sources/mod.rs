@@ -25,5 +25,6 @@ pub use key::{Admission, KEY_VERSION, PreparedOffer, SnapshotKeys, offer_key};
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
 pub use refusal::CatalogRefusal;
 pub use secrets::{
-    EntryCredentials, SanitizeOutcome, SecretSanitizer, SourceUrl, validate_source_name,
+    EntryCredentials, SanitizeOutcome, SanitizedOffer, SecretSanitizer, SourceUrl,
+    validate_source_name,
 };

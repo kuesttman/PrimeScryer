@@ -17,6 +17,7 @@ use super::domain::{
 };
 use super::offer::{EntryRejection, NormalizedOffer};
 use super::refusal::{self, CatalogRefusal};
+use super::secrets::SanitizedOffer;
 
 /// Version of the key formula. A new formula needs a new version and an ADR.
 pub const KEY_VERSION: i64 = 1;
@@ -71,22 +72,45 @@ pub fn offer_key(offer: &NormalizedOffer) -> OfferKey {
     OfferKey::from_digest(&offer_key_digest(offer))
 }
 
-/// An offer ready to write: the normalized offer with its key and ordinals.
+/// An offer ready to write: the sanitized offer with its key and ordinals.
+///
+/// Only [`SnapshotKeys::admit`] builds one, from a [`SanitizedOffer`], so no
+/// offer reaches a row without passing the secret sanitizer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedOffer {
-    /// The sanitized, normalized offer.
-    pub offer: NormalizedOffer,
-    /// Its key.
-    pub offer_key: OfferKey,
-    /// Version of the key formula.
-    pub key_version: i64,
-    /// Position among the accepted entries of the snapshot, from 1.
-    pub ordinal: i64,
-    /// Position among the accepted entries with the same key, from 1.
-    pub duplicate_ordinal: i64,
+    offer: NormalizedOffer,
+    offer_key: OfferKey,
+    key_version: i64,
+    ordinal: i64,
+    duplicate_ordinal: i64,
 }
 
 impl PreparedOffer {
+    /// The sanitized, normalized offer.
+    pub fn offer(&self) -> &NormalizedOffer {
+        &self.offer
+    }
+
+    /// Its key.
+    pub fn offer_key(&self) -> &OfferKey {
+        &self.offer_key
+    }
+
+    /// Version of the key formula.
+    pub fn key_version(&self) -> i64 {
+        self.key_version
+    }
+
+    /// Position among the accepted entries of the snapshot, from 1.
+    pub fn ordinal(&self) -> i64 {
+        self.ordinal
+    }
+
+    /// Position among the accepted entries with the same key, from 1.
+    pub fn duplicate_ordinal(&self) -> i64 {
+        self.duplicate_ordinal
+    }
+
     /// The row to insert.
     pub fn into_row(self, id: String, snapshot_id: String, source_id: String) -> CatalogOffer {
         let offer = self.offer;
@@ -171,7 +195,8 @@ impl SnapshotKeys {
     /// Keys the next offer of the list. More than 64 offers with one key
     /// reject the extra ones; more than 500 000 accepted offers fail the sync
     /// with `CATALOG_SOURCE_TOO_MANY_ENTRIES`.
-    pub fn admit(&mut self, offer: NormalizedOffer) -> Result<Admission, CatalogRefusal> {
+    pub fn admit(&mut self, offer: SanitizedOffer) -> Result<Admission, CatalogRefusal> {
+        let offer = offer.into_offer();
         let digest = offer_key_digest(&offer);
         let seen = self.multiplicities.get(&digest).copied().unwrap_or(0);
         if i64::from(seen) >= MAX_DUPLICATE_ORDINAL {

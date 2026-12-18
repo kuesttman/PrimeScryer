@@ -170,16 +170,21 @@ fn exact_duplicates_get_ordinals_one_two_three() {
     ];
     let prepared: Vec<PreparedOffer> = sequence
         .into_iter()
-        .map(|offer| accepted(keys.admit(offer).expect("under the limits")))
+        .map(|offer| {
+            accepted(
+                keys.admit(SanitizedOffer::assume_sanitized(offer))
+                    .expect("under the limits"),
+            )
+        })
         .collect();
     let ordinals: Vec<(i64, i64)> = prepared
         .iter()
-        .map(|p| (p.ordinal, p.duplicate_ordinal))
+        .map(|p| (p.ordinal(), p.duplicate_ordinal()))
         .collect();
     assert_eq!(ordinals, vec![(1, 1), (2, 2), (3, 1), (4, 3), (5, 2)]);
-    assert!(prepared.iter().all(|p| p.key_version == KEY_VERSION));
-    assert_eq!(prepared[0].offer_key, prepared[1].offer_key);
-    assert_ne!(prepared[0].offer_key, prepared[2].offer_key);
+    assert!(prepared.iter().all(|p| p.key_version() == KEY_VERSION));
+    assert_eq!(prepared[0].offer_key(), prepared[1].offer_key());
+    assert_ne!(prepared[0].offer_key(), prepared[2].offer_key());
     assert_eq!(keys.accepted(), 5);
     assert_eq!(keys.duplicate_entries(), 3);
     assert_eq!(keys.distinct_keys(), 2);
@@ -198,13 +203,18 @@ fn batch_boundaries_do_not_change_ordinals_or_the_fingerprint() {
             let written: Vec<PreparedOffer> = chunk
                 .iter()
                 .cloned()
-                .map(|offer| accepted(keys.admit(offer).expect("under the limits")))
+                .map(|offer| {
+                    accepted(
+                        keys.admit(SanitizedOffer::assume_sanitized(offer))
+                            .expect("under the limits"),
+                    )
+                })
                 .collect();
             assigned.extend(written.into_iter().map(|p| {
                 (
-                    p.offer_key.as_str().to_owned(),
-                    p.ordinal,
-                    p.duplicate_ordinal,
+                    p.offer_key().as_str().to_owned(),
+                    p.ordinal(),
+                    p.duplicate_ordinal(),
                 )
             }));
         }
@@ -220,17 +230,23 @@ fn batch_boundaries_do_not_change_ordinals_or_the_fingerprint() {
 fn the_65th_duplicate_is_rejected_without_an_ordinal() {
     let mut keys = SnapshotKeys::new();
     for expected in 1..=MAX_DUPLICATE_ORDINAL {
-        let prepared = accepted(keys.admit(movie("Same", None)).expect("under the limits"));
-        assert_eq!(prepared.duplicate_ordinal, expected);
-        assert_eq!(prepared.ordinal, expected);
+        let prepared = accepted(
+            keys.admit(SanitizedOffer::assume_sanitized(movie("Same", None)))
+                .expect("under the limits"),
+        );
+        assert_eq!(prepared.duplicate_ordinal(), expected);
+        assert_eq!(prepared.ordinal(), expected);
     }
     assert_eq!(
-        keys.admit(movie("Same", None)),
+        keys.admit(SanitizedOffer::assume_sanitized(movie("Same", None))),
         Ok(Admission::Rejected(EntryRejection::DuplicateLimit))
     );
-    let next = accepted(keys.admit(movie("Other", None)).expect("under the limits"));
+    let next = accepted(
+        keys.admit(SanitizedOffer::assume_sanitized(movie("Other", None)))
+            .expect("under the limits"),
+    );
     assert_eq!(
-        (next.ordinal, next.duplicate_ordinal),
+        (next.ordinal(), next.duplicate_ordinal()),
         (MAX_DUPLICATE_ORDINAL + 1, 1)
     );
     assert_eq!(keys.accepted(), MAX_DUPLICATE_ORDINAL + 1);
@@ -242,12 +258,18 @@ fn the_entry_limit_fails_the_sync() {
     let mut keys = SnapshotKeys::with_max_entries(3);
     for index in 0..3 {
         accepted(
-            keys.admit(movie(&format!("Title {index}"), None))
-                .expect("under the limit"),
+            keys.admit(SanitizedOffer::assume_sanitized(movie(
+                &format!("Title {index}"),
+                None,
+            )))
+            .expect("under the limit"),
         );
     }
     assert_eq!(
-        keys.admit(movie("One too many", None)),
+        keys.admit(SanitizedOffer::assume_sanitized(movie(
+            "One too many",
+            None
+        ))),
         Err(CatalogRefusal::new(refusal::TOO_MANY_ENTRIES))
     );
 }
@@ -257,7 +279,10 @@ fn the_fingerprint_is_equality_of_keys_and_multiplicities() {
     fn fingerprint_of(offers: Vec<NormalizedOffer>) -> String {
         let mut keys = SnapshotKeys::new();
         for offer in offers {
-            accepted(keys.admit(offer).expect("under the limits"));
+            accepted(
+                keys.admit(SanitizedOffer::assume_sanitized(offer))
+                    .expect("under the limits"),
+            );
         }
         keys.fingerprint()
     }
@@ -289,17 +314,29 @@ fn the_fingerprint_spans_chunks_without_depending_on_order() {
         .collect();
     let mut forward = SnapshotKeys::new();
     for offer in offers.iter().cloned() {
-        accepted(forward.admit(offer).expect("under the limits"));
+        accepted(
+            forward
+                .admit(SanitizedOffer::assume_sanitized(offer))
+                .expect("under the limits"),
+        );
     }
     let mut backward = SnapshotKeys::new();
     for offer in offers.iter().rev().cloned() {
-        accepted(backward.admit(offer).expect("under the limits"));
+        accepted(
+            backward
+                .admit(SanitizedOffer::assume_sanitized(offer))
+                .expect("under the limits"),
+        );
     }
     assert_eq!(forward.fingerprint(), backward.fingerprint());
 
     let mut one_less = SnapshotKeys::new();
     for offer in offers.iter().skip(1).cloned() {
-        accepted(one_less.admit(offer).expect("under the limits"));
+        accepted(
+            one_less
+                .admit(SanitizedOffer::assume_sanitized(offer))
+                .expect("under the limits"),
+        );
     }
     assert_ne!(one_less.fingerprint(), forward.fingerprint());
 }
@@ -309,8 +346,11 @@ fn a_prepared_offer_becomes_a_valid_row() {
     let mut keys = SnapshotKeys::new();
     let mut offer = movie("Fake Film", Some(2001));
     offer.resolution = Some(Resolution::P1080);
-    let prepared = accepted(keys.admit(offer).expect("under the limits"));
-    let key = prepared.offer_key.clone();
+    let prepared = accepted(
+        keys.admit(SanitizedOffer::assume_sanitized(offer))
+            .expect("under the limits"),
+    );
+    let key = prepared.offer_key().clone();
     let row = prepared.into_row("offer-1".into(), "snap-1".into(), "src-1".into());
     assert_eq!(row.validate(), Ok(()));
     assert_eq!(row.offer_key, key);

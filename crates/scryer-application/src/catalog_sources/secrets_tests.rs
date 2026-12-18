@@ -198,7 +198,7 @@ fn a_clean_entry_passes_untouched() {
     let offer = normalize_entry(&entry).expect("a movie");
     assert_eq!(
         sanitizer.sanitize(&own, offer.clone()),
-        SanitizeOutcome::Clean(offer)
+        SanitizeOutcome::Clean(SanitizedOffer(offer))
     );
 }
 
@@ -215,7 +215,7 @@ fn components_under_four_characters_never_trigger() {
     let offer = normalize_entry(&entry).expect("a movie");
     assert_eq!(
         sanitizer.sanitize(&own, offer.clone()),
-        SanitizeOutcome::Clean(offer)
+        SanitizeOutcome::Clean(SanitizedOffer(offer))
     );
 
     let playlist = concat!(
@@ -251,7 +251,7 @@ fn logo_and_referrer_credentials_count_for_their_own_entry() {
         .collect();
     assert!(matches!(
         &outcomes[0],
-        SanitizeOutcome::Redacted { offer, fields: 1 } if offer.tvg_name.is_none()
+        SanitizeOutcome::Redacted { offer, fields: 1 } if offer.offer().tvg_name.is_none()
     ));
     // Logo and referrer components are not credentials of the sync: the next
     // entry is not compared with them.

@@ -9,8 +9,8 @@ use crate::catalog_sources::key::SnapshotKeys;
 use crate::catalog_sources::offer::NormalizedOffer;
 use crate::catalog_sources::refusal;
 use crate::catalog_sources::secrets::{
-    CREDENTIAL_QUERY_KEYS, SanitizeOutcome, SecretSanitizer, SourceUrl, percent_decode,
-    validate_source_name,
+    CREDENTIAL_QUERY_KEYS, SanitizeOutcome, SanitizedOffer, SecretSanitizer, SourceUrl,
+    percent_decode, validate_source_name,
 };
 use chrono::{TimeZone, Utc};
 use primescryer_m3u::{M3uLimits, M3uParser};
@@ -89,10 +89,10 @@ fn a_list_becomes_counted_offers() {
         .iter()
         .map(|p| {
             (
-                p.ordinal,
-                p.duplicate_ordinal,
-                p.offer.title_normalized.as_str(),
-                p.offer.resolution,
+                p.ordinal(),
+                p.duplicate_ordinal(),
+                p.offer().title_normalized.as_str(),
+                p.offer().resolution,
             )
         })
         .collect();
@@ -105,8 +105,8 @@ fn a_list_becomes_counted_offers() {
             (4, 1, "fake show", None),
         ]
     );
-    assert_eq!(offers[0].offer_key, offers[1].offer_key);
-    assert_eq!(offers[2].offer.tvg_name, None);
+    assert_eq!(offers[0].offer_key(), offers[1].offer_key());
+    assert_eq!(offers[2].offer().tvg_name, None);
 
     assert_eq!(summary.entries_read, 7);
     assert_eq!(summary.entries_accepted, 4);
@@ -295,7 +295,7 @@ fn a_planted_credential_is_caught_in_every_field_form_and_set() {
                     );
                     let planted: Vec<&NormalizedOffer> = offers
                         .iter()
-                        .map(|prepared| &prepared.offer)
+                        .map(|prepared| prepared.offer())
                         .filter(|offer| offer.title_raw.starts_with("Fake Film"))
                         .collect();
                     if field == Field::Title {
@@ -344,12 +344,12 @@ fn ordinary_query_values_neither_count_nor_reach_other_entries() {
         offers
             .iter()
             .take(1_100)
-            .all(|p| p.offer.group_title.as_deref() == Some("Movies"))
+            .all(|p| p.offer().group_title.as_deref() == Some("Movies"))
     );
     let tail: Vec<Option<&str>> = offers
         .iter()
         .skip(1_100)
-        .map(|p| p.offer.tvg_name.as_deref())
+        .map(|p| p.offer().tvg_name.as_deref())
         .collect();
     assert_eq!(tail, vec![None, Some("campaign2024 cut")]);
 }
@@ -437,11 +437,11 @@ fn no_offer_keeps_a_covered_credential() {
     for prepared in &offers {
         let printed = format!("{prepared:?}");
         for secret in &secrets {
-            for field in text_fields(&prepared.offer) {
+            for field in text_fields(prepared.offer()) {
                 assert!(
                     !repeats(field, secret),
                     "offer {} kept a secret",
-                    prepared.ordinal
+                    prepared.ordinal()
                 );
             }
             assert!(!repeats(&printed, secret));
@@ -476,7 +476,9 @@ fn debug_of_every_public_type_hides_the_credential() {
         audio_hints: AudioHints::new(),
     };
     let mut keys = SnapshotKeys::new();
-    let admission = keys.admit(normalized.clone()).expect("under the limits");
+    let admission = keys
+        .admit(SanitizedOffer::assume_sanitized(normalized.clone()))
+        .expect("under the limits");
     let Admission::Accepted(prepared) = admission.clone() else {
         panic!("accepted");
     };
@@ -500,9 +502,10 @@ fn debug_of_every_public_type_hides_the_credential() {
     let mut sanitizer = SecretSanitizer::new(Some(&config));
     let own = sanitizer.observe(entry).expect("under the limit");
     let sanitized = sanitizer.sanitize(&own, normalized.clone());
-    let unsanitized_clean = SanitizeOutcome::Clean(normalized.clone());
+    let unsanitized_clean =
+        SanitizeOutcome::Clean(SanitizedOffer::assume_sanitized(normalized.clone()));
     let redacted = SanitizeOutcome::Redacted {
-        offer: normalized.clone(),
+        offer: SanitizedOffer::assume_sanitized(normalized.clone()),
         fields: 3,
     };
     let mut builder = SnapshotBuilder::new(Some(&config));
@@ -662,7 +665,13 @@ fn dashed_episode_ranges_lose_their_episode_but_a_resolution_does_not() {
     let shape: Vec<(OfferKind, Option<i64>, Option<i64>)> = offers
         .expect("no refusal")
         .iter()
-        .map(|p| (p.offer.kind, p.offer.season_number, p.offer.episode_number))
+        .map(|p| {
+            (
+                p.offer().kind,
+                p.offer().season_number,
+                p.offer().episode_number,
+            )
+        })
         .collect();
     assert_eq!(
         shape,
@@ -686,7 +695,7 @@ fn every_redacted_field_is_counted_but_the_entry_once() {
     let offers = offers.expect("no refusal");
     let summary = builder.summary();
     assert_eq!(offers.len(), 1);
-    let offer = &offers[0].offer;
+    let offer = offers[0].offer();
     assert_eq!(
         (&offer.group_title, &offer.tvg_id, &offer.tvg_name),
         (&None, &None, &None)

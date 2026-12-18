@@ -442,15 +442,39 @@ impl fmt::Debug for EntryCredentials {
     }
 }
 
+/// An offer that went through [`SecretSanitizer::sanitize`]. Only the
+/// sanitizer builds one, and [`SnapshotKeys::admit`](super::key::SnapshotKeys::admit)
+/// takes nothing else, so an offer cannot become a row without being
+/// sanitized.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SanitizedOffer(NormalizedOffer);
+
+impl SanitizedOffer {
+    /// The offer, as sanitized.
+    pub fn offer(&self) -> &NormalizedOffer {
+        &self.0
+    }
+
+    pub(super) fn into_offer(self) -> NormalizedOffer {
+        self.0
+    }
+
+    /// Test fixtures that exercise keying alone.
+    #[cfg(test)]
+    pub(super) fn assume_sanitized(offer: NormalizedOffer) -> Self {
+        Self(offer)
+    }
+}
+
 /// What sanitizing did to an offer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SanitizeOutcome {
     /// No field repeated a secret.
-    Clean(NormalizedOffer),
+    Clean(SanitizedOffer),
     /// At least one optional field repeated a secret and is now absent.
     Redacted {
         /// The offer without those fields.
-        offer: NormalizedOffer,
+        offer: SanitizedOffer,
         /// How many fields were left absent.
         fields: u8,
     },
@@ -582,6 +606,7 @@ impl SecretSanitizer {
                 fields += 1;
             }
         }
+        let offer = SanitizedOffer(offer);
         if fields == 0 {
             SanitizeOutcome::Clean(offer)
         } else {
