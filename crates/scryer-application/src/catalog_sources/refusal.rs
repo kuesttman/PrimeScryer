@@ -248,12 +248,6 @@ impl std::fmt::Display for CatalogRefusal {
 
 impl std::error::Error for CatalogRefusal {}
 
-impl From<CatalogRefusal> for AppError {
-    fn from(refusal: CatalogRefusal) -> Self {
-        refusal.into_app_error()
-    }
-}
-
 /// A catalog sources validation failure naming `reason`. `message` stays the
 /// sentence shown where no translation is known and written to logs; it must
 /// never carry list text or a URL.
@@ -390,8 +384,6 @@ mod tests {
             "validation: another catalog source already has this name"
         );
         assert_eq!(error.validation_reason(), Some(NAME_TAKEN));
-        let converted: AppError = CatalogRefusal::new(EMPTY).into();
-        assert_eq!(converted.validation_reason(), Some(EMPTY));
         assert_eq!(CatalogRefusal::new(EMPTY).to_string(), EMPTY);
     }
 }
