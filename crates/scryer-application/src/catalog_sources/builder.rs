@@ -56,9 +56,15 @@ impl SnapshotBuilder {
     }
 
     /// Takes the next parser item. Returns the offer to write, `None` when
-    /// the item yields none (the header, a rejected entry), or the refusal
-    /// that fails the whole sync.
+    /// the item yields none (the header, whose guide URLs join the configured
+    /// URL's secrets, or a rejected entry), or the refusal that fails the
+    /// whole sync.
     pub fn push(&mut self, item: &M3uItem) -> Result<Option<PreparedOffer>, CatalogRefusal> {
+        if let M3uItem::Header(header) = item {
+            // Guide URLs of the header often repeat the account.
+            self.sanitizer.observe_header(header);
+            return Ok(None);
+        }
         let M3uItem::Entry(entry) = item else {
             return match normalize_item(item) {
                 ItemOutcome::Header => Ok(None),

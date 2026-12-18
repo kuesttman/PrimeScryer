@@ -9,7 +9,8 @@ use crate::catalog_sources::key::SnapshotKeys;
 use crate::catalog_sources::offer::NormalizedOffer;
 use crate::catalog_sources::refusal;
 use crate::catalog_sources::secrets::{
-    SanitizeOutcome, SecretSanitizer, SourceUrl, percent_decode, validate_source_name,
+    CREDENTIAL_QUERY_KEYS, SanitizeOutcome, SecretSanitizer, SourceUrl, percent_decode,
+    validate_source_name,
 };
 use chrono::{TimeZone, Utc};
 use primescryer_m3u::{M3uLimits, M3uParser};
@@ -174,16 +175,197 @@ fn overlong_lines_and_credential_floods_fail_the_sync() {
     assert_eq!(builder.summary().entries_read, 1_024);
 }
 
+/// Synthetic credential with a character that percent-encoding changes.
+const SECRET: &str = "Pa55!word";
+const SECRET_ENCODED: &str = "Pa55%21word";
+const CLEAN_URL: &str = "https://example.invalid/vod/1.mkv";
+
+/// Where the planted credential comes from.
+#[derive(Debug, Clone, Copy)]
+enum Origin {
+    PrefixedXtream,
+    UnprefixedXtream,
+    CredentialQueryKey,
+    UserInfo,
+    ConfigUrl,
+    HeaderGuideUrl,
+    PreviousEntry,
+}
+
+/// Which text field repeats it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Field {
+    Title,
+    Group,
+    TvgId,
+    TvgName,
+}
+
+fn plant(field: Field, value: &str) -> String {
+    match field {
+        Field::Title => format!("#EXTINF:-1 group-title=\"Movies\",Fake Film {value}"),
+        Field::Group => format!("#EXTINF:-1 group-title=\"Movies {value}\",Fake Film"),
+        Field::TvgId => format!("#EXTINF:-1 tvg-id=\"{value}\" group-title=\"Movies\",Fake Film"),
+        Field::TvgName => {
+            format!("#EXTINF:-1 tvg-name=\"{value}\" group-title=\"Movies\",Fake Film")
+        }
+    }
+}
+
+/// The configured URL and the list of one planting case.
+fn planting_case(
+    origin: Origin,
+    field: Field,
+    form: &str,
+    url_form: &str,
+) -> (Option<String>, String) {
+    let planted = plant(field, form);
+    let own = |url: String| (None, format!("{planted}\n{url}\n"));
+    match origin {
+        Origin::PrefixedXtream => own(format!(
+            "https://example.invalid/movie/fakeuser/{url_form}/1.mkv"
+        )),
+        Origin::UnprefixedXtream => own(format!(
+            "http://example.invalid:8080/fakeuser/{url_form}/42.ts"
+        )),
+        Origin::CredentialQueryKey => own(format!(
+            "https://example.invalid/vod/1.mkv?id=7&PassWd={url_form}"
+        )),
+        Origin::UserInfo => own(format!(
+            "https://fakeuser:{url_form}@example.invalid/vod/1.mkv"
+        )),
+        Origin::ConfigUrl => (
+            Some(format!(
+                "https://example.invalid/get.php?username=fakeuser&password={url_form}"
+            )),
+            format!("{planted}\n{CLEAN_URL}\n"),
+        ),
+        Origin::HeaderGuideUrl => (
+            None,
+            format!(
+                "#EXTM3U url-tvg=\"https://example.invalid/xmltv.php?username=fakeuser&password={url_form}\"\n\
+                 {planted}\n{CLEAN_URL}\n"
+            ),
+        ),
+        Origin::PreviousEntry => (
+            None,
+            format!(
+                "#EXTINF:-1 group-title=\"Movies\",Other Film\n\
+                 https://example.invalid/movie/fakeuser/{url_form}/1.mkv\n\
+                 {planted}\n{CLEAN_URL}\n"
+            ),
+        ),
+    }
+}
+
+#[test]
+fn a_planted_credential_is_caught_in_every_field_form_and_set() {
+    let forms = [
+        SECRET.to_owned(),
+        SECRET.to_uppercase(),
+        SECRET.to_lowercase(),
+        SECRET_ENCODED.to_owned(),
+        SECRET
+            .bytes()
+            .map(|byte| format!("%{byte:02X}"))
+            .collect::<String>(),
+    ];
+    let origins = [
+        Origin::PrefixedXtream,
+        Origin::UnprefixedXtream,
+        Origin::CredentialQueryKey,
+        Origin::UserInfo,
+        Origin::ConfigUrl,
+        Origin::HeaderGuideUrl,
+        Origin::PreviousEntry,
+    ];
+    for origin in origins {
+        for url_form in [SECRET, SECRET_ENCODED] {
+            for field in [Field::Title, Field::Group, Field::TvgId, Field::TvgName] {
+                for form in &forms {
+                    let label = format!("{origin:?} {field:?} {form} via {url_form}");
+                    let (config, playlist) = planting_case(origin, field, form, url_form);
+                    let (builder, offers) = build(&playlist, config.as_deref());
+                    let offers = offers.unwrap_or_else(|refusal| panic!("{label}: {refusal}"));
+                    let summary = builder.summary();
+                    assert_eq!(
+                        summary.rejections.get(refusal::ENTRY_SECRET_IN_METADATA),
+                        1,
+                        "{label}"
+                    );
+                    let planted: Vec<&NormalizedOffer> = offers
+                        .iter()
+                        .map(|prepared| &prepared.offer)
+                        .filter(|offer| offer.title_raw.starts_with("Fake Film"))
+                        .collect();
+                    if field == Field::Title {
+                        assert!(planted.is_empty(), "{label}");
+                        assert_eq!(summary.entries_rejected, 1, "{label}");
+                        continue;
+                    }
+                    assert_eq!(planted.len(), 1, "{label}");
+                    let offer = planted[0];
+                    assert_eq!(offer.title_raw, "Fake Film", "{label}");
+                    let emptied = match field {
+                        Field::Group => &offer.group_title,
+                        Field::TvgId => &offer.tvg_id,
+                        _ => &offer.tvg_name,
+                    };
+                    assert_eq!(emptied, &None, "{label}");
+                    assert_eq!(summary.entries_rejected, 0, "{label}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ordinary_query_values_neither_count_nor_reach_other_entries() {
+    let mut playlist = String::from("#EXTM3U\n");
+    for index in 0..1_100 {
+        playlist.push_str(&format!(
+            "#EXTINF:-1 group-title=\"Movies\",Movie Night {index} 1080p\n\
+             https://example.invalid/play.php?id={index}&type=movie&quality=1080p\n"
+        ));
+    }
+    playlist.push_str(concat!(
+        "#EXTINF:-1 tvg-name=\"campaign2024 cut\" group-title=\"Movies\",Fake Film\n",
+        "https://example.invalid/vod/1.mkv?ref=campaign2024\n",
+        "#EXTINF:-1 tvg-name=\"campaign2024 cut\" group-title=\"Movies\",Other Film\n",
+        "https://example.invalid/vod/2.mkv\n",
+    ));
+    let (builder, offers) = build(&playlist, None);
+    let offers = offers.expect("query ids are not credentials");
+    assert_eq!(offers.len(), 1_102);
+    let summary = builder.summary();
+    assert_eq!(summary.entries_rejected, 0);
+    assert_eq!(summary.rejections.get(refusal::ENTRY_SECRET_IN_METADATA), 1);
+    assert!(
+        offers
+            .iter()
+            .take(1_100)
+            .all(|p| p.offer.group_title.as_deref() == Some("Movies"))
+    );
+    let tail: Vec<Option<&str>> = offers
+        .iter()
+        .skip(1_100)
+        .map(|p| p.offer.tvg_name.as_deref())
+        .collect();
+    assert_eq!(tail, vec![None, Some("campaign2024 cut")]);
+}
+
 /// Deterministic property: whatever URL form carries a credential, whichever
 /// covered set it comes from, whatever case or encoding the metadata repeats
 /// it in, no offer written keeps it in any text field.
 #[test]
 fn no_offer_keeps_a_covered_credential() {
-    const ENTRIES: usize = 300;
+    const ENTRIES: usize = 336;
     let config_user = "cfgUser01";
     let config_pass = "Cfg!Pass9";
     let config_url =
         format!("https://example.invalid/get.php?username={config_user}&password=Cfg%21Pass9");
+    let header_user = "hdrUser07";
+    let header_pass = "Hdr!Pass3";
     let user = |i: usize| format!("usr{i:04}Q");
     let pass = |i: usize| format!("Pw{i:04}!z");
     let encode_bang = |value: &str| value.replace('!', "%21");
@@ -193,31 +375,40 @@ fn no_offer_keeps_a_covered_credential() {
             .map(|b| format!("%{b:02X}"))
             .collect::<String>()
     };
+    let keys = CREDENTIAL_QUERY_KEYS;
 
-    let mut playlist = String::from("#EXTM3U\n");
+    let mut playlist = format!(
+        "#EXTM3U x-tvg-url=\"https://example.invalid/xmltv.php?u={header_user}&p=Hdr%21Pass3\"\n"
+    );
     let mut planted_in_title = 0usize;
     for i in 0..ENTRIES {
         let (u, p) = (user(i), encode_bang(&pass(i)));
         let url = match i % 4 {
             0 => format!("https://example.invalid/movie/{u}/{p}/{i}.mkv"),
-            1 => format!("https://example.invalid/vod/{i}.mkv?username={u}&password={p}"),
+            1 => format!(
+                "https://example.invalid/vod/{i}.mkv?id={i}&{}={u}&{}={p}",
+                keys[(i / 4) % keys.len()],
+                keys[(i / 4 + 7) % keys.len()].to_ascii_uppercase()
+            ),
             2 => format!("https://{u}:{p}@example.invalid/vod/{i}.mkv"),
-            _ => format!("https://example.invalid/vod/{i}.mkv#{u}&{p}"),
+            _ => format!("http://example.invalid:8080/{u}/{p}/{i}.ts"),
         };
-        let secret = match ((i / 4) % 3, i % 2) {
+        let secret = match ((i / 4) % 4, i % 2) {
             (0, 0) => user(i),
             (0, _) => pass(i),
             (1, 0) if i > 0 => user(i - 1),
             (1, _) if i > 0 => pass(i - 1),
-            (_, 0) => config_user.to_owned(),
-            _ => config_pass.to_owned(),
+            (2, 0) => config_user.to_owned(),
+            (2, _) => config_pass.to_owned(),
+            (_, 0) => header_user.to_owned(),
+            _ => header_pass.to_owned(),
         };
-        let shown = match (i / 12) % 3 {
+        let shown = match (i / 16) % 3 {
             0 => secret.clone(),
             1 => secret.to_uppercase(),
             _ => encode_all(&secret),
         };
-        let extinf = match (i / 36) % 4 {
+        let extinf = match (i / 48) % 4 {
             0 => {
                 planted_in_title += 1;
                 format!("#EXTINF:-1 group-title=\"Movies\",Film {i} {shown}")
@@ -242,8 +433,7 @@ fn no_offer_keeps_a_covered_credential() {
     );
 
     let mut secrets: Vec<String> = (0..ENTRIES).flat_map(|i| [user(i), pass(i)]).collect();
-    secrets.push(config_user.to_owned());
-    secrets.push(config_pass.to_owned());
+    secrets.extend([config_user, config_pass, header_user, header_pass].map(str::to_owned));
     for prepared in &offers {
         let printed = format!("{prepared:?}");
         for secret in &secrets {

@@ -406,6 +406,8 @@ pub enum HashDomain {
     CatalogSourceOfferKey,
     /// PrimeScryer snapshot fingerprint over offer keys and multiplicities.
     CatalogSourceKeyFingerprint,
+    /// PrimeScryer identity of one credential seen in a sync (in memory only).
+    CatalogSourceCredentialIdentity,
 }
 
 impl HashDomain {
@@ -439,6 +441,9 @@ impl HashDomain {
             Self::McpConfirmationBinding => "scryer.mcp.confirmation-binding.v1",
             Self::CatalogSourceOfferKey => "primescryer.catalog-source.offer-key.v1",
             Self::CatalogSourceKeyFingerprint => "primescryer.catalog-source.key-fingerprint.v1",
+            Self::CatalogSourceCredentialIdentity => {
+                "primescryer.catalog-source.credential-identity.v1"
+            }
         }
     }
 }

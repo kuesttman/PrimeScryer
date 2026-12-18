@@ -2,10 +2,8 @@ use super::*;
 use crate::catalog_sources::offer::normalize_entry;
 use primescryer_m3u::{M3uItem, M3uParser};
 
-/// Synthetic credential with a character that percent-encoding changes.
-const SECRET: &str = "Pa55!word";
+/// Synthetic credential, percent-encoded.
 const SECRET_ENCODED: &str = "Pa55%21word";
-const CLEAN_URL: &str = "https://example.invalid/vod/1.mkv";
 
 fn entries(playlist: &str) -> Vec<M3uEntry> {
     M3uParser::new(playlist.as_bytes())
@@ -17,49 +15,80 @@ fn entries(playlist: &str) -> Vec<M3uEntry> {
         .collect()
 }
 
-fn identities(url: &str) -> Vec<String> {
-    components_of(url)
+/// A URL, the forms it must yield with their class, and texts it must not.
+type ComponentCase = (
+    &'static str,
+    &'static [(&'static str, Class)],
+    &'static [&'static str],
+);
+
+/// Every form of every component of `url`, with its class.
+fn found(url: &str) -> Vec<(String, Class)> {
+    components_of(url, is_unprefixed_xtream(url))
         .into_iter()
-        .map(|component| component.identity)
+        .flat_map(|component| {
+            let class = component.class;
+            component.forms.into_iter().map(move |form| (form, class))
+        })
         .collect()
 }
 
 #[test]
 fn sensitive_components_come_from_every_documented_place() {
-    let cases: &[(&str, &[&str], &[&str])] = &[
+    use Class::{Credential, Other};
+    let cases: &[ComponentCase] = &[
         (
             "https://user1x:pass1x@example.invalid/x",
-            &["user1x", "pass1x"],
+            &[("user1x", Credential), ("pass1x", Credential)],
             &["example.invalid", "x"],
         ),
         (
-            "https://example.invalid/get.php?username=user2x&password=pass2x&type=m3u_plus",
-            &["user2x", "pass2x", "m3u_plus"],
-            &["username", "password", "get.php"],
+            "https://example.invalid/get.php?username=user2x&password=pass2x&type=m3u_plus&id=12345",
+            &[
+                ("user2x", Credential),
+                ("pass2x", Credential),
+                ("m3u_plus", Other),
+            ],
+            &["username", "password", "get.php", "12345", "type"],
         ),
         (
             "https://example.invalid/movie/user3x/pass3x/1.mkv",
-            &["user3x", "pass3x"],
+            &[("user3x", Credential), ("pass3x", Credential)],
             &["movie", "1.mkv"],
         ),
         (
             "https://example.invalid/SERIES/user4x/pass4x/2.mp4",
-            &["user4x", "pass4x"],
+            &[("user4x", Credential), ("pass4x", Credential)],
             &[],
         ),
         (
             "https://example.invalid/live/user6x/pass6x/3.ts",
-            &["user6x", "pass6x"],
+            &[("user6x", Credential), ("pass6x", Credential)],
             &[],
         ),
         (
-            "https://example.invalid/vod/abc#frag=token5x",
-            &["frag=token5x", "token5x"],
-            &["abc"],
+            "http://example.invalid:8080/userfake/passfake/42.ts",
+            &[("userfake", Credential), ("passfake", Credential)],
+            &["42.ts"],
+        ),
+        (
+            "http://example.invalid:8080/userfake/passfake/42",
+            &[("userfake", Credential), ("passfake", Credential)],
+            &[],
+        ),
+        (
+            "https://example.invalid/vod/2021/123.mp4",
+            &[],
+            &["vod", "2021"],
+        ),
+        (
+            "https://example.invalid/vod/abc#frag=token5xyz",
+            &[("frag=token5xyz", Other)],
+            &["abc", "token5xyz"],
         ),
         (
             "http://userx:12#34@example.invalid/movie/a/b/1.mkv",
-            &["userx", "12#34"],
+            &[("userx", Credential), ("12#34", Credential)],
             &[],
         ),
         (
@@ -74,24 +103,68 @@ fn sensitive_components_come_from_every_documented_place() {
         ),
         (
             "https://example.invalid/get.php?username=Us%65r7x",
-            &["user7x"],
+            &[("us%65r7x", Credential), ("user7x", Credential)],
             &[],
+        ),
+        (
+            "https://example.invalid/get.php?token=ar;go12&TOKEN=abcd&%74oken=wxyz",
+            &[
+                ("ar;go12", Credential),
+                ("abcd", Credential),
+                ("wxyz", Credential),
+            ],
+            &["ar", "go12"],
+        ),
+        (
+            "https://example.invalid/get.php?pass=ab+cd12",
+            &[("ab+cd12", Credential), ("ab cd12", Credential)],
+            &[],
+        ),
+        (
+            "https://example.invalid/play.php?id=123456789&type=movie&quality=1080p&note=abcdefg",
+            &[("123456789", Other)],
+            &["movie", "1080p", "abcdefg"],
         ),
     ];
     for (url, present, absent) in cases {
-        let found = identities(url);
+        let found = found(url);
         for expected in *present {
             assert!(
-                found.iter().any(|f| f == expected),
-                "{url}: {expected} in {found:?}"
+                found
+                    .iter()
+                    .any(|(form, class)| form == expected.0 && *class == expected.1),
+                "{url}: {expected:?} in {found:?}"
             );
         }
         for unexpected in *absent {
             assert!(
-                !found.iter().any(|f| f == unexpected),
+                !found.iter().any(|(form, _)| form == unexpected),
                 "{url}: {unexpected}"
             );
         }
+    }
+}
+
+#[test]
+fn credential_query_keys_are_one_closed_list() {
+    assert_eq!(CREDENTIAL_QUERY_KEYS.len(), 21);
+    let distinct: std::collections::HashSet<&str> = CREDENTIAL_QUERY_KEYS.into_iter().collect();
+    assert_eq!(distinct.len(), CREDENTIAL_QUERY_KEYS.len());
+    for key in CREDENTIAL_QUERY_KEYS {
+        assert_eq!(key, key.to_ascii_lowercase());
+        assert!(is_credential_key(key), "{key}");
+        assert!(is_credential_key(&key.to_ascii_uppercase()), "{key}");
+    }
+    for key in [
+        "id",
+        "type",
+        "output",
+        "quality",
+        "username2",
+        "passkey",
+        "",
+    ] {
+        assert!(!is_credential_key(key), "{key}");
     }
 }
 
@@ -108,107 +181,6 @@ fn percent_decoding_is_lenient_and_total() {
         ("Pa55%21word", Some("Pa55!word")),
     ] {
         assert_eq!(percent_decode(input).as_deref(), expected, "{input}");
-    }
-}
-
-/// Where the credential of a case comes from.
-#[derive(Debug, Clone, Copy)]
-enum Origin {
-    OwnUrl,
-    ConfigUrl,
-    PreviousEntry,
-}
-
-/// Which text field carries it.
-#[derive(Debug, Clone, Copy)]
-enum Field {
-    Title,
-    Group,
-    TvgId,
-    TvgName,
-}
-
-fn plant(field: Field, value: &str) -> String {
-    match field {
-        Field::Title => format!("#EXTINF:-1 group-title=\"Movies\",Fake Film {value}"),
-        Field::Group => format!("#EXTINF:-1 group-title=\"Movies {value}\",Fake Film"),
-        Field::TvgId => {
-            format!("#EXTINF:-1 tvg-id=\"{value}\" group-title=\"Movies\",Fake Film")
-        }
-        Field::TvgName => {
-            format!("#EXTINF:-1 tvg-name=\"{value}\" group-title=\"Movies\",Fake Film")
-        }
-    }
-}
-
-fn sanitize_case(origin: Origin, field: Field, form: &str, url_form: &str) -> SanitizeOutcome {
-    let carrier = format!("https://example.invalid/movie/fakeuser/{url_form}/1.mkv");
-    let (config, playlist) = match origin {
-        Origin::OwnUrl => (None, format!("{}\n{carrier}\n", plant(field, form))),
-        Origin::ConfigUrl => (
-            Some(format!(
-                "https://example.invalid/get.php?username=fakeuser&password={url_form}"
-            )),
-            format!("{}\n{CLEAN_URL}\n", plant(field, form)),
-        ),
-        Origin::PreviousEntry => (
-            None,
-            format!(
-                "#EXTINF:-1 group-title=\"Movies\",Other Film\n{carrier}\n{}\n{CLEAN_URL}\n",
-                plant(field, form)
-            ),
-        ),
-    };
-    let mut sanitizer = SecretSanitizer::new(config.as_deref());
-    let mut last = None;
-    for entry in entries(&playlist) {
-        let own = sanitizer
-            .observe(&entry)
-            .expect("under the credential limit");
-        let offer = normalize_entry(&entry).expect("a movie entry");
-        last = Some(sanitizer.sanitize(&own, offer));
-    }
-    last.expect("at least one entry")
-}
-
-#[test]
-fn a_planted_credential_is_caught_in_every_field_form_and_set() {
-    let forms = [
-        SECRET.to_owned(),
-        SECRET.to_uppercase(),
-        SECRET.to_lowercase(),
-        SECRET_ENCODED.to_owned(),
-        SECRET
-            .bytes()
-            .map(|byte| format!("%{byte:02X}"))
-            .collect::<String>(),
-    ];
-    for origin in [Origin::OwnUrl, Origin::ConfigUrl, Origin::PreviousEntry] {
-        for url_form in [SECRET, SECRET_ENCODED] {
-            for field in [Field::Title, Field::Group, Field::TvgId, Field::TvgName] {
-                for form in &forms {
-                    let label = format!("{origin:?} {field:?} {form} via {url_form}");
-                    match (field, sanitize_case(origin, field, form, url_form)) {
-                        (Field::Title, outcome) => assert_eq!(
-                            outcome,
-                            SanitizeOutcome::Rejected(EntryRejection::SecretInMetadata),
-                            "{label}"
-                        ),
-                        (_, SanitizeOutcome::Redacted { offer, fields }) => {
-                            assert_eq!(fields, 1, "{label}");
-                            assert_eq!(offer.title_raw, "Fake Film", "{label}");
-                            match field {
-                                Field::Group => assert_eq!(offer.group_title, None, "{label}"),
-                                Field::TvgId => assert_eq!(offer.tvg_id, None, "{label}"),
-                                Field::TvgName => assert_eq!(offer.tvg_name, None, "{label}"),
-                                Field::Title => unreachable!(),
-                            }
-                        }
-                        (_, other) => panic!("{label}: {other:?}"),
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -324,6 +296,57 @@ fn reaching_1024_distinct_credentials_fails_the_sync() {
         }
     }
     assert_eq!(sanitizer.seen_credentials(), 2);
+}
+
+#[test]
+fn credentials_are_told_apart_by_their_whole_value_with_two_forms_each() {
+    let shared = "a".repeat(130);
+    let playlist: String = (0..5)
+        .map(|index| {
+            format!(
+                "#EXTINF:-1 group-title=\"Movies\",Film {index}\n\
+                 https://example.invalid/vod/{index}.mkv?token={shared}{index}\n"
+            )
+        })
+        .collect();
+    let mut sanitizer = SecretSanitizer::new(None);
+    for entry in entries(&playlist) {
+        sanitizer.observe(&entry).expect("under the limit");
+    }
+    assert_eq!(sanitizer.seen_credentials(), 5);
+    // The five share one clipped form.
+    assert_eq!(sanitizer.seen.len(), 1);
+
+    let playlist = concat!(
+        "#EXTINF:-1,Film\nhttps://example.invalid/vod/1.mkv?token=Abcd1234\n",
+        "#EXTINF:-1,Film\nhttps://example.invalid/vod/2.mkv?token=%41bcd1234\n",
+        "#EXTINF:-1,Film\nhttps://example.invalid/vod/3.mkv?token=%41%42%43%44%31%32%33%34\n",
+        "#EXTINF:-1,Film\nhttps://example.invalid/vod/4.mkv?token=ABCD1234\n",
+    );
+    let mut sanitizer = SecretSanitizer::new(None);
+    for entry in entries(playlist) {
+        sanitizer.observe(&entry).expect("under the limit");
+    }
+    assert_eq!(sanitizer.seen_credentials(), 1);
+    assert!(sanitizer.seen.len() <= 2, "{}", sanitizer.seen.len());
+}
+
+#[test]
+fn ordinary_query_values_never_count_toward_the_limit() {
+    let playlist: String = (0..MAX_CREDENTIALS_PER_SYNC + 10)
+        .map(|index| {
+            format!(
+                "#EXTINF:-1 group-title=\"Movies\",Film {index}\n\
+                 https://example.invalid/play.php?id=id{index:08}&type=movie\n"
+            )
+        })
+        .collect();
+    let mut sanitizer = SecretSanitizer::new(None);
+    for entry in entries(&playlist) {
+        sanitizer.observe(&entry).expect("ids are not credentials");
+    }
+    assert_eq!(sanitizer.seen_credentials(), 0);
+    assert_eq!(sanitizer.seen.len(), 0);
 }
 
 #[test]

@@ -1,18 +1,31 @@
 //! Secret sanitizing (DOMAIN-MODEL section 10, items a to d; owner decision
-//! D5, provisional).
+//! D5, provisional; component rule of model version 3.3).
 //!
 //! Before an offer is bound, each of its text fields is compared with three
-//! sets of sensitive components: those of the entry's own URL, those of the
-//! source's configured URL, and the in-memory set of credentials already seen
-//! in the same sync. Sensitive components are the user and password of the
-//! user information, every query value, the fragment, and the user and
-//! password segments of the Xtream form `/{movie|series|live}/{u}/{p}/…`.
-//! Only values of 4 or more characters count; they are compared without
-//! regard to case, both as written and percent-decoded, on both sides. A field
-//! that contains one becomes absent and is counted
+//! sets of sensitive components: those of the entry's own URLs, those of the
+//! source's configured URL and of the guide URLs of the list header, and the
+//! in-memory set of credentials already seen in the same sync.
+//!
+//! A URL has two classes of sensitive components:
+//! - **credentials**: the user and password of the user information, the user
+//!   and password segments of the Xtream forms `/{movie|series|live}/{u}/{p}/…`
+//!   and `/{u}/{p}/{id}` (the second when the parser reports it), and the
+//!   value of every query pair whose key is one of [`CREDENTIAL_QUERY_KEYS`].
+//!   They count from 4 characters. Those of stream URLs join the sync's set
+//!   and count toward its limit;
+//! - **other values**: every other query value, whole, and the fragment.
+//!   They count from 8 characters, only for the fields of their own entry (or
+//!   for every entry when they come from the configured or guide URLs), and
+//!   never toward the limit.
+//!
+//! Values are compared without regard to case, both as written and
+//! percent-decoded (a query value's `+` reads as a space), on both sides. A
+//! field that contains one becomes absent and is counted
 //! (`CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`); an entry whose title would be
 //! left empty is rejected. Reaching 1 024 distinct credentials fails the sync
 //! with `CATALOG_SOURCE_TOO_MANY_CREDENTIALS`: nothing is dropped silently.
+//! A credential is told apart by a digest of its whole canonical value, and at
+//! most its two forms (as written and decoded, in lowercase) are kept.
 //!
 //! Out of the guarantee, as the model declares: metadata that repeats a
 //! credential first seen in a later entry, and a secret in a form this module
@@ -24,31 +37,123 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use primescryer_m3u::{M3uEntry, SecretUrl};
+use primescryer_m3u::{M3uEntry, M3uHeader, SecretUrl, UrlFormat};
 
 use super::domain::{MAX_CREDENTIALS_PER_SYNC, SourceName};
 use super::offer::{EntryRejection, NormalizedOffer};
 use super::refusal::{self, CatalogRefusal};
+use crate::helpers::{HashDomain, blake3_identity_bytes};
 
-/// Shortest component that counts as a secret, in characters.
+/// Shortest credential that counts as a secret, in characters.
 pub const MIN_SECRET_CHARS: usize = 4;
+
+/// Shortest other query value or fragment that counts as a secret, in
+/// characters.
+pub const MIN_LOCAL_SECRET_CHARS: usize = 8;
+
+/// Query keys whose value is a credential, compared without regard to ASCII
+/// case after percent-decoding the key.
+pub const CREDENTIAL_QUERY_KEYS: [&str; 21] = [
+    "u",
+    "user",
+    "username",
+    "login",
+    "p",
+    "pass",
+    "passwd",
+    "password",
+    "pwd",
+    "token",
+    "access_token",
+    "auth",
+    "key",
+    "apikey",
+    "api_key",
+    "secret",
+    "sig",
+    "signature",
+    "hash",
+    "session",
+    "sid",
+];
+
+/// Header attributes that name a guide URL, lowercase as the parser keeps
+/// them. The parser hands the first one as `epg_url` and keeps the others as
+/// attributes.
+const GUIDE_URL_KEYS: [&str; 3] = ["url-tvg", "x-tvg-url", "tvg-url"];
 
 /// Longest prefix of a component kept for matching, in characters. A field
 /// that contains a component also contains its prefix, so clipping can only
 /// redact more, never less; it bounds memory at 1 024 credentials.
 const MAX_NEEDLE_CHARS: usize = 128;
 
-/// Path families of the Xtream form whose next two segments are the user and
-/// the password.
+/// Path families of the prefixed Xtream form whose next two segments are the
+/// user and the password.
 const XTREAM_FAMILIES: [&str; 3] = ["movie", "series", "live"];
+
+/// Whether a query key names a credential (see [`CREDENTIAL_QUERY_KEYS`]).
+pub fn is_credential_key(key: &str) -> bool {
+    let decoded = decode(key, true);
+    let key = decoded.as_deref().unwrap_or(key).trim();
+    CREDENTIAL_QUERY_KEYS
+        .iter()
+        .any(|known| key.eq_ignore_ascii_case(known))
+}
+
+/// The class of a sensitive component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Class {
+    /// Counts from 4 characters and joins the sync's set.
+    Credential,
+    /// Counts from 8 characters, for its own entry only.
+    Other,
+}
+
+impl Class {
+    const fn min_chars(self) -> usize {
+        match self {
+            Self::Credential => MIN_SECRET_CHARS,
+            Self::Other => MIN_LOCAL_SECRET_CHARS,
+        }
+    }
+}
+
+/// One sensitive component as written in the URL.
+struct RawComponent<'a> {
+    text: &'a str,
+    class: Class,
+    /// A query value, where `+` reads as a space once decoded.
+    query_value: bool,
+}
+
+/// Whether the parser reads `url` as the unprefixed Xtream form
+/// `/{user}/{password}/{id}`.
+fn is_unprefixed_xtream(url: &str) -> bool {
+    SecretUrl::new(url).facts().is_some_and(|facts| {
+        matches!(
+            facts.format,
+            UrlFormat::XtreamPath {
+                prefixed: false,
+                ..
+            }
+        )
+    })
+}
 
 /// The raw sensitive components of `url`, as written. Both readings of an
 /// ambiguous authority are taken: the standard one, where `/`, `?` or `#`
 /// end it, and the lenient one, where only `/` does (`user:12#34@host`).
-fn raw_components(url: &str) -> Vec<&str> {
+/// `unprefixed_xtream` says whether the parser reads the URL as the
+/// unprefixed Xtream form.
+fn raw_components(url: &str, unprefixed_xtream: bool) -> Vec<RawComponent<'_>> {
     let url = url.trim();
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let mut components = Vec::new();
+    let credential = |text| RawComponent {
+        text,
+        class: Class::Credential,
+        query_value: false,
+    };
     for lenient in [false, true] {
         let host_end = |text: &str| {
             if lenient {
@@ -64,10 +169,10 @@ fn raw_components(url: &str) -> Vec<&str> {
                 let userinfo = authority.get(..at).unwrap_or("");
                 match userinfo.split_once(':') {
                     Some((user, password)) => {
-                        components.push(user);
-                        components.push(password);
+                        components.push(credential(user));
+                        components.push(credential(password));
                     }
-                    None => components.push(userinfo),
+                    None => components.push(credential(userinfo)),
                 }
                 rest.get(at + 1..).unwrap_or("")
             }
@@ -83,33 +188,54 @@ fn raw_components(url: &str) -> Vec<&str> {
             None => (before_fragment, None),
         };
         if let Some(query) = query {
-            push_pair_values(query, &mut components);
+            for pair in query.split('&') {
+                let (key, value) = match pair.split_once('=') {
+                    Some((key, value)) => (Some(key), value),
+                    None => (None, pair),
+                };
+                let class = if key.is_some_and(is_credential_key) {
+                    Class::Credential
+                } else {
+                    Class::Other
+                };
+                components.push(RawComponent {
+                    text: value,
+                    class,
+                    query_value: true,
+                });
+            }
         }
         if let Some(fragment) = fragment {
-            components.push(fragment);
-            push_pair_values(fragment, &mut components);
+            components.push(RawComponent {
+                text: fragment,
+                class: Class::Other,
+                query_value: false,
+            });
         }
         let mut segments = path.split('/').filter(|segment| !segment.is_empty());
-        if let Some(family) = segments.next()
-            && XTREAM_FAMILIES
-                .iter()
-                .any(|known| family.eq_ignore_ascii_case(known))
-            && let (Some(user), Some(password), Some(_id)) =
-                (segments.next(), segments.next(), segments.next())
-        {
-            components.push(user);
-            components.push(password);
+        let first = [
+            segments.next(),
+            segments.next(),
+            segments.next(),
+            segments.next(),
+        ];
+        match first {
+            [Some(family), Some(user), Some(password), Some(_)]
+                if XTREAM_FAMILIES
+                    .iter()
+                    .any(|known| family.eq_ignore_ascii_case(known)) =>
+            {
+                components.push(credential(user));
+                components.push(credential(password));
+            }
+            [Some(user), Some(password), Some(_), None] if unprefixed_xtream => {
+                components.push(credential(user));
+                components.push(credential(password));
+            }
+            _ => {}
         }
     }
     components
-}
-
-/// Values of `key=value` pairs split on `&` or `;`; a piece without `=` is a
-/// value as a whole.
-fn push_pair_values<'a>(pairs: &'a str, out: &mut Vec<&'a str>) {
-    for piece in pairs.split(['&', ';']) {
-        out.push(piece.split_once('=').map_or(piece, |(_, value)| value));
-    }
 }
 
 fn hex_value(byte: u8) -> Option<u8> {
@@ -121,10 +247,11 @@ fn hex_value(byte: u8) -> Option<u8> {
     }
 }
 
-/// `value` with every `%XX` decoded, or `None` when it has no `%`. Invalid
+/// `value` with every `%XX` decoded (and `+` read as a space when
+/// `plus_as_space`), or `None` when there is nothing to decode. Invalid
 /// escapes stay as written; invalid UTF-8 becomes U+FFFD.
-pub fn percent_decode(value: &str) -> Option<String> {
-    if !value.contains('%') {
+fn decode(value: &str, plus_as_space: bool) -> Option<String> {
+    if !value.contains('%') && !(plus_as_space && value.contains('+')) {
         return None;
     }
     let bytes = value.as_bytes();
@@ -141,43 +268,76 @@ pub fn percent_decode(value: &str) -> Option<String> {
             index += 3;
             continue;
         }
-        out.push(byte);
+        out.push(if plus_as_space && byte == b'+' {
+            b' '
+        } else {
+            byte
+        });
         index += 1;
     }
     Some(String::from_utf8_lossy(&out).into_owned())
 }
 
-/// Lowercase, clipped to [`MAX_NEEDLE_CHARS`]; `None` under the minimum.
-fn needle_form(value: &str) -> Option<String> {
-    let lowered = value.to_lowercase();
+/// `value` with every `%XX` decoded, or `None` when it has no `%`. Invalid
+/// escapes stay as written; invalid UTF-8 becomes U+FFFD.
+pub fn percent_decode(value: &str) -> Option<String> {
+    decode(value, false)
+}
+
+/// `lowered` clipped to [`MAX_NEEDLE_CHARS`]; `None` under `min` characters.
+fn needle_form(lowered: &str, min: usize) -> Option<String> {
     let clipped = match lowered.char_indices().nth(MAX_NEEDLE_CHARS) {
-        Some((end, _)) => lowered.get(..end).unwrap_or(&lowered).to_owned(),
+        Some((end, _)) => lowered.get(..end).unwrap_or(lowered),
         None => lowered,
     };
-    (clipped.chars().take(MIN_SECRET_CHARS).count() >= MIN_SECRET_CHARS).then_some(clipped)
+    (clipped.chars().take(min).count() >= min).then(|| clipped.to_owned())
 }
 
-/// One sensitive component: its forms to match and its identity to count.
+/// One sensitive component: at most two forms to match, the digest of its
+/// whole canonical value, and its class.
 struct Component {
     forms: Vec<String>,
-    identity: String,
+    identity: [u8; 32],
+    class: Class,
 }
 
-fn components_of(url: &str) -> Vec<Component> {
+fn components_of(url: &str, unprefixed_xtream: bool) -> Vec<Component> {
     let mut out: Vec<Component> = Vec::new();
-    let mut identities: HashSet<String> = HashSet::new();
-    for raw in raw_components(url) {
-        let decoded = percent_decode(raw);
-        let raw_form = needle_form(raw);
-        let decoded_form = decoded.as_deref().and_then(needle_form);
-        let Some(identity) = decoded_form.clone().or_else(|| raw_form.clone()) else {
-            continue;
+    let mut positions: HashMap<[u8; 32], usize> = HashMap::new();
+    for raw in raw_components(url, unprefixed_xtream) {
+        let min = raw.class.min_chars();
+        let written = raw.text.to_lowercase();
+        let decoded = decode(raw.text, raw.query_value).map(|text| text.to_lowercase());
+        let written_form = needle_form(&written, min);
+        let decoded_form = decoded.as_deref().and_then(|text| needle_form(text, min));
+        let canonical = match (&decoded_form, &written_form, &decoded) {
+            (Some(_), _, Some(decoded)) => decoded.as_str(),
+            (_, Some(_), _) => written.as_str(),
+            _ => continue,
         };
-        if !identities.insert(identity.clone()) {
+        let identity =
+            blake3_identity_bytes(HashDomain::CatalogSourceCredentialIdentity, canonical);
+        if let Some(&position) = positions.get(&identity) {
+            // The same value seen again; a credential reading outranks.
+            if raw.class == Class::Credential
+                && let Some(known) = out.get_mut(position)
+            {
+                known.class = Class::Credential;
+            }
             continue;
         }
-        let forms: Vec<String> = [raw_form, decoded_form].into_iter().flatten().collect();
-        out.push(Component { forms, identity });
+        let mut forms: Vec<String> = Vec::with_capacity(2);
+        for form in [written_form, decoded_form].into_iter().flatten() {
+            if !forms.contains(&form) {
+                forms.push(form);
+            }
+        }
+        positions.insert(identity, out.len());
+        out.push(Component {
+            forms,
+            identity,
+            class: raw.class,
+        });
     }
     out
 }
@@ -211,8 +371,9 @@ impl NeedleSet {
         self.needles.push(needle);
     }
 
+    /// Every component of `url`, whatever its class.
     fn insert_url(&mut self, url: &str) {
-        for component in components_of(url) {
+        for component in components_of(url, is_unprefixed_xtream(url)) {
             for form in component.forms {
                 self.insert(form);
             }
@@ -270,7 +431,7 @@ impl Haystack {
 }
 
 /// The sensitive components of one entry's URLs: the stream URL, the logo and
-/// the referrer.
+/// the referrer, of both classes.
 pub struct EntryCredentials(NeedleSet);
 
 impl fmt::Debug for EntryCredentials {
@@ -297,12 +458,13 @@ pub enum SanitizeOutcome {
     Rejected(EntryRejection),
 }
 
-/// The sanitizer of one sync. It holds the configured URL's components and
-/// every credential seen so far, at most 1 024 distinct ones.
+/// The sanitizer of one sync. It holds the components of the configured URL
+/// and of the header's guide URLs, and every credential seen so far, at most
+/// 1 024 distinct ones with two forms each.
 pub struct SecretSanitizer {
     config: NeedleSet,
     seen: NeedleSet,
-    seen_identities: HashSet<String>,
+    seen_identities: HashSet<[u8; 32]>,
 }
 
 impl fmt::Debug for SecretSanitizer {
@@ -334,19 +496,52 @@ impl SecretSanitizer {
         self.seen_identities.len()
     }
 
+    /// Adds the components of the header's guide URLs (`url-tvg`,
+    /// `x-tvg-url`, each possibly a comma-separated list) to those of the
+    /// configured URL: they are compared with every entry and do not count
+    /// toward the limit.
+    pub fn observe_header(&mut self, header: &M3uHeader) {
+        let guides = header.epg_url.iter().map(SecretUrl::expose_raw).chain(
+            header
+                .attributes
+                .iter()
+                .filter(|(key, _)| GUIDE_URL_KEYS.contains(&key.as_str()))
+                .map(|(_, value)| value.as_str()),
+        );
+        for list in guides {
+            for url in list.split(',').map(str::trim) {
+                if !url.is_empty() {
+                    self.config.insert_url(url);
+                }
+            }
+        }
+    }
+
     /// Records the credentials of one entry's stream URL, whatever becomes of
     /// the entry, and returns the components of all its URLs. Reaching 1 024
     /// distinct credentials fails the sync.
     pub fn observe(&mut self, entry: &M3uEntry) -> Result<EntryCredentials, CatalogRefusal> {
         let mut own = NeedleSet::default();
-        for component in components_of(entry.url.expose_raw()) {
+        let unprefixed = matches!(
+            entry.url_facts.format,
+            UrlFormat::XtreamPath {
+                prefixed: false,
+                ..
+            }
+        );
+        for component in components_of(entry.url.expose_raw(), unprefixed) {
             for form in &component.forms {
                 own.insert(form.clone());
-                self.seen.insert(form.clone());
             }
-            self.seen_identities.insert(component.identity);
-            if self.seen_identities.len() >= MAX_CREDENTIALS_PER_SYNC {
-                return Err(CatalogRefusal::new(refusal::TOO_MANY_CREDENTIALS));
+            if component.class == Class::Credential
+                && self.seen_identities.insert(component.identity)
+            {
+                for form in component.forms {
+                    self.seen.insert(form);
+                }
+                if self.seen_identities.len() >= MAX_CREDENTIALS_PER_SYNC {
+                    return Err(CatalogRefusal::new(refusal::TOO_MANY_CREDENTIALS));
+                }
             }
         }
         let extra: [Option<&SecretUrl>; 2] = [
