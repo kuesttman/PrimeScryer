@@ -140,9 +140,9 @@ pub fn normalize_item(item: &M3uItem) -> ItemOutcome {
             Err(rejection) => ItemOutcome::Rejected(rejection),
         },
         M3uItem::Rejected(rejection) => match rejection.reason {
-            RejectReason::LineTooLong => {
-                ItemOutcome::Refused(CatalogRefusal::new(refusal::LINE_TOO_LONG))
-            }
+            RejectReason::LineTooLong => ItemOutcome::Refused(
+                CatalogRefusal::new(refusal::LINE_TOO_LONG).at_line(rejection.line),
+            ),
             _ => ItemOutcome::Rejected(EntryRejection::DirectiveMalformed),
         },
         _ => ItemOutcome::Rejected(EntryRejection::DirectiveMalformed),

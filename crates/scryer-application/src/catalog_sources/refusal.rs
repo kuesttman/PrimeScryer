@@ -13,7 +13,7 @@
 //! - [`COMPARE_REASONS`] are the `reason_code` of a comparison row, at most
 //!   48 ASCII characters.
 
-use crate::AppError;
+use crate::{AppError, RefusalFact};
 
 // Source configuration.
 
@@ -212,20 +212,36 @@ pub const COMPARE_REASONS: &[&str] = &[
 /// Longest `reason_code` the comparison table accepts, in ASCII characters.
 pub const MAX_COMPARE_REASON_CHARS: usize = 48;
 
-/// A catalog sources refusal: the stable reason and nothing else.
+/// Key of the refusal fact that holds the 1-based line of the list a refusal
+/// is about (`CATALOG_SOURCE_LINE_TOO_LONG`). The fact is the number, never
+/// the line's text.
+pub const LINE_FACT: &str = "line";
+
+/// A catalog sources refusal: the stable reason and typed facts, never text
+/// taken from input.
 ///
 /// Pure code returns this instead of an [`AppError`], so it never carries a
 /// sentence built from input. [`CatalogRefusal::into_app_error`] adds the
-/// fixed English sentence at the boundary.
+/// fixed English sentence at the boundary and hands each fact to the client
+/// in its own field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CatalogRefusal {
     reason: &'static str,
+    line: Option<u64>,
 }
 
 impl CatalogRefusal {
     /// A refusal naming `reason`, one of [`ALL`].
     pub const fn new(reason: &'static str) -> Self {
-        Self { reason }
+        Self { reason, line: None }
+    }
+
+    /// The same refusal about line `line` of the list (1-based).
+    pub const fn at_line(self, line: u64) -> Self {
+        Self {
+            reason: self.reason,
+            line: Some(line),
+        }
     }
 
     /// The stable reason.
@@ -233,10 +249,22 @@ impl CatalogRefusal {
         self.reason
     }
 
-    /// The validation error a client receives: the reason plus a fixed
-    /// sentence that never repeats input.
+    /// The line of the list the refusal is about, when it is about one.
+    pub const fn line(self) -> Option<u64> {
+        self.line
+    }
+
+    /// The validation error a client receives: the reason, a fixed sentence
+    /// that never repeats input, and the facts as [`RefusalFact`]s.
     pub fn into_app_error(self) -> AppError {
-        refused(self.reason, describe(self.reason))
+        match self.line {
+            Some(line) => AppError::validation_refused_with_facts(
+                self.reason,
+                describe(self.reason),
+                vec![RefusalFact::new(LINE_FACT, line.to_string())],
+            ),
+            None => refused(self.reason, describe(self.reason)),
+        }
     }
 }
 
@@ -377,13 +405,20 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_reads_as_the_validation_failure_it_is() {
+    fn a_refusal_becomes_a_coded_validation_failure_with_its_facts() {
         let error = CatalogRefusal::new(NAME_TAKEN).into_app_error();
-        assert_eq!(
-            error.to_string(),
-            "validation: another catalog source already has this name"
-        );
         assert_eq!(error.validation_reason(), Some(NAME_TAKEN));
+        assert!(error.refusal_facts().is_empty());
         assert_eq!(CatalogRefusal::new(EMPTY).to_string(), EMPTY);
+
+        let refusal = CatalogRefusal::new(LINE_TOO_LONG).at_line(42);
+        assert_eq!(refusal.reason(), LINE_TOO_LONG);
+        assert_eq!(refusal.line(), Some(42));
+        let error = refusal.into_app_error();
+        assert_eq!(error.validation_reason(), Some(LINE_TOO_LONG));
+        assert_eq!(
+            error.refusal_facts(),
+            &[RefusalFact::new(LINE_FACT, "42")][..]
+        );
     }
 }

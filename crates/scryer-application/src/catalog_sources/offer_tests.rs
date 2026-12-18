@@ -332,9 +332,9 @@ fn parser_items_map_to_outcomes() {
         .map(normalize_item)
         .collect();
     assert!(
-        outcomes.contains(&ItemOutcome::Refused(CatalogRefusal::new(
-            refusal::LINE_TOO_LONG
-        ))),
+        outcomes.contains(&ItemOutcome::Refused(
+            CatalogRefusal::new(refusal::LINE_TOO_LONG).at_line(1)
+        )),
         "{outcomes:?}"
     );
 }

@@ -135,7 +135,7 @@ fn a_list_becomes_counted_offers() {
 fn overlong_lines_and_credential_floods_fail_the_sync() {
     let mut builder = SnapshotBuilder::new(None);
     let long = format!(
-        "#EXTINF:-1,{}\nhttps://example.invalid/vod/1.mkv\n",
+        "#EXTM3U\n#EXTINF:-1,{}\nhttps://example.invalid/vod/1.mkv\n",
         "x".repeat(200)
     );
     let limits = M3uLimits {
@@ -146,7 +146,17 @@ fn overlong_lines_and_credential_floods_fail_the_sync() {
         .map(|item| item.expect("in memory"))
         .map(|item| builder.push(&item))
         .find_map(Result::err);
-    assert_eq!(refused, Some(CatalogRefusal::new(refusal::LINE_TOO_LONG)));
+    let refused = refused.expect("the long line fails the sync");
+    assert_eq!(
+        refused,
+        CatalogRefusal::new(refusal::LINE_TOO_LONG).at_line(2)
+    );
+    let error = refused.into_app_error();
+    assert_eq!(error.validation_reason(), Some(refusal::LINE_TOO_LONG));
+    assert_eq!(
+        error.refusal_facts(),
+        &[crate::RefusalFact::new(refusal::LINE_FACT, "2")][..]
+    );
 
     let flood: String = (0..domain::MAX_CREDENTIALS_PER_SYNC)
         .map(|index| {
