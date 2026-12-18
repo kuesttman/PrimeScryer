@@ -1,0 +1,474 @@
+use scryer_application::catalog_sources::ports::{
+    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository, OfferPage,
+    OfferPageCursor, OfferPageRequest, SnapshotActivation,
+};
+use scryer_application::catalog_sources::{
+    CatalogSnapshot, ComparisonStatus, OfferKind, SnapshotStatus, SyncTrigger, refusal,
+};
+use scryer_application::{AppError, AppResult};
+
+use super::super::reads::{HISTORY_BEFORE_SQL, HISTORY_SQL, offer_page_statement};
+use super::{Harness, counts, key, now, offer_writes_of};
+use crate::queries::sql_runtime::SqlArg;
+
+on_both_engines!(
+    active_entries_follow_the_active_snapshot,
+    the_history_pages_newest_first,
+    the_offer_page_is_ordered_and_its_cursor_is_stable,
+    an_offer_page_cursor_goes_stale_when_another_snapshot_activates,
+    the_offer_page_filters_by_title_prefix,
+    an_offer_page_without_offers_still_reads_the_state,
+    the_history_is_served_by_the_generation_index,
+    the_offer_page_is_served_by_the_title_index,
+);
+
+fn titles(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+/// Builds and activates a snapshot of `source_id` with one offer per title;
+/// returns the titles as the store normalized them.
+async fn active_with(
+    harness: &Harness,
+    source_id: &str,
+    snapshot_id: &str,
+    values: &[&str],
+) -> Vec<String> {
+    harness.claimed(source_id, snapshot_id).await;
+    let writes = offer_writes_of(&titles(values));
+    let normalized = writes
+        .iter()
+        .map(|offer| offer.title_normalized().to_owned())
+        .collect();
+    harness
+        .store
+        .write_offer_batch(source_id, snapshot_id, writes)
+        .await
+        .expect("the batch is written");
+    let accepted = i64::try_from(values.len()).expect("small");
+    let outcome = harness
+        .store
+        .activate_snapshot(
+            SnapshotActivation {
+                source_id: source_id.to_owned(),
+                snapshot_id: snapshot_id.to_owned(),
+                counts: counts(accepted),
+                key_fingerprint: key('f'),
+            },
+            now(),
+        )
+        .await
+        .expect("activate");
+    assert!(matches!(outcome, ActivationOutcome::Activated { .. }));
+    normalized
+}
+
+fn request(
+    source_id: &str,
+    after: Option<OfferPageCursor>,
+    prefix: Option<&str>,
+    limit: i64,
+) -> OfferPageRequest {
+    OfferPageRequest {
+        source_id: source_id.to_owned(),
+        after,
+        title_prefix: prefix.map(str::to_owned),
+        limit: Some(limit),
+    }
+}
+
+async fn page(harness: &Harness, request: OfferPageRequest) -> AppResult<OfferPage> {
+    harness.store.active_offer_page(request).await
+}
+
+/// Every offer of the active snapshot, a page of `limit` at a time:
+/// `(title_normalized, id)` in page order.
+async fn all_pages(
+    harness: &Harness,
+    source_id: &str,
+    prefix: Option<&str>,
+    limit: i64,
+) -> Vec<(String, String)> {
+    let mut seen = Vec::new();
+    let mut after = None;
+    loop {
+        let page = page(harness, request(source_id, after, prefix, limit))
+            .await
+            .expect("the page reads");
+        assert!(page.offers.len() <= usize::try_from(limit).expect("small"));
+        for offer in &page.offers {
+            offer.validate().expect("the stored offer is in the domain");
+            seen.push((offer.title_normalized.clone(), offer.id.clone()));
+        }
+        match page.next {
+            Some(next) => after = Some(next),
+            None => return seen,
+        }
+    }
+}
+
+fn generations(snapshots: &[CatalogSnapshot]) -> Vec<i64> {
+    snapshots
+        .iter()
+        .map(|snapshot| snapshot.generation)
+        .collect()
+}
+
+fn stale(error: &AppError) -> bool {
+    error.validation_reason() == Some(refusal::PAGE_CURSOR_STALE)
+}
+
+async fn active_entries_follow_the_active_snapshot(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    let store = &harness.store;
+    assert_eq!(
+        store.active_entries_accepted("src-a").await.expect("read"),
+        None
+    );
+    active_with(harness, "src-a", "snap-1", &["One", "Two", "Three"]).await;
+    assert_eq!(
+        store.active_entries_accepted("src-a").await.expect("read"),
+        Some(3)
+    );
+    // A building snapshot does not count until it activates.
+    harness.claimed("src-a", "snap-2").await;
+    assert_eq!(
+        store.active_entries_accepted("src-a").await.expect("read"),
+        Some(3)
+    );
+    assert_eq!(
+        store
+            .active_entries_accepted("missing")
+            .await
+            .expect("read"),
+        None
+    );
+}
+
+async fn the_history_pages_newest_first(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    for generation in 1..=4 {
+        let status = if generation % 2 == 0 {
+            "superseded"
+        } else {
+            "failed"
+        };
+        harness
+            .seed_snapshot("src-a", &format!("snap-{generation}"), generation, status)
+            .await;
+    }
+    active_with(harness, "src-a", "snap-5", &["One", "Two"]).await;
+    harness.source("src-b", "Beta").await;
+    harness.seed_snapshot("src-b", "other-1", 1, "failed").await;
+
+    let store = &harness.store;
+    let first = store
+        .snapshot_history("src-a", None, Some(2))
+        .await
+        .expect("history");
+    assert_eq!(generations(&first), [5, 4]);
+    let newest = first.first().expect("the newest");
+    assert_eq!(newest.id, "snap-5");
+    assert_eq!(newest.source_id, "src-a");
+    assert_eq!(newest.status, SnapshotStatus::Active);
+    assert_eq!(newest.trigger, SyncTrigger::Manual);
+    assert_eq!(newest.entries_accepted, 2);
+    assert_eq!(newest.bytes_read, 4096);
+    assert_eq!(newest.key_fingerprint, Some(key('f')));
+    assert_eq!(newest.comparison_status, ComparisonStatus::Pending);
+    assert_eq!(newest.started_at, now());
+    assert_eq!(newest.activated_at, Some(now()));
+    assert_eq!(newest.failure_reason, None);
+
+    let second = store
+        .snapshot_history("src-a", Some(4), Some(2))
+        .await
+        .expect("history");
+    assert_eq!(generations(&second), [3, 2]);
+    let failed = second.first().expect("generation 3");
+    assert_eq!(failed.status, SnapshotStatus::Failed);
+    assert_eq!(failed.failure_reason, Some(refusal::FETCH_FAILED));
+    assert_eq!(
+        generations(
+            &store
+                .snapshot_history("src-a", Some(2), None)
+                .await
+                .expect("history")
+        ),
+        [1]
+    );
+    for snapshot in first.iter().chain(&second) {
+        snapshot
+            .validate()
+            .expect("the stored row is in the domain");
+    }
+
+    // The page size is clamped to at least one row and the maximum.
+    assert_eq!(
+        generations(
+            &store
+                .snapshot_history("src-a", None, Some(0))
+                .await
+                .expect("history")
+        ),
+        [5]
+    );
+    assert_eq!(
+        generations(
+            &store
+                .snapshot_history("src-a", None, Some(1_000))
+                .await
+                .expect("history")
+        ),
+        [5, 4, 3, 2, 1]
+    );
+    assert!(
+        store
+            .snapshot_history("missing", None, None)
+            .await
+            .expect("history")
+            .is_empty()
+    );
+}
+
+async fn the_offer_page_is_ordered_and_its_cursor_is_stable(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    let normalized = active_with(
+        harness,
+        "src-a",
+        "snap-1",
+        &[
+            "Delta", "Alpha", "Charlie", "Bravo", "Echo", "Alpha", "Foxtrot", "Golf",
+        ],
+    )
+    .await;
+    let mut expected = normalized.clone();
+    expected.sort();
+
+    let first = page(harness, request("src-a", None, None, 3))
+        .await
+        .expect("the first page");
+    let state = first.snapshot.clone().expect("the active snapshot");
+    assert_eq!(state.snapshot_id, "snap-1");
+    assert_eq!(state.generation, 1);
+    assert_eq!(state.entries_accepted, 8);
+    assert_eq!(state.activated_at, Some(now()));
+    assert_eq!(first.offers.len(), 3);
+    let cursor = first.next.clone().expect("more pages");
+    let last = first.offers.last().expect("an offer");
+    assert_eq!(cursor.snapshot_id, "snap-1");
+    assert_eq!(cursor.title_normalized, last.title_normalized);
+    assert_eq!(cursor.offer_id, last.id);
+    let offer = first.offers.first().expect("an offer");
+    assert_eq!(offer.snapshot_id, "snap-1");
+    assert_eq!(offer.source_id, "src-a");
+    assert_eq!(offer.kind, OfferKind::Movie);
+    assert_eq!(offer.year, Some(2001));
+
+    // The same cursor reads the same page again, while a new snapshot
+    // builds next to the active one.
+    harness.claimed("src-a", "snap-2").await;
+    let again = page(harness, request("src-a", Some(cursor.clone()), None, 3))
+        .await
+        .expect("the second page");
+    let repeat = page(harness, request("src-a", Some(cursor), None, 3))
+        .await
+        .expect("the second page again");
+    assert_eq!(again, repeat);
+
+    let seen = all_pages(harness, "src-a", None, 3).await;
+    let titles: Vec<String> = seen.iter().map(|(title, _)| title.clone()).collect();
+    assert_eq!(titles, expected);
+    // Ties on the title are broken by id, and no offer repeats.
+    for pair in seen.windows(2) {
+        if let [before, after] = pair {
+            assert!(before < after, "pages advance strictly");
+        }
+    }
+    // A page size that divides the offers exactly ends without an empty page.
+    assert_eq!(all_pages(harness, "src-a", None, 4).await, seen);
+    assert_eq!(all_pages(harness, "src-a", None, 200).await, seen);
+}
+
+async fn an_offer_page_cursor_goes_stale_when_another_snapshot_activates(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    active_with(harness, "src-a", "snap-1", &["Alpha", "Bravo", "Charlie"]).await;
+    let first = page(harness, request("src-a", None, None, 1))
+        .await
+        .expect("the first page");
+    let cursor = first.next.expect("more pages");
+    active_with(harness, "src-a", "snap-2", &["Delta", "Echo"]).await;
+    let error = page(harness, request("src-a", Some(cursor.clone()), None, 1))
+        .await
+        .expect_err("the cursor's snapshot is no longer active");
+    assert!(stale(&error), "{error:?}");
+    // A cursor of another source is stale too.
+    harness.source("src-b", "Beta").await;
+    let error = page(harness, request("src-b", Some(cursor), None, 1))
+        .await
+        .expect_err("not this source's snapshot");
+    assert!(stale(&error), "{error:?}");
+    // The new active snapshot pages from the start.
+    let fresh = page(harness, request("src-a", None, None, 10))
+        .await
+        .expect("the page");
+    assert_eq!(
+        fresh.snapshot.map(|state| state.snapshot_id).as_deref(),
+        Some("snap-2")
+    );
+    assert_eq!(fresh.offers.len(), 2);
+}
+
+async fn the_offer_page_filters_by_title_prefix(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    let normalized = active_with(
+        harness,
+        "src-a",
+        "snap-1",
+        &[
+            "Matrix",
+            "Matrix Reloaded",
+            "Mask",
+            "Mat",
+            "Zorro",
+            "Amatrix",
+        ],
+    )
+    .await;
+    let matrix = normalized.first().expect("the first title");
+    let prefix: String = matrix.chars().take(3).collect();
+    let mut expected: Vec<String> = normalized
+        .iter()
+        .filter(|title| title.starts_with(&prefix))
+        .cloned()
+        .collect();
+    expected.sort();
+    assert!(expected.len() >= 3, "the fixture shares the prefix");
+    let seen: Vec<String> = all_pages(harness, "src-a", Some(&prefix), 2)
+        .await
+        .into_iter()
+        .map(|(title, _)| title)
+        .collect();
+    assert_eq!(seen, expected);
+
+    // A whole title as the prefix keeps that title and the longer ones.
+    let whole: Vec<String> = all_pages(harness, "src-a", Some(matrix), 10)
+        .await
+        .into_iter()
+        .map(|(title, _)| title)
+        .collect();
+    assert!(whole.iter().all(|title| title.starts_with(matrix.as_str())));
+    assert!(whole.contains(matrix));
+
+    // An empty prefix filters nothing; a prefix no title can carry, or one
+    // that matches no title, gives an empty page with the state.
+    assert_eq!(all_pages(harness, "src-a", Some(""), 10).await.len(), 6);
+    for prefix in ["\u{0}", "\u{1b}x", "zzzz-no-such-title", "\u{10FFFF}"] {
+        let empty = page(harness, request("src-a", None, Some(prefix), 10))
+            .await
+            .expect("the page reads");
+        assert!(empty.offers.is_empty());
+        assert!(empty.next.is_none());
+        assert_eq!(
+            empty.snapshot.map(|state| state.snapshot_id).as_deref(),
+            Some("snap-1")
+        );
+    }
+    let long = "a".repeat(513);
+    let empty = page(harness, request("src-a", None, Some(&long), 10))
+        .await
+        .expect("the page reads");
+    assert!(empty.offers.is_empty());
+}
+
+async fn an_offer_page_without_offers_still_reads_the_state(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    // No active snapshot: no state and no offers on the first page, and
+    // any cursor is stale.
+    let none = page(harness, request("src-a", None, None, 10))
+        .await
+        .expect("the page reads");
+    assert_eq!(
+        none,
+        OfferPage {
+            snapshot: None,
+            offers: Vec::new(),
+            next: None,
+        }
+    );
+    let error = page(
+        harness,
+        request(
+            "src-a",
+            Some(OfferPageCursor {
+                snapshot_id: "snap-0".to_owned(),
+                title_normalized: "a".to_owned(),
+                offer_id: "offer-0".to_owned(),
+            }),
+            None,
+            10,
+        ),
+    )
+    .await
+    .expect_err("no snapshot is active");
+    assert!(stale(&error), "{error:?}");
+
+    // An active snapshot without offers: its state and an empty page.
+    active_with(harness, "src-a", "snap-1", &[]).await;
+    let empty = page(harness, request("src-a", None, None, 10))
+        .await
+        .expect("the page reads");
+    let state = empty.snapshot.expect("the active snapshot");
+    assert_eq!(state.snapshot_id, "snap-1");
+    assert_eq!(state.entries_accepted, 0);
+    assert!(empty.offers.is_empty());
+    assert!(empty.next.is_none());
+}
+
+async fn the_history_is_served_by_the_generation_index(harness: &Harness) {
+    let index = harness
+        .unique_index("ps_catalog_source_snapshots", &["source_id", "generation"])
+        .await;
+    for (sql, args) in [
+        (
+            HISTORY_SQL,
+            vec![SqlArg::Text("src-a".to_owned()), SqlArg::I64(20)],
+        ),
+        (
+            HISTORY_BEFORE_SQL,
+            vec![
+                SqlArg::Text("src-a".to_owned()),
+                SqlArg::I64(10),
+                SqlArg::I64(20),
+            ],
+        ),
+    ] {
+        let plan = harness.plan(sql, args).await;
+        assert!(
+            plan.iter().any(|step| step.contains(&index)),
+            "plan: {plan:?}, index: {index}"
+        );
+    }
+}
+
+async fn the_offer_page_is_served_by_the_title_index(harness: &Harness) {
+    let cursor = OfferPageCursor {
+        snapshot_id: "snap-1".to_owned(),
+        title_normalized: "m".to_owned(),
+        offer_id: "offer-1".to_owned(),
+    };
+    for shape in [
+        request("src-a", None, None, 100),
+        request("src-a", None, Some("ma"), 100),
+        request("src-a", Some(cursor.clone()), None, 100),
+        request("src-a", Some(cursor), Some("ma"), 100),
+    ] {
+        let (sql, args) = offer_page_statement(&shape, 101);
+        let plan = harness.plan(&sql, args).await;
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("ps_idx_catalog_offers_title")),
+            "plan: {plan:?}"
+        );
+    }
+}

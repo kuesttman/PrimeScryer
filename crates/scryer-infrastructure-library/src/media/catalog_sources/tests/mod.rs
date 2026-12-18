@@ -48,6 +48,7 @@ macro_rules! on_both_engines {
 }
 
 mod prune;
+mod reads;
 mod sources;
 mod sync;
 
@@ -184,6 +185,40 @@ impl Harness {
                 .map(|row| row.text("detail").expect("a plan step"))
                 .collect()
         }
+    }
+
+    /// The name the engine gave the index of the table constraint
+    /// `UNIQUE (columns)`.
+    pub(super) async fn unique_index(&self, table: &str, columns: &[&str]) -> String {
+        let rows = if self.postgres_engine() {
+            self.rows(
+                "SELECT indexname::text AS name FROM pg_indexes
+                  WHERE schemaname = current_schema() AND tablename = {} AND indexdef LIKE {}",
+                &[
+                    SqlArg::Text(table.to_owned()),
+                    SqlArg::Text(format!("%({})", columns.join(", "))),
+                ],
+            )
+            .await
+        } else {
+            self.rows(
+                "SELECT list.name AS name FROM pragma_index_list({}) AS list
+                  WHERE list.origin = 'u'
+                    AND (SELECT group_concat(info.name, ',')
+                           FROM (SELECT name FROM pragma_index_info(list.name) ORDER BY seqno)
+                                AS info) = {}",
+                &[
+                    SqlArg::Text(table.to_owned()),
+                    SqlArg::Text(columns.join(",")),
+                ],
+            )
+            .await
+        };
+        assert_eq!(rows.len(), 1, "one index serves the constraint");
+        rows.first()
+            .expect("the index")
+            .text("name")
+            .expect("its name")
     }
 
     /// Creates a URL source named `name`, enabled, never synced.

@@ -407,7 +407,9 @@ async fn the_next_snapshot_to_purge_is_served_by_its_partial_index(harness: &Har
 }
 
 async fn a_purge_batch_is_served_by_the_ordinal_index(harness: &Harness) {
-    let index = ordinal_index(harness).await;
+    let index = harness
+        .unique_index("ps_catalog_offers", &["snapshot_id", "ordinal"])
+        .await;
     let plan = harness
         .plan(
             PURGE_BATCH_SQL,
@@ -418,34 +420,4 @@ async fn a_purge_batch_is_served_by_the_ordinal_index(harness: &Harness) {
         plan.iter().any(|step| step.contains(&index)),
         "plan: {plan:?}, index: {index}"
     );
-}
-
-/// The name each engine gave the index of `UNIQUE (snapshot_id, ordinal)`.
-async fn ordinal_index(harness: &Harness) -> String {
-    let rows = if harness.postgres_engine() {
-        harness
-            .rows(
-                "SELECT indexname::text AS name FROM pg_indexes
-                  WHERE schemaname = current_schema() AND tablename = 'ps_catalog_offers'
-                    AND indexdef LIKE '%(snapshot_id, ordinal)'",
-                &[],
-            )
-            .await
-    } else {
-        harness
-            .rows(
-                "SELECT list.name AS name FROM pragma_index_list('ps_catalog_offers') AS list
-                  WHERE list.origin = 'u'
-                    AND (SELECT group_concat(info.name, ',')
-                           FROM (SELECT name FROM pragma_index_info(list.name) ORDER BY seqno)
-                                AS info) = 'snapshot_id,ordinal'",
-                &[],
-            )
-            .await
-    };
-    assert_eq!(rows.len(), 1, "one index on (snapshot_id, ordinal)");
-    rows.first()
-        .expect("the index")
-        .text("name")
-        .expect("its name")
 }

@@ -16,6 +16,7 @@
 //! value.
 
 mod prune;
+mod reads;
 mod sources;
 mod sync;
 #[cfg(test)]
@@ -126,6 +127,11 @@ fn opt_reason(row: &SqlRow, column: &str) -> AppResult<Option<&'static str>> {
 /// An `integer` or `smallint` column, read with its own width on PostgreSQL.
 fn narrow_int(row: &SqlRow, column: &str) -> AppResult<i64> {
     row.i32(column).map(i64::from)
+}
+
+/// A nullable [`narrow_int`].
+fn opt_narrow_int(row: &SqlRow, column: &str) -> AppResult<Option<i64>> {
+    row.opt_i32(column).map(|value| value.map(i64::from))
 }
 
 /// Reads a row of `ps_catalog_sources` selected with [`SOURCE_COLUMNS`].
