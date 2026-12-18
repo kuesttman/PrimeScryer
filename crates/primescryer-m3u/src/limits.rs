@@ -4,7 +4,7 @@
 ///
 /// Duplicate detection scans the extra attributes of the current entry, so the
 /// ceiling keeps that scan small even when a caller raises the limit.
-pub const MAX_ATTRIBUTES_HARD_CAP: usize = 256;
+pub(crate) const MAX_ATTRIBUTES_HARD_CAP: usize = 256;
 
 /// Bounds applied while parsing. Every default is safe for untrusted input.
 ///
@@ -17,11 +17,17 @@ pub struct M3uLimits {
     /// Longest accepted line in bytes, terminator excluded. Default 64 KiB.
     pub max_line_bytes: usize,
     /// Most attributes kept per entry (the four known ones count too). Values
-    /// above [`MAX_ATTRIBUTES_HARD_CAP`] are lowered to it. Default 64.
+    /// above 256 are lowered to 256. Default 64.
     pub max_attributes: usize,
     /// Longest accepted attribute value, and longest `#EXTGRP` or
     /// `#EXTVLCOPT` value, in bytes. Default 4096.
     pub max_attribute_value_bytes: usize,
+    /// Most bytes consumed from the reader in total. A reader that never ends,
+    /// or a line that never terminates, stops here with
+    /// [`M3uError::TotalBytesExceeded`](crate::M3uError::TotalBytesExceeded).
+    /// Default 1 GiB. The parser sets no time limit: the caller imposes the
+    /// deadline (for instance in the reader it passes in).
+    pub max_total_bytes: u64,
 }
 
 impl Default for M3uLimits {
@@ -30,6 +36,7 @@ impl Default for M3uLimits {
             max_line_bytes: 64 * 1024,
             max_attributes: 64,
             max_attribute_value_bytes: 4096,
+            max_total_bytes: 1 << 30,
         }
     }
 }

@@ -236,11 +236,11 @@ fn attribute_limit_has_a_hard_cap() {
     let entries = parsed.entries();
     assert_eq!(
         entries[0].extra_attributes.len(),
-        crate::MAX_ATTRIBUTES_HARD_CAP
+        crate::limits::MAX_ATTRIBUTES_HARD_CAP
     );
     assert_eq!(
         parsed.stats.attributes_dropped,
-        300 - crate::MAX_ATTRIBUTES_HARD_CAP as u64
+        300 - crate::limits::MAX_ATTRIBUTES_HARD_CAP as u64
     );
 }
 
@@ -510,13 +510,13 @@ fn overlong_line_is_not_buffered() {
     let mut reader = LineReader::new(BufReader::new(io::repeat(b'a').take(5_000_000)));
     let mut buf = Vec::new();
     assert_eq!(
-        reader.read_line(&mut buf, max).expect("read"),
+        reader.read_line(&mut buf, max, u64::MAX).expect("read"),
         LineRead::Overlong
     );
     assert_eq!(buf.len(), max);
     assert!(buf.capacity() <= max * 2, "capacity {}", buf.capacity());
     assert_eq!(
-        reader.read_line(&mut buf, max).expect("read"),
+        reader.read_line(&mut buf, max, u64::MAX).expect("read"),
         LineRead::Eof
     );
     assert_eq!(reader.bytes_read(), 5_000_000);
@@ -534,23 +534,31 @@ fn zero_line_limit_does_not_hang() {
 }
 
 #[test]
-fn reject_reason_codes_are_distinct_screaming_snake() {
+fn reject_reason_codes_are_literal_and_stable() {
+    // Released codes are API: this table is the contract, not the code
+    // itself. A new reason adds a row; no row is ever edited.
+    let expected = [
+        (RejectReason::LineTooLong, "M3U_LINE_TOO_LONG"),
+        (RejectReason::ExtinfWithoutUrl, "M3U_EXTINF_WITHOUT_URL"),
+        (RejectReason::UrlInvalid, "M3U_URL_INVALID"),
+        (
+            RejectReason::UrlSchemeUnsupported,
+            "M3U_URL_SCHEME_UNSUPPORTED",
+        ),
+    ];
     assert_eq!(RejectReason::COUNT, RejectReason::ALL.len());
-    let mut seen = std::collections::HashSet::new();
+    assert_eq!(expected.len(), RejectReason::COUNT);
     for (position, reason) in RejectReason::ALL.iter().enumerate() {
         assert_eq!(reason.index(), position);
-        let code = reason.as_code();
-        assert!(code.starts_with("M3U_"), "{code}");
-        assert!(
-            code.bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'),
-            "{code}"
-        );
-        assert!(seen.insert(code), "duplicate code {code}");
+        assert_eq!(expected[position], (*reason, reason.as_code()));
     }
     assert_eq!(
         M3uError::Read(io::Error::other("x")).as_code(),
         "M3U_READ_FAILED"
+    );
+    assert_eq!(
+        M3uError::TotalBytesExceeded { limit: 1 }.as_code(),
+        "M3U_TOTAL_BYTES_EXCEEDED"
     );
 }
 
@@ -581,7 +589,7 @@ fn reader_failure_ends_the_iteration_with_a_typed_error() {
     match parser.next() {
         Some(Err(error)) => {
             assert_eq!(error.as_code(), "M3U_READ_FAILED");
-            assert_eq!(error.io_kind(), io::ErrorKind::Other);
+            assert_eq!(error.io_kind(), Some(io::ErrorKind::Other));
         }
         other => panic!("expected the read error, got {other:?}"),
     }
@@ -624,7 +632,7 @@ fn interrupted_reads_are_retried_but_not_forever() {
     });
     let mut parser = M3uParser::new(endless);
     match parser.next() {
-        Some(Err(error)) => assert_eq!(error.io_kind(), io::ErrorKind::Interrupted),
+        Some(Err(error)) => assert_eq!(error.io_kind(), Some(io::ErrorKind::Interrupted)),
         other => panic!("expected an error, got {other:?}"),
     }
     assert!(parser.next().is_none());
@@ -636,6 +644,10 @@ fn entry_debug_never_prints_extra_attribute_values() {
         "#EXTINF:-1 tvg-secret-token=\"s3cr3t-value\",T\n{URL}\n"
     ));
     let debug = format!("{entry:?}");
-    assert!(debug.contains("tvg-secret-token"));
+    assert!(
+        !debug.contains("tvg-secret-token"),
+        "the key is list text too"
+    );
     assert!(!debug.contains("s3cr3t-value"));
+    assert!(debug.contains("extra_attribute_count: 1"), "{debug}");
 }

@@ -63,6 +63,7 @@ fn limits_for(rng: &mut Lcg, index: usize) -> M3uLimits {
         max_line_bytes: rng.below(48) as usize,
         max_attributes: rng.below(4) as usize,
         max_attribute_value_bytes: rng.below(16) as usize,
+        ..M3uLimits::default()
     }
 }
 

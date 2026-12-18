@@ -1,24 +1,34 @@
-//! URL text that may carry credentials: redaction and credential-free facts.
+//! URL text that may carry credentials: strict parsing, redaction and
+//! credential-free facts.
 //!
 //! Provider playlists put the account in the URL: as `user:pass@host`, as query
-//! parameters, or as path segments (`/movie/<user>/<pass>/<id>.<ext>`). This
-//! module never resolves a name, checks reachability or makes a request; that
-//! belongs to the outbound layer.
+//! parameters, or as path segments (`/movie/<user>/<pass>/<id>.<ext>`). One rule
+//! covers every URL the crate holds (stream, logo, guide, referrer): whatever is
+//! printed is `scheme://host[:port]/…` and nothing else. Query, fragment and the
+//! whole path never reach `Debug`, `Display` or [`SecretUrl::redacted`], and a
+//! URL whose authority does not pass the strict parse prints a fixed marker with
+//! no piece of the input.
+//!
+//! This module never resolves a name, checks reachability or makes a request;
+//! that belongs to the outbound layer.
 
 use std::fmt;
+use std::net::Ipv6Addr;
 
 /// Longest scheme accepted by the URL splitter, in bytes.
 const MAX_SCHEME_BYTES: usize = 16;
-/// Longest file extension reported, in bytes.
+/// Longest host accepted, in bytes.
+const MAX_HOST_BYTES: usize = 253;
+/// Longest host label accepted, in bytes.
+const MAX_LABEL_BYTES: usize = 63;
+/// Longest file extension considered, in bytes.
 const MAX_EXTENSION_BYTES: usize = 8;
-/// Text printed in place of a secret.
-const MASK: &str = "***";
-/// Printed by [`SecretUrl::redacted`] when the text is not a URL at all.
+/// Printed when the text is not a URL the strict parse accepts. Fixed: it never
+/// contains a piece of the input.
 const UNPARSEABLE: &str = "<unparseable url redacted>";
 
-/// Query keys whose name contains one of these words are treated as secrets.
-/// Their name is hidden too, because it often repeats the secret's meaning
-/// (`username`, `password`).
+/// Query keys that contain one of these words mark the URL as carrying a
+/// credential ([`UrlFacts::has_credentials`]). The key is never printed anyway.
 const SENSITIVE_KEY_WORDS: &[&str] = &[
     "user", "usr", "login", "pass", "pwd", "token", "secret", "key", "auth", "sig", "sess", "cred",
     "hash", "otp", "ticket", "bearer",
@@ -30,10 +40,9 @@ const SENSITIVE_KEY_WORDS: &[&str] = &[
 /// is only reachable through [`expose_raw`](Self::expose_raw), which names the
 /// intent at the call site: encrypt it, or use it to fetch, never to log it.
 ///
-/// The redacted form keeps the scheme, host and port, hides `user:pass@`, hides
-/// every query value (and the name of credential-looking keys), and hides the
-/// path unless it has the known account layout, whose account segments are
-/// masked and whose item id stays visible.
+/// The redacted form is `scheme://host[:port]/…`: user information, the whole
+/// path, the query and the fragment are always dropped. When the authority is
+/// not valid (see [`facts`](Self::facts)) it is a fixed marker instead.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecretUrl {
     raw: String,
@@ -51,27 +60,49 @@ impl SecretUrl {
         &self.raw
     }
 
-    /// Text that is safe to log.
+    /// Text that is safe to log: `scheme://host[:port]/…`, or a fixed marker.
     pub fn redacted(&self) -> String {
         match Parts::split(&self.raw) {
-            Some(parts) => redact(&parts).text,
+            Some(parts) => {
+                let mut text = String::new();
+                text.push_str(&parts.scheme.to_ascii_lowercase());
+                text.push_str("://");
+                text.push_str(&parts.host.to_ascii_lowercase());
+                if let Some(port) = parts.port {
+                    text.push(':');
+                    text.push_str(&port.to_string());
+                }
+                text.push_str("/…");
+                text
+            }
             None => UNPARSEABLE.to_owned(),
         }
     }
 
-    /// Facts about the URL that carry no secret, or `None` when the text is
-    /// not an absolute URL with a host.
+    /// Facts about the URL that carry no secret, or `None` when the text is not
+    /// an absolute URL with a valid authority.
+    ///
+    /// The authority is parsed strictly, without any network access: the host
+    /// is a DNS name (ASCII letters, digits, `-`, `_`) or a bracketed IPv6
+    /// literal, the port is a non-empty number, and no whitespace or control
+    /// character is allowed. An `@` anywhere after the authority makes the URL
+    /// invalid, because it can mean an unencoded credential that ended the
+    /// authority early (`user:12#34@host`).
     pub fn facts(&self) -> Option<UrlFacts> {
         let parts = Parts::split(&self.raw)?;
         let scheme = parts.scheme.to_ascii_lowercase();
         let scheme_accepted = scheme == "http" || scheme == "https";
         let extension = path_extension(parts.path);
-        let segmented = match extension.as_deref() {
-            Some("m3u8") => Some(SegmentedFormat::Hls),
-            Some("mpd") => Some(SegmentedFormat::Dash),
+        let segmented = match extension {
+            Some(MediaExtension::M3u8) => Some(SegmentedFormat::Hls),
+            Some(MediaExtension::Mpd) => Some(SegmentedFormat::Dash),
             _ => None,
         };
-        let format = match xtream_path(parts.path) {
+        let xtream = xtream_path(parts.path);
+        let has_credentials = parts.has_userinfo
+            || xtream.is_some()
+            || parts.query.is_some_and(query_has_sensitive_key);
+        let format = match xtream {
             Some(found) => UrlFormat::XtreamPath {
                 kind: found.kind.unwrap_or(XtreamKind::Live),
                 stream_id: found.stream_id,
@@ -84,7 +115,7 @@ impl SecretUrl {
             scheme_accepted,
             host: parts.host.to_ascii_lowercase(),
             port: parts.port,
-            has_credentials: redact(&parts).had_credentials,
+            has_credentials,
             format,
             extension,
             segmented,
@@ -106,6 +137,7 @@ impl fmt::Display for SecretUrl {
 
 /// Which stream family an account-style path names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum XtreamKind {
     /// `/live/<user>/<pass>/<id>.<ext>`, and the unprefixed
     /// `/<user>/<pass>/<id>` form.
@@ -125,18 +157,89 @@ impl XtreamKind {
             _ => None,
         }
     }
+}
 
-    fn as_segment(self) -> &'static str {
-        match self {
-            Self::Live => "live",
-            Self::Movie => "movie",
-            Self::Series => "series",
-        }
+/// A media file extension the crate recognizes. The URL's extension is never
+/// reported as free text: it is one of these or nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MediaExtension {
+    /// `.mp4`
+    Mp4,
+    /// `.mkv`
+    Mkv,
+    /// `.avi`
+    Avi,
+    /// `.mov`
+    Mov,
+    /// `.wmv`
+    Wmv,
+    /// `.flv`
+    Flv,
+    /// `.mpg`
+    Mpg,
+    /// `.mpeg`
+    Mpeg,
+    /// `.m4v`
+    M4v,
+    /// `.webm`
+    Webm,
+    /// `.ogv`
+    Ogv,
+    /// `.divx`
+    Divx,
+    /// `.ts` (MPEG transport stream)
+    Ts,
+    /// `.m3u8` (HLS)
+    M3u8,
+    /// `.mpd` (MPEG-DASH)
+    Mpd,
+}
+
+impl MediaExtension {
+    const ALL: [(&'static str, MediaExtension); 15] = [
+        ("mp4", Self::Mp4),
+        ("mkv", Self::Mkv),
+        ("avi", Self::Avi),
+        ("mov", Self::Mov),
+        ("wmv", Self::Wmv),
+        ("flv", Self::Flv),
+        ("mpg", Self::Mpg),
+        ("mpeg", Self::Mpeg),
+        ("m4v", Self::M4v),
+        ("webm", Self::Webm),
+        ("ogv", Self::Ogv),
+        ("divx", Self::Divx),
+        ("ts", Self::Ts),
+        ("m3u8", Self::M3u8),
+        ("mpd", Self::Mpd),
+    ];
+
+    /// Case-insensitive lookup; `None` for anything not in the table.
+    fn from_text(text: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(text))
+            .map(|(_, extension)| *extension)
+    }
+
+    /// Lowercase extension without the dot.
+    pub fn as_str(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(_, extension)| *extension == self)
+            .map_or("", |(name, _)| *name)
+    }
+
+    /// Whether the extension is a film container (not a stream or a manifest).
+    pub(crate) fn is_movie_container(self) -> bool {
+        !matches!(self, Self::Ts | Self::M3u8 | Self::Mpd)
     }
 }
 
 /// Layout of the URL path.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum UrlFormat {
     /// Account-style path with the user and password in the path.
     XtreamPath {
@@ -144,8 +247,8 @@ pub enum UrlFormat {
         kind: XtreamKind,
         /// Numeric id of the stream or episode at the provider.
         stream_id: u64,
-        /// File extension in lowercase, when the id has one.
-        extension: Option<String>,
+        /// File extension, when the id has a recognized one.
+        extension: Option<MediaExtension>,
     },
     /// Anything else.
     Opaque,
@@ -153,6 +256,7 @@ pub enum UrlFormat {
 
 /// Segmented streaming formats. Acquisition refuses them later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SegmentedFormat {
     /// `.m3u8` (HLS).
     Hls,
@@ -171,14 +275,13 @@ pub struct UrlFacts {
     pub host: String,
     /// Explicit port, if any.
     pub port: Option<u16>,
-    /// Whether the URL carries something that was redacted: embedded
-    /// credentials, an account-style path or a credential-looking query key.
+    /// Whether the URL carries something that is a credential: user
+    /// information, an account-style path or a credential-looking query key.
     pub has_credentials: bool,
     /// Layout of the path.
     pub format: UrlFormat,
-    /// Extension of the last path segment, lowercase (at most 8 ASCII
-    /// alphanumerics).
-    pub extension: Option<String>,
+    /// Recognized media extension of the last path segment, if any.
+    pub extension: Option<MediaExtension>,
     /// Set for `.m3u8` and `.mpd`.
     pub segmented: Option<SegmentedFormat>,
 }
@@ -186,7 +289,7 @@ pub struct UrlFacts {
 /// A URL split into its parts, borrowing from the raw text.
 struct Parts<'a> {
     scheme: &'a str,
-    userinfo: Option<&'a str>,
+    has_userinfo: bool,
     host: &'a str,
     port: Option<u16>,
     path: &'a str,
@@ -201,26 +304,34 @@ impl<'a> Parts<'a> {
         if !is_valid_scheme(scheme) {
             return None;
         }
-        let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
-        let (authority, path_and_query) = match rest.find(['/', '?']) {
-            Some(index) => rest.split_at(index),
-            None => (rest, ""),
-        };
-        let (path, query) = match path_and_query.split_once('?') {
-            Some((path, query)) => (path, Some(query)),
-            None => (path_and_query, None),
-        };
-        let (userinfo, host_and_port) = match authority.rsplit_once('@') {
-            Some((userinfo, host_and_port)) => (Some(userinfo), host_and_port),
-            None => (None, authority),
-        };
-        let (host, port) = split_host_port(host_and_port)?;
-        if host.is_empty() || host == "[]" {
+        // The authority ends at the first `/`, `?` or `#`.
+        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+        let (authority, remainder) = rest.split_at(end);
+        if remainder.contains('@') {
+            // `user:12#34@host`: the authority was cut inside a credential.
             return None;
         }
+        if authority
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+        {
+            return None;
+        }
+        let (has_userinfo, host_and_port) = match authority.rsplit_once('@') {
+            Some((_, host_and_port)) => (true, host_and_port),
+            None => (false, authority),
+        };
+        let (host, port) = split_host_port(host_and_port)?;
+        let before_fragment = remainder
+            .split_once('#')
+            .map_or(remainder, |(before, _)| before);
+        let (path, query) = match before_fragment.split_once('?') {
+            Some((path, query)) => (path, Some(query)),
+            None => (before_fragment, None),
+        };
         Some(Self {
             scheme,
-            userinfo,
+            has_userinfo,
             host,
             port,
             path,
@@ -237,43 +348,58 @@ fn is_valid_scheme(scheme: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
-/// Splits `host[:port]`, with `[v6]` hosts keeping their brackets.
+/// Splits and validates `host[:port]`. A bracketed host must be an IPv6
+/// literal; a port, when the colon is present, must be a non-empty number.
 fn split_host_port(host_and_port: &str) -> Option<(&str, Option<u16>)> {
     if let Some(after_bracket) = host_and_port.strip_prefix('[') {
         let close = after_bracket.find(']')?;
+        let literal = after_bracket.get(..close)?;
+        literal.parse::<Ipv6Addr>().ok()?;
         let host = host_and_port.get(..close.checked_add(2)?)?;
         let tail = after_bracket.get(close.checked_add(1)?..)?;
         if tail.is_empty() {
             return Some((host, None));
         }
-        return Some((host, parse_port(tail.strip_prefix(':')?)?));
+        return Some((host, Some(parse_port(tail.strip_prefix(':')?)?)));
     }
     match host_and_port.rsplit_once(':') {
-        Some((host, port)) if !host.contains(':') => Some((host, parse_port(port)?)),
+        Some((host, port)) if is_valid_host(host) => Some((host, Some(parse_port(port)?))),
         Some(_) => None,
-        None => Some((host_and_port, None)),
+        None => is_valid_host(host_and_port).then_some((host_and_port, None)),
     }
 }
 
-/// `Some(None)` for an empty port, `None` for an invalid one.
-fn parse_port(port: &str) -> Option<Option<u16>> {
-    if port.is_empty() {
-        return Some(None);
-    }
-    if port.len() > 5 || !port.bytes().all(|b| b.is_ascii_digit()) {
+/// DNS name or IPv4 literal: dot-separated labels of ASCII letters, digits, `-`
+/// and `_`, none empty (one trailing dot is allowed), none starting or ending
+/// with `-`.
+fn is_valid_host(host: &str) -> bool {
+    let host = host.strip_suffix('.').unwrap_or(host);
+    !host.is_empty()
+        && host.len() <= MAX_HOST_BYTES
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= MAX_LABEL_BYTES
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+}
+
+/// A non-empty decimal port that fits `u16`.
+fn parse_port(port: &str) -> Option<u16> {
+    if port.is_empty() || port.len() > 5 || !port.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    port.parse::<u16>().ok().map(Some)
+    port.parse::<u16>().ok()
 }
 
-/// Extension of the last path segment: lowercase, 1..=8 ASCII alphanumerics.
-fn path_extension(path: &str) -> Option<String> {
+/// Recognized media extension of the last path segment.
+fn path_extension(path: &str) -> Option<MediaExtension> {
     let last = path.rsplit('/').next()?;
     let (_, extension) = last.rsplit_once('.')?;
-    let valid = !extension.is_empty()
-        && extension.len() <= MAX_EXTENSION_BYTES
-        && extension.bytes().all(|b| b.is_ascii_alphanumeric());
-    valid.then(|| extension.to_ascii_lowercase())
+    MediaExtension::from_text(extension)
 }
 
 /// Account-style path found by [`xtream_path`].
@@ -281,31 +407,57 @@ struct XtreamMatch {
     /// `None` for the unprefixed form, which counts as live.
     kind: Option<XtreamKind>,
     stream_id: u64,
-    extension: Option<String>,
+    extension: Option<MediaExtension>,
 }
 
 /// Recognizes `/<kind>/<user>/<pass>/<id>[.<ext>]` and `/<user>/<pass>/<id>[.<ext>]`
 /// where `<id>` is numeric. Empty segments are ignored.
+///
+/// The unprefixed form is also a plausible plain path (`/vod/2021/123.mp4`), so
+/// it only counts when the id has no extension or the extension is `ts`.
 fn xtream_path(path: &str) -> Option<XtreamMatch> {
-    let segments: Vec<&str> = path
-        .split('/')
-        .filter(|segment| !segment.is_empty())
-        .collect();
-    let (kind, last) = match segments.as_slice() {
-        [first, _user, _pass, last] => (Some(XtreamKind::from_segment(first)?), *last),
-        [first, _pass, last] if XtreamKind::from_segment(first).is_none() => (None, *last),
-        _ => return None,
-    };
-    let (stream_id, extension) = parse_stream_file(last)?;
-    Some(XtreamMatch {
-        kind,
-        stream_id,
-        extension,
-    })
+    let mut segments = path.split('/').filter(|segment| !segment.is_empty());
+    let found = (
+        segments.next(),
+        segments.next(),
+        segments.next(),
+        segments.next(),
+        segments.next(),
+    );
+    match found {
+        (Some(kind), Some(_), Some(_), Some(file), None) => {
+            let kind = XtreamKind::from_segment(kind)?;
+            let (stream_id, extension) = parse_stream_file(file)?;
+            Some(XtreamMatch {
+                kind: Some(kind),
+                stream_id,
+                extension: extension.and_then(MediaExtension::from_text),
+            })
+        }
+        (Some(first), Some(_), Some(file), None, None)
+            if XtreamKind::from_segment(first).is_none() =>
+        {
+            let (stream_id, extension) = parse_stream_file(file)?;
+            let extension = match extension {
+                None => None,
+                Some(text) => match MediaExtension::from_text(text) {
+                    Some(MediaExtension::Ts) => Some(MediaExtension::Ts),
+                    _ => return None,
+                },
+            };
+            Some(XtreamMatch {
+                kind: None,
+                stream_id,
+                extension,
+            })
+        }
+        _ => None,
+    }
 }
 
-/// `<digits>` or `<digits>.<ext>`.
-fn parse_stream_file(file: &str) -> Option<(u64, Option<String>)> {
+/// `<digits>` or `<digits>.<ext>` with a short alphanumeric extension; returns
+/// the id and the raw extension text.
+fn parse_stream_file(file: &str) -> Option<(u64, Option<&str>)> {
     let (stem, extension) = match file.rsplit_once('.') {
         Some((stem, extension)) => (stem, Some(extension)),
         None => (file, None),
@@ -313,105 +465,23 @@ fn parse_stream_file(file: &str) -> Option<(u64, Option<String>)> {
     if stem.is_empty() || stem.len() > 19 || !stem.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let extension = match extension {
-        Some(extension) => {
-            let valid = !extension.is_empty()
-                && extension.len() <= MAX_EXTENSION_BYTES
-                && extension.bytes().all(|b| b.is_ascii_alphanumeric());
-            if !valid {
-                return None;
-            }
-            Some(extension.to_ascii_lowercase())
+    if let Some(extension) = extension {
+        let valid = !extension.is_empty()
+            && extension.len() <= MAX_EXTENSION_BYTES
+            && extension.bytes().all(|b| b.is_ascii_alphanumeric());
+        if !valid {
+            return None;
         }
-        None => None,
-    };
+    }
     Some((stem.parse().ok()?, extension))
 }
 
-struct Redaction {
-    text: String,
-    had_credentials: bool,
-}
-
-fn redact(parts: &Parts<'_>) -> Redaction {
-    let mut text = String::new();
-    let mut had_credentials = false;
-    text.push_str(&parts.scheme.to_ascii_lowercase());
-    text.push_str("://");
-    if parts.userinfo.is_some() {
-        had_credentials = true;
-        text.push_str(MASK);
-        text.push('@');
-    }
-    text.push_str(&parts.host.to_ascii_lowercase());
-    if let Some(port) = parts.port {
-        text.push(':');
-        text.push_str(&port.to_string());
-    }
-    match xtream_path(parts.path) {
-        Some(found) => {
-            had_credentials = true;
-            if let Some(kind) = found.kind {
-                text.push('/');
-                text.push_str(kind.as_segment());
-            }
-            text.push_str(&format!("/{MASK}/{MASK}/{}", found.stream_id));
-            if let Some(extension) = &found.extension {
-                text.push('.');
-                text.push_str(extension);
-            }
-        }
-        None if parts.path.is_empty() || parts.path == "/" => text.push_str(parts.path),
-        None => {
-            text.push('/');
-            text.push_str(MASK);
-            if let Some(extension) = path_extension(parts.path) {
-                text.push('.');
-                text.push_str(&extension);
-            }
-        }
-    }
-    if let Some(query) = parts.query {
-        let mut separator = '?';
-        for pair in query.split('&').filter(|pair| !pair.is_empty()) {
-            text.push(separator);
-            separator = '&';
-            match pair.split_once('=') {
-                Some((key, _)) if is_sensitive_key(key) => {
-                    had_credentials = true;
-                    text.push_str("redacted=");
-                    text.push_str(MASK);
-                }
-                Some((key, _)) => {
-                    text.push_str(&sanitize_key(key));
-                    text.push('=');
-                    text.push_str(MASK);
-                }
-                None => text.push_str(MASK),
-            }
-        }
-    }
-    Redaction {
-        text,
-        had_credentials,
-    }
-}
-
-fn is_sensitive_key(key: &str) -> bool {
-    let key = key.to_ascii_lowercase();
-    SENSITIVE_KEY_WORDS.iter().any(|word| key.contains(word))
-}
-
-/// Keeps a harmless key readable: short and made of safe characters, else masked.
-fn sanitize_key(key: &str) -> String {
-    let safe = !key.is_empty()
-        && key.len() <= 32
-        && key
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'[' | b']'));
-    if safe {
-        key.to_owned()
-    } else {
-        MASK.to_owned()
-    }
+fn query_has_sensitive_key(query: &str) -> bool {
+    query
+        .split('&')
+        .map(|pair| pair.split_once('=').map_or(pair, |(key, _)| key))
+        .any(|key| {
+            let key = key.to_ascii_lowercase();
+            SENSITIVE_KEY_WORDS.iter().any(|word| key.contains(word))
+        })
 }

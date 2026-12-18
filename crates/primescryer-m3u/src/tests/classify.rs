@@ -1,7 +1,9 @@
 //! Title cleanup and classification rule tables.
 
 use super::support::parse;
-use crate::{ClassificationReason, ContentKind, M3uEntry, SegmentedFormat, TitleInfo, parse_title};
+use crate::classify::GROUP_RULES;
+use crate::title::parse_title;
+use crate::{ClassificationReason, ContentKind, M3uEntry, SegmentedFormat, TitleInfo};
 
 struct TitleCase {
     title: &'static str,
@@ -90,6 +92,30 @@ fn title_table() {
         title_case(" - Fake - ", "Fake", None, None, None),
         title_case("Fake: S02E03", "Fake", None, Some(2), Some(3)),
         title_case("", "", None, None, None),
+        // The year only counts at the end of the title (or before technical
+        // tags): inside the name it is part of the name.
+        title_case("Route (2001) North", "Route (2001) North", None, None, None),
+        title_case(
+            "Fake Film (2001) 1080p HD",
+            "Fake Film 1080p HD",
+            Some(2001),
+            None,
+            None,
+        ),
+        title_case(
+            "Fake Show (2001) S01E02",
+            "Fake Show",
+            Some(2001),
+            Some(1),
+            Some(2),
+        ),
+        // A marker needs a boundary on both sides, Unicode letters included.
+        title_case("CaféS01E02", "CaféS01E02", None, None, None),
+        title_case("S01E02é", "S01E02é", None, None, None),
+        // `NxNNN` with a video height is a size, not an episode.
+        title_case("Video 8x480", "Video 8x480", None, None, None),
+        title_case("Fake Show 2x480", "Fake Show 2x480", None, None, None),
+        title_case("Fake Show 2x481", "Fake Show", None, Some(2), Some(481)),
     ];
     for case in cases {
         let info = parse_title(case.title);
@@ -190,13 +216,103 @@ fn classification_table() {
             kind: K::Episode,
             reason: R::TitleEpisodeMarker,
         },
+        // A movie or episode group beats the extension: `.ts` alone is the
+        // weakest evidence, and providers do serve films as `.ts`.
         ClassCase {
-            name: "group beats extension",
+            name: "movie group beats a transport stream",
             extinf: "#EXTINF:-1 group-title=\"Movies HD\",Fake",
             extra: "",
             url: "https://example.invalid/v/1.ts",
             kind: K::Movie,
             reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "live group beats a movie container",
+            extinf: "#EXTINF:-1 group-title=\"Live HD\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1.mkv",
+            kind: K::Live,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "live group beats the episode marker",
+            extinf: "#EXTINF:-1 group-title=\"Canais | HD\",Canal Fake S01E02",
+            extra: "",
+            url: "https://example.invalid/v/1.ts",
+            kind: K::Live,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "live shows is live, not an episode",
+            extinf: "#EXTINF:-1 group-title=\"Live Shows\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1.mkv",
+            kind: K::Live,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "channels beat movies",
+            extinf: "#EXTINF:-1 group-title=\"Channels | Movies\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1.mkv",
+            kind: K::Live,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "24/7 beats movies",
+            extinf: "#EXTINF:-1 group-title=\"24/7 Movies\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1.mkv",
+            kind: K::Live,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "serie a is a league, not episodes",
+            extinf: "#EXTINF:-1 group-title=\"Serie A\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1",
+            kind: K::Unknown,
+            reason: R::NoEvidence,
+        },
+        ClassCase {
+            name: "talk show is not episodes",
+            extinf: "#EXTINF:-1 group-title=\"Talk Show\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1",
+            kind: K::Unknown,
+            reason: R::NoEvidence,
+        },
+        ClassCase {
+            name: "plural series are episodes",
+            extinf: "#EXTINF:-1 group-title=\"Series HD\",Fake",
+            extra: "",
+            url: "https://example.invalid/v/1",
+            kind: K::Episode,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "unprefixed path with ts is live",
+            extinf: "#EXTINF:-1,Fake",
+            extra: "",
+            url: "https://example.invalid/u/p/1.ts",
+            kind: K::Live,
+            reason: R::UrlPathFormat,
+        },
+        ClassCase {
+            name: "unprefixed three segments with a film extension is a plain path",
+            extinf: "#EXTINF:-1,Fake",
+            extra: "",
+            url: "https://example.invalid/vod/2021/123.mp4",
+            kind: K::Movie,
+            reason: R::ContainerExtension,
+        },
+        ClassCase {
+            name: "unprefixed three segments with hls is a plain path",
+            extinf: "#EXTINF:-1,Fake",
+            extra: "",
+            url: "https://example.invalid/u/p/1.m3u8",
+            kind: K::Unknown,
+            reason: R::NoEvidence,
         },
         ClassCase {
             name: "accented group, upper case",
@@ -321,29 +437,74 @@ fn segmented_streaming_is_marked() {
 }
 
 #[test]
-fn classification_reason_codes_are_distinct_screaming_snake() {
-    let mut seen = std::collections::HashSet::new();
-    for reason in ClassificationReason::ALL {
-        let code = reason.as_code();
-        assert!(code.starts_with("M3U_CLASS_"), "{code}");
-        assert!(
-            code.bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'),
-            "{code}"
-        );
-        assert!(seen.insert(code), "duplicate code {code}");
+fn classification_codes_are_literal_and_stable() {
+    // Released codes are API: this table is the contract. A new variant adds
+    // a row; no row is ever edited.
+    let reasons = [
+        (
+            ClassificationReason::UrlPathFormat,
+            "M3U_CLASS_URL_PATH_FORMAT",
+        ),
+        (
+            ClassificationReason::TitleEpisodeMarker,
+            "M3U_CLASS_TITLE_EPISODE_MARKER",
+        ),
+        (
+            ClassificationReason::GroupKeyword,
+            "M3U_CLASS_GROUP_KEYWORD",
+        ),
+        (
+            ClassificationReason::ContainerExtension,
+            "M3U_CLASS_CONTAINER_EXTENSION",
+        ),
+        (ClassificationReason::NoEvidence, "M3U_CLASS_NO_EVIDENCE"),
+    ];
+    assert_eq!(reasons.len(), ClassificationReason::ALL.len());
+    for (position, reason) in ClassificationReason::ALL.iter().enumerate() {
+        assert_eq!(reasons[position], (*reason, reason.as_code()));
+    }
+    let kinds = [
+        (ContentKind::Live, "M3U_KIND_LIVE"),
+        (ContentKind::Movie, "M3U_KIND_MOVIE"),
+        (ContentKind::Episode, "M3U_KIND_EPISODE"),
+        (ContentKind::Unknown, "M3U_KIND_UNKNOWN"),
+    ];
+    for (kind, code) in kinds {
+        assert_eq!(kind.as_code(), code);
     }
 }
 
 #[test]
-fn rule_tables_are_lowercase_and_do_not_overlap() {
-    for (word, _) in crate::GROUP_WORDS {
-        assert_eq!(*word, word.to_lowercase(), "group word {word:?}");
+fn group_rules_are_lowercase_unique_and_live_comes_first() {
+    let mut seen = std::collections::HashSet::new();
+    for (phrase, _) in GROUP_RULES {
+        assert!(!phrase.is_empty());
+        for word in *phrase {
+            assert_eq!(*word, word.to_lowercase(), "group word {word:?}");
+            assert!(
+                word.chars().all(char::is_alphanumeric),
+                "{word:?} must survive the word split"
+            );
+        }
+        assert!(seen.insert(*phrase), "duplicate phrase {phrase:?}");
     }
-    for extension in crate::MOVIE_EXTENSIONS.iter().chain(crate::LIVE_EXTENSIONS) {
-        assert_eq!(*extension, extension.to_ascii_lowercase());
-        let in_movies = crate::MOVIE_EXTENSIONS.contains(extension);
-        let in_live = crate::LIVE_EXTENSIONS.contains(extension);
-        assert!(in_movies != in_live, "{extension} is in both tables");
+    // Live evidence wins over every other row because it is listed first.
+    let first_other = GROUP_RULES
+        .iter()
+        .position(|(_, kind)| *kind != ContentKind::Live)
+        .expect("a non-live row");
+    assert!(
+        GROUP_RULES[first_other..]
+            .iter()
+            .all(|(_, kind)| *kind != ContentKind::Live),
+        "a live row after a non-live one"
+    );
+    // The loose singular words are not rules: they match league and talk
+    // show names.
+    for loose in ["serie", "show", "shows"] {
+        assert!(
+            !GROUP_RULES.iter().any(|(phrase, _)| *phrase == [loose]),
+            "{loose}"
+        );
     }
 }

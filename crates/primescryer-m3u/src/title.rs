@@ -4,14 +4,21 @@
 //! [`M3uEntry::title`](crate::M3uEntry::title)); this module derives a second,
 //! cleaned copy. It does not try to identify the work: that is for matching.
 
+use std::fmt;
+
 /// What could be read from a title.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+///
+/// `Debug` shows the year, season, episode and the length of the clean title,
+/// never the text: titles come from the list and may repeat a URL.
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct TitleInfo {
     /// The title without the year and the season/episode marker, with runs of
     /// whitespace collapsed and separators trimmed from both ends.
     pub clean: String,
-    /// Year written as `(YYYY)` or `[YYYY]`, between 1900 and 2099. When the
-    /// title has several, the last one.
+    /// Year written as `(YYYY)` or `[YYYY]`, between 1900 and 2099. It counts
+    /// only as the last bracketed year and only when what follows it is
+    /// nothing, the season/episode marker or technical tags (`1080p`, `4K`,
+    /// `HD`, ...): `Route (2001) North` keeps its text and has no year.
     pub year: Option<u16>,
     /// Season of the first marker: `S01E02`, `S01 E02`, `1x02` or `T01E02`.
     pub season: Option<u16>,
@@ -26,13 +33,44 @@ impl TitleInfo {
     }
 }
 
+impl fmt::Debug for TitleInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TitleInfo")
+            .field("clean_len", &self.clean.len())
+            .field("year", &self.year)
+            .field("season", &self.season)
+            .field("episode", &self.episode)
+            .finish()
+    }
+}
+
+/// Tokens that may follow the year without being part of the title.
+const TRAILING_TAGS: &[&str] = &[
+    "4k",
+    "8k",
+    "hd",
+    "fhd",
+    "uhd",
+    "sd",
+    "hdr",
+    "dub",
+    "dublado",
+    "leg",
+    "legendado",
+    "dual",
+];
+
+/// `NxNNN` with one of these as the "episode" is a video size (`8x480`), not
+/// an episode.
+const RESOLUTION_HEIGHTS: [u16; 5] = [240, 360, 480, 576, 720];
+
 /// Characters trimmed from the ends of the cleaned title, besides whitespace.
 const EDGE_SEPARATORS: [char; 4] = ['-', '–', '—', '|'];
 
 /// Reads the year and the season/episode marker out of `title`.
-pub fn parse_title(title: &str) -> TitleInfo {
+pub(crate) fn parse_title(title: &str) -> TitleInfo {
     let marker = find_episode_marker(title);
-    let year = find_year(title);
+    let year = find_year(title).filter(|year| tail_is_tags(title, year.end, marker.as_ref()));
 
     let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(2);
     if let Some(marker) = &marker {
@@ -118,11 +156,11 @@ fn find_year(title: &str) -> Option<YearMatch> {
 fn find_episode_marker(title: &str) -> Option<EpisodeMatch> {
     let bytes = title.as_bytes();
     (0..bytes.len()).find_map(|start| {
-        if !boundary_before(bytes, start) {
+        if !boundary_before(title, start) {
             return None;
         }
         let (end, season, episode) = match_marker(bytes, start)?;
-        boundary_after(bytes, end).then_some(EpisodeMatch {
+        boundary_after(title, end).then_some(EpisodeMatch {
             start,
             end,
             season,
@@ -131,20 +169,54 @@ fn find_episode_marker(title: &str) -> Option<EpisodeMatch> {
     })
 }
 
-fn boundary_before(bytes: &[u8], index: usize) -> bool {
-    match index
-        .checked_sub(1)
-        .and_then(|previous| bytes.get(previous))
-    {
-        Some(byte) => !byte.is_ascii_alphanumeric(),
-        None => true,
+/// Whether the character before `index` is not a letter or digit (Unicode).
+fn boundary_before(title: &str, index: usize) -> bool {
+    if index == 0 {
+        return true;
+    }
+    match title.get(..index) {
+        Some(head) => head
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric()),
+        None => false,
     }
 }
 
-fn boundary_after(bytes: &[u8], index: usize) -> bool {
-    match bytes.get(index) {
-        Some(byte) => !byte.is_ascii_alphanumeric(),
-        None => true,
+/// Whether the character at `index` is not a letter or digit (Unicode).
+fn boundary_after(title: &str, index: usize) -> bool {
+    match title.get(index..) {
+        Some(tail) => tail.chars().next().is_none_or(|c| !c.is_alphanumeric()),
+        None => false,
+    }
+}
+
+/// Whether everything after the year (ignoring the episode marker) is
+/// technical tags.
+fn tail_is_tags(title: &str, year_end: usize, marker: Option<&EpisodeMatch>) -> bool {
+    let mut rest = String::new();
+    match marker {
+        Some(marker) if marker.start >= year_end => {
+            rest.push_str(title.get(year_end..marker.start).unwrap_or(""));
+            rest.push(' ');
+            rest.push_str(title.get(marker.end..).unwrap_or(""));
+        }
+        _ => rest.push_str(title.get(year_end..).unwrap_or("")),
+    }
+    rest.split_whitespace().all(is_trailing_tag)
+}
+
+fn is_trailing_tag(token: &str) -> bool {
+    let token = token.to_ascii_lowercase();
+    if TRAILING_TAGS.contains(&token.as_str()) {
+        return true;
+    }
+    // Resolutions such as `720p` or `1080i`.
+    match token.strip_suffix(['p', 'i']) {
+        Some(digits) => {
+            (3..=4).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
+        }
+        None => false,
     }
 }
 
@@ -182,6 +254,9 @@ fn match_marker(bytes: &[u8], start: usize) -> Option<(usize, u16, u16)> {
             return None;
         }
         let (episode, end) = read_digits(bytes, position + 1, 2, 3)?;
+        if end - (position + 1) == 3 && RESOLUTION_HEIGHTS.contains(&episode) {
+            return None;
+        }
         return Some((end, season, episode));
     }
     None

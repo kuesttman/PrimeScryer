@@ -29,8 +29,8 @@ impl fmt::Debug for RequestHints {
 
 /// One playlist entry: an optional `#EXTINF` plus the URL line that closes it.
 ///
-/// `Debug` shows the URL in redacted form and omits the values of the extra
-/// attributes, because provider playlists put credentials in all of them.
+/// `Debug` is safe to log (see the impl). The original text is in the public
+/// fields and in [`original_title`](Self::original_title).
 #[derive(Clone, PartialEq)]
 pub struct M3uEntry {
     /// 1-based number of the first line of the entry.
@@ -69,6 +69,12 @@ pub struct M3uEntry {
 }
 
 impl M3uEntry {
+    /// Title exactly as written in the list (trimmed). Not for logs: it may
+    /// repeat a URL with credentials.
+    pub fn original_title(&self) -> &str {
+        &self.title
+    }
+
     /// Group of the entry: `group-title`, else the `#EXTGRP` value.
     pub fn group(&self) -> Option<&str> {
         self.group_title.as_deref().or(self.extgrp.as_deref())
@@ -81,24 +87,22 @@ impl M3uEntry {
     }
 }
 
+/// `Debug` never prints text taken from the list: it shows the structured
+/// fields (kind, year, season, episode), booleans, counts and lengths, and the
+/// URLs in their redacted form. Titles, ids, names, groups and attribute keys
+/// can all repeat a URL with credentials, so none of them is printed.
 impl fmt::Debug for M3uEntry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let extra_keys: Vec<&str> = self
-            .extra_attributes
-            .iter()
-            .map(|(key, _)| key.as_str())
-            .collect();
         f.debug_struct("M3uEntry")
             .field("line", &self.line)
             .field("has_extinf", &self.has_extinf)
             .field("duration_secs", &self.duration_secs)
-            .field("title", &self.title)
-            .field("tvg_id", &self.tvg_id)
-            .field("tvg_name", &self.tvg_name)
+            .field("title_len", &self.title.len())
+            .field("has_tvg_id", &self.tvg_id.is_some())
+            .field("has_tvg_name", &self.tvg_name.is_some())
             .field("tvg_logo", &self.tvg_logo)
-            .field("group_title", &self.group_title)
-            .field("extgrp", &self.extgrp)
-            .field("extra_attribute_keys", &extra_keys)
+            .field("has_group", &self.group().is_some())
+            .field("extra_attribute_count", &self.extra_attributes.len())
             .field("request_hints", &self.request_hints)
             .field("url", &self.url)
             .field("url_facts", &self.url_facts)
@@ -110,7 +114,7 @@ impl fmt::Debug for M3uEntry {
 
 /// Attributes of the `#EXTM3U` line.
 ///
-/// `Debug` omits attribute values.
+/// `Debug` shows the guide URL redacted and the number of other attributes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct M3uHeader {
     /// Guide URL from `url-tvg` or `x-tvg-url` (first one found). It may be a
@@ -122,20 +126,16 @@ pub struct M3uHeader {
 
 impl fmt::Debug for M3uHeader {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let keys: Vec<&str> = self
-            .attributes
-            .iter()
-            .map(|(key, _)| key.as_str())
-            .collect();
         f.debug_struct("M3uHeader")
             .field("epg_url", &self.epg_url)
-            .field("attribute_keys", &keys)
+            .field("attribute_count", &self.attributes.len())
             .finish()
     }
 }
 
 /// What the parser yields, in input order.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum M3uItem {
     /// The `#EXTM3U` header (only the first one).
     Header(M3uHeader),

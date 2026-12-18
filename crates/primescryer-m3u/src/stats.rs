@@ -2,13 +2,15 @@
 
 /// Why a line or an entry was rejected. Rejections never stop the parse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RejectReason {
     /// A line was longer than [`M3uLimits::max_line_bytes`](crate::M3uLimits).
     LineTooLong,
     /// An `#EXTINF` was followed by another `#EXTINF`, or the input ended,
     /// before any URL line closed the entry.
     ExtinfWithoutUrl,
-    /// The URL line is not an absolute URL with a host and a valid port.
+    /// The URL line is not an absolute URL with a valid authority (host, port,
+    /// no stray `@` after it).
     UrlInvalid,
     /// The URL scheme is not `http` or `https`.
     UrlSchemeUnsupported,
@@ -16,7 +18,7 @@ pub enum RejectReason {
 
 impl RejectReason {
     /// Every reason, in the order of [`index`](Self::index).
-    pub const ALL: [RejectReason; 4] = [
+    pub(crate) const ALL: [RejectReason; 4] = [
         Self::LineTooLong,
         Self::ExtinfWithoutUrl,
         Self::UrlInvalid,
@@ -24,7 +26,7 @@ impl RejectReason {
     ];
 
     /// Number of reasons.
-    pub const COUNT: usize = Self::ALL.len();
+    pub(crate) const COUNT: usize = Self::ALL.len();
 
     /// Stable `SCREAMING_SNAKE` code. A released code is never renamed or reused.
     pub const fn as_code(self) -> &'static str {
@@ -36,8 +38,8 @@ impl RejectReason {
         }
     }
 
-    /// Position of the reason in [`ALL`](Self::ALL) and in the stats array.
-    pub const fn index(self) -> usize {
+    /// Position of the reason in `ALL` and in the stats array.
+    pub(crate) const fn index(self) -> usize {
         self as usize
     }
 }
@@ -93,8 +95,9 @@ pub struct M3uStats {
     pub entries_accepted: u64,
     /// Rejection events (see the type docs).
     pub entries_rejected: u64,
-    /// Rejection events per reason, indexed by [`RejectReason::index`].
-    pub rejected_by_reason: [u64; RejectReason::COUNT],
+    /// Rejection events per reason, indexed by `RejectReason::index`; read
+    /// them through [`rejected`](Self::rejected).
+    pub(crate) rejected_by_reason: [u64; RejectReason::COUNT],
     /// Attributes dropped for being too many, too long, empty-keyed or repeated.
     pub attributes_dropped: u64,
     /// `#EXTINF` lines that needed recovery: unclosed quote or no title comma.
@@ -130,7 +133,11 @@ impl M3uStats {
                 .lines_accepted
                 .saturating_add(self.lines_rejected)
                 .saturating_add(self.lines_ignored())
-            && self.entries_rejected == self.rejected_by_reason.iter().sum::<u64>()
+            && self.entries_rejected
+                == self
+                    .rejected_by_reason
+                    .iter()
+                    .fold(0u64, |total, count| total.saturating_add(*count))
     }
 
     /// Whether any `#EXT-X-` tag was seen, which marks an HLS manifest.

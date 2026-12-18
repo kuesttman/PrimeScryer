@@ -61,14 +61,11 @@ mod url;
 #[cfg(test)]
 mod tests;
 
-pub use classify::{
-    Classification, ClassificationReason, ContentKind, GROUP_WORDS, LIVE_EXTENSIONS,
-    MOVIE_EXTENSIONS, classify,
-};
+pub use classify::{Classification, ClassificationReason, ContentKind};
 pub use entry::{M3uEntry, M3uHeader, M3uItem, RequestHints};
 pub use error::M3uError;
-pub use limits::{M3uLimits, MAX_ATTRIBUTES_HARD_CAP};
+pub use limits::M3uLimits;
 pub use parser::M3uParser;
 pub use stats::{M3uStats, RejectReason, Rejection};
-pub use title::{TitleInfo, parse_title};
-pub use url::{SecretUrl, SegmentedFormat, UrlFacts, UrlFormat, XtreamKind};
+pub use title::TitleInfo;
+pub use url::{MediaExtension, SecretUrl, SegmentedFormat, UrlFacts, UrlFormat, XtreamKind};

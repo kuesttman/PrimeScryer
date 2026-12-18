@@ -58,11 +58,32 @@ struct Scan {
     malformed: bool,
 }
 
+/// How the attribute list ends and what a comma means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    /// `#EXTINF`: a comma outside quotes starts the title.
+    Extinf,
+    /// `#EXTM3U`: no title; a comma is an ordinary character, so an unquoted
+    /// list such as `url-tvg=https://a.invalid/x,https://b.invalid/y` is one value.
+    Header,
+}
+
 /// Parses what follows `#EXTINF:`: `<duration> key="value" …,<title>`.
 ///
-/// The title is everything after the first comma that sits outside quotes, so
-/// commas inside the title are kept. A first token that is not a number is not a
-/// duration and is scanned as an attribute instead.
+/// Grammar:
+/// - the title is everything after the first comma that sits outside quotes
+///   (the specification said "last"; that would cut titles such as
+///   `Show, The`), so commas inside the title are kept;
+/// - a quoted value has no escape sequences. It closes at the next `"` that is
+///   followed by whitespace, a comma or the end of the line, so
+///   `tvg-name="Canal,Show "Final"` is the value `Canal,Show "Final` and no
+///   title follows (an inner quote glued to a word does not close it);
+/// - if no such closing quote exists the opening quote is dropped and the value
+///   is read as unquoted (up to whitespace or a comma), and the line is counted
+///   as malformed;
+/// - an unquoted value ends at whitespace or a comma;
+/// - a first token that is not a number is not a duration and is scanned as an
+///   attribute instead.
 pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     let bytes = body.as_bytes();
     let mut pos = skip_whitespace(bytes, 0);
@@ -71,7 +92,7 @@ pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     if duration_secs.is_some() {
         pos = token_end;
     }
-    let scan = scan(body, pos, limits);
+    let scan = scan(body, pos, limits, Mode::Extinf);
     let mut malformed = scan.malformed;
     let title = match scan.title {
         Some(title) => title,
@@ -89,16 +110,16 @@ pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     }
 }
 
-/// Parses the attributes that may follow `#EXTM3U`.
+/// Parses the attributes that may follow `#EXTM3U`, in header mode (no title).
 pub(crate) fn parse_header_attributes(rest: &str, limits: &M3uLimits) -> HeaderAttributes {
-    let scan = scan(rest, 0, limits);
+    let scan = scan(rest, 0, limits, Mode::Header);
     HeaderAttributes {
         attributes: scan.attributes,
         dropped: scan.dropped,
     }
 }
 
-fn scan(body: &str, start: usize, limits: &M3uLimits) -> Scan {
+fn scan(body: &str, start: usize, limits: &M3uLimits, mode: Mode) -> Scan {
     let bytes = body.as_bytes();
     let mut scan = Scan {
         attributes: Attributes::default(),
@@ -111,7 +132,7 @@ fn scan(body: &str, start: usize, limits: &M3uLimits) -> Scan {
         pos = skip_whitespace(bytes, pos);
         match bytes.get(pos) {
             None => break,
-            Some(b',') => {
+            Some(b',') if mode == Mode::Extinf => {
                 // The title starts at the first comma outside quotes and keeps
                 // any later commas ("Show, The"). Quoted values never reach
                 // here, so a comma inside them is not a separator. Taking the
@@ -123,7 +144,7 @@ fn scan(body: &str, start: usize, limits: &M3uLimits) -> Scan {
             Some(_) => {}
         }
         let key_end = find_from(bytes, pos, |b| {
-            b.is_ascii_whitespace() || b == b'=' || b == b','
+            b.is_ascii_whitespace() || b == b'=' || (mode == Mode::Extinf && b == b',')
         });
         if bytes.get(key_end) != Some(&b'=') {
             // A bare word without `=`: skip it. `key_end > pos` here because the
@@ -135,18 +156,18 @@ fn scan(body: &str, start: usize, limits: &M3uLimits) -> Scan {
         let value_start = key_end.saturating_add(1);
         let (value, next) = if bytes.get(value_start) == Some(&b'"') {
             let inner_start = value_start.saturating_add(1);
-            match find_byte(bytes, inner_start, b'"') {
+            match find_closing_quote(bytes, inner_start) {
                 Some(close) => (text(body, inner_start, close), close.saturating_add(1)),
                 None => {
                     // Unclosed quote: treat the quote as a plain character and
                     // read an unquoted value, so the title after it survives.
                     scan.malformed = true;
-                    let end = find_from(bytes, inner_start, is_value_end);
+                    let end = find_from(bytes, inner_start, |b| is_value_end(b, mode));
                     (text(body, inner_start, end), end)
                 }
             }
         } else {
-            let end = find_from(bytes, value_start, is_value_end);
+            let end = find_from(bytes, value_start, |b| is_value_end(b, mode));
             (text(body, value_start, end), end)
         };
         store(&mut scan, key, value, limits);
@@ -229,8 +250,8 @@ fn parse_duration(token: &str) -> Option<f64> {
     Some(if negative { -value } else { value })
 }
 
-fn is_value_end(byte: u8) -> bool {
-    byte.is_ascii_whitespace() || byte == b','
+fn is_value_end(byte: u8, mode: Mode) -> bool {
+    byte.is_ascii_whitespace() || (mode == Mode::Extinf && byte == b',')
 }
 
 fn skip_whitespace(bytes: &[u8], from: usize) -> usize {
@@ -249,11 +270,21 @@ fn find_from(bytes: &[u8], from: usize, stop: impl Fn(u8) -> bool) -> usize {
     }
 }
 
-fn find_byte(bytes: &[u8], from: usize, wanted: u8) -> Option<usize> {
+/// First `"` at or after `from` that is followed by whitespace, a comma or the
+/// end of the line.
+fn find_closing_quote(bytes: &[u8], from: usize) -> Option<usize> {
     let rest = bytes.get(from..)?;
-    rest.iter()
-        .position(|&b| b == wanted)
-        .map(|offset| from.saturating_add(offset))
+    rest.iter().enumerate().find_map(|(offset, &byte)| {
+        if byte != b'"' {
+            return None;
+        }
+        let at = from.saturating_add(offset);
+        let closes = match bytes.get(at.saturating_add(1)) {
+            None => true,
+            Some(next) => next.is_ascii_whitespace() || *next == b',',
+        };
+        closes.then_some(at)
+    })
 }
 
 /// `body[start..end]`, or `""` when the range is not valid.
