@@ -1,6 +1,6 @@
 # PrimeScryer — Modelo de domínio do P0
 
-- **Versão 3.1**, 2026-12-18. Aplica a arbitragem do coordenador sobre a terceira revisão independente, dentro do corte de 5 tabelas da versão 3 (commit `c36448e3c`). A [seção 16](#16-histórico-de-revisão) responde a cada achado.
+- **Versão 3.2**, 2026-12-18. Aplica os ajustes finais da rechecagem da versão 3.1 (commits `93c3b6f1a`..`a0f7c938c`), dentro do corte de 5 tabelas da versão 3 (commit `c36448e3c`). A [seção 16](#16-histórico-de-revisão) responde a cada achado.
 - **Base:** commit `dcfbc6c72` (Scryer 0.23.3). **Tarefa:** `PSC-16`. Nada aqui vira migration antes da aprovação do dono.
 - **Evidência:** todo `caminho:linha` foi conferido no commit base. **[I]** marca inferência a confirmar na tarefa indicada.
 
@@ -32,7 +32,7 @@ O Scryer é instância única por banco, por desenho do upstream: "Scryer is int
 | `ps_catalog_matches` | Veredito por oferta do snapshot ativo, com até 5 candidatos | 1 por oferta | morre com a oferta (`CASCADE`, em lotes) | Export |
 | `ps_catalog_review_decisions` | Decisão do operador por `(fonte, offer_key)` | 1 por chave | para sempre | Export |
 
-O ledger `ps_schema_migrations` é `Ignore`. Não há tabela de estado de job, fila, candidatos, variantes nem plano. **Domínio comum (vale na fronteira de escrita e no restore das tabelas `ps_*`).** Todo texto é UTF-8 sem NUL e sem caractere de controle (U+0000–U+001F e U+007F); a validação recusa ou anula o campo antes do bind. Todo inteiro é ligado como `i64`. Datas são UTC: no SQLite, `TEXT` de largura fixa `YYYY-MM-DDTHH:MM:SS.sssZ` (`crates/scryer/src/db/baselines/0341_baseline.sql:2550`); no PostgreSQL, `timestamptz`, truncado em milissegundos. O DDL SQLite repete a proibição de NUL (`instr(col, char(0)) = 0`) nas colunas de texto vindas da lista ou do operador; o PostgreSQL já rejeita NUL em `text`. **Os dois DDLs são equivalentes sobre o domínio validado**: a afinidade `INTEGER` do SQLite e os `CHECK` que só ele tem não mudam nada dentro desse domínio.
+O ledger `ps_schema_migrations` é `Ignore`. Não há tabela de estado de job, fila, candidatos, variantes nem plano. **Domínio comum (vale na fronteira de escrita e no restore das tabelas `ps_*`).** Todo texto é UTF-8 sem NUL e sem caractere de controle, definido como C0 (U+0000–U+001F), DEL (U+007F) e C1 (U+0080–U+009F); a validação recusa ou anula o campo antes do bind. Todo inteiro é ligado como `i64`. Datas são UTC: no SQLite, `TEXT` de largura fixa `YYYY-MM-DDTHH:MM:SS.sssZ` (`crates/scryer/src/db/baselines/0341_baseline.sql:2550`); no PostgreSQL, `timestamptz`, truncado em milissegundos. O DDL SQLite repete a proibição de NUL (`instr(col, char(0)) = 0`) nas colunas de texto vindas da lista ou do operador; o PostgreSQL já rejeita NUL em `text`. `resolution`, `video_codec` e os itens de `audio_hints_json` não carregam texto da lista: são valores canônicos que o parser gera a partir de listas fechadas (fora delas, o campo fica nulo ou o item sai), cada um em `[a-z0-9]`, de 1 a 16 caracteres. O DDL restringe `resolution` e `video_codec` a essa forma e `audio_hints_json` ao mesmo alfabeto mais aspas, vírgula e colchetes. No SQLite, o `instr` acompanha o `GLOB`, que para no primeiro NUL. **Os dois DDLs são equivalentes sobre o domínio validado**: a afinidade `INTEGER` do SQLite e os `CHECK` que só ele tem não mudam nada dentro desse domínio.
 
 **Convenções.** IDs `TEXT` com UUID da aplicação, até 64 caracteres. Booleanos são `0/1` nos dois motores (`smallint` no PostgreSQL), então o SQL é o mesmo. Limites de texto contam caracteres; limites de JSON contam bytes (`length(CAST(x AS BLOB))` no SQLite, `octet_length` no PostgreSQL). Enumeração aberta não tem `CHECK`, porque mudar `CHECK` no SQLite reconstrói a tabela (`crates/scryer-infrastructure-datastore/src/sqlite/services.rs:242-262`). Predicado de estado em SQL é sempre literal.
 
@@ -104,8 +104,9 @@ CREATE TABLE ps_catalog_offers (
     group_title TEXT CHECK (length(group_title) <= 256 AND instr(group_title, char(0)) = 0),
     tvg_id TEXT CHECK (length(tvg_id) <= 128 AND instr(tvg_id, char(0)) = 0),
     tvg_name TEXT CHECK (length(tvg_name) <= 512 AND instr(tvg_name, char(0)) = 0),
-    resolution TEXT, video_codec TEXT,                   -- '480p'…'2160p'; 'h264' | 'hevc' | 'av1' | …
-    audio_hints_json TEXT NOT NULL DEFAULT '[]' CHECK (length(CAST(audio_hints_json AS BLOB)) <= 512),
+    resolution TEXT CHECK (length(resolution) BETWEEN 1 AND 16 AND resolution NOT GLOB '*[^a-z0-9]*' AND instr(resolution, char(0)) = 0),           -- '480p'…'2160p'
+    video_codec TEXT CHECK (length(video_codec) BETWEEN 1 AND 16 AND video_codec NOT GLOB '*[^a-z0-9]*' AND instr(video_codec, char(0)) = 0),    -- 'h264' | 'hevc' | 'av1' | …
+    audio_hints_json TEXT NOT NULL DEFAULT '[]' CHECK (length(CAST(audio_hints_json AS BLOB)) <= 512 AND audio_hints_json NOT GLOB '*[^]a-z0-9",[]*' AND instr(audio_hints_json, char(0)) = 0),
     FOREIGN KEY (snapshot_id, source_id) REFERENCES ps_catalog_source_snapshots (id, source_id) ON DELETE CASCADE,
     UNIQUE (snapshot_id, ordinal),
     UNIQUE (snapshot_id, offer_key, duplicate_ordinal),
@@ -220,8 +221,8 @@ CREATE TABLE ps_catalog_offers (
     group_title text CHECK (length(group_title) <= 256),
     tvg_id text CHECK (length(tvg_id) <= 128),
     tvg_name text CHECK (length(tvg_name) <= 512),
-    resolution text, video_codec text,
-    audio_hints_json text NOT NULL DEFAULT '[]' CHECK (octet_length(audio_hints_json) <= 512),
+    resolution text CHECK (resolution ~ '^[a-z0-9]{1,16}$'), video_codec text CHECK (video_codec ~ '^[a-z0-9]{1,16}$'),
+    audio_hints_json text NOT NULL DEFAULT '[]' CHECK (octet_length(audio_hints_json) <= 512 AND audio_hints_json ~ '^[]["a-z0-9,]*$'),
     FOREIGN KEY (snapshot_id, source_id) REFERENCES ps_catalog_source_snapshots (id, source_id) ON DELETE CASCADE,
     UNIQUE (snapshot_id, ordinal),
     UNIQUE (snapshot_id, offer_key, duplicate_ordinal),
@@ -267,7 +268,7 @@ CREATE INDEX ps_idx_catalog_decisions_recent ON ps_catalog_review_decisions (sou
 
 **Grafo de FKs:** snapshots → fontes, ofertas → snapshots, comparações → ofertas, decisões → fontes. Não há ciclo nem autorreferência, e nenhuma FK aponta para o upstream. O `CASCADE` a partir da fonte nunca dispara no P0, porque não há exclusão de fonte.
 
-**Teto de `candidates_json`.** No máximo 5 objetos `{"title_id":"<id ≤ 64>","score":<0..100>,"reason":"<código ≤ 48, ASCII>"}`. Cada objeto ocupa até 13 + 64 + 10 + 3 + 11 + 48 + 2 = 151 bytes. Cinco objetos, 4 vírgulas e os colchetes somam 761 bytes. O `CHECK` usa 768. Nenhum nome é guardado: a tela busca os nomes dos `title_id` da página numa instrução só.
+**Teto de `candidates_json`.** No máximo 5 objetos `{"title_id":"<id ≤ 64>","score":<0..100>,"reason":"<código ≤ 48, ASCII>"}`. Cada objeto ocupa até 13 + 64 + 10 + 3 + 11 + 48 + 2 = 151 bytes. Cinco objetos, 4 vírgulas e os colchetes somam 761 bytes. O `CHECK` usa 768. **Codec fixo:** JSON compacto, sem espaços; chaves sempre `title_id`, `score` e `reason`, nessa ordem; IDs e códigos só em `[A-Za-z0-9_-]`, sem escape; `score` inteiro de 0 a 100, sem sinal, fração nem expoente. A escrita gera esse formato, e o restore valida o mesmo formato e recusa a linha fora dele. Nenhum nome é guardado: a tela busca os nomes dos `title_id` da página numa instrução só.
 
 ## 6. Índices e a consulta que cada um serve
 
@@ -285,8 +286,8 @@ CREATE INDEX ps_idx_catalog_decisions_recent ON ps_catalog_review_decisions (sou
 | `matches_verdict` | lista por veredito literal: `snapshot_id = :s AND verdict = 'missing' ORDER BY sort_key, offer_id` |
 | `matches_plan` | plano em dry-run ([seção 9](#9-plano-de-aquisição-em-dry-run)) |
 | `matches_review` | fila de revisão ([seção 7](#7-leitura-consistente)) |
-| `decisions PK` | anti-join da fila e do plano; decisões de um lote de chaves; upsert ao decidir |
-| `decisions_recent` | lista de decisões de uma fonte; decisão mais recente para o debounce |
+| `decisions PK` | anti-join da fila; decisões de um lote de chaves; upsert ao decidir |
+| `decisions_recent` | lista de decisões de uma fonte |
 
 Toda consulta exige `sourceId`. Não há visão global entre fontes no P0.
 
@@ -302,6 +303,7 @@ Uma página é **uma instrução** que lê juntos o estado do snapshot e as linh
 
 ```sql
 SELECT s.id, s.comparison_status, s.comparison_run, s.comparison_completed_at,
+       s.owned_count, s.missing_count, s.version_differs_count, s.not_in_catalog_count, s.uncertain_count,
        m.offer_id, m.sort_key, m.verdict, m.reason_code, m.candidates_json, m.comparison_run AS row_run,
        o.title_raw, o.year, o.season_number, o.episode_number, o.resolution, o.video_codec
   FROM ps_catalog_source_snapshots s
@@ -319,7 +321,7 @@ SELECT s.id, s.comparison_status, s.comparison_run, s.comparison_completed_at,
 - **Nenhuma linha:** a fonte não tem snapshot ativo (primeira página: lista vazia) ou o snapshot do cursor deixou de ser ativo (`CATALOG_COMPARISON_CURSOR_STALE`).
 - **Uma linha com `m` nulo:** página vazia. O estado vem da mesma linha.
 - **Cursor:** opaco, leva `(snapshot_id, comparison_run, sort_key, offer_id)`. Se o `snapshot_id` ou o `comparison_run` lidos diferem dos do cursor, a resposta é `CATALOG_COMPARISON_CURSOR_STALE` e as linhas são descartadas.
-- **Resposta:** sempre traz `snapshotId`, `comparisonStatus`, `comparisonRun` e `comparisonCompletedAt` lidos nessa instrução. As contagens do snapshot só são devolvidas com `complete`; fora disso, a resposta diz que estão sendo recalculadas. Com `running` ou `pending`, as linhas com `row_run` diferente de `comparisonRun` são da rodada anterior, e a resposta marca a página como parcial.
+- **Resposta:** sempre traz `snapshotId`, `comparisonStatus`, `comparisonRun` e `comparisonCompletedAt` lidos nessa instrução. Quando devolve contagens, elas vêm da mesma instrução que a página e o status, nunca de leitura separada, e só com `complete`; fora disso, a resposta diz que estão sendo recalculadas. Com `running` ou `pending`, as linhas com `row_run` diferente de `comparisonRun` são da rodada anterior, e a resposta marca a página como parcial.
 
 A lista por veredito e o plano usam a mesma forma. A lista de ofertas (sem comparação) usa a mesma forma, com cursor `(snapshot_id, title_normalized, id)` e `CATALOG_SOURCE_PAGE_CURSOR_STALE`. Limites de página: ofertas e comparações têm padrão 100 e máximo 200; snapshots, 20 e 100; decisões, 50 e 100.
 
@@ -349,8 +351,8 @@ A sincronização sempre ativa um snapshot novo, mesmo com as mesmas chaves. É 
 3. Lote vazio, inclusive em snapshot que nasceu sem ofertas → `offers_purged_at = :now`.
 4. Na mesma volta do rodízio, mesmo sem ofertas pendentes: apagar os snapshots da fonte além dos 30 mais recentes que estejam `superseded` ou `failed` com `offers_purged_at` preenchido, até 100 por vez. O teto de 30 é de convergência: resumo com ofertas ainda por podar fica até a poda chegar. O snapshot ativo e o `building` nunca são podados, e a poda não toca decisões.
 
-**Comparar** (fase do job). Um único executor por fonte, pela trava em processo de comparação. A comparação sempre recomeça do zero.
-1. **Começar.** Só se a decisão mais recente da fonte tem mais de 60 s (`decisions_recent`). Transação: trava da fonte; `UPDATE … SET comparison_status = 'running', comparison_run = comparison_run + 1, comparison_cursor = 0, owned_count = 0, … , uncertain_count = 0 WHERE id = :s AND status = 'active' AND comparison_status = 'pending'`. Guardar `run` e `cursor = 0`.
+**Comparar** (fase do job). Um único executor por fonte, pela trava em processo de comparação. Uma rodada maior que o orçamento do tick termina o tick em `running`.
+1. **Começar ou continuar** (snapshots ativos com `comparison_status IN ('pending', 'running')`). Com `running`, a passagem **continua a mesma rodada**: lê `run` e `cursor` gravados e segue no passo 2, com o mesmo CAS. Só recomeça do zero a rodada nova, a partir de `pending`, e a recuperação da partida. Rodada nova, em transação: trava da fonte; `UPDATE … SET comparison_status = 'running', comparison_run = comparison_run + 1, comparison_cursor = 0, owned_count = 0, … , uncertain_count = 0 WHERE id = :s AND status = 'active' AND comparison_status = 'pending'`. Guardar `run` e `cursor = 0`.
 2. **Lote, fora de transação:** ler 1 000 ofertas com `ordinal > :cursor`, as decisões das chaves do lote e os fatos do catálogo local em lote, inclusive os alvos de `accept`, e calcular os vereditos pela função pura. Ler as decisões fora da trava é seguro: toda decisão nova volta o snapshot a `pending` (abaixo), e o CAS do passo 3 então falha.
 3. **Lote, transação:** trava da fonte; `UPDATE … SET comparison_cursor = :ultimo_ordinal, owned_count = owned_count + :d_owned, … WHERE id = :s AND status = 'active' AND comparison_status = 'running' AND comparison_run = :run AND comparison_cursor = :cursor` tem de afetar 1 linha, senão rollback e a rodada termina. Depois, upsert das comparações com `comparison_run = :run`.
 4. **Fim:** o passo 2 não achou ofertas; mesmo CAS do passo 3, com `comparison_status = 'complete'`, `comparison_completed_at` e `comparison_policy_version`. As contagens já estão somadas, sem varrer a projeção. Evento `CatalogSourceComparisonCompleted`.
@@ -364,7 +366,7 @@ A sincronização sempre ativa um snapshot novo, mesmo com as mesmas chaves. É 
 3. `UPDATE ps_catalog_source_snapshots SET comparison_status = 'pending' WHERE source_id = :s AND status = 'active'`.
 4. **Desfazer** (`clearCatalogOfferDecision`): trava da fonte; fonte não arquivada; apagar a linha da decisão; passo 3. São linhas do fork, não dado do usuário.
 
-**Debounce:** decidir não recalcula nada. Todas as decisões feitas enquanto a comparação espera em `pending` são cobertas por uma única rodada, que só começa 60 s depois da última decisão. Uma decisão durante `running` encerra a rodada no próximo CAS, e a seguinte cobre tudo. Enquanto isso, a fila e o plano já refletem a decisão pelo anti-join da [seção 7](#7-leitura-consistente) e da [seção 9](#9-plano-de-aquisição-em-dry-run).
+**Debounce:** decidir não recalcula nada. O sinal é `comparison_status = 'pending'`, que decidir e desfazer gravam na mesma transação da decisão; nada depende da hora da última decisão. A rodada nova só começa no tick seguinte e cobre todas as decisões feitas enquanto o snapshot esperava. Uma decisão durante `running` encerra a rodada no próximo CAS, e a seguinte cobre tudo. Enquanto isso, a fila reflete a decisão pelo anti-join da [seção 7](#7-leitura-consistente), e o plano fica vazio até `complete` ([seção 9](#9-plano-de-aquisição-em-dry-run)).
 
 **Arquivar** (`archiveCatalogSource`), transação curta: trava da fonte; `archived_at`, `archived_by_user_id`, `enabled = 0`, `next_sync_at = NULL`; o `building` da fonte vira `failed` (`CATALOG_SOURCE_ARCHIVED`), e o `active`, `superseded`. A fonte sai na hora da sincronização, da comparação e do plano. As decisões ficam, e as ofertas são podadas depois. **Desarquivar** limpa `archived_at`, liga `enabled` e agenda `next_sync_at = :now`.
 
@@ -379,23 +381,25 @@ Para cada oferta, a decisão de `(source_id, offer_key)` vem antes de qualquer h
 
 ## 9. Plano de aquisição em dry-run
 
-`catalogAcquisitionPlan(sourceId, first, after)` usa a forma da [seção 7](#7-leitura-consistente) sobre `matches_plan`, paginada em SQL e **não persistida**. Diferenças na junção de `m`:
-- `AND NOT EXISTS (SELECT 1 FROM ps_catalog_review_decisions d WHERE d.source_id = s.source_id AND d.offer_key = m.offer_key AND (d.decision IN ('reject', 'ignore') OR d.decided_at > m.computed_at))`: uma linha calculada antes de uma decisão sobre a sua chave sai do plano até a próxima rodada;
+`catalogAcquisitionPlan(sourceId, first, after)` usa a forma da [seção 7](#7-leitura-consistente) sobre `matches_plan`, paginada em SQL e **não persistida**. **Só lista itens com `comparison_status = 'complete'`.** Diferenças na junção de `m`:
+- `AND s.comparison_status = 'complete'`: com `pending`, `running` ou `failed`, a instrução devolve só a linha do snapshot, e a resposta é a lista vazia com o estado e `warning: COMPARISON_INCOMPLETE` (recálculo). Toda decisão e todo desfazer gravam `pending`, então o plano nunca mostra linha calculada antes de uma decisão, inclusive no desfazer de um `accept`;
 - `AND m.target_facet NOT IN ('anime', …)`: as facetas desabilitadas vêm de `disabled_facets()`, lido uma vez por requisição. Facetas são enum fechado e entram como literais. Sem faceta desabilitada, o predicado some.
 
-Os dois filtros são residuais sobre `matches_plan`, com uma busca na PK de decisões por linha percorrida. Uma página percorre as linhas puladas até achar `first` itens. No pior caso, com uma faceta desabilitada dominante, isso é proporcional às linhas `in_plan` da faceta (até 500 000) e é medido na `PSC-30`. Item de faceta desabilitada nunca sai como elegível.
+O filtro de faceta é residual sobre `matches_plan`; o plano não consulta decisões, porque `in_plan` já as aplicou na rodada. Uma página percorre as linhas puladas até achar `first` itens. No pior caso, com uma faceta desabilitada dominante, isso é proporcional às linhas `in_plan` da faceta (até 500 000) e é medido na `PSC-30`. Item de faceta desabilitada nunca sai como elegível.
 
-Cada item traz a oferta (só campos textuais), o `title_id` do alvo, o veredito e o motivo. Os nomes vêm numa leitura por ID. A resposta leva o estado da [seção 7](#7-leitura-consistente) e `warning: COMPARISON_INCOMPLETE` quando o estado não é `complete`. Várias ofertas para o mesmo alvo aparecem juntas. Nenhuma rota do P0 executa download.
+Cada item traz a oferta (só campos textuais), o `title_id` do alvo, o veredito e o motivo. Os nomes vêm numa leitura por ID. A resposta leva o estado da [seção 7](#7-leitura-consistente). Várias ofertas para o mesmo alvo aparecem juntas. Nenhuma rota do P0 executa download.
 
 ## 10. Segredos e rede
 
 **Garantia do P0, delimitada** **[decisão do dono D5, pendente; esta redação é o padrão provisório]**:
 - **(a)** Nada da URL de oferta é persistido, nem hasheado, nem decomposto: nada de host, extensão, ID de caminho, logo ou forma. A URL vive só em memória, num tipo com `Debug` e `Display` redigidos.
-- **(b)** Antes do bind, cada campo de texto da entrada é comparado com três conjuntos de componentes sensíveis: os da URL da própria entrada, os da URL de configuração da fonte e o conjunto em memória das credenciais já vistas na mesma sincronização (teto de 1 024 valores distintos; acima dele, novos valores não entram e são contados como `CATALOG_SOURCE_ENTRY_CREDENTIAL_SET_FULL`). Componentes sensíveis: usuário e senha do userinfo, valores de query, fragmento, e os segmentos de usuário e senha da forma Xtream (`/{movie|series}/{u}/{p}/…`). Só valores com 4 ou mais caracteres, comparados sem diferenciar maiúsculas, crus e percent-decodificados. Campo que contém um deles é gravado como `NULL` e contado (`CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`). Se o título ficaria vazio, a entrada é rejeitada. Nada é verificado depois de gravado.
+- **(b)** Antes do bind, cada campo de texto da entrada é comparado com três conjuntos de componentes sensíveis: os da URL da própria entrada, os da URL de configuração da fonte e o conjunto em memória das credenciais já vistas na mesma sincronização. Ao atingir 1 024 credenciais distintas, a sincronização **falha** com `CATALOG_SOURCE_TOO_MANY_CREDENTIALS` e o `building` vira `failed` (passo 6 de Sincronizar); nada é descartado em silêncio. Componentes sensíveis: usuário e senha do userinfo, valores de query, fragmento, e os segmentos de usuário e senha da forma Xtream (`/{movie|series}/{u}/{p}/…`). Só valores com 4 ou mais caracteres, comparados sem diferenciar maiúsculas, crus e percent-decodificados. Campo que contém um deles é gravado como `NULL` e contado (`CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`). Se o título ficaria vazio, a entrada é rejeitada. Nada é verificado depois de gravado.
 - **(c)** O nome da fonte é recusado na criação e na edição (inclusive quando muda a URL) se contiver componente sensível da URL de configuração (`CATALOG_SOURCE_NAME_CONTAINS_SECRET`).
 - **(d)** Erro de transporte nunca é formatado nem registrado com a cadeia de causas. Ele vira código e fatos tipados uma vez, na fronteira (`OutboundDestinationError`, `crates/scryer-outbound-http/src/lib.rs:1219`; `reqwest::Error::is_*`; status HTTP).
 
 **Fora da garantia:** metadado de uma entrada que repete uma credencial que só aparece pela primeira vez numa entrada posterior; segredo em representação não reconhecível (base64, segmento de caminho genérico, menos de 4 caracteres). Esses podem chegar a uma tabela `Export` e ao backup.
+
+**Aceite (`PSC-30`):** zero ocorrências de usuário e senha sintéticos em logs, eventos, erros, respostas e colunas, para os casos cobertos por (a)-(d): componentes sensíveis com 4 ou mais caracteres, crus ou percent-decodificados, em qualquer caixa, vindos da mesma entrada, da URL de configuração ou de entrada anterior; e lista com 1 024 credenciais distintas falhando com o código, sem gravar ofertas ativas.
 
 **URL da fonte:** cifrada com `encrypt_value(…, require_key = true)` (`crates/scryer-infrastructure-crypto/src/config.rs:42`). Sem chave → `CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`. Credencial em userinfo é recusada (`CATALOG_SOURCE_URL_EMBEDDED_CREDENTIALS`). A API expõe só `url: SecretValue { stored }` e o nome.
 
@@ -440,11 +444,11 @@ Conflito duro descarta o candidato: diferença de ano de 2 ou mais, tipo incompa
 ## 13. Limites
 
 - **Fontes:** 100 por instância, contando as arquivadas (`CATALOG_SOURCE_LIMIT_REACHED`). O teto é uma guarda aproximada sob concorrência: a contagem e o `INSERT` não compartilham trava, então criações simultâneas podem passar dele por poucas unidades.
-- **Entradas:** 500 000 por snapshot (`CATALOG_SOURCE_TOO_MANY_ENTRIES`). Linha de até 64 KiB (`_LINE_TOO_LONG`).
+- **Entradas:** 500 000 por snapshot (`CATALOG_SOURCE_TOO_MANY_ENTRIES`); 1 024 credenciais distintas por sincronização (`_TOO_MANY_CREDENTIALS`). Linha de até 64 KiB (`_LINE_TOO_LONG`).
 - **Tamanho:** URL com até 512 MiB lidos em pedaços, contados na leitura (`_BODY_TOO_LARGE`). Upload pelo escalar `Upload`, sob o teto de 64 MiB de `/graphql` (`crates/scryer/src/middleware.rs:57`), que recusa antes do PrimeScryer.
 - **Memória:** contador de duplicatas, pares do fingerprint e até 1 024 credenciais, cerca de 40 MB no teto **[I]**, medido na `PSC-30`.
 - **Lotes:** 1 000 na montagem e na comparação, 5 000 na poda, 100 snapshots por passagem de retenção.
-- **Job:** `JobKey::CatalogSourceSync`, intervalo de 15 min, como `ListSync` (`crates/scryer-application/src/jobs/definitions.rs:469`, `:497`). Ordem: recuperação (se pendente) → sincronizar até 5 fontes vencidas → comparar até 50 000 ofertas → podar até 50 000 ofertas. Um tick sem trabalho não escreve.
+- **Job:** `JobKey::CatalogSourceSync`, intervalo de 15 min, como `ListSync` (`crates/scryer-application/src/jobs/definitions.rs:469`, `:497`). Ordem: recuperação (se pendente) → sincronizar até 5 fontes vencidas → comparar até 50 000 ofertas (a rodada maior continua no tick seguinte) → podar até 50 000 ofertas. Um tick sem trabalho não escreve.
 
 ## 14. Invariantes
 
@@ -460,9 +464,9 @@ Conflito duro descarta o candidato: diferença de ano de 2 ou mais, tipo incompa
 **Códigos** (módulo `catalog_sources/refusal.rs`, no formato de `crates/scryer-application/src/lists/refusal.rs`, via `AppError::validation_refused`):
 - **Fonte:** `CATALOG_SOURCE_NAME_REQUIRED`, `_NAME_TAKEN`, `_NAME_CONTAINS_SECRET`, `_LIMIT_REACHED`, `_URL_REQUIRED`, `_URL_INVALID`, `_URL_SCHEME_UNSUPPORTED`, `_URL_EMBEDDED_CREDENTIALS`, `_INTERVAL_INVALID`, `_ARCHIVED`, `_ENCRYPTION_KEY_UNAVAILABLE`.
 - **Rede e leitura:** `_DESTINATION_PRIVATE`, `_DESTINATION_BLOCKED`, `_DESTINATION_UNRESOLVED`, `_REDIRECT_INVALID`, `_REDIRECT_LIMIT_EXCEEDED`, `_FETCH_FAILED` (status como fato), `_FETCH_TIMEOUT`, `_BODY_TOO_LARGE`.
-- **Conteúdo:** `_NOT_M3U`, `_HLS_MANIFEST`, `_LINE_TOO_LONG`, `_TOO_MANY_ENTRIES`, `_TRUNCATED`, `_EMPTY`, `_MASS_WITHDRAWAL`.
+- **Conteúdo:** `_NOT_M3U`, `_HLS_MANIFEST`, `_LINE_TOO_LONG`, `_TOO_MANY_ENTRIES`, `_TOO_MANY_CREDENTIALS`, `_TRUNCATED`, `_EMPTY`, `_MASS_WITHDRAWAL`.
 - **Sincronização, consulta e decisão:** `_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS`, `_SYNC_SUPERSEDED`, `_SYNC_INTERRUPTED`, `_PAGE_CURSOR_INVALID`, `_PAGE_CURSOR_STALE`, `_DECISION_TARGET_INVALID`, `_DECISION_OFFER_NOT_ACTIVE`; e `CATALOG_COMPARISON_CURSOR_STALE`.
-- **Contagens de `rejections_json`:** `CATALOG_SOURCE_ENTRY_LIVE_CHANNEL`, `_TITLE_MISSING`, `_FIELD_TOO_LONG`, `_DIRECTIVE_MALFORMED`, `_SECRET_IN_METADATA`, `_CREDENTIAL_SET_FULL`, `_DUPLICATE_LIMIT`.
+- **Contagens de `rejections_json`:** `CATALOG_SOURCE_ENTRY_LIVE_CHANNEL`, `_TITLE_MISSING`, `_FIELD_TOO_LONG`, `_DIRECTIVE_MALFORMED`, `_SECRET_IN_METADATA`, `_DUPLICATE_LIMIT`.
 - **Motivos de comparação** (`reason_code`, até 48 caracteres ASCII): `CATALOG_SOURCE_COMPARE_AMBIGUOUS`, `_LOW_CONFIDENCE`, `_TOO_MANY_CANDIDATES`, `_EPISODE_UNKNOWN`, `_KIND_UNKNOWN`, `_TARGET_REMOVED`.
 
 **Eventos:** `CatalogSourceChanged`, `CatalogSourceSnapshotActivated`, `CatalogSourceSyncFailed`, `CatalogSourceComparisonCompleted` e `CatalogSourceDecisionChanged`. O payload leva só IDs, geração, contagens e códigos.
@@ -495,7 +499,7 @@ Uma linha por item; nenhum tem desenho no P0.
 - **D1 — Retenção.** Depois da poda, só o snapshot ativo tem ofertas e comparações; durante a montagem e a drenagem também existem as do `building` e as dos terminais ainda não podados. Guardam-se os resumos dos 30 snapshots mais recentes por fonte, como teto de convergência.
 - **D2 — Decisões.** Uma por `(fonte, offer_key)`, substituída por upsert, sem histórico no P0; arquivar a fonte as preserva.
 - **D4 — Identidade.** Chave textual fraca (`key_version` 1), compartilhada por homônimos sem ano nem `tvg-id`.
-- **D5 — Segredos.** Garantia delimitada da [seção 10](#10-segredos-e-rede), com as exclusões declaradas.
+- **D5 — Segredos.** Garantia delimitada da [seção 10](#10-segredos-e-rede), com as exclusões declaradas. O teto de 1 024 credenciais distintas faz a sincronização falhar (`CATALOG_SOURCE_TOO_MANY_CREDENTIALS`); nada é descartado em silêncio. O aceite de zero ocorrências da `PSC-30` vale para os casos cobertos.
 
 **Segunda revisão (A–H):** resolvida pelo corte da versão 3 (commit `c36448e3c`): sem lease, vigência, fila, plano persistido, expurgo nem itens de revisão com estados; ausência só como "sem arquivo vinculado"; nada da URL de oferta persistido.
 
@@ -504,15 +508,17 @@ Uma linha por item; nenhum tem desenho no P0.
 - **B2:** resolvido: candidatos só com `title_id`, score e motivo; teto calculado em 761 bytes e `CHECK` em 768; nenhum nome guardado.
 - **B3:** resolvido por `comparison_run` em cada linha, página numa instrução com o estado (inclusive vazia), cursor com `snapshot_id` e `comparison_run` e `CATALOG_COMPARISON_CURSOR_STALE`.
 - **B4:** resolvido por `comparison_cursor NOT NULL DEFAULT 0`, ordinais a partir de 1 e CAS em `(running, run, cursor)` no lote, no fim e na falha.
-- **B5:** resolvido por simplificação: decidir só grava a decisão e volta a comparação a `pending`, com debounce; fila e plano usam anti-join; contagens só com `complete`.
+- **B5:** resolvido por simplificação: decidir e desfazer só gravam a decisão e `pending`, que é o sinal do debounce; a fila usa anti-join; o plano e as contagens só valem com `complete`, lidos na mesma instrução que a página.
 - **B6:** resolvido por `target_facet` na comparação e filtro em SQL na leitura do plano, com custo declarado.
 - **B7:** resolvido por saneamento antes do bind, sem reverificação, com garantia delimitada e exclusões declaradas (D5).
 
 **Terceira revisão — importantes:**
 - **I1:** o terminal de falha só grava fonte, agenda e evento se o seu CAS afetou 1 linha, e não toca a agenda de fonte arquivada, desabilitada ou com `url_revision` diferente.
-- **I2:** um executor de comparação por fonte (trava em processo) mais o CAS do B4; a falha usa o mesmo CAS; a rodada sempre recomeça do zero.
+- **I2:** um executor de comparação por fonte (trava em processo) mais o CAS do B4; a falha usa o mesmo CAS; uma rodada em `running` continua do cursor gravado no tick seguinte, e só a rodada nova e a recuperação recomeçam do zero.
 - **I3:** recuperação obrigatória e retentável (`CATALOG_SOURCE_RECOVERY_PENDING`); a ativação lista as contagens gravadas no snapshot e na fonte.
 - **I4:** referências corrigidas (`idx_media_files_title_path_size`, `LOWER(external_id)`, episódio como filtro residual, `DISTINCT` antes do corte); contagens somadas por lote; planos verificados nos dois motores na `PSC-25` e na `PSC-30`.
 - **I5:** poda em rodízio por fonte, com orçamento por tick e marca de purga também para snapshot sem ofertas.
 - **I6:** `key_fingerprint` é igualdade de chaves e multiplicidades e não decide nada.
 - **I7:** teto de fontes declarado como guarda aproximada; decisão em chave sem oferta ativa ou em fonte arquivada é recusada com código.
+
+**Rechecagem da 3.1 (versão 3.2):** controle é C0, DEL e C1; resolução, codec e áudio são canônicos e restritos no DDL; codec de `candidates_json` fixo e validado no restore; contagens na mesma instrução que a página; debounce pelo sinal `pending`; rodada em `running` continua entre ticks; teto de credenciais falha com código; plano vazio fora de `complete`.
