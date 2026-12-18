@@ -132,6 +132,30 @@ jobs:
           cargo build -p scryer --profile "$SCRYER_CARGO_PROFILE" --locked --target "$RUST_TARGET"
           echo "T_SCRYER=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
 
+      # Same post-build checks as upstream's linux-build job: the AWS-LC
+      # entropy source links and runs statically, and the binary needs no
+      # shared library, so a dynamically linked musl binary never reaches the
+      # Alpine image unnoticed.
+      - name: Validate portable Linux entropy
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/check-linux-entropy.py \
+            "target/$RUST_TARGET/$SCRYER_CARGO_PROFILE/build" \
+            --headers "$(bash .github/scripts/prepare-musl-entropy.sh "$RUNNER_TEMP")" \
+            --output-dir "$RUNNER_TEMP/entropy-regression"
+          echo "ENTROPY_CHECK=passed" >> "$GITHUB_ENV"
+
+      - name: Validate native linkage
+        run: |
+          set -euo pipefail
+          binary="target/$RUST_TARGET/$SCRYER_CARGO_PROFILE/scryer"
+          readelf -d "$binary" | tee "$RUNNER_TEMP/native-linkage.txt"
+          if grep -q '(NEEDED)' "$RUNNER_TEMP/native-linkage.txt"; then
+            echo "::error::scryer binary has dynamic NEEDED libraries"
+            exit 1
+          fi
+          echo "LINKAGE_CHECK=no NEEDED entries" >> "$GITHUB_ENV"
+
       - name: Prepare Docker build context
         run: |
           set -euo pipefail
@@ -356,6 +380,8 @@ jobs:
             echo "| Docker build | ${T_DOCKER:-?} s |"
             echo "| Total until image ready | ${T_BUILD_TOTAL:-?} s |"
             echo "| scryer binary | $(fmt_bytes "${BIN_SCRYER_BYTES:-}") |"
+            echo "| Entropy check (check-linux-entropy.py) | ${ENTROPY_CHECK:-not run} |"
+            echo "| Native linkage (readelf -d) | ${LINKAGE_CHECK:-not run} |"
             echo "| Image size (docker image inspect) | $(fmt_bytes "${IMAGE_BYTES:-}") (${IMAGE_BYTES:-?} bytes) |"
             echo "| /health 200 after start | ${T_HEALTH:-?} s |"
             echo "| First access | HTTP ${SETUP_HTTP:-?}, completed=${SETUP_COMPLETED:-?}, errors: ${SETUP_ERRORS:--} |"
