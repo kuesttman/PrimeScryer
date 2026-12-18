@@ -527,13 +527,16 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                         ],
                     )
                     .await?;
-                    let mut consecutive = 0i64;
-                    for row in &previous {
-                        if row.text("status")? != "failed" {
-                            break;
-                        }
-                        consecutive += 1;
-                    }
+                    let statuses = previous
+                        .iter()
+                        .map(|row| row.text("status"))
+                        .collect::<AppResult<Vec<_>>>()?;
+                    let consecutive = statuses
+                        .iter()
+                        .take_while(|status| status.as_str() == "failed")
+                        .count();
+                    let consecutive =
+                        i64::try_from(consecutive).map_err(|_| invalid("consecutive_failures"))?;
                     let interval = SyncInterval::new(source.interval_seconds)
                         .map_err(|_| invalid("sync_interval_seconds"))?;
                     Some(add_seconds(
