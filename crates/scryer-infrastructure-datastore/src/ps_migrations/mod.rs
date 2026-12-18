@@ -55,6 +55,8 @@ const CHECKSUM_DOMAIN: &[u8] = b"primescryer-schema-migration-v1\0";
 const MIGRATION_TRACK_FACT: &str = "migrationTrack";
 const PENDING_MIGRATIONS_FACT: &str = "pendingMigrations";
 const MIGRATIONS_FACT: &str = "migrations";
+const MISSING_MIGRATIONS_FACT: &str = "missingMigrations";
+const MIGRATION_VERSION_FACT: &str = "migrationVersion";
 
 /// One migration of the track, with the SQL of each engine.
 #[derive(Clone, Copy, Debug)]
@@ -130,7 +132,8 @@ pub(crate) fn validate_registry(registry: &[PsMigration]) -> AppResult<()> {
 }
 
 /// Compares the ledger with the registry. Any row that the registry does not
-/// explain stops the run; nothing is changed.
+/// explain stops the run, and so does a gap: the applied versions must be a
+/// contiguous prefix of the registry. Nothing is changed.
 pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -> AppResult<()> {
     let max_version = registry.last().map_or(0, |migration| migration.version);
     let mut mismatched = Vec::new();
@@ -192,7 +195,7 @@ pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -
             too_new,
         )
     } else {
-        return Ok(());
+        return validate_contiguous(applied, registry);
     };
 
     Err(AppError::RepositoryFailedWithFacts {
@@ -204,6 +207,40 @@ pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -
         facts: vec![
             RefusalFact::new(MIGRATION_TRACK_FACT, MIGRATION_TRACK),
             RefusalFact::list(MIGRATIONS_FACT, keys),
+        ],
+    })
+}
+
+/// Every row is a registered version here. A registered version below the
+/// newest applied one that the ledger lacks would run after its successors,
+/// so the run stops instead.
+fn validate_contiguous(applied: &[LedgerRow], registry: &[PsMigration]) -> AppResult<()> {
+    let applied_versions = applied
+        .iter()
+        .map(|row| row.version)
+        .collect::<BTreeSet<_>>();
+    let Some(newest) = applied_versions.last().copied() else {
+        return Ok(());
+    };
+    let missing = registry
+        .iter()
+        .filter(|migration| {
+            migration.version < newest && !applied_versions.contains(&migration.version)
+        })
+        .map(PsMigration::key)
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(AppError::RepositoryFailedWithFacts {
+        message: format!(
+            "PrimeScryer migration ledger skips migrations older than the newest one it records: {}. Restore a compatible database snapshot.",
+            missing.join(", ")
+        ),
+        reason: crate::error_reasons::DATASTORE_MIGRATION_LEDGER_GAP,
+        facts: vec![
+            RefusalFact::new(MIGRATION_TRACK_FACT, MIGRATION_TRACK),
+            RefusalFact::list(MISSING_MIGRATIONS_FACT, missing),
         ],
     })
 }
@@ -244,11 +281,20 @@ pub(crate) fn pending_refusal(pending: &[&PsMigration]) -> AppError {
     )
 }
 
+/// A failure while one migration ran, committed or wrote its ledger row.
 pub(crate) fn apply_error(migration: &PsMigration, error: impl std::fmt::Display) -> AppError {
-    AppError::Repository(format!(
-        "failed to apply PrimeScryer migration {}: {error}",
-        migration.key()
-    ))
+    AppError::RepositoryFailedWithFacts {
+        message: format!(
+            "failed to apply PrimeScryer migration {}: {error}",
+            migration.key()
+        ),
+        reason: crate::error_reasons::DATASTORE_MIGRATION_APPLY_FAILED,
+        facts: vec![
+            RefusalFact::new(MIGRATION_TRACK_FACT, MIGRATION_TRACK),
+            RefusalFact::new(MIGRATION_VERSION_FACT, migration.version.to_string()),
+            RefusalFact::list(MIGRATIONS_FACT, vec![migration.key()]),
+        ],
+    }
 }
 
 /// Execution time in nanoseconds, as the upstream ledger records it.

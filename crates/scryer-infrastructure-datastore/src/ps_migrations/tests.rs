@@ -18,7 +18,8 @@ use super::{
 };
 use crate::MigrationMode;
 use crate::error_reasons::{
-    DATASTORE_DATABASE_MIGRATION_CHECK_FAILED, DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
+    DATASTORE_DATABASE_MIGRATION_CHECK_FAILED, DATASTORE_MIGRATION_APPLY_FAILED,
+    DATASTORE_MIGRATION_CHECKSUM_MISMATCH, DATASTORE_MIGRATION_LEDGER_GAP,
     DATASTORE_MIGRATION_VERSION_TOO_NEW, DATASTORE_MIGRATION_VERSION_UNKNOWN,
 };
 use crate::sqlite::SqliteServices;
@@ -100,6 +101,36 @@ fn assert_ledger_refusal(error: &AppError, reason: &str, migrations: &[&str]) {
     assert_eq!(error.reason(), Some(reason), "{error:?}");
     assert_track_fact(error);
     assert_eq!(listed_fact(error, "migrations"), migrations, "{error:?}");
+}
+
+fn assert_apply_failure(error: &AppError, version: i64, key: &str) {
+    assert_eq!(
+        error.reason(),
+        Some(DATASTORE_MIGRATION_APPLY_FAILED),
+        "{error:?}"
+    );
+    assert_track_fact(error);
+    let fact = error
+        .refusal_facts()
+        .iter()
+        .find(|fact| fact.key == "migrationVersion")
+        .unwrap_or_else(|| panic!("apply failure names its version: {error:?}"));
+    assert_eq!(fact.value, RefusalFactValue::Text(version.to_string()));
+    assert_eq!(listed_fact(error, "migrations"), [key], "{error:?}");
+}
+
+fn assert_gap_refusal(error: &AppError, missing: &[&str]) {
+    assert_eq!(
+        error.reason(),
+        Some(DATASTORE_MIGRATION_LEDGER_GAP),
+        "{error:?}"
+    );
+    assert_track_fact(error);
+    assert_eq!(
+        listed_fact(error, "missingMigrations"),
+        missing,
+        "{error:?}"
+    );
 }
 
 fn assert_pending_refusal(error: &AppError, pending: &[&str]) {
@@ -748,6 +779,30 @@ async fn sqlite_tampered_ledger_stops_the_run_without_repair() {
 }
 
 #[tokio::test]
+async fn sqlite_ledger_gap_stops_the_run_before_any_write() {
+    let pool = memory_pool().await;
+    super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, TEST_TRACK)
+        .await
+        .expect("track applied");
+    sqlx::query("DELETE FROM ps_schema_migrations WHERE version = 1")
+        .execute(&pool)
+        .await
+        .expect("open a gap below version 2");
+    for mode in [MigrationMode::Apply, MigrationMode::ValidateOnly] {
+        let error = super::sqlite::run_ps_migrations_with(&pool, mode, TEST_TRACK)
+            .await
+            .expect_err("a gap is refused");
+        assert_gap_refusal(&error, &["ps_0001_test_widgets"]);
+    }
+    assert_eq!(
+        sqlite_ledger(&pool).await,
+        vec![(2, "test_gadgets".to_string())],
+        "the runner neither reapplies nor repairs version 1"
+    );
+    assert!(sqlite_table_exists(&pool, "ps_test_widgets").await);
+}
+
+#[tokio::test]
 async fn sqlite_validate_only_refuses_pending_migrations_without_writing() {
     let pool = memory_pool().await;
     let error =
@@ -785,7 +840,7 @@ async fn sqlite_failed_migration_rolls_back_its_table_and_ledger_row() {
     )
     .await
     .expect_err("version 2 fails");
-    assert!(error.to_string().contains("ps_0002_test_broken"), "{error}");
+    assert_apply_failure(&error, 2, "ps_0002_test_broken");
     assert_eq!(sqlite_ledger(&pool).await, registry_rows(&[TEST_WIDGETS]));
     assert!(sqlite_table_exists(&pool, "ps_test_widgets").await);
     assert!(
@@ -1145,6 +1200,37 @@ async fn postgres_tampered_ledger_stops_the_run_without_repair() {
 }
 
 #[tokio::test]
+async fn postgres_ledger_gap_stops_the_run_before_any_write() {
+    let Some(scratch) =
+        PgScratch::create("postgres_ledger_gap_stops_the_run_before_any_write").await
+    else {
+        return;
+    };
+    let pool = scratch.pool().await;
+    super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, TEST_TRACK)
+        .await
+        .expect("track applied");
+    sqlx::query("DELETE FROM ps_schema_migrations WHERE version = 1")
+        .execute(&pool)
+        .await
+        .expect("open a gap below version 2");
+    for mode in [MigrationMode::Apply, MigrationMode::ValidateOnly] {
+        let error = super::postgres::run_ps_migrations_with(&pool, mode, TEST_TRACK)
+            .await
+            .expect_err("a gap is refused");
+        assert_gap_refusal(&error, &["ps_0001_test_widgets"]);
+    }
+    assert_eq!(
+        pg_ledger(&pool).await,
+        vec![(2, "test_gadgets".to_string())],
+        "the runner neither reapplies nor repairs version 1"
+    );
+    assert!(pg_table_exists(&pool, "ps_test_widgets").await);
+    pool.close().await;
+    scratch.finish().await;
+}
+
+#[tokio::test]
 async fn postgres_validate_only_refuses_pending_migrations_without_writing() {
     let Some(scratch) =
         PgScratch::create("postgres_validate_only_refuses_pending_migrations_without_writing")
@@ -1191,7 +1277,7 @@ async fn postgres_failed_migration_rolls_back_its_table_and_ledger_row() {
     )
     .await
     .expect_err("version 2 fails");
-    assert!(error.to_string().contains("ps_0002_test_broken"), "{error}");
+    assert_apply_failure(&error, 2, "ps_0002_test_broken");
     assert_eq!(pg_ledger(&pool).await, registry_rows(&[TEST_WIDGETS]));
     assert!(pg_table_exists(&pool, "ps_test_widgets").await);
     assert!(

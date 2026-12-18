@@ -16,12 +16,21 @@ pub const DATASTORE_MIGRATION_VERSION_UNKNOWN: &str = "DATASTORE_MIGRATION_VERSI
 /// the database was migrated by a newer build.
 pub const DATASTORE_MIGRATION_VERSION_TOO_NEW: &str = "DATASTORE_MIGRATION_VERSION_TOO_NEW";
 
+/// The migration ledger skips a registered version below the newest one it
+/// records, so the applied versions are not a contiguous prefix.
+pub const DATASTORE_MIGRATION_LEDGER_GAP: &str = "DATASTORE_MIGRATION_LEDGER_GAP";
+
+/// A migration failed while it was applied; its changes were rolled back.
+pub const DATASTORE_MIGRATION_APPLY_FAILED: &str = "DATASTORE_MIGRATION_APPLY_FAILED";
+
 #[cfg(test)]
 const ALL: &[&str] = &[
     DATASTORE_DATABASE_MIGRATION_CHECK_FAILED,
     DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
     DATASTORE_MIGRATION_VERSION_UNKNOWN,
     DATASTORE_MIGRATION_VERSION_TOO_NEW,
+    DATASTORE_MIGRATION_LEDGER_GAP,
+    DATASTORE_MIGRATION_APPLY_FAILED,
 ];
 
 #[cfg(test)]
