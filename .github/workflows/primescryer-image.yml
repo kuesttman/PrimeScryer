@@ -1,0 +1,426 @@
+# Builds the fork's container image on a hosted runner and smoke-tests it.
+#
+# Nothing is published: no registry login, no push, no secrets. The image is
+# loaded into the runner's Docker engine only and discarded with the runner.
+# The binary is built without the official SMG registration secret, which the
+# fork does not have, so the smoke test reports how the metadata gateway
+# answers such a build. That answer is a reported result, not a pass/fail gate.
+name: primescryer-image
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Cargo profile for the scryer binary (rc, the upstream PR image profile)
+        type: choice
+        options: [rc]
+        default: rc
+  # img/** does not overlap the ci/** pushes that primescryer-ci validates.
+  push:
+    branches:
+      - "img/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: primescryer-image-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_TAG: primescryer-local:ci-${{ github.sha }}
+  RUST_TARGET: x86_64-unknown-linux-musl
+  SCRYER_CARGO_PROFILE: ${{ inputs.profile || 'rc' }}
+
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+      AWS_LC_SYS_USE_SYSTEM: "0"
+      AWS_LC_SYS_STATIC: "1"
+      AWS_LC_SYS_SMALL: "0"
+      AWS_LC_SYS_CMAKE_BUILDER: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Removes preinstalled SDKs of the disposable runner VM, only when the
+      # root filesystem has less than 25 GB free.
+      - name: Disk before
+        run: |
+          df -h /
+          available=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$available" -lt 25 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+
+      - name: Start timer
+        run: echo "T_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      # Built-in plugins are embedded at compile time, exactly as upstream does.
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v2.6.5
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends b3sum zstd musl-tools mold nasm
+
+      - name: Materialize verified pinned built-ins
+        run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: apps/scryer-web/package-lock.json
+
+      - name: Build web app
+        working-directory: apps/scryer-web
+        env:
+          SCRYER_GRAPHQL_URL: /graphql
+          SCRYER_METADATA_GATEWAY_GRAPHQL_URL: https://smg.scryer.media/graphql
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          npm ci
+          npm run build
+          test -f dist/index.html
+          echo "T_WEB=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          targets: x86_64-unknown-linux-musl
+
+      - name: Build scryer-launcher
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          export RUSTFLAGS="--remap-path-prefix=${GITHUB_WORKSPACE}=. -C link-arg=-fuse-ld=mold"
+          cargo build -p scryer-launcher --profile release-launcher --locked --target "$RUST_TARGET"
+          echo "T_LAUNCHER=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+
+      # Same native flags as upstream's linux-build job, minus the SMG
+      # registration secret. SCRYER_SMG_GRAPHQL_URL only sets the compiled-in
+      # default endpoint, which is the production one anyway.
+      - name: Build scryer
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/apps/scryer-web/dist"
+          export SCRYER_BUILD_LANE=portable
+          export SCRYER_SMG_GRAPHQL_URL="https://smg.scryer.media/graphql"
+          unset SCRYER_SMG_REGISTRATION_SECRET
+          native_flags="-O3 -DNDEBUG -ffunction-sections -fdata-sections -fvisibility=hidden"
+          export CC_x86_64_unknown_linux_musl=musl-gcc
+          export CFLAGS_x86_64_unknown_linux_musl="$native_flags"
+          export CXXFLAGS_x86_64_unknown_linux_musl="$native_flags"
+          entropy_headers="$(bash .github/scripts/prepare-musl-entropy.sh "$RUNNER_TEMP")"
+          export AWS_LC_SYS_CFLAGS="${native_flags/-O3 /} -idirafter ${entropy_headers}"
+          export RUSTFLAGS="--remap-path-prefix=${GITHUB_WORKSPACE}=. -C link-arg=-fuse-ld=mold"
+          cargo build -p scryer --profile "$SCRYER_CARGO_PROFILE" --locked --target "$RUST_TARGET"
+          echo "T_SCRYER=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+
+      # Same post-build checks as upstream's linux-build job: the AWS-LC
+      # entropy source links and runs statically, and the binary needs no
+      # shared library, so a dynamically linked musl binary never reaches the
+      # Alpine image unnoticed.
+      - name: Validate portable Linux entropy
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/check-linux-entropy.py \
+            "target/$RUST_TARGET/$SCRYER_CARGO_PROFILE/build" \
+            --headers "$(bash .github/scripts/prepare-musl-entropy.sh "$RUNNER_TEMP")" \
+            --output-dir "$RUNNER_TEMP/entropy-regression"
+          echo "ENTROPY_CHECK=passed" >> "$GITHUB_ENV"
+
+      - name: Validate native linkage
+        run: |
+          set -euo pipefail
+          binary="target/$RUST_TARGET/$SCRYER_CARGO_PROFILE/scryer"
+          readelf -d "$binary" | tee "$RUNNER_TEMP/native-linkage.txt"
+          if grep -q '(NEEDED)' "$RUNNER_TEMP/native-linkage.txt"; then
+            echo "::error::scryer binary has dynamic NEEDED libraries"
+            exit 1
+          fi
+          echo "LINKAGE_CHECK=no NEEDED entries" >> "$GITHUB_ENV"
+
+      - name: Prepare Docker build context
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/docker-ctx/amd64"
+          install -m 0755 "target/$RUST_TARGET/release-launcher/scryer-launcher" "$RUNNER_TEMP/docker-ctx/amd64/scryer-launcher"
+          install -m 0755 "target/$RUST_TARGET/$SCRYER_CARGO_PROFILE/scryer" "$RUNNER_TEMP/docker-ctx/amd64/scryer"
+          ls -l "$RUNNER_TEMP/docker-ctx/amd64"
+          echo "BIN_SCRYER_BYTES=$(stat -c %s "$RUNNER_TEMP/docker-ctx/amd64/scryer")" >> "$GITHUB_ENV"
+          echo "DOCKER_CTX=$RUNNER_TEMP/docker-ctx" >> "$GITHUB_ENV"
+          echo "T_DOCKER0=$(date +%s)" >> "$GITHUB_ENV"
+          df -h /
+
+      # The runner's built-in "default" builder uses the docker driver, which
+      # runs BuildKit inside dockerd. No docker-container builder is created,
+      # so no privileged BuildKit container runs. The image lands straight in
+      # the local engine; nothing is pushed.
+      - name: Build image (default docker builder, load only)
+        run: |
+          set -euo pipefail
+          docker buildx inspect default
+          docker buildx build --builder default \
+            --platform linux/amd64 \
+            --file docker/scryer.Dockerfile \
+            --tag "$IMAGE_TAG" \
+            --load \
+            "$DOCKER_CTX"
+
+      - name: Inspect image
+        run: |
+          set -euo pipefail
+          echo "T_DOCKER=$(( $(date +%s) - T_DOCKER0 ))" >> "$GITHUB_ENV"
+          echo "T_BUILD_TOTAL=$(( $(date +%s) - T_START ))" >> "$GITHUB_ENV"
+          size=$(docker image inspect --format '{{.Size}}' "$IMAGE_TAG")
+          echo "IMAGE_BYTES=$size" >> "$GITHUB_ENV"
+          docker image inspect --format '{{.Id}} {{.Architecture}} {{.Os}}' "$IMAGE_TAG"
+          docker image ls "$IMAGE_TAG"
+
+      - name: Start container
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/scryer-config"
+          docker run -d --name primescryer-smoke \
+            -p 127.0.0.1:18080:8080 \
+            -v "$RUNNER_TEMP/scryer-config:/config" \
+            -e PUID="$(id -u)" -e PGID="$(id -g)" \
+            "$IMAGE_TAG"
+          echo "T_RUN0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Wait for /health
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            if [ "$(docker inspect -f '{{.State.Running}}' primescryer-smoke)" != true ]; then
+              echo "::error::container exited before /health answered"
+              exit 1
+            fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18080/health || true)
+            if [ "$code" = 200 ]; then
+              echo "health 200 after attempt $attempt"
+              echo "T_HEALTH=$(( $(date +%s) - T_RUN0 ))" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::/health did not answer 200 within the bound"
+          exit 1
+
+      # Everything that touches the setup code, the password or the session
+      # token stays inside this one step; none of them is written to the
+      # environment, an output or the log.
+      - name: First access and metadata gateway probe
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/smoke"
+          mkdir -p "$work"
+          chmod 700 "$work"
+          url=http://127.0.0.1:18080/graphql
+
+          setup_code=""
+          for attempt in $(seq 1 30); do
+            setup_code=$(docker logs primescryer-smoke 2>&1 \
+              | sed -nE 's/.*Scryer one-time setup code: ([A-Z0-9]{3}-[A-Z0-9]{3}).*/\1/p' | tail -n 1)
+            [ -n "$setup_code" ] && break
+            sleep 1
+          done
+          if [ -z "$setup_code" ]; then
+            echo "::error::setup code not found in the container output"
+            exit 1
+          fi
+          echo "::add-mask::$setup_code"
+
+          password=$(openssl rand -base64 48 | tr -d '\n/+=')
+          echo "::add-mask::$password"
+
+          jq -n --arg code "$setup_code" --arg pw "$password" '{
+            query: "mutation PrimeScryerSmokeSetup($input: CompleteInitialAuthenticationInput!) { completeInitialAuthentication(input: $input) { completed login { token } } }",
+            variables: { input: { mode: "PASSWORD", password: $pw, acknowledgeNoAuthentication: false, setupCode: $code } }
+          }' > "$work/setup.json"
+          setup_http=$(curl -s -o "$work/setup.out" -w '%{http_code}' --max-time 60 \
+            -H 'content-type: application/json' --data @"$work/setup.json" "$url" || true)
+          token=$(jq -r '.data.completeInitialAuthentication.login.token // empty' "$work/setup.out" 2>/dev/null || true)
+          completed=$(jq -r '.data.completeInitialAuthentication.completed // false' "$work/setup.out" 2>/dev/null || echo false)
+          setup_codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-")/\(.extensions.reason // "-")"] | join(", ")' "$work/setup.out" 2>/dev/null || echo "unparsed")
+          [ -n "$token" ] && echo "::add-mask::$token"
+          rm -f "$work/setup.json" "$work/setup.out"
+          {
+            echo "SETUP_HTTP=$setup_http"
+            echo "SETUP_COMPLETED=$completed"
+            echo "SETUP_ERRORS=${setup_codes:--}"
+          } >> "$GITHUB_ENV"
+          if [ "$completed" != true ] || [ -z "$token" ]; then
+            echo "::error::first access did not complete (HTTP $setup_http, codes: ${setup_codes:--})"
+            exit 1
+          fi
+
+          printf 'authorization: Bearer %s\n' "$token" > "$work/auth.hdr"
+          trap 'rm -f "$work/auth.hdr"' EXIT
+          chmod 600 "$work/auth.hdr"
+
+          # One search by name and one read by external id, the same
+          # operations the add-title screen uses. Public, well-known title.
+          # Each probe must reach the local Scryer, get HTTP 200 and a GraphQL
+          # envelope back (data, or errors from the operation); anything else
+          # fails the job. What the gateway answered is a recorded fact, read
+          # from structured server log fields, not a gate.
+          probe() {
+            local name=$1 opname=$2 payload=$3 path=$4
+            local http
+            if ! http=$(curl -sS -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
+              -H 'content-type: application/json' -H @"$work/auth.hdr" \
+              --data "$payload" "$url"); then
+              echo "::error::$name: request to the local Scryer did not complete"
+              exit 1
+            fi
+            if [ "$http" != 200 ]; then
+              echo "::error::$name: local Scryer answered HTTP $http"
+              exit 1
+            fi
+            if ! jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
+              "$work/$name.out" >/dev/null 2>&1; then
+              echo "::error::$name: response is not a GraphQL envelope"
+              exit 1
+            fi
+            local envelope found codes smg
+            envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
+            found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
+            codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
+            smg=$(docker logs primescryer-smoke 2>&1 \
+              | jq -Rr --arg op "$opname" 'fromjson? | select(type == "object")
+                  | select(.target == "scryer_infrastructure_metadata::metadata::gateway::client")
+                  | select(.context.request.operation_name == $op)
+                  | .fields.status // empty' \
+              | sort -u | paste -sd, -)
+            echo "| \`$name\` | $http | $envelope | $found | $codes | ${smg:-none logged} |" >> "$work/table.md"
+            # A probe has measured the gateway only if the operation's data
+            # came back (a successful gateway answer) or the gateway client
+            # logged a status for it (a rejection such as today's 401). An
+            # error raised by the local Scryer alone, like a query the schema
+            # refuses or a rejected bearer, leaves neither and fails the job.
+            if [ "$(jq -r "($path) != null" "$work/$name.out")" != true ] && [ -z "$smg" ]; then
+              echo "::error::$name: no data and no gateway status logged; the probe did not reach the gateway"
+              exit 1
+            fi
+          }
+
+          : > "$work/table.md"
+          probe searchMetadata PrimeScryerSmokeSearch \
+            '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}' \
+            '.data.searchMetadata'
+          probe metadataMovie PrimeScryerSmokeMovie \
+            '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}' \
+            '.data.metadataMovie'
+
+          {
+            echo "### Metadata gateway probe"
+            echo
+            echo "Build without the SMG registration secret. The local columns gate the job; the SMG column is reported, not a gate."
+            echo
+            echo "| Operation | Scryer HTTP | Envelope | Result | Scryer extensions.code / reason | SMG status (server log) |"
+            echo "|---|---|---|---|---|---|"
+            cat "$work/table.md"
+            echo
+            echo "<details><summary>Result samples</summary>"
+            echo
+            echo '```json'
+            jq -c '.data.searchMetadata // null | if type == "array" then .[:3] else . end' "$work/searchMetadata.out" 2>/dev/null || true
+            jq -c '.data.metadataMovie // null' "$work/metadataMovie.out" 2>/dev/null || true
+            echo '```'
+            echo
+            echo "</details>"
+          } > "$work/gateway-summary.md"
+          rm -f "$work/auth.hdr"
+
+      - name: Gateway client log lines
+        if: always()
+        run: |
+          set -euo pipefail
+          # Display only: selected fields of the server's structured WARN and
+          # ERROR records, never their free-text messages. Lines that are not
+          # JSON records (the setup banner among them) are skipped.
+          docker logs primescryer-smoke 2>&1 \
+            | jq -Rr 'fromjson? | select(type == "object") | select(.level == "WARN" or .level == "ERROR")
+                | "| \(.level) | `\(.target // "-")` | \(.context.request.operation_name // "-") | \(.fields.error_kind // "-") | \(.fields.status // "-") |"' \
+            | tail -n 40 > "$RUNNER_TEMP/smoke-warn.log" || true
+
+      - name: Job summary
+        if: always()
+        run: |
+          set -euo pipefail
+          fmt_bytes() { numfmt --to=iec-i --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-?}"; }
+          summary="$RUNNER_TEMP/summary.md"
+          {
+            echo "## PrimeScryer image (not published)"
+            echo
+            echo "| Item | Value |"
+            echo "|---|---|"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Runner | ubuntu-latest, linux/amd64 |"
+            echo "| Cargo profile (scryer) | \`${SCRYER_CARGO_PROFILE}\` |"
+            echo "| Web build | ${T_WEB:-?} s |"
+            echo "| Launcher build | ${T_LAUNCHER:-?} s |"
+            echo "| scryer build | ${T_SCRYER:-?} s |"
+            echo "| Docker build | ${T_DOCKER:-?} s |"
+            echo "| Total until image ready | ${T_BUILD_TOTAL:-?} s |"
+            echo "| scryer binary | $(fmt_bytes "${BIN_SCRYER_BYTES:-}") |"
+            echo "| Entropy check (check-linux-entropy.py) | ${ENTROPY_CHECK:-not run} |"
+            echo "| Native linkage (readelf -d) | ${LINKAGE_CHECK:-not run} |"
+            echo "| Image size (docker image inspect) | $(fmt_bytes "${IMAGE_BYTES:-}") (${IMAGE_BYTES:-?} bytes) |"
+            echo "| /health 200 after start | ${T_HEALTH:-?} s |"
+            echo "| First access | HTTP ${SETUP_HTTP:-?}, completed=${SETUP_COMPLETED:-?}, errors: ${SETUP_ERRORS:--} |"
+            echo
+            if [ -f "$RUNNER_TEMP/smoke/gateway-summary.md" ]; then
+              cat "$RUNNER_TEMP/smoke/gateway-summary.md"
+              echo
+            fi
+            if [ -s "$RUNNER_TEMP/smoke-warn.log" ]; then
+              echo "<details><summary>Server WARN/ERROR records (selected fields)</summary>"
+              echo
+              echo "| Level | Target | Operation | Error kind | Status |"
+              echo "|---|---|---|---|---|"
+              cat "$RUNNER_TEMP/smoke-warn.log"
+              echo
+              echo "</details>"
+            fi
+          } > "$summary"
+          # Also in the log: the step summary is not readable through the API.
+          # Workflow commands are paused so no line of it is taken as one.
+          stop_token=$(openssl rand -hex 16)
+          echo "::stop-commands::$stop_token"
+          cat "$summary"
+          echo "::$stop_token::"
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Container log on failure
+        if: failure()
+        run: |
+          set -euo pipefail
+          if docker inspect primescryer-smoke >/dev/null 2>&1; then
+            {
+              echo "### Container log (last 80 lines, setup code line removed)"
+              echo
+              echo '```'
+              docker logs primescryer-smoke 2>&1 | grep -v 'setup code' | tail -n 80
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f primescryer-smoke >/dev/null 2>&1 || true
