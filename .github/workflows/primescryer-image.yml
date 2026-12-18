@@ -36,7 +36,9 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # Sized for the rc profile: the longest measured run took 38 minutes.
+    # The release profile (fat LTO) is unmeasured on this runner.
+    timeout-minutes: 75
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
