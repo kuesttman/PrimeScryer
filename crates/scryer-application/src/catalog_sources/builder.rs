@@ -22,9 +22,11 @@ pub struct BuildSummary {
     pub entries_read: i64,
     /// Entries accepted.
     pub entries_accepted: i64,
-    /// Entries rejected.
+    /// Entries rejected, whatever the number of fields that caused it.
     pub entries_rejected: i64,
-    /// Rejections and redactions by code.
+    /// Rejections and redactions by code. `CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`
+    /// counts fields: each field left absent, or the title of a rejected
+    /// entry. The other codes count entries.
     pub rejections: RejectionCounts,
     /// Accepted entries that repeat an earlier key.
     pub duplicate_entries: i64,
@@ -80,8 +82,11 @@ impl SnapshotBuilder {
         };
         let offer = match self.sanitizer.sanitize(&own, offer) {
             SanitizeOutcome::Clean(offer) => offer,
-            SanitizeOutcome::Redacted { offer, .. } => {
-                self.count(EntryRejection::SecretInMetadata);
+            SanitizeOutcome::Redacted { offer, fields } => {
+                // `rejections_json` counts fields; the entry is kept.
+                for _ in 0..fields {
+                    self.count(EntryRejection::SecretInMetadata);
+                }
                 offer
             }
             SanitizeOutcome::Rejected(rejection) => {

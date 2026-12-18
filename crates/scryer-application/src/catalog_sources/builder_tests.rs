@@ -483,3 +483,26 @@ fn dashed_episode_ranges_lose_their_episode_but_a_resolution_does_not() {
         ]
     );
 }
+
+#[test]
+fn every_redacted_field_is_counted_but_the_entry_once() {
+    let playlist = concat!(
+        "#EXTINF:-1 tvg-id=\"fakepass.id\" tvg-name=\"fakepass\" group-title=\"Movies fakepass\",Fake Film\n",
+        "https://example.invalid/movie/fakeuser/fakepass/1.mkv\n",
+        "#EXTINF:-1 tvg-name=\"fakeuser\" group-title=\"Movies\",fakeuser Film\n",
+        "https://example.invalid/movie/fakeuser/fakepass/2.mkv\n",
+    );
+    let (builder, offers) = build(playlist, None);
+    let offers = offers.expect("no refusal");
+    let summary = builder.summary();
+    assert_eq!(offers.len(), 1);
+    let offer = &offers[0].offer;
+    assert_eq!(
+        (&offer.group_title, &offer.tvg_id, &offer.tvg_name),
+        (&None, &None, &None)
+    );
+    assert_eq!(summary.entries_read, 2);
+    assert_eq!(summary.entries_accepted, 1);
+    assert_eq!(summary.entries_rejected, 1);
+    assert_eq!(summary.rejections.get(refusal::ENTRY_SECRET_IN_METADATA), 4);
+}
