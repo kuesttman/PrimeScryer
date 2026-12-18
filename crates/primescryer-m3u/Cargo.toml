@@ -1,0 +1,7 @@
+[package]
+name = "primescryer-m3u"
+version = "0.23.3"
+edition.workspace = true
+description = "Pure, streaming, credential-safe M3U/M3U8 catalog playlist parser."
+
+[dependencies]

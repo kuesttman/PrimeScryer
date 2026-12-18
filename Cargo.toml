@@ -10,6 +10,7 @@ members = [
     "crates/scryer-webauthn",
     "crates/scryer-outbound-http",
     "crates/scryer-release-parser",
+    "crates/primescryer-m3u",
     "crates/scryer-infrastructure-sql",
     "crates/scryer-infrastructure-crypto",
     "crates/scryer-infrastructure-library",
