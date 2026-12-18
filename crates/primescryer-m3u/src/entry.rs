@@ -2,7 +2,9 @@
 
 use std::fmt;
 
+use crate::classify::Classification;
 use crate::stats::Rejection;
+use crate::title::TitleInfo;
 use crate::url::{SecretUrl, UrlFacts};
 
 /// Playback hints from `#EXTVLCOPT` lines. When an option repeats, the last one
@@ -59,12 +61,23 @@ pub struct M3uEntry {
     /// Facts about the URL that carry no secret. The scheme is always `http`
     /// or `https` here: other schemes are rejected.
     pub url_facts: UrlFacts,
+    /// The title cleaned of year and season/episode marker. The original stays
+    /// in [`title`](Self::title).
+    pub title_info: TitleInfo,
+    /// What the entry is and which rule decided it.
+    pub classification: Classification,
 }
 
 impl M3uEntry {
     /// Group of the entry: `group-title`, else the `#EXTGRP` value.
     pub fn group(&self) -> Option<&str> {
         self.group_title.as_deref().or(self.extgrp.as_deref())
+    }
+
+    /// Whether the URL is HLS (`.m3u8`) or DASH (`.mpd`). Acquisition refuses
+    /// these later.
+    pub fn is_segmented_streaming(&self) -> bool {
+        self.url_facts.segmented.is_some()
     }
 }
 
@@ -89,6 +102,8 @@ impl fmt::Debug for M3uEntry {
             .field("request_hints", &self.request_hints)
             .field("url", &self.url)
             .field("url_facts", &self.url_facts)
+            .field("title_info", &self.title_info)
+            .field("classification", &self.classification)
             .finish()
     }
 }

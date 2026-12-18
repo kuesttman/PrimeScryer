@@ -6,11 +6,13 @@ use std::io::BufRead;
 use std::iter::FusedIterator;
 
 use crate::attrs::{self, Attributes, Extinf};
+use crate::classify::classify;
 use crate::entry::{M3uEntry, M3uHeader, M3uItem, RequestHints};
 use crate::error::M3uError;
 use crate::limits::M3uLimits;
 use crate::reader::{LineRead, LineReader};
 use crate::stats::{M3uStats, RejectReason, Rejection, bump};
+use crate::title::parse_title;
 use crate::url::SecretUrl;
 
 const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
@@ -321,6 +323,13 @@ impl<R: BufRead> M3uParser<R> {
             dropped: 0,
             malformed: false,
         });
+        let title_info = parse_title(&extinf.title);
+        let group = extinf
+            .attributes
+            .group_title
+            .as_deref()
+            .or(builder.extgrp.as_deref());
+        let classification = classify(&title_info, group, &url_facts);
         let entry = M3uEntry {
             line: builder.first_line,
             has_extinf,
@@ -335,6 +344,8 @@ impl<R: BufRead> M3uParser<R> {
             request_hints: builder.hints,
             url,
             url_facts,
+            title_info,
+            classification,
         };
         bump(&mut self.stats.lines_accepted, builder.lines);
         bump(&mut self.stats.entries_accepted, 1);
