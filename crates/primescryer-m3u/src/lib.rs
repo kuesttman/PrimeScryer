@@ -1,6 +1,51 @@
 //! Pure, streaming M3U/M3U8 catalog playlist parser.
 //!
-//! The crate has no network, database, async or clock dependency. Its
-//! functionality arrives in the following commits.
+//! The crate turns bytes into entries and nothing else: no network, database,
+//! async runtime or clock. It reads through [`std::io::BufRead`], keeps memory
+//! proportional to one entry, and treats every input as untrusted: a bad line is
+//! counted and skipped, never a panic.
+//!
+//! ```
+//! use primescryer_m3u::{M3uItem, M3uParser};
+//!
+//! let playlist = concat!(
+//!     "#EXTM3U\n",
+//!     "#EXTINF:-1 tvg-id=\"c1\" group-title=\"Movies\",Fake Film (2001)\n",
+//!     "https://example.invalid/movie/u/p/42.mkv\n",
+//! );
+//! let mut parser = M3uParser::new(playlist.as_bytes());
+//! let mut titles = Vec::new();
+//! for item in &mut parser {
+//!     if let M3uItem::Entry(entry) = item.expect("an in-memory read cannot fail") {
+//!         titles.push(entry.title.clone());
+//!     }
+//! }
+//! assert_eq!(titles, ["Fake Film (2001)"]);
+//! assert_eq!(parser.stats().entries_accepted, 1);
+//! assert!(parser.stats().is_balanced());
+//! ```
+//!
+//! Stream URLs usually carry credentials, so they live in [`SecretUrl`], which
+//! never prints the raw text.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+mod attrs;
+mod entry;
+mod error;
+mod limits;
+mod parser;
+mod reader;
+mod stats;
+mod url;
+
+#[cfg(test)]
+mod tests;
+
+pub use entry::{M3uEntry, M3uHeader, M3uItem, RequestHints};
+pub use error::M3uError;
+pub use limits::{M3uLimits, MAX_ATTRIBUTES_HARD_CAP};
+pub use parser::M3uParser;
+pub use stats::{M3uStats, RejectReason, Rejection};
+pub use url::SecretUrl;
