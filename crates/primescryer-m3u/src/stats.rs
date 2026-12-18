@@ -8,11 +8,20 @@ pub enum RejectReason {
     /// An `#EXTINF` was followed by another `#EXTINF`, or the input ended,
     /// before any URL line closed the entry.
     ExtinfWithoutUrl,
+    /// The URL line is not an absolute URL with a host and a valid port.
+    UrlInvalid,
+    /// The URL scheme is not `http` or `https`.
+    UrlSchemeUnsupported,
 }
 
 impl RejectReason {
     /// Every reason, in the order of [`index`](Self::index).
-    pub const ALL: [RejectReason; 2] = [Self::LineTooLong, Self::ExtinfWithoutUrl];
+    pub const ALL: [RejectReason; 4] = [
+        Self::LineTooLong,
+        Self::ExtinfWithoutUrl,
+        Self::UrlInvalid,
+        Self::UrlSchemeUnsupported,
+    ];
 
     /// Number of reasons.
     pub const COUNT: usize = Self::ALL.len();
@@ -22,6 +31,8 @@ impl RejectReason {
         match self {
             Self::LineTooLong => "M3U_LINE_TOO_LONG",
             Self::ExtinfWithoutUrl => "M3U_EXTINF_WITHOUT_URL",
+            Self::UrlInvalid => "M3U_URL_INVALID",
+            Self::UrlSchemeUnsupported => "M3U_URL_SCHEME_UNSUPPORTED",
         }
     }
 

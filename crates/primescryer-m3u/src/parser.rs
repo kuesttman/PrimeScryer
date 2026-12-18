@@ -32,6 +32,10 @@ const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
 ///   empty title (`has_extinf == false`);
 /// - an `#EXTINF` followed by another `#EXTINF` (or by the end of the input)
 ///   is rejected as [`RejectReason::ExtinfWithoutUrl`];
+/// - a URL that is not absolute with a host is rejected as
+///   [`RejectReason::UrlInvalid`], and one whose scheme is not `http` or
+///   `https` as [`RejectReason::UrlSchemeUnsupported`]; nothing is resolved or
+///   contacted;
 /// - a line over the limit is rejected as [`RejectReason::LineTooLong`]; when it
 ///   was an `#EXTINF`, the URL line that follows is dropped with it.
 pub struct M3uParser<R> {
@@ -297,6 +301,18 @@ impl<R: BufRead> M3uParser<R> {
             bump(&mut self.stats.lines_rejected, builder.lines);
             return;
         }
+        let url = SecretUrl::new(url_text);
+        let url_facts = match url.facts() {
+            Some(facts) if facts.scheme_accepted => facts,
+            Some(_) => {
+                self.reject_builder(builder, RejectReason::UrlSchemeUnsupported);
+                return;
+            }
+            None => {
+                self.reject_builder(builder, RejectReason::UrlInvalid);
+                return;
+            }
+        };
         let has_extinf = builder.extinf.is_some();
         let extinf = builder.extinf.unwrap_or_else(|| Extinf {
             duration_secs: None,
@@ -317,7 +333,8 @@ impl<R: BufRead> M3uParser<R> {
             extgrp: builder.extgrp,
             extra_attributes: extinf.attributes.extras,
             request_hints: builder.hints,
-            url: SecretUrl::new(url_text),
+            url,
+            url_facts,
         };
         bump(&mut self.stats.lines_accepted, builder.lines);
         bump(&mut self.stats.entries_accepted, 1);

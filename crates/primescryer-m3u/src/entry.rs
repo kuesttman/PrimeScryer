@@ -3,7 +3,7 @@
 use std::fmt;
 
 use crate::stats::Rejection;
-use crate::url::SecretUrl;
+use crate::url::{SecretUrl, UrlFacts};
 
 /// Playback hints from `#EXTVLCOPT` lines. When an option repeats, the last one
 /// wins.
@@ -56,6 +56,9 @@ pub struct M3uEntry {
     pub request_hints: RequestHints,
     /// The stream URL.
     pub url: SecretUrl,
+    /// Facts about the URL that carry no secret. The scheme is always `http`
+    /// or `https` here: other schemes are rejected.
+    pub url_facts: UrlFacts,
 }
 
 impl M3uEntry {
@@ -85,6 +88,7 @@ impl fmt::Debug for M3uEntry {
             .field("extra_attribute_keys", &extra_keys)
             .field("request_hints", &self.request_hints)
             .field("url", &self.url)
+            .field("url_facts", &self.url_facts)
             .finish()
     }
 }

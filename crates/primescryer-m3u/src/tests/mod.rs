@@ -5,3 +5,4 @@ mod parsing;
 mod robustness;
 mod streaming;
 mod support;
+mod url;

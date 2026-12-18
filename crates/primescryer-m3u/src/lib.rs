@@ -25,8 +25,10 @@
 //! assert!(parser.stats().is_balanced());
 //! ```
 //!
-//! Stream URLs usually carry credentials, so they live in [`SecretUrl`], which
-//! never prints the raw text.
+//! Stream URLs usually carry credentials, so they live in [`SecretUrl`]: `Debug`
+//! and `Display` print a redacted form, and [`SecretUrl::expose_raw`] is the one
+//! explicit way to the raw text. [`SecretUrl::facts`] gives the scheme, host,
+//! port and path layout without any secret.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -48,4 +50,4 @@ pub use error::M3uError;
 pub use limits::{M3uLimits, MAX_ATTRIBUTES_HARD_CAP};
 pub use parser::M3uParser;
 pub use stats::{M3uStats, RejectReason, Rejection};
-pub use url::SecretUrl;
+pub use url::{SecretUrl, SegmentedFormat, UrlFacts, UrlFormat, XtreamKind};
