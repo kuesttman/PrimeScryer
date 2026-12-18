@@ -281,7 +281,7 @@ async fn restore_bundle_parts_into_sqlite_pool(
         None => restore_work.await,
     };
 
-    let transaction_result = match restore_result {
+    match restore_result {
         Ok(()) => match sqlx::query("COMMIT").execute(&mut *conn).await {
             Ok(_) => Ok(()),
             Err(commit_error) => {
@@ -305,9 +305,7 @@ async fn restore_bundle_parts_into_sqlite_pool(
                 ))),
             }
         }
-    };
-
-    transaction_result
+    }
 }
 
 fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
