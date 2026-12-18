@@ -9,10 +9,14 @@
 //! instant passed to the store.
 
 use chrono::{DateTime, TimeDelta, Utc};
-use scryer_application::catalog_sources::ports::CatalogSourceRepository;
-use scryer_application::catalog_sources::ports::{EncryptedSourceUrl, NewCatalogSource};
+use primescryer_m3u::M3uParser;
+use scryer_application::catalog_sources::ports::{
+    CatalogSnapshotSyncRepository, CatalogSourceRepository, ClaimOutcome, ClaimedSnapshot,
+    EncryptedSourceUrl, NewCatalogSource, SnapshotClaim, SnapshotCounts,
+};
 use scryer_application::catalog_sources::{
-    CatalogSource, NetworkPolicy, SourceAdapter, SourceName, SourceOrigin, SyncInterval,
+    CatalogOfferWrite, CatalogSource, NetworkPolicy, RejectionCounts, SnapshotBuilder,
+    SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncTrigger,
 };
 use scryer_infrastructure_datastore::MigrationMode;
 use scryer_infrastructure_datastore::ps_migrations;
@@ -44,6 +48,7 @@ macro_rules! on_both_engines {
 }
 
 mod sources;
+mod sync;
 
 /// One fresh database with the catalog tables, and the store over it.
 pub(super) struct Harness {
@@ -188,6 +193,37 @@ impl Harness {
             .expect("the source is created")
     }
 
+    /// Claims a snapshot of the source.
+    pub(super) async fn claim(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
+        trigger: SyncTrigger,
+    ) -> ClaimOutcome {
+        self.store
+            .claim_snapshot(
+                SnapshotClaim {
+                    source_id: source_id.to_owned(),
+                    snapshot_id: snapshot_id.to_owned(),
+                    trigger,
+                },
+                now(),
+            )
+            .await
+            .expect("the claim runs")
+    }
+
+    /// Claims a manual snapshot of the source, which must be free to build.
+    pub(super) async fn claimed(&self, source_id: &str, snapshot_id: &str) -> ClaimedSnapshot {
+        match self
+            .claim(source_id, snapshot_id, SyncTrigger::Manual)
+            .await
+        {
+            ClaimOutcome::Claimed(claimed) => claimed,
+            other => panic!("expected a claimed snapshot, got {other:?}"),
+        }
+    }
+
     /// Inserts a snapshot row directly, in `status`.
     pub(super) async fn seed_snapshot(
         &self,
@@ -285,4 +321,47 @@ pub(super) fn new_source(id: &str, name: &str) -> NewCatalogSource {
 /// A 64-character offer key made of one repeated hex digit.
 pub(super) fn key(digit: char) -> String {
     std::iter::repeat_n(digit, 64).collect()
+}
+
+/// The offer writes of a synthetic playlist of `count` films, `Fake Film 1`
+/// onwards.
+pub(super) fn offer_writes(count: usize) -> Vec<CatalogOfferWrite> {
+    let titles: Vec<String> = (1..=count).map(|n| format!("Fake Film {n}")).collect();
+    offer_writes_of(&titles)
+}
+
+/// The offer writes of a synthetic playlist with one film entry per title,
+/// through the real parser, snapshot builder and write form.
+pub(super) fn offer_writes_of(titles: &[String]) -> Vec<CatalogOfferWrite> {
+    let mut playlist = String::from("#EXTM3U\n");
+    for (n, title) in titles.iter().enumerate() {
+        playlist.push_str("#EXTINF:-1 group-title=\"Movies\",");
+        playlist.push_str(title);
+        playlist.push_str(" (2001)\nhttps://example.invalid/vod/");
+        playlist.push_str(&(n + 1).to_string());
+        playlist.push_str(".mkv\n");
+    }
+    let mut builder = SnapshotBuilder::new(None);
+    let writes: Vec<CatalogOfferWrite> = M3uParser::new(playlist.as_bytes())
+        .filter_map(|item| {
+            builder
+                .push(&item.expect("the synthetic playlist parses"))
+                .expect("the builder accepts the playlist")
+        })
+        .map(|prepared| CatalogOfferWrite::from_prepared(prepared).expect("a writable offer"))
+        .collect();
+    assert_eq!(writes.len(), titles.len(), "every entry becomes an offer");
+    writes
+}
+
+/// The counts of a snapshot of `accepted` offers and no rejection.
+pub(super) fn counts(accepted: i64) -> SnapshotCounts {
+    SnapshotCounts {
+        entries_read: accepted,
+        entries_accepted: accepted,
+        entries_rejected: 0,
+        rejections: RejectionCounts::new(),
+        duplicate_entries: 0,
+        bytes_read: 4096,
+    }
 }

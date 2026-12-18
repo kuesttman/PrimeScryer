@@ -16,6 +16,7 @@
 //! value.
 
 mod sources;
+mod sync;
 #[cfg(test)]
 mod tests;
 
@@ -185,18 +186,22 @@ async fn source_in_tx(tx: &mut SqlTx<'_>, source_id: &str) -> AppResult<Option<C
 enum UniqueSite {
     /// Writing a source name: `ps_idx_catalog_sources_name`.
     SourceName,
+    /// Creating a `building` snapshot: `ps_idx_catalog_snapshots_one_building`.
+    BuildingSnapshot,
 }
 
 impl UniqueSite {
     const fn index(self) -> &'static str {
         match self {
             Self::SourceName => "ps_idx_catalog_sources_name",
+            Self::BuildingSnapshot => "ps_idx_catalog_snapshots_one_building",
         }
     }
 
     const fn reason(self) -> &'static str {
         match self {
             Self::SourceName => refusal::NAME_TAKEN,
+            Self::BuildingSnapshot => refusal::SYNC_IN_PROGRESS,
         }
     }
 }
