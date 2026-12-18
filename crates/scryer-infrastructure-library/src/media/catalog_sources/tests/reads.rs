@@ -473,19 +473,35 @@ async fn the_history_is_served_by_the_generation_index(harness: &Harness) {
 }
 
 async fn the_offer_page_is_served_by_the_title_index(harness: &Harness) {
-    let cursor = OfferPageCursor {
+    let cursor = |title: &str| OfferPageCursor {
         snapshot_id: "snap-1".to_owned(),
-        title_normalized: "m".to_owned(),
+        title_normalized: title.to_owned(),
         offer_id: "offer-1".to_owned(),
     };
-    for shape in [
-        request("src-a", None, None, 100),
-        request("src-a", None, Some("ma"), 100),
-        request("src-a", Some(cursor.clone()), None, 100),
-        request("src-a", Some(cursor), Some("ma"), 100),
+    // How the index must start: by the row value after the cursor, or by
+    // the prefix's lower bound when the cursor lies below the prefix.
+    for (shape, start) in [
+        (request("src-a", None, None, 100), None),
+        (request("src-a", None, Some("ma"), 100), None),
+        (
+            request("src-a", Some(cursor("m")), None, 100),
+            Some(Start::RowValue),
+        ),
+        // The cursor inside the prefix, as on every page after the first:
+        // the index must seek to (title, id), not to the prefix.
+        (
+            request("src-a", Some(cursor("matrix")), Some("ma"), 100),
+            Some(Start::RowValue),
+        ),
+        (
+            request("src-a", Some(cursor("ma")), Some("ma"), 100),
+            Some(Start::RowValue),
+        ),
+        (
+            request("src-a", Some(cursor("alpha")), Some("ma"), 100),
+            Some(Start::Prefix),
+        ),
     ] {
-        let after_cursor = shape.after.is_some();
-        let with_prefix = shape.title_prefix.is_some();
         let (sql, args) = offer_page_statement(&shape, 101);
         let plan = harness.plan(&sql, args).await;
         assert!(
@@ -493,26 +509,78 @@ async fn the_offer_page_is_served_by_the_title_index(harness: &Harness) {
                 .any(|step| step.contains("ps_idx_catalog_offers_title")),
             "plan: {plan:?}"
         );
-        if after_cursor {
-            // The cursor positions the index: a range on the title after an
-            // equal snapshot, the row value itself when no prefix bounds it.
+        if let Some(start) = start {
             assert!(
-                plan.iter()
-                    .any(|step| starts_after_the_cursor(step, with_prefix)),
-                "plan: {plan:?}"
+                plan.iter().any(|step| start.seeks(step)),
+                "plan: {plan:?}, start: {start:?}"
+            );
+            assert!(
+                !plan.iter().any(|step| start.other().seeks(step)),
+                "plan: {plan:?}, start: {start:?}"
             );
         }
     }
+
+    // Many equal titles inside the prefix: every page starts right after
+    // the previous one, and the pages cover the prefix exactly once.
+    harness.source("src-a", "Alpha").await;
+    let mut values = vec!["Matrix"; 9];
+    values.extend(["Mask", "Zorro", "Amatrix", "Matrix Reloaded"]);
+    let normalized = active_with(harness, "src-a", "snap-1", &values).await;
+    let prefix: String = normalized
+        .first()
+        .expect("a title")
+        .chars()
+        .take(3)
+        .collect();
+    let mut expected: Vec<String> = normalized
+        .iter()
+        .filter(|title| title.starts_with(&prefix))
+        .cloned()
+        .collect();
+    expected.sort();
+    let seen = all_pages(harness, "src-a", Some(&prefix), 2).await;
+    let mut ids: Vec<&String> = seen.iter().map(|(_, id)| id).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), seen.len(), "no offer is read twice");
+    assert_eq!(
+        seen.into_iter().map(|(title, _)| title).collect::<Vec<_>>(),
+        expected
+    );
 }
 
-/// Whether a plan step seeks `ps_idx_catalog_offers_title` to the cursor:
-/// SQLite's `SEARCH` range or PostgreSQL's `Index Cond`.
-fn starts_after_the_cursor(step: &str, with_prefix: bool) -> bool {
-    let row_value = step.contains("(title_normalized,id)>(?,?)")
-        || (step.contains("Index Cond")
-            && step.contains("title_normalized, ")
-            && step.contains(") > ROW("));
-    let title_range = step.contains("snapshot_id=? AND title_normalized>");
-    let indexed = step.contains("ps_idx_catalog_offers_title") || step.contains("Index Cond");
-    indexed && (row_value || (with_prefix && title_range))
+/// Where a page's index range starts.
+#[derive(Debug, Clone, Copy)]
+enum Start {
+    /// After the cursor's `(title_normalized, id)`.
+    RowValue,
+    /// At the prefix's lower bound on the title alone.
+    Prefix,
+}
+
+impl Start {
+    fn other(self) -> Self {
+        match self {
+            Self::RowValue => Self::Prefix,
+            Self::Prefix => Self::RowValue,
+        }
+    }
+
+    /// Whether a plan step seeks `ps_idx_catalog_offers_title` this way:
+    /// SQLite's `SEARCH` range or PostgreSQL's `Index Cond`.
+    fn seeks(self, step: &str) -> bool {
+        match self {
+            Self::RowValue => {
+                step.contains("(title_normalized,id)>(?,?)")
+                    || (step.contains("Index Cond")
+                        && step.contains("title_normalized, ")
+                        && step.contains(") > ROW("))
+            }
+            Self::Prefix => {
+                step.contains("snapshot_id=? AND title_normalized>?")
+                    || (step.contains("Index Cond") && step.contains("title_normalized >="))
+            }
+        }
+    }
 }

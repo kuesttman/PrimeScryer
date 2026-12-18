@@ -145,19 +145,30 @@ pub(super) fn offer_page_statement(
             args.push(SqlArg::Text(request.source_id.clone()));
         }
     }
-    if let Some(cursor) = &request.after {
+    // One lower bound, the higher of the cursor and the prefix, so the
+    // index starts exactly there. A cursor at or past the prefix's lower
+    // bound implies it; a cursor below it is implied by it. Titles compare
+    // by bytes on both engines (BINARY and "C"), as Rust compares strings.
+    let filter = TitleFilter::of(request.title_prefix.as_deref());
+    let cursor = request.after.as_ref().filter(|cursor| match &filter {
+        TitleFilter::Range { lower, .. } => cursor.title_normalized.as_str() >= lower.as_str(),
+        TitleFilter::All | TitleFilter::Nothing => true,
+    });
+    if let Some(cursor) = cursor {
         // A row value, so the index starts right after the cursor even
         // among many equal titles.
         inner.push_str(" AND (title_normalized, id) > ({}, {})");
         args.push(SqlArg::Text(cursor.title_normalized.clone()));
         args.push(SqlArg::Text(cursor.offer_id.clone()));
     }
-    match TitleFilter::of(request.title_prefix.as_deref()) {
+    match filter {
         TitleFilter::All => {}
         TitleFilter::Nothing => inner.push_str(" AND 1 = 0"),
         TitleFilter::Range { lower, upper } => {
-            inner.push_str(" AND title_normalized >= {}");
-            args.push(SqlArg::Text(lower));
+            if cursor.is_none() {
+                inner.push_str(" AND title_normalized >= {}");
+                args.push(SqlArg::Text(lower));
+            }
             if let Some(upper) = upper {
                 inner.push_str(" AND title_normalized < {}");
                 args.push(SqlArg::Text(upper));
