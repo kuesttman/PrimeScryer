@@ -348,13 +348,14 @@ fn starts_attribute(bytes: &[u8], from: usize) -> bool {
     name_len > 0 && name_len <= MAX_KEY_BYTES && window.get(name_len) == Some(&b'=')
 }
 
-/// Counts the byte positions the scanner looks at, so a test can prove the
-/// work is linear in the line length without measuring time.
+// Counts the byte positions the scanner looks at, so a test can prove the
+// work is linear in the line length without measuring time.
 #[cfg(test)]
 thread_local! {
     pub(crate) static EXAMINED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+/// Records `count` examined positions (a no-op outside tests).
 #[cfg(test)]
 fn examined(count: usize) {
     EXAMINED.with(|total| total.set(total.get().saturating_add(count as u64)));
