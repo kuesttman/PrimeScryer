@@ -35,7 +35,7 @@ fn found(url: &str) -> Vec<(String, Class)> {
 
 #[test]
 fn sensitive_components_come_from_every_documented_place() {
-    use Class::{Credential, Other};
+    use Class::{Credential, Other, UnprefixedXtream};
     let cases: &[ComponentCase] = &[
         (
             "https://user1x:pass1x@example.invalid/x",
@@ -68,13 +68,44 @@ fn sensitive_components_come_from_every_documented_place() {
         ),
         (
             "http://example.invalid:8080/userfake/passfake/42.ts",
-            &[("userfake", Credential), ("passfake", Credential)],
+            &[
+                ("userfake", UnprefixedXtream),
+                ("passfake", UnprefixedXtream),
+            ],
             &["42.ts"],
         ),
         (
             "http://example.invalid:8080/userfake/passfake/42",
-            &[("userfake", Credential), ("passfake", Credential)],
+            &[
+                ("userfake", UnprefixedXtream),
+                ("passfake", UnprefixedXtream),
+            ],
             &[],
+        ),
+        (
+            "http://example.invalid:8080/abcde/fghij/42.ts",
+            &[],
+            &["abcde", "fghij"],
+        ),
+        (
+            "https://example.invalid/movie/library/2024/index.m3u8",
+            &[],
+            &["library", "2024"],
+        ),
+        (
+            "https://example.invalid/series/FakeShow/Season%201/FakeShow.S01E01.mkv",
+            &[],
+            &["fakeshow", "season%201", "season 1"],
+        ),
+        (
+            "https://example.invalid/movie/user8x/pass8x/1.mkv/extra",
+            &[],
+            &["user8x", "pass8x"],
+        ),
+        (
+            "https://h.example.invalid?mail=someone@example.invalid",
+            &[("someone@example.invalid", Other)],
+            &["h.example.invalid?mail=someone", "someone"],
         ),
         (
             "https://example.invalid/vod/2021/123.mp4",

@@ -6,17 +6,25 @@
 //! source's configured URL and of the guide URLs of the list header, and the
 //! in-memory set of credentials already seen in the same sync.
 //!
-//! A URL has two classes of sensitive components:
+//! A URL has three classes of sensitive components:
 //! - **credentials**: the user and password of the user information, the user
-//!   and password segments of the Xtream forms `/{movie|series|live}/{u}/{p}/…`
-//!   and `/{u}/{p}/{id}` (the second when the parser reports it), and the
-//!   value of every query pair whose key is one of [`CREDENTIAL_QUERY_KEYS`].
-//!   They count from 4 characters. Those of stream URLs join the sync's set
-//!   and count toward its limit;
+//!   and password segments of the prefixed Xtream form
+//!   `/{movie|series|live}/{u}/{p}/{numeric id}[.ext]`, and the value of every
+//!   query pair whose key is one of [`CREDENTIAL_QUERY_KEYS`]. They count from
+//!   4 characters. Those of stream URLs join the sync's set and count toward
+//!   its limit;
+//! - **unprefixed Xtream segments**: the first two segments of
+//!   `/{u}/{p}/{numeric id}[.ext]`, when the parser reports that form. The
+//!   form is ambiguous (`/catalog/2024/123.ts`), so they count from 6
+//!   characters, only for the fields of their own entry, never toward the
+//!   limit;
 //! - **other values**: every other query value, whole, and the fragment.
-//!   They count from 8 characters, only for the fields of their own entry (or
-//!   for every entry when they come from the configured or guide URLs), and
+//!   They count from 8 characters, only for the fields of their own entry,
 //!   never toward the limit.
+//!
+//! Components of the configured URL and of the header's guide URLs, of any
+//! class, are compared with every entry and never count toward the limit;
+//! those of an entry's logo and referrer only with that entry's fields.
 //!
 //! Values are compared without regard to case, both as written and
 //! percent-decoded (a query value's `+` reads as a space), on both sides. A
@@ -50,6 +58,13 @@ pub const MIN_SECRET_CHARS: usize = 4;
 /// Shortest other query value or fragment that counts as a secret, in
 /// characters.
 pub const MIN_LOCAL_SECRET_CHARS: usize = 8;
+
+/// Shortest user or password segment of the unprefixed Xtream form that
+/// counts as a secret, in characters.
+pub const MIN_UNPREFIXED_XTREAM_CHARS: usize = 6;
+
+/// Longest extension of an Xtream stream file, in bytes (as in the parser).
+const MAX_STREAM_EXTENSION_BYTES: usize = 8;
 
 /// Query keys whose value is a credential, compared without regard to ASCII
 /// case after percent-decoding the key.
@@ -105,6 +120,9 @@ pub fn is_credential_key(key: &str) -> bool {
 enum Class {
     /// Counts from 4 characters and joins the sync's set.
     Credential,
+    /// A segment of the unprefixed Xtream form: counts from 6 characters, for
+    /// its own entry only.
+    UnprefixedXtream,
     /// Counts from 8 characters, for its own entry only.
     Other,
 }
@@ -113,9 +131,41 @@ impl Class {
     const fn min_chars(self) -> usize {
         match self {
             Self::Credential => MIN_SECRET_CHARS,
+            Self::UnprefixedXtream => MIN_UNPREFIXED_XTREAM_CHARS,
             Self::Other => MIN_LOCAL_SECRET_CHARS,
         }
     }
+}
+
+/// End of the authority in `rest`, the URL after `scheme://`. The standard
+/// reading ends it at `/`, `?` or `#`. The lenient one ends it only at `/` or
+/// `?`, which may not appear unencoded in user information, so a password with
+/// an unencoded `#` (`user:12#34@host`) is still seen. An `@` after the end
+/// is path, query or fragment, never user information.
+fn authority_end(rest: &str, lenient: bool) -> usize {
+    if lenient {
+        rest.find(['/', '?'])
+    } else {
+        rest.find(['/', '?', '#'])
+    }
+    .unwrap_or(rest.len())
+}
+
+/// Whether `file` is an Xtream stream file: a numeric id of up to 19 digits,
+/// with an optional short alphanumeric extension (as the parser reads it).
+fn is_stream_file(file: &str) -> bool {
+    let (stem, extension) = match file.rsplit_once('.') {
+        Some((stem, extension)) => (stem, Some(extension)),
+        None => (file, None),
+    };
+    !stem.is_empty()
+        && stem.len() <= 19
+        && stem.bytes().all(|byte| byte.is_ascii_digit())
+        && extension.is_none_or(|extension| {
+            !extension.is_empty()
+                && extension.len() <= MAX_STREAM_EXTENSION_BYTES
+                && extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
 }
 
 /// One sensitive component as written in the URL.
@@ -155,14 +205,7 @@ fn raw_components(url: &str, unprefixed_xtream: bool) -> Vec<RawComponent<'_>> {
         query_value: false,
     };
     for lenient in [false, true] {
-        let host_end = |text: &str| {
-            if lenient {
-                text.find('/')
-            } else {
-                text.find(['/', '?', '#'])
-            }
-            .unwrap_or(text.len())
-        };
+        let host_end = |text: &str| authority_end(text, lenient);
         let authority = rest.get(..host_end(rest)).unwrap_or(rest);
         let after_userinfo = match authority.rfind('@') {
             Some(at) => {
@@ -218,19 +261,28 @@ fn raw_components(url: &str, unprefixed_xtream: bool) -> Vec<RawComponent<'_>> {
             segments.next(),
             segments.next(),
             segments.next(),
+            segments.next(),
         ];
         match first {
-            [Some(family), Some(user), Some(password), Some(_)]
-                if XTREAM_FAMILIES
-                    .iter()
-                    .any(|known| family.eq_ignore_ascii_case(known)) =>
+            [Some(family), Some(user), Some(password), Some(file), None]
+                if is_stream_file(file)
+                    && XTREAM_FAMILIES
+                        .iter()
+                        .any(|known| family.eq_ignore_ascii_case(known)) =>
             {
                 components.push(credential(user));
                 components.push(credential(password));
             }
-            [Some(user), Some(password), Some(_), None] if unprefixed_xtream => {
-                components.push(credential(user));
-                components.push(credential(password));
+            [Some(user), Some(password), Some(file), None, None]
+                if unprefixed_xtream && is_stream_file(file) =>
+            {
+                for text in [user, password] {
+                    components.push(RawComponent {
+                        text,
+                        class: Class::UnprefixedXtream,
+                        query_value: false,
+                    });
+                }
             }
             _ => {}
         }
@@ -661,16 +713,9 @@ impl SourceUrl {
         if !parsed.has_host() {
             return Err(CatalogRefusal::new(refusal::URL_INVALID));
         }
-        // The authority ends at the first `/` or `?`: neither may appear
-        // unencoded in user information, so an `@` after them is path or
-        // query. A `#` does not end it here, so a password with an unencoded
-        // `#` (`user:12#34@host`) is still seen.
         let lenient_userinfo = trimmed
             .split_once("://")
-            .map(|(_, rest)| {
-                rest.get(..rest.find(['/', '?']).unwrap_or(rest.len()))
-                    .unwrap_or(rest)
-            })
+            .map(|(_, rest)| rest.get(..authority_end(rest, true)).unwrap_or(rest))
             .is_some_and(|authority| authority.contains('@'));
         if !parsed.username().is_empty() || parsed.password().is_some() || lenient_userinfo {
             return Err(CatalogRefusal::new(refusal::URL_EMBEDDED_CREDENTIALS));

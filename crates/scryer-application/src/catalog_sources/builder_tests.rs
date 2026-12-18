@@ -393,11 +393,16 @@ fn no_offer_keeps_a_covered_credential() {
             2 => format!("https://{u}:{p}@example.invalid/vod/{i}.mkv"),
             _ => format!("http://example.invalid:8080/{u}/{p}/{i}.ts"),
         };
+        // An unprefixed Xtream path only covers its own entry, so a secret
+        // from the previous entry comes from one of the other forms.
+        let previous_covered = i > 0 && (i - 1) % 4 != 3;
         let secret = match ((i / 4) % 4, i % 2) {
             (0, 0) => user(i),
             (0, _) => pass(i),
-            (1, 0) if i > 0 => user(i - 1),
-            (1, _) if i > 0 => pass(i - 1),
+            (1, 0) if previous_covered => user(i - 1),
+            (1, _) if previous_covered => pass(i - 1),
+            (1, 0) => user(i),
+            (1, _) => pass(i),
             (2, 0) => config_user.to_owned(),
             (2, _) => config_pass.to_owned(),
             (_, 0) => header_user.to_owned(),
@@ -707,4 +712,65 @@ fn every_redacted_field_is_counted_but_the_entry_once() {
     assert_eq!(summary.entries_accepted, 1);
     assert_eq!(summary.entries_rejected, 1);
     assert_eq!(summary.rejections.get(refusal::ENTRY_SECRET_IN_METADATA), 4);
+}
+
+#[test]
+fn unprefixed_xtream_segments_stay_with_their_entry() {
+    let mut playlist = String::from(concat!(
+        "#EXTM3U\n",
+        "#EXTINF:-1 tvg-name=\"catalog cut\" group-title=\"Movies\",Fake Film 2024\n",
+        "http://example.invalid:8080/catalog/2024/123.ts\n",
+        "#EXTINF:-1 tvg-name=\"catalog cut\" group-title=\"Movies\",Catalog Film 2024\n",
+        "https://example.invalid/vod/2.mkv\n",
+    ));
+    // One folder per film in the unprefixed shape: none of it is a
+    // credential, so the list does not reach the limit.
+    for index in 0..1_100 {
+        playlist.push_str(&format!(
+            "#EXTINF:-1 group-title=\"Movies\",Folder Film {index}\n\
+             http://example.invalid:8080/films{index:04}/slug{index:04}/{index}.ts\n"
+        ));
+    }
+    let (builder, offers) = build(&playlist, None);
+    let offers = offers.expect("folders are not credentials");
+    assert_eq!(offers.len(), 1_102);
+    let summary = builder.summary();
+    assert_eq!(summary.rejections.get(refusal::ENTRY_SECRET_IN_METADATA), 1);
+    let first_two: Vec<(&str, Option<&str>)> = offers
+        .iter()
+        .take(2)
+        .map(|p| (p.offer().title_raw.as_str(), p.offer().tvg_name.as_deref()))
+        .collect();
+    assert_eq!(
+        first_two,
+        vec![
+            ("Fake Film 2024", None),
+            ("Catalog Film 2024", Some("catalog cut")),
+        ]
+    );
+}
+
+#[test]
+fn only_numeric_xtream_paths_and_userinfo_before_the_query_are_credentials() {
+    let playlist = concat!(
+        "#EXTINF:-1 tvg-name=\"Library 2024 index\" group-title=\"Movies\",Library Film\n",
+        "https://example.invalid/movie/library/2024/index.mkv\n",
+        "#EXTINF:-1 tvg-name=\"FakeShow Season\" group-title=\"Series\",FakeShow S01E01\n",
+        "https://example.invalid/series/FakeShow/Season/FakeShow.S01E01.mkv\n",
+        "#EXTINF:-1 tvg-name=\"hello1234 cut\" group-title=\"Movies\",Note Film\n",
+        "https://h.example.invalid?note=abc:hello1234@b\n",
+        "#EXTINF:-1 group-title=\"Movies\",Library Again\n",
+        "https://example.invalid/vod/9.mkv\n",
+    );
+    let (builder, offers) = build(playlist, None);
+    let offers = offers.expect("no refusal");
+    assert_eq!(offers.len(), 4);
+    assert_eq!(
+        builder
+            .summary()
+            .rejections
+            .get(refusal::ENTRY_SECRET_IN_METADATA),
+        0
+    );
+    assert!(offers.iter().take(3).all(|p| p.offer().tvg_name.is_some()));
 }
