@@ -10,6 +10,9 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
 
+// PrimeScryer: instants of the fork's tables, rewritten for the target engine.
+mod primescryer_instants;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImportColumnKind {
     Generic,
@@ -600,6 +603,9 @@ struct RestoreRowReaderState {
     table: String,
     columns: Vec<ImportColumnRule>,
     encoders: RestoreEncoders,
+    /// PrimeScryer: the instant columns the table declares in the fork's
+    /// block of the backup catalog; none for an upstream table.
+    instants: &'static [&'static str],
 }
 
 impl RestoreRowReader {
@@ -609,6 +615,7 @@ impl RestoreRowReader {
         table: &str,
         part_path: &Path,
         columns: Vec<ImportColumnRule>,
+        instants: &'static [&'static str],
     ) -> AppResult<Self> {
         let file = scryer_application::disk::Disk::process()
             .open(part_path, scryer_application::disk::Open::read())
@@ -631,6 +638,7 @@ impl RestoreRowReader {
                 table: table.to_owned(),
                 columns,
                 encoders: RestoreEncoders::new(),
+                instants,
             }),
         })
     }
@@ -686,6 +694,14 @@ impl RestoreRowReaderState {
                         format!("backup row for {table}:{line_number} is not an object"),
                     ));
                 };
+                // PrimeScryer: before the column rules, so a blank instant is
+                // refused on both engines instead of becoming null on one.
+                primescryer_instants::normalize_fork_instants(
+                    table,
+                    &mut object,
+                    self.instants,
+                    line_number,
+                )?;
                 normalize_import_object_with(
                     table,
                     &mut object,

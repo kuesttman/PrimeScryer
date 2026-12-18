@@ -1189,6 +1189,10 @@ pub mod security {
     /// side of that key and keep the other.
     pub const BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY: &str =
         "SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY";
+    /// PrimeScryer: a row of one of the fork's tables in the backup holds,
+    /// in a column that stores an instant, a value that is not one.
+    pub const BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID: &str =
+        "SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID";
     /// Backup export requires a non-empty password.
     pub const BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD: &str =
         "SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD";
@@ -1561,6 +1565,7 @@ pub mod security {
         FAILED_DECRYPT_BACKUP_BUNDLE,
         BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG,
         BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY,
+        BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID,
         BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD,
         BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD,
         BACKUP_BUNDLE_TOO_MANY_ENTRIES,

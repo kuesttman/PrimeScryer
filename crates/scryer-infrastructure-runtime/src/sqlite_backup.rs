@@ -224,6 +224,7 @@ async fn restore_bundle_parts_into_sqlite_pool(
                 &mut conn,
                 table,
                 &tables_dir.join(backup_table_part_filename(table)),
+                catalog.primescryer_instants(table),
             )
             .await?;
         }
@@ -931,9 +932,11 @@ async fn import_table_part(
     conn: &mut sqlx::pool::PoolConnection<sqlx::Sqlite>,
     table: &str,
     part_path: &Path,
+    instants: &'static [&'static str],
 ) -> AppResult<()> {
     let target_columns = table_columns(conn, table).await?;
-    let mut rows = RestoreRowReader::open(table, part_path, target_columns.clone()).await?;
+    let mut rows =
+        RestoreRowReader::open(table, part_path, target_columns.clone(), instants).await?;
     let progress = scryer_application::current_restore_deadline();
     let mut statements = InsertStatements::new();
     let mut present = Vec::with_capacity(target_columns.len());
@@ -1276,6 +1279,7 @@ mod tests {
                 &mut connection,
                 "restore_fixture",
                 &part,
+                &[],
             ))
             .await
             .unwrap();
@@ -1367,7 +1371,7 @@ mod tests {
             .join(scryer_application::backup_table_part_filename(
                 "restore_round_trip",
             ));
-        super::import_table_part(&mut target_connection, "restore_round_trip", &part)
+        super::import_table_part(&mut target_connection, "restore_round_trip", &part, &[])
             .await
             .unwrap();
         assert_eq!(round_trip_rows(&mut target_connection).await, expected);
@@ -1396,7 +1400,7 @@ mod tests {
         std::fs::write(&part, lines.join("\n")).unwrap();
         let pool = round_trip_pool().await;
         let mut connection = pool.acquire().await.unwrap();
-        let error = super::import_table_part(&mut connection, "restore_round_trip", &part)
+        let error = super::import_table_part(&mut connection, "restore_round_trip", &part, &[])
             .await
             .unwrap_err();
         assert_eq!(
@@ -1896,8 +1900,10 @@ mod tests {
     }
 }
 
-// PrimeScryer: restore and ordering tests with fixture fork tables.
+// PrimeScryer: restore and ordering tests with fixture fork tables. The
+// PostgreSQL tests reuse its fixtures and SQLite helpers for the restores
+// that cross engines.
 #[cfg(test)]
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #[allow(clippy::disallowed_methods)]
-mod primescryer_tests;
+pub(crate) mod primescryer_tests;
