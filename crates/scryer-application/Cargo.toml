@@ -39,6 +39,7 @@ scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 scryer-release-parser = { path = "../scryer-release-parser" }
+primescryer-m3u = { path = "../primescryer-m3u" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
 scryer-outbound-http = { path = "../scryer-outbound-http" }

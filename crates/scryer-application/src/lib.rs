@@ -6,6 +6,7 @@ mod api_keys;
 pub mod application_upgrade;
 mod authorization;
 mod catalog;
+pub mod catalog_sources;
 pub mod challenge_solver;
 mod contracts;
 pub mod delete_refusal;

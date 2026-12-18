@@ -5815,6 +5815,7 @@ dependencies = [
  "mediaprobe",
  "metrics",
  "metrics-util",
+ "primescryer-m3u",
  "proxy-tunnels",
  "quick-xml",
  "quinn",

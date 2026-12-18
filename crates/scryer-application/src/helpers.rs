@@ -402,6 +402,12 @@ pub enum HashDomain {
     McpConfirmationToken,
     /// Operation and variables covered by an MCP confirmation.
     McpConfirmationBinding,
+    /// PrimeScryer catalog offer key (weak identity, `key_version` 1).
+    CatalogSourceOfferKey,
+    /// PrimeScryer snapshot fingerprint over offer keys and multiplicities.
+    CatalogSourceKeyFingerprint,
+    /// PrimeScryer identity of one credential seen in a sync (in memory only).
+    CatalogSourceCredentialIdentity,
 }
 
 impl HashDomain {
@@ -433,6 +439,11 @@ impl HashDomain {
             Self::GatewayCompatibilityPollPhase => "scryer.metadata-gateway.poll-phase.v1",
             Self::McpConfirmationToken => "scryer.mcp.confirmation-token.v1",
             Self::McpConfirmationBinding => "scryer.mcp.confirmation-binding.v1",
+            Self::CatalogSourceOfferKey => "primescryer.catalog-source.offer-key.v1",
+            Self::CatalogSourceKeyFingerprint => "primescryer.catalog-source.key-fingerprint.v1",
+            Self::CatalogSourceCredentialIdentity => {
+                "primescryer.catalog-source.credential-identity.v1"
+            }
         }
     }
 }
