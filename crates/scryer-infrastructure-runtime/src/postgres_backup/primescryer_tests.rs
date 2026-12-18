@@ -23,10 +23,12 @@ const FORK: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_test_sources",
         references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_test_offers",
         references: &["ps_test_sources"],
+        instants: &[],
     },
 ];
 
@@ -281,6 +283,7 @@ async fn postgres_declared_fork_references_are_checked_against_the_schema() {
         PrimeScryerBackupTable {
             table: "ps_test_offers",
             references: &[],
+            instants: &[],
         },
     ];
     assert_eq!(
@@ -335,10 +338,12 @@ async fn postgres_real_orderer_refuses_a_fork_cycle() {
         PrimeScryerBackupTable {
             table: "ps_test_cycle_a",
             references: &["ps_test_cycle_b"],
+            instants: &[],
         },
         PrimeScryerBackupTable {
             table: "ps_test_cycle_b",
             references: &["ps_test_cycle_a"],
+            instants: &[],
         },
     ];
     let entries = fixture_entries(&cycle);
@@ -636,5 +641,81 @@ async fn postgres_restore_of_a_bundle_without_catalog_tables_keeps_their_rows() 
         before,
         "catalog rows the bundle does not carry are neither cleared nor replaced"
     );
+    scratch.finish().await;
+}
+
+// ---------------------------------------------------------------------------
+// Instant columns of the fork tables
+// ---------------------------------------------------------------------------
+
+/// `(column, udt_name)` of every column of `table`.
+async fn pg_column_types(pool: &PgPool, table: &str) -> BTreeMap<String, String> {
+    let rows = sqlx::query(
+        "SELECT column_name::text AS column_name, udt_name::text AS udt_name
+           FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = $1",
+    )
+    .bind(table)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    rows.iter()
+        .map(|row| {
+            (
+                row.try_get::<String, _>("column_name").unwrap(),
+                row.try_get::<String, _>("udt_name").unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// Every `timestamptz` column of an exported fork table is declared, and
+/// only those; no fork table uses another date or time type; a table the
+/// backup ignores declares none.
+#[tokio::test]
+async fn postgres_declared_fork_instants_match_the_migrated_schema() {
+    let Some(scratch) =
+        Scratch::create("postgres_declared_fork_instants_match_the_migrated_schema").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    for fork in PRIMESCRYER_BACKUP_TABLES {
+        let exported = BACKUP_TABLE_CATALOG.iter().any(|entry| {
+            entry.table == fork.table && entry.classification == BackupTableClassification::Export
+        });
+        if !exported {
+            assert!(
+                fork.instants.is_empty(),
+                "{} is not restored, so it declares no instants",
+                fork.table
+            );
+            continue;
+        }
+        let columns = pg_column_types(pool, fork.table).await;
+        let declared = fork
+            .instants
+            .iter()
+            .map(|column| column.to_string())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(declared.len(), fork.instants.len(), "{}", fork.table);
+        let live = columns
+            .iter()
+            .filter(|(_, udt)| udt.as_str() == "timestamptz")
+            .map(|(column, _)| column.clone())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(live, declared, "instant columns of {}", fork.table);
+        for (column, udt) in &columns {
+            assert!(
+                !matches!(
+                    udt.as_str(),
+                    "timestamp" | "date" | "time" | "timetz" | "interval"
+                ),
+                "{}.{column} uses {udt}; the fork stores instants as timestamptz",
+                fork.table
+            );
+        }
+    }
     scratch.finish().await;
 }

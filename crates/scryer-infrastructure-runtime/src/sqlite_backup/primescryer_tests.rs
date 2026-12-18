@@ -21,10 +21,12 @@ const FORK: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_test_sources",
         references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_test_offers",
         references: &["ps_test_sources"],
+        instants: &[],
     },
 ];
 
@@ -214,6 +216,7 @@ async fn sqlite_declared_fork_references_are_checked_against_the_schema() {
         PrimeScryerBackupTable {
             table: "ps_test_offers",
             references: &[],
+            instants: &[],
         },
     ];
     assert_eq!(
@@ -261,10 +264,12 @@ async fn sqlite_real_orderer_refuses_a_fork_cycle() {
         PrimeScryerBackupTable {
             table: "ps_test_cycle_a",
             references: &["ps_test_cycle_b"],
+            instants: &[],
         },
         PrimeScryerBackupTable {
             table: "ps_test_cycle_b",
             references: &["ps_test_cycle_a"],
+            instants: &[],
         },
     ];
     let entries = fixture_entries(&cycle);
@@ -578,5 +583,71 @@ async fn sqlite_restore_of_a_bundle_without_catalog_tables_keeps_their_rows() {
         before,
         "catalog rows the bundle does not carry are neither cleared nor replaced"
     );
+    pool.close().await;
+}
+
+// ---------------------------------------------------------------------------
+// Instant columns of the fork tables
+// ---------------------------------------------------------------------------
+
+/// `(column, declared type)` of every column of `table`.
+async fn sqlite_column_types(pool: &sqlx::SqlitePool, table: &str) -> BTreeMap<String, String> {
+    let rows = sqlx::query("SELECT name, type FROM pragma_table_info(?1)")
+        .bind(table)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    rows.iter()
+        .map(|row| {
+            (
+                row.try_get::<String, _>("name").unwrap(),
+                row.try_get::<String, _>("type").unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// SQLite has no instant type, so the schema names them: every column of an
+/// exported fork table that ends in `_at` is declared, every declared one
+/// exists as `TEXT`, and a table the backup ignores declares none. The
+/// PostgreSQL test checks the same lists against `timestamptz`.
+#[tokio::test]
+async fn sqlite_declared_fork_instants_match_the_migrated_schema() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    for fork in PRIMESCRYER_BACKUP_TABLES {
+        let exported = BACKUP_TABLE_CATALOG.iter().any(|entry| {
+            entry.table == fork.table && entry.classification == BackupTableClassification::Export
+        });
+        if !exported {
+            assert!(
+                fork.instants.is_empty(),
+                "{} is not restored, so it declares no instants",
+                fork.table
+            );
+            continue;
+        }
+        let columns = sqlite_column_types(&pool, fork.table).await;
+        let declared = fork
+            .instants
+            .iter()
+            .map(|column| column.to_string())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(declared.len(), fork.instants.len(), "{}", fork.table);
+        let named = columns
+            .keys()
+            .filter(|column| column.ends_with("_at"))
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        assert_eq!(named, declared, "instant columns of {}", fork.table);
+        for column in &declared {
+            assert_eq!(
+                columns.get(column).map(String::as_str),
+                Some("TEXT"),
+                "{}.{column} is TEXT",
+                fork.table
+            );
+        }
+    }
     pool.close().await;
 }

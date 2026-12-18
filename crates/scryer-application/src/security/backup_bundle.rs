@@ -1765,6 +1765,12 @@ pub const PRIMESCRYER_OBJECT_PREFIX: &str = "ps_";
 pub struct PrimeScryerBackupTable {
     pub table: &'static str,
     pub references: &'static [&'static str],
+    /// Columns that hold an instant (`timestamptz` on PostgreSQL, fixed-width
+    /// UTC `TEXT` on SQLite). A restore rewrites each non-null one into the
+    /// target engine's canonical form, so a bundle from either engine sorts
+    /// and compares the same. Runtime tests check the list against the
+    /// migrated schema on both engines.
+    pub instants: &'static [&'static str],
 }
 
 // PrimeScryer: begin. One entry per table of the fork's catalog block. Runtime
@@ -1773,26 +1779,46 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_schema_migrations",
         references: &[],
+        // The ledger is ignored by the backup, so no restore writes it.
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_sources",
         references: &[],
+        instants: &[
+            "next_sync_at",
+            "last_sync_at",
+            "archived_at",
+            "created_at",
+            "updated_at",
+        ],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_source_snapshots",
         references: &["ps_catalog_sources"],
+        instants: &[
+            "comparison_completed_at",
+            "offers_purged_at",
+            "started_at",
+            "completed_at",
+            "activated_at",
+            "superseded_at",
+        ],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_offers",
         references: &["ps_catalog_source_snapshots"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_matches",
         references: &["ps_catalog_offers"],
+        instants: &["computed_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_review_decisions",
         references: &["ps_catalog_sources"],
+        instants: &["decided_at"],
     },
 ];
 // PrimeScryer: end.
@@ -4170,10 +4196,12 @@ mod restore_gate_tests {
         PrimeScryerBackupTable {
             table: "ps_test_sources",
             references: &[],
+            instants: &[],
         },
         PrimeScryerBackupTable {
             table: "ps_test_offers",
             references: &["ps_test_sources"],
+            instants: &[],
         },
     ];
 
@@ -4324,6 +4352,7 @@ mod restore_gate_tests {
         const FORK: &[PrimeScryerBackupTable] = &[PrimeScryerBackupTable {
             table: "ps_test_title_notes",
             references: &["titles"],
+            instants: &[],
         }];
         let entries = fixture_catalog_entries(FORK);
         let catalog = BackupCatalog {
