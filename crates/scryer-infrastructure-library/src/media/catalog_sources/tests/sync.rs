@@ -515,10 +515,7 @@ async fn failure_is_a_compare_and_set_on_building(harness: &Harness) {
     assert_eq!(row.i64("entries_rejected").expect("rejected"), 1);
     assert_eq!(row.i64("bytes_read").expect("bytes"), 4096);
     let source = stored(harness, "src-a").await;
-    assert_eq!(
-        source.last_sync_reason.as_deref(),
-        Some(refusal::FETCH_FAILED)
-    );
+    assert_eq!(source.last_sync_reason, Some(refusal::FETCH_FAILED));
     assert_eq!(source.last_sync_generation, Some(1));
     assert_eq!(source.last_sync_entries_accepted, Some(2));
     source.validate().expect("the stored row is in the domain");
