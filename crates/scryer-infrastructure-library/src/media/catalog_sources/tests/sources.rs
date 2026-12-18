@@ -1,0 +1,425 @@
+use scryer_application::RepositoryErrorKind;
+use scryer_application::catalog_sources::ports::{
+    CatalogSourceEdit, CatalogSourceRepository, EncryptedSourceUrl, SourceUrlChange,
+    SourceWriteOutcome,
+};
+use scryer_application::catalog_sources::{
+    CatalogSource, NetworkPolicy, SourceName, SourceOrigin, SyncInterval, refusal,
+};
+
+use super::super::sources::SOURCES_DUE_SQL;
+use super::{Harness, key, later, new_source, now};
+use crate::queries::sql_runtime::SqlArg;
+
+on_both_engines!(
+    a_created_source_reads_back_and_lists_by_name,
+    a_taken_name_is_refused_with_its_code,
+    a_url_source_needs_an_encrypted_url,
+    an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change,
+    an_edit_turns_the_schedule_on_and_off,
+    archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions,
+    due_sources_are_enabled_scheduled_and_oldest_first,
+    due_sources_are_served_by_their_partial_index,
+);
+
+fn written(outcome: SourceWriteOutcome) -> CatalogSource {
+    match outcome {
+        SourceWriteOutcome::Written(source) => *source,
+        other => panic!("expected a written source, got {other:?}"),
+    }
+}
+
+fn edit_of(source: &CatalogSource) -> CatalogSourceEdit {
+    CatalogSourceEdit {
+        id: source.id.clone(),
+        name: source.name.clone(),
+        url: SourceUrlChange::Keep,
+        network_policy: source.network_policy,
+        sync_interval: source.sync_interval,
+        enabled: source.enabled,
+    }
+}
+
+async fn a_created_source_reads_back_and_lists_by_name(harness: &Harness) {
+    let store = &harness.store;
+    let mut new = new_source("src-b", "Beta");
+    new.next_sync_at = Some(later(60));
+    let created = store
+        .create_source(new, now())
+        .await
+        .expect("the source is created");
+    assert_eq!(created.id, "src-b");
+    assert_eq!(created.name.as_str(), "Beta");
+    assert_eq!(created.origin, SourceOrigin::Url);
+    assert_eq!(created.url_encrypted.as_deref(), Some("enc:v1:src-b"));
+    assert_eq!(created.url_revision, 0);
+    assert!(created.enabled);
+    assert_eq!(created.network_policy, NetworkPolicy::PublicOnly);
+    assert_eq!(created.sync_interval, SyncInterval::default());
+    assert_eq!(created.next_sync_at, Some(later(60)));
+    assert_eq!(created.last_generation, 0);
+    assert_eq!(created.last_sync_outcome, None);
+    assert_eq!(created.created_by_user_id.as_deref(), Some("user"));
+    assert_eq!(created.created_at, now());
+    assert_eq!(created.updated_at, now());
+    assert_eq!(created.archived_at, None);
+    created.validate().expect("the stored row is in the domain");
+
+    let mut upload = new_source("src-a", "Alpha");
+    upload.origin = SourceOrigin::Upload;
+    upload.url = None;
+    upload.enabled = false;
+    store
+        .create_source(upload, now())
+        .await
+        .expect("an upload source needs no URL");
+    harness.source("src-c", "Gamma").await;
+
+    assert_eq!(
+        store.get_source("src-b").await.expect("read"),
+        Some(created)
+    );
+    assert_eq!(store.get_source("missing").await.expect("read"), None);
+    assert_eq!(store.count_sources().await.expect("count"), 3);
+
+    let names = |sources: Vec<CatalogSource>| {
+        sources
+            .into_iter()
+            .map(|source| source.name.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let all = store.list_sources(None, None).await.expect("list");
+    assert_eq!(names(all), ["Alpha", "Beta", "Gamma"]);
+    let first = store.list_sources(None, Some(2)).await.expect("list");
+    assert_eq!(names(first), ["Alpha", "Beta"]);
+    let rest = store
+        .list_sources(Some("Beta".to_owned()), Some(2))
+        .await
+        .expect("list");
+    assert_eq!(names(rest), ["Gamma"]);
+    let clamped = store.list_sources(None, Some(0)).await.expect("list");
+    assert_eq!(names(clamped), ["Alpha"]);
+}
+
+async fn a_taken_name_is_refused_with_its_code(harness: &Harness) {
+    let store = &harness.store;
+    harness.source("src-a", "Same").await;
+    let error = store
+        .create_source(new_source("src-b", "Same"), now())
+        .await
+        .expect_err("the name is taken");
+    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(store.count_sources().await.expect("count"), 1);
+
+    let other = harness.source("src-c", "Other").await;
+    let mut edit = edit_of(&other);
+    edit.name = SourceName::parse("Same").expect("valid");
+    let error = store
+        .edit_source(edit, later(1))
+        .await
+        .expect_err("the name is taken");
+    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        store.get_source("src-c").await.expect("read"),
+        Some(other),
+        "a refused edit changes nothing"
+    );
+
+    // Another uniqueness conflict (the primary key) is not a taken name.
+    let error = store
+        .create_source(new_source("src-a", "Fresh"), now())
+        .await
+        .expect_err("the id is taken");
+    assert_eq!(error.validation_reason(), None);
+    assert_eq!(
+        error.repository_kind(),
+        Some(RepositoryErrorKind::UniqueViolation)
+    );
+}
+
+async fn a_url_source_needs_an_encrypted_url(harness: &Harness) {
+    let mut source = new_source("src-a", "No URL");
+    source.url = None;
+    let error = harness
+        .store
+        .create_source(source, now())
+        .await
+        .expect_err("invariant 7");
+    assert_eq!(error.validation_reason(), Some(refusal::URL_REQUIRED));
+    assert_eq!(harness.store.count_sources().await.expect("count"), 0);
+}
+
+async fn an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Alpha").await;
+
+    let mut edit = edit_of(&source);
+    edit.name = SourceName::parse("Renamed").expect("valid");
+    edit.sync_interval = SyncInterval::new(7_200).expect("valid");
+    let renamed = written(store.edit_source(edit, later(10)).await.expect("edit"));
+    assert_eq!(renamed.name.as_str(), "Renamed");
+    assert_eq!(renamed.sync_interval.seconds(), 7_200);
+    assert_eq!(renamed.url_revision, 0, "same URL and policy");
+    assert_eq!(renamed.url_encrypted, source.url_encrypted);
+    assert_eq!(renamed.updated_at, later(10));
+    assert_eq!(renamed.created_at, now());
+
+    let mut edit = edit_of(&renamed);
+    edit.url = SourceUrlChange::Replace(EncryptedSourceUrl::from_stored("enc:v1:new".into()));
+    let replaced = written(store.edit_source(edit, later(20)).await.expect("edit"));
+    assert_eq!(replaced.url_revision, 1);
+    assert_eq!(replaced.url_encrypted.as_deref(), Some("enc:v1:new"));
+
+    // A stored policy other than the requested one counts as a change.
+    harness
+        .exec(
+            "UPDATE ps_catalog_sources SET network_policy = 'older_policy' WHERE id = {}",
+            vec![SqlArg::Text("src-a".into())],
+        )
+        .await;
+    let changed = written(
+        store
+            .edit_source(edit_of(&replaced), later(30))
+            .await
+            .expect("edit"),
+    );
+    assert_eq!(changed.url_revision, 2);
+    assert_eq!(changed.network_policy, NetworkPolicy::PublicOnly);
+
+    let mut missing = edit_of(&changed);
+    missing.id = "missing".into();
+    assert_eq!(
+        store.edit_source(missing, later(40)).await.expect("edit"),
+        SourceWriteOutcome::NotFound
+    );
+}
+
+async fn an_edit_turns_the_schedule_on_and_off(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Alpha").await;
+    assert_eq!(source.next_sync_at, None);
+
+    let mut edit = edit_of(&source);
+    edit.enabled = false;
+    let disabled = written(store.edit_source(edit, later(5)).await.expect("edit"));
+    assert!(!disabled.enabled);
+    assert_eq!(disabled.next_sync_at, None);
+
+    let mut edit = edit_of(&disabled);
+    edit.enabled = true;
+    let enabled = written(store.edit_source(edit, later(9)).await.expect("edit"));
+    assert!(enabled.enabled);
+    assert_eq!(
+        enabled.next_sync_at,
+        Some(later(9)),
+        "nothing was scheduled"
+    );
+
+    let again = written(
+        store
+            .edit_source(edit_of(&enabled), later(50))
+            .await
+            .expect("edit"),
+    );
+    assert_eq!(again.next_sync_at, Some(later(9)), "the schedule stays");
+
+    let mut edit = edit_of(&again);
+    edit.enabled = false;
+    let disabled = written(store.edit_source(edit, later(60)).await.expect("edit"));
+    assert_eq!(disabled.next_sync_at, None);
+}
+
+async fn archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions(harness: &Harness) {
+    let store = &harness.store;
+    let mut new = new_source("src-a", "Alpha");
+    new.next_sync_at = Some(later(100));
+    store.create_source(new, now()).await.expect("created");
+    harness
+        .seed_snapshot("src-a", "snap-1", 1, "superseded")
+        .await;
+    harness.seed_snapshot("src-a", "snap-2", 2, "active").await;
+    harness
+        .seed_snapshot("src-a", "snap-3", 3, "building")
+        .await;
+    harness.seed_decision("src-a", &key('a')).await;
+    harness.source("src-b", "Beta").await;
+    harness.seed_snapshot("src-b", "snap-b", 1, "active").await;
+
+    let archived = written(
+        store
+            .archive_source("src-a", Some("user".into()), later(10))
+            .await
+            .expect("archive"),
+    );
+    assert_eq!(archived.archived_at, Some(later(10)));
+    assert_eq!(archived.archived_by_user_id.as_deref(), Some("user"));
+    assert!(!archived.enabled);
+    assert_eq!(archived.next_sync_at, None);
+    archived.validate().expect("invariant 6 holds");
+    assert_eq!(
+        harness.statuses("src-a").await,
+        [
+            (1, "superseded".to_owned()),
+            (2, "superseded".to_owned()),
+            (3, "failed".to_owned()),
+        ]
+    );
+    let failed = harness
+        .rows(
+            "SELECT failure_reason, completed_at, superseded_at FROM ps_catalog_source_snapshots
+              WHERE id IN ('snap-2', 'snap-3') ORDER BY id",
+            &[],
+        )
+        .await;
+    assert_eq!(
+        failed[0].opt_timestamp("superseded_at").expect("ts"),
+        Some(later(10))
+    );
+    assert_eq!(
+        failed[1]
+            .opt_text("failure_reason")
+            .expect("reason")
+            .as_deref(),
+        Some(refusal::ARCHIVED)
+    );
+    assert_eq!(
+        failed[1].opt_timestamp("completed_at").expect("ts"),
+        Some(later(10))
+    );
+    assert_eq!(
+        harness
+            .count(
+                "SELECT COUNT(*) AS n FROM ps_catalog_review_decisions WHERE source_id = 'src-a'",
+                &[],
+            )
+            .await,
+        1,
+        "decisions stay"
+    );
+    assert_eq!(
+        harness.statuses("src-b").await,
+        [(1, "active".to_owned())],
+        "other sources are untouched"
+    );
+
+    // Archiving again changes nothing; an archived source is not edited.
+    let again = written(
+        store
+            .archive_source("src-a", None, later(20))
+            .await
+            .expect("archive"),
+    );
+    assert_eq!(again, archived);
+    assert_eq!(
+        store
+            .edit_source(edit_of(&archived), later(30))
+            .await
+            .expect("edit"),
+        SourceWriteOutcome::Archived
+    );
+    assert_eq!(
+        store
+            .archive_source("missing", None, later(30))
+            .await
+            .expect("archive"),
+        SourceWriteOutcome::NotFound
+    );
+
+    let restored = written(
+        store
+            .unarchive_source("src-a", later(40))
+            .await
+            .expect("unarchive"),
+    );
+    assert_eq!(restored.archived_at, None);
+    assert_eq!(restored.archived_by_user_id, None);
+    assert!(restored.enabled);
+    assert_eq!(restored.next_sync_at, Some(later(40)));
+    assert_eq!(
+        harness.statuses("src-a").await,
+        [
+            (1, "superseded".to_owned()),
+            (2, "superseded".to_owned()),
+            (3, "failed".to_owned()),
+        ],
+        "unarchiving brings no snapshot back"
+    );
+    let unchanged = written(
+        store
+            .unarchive_source("src-a", later(50))
+            .await
+            .expect("unarchive"),
+    );
+    assert_eq!(unchanged, restored);
+}
+
+async fn due_sources_are_enabled_scheduled_and_oldest_first(harness: &Harness) {
+    let store = &harness.store;
+    for (index, (id, due)) in [
+        ("src-a", Some(later(-30))),
+        ("src-b", Some(later(-60))),
+        ("src-c", Some(later(0))),
+        ("src-d", Some(later(1))),
+        ("src-e", None),
+        ("src-f", Some(later(-60))),
+        ("src-g", Some(later(-10))),
+        ("src-h", Some(later(-5))),
+        ("src-i", Some(later(-1))),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut source = new_source(id, &format!("Source {index}"));
+        source.next_sync_at = due;
+        store.create_source(source, now()).await.expect("created");
+    }
+    // Disabled (scheduled in the past) and archived sources are not due.
+    let mut disabled = new_source("src-x", "Disabled");
+    disabled.enabled = false;
+    disabled.next_sync_at = Some(later(-90));
+    store.create_source(disabled, now()).await.expect("created");
+    harness.source("src-y", "Archived").await;
+    store
+        .archive_source("src-y", None, now())
+        .await
+        .expect("archived");
+
+    let due = store.sources_due(now(), 5).await.expect("due");
+    assert_eq!(due, ["src-b", "src-f", "src-a", "src-g", "src-h"]);
+    let all = store.sources_due(now(), 50).await.expect("due");
+    assert_eq!(all.len(), 5, "at most five per tick");
+    let one = store.sources_due(now(), 0).await.expect("due");
+    assert_eq!(one, ["src-b"]);
+    let later_due = store.sources_due(later(1), 5).await.expect("due");
+    assert_eq!(later_due.len(), 5);
+    assert!(
+        store
+            .sources_due(later(-61), 5)
+            .await
+            .expect("due")
+            .is_empty()
+    );
+}
+
+async fn due_sources_are_served_by_their_partial_index(harness: &Harness) {
+    for index in 0..20 {
+        let mut source = new_source(&format!("src-{index:02}"), &format!("Source {index:02}"));
+        source.next_sync_at = Some(later(index * 60));
+        harness
+            .store
+            .create_source(source, now())
+            .await
+            .expect("created");
+    }
+    let plan = harness
+        .plan(
+            SOURCES_DUE_SQL,
+            vec![harness.at(later(600)), SqlArg::I64(5)],
+        )
+        .await;
+    assert!(
+        plan.iter()
+            .any(|step| step.contains("ps_idx_catalog_sources_due")),
+        "{plan:?}"
+    );
+}
