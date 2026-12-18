@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Cargo profile for the scryer binary (rc is the upstream PR image profile)
+        description: Cargo profile for the scryer binary (rc, the upstream PR image profile)
         type: choice
-        options: [rc, release]
+        options: [rc]
         default: rc
   # img/** does not overlap the ci/** pushes that primescryer-ci validates.
   push:
@@ -36,8 +36,6 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-latest
-    # Sized for the rc profile: the longest measured run took 38 minutes.
-    # The release profile (fat LTO) is unmeasured on this runner.
     timeout-minutes: 75
     env:
       CARGO_INCREMENTAL: "0"
