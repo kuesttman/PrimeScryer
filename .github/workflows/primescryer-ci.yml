@@ -6,7 +6,7 @@
 #   push develop              validates integration and saves the Rust cache
 #   push ci/**                validation without a PR: git push origin HEAD:ci/<name>
 #   workflow_dispatch         same switches as the commit directives below
-#                             (only available once this file is on the default branch)
+#   schedule                  nightly full Rust suite on develop (default branch)
 #
 # Directives in the message of the top commit (any trigger, same as the
 # workflow_dispatch inputs):
@@ -15,10 +15,24 @@
 #   [ci:web]           force the frontend job
 #   [ci:pkgs=a,b]      packages for nextest (replaces the diff-detected set)
 #
+# On a push to ci/** only, [ci:pkgs=a,b] also narrows the whole run to those
+# packages: cargo check of the packages and their reverse dependencies,
+# nextest of the packages, and no implicit full suite or Clippy even when
+# root files (Cargo.toml, Cargo.lock, ...), base crates or this workflow
+# changed. [ci:full] and [ci:clippy] still apply. Pull requests and develop
+# are never narrowed: the integration gate cannot be reduced by a directive.
+#
+# The full suite also runs when a changed package is a base crate, one with
+# at least BASE_THRESHOLD in-workspace reverse dependencies (see changes).
+#
+# PostgreSQL: test jobs run a pinned PostgreSQL service and set
+# SCRYER_TEST_POSTGRES_URL, so parity tests stop returning early. Parity tests
+# marked #[ignore] for want of that URL run in a second pass, and a package
+# with parity tests that leaves the database untouched fails the job.
+#
 # Cache: Swatinem/rust-cache saves only on push to develop (and on
-# workflow_dispatch of develop). Pull request runs restore the cache of their
-# base branch (develop) and never save. ci/** pushes can only restore caches
-# of the default branch, so they run cold until the default branch is develop.
+# workflow_dispatch of develop). develop is the default branch, so pull
+# requests and ci/** pushes restore its cache and never save their own.
 name: primescryer-ci
 
 on:
@@ -46,12 +60,16 @@ on:
         description: "Force the frontend checks"
         type: boolean
         default: false
+  schedule:
+    # 04:23 UTC daily; GitHub runs schedules on the default branch (develop).
+    - cron: "23 4 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: primescryer-ci-${{ github.event.pull_request.number || github.ref }}
+  # The nightly run has its own group so a develop push does not cancel it.
+  group: primescryer-ci-${{ github.event_name == 'schedule' && 'nightly' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -77,6 +95,8 @@ jobs:
       check: ${{ steps.classify.outputs.check }}
       check_packages: ${{ steps.classify.outputs.check_packages }}
       test_packages: ${{ steps.classify.outputs.test_packages }}
+      pg_ignored_packages: ${{ steps.classify.outputs.pg_ignored_packages }}
+      pg_expected: ${{ steps.classify.outputs.pg_expected }}
       web: ${{ steps.classify.outputs.web }}
       full: ${{ steps.classify.outputs.full }}
       clippy: ${{ steps.classify.outputs.clippy }}
@@ -155,6 +175,7 @@ jobs:
           import os
           import pathlib
           import re
+          import subprocess
           import sys
           import tomllib
 
@@ -173,6 +194,12 @@ jobs:
           WEB_PREFIXES = ("apps/scryer-web/", "api/graphql/")
           SMOKE_PACKAGES = {"scryer-release-parser", "scryer-domain"}
           NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+          # A base crate has at least this many transitive in-workspace reverse
+          # dependencies; changing one runs the full suite. The graph has a gap
+          # here: the core crates have 28-30, the SQL, crypto and shared
+          # interface crates 10-11, and every other crate 7 or fewer.
+          BASE_THRESHOLD = 10
+          PG_MARKER = "SCRYER_TEST_POSTGRES_URL"
 
           def fail(message):
               print(f"::error title=primescryer-ci::{message}")
@@ -261,14 +288,27 @@ jobs:
                   fail(f"unknown workspace package in [ci:pkgs=...] or inputs.packages: {package!r}")
           explicit = set(explicit)
 
-          full = directive_full or os.environ.get("INPUT_FULL") == "true" or root_hit
-          clippy = directive_clippy or os.environ.get("INPUT_CLIPPY") == "true" or root_hit
-          web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full or smoke
-                 or any(p.startswith(WEB_PREFIXES) for p in changed))
+          base_hit = sorted(p for p in direct if len(closure({p})) - 1 >= BASE_THRESHOLD)
+          nightly = os.environ.get("EVENT_NAME") == "schedule"
+          # Ad hoc validation only: on a push to ci/**, [ci:pkgs=...] narrows
+          # the scope to those packages even when root files, base crates or
+          # this workflow changed. Pull requests and develop keep the full gate.
+          ci_push = (os.environ.get("EVENT_NAME") == "push"
+                     and os.environ.get("GITHUB_REF", "").startswith("refs/heads/ci/"))
+          narrowed = ci_push and bool(explicit)
+          implicit = not narrowed
+          full = (directive_full or os.environ.get("INPUT_FULL") == "true" or nightly
+                  or (implicit and (root_hit or bool(base_hit))))
+          clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true"
+                    or (implicit and root_hit))
+          web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full
+                 or (implicit and smoke) or any(p.startswith(WEB_PREFIXES) for p in changed))
 
           develop_dispatch = (os.environ.get("EVENT_NAME") == "workflow_dispatch"
                               and os.environ.get("GITHUB_REF") == "refs/heads/develop")
-          if root_hit or smoke or develop_dispatch:
+          if narrowed:
+              check, check_packages = "packages", closure(explicit)
+          elif root_hit or smoke or develop_dispatch:
               check, check_packages = "workspace", set()
           elif direct:
               check, check_packages = "packages", closure(direct)
@@ -282,12 +322,32 @@ jobs:
           else:
               test_packages = set(direct) | (SMOKE_PACKAGES if smoke else set())
 
+          # Packages with PostgreSQL parity tests, and those whose parity tests
+          # are #[ignore]d until SCRYER_TEST_POSTGRES_URL is set.
+          def owner(path):
+              return next((name for prefix, name in prefixes if path.startswith(prefix)), None)
+          pg_files = subprocess.run(["git", "grep", "-l", "-F", PG_MARKER, "--", "*.rs"],
+                                    capture_output=True, text=True, check=False).stdout.split()
+          pg_all, pg_ignored = set(), set()
+          for path in pg_files:
+              package = owner(path)
+              if not package:
+                  continue
+              pg_all.add(package)
+              if "#[ignore" in pathlib.Path(path).read_text(errors="replace"):
+                  pg_ignored.add(package)
+          # The full suite runs the ignored parity tests in the focused job.
+          pg_ignored_packages = pg_ignored if full else pg_ignored & test_packages
+          pg_expected = bool(pg_all & test_packages) or bool(pg_ignored_packages)
+
           rust = check != "none" or bool(test_packages) or full or clippy
           outputs = {
               "rust": str(rust).lower(),
               "check": check,
               "check_packages": " ".join(sorted(check_packages)),
               "test_packages": " ".join(sorted(test_packages)),
+              "pg_ignored_packages": " ".join(sorted(pg_ignored_packages)),
+              "pg_expected": str(pg_expected).lower(),
               "web": str(web).lower(),
               "full": str(full).lower(),
               "clippy": str(clippy).lower(),
@@ -300,8 +360,11 @@ jobs:
               f"- changed files: {len(changed)}{' (all paths: no diff base)' if everything else ''}",
               f"- workflow smoke set: {str(smoke).lower()}; workspace root changed: {str(root_hit).lower()}",
               f"- directly changed packages: {' '.join(sorted(direct)) or '(none)'}",
+              f"- base crates changed (>= {BASE_THRESHOLD} reverse deps): {' '.join(base_hit) or '(none)'}; nightly: {str(nightly).lower()}",
+              f"- packages with PostgreSQL parity tests: {' '.join(sorted(pg_all)) or '(none)'}",
               f"- directives: full={str(directive_full).lower()} clippy={str(directive_clippy).lower()} "
-              f"web={str(directive_web).lower()} pkgs={' '.join(sorted(explicit)) or '(none)'}",
+              f"web={str(directive_web).lower()} pkgs={' '.join(sorted(explicit)) or '(none)'}; "
+              f"narrowed to pkgs (ci/** push): {str(narrowed).lower()}",
           ] + [f"- {key}: {value or '(none)'}" for key, value in outputs.items()]
           print("\n".join(summary))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
@@ -436,7 +499,7 @@ jobs:
   nextest-focused:
     name: nextest-focused
     needs: [changes, builtins]
-    if: needs.changes.outputs.test_packages != ''
+    if: needs.changes.outputs.test_packages != '' || needs.changes.outputs.pg_ignored_packages != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services:
@@ -487,35 +550,73 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
-            "select 'xact_commit=' || xact_commit || ' tup_inserted=' || tup_inserted from pg_stat_database where datname = current_database()"
-      - name: Run focused nextest
+          set -euo pipefail
+          inserted=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
+            "select tup_inserted from pg_stat_database where datname = current_database()")
+          echo "postgres before: tup_inserted=$inserted"
+          echo "PSC_PG_INSERTED_BEFORE=$inserted" >> "$GITHUB_ENV"
+      - name: Run nextest
         env:
           PACKAGES: ${{ needs.changes.outputs.test_packages }}
+          PG_IGNORED_PACKAGES: ${{ needs.changes.outputs.pg_ignored_packages }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           # JUnit comes from a tool config so .config/nextest.toml stays untouched.
           printf '[profile.default.junit]\npath = "junit.xml"\n' > "$RUNNER_TEMP/primescryer-nextest.toml"
-          args=()
-          for package in $PACKAGES; do args+=(-p "$package"); done
-          cargo nextest run --locked --no-fail-fast \
-            --tool-config-file "primescryer-ci:$RUNNER_TEMP/primescryer-nextest.toml" "${args[@]}"
-      # Parity tests return early without SCRYER_TEST_POSTGRES_URL; these
-      # counters show whether the selected packages really used the database.
+          tool=(--tool-config-file "primescryer-ci:$RUNNER_TEMP/primescryer-nextest.toml")
+          junit=target/nextest/default/junit.xml
+          status=0
+          if [ -n "$PACKAGES" ]; then
+            args=()
+            for package in $PACKAGES; do args+=(-p "$package"); done
+            cargo nextest run --locked --no-fail-fast "${tool[@]}" "${args[@]}" || status=1
+            if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-focused.xml; fi
+          fi
+          # Second pass: PostgreSQL parity tests that upstream marks #[ignore]
+          # because they need SCRYER_TEST_POSTGRES_URL. Benchmarks and
+          # measurements stay out.
+          if [ -n "$PG_IGNORED_PACKAGES" ]; then
+            args=()
+            for package in $PG_IGNORED_PACKAGES; do args+=(-p "$package"); done
+            cargo nextest run --locked --no-fail-fast "${tool[@]}" --run-ignored only --no-tests pass \
+              -E 'test(/postgres/) & !test(/benchmark|timing|measure/)' "${args[@]}" || status=1
+            if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-postgres-ignored.xml; fi
+          fi
+          exit "$status"
+      # Parity tests return early without SCRYER_TEST_POSTGRES_URL. Fails the
+      # job when packages with parity tests ran and the database stayed
+      # untouched. Statistics flush asynchronously, so poll for a bounded time.
       - name: PostgreSQL activity after tests
         if: always()
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_EXPECTED: ${{ needs.changes.outputs.pg_expected }}
         run: |
-          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
-            "select 'xact_commit=' || xact_commit || ' tup_inserted=' || tup_inserted from pg_stat_database where datname = current_database()"
-          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
-            "select 'schemas=' || count(*) from pg_namespace where nspname not like 'pg\_%' and nspname <> 'information_schema'"
+          set -euo pipefail
+          query() {
+            docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "$1"
+          }
+          before="${PSC_PG_INSERTED_BEFORE:-0}"
+          delta=0
+          for _ in $(seq 1 30); do
+            after=$(query "select tup_inserted from pg_stat_database where datname = current_database()")
+            delta=$((after - before))
+            if [ "$delta" -gt 0 ] || [ "$PG_EXPECTED" != true ]; then break; fi
+            sleep 1
+          done
+          echo "postgres after: tup_inserted=$after delta=$delta expected=$PG_EXPECTED"
+          query "select 'xact_commit=' || xact_commit || ' tup_updated=' || tup_updated || ' tup_deleted=' || tup_deleted from pg_stat_database where datname = current_database()"
+          query "select 'schemas=' || count(*) from pg_namespace where nspname not like 'pg\_%' and nspname <> 'information_schema'"
+          echo "### PostgreSQL parity: tup_inserted delta=$delta (expected activity: $PG_EXPECTED)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PG_EXPECTED" = true ] && [ "$delta" -le 0 ]; then
+            echo "::error title=postgres parity::packages with PostgreSQL parity tests ran but the database recorded no inserts"
+            exit 1
+          fi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
           name: nextest-junit-focused
-          path: target/nextest/default/junit.xml
+          path: target/nextest/default/junit-*.xml
           if-no-files-found: ignore
           retention-days: 7
       - name: Disk after
@@ -609,6 +710,14 @@ jobs:
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE"
+      # Report only: not every lane holds parity tests.
+      - name: PostgreSQL activity after lane
+        if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
+            "select 'postgres after lane: xact_commit=' || xact_commit || ' tup_inserted=' || tup_inserted from pg_stat_database where datname = current_database()"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
