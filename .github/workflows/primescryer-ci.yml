@@ -6,21 +6,27 @@
 #   push develop              validates integration and saves the Rust cache
 #   push ci/**                validation without a PR: git push origin HEAD:ci/<name>
 #   workflow_dispatch         same switches as the commit directives below
-#   schedule                  nightly full Rust suite on develop (default branch)
+#   schedule                  nightly on develop (default branch): workspace
+#                             check, Clippy and the full Rust suite
 #
 # Directives in the message of the top commit (any trigger, same as the
 # workflow_dispatch inputs):
 #   [ci:full]          full Rust suite (nextest_matrix.py lanes)
 #   [ci:clippy]        workspace Clippy
 #   [ci:web]           force the frontend job
-#   [ci:pkgs=a,b]      packages for nextest (replaces the diff-detected set)
+#   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
 #
-# On a push to ci/** only, [ci:pkgs=a,b] also narrows the whole run to those
-# packages: cargo check of the packages and their reverse dependencies,
-# nextest of the packages, and no implicit full suite or Clippy even when
-# root files (Cargo.toml, Cargo.lock, ...), base crates or this workflow
-# changed. [ci:full] and [ci:clippy] still apply. Pull requests and develop
-# are never narrowed: the integration gate cannot be reduced by a directive.
+# On a push to ci/** only, [ci:pkgs=a,b] instead narrows the whole run to
+# those packages: cargo check of the packages and their reverse dependencies,
+# nextest of the packages only, and no implicit full suite or Clippy even when
+# root files (Cargo.toml, Cargo.lock, ...), base crates or CI files changed.
+# [ci:full] and [ci:clippy] still apply. Pull requests, develop and
+# workflow_dispatch are never narrowed: a directive can add work to the
+# integration gate but never remove it.
+#
+# Changing this workflow, .github/scripts/nextest_matrix.py or
+# .github/actions/** runs a smoke set (workspace check, two small crates with
+# PostgreSQL up, web).
 #
 # The full suite also runs when a changed package is a base crate, one with
 # at least BASE_THRESHOLD in-workspace reverse dependencies (see changes).
@@ -68,8 +74,9 @@ permissions:
   contents: read
 
 concurrency:
-  # The nightly run has its own group so a develop push does not cancel it.
-  group: primescryer-ci-${{ github.event_name == 'schedule' && 'nightly' || github.event.pull_request.number || github.ref }}
+  # Pull requests group by number; everything else by event and ref, so a
+  # push, a dispatch and the nightly run on develop never cancel each other.
+  group: primescryer-ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: true
 
 env:
@@ -96,7 +103,9 @@ jobs:
       check_packages: ${{ steps.classify.outputs.check_packages }}
       test_packages: ${{ steps.classify.outputs.test_packages }}
       pg_ignored_packages: ${{ steps.classify.outputs.pg_ignored_packages }}
+      pg_ignored_expected: ${{ steps.classify.outputs.pg_ignored_expected }}
       pg_expected: ${{ steps.classify.outputs.pg_expected }}
+      smoke: ${{ steps.classify.outputs.smoke }}
       web: ${{ steps.classify.outputs.web }}
       full: ${{ steps.classify.outputs.full }}
       clippy: ${{ steps.classify.outputs.clippy }}
@@ -128,12 +137,17 @@ jobs:
             base="$(git merge-base "$target" "$head")"
             echo "base: merge-base with $target"
           }
+          message_sha=""
           if [ "$EVENT_NAME" = pull_request ]; then
             test -n "$PR_BASE_SHA"
             test -n "$PR_HEAD_SHA"
-            base="$PR_BASE_SHA"
-            head="$PR_HEAD_SHA"
-            echo "base: pull request base"
+            # Classify the tree that is tested: the synthetic merge against
+            # its first parent (the base it merges into). Directives still come
+            # from the tip of the PR branch.
+            base="$(git rev-parse HEAD^1)"
+            head="$(git rev-parse HEAD)"
+            message_sha="$PR_HEAD_SHA"
+            echo "base: first parent of the PR merge commit"
           elif [ "$EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/develop ]; then
             head="${PUSH_AFTER:-$GITHUB_SHA}"
             if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "$zero" ] \
@@ -147,16 +161,20 @@ jobs:
           else
             merge_base
           fi
+          # NUL-separated and unquoted, so paths with non-ASCII or special
+          # characters reach the classifier verbatim.
           if [ "$everything" = true ]; then
             : > "$RUNNER_TEMP/changed.txt"
+            range="<all>"
           else
-            git diff --name-only --no-renames "$base" "$head" > "$RUNNER_TEMP/changed.txt"
+            range="$base..$head"
+            git -c core.quotePath=false diff -z --name-only --no-renames "$base" "$head" > "$RUNNER_TEMP/changed.txt"
           fi
-          git log -1 --format=%B "$head" > "$RUNNER_TEMP/commit-message.txt"
-          echo "range: ${base:-<all>}..$head"
+          git log -1 --format=%B "${message_sha:-$head}" > "$RUNNER_TEMP/commit-message.txt"
+          echo "range: $range"
           echo "PSC_EVERYTHING=$everything" >> "$GITHUB_ENV"
-          echo "changed files: $(wc -l < "$RUNNER_TEMP/changed.txt")"
-          head -n 200 "$RUNNER_TEMP/changed.txt"
+          echo "changed files: $(tr -cd '\0' < "$RUNNER_TEMP/changed.txt" | wc -c)"
+          tr '\0' '\n' < "$RUNNER_TEMP/changed.txt" | head -n 200
 
       - name: Classify validation scope
         id: classify
@@ -179,7 +197,10 @@ jobs:
           import sys
           import tomllib
 
-          WORKFLOW = ".github/workflows/primescryer-ci.yml"
+          # CI files whose change runs the smoke set: this workflow, the lane
+          # generator and the composite actions it uses.
+          SMOKE_FILES = {".github/workflows/primescryer-ci.yml", ".github/scripts/nextest_matrix.py"}
+          SMOKE_DIRS = (".github/actions/",)
           # Paths whose change validates the whole workspace.
           ROOT_FILES = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml",
                         "scripts/materialize-builtins.py"}
@@ -261,7 +282,9 @@ jobs:
 
           prefixes = sorted(((str(d.relative_to(root)) + "/", n) for d, n in by_dir.items()),
                             key=lambda item: len(item[0]), reverse=True)
-          changed = [line.strip() for line in open(os.path.join(os.environ["RUNNER_TEMP"], "changed.txt")) if line.strip()]
+          # NUL-separated paths from git diff -z; undecodable bytes survive.
+          raw = pathlib.Path(os.environ["RUNNER_TEMP"], "changed.txt").read_bytes()
+          changed = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
           everything = os.environ.get("PSC_EVERYTHING") == "true"
 
           direct = set()
@@ -273,7 +296,7 @@ jobs:
                   if path.startswith(prefix):
                       direct |= names
           root_hit = everything or any(p in ROOT_FILES or p.startswith(ROOT_DIRS) for p in changed)
-          smoke = WORKFLOW in changed
+          smoke = any(p in SMOKE_FILES or p.startswith(SMOKE_DIRS) for p in changed)
 
           message = open(os.path.join(os.environ["RUNNER_TEMP"], "commit-message.txt")).read()
           directive_full = "[ci:full]" in message
@@ -289,79 +312,103 @@ jobs:
           explicit = set(explicit)
 
           base_hit = sorted(p for p in direct if len(closure({p})) - 1 >= BASE_THRESHOLD)
-          nightly = os.environ.get("EVENT_NAME") == "schedule"
+          event = os.environ.get("EVENT_NAME", "")
+          ref = os.environ.get("GITHUB_REF", "")
+          nightly = event == "schedule"
           # Ad hoc validation only: on a push to ci/**, [ci:pkgs=...] narrows
           # the scope to those packages even when root files, base crates or
-          # this workflow changed. Pull requests and develop keep the full gate.
-          ci_push = (os.environ.get("EVENT_NAME") == "push"
-                     and os.environ.get("GITHUB_REF", "").startswith("refs/heads/ci/"))
+          # CI files changed. Everywhere else a directive only adds work.
+          ci_push = event == "push" and ref.startswith("refs/heads/ci/")
           narrowed = ci_push and bool(explicit)
           implicit = not narrowed
-          full = (directive_full or os.environ.get("INPUT_FULL") == "true" or nightly
+          selector = (bool(explicit) or directive_full or directive_clippy or directive_web
+                      or any(os.environ.get(k) == "true" for k in ("INPUT_FULL", "INPUT_CLIPPY", "INPUT_WEB")))
+          # A dispatch on develop sits on its own merge base, so the diff is
+          # empty; without a selector it validates the integration branch
+          # with the full suite.
+          develop_dispatch = event == "workflow_dispatch" and ref == "refs/heads/develop"
+          dispatch_full = develop_dispatch and not selector
+          full = (directive_full or os.environ.get("INPUT_FULL") == "true" or nightly or dispatch_full
                   or (implicit and (root_hit or bool(base_hit))))
-          clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true"
+          clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true" or nightly
                     or (implicit and root_hit))
           web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full
                  or (implicit and smoke) or any(p.startswith(WEB_PREFIXES) for p in changed))
 
-          develop_dispatch = (os.environ.get("EVENT_NAME") == "workflow_dispatch"
-                              and os.environ.get("GITHUB_REF") == "refs/heads/develop")
           if narrowed:
               check, check_packages = "packages", closure(explicit)
-          elif root_hit or smoke or develop_dispatch:
+          elif root_hit or smoke or develop_dispatch or nightly:
               check, check_packages = "workspace", set()
           elif direct:
               check, check_packages = "packages", closure(direct)
           else:
               check, check_packages = "none", set()
 
+          # Outside a ci/** push the directive only adds packages: a pull
+          # request or a develop commit message can never drop the changed
+          # crates from the tests.
           if full:
               test_packages = set()
-          elif explicit:
+          elif narrowed:
               test_packages = explicit
           else:
-              test_packages = set(direct) | (SMOKE_PACKAGES if smoke else set())
+              test_packages = set(direct) | explicit | (SMOKE_PACKAGES if smoke else set())
 
-          # Packages with PostgreSQL parity tests, and those whose parity tests
-          # are #[ignore]d until SCRYER_TEST_POSTGRES_URL is set.
+          # Packages with PostgreSQL parity tests, and the parity tests upstream
+          # marks #[ignore = "requires SCRYER_TEST_POSTGRES_URL ..."].
           def owner(path):
               return next((name for prefix, name in prefixes if path.startswith(prefix)), None)
-          pg_files = subprocess.run(["git", "grep", "-l", "-F", PG_MARKER, "--", "*.rs"],
-                                    capture_output=True, text=True, check=False).stdout.split()
-          pg_all, pg_ignored = set(), set()
-          for path in pg_files:
+          grep = subprocess.run(["git", "grep", "-z", "-l", "-F", PG_MARKER, "--", "*.rs"],
+                                capture_output=True, check=False)
+          if grep.returncode not in (0, 1):
+              fail(f"git grep for {PG_MARKER} failed: {grep.stderr.decode(errors='replace').strip()}")
+          ignored_pattern = re.compile(r'#\[ignore\s*=\s*"[^"]*' + PG_MARKER)
+          pg_all, pg_ignored = set(), {}
+          for raw_path in grep.stdout.split(b"\0"):
+              if not raw_path:
+                  continue
+              path = raw_path.decode("utf-8", "surrogateescape")
               package = owner(path)
               if not package:
                   continue
               pg_all.add(package)
-              if "#[ignore" in pathlib.Path(path).read_text(errors="replace"):
-                  pg_ignored.add(package)
-          # The full suite runs the ignored parity tests in the focused job.
-          pg_ignored_packages = pg_ignored if full else pg_ignored & test_packages
+              count = len(ignored_pattern.findall(pathlib.Path(path).read_text(errors="replace")))
+              if count:
+                  pg_ignored[package] = pg_ignored.get(package, 0) + count
+          # The full suite runs every ignored parity test in the focused job.
+          pg_ignored_packages = set(pg_ignored) if full else set(pg_ignored) & test_packages
+          pg_ignored_expected = sum(pg_ignored[p] for p in pg_ignored_packages)
           pg_expected = bool(pg_all & test_packages) or bool(pg_ignored_packages)
 
           rust = check != "none" or bool(test_packages) or full or clippy
+          if check == "packages" and not check_packages:
+              fail("internal: package check without packages")
           outputs = {
               "rust": str(rust).lower(),
               "check": check,
               "check_packages": " ".join(sorted(check_packages)),
               "test_packages": " ".join(sorted(test_packages)),
               "pg_ignored_packages": " ".join(sorted(pg_ignored_packages)),
+              "pg_ignored_expected": str(pg_ignored_expected),
               "pg_expected": str(pg_expected).lower(),
               "web": str(web).lower(),
               "full": str(full).lower(),
               "clippy": str(clippy).lower(),
+              "smoke": str(smoke).lower(),
           }
           with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
               for key, value in outputs.items():
                   handle.write(f"{key}={value}\n")
           summary = [
               "### primescryer-ci scope", "",
+              f"- event: {event} {ref}",
               f"- changed files: {len(changed)}{' (all paths: no diff base)' if everything else ''}",
-              f"- workflow smoke set: {str(smoke).lower()}; workspace root changed: {str(root_hit).lower()}",
+              f"- CI smoke set: {str(smoke).lower()}; workspace root changed: {str(root_hit).lower()}",
               f"- directly changed packages: {' '.join(sorted(direct)) or '(none)'}",
               f"- base crates changed (>= {BASE_THRESHOLD} reverse deps): {' '.join(base_hit) or '(none)'}; nightly: {str(nightly).lower()}",
+              f"- develop dispatch without selector runs the full suite: {str(dispatch_full).lower()}",
               f"- packages with PostgreSQL parity tests: {' '.join(sorted(pg_all)) or '(none)'}",
+              f"- ignored PostgreSQL parity tests: {' '.join(f'{k}={v}' for k, v in sorted(pg_ignored.items())) or '(none)'}",
               f"- directives: full={str(directive_full).lower()} clippy={str(directive_clippy).lower()} "
               f"web={str(directive_web).lower()} pkgs={' '.join(sorted(explicit)) or '(none)'}; "
               f"narrowed to pkgs (ci/** push): {str(narrowed).lower()}",
@@ -542,7 +589,10 @@ jobs:
           shared-key: test
           save-if: ${{ env.PSC_SAVE_CACHE }}
       - name: Install system dependencies
-        run: sudo apt-get install -y --no-install-recommends mold nasm
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
       - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
         with:
           tool: nextest
@@ -559,6 +609,7 @@ jobs:
         env:
           PACKAGES: ${{ needs.changes.outputs.test_packages }}
           PG_IGNORED_PACKAGES: ${{ needs.changes.outputs.pg_ignored_packages }}
+          PG_IGNORED_EXPECTED: ${{ needs.changes.outputs.pg_ignored_expected }}
         run: |
           set -uo pipefail
           # JUnit comes from a tool config so .config/nextest.toml stays untouched.
@@ -572,20 +623,32 @@ jobs:
             cargo nextest run --locked --no-fail-fast "${tool[@]}" "${args[@]}" || status=1
             if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-focused.xml; fi
           fi
-          # Second pass: PostgreSQL parity tests that upstream marks #[ignore]
-          # because they need SCRYER_TEST_POSTGRES_URL. Benchmarks and
-          # measurements stay out.
+          # Second pass: PostgreSQL parity tests that upstream marks
+          # #[ignore = "requires SCRYER_TEST_POSTGRES_URL ..."]. When the
+          # classifier says the pass is due, it must run at least the number
+          # of annotated tests it counted; zero selected tests fail the job.
           if [ -n "$PG_IGNORED_PACKAGES" ]; then
             args=()
             for package in $PG_IGNORED_PACKAGES; do args+=(-p "$package"); done
-            cargo nextest run --locked --no-fail-fast "${tool[@]}" --run-ignored only --no-tests pass \
-              -E 'test(/postgres/) & !test(/benchmark|timing|measure/)' "${args[@]}" || status=1
+            log="$RUNNER_TEMP/nextest-postgres-ignored.log"
+            cargo nextest run --locked --no-fail-fast "${tool[@]}" --run-ignored only --no-tests fail \
+              -E 'test(/postgres/) & !test(/benchmark|timing|measure/)' "${args[@]}" 2>&1 | tee "$log"
+            if [ "${PIPESTATUS[0]}" -ne 0 ]; then status=1; fi
             if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-postgres-ignored.xml; fi
+            summary=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'Summary .* tests? run' | tail -n 1 || true)
+            ran=$(printf '%s' "$summary" | grep -oE '[0-9]+ tests? run' | grep -oE '^[0-9]+' || echo 0)
+            passed=$(printf '%s' "$summary" | grep -oE '[0-9]+ passed' | grep -oE '^[0-9]+' || echo 0)
+            echo "postgres ignored pass: ran=$ran passed=$passed expected>=$PG_IGNORED_EXPECTED"
+            echo "### PostgreSQL ignored parity pass: ran=$ran passed=$passed expected>=$PG_IGNORED_EXPECTED" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$ran" -lt "$PG_IGNORED_EXPECTED" ] || [ "$passed" -ne "$ran" ] || [ "$ran" -eq 0 ]; then
+              echo "::error title=postgres parity::ignored PostgreSQL parity pass ran $ran of $PG_IGNORED_EXPECTED expected tests ($passed passed)"
+              status=1
+            fi
           fi
           exit "$status"
-      # Parity tests return early without SCRYER_TEST_POSTGRES_URL. Fails the
-      # job when packages with parity tests ran and the database stayed
-      # untouched. Statistics flush asynchronously, so poll for a bounded time.
+      # Diagnostic only: PostgreSQL write activity during the job. Statistics
+      # flush asynchronously, so poll for a bounded time when activity is
+      # expected.
       - name: PostgreSQL activity after tests
         if: always()
         env:
@@ -607,11 +670,7 @@ jobs:
           echo "postgres after: tup_inserted=$after delta=$delta expected=$PG_EXPECTED"
           query "select 'xact_commit=' || xact_commit || ' tup_updated=' || tup_updated || ' tup_deleted=' || tup_deleted from pg_stat_database where datname = current_database()"
           query "select 'schemas=' || count(*) from pg_namespace where nspname not like 'pg\_%' and nspname <> 'information_schema'"
-          echo "### PostgreSQL parity: tup_inserted delta=$delta (expected activity: $PG_EXPECTED)" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$PG_EXPECTED" = true ] && [ "$delta" -le 0 ]; then
-            echo "::error title=postgres parity::packages with PostgreSQL parity tests ran but the database recorded no inserts"
-            exit 1
-          fi
+          echo "### PostgreSQL activity (diagnostic): tup_inserted delta=$delta (parity packages selected: $PG_EXPECTED)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
@@ -628,7 +687,9 @@ jobs:
   nextest-matrix:
     name: nextest-matrix
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    # Also runs when CI files change, so a broken lane generator fails here
+    # instead of on the next full suite.
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -640,13 +701,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
           toolchain: "1.99.1"
-      - id: matrix
-        run: python3 .github/scripts/nextest_matrix.py matrix >> "$GITHUB_OUTPUT"
+      # Same validation as upstream scryer.yml (nextest-matrix job).
+      - name: Validate and generate target matrix
+        id: matrix
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts -p 'test_nextest_matrix.py'
+          python3 .github/scripts/nextest_matrix.py matrix >> "$GITHUB_OUTPUT"
 
   nextest-full:
     name: nextest (${{ matrix.id }})
     needs: [changes, builtins, web, nextest-matrix]
-    if: needs.nextest-matrix.result == 'success'
+    if: needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -699,7 +765,10 @@ jobs:
           shared-key: test
           save-if: "false"
       - name: Install system dependencies
-        run: sudo apt-get install -y --no-install-recommends mold nasm
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
       - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
         with:
           tool: nextest
@@ -766,7 +835,10 @@ jobs:
           shared-key: clippy
           save-if: ${{ env.PSC_SAVE_CACHE }}
       - name: Install system dependencies
-        run: sudo apt-get install -y --no-install-recommends mold nasm
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
       # Same scope as upstream rust-clippy, on the gnu target.
       - name: Clippy
         run: |
@@ -785,15 +857,66 @@ jobs:
     needs: [changes, fmt, builtins, web, rust-check, nextest-focused, nextest-matrix, nextest-full, clippy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Fail if any job failed or was cancelled
+      # Compares each job's result by name with the plan emitted by changes:
+      # a job the plan requires must succeed, a job it waives must be
+      # skipped, and a missing or out-of-domain plan fails.
+      - name: Check every job against the plan
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          R_CHANGES: ${{ needs.changes.result }}
+          R_FMT: ${{ needs.fmt.result }}
+          R_BUILTINS: ${{ needs.builtins.result }}
+          R_WEB: ${{ needs.web.result }}
+          R_RUST_CHECK: ${{ needs.rust-check.result }}
+          R_NEXTEST_FOCUSED: ${{ needs.nextest-focused.result }}
+          R_NEXTEST_MATRIX: ${{ needs.nextest-matrix.result }}
+          R_NEXTEST_FULL: ${{ needs.nextest-full.result }}
+          R_CLIPPY: ${{ needs.clippy.result }}
+          P_RUST: ${{ needs.changes.outputs.rust }}
+          P_CHECK: ${{ needs.changes.outputs.check }}
+          P_TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+          P_PG_IGNORED_PACKAGES: ${{ needs.changes.outputs.pg_ignored_packages }}
+          P_WEB: ${{ needs.changes.outputs.web }}
+          P_FULL: ${{ needs.changes.outputs.full }}
+          P_CLIPPY: ${{ needs.changes.outputs.clippy }}
+          P_SMOKE: ${{ needs.changes.outputs.smoke }}
         run: |
-          echo "results: $RESULTS"
-          for result in $RESULTS; do
-            case "$result" in
-              success|skipped) ;;
-              *) echo "job result: $result" >&2; exit 1 ;;
-            esac
+          set -euo pipefail
+          errors=0
+          problem() { echo "::error title=gate::$1"; errors=$((errors + 1)); }
+          [ "$R_CHANGES" = success ] || problem "changes: $R_CHANGES (required)"
+          [ "$R_FMT" = success ] || problem "fmt: $R_FMT (required)"
+          if [ "$R_CHANGES" != success ]; then exit 1; fi
+          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE; do
+            case "${!flag}" in true|false) ;; *) problem "plan $flag='${!flag}' is not true or false" ;; esac
           done
+          case "$P_CHECK" in none|packages|workspace) ;; *) problem "plan check='$P_CHECK' is out of domain" ;; esac
+          if [ "$errors" -ne 0 ]; then exit 1; fi
+          focused=false
+          if [ -n "$P_TEST_PACKAGES" ] || [ -n "$P_PG_IGNORED_PACKAGES" ]; then focused=true; fi
+          check=false
+          if [ "$P_CHECK" != none ]; then check=true; fi
+          matrix=false
+          if [ "$P_FULL" = true ] || [ "$P_SMOKE" = true ]; then matrix=true; fi
+          rust=false
+          if [ "$check" = true ] || [ "$focused" = true ] || [ "$P_FULL" = true ] || [ "$P_CLIPPY" = true ]; then rust=true; fi
+          [ "$P_RUST" = "$rust" ] || problem "plan rust=$P_RUST disagrees with the jobs it implies ($rust)"
+          expect() { # job result required
+            if [ "$3" = true ]; then
+              [ "$2" = success ] || problem "$1: $2 (required by the plan)"
+            else
+              [ "$2" = skipped ] || problem "$1: $2 (the plan waived it; expected skipped)"
+            fi
+          }
+          expect builtins "$R_BUILTINS" "$rust"
+          expect web "$R_WEB" "$P_WEB"
+          expect rust-check "$R_RUST_CHECK" "$check"
+          expect nextest-focused "$R_NEXTEST_FOCUSED" "$focused"
+          expect nextest-matrix "$R_NEXTEST_MATRIX" "$matrix"
+          expect nextest-full "$R_NEXTEST_FULL" "$P_FULL"
+          expect clippy "$R_CLIPPY" "$P_CLIPPY"
+          echo "plan: rust=$P_RUST check=$P_CHECK focused=$focused web=$P_WEB full=$P_FULL clippy=$P_CLIPPY smoke=$P_SMOKE"
+          echo "results: changes=$R_CHANGES fmt=$R_FMT builtins=$R_BUILTINS web=$R_WEB rust-check=$R_RUST_CHECK nextest-focused=$R_NEXTEST_FOCUSED nextest-matrix=$R_NEXTEST_MATRIX nextest-full=$R_NEXTEST_FULL clippy=$R_CLIPPY"
+          if [ "$errors" -ne 0 ]; then exit 1; fi
+          echo "gate: every job matches the plan"
