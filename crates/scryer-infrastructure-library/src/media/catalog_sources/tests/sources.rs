@@ -389,6 +389,24 @@ async fn an_edit_turns_the_schedule_on_and_off(harness: &Harness) {
     edit.enabled = false;
     let disabled = written(store.edit_source(edit, later(60)).await.expect("edit"));
     assert_eq!(disabled.next_sync_at, None);
+
+    // A disabled source with a schedule left behind, as a restored backup
+    // can hold: turning it on syncs now, not at the leftover time.
+    harness
+        .exec(
+            "UPDATE ps_catalog_sources SET next_sync_at = {} WHERE id = 'src-a'",
+            vec![harness.at(later(500))],
+        )
+        .await;
+    let mut edit = edit_of(&disabled);
+    edit.enabled = true;
+    let reenabled = written(store.edit_source(edit, later(70)).await.expect("edit"));
+    assert!(reenabled.enabled);
+    assert_eq!(
+        reenabled.next_sync_at,
+        Some(later(70)),
+        "turning it on syncs now"
+    );
 }
 
 async fn a_creation_schedules_by_the_rule_of_an_edit(harness: &Harness) {

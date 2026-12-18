@@ -13,7 +13,7 @@ use scryer_application::{AppError, AppResult};
 
 use super::{
     CatalogSourceStore, SOURCE_COLUMNS, UniqueSite, execute_unique, is_postgres_tx, lock_source,
-    opt_time_arg, source_from_row, source_in_tx, time_arg,
+    narrow_int, opt_time_arg, source_from_row, source_in_tx, time_arg,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
@@ -120,8 +120,12 @@ impl CatalogSourceRepository for CatalogSourceStore {
             let edit = edit.clone();
             Box::pin(async move {
                 let postgres = is_postgres_tx(tx);
-                let Some(row) =
-                    lock_source(tx, &edit.id, "archived_at, network_policy, next_sync_at").await?
+                let Some(row) = lock_source(
+                    tx,
+                    &edit.id,
+                    "archived_at, enabled, network_policy, next_sync_at",
+                )
+                .await?
                 else {
                     return Ok(SourceWriteOutcome::NotFound);
                 };
@@ -144,12 +148,15 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 }
                 let policy_changed = row.text("network_policy")? != edit.network_policy.as_str();
                 let stored_next = row.opt_timestamp("next_sync_at")?;
-                // Turning the schedule on with nothing scheduled syncs now;
-                // turning it off clears the schedule. In-flight syncs go on.
-                let next_sync_at = if edit.enabled {
-                    stored_next.or(Some(now))
-                } else {
-                    None
+                let was_enabled = narrow_int(&row, "enabled")? != 0;
+                // Turning the schedule on syncs now, whatever schedule was
+                // left behind; an enabled source keeps its schedule, or syncs
+                // now without one; turning it off clears the schedule.
+                // In-flight syncs go on.
+                let next_sync_at = match (was_enabled, edit.enabled) {
+                    (_, false) => None,
+                    (false, true) => Some(now),
+                    (true, true) => stored_next.or(Some(now)),
                 };
                 let (url_set, url_arg, url_changed) = match &edit.url {
                     SourceUrlChange::Keep => ("", None, false),
