@@ -117,8 +117,8 @@ impl PreparedOffer {
 /// What [`SnapshotKeys::admit`] did with an offer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Admission {
-    /// Accepted with its key and ordinals.
-    Accepted(PreparedOffer),
+    /// Accepted with its key and ordinals (boxed: the rejection is one byte).
+    Accepted(Box<PreparedOffer>),
     /// Left out and counted.
     Rejected(EntryRejection),
 }
@@ -186,13 +186,13 @@ impl SnapshotKeys {
         if seen > 0 {
             self.duplicate_entries += 1;
         }
-        Ok(Admission::Accepted(PreparedOffer {
+        Ok(Admission::Accepted(Box::new(PreparedOffer {
             offer,
             offer_key: OfferKey::from_digest(&digest),
             key_version: KEY_VERSION,
             ordinal: self.accepted,
             duplicate_ordinal: i64::from(duplicate_ordinal),
-        }))
+        })))
     }
 
     /// Offers accepted so far.

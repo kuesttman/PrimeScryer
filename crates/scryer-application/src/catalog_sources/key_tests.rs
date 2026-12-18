@@ -3,6 +3,9 @@ use crate::catalog_sources::domain::{AudioHint, AudioHints, OfferKind, Resolutio
 use crate::catalog_sources::offer::{ItemOutcome, normalize_item};
 use primescryer_m3u::M3uParser;
 
+/// Offer key, ordinal and duplicate ordinal of one accepted offer.
+type Assigned = (String, i64, i64);
+
 fn movie(title: &str, year: Option<i64>) -> NormalizedOffer {
     NormalizedOffer {
         kind: OfferKind::Movie,
@@ -32,7 +35,7 @@ fn offers_of(playlist: &str) -> Vec<NormalizedOffer> {
 
 fn accepted(admission: Admission) -> PreparedOffer {
     match admission {
-        Admission::Accepted(prepared) => prepared,
+        Admission::Accepted(prepared) => *prepared,
         Admission::Rejected(rejection) => panic!("rejected: {rejection:?}"),
     }
 }
@@ -187,7 +190,7 @@ fn batch_boundaries_do_not_change_ordinals_or_the_fingerprint() {
     let sequence: Vec<NormalizedOffer> = (0..50)
         .map(|index| movie(&format!("Title {}", index % 7), Some(2000 + index % 3)))
         .collect();
-    let mut reference: Option<(Vec<(String, i64, i64)>, String)> = None;
+    let mut reference: Option<(Vec<Assigned>, String)> = None;
     for batch in [1usize, 2, 3, 7, 1_000] {
         let mut keys = SnapshotKeys::new();
         let mut assigned = Vec::new();

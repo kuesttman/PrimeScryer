@@ -90,7 +90,7 @@ impl SnapshotBuilder {
             }
         };
         match self.keys.admit(offer)? {
-            Admission::Accepted(prepared) => Ok(Some(prepared)),
+            Admission::Accepted(prepared) => Ok(Some(*prepared)),
             Admission::Rejected(rejection) => {
                 self.reject(rejection);
                 Ok(None)

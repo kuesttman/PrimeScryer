@@ -280,6 +280,7 @@ fn debug_of_every_public_type_hides_the_credential() {
     let Admission::Accepted(prepared) = admission.clone() else {
         panic!("accepted");
     };
+    let prepared = *prepared;
     let row: CatalogOffer =
         prepared
             .clone()

@@ -1,6 +1,9 @@
 use super::*;
 use chrono::TimeZone;
 
+/// A change that must make an offer row invalid.
+type OfferMutation = fn(&mut CatalogOffer);
+
 fn at(seconds: i64) -> DateTime<Utc> {
     Utc.timestamp_opt(1_800_000_000 + seconds, 0)
         .single()
@@ -551,7 +554,7 @@ fn snapshot_rows_keep_their_invariants() {
 
 #[test]
 fn offer_rows_respect_every_column_limit() {
-    let mutations: &[(&str, fn(&mut CatalogOffer))] = &[
+    let mutations: &[(&str, OfferMutation)] = &[
         ("ordinal zero", |o: &mut CatalogOffer| o.ordinal = 0),
         ("ordinal over", |o: &mut CatalogOffer| {
             o.ordinal = MAX_ENTRIES_PER_SNAPSHOT + 1
