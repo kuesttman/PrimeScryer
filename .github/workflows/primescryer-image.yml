@@ -249,17 +249,40 @@ jobs:
 
           # One search by name and one read by external id, the same
           # operations the add-title screen uses. Public, well-known title.
+          # Each probe must reach the local Scryer, get HTTP 200 and a GraphQL
+          # envelope back (data, or errors from the operation); anything else
+          # fails the job. What the gateway answered is a recorded fact, read
+          # from structured server log fields, not a gate.
           probe() {
-            local name=$1 payload=$2 path=$3
+            local name=$1 opname=$2 payload=$3 path=$4
             local http
-            http=$(curl -s -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
+            if ! http=$(curl -sS -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
               -H 'content-type: application/json' -H @"$work/auth.hdr" \
-              --data "$payload" "$url" || true)
-            local found codes messages
-            found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out" 2>/dev/null || echo "unparsed")
-            codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out" 2>/dev/null || echo "unparsed")
-            messages=$(jq -r '[.errors[]?.message] | join(" | ")' "$work/$name.out" 2>/dev/null | cut -c1-300 || true)
-            echo "| \`$name\` | $http | $found | $codes |" >> "$work/table.md"
+              --data "$payload" "$url"); then
+              echo "::error::$name: request to the local Scryer did not complete"
+              exit 1
+            fi
+            if [ "$http" != 200 ]; then
+              echo "::error::$name: local Scryer answered HTTP $http"
+              exit 1
+            fi
+            if ! jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
+              "$work/$name.out" >/dev/null 2>&1; then
+              echo "::error::$name: response is not a GraphQL envelope"
+              exit 1
+            fi
+            local envelope found codes messages smg
+            envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
+            found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
+            codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
+            messages=$(jq -r '[.errors[]?.message] | join(" | ")' "$work/$name.out" | cut -c1-300)
+            smg=$(docker logs primescryer-smoke 2>&1 \
+              | jq -Rr --arg op "$opname" 'fromjson? | select(type == "object")
+                  | select(.target == "scryer_infrastructure_metadata::metadata::gateway::client")
+                  | select(.context.request.operation_name == $op)
+                  | .fields.status // empty' \
+              | sort -u | paste -sd, -)
+            echo "| \`$name\` | $http | $envelope | $found | $codes | ${smg:-none logged} |" >> "$work/table.md"
             if [ -n "$messages" ]; then
               echo "- \`$name\`: $messages" >> "$work/messages.md"
             fi
@@ -267,20 +290,20 @@ jobs:
 
           : > "$work/table.md"
           : > "$work/messages.md"
-          probe searchMetadata \
+          probe searchMetadata PrimeScryerSmokeSearch \
             '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}' \
             '.data.searchMetadata'
-          probe metadataMovie \
+          probe metadataMovie PrimeScryerSmokeMovie \
             '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}' \
             '.data.metadataMovie'
 
           {
             echo "### Metadata gateway probe"
             echo
-            echo "Build without the SMG registration secret. Result reported, not a gate."
+            echo "Build without the SMG registration secret. The local columns gate the job; the SMG column is reported, not a gate."
             echo
-            echo "| Operation | HTTP | Result | extensions.code / reason |"
-            echo "|---|---|---|---|"
+            echo "| Operation | Scryer HTTP | Envelope | Result | Scryer extensions.code / reason | SMG status (server log) |"
+            echo "|---|---|---|---|---|---|"
             cat "$work/table.md"
             if [ -s "$work/messages.md" ]; then
               echo
