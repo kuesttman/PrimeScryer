@@ -745,7 +745,7 @@ fn assert_track_sql_is_confined(registry: &[PsMigration]) {
             );
             // The upstream primary-key guard exempts versions up to 0211;
             // the track numbers from 1, so it is checked as a post-0211 file.
-            super::key_constraints::validate(i64::MAX, &migration.key(), sql)
+            crate::migrations::assets::key_constraints::validate(i64::MAX, &migration.key(), sql)
                 .unwrap_or_else(|error| panic!("{error}"));
         }
         let (_, sqlite_tables) = ps_sql_check(migration.sqlite);
