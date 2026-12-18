@@ -1233,3 +1233,7 @@ mod restore_tests {
         .expect("isolated PostgreSQL restore test must finish")
     }
 }
+
+// PrimeScryer: restore and ordering tests with fixture fork tables.
+#[cfg(test)]
+mod primescryer_tests;
