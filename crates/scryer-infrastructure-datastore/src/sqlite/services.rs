@@ -283,6 +283,8 @@ impl SqliteServices {
         )
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
+        // PrimeScryer: the fork's own migration track runs after upstream.
+        crate::ps_migrations::sqlite::run_ps_migrations(&pool, migration_mode).await?;
         if matches!(migration_mode, MigrationMode::Apply) {
             crate::queries::title_search::seed_title_search_projection_if_stale(&pool).await?;
             if !is_memory {

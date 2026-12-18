@@ -403,6 +403,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "application_compatibility_journal",
         classification: BackupTableClassification::Export,
     },
+    // PrimeScryer: begin. Every table of the fork's migration track sits in
+    // this one block. Its ledger is ignored like `_sqlx_migrations`, because
+    // the restore target is migrated by the same build before the import.
+    BackupTableCatalogEntry {
+        table: "ps_schema_migrations",
+        classification: BackupTableClassification::Ignore,
+    },
+    // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
     // upgraded through the pre-0122 schema may still carry it. The entry is
     // deliberately retained — an `Ignore` entry for an absent table costs

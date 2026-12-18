@@ -2,6 +2,7 @@ pub mod encryption;
 pub mod keystore;
 pub mod migrations;
 pub mod postgres;
+pub mod ps_migrations;
 pub mod sqlite;
 
 pub mod migration_assets {

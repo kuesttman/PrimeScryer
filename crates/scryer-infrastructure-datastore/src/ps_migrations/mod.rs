@@ -1,0 +1,257 @@
+//! PrimeScryer's own schema migration track.
+//!
+//! The fork never edits the upstream manifest or its SQL. Its schema lives in
+//! `crates/scryer/src/db/primescryer/{sqlite,postgres}/NNNN_*.sql`, is
+//! registered here with `include_str!`, and is recorded in its own ledger,
+//! `ps_schema_migrations`. The track runs right after the upstream runner, on
+//! both engines, so upstream migrations always apply first.
+//!
+//! Rules every migration of this track follows:
+//!
+//! - It creates and changes only `ps_*` objects. It never alters, drops,
+//!   indexes or references an upstream table; no foreign key leaves `ps_*`.
+//! - Versions are contiguous from 1. A released migration is immutable: its
+//!   version, description and both SQL files feed the checksum stored in the
+//!   ledger.
+//! - Each version ships one SQL file per engine with the same meaning.
+//!
+//! A ledger that does not match this build (an unknown version, a version
+//! newer than this build, or a changed checksum) stops startup with a reason
+//! code. The runner never repairs the ledger and never drops a table.
+
+use std::collections::BTreeSet;
+
+use scryer_application::{AppError, AppResult, RefusalFact};
+
+pub mod postgres;
+pub mod sqlite;
+
+#[cfg(test)]
+mod tests;
+
+// The upstream primary-key authoring guard, shared the way `assets.rs` shares
+// it with the build script. Tests run it over every SQL file of the track.
+#[cfg(test)]
+#[path = "../migrations/key_constraints.rs"]
+mod key_constraints;
+
+/// The name of this track, carried as the `migrationTrack` fact of every
+/// refusal the track raises.
+pub const MIGRATION_TRACK: &str = "primescryer";
+
+/// The table that records which migrations of this track are applied.
+pub const LEDGER_TABLE: &str = "ps_schema_migrations";
+
+/// Every object this track creates starts with this prefix.
+pub const OBJECT_PREFIX: &str = "ps_";
+
+/// The algorithm named in the ledger's `checksum_algo` column.
+pub const CHECKSUM_ALGO: &str = "blake3";
+
+/// Separates the checksum of this track from any other BLAKE3 use. Changing it
+/// changes every released checksum, so it never changes.
+const CHECKSUM_DOMAIN: &[u8] = b"primescryer-schema-migration-v1\0";
+
+const MIGRATION_TRACK_FACT: &str = "migrationTrack";
+const PENDING_MIGRATIONS_FACT: &str = "pendingMigrations";
+const MIGRATIONS_FACT: &str = "migrations";
+
+/// One migration of the track, with the SQL of each engine.
+#[derive(Clone, Copy, Debug)]
+pub struct PsMigration {
+    pub version: i64,
+    pub description: &'static str,
+    pub sqlite: &'static str,
+    pub postgres: &'static str,
+}
+
+impl PsMigration {
+    /// The key used in messages and facts, `ps_NNNN_description`.
+    pub fn key(&self) -> String {
+        ledger_key(self.version, self.description)
+    }
+
+    /// BLAKE3 over a length-prefixed encoding of the version, the description
+    /// and both SQL files. The encoding is fixed byte for byte, so the result
+    /// does not depend on any serializer.
+    pub fn checksum(&self) -> Vec<u8> {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(CHECKSUM_DOMAIN);
+        hasher.update(&self.version.to_le_bytes());
+        for part in [self.description, self.sqlite, self.postgres] {
+            hasher.update(&(part.len() as u64).to_le_bytes());
+            hasher.update(part.as_bytes());
+        }
+        hasher.finalize().as_bytes().to_vec()
+    }
+}
+
+/// The migrations of this track, in version order. Append only.
+pub const PS_MIGRATIONS: &[PsMigration] = &[];
+
+/// One row of `ps_schema_migrations`.
+#[derive(Clone, Debug)]
+pub(crate) struct LedgerRow {
+    pub(crate) version: i64,
+    pub(crate) description: String,
+    pub(crate) checksum: Vec<u8>,
+    pub(crate) checksum_algo: String,
+}
+
+fn ledger_key(version: i64, description: &str) -> String {
+    format!("{OBJECT_PREFIX}{version:04}_{description}")
+}
+
+/// Checks the shape of a registry: versions contiguous from 1 and a
+/// description made of lowercase letters, digits and underscores. A failure is
+/// a defect of this build, not of the database.
+pub(crate) fn validate_registry(registry: &[PsMigration]) -> AppResult<()> {
+    for (index, migration) in registry.iter().enumerate() {
+        let expected = index as i64 + 1;
+        if migration.version != expected {
+            return Err(AppError::Repository(format!(
+                "PrimeScryer migration registry must be contiguous from 1: expected version {expected}, found {}",
+                migration.version
+            )));
+        }
+        if migration.description.is_empty()
+            || !migration
+                .description
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        {
+            return Err(AppError::Repository(format!(
+                "PrimeScryer migration {} needs a snake_case description",
+                migration.version
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Compares the ledger with the registry. Any row that the registry does not
+/// explain stops the run; nothing is changed.
+pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -> AppResult<()> {
+    let max_version = registry.last().map_or(0, |migration| migration.version);
+    let mut mismatched = Vec::new();
+    let mut unknown = Vec::new();
+    let mut too_new = Vec::new();
+
+    for row in applied {
+        let key = ledger_key(row.version, &row.description);
+        // The registry is contiguous from 1, so a version maps to its index.
+        let registered = row
+            .version
+            .checked_sub(1)
+            .and_then(|index| usize::try_from(index).ok())
+            .and_then(|index| registry.get(index))
+            .filter(|migration| migration.version == row.version);
+        match registered {
+            None if row.version > max_version => too_new.push(key),
+            None => unknown.push(key),
+            Some(migration) => {
+                if row.checksum_algo != CHECKSUM_ALGO
+                    || row.description != migration.description
+                    || row.checksum != migration.checksum()
+                {
+                    mismatched.push(key);
+                }
+            }
+        }
+    }
+
+    let mut problems = Vec::new();
+    if !mismatched.is_empty() {
+        problems.push(format!(
+            "ledger rows differ from the released migrations: {}",
+            mismatched.join(", ")
+        ));
+    }
+    if !unknown.is_empty() {
+        problems.push(format!("unsupported migrations: {}", unknown.join(", ")));
+    }
+    if !too_new.is_empty() {
+        problems.push(format!(
+            "migrations newer than supported ({max_version}): {}",
+            too_new.join(", ")
+        ));
+    }
+    let (reason, keys) = if !mismatched.is_empty() {
+        (
+            crate::error_reasons::DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
+            mismatched,
+        )
+    } else if !unknown.is_empty() {
+        (
+            crate::error_reasons::DATASTORE_MIGRATION_VERSION_UNKNOWN,
+            unknown,
+        )
+    } else if !too_new.is_empty() {
+        (
+            crate::error_reasons::DATASTORE_MIGRATION_VERSION_TOO_NEW,
+            too_new,
+        )
+    } else {
+        return Ok(());
+    };
+
+    Err(AppError::RepositoryFailedWithFacts {
+        message: format!(
+            "PrimeScryer migration ledger does not match this build; {}. Update PrimeScryer or restore a compatible database snapshot.",
+            problems.join("; ")
+        ),
+        reason,
+        facts: vec![
+            RefusalFact::new(MIGRATION_TRACK_FACT, MIGRATION_TRACK),
+            RefusalFact::list(MIGRATIONS_FACT, keys),
+        ],
+    })
+}
+
+/// The registered migrations the ledger does not list, in version order.
+pub(crate) fn pending_migrations<'a>(
+    applied: &[LedgerRow],
+    registry: &'a [PsMigration],
+) -> Vec<&'a PsMigration> {
+    let applied_versions = applied
+        .iter()
+        .map(|row| row.version)
+        .collect::<BTreeSet<_>>();
+    registry
+        .iter()
+        .filter(|migration| !applied_versions.contains(&migration.version))
+        .collect()
+}
+
+/// The refusal `ValidateOnly` raises while migrations of this track are
+/// pending. Same condition as the upstream runner, so the same reason; the
+/// track travels as its own fact.
+pub(crate) fn pending_refusal(pending: &[&PsMigration]) -> AppError {
+    let keys = pending
+        .iter()
+        .map(|migration| migration.key())
+        .collect::<Vec<_>>();
+    AppError::validation_refused_with_facts(
+        crate::error_reasons::DATASTORE_DATABASE_MIGRATION_CHECK_FAILED,
+        format!(
+            "database migration check failed; pending PrimeScryer migrations: {}",
+            keys.join(", ")
+        ),
+        vec![
+            RefusalFact::new(MIGRATION_TRACK_FACT, MIGRATION_TRACK),
+            RefusalFact::list(PENDING_MIGRATIONS_FACT, keys),
+        ],
+    )
+}
+
+pub(crate) fn apply_error(migration: &PsMigration, error: impl std::fmt::Display) -> AppError {
+    AppError::Repository(format!(
+        "failed to apply PrimeScryer migration {}: {error}",
+        migration.key()
+    ))
+}
+
+/// Execution time in nanoseconds, as the upstream ledger records it.
+pub(crate) fn elapsed_nanos(start: std::time::Instant) -> i64 {
+    start.elapsed().as_nanos().min(i64::MAX as u128) as i64
+}
