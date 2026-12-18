@@ -455,7 +455,7 @@ impl TechnicalHints {
 }
 
 /// Whether the title names a range of episodes: `S01E01E02`, `S01E01-E02`,
-/// `S01E01-02`, `1x01-02` or `1x01-1x02`.
+/// `S01E01–E02` (en dash), `S01E01-02`, `1x01-02` or `1x01-1x02`.
 pub fn has_episode_range(title: &str) -> bool {
     let bytes = title.as_bytes();
     let mut index = 0usize;
@@ -513,21 +513,47 @@ fn marker_end(bytes: &[u8], start: usize) -> Option<usize> {
 /// Heights that make `NxNNN` a video size rather than an episode.
 const VIDEO_HEIGHTS: [u16; 5] = [240, 360, 480, 576, 720];
 
-/// Whether a second episode follows a marker ending at `end`.
+/// Dashes that join the two ends of an episode range: the hyphen, the en dash
+/// (U+2013) and the em dash (U+2014), as UTF-8.
+const RANGE_DASHES: [&[u8]; 3] = [b"-", "\u{2013}".as_bytes(), "\u{2014}".as_bytes()];
+
+/// Video heights that a number after a dash names instead of an episode
+/// (`S01E05-1080p`, `S01E05-720`).
+const RANGE_VIDEO_HEIGHTS: [u16; 7] = [360, 480, 576, 720, 1080, 1440, 2160];
+
+/// Whether a second episode follows a marker ending at `end`: `E02` glued to
+/// it, or a dash and then `E02`, another marker (`1x02`, `S01E02`) or a bare
+/// episode number that no letter follows and that is not a video height.
 fn range_follows(bytes: &[u8], end: usize) -> bool {
     let next_is_digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
-    match bytes.get(end) {
-        Some(b'e' | b'E') => next_is_digit(end + 1),
-        Some(b'-') => {
-            let after = end + 1;
-            match bytes.get(after) {
-                Some(b'e' | b'E') => next_is_digit(after + 1),
-                Some(b) if b.is_ascii_digit() => true,
-                _ => false,
-            }
-        }
-        _ => false,
+    if matches!(bytes.get(end), Some(b'e' | b'E')) {
+        return next_is_digit(end + 1);
     }
+    let Some(after) = RANGE_DASHES.iter().find_map(|dash| {
+        bytes
+            .get(end..)
+            .is_some_and(|rest| rest.starts_with(dash))
+            .then_some(end + dash.len())
+    }) else {
+        return false;
+    };
+    if matches!(bytes.get(after), Some(b'e' | b'E')) {
+        return next_is_digit(after + 1);
+    }
+    if marker_end(bytes, after).is_some() {
+        return true;
+    }
+    let Some(number_end) = digits_end(bytes, after, 1, 4) else {
+        return false;
+    };
+    if bytes.get(number_end).is_some_and(u8::is_ascii_alphanumeric) {
+        return false;
+    }
+    let number = bytes
+        .get(after..number_end)
+        .and_then(|digits| std::str::from_utf8(digits).ok())
+        .and_then(|digits| digits.parse::<u16>().ok());
+    !number.is_some_and(|value| RANGE_VIDEO_HEIGHTS.contains(&value))
 }
 
 /// End of a run of `min..=max` ASCII digits at `start`; fails when longer.

@@ -447,3 +447,29 @@ fn debug_of_every_public_type_hides_the_credential() {
         }
     }
 }
+
+#[test]
+fn dashed_episode_ranges_lose_their_episode_but_a_resolution_does_not() {
+    let playlist = concat!(
+        "#EXTINF:-1 group-title=\"Series\",Fake Show S01E01\u{2013}E02\n",
+        "https://example.invalid/vod/1.mkv\n",
+        "#EXTINF:-1 group-title=\"Series\",Fake Show S01E01-E02\n",
+        "https://example.invalid/vod/2.mkv\n",
+        "#EXTINF:-1 group-title=\"Series\",Fake Show S01E05-1080p\n",
+        "https://example.invalid/vod/3.mkv\n",
+    );
+    let (_, offers) = build(playlist, None);
+    let shape: Vec<(OfferKind, Option<i64>, Option<i64>)> = offers
+        .expect("no refusal")
+        .iter()
+        .map(|p| (p.offer.kind, p.offer.season_number, p.offer.episode_number))
+        .collect();
+    assert_eq!(
+        shape,
+        vec![
+            (OfferKind::Unknown, None, None),
+            (OfferKind::Unknown, None, None),
+            (OfferKind::Episode, Some(1), Some(5)),
+        ]
+    );
+}
