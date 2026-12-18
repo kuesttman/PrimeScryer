@@ -1,6 +1,6 @@
 # ADR 0004 — Segredos de fonte e política de rede
 
-- **Estado:** proposta, versão 3.1 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
+- **Estado:** proposta, versão 3.2 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
 - **Relacionadas:** `PSC-24`, `PSC-28`, `PSC-30`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 10 e 14.
 
 ## Contexto
@@ -13,7 +13,7 @@ O Scryer já tem cifra obrigatória (`crates/scryer-infrastructure-crypto/src/co
 
 1. **Garantia delimitada** **[decisão do dono D5, pendente; esta redação é o padrão provisório]**:
    - (a) nada da URL de oferta é persistido: nem URL, nem host, extensão, ID de caminho, logo, forma ou hash. A URL vive só em memória, num tipo com `Debug` e `Display` redigidos;
-   - (b) antes do bind, cada campo de texto da entrada é comparado com os componentes sensíveis da URL da própria entrada, da URL de configuração e de um conjunto em memória das credenciais já vistas na sincronização. O conjunto tem teto de 1 024 valores distintos, mínimo de 4 caracteres, comparação sem diferenciar maiúsculas e também na forma percent-decodificada. Campo que contém um deles é gravado como `NULL` e contado. Nada é reverificado depois de gravado;
+   - (b) antes do bind, cada campo de texto da entrada é comparado com os componentes sensíveis da URL da própria entrada, da URL de configuração e de um conjunto em memória das credenciais já vistas na sincronização. Ao atingir 1 024 credenciais distintas, a sincronização falha com `CATALOG_SOURCE_TOO_MANY_CREDENTIALS` e o snapshot em construção vira `failed`; nada é descartado em silêncio. A comparação usa mínimo de 4 caracteres, comparação sem diferenciar maiúsculas e também na forma percent-decodificada. Campo que contém um deles é gravado como `NULL` e contado. Nada é reverificado depois de gravado;
    - (c) o nome da fonte é recusado na criação e na edição se contiver componente sensível da URL de configuração (`CATALOG_SOURCE_NAME_CONTAINS_SECRET`);
    - (d) erro de transporte nunca é formatado nem registrado com a cadeia de causas; vira código e fatos tipados na fronteira.
 2. **Fora da garantia:** metadado de uma entrada que repete uma credencial vista pela primeira vez numa entrada posterior; segredo em representação não reconhecível (base64, segmento de caminho genérico, menos de 4 caracteres). Esses casos podem chegar a uma tabela `Export` e ao backup.
@@ -35,4 +35,4 @@ O Scryer já tem cifra obrigatória (`crates/scryer-infrastructure-crypto/src/co
 - `url_redaction.rs` não muda.
 - O que fica fora da garantia (decisão 2) é risco residual declarado até o dono decidir D5.
 - Restaurar o backup em outra instância exige a mesma chave de cifra.
-- A `PSC-30` procura usuário e senha sintéticos em logs, eventos, erros, respostas e colunas, em várias formas (userinfo, query, caminho, fragmento, metadado, maiúsculas, percent-encoded), e precisa achar zero ocorrências.
+- A `PSC-30` procura usuário e senha sintéticos em logs, eventos, erros, respostas e colunas e precisa achar zero ocorrências nos casos cobertos pela decisão 1: componentes sensíveis (decisão 5) com 4 ou mais caracteres, crus ou percent-decodificados, em qualquer caixa, vindos da mesma entrada, da URL de configuração ou de entrada anterior. Também prova que uma lista com 1 024 credenciais distintas falha com o código, sem ativar ofertas. Os casos da decisão 2 ficam fora desse aceite.
