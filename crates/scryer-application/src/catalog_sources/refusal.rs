@@ -1,0 +1,397 @@
+//! Stable names for the conditions a catalog source request, sync, entry or
+//! comparison is refused or counted on.
+//!
+//! Each refusal travels beside the English sentence as `extensions.reason` on
+//! a `VALIDATION_ERROR`, so a client can say the same thing in its own
+//! language instead of showing or matching the sentence. A name states the
+//! condition, never the wording, and is API once released: reword a sentence
+//! freely, but do not rename or reuse its reason.
+//!
+//! Two subsets have their own use besides being refusals:
+//! - [`ENTRY_REJECTIONS`] are the keys of a snapshot's `rejections_json`
+//!   counts: one entry of the list was left out or redacted, the sync went on;
+//! - [`COMPARE_REASONS`] are the `reason_code` of a comparison row, at most
+//!   48 ASCII characters.
+
+use crate::AppError;
+
+// Source configuration.
+
+/// The source name is missing or blank.
+pub const NAME_REQUIRED: &str = "CATALOG_SOURCE_NAME_REQUIRED";
+/// The source name is longer than 120 characters or carries a control
+/// character.
+pub const NAME_INVALID: &str = "CATALOG_SOURCE_NAME_INVALID";
+/// Another source already has this name.
+pub const NAME_TAKEN: &str = "CATALOG_SOURCE_NAME_TAKEN";
+/// The source name repeats a sensitive part of the source URL.
+pub const NAME_CONTAINS_SECRET: &str = "CATALOG_SOURCE_NAME_CONTAINS_SECRET";
+/// The instance already has the most sources it may keep, archived ones
+/// included.
+pub const LIMIT_REACHED: &str = "CATALOG_SOURCE_LIMIT_REACHED";
+/// A URL source was given no URL.
+pub const URL_REQUIRED: &str = "CATALOG_SOURCE_URL_REQUIRED";
+/// The source URL is not an absolute URL with a host.
+pub const URL_INVALID: &str = "CATALOG_SOURCE_URL_INVALID";
+/// The source URL scheme is not `http` or `https`.
+pub const URL_SCHEME_UNSUPPORTED: &str = "CATALOG_SOURCE_URL_SCHEME_UNSUPPORTED";
+/// The source URL carries a user name or password before the host.
+pub const URL_EMBEDDED_CREDENTIALS: &str = "CATALOG_SOURCE_URL_EMBEDDED_CREDENTIALS";
+/// The sync interval is outside one hour to thirty days.
+pub const INTERVAL_INVALID: &str = "CATALOG_SOURCE_INTERVAL_INVALID";
+/// The source is archived.
+pub const ARCHIVED: &str = "CATALOG_SOURCE_ARCHIVED";
+/// No encryption key is available to store the source URL.
+pub const ENCRYPTION_KEY_UNAVAILABLE: &str = "CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE";
+
+// Network and reading.
+
+/// The source URL resolves to a private or local address.
+pub const DESTINATION_PRIVATE: &str = "CATALOG_SOURCE_DESTINATION_PRIVATE";
+/// The destination is blocked by the outbound policy.
+pub const DESTINATION_BLOCKED: &str = "CATALOG_SOURCE_DESTINATION_BLOCKED";
+/// The source host name could not be resolved.
+pub const DESTINATION_UNRESOLVED: &str = "CATALOG_SOURCE_DESTINATION_UNRESOLVED";
+/// A redirect pointed somewhere the source may not go.
+pub const REDIRECT_INVALID: &str = "CATALOG_SOURCE_REDIRECT_INVALID";
+/// The source redirected more times than allowed.
+pub const REDIRECT_LIMIT_EXCEEDED: &str = "CATALOG_SOURCE_REDIRECT_LIMIT_EXCEEDED";
+/// The fetch failed; the HTTP status, when there is one, travels as a fact.
+pub const FETCH_FAILED: &str = "CATALOG_SOURCE_FETCH_FAILED";
+/// The fetch did not finish in time.
+pub const FETCH_TIMEOUT: &str = "CATALOG_SOURCE_FETCH_TIMEOUT";
+/// The list is larger than the most bytes a sync reads.
+pub const BODY_TOO_LARGE: &str = "CATALOG_SOURCE_BODY_TOO_LARGE";
+
+// Content.
+
+/// The content is not an M3U playlist.
+pub const NOT_M3U: &str = "CATALOG_SOURCE_NOT_M3U";
+/// The content is an HLS manifest, not a catalog.
+pub const HLS_MANIFEST: &str = "CATALOG_SOURCE_HLS_MANIFEST";
+/// A line of the list is longer than 64 KiB.
+pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
+/// The list has more entries than one snapshot keeps.
+pub const TOO_MANY_ENTRIES: &str = "CATALOG_SOURCE_TOO_MANY_ENTRIES";
+/// The list carries more distinct credentials than one sync tracks.
+pub const TOO_MANY_CREDENTIALS: &str = "CATALOG_SOURCE_TOO_MANY_CREDENTIALS";
+/// The list ended before it was complete.
+pub const TRUNCATED: &str = "CATALOG_SOURCE_TRUNCATED";
+/// The list has no accepted entry.
+pub const EMPTY: &str = "CATALOG_SOURCE_EMPTY";
+/// The list lost more than half the entries of the active snapshot and the
+/// operator did not allow it.
+pub const MASS_WITHDRAWAL: &str = "CATALOG_SOURCE_MASS_WITHDRAWAL";
+
+// Sync, query and decision.
+
+/// The startup recovery of interrupted syncs has not finished yet.
+pub const RECOVERY_PENDING: &str = "CATALOG_SOURCE_RECOVERY_PENDING";
+/// Another sync of the source is running.
+pub const SYNC_IN_PROGRESS: &str = "CATALOG_SOURCE_SYNC_IN_PROGRESS";
+/// The source URL or network policy changed while the sync ran.
+pub const SYNC_SUPERSEDED: &str = "CATALOG_SOURCE_SYNC_SUPERSEDED";
+/// The sync was interrupted by a restart.
+pub const SYNC_INTERRUPTED: &str = "CATALOG_SOURCE_SYNC_INTERRUPTED";
+/// The page cursor is not one this server issued.
+pub const PAGE_CURSOR_INVALID: &str = "CATALOG_SOURCE_PAGE_CURSOR_INVALID";
+/// The snapshot the page cursor belongs to is no longer active.
+pub const PAGE_CURSOR_STALE: &str = "CATALOG_SOURCE_PAGE_CURSOR_STALE";
+/// The decision target does not exist, or the episode belongs to another title.
+pub const DECISION_TARGET_INVALID: &str = "CATALOG_SOURCE_DECISION_TARGET_INVALID";
+/// No offer of the active snapshot has the decided key.
+pub const DECISION_OFFER_NOT_ACTIVE: &str = "CATALOG_SOURCE_DECISION_OFFER_NOT_ACTIVE";
+/// The comparison the cursor belongs to was recomputed or replaced.
+pub const COMPARISON_CURSOR_STALE: &str = "CATALOG_COMPARISON_CURSOR_STALE";
+
+// Entry rejections and redactions, counted in `rejections_json`.
+
+/// The entry is a live channel or a segmented (HLS or DASH) stream.
+pub const ENTRY_LIVE_CHANNEL: &str = "CATALOG_SOURCE_ENTRY_LIVE_CHANNEL";
+/// The entry has no title.
+pub const ENTRY_TITLE_MISSING: &str = "CATALOG_SOURCE_ENTRY_TITLE_MISSING";
+/// The entry title is longer than the column allows.
+pub const ENTRY_FIELD_TOO_LONG: &str = "CATALOG_SOURCE_ENTRY_FIELD_TOO_LONG";
+/// The entry directives are malformed, or its title carries a control
+/// character.
+pub const ENTRY_DIRECTIVE_MALFORMED: &str = "CATALOG_SOURCE_ENTRY_DIRECTIVE_MALFORMED";
+/// A text field of the entry repeated a credential and was left empty.
+pub const ENTRY_SECRET_IN_METADATA: &str = "CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA";
+/// More than 64 entries share one offer key.
+pub const ENTRY_DUPLICATE_LIMIT: &str = "CATALOG_SOURCE_ENTRY_DUPLICATE_LIMIT";
+
+// Comparison reasons.
+
+/// More than one local title fits the offer equally well.
+pub const COMPARE_AMBIGUOUS: &str = "CATALOG_SOURCE_COMPARE_AMBIGUOUS";
+/// The best candidate scores below the automatic-target threshold.
+pub const COMPARE_LOW_CONFIDENCE: &str = "CATALOG_SOURCE_COMPARE_LOW_CONFIDENCE";
+/// Too many local titles share the offer's search form.
+pub const COMPARE_TOO_MANY_CANDIDATES: &str = "CATALOG_SOURCE_COMPARE_TOO_MANY_CANDIDATES";
+/// The series exists locally but the episode does not.
+pub const COMPARE_EPISODE_UNKNOWN: &str = "CATALOG_SOURCE_COMPARE_EPISODE_UNKNOWN";
+/// The offer kind is unknown.
+pub const COMPARE_KIND_UNKNOWN: &str = "CATALOG_SOURCE_COMPARE_KIND_UNKNOWN";
+/// The accepted decision's target no longer exists.
+pub const COMPARE_TARGET_REMOVED: &str = "CATALOG_SOURCE_COMPARE_TARGET_REMOVED";
+
+/// Every reason the area can name. Clients key translations on these, so
+/// adding, renaming, or removing one must be deliberate.
+pub const ALL: &[&str] = &[
+    NAME_REQUIRED,
+    NAME_INVALID,
+    NAME_TAKEN,
+    NAME_CONTAINS_SECRET,
+    LIMIT_REACHED,
+    URL_REQUIRED,
+    URL_INVALID,
+    URL_SCHEME_UNSUPPORTED,
+    URL_EMBEDDED_CREDENTIALS,
+    INTERVAL_INVALID,
+    ARCHIVED,
+    ENCRYPTION_KEY_UNAVAILABLE,
+    DESTINATION_PRIVATE,
+    DESTINATION_BLOCKED,
+    DESTINATION_UNRESOLVED,
+    REDIRECT_INVALID,
+    REDIRECT_LIMIT_EXCEEDED,
+    FETCH_FAILED,
+    FETCH_TIMEOUT,
+    BODY_TOO_LARGE,
+    NOT_M3U,
+    HLS_MANIFEST,
+    LINE_TOO_LONG,
+    TOO_MANY_ENTRIES,
+    TOO_MANY_CREDENTIALS,
+    TRUNCATED,
+    EMPTY,
+    MASS_WITHDRAWAL,
+    RECOVERY_PENDING,
+    SYNC_IN_PROGRESS,
+    SYNC_SUPERSEDED,
+    SYNC_INTERRUPTED,
+    PAGE_CURSOR_INVALID,
+    PAGE_CURSOR_STALE,
+    DECISION_TARGET_INVALID,
+    DECISION_OFFER_NOT_ACTIVE,
+    COMPARISON_CURSOR_STALE,
+    ENTRY_LIVE_CHANNEL,
+    ENTRY_TITLE_MISSING,
+    ENTRY_FIELD_TOO_LONG,
+    ENTRY_DIRECTIVE_MALFORMED,
+    ENTRY_SECRET_IN_METADATA,
+    ENTRY_DUPLICATE_LIMIT,
+    COMPARE_AMBIGUOUS,
+    COMPARE_LOW_CONFIDENCE,
+    COMPARE_TOO_MANY_CANDIDATES,
+    COMPARE_EPISODE_UNKNOWN,
+    COMPARE_KIND_UNKNOWN,
+    COMPARE_TARGET_REMOVED,
+];
+
+/// The keys a snapshot's `rejections_json` may count.
+pub const ENTRY_REJECTIONS: &[&str] = &[
+    ENTRY_LIVE_CHANNEL,
+    ENTRY_TITLE_MISSING,
+    ENTRY_FIELD_TOO_LONG,
+    ENTRY_DIRECTIVE_MALFORMED,
+    ENTRY_SECRET_IN_METADATA,
+    ENTRY_DUPLICATE_LIMIT,
+];
+
+/// The values of a comparison row's `reason_code`.
+pub const COMPARE_REASONS: &[&str] = &[
+    COMPARE_AMBIGUOUS,
+    COMPARE_LOW_CONFIDENCE,
+    COMPARE_TOO_MANY_CANDIDATES,
+    COMPARE_EPISODE_UNKNOWN,
+    COMPARE_KIND_UNKNOWN,
+    COMPARE_TARGET_REMOVED,
+];
+
+/// Longest `reason_code` the comparison table accepts, in ASCII characters.
+pub const MAX_COMPARE_REASON_CHARS: usize = 48;
+
+/// A catalog sources refusal: the stable reason and nothing else.
+///
+/// Pure code returns this instead of an [`AppError`], so it never carries a
+/// sentence built from input. [`CatalogRefusal::into_app_error`] adds the
+/// fixed English sentence at the boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CatalogRefusal {
+    reason: &'static str,
+}
+
+impl CatalogRefusal {
+    /// A refusal naming `reason`, one of [`ALL`].
+    pub const fn new(reason: &'static str) -> Self {
+        Self { reason }
+    }
+
+    /// The stable reason.
+    pub const fn reason(self) -> &'static str {
+        self.reason
+    }
+
+    /// The validation error a client receives: the reason plus a fixed
+    /// sentence that never repeats input.
+    pub fn into_app_error(self) -> AppError {
+        refused(self.reason, describe(self.reason))
+    }
+}
+
+impl std::fmt::Display for CatalogRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.reason)
+    }
+}
+
+impl std::error::Error for CatalogRefusal {}
+
+impl From<CatalogRefusal> for AppError {
+    fn from(refusal: CatalogRefusal) -> Self {
+        refusal.into_app_error()
+    }
+}
+
+/// A catalog sources validation failure naming `reason`. `message` stays the
+/// sentence shown where no translation is known and written to logs; it must
+/// never carry list text or a URL.
+pub fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
+    AppError::validation_refused(reason, message)
+}
+
+/// The fixed English sentence for a reason. It names the condition and never
+/// repeats input.
+pub fn describe(reason: &str) -> &'static str {
+    match reason {
+        NAME_REQUIRED => "the catalog source needs a name",
+        NAME_INVALID => "the catalog source name is too long or contains a control character",
+        NAME_TAKEN => "another catalog source already has this name",
+        NAME_CONTAINS_SECRET => {
+            "the catalog source name repeats a sensitive part of the source URL"
+        }
+        LIMIT_REACHED => "the instance already has the most catalog sources it may keep",
+        URL_REQUIRED => "the catalog source needs a URL",
+        URL_INVALID => "the catalog source URL is not a valid absolute URL",
+        URL_SCHEME_UNSUPPORTED => "the catalog source URL must use http or https",
+        URL_EMBEDDED_CREDENTIALS => {
+            "the catalog source URL must not carry a user name or password before the host"
+        }
+        INTERVAL_INVALID => "the sync interval must be between one hour and thirty days",
+        ARCHIVED => "the catalog source is archived",
+        ENCRYPTION_KEY_UNAVAILABLE => "no encryption key is available to store the source URL",
+        DESTINATION_PRIVATE => "the catalog source points to a private or local address",
+        DESTINATION_BLOCKED => "the catalog source destination is blocked",
+        DESTINATION_UNRESOLVED => "the catalog source host could not be resolved",
+        REDIRECT_INVALID => "the catalog source redirected to a destination it may not use",
+        REDIRECT_LIMIT_EXCEEDED => "the catalog source redirected too many times",
+        FETCH_FAILED => "the catalog source could not be fetched",
+        FETCH_TIMEOUT => "the catalog source did not answer in time",
+        BODY_TOO_LARGE => "the catalog list is larger than a sync reads",
+        NOT_M3U => "the catalog source is not an M3U playlist",
+        HLS_MANIFEST => "the catalog source is an HLS manifest, not a catalog",
+        LINE_TOO_LONG => "a line of the catalog list is too long",
+        TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
+        TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",
+        TRUNCATED => "the catalog list ended before it was complete",
+        EMPTY => "the catalog list has no usable entry",
+        MASS_WITHDRAWAL => {
+            "the catalog list lost more than half of its entries; allow the withdrawal to accept it"
+        }
+        RECOVERY_PENDING => "catalog sources are still recovering from a restart",
+        SYNC_IN_PROGRESS => "the catalog source is already syncing",
+        SYNC_SUPERSEDED => "the catalog source changed while it was syncing",
+        SYNC_INTERRUPTED => "the catalog sync was interrupted",
+        PAGE_CURSOR_INVALID => "the page cursor is not valid",
+        PAGE_CURSOR_STALE => "the snapshot of this page is no longer active",
+        DECISION_TARGET_INVALID => "the decision target does not exist or does not match",
+        DECISION_OFFER_NOT_ACTIVE => "no active offer has this key",
+        COMPARISON_CURSOR_STALE => "the comparison of this page was recomputed",
+        ENTRY_LIVE_CHANNEL => "the entry is a live channel or a segmented stream",
+        ENTRY_TITLE_MISSING => "the entry has no title",
+        ENTRY_FIELD_TOO_LONG => "the entry title is too long",
+        ENTRY_DIRECTIVE_MALFORMED => "the entry is malformed",
+        ENTRY_SECRET_IN_METADATA => "an entry field repeated a credential",
+        ENTRY_DUPLICATE_LIMIT => "too many entries share one offer key",
+        COMPARE_AMBIGUOUS => "more than one local title fits the offer",
+        COMPARE_LOW_CONFIDENCE => "the best local title is not a confident match",
+        COMPARE_TOO_MANY_CANDIDATES => "too many local titles share the offer title",
+        COMPARE_EPISODE_UNKNOWN => "the episode is not in the local catalog",
+        COMPARE_KIND_UNKNOWN => "the offer kind is unknown",
+        COMPARE_TARGET_REMOVED => "the accepted target no longer exists",
+        _ => "the catalog source request was refused",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    fn is_area_name(reason: &str) -> bool {
+        reason.starts_with("CATALOG_SOURCE_") || reason.starts_with("CATALOG_COMPARISON_")
+    }
+
+    #[test]
+    fn every_reason_is_a_distinct_area_name_in_screaming_snake() {
+        let distinct = ALL.iter().collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), ALL.len(), "a reason is listed twice");
+        for reason in ALL {
+            assert!(is_area_name(reason), "{reason}");
+            assert!(
+                reason
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'),
+                "{reason}"
+            );
+            assert!(!reason.ends_with('_') && !reason.contains("__"), "{reason}");
+        }
+    }
+
+    #[test]
+    fn every_subset_is_listed_in_all() {
+        for subset in [ENTRY_REJECTIONS, COMPARE_REASONS] {
+            let distinct = subset.iter().collect::<BTreeSet<_>>();
+            assert_eq!(distinct.len(), subset.len());
+            for reason in subset {
+                assert!(ALL.contains(reason), "{reason}");
+            }
+        }
+        for reason in ENTRY_REJECTIONS {
+            assert!(reason.starts_with("CATALOG_SOURCE_ENTRY_"), "{reason}");
+        }
+    }
+
+    #[test]
+    fn comparison_reasons_fit_their_column() {
+        for reason in COMPARE_REASONS {
+            assert!(reason.is_ascii(), "{reason}");
+            assert!(reason.len() <= MAX_COMPARE_REASON_CHARS, "{reason}");
+        }
+    }
+
+    #[test]
+    fn every_reason_has_its_own_sentence() {
+        let fallback = describe("NOT_A_REASON");
+        let mut sentences = BTreeSet::new();
+        for reason in ALL {
+            let sentence = describe(reason);
+            assert_ne!(sentence, fallback, "{reason}");
+            assert!(sentences.insert(sentence), "{reason} shares a sentence");
+        }
+    }
+
+    #[test]
+    fn a_refusal_reads_as_the_validation_failure_it_is() {
+        let error = CatalogRefusal::new(NAME_TAKEN).into_app_error();
+        assert_eq!(
+            error.to_string(),
+            "validation: another catalog source already has this name"
+        );
+        assert_eq!(error.validation_reason(), Some(NAME_TAKEN));
+        let converted: AppError = CatalogRefusal::new(EMPTY).into();
+        assert_eq!(converted.validation_reason(), Some(EMPTY));
+        assert_eq!(CatalogRefusal::new(EMPTY).to_string(), EMPTY);
+    }
+}
