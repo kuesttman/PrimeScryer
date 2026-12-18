@@ -35,13 +35,17 @@ pub(super) const PURGE_BATCH_SQL: &str = "DELETE FROM ps_catalog_offers WHERE id
     SELECT id FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT {})";
 
 /// Summaries of a source beyond its 30 most recent snapshots, oldest first,
-/// served by `UNIQUE (source_id, generation)`.
-pub(super) const PRUNABLE_SUMMARIES_SQL: &str = "SELECT id FROM ps_catalog_source_snapshots
-    WHERE source_id = {} AND status IN ('superseded', 'failed')
-      AND offers_purged_at IS NOT NULL
-      AND generation < (SELECT generation FROM ps_catalog_source_snapshots
+/// served by `UNIQUE (source_id, generation)`. A summary goes only once its
+/// offers are gone: the marker alone is not trusted, so a snapshot that still
+/// has an offer (checked through `UNIQUE (snapshot_id, ordinal)`) stays, and
+/// its offers with it.
+pub(super) const PRUNABLE_SUMMARIES_SQL: &str = "SELECT s.id FROM ps_catalog_source_snapshots s
+    WHERE s.source_id = {} AND s.status IN ('superseded', 'failed')
+      AND s.offers_purged_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM ps_catalog_offers o WHERE o.snapshot_id = s.id)
+      AND s.generation < (SELECT generation FROM ps_catalog_source_snapshots
                          WHERE source_id = {} ORDER BY generation DESC LIMIT 1 OFFSET {})
-    ORDER BY generation LIMIT {}";
+    ORDER BY s.generation LIMIT {}";
 
 fn summary_args(source_id: &str, limit: i64) -> Vec<SqlArg> {
     vec![

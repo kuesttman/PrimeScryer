@@ -6,7 +6,9 @@ use scryer_application::catalog_sources::ports::{
 };
 use scryer_application::catalog_sources::{CatalogOfferWrite, refusal};
 
-use super::super::prune::{NEXT_TO_PURGE_AFTER_SQL, NEXT_TO_PURGE_SQL, PURGE_BATCH_SQL};
+use super::super::prune::{
+    NEXT_TO_PURGE_AFTER_SQL, NEXT_TO_PURGE_SQL, PRUNABLE_SUMMARIES_SQL, PURGE_BATCH_SQL,
+};
 use super::{Harness, counts, key, now, offer_writes};
 use crate::queries::sql_runtime::SqlArg;
 
@@ -18,6 +20,7 @@ on_both_engines!(
     summaries_beyond_the_retained_thirty_are_pruned_oldest_first,
     the_next_snapshot_to_purge_is_served_by_its_partial_index,
     a_purge_batch_is_served_by_the_ordinal_index,
+    summary_pruning_is_served_by_its_indexes,
 );
 
 fn target(source_id: &str, snapshot_id: &str) -> PurgeTarget {
@@ -100,6 +103,24 @@ async fn failed(harness: &Harness, source_id: &str, snapshot_id: &str) {
         .await
         .expect("fail");
     assert!(matches!(outcome, FailureOutcome::Failed { .. }));
+}
+
+/// Inserts one offer of `snapshot_id` directly, whatever the snapshot's state.
+async fn seed_offer(harness: &Harness, source_id: &str, snapshot_id: &str, ordinal: i64) {
+    harness
+        .exec(
+            "INSERT INTO ps_catalog_offers (id, snapshot_id, source_id, ordinal, offer_key,
+                 key_version, duplicate_ordinal, kind, title_raw, title_normalized)
+             VALUES ({}, {}, {}, {}, {}, 1, 1, 'movie', 'Title', 'title')",
+            vec![
+                SqlArg::Text(format!("{snapshot_id}-offer-{ordinal}")),
+                SqlArg::Text(snapshot_id.to_owned()),
+                SqlArg::Text(source_id.to_owned()),
+                SqlArg::I64(ordinal),
+                SqlArg::Text(format!("{ordinal:064}")),
+            ],
+        )
+        .await;
 }
 
 async fn offer_count(harness: &Harness, snapshot_id: &str) -> i64 {
@@ -314,7 +335,9 @@ async fn summaries_beyond_the_retained_thirty_are_pruned_oldest_first(harness: &
             .seed_snapshot("src-a", &format!("snap-{generation}"), generation, "failed")
             .await;
     }
-    // Every failed snapshot has its offers purged but the third.
+    // Every failed snapshot has its offers purged but the third, which still
+    // has offers. The fourth is marked purged yet still has an offer: the
+    // marker alone never lets its summary, and so its offers, go.
     harness
         .exec(
             "UPDATE ps_catalog_source_snapshots SET offers_purged_at = {}
@@ -322,12 +345,14 @@ async fn summaries_beyond_the_retained_thirty_are_pruned_oldest_first(harness: &
             vec![harness.at(now())],
         )
         .await;
+    seed_offer(harness, "src-a", "snap-3", 1).await;
+    seed_offer(harness, "src-a", "snap-4", 1).await;
     // Another source is left alone.
     harness.source("src-b", "Beta").await;
     harness.seed_snapshot("src-b", "other-1", 1, "failed").await;
 
-    // Retained: generations 111 to 140. Prunable: 2 to 110 but 3, oldest
-    // first and a hundred at a time.
+    // Retained: generations 111 to 140. Prunable: 2 to 110 but 3 and 4,
+    // oldest first and a hundred at a time.
     assert_eq!(
         harness
             .store
@@ -342,8 +367,8 @@ async fn summaries_beyond_the_retained_thirty_are_pruned_oldest_first(harness: &
         .into_iter()
         .map(|(generation, _)| generation)
         .collect();
-    let mut expected = vec![1, 3];
-    expected.extend(103..=140);
+    let mut expected = vec![1, 3, 4];
+    expected.extend(104..=140);
     assert_eq!(left, expected);
 
     assert_eq!(
@@ -352,7 +377,7 @@ async fn summaries_beyond_the_retained_thirty_are_pruned_oldest_first(harness: &
             .prune_snapshot_summaries("src-a")
             .await
             .expect("prune"),
-        8
+        7
     );
     let left: Vec<i64> = harness
         .statuses("src-a")
@@ -360,9 +385,11 @@ async fn summaries_beyond_the_retained_thirty_are_pruned_oldest_first(harness: &
         .into_iter()
         .map(|(generation, _)| generation)
         .collect();
-    let mut expected = vec![1, 3];
+    let mut expected = vec![1, 3, 4];
     expected.extend(111..=140);
     assert_eq!(left, expected);
+    assert_eq!(offer_count(harness, "snap-3").await, 1);
+    assert_eq!(offer_count(harness, "snap-4").await, 1);
 
     // Nothing left to prune: nothing written.
     assert_eq!(
@@ -419,5 +446,50 @@ async fn a_purge_batch_is_served_by_the_ordinal_index(harness: &Harness) {
     assert!(
         plan.iter().any(|step| step.contains(&index)),
         "plan: {plan:?}, index: {index}"
+    );
+}
+
+async fn summary_pruning_is_served_by_its_indexes(harness: &Harness) {
+    let generations = harness
+        .unique_index("ps_catalog_source_snapshots", &["source_id", "generation"])
+        .await;
+    let offer_indexes = [
+        harness
+            .unique_index("ps_catalog_offers", &["snapshot_id", "ordinal"])
+            .await,
+        harness
+            .unique_index(
+                "ps_catalog_offers",
+                &["snapshot_id", "offer_key", "duplicate_ordinal"],
+            )
+            .await,
+        "ps_idx_catalog_offers_title".to_owned(),
+    ];
+    let plan = harness
+        .plan(
+            PRUNABLE_SUMMARIES_SQL,
+            vec![
+                SqlArg::Text("src-a".to_owned()),
+                SqlArg::Text("src-a".to_owned()),
+                SqlArg::I64(29),
+                SqlArg::I64(100),
+            ],
+        )
+        .await;
+    assert!(
+        plan.iter().any(|step| step.contains(&generations)),
+        "plan: {plan:?}, index: {generations}"
+    );
+    // The offer check is an index probe per summary, never a scan.
+    assert!(
+        plan.iter()
+            .any(|step| offer_indexes.iter().any(|index| step.contains(index))),
+        "plan: {plan:?}, indexes: {offer_indexes:?}"
+    );
+    assert!(
+        !plan
+            .iter()
+            .any(|step| step.contains("Seq Scan") || step.trim_start().starts_with("SCAN ")),
+        "plan: {plan:?}"
     );
 }
