@@ -15,9 +15,10 @@ on:
         type: choice
         options: [rc, release]
         default: rc
+  # img/** does not overlap the ci/** pushes that primescryer-ci validates.
   push:
     branches:
-      - "ci/image-**"
+      - "img/**"
 
 permissions:
   contents: read
