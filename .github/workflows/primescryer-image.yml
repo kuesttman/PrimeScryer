@@ -271,11 +271,10 @@ jobs:
               echo "::error::$name: response is not a GraphQL envelope"
               exit 1
             fi
-            local envelope found codes messages smg
+            local envelope found codes smg
             envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
             found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
             codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
-            messages=$(jq -r '[.errors[]?.message] | join(" | ")' "$work/$name.out" | cut -c1-300)
             smg=$(docker logs primescryer-smoke 2>&1 \
               | jq -Rr --arg op "$opname" 'fromjson? | select(type == "object")
                   | select(.target == "scryer_infrastructure_metadata::metadata::gateway::client")
@@ -283,13 +282,9 @@ jobs:
                   | .fields.status // empty' \
               | sort -u | paste -sd, -)
             echo "| \`$name\` | $http | $envelope | $found | $codes | ${smg:-none logged} |" >> "$work/table.md"
-            if [ -n "$messages" ]; then
-              echo "- \`$name\`: $messages" >> "$work/messages.md"
-            fi
           }
 
           : > "$work/table.md"
-          : > "$work/messages.md"
           probe searchMetadata PrimeScryerSmokeSearch \
             '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}' \
             '.data.searchMetadata'
@@ -305,14 +300,6 @@ jobs:
             echo "| Operation | Scryer HTTP | Envelope | Result | Scryer extensions.code / reason | SMG status (server log) |"
             echo "|---|---|---|---|---|---|"
             cat "$work/table.md"
-            if [ -s "$work/messages.md" ]; then
-              echo
-              echo "<details><summary>Error messages (for people; nothing decides on them)</summary>"
-              echo
-              cat "$work/messages.md"
-              echo
-              echo "</details>"
-            fi
             echo
             echo "<details><summary>Result samples</summary>"
             echo
@@ -329,11 +316,12 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          # Display only: warnings and errors the server logged while the
-          # probe ran, with the setup code line removed.
+          # Display only: selected fields of the server's structured WARN and
+          # ERROR records, never their free-text messages. Lines that are not
+          # JSON records (the setup banner among them) are skipped.
           docker logs primescryer-smoke 2>&1 \
-            | grep -v 'setup code' \
-            | grep -E 'WARN|ERROR' \
+            | jq -Rr 'fromjson? | select(type == "object") | select(.level == "WARN" or .level == "ERROR")
+                | "| \(.level) | `\(.target // "-")` | \(.context.request.operation_name // "-") | \(.fields.error_kind // "-") | \(.fields.status // "-") |"' \
             | tail -n 40 > "$RUNNER_TEMP/smoke-warn.log" || true
 
       - name: Job summary
@@ -365,17 +353,21 @@ jobs:
               echo
             fi
             if [ -s "$RUNNER_TEMP/smoke-warn.log" ]; then
-              echo "<details><summary>Server WARN/ERROR lines during the probe</summary>"
+              echo "<details><summary>Server WARN/ERROR records (selected fields)</summary>"
               echo
-              echo '```'
+              echo "| Level | Target | Operation | Error kind | Status |"
+              echo "|---|---|---|---|---|"
               cat "$RUNNER_TEMP/smoke-warn.log"
-              echo '```'
               echo
               echo "</details>"
             fi
           } > "$summary"
           # Also in the log: the step summary is not readable through the API.
+          # Workflow commands are paused so no line of it is taken as one.
+          stop_token=$(openssl rand -hex 16)
+          echo "::stop-commands::$stop_token"
           cat "$summary"
+          echo "::$stop_token::"
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Container log on failure
