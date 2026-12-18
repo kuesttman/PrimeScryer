@@ -47,6 +47,7 @@ macro_rules! on_both_engines {
     )+};
 }
 
+mod prune;
 mod sources;
 mod sync;
 

@@ -15,6 +15,7 @@
 //! literally. Errors never carry a URL, a source name, a title or a column
 //! value.
 
+mod prune;
 mod sources;
 mod sync;
 #[cfg(test)]
