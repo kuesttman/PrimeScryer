@@ -22,18 +22,31 @@ const CATALOG_TABLES: [&str; 5] = [
     "ps_catalog_review_decisions",
 ];
 
-/// The indexes the migration creates by name, and whether each is partial.
-const NAMED_INDEXES: [(&str, bool); 10] = [
-    ("ps_idx_catalog_sources_name", false),
-    ("ps_idx_catalog_sources_due", true),
-    ("ps_idx_catalog_snapshots_one_active", true),
-    ("ps_idx_catalog_snapshots_one_building", true),
-    ("ps_idx_catalog_snapshots_to_purge", true),
-    ("ps_idx_catalog_offers_title", false),
-    ("ps_idx_catalog_matches_verdict", false),
-    ("ps_idx_catalog_matches_plan", true),
-    ("ps_idx_catalog_matches_review", true),
-    ("ps_idx_catalog_decisions_recent", false),
+/// The indexes the migration creates by name, with the predicate of each
+/// partial one exactly as the migration writes it (whitespace collapsed).
+const NAMED_INDEXES: [(&str, Option<&str>); 10] = [
+    ("ps_idx_catalog_sources_name", None),
+    (
+        "ps_idx_catalog_sources_due",
+        Some("enabled = 1 AND next_sync_at IS NOT NULL"),
+    ),
+    (
+        "ps_idx_catalog_snapshots_one_active",
+        Some("status = 'active'"),
+    ),
+    (
+        "ps_idx_catalog_snapshots_one_building",
+        Some("status = 'building'"),
+    ),
+    (
+        "ps_idx_catalog_snapshots_to_purge",
+        Some("offers_purged_at IS NULL AND status IN ('superseded', 'failed')"),
+    ),
+    ("ps_idx_catalog_offers_title", None),
+    ("ps_idx_catalog_matches_verdict", None),
+    ("ps_idx_catalog_matches_plan", Some("in_plan = 1")),
+    ("ps_idx_catalog_matches_review", Some("in_review = 1")),
+    ("ps_idx_catalog_decisions_recent", None),
 ];
 
 #[test]
@@ -53,8 +66,9 @@ fn migration_0001_creates_the_five_catalog_tables() {
 // Structure
 // ---------------------------------------------------------------------------
 
-/// One named index: unique, its columns in order, and whether it is partial.
-type IndexShape = (bool, Vec<String>, bool);
+/// One named index: unique, its columns in order, and the predicate of a
+/// partial index.
+type IndexShape = (bool, Vec<String>, Option<String>);
 /// One foreign key: columns, referenced table, referenced columns, ON DELETE.
 type ForeignKeyShape = (Vec<String>, String, Vec<String>, String);
 
@@ -112,9 +126,22 @@ async fn sqlite_shape(pool: &sqlx::SqlitePool, table: &str) -> TableShape {
                 shape.unique.insert(columns);
             }
             _ => {
+                let sql: String = sqlx::query_scalar(
+                    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?1",
+                )
+                .bind(&name)
+                .fetch_one(pool)
+                .await
+                .expect("read SQLite index definition");
+                let predicate = sqlite_index_predicate(&sql);
+                assert_eq!(
+                    partial == 1,
+                    predicate.is_some(),
+                    "{name}: SQLite's partial flag and the WHERE clause of {sql:?} disagree"
+                );
                 shape
                     .indexes
-                    .insert(name, (unique == 1, columns, partial == 1));
+                    .insert(name, (unique == 1, columns, predicate));
             }
         }
     }
@@ -144,6 +171,19 @@ async fn sqlite_shape(pool: &sqlx::SqlitePool, table: &str) -> TableShape {
     }
     shape.foreign_keys = keys.into_values().collect();
     shape
+}
+
+/// The WHERE clause of a `CREATE INDEX` statement as SQLite stored it, with
+/// whitespace collapsed, or `None` for an index without one.
+fn sqlite_index_predicate(sql: &str) -> Option<String> {
+    let sql = sql.split_whitespace().collect::<Vec<_>>().join(" ");
+    let at = sql.to_ascii_uppercase().find(" WHERE ")?;
+    Some(
+        sql[at + " WHERE ".len()..]
+            .trim_end_matches(';')
+            .trim()
+            .to_string(),
+    )
 }
 
 const PG_SCHEMA_OID: &str = "(SELECT oid FROM pg_namespace WHERE nspname = current_schema())";
@@ -218,7 +258,7 @@ async fn postgres_shape(pool: &sqlx::PgPool, table: &str) -> TableShape {
     // the ones the migration creates by name.
     let indexes = format!(
         "SELECT i.relname::text AS name, ix.indisunique AS is_unique,
-                ix.indpred IS NOT NULL AS partial,
+                pg_get_expr(ix.indpred, ix.indrelid) AS predicate,
                 ARRAY(SELECT a.attname::text
                         FROM unnest(ix.indkey::int2[]) WITH ORDINALITY AS k(num, ord)
                         JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.num
@@ -241,28 +281,97 @@ async fn postgres_shape(pool: &sqlx::PgPool, table: &str) -> TableShape {
     {
         shape.indexes.insert(
             row.get("name"),
-            (row.get("is_unique"), row.get("columns"), row.get("partial")),
+            (
+                row.get("is_unique"),
+                row.get("columns"),
+                row.get("predicate"),
+            ),
         );
     }
     shape
 }
 
+/// PostgreSQL stores a predicate as an expression tree and prints it in its
+/// own normal form (`(status = 'active'::text)`). Rewrite each predicate the
+/// database holds as the declared text when, and only when, PostgreSQL prints
+/// the declared text the same way on the same table. Any other predicate is
+/// left as PostgreSQL printed it, so it cannot match the declaration.
+async fn postgres_predicates_as_declared(
+    pool: &sqlx::PgPool,
+    shapes: &mut BTreeMap<String, TableShape>,
+) {
+    let declared = NAMED_INDEXES.into_iter().collect::<BTreeMap<_, _>>();
+    for (table, shape) in shapes.iter_mut() {
+        for (name, (_, columns, predicate)) in shape.indexes.iter_mut() {
+            let (Some(stored), Some(Some(text))) =
+                (predicate.as_ref(), declared.get(name.as_str()))
+            else {
+                continue;
+            };
+            let probe = "ps_probe_declared_predicate";
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "CREATE INDEX {probe} ON {table} ({}) WHERE {text}",
+                columns[0]
+            )))
+            .execute(pool)
+            .await
+            .expect("index the declared predicate");
+            let printed: String = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT pg_get_expr(ix.indpred, ix.indrelid)
+                   FROM pg_index ix
+                   JOIN pg_class i ON i.oid = ix.indexrelid
+                  WHERE i.relname = '{probe}' AND i.relnamespace = {PG_SCHEMA_OID}"
+            )))
+            .fetch_one(pool)
+            .await
+            .expect("print the declared predicate");
+            sqlx::query(sqlx::AssertSqlSafe(format!("DROP INDEX {probe}")))
+                .execute(pool)
+                .await
+                .expect("drop the predicate probe");
+            if &printed == stored {
+                *predicate = Some(text.to_string());
+            }
+        }
+    }
+}
+
+/// Every named index whose predicate differs from the declaration, with what
+/// the database holds and what the migration declares.
+fn predicate_mismatches(shapes: &BTreeMap<String, TableShape>) -> Vec<String> {
+    let stored = shapes
+        .values()
+        .flat_map(|shape| shape.indexes.iter())
+        .map(|(name, (_, _, predicate))| (name.as_str(), predicate.as_deref()))
+        .collect::<BTreeMap<_, _>>();
+    let declared = NAMED_INDEXES.into_iter().collect::<BTreeMap<_, _>>();
+    let names = stored
+        .keys()
+        .chain(declared.keys())
+        .copied()
+        .collect::<BTreeSet<_>>();
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let held = stored.get(name).copied();
+            let wanted = declared.get(name).copied();
+            (held != wanted).then(|| format!("{name}: holds {held:?}, declared {wanted:?}"))
+        })
+        .collect()
+}
+
 /// The shape every engine must have: the declared tables, the named indexes
-/// with their partial flags, and the four internal foreign keys.
+/// with the predicate of each partial one, and the four internal foreign keys.
 fn assert_declared_shape(shapes: &BTreeMap<String, TableShape>) {
     assert_eq!(shapes.keys().map(String::as_str).collect::<Vec<_>>(), {
         let mut tables = CATALOG_TABLES.to_vec();
         tables.sort();
         tables
     });
-    let indexes = shapes
-        .values()
-        .flat_map(|shape| shape.indexes.iter())
-        .map(|(name, (_, _, partial))| (name.as_str(), *partial))
-        .collect::<BTreeMap<_, _>>();
     assert_eq!(
-        indexes,
-        NAMED_INDEXES.into_iter().collect::<BTreeMap<_, _>>()
+        predicate_mismatches(shapes),
+        Vec::<String>::new(),
+        "named indexes and their predicates"
     );
     let references = shapes
         .iter()
@@ -320,6 +429,95 @@ async fn sqlite_shapes(pool: &sqlx::SqlitePool) -> BTreeMap<String, TableShape> 
     shapes
 }
 
+async fn postgres_shapes(pool: &sqlx::PgPool) -> BTreeMap<String, TableShape> {
+    let mut shapes = BTreeMap::new();
+    for table in CATALOG_TABLES {
+        shapes.insert(table.to_string(), postgres_shape(pool, table).await);
+    }
+    shapes
+}
+
+/// The migration's SQL with one index predicate changed, so the structure
+/// checks can be shown to fail on it.
+fn with_predicate(sql: &str, from: &str, to: &str) -> String {
+    assert_eq!(sql.matches(from).count(), 1, "{from:?} appears once");
+    sql.replace(from, to)
+}
+
+/// A wrong or missing predicate on a partial index, unique or not.
+const PREDICATE_DEFECTS: [(&str, &str, &str); 3] = [
+    (
+        "ps_idx_catalog_snapshots_one_active",
+        "WHERE status = 'active';",
+        "WHERE status = 'building';",
+    ),
+    (
+        "ps_idx_catalog_snapshots_to_purge",
+        "status IN ('superseded', 'failed');",
+        "status IN ('superseded');",
+    ),
+    (
+        "ps_idx_catalog_matches_review",
+        " WHERE in_review = 1;",
+        ";",
+    ),
+];
+
+#[tokio::test]
+async fn sqlite_shape_check_refuses_a_wrong_or_missing_index_predicate() {
+    for (index, from, to) in PREDICATE_DEFECTS {
+        let pool = memory_pool().await;
+        let sql = with_predicate(PS_MIGRATIONS[0].sqlite, from, to);
+        sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+            .execute(&pool)
+            .await
+            .expect("the altered catalog DDL applies");
+        let mismatches = predicate_mismatches(&sqlite_shapes(&pool).await);
+        assert_eq!(mismatches.len(), 1, "{index}: {mismatches:?}");
+        assert!(
+            mismatches[0].starts_with(&format!("{index}:")),
+            "{index}: {mismatches:?}"
+        );
+        pool.close().await;
+    }
+}
+
+#[tokio::test]
+async fn postgres_shape_check_refuses_a_wrong_or_missing_index_predicate() {
+    let Some(scratch) =
+        PgScratch::create("postgres_shape_check_refuses_a_wrong_or_missing_index_predicate").await
+    else {
+        return;
+    };
+    let pg = scratch.pool().await;
+    let mut sql = PS_MIGRATIONS[0].postgres.to_string();
+    for (_, from, to) in PREDICATE_DEFECTS {
+        sql = with_predicate(&sql, from, to);
+    }
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&pg)
+        .await
+        .expect("the altered catalog DDL applies");
+    let mut shapes = postgres_shapes(&pg).await;
+    postgres_predicates_as_declared(&pg, &mut shapes).await;
+    let mismatches = predicate_mismatches(&shapes);
+    let named = mismatches
+        .iter()
+        .map(|line| line.split(':').next().unwrap_or_default())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        named,
+        {
+            let mut indexes = PREDICATE_DEFECTS.map(|(index, _, _)| index).to_vec();
+            indexes.sort();
+            indexes
+        },
+        "{mismatches:?}"
+    );
+    pg.close().await;
+    scratch.finish().await;
+}
+
 #[tokio::test]
 async fn sqlite_catalog_schema_has_the_declared_shape() {
     let pool = sqlite_catalog_pool().await;
@@ -337,10 +535,8 @@ async fn postgres_catalog_schema_matches_sqlite_by_introspection() {
     super::super::postgres::run_ps_migrations_with(&pg, MigrationMode::Apply, PS_MIGRATIONS)
         .await
         .expect("the production track applies");
-    let mut postgres = BTreeMap::new();
-    for table in CATALOG_TABLES {
-        postgres.insert(table.to_string(), postgres_shape(&pg, table).await);
-    }
+    let mut postgres = postgres_shapes(&pg).await;
+    postgres_predicates_as_declared(&pg, &mut postgres).await;
     assert_declared_shape(&postgres);
 
     let sqlite = sqlite_shapes(&sqlite_catalog_pool().await).await;
