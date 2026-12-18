@@ -3050,6 +3050,8 @@ const pt_BR: LocaleDictionary = {
     "Este pacote de backup está criptografado e exige uma senha.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Este backup contém algo além de arquivos e pastas, então não pode ser restaurado.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "O backup traz só parte de um grupo de tabelas do PrimeScryer ligadas entre si, então restaurá-lo quebraria as ligações entre elas.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "O pacote de backup é inválido.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

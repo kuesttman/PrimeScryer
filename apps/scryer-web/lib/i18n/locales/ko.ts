@@ -2996,6 +2996,8 @@ const ko: LocaleDictionary = {
     "이 백업 번들은 암호화되어 있어 비밀번호가 필요합니다.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "이 백업에는 파일과 폴더 이외의 항목이 있어 복원할 수 없습니다.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "백업에 서로 연결된 PrimeScryer 테이블 중 일부만 들어 있어, 복원하면 테이블 간 연결이 깨집니다.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "백업 번들이 올바르지 않습니다.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
