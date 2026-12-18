@@ -1,42 +1,32 @@
 # ADR 0003 — Comparador puro e plano em dry-run
 
-- **Estado:** proposta, versão 2 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
-- **Relacionadas:** `PSC-26`, `PSC-27`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 11, 12, 13 e 14.
+- **Estado:** proposta, versão 3 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
+- **Relacionadas:** `PSC-26`, `PSC-27`, `PSC-28`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 8, 9 e 12.
 
 ## Contexto
 
-A pergunta do produto é "o que eu tenho, o que falta e o que a fonte oferece". Um enum único mistura fatos independentes e tende a tratar "não sei" como "falta". Isso é perigoso com root desmontado, ilegível ou sem inventário recente: o acervo inteiro pareceria faltante.
-
-O Scryer já separa decisão de efeito em Lists (`evaluate`, `crates/scryer-application/src/lists/evaluate.rs:64`) e já usa prévia com fingerprint em renomeação e mudança de local (`crates/scryer-application/src/library/rename.rs:160`, `crates/scryer-application/src/location/preview.rs:498`). `library_root_state` devolve erro para root ilegível (`crates/scryer-application/src/library/scan/title_scan.rs:149-154`), e `movie_availability_decision` depende de `now` (`crates/scryer-application/src/acquisition/targets.rs:200-208`).
-
-A revisão da versão 1 mostrou que a fila podia perder sujeira, que faltava prova de ausência, que a revisão podia perder a evidência e que uma decisão podia ser reaplicada à oferta errada.
+A pergunta do produto é "o que eu tenho, o que falta e o que a fonte oferece". A versão 2 mantinha uma fila incremental, uma prova de inventário por varredura, itens de revisão com estados e planos persistidos. A segunda revisão mostrou que a fila podia publicar fatos velhos, que uma varredura de faceta não prova ausência numa unidade e que a promoção e a reabertura de decisões não fechavam. O Scryer já separa decisão de efeito em Lists (`crates/scryer-application/src/lists/evaluate.rs:64`).
 
 ## Decisão
 
-1. **Função pura por dimensões**, com `now` explícito: expectativa, posse, qualidade, oferta, elegibilidade e workflow. Os fatos são lidos em lote antes da chamada.
-2. **Tabela de decisão total**, primeira linha que vale. Posse `unknown_access` ou expectativa `unknown` dão `uncertain`. Rótulo faltante só com `absent_confirmed`.
-3. **Prova de ausência.** `absent_confirmed` exige root `Populated` e uma varredura de biblioteca da faceta terminada depois de o root ficar disponível. Root ausente, vazio ou ilegível, ou inventário sem prova, dão `unknown_access`.
-4. **Fila sem perda.** Enfileirar sobe `dirty_revision`; o worker só remove a linha se a revisão lida continua a mesma. Cursor de eventos e enfileiramento na mesma transação. Gatilhos de tempo (`recheck_at`), de estado de root e de ajustes da fonte, e uma convergência diária limitada.
-5. **Casamento determinístico e limitado.** Leitor estreito com no máximo K + 1 títulos por chave (excesso = ambiguidade), IDs externos por `title_external_ids`, sem faixa relaxada no P0, aritmética inteira, teto 94 para filme sem ano e faixas fixas (≥ 95 aprova; 80 a 94 revisa; < 80 não casa). Publicação condicionada a `match_revision`.
-6. **Decisão humana imutável.** Resolver grava a decisão uma vez. Reabrir marca `revoked` e cria item novo; decidir de novo marca a anterior `replaced`. Índices únicos garantem uma decisão efetiva e um item aberto por oferta lógica. A decisão só se aplica com a mesma entrada de casamento e alvo existente.
-7. **Evidência própria.** Item de revisão e item de plano guardam `evidence_json` saneado com o que a tela mostrou. A poda nunca remove linha referenciada por item aberto ou plano vivo.
-8. **Referências ao upstream.** Efeito definido por evento e por tabela; varredura de órfãos independente de snapshot; lacuna do cursor reinicia as varreduras.
-9. **Plano em dry-run.** Escopo, itens e fingerprint; `draft`, `stale`, `expired`, `discarded`; até 2 500 itens; sem execução (`CATALOG_SOURCE_PLAN_EXECUTION_UNAVAILABLE`). Sair do dry-run exige o gate de direitos de aquisição e ADR nova.
-10. **Elegibilidade conservadora.** `permitted_by_config` só com modo `permitted` na fonte e variante `direct_file`. HLS, DASH e canal ao vivo nunca são elegíveis.
+1. **Função pura** `compare(offer, local_facts, decision, policy)`, com os fatos lidos em lote. Cinco vereditos: `owned`, `missing`, `version_differs`, `not_in_catalog` e `uncertain`.
+2. **"Falta" só diz o que o catálogo afirma.** `missing` significa que o catálogo local não tem agora arquivo vinculado ao alvo. Nada é inferido de varredura, root ou disco. Sem certeza, o veredito é `uncertain`.
+3. **Recalcular por inteiro, sem fila.** Depois de cada ativação, e a pedido, a comparação refaz o snapshot ativo em lotes de 1 000, com upsert. O CAS em `comparison_run` descarta um lote de uma rodada cancelada. Mudança no catálogo local não dispara nada: a tela mostra a idade e o botão de recalcular.
+4. **Decisão antes da heurística.** Uma linha por `(fonte, offer_key)`: `accept` com alvo, `reject` ou `ignore`. Ela é substituída por upsert e sobrevive aos snapshots e ao arquivamento. O lote de comparação relê as decisões sob a trava da fonte, e decidir atualiza as comparações das ofertas afetadas na mesma transação.
+5. **Revisão é consulta.** A fila é `uncertain` sem decisão (`in_review = 1`), e não há tabela de itens.
+6. **Plano não persistido.** O dry-run é uma consulta paginada sobre `in_plan = 1` no snapshot ativo. A resposta leva `snapshotId`, `comparisonCompletedAt` e um aviso quando a comparação não está completa. Não há mutation de execução.
+7. **Casamento conservador.** Forma de busca do catálogo local e IMDb do `tvg-id`, com até 6 títulos por forma (o sexto vira ambiguidade). A confiança é inteira, e o alvo automático exige 95 ou mais com folga de 5. Sem grafia relaxada e sem anime por número absoluto no P0.
 
 ## Alternativas descartadas
 
-- **Enum único de estado.** Esconde fatos simultâneos e confunde "não sei" com "falta".
-- **Ausência = "sem arquivo no catálogo".** Um root recém-montado ou uma varredura pendente virariam faltantes em massa.
-- **`ON CONFLICT DO NOTHING` sem revisão.** Uma marcação feita durante o cálculo se perde quando o worker remove a linha.
-- **Faixa relaxada de grafia na aprovação automática.** Sem recuperação limitada, custa pares título × oferta.
-- **Reabrir a mesma linha de decisão.** Sobrescreve a decisão e deixa a precedência indefinida.
-- **Comparação em SQL.** Regras duplicadas em dois dialetos e sem teste unitário.
+- **Fila incremental com revisão de sujeira** (versão 2). Tinha o problema ABA e permitia publicação velha; recalcular tudo é correto por construção.
+- **Prova de ausência por varredura de faceta** (versão 2). Não cobre a unidade nem o root atual.
+- **Itens de revisão imutáveis com estados** (versão 2). A ordem de promoção e reabertura não fechava; uma linha por chave basta no P0.
+- **Plano persistido com fingerprint e expiração.** Exige invalidação a cada ativação; calcular na consulta não envelhece escondido.
 
 ## Consequências
 
-- Cada linha da tabela de decisão tem teste unitário sobre fatos sintéticos, sem banco.
-- Um operador com root desmontado, ou sem varredura recente, vê "incerto", não uma onda de faltantes.
-- Um filme casado só pela forma de busca, sem duração, vai para revisão (score 94). É conservador por desenho.
-- A convergência diária e as varreduras escrevem só quando processam linhas; o tick ocioso não escreve.
-- O executor do P1 recalcula o fingerprint do plano antes de agir e recusa com `CATALOG_SOURCE_PLAN_STALE`.
+- Cada veredito e cada precedência da decisão têm teste unitário sobre fatos sintéticos, sem banco.
+- A comparação de uma lista grande leva vários ticks. Até terminar, a resposta mistura duas rodadas do mesmo snapshot e avisa.
+- Um operador que corrige o catálogo local precisa pedir o recálculo, ou esperar a próxima sincronização.
+- Sair do dry-run exige o gate de direitos de aquisição e ADR nova.
