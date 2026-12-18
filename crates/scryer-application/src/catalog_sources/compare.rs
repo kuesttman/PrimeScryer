@@ -197,13 +197,17 @@ impl ImdbKeys {
         [&self.prefixed, &self.bare]
     }
 
-    /// How a title's stored IMDb id relates to the offer's: trimmed and
-    /// lowercased, equal to one of the lookup keys or not.
+    /// How a title's stored IMDb id relates to the offer's: lowercased and
+    /// equal to one of the lookup keys or not, as the indexed
+    /// `LOWER(external_id) IN (keys)` lookup reads it. Spaces are not
+    /// trimmed, so a stored value with a trailing space or tab matches on
+    /// neither side. A value of only whitespace carries no id.
     pub fn relation(&self, stored: Option<&str>) -> ImdbRelation {
-        let Some(stored) = stored.map(|value| value.trim().to_ascii_lowercase()) else {
+        let Some(stored) = stored else {
             return ImdbRelation::Absent;
         };
-        if stored.is_empty() {
+        let stored = stored.to_ascii_lowercase();
+        if stored.trim().is_empty() {
             ImdbRelation::Absent
         } else if stored == self.prefixed || stored == self.bare {
             ImdbRelation::Same

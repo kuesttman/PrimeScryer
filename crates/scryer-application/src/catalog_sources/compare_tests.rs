@@ -449,11 +449,11 @@ fn cases() -> Vec<Case> {
             },
         ),
         case(
-            "imdb stored in capitals with spaces",
+            "imdb stored in capitals",
             imdb_offer(),
             listed(vec![with(film(A, None, LINKED_1080), |t| {
                 t.under_form = false;
-                t.imdb = imdb_of(" TT1234567 ");
+                t.imdb = imdb_of("TT1234567");
             })]),
             Expect {
                 verdict: Owned,
@@ -463,6 +463,22 @@ fn cases() -> Vec<Case> {
                 candidates: &[(A, 100, EVIDENCE_IMDB)],
                 ..EXPECT
             },
+        ),
+        case(
+            "imdb stored with a trailing space is another id",
+            imdb_offer(),
+            listed(vec![with(film(A, Some(2001), LINKED_1080), |t| {
+                t.imdb = imdb_of("tt1234567 ");
+            })]),
+            low_with_nothing.clone(),
+        ),
+        case(
+            "imdb stored with a trailing tab is another id",
+            imdb_offer(),
+            listed(vec![with(film(A, Some(2001), LINKED_1080), |t| {
+                t.imdb = imdb_of("tt1234567\t");
+            })]),
+            low_with_nothing.clone(),
         ),
         case(
             "imdb with the zeros dropped is another id",
@@ -644,6 +660,21 @@ fn cases() -> Vec<Case> {
                 reason: Some(COMPARE_LOW_CONFIDENCE),
                 confidence: 100,
                 candidates: &[(A, 100, EVIDENCE_IMDB)],
+                in_review: true,
+                ..EXPECT
+            },
+        ),
+        case(
+            "two films tied on the offer's imdb are ambiguous",
+            imdb_offer(),
+            listed(vec![
+                film_by_imdb(A, Some(2001), LINKED_1080),
+                film_by_imdb(B, None, LINKED_1080),
+            ]),
+            Expect {
+                reason: Some(COMPARE_AMBIGUOUS),
+                confidence: 100,
+                candidates: &[(A, 100, EVIDENCE_IMDB), (B, 100, EVIDENCE_IMDB)],
                 in_review: true,
                 ..EXPECT
             },
@@ -1188,6 +1219,66 @@ fn cases() -> Vec<Case> {
             },
         ),
         case(
+            "the year drops a namesake series, the other is unique",
+            with(episode_offer(), |o| o.year = Some(2019)),
+            listed(vec![
+                with(series_with_e2(LINKED_1080), |t| t.year = Some(2005)),
+                with(
+                    series(T, MediaFacet::Series, vec![episode(E3, 1, 2, LINKED_1080)]),
+                    |t| t.year = Some(2019),
+                ),
+            ]),
+            Expect {
+                verdict: Owned,
+                confidence: 95,
+                target: Some(T),
+                episode: Some(E3),
+                facet: Some(MediaFacet::Series),
+                candidates: &[(T, 95, EVIDENCE_SERIES_EPISODE)],
+                ..EXPECT
+            },
+        ),
+        case(
+            "the year drops a namesake series, the survivor misses the file",
+            with(episode_offer(), |o| o.year = Some(2001)),
+            listed(vec![
+                with(series_with_e2(Possession::NoLinkedFile), |t| {
+                    t.year = Some(2001);
+                }),
+                with(
+                    series(T, MediaFacet::Series, vec![episode(E3, 1, 2, LINKED_1080)]),
+                    |t| t.year = Some(1990),
+                ),
+            ]),
+            Expect {
+                verdict: Missing,
+                confidence: 95,
+                target: Some(S),
+                episode: Some(E2),
+                facet: Some(MediaFacet::Series),
+                candidates: &[(S, 95, EVIDENCE_SERIES_EPISODE)],
+                in_plan: true,
+                ..EXPECT
+            },
+        ),
+        case(
+            "two surviving series, neither with the episode",
+            episode_offer(),
+            listed(vec![
+                series(S, MediaFacet::Series, vec![episode(E9, 3, 9, LINKED_1080)]),
+                series(T, MediaFacet::Anime, vec![]),
+            ]),
+            Expect {
+                reason: Some(COMPARE_AMBIGUOUS),
+                candidates: &[
+                    (S, 0, EVIDENCE_SERIES_WITHOUT_EPISODE),
+                    (T, 0, EVIDENCE_SERIES_WITHOUT_EPISODE),
+                ],
+                in_review: true,
+                ..EXPECT
+            },
+        ),
+        case(
             "episode offer, film under the form",
             episode_offer(),
             listed(vec![film(A, None, LINKED_1080)]),
@@ -1499,7 +1590,10 @@ fn a_stored_imdb_id_matches_one_key_exactly() {
     let keys = ImdbKeys::from_tvg_id(Some("tt0123456")).expect("an IMDb id");
     assert_eq!(keys.relation(Some("tt0123456")), ImdbRelation::Same);
     assert_eq!(keys.relation(Some("0123456")), ImdbRelation::Same);
-    assert_eq!(keys.relation(Some(" TT0123456\t")), ImdbRelation::Same);
+    assert_eq!(keys.relation(Some("TT0123456")), ImdbRelation::Same);
+    assert_eq!(keys.relation(Some("tt0123456 ")), ImdbRelation::Different);
+    assert_eq!(keys.relation(Some("tt0123456\t")), ImdbRelation::Different);
+    assert_eq!(keys.relation(Some(" 0123456")), ImdbRelation::Different);
     assert_eq!(keys.relation(Some("123456")), ImdbRelation::Different);
     assert_eq!(keys.relation(Some("tt123456")), ImdbRelation::Different);
     assert_eq!(keys.relation(Some("tt00123456")), ImdbRelation::Different);
