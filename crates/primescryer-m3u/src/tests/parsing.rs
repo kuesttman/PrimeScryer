@@ -326,7 +326,10 @@ fn vlc_options_become_request_hints() {
         Some("https://example.invalid/ref")
     );
     assert_eq!(parsed.stats.ignored_directives, 1);
-    assert_eq!(parsed.stats.lines_accepted, 6);
+    // Six lines were read; the ignored `network-caching` option is not part of
+    // the entry, so the entry owns the other five.
+    assert_eq!(parsed.stats.lines_read, 6);
+    assert_eq!(parsed.stats.lines_accepted, 5);
 }
 
 #[test]
