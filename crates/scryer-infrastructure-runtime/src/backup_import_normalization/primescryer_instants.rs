@@ -143,6 +143,20 @@ mod tests {
     }
 
     #[test]
+    fn instants_before_1970_keep_their_form_and_truncate_the_same_way() {
+        assert_eq!(
+            canonical_instant("1950-06-15T12:00:00+03:00").as_deref(),
+            Some("1950-06-15T09:00:00.000Z")
+        );
+        // Truncation goes toward the earlier instant, as PostgreSQL's
+        // date_trunc does, on both sides of the epoch.
+        assert_eq!(
+            canonical_instant("1969-12-31T23:59:59.999999Z").as_deref(),
+            Some("1969-12-31T23:59:59.999Z")
+        );
+    }
+
+    #[test]
     fn values_that_are_not_instants_have_no_canonical_text() {
         for value in [
             "",

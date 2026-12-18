@@ -958,6 +958,18 @@ async fn sqlite_bundle_restores_into_postgres_with_canonical_instants() {
     .await
     .unwrap();
     let expected = sqlite_side::sqlite_instant_rows(&source, sqlite_canonical_text).await;
+    // Digits below the millisecond, after `expected` is read: SQLite's
+    // strftime rounds them, the restore truncates them. Each value truncates
+    // to the one INSTANT_ROWS wrote, so `expected` still holds.
+    sqlx::raw_sql(
+        "UPDATE ps_catalog_matches SET computed_at = '2026-01-01T06:01:00.000999Z'
+          WHERE offer_id = 'offer-a';
+         UPDATE ps_catalog_source_snapshots SET superseded_at = '2026-01-01T08:00:00.000999+02:00'
+          WHERE id = 'snapshot-a';",
+    )
+    .execute(&source)
+    .await
+    .unwrap();
     let staging = BackupBundleStaging::new().unwrap();
     let mut counts =
         sqlite_side::export_tables(&source, &sqlite_side::CATALOG_TABLES, &staging).await;
@@ -979,6 +991,24 @@ async fn sqlite_bundle_restores_into_postgres_with_canonical_instants() {
     sqlite_side::assert_canonical(&restored);
     assert_eq!(restored, expected);
     assert_eq!(pg_sub_millisecond_instants(pool).await, 0);
+    // The stored precision, read to the microsecond without truncating.
+    let stored: (String, String) = sqlx::query_as(
+        "SELECT
+           (SELECT to_char(computed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+              FROM ps_catalog_matches WHERE offer_id = 'offer-a'),
+           (SELECT to_char(superseded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+              FROM ps_catalog_source_snapshots WHERE id = 'snapshot-a')",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        stored,
+        (
+            "2026-01-01T06:01:00.000000Z".to_string(),
+            "2026-01-01T06:00:00.000000Z".to_string()
+        )
+    );
     let offers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_catalog_offers")
         .fetch_one(pool)
         .await
