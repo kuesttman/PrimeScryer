@@ -3031,6 +3031,8 @@ const nl: LocaleDictionary = {
     "Deze back-up bevat iets anders dan bestanden en mappen, dus hij kan niet worden teruggezet.",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "De back-up bevat maar een deel van een groep gekoppelde PrimeScryer-tabellen, dus terugzetten zou de koppelingen tussen die tabellen verbreken.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Een PrimeScryer-tabel in de back-up bevat een ongeldige tijdstempel, dus de back-up kan niet worden teruggezet.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "De back-upbundel is ongeldig.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

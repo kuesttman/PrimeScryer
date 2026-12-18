@@ -3479,6 +3479,8 @@ const en: LocaleDictionary = {
     "This backup holds something other than files and folders, so it cannot be restored.",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "The backup carries only part of a group of linked PrimeScryer tables, so restoring it would break the links between them.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "A PrimeScryer table in the backup holds a timestamp that is not valid, so the backup cannot be restored.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "The backup bundle is invalid.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

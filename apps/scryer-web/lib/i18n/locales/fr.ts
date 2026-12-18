@@ -3047,6 +3047,8 @@ const fr: LocaleDictionary = {
     "Cette sauvegarde contient autre chose que des fichiers et des dossiers ; elle ne peut donc pas être restaurée.",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "La sauvegarde ne contient qu'une partie d'un groupe de tables PrimeScryer liées entre elles ; la restaurer romprait les liens entre ces tables.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Une table PrimeScryer de la sauvegarde contient un horodatage non valide ; la sauvegarde ne peut donc pas être restaurée.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "L'archive de sauvegarde n'est pas valide.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

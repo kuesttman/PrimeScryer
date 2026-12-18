@@ -17,16 +17,19 @@ use super::{
     export_table_part, ordered_export_tables, ordered_restore_tables,
     restore_bundle_parts_into_postgres_pool, validate_backup_catalog,
 };
+use crate::sqlite_backup::primescryer_tests as sqlite_side;
 
 /// Offers reference sources, so sources must be imported first.
 const FORK: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_test_sources",
         references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_test_offers",
         references: &["ps_test_sources"],
+        instants: &[],
     },
 ];
 
@@ -281,6 +284,7 @@ async fn postgres_declared_fork_references_are_checked_against_the_schema() {
         PrimeScryerBackupTable {
             table: "ps_test_offers",
             references: &[],
+            instants: &[],
         },
     ];
     assert_eq!(
@@ -335,10 +339,12 @@ async fn postgres_real_orderer_refuses_a_fork_cycle() {
         PrimeScryerBackupTable {
             table: "ps_test_cycle_a",
             references: &["ps_test_cycle_b"],
+            instants: &[],
         },
         PrimeScryerBackupTable {
             table: "ps_test_cycle_b",
             references: &["ps_test_cycle_a"],
+            instants: &[],
         },
     ];
     let entries = fixture_entries(&cycle);
@@ -636,5 +642,457 @@ async fn postgres_restore_of_a_bundle_without_catalog_tables_keeps_their_rows() 
         before,
         "catalog rows the bundle does not carry are neither cleared nor replaced"
     );
+    scratch.finish().await;
+}
+
+// ---------------------------------------------------------------------------
+// Instant columns of the fork tables
+// ---------------------------------------------------------------------------
+
+/// `(column, udt_name)` of every column of `table`.
+async fn pg_column_types(pool: &PgPool, table: &str) -> BTreeMap<String, String> {
+    let rows = sqlx::query(
+        "SELECT column_name::text AS column_name, udt_name::text AS udt_name
+           FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = $1",
+    )
+    .bind(table)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    rows.iter()
+        .map(|row| {
+            (
+                row.try_get::<String, _>("column_name").unwrap(),
+                row.try_get::<String, _>("udt_name").unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// Every `timestamptz` column of an exported fork table is declared, and
+/// only those; no fork table uses another date or time type; a table the
+/// backup ignores declares none.
+#[tokio::test]
+async fn postgres_declared_fork_instants_match_the_migrated_schema() {
+    let Some(scratch) =
+        Scratch::create("postgres_declared_fork_instants_match_the_migrated_schema").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    for fork in PRIMESCRYER_BACKUP_TABLES {
+        let exported = BACKUP_TABLE_CATALOG.iter().any(|entry| {
+            entry.table == fork.table && entry.classification == BackupTableClassification::Export
+        });
+        if !exported {
+            assert!(
+                fork.instants.is_empty(),
+                "{} is not restored, so it declares no instants",
+                fork.table
+            );
+            continue;
+        }
+        let columns = pg_column_types(pool, fork.table).await;
+        let declared = fork
+            .instants
+            .iter()
+            .map(|column| column.to_string())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(declared.len(), fork.instants.len(), "{}", fork.table);
+        let live = columns
+            .iter()
+            .filter(|(_, udt)| udt.as_str() == "timestamptz")
+            .map(|(column, _)| column.clone())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(live, declared, "instant columns of {}", fork.table);
+        for (column, udt) in &columns {
+            assert!(
+                !matches!(
+                    udt.as_str(),
+                    "timestamp" | "date" | "time" | "timetz" | "interval"
+                ),
+                "{}.{column} uses {udt}; the fork stores instants as timestamptz",
+                fork.table
+            );
+        }
+    }
+    scratch.finish().await;
+}
+
+// ---------------------------------------------------------------------------
+// Instants on restore: canonical form of the target engine, across engines
+// ---------------------------------------------------------------------------
+//
+// A cross-engine bundle here takes the five catalog tables from the source
+// engine and the upstream tables from the target engine itself, so these tests
+// exercise the fork's instants across engines and nothing of the upstream's.
+
+/// The canonical text of a `timestamptz` column, computed by PostgreSQL.
+fn pg_canonical_text(column: &str) -> String {
+    format!(
+        "to_char(date_trunc('milliseconds', {column}) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')"
+    )
+}
+
+/// The canonical text of a SQLite instant, computed by SQLite itself.
+fn sqlite_canonical_text(column: &str) -> String {
+    format!("strftime('%Y-%m-%dT%H:%M:%fZ', {column})")
+}
+
+/// Per table, the sorted rows of `(key, instant columns...)`, each instant
+/// read through `read` (the column name in, an SQL expression out).
+async fn pg_instant_rows(
+    pool: &PgPool,
+    read: impl Fn(&str) -> String,
+) -> BTreeMap<String, Vec<Vec<Option<String>>>> {
+    let mut tables = BTreeMap::new();
+    for (table, key) in sqlite_side::INSTANT_KEYS {
+        let instants = BackupCatalog::CURRENT.primescryer_instants(table);
+        let columns = instants
+            .iter()
+            .map(|&column| read(column))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {key}, {columns} FROM {table}"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        let mut values = rows
+            .iter()
+            .map(|row| {
+                (0..=instants.len())
+                    .map(|index| row.try_get::<Option<String>, _>(index).unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        values.sort();
+        tables.insert(table.to_string(), values);
+    }
+    tables
+}
+
+/// How many stored instants of the catalog tables carry digits below the
+/// millisecond.
+async fn pg_sub_millisecond_instants(pool: &PgPool) -> i64 {
+    let mut total = 0;
+    for (table, _) in sqlite_side::INSTANT_KEYS {
+        let predicate = BackupCatalog::CURRENT
+            .primescryer_instants(table)
+            .iter()
+            .map(|column| format!("{column} <> date_trunc('milliseconds', {column})"))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM {table} WHERE {predicate}"
+        )))
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        total += count;
+    }
+    total
+}
+
+/// Exports only `tables` into `staging` and returns their row counts.
+async fn export_tables(
+    pool: &PgPool,
+    tables: &[&str],
+    staging: &BackupBundleStaging,
+) -> BTreeMap<String, u64> {
+    let tables_dir = staging.shared_tables_dir();
+    let mut tx = pool.begin().await.unwrap();
+    let mut counts = BTreeMap::new();
+    for table in tables {
+        let (rows, _) = export_table_part(&mut tx, table, &tables_dir)
+            .await
+            .unwrap();
+        counts.insert(table.to_string(), rows);
+    }
+    tx.rollback().await.unwrap();
+    counts
+}
+
+async fn restore_parts(
+    pool: &PgPool,
+    counts: &BTreeMap<String, u64>,
+    staging: &BackupBundleStaging,
+) -> scryer_application::AppResult<()> {
+    restore_bundle_parts_into_postgres_pool(
+        pool,
+        counts,
+        None,
+        &staging.shared_tables_dir().path(),
+        BackupCatalog::CURRENT,
+    )
+    .await
+}
+
+async fn pg_user_ids(pool: &PgPool) -> Vec<String> {
+    sqlx::query_scalar("SELECT id FROM users ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// Same engine, canonical data: the restore brings back exactly the rows it
+/// exported, nulls included.
+#[tokio::test]
+async fn postgres_restore_keeps_canonical_instants_unchanged() {
+    let Some(scratch) =
+        Scratch::create("postgres_restore_keeps_canonical_instants_unchanged").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(sqlite_side::INSTANT_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+    let exported = catalog_rows(pool).await;
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+    sqlx::raw_sql(sqlite_side::LATER_INSTANT_CHANGES)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    restore_parts(pool, &counts, &staging)
+        .await
+        .expect("a canonical bundle restores");
+
+    assert_eq!(catalog_rows(pool).await, exported);
+    assert_eq!(pg_sub_millisecond_instants(pool).await, 0);
+    scratch.finish().await;
+}
+
+/// PostgreSQL exports `+00:00` with as many fraction digits as the value
+/// needs; restored into SQLite, every instant is the fixed-width canonical
+/// text of the same instant, truncated to the millisecond.
+#[tokio::test]
+async fn postgres_bundle_restores_into_sqlite_with_canonical_instants() {
+    let Some(scratch) =
+        Scratch::create("postgres_bundle_restores_into_sqlite_with_canonical_instants").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(sqlite_side::INSTANT_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+    // A value written without truncation keeps its microseconds on PostgreSQL.
+    sqlx::raw_sql(
+        "UPDATE ps_catalog_matches SET computed_at = '2026-01-01T06:01:00.000999Z'
+          WHERE offer_id = 'offer-a'",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let expected = pg_instant_rows(pool, pg_canonical_text).await;
+    let temp = tempfile::tempdir().unwrap();
+    let target = sqlite_side::migrated_pool(&temp).await;
+    let staging = BackupBundleStaging::new().unwrap();
+    let mut counts = export_tables(pool, &sqlite_side::CATALOG_TABLES, &staging).await;
+    counts.extend(
+        sqlite_side::export_parts(
+            &target,
+            BACKUP_TABLE_CATALOG,
+            &sqlite_side::CATALOG_TABLES,
+            &staging,
+        )
+        .await,
+    );
+
+    sqlite_side::restore_parts(&target, &counts, &staging)
+        .await
+        .expect("a PostgreSQL bundle restores into SQLite");
+
+    let restored = sqlite_side::sqlite_instant_rows(&target, str::to_string).await;
+    sqlite_side::assert_canonical(&restored);
+    assert_eq!(restored, expected);
+    let truncated: String =
+        sqlx::query_scalar("SELECT computed_at FROM ps_catalog_matches WHERE offer_id = 'offer-a'")
+            .fetch_one(&target)
+            .await
+            .unwrap();
+    assert_eq!(truncated, "2026-01-01T06:01:00.000Z");
+    let offers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_catalog_offers")
+        .fetch_one(&target)
+        .await
+        .unwrap();
+    assert_eq!(offers, 2);
+    target.close().await;
+    scratch.finish().await;
+}
+
+/// SQLite exports its text as stored, which an older or edited bundle may
+/// spell with an offset or without a fraction; restored into PostgreSQL,
+/// every instant is the same one, truncated to the millisecond.
+#[tokio::test]
+async fn sqlite_bundle_restores_into_postgres_with_canonical_instants() {
+    let Some(scratch) =
+        Scratch::create("sqlite_bundle_restores_into_postgres_with_canonical_instants").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    let temp = tempfile::tempdir().unwrap();
+    let source = sqlite_side::migrated_pool(&temp).await;
+    sqlx::raw_sql(sqlite_side::INSTANT_ROWS)
+        .execute(&source)
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "UPDATE ps_catalog_sources SET created_at = '2026-01-01T02:00:00+02:00'
+          WHERE id = 'source-a';
+         UPDATE ps_catalog_source_snapshots SET started_at = '2026-01-01T06:00:00Z'
+          WHERE id = 'snapshot-b';
+         UPDATE ps_catalog_review_decisions SET decided_at = '2025-12-14T21:00:00.000-03:00'
+          WHERE source_id = 'source-b';",
+    )
+    .execute(&source)
+    .await
+    .unwrap();
+    let expected = sqlite_side::sqlite_instant_rows(&source, sqlite_canonical_text).await;
+    // Digits below the millisecond, after `expected` is read: SQLite's
+    // strftime rounds them, the restore truncates them. Each value truncates
+    // to the one INSTANT_ROWS wrote, so `expected` still holds.
+    sqlx::raw_sql(
+        "UPDATE ps_catalog_matches SET computed_at = '2026-01-01T06:01:00.000999Z'
+          WHERE offer_id = 'offer-a';
+         UPDATE ps_catalog_source_snapshots SET superseded_at = '2026-01-01T08:00:00.000999+02:00'
+          WHERE id = 'snapshot-a';",
+    )
+    .execute(&source)
+    .await
+    .unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let mut counts =
+        sqlite_side::export_tables(&source, &sqlite_side::CATALOG_TABLES, &staging).await;
+    counts.extend(
+        export_parts(
+            pool,
+            BACKUP_TABLE_CATALOG,
+            &sqlite_side::CATALOG_TABLES,
+            &staging,
+        )
+        .await,
+    );
+
+    restore_parts(pool, &counts, &staging)
+        .await
+        .expect("a SQLite bundle restores into PostgreSQL");
+
+    let restored = pg_instant_rows(pool, pg_canonical_text).await;
+    sqlite_side::assert_canonical(&restored);
+    assert_eq!(restored, expected);
+    assert_eq!(pg_sub_millisecond_instants(pool).await, 0);
+    // The stored precision, read to the microsecond without truncating.
+    let stored: (String, String) = sqlx::query_as(
+        "SELECT
+           (SELECT to_char(computed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+              FROM ps_catalog_matches WHERE offer_id = 'offer-a'),
+           (SELECT to_char(superseded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+              FROM ps_catalog_source_snapshots WHERE id = 'snapshot-a')",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        stored,
+        (
+            "2026-01-01T06:01:00.000000Z".to_string(),
+            "2026-01-01T06:00:00.000000Z".to_string()
+        )
+    );
+    let offers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_catalog_offers")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(offers, 2);
+    source.close().await;
+    scratch.finish().await;
+}
+
+/// An instant that is not one refuses the restore into PostgreSQL with its
+/// code and facts, and the rollback leaves every table as it was.
+#[tokio::test]
+async fn postgres_restore_refuses_an_invalid_instant_and_writes_nothing() {
+    let Some(scratch) =
+        Scratch::create("postgres_restore_refuses_an_invalid_instant_and_writes_nothing").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    let temp = tempfile::tempdir().unwrap();
+    let source = sqlite_side::migrated_pool(&temp).await;
+    sqlx::raw_sql(sqlite_side::INSTANT_ROWS)
+        .execute(&source)
+        .await
+        .unwrap();
+    sqlx::raw_sql(sqlite_side::INVALID_INSTANT)
+        .execute(&source)
+        .await
+        .unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let mut counts =
+        sqlite_side::export_tables(&source, &sqlite_side::CATALOG_TABLES, &staging).await;
+    counts.extend(
+        export_parts(
+            pool,
+            BACKUP_TABLE_CATALOG,
+            &sqlite_side::CATALOG_TABLES,
+            &staging,
+        )
+        .await,
+    );
+    sqlx::raw_sql(LATER_CATALOG_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::raw_sql(sqlite_side::LATER_USER)
+        .execute(pool)
+        .await
+        .unwrap();
+    let catalog_before = catalog_rows(pool).await;
+    let users_before = pg_user_ids(pool).await;
+    assert!(users_before.contains(&"user-later".to_string()));
+
+    let error = restore_parts(pool, &counts, &staging)
+        .await
+        .expect_err("an invalid instant is refused");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::security::BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID)
+    );
+    let facts = sqlite_side::text_facts(&error);
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_TABLE_FACT)
+            .map(String::as_str),
+        Some("ps_catalog_matches")
+    );
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_COLUMN_FACT)
+            .map(String::as_str),
+        Some("computed_at")
+    );
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT)
+            .map(String::as_str),
+        Some("2"),
+        "offer-b is the second line of the part, counted from 1"
+    );
+    assert!(!error.to_string().contains("not-an-instant"));
+    assert_eq!(catalog_rows(pool).await, catalog_before);
+    assert_eq!(pg_user_ids(pool).await, users_before);
+    source.close().await;
     scratch.finish().await;
 }
