@@ -744,3 +744,6 @@ async fn gather(
     }
     Ok(facts)
 }
+
+#[cfg(test)]
+mod tests;
