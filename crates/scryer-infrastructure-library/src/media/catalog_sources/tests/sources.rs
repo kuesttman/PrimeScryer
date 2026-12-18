@@ -7,9 +7,10 @@ use scryer_application::catalog_sources::{
     CatalogSource, NetworkPolicy, SourceName, SourceOrigin, SyncInterval, SyncTrigger, refusal,
 };
 
-use super::super::sources::SOURCES_DUE_SQL;
+use super::super::opt_time_arg;
+use super::super::sources::{INSERT_SOURCE_SQL, SOURCES_DUE_SQL};
 use super::{Harness, key, later, new_source, now, sealed, sealed_url};
-use crate::queries::sql_runtime::SqlArg;
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
 on_both_engines!(
     a_created_source_reads_back_and_lists_by_name,
@@ -125,6 +126,42 @@ async fn a_taken_name_is_refused_with_its_code(harness: &Harness) {
         Some(other),
         "a refused edit changes nothing"
     );
+
+    // The taken name raises no database error: the insert returns no row and
+    // the transaction goes on (an error would abort it on PostgreSQL).
+    let args = vec![
+        SqlArg::Text("src-d".to_owned()),
+        SqlArg::Text("Same".to_owned()),
+        SqlArg::Text("m3u".to_owned()),
+        SqlArg::Text("url".to_owned()),
+        SqlArg::Text(sealed("src-d")),
+        SqlArg::I64(1),
+        SqlArg::Text("public_only".to_owned()),
+        SqlArg::I64(86_400),
+        opt_time_arg(harness.postgres_engine(), None),
+        SqlArg::OptText(None),
+        harness.at(now()),
+        harness.at(now()),
+    ];
+    let (inserted, sources) =
+        SqlRuntime::run_in_transaction(&harness.datastore, "catalog_store_test_name", move |tx| {
+            let args = args.clone();
+            Box::pin(async move {
+                let inserted =
+                    SqlRuntime::fetch_optional(SqlExec::Tx(tx), INSERT_SOURCE_SQL, &args).await?;
+                let sources = SqlRuntime::fetch_all(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM ps_catalog_sources",
+                    &[],
+                )
+                .await?;
+                Ok((inserted.is_some(), sources.len()))
+            })
+        })
+        .await
+        .expect("a taken name is not a database error");
+    assert!(!inserted);
+    assert_eq!(sources, 2);
 
     // Another uniqueness conflict (the primary key) is not a taken name.
     let error = store

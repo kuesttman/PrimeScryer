@@ -17,10 +17,20 @@ use super::{
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
-const INSERT_SOURCE_SQL: &str = "INSERT INTO ps_catalog_sources (id, name, adapter, origin,
-    url_encrypted, url_revision, enabled, network_policy, sync_interval_seconds, next_sync_at,
-    last_generation, created_by_user_id, created_at, updated_at)
-    VALUES ({}, {}, {}, {}, {}, 0, {}, {}, {}, {}, 0, {}, {}, {})";
+/// Inserts a source unless its name is taken, which returns no row: a taken
+/// name is an expected outcome, so it raises no database error (and leaves
+/// no name in the database server's log). Served by
+/// `ps_idx_catalog_sources_name`.
+pub(super) const INSERT_SOURCE_SQL: &str = "INSERT INTO ps_catalog_sources (id, name, adapter,
+    origin, url_encrypted, url_revision, enabled, network_policy, sync_interval_seconds,
+    next_sync_at, last_generation, created_by_user_id, created_at, updated_at)
+    VALUES ({}, {}, {}, {}, {}, 0, {}, {}, {}, {}, 0, {}, {}, {})
+    ON CONFLICT (name) DO NOTHING RETURNING id";
+
+/// Whether another source holds the name, served by
+/// `ps_idx_catalog_sources_name`.
+const NAME_HELD_ELSEWHERE_SQL: &str =
+    "SELECT id FROM ps_catalog_sources WHERE name = {} AND id <> {}";
 
 /// The due sources of a tick, served by `ps_idx_catalog_sources_due`.
 pub(super) const SOURCES_DUE_SQL: &str = "SELECT id FROM ps_catalog_sources
@@ -38,6 +48,10 @@ fn check_ids(fields: &[(&'static str, Option<&str>)]) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+fn name_taken() -> AppError {
+    CatalogRefusal::new(refusal::NAME_TAKEN).into_app_error()
 }
 
 fn source_missing() -> AppError {
@@ -79,7 +93,11 @@ impl CatalogSourceRepository for CatalogSourceStore {
             let args = args.clone();
             let id = id.clone();
             Box::pin(async move {
-                execute_unique(tx, INSERT_SOURCE_SQL, &args, UniqueSite::SourceName).await?;
+                let inserted =
+                    SqlRuntime::fetch_optional(SqlExec::Tx(tx), INSERT_SOURCE_SQL, &args).await?;
+                if inserted.is_none() {
+                    return Err(name_taken());
+                }
                 source_in_tx(tx, &id).await?.ok_or_else(source_missing)
             })
         })
@@ -102,6 +120,20 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 };
                 if row.opt_timestamp("archived_at")?.is_some() {
                     return Ok(SourceWriteOutcome::Archived);
+                }
+                // A taken name is told before the write, under the lock; the
+                // classified write below only covers a concurrent create.
+                let held = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    NAME_HELD_ELSEWHERE_SQL,
+                    &[
+                        SqlArg::Text(edit.name.as_str().to_owned()),
+                        SqlArg::Text(edit.id.clone()),
+                    ],
+                )
+                .await?;
+                if held.is_some() {
+                    return Err(name_taken());
                 }
                 let policy_changed = row.text("network_policy")? != edit.network_policy.as_str();
                 let stored_next = row.opt_timestamp("next_sync_at")?;
