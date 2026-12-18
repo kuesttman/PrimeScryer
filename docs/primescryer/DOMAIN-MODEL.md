@@ -1,6 +1,6 @@
 # PrimeScryer — Modelo de domínio do P0
 
-- **Versão 3.3**, 2026-12-18. Emenda provisória da regra de componentes sensíveis da [seção 10](#10-segredos-e-rede)(b), pendente de confirmação do dono na D5, sobre a versão 3.2 (ajustes finais da rechecagem da 3.1, commits `93c3b6f1a`..`a0f7c938c`), dentro do corte de 5 tabelas da versão 3 (commit `c36448e3c`). A [seção 16](#16-histórico-de-revisão) responde a cada achado.
+- **Versão 3.4**, 2026-12-18. Emenda provisória da comparação ([seções 6](#6-índices-e-a-consulta-que-cada-um-serve), [8.1](#81-precedência-da-decisão), [12](#12-comparação) e [14](#14-invariantes)), pendente de confirmação do dono na D6, sobre a versão 3.3 (emenda provisória da regra de componentes sensíveis da [seção 10](#10-segredos-e-rede)(b), pendente na D5), sobre a versão 3.2 (ajustes finais da rechecagem da 3.1, commits `93c3b6f1a`..`a0f7c938c`), dentro do corte de 5 tabelas da versão 3 (commit `c36448e3c`). A [seção 16](#16-histórico-de-revisão) responde a cada achado.
 - **Base:** commit `dcfbc6c72` (Scryer 0.23.3). **Tarefa:** `PSC-16`. Nada aqui vira migration antes da aprovação do dono.
 - **Evidência:** todo `caminho:linha` foi conferido no commit base. **[I]** marca inferência a confirmar na tarefa indicada.
 
@@ -292,10 +292,10 @@ CREATE INDEX ps_idx_catalog_decisions_recent ON ps_catalog_review_decisions (sou
 Toda consulta exige `sourceId`. Não há visão global entre fontes no P0.
 
 **Leituras do upstream** (só leitura, em lote, fatiadas abaixo de 32 766 binds no SQLite e de 65 535 no PostgreSQL). Os planos de execução são verificados nos dois motores na implementação (`PSC-25` e `PSC-30`).
-- **Forma de busca:** `SELECT DISTINCT match_term, title_id FROM title_search_terms WHERE facet = :f AND match_term IN (…)`, pelo índice `idx_title_search_terms_facet_match_term` (`crates/scryer/src/db/migrations/0250_title_search_spelling_columns.sql:57`; PostgreSQL `:43`). O `DISTINCT` deduplica antes do corte. A aplicação conta por forma e corta em 6, sem ordenar a expansão. O custo cresce com os títulos que compartilham as formas do lote, não com as ofertas.
-- **IMDb do `tvg-id`:** `WHERE source = 'imdb' AND LOWER(external_id) IN (…)`, nos dois motores, pelo índice `idx_title_external_ids_source_value_nocase (source, LOWER(external_id))` (`0301_title_external_id_value_lookup.sql:7`, nos dois). Escopo: títulos da faceta de filmes. Mais de 6 títulos com o mesmo IMDb dão `uncertain`. O valor exato de `source` é confirmado na `PSC-26` **[I]**.
+- **Forma de busca:** `SELECT DISTINCT match_term, title_id FROM title_search_terms WHERE facet = :f AND match_term IN (…)`, uma vez por faceta (filmes, séries e anime), pelo índice `idx_title_search_terms_facet_match_term` (`crates/scryer/src/db/migrations/0250_title_search_spelling_columns.sql:57`; PostgreSQL `:43`). O `DISTINCT` deduplica antes do corte. A aplicação conta os títulos distintos por forma **somando as três facetas** e corta a contagem em 6, sem ordenar a expansão; com 6 ou mais, a oferta é `uncertain` e os títulos trazidos não importam (emenda 3.4, D6). O custo cresce com os títulos que compartilham as formas do lote, não com as ofertas.
+- **IMDb do `tvg-id`:** `WHERE source = 'imdb' AND LOWER(external_id) IN (…)`, nos dois motores, pelo índice `idx_title_external_ids_source_value_nocase (source, LOWER(external_id))` (`0301_title_external_id_value_lookup.sql:7`, nos dois). Só para oferta de filme. **Chaves** (emenda 3.4, D6): o `tvg-id` canônico só é IMDb quando é exatamente `tt` seguido de 7 a 10 dígitos; a consulta usa duas chaves, essa forma em minúsculas e os mesmos dígitos sem o prefixo, sem tirar zeros. O IMDb guardado casa depois de `trim` e minúsculas, por igualdade exata com uma das chaves (`ImdbKeys` em `catalog_sources/compare.rs`, a mesma regra no coletor e no comparador). A aplicação conta os títulos distintos com o IMDb e corta em 6; com 6 ou mais, a oferta é `uncertain`. O valor exato de `source` é confirmado na `PSC-26` **[I]**.
 - **Episódios:** pelo índice `idx_episodes_title (title_id, season_number)` (`crates/scryer/src/db/migrations/0004_catalog_core.sql:78`; `crates/scryer/src/db/postgres/baselines/0341_baseline.sql:3458`). O número do episódio é filtro residual dentro da temporada. `season_number` e `episode_number` são `TEXT` no upstream e são comparados na forma decimal canônica **[I]**.
-- **Posse de filme:** pelo índice `idx_media_files_title_path_size (title_id, file_path, size_bytes, id)` (`0376_media_files_title_size_covering_index.sql:6-8`, nos dois motores), que substituiu `idx_media_files_title_path`. `video_height` vem da linha, pela PK. **Posse de episódio:** pelo índice `idx_file_episode_map_episode (episode_id)` (`0005_release_policy_workflow.sql:145`; baseline PostgreSQL `:3460`).
+- **Posse de filme:** pelo índice `idx_media_files_title_path_size (title_id, file_path, size_bytes, id)` (`0376_media_files_title_size_covering_index.sql:6-8`, nos dois motores), que substituiu `idx_media_files_title_path`. A classe de resolução de cada arquivo vem de `video_width` e `video_height` da linha, pela PK, como o upstream rotula (`crates/scryer-application/src/media/release_labels.rs:121-137`, por largura ou altura); 1440p conta como 1080p e 4320p como 2160p, o que não muda nenhuma comparação com as classes da oferta. **Posse de episódio:** pelo índice `idx_file_episode_map_episode (episode_id)` (`0005_release_policy_workflow.sql:145`; baseline PostgreSQL `:3460`).
 
 ## 7. Leitura consistente
 
@@ -373,7 +373,7 @@ A sincronização sempre ativa um snapshot novo, mesmo com as mesmas chaves. É 
 ### 8.1 Precedência da decisão
 
 Para cada oferta, a decisão de `(source_id, offer_key)` vem antes de qualquer heurística:
-- `accept` → o alvo é o da decisão, com confiança 100. O veredito sai da posse do alvo (`owned`, `missing` ou `version_differs`). Se o alvo sumiu, o veredito é `uncertain` com `CATALOG_SOURCE_COMPARE_TARGET_REMOVED`, e a decisão fica.
+- `accept` → o alvo é o da decisão, com confiança 100. O veredito sai da posse do alvo (`owned`, `missing` ou `version_differs`). Se o alvo sumiu, o veredito é `uncertain` com `CATALOG_SOURCE_COMPARE_TARGET_REMOVED`, confiança 100 e `target_title_id` nulo, e a decisão fica. O tipo do **título alvo**, não o da oferta, decide o ramo (emenda 3.4, D6): alvo filme lê a posse do filme, mesmo com oferta de episódio ou `kind = 'unknown'`, e um episódio decidido para um filme conta como alvo removido; alvo série lê o episódio da decisão ou, na falta, a temporada e o episódio da oferta, e sem eles é `uncertain` com `CATALOG_SOURCE_COMPARE_EPISODE_UNKNOWN`, o alvo e confiança 100. Posse desconhecida dá `uncertain` com `CATALOG_SOURCE_COMPARE_POSSESSION_UNKNOWN`.
 - `reject` → `not_in_catalog`, fora do plano e da revisão.
 - `ignore` → veredito pela heurística, fora do plano e da revisão.
 
@@ -417,17 +417,17 @@ Cada item traz a oferta (só campos textuais), o `title_id` do alvo, o veredito 
 
 ## 12. Comparação
 
-Função pura `compare(offer, local_facts, decision, policy) -> MatchVerdict`, no modelo de `evaluate` de Lists (`crates/scryer-application/src/lists/evaluate.rs:64`). Política `catalog-compare-v1`.
+Função pura `compare(offer, local_facts, decision, policy) -> MatchOutcome`, no modelo de `evaluate` de Lists (`crates/scryer-application/src/lists/evaluate.rs:64`). Política `catalog-compare-v1`.
 
 | Veredito | Quando |
 | --- | --- |
 | `owned` | alvo único, e o catálogo local tem **agora** arquivo vinculado ao alvo, sem resolução maior na oferta |
-| `version_differs` | como `owned`, mas a resolução da oferta é maior que a maior entre os arquivos vinculados (`video_height`); sem resolução de um dos lados, `owned` |
+| `version_differs` | como `owned`, mas a classe de resolução da oferta é maior que a maior **classe** entre os arquivos vinculados, calculada por largura ou altura como o upstream ([seção 6](#6-índices-e-a-consulta-que-cada-um-serve)); um arquivo 1920x800 é 1080p. Sem classe de um dos lados, `owned` |
 | `missing` | alvo único, e o catálogo local não tem agora arquivo vinculado (filme: nenhuma linha em `media_files` com o `title_id`; episódio: nenhuma em `file_episode_map` com o `episode_id`) |
 | `not_in_catalog` | nenhum título local com a forma de busca nem com o IMDb do `tvg-id`, ou decisão `reject` |
-| `uncertain` | qualquer outro caso: vários candidatos, confiança baixa, episódio que não existe no catálogo local, `kind = 'unknown'`, alvo removido |
+| `uncertain` | qualquer outro caso: vários candidatos, confiança baixa, episódio que não existe no catálogo local, `kind = 'unknown'`, alvo removido, posse que não pode ser afirmada |
 
-**`missing` significa só "o catálogo local não tem arquivo vinculado agora".** Não é inferido de varredura, de root nem de disco. Se o fato não pode ser afirmado, o veredito é `uncertain`. Os fatos locais são coletados ao longo da rodada, lote a lote.
+**`missing` significa só "o catálogo local não tem arquivo vinculado agora".** Não é inferido de varredura, de root nem de disco. Se o fato não pode ser afirmado, o veredito é `uncertain` com `CATALOG_SOURCE_COMPARE_POSSESSION_UNKNOWN`, com o alvo. Os fatos locais são coletados ao longo da rodada, lote a lote.
 
 **Confiança** (inteiro de 0 a 100):
 
@@ -435,11 +435,13 @@ Função pura `compare(offer, local_facts, decision, policy) -> MatchVerdict`, n
 | --- | --- | --- |
 | IMDb do `tvg-id` igual | 100 | — |
 | forma de busca igual e ano igual | 95 | — |
-| forma de busca igual, ano ausente de um lado | 85 | — |
+| forma de busca igual, ano ausente em pelo menos um lado | 85 | — |
 | forma de busca igual, ano ±1 | 80 | — |
 | uma única série (faceta série ou anime) com a forma, e o episódio `(temporada, episódio)` existe | — | 95 |
+| uma de duas ou mais séries com a forma, e o episódio existe nela | — | 80 |
+| série com a forma, sem o episódio | — | 0 |
 
-Conflito duro descarta o candidato: diferença de ano de 2 ou mais, tipo incompatível com a faceta, ou IMDb divergente. Alvo automático exige 95 ou mais e folga de 5 sobre o segundo. Com 6 títulos numa forma, o veredito é `uncertain` (`CATALOG_SOURCE_COMPARE_TOO_MANY_CANDIDATES`). `candidates_json` guarda até 5 candidatos, ordenados por score e depois por `title_id`. `target_facet` guarda a faceta do título alvo. Custo por lote de 1 000 ofertas: 4 a 5 leituras em lote ao upstream e 1 transação de escrita, sem consulta por oferta.
+Conflito duro descarta o candidato: diferença de ano de 2 ou mais (também em oferta de episódio), tipo incompatível com a oferta ou com a faceta, ou, em oferta de filme, IMDb divergente. **O IMDb não participa de oferta de episódio**: não pontua nem gera conflito, porque o `tvg-id` pode carregar o IMDb da série ou do episódio. Alvo automático de filme exige 95 ou mais, folga de 5 sobre o segundo e **nenhum outro título local com o IMDb da oferta**, inclusive um descartado por conflito duro; senão, `uncertain` com `CATALOG_SOURCE_COMPARE_LOW_CONFIDENCE` e os candidatos sobreviventes. Episódio com duas ou mais séries sob a forma é `uncertain` com `CATALOG_SOURCE_COMPARE_AMBIGUOUS`, confiança 80. Com **6 ou mais** títulos distintos sob a forma (somando as três facetas, de qualquer tipo) ou, em oferta de filme, com o IMDb da oferta, contados pelo coletor, o veredito é `uncertain` (`CATALOG_SOURCE_COMPARE_TOO_MANY_CANDIDATES`), antes dos conflitos, com `candidates_json` vazio e confiança 0: o resultado não depende de quais títulos o coletor trouxe. Abaixo do teto, os fatos trazem exatamente os títulos contados. `candidates_json` guarda até 5 candidatos, ordenados por score e depois por `title_id`, cada um com um código de evidência (`CATALOG_SOURCE_EVIDENCE_*`, [seção 14](#14-invariantes)). `target_facet` guarda a faceta do título alvo. Custo por lote de 1 000 ofertas: 4 a 5 leituras em lote ao upstream e 1 transação de escrita, sem consulta por oferta.
 
 ## 13. Limites
 
@@ -467,7 +469,8 @@ Conflito duro descarta o candidato: diferença de ano de 2 ou mais, tipo incompa
 - **Conteúdo:** `_NOT_M3U`, `_HLS_MANIFEST`, `_LINE_TOO_LONG`, `_TOO_MANY_ENTRIES`, `_TOO_MANY_CREDENTIALS`, `_TRUNCATED`, `_EMPTY`, `_MASS_WITHDRAWAL`.
 - **Sincronização, consulta e decisão:** `_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS`, `_SYNC_SUPERSEDED`, `_SYNC_INTERRUPTED`, `_PAGE_CURSOR_INVALID`, `_PAGE_CURSOR_STALE`, `_DECISION_TARGET_INVALID`, `_DECISION_OFFER_NOT_ACTIVE`; e `CATALOG_COMPARISON_CURSOR_STALE`.
 - **Contagens de `rejections_json`:** `CATALOG_SOURCE_ENTRY_LIVE_CHANNEL`, `_TITLE_MISSING`, `_FIELD_TOO_LONG`, `_DIRECTIVE_MALFORMED`, `_SECRET_IN_METADATA`, `_DUPLICATE_LIMIT`.
-- **Motivos de comparação** (`reason_code`, até 48 caracteres ASCII): `CATALOG_SOURCE_COMPARE_AMBIGUOUS`, `_LOW_CONFIDENCE`, `_TOO_MANY_CANDIDATES`, `_EPISODE_UNKNOWN`, `_KIND_UNKNOWN`, `_TARGET_REMOVED`.
+- **Motivos de comparação** (`reason_code`, até 48 caracteres ASCII): `CATALOG_SOURCE_COMPARE_AMBIGUOUS`, `_LOW_CONFIDENCE`, `_TOO_MANY_CANDIDATES`, `_EPISODE_UNKNOWN`, `_KIND_UNKNOWN`, `_TARGET_REMOVED`, `_POSSESSION_UNKNOWN` (emenda 3.4).
+- **Evidência dos candidatos** (`candidates_json.reason`, até 48 caracteres ASCII; emenda 3.4): `CATALOG_SOURCE_EVIDENCE_IMDB`, `_TITLE_YEAR`, `_TITLE_YEAR_MISSING`, `_TITLE_YEAR_ADJACENT`, `_SERIES_EPISODE`, `_SERIES_WITHOUT_EPISODE`.
 
 **Eventos:** `CatalogSourceChanged`, `CatalogSourceSnapshotActivated`, `CatalogSourceSyncFailed`, `CatalogSourceComparisonCompleted` e `CatalogSourceDecisionChanged`. O payload leva só IDs, geração, contagens e códigos.
 
@@ -499,6 +502,7 @@ Uma linha por item; nenhum tem desenho no P0.
 - **D1 — Retenção.** Depois da poda, só o snapshot ativo tem ofertas e comparações; durante a montagem e a drenagem também existem as do `building` e as dos terminais ainda não podados. Guardam-se os resumos dos 30 snapshots mais recentes por fonte, como teto de convergência.
 - **D2 — Decisões.** Uma por `(fonte, offer_key)`, substituída por upsert, sem histórico no P0; arquivar a fonte as preserva.
 - **D4 — Identidade.** Chave textual fraca (`key_version` 1), compartilhada por homônimos sem ano nem `tvg-id`.
+- **D6 — Comparação (emenda 3.4).** Teto de 6 por forma e por IMDb com candidatos vazios, chaves de IMDb com e sem prefixo, IMDb fora de oferta de episódio, IMDb contraditório bloqueando o alvo automático, 80 para série não única, aceite que segue o tipo do título alvo, posse desconhecida com código e resolução por classe ([seção 12](#12-comparação)).
 - **D5 — Segredos.** Garantia delimitada da [seção 10](#10-segredos-e-rede), com as exclusões declaradas. O teto de 1 024 credenciais distintas faz a sincronização falhar (`CATALOG_SOURCE_TOO_MANY_CREDENTIALS`); nada é descartado em silêncio. O aceite de zero ocorrências da `PSC-30` vale para os casos cobertos.
 
 **Segunda revisão (A–H):** resolvida pelo corte da versão 3 (commit `c36448e3c`): sem lease, vigência, fila, plano persistido, expurgo nem itens de revisão com estados; ausência só como "sem arquivo vinculado"; nada da URL de oferta persistido.
@@ -522,5 +526,7 @@ Uma linha por item; nenhum tem desenho no P0.
 - **I7:** teto de fontes declarado como guarda aproximada; decisão em chave sem oferta ativa ou em fonte arquivada é recusada com código.
 
 **Rechecagem da 3.1 (versão 3.2):** controle é C0, DEL e C1; resolução, codec e áudio são canônicos e restritos no DDL; codec de `candidates_json` fixo e validado no restore; contagens na mesma instrução que a página; debounce pelo sinal `pending`; rodada em `running` continua entre ticks; teto de credenciais falha com código; plano vazio fora de `complete`.
+
+**Emenda 3.4 (provisória, D6), revisão do comparador da `PSC-26`:** teto de 6 títulos também por IMDb, contado pelo coletor e com `candidates_json` vazio na saturação; forma contada nas três facetas; uma regra de chaves de IMDb para coletor e comparador, sem comparação numérica; IMDb fora de oferta de episódio, com o conflito de ano mantido; IMDb da oferta em outro título bloqueia o alvo automático de filme; série não única pontua 80; aceite com alvo removido mantém confiança 100, e o tipo do título alvo decide o ramo; `_POSSESSION_UNKNOWN` e os códigos `CATALOG_SOURCE_EVIDENCE_*`; `version_differs` por classe de resolução, não por altura; ano ausente "em pelo menos um lado".
 
 **Emenda 3.3 (provisória, D5):** credencial só no userinfo, nas duas formas Xtream e em chave de query de lista fechada, contada pela identidade inteira; demais valores de query e fragmento só para a própria entrada, com 8 ou mais caracteres; URLs de guia do cabeçalho junto da URL de configuração; `_NAME_INVALID` listado; `rejections_json` conta campos e `entries_rejected` conta entradas.
