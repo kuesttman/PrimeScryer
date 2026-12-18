@@ -18,7 +18,9 @@ pub struct TitleInfo {
     /// Year written as `(YYYY)` or `[YYYY]`, between 1900 and 2099. It counts
     /// only as the last bracketed year and only when what follows it is
     /// nothing, the season/episode marker or technical tags (`1080p`, `4K`,
-    /// `HD`, ...): `Route (2001) North` keeps its text and has no year.
+    /// `HD`, `L`, `Dublado`, `Dual Áudio`, ...), with any brackets and
+    /// punctuation around them: `Route (2001) North` keeps its text and has
+    /// no year, while `Film (2023) [4K]` and `Film (2023) - 1080p` have one.
     pub year: Option<u16>,
     /// Season of the first marker: `S01E02`, `S01 E02`, `1x02` or `T01E02`.
     pub season: Option<u16>,
@@ -44,7 +46,9 @@ impl fmt::Debug for TitleInfo {
     }
 }
 
-/// Tokens that may follow the year without being part of the title.
+/// Words that may follow the year without being part of the title, all in
+/// lowercase. They include the usual marks of Brazilian lists: `l` for
+/// "legendado", `dub`, `dual áudio` and `nacional`.
 const TRAILING_TAGS: &[&str] = &[
     "4k",
     "8k",
@@ -53,11 +57,15 @@ const TRAILING_TAGS: &[&str] = &[
     "uhd",
     "sd",
     "hdr",
+    "l",
     "dub",
     "dublado",
     "leg",
     "legendado",
     "dual",
+    "audio",
+    "áudio",
+    "nacional",
 ];
 
 /// `NxNNN` with one of these as the "episode" is a video size (`8x480`), not
@@ -203,11 +211,15 @@ fn tail_is_tags(title: &str, year_end: usize, marker: Option<&EpisodeMatch>) -> 
         }
         _ => rest.push_str(title.get(year_end..).unwrap_or("")),
     }
-    rest.split_whitespace().all(is_trailing_tag)
+    // Brackets, dashes and other punctuation around or between the tags are
+    // not text: `(2023) [4K]`, `(2023) - 1080p`, `(2023) Dual-Áudio`.
+    rest.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .all(is_trailing_tag)
 }
 
 fn is_trailing_tag(token: &str) -> bool {
-    let token = token.to_ascii_lowercase();
+    let token = token.to_lowercase();
     if TRAILING_TAGS.contains(&token.as_str()) {
         return true;
     }

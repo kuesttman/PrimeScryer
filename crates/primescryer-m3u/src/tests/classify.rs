@@ -116,6 +116,65 @@ fn title_table() {
         title_case("Video 8x480", "Video 8x480", None, None, None),
         title_case("Fake Show 2x480", "Fake Show 2x480", None, None, None),
         title_case("Fake Show 2x481", "Fake Show", None, Some(2), Some(481)),
+        // Marks and punctuation after the year do not hide it, but text does.
+        title_case("Filme (2023) [4K]", "Filme [4K]", Some(2023), None, None),
+        title_case("Filme (2023) [L]", "Filme [L]", Some(2023), None, None),
+        title_case(
+            "Filme (2023) - 1080p",
+            "Filme - 1080p",
+            Some(2023),
+            None,
+            None,
+        ),
+        title_case(
+            "Filme (2023) - Dublado",
+            "Filme - Dublado",
+            Some(2023),
+            None,
+            None,
+        ),
+        title_case(
+            "Filme (2023) Dual Áudio",
+            "Filme Dual Áudio",
+            Some(2023),
+            None,
+            None,
+        ),
+        title_case(
+            "Filme [2023] (Nacional)",
+            "Filme (Nacional)",
+            Some(2023),
+            None,
+            None,
+        ),
+        title_case(
+            "Filme (2023) Dual-Audio [Leg]",
+            "Filme Dual-Audio [Leg]",
+            Some(2023),
+            None,
+            None,
+        ),
+        title_case(
+            "Fake Show (2023) S01E02 [4K]",
+            "Fake Show [4K]",
+            Some(2023),
+            Some(1),
+            Some(2),
+        ),
+        title_case(
+            "Filme (2023) - A Volta",
+            "Filme (2023) - A Volta",
+            None,
+            None,
+            None,
+        ),
+        title_case(
+            "Filme (2023) L Word",
+            "Filme (2023) L Word",
+            None,
+            None,
+            None,
+        ),
     ];
     for case in cases {
         let info = parse_title(case.title);
