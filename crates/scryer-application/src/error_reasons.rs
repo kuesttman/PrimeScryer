@@ -1184,6 +1184,11 @@ pub mod security {
     /// The backup's tables do not match what this version of Scryer can restore.
     pub const BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG: &str =
         "SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG";
+    /// PrimeScryer: the backup carries some of the fork's tables but not the
+    /// ones they share a foreign key with, so a restore would have to clear one
+    /// side of that key and keep the other.
+    pub const BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY: &str =
+        "SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY";
     /// Backup export requires a non-empty password.
     pub const BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD: &str =
         "SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD";
@@ -1555,6 +1560,7 @@ pub mod security {
         ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID,
         FAILED_DECRYPT_BACKUP_BUNDLE,
         BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG,
+        BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY,
         BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD,
         BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD,
         BACKUP_BUNDLE_TOO_MANY_ENTRIES,

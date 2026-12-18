@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
-    BackupBundleExportRequest, BackupBundleStaging, BackupRestorePreparedBundle,
+    BackupBundleExportRequest, BackupBundleStaging, BackupCatalog, BackupRestorePreparedBundle,
     BackupStagingTablesDir, BackupTableCatalogEntry, BackupTableClassification, EXPORT_BATCH_SIZE,
     LogicalBackupExporter, backup_table_part_filename, prepare_backup_restore_payload,
 };
@@ -17,7 +17,7 @@ use sqlx::{Column, Row, TypeInfo, ValueRef};
 
 use crate::backup_import_normalization::{
     ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    strip_nonportable_backup_fields, validate_restore_manifest_table_set,
+    strip_nonportable_backup_fields, validate_restore_manifest_table_set_in,
 };
 
 #[derive(Clone, Debug)]
@@ -136,7 +136,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
     bundle_path: &Path,
     passphrase: Option<&str>,
 ) -> AppResult<BackupRestorePreparedBundle> {
-    restore_backup_bundle_into_sqlite_pool_in(pool, bundle_path, passphrase, BACKUP_TABLE_CATALOG)
+    restore_backup_bundle_into_sqlite_pool_in(pool, bundle_path, passphrase, BackupCatalog::CURRENT)
         .await
 }
 
@@ -144,17 +144,24 @@ async fn restore_backup_bundle_into_sqlite_pool_in(
     pool: &sqlx::SqlitePool,
     bundle_path: &Path,
     passphrase: Option<&str>,
-    catalog: &[BackupTableCatalogEntry],
+    catalog: BackupCatalog<'_>,
 ) -> AppResult<BackupRestorePreparedBundle> {
     let payload = prepare_backup_restore_payload(bundle_path, passphrase)?;
-    validate_backup_catalog(pool, catalog).await?;
-    let export_tables = ordered_export_tables(pool, catalog).await?;
-    let restore_tables = ordered_restore_tables(pool, catalog).await?;
-    validate_restore_manifest_table_set(
+    validate_backup_catalog(pool, catalog.tables).await?;
+    let export_tables = ordered_export_tables(pool, catalog.tables).await?;
+    let restore_tables = ordered_restore_tables(pool, catalog.tables).await?;
+    let table_set = validate_restore_manifest_table_set_in(
         &payload.manifest().row_counts,
         &export_tables,
         payload.manifest().source_migration_key.as_deref(),
+        catalog,
     )?;
+    // PrimeScryer: a fork table the bundle does not carry is neither cleared
+    // nor imported, so its rows stay as they are.
+    let restore_tables = restore_tables
+        .into_iter()
+        .filter(|table| !table_set.preserves(table))
+        .collect::<Vec<_>>();
 
     let mut conn = pool.acquire().await.map_err(|error| {
         AppError::Repository(format!("failed to acquire restore connection: {error}"))

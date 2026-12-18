@@ -404,8 +404,11 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     // PrimeScryer: begin. Every table of the fork's migration track sits in
-    // this one block. Its ledger is ignored like `_sqlx_migrations`, because
-    // the restore target is migrated by the same build before the import.
+    // this one block, classified Export or Ignore, and is listed again with
+    // its foreign keys in `PRIMESCRYER_BACKUP_TABLES`. A restore leaves a fork
+    // table the bundle does not carry as it is: neither cleared nor imported.
+    // The ledger is ignored like `_sqlx_migrations`, because the restore
+    // target is migrated by the same build before the import.
     BackupTableCatalogEntry {
         table: "ps_schema_migrations",
         classification: BackupTableClassification::Ignore,
@@ -1498,6 +1501,10 @@ pub struct BackupBundleInspectSummary {
     pub source_migration_key: Option<String>,
     pub encrypted: bool,
     pub row_counts: BTreeMap<String, u64>,
+    /// PrimeScryer: how many fork tables this build exports that the bundle
+    /// does not carry. A restore leaves those tables as they are.
+    #[serde(default)]
+    pub preserved_primescryer_tables: u32,
 }
 
 impl BackupBundleInspectSummary {
@@ -1530,23 +1537,56 @@ pub fn validate_restore_manifest_table_set(
     row_counts: &BTreeMap<String, u64>,
     export_tables: &[String],
     source_migration_key: Option<&str>,
-) -> AppResult<()> {
+) -> AppResult<RestoreTableSet> {
+    validate_restore_manifest_table_set_in(
+        row_counts,
+        export_tables,
+        source_migration_key,
+        BackupCatalog::CURRENT,
+    )
+}
+
+/// [`validate_restore_manifest_table_set`] against an explicit catalog, so
+/// tests can declare fixture tables of the fork.
+pub fn validate_restore_manifest_table_set_in(
+    row_counts: &BTreeMap<String, u64>,
+    export_tables: &[String],
+    source_migration_key: Option<&str>,
+    catalog: BackupCatalog<'_>,
+) -> AppResult<RestoreTableSet> {
     let expected_tables = export_tables.iter().cloned().collect::<BTreeSet<_>>();
     let manifest_tables = row_counts.keys().cloned().collect::<BTreeSet<_>>();
-    if manifest_tables == expected_tables {
-        return Ok(());
+    // PrimeScryer: a fork table the bundle does not carry is neither cleared
+    // nor imported, so its rows stay as they are. Only tables declared in the
+    // fork's catalog block get this treatment.
+    let preserved = preserved_primescryer_tables(&manifest_tables, &expected_tables, catalog);
+    if manifest_tables != expected_tables {
+        validate_upstream_table_set(
+            &manifest_tables,
+            &expected_tables,
+            &preserved,
+            source_migration_key,
+        )?;
     }
+    validate_primescryer_foreign_keys(&expected_tables, &preserved, catalog)?;
+    Ok(RestoreTableSet {
+        preserved_primescryer_tables: preserved,
+    })
+}
 
-    // PrimeScryer: a bundle written before a fork table existed lacks it.
-    // The restore target is migrated by this build first, so the table is
-    // there, empty, and the restore stays consistent.
+fn validate_upstream_table_set(
+    manifest_tables: &BTreeSet<String>,
+    expected_tables: &BTreeSet<String>,
+    preserved: &BTreeSet<String>,
+    source_migration_key: Option<&str>,
+) -> AppResult<()> {
     let missing = expected_tables
-        .difference(&manifest_tables)
-        .filter(|table| !is_primescryer_table(table))
+        .difference(manifest_tables)
+        .filter(|table| !preserved.contains(*table))
         .cloned()
         .collect::<Vec<_>>();
     let unexpected = manifest_tables
-        .difference(&expected_tables)
+        .difference(expected_tables)
         .cloned()
         .collect::<Vec<_>>();
     if unexpected.is_empty() && missing.is_empty() {
@@ -1582,6 +1622,103 @@ pub fn validate_restore_manifest_table_set(
     )))
 }
 
+/// PrimeScryer: fork tables this build exports that the bundle lacks.
+fn preserved_primescryer_tables(
+    manifest_tables: &BTreeSet<String>,
+    expected_tables: &BTreeSet<String>,
+    catalog: BackupCatalog<'_>,
+) -> BTreeSet<String> {
+    expected_tables
+        .difference(manifest_tables)
+        .filter(|table| {
+            catalog
+                .primescryer_tables
+                .iter()
+                .any(|fork| fork.table == table.as_str())
+        })
+        .cloned()
+        .collect()
+}
+
+/// Fact naming the fork tables a refused restore would have kept.
+pub const BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT: &str = "keptTables";
+/// Fact naming the tables a refused restore would have cleared across a
+/// foreign key from a kept fork table.
+pub const BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT: &str = "clearedTables";
+
+/// PrimeScryer: a kept fork table must not share a foreign key with a table
+/// the restore clears. Otherwise the clear would cascade into the kept rows,
+/// or leave them, or the re-imported rows, pointing at rows that are gone.
+fn validate_primescryer_foreign_keys(
+    expected_tables: &BTreeSet<String>,
+    preserved: &BTreeSet<String>,
+    catalog: BackupCatalog<'_>,
+) -> AppResult<()> {
+    if preserved.is_empty() {
+        return Ok(());
+    }
+    let cleared = catalog
+        .tables
+        .iter()
+        .filter(|entry| {
+            matches!(
+                entry.classification,
+                BackupTableClassification::Export | BackupTableClassification::ResetOnRestore
+            )
+        })
+        .map(|entry| entry.table)
+        .chain(expected_tables.iter().map(String::as_str))
+        .filter(|table| !preserved.contains(*table))
+        .collect::<BTreeSet<_>>();
+    let mut kept = BTreeSet::new();
+    let mut cleared_across = BTreeSet::new();
+    for fork in catalog.primescryer_tables {
+        for referenced in fork.references {
+            if preserved.contains(fork.table) && cleared.contains(referenced) {
+                kept.insert(fork.table.to_string());
+                cleared_across.insert(referenced.to_string());
+            }
+            if preserved.contains(*referenced) && cleared.contains(fork.table) {
+                kept.insert(referenced.to_string());
+                cleared_across.insert(fork.table.to_string());
+            }
+        }
+    }
+    if kept.is_empty() {
+        return Ok(());
+    }
+    let kept = kept.into_iter().collect::<Vec<_>>();
+    let cleared_across = cleared_across.into_iter().collect::<Vec<_>>();
+    Err(AppError::validation_refused_with_facts(
+        crate::error_reasons::security::BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY,
+        format!(
+            "backup bundle lacks fork tables [{}] that share a foreign key with tables a restore would clear [{}]. {}",
+            kept.join(", "),
+            cleared_across.join(", "),
+            RESTORE_VERSION_CONTRACT_HINT
+        ),
+        vec![
+            crate::RefusalFact::list(BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT, kept),
+            crate::RefusalFact::list(BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT, cleared_across),
+        ],
+    ))
+}
+
+/// What the restore gate decided about a bundle's table set.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RestoreTableSet {
+    /// PrimeScryer: fork tables this build exports that the bundle does not
+    /// carry. The restore neither clears nor imports them.
+    pub preserved_primescryer_tables: BTreeSet<String>,
+}
+
+impl RestoreTableSet {
+    /// Whether the restore leaves `table` as it is.
+    pub fn preserves(&self, table: &str) -> bool {
+        self.preserved_primescryer_tables.contains(table)
+    }
+}
+
 /// Apply the restore gate to an inspected bundle before the operator commits to it.
 ///
 /// `applyRestoreBundle` runs the same check against a freshly migrated schema.
@@ -1595,14 +1732,42 @@ pub fn validate_inspected_bundle_is_restorable(
         &backup_export_table_names(),
         summary.source_migration_key.as_deref(),
     )
+    .map(|_| ())
 }
 
-/// Tables of the PrimeScryer migration track. They all live in the
-/// `PrimeScryer` block of [`BACKUP_TABLE_CATALOG`].
-const PRIMESCRYER_TABLE_PREFIX: &str = "ps_";
+/// PrimeScryer: prefix of every object the fork's migration track creates.
+/// The datastore's migration guard reads this same constant.
+pub const PRIMESCRYER_OBJECT_PREFIX: &str = "ps_";
 
-fn is_primescryer_table(table: &str) -> bool {
-    table.starts_with(PRIMESCRYER_TABLE_PREFIX)
+/// PrimeScryer: one table of the fork's block in [`BACKUP_TABLE_CATALOG`] and
+/// every table, fork or upstream, its foreign keys reference.
+#[derive(Clone, Copy, Debug)]
+pub struct PrimeScryerBackupTable {
+    pub table: &'static str,
+    pub references: &'static [&'static str],
+}
+
+// PrimeScryer: begin. One entry per table of the fork's catalog block. Runtime
+// tests check the references against the migrated schema on both engines.
+pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[PrimeScryerBackupTable {
+    table: "ps_schema_migrations",
+    references: &[],
+}];
+// PrimeScryer: end.
+
+/// The catalog one backup or restore works against.
+#[derive(Clone, Copy, Debug)]
+pub struct BackupCatalog<'a> {
+    pub tables: &'a [BackupTableCatalogEntry],
+    pub primescryer_tables: &'a [PrimeScryerBackupTable],
+}
+
+impl BackupCatalog<'static> {
+    /// This build's catalog.
+    pub const CURRENT: Self = Self {
+        tables: BACKUP_TABLE_CATALOG,
+        primescryer_tables: PRIMESCRYER_BACKUP_TABLES,
+    };
 }
 
 fn migration_number(migration_key: &str) -> Option<u32> {
@@ -1627,6 +1792,16 @@ pub struct BackupBundleManifest {
 
 impl BackupBundleManifest {
     pub fn summary(&self) -> BackupBundleInspectSummary {
+        self.summary_in(BackupCatalog::CURRENT)
+    }
+
+    fn summary_in(&self, catalog: BackupCatalog<'_>) -> BackupBundleInspectSummary {
+        let export_tables = catalog
+            .tables
+            .iter()
+            .filter(|entry| entry.classification == BackupTableClassification::Export)
+            .map(|entry| entry.table.to_string())
+            .collect();
         BackupBundleInspectSummary {
             format_version: self.format_version.clone(),
             created_at: self.created_at.clone(),
@@ -1635,6 +1810,14 @@ impl BackupBundleManifest {
             source_migration_key: self.source_migration_key.clone(),
             encrypted: self.encrypted,
             row_counts: self.row_counts.clone(),
+            preserved_primescryer_tables: preserved_primescryer_tables(
+                &self.row_counts.keys().cloned().collect(),
+                &export_tables,
+                catalog,
+            )
+            .len()
+            .try_into()
+            .unwrap_or(u32::MAX),
         }
     }
 }
@@ -3881,6 +4064,7 @@ mod restore_gate_tests {
             source_migration_key: source_migration_key.map(str::to_string),
             encrypted: true,
             row_counts,
+            preserved_primescryer_tables: 0,
         }
     }
 
@@ -3939,110 +4123,392 @@ mod restore_gate_tests {
         );
     }
 
-    fn export_tables_with_primescryer_tables() -> Vec<String> {
+    /// Fixture fork tables: offers reference sources by foreign key.
+    const FIXTURE_FORK_TABLES: &[PrimeScryerBackupTable] = &[
+        PrimeScryerBackupTable {
+            table: "ps_test_sources",
+            references: &[],
+        },
+        PrimeScryerBackupTable {
+            table: "ps_test_offers",
+            references: &["ps_test_sources"],
+        },
+    ];
+
+    fn fixture_catalog_entries(fork: &[PrimeScryerBackupTable]) -> Vec<BackupTableCatalogEntry> {
+        let mut entries = BACKUP_TABLE_CATALOG.to_vec();
+        entries.extend(fork.iter().map(|table| BackupTableCatalogEntry {
+            table: table.table,
+            classification: BackupTableClassification::Export,
+        }));
+        entries
+    }
+
+    fn fixture_export_tables(fork: &[PrimeScryerBackupTable]) -> Vec<String> {
         let mut tables = backup_export_table_names();
-        tables.extend(["ps_test_sources".to_string(), "ps_test_offers".to_string()]);
+        tables.extend(fork.iter().map(|table| table.table.to_string()));
         tables
     }
 
-    #[test]
-    fn bundle_without_primescryer_tables_restores() {
-        // Written before the fork's tables existed, by upstream Scryer or an
-        // earlier PrimeScryer: none of the ps_ tables are in it.
-        let row_counts = backup_export_table_names()
-            .into_iter()
-            .map(|table| (table, 3))
-            .collect::<BTreeMap<_, _>>();
-        let export_tables = export_tables_with_primescryer_tables();
-        validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0376_fixture"))
-            .expect("a bundle without ps_ tables must restore");
-        validate_restore_manifest_table_set(&row_counts, &export_tables, None)
-            .expect("the tolerance does not depend on the upstream migration key");
+    fn bundle_of(tables: impl IntoIterator<Item = String>) -> BTreeMap<String, u64> {
+        tables.into_iter().map(|table| (table, 3)).collect()
+    }
+
+    fn preserved(tables: &[&str]) -> BTreeSet<String> {
+        tables.iter().map(|table| table.to_string()).collect()
+    }
+
+    fn list_fact(error: &AppError, key: &str) -> Vec<String> {
+        error
+            .refusal_facts()
+            .iter()
+            .find(|fact| fact.key == key)
+            .map(|fact| match &fact.value {
+                crate::RefusalFactValue::List(values) => values.clone(),
+                crate::RefusalFactValue::Text(value) => vec![value.clone()],
+            })
+            .unwrap_or_else(|| panic!("refusal carries the {key} fact: {error}"))
     }
 
     #[test]
-    fn bundle_missing_one_primescryer_table_restores() {
-        let mut row_counts = export_tables_with_primescryer_tables()
-            .into_iter()
-            .map(|table| (table, 1))
-            .collect::<BTreeMap<_, _>>();
-        row_counts.remove("ps_test_offers");
-        validate_restore_manifest_table_set(
-            &row_counts,
-            &export_tables_with_primescryer_tables(),
+    fn bundle_without_fork_tables_preserves_them() {
+        // Written by upstream Scryer or before the fork's tables existed: none
+        // of them are in it, so the restore leaves all of them as they are.
+        let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let export_tables = fixture_export_tables(FIXTURE_FORK_TABLES);
+        let row_counts = bundle_of(backup_export_table_names());
+        for key in [Some("0376_fixture"), None] {
+            let table_set =
+                validate_restore_manifest_table_set_in(&row_counts, &export_tables, key, catalog)
+                    .expect("a bundle without fork tables restores");
+            assert_eq!(
+                table_set.preserved_primescryer_tables,
+                preserved(&["ps_test_offers", "ps_test_sources"])
+            );
+            assert!(table_set.preserves("ps_test_sources"));
+            assert!(!table_set.preserves("titles"));
+        }
+    }
+
+    #[test]
+    fn bundle_with_every_fork_table_preserves_none() {
+        let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let export_tables = fixture_export_tables(FIXTURE_FORK_TABLES);
+        let table_set = validate_restore_manifest_table_set_in(
+            &bundle_of(export_tables.clone()),
+            &export_tables,
             Some("0376_fixture"),
+            catalog,
         )
-        .expect("a bundle from an earlier ps_ schema must restore");
+        .expect("a full bundle restores");
+        assert_eq!(table_set, RestoreTableSet::default());
     }
 
     #[test]
-    fn primescryer_tolerance_does_not_hide_other_mismatches() {
-        let export_tables = export_tables_with_primescryer_tables();
+    fn bundle_with_a_child_fork_table_but_not_its_parent_is_refused() {
+        let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let export_tables = fixture_export_tables(FIXTURE_FORK_TABLES);
+        let mut row_counts = bundle_of(export_tables.clone());
+        row_counts.remove("ps_test_sources");
+        let error = validate_restore_manifest_table_set_in(
+            &row_counts,
+            &export_tables,
+            Some("0376_fixture"),
+            catalog,
+        )
+        .expect_err("the child would be re-imported against a parent the restore keeps");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY)
+        );
+        assert_eq!(
+            list_fact(&error, BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT),
+            ["ps_test_sources"]
+        );
+        assert_eq!(
+            list_fact(&error, BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT),
+            ["ps_test_offers"]
+        );
+    }
 
-        // A missing upstream table is still refused.
-        let mut row_counts = backup_export_table_names()
-            .into_iter()
-            .map(|table| (table, 0))
-            .collect::<BTreeMap<_, _>>();
-        row_counts.remove("application_compatibility_journal");
-        let error =
-            validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0376_fixture"))
-                .expect_err("a missing upstream table is refused");
+    #[test]
+    fn bundle_with_a_parent_fork_table_but_not_its_child_is_refused() {
+        // Clearing the parent would cascade into, or orphan, the kept child.
+        let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let export_tables = fixture_export_tables(FIXTURE_FORK_TABLES);
+        let mut row_counts = bundle_of(export_tables.clone());
+        row_counts.remove("ps_test_offers");
+        let error = validate_restore_manifest_table_set_in(
+            &row_counts,
+            &export_tables,
+            Some("0376_fixture"),
+            catalog,
+        )
+        .expect_err("the kept child would lose its parent rows");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY)
+        );
+        assert_eq!(
+            list_fact(&error, BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT),
+            ["ps_test_offers"]
+        );
+        assert_eq!(
+            list_fact(&error, BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT),
+            ["ps_test_sources"]
+        );
+    }
+
+    #[test]
+    fn kept_fork_table_referencing_an_upstream_table_is_refused() {
+        // Every upstream table is cleared, so a kept fork table cannot
+        // reference one.
+        const FORK: &[PrimeScryerBackupTable] = &[PrimeScryerBackupTable {
+            table: "ps_test_title_notes",
+            references: &["titles"],
+        }];
+        let entries = fixture_catalog_entries(FORK);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FORK,
+        };
+        let error = validate_restore_manifest_table_set_in(
+            &bundle_of(backup_export_table_names()),
+            &fixture_export_tables(FORK),
+            Some("0376_fixture"),
+            catalog,
+        )
+        .expect_err("clearing titles would reach the kept rows");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY)
+        );
+        assert_eq!(
+            list_fact(&error, BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT),
+            ["titles"]
+        );
+    }
+
+    #[test]
+    fn only_declared_fork_tables_are_tolerated() {
+        // The prefix alone grants nothing: a ps_ table outside the fork's
+        // declared tables is an ordinary export table and must be present.
+        let mut entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        entries.push(BackupTableCatalogEntry {
+            table: "ps_test_undeclared",
+            classification: BackupTableClassification::Export,
+        });
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let mut export_tables = fixture_export_tables(FIXTURE_FORK_TABLES);
+        export_tables.push("ps_test_undeclared".to_string());
+        let error = validate_restore_manifest_table_set_in(
+            &bundle_of(backup_export_table_names()),
+            &export_tables,
+            Some("0376_fixture"),
+            catalog,
+        )
+        .expect_err("an undeclared ps_ table is not tolerated");
         assert_eq!(
             error.validation_reason(),
             Some(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG)
         );
         let message = error.to_string();
-        assert!(
-            message.contains("application_compatibility_journal"),
-            "{message}"
-        );
+        assert!(message.contains("ps_test_undeclared"), "{message}");
         assert!(
             !message.contains("ps_test_sources"),
-            "tolerated ps_ tables are not reported as missing: {message}"
+            "declared fork tables are not reported as missing: {message}"
+        );
+    }
+
+    #[test]
+    fn fork_tolerance_does_not_hide_other_mismatches() {
+        let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let export_tables = fixture_export_tables(FIXTURE_FORK_TABLES);
+
+        // A missing upstream table is still refused.
+        let mut row_counts = bundle_of(backup_export_table_names());
+        row_counts.remove("application_compatibility_journal");
+        let error = validate_restore_manifest_table_set_in(
+            &row_counts,
+            &export_tables,
+            Some("0376_fixture"),
+            catalog,
+        )
+        .expect_err("a missing upstream table is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG)
+        );
+        assert!(
+            error
+                .to_string()
+                .contains("application_compatibility_journal"),
+            "{error}"
         );
 
         // A ps_ table this build does not know is still unexpected: the
         // bundle comes from a newer build.
-        let mut row_counts = export_tables
-            .iter()
-            .cloned()
-            .map(|table| (table, 0))
-            .collect::<BTreeMap<_, _>>();
+        let mut row_counts = bundle_of(export_tables.clone());
         row_counts.insert("ps_test_future".to_string(), 0);
-        let error =
-            validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0376_fixture"))
-                .expect_err("an unknown ps_ table is refused");
+        let error = validate_restore_manifest_table_set_in(
+            &row_counts,
+            &export_tables,
+            Some("0376_fixture"),
+            catalog,
+        )
+        .expect_err("an unknown ps_ table is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG)
+        );
         assert!(error.to_string().contains("ps_test_future"), "{error}");
     }
 
     #[test]
-    fn primescryer_catalog_entries_form_one_block() {
-        // One contiguous block keeps every fork table in one place in the
-        // catalog. The ledger is ignored; every other fork table is exported.
+    fn an_upstream_only_catalog_keeps_the_upstream_gate() {
+        let entries = BACKUP_TABLE_CATALOG
+            .iter()
+            .copied()
+            .filter(|entry| !entry.table.starts_with(PRIMESCRYER_OBJECT_PREFIX))
+            .collect::<Vec<_>>();
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: &[],
+        };
+        let export_tables = backup_export_table_names();
+        let table_set = validate_restore_manifest_table_set_in(
+            &bundle_of(export_tables.clone()),
+            &export_tables,
+            None,
+            catalog,
+        )
+        .expect("an exact upstream bundle restores");
+        assert_eq!(table_set, RestoreTableSet::default());
+
+        let mut row_counts = bundle_of(export_tables.clone());
+        row_counts.remove("titles");
+        let error =
+            validate_restore_manifest_table_set_in(&row_counts, &export_tables, None, catalog)
+                .expect_err("a missing upstream table is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG)
+        );
+    }
+
+    #[test]
+    fn inspect_summary_counts_the_fork_tables_a_restore_keeps() {
+        let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
+        let catalog = BackupCatalog {
+            tables: &entries,
+            primescryer_tables: FIXTURE_FORK_TABLES,
+        };
+        let manifest = |row_counts: BTreeMap<String, u64>| BackupBundleManifest {
+            format_version: BACKUP_FORMAT_VERSION.to_string(),
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            source_scryer_version: "0.23.3".to_string(),
+            source_engine: "sqlite".to_string(),
+            source_migration_key: Some("0376_fixture".to_string()),
+            encrypted: true,
+            row_counts,
+            part_checksums: BTreeMap::new(),
+        };
+        let upstream = manifest(bundle_of(backup_export_table_names()));
+        assert_eq!(upstream.summary_in(catalog).preserved_primescryer_tables, 2);
+        let full = manifest(bundle_of(fixture_export_tables(FIXTURE_FORK_TABLES)));
+        assert_eq!(full.summary_in(catalog).preserved_primescryer_tables, 0);
+        assert_eq!(
+            upstream.summary().preserved_primescryer_tables,
+            0,
+            "this build's fork block exports no table yet"
+        );
+    }
+
+    #[test]
+    fn primescryer_catalog_entries_form_one_declared_block() {
+        // Every fork table sits in one contiguous block of the catalog, and
+        // the block matches the declared fork tables one to one.
         let positions = BACKUP_TABLE_CATALOG
             .iter()
             .enumerate()
-            .filter(|(_, entry)| is_primescryer_table(entry.table))
+            .filter(|(_, entry)| entry.table.starts_with(PRIMESCRYER_OBJECT_PREFIX))
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
         assert!(
-            !positions.is_empty(),
-            "the catalog classifies the PrimeScryer ledger"
+            BACKUP_TABLE_CATALOG.iter().any(|entry| {
+                entry.table == "ps_schema_migrations"
+                    && entry.classification == BackupTableClassification::Ignore
+            }),
+            "the catalog ignores the PrimeScryer ledger by name"
         );
         assert_eq!(
             positions.last().copied(),
             positions.first().map(|first| first + positions.len() - 1),
             "PrimeScryer catalog entries must stay in one contiguous block"
         );
+        let block = positions
+            .iter()
+            .map(|index| BACKUP_TABLE_CATALOG[*index].table)
+            .collect::<BTreeSet<_>>();
+        let declared = PRIMESCRYER_BACKUP_TABLES
+            .iter()
+            .map(|table| table.table)
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            block, declared,
+            "every catalog entry of the fork is declared in PRIMESCRYER_BACKUP_TABLES"
+        );
+        assert_eq!(
+            declared.len(),
+            PRIMESCRYER_BACKUP_TABLES.len(),
+            "declared twice"
+        );
+        let catalog_tables = BACKUP_TABLE_CATALOG
+            .iter()
+            .map(|entry| entry.table)
+            .collect::<BTreeSet<_>>();
         for index in positions {
             let entry = BACKUP_TABLE_CATALOG[index];
-            let expected = if entry.table == "ps_schema_migrations" {
-                BackupTableClassification::Ignore
-            } else {
-                BackupTableClassification::Export
-            };
-            assert_eq!(entry.classification, expected, "{}", entry.table);
+            assert!(
+                matches!(
+                    entry.classification,
+                    BackupTableClassification::Export | BackupTableClassification::Ignore
+                ),
+                "fork tables are exported or ignored, never reset or rebuilt: {}",
+                entry.table
+            );
+        }
+        for table in PRIMESCRYER_BACKUP_TABLES {
+            for referenced in table.references {
+                assert!(
+                    catalog_tables.contains(referenced),
+                    "{} references {referenced}, which the catalog does not classify",
+                    table.table
+                );
+            }
         }
     }
 

@@ -9,14 +9,14 @@ use sqlx::{Column, Row, TypeInfo, ValueRef};
 
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BackupBundleExportRequest, BackupBundleStaging,
-    BackupExportOutcome, BackupRestorePreparedBundle, BackupStagingTablesDir,
+    BackupCatalog, BackupExportOutcome, BackupRestorePreparedBundle, BackupStagingTablesDir,
     BackupTableCatalogEntry, BackupTableClassification, LogicalBackupExporter,
     PreparedBackupBundleDirectory, backup_table_part_filename, prepare_backup_restore_payload,
 };
 
 use crate::backup_import_normalization::{
     ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    validate_restore_manifest_table_set,
+    validate_restore_manifest_table_set_in,
 };
 use crate::postgres::PostgresServices;
 use crate::queries::title_search::rebuild_title_search_projection_pg_on_connection;
@@ -128,7 +128,7 @@ pub async fn restore_backup_bundle_into_postgres_pool(
         &payload.manifest().row_counts,
         payload.manifest().source_migration_key.as_deref(),
         &payload.tables_dir(),
-        BACKUP_TABLE_CATALOG,
+        BackupCatalog::CURRENT,
     )
     .await?;
 
@@ -150,7 +150,7 @@ pub async fn restore_prepared_backup_directory_into_postgres_pool(
         &payload.manifest().row_counts,
         payload.manifest().source_migration_key.as_deref(),
         &payload.tables_dir(),
-        BACKUP_TABLE_CATALOG,
+        BackupCatalog::CURRENT,
     )
     .await?;
 
@@ -167,12 +167,23 @@ async fn restore_bundle_parts_into_postgres_pool(
     row_counts: &BTreeMap<String, u64>,
     source_migration_key: Option<&str>,
     tables_dir: &Path,
-    catalog: &[BackupTableCatalogEntry],
+    catalog: BackupCatalog<'_>,
 ) -> AppResult<()> {
-    validate_backup_catalog(pool, catalog).await?;
-    let export_tables = ordered_export_tables(pool, catalog).await?;
-    let restore_tables = ordered_restore_tables(pool, catalog).await?;
-    validate_restore_manifest_table_set(row_counts, &export_tables, source_migration_key)?;
+    validate_backup_catalog(pool, catalog.tables).await?;
+    let export_tables = ordered_export_tables(pool, catalog.tables).await?;
+    let restore_tables = ordered_restore_tables(pool, catalog.tables).await?;
+    let table_set = validate_restore_manifest_table_set_in(
+        row_counts,
+        &export_tables,
+        source_migration_key,
+        catalog,
+    )?;
+    // PrimeScryer: a fork table the bundle does not carry is neither cleared
+    // nor imported, so its rows stay as they are.
+    let restore_tables = restore_tables
+        .into_iter()
+        .filter(|table| !table_set.preserves(table))
+        .collect::<Vec<_>>();
 
     let mut tx = pool.begin().await.map_err(|error| {
         AppError::Repository(format!("failed to begin PostgreSQL restore: {error}"))
@@ -1138,7 +1149,7 @@ mod restore_tests {
                     &counts,
                     None,
                     &directory.path(),
-                    BACKUP_TABLE_CATALOG,
+                    BackupCatalog::CURRENT,
                 ))
                 .await?;
             assert_eq!(deadline.import_percent(), Some(100));
@@ -1165,7 +1176,7 @@ mod restore_tests {
                         &counts,
                         None,
                         &directory.path(),
-                        BACKUP_TABLE_CATALOG,
+                        BackupCatalog::CURRENT,
                     ))
                     .await
                     .is_err()
