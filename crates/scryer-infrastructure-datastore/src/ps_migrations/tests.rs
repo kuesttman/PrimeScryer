@@ -201,11 +201,12 @@ fn upstream_max_version() -> i64 {
 // Static guards over the SQL of the track
 // ---------------------------------------------------------------------------
 
-/// Lowercased words and quoted identifiers of `sql`, without comments or
-/// string literals. Enough to find object names; not a SQL parser.
-fn sql_words(sql: &str) -> Vec<String> {
+/// Tokens of `sql` for the guard: lowercased words and quoted identifiers,
+/// `<string>` and `<number>` placeholders, and punctuation. Comments are
+/// dropped. Enough to read the statements the track accepts; not a parser.
+fn sql_tokens(sql: &str) -> Vec<String> {
     let bytes = sql.as_bytes();
-    let mut words = Vec::new();
+    let mut tokens = Vec::new();
     let mut i = 0;
     while i < bytes.len() {
         match bytes[i] {
@@ -234,126 +235,326 @@ fn sql_words(sql: &str) -> Vec<String> {
                     i += 1;
                 }
                 i += 1;
+                tokens.push("<string>".to_string());
             }
-            b'"' => {
-                let start = i + 1;
-                i = start;
-                while i < bytes.len() && bytes[i] != b'"' {
+            b'$' => {
+                // A PostgreSQL dollar-quoted string, or a `$1` parameter.
+                let mut tag_end = i + 1;
+                while tag_end < bytes.len()
+                    && (bytes[tag_end].is_ascii_alphanumeric() || bytes[tag_end] == b'_')
+                {
+                    tag_end += 1;
+                }
+                if bytes.get(tag_end) == Some(&b'$') {
+                    let tag = &sql[i..=tag_end];
+                    let body = tag_end + 1;
+                    i = sql[body..]
+                        .find(tag)
+                        .map_or(bytes.len(), |offset| body + offset + tag.len());
+                    tokens.push("<string>".to_string());
+                } else {
+                    tokens.push("$".to_string());
                     i += 1;
                 }
-                words.push(sql[start..i.min(bytes.len())].to_ascii_lowercase());
+            }
+            open @ (b'"' | b'`' | b'[') => {
+                let close = if open == b'[' { b']' } else { open };
+                let start = i + 1;
+                i = start;
+                while i < bytes.len() && bytes[i] != close {
+                    i += 1;
+                }
+                tokens.push(sql[start..i.min(bytes.len())].to_ascii_lowercase());
                 i += 1;
             }
-            b'.' => {
-                words.push(".".to_string());
-                i += 1;
+            byte if byte.is_ascii_digit() => {
+                while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'.') {
+                    i += 1;
+                }
+                tokens.push("<number>".to_string());
             }
-            byte if byte.is_ascii_alphanumeric() || byte == b'_' => {
+            byte if byte.is_ascii_alphabetic() || byte == b'_' => {
                 let start = i;
                 while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
                     i += 1;
                 }
-                words.push(sql[start..i].to_ascii_lowercase());
+                tokens.push(sql[start..i].to_ascii_lowercase());
             }
-            _ => i += 1,
+            byte if byte.is_ascii_whitespace() => i += 1,
+            _ => {
+                let start = i;
+                i += 1;
+                while i < bytes.len() && !sql.is_char_boundary(i) {
+                    i += 1;
+                }
+                tokens.push(sql[start..i].to_string());
+            }
         }
     }
-    words
+    tokens
 }
 
-fn word_at(words: &[String], index: usize) -> &str {
-    words.get(index).map(String::as_str).unwrap_or("")
-}
-
-/// The index after `phrase` when `phrase` starts at `index`, else `index`.
-fn skip_phrase(words: &[String], index: usize, phrase: &[&str]) -> usize {
-    let present = phrase
-        .iter()
-        .enumerate()
-        .all(|(offset, expected)| word_at(words, index + offset) == *expected);
-    if present { index + phrase.len() } else { index }
-}
-
-fn check_ps_name(words: &[String], index: usize, what: &str, violations: &mut Vec<String>) {
-    let name = word_at(words, index);
-    if word_at(words, index + 1) == "." {
-        violations.push(format!(
-            "{what} {name}.{} is schema-qualified",
-            word_at(words, index + 2)
-        ));
-    } else if !name.starts_with(OBJECT_PREFIX) {
-        violations.push(format!("{what} {name} does not start with {OBJECT_PREFIX}"));
-    }
-}
-
-/// Every object `sql` creates, alters, drops, indexes, references or writes
-/// must start with `ps_` and must not be schema-qualified. Returns the
-/// violations and the tables the SQL creates.
-fn ps_sql_check(sql: &str) -> (Vec<String>, Vec<String>) {
-    let words = sql_words(sql);
-    let words = words.as_slice();
-    let mut violations = Vec::new();
-    let mut created_tables = Vec::new();
-
-    for i in 0..words.len() {
-        let previous = if i == 0 { "" } else { word_at(words, i - 1) };
-        match word_at(words, i) {
-            "create" => {
-                let mut j = i + 1;
-                for modifier in ["unique", "temp", "temporary"] {
-                    if word_at(words, j) == modifier {
-                        j += 1;
-                    }
+/// The statements of `sql`, split on top-level semicolons.
+fn sql_statements(sql: &str) -> Vec<Vec<String>> {
+    let mut statements = Vec::new();
+    let mut current = Vec::new();
+    let mut depth = 0_usize;
+    for token in sql_tokens(sql) {
+        match token.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            ";" if depth == 0 => {
+                if !current.is_empty() {
+                    statements.push(std::mem::take(&mut current));
                 }
-                let kind = word_at(words, j);
-                let name = skip_phrase(words, j + 1, &["if", "not", "exists"]);
-                match kind {
-                    "table" => {
-                        check_ps_name(words, name, "table", &mut violations);
-                        created_tables.push(word_at(words, name).to_string());
-                    }
-                    "index" | "trigger" => {
-                        check_ps_name(words, name, kind, &mut violations);
-                        if let Some(on) = (name + 1..words.len()).find(|&k| words[k] == "on") {
-                            check_ps_name(
-                                words,
-                                on + 1,
-                                "indexed or triggering table",
-                                &mut violations,
-                            );
-                        }
-                    }
-                    "view" => check_ps_name(words, name, "view", &mut violations),
-                    other => violations.push(format!("CREATE {other} is not allowed in the track")),
-                }
-            }
-            "alter" if word_at(words, i + 1) == "table" => {
-                let name = skip_phrase(words, i + 2, &["if", "exists"]);
-                check_ps_name(words, name, "altered table", &mut violations);
-            }
-            "drop"
-                if matches!(
-                    word_at(words, i + 1),
-                    "table" | "index" | "trigger" | "view"
-                ) =>
-            {
-                let name = skip_phrase(words, i + 2, &["if", "exists"]);
-                check_ps_name(words, name, "dropped object", &mut violations);
-            }
-            "references" => check_ps_name(words, i + 1, "referenced table", &mut violations),
-            "into" if previous == "insert" || word_at(words, i.saturating_sub(3)) == "insert" => {
-                check_ps_name(words, i + 1, "insert target", &mut violations);
-            }
-            // `ON UPDATE` in a foreign key and `AFTER UPDATE` in a trigger
-            // name an event, not a target.
-            "update" if !matches!(previous, "on" | "after" | "before" | "or" | "of") => {
-                check_ps_name(words, i + 1, "update target", &mut violations);
-            }
-            "delete" if word_at(words, i + 1) == "from" => {
-                check_ps_name(words, i + 2, "delete target", &mut violations);
+                continue;
             }
             _ => {}
         }
+        current.push(token);
+    }
+    if !current.is_empty() {
+        statements.push(current);
+    }
+    statements
+}
+
+fn word_at(tokens: &[String], index: usize) -> &str {
+    tokens.get(index).map(String::as_str).unwrap_or("")
+}
+
+/// The index after `phrase` when `phrase` starts at `index`, else `index`.
+fn skip_phrase(tokens: &[String], index: usize, phrase: &[&str]) -> usize {
+    let present = phrase
+        .iter()
+        .enumerate()
+        .all(|(offset, expected)| word_at(tokens, index + offset) == *expected);
+    if present { index + phrase.len() } else { index }
+}
+
+fn is_name(token: &str) -> bool {
+    token
+        .bytes()
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+}
+
+/// Checks the object name at `index`: a plain `ps_` name, not
+/// schema-qualified. Returns the index after the name.
+fn check_target(
+    tokens: &[String],
+    index: usize,
+    what: &str,
+    violations: &mut Vec<String>,
+) -> usize {
+    let name = word_at(tokens, index);
+    if !is_name(name) {
+        violations.push(format!("{what}: expected a name, found {name:?}"));
+        return index + 1;
+    }
+    if word_at(tokens, index + 1) == "." {
+        violations.push(format!(
+            "{what} {name}.{} is schema-qualified",
+            word_at(tokens, index + 2)
+        ));
+        return index + 3;
+    }
+    if !name.starts_with(OBJECT_PREFIX) {
+        violations.push(format!("{what} {name} does not start with {OBJECT_PREFIX}"));
+    }
+    index + 1
+}
+
+/// Words that end a table reference in a FROM list instead of aliasing it.
+const NOT_AN_ALIAS: &[&str] = &[
+    "where",
+    "on",
+    "join",
+    "inner",
+    "left",
+    "right",
+    "full",
+    "cross",
+    "natural",
+    "group",
+    "order",
+    "limit",
+    "offset",
+    "returning",
+    "union",
+    "except",
+    "intersect",
+    "set",
+    "values",
+    "select",
+    "using",
+    "having",
+    "window",
+    "do",
+];
+
+fn check_create(tokens: &[String], violations: &mut Vec<String>, created: &mut Vec<String>) {
+    let unique = word_at(tokens, 1) == "unique";
+    let kind = if unique { 2 } else { 1 };
+    match word_at(tokens, kind) {
+        "table" if !unique => {
+            let name = skip_phrase(tokens, kind + 1, &["if", "not", "exists"]);
+            let after = check_target(tokens, name, "created table", violations);
+            if word_at(tokens, after) != "(" {
+                violations.push(format!(
+                    "CREATE TABLE {} must list its columns",
+                    word_at(tokens, name)
+                ));
+            }
+            created.push(word_at(tokens, name).to_string());
+        }
+        "index" => {
+            let name = skip_phrase(tokens, kind + 1, &["if", "not", "exists"]);
+            let after = check_target(tokens, name, "created index", violations);
+            if word_at(tokens, after) == "on" {
+                check_target(tokens, after + 1, "indexed table", violations);
+            } else {
+                violations.push("CREATE INDEX must name its table with ON".to_string());
+            }
+        }
+        other => violations.push(format!("CREATE {other} is not accepted by the track")),
+    }
+}
+
+fn check_alter_table(tokens: &[String], violations: &mut Vec<String>) {
+    let name = skip_phrase(tokens, 2, &["if", "exists"]);
+    let action = check_target(tokens, name, "altered table", violations);
+    match word_at(tokens, action) {
+        "rename" if word_at(tokens, action + 1) == "to" => {
+            check_target(tokens, action + 2, "renamed table", violations);
+        }
+        // RENAME [COLUMN] a TO b renames a column of this table.
+        "rename" if tokens[action..].iter().any(|token| token == "to") => {}
+        "add" | "drop" | "alter" => {
+            for index in action..tokens.len() {
+                let pair = (word_at(tokens, index), word_at(tokens, index + 1));
+                if matches!(
+                    pair,
+                    ("set", "schema") | ("set", "tablespace") | ("owner", "to") | ("rename", _)
+                ) {
+                    violations.push(format!(
+                        "ALTER TABLE ... {} {} is not accepted by the track",
+                        pair.0, pair.1
+                    ));
+                }
+            }
+        }
+        other => violations.push(format!(
+            "ALTER TABLE ... {other} is not accepted by the track"
+        )),
+    }
+}
+
+fn check_drop(tokens: &[String], violations: &mut Vec<String>) {
+    let kind = word_at(tokens, 1).to_string();
+    let what = format!("dropped {kind}");
+    let mut index = skip_phrase(tokens, 2, &["if", "exists"]);
+    loop {
+        index = check_target(tokens, index, &what, violations);
+        if word_at(tokens, index) != "," {
+            break;
+        }
+        index += 1;
+    }
+    match word_at(tokens, index) {
+        "" | "restrict" => {}
+        other => violations.push(format!(
+            "DROP {kind} ... {other} is not accepted by the track"
+        )),
+    }
+}
+
+/// Every table a DML statement reads or writes through FROM, JOIN or
+/// DELETE ... USING is a `ps_` table, subqueries included.
+fn check_read_sources(tokens: &[String], violations: &mut Vec<String>) {
+    for index in 0..tokens.len() {
+        let source = matches!(word_at(tokens, index), "from" | "join")
+            || (word_at(tokens, index) == "using" && word_at(tokens, 0) == "delete");
+        if !source {
+            continue;
+        }
+        let mut next = index + 1;
+        loop {
+            if word_at(tokens, next) == "(" {
+                // A subquery: its own FROM is checked where it appears.
+                break;
+            }
+            next = check_target(tokens, next, "table read by the statement", violations);
+            if word_at(tokens, next) == "as" {
+                next += 1;
+            }
+            let alias = word_at(tokens, next);
+            if is_name(alias) && !NOT_AN_ALIAS.contains(&alias) {
+                next += 1;
+            }
+            if word_at(tokens, next) != "," {
+                break;
+            }
+            next += 1;
+        }
+    }
+}
+
+/// Checks one statement against the grammar the track accepts:
+/// `CREATE TABLE`, `CREATE [UNIQUE] INDEX`, `ALTER TABLE`, `DROP TABLE`,
+/// `DROP INDEX`, `INSERT`, `UPDATE` and `DELETE`, each on `ps_` objects only.
+/// Anything else, transaction control included, is refused.
+fn check_statement(tokens: &[String], violations: &mut Vec<String>, created: &mut Vec<String>) {
+    match (word_at(tokens, 0), word_at(tokens, 1)) {
+        ("create", _) => check_create(tokens, violations, created),
+        ("alter", "table") => check_alter_table(tokens, violations),
+        ("drop", "table" | "index") => check_drop(tokens, violations),
+        ("insert", _) => {
+            let into = if word_at(tokens, 1) == "or" { 3 } else { 1 };
+            if word_at(tokens, into) == "into" {
+                check_target(tokens, into + 1, "insert target", violations);
+            } else {
+                violations.push("INSERT must be INSERT INTO a ps_ table".to_string());
+            }
+        }
+        ("update", _) => {
+            let target = if word_at(tokens, 1) == "or" { 3 } else { 1 };
+            check_target(tokens, target, "update target", violations);
+        }
+        ("delete", "from") => {
+            check_target(tokens, 2, "delete target", violations);
+        }
+        _ => violations.push(format!(
+            "statement not accepted by the track: {}",
+            tokens.iter().take(3).cloned().collect::<Vec<_>>().join(" ")
+        )),
+    }
+    for (index, token) in tokens.iter().enumerate() {
+        if token == "references" {
+            check_target(tokens, index + 1, "referenced table", violations);
+        }
+        // CASCADE is accepted only as a foreign key action.
+        if token == "cascade"
+            && !matches!(word_at(tokens, index.wrapping_sub(1)), "delete" | "update")
+        {
+            violations.push(
+                "CASCADE outside a foreign key action reaches objects outside the statement"
+                    .to_string(),
+            );
+        }
+    }
+    if matches!(word_at(tokens, 0), "insert" | "update" | "delete") {
+        check_read_sources(tokens, violations);
+    }
+}
+
+/// Checks every statement of `sql`. Returns the violations and the tables the
+/// SQL creates.
+fn ps_sql_check(sql: &str) -> (Vec<String>, Vec<String>) {
+    let mut violations = Vec::new();
+    let mut created_tables = Vec::new();
+    for statement in sql_statements(sql) {
+        check_statement(&statement, &mut violations, &mut created_tables);
     }
     (violations, created_tables)
 }
@@ -418,23 +619,64 @@ fn test_registry_passes_the_same_guards() {
 }
 
 #[test]
-fn sql_guard_rejects_objects_outside_the_ps_namespace() {
+fn sql_guard_refuses_what_the_track_does_not_accept() {
     for sql in [
+        // Objects outside the prefix or outside the schema.
         "CREATE TABLE widgets (id TEXT PRIMARY KEY NOT NULL);",
         "CREATE TABLE IF NOT EXISTS main.ps_widgets (id TEXT PRIMARY KEY NOT NULL);",
         "CREATE INDEX ps_idx_titles_name ON titles (name);",
+        "CREATE INDEX ps_idx_widgets_id ON public.ps_widgets (id);",
         "CREATE UNIQUE INDEX idx_ps_widgets ON ps_widgets (id);",
         "CREATE TABLE ps_widgets (id TEXT PRIMARY KEY NOT NULL, title_id TEXT REFERENCES titles (id));",
         "ALTER TABLE titles ADD COLUMN ps_flag INTEGER;",
+        "ALTER TABLE ps_widgets ADD COLUMN title_id TEXT REFERENCES titles (id);",
         "DROP TABLE IF EXISTS titles;",
         "DROP INDEX idx_titles_name;",
-        "CREATE TRIGGER ps_trg AFTER DELETE ON titles BEGIN SELECT 1; END;",
         "INSERT INTO settings_values (id) VALUES ('x');",
         "INSERT OR IGNORE INTO settings_values (id) VALUES ('x');",
         "UPDATE titles SET name = 'x';",
         "DELETE FROM titles;",
-        "CREATE VIEW titles_view AS SELECT 1;",
+        // Transaction control: the runner owns the transaction.
+        "BEGIN;",
+        "BEGIN TRANSACTION; CREATE TABLE ps_a (id TEXT PRIMARY KEY NOT NULL); COMMIT;",
+        "CREATE TABLE ps_a (id TEXT PRIMARY KEY NOT NULL); COMMIT;",
+        "END;",
+        "ROLLBACK;",
+        "SAVEPOINT ps_step;",
+        "RELEASE SAVEPOINT ps_step;",
+        // Truncation, renames out of the prefix, moves and cascades.
+        "TRUNCATE ps_widgets;",
+        "TRUNCATE TABLE titles;",
+        "ALTER TABLE ps_widgets RENAME TO widgets;",
+        "ALTER TABLE ps_widgets SET SCHEMA public;",
+        "ALTER TABLE ps_widgets OWNER TO someone;",
+        "ALTER TABLE ps_widgets ADD COLUMN note TEXT, RENAME TO widgets;",
+        "DROP TABLE ps_widgets CASCADE;",
+        "DROP SCHEMA public CASCADE;",
+        "DROP FUNCTION ps_touch();",
+        "DROP TYPE ps_state;",
+        // Several targets: every one is checked.
+        "DROP TABLE ps_widgets, titles;",
+        "INSERT INTO ps_widgets (id) SELECT id FROM titles;",
+        "UPDATE ps_widgets SET name = t.name FROM titles t WHERE t.id = ps_widgets.id;",
+        "DELETE FROM ps_widgets USING titles WHERE titles.id = ps_widgets.id;",
+        "DELETE FROM ps_widgets WHERE id IN (SELECT id FROM titles);",
+        "INSERT INTO ps_widgets (id) SELECT a.id FROM ps_parents a JOIN titles b ON b.id = a.id;",
+        // Constructs the track does not recognise.
+        "CREATE TABLE ps_copy AS SELECT * FROM ps_widgets;",
+        "CREATE TEMP TABLE ps_scratch (id TEXT PRIMARY KEY NOT NULL);",
+        "CREATE TRIGGER ps_trg AFTER INSERT ON ps_widgets BEGIN DELETE FROM titles; END;",
+        "CREATE VIEW ps_view AS SELECT 1;",
         "CREATE EXTENSION pg_trgm;",
+        "CREATE FUNCTION ps_touch() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$ LANGUAGE plpgsql;",
+        "WITH gone AS (DELETE FROM titles RETURNING id) INSERT INTO ps_widgets (id) SELECT id FROM gone;",
+        "DO $$ BEGIN EXECUTE 'DROP TABLE titles'; END $$;",
+        "SELECT pg_terminate_backend(1);",
+        "PRAGMA foreign_keys = OFF;",
+        "ATTACH DATABASE 'other.db' AS other;",
+        "VACUUM;",
+        "GRANT SELECT ON ps_widgets TO PUBLIC;",
+        "REPLACE INTO ps_widgets (id) VALUES ('x');",
     ] {
         let (violations, _) = ps_sql_check(sql);
         assert!(!violations.is_empty(), "guard accepted: {sql}");
@@ -448,13 +690,36 @@ fn sql_guard_accepts_ps_objects_and_ignores_comments_and_literals() {
         CREATE TABLE ps_widgets (\n\
             id TEXT PRIMARY KEY NOT NULL,\n\
             parent_id TEXT REFERENCES ps_parents (id) ON DELETE CASCADE ON UPDATE CASCADE,\n\
-            note TEXT NOT NULL DEFAULT 'UPDATE titles'\n\
+            note TEXT NOT NULL DEFAULT 'UPDATE titles; COMMIT'\n\
         );\n\
         CREATE INDEX IF NOT EXISTS ps_idx_widgets_parent ON ps_widgets (parent_id);\n\
         INSERT INTO ps_widgets (id, note) VALUES ('x', 'DELETE FROM titles');";
     let (violations, tables) = ps_sql_check(sql);
     assert!(violations.is_empty(), "{violations:?}");
     assert_eq!(tables, ["ps_widgets"]);
+
+    for sql in [
+        "INSERT INTO ps_widgets (id, total) VALUES ('a', 1) ON CONFLICT (id) DO UPDATE SET total = excluded.total;",
+        "INSERT INTO ps_widgets (id) VALUES ('a') ON CONFLICT (id) DO NOTHING;",
+        "INSERT OR IGNORE INTO ps_widgets (id) VALUES ('a');",
+        "INSERT INTO ps_widgets (id) SELECT b.id FROM ps_parents AS b JOIN ps_links c ON c.parent_id = b.id WHERE b.weight > 1.5;",
+        "UPDATE ps_widgets SET total = total + 1 WHERE id IN (SELECT widget_id FROM ps_links);",
+        "UPDATE ps_widgets SET note = p.note FROM ps_parents p WHERE p.id = ps_widgets.parent_id;",
+        "DELETE FROM ps_widgets WHERE id = 'x';",
+        "ALTER TABLE ps_widgets RENAME TO ps_gizmos;",
+        "ALTER TABLE ps_widgets RENAME COLUMN total TO amount;",
+        "ALTER TABLE ps_widgets ADD COLUMN link_id TEXT REFERENCES ps_links (id) ON DELETE CASCADE;",
+        "ALTER TABLE ps_widgets ALTER COLUMN total SET DEFAULT 0, ADD COLUMN weight INTEGER;",
+        "ALTER TABLE ps_widgets DROP COLUMN weight;",
+        "DROP TABLE IF EXISTS ps_widgets, ps_links;",
+        "DROP INDEX IF EXISTS ps_idx_widgets_parent;",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ps_idx_one_active ON ps_widgets (parent_id) WHERE status = 'active';",
+        "CREATE INDEX ps_idx_widgets_total ON ps_widgets USING btree (total);",
+        "CREATE TABLE ps_notes (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL DEFAULT $$DROP TABLE titles$$);",
+    ] {
+        let (violations, _) = ps_sql_check(sql);
+        assert!(violations.is_empty(), "guard refused {sql}: {violations:?}");
+    }
 }
 
 #[test]
