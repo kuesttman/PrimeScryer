@@ -509,7 +509,9 @@ async fn the_offer_page_is_served_by_the_title_index(harness: &Harness) {
 /// SQLite's `SEARCH` range or PostgreSQL's `Index Cond`.
 fn starts_after_the_cursor(step: &str, with_prefix: bool) -> bool {
     let row_value = step.contains("(title_normalized,id)>(?,?)")
-        || (step.contains("Index Cond") && step.contains("ROW(title_normalized, id) >"));
+        || (step.contains("Index Cond")
+            && step.contains("title_normalized, ")
+            && step.contains(") > ROW("));
     let title_range = step.contains("snapshot_id=? AND title_normalized>");
     let indexed = step.contains("ps_idx_catalog_offers_title") || step.contains("Index Cond");
     indexed && (row_value || (with_prefix && title_range))
