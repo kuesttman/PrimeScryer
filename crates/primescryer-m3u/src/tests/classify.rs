@@ -290,6 +290,40 @@ fn classification_table() {
             kind: K::Episode,
             reason: R::GroupKeyword,
         },
+        // The unprefixed `/<user>/<pass>/<id>` form is only a guess from the
+        // path shape: an explicit group or a title marker outranks it.
+        ClassCase {
+            name: "movie group beats the unprefixed path",
+            extinf: "#EXTINF:-1 group-title=\"Filmes\",Fake",
+            extra: "",
+            url: "https://example.invalid/vod/2021/123.ts",
+            kind: K::Movie,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "episode group beats the unprefixed path",
+            extinf: "#EXTINF:-1 group-title=\"Series\",Fake",
+            extra: "",
+            url: "https://example.invalid/u/p/123",
+            kind: K::Episode,
+            reason: R::GroupKeyword,
+        },
+        ClassCase {
+            name: "title marker beats the unprefixed path",
+            extinf: "#EXTINF:-1,Fake Show S01E02",
+            extra: "",
+            url: "https://example.invalid/u/p/123",
+            kind: K::Episode,
+            reason: R::TitleEpisodeMarker,
+        },
+        ClassCase {
+            name: "explicit path beats a movie group on a transport stream",
+            extinf: "#EXTINF:-1 group-title=\"Filmes\",Fake",
+            extra: "",
+            url: "https://example.invalid/live/u/p/123.ts",
+            kind: K::Live,
+            reason: R::UrlPathFormat,
+        },
         ClassCase {
             name: "unprefixed path with ts is live",
             extinf: "#EXTINF:-1,Fake",

@@ -9,8 +9,9 @@ pub enum RejectReason {
     /// An `#EXTINF` was followed by another `#EXTINF`, or the input ended,
     /// before any URL line closed the entry.
     ExtinfWithoutUrl,
-    /// The URL line is not an absolute URL with a valid authority (host, port,
-    /// no stray `@` after it).
+    /// The URL line is not an absolute URL with a valid authority (host and
+    /// port). An authority that is only ambiguous (an `@` after it, a
+    /// backslash in it) is accepted without a known host.
     UrlInvalid,
     /// The URL scheme is not `http` or `https`.
     UrlSchemeUnsupported,

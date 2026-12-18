@@ -4,15 +4,18 @@
 //! [`ClassificationReason`] says which. There is no scoring and no hidden
 //! heuristic. The order, strongest evidence first:
 //!
-//! 1. **URL path format**: an account-style path names its family
-//!    (`/live/`, `/movie/`, `/series/`; the unprefixed form counts as live).
+//! 1. **Explicit URL path**: an account-style path with a `/live/`, `/movie/`
+//!    or `/series/` segment names its family.
 //! 2. **Explicit live group**: a group phrase from the live rows of
 //!    `GROUP_RULES` (`live`, `canais`, `channels`, `24/7`, ...). Live evidence
 //!    beats the episode heuristic and any movie or episode group word.
 //! 3. **Title episode marker**: `S01E02`, `1x02` and friends mean an episode.
 //! 4. **Group phrase**: movie or episode rows of `GROUP_RULES`.
-//! 5. **Container extension**: a film container, or `.ts` for live.
-//! 6. **No evidence**: unknown.
+//! 5. **Unprefixed account path**: `/<user>/<pass>/<id>` counts as live, but
+//!    it is a guess from the path shape, so any explicit group or title marker
+//!    outranks it.
+//! 6. **Container extension**: a film container, or `.ts` for live.
+//! 7. **No evidence**: unknown.
 //!
 //! Group phrases are whole-word sequences, so `Serie A` and `Talk Show` match
 //! nothing (only the plural `series` and the compound `tv shows` mean episodes).
@@ -52,15 +55,15 @@ impl ContentKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ClassificationReason {
-    /// Rule 1: account-style URL path.
+    /// Rules 1 and 5: account-style URL path.
     UrlPathFormat,
     /// Rule 3: season/episode marker in the title.
     TitleEpisodeMarker,
     /// Rules 2 and 4: phrase in the group name.
     GroupKeyword,
-    /// Rule 5: container extension of the URL.
+    /// Rule 6: container extension of the URL.
     ContainerExtension,
-    /// Rule 6: no rule matched.
+    /// Rule 7: no rule matched.
     NoEvidence,
 }
 
@@ -129,13 +132,18 @@ pub(crate) const GROUP_RULES: &[(&[&str], ContentKind)] = &[
 pub(crate) fn classify(title: &TitleInfo, group: Option<&str>, url: &UrlFacts) -> Classification {
     let decided = |kind, reason| Classification { kind, reason };
 
-    if let UrlFormat::XtreamPath { kind, .. } = &url.format {
-        let kind = match kind {
-            XtreamKind::Live => ContentKind::Live,
-            XtreamKind::Movie => ContentKind::Movie,
-            XtreamKind::Series => ContentKind::Episode,
-        };
-        return decided(kind, ClassificationReason::UrlPathFormat);
+    let path_kind = |kind: &XtreamKind| match kind {
+        XtreamKind::Live => ContentKind::Live,
+        XtreamKind::Movie => ContentKind::Movie,
+        XtreamKind::Series => ContentKind::Episode,
+    };
+    if let UrlFormat::XtreamPath {
+        kind,
+        prefixed: true,
+        ..
+    } = &url.format
+    {
+        return decided(path_kind(kind), ClassificationReason::UrlPathFormat);
     }
     let group_kind = group.and_then(kind_from_group);
     if group_kind == Some(ContentKind::Live) {
@@ -149,6 +157,9 @@ pub(crate) fn classify(title: &TitleInfo, group: Option<&str>, url: &UrlFacts) -
     }
     if let Some(kind) = group_kind {
         return decided(kind, ClassificationReason::GroupKeyword);
+    }
+    if let UrlFormat::XtreamPath { kind, .. } = &url.format {
+        return decided(path_kind(kind), ClassificationReason::UrlPathFormat);
     }
     match url.extension {
         Some(MediaExtension::Ts) => {

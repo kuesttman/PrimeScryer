@@ -2,8 +2,8 @@
 
 use super::support::parse;
 use crate::{
-    M3uEntry, MediaExtension, RejectReason, SecretUrl, SegmentedFormat, UrlFacts, UrlFormat,
-    XtreamKind,
+    ClassificationReason, ContentKind, M3uEntry, MediaExtension, RejectReason, SecretUrl,
+    SegmentedFormat, UrlFacts, UrlFormat, XtreamKind,
 };
 
 /// The synthetic account from the spec, plus one that cannot collide with
@@ -155,7 +155,7 @@ fn redaction_table() {
 }
 
 /// Text the strict parse refuses.
-const INVALID_URLS: [&str; 18] = [
+const INVALID_URLS: [&str; 15] = [
     "",
     "not a url",
     "/relative/path.ts",
@@ -168,11 +168,6 @@ const INVALID_URLS: [&str; 18] = [
     "http://[::1/x",
     "http://a:b:c/x",
     "1http://example.invalid/x",
-    // An `@` after the computed end of the authority: the credential
-    // contained a `#` (or a `/`) and ended the authority early.
-    "http://user:12#34@example.invalid/live/user/12#34/1.ts",
-    "http://user:/pass@example.invalid/x",
-    "http://example.invalid/a@b",
     // The host is validated, not just split.
     "https://bad host.invalid/a.ts",
     "https://[bogus]/a.ts",
@@ -227,7 +222,7 @@ struct FactsCase {
     raw: &'static str,
     scheme: &'static str,
     accepted: bool,
-    host: &'static str,
+    host: Option<&'static str>,
     port: Option<u16>,
     format: UrlFormat,
     extension: Option<MediaExtension>,
@@ -242,10 +237,11 @@ fn facts_table() {
             raw: "https://example.invalid/live/user/pass/7.m3u8",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::XtreamPath {
                 kind: XtreamKind::Live,
+                prefixed: true,
                 stream_id: 7,
                 extension: Some(MediaExtension::M3u8),
             },
@@ -257,7 +253,7 @@ fn facts_table() {
             raw: "http://Example.Invalid:81/stream.mpd",
             scheme: "http",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: Some(81),
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Mpd),
@@ -268,7 +264,7 @@ fn facts_table() {
             raw: "ftp://example.invalid/file.mkv",
             scheme: "ftp",
             accepted: false,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Mkv),
@@ -279,10 +275,11 @@ fn facts_table() {
             raw: "https://example.invalid/series/u/p/9",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::XtreamPath {
                 kind: XtreamKind::Series,
+                prefixed: true,
                 stream_id: 9,
                 extension: None,
             },
@@ -294,10 +291,11 @@ fn facts_table() {
             raw: "https://example.invalid/movie/u/p/42.MP4?x=1",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::XtreamPath {
                 kind: XtreamKind::Movie,
+                prefixed: true,
                 stream_id: 42,
                 extension: Some(MediaExtension::Mp4),
             },
@@ -309,10 +307,11 @@ fn facts_table() {
             raw: "https://example.invalid/u/p/5.ts",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::XtreamPath {
                 kind: XtreamKind::Live,
+                prefixed: false,
                 stream_id: 5,
                 extension: Some(MediaExtension::Ts),
             },
@@ -324,7 +323,7 @@ fn facts_table() {
             raw: "https://example.invalid/a/b/c/d.mkv",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Mkv),
@@ -335,7 +334,7 @@ fn facts_table() {
             raw: "https://example.invalid/movie/u/p/notnumeric.mkv",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Mkv),
@@ -346,7 +345,7 @@ fn facts_table() {
             raw: "https://example.invalid/x.verylongextension",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: None,
@@ -357,7 +356,7 @@ fn facts_table() {
             raw: "https://example.invalid/stream?token=abc",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: None,
@@ -368,7 +367,7 @@ fn facts_table() {
             raw: "https://user:pass@[::1]:9/a.ts",
             scheme: "https",
             accepted: true,
-            host: "[::1]",
+            host: Some("[::1]"),
             port: Some(9),
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Ts),
@@ -381,7 +380,7 @@ fn facts_table() {
             raw: "https://example.invalid/vod/2021/123.mp4",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Mp4),
@@ -392,7 +391,7 @@ fn facts_table() {
             raw: "https://example.invalid/u/p/5.m3u8",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::M3u8),
@@ -405,7 +404,7 @@ fn facts_table() {
             raw: "https://example.invalid/auth/user.pass",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: None,
@@ -416,7 +415,7 @@ fn facts_table() {
             raw: "https://example.invalid/a.ts?z42=1",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::Opaque,
             extension: Some(MediaExtension::Ts),
@@ -427,10 +426,11 @@ fn facts_table() {
             raw: "https://example.invalid/movie/u/p/42.xyz",
             scheme: "https",
             accepted: true,
-            host: "example.invalid",
+            host: Some("example.invalid"),
             port: None,
             format: UrlFormat::XtreamPath {
                 kind: XtreamKind::Movie,
+                prefixed: true,
                 stream_id: 42,
                 extension: None,
             },
@@ -446,7 +446,7 @@ fn facts_table() {
         let expected = UrlFacts {
             scheme: case.scheme.to_owned(),
             scheme_accepted: case.accepted,
-            host: case.host.to_owned(),
+            host: case.host.map(str::to_owned),
             port: case.port,
             has_credentials: case.has_credentials,
             format: case.format,
@@ -464,31 +464,138 @@ fn text_that_is_not_an_absolute_url_has_no_facts() {
     }
 }
 
+/// Authorities that cannot be told apart from a credential: an `@` after the
+/// computed end of the authority, or a backslash inside it.
+const AMBIGUOUS_URLS: [&str; 9] = [
+    "http://user:12#34@example.invalid/live/user/12#34/1.ts",
+    "http://user:/pass@example.invalid/x",
+    "https://example.invalid/live/user@mail.example/pass/1.ts",
+    "https://example.invalid/i/canal@123/master.m3u8",
+    "https://example.invalid/a.ts?mail=user@mail.example",
+    r"http://h\@leaksecret",
+    r"http://example.invalid\@leaksecret/a.ts",
+    r"https://leaksecret\example.invalid/a.ts",
+    r"http://user:pa\ss@example.invalid/a.ts",
+];
+
 #[test]
-fn at_sign_after_the_authority_is_invalid() {
-    // The `#` ends the authority at `user:12`; the rest, `@` included, is
-    // path. It must not be read as a URL for host `user`.
-    let parsed = parse(b"#EXTINF:-1,A\nhttp://user:12#34@example.invalid/live/user/12#34/1.ts\n");
-    assert!(parsed.entries().is_empty());
-    let rejections = parsed.rejections();
-    assert_eq!(rejections.len(), 1);
-    assert_eq!(rejections[0].reason, RejectReason::UrlInvalid);
+fn ambiguous_authority_is_accepted_but_has_no_host() {
+    for raw in AMBIGUOUS_URLS {
+        let url = SecretUrl::new(raw);
+        let facts = url.facts().unwrap_or_else(|| panic!("{raw} has facts"));
+        assert_eq!(facts.host, None, "{raw}");
+        assert_eq!(facts.port, None, "{raw}");
+        assert!(facts.has_credentials, "{raw}");
+        assert!(facts.scheme_accepted, "{raw}");
+        assert_eq!(url.redacted(), "<unparseable url redacted>", "{raw}");
+        assert_eq!(url.to_string(), "<unparseable url redacted>", "{raw}");
+        assert_eq!(
+            format!("{url:?}"),
+            "SecretUrl(<unparseable url redacted>)",
+            "{raw}"
+        );
+
+        // The entry is accepted, not rejected, and its raw text is intact.
+        let entry = single_entry(raw);
+        assert_eq!(entry.url.expose_raw(), raw);
+        assert_eq!(entry.url_facts.host, None, "{raw}");
+        for output in [format!("{entry:?}"), format!("{entry:#?}")] {
+            for word in ["leaksecret", "mail.example", "canal@123", "pa\\ss"] {
+                assert!(!output.contains(word), "{word:?} leaked from {raw}");
+            }
+        }
+    }
+}
+
+#[test]
+fn ambiguous_authority_keeps_the_path_layout_for_classification() {
+    let entry = single_entry("https://example.invalid/live/user@mail.example/pass/1.ts");
+    assert!(matches!(
+        entry.url_facts.format,
+        UrlFormat::XtreamPath {
+            kind: XtreamKind::Live,
+            prefixed: true,
+            stream_id: 1,
+            extension: Some(MediaExtension::Ts),
+        }
+    ));
+    assert_eq!(entry.classification.kind, ContentKind::Live);
+    assert_eq!(
+        entry.classification.reason,
+        ClassificationReason::UrlPathFormat
+    );
+
+    let entry = single_entry("https://example.invalid/i/canal@123/master.m3u8");
+    assert_eq!(entry.url_facts.format, UrlFormat::Opaque);
+    assert_eq!(entry.url_facts.extension, Some(MediaExtension::M3u8));
+    assert!(entry.is_segmented_streaming());
+
+    let entry = single_entry("https://example.invalid/a.ts?mail=user@mail.example");
+    assert_eq!(entry.url_facts.extension, Some(MediaExtension::Ts));
+    assert_eq!(entry.url_facts.host, None);
+}
+
+#[test]
+fn a_backslash_after_the_authority_is_just_path() {
+    let url = SecretUrl::new(r"https://example.invalid/a\b.ts");
+    assert_eq!(url.redacted(), "https://example.invalid/…");
+    assert_eq!(
+        url.facts().expect("facts").host.as_deref(),
+        Some("example.invalid")
+    );
+}
+
+#[test]
+fn ambiguous_authority_never_prints_in_any_url_field() {
+    let raw = r"http://h\@leaksecret";
+    let input = format!(
+        "#EXTM3U url-tvg=\"{raw}\"\n\
+         #EXTINF:-1 tvg-logo=\"{raw}\",Fake Title\n\
+         #EXTVLCOPT:http-referrer={raw}\n\
+         {raw}\n"
+    );
+    let parsed = parse(input.as_bytes());
+    let entry = parsed.entries()[0];
+    // Every field holds the URL, and none of them prints it.
+    assert_eq!(entry.url.expose_raw(), raw);
+    assert_eq!(
+        entry.tvg_logo.as_ref().map(SecretUrl::expose_raw),
+        Some(raw)
+    );
+    assert_eq!(
+        entry
+            .request_hints
+            .referrer
+            .as_ref()
+            .map(SecretUrl::expose_raw),
+        Some(raw)
+    );
+    assert_eq!(
+        parsed
+            .header()
+            .and_then(|header| header.epg_url.as_ref())
+            .map(SecretUrl::expose_raw),
+        Some(raw)
+    );
+    let debug = format!("{:?}", parsed.items);
+    assert!(!debug.contains("leaksecret"), "{debug}");
+    assert_eq!(
+        debug.matches("<unparseable url redacted>").count(),
+        4,
+        "{debug}"
+    );
 }
 
 #[test]
 fn empty_port_is_invalid() {
-    for url in [
-        "http://example.invalid:/x",
-        "http://user:/pass@example.invalid/x",
-    ] {
-        let parsed = parse(format!("#EXTINF:-1,A\n{url}\n").as_bytes());
-        assert!(parsed.entries().is_empty(), "{url}");
-        assert_eq!(
-            parsed.rejections()[0].reason,
-            RejectReason::UrlInvalid,
-            "{url}"
-        );
-    }
+    let url = "http://example.invalid:/x";
+    let parsed = parse(format!("#EXTINF:-1,A\n{url}\n").as_bytes());
+    assert!(parsed.entries().is_empty(), "{url}");
+    assert_eq!(
+        parsed.rejections()[0].reason,
+        RejectReason::UrlInvalid,
+        "{url}"
+    );
 }
 
 #[test]
@@ -524,6 +631,7 @@ fn entries_carry_facts_and_segmented_marker() {
         entry.url_facts.format,
         UrlFormat::XtreamPath {
             kind: XtreamKind::Movie,
+            prefixed: true,
             stream_id: 123,
             ..
         }
@@ -559,10 +667,6 @@ fn unsupported_schemes_and_invalid_urls_are_rejected() {
         ("segment1.ts", RejectReason::UrlInvalid),
         ("http://example.invalid:99999/x", RejectReason::UrlInvalid),
         ("http://", RejectReason::UrlInvalid),
-        (
-            "http://user:12#34@example.invalid/live/user/12#34/1.ts",
-            RejectReason::UrlInvalid,
-        ),
     ];
     for (url, reason) in cases {
         let parsed = parse(format!("#EXTINF:-1,A\n{url}\n").as_bytes());

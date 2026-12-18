@@ -3,11 +3,13 @@
 use std::io::{self, BufReader, Read};
 
 use super::support::parse;
-use crate::{M3uError, M3uParser, SecretUrl};
+use crate::{M3uError, M3uParser, SecretUrl, UrlFormat};
 
 /// Words that must never reach a formatter: the synthetic account, a query
 /// credential, and markers planted in every field the list controls.
-const FORBIDDEN: [&str; 12] = [
+const FORBIDDEN: [&str; 14] = [
+    "leaksecret",
+    "424242",
     "user",
     "pass",
     "token",
@@ -173,4 +175,46 @@ fn total_limit_error_prints_only_the_limit() {
     );
     assert!(error.io_kind().is_none());
     assert!(std::error::Error::source(&error).is_none());
+}
+
+#[test]
+fn backslash_and_at_sign_urls_never_print_in_any_field() {
+    for raw in [
+        r"http://h\@leaksecret",
+        r"http://example.invalid\@leaksecret/a.ts",
+        "https://example.invalid/live/leaksecret@mail.example/pass/1.ts",
+    ] {
+        let input = format!(
+            "#EXTM3U url-tvg=\"{raw}\"\n\
+             #EXTINF:-1 tvg-logo=\"{raw}\" group-title=\"{raw}\",{raw}\n\
+             #EXTGRP:{raw}\n\
+             #EXTVLCOPT:http-referrer={raw}\n\
+             {raw}\n"
+        );
+        let parsed = parse(input.as_bytes());
+        assert_eq!(parsed.entries().len(), 1, "{raw}: {:?}", parsed.items);
+        let entry = parsed.entries()[0];
+        assert_clean(&format!("{entry:?}"), raw);
+        assert_clean(&format!("{entry:#?}"), raw);
+        assert_clean(&format!("{:?}", parsed.items), raw);
+        assert_clean(&format!("{:?}", entry.url_facts), raw);
+        assert_clean(&entry.url.to_string(), raw);
+        assert_clean(&entry.url.redacted(), raw);
+    }
+}
+
+#[test]
+fn stream_id_from_the_path_is_not_in_debug() {
+    let parsed = parse(b"#EXTINF:-1,A\nhttps://example.invalid/live/u/p/424242.ts\n");
+    let entry = parsed.entries()[0];
+    // The number stays available as a field.
+    match entry.url_facts.format {
+        UrlFormat::XtreamPath { stream_id, .. } => assert_eq!(stream_id, 424_242),
+        ref other => panic!("expected an account path, got {other:?}"),
+    }
+    assert_clean(&format!("{entry:?}"), "M3uEntry");
+    assert_clean(&format!("{entry:#?}"), "M3uEntry {:#?}");
+    assert_clean(&format!("{:?}", entry.url_facts), "UrlFacts");
+    assert_clean(&format!("{:?}", entry.url_facts.format), "UrlFormat");
+    assert!(format!("{:?}", entry.url_facts.format).contains(".."));
 }

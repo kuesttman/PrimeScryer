@@ -9,6 +9,16 @@
 //! URL whose authority does not pass the strict parse prints a fixed marker with
 //! no piece of the input.
 //!
+//! Known limitation: when the authority cannot be told apart from a credential,
+//! the URL is still accepted as an entry but is treated as having **no known
+//! host**: it prints the fixed marker and [`UrlFacts::host`] is `None`. That
+//! happens when an `@` follows the computed end of the authority (a `#`, `/` or
+//! `?` inside `user:12#34@host` ends it early, and `/live/name@mail.example/...`
+//! is indistinguishable from it) and when a backslash sits inside the authority
+//! (`http://h\@secret`: for http a backslash may end the host, so what comes
+//! after it could be the path or a credential). The path layout and the
+//! extension are still read, so classification keeps working for them.
+//!
 //! This module never resolves a name, checks reachability or makes a request;
 //! that belongs to the outbound layer.
 
@@ -42,7 +52,8 @@ const SENSITIVE_KEY_WORDS: &[&str] = &[
 ///
 /// The redacted form is `scheme://host[:port]/…`: user information, the whole
 /// path, the query and the fragment are always dropped. When the authority is
-/// not valid (see [`facts`](Self::facts)) it is a fixed marker instead.
+/// not valid, or cannot be told apart from a credential (see
+/// [`facts`](Self::facts)), it is a fixed marker instead.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecretUrl {
     raw: String,
@@ -60,22 +71,28 @@ impl SecretUrl {
         &self.raw
     }
 
-    /// Text that is safe to log: `scheme://host[:port]/…`, or a fixed marker.
+    /// Text that is safe to log: `scheme://host[:port]/…`, or a fixed marker
+    /// when the host is not known (invalid or ambiguous authority).
     pub fn redacted(&self) -> String {
         match Parts::split(&self.raw) {
-            Some(parts) => {
+            Some(Parts {
+                scheme,
+                host: Some(host),
+                port,
+                ..
+            }) => {
                 let mut text = String::new();
-                text.push_str(&parts.scheme.to_ascii_lowercase());
+                text.push_str(&scheme.to_ascii_lowercase());
                 text.push_str("://");
-                text.push_str(&parts.host.to_ascii_lowercase());
-                if let Some(port) = parts.port {
+                text.push_str(&host.to_ascii_lowercase());
+                if let Some(port) = port {
                     text.push(':');
                     text.push_str(&port.to_string());
                 }
                 text.push_str("/…");
                 text
             }
-            None => UNPARSEABLE.to_owned(),
+            _ => UNPARSEABLE.to_owned(),
         }
     }
 
@@ -85,9 +102,13 @@ impl SecretUrl {
     /// The authority is parsed strictly, without any network access: the host
     /// is a DNS name (ASCII letters, digits, `-`, `_`) or a bracketed IPv6
     /// literal, the port is a non-empty number, and no whitespace or control
-    /// character is allowed. An `@` anywhere after the authority makes the URL
-    /// invalid, because it can mean an unencoded credential that ended the
-    /// authority early (`user:12#34@host`).
+    /// character is allowed.
+    ///
+    /// Known limitation: an `@` after the computed end of the authority, or a
+    /// backslash inside it, makes the host unknowable (it may be an unencoded
+    /// credential that ended the authority early). The URL is still returned,
+    /// with [`UrlFacts::host`] and [`UrlFacts::port`] set to `None` and
+    /// [`UrlFacts::has_credentials`] set; the path layout is still read.
     pub fn facts(&self) -> Option<UrlFacts> {
         let parts = Parts::split(&self.raw)?;
         let scheme = parts.scheme.to_ascii_lowercase();
@@ -105,6 +126,7 @@ impl SecretUrl {
         let format = match xtream {
             Some(found) => UrlFormat::XtreamPath {
                 kind: found.kind.unwrap_or(XtreamKind::Live),
+                prefixed: found.kind.is_some(),
                 stream_id: found.stream_id,
                 extension: found.extension,
             },
@@ -113,7 +135,7 @@ impl SecretUrl {
         Some(UrlFacts {
             scheme,
             scheme_accepted,
-            host: parts.host.to_ascii_lowercase(),
+            host: parts.host.map(str::to_ascii_lowercase),
             port: parts.port,
             has_credentials,
             format,
@@ -238,13 +260,21 @@ impl MediaExtension {
 }
 
 /// Layout of the URL path.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` leaves out the stream id, a number read from the path; the field
+/// itself stays public.
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum UrlFormat {
     /// Account-style path with the user and password in the path.
     XtreamPath {
         /// Stream family.
         kind: XtreamKind,
+        /// Whether the family came from an explicit `/live/`, `/movie/` or
+        /// `/series/` segment. `false` is the unprefixed `/<user>/<pass>/<id>`
+        /// form, a weak guess that counts as live and that an explicit group
+        /// outranks (see [`Classification`](crate::Classification)).
+        prefixed: bool,
         /// Numeric id of the stream or episode at the provider.
         stream_id: u64,
         /// File extension, when the id has a recognized one.
@@ -252,6 +282,25 @@ pub enum UrlFormat {
     },
     /// Anything else.
     Opaque,
+}
+
+impl fmt::Debug for UrlFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::XtreamPath {
+                kind,
+                prefixed,
+                extension,
+                ..
+            } => f
+                .debug_struct("XtreamPath")
+                .field("kind", kind)
+                .field("prefixed", prefixed)
+                .field("extension", extension)
+                .finish_non_exhaustive(),
+            Self::Opaque => f.write_str("Opaque"),
+        }
+    }
 }
 
 /// Segmented streaming formats. Acquisition refuses them later.
@@ -271,9 +320,10 @@ pub struct UrlFacts {
     pub scheme: String,
     /// Whether the scheme is `http` or `https`. Other schemes are rejected.
     pub scheme_accepted: bool,
-    /// Host in lowercase (IPv6 keeps its brackets).
-    pub host: String,
-    /// Explicit port, if any.
+    /// Host in lowercase (IPv6 keeps its brackets). `None` when the authority
+    /// cannot be told apart from a credential (see the module notes).
+    pub host: Option<String>,
+    /// Explicit port, if any. `None` too when the host is not known.
     pub port: Option<u16>,
     /// Whether the URL carries something that is a credential: user
     /// information, an account-style path or a credential-looking query key.
@@ -289,8 +339,10 @@ pub struct UrlFacts {
 /// A URL split into its parts, borrowing from the raw text.
 struct Parts<'a> {
     scheme: &'a str,
+    /// User information was seen, or the authority is ambiguous.
     has_userinfo: bool,
-    host: &'a str,
+    /// `None` when the authority is ambiguous.
+    host: Option<&'a str>,
     port: Option<u16>,
     path: &'a str,
     query: Option<&'a str>,
@@ -298,6 +350,10 @@ struct Parts<'a> {
 
 impl<'a> Parts<'a> {
     /// Splits `scheme://[userinfo@]host[:port][/path][?query][#fragment]`.
+    ///
+    /// Returns `None` when the text is not a URL with a valid authority. An
+    /// ambiguous authority (an `@` after its computed end, or a backslash in
+    /// it) is not invalid: it comes back without a host.
     fn split(raw: &'a str) -> Option<Self> {
         let raw = raw.trim();
         let (scheme, rest) = raw.split_once("://")?;
@@ -307,21 +363,12 @@ impl<'a> Parts<'a> {
         // The authority ends at the first `/`, `?` or `#`.
         let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let (authority, remainder) = rest.split_at(end);
-        if remainder.contains('@') {
-            // `user:12#34@host`: the authority was cut inside a credential.
-            return None;
-        }
         if authority
             .chars()
             .any(|c| c.is_whitespace() || c.is_control())
         {
             return None;
         }
-        let (has_userinfo, host_and_port) = match authority.rsplit_once('@') {
-            Some((_, host_and_port)) => (true, host_and_port),
-            None => (false, authority),
-        };
-        let (host, port) = split_host_port(host_and_port)?;
         let before_fragment = remainder
             .split_once('#')
             .map_or(remainder, |(before, _)| before);
@@ -329,10 +376,28 @@ impl<'a> Parts<'a> {
             Some((path, query)) => (path, Some(query)),
             None => (before_fragment, None),
         };
+        if authority.contains('\\') || remainder.contains('@') {
+            // Either `user:12#34@host` (the authority was cut inside a
+            // credential) or a legitimate `@` in the path or query: they look
+            // the same, so no host is claimed.
+            return Some(Self {
+                scheme,
+                has_userinfo: true,
+                host: None,
+                port: None,
+                path,
+                query,
+            });
+        }
+        let (has_userinfo, host_and_port) = match authority.rsplit_once('@') {
+            Some((_, host_and_port)) => (true, host_and_port),
+            None => (false, authority),
+        };
+        let (host, port) = split_host_port(host_and_port)?;
         Some(Self {
             scheme,
             has_userinfo,
-            host,
+            host: Some(host),
             port,
             path,
             query,
