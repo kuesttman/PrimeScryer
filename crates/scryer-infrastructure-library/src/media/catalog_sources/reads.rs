@@ -145,8 +145,9 @@ pub(super) fn offer_page_statement(
         }
     }
     if let Some(cursor) = &request.after {
-        inner.push_str(" AND title_normalized >= {} AND (title_normalized > {} OR id > {})");
-        args.push(SqlArg::Text(cursor.title_normalized.clone()));
+        // A row value, so the index starts right after the cursor even
+        // among many equal titles.
+        inner.push_str(" AND (title_normalized, id) > ({}, {})");
         args.push(SqlArg::Text(cursor.title_normalized.clone()));
         args.push(SqlArg::Text(cursor.offer_id.clone()));
     }

@@ -463,6 +463,8 @@ async fn the_offer_page_is_served_by_the_title_index(harness: &Harness) {
         request("src-a", Some(cursor.clone()), None, 100),
         request("src-a", Some(cursor), Some("ma"), 100),
     ] {
+        let after_cursor = shape.after.is_some();
+        let with_prefix = shape.title_prefix.is_some();
         let (sql, args) = offer_page_statement(&shape, 101);
         let plan = harness.plan(&sql, args).await;
         assert!(
@@ -470,5 +472,24 @@ async fn the_offer_page_is_served_by_the_title_index(harness: &Harness) {
                 .any(|step| step.contains("ps_idx_catalog_offers_title")),
             "plan: {plan:?}"
         );
+        if after_cursor {
+            // The cursor positions the index: a range on the title after an
+            // equal snapshot, the row value itself when no prefix bounds it.
+            assert!(
+                plan.iter()
+                    .any(|step| starts_after_the_cursor(step, with_prefix)),
+                "plan: {plan:?}"
+            );
+        }
     }
+}
+
+/// Whether a plan step seeks `ps_idx_catalog_offers_title` to the cursor:
+/// SQLite's `SEARCH` range or PostgreSQL's `Index Cond`.
+fn starts_after_the_cursor(step: &str, with_prefix: bool) -> bool {
+    let row_value = step.contains("(title_normalized,id)>(?,?)")
+        || (step.contains("Index Cond") && step.contains("ROW(title_normalized, id) >"));
+    let title_range = step.contains("snapshot_id=? AND title_normalized>");
+    let indexed = step.contains("ps_idx_catalog_offers_title") || step.contains("Index Cond");
+    indexed && (row_value || (with_prefix && title_range))
 }
