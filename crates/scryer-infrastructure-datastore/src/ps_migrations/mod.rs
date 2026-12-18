@@ -27,6 +27,8 @@ pub mod postgres;
 pub mod sqlite;
 
 #[cfg(test)]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#[allow(clippy::disallowed_methods)]
 mod tests;
 
 /// The name of this track, carried as the `migrationTrack` fact of every

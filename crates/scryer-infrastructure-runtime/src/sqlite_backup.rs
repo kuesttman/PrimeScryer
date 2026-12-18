@@ -1898,4 +1898,6 @@ mod tests {
 
 // PrimeScryer: restore and ordering tests with fixture fork tables.
 #[cfg(test)]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#[allow(clippy::disallowed_methods)]
 mod primescryer_tests;
