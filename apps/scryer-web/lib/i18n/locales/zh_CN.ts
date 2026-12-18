@@ -2678,6 +2678,8 @@ const zh_CN: LocaleDictionary = {
     "此备份包含文件与文件夹以外的内容，因此无法还原。",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "备份只包含一组相互关联的 PrimeScryer 数据表中的一部分，还原会破坏这些数据表之间的关联。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "备份中的一个 PrimeScryer 数据表包含无效的时间戳记，因此无法还原此备份。",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "备份套件无效。",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND": "找不到备份套件。",
   "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":

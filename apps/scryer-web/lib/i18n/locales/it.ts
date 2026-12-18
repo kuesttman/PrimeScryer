@@ -3037,6 +3037,8 @@ const it: LocaleDictionary = {
     "Questo backup contiene qualcosa di diverso da file e cartelle, quindi non può essere ripristinato.",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "Il backup contiene solo una parte di un gruppo di tabelle PrimeScryer collegate tra loro, quindi ripristinarlo interromperebbe i collegamenti tra di esse.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Una tabella PrimeScryer del backup contiene un timestamp non valido, quindi il backup non può essere ripristinato.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Il pacchetto di backup non è valido.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

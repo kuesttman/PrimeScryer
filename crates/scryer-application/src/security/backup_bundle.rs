@@ -1665,6 +1665,13 @@ pub const BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT: &str = "keptTables";
 /// Fact naming the tables a refused restore would have cleared across a
 /// foreign key from a kept fork table.
 pub const BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT: &str = "clearedTables";
+/// PrimeScryer: fact naming the fork table whose row holds an invalid instant.
+pub const BACKUP_BUNDLE_FORK_INSTANT_TABLE_FACT: &str = "forkTable";
+/// PrimeScryer: fact naming the instant column that holds the invalid value.
+pub const BACKUP_BUNDLE_FORK_INSTANT_COLUMN_FACT: &str = "instantColumn";
+/// PrimeScryer: fact giving the line of the table's part that holds it,
+/// counted from 1. The fact is the number, never the line's text.
+pub const BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT: &str = "partLine";
 
 /// PrimeScryer: a kept fork table must not share a foreign key with a table
 /// the restore clears. Otherwise the clear would cascade into the kept rows,
@@ -1765,6 +1772,12 @@ pub const PRIMESCRYER_OBJECT_PREFIX: &str = "ps_";
 pub struct PrimeScryerBackupTable {
     pub table: &'static str,
     pub references: &'static [&'static str],
+    /// Columns that hold an instant (`timestamptz` on PostgreSQL, fixed-width
+    /// UTC `TEXT` on SQLite). A restore rewrites each non-null one into the
+    /// target engine's canonical form, so a bundle from either engine sorts
+    /// and compares the same. Runtime tests check the list against the
+    /// migrated schema on both engines.
+    pub instants: &'static [&'static str],
 }
 
 // PrimeScryer: begin. One entry per table of the fork's catalog block. Runtime
@@ -1773,26 +1786,46 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_schema_migrations",
         references: &[],
+        // The ledger is ignored by the backup, so no restore writes it.
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_sources",
         references: &[],
+        instants: &[
+            "next_sync_at",
+            "last_sync_at",
+            "archived_at",
+            "created_at",
+            "updated_at",
+        ],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_source_snapshots",
         references: &["ps_catalog_sources"],
+        instants: &[
+            "comparison_completed_at",
+            "offers_purged_at",
+            "started_at",
+            "completed_at",
+            "activated_at",
+            "superseded_at",
+        ],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_offers",
         references: &["ps_catalog_source_snapshots"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_matches",
         references: &["ps_catalog_offers"],
+        instants: &["computed_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_review_decisions",
         references: &["ps_catalog_sources"],
+        instants: &["decided_at"],
     },
 ];
 // PrimeScryer: end.
@@ -1810,6 +1843,17 @@ impl BackupCatalog<'static> {
         tables: BACKUP_TABLE_CATALOG,
         primescryer_tables: PRIMESCRYER_BACKUP_TABLES,
     };
+}
+
+impl BackupCatalog<'_> {
+    /// PrimeScryer: the instant columns `table` declares; none for a table
+    /// outside the fork's block.
+    pub fn primescryer_instants(&self, table: &str) -> &'static [&'static str] {
+        self.primescryer_tables
+            .iter()
+            .find(|fork| fork.table == table)
+            .map_or(&[], |fork| fork.instants)
+    }
 }
 
 fn migration_number(migration_key: &str) -> Option<u32> {
@@ -4170,10 +4214,12 @@ mod restore_gate_tests {
         PrimeScryerBackupTable {
             table: "ps_test_sources",
             references: &[],
+            instants: &[],
         },
         PrimeScryerBackupTable {
             table: "ps_test_offers",
             references: &["ps_test_sources"],
+            instants: &[],
         },
     ];
 
@@ -4255,6 +4301,33 @@ mod restore_gate_tests {
     }
 
     #[test]
+    fn a_catalog_names_the_instants_of_fork_tables_only() {
+        assert_eq!(
+            BackupCatalog::CURRENT.primescryer_instants("ps_catalog_review_decisions"),
+            ["decided_at"]
+        );
+        assert!(
+            BackupCatalog::CURRENT
+                .primescryer_instants("titles")
+                .is_empty()
+        );
+        let fork_keys = [
+            BACKUP_BUNDLE_FORK_INSTANT_TABLE_FACT,
+            BACKUP_BUNDLE_FORK_INSTANT_COLUMN_FACT,
+            BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT,
+        ];
+        let distinct = fork_keys.iter().collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), fork_keys.len());
+        for key in fork_keys {
+            assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
+            assert!(
+                key.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
     fn bundle_with_a_child_fork_table_but_not_its_parent_is_refused() {
         let entries = fixture_catalog_entries(FIXTURE_FORK_TABLES);
         let catalog = BackupCatalog {
@@ -4324,6 +4397,7 @@ mod restore_gate_tests {
         const FORK: &[PrimeScryerBackupTable] = &[PrimeScryerBackupTable {
             table: "ps_test_title_notes",
             references: &["titles"],
+            instants: &[],
         }];
         let entries = fixture_catalog_entries(FORK);
         let catalog = BackupCatalog {

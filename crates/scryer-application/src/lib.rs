@@ -576,8 +576,10 @@ pub use request_rules::{
 };
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{
-    BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT, BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT, BackupCatalog,
-    PRIMESCRYER_BACKUP_TABLES, PRIMESCRYER_OBJECT_PREFIX, PrimeScryerBackupTable, RestoreTableSet,
+    BACKUP_BUNDLE_FORK_INSTANT_COLUMN_FACT, BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT,
+    BACKUP_BUNDLE_FORK_INSTANT_TABLE_FACT, BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT,
+    BACKUP_BUNDLE_FORK_TABLES_KEPT_FACT, BackupCatalog, PRIMESCRYER_BACKUP_TABLES,
+    PRIMESCRYER_OBJECT_PREFIX, PrimeScryerBackupTable, RestoreTableSet,
     validate_restore_manifest_table_set_in,
 };
 pub use security::backup_bundle::{

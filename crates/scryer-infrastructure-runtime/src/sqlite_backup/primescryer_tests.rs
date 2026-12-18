@@ -21,10 +21,12 @@ const FORK: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_test_sources",
         references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_test_offers",
         references: &["ps_test_sources"],
+        instants: &[],
     },
 ];
 
@@ -39,7 +41,7 @@ CREATE TABLE ps_test_offers (
 );
 ";
 
-async fn migrated_pool(temp: &tempfile::TempDir) -> sqlx::SqlitePool {
+pub(crate) async fn migrated_pool(temp: &tempfile::TempDir) -> sqlx::SqlitePool {
     let db_path = temp.path().join("primescryer-restore.db");
     scryer_infrastructure_datastore::SqliteServices::new_with_mode(
         format!("sqlite://{}", db_path.display()),
@@ -73,7 +75,7 @@ async fn seed_fixture(pool: &sqlx::SqlitePool) {
 
 /// Writes one part per catalog export table, leaving out `skip`, and returns
 /// the row counts a manifest would carry.
-async fn export_parts(
+pub(crate) async fn export_parts(
     pool: &sqlx::SqlitePool,
     entries: &[BackupTableCatalogEntry],
     skip: &[&str],
@@ -214,6 +216,7 @@ async fn sqlite_declared_fork_references_are_checked_against_the_schema() {
         PrimeScryerBackupTable {
             table: "ps_test_offers",
             references: &[],
+            instants: &[],
         },
     ];
     assert_eq!(
@@ -261,10 +264,12 @@ async fn sqlite_real_orderer_refuses_a_fork_cycle() {
         PrimeScryerBackupTable {
             table: "ps_test_cycle_a",
             references: &["ps_test_cycle_b"],
+            instants: &[],
         },
         PrimeScryerBackupTable {
             table: "ps_test_cycle_b",
             references: &["ps_test_cycle_a"],
+            instants: &[],
         },
     ];
     let entries = fixture_entries(&cycle);
@@ -388,7 +393,7 @@ async fn sqlite_restore_of_a_full_bundle_clears_and_reimports_fork_tables() {
 // Migration 0001: the catalog tables in a real backup
 // ---------------------------------------------------------------------------
 
-const CATALOG_TABLES: [&str; 5] = [
+pub(crate) const CATALOG_TABLES: [&str; 5] = [
     "ps_catalog_sources",
     "ps_catalog_source_snapshots",
     "ps_catalog_offers",
@@ -578,5 +583,457 @@ async fn sqlite_restore_of_a_bundle_without_catalog_tables_keeps_their_rows() {
         before,
         "catalog rows the bundle does not carry are neither cleared nor replaced"
     );
+    pool.close().await;
+}
+
+// ---------------------------------------------------------------------------
+// Instant columns of the fork tables
+// ---------------------------------------------------------------------------
+
+/// `(column, declared type)` of every column of `table`.
+async fn sqlite_column_types(pool: &sqlx::SqlitePool, table: &str) -> BTreeMap<String, String> {
+    let rows = sqlx::query("SELECT name, type FROM pragma_table_info(?1)")
+        .bind(table)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    rows.iter()
+        .map(|row| {
+            (
+                row.try_get::<String, _>("name").unwrap(),
+                row.try_get::<String, _>("type").unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// SQLite has no instant type, so the schema names them: every column of an
+/// exported fork table that ends in `_at` is declared, every declared one
+/// exists as `TEXT`, and a table the backup ignores declares none. The
+/// PostgreSQL test checks the same lists against `timestamptz`.
+#[tokio::test]
+async fn sqlite_declared_fork_instants_match_the_migrated_schema() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    for fork in PRIMESCRYER_BACKUP_TABLES {
+        let exported = BACKUP_TABLE_CATALOG.iter().any(|entry| {
+            entry.table == fork.table && entry.classification == BackupTableClassification::Export
+        });
+        if !exported {
+            assert!(
+                fork.instants.is_empty(),
+                "{} is not restored, so it declares no instants",
+                fork.table
+            );
+            continue;
+        }
+        let columns = sqlite_column_types(&pool, fork.table).await;
+        let declared = fork
+            .instants
+            .iter()
+            .map(|column| column.to_string())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(declared.len(), fork.instants.len(), "{}", fork.table);
+        let named = columns
+            .keys()
+            .filter(|column| column.ends_with("_at"))
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        assert_eq!(named, declared, "instant columns of {}", fork.table);
+        for column in &declared {
+            assert_eq!(
+                columns.get(column).map(String::as_str),
+                Some("TEXT"),
+                "{}.{column} is TEXT",
+                fork.table
+            );
+        }
+    }
+    pool.close().await;
+}
+
+// ---------------------------------------------------------------------------
+// Instants on restore: canonical form of the target engine
+// ---------------------------------------------------------------------------
+
+/// Synthetic rows in all five catalog tables with every instant column filled
+/// in some row and left null in another, written in canonical form. The SQL
+/// is valid on both engines.
+pub(crate) const INSTANT_ROWS: &str = r#"
+INSERT INTO ps_catalog_sources
+    (id, name, adapter, origin, enabled, next_sync_at, last_sync_at, last_sync_outcome,
+     archived_at, archived_by_user_id, created_by_user_id, created_at, updated_at)
+VALUES ('source-a', 'Fonte A', 'm3u', 'url', 1, '2026-01-02T03:04:05.006Z',
+        '2026-01-01T23:59:59.999Z', 'complete', NULL, NULL, 'user-a',
+        '2026-01-01T00:00:00.000Z', '2026-01-01T12:00:00.500Z'),
+       ('source-b', 'Fonte B', 'm3u', 'upload', 0, NULL, NULL, NULL,
+        '2026-01-03T00:00:00.000Z', 'user-a', 'user-a',
+        '2025-12-01T00:00:00.000Z', '2026-01-03T00:00:00.000Z');
+INSERT INTO ps_catalog_source_snapshots
+    (id, source_id, generation, trigger_source, status, url_revision, comparison_status,
+     comparison_completed_at, offers_purged_at, started_at, completed_at, activated_at,
+     superseded_at)
+VALUES ('snapshot-a', 'source-a', 1, 'schedule', 'superseded', 0, 'complete',
+        '2026-01-01T00:02:00.000Z', '2026-01-02T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
+        '2026-01-01T00:01:00.000Z', '2026-01-01T00:01:00.000Z', '2026-01-01T06:00:00.000Z'),
+       ('snapshot-b', 'source-a', 2, 'manual', 'active', 0, 'pending',
+        NULL, NULL, '2026-01-01T06:00:00.000Z', '2026-01-01T06:00:30.123Z',
+        '2026-01-01T06:00:30.123Z', NULL);
+INSERT INTO ps_catalog_offers
+    (id, snapshot_id, source_id, ordinal, offer_key, key_version, duplicate_ordinal, kind,
+     title_raw, title_normalized)
+VALUES ('offer-a', 'snapshot-b', 'source-a', 1,
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1, 1, 'movie',
+        'Filme A', 'filme a'),
+       ('offer-b', 'snapshot-b', 'source-a', 2,
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 1, 1, 'movie',
+        'Filme B', 'filme b');
+INSERT INTO ps_catalog_matches
+    (offer_id, snapshot_id, comparison_run, offer_key, sort_key, verdict, confidence,
+     in_plan, in_review, policy_version, computed_at)
+VALUES ('offer-a', 'snapshot-b', 1,
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'filme a',
+        'missing', 0, 1, 0, 'v1', '2026-01-01T06:01:00.000Z'),
+       ('offer-b', 'snapshot-b', 1,
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'filme b',
+        'uncertain', 40, 0, 1, 'v1', '2026-01-01T06:01:00.001Z');
+INSERT INTO ps_catalog_review_decisions
+    (source_id, offer_key, key_version, decision, offer_title, decided_by_user_id, decided_at)
+VALUES ('source-a', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1,
+        'ignore', 'Filme A', 'user-a', '2026-01-01T07:00:00.000Z'),
+       ('source-b', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 1,
+        'reject', 'Filme B', 'user-a', '2025-12-15T00:00:00.000Z');
+"#;
+
+/// Turns the second match of [`INSTANT_ROWS`] into a row an edited bundle
+/// could carry: its instant is no instant at all.
+pub(crate) const INVALID_INSTANT: &str =
+    "UPDATE ps_catalog_matches SET computed_at = 'not-an-instant' WHERE offer_id = 'offer-b'";
+
+/// Changes made after the export of [`INSTANT_ROWS`] that a restore undoes,
+/// or, when refused, leaves in place.
+pub(crate) const LATER_INSTANT_CHANGES: &str = "
+UPDATE ps_catalog_sources SET updated_at = '2027-01-01T00:00:00.000Z';
+DELETE FROM ps_catalog_matches WHERE offer_id = 'offer-a';
+";
+
+/// A row of an upstream table that a refused restore must leave in place.
+pub(crate) const LATER_USER: &str = "INSERT INTO users (id, username, created_at, updated_at)
+VALUES ('user-later', 'later-user', '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z')";
+
+/// The key expression of each catalog table with instants, valid on both
+/// engines.
+pub(crate) const INSTANT_KEYS: [(&str, &str); 4] = [
+    ("ps_catalog_sources", "id"),
+    ("ps_catalog_source_snapshots", "id"),
+    ("ps_catalog_matches", "offer_id"),
+    (
+        "ps_catalog_review_decisions",
+        "source_id || '/' || offer_key",
+    ),
+];
+
+/// Per table, the sorted rows of `(key, instant columns...)`, each instant
+/// read through `read` (the column name in, an SQL expression out).
+pub(crate) async fn sqlite_instant_rows(
+    pool: &sqlx::SqlitePool,
+    read: impl Fn(&str) -> String,
+) -> BTreeMap<String, Vec<Vec<Option<String>>>> {
+    let mut tables = BTreeMap::new();
+    for (table, key) in INSTANT_KEYS {
+        let instants = BackupCatalog::CURRENT.primescryer_instants(table);
+        let columns = instants
+            .iter()
+            .map(|&column| read(column))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {key}, {columns} FROM {table}"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        let mut values = rows
+            .iter()
+            .map(|row| {
+                (0..=instants.len())
+                    .map(|index| row.try_get::<Option<String>, _>(index).unwrap())
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        values.sort();
+        tables.insert(table.to_string(), values);
+    }
+    tables
+}
+
+/// Whether `value` is the fixed-width `YYYY-MM-DDTHH:MM:SS.sssZ` form.
+pub(crate) fn is_canonical_instant(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 24
+        && bytes.iter().enumerate().all(|(index, byte)| match index {
+            4 | 7 => *byte == b'-',
+            10 => *byte == b'T',
+            13 | 16 => *byte == b':',
+            19 => *byte == b'.',
+            23 => *byte == b'Z',
+            _ => byte.is_ascii_digit(),
+        })
+}
+
+/// Every table with instants has rows, and every non-null instant is
+/// canonical.
+pub(crate) fn assert_canonical(rows: &BTreeMap<String, Vec<Vec<Option<String>>>>) {
+    for (table, rows) in rows {
+        assert!(!rows.is_empty(), "{table} has rows");
+        for row in rows {
+            for value in row.iter().skip(1).flatten() {
+                assert!(is_canonical_instant(value), "{table}: {value}");
+            }
+        }
+    }
+}
+
+/// Exports only `tables` into `staging` and returns their row counts.
+pub(crate) async fn export_tables(
+    pool: &sqlx::SqlitePool,
+    tables: &[&str],
+    staging: &BackupBundleStaging,
+) -> BTreeMap<String, u64> {
+    let tables_dir = staging.shared_tables_dir();
+    let mut conn = pool.acquire().await.unwrap();
+    let mut counts = BTreeMap::new();
+    for table in tables {
+        let (rows, _) = export_table_part(&mut conn, table, &tables_dir)
+            .await
+            .unwrap();
+        counts.insert(table.to_string(), rows);
+    }
+    counts
+}
+
+/// The real SQLite restore of the parts in `staging`, with this build's
+/// catalog.
+pub(crate) async fn restore_parts(
+    pool: &sqlx::SqlitePool,
+    counts: &BTreeMap<String, u64>,
+    staging: &BackupBundleStaging,
+) -> scryer_application::AppResult<()> {
+    restore_bundle_parts_into_sqlite_pool(
+        pool,
+        counts,
+        None,
+        &staging.shared_tables_dir().path(),
+        BackupCatalog::CURRENT,
+    )
+    .await
+}
+
+pub(crate) async fn user_ids(pool: &sqlx::SqlitePool) -> Vec<String> {
+    sqlx::query_scalar("SELECT id FROM users ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// The facts of a refused restore, as `(key, text)`.
+pub(crate) fn text_facts(error: &AppError) -> BTreeMap<&'static str, String> {
+    error
+        .refusal_facts()
+        .iter()
+        .filter_map(|fact| match &fact.value {
+            scryer_application::RefusalFactValue::Text(text) => Some((fact.key, text.clone())),
+            scryer_application::RefusalFactValue::List(_) => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_canonical_shape_is_fixed_width_utc_milliseconds() {
+    assert!(is_canonical_instant("2026-01-01T00:03:00.000Z"));
+    for value in [
+        "2026-01-01T00:03:00Z",
+        "2026-01-01T00:03:00.000+00:00",
+        "2026-01-01 00:03:00.000Z",
+        "2026-01-01T00:03:00.0000Z",
+    ] {
+        assert!(!is_canonical_instant(value), "{value}");
+    }
+}
+
+/// Same engine, canonical data: the restore writes back exactly the bytes
+/// it exported, nulls included.
+#[tokio::test]
+async fn sqlite_restore_keeps_canonical_instants_byte_for_byte() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(INSTANT_ROWS).execute(&pool).await.unwrap();
+    let exported = catalog_rows(&pool).await;
+    let instants = sqlite_instant_rows(&pool, str::to_string).await;
+    assert_canonical(&instants);
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+    sqlx::raw_sql(LATER_INSTANT_CHANGES)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    restore_parts(&pool, &counts, &staging)
+        .await
+        .expect("a canonical bundle restores");
+
+    assert_eq!(catalog_rows(&pool).await, exported);
+    assert_eq!(sqlite_instant_rows(&pool, str::to_string).await, instants);
+    let archived: (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT next_sync_at, archived_at FROM ps_catalog_sources WHERE id = 'source-b'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        archived,
+        (None, Some("2026-01-03T00:00:00.000Z".to_string())),
+        "a null instant stays null"
+    );
+    pool.close().await;
+}
+
+/// One instant spelled six ways in an edited or older bundle comes back as
+/// one text, so it ties in every ordering by instant; one millisecond later
+/// still sorts after it.
+#[tokio::test]
+async fn sqlite_restore_makes_equal_instants_identical_and_tied() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(
+        "INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
+         VALUES ('source-s', 'Fonte S', 'm3u', 'upload',
+                 '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let spellings = [
+        ('1', "2026-01-01T00:03:00.000Z"),
+        ('2', "2026-01-01T00:03:00Z"),
+        ('3', "2026-01-01T00:03:00+00:00"),
+        ('4', "2026-01-01T00:03:00.000000+00:00"),
+        ('5', "2026-01-01T02:03:00+02:00"),
+        ('6', "2025-12-31T21:03:00.000-03:00"),
+        ('0', "2026-01-01T00:03:00.001Z"),
+    ];
+    for (key, decided_at) in spellings {
+        sqlx::query(
+            "INSERT INTO ps_catalog_review_decisions
+                 (source_id, offer_key, key_version, decision, offer_title,
+                  decided_by_user_id, decided_at)
+             VALUES ('source-s', ?1, 1, 'ignore', 'Item', 'user-a', ?2)",
+        )
+        .bind(key.to_string().repeat(64))
+        .bind(decided_at)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let ordered = |pool: sqlx::SqlitePool| async move {
+        sqlx::query_scalar::<_, String>(
+            "SELECT substr(offer_key, 1, 1) FROM ps_catalog_review_decisions
+              WHERE source_id = 'source-s' ORDER BY decided_at, offer_key",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .concat()
+    };
+    assert_ne!(
+        ordered(pool.clone()).await,
+        "1234560",
+        "as spelled, equal instants do not tie"
+    );
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+
+    restore_parts(&pool, &counts, &staging)
+        .await
+        .expect("a bundle with other spellings restores");
+
+    let distinct: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT decided_at FROM ps_catalog_review_decisions
+          WHERE source_id = 'source-s' ORDER BY decided_at",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        distinct,
+        ["2026-01-01T00:03:00.000Z", "2026-01-01T00:03:00.001Z"]
+    );
+    assert_eq!(ordered(pool.clone()).await, "1234560");
+    let source: (String, String) = sqlx::query_as(
+        "SELECT created_at, updated_at FROM ps_catalog_sources WHERE id = 'source-s'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        source,
+        (
+            "2026-01-01T00:00:00.000Z".to_string(),
+            "2026-01-01T00:00:00.000Z".to_string()
+        )
+    );
+    pool.close().await;
+}
+
+/// An instant that is not one refuses the restore with its code and facts,
+/// and the rollback leaves every table, fork and upstream, as it was.
+#[tokio::test]
+async fn sqlite_restore_refuses_an_invalid_instant_and_writes_nothing() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(INSTANT_ROWS).execute(&pool).await.unwrap();
+    sqlx::raw_sql(INVALID_INSTANT).execute(&pool).await.unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+    sqlx::raw_sql(LATER_INSTANT_CHANGES)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::raw_sql(LATER_USER).execute(&pool).await.unwrap();
+    let catalog_before = catalog_rows(&pool).await;
+    let users_before = user_ids(&pool).await;
+    assert!(users_before.contains(&"user-later".to_string()));
+
+    let error = restore_parts(&pool, &counts, &staging)
+        .await
+        .expect_err("an invalid instant is refused");
+
+    assert_eq!(
+        error.validation_reason(),
+        Some(scryer_application::error_reasons::security::BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID)
+    );
+    let facts = text_facts(&error);
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_TABLE_FACT)
+            .map(String::as_str),
+        Some("ps_catalog_matches")
+    );
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_COLUMN_FACT)
+            .map(String::as_str),
+        Some("computed_at")
+    );
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT)
+            .map(String::as_str),
+        Some("2"),
+        "offer-b is the second line of the part, counted from 1"
+    );
+    assert!(!error.to_string().contains("not-an-instant"));
+    assert_eq!(catalog_rows(&pool).await, catalog_before);
+    assert_eq!(user_ids(&pool).await, users_before);
     pool.close().await;
 }

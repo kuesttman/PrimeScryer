@@ -220,6 +220,7 @@ async fn restore_bundle_parts_into_postgres_pool(
                 &mut tx,
                 table,
                 &tables_dir.join(backup_table_part_filename(table)),
+                catalog.primescryer_instants(table),
             )
             .await?;
         }
@@ -764,13 +765,14 @@ async fn import_table_part(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     table: &str,
     part_path: &Path,
+    instants: &'static [&'static str],
 ) -> AppResult<()> {
     let target_columns = table_columns(tx, table).await?;
     let target_column_rules = target_columns
         .iter()
         .map(PgColumnInfo::import_rule)
         .collect::<Vec<_>>();
-    let mut rows = RestoreRowReader::open(table, part_path, target_column_rules).await?;
+    let mut rows = RestoreRowReader::open(table, part_path, target_column_rules, instants).await?;
     let progress = scryer_application::current_restore_deadline();
     let mut statements = InsertStatements::new();
     let mut present = Vec::with_capacity(target_columns.len());
@@ -1234,6 +1236,9 @@ mod restore_tests {
     }
 }
 
-// PrimeScryer: restore and ordering tests with fixture fork tables.
+// PrimeScryer: restore and ordering tests with fixture fork tables, and the
+// restores that cross engines.
 #[cfg(test)]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#[allow(clippy::disallowed_methods)]
 mod primescryer_tests;
