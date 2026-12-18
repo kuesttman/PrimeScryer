@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use scryer_application::{AppError, AppResult};
-use sqlx::{PgPool, Row};
+use sqlx::{PgConnection, PgPool, Row};
 
 use super::{
     CHECKSUM_ALGO, LedgerRow, PS_MIGRATIONS, PsMigration, apply_error, elapsed_nanos,
@@ -22,7 +22,7 @@ const LEDGER_DDL: &str = "CREATE TABLE IF NOT EXISTS ps_schema_migrations (
 
 /// Transaction-scoped advisory lock key ("PSMIGRAT" in ASCII). Two instances
 /// starting against one database apply each migration once.
-const MIGRATION_LOCK_KEY: i64 = 0x5053_4D49_4752_4154;
+pub(super) const MIGRATION_LOCK_KEY: i64 = 0x5053_4D49_4752_4154;
 
 /// Applies the pending migrations of the track, or in `ValidateOnly` refuses
 /// while any is pending. Runs after the upstream runner.
@@ -37,12 +37,16 @@ pub(crate) async fn run_ps_migrations_with(
 ) -> AppResult<()> {
     validate_registry(registry)?;
 
-    let applied = load_ledger(pool).await?;
-    validate_ledger(&applied, registry)?;
-    let pending = pending_migrations(&applied, registry);
-
     if matches!(mode, MigrationMode::ValidateOnly) {
-        // Validation never writes, not even the ledger table.
+        // Validation never writes, not even the ledger table, and takes no
+        // lock: it reads the ledger once.
+        let mut conn = pool
+            .acquire()
+            .await
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+        let applied = load_ledger(&mut conn).await?;
+        validate_ledger(&applied, registry)?;
+        let pending = pending_migrations(&applied, registry);
         return if pending.is_empty() {
             Ok(())
         } else {
@@ -50,20 +54,11 @@ pub(crate) async fn run_ps_migrations_with(
         };
     }
 
-    // The ledger exists on every migrated database, so a backup always finds
-    // the table its catalog classifies.
-    sqlx::raw_sql(LEDGER_DDL)
-        .execute(pool)
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-
-    for migration in pending {
-        apply_one(pool, migration).await?;
-    }
+    while apply_next(pool, registry).await? {}
     Ok(())
 }
 
-async fn ledger_exists(pool: &PgPool) -> AppResult<bool> {
+async fn ledger_exists(conn: &mut PgConnection) -> AppResult<bool> {
     sqlx::query_scalar(
         "SELECT EXISTS (
             SELECT 1
@@ -72,21 +67,25 @@ async fn ledger_exists(pool: &PgPool) -> AppResult<bool> {
                AND table_name = 'ps_schema_migrations'
         )",
     )
-    .fetch_one(pool)
+    .fetch_one(&mut *conn)
     .await
     .map_err(|error| AppError::Repository(error.to_string()))
 }
 
-async fn load_ledger(pool: &PgPool) -> AppResult<Vec<LedgerRow>> {
-    if !ledger_exists(pool).await? {
+async fn load_ledger(conn: &mut PgConnection) -> AppResult<Vec<LedgerRow>> {
+    if !ledger_exists(conn).await? {
         return Ok(Vec::new());
     }
+    load_ledger_rows(conn).await
+}
+
+async fn load_ledger_rows(conn: &mut PgConnection) -> AppResult<Vec<LedgerRow>> {
     let rows = sqlx::query(
         "SELECT version, description, checksum, checksum_algo
            FROM ps_schema_migrations
           ORDER BY version",
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *conn)
     .await
     .map_err(|error| AppError::Repository(error.to_string()))?;
 
@@ -110,11 +109,13 @@ async fn load_ledger(pool: &PgPool) -> AppResult<Vec<LedgerRow>> {
         .collect()
 }
 
-/// One migration in one transaction: its SQL and its ledger row commit
-/// together or not at all.
-async fn apply_one(pool: &PgPool, migration: &PsMigration) -> AppResult<()> {
+/// One step in one transaction. The migration lock comes first; the ledger
+/// is then read, validated in full and, if missing, created, and the next
+/// pending migration runs with its ledger row, all before the commit. An
+/// instance that waited for the lock sees what the other one committed.
+/// Returns whether a migration was applied, so the caller takes another step.
+async fn apply_next(pool: &PgPool, registry: &[PsMigration]) -> AppResult<bool> {
     scryer_application::check_restore_deadline()?;
-    let start = Instant::now();
     let mut tx = pool
         .begin()
         .await
@@ -133,18 +134,31 @@ async fn apply_one(pool: &PgPool, migration: &PsMigration) -> AppResult<()> {
             .bind(MIGRATION_LOCK_KEY)
             .execute(&mut *tx)
             .await
-            .map_err(|error| apply_error(migration, error))?;
-        // Another instance may have applied it while this one waited.
-        let already_applied: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM ps_schema_migrations WHERE version = $1)",
-        )
-        .bind(migration.version)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|error| apply_error(migration, error))?;
-        if already_applied {
-            return Ok(false);
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to take the PrimeScryer migration lock: {error}"
+                ))
+            })?;
+        let ledger_present = ledger_exists(&mut tx).await?;
+        let applied = if ledger_present {
+            load_ledger_rows(&mut tx).await?
+        } else {
+            Vec::new()
+        };
+        validate_ledger(&applied, registry)?;
+        let next = pending_migrations(&applied, registry).into_iter().next();
+        if !ledger_present {
+            // The ledger exists on every migrated database, so a backup
+            // always finds the table its catalog classifies.
+            sqlx::raw_sql(LEDGER_DDL)
+                .execute(&mut *tx)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
         }
+        let Some(migration) = next else {
+            return Ok(None);
+        };
+        let start = Instant::now();
         if !migration.postgres.trim().is_empty() {
             sqlx::raw_sql(migration.postgres)
                 .execute(&mut *tx)
@@ -165,7 +179,7 @@ async fn apply_one(pool: &PgPool, migration: &PsMigration) -> AppResult<()> {
         .await
         .map_err(|error| apply_error(migration, error))?;
         scryer_application::check_restore_deadline()?;
-        Ok::<bool, AppError>(true)
+        Ok::<Option<&PsMigration>, AppError>(Some(migration))
     };
     let result = match scryer_application::current_restore_deadline() {
         Some(deadline) => deadline.run(work).await,
@@ -182,14 +196,15 @@ async fn apply_one(pool: &PgPool, migration: &PsMigration) -> AppResult<()> {
             return Err(error);
         }
     };
-    tx.commit()
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-    if applied {
+    tx.commit().await.map_err(|error| match applied {
+        Some(migration) => apply_error(migration, error),
+        None => AppError::Repository(error.to_string()),
+    })?;
+    if let Some(migration) = applied {
         tracing::info!(
             migration = %migration.key(),
             "applied PrimeScryer migration"
         );
     }
-    Ok(())
+    Ok(applied.is_some())
 }

@@ -40,12 +40,12 @@ pub(crate) async fn run_ps_migrations_with(
         .map_err(|error| AppError::Repository(error.to_string()))?;
     let conn = &mut *conn;
 
-    let applied = load_ledger(conn).await?;
-    validate_ledger(&applied, registry)?;
-    let pending = pending_migrations(&applied, registry);
-
     if matches!(mode, MigrationMode::ValidateOnly) {
-        // Validation never writes, not even the ledger table.
+        // Validation never writes, not even the ledger table, and takes no
+        // write lock.
+        let applied = load_ledger(conn).await?;
+        validate_ledger(&applied, registry)?;
+        let pending = pending_migrations(&applied, registry);
         return if pending.is_empty() {
             Ok(())
         } else {
@@ -53,16 +53,7 @@ pub(crate) async fn run_ps_migrations_with(
         };
     }
 
-    // The ledger exists on every migrated database, so a backup always finds
-    // the table its catalog classifies.
-    sqlx::raw_sql(LEDGER_DDL)
-        .execute(&mut *conn)
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-
-    for migration in pending {
-        apply_one(conn, migration).await?;
-    }
+    while apply_next(conn, registry).await? {}
     Ok(())
 }
 
@@ -80,6 +71,10 @@ async fn load_ledger(conn: &mut SqliteConnection) -> AppResult<Vec<LedgerRow>> {
     if !ledger_exists(conn).await? {
         return Ok(Vec::new());
     }
+    load_ledger_rows(conn).await
+}
+
+async fn load_ledger_rows(conn: &mut SqliteConnection) -> AppResult<Vec<LedgerRow>> {
     let rows = sqlx::query(
         "SELECT version, description, checksum, checksum_algo
            FROM ps_schema_migrations
@@ -109,17 +104,40 @@ async fn load_ledger(conn: &mut SqliteConnection) -> AppResult<Vec<LedgerRow>> {
         .collect()
 }
 
-/// One migration in one transaction: its SQL and its ledger row commit
-/// together or not at all.
-async fn apply_one(conn: &mut SqliteConnection, migration: &PsMigration) -> AppResult<()> {
+/// One step in one immediate transaction. `BEGIN IMMEDIATE` takes the write
+/// lock first; the ledger is then read, validated in full and, if missing,
+/// created, and the next pending migration runs with its ledger row, all
+/// before the commit. Another process that opened the same file sees what
+/// this one committed. Returns whether a migration was applied, so the caller
+/// takes another step.
+async fn apply_next(conn: &mut SqliteConnection, registry: &[PsMigration]) -> AppResult<bool> {
     scryer_application::check_restore_deadline()?;
-    let start = Instant::now();
     let mut tx = conn
-        .begin()
+        .begin_with("BEGIN IMMEDIATE")
         .await
         .map_err(|error| AppError::Repository(error.to_string()))?;
 
     let work = async {
+        let ledger_present = ledger_exists(&mut tx).await?;
+        let applied = if ledger_present {
+            load_ledger_rows(&mut tx).await?
+        } else {
+            Vec::new()
+        };
+        validate_ledger(&applied, registry)?;
+        let next = pending_migrations(&applied, registry).into_iter().next();
+        if !ledger_present {
+            // The ledger exists on every migrated database, so a backup
+            // always finds the table its catalog classifies.
+            sqlx::raw_sql(LEDGER_DDL)
+                .execute(&mut *tx)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+        }
+        let Some(migration) = next else {
+            return Ok(None);
+        };
+        let start = Instant::now();
         if !migration.sqlite.trim().is_empty() {
             sqlx::raw_sql(migration.sqlite)
                 .execute(&mut *tx)
@@ -140,26 +158,32 @@ async fn apply_one(conn: &mut SqliteConnection, migration: &PsMigration) -> AppR
         .await
         .map_err(|error| apply_error(migration, error))?;
         scryer_application::check_restore_deadline()?;
-        Ok::<(), AppError>(())
+        Ok::<Option<&PsMigration>, AppError>(Some(migration))
     };
     let result = match scryer_application::current_restore_deadline() {
         Some(deadline) => deadline.run(work).await,
         None => work.await,
     };
-    if let Err(error) = result {
-        tx.rollback().await.map_err(|rollback| {
-            AppError::Repository(format!(
-                "failed to roll back PrimeScryer migration: {rollback}"
-            ))
-        })?;
-        return Err(error);
+    let applied = match result {
+        Ok(applied) => applied,
+        Err(error) => {
+            tx.rollback().await.map_err(|rollback| {
+                AppError::Repository(format!(
+                    "failed to roll back PrimeScryer migration: {rollback}"
+                ))
+            })?;
+            return Err(error);
+        }
+    };
+    tx.commit().await.map_err(|error| match applied {
+        Some(migration) => apply_error(migration, error),
+        None => AppError::Repository(error.to_string()),
+    })?;
+    if let Some(migration) = applied {
+        tracing::info!(
+            migration = %migration.key(),
+            "applied PrimeScryer migration"
+        );
     }
-    tx.commit()
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-    tracing::info!(
-        migration = %migration.key(),
-        "applied PrimeScryer migration"
-    );
-    Ok(())
+    Ok(applied.is_some())
 }

@@ -898,6 +898,21 @@ impl PgScratch {
             .expect("connect to the test schema")
     }
 
+    /// A one-connection pool whose sessions carry `application_name`, so the
+    /// test can find them in `pg_stat_activity`.
+    async fn named_pool(&self, application_name: &str) -> sqlx::PgPool {
+        let options = self
+            .url
+            .parse::<sqlx::postgres::PgConnectOptions>()
+            .expect("PostgreSQL test URL")
+            .application_name(application_name);
+        sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .expect("connect to the test schema")
+    }
+
     async fn finish(self) {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "DROP SCHEMA {} CASCADE",
@@ -1041,6 +1056,77 @@ async fn postgres_track_upgrade_applies_each_version_once() {
         .await
         .expect("an up-to-date ledger validates");
     pool.close().await;
+    scratch.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_two_instances_apply_a_first_run_once() {
+    let Some(scratch) = PgScratch::create("postgres_two_instances_apply_a_first_run_once").await
+    else {
+        return;
+    };
+    // The test holds the migration lock, so both instances queue behind it
+    // before either reads the ledger.
+    let holder = scratch.pool().await;
+    let mut lock = holder.begin().await.expect("begin the lock holder");
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(super::postgres::MIGRATION_LOCK_KEY)
+        .execute(&mut *lock)
+        .await
+        .expect("take the migration lock");
+
+    let names = vec![
+        format!("{}_a", scratch.schema),
+        format!("{}_b", scratch.schema),
+    ];
+    let mut runners = Vec::new();
+    for name in &names {
+        let pool = scratch.named_pool(name).await;
+        runners.push(tokio::spawn(async move {
+            let result =
+                super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, TEST_TRACK)
+                    .await;
+            pool.close().await;
+            result
+        }));
+    }
+
+    // Barrier: both instances wait on the advisory lock.
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        loop {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*)
+                   FROM pg_locks l
+                   JOIN pg_stat_activity a ON a.pid = l.pid
+                  WHERE l.locktype = 'advisory'
+                    AND NOT l.granted
+                    AND a.application_name = ANY($1)",
+            )
+            .bind(&names)
+            .fetch_one(&holder)
+            .await
+            .expect("read pg_locks");
+            if waiting == 2 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("both instances queue on the migration lock");
+    lock.rollback().await.expect("release the migration lock");
+
+    for runner in runners {
+        tokio::time::timeout(std::time::Duration::from_secs(120), runner)
+            .await
+            .expect("the instance finishes")
+            .expect("the instance task completes")
+            .expect("both instances succeed");
+    }
+    assert_eq!(pg_ledger(&holder).await, registry_rows(TEST_TRACK));
+    assert!(pg_table_exists(&holder, "ps_test_widgets").await);
+    assert!(pg_table_exists(&holder, "ps_test_gadgets").await);
+    holder.close().await;
     scratch.finish().await;
 }
 
