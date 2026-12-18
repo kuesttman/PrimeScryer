@@ -10075,6 +10075,8 @@ const ru: LocaleDictionary = {
     "Этот пакет резервной копии зашифрован и требует пароля.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Резервная копия содержит что-то кроме файлов и папок, поэтому её нельзя восстановить.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Резервная копия содержит только часть группы связанных таблиц PrimeScryer, поэтому её восстановление нарушит связи между ними.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Недопустимый пакет резервной копии.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

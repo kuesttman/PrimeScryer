@@ -3049,6 +3049,8 @@ const es: LocaleDictionary = {
     "Este paquete de copia de seguridad está cifrado y requiere una contraseña.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Esta copia de seguridad contiene algo distinto de archivos y carpetas, así que no se puede restaurar.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "La copia de seguridad contiene solo una parte de un grupo de tablas de PrimeScryer vinculadas entre sí, así que restaurarla rompería los vínculos entre ellas.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "El paquete de copia de seguridad no es válido.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
