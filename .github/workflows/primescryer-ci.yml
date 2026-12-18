@@ -574,6 +574,10 @@ jobs:
           POSTGRES_USER: scryer
           POSTGRES_PASSWORD: scryer
           POSTGRES_DB: scryer
+          # Parallel tests each migrate a whole schema and drop it with
+          # CASCADE, one lock per object. The default lock table (64 per
+          # transaction x 100 connections) runs out under that load.
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U scryer -d scryer"
@@ -622,6 +626,9 @@ jobs:
           inserted=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
             "select tup_inserted from pg_stat_database where datname = current_database()")
           echo "postgres before: tup_inserted=$inserted"
+          locks=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "show max_locks_per_transaction")
+          echo "postgres before: max_locks_per_transaction=$locks"
+          [ "$locks" = "1024" ]
           echo "PSC_PG_INSERTED_BEFORE=$inserted" >> "$GITHUB_ENV"
       - name: Run nextest
         env:
@@ -757,6 +764,10 @@ jobs:
           POSTGRES_USER: scryer
           POSTGRES_PASSWORD: scryer
           POSTGRES_DB: scryer
+          # Parallel tests each migrate a whole schema and drop it with
+          # CASCADE, one lock per object. The default lock table (64 per
+          # transaction x 100 connections) runs out under that load.
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U scryer -d scryer"
@@ -803,6 +814,14 @@ jobs:
       - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
         with:
           tool: nextest
+      - name: PostgreSQL lock table before lane
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          locks=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "show max_locks_per_transaction")
+          echo "postgres before lane: max_locks_per_transaction=$locks"
+          [ "$locks" = "1024" ]
       - name: Run lane
         env:
           NEXTEST_LANE: ${{ matrix.id }}
