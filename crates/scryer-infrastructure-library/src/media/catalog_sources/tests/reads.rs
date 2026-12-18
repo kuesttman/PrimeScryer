@@ -8,7 +8,7 @@ use scryer_application::catalog_sources::{
 use scryer_application::{AppError, AppResult};
 
 use super::super::reads::{HISTORY_BEFORE_SQL, HISTORY_SQL, offer_page_statement};
-use super::{Harness, counts, key, now, offer_writes_of};
+use super::{Harness, counts, key, later, now, offer_writes_of};
 use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
@@ -421,8 +421,29 @@ async fn an_offer_page_without_offers_still_reads_the_state(harness: &Harness) {
     let state = empty.snapshot.expect("the active snapshot");
     assert_eq!(state.snapshot_id, "snap-1");
     assert_eq!(state.entries_accepted, 0);
+    assert_eq!(state.comparison_status, ComparisonStatus::Pending);
+    assert_eq!(state.comparison_run, 0);
+    assert_eq!(state.comparison_completed_at, None);
     assert!(empty.offers.is_empty());
     assert!(empty.next.is_none());
+
+    // The page carries the comparison's state as stored.
+    harness
+        .exec(
+            "UPDATE ps_catalog_source_snapshots SET comparison_status = 'complete',
+                 comparison_run = 3, comparison_completed_at = {}
+              WHERE id = 'snap-1'",
+            vec![harness.at(later(30))],
+        )
+        .await;
+    let state = page(harness, request("src-a", None, None, 10))
+        .await
+        .expect("the page reads")
+        .snapshot
+        .expect("the active snapshot");
+    assert_eq!(state.comparison_status, ComparisonStatus::Complete);
+    assert_eq!(state.comparison_run, 3);
+    assert_eq!(state.comparison_completed_at, Some(later(30)));
 }
 
 async fn the_history_is_served_by_the_generation_index(harness: &Harness) {

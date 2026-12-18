@@ -18,9 +18,9 @@ use chrono::{DateTime, Utc};
 
 use super::builder::BuildSummary;
 use super::domain::{
-    BUILD_BATCH_SIZE, CatalogOffer, CatalogSnapshot, CatalogSource, DomainViolation, NetworkPolicy,
-    RejectionCounts, SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncTrigger,
-    has_forbidden_control,
+    BUILD_BATCH_SIZE, CatalogOffer, CatalogSnapshot, CatalogSource, ComparisonStatus,
+    DomainViolation, NetworkPolicy, RejectionCounts, SourceAdapter, SourceName, SourceOrigin,
+    SyncInterval, SyncTrigger, has_forbidden_control,
 };
 use super::refusal;
 use super::write::CatalogOfferWrite;
@@ -372,6 +372,12 @@ pub struct ActiveSnapshotState {
     pub entries_accepted: i64,
     /// When it became active.
     pub activated_at: Option<DateTime<Utc>>,
+    /// State of its comparison.
+    pub comparison_status: ComparisonStatus,
+    /// Its comparison round.
+    pub comparison_run: i64,
+    /// When its last comparison round completed.
+    pub comparison_completed_at: Option<DateTime<Utc>>,
 }
 
 /// Where the next page of offers starts: after this offer of this snapshot.

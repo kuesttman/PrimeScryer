@@ -119,7 +119,8 @@ fn prefix_upper_bound(prefix: &str) -> Option<String> {
     None
 }
 
-/// One statement that reads the active snapshot's state and up to
+/// One statement that reads the active snapshot's state (its generation,
+/// counts and comparison status, round and completion) and up to
 /// `fetch` of its offers, by `(title_normalized, id)`, through
 /// `ps_idx_catalog_offers_title`. A source without an active snapshot, or a
 /// cursor whose snapshot is no longer active, reads no row; an active
@@ -169,7 +170,10 @@ pub(super) fn offer_page_statement(
     let mut sql = format!(
         "SELECT s.id AS state_id, s.generation AS state_generation,
                 s.entries_accepted AS state_entries_accepted,
-                s.activated_at AS state_activated_at, {PAGE_OFFER_COLUMNS}
+                s.activated_at AS state_activated_at,
+                s.comparison_status AS state_comparison_status,
+                s.comparison_run AS state_comparison_run,
+                s.comparison_completed_at AS state_comparison_completed_at, {PAGE_OFFER_COLUMNS}
            FROM ps_catalog_source_snapshots s
            LEFT JOIN ({inner}) o ON o.snapshot_id = s.id
           WHERE s.source_id = {{}} AND s.status = 'active'"
@@ -325,6 +329,10 @@ impl CatalogSourceReadRepository for CatalogSourceStore {
             generation: first.i64("state_generation")?,
             entries_accepted: first.i64("state_entries_accepted")?,
             activated_at: first.opt_timestamp("state_activated_at")?,
+            comparison_status: ComparisonStatus::parse(&first.text("state_comparison_status")?)
+                .ok_or_else(|| unreadable("comparison_status"))?,
+            comparison_run: first.i64("state_comparison_run")?,
+            comparison_completed_at: first.opt_timestamp("state_comparison_completed_at")?,
         };
         let mut offers = Vec::with_capacity(rows.len().min(page_size));
         let mut more = false;
