@@ -1,6 +1,6 @@
 # ADR 0001 — Crescer por adição, com a trilha `ps`
 
-- **Estado:** proposta, versão 3.1 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
+- **Estado:** proposta, versão 3.2 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
 - **Relacionadas:** `PSC-17` (estratégia de migrations), [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 1, 3, 4 e 5.
 
 ## Contexto
@@ -18,7 +18,7 @@ Se as tabelas do fork entrassem na sequência do upstream, cada versão nova tra
 3. **Sem FK para o upstream.** `target_title_id` e `target_episode_id` são `TEXT` simples. Um alvo que sumiu vira `uncertain` na próxima comparação, e a decisão do operador fica.
 4. **FK só entre tabelas `ps_*`, sem ciclo nem autorreferência.** O grafo é snapshots → fontes, ofertas → snapshots, comparações → ofertas e decisões → fontes. Não há ponteiro de snapshot ativo na fonte: o ativo é o snapshot com `status = 'active'`, único por índice parcial.
 5. **Sem `CHECK` em enumeração aberta.** `CHECK` só em conjunto fechado (0/1), faixa numérica, tamanho e coerência entre colunas.
-6. **Domínio comum nos dois motores.** Na fronteira de escrita e no restore, todo texto é UTF-8 sem NUL nem caractere de controle, todo inteiro é bind `i64` e as datas são UTC na representação que o upstream já usa. O SQLite repete a proibição de NUL em `CHECK` nas colunas vindas da lista ou do operador. Os dois DDLs são equivalentes sobre esse domínio validado.
+6. **Domínio comum nos dois motores.** Na fronteira de escrita e no restore, todo texto é UTF-8 sem NUL nem caractere de controle (C0, DEL e C1), todo inteiro é bind `i64` e as datas são UTC na representação que o upstream já usa. O SQLite repete a proibição de NUL em `CHECK` nas colunas vindas da lista ou do operador. Resolução, codec e áudio são valores canônicos do parser, restritos a `[a-z0-9]` nos dois DDLs. Os dois DDLs são equivalentes sobre esse domínio validado.
 7. **A trilha `ps` nunca reconstrói uma tabela-pai `ps_*` sem tratar as filhas antes**, como faz `0348_lifecycle_rules.sql`.
 8. **Backup.** As 5 tabelas `ps_catalog_*` são `Export`, e `ps_schema_migrations` é `Ignore`. Não há tabela `ResetOnRestore`. Depois de um restore, a recuperação obrigatória na partida transforma snapshot `building` em `failed` e devolve a comparação `running` a `pending`. Um bundle de antes da trilha `ps` restaura sem erro.
 9. **Validação.** Em `ValidateOnly`, falha da trilha usa `DATASTORE_DATABASE_MIGRATION_CHECK_FAILED` (`crates/scryer-infrastructure-datastore/src/error_reasons.rs:4`), com o fato `migration_track = "primescryer"`.
