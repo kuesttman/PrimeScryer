@@ -136,24 +136,38 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
     bundle_path: &Path,
     passphrase: Option<&str>,
 ) -> AppResult<BackupRestorePreparedBundle> {
-    restore_backup_bundle_into_sqlite_pool_in(pool, bundle_path, passphrase, BackupCatalog::CURRENT)
-        .await
+    let payload = prepare_backup_restore_payload(bundle_path, passphrase)?;
+    restore_bundle_parts_into_sqlite_pool(
+        pool,
+        &payload.manifest().row_counts,
+        payload.manifest().source_migration_key.as_deref(),
+        &payload.tables_dir(),
+        BackupCatalog::CURRENT,
+    )
+    .await?;
+
+    Ok(
+        BackupRestorePreparedBundle::from_summary_and_instance_secrets_env(
+            payload.summary(),
+            payload.instance_secrets_env()?,
+        ),
+    )
 }
 
-async fn restore_backup_bundle_into_sqlite_pool_in(
+async fn restore_bundle_parts_into_sqlite_pool(
     pool: &sqlx::SqlitePool,
-    bundle_path: &Path,
-    passphrase: Option<&str>,
+    row_counts: &BTreeMap<String, u64>,
+    source_migration_key: Option<&str>,
+    tables_dir: &Path,
     catalog: BackupCatalog<'_>,
-) -> AppResult<BackupRestorePreparedBundle> {
-    let payload = prepare_backup_restore_payload(bundle_path, passphrase)?;
+) -> AppResult<()> {
     validate_backup_catalog(pool, catalog.tables).await?;
     let export_tables = ordered_export_tables(pool, catalog.tables).await?;
     let restore_tables = ordered_restore_tables(pool, catalog.tables).await?;
     let table_set = validate_restore_manifest_table_set_in(
-        &payload.manifest().row_counts,
+        row_counts,
         &export_tables,
-        payload.manifest().source_migration_key.as_deref(),
+        source_migration_key,
         catalog,
     )?;
     // PrimeScryer: a fork table the bundle does not carry is neither cleared
@@ -173,7 +187,6 @@ async fn restore_backup_bundle_into_sqlite_pool_in(
         )));
     }
 
-    let tables_dir = payload.tables_dir();
     let restore_work = async {
         sqlx::query("PRAGMA defer_foreign_keys = ON")
             .execute(&mut *conn)
@@ -197,9 +210,7 @@ async fn restore_backup_bundle_into_sqlite_pool_in(
         let progress = scryer_application::current_restore_deadline();
         if let Some(progress) = &progress {
             progress.begin_import(
-                payload
-                    .manifest()
-                    .row_counts
+                row_counts
                     .values()
                     .copied()
                     .fold(0_u64, u64::saturating_add),
@@ -207,7 +218,7 @@ async fn restore_backup_bundle_into_sqlite_pool_in(
         }
         for table in export_tables
             .iter()
-            .filter(|table| payload.manifest().row_counts.contains_key(*table))
+            .filter(|table| row_counts.contains_key(*table))
         {
             import_table_part(
                 &mut conn,
@@ -233,9 +244,9 @@ async fn restore_backup_bundle_into_sqlite_pool_in(
 
         for table in export_tables
             .iter()
-            .filter(|table| payload.manifest().row_counts.contains_key(*table))
+            .filter(|table| row_counts.contains_key(*table))
         {
-            let expected_rows = payload.manifest().row_counts.get(table).ok_or_else(|| {
+            let expected_rows = row_counts.get(table).ok_or_else(|| {
                 AppError::validation_refused(crate::error_reasons::DATASTORE_BACKUP_TABLE_SET_MISMATCH, format!(
                     "backup bundle table set does not match the current restore catalog: missing [{}], unexpected []",
                     table
@@ -296,14 +307,7 @@ async fn restore_backup_bundle_into_sqlite_pool_in(
         }
     };
 
-    transaction_result?;
-
-    Ok(
-        BackupRestorePreparedBundle::from_summary_and_instance_secrets_env(
-            payload.summary(),
-            payload.instance_secrets_env()?,
-        ),
-    )
+    transaction_result
 }
 
 fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
