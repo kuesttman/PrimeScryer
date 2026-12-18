@@ -1,6 +1,7 @@
 //! PrimeScryer: the real PostgreSQL backup orderers and restore, driven with
-//! fixture fork tables. Each test migrates its own schema in the database
-//! `SCRYER_TEST_POSTGRES_URL` names and drops it at the end.
+//! fixture fork tables and with the catalog tables of migration 0001. Each
+//! test migrates its own schema in the database `SCRYER_TEST_POSTGRES_URL`
+//! names and drops it at the end.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -460,5 +461,180 @@ async fn postgres_restore_of_a_full_bundle_clears_and_reimports_fork_tables() {
 
     assert_eq!(ids(pool, "ps_test_sources").await, ["source-a"]);
     assert_eq!(ids(pool, "ps_test_offers").await, ["offer-a"]);
+    scratch.finish().await;
+}
+
+// ---------------------------------------------------------------------------
+// Migration 0001: the catalog tables in a real backup
+// ---------------------------------------------------------------------------
+
+const CATALOG_TABLES: [&str; 5] = [
+    "ps_catalog_sources",
+    "ps_catalog_source_snapshots",
+    "ps_catalog_offers",
+    "ps_catalog_matches",
+    "ps_catalog_review_decisions",
+];
+
+/// Synthetic rows in every catalog table; no real source, title or path.
+const CATALOG_ROWS: &str = r#"
+INSERT INTO ps_catalog_sources
+    (id, name, adapter, origin, url_encrypted, url_revision, sync_interval_seconds,
+     next_sync_at, last_generation, created_by_user_id, created_at, updated_at)
+VALUES ('source-a', 'Fonte A', 'm3u', 'url', 'synthetic-ciphertext', 1, 86400,
+        '2026-01-02T00:00:00.000Z', 1, 'user-a',
+        '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+INSERT INTO ps_catalog_source_snapshots
+    (id, source_id, generation, trigger_source, status, url_revision, entries_read,
+     entries_accepted, entries_rejected, rejections_json, comparison_status,
+     comparison_run, owned_count, missing_count, started_at, completed_at, activated_at)
+VALUES ('snapshot-a', 'source-a', 1, 'manual', 'active', 1, 3, 2, 1, '{"bad_line":1}',
+        'complete', 1, 1, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:01:00.000Z',
+        '2026-01-01T00:01:00.000Z');
+INSERT INTO ps_catalog_offers
+    (id, snapshot_id, source_id, ordinal, offer_key, key_version, duplicate_ordinal, kind,
+     title_raw, title_normalized, year, season_number, episode_number, group_title,
+     tvg_id, tvg_name, resolution, video_codec, audio_hints_json)
+VALUES ('offer-a', 'snapshot-a', 'source-a', 1,
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1, 1, 'movie',
+        'Filme A (2001)', 'filme a', 2001, NULL, NULL, 'Filmes', 'id-a', 'Filme A',
+        '1080p', 'hevc', '["aac"]'),
+       ('offer-b', 'snapshot-a', 'source-a', 2,
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 1, 1, 'episode',
+        'Serie B S01E02', 'serie b', NULL, 1, 2, NULL, NULL, NULL, NULL, NULL, '[]');
+INSERT INTO ps_catalog_matches
+    (offer_id, snapshot_id, comparison_run, offer_key, sort_key, verdict, reason_code,
+     confidence, target_title_id, target_episode_id, target_facet, candidates_json,
+     decision, in_plan, in_review, policy_version, computed_at)
+VALUES ('offer-a', 'snapshot-a', 1,
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'filme a',
+        'owned', NULL, 95, 'title-a', NULL, 'movie',
+        '[{"title_id":"title-a","score":95,"reason":"exact"}]', 'accept', 0, 0, 'v1',
+        '2026-01-01T00:02:00.000Z'),
+       ('offer-b', 'snapshot-a', 1,
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'serie b',
+        'missing', 'CATALOG_COMPARISON_NO_TITLE', 0, NULL, NULL, NULL, '[]', NULL, 1, 0,
+        'v1', '2026-01-01T00:02:00.000Z');
+INSERT INTO ps_catalog_review_decisions
+    (source_id, offer_key, key_version, decision, target_title_id, target_episode_id,
+     offer_title, decided_by_user_id, decided_at)
+VALUES ('source-a', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1,
+        'accept', 'title-a', NULL, 'Filme A (2001)', 'user-a', '2026-01-01T00:03:00.000Z');
+"#;
+
+/// Rows added after the export: a second source with its own snapshot,
+/// offer, match and decision.
+const LATER_CATALOG_ROWS: &str = r#"
+INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
+VALUES ('source-b', 'Fonte B', 'm3u', 'upload',
+        '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z');
+INSERT INTO ps_catalog_source_snapshots
+    (id, source_id, generation, trigger_source, status, url_revision, started_at)
+VALUES ('snapshot-b', 'source-b', 1, 'upload', 'building', 0, '2026-02-01T00:00:00.000Z');
+INSERT INTO ps_catalog_offers
+    (id, snapshot_id, source_id, ordinal, offer_key, key_version, duplicate_ordinal, kind,
+     title_raw, title_normalized)
+VALUES ('offer-c', 'snapshot-b', 'source-b', 1,
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 1, 1, 'unknown',
+        'Item C', 'item c');
+INSERT INTO ps_catalog_matches
+    (offer_id, snapshot_id, comparison_run, offer_key, sort_key, verdict, confidence,
+     in_plan, in_review, policy_version, computed_at)
+VALUES ('offer-c', 'snapshot-b', 1,
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'item c',
+        'uncertain', 40, 0, 1, 'v1', '2026-02-01T00:01:00.000Z');
+INSERT INTO ps_catalog_review_decisions
+    (source_id, offer_key, key_version, decision, offer_title, decided_by_user_id, decided_at)
+VALUES ('source-b', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 1,
+        'ignore', 'Item C', 'user-a', '2026-02-01T00:02:00.000Z');
+"#;
+
+/// Every row of every catalog table, as sorted JSON per table.
+async fn catalog_rows(pool: &PgPool) -> BTreeMap<String, Vec<String>> {
+    let mut rows = BTreeMap::new();
+    for table in CATALOG_TABLES {
+        let mut values: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT row_to_json(t)::text FROM {table} t"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        values.sort();
+        rows.insert(table.to_string(), values);
+    }
+    rows
+}
+
+#[tokio::test]
+async fn postgres_catalog_tables_round_trip_through_a_backup() {
+    let Some(scratch) =
+        Scratch::create("postgres_catalog_tables_round_trip_through_a_backup").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(CATALOG_ROWS).execute(pool).await.unwrap();
+    let exported = catalog_rows(pool).await;
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+    for (table, rows) in &exported {
+        assert_eq!(counts.get(table), Some(&(rows.len() as u64)), "{table}");
+    }
+    sqlx::raw_sql(LATER_CATALOG_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    restore_bundle_parts_into_postgres_pool(
+        pool,
+        &counts,
+        None,
+        &staging.shared_tables_dir().path(),
+        BackupCatalog::CURRENT,
+    )
+    .await
+    .expect("a bundle with every catalog table restores");
+
+    assert_eq!(
+        catalog_rows(pool).await,
+        exported,
+        "the restore brings back exactly the exported rows"
+    );
+    scratch.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_restore_of_a_bundle_without_catalog_tables_keeps_their_rows() {
+    let Some(scratch) =
+        Scratch::create("postgres_restore_of_a_bundle_without_catalog_tables_keeps_their_rows")
+            .await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(CATALOG_ROWS).execute(pool).await.unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &CATALOG_TABLES, &staging).await;
+    sqlx::raw_sql(LATER_CATALOG_ROWS)
+        .execute(pool)
+        .await
+        .unwrap();
+    let before = catalog_rows(pool).await;
+
+    restore_bundle_parts_into_postgres_pool(
+        pool,
+        &counts,
+        None,
+        &staging.shared_tables_dir().path(),
+        BackupCatalog::CURRENT,
+    )
+    .await
+    .expect("a bundle from a build without the catalog tables restores");
+
+    assert_eq!(
+        catalog_rows(pool).await,
+        before,
+        "catalog rows the bundle does not carry are neither cleared nor replaced"
+    );
     scratch.finish().await;
 }
