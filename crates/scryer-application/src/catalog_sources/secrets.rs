@@ -441,10 +441,14 @@ impl SourceUrl {
         if !parsed.has_host() {
             return Err(CatalogRefusal::new(refusal::URL_INVALID));
         }
+        // The authority ends at the first `/` or `?`: neither may appear
+        // unencoded in user information, so an `@` after them is path or
+        // query. A `#` does not end it here, so a password with an unencoded
+        // `#` (`user:12#34@host`) is still seen.
         let lenient_userinfo = trimmed
             .split_once("://")
             .map(|(_, rest)| {
-                rest.get(..rest.find('/').unwrap_or(rest.len()))
+                rest.get(..rest.find(['/', '?']).unwrap_or(rest.len()))
                     .unwrap_or(rest)
             })
             .is_some_and(|authority| authority.contains('@'));
