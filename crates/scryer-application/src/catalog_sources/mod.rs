@@ -12,6 +12,7 @@ pub mod builder;
 pub mod compare;
 pub mod domain;
 pub mod key;
+pub mod local_facts;
 pub mod offer;
 pub mod refusal;
 pub mod secrets;
@@ -29,6 +30,10 @@ pub use domain::{
     SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncOutcome, SyncTrigger, VideoCodec,
 };
 pub use key::{Admission, KEY_VERSION, PreparedOffer, SnapshotKeys, offer_key};
+pub use local_facts::{
+    AcceptedTarget, LOCAL_FACTS_BATCH_MAX, LocalFactsCollectError, LocalFactsCollector,
+    LocalFactsRequest,
+};
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
 pub use refusal::CatalogRefusal;
 pub use secrets::{
