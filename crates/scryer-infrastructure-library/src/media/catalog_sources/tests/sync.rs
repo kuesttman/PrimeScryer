@@ -281,20 +281,30 @@ async fn the_unique_classifier_reads_the_violated_index(harness: &Harness) {
     .expect_err("a second building snapshot is refused");
     assert_eq!(error.validation_reason(), Some(refusal::SYNC_IN_PROGRESS));
 
-    // A primary key conflict is not the building index on either engine:
-    // SQLite reports its own extended code, PostgreSQL the key's name.
-    let error = insert_classified(harness, "snap-1", 5, "failed", UniqueSite::BuildingSnapshot)
+    // A constraint that is not a uniqueness conflict is never a refusal.
+    let error = insert_classified(harness, "snap-0", 0, "failed", UniqueSite::BuildingSnapshot)
         .await
-        .expect_err("the id is taken");
+        .expect_err("generation 0 breaks its check");
     assert_eq!(error.validation_reason(), None);
-    assert_eq!(
+    assert_ne!(
         error.repository_kind(),
         Some(RepositoryErrorKind::UniqueViolation)
     );
 
+    // SQLite names no constraint, so at a site any uniqueness conflict of
+    // the statement reads as the site's index: the claim's insert can only
+    // meet that one, since the source lock guards the generation and the id
+    // is new. PostgreSQL names the violated index, so the key, another
+    // unique index of the table, or another site, is not taken for it.
     if harness.postgres_engine() {
-        // PostgreSQL names the violated index, so another unique index of
-        // the table, or another site, is not taken for it.
+        let error = insert_classified(harness, "snap-1", 5, "failed", UniqueSite::BuildingSnapshot)
+            .await
+            .expect_err("the id is taken");
+        assert_eq!(error.validation_reason(), None);
+        assert_eq!(
+            error.repository_kind(),
+            Some(RepositoryErrorKind::UniqueViolation)
+        );
         let error = insert_classified(harness, "snap-3", 1, "failed", UniqueSite::BuildingSnapshot)
             .await
             .expect_err("the generation is taken");
