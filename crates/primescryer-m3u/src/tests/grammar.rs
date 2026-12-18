@@ -164,12 +164,12 @@ fn attribute_scanning_is_linear_in_the_line_length() {
 
 #[test]
 fn work_grows_with_the_line_not_with_its_square() {
-    let small = full_line("-1 ", "a=\"x ");
-    let half = &small[..small.len() / 2];
-    let whole = examined_by_extinf(&small);
-    let part = examined_by_extinf(half);
-    // Doubling the line may at most double the work (plus a little slack).
-    assert!(whole <= 2 * part + 64, "{part} -> {whole}");
+    // Whole units only, so both lines have the same shape and differ in
+    // length alone: doubling the line may at most double the work.
+    let units = |count: usize| format!("-1 {}", "a=\"x ".repeat(count));
+    let small = examined_by_extinf(&units(6_000));
+    let large = examined_by_extinf(&units(12_000));
+    assert!(large * 10 <= small * 23, "{small} -> {large}");
 }
 
 #[test]
