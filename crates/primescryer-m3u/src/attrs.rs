@@ -3,13 +3,17 @@
 //! One forward pass over the line; every index lands on an ASCII delimiter or on
 //! the end of the text, so slicing never splits a character.
 
+use std::fmt;
+
 use crate::limits::M3uLimits;
 
 /// Longest attribute key kept, in bytes.
 const MAX_KEY_BYTES: usize = 64;
 
 /// Attributes of one entry or header, already bounded by the limits.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+///
+/// `Debug` shows counts only: every value comes from the list.
+#[derive(Default, Clone, PartialEq, Eq)]
 pub(crate) struct Attributes {
     pub(crate) tvg_id: Option<String>,
     pub(crate) tvg_name: Option<String>,
@@ -17,6 +21,14 @@ pub(crate) struct Attributes {
     pub(crate) group_title: Option<String>,
     /// Lowercased key and raw value, in order of appearance.
     pub(crate) extras: Vec<(String, String)>,
+}
+
+impl fmt::Debug for Attributes {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Attributes")
+            .field("stored", &self.stored_count())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Attributes {
@@ -35,7 +47,10 @@ impl Attributes {
 }
 
 /// Parsed `#EXTINF:` body.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// `Debug` shows lengths and counts only: the title and the attributes come
+/// from the list.
+#[derive(Clone, PartialEq)]
 pub(crate) struct Extinf {
     pub(crate) duration_secs: Option<f64>,
     pub(crate) title: String,
@@ -43,6 +58,18 @@ pub(crate) struct Extinf {
     pub(crate) dropped: u64,
     /// An unclosed quote was recovered, or no title comma was found.
     pub(crate) malformed: bool,
+}
+
+impl fmt::Debug for Extinf {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Extinf")
+            .field("duration_secs", &self.duration_secs)
+            .field("title_len", &self.title.len())
+            .field("attributes", &self.attributes)
+            .field("dropped", &self.dropped)
+            .field("malformed", &self.malformed)
+            .finish()
+    }
 }
 
 /// Parsed attributes of an `#EXTM3U` line.
@@ -75,7 +102,8 @@ enum Mode {
 ///   (the specification said "last"; that would cut titles such as
 ///   `Show, The`), so commas inside the title are kept;
 /// - a quoted value has no escape sequences. It closes at the next `"` that is
-///   followed by whitespace, a comma or the end of the line, so
+///   followed by whitespace, a comma, the end of the line or the next
+///   `key=` (attributes written without a space), so
 ///   `tvg-name="Canal,Show "Final"` is the value `Canal,Show "Final` and no
 ///   title follows (an inner quote glued to a word does not close it);
 /// - if no such closing quote exists the opening quote is dropped and the value
@@ -128,6 +156,10 @@ fn scan(body: &str, start: usize, limits: &M3uLimits, mode: Mode) -> Scan {
         malformed: false,
     };
     let mut pos = start;
+    // Once a search for a closing quote reaches the end of the line without
+    // one, no later search can find any (whether a quote closes depends only
+    // on what follows it), so the rest of the line is never scanned again.
+    let mut quotes_exhausted = false;
     loop {
         pos = skip_whitespace(bytes, pos);
         match bytes.get(pos) {
@@ -156,7 +188,14 @@ fn scan(body: &str, start: usize, limits: &M3uLimits, mode: Mode) -> Scan {
         let value_start = key_end.saturating_add(1);
         let (value, next) = if bytes.get(value_start) == Some(&b'"') {
             let inner_start = value_start.saturating_add(1);
-            match find_closing_quote(bytes, inner_start) {
+            let close = if quotes_exhausted {
+                None
+            } else {
+                let found = find_closing_quote(bytes, inner_start);
+                quotes_exhausted = found.is_none();
+                found
+            };
+            match close {
                 Some(close) => (text(body, inner_start, close), close.saturating_add(1)),
                 None => {
                     // Unclosed quote: treat the quote as a plain character and
@@ -262,30 +301,68 @@ fn skip_whitespace(bytes: &[u8], from: usize) -> usize {
 /// length of `bytes`.
 fn find_from(bytes: &[u8], from: usize, stop: impl Fn(u8) -> bool) -> usize {
     match bytes.get(from..) {
-        Some(rest) => rest
-            .iter()
-            .position(|&b| stop(b))
-            .map_or(bytes.len(), |offset| from.saturating_add(offset)),
+        Some(rest) => {
+            let end = rest
+                .iter()
+                .position(|&b| stop(b))
+                .map_or(bytes.len(), |offset| from.saturating_add(offset));
+            examined(end.saturating_sub(from).saturating_add(1));
+            end
+        }
         None => bytes.len(),
     }
 }
 
-/// First `"` at or after `from` that is followed by whitespace, a comma or the
-/// end of the line.
+/// First `"` at or after `from` that closes a value: it is followed by
+/// whitespace, a comma, the end of the line, or the next attribute written
+/// without a space (`key=`, as in `tvg-logo="x.png"group-title="Filmes"`).
 fn find_closing_quote(bytes: &[u8], from: usize) -> Option<usize> {
     let rest = bytes.get(from..)?;
     rest.iter().enumerate().find_map(|(offset, &byte)| {
+        examined(1);
         if byte != b'"' {
             return None;
         }
         let at = from.saturating_add(offset);
-        let closes = match bytes.get(at.saturating_add(1)) {
+        let after = at.saturating_add(1);
+        let closes = match bytes.get(after) {
             None => true,
-            Some(next) => next.is_ascii_whitespace() || *next == b',',
+            Some(next) => {
+                next.is_ascii_whitespace() || *next == b',' || starts_attribute(bytes, after)
+            }
         };
         closes.then_some(at)
     })
 }
+
+/// Whether a valid attribute name followed by `=` starts at `from`. The look
+/// is bounded by the longest key kept, so it costs a constant per quote.
+fn starts_attribute(bytes: &[u8], from: usize) -> bool {
+    let window = bytes.get(from..).unwrap_or(&[]);
+    let name_len = window
+        .iter()
+        .take(MAX_KEY_BYTES.saturating_add(1))
+        .take_while(|&&b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+        .count();
+    examined(name_len.saturating_add(1));
+    name_len > 0 && name_len <= MAX_KEY_BYTES && window.get(name_len) == Some(&b'=')
+}
+
+/// Counts the byte positions the scanner looks at, so a test can prove the
+/// work is linear in the line length without measuring time.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static EXAMINED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn examined(count: usize) {
+    EXAMINED.with(|total| total.set(total.get().saturating_add(count as u64)));
+}
+
+#[cfg(not(test))]
+#[inline]
+fn examined(_count: usize) {}
 
 /// `body[start..end]`, or `""` when the range is not valid.
 fn text(body: &str, start: usize, end: usize) -> &str {

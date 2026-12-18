@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::VecDeque;
+use std::fmt;
 use std::io::BufRead;
 use std::iter::FusedIterator;
 
@@ -57,7 +58,8 @@ pub struct M3uParser<R> {
 }
 
 /// Entry under construction.
-#[derive(Debug)]
+///
+/// `Debug` shows line numbers and flags only: the rest comes from the list.
 struct EntryBuilder {
     first_line: u64,
     /// Lines consumed by this entry so far.
@@ -68,6 +70,18 @@ struct EntryBuilder {
     extinf: Option<Extinf>,
     extgrp: Option<String>,
     hints: RequestHints,
+}
+
+impl fmt::Debug for EntryBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EntryBuilder")
+            .field("first_line", &self.first_line)
+            .field("lines", &self.lines)
+            .field("poisoned", &self.poisoned)
+            .field("has_extinf", &self.extinf.is_some())
+            .field("has_extgrp", &self.extgrp.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl EntryBuilder {
@@ -510,5 +524,35 @@ fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
         text.get(prefix.len()..)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn internal_debug_never_prints_text_from_the_list() {
+        let limits = M3uLimits::default();
+        let extinf = attrs::parse_extinf(
+            "-1 tvg-id=\"LEAKID\" x-leakkey=\"LEAKVALUE\",LEAKTITLE",
+            &limits,
+        );
+        let header = attrs::parse_header_attributes("tvg-id=\"LEAKID\"", &limits);
+        let mut builder = EntryBuilder::new(3);
+        builder.extgrp = Some("LEAKEXTGRP".to_owned());
+        builder.extinf = Some(extinf.clone());
+        for output in [
+            format!("{extinf:?}"),
+            format!("{extinf:#?}"),
+            format!("{:?}", extinf.attributes),
+            format!("{:?}", header.attributes),
+            format!("{builder:?}"),
+            format!("{builder:#?}"),
+        ] {
+            assert!(!output.contains("LEAK"), "{output}");
+        }
+        assert!(format!("{builder:?}").contains("first_line: 3"));
+        assert!(format!("{extinf:?}").contains("title_len: 9"));
     }
 }

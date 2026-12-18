@@ -2,7 +2,8 @@
 //! close, and the header's own mode.
 
 use super::support::parse;
-use crate::M3uEntry;
+use crate::attrs::{EXAMINED, parse_extinf, parse_header_attributes};
+use crate::{M3uEntry, M3uLimits};
 
 const URL: &str = "https://example.invalid/stream/1";
 
@@ -77,6 +78,110 @@ fn header_is_read_in_its_own_mode_without_a_title() {
         [
             ("x-note".to_owned(), "1,rest".to_owned()),
             ("foo".to_owned(), "ok".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn attributes_written_without_a_space_are_all_kept() {
+    let entry = one_entry("#EXTINF:-1 tvg-logo=\"x.png\"group-title=\"Filmes\",T");
+    assert_eq!(
+        entry.tvg_logo.as_ref().map(|u| u.expose_raw()),
+        Some("x.png")
+    );
+    assert_eq!(entry.group_title.as_deref(), Some("Filmes"));
+    assert_eq!(entry.title, "T");
+
+    let entry =
+        one_entry("#EXTINF:-1 tvg-id=\"a\"tvg-name=\"B C\"group-title=\"G\"tvg-chno=\"5\",T, U");
+    assert_eq!(entry.tvg_id.as_deref(), Some("a"));
+    assert_eq!(entry.tvg_name.as_deref(), Some("B C"));
+    assert_eq!(entry.group_title.as_deref(), Some("G"));
+    assert_eq!(
+        entry.extra_attributes,
+        [("tvg-chno".to_owned(), "5".to_owned())]
+    );
+    assert_eq!(entry.title, "T, U");
+
+    // Inside a value, a quote glued to plain text still does not close it.
+    let entry = one_entry("#EXTINF:-1 tvg-name=\"A\"B\" group-title=\"G\",T");
+    assert_eq!(entry.tvg_name.as_deref(), Some("A\"B"));
+    assert_eq!(entry.group_title.as_deref(), Some("G"));
+}
+
+fn examined_by_extinf(body: &str) -> u64 {
+    EXAMINED.with(|total| total.set(0));
+    let _ = parse_extinf(body, &M3uLimits::default());
+    EXAMINED.with(std::cell::Cell::get)
+}
+
+fn examined_by_header(rest: &str) -> u64 {
+    EXAMINED.with(|total| total.set(0));
+    let _ = parse_header_attributes(rest, &M3uLimits::default());
+    EXAMINED.with(std::cell::Cell::get)
+}
+
+/// A line of `units` filling the default 64 KiB limit.
+fn full_line(prefix: &str, unit: &str) -> String {
+    let mut line = String::from(prefix);
+    while line.len() + unit.len() <= M3uLimits::default().max_line_bytes {
+        line.push_str(unit);
+    }
+    line
+}
+
+#[test]
+fn attribute_scanning_is_linear_in_the_line_length() {
+    // Counts the positions the scanner looks at instead of timing it. A
+    // scanner that searched for the closing quote again at every attribute
+    // would look at about len^2 / 10 positions on the first unit (hundreds of
+    // millions); the ceiling is a small multiple of the line length.
+    for unit in [
+        "a=\"x ",
+        "a=\"x\"b ",
+        "a=\" ",
+        "k=\"v\"k2=\"",
+        "\"\"\"",
+        "=\"x ",
+        "a=\"x,",
+        "a=\"\"a ",
+    ] {
+        let body = full_line("-1 ", unit);
+        let steps = examined_by_extinf(&body);
+        assert!(
+            steps <= 10 * body.len() as u64,
+            "extinf {unit:?}: {steps} positions for {} bytes",
+            body.len()
+        );
+        let steps = examined_by_header(&body);
+        assert!(
+            steps <= 10 * body.len() as u64,
+            "header {unit:?}: {steps} positions for {} bytes",
+            body.len()
+        );
+    }
+}
+
+#[test]
+fn work_grows_with_the_line_not_with_its_square() {
+    let small = full_line("-1 ", "a=\"x ");
+    let half = &small[..small.len() / 2];
+    let whole = examined_by_extinf(&small);
+    let part = examined_by_extinf(half);
+    // Doubling the line may at most double the work (plus a little slack).
+    assert!(whole <= 2 * part + 64, "{part} -> {whole}");
+}
+
+#[test]
+fn unclosed_quotes_still_recover_every_attribute() {
+    let parsed = parse_extinf("-1 a=\"x b=\"y ,T", &M3uLimits::default());
+    assert_eq!(parsed.title, "T");
+    assert!(parsed.malformed);
+    assert_eq!(
+        parsed.attributes.extras,
+        [
+            ("a".to_owned(), "x".to_owned()),
+            ("b".to_owned(), "y".to_owned())
         ]
     );
 }
