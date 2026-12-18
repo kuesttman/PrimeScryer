@@ -650,11 +650,28 @@ async fn failure_does_not_schedule_an_archived_disabled_or_moved_source(harness:
 async fn a_full_batch_is_one_statement_and_keeps_its_ordinals(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
     harness.claimed("src-a", "snap-1").await;
-    let writes = offer_writes(MAX_OFFER_BATCH);
-    let expected: Vec<(i64, String)> = writes
-        .iter()
-        .map(|offer| (offer.ordinal(), offer.offer_key().as_str().to_owned()))
+    // Every title three times: duplicate ordinals 1, 2 and 3 under one key.
+    let titles: Vec<String> = (1..=MAX_OFFER_BATCH)
+        .map(|n| format!("Fake Film {}", n.div_ceil(3)))
         .collect();
+    let writes = offer_writes_of(&titles);
+    let expected: Vec<(i64, String, i64)> = writes
+        .iter()
+        .map(|offer| {
+            (
+                offer.ordinal(),
+                offer.offer_key().as_str().to_owned(),
+                offer.duplicate_ordinal(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        expected
+            .iter()
+            .filter(|(_, _, duplicate)| *duplicate == 3)
+            .count(),
+        MAX_OFFER_BATCH / 3
+    );
     // One statement: the rows it reports are the whole batch.
     assert_eq!(
         harness
@@ -666,9 +683,9 @@ async fn a_full_batch_is_one_statement_and_keeps_its_ordinals(harness: &Harness)
             rows: u64::try_from(MAX_OFFER_BATCH).expect("small"),
         }
     );
-    let stored: Vec<(i64, String)> = harness
+    let stored: Vec<(i64, String, i64)> = harness
         .rows(
-            "SELECT ordinal, offer_key FROM ps_catalog_offers
+            "SELECT ordinal, offer_key, duplicate_ordinal FROM ps_catalog_offers
               WHERE snapshot_id = 'snap-1' ORDER BY ordinal",
             &[],
         )
@@ -678,6 +695,7 @@ async fn a_full_batch_is_one_statement_and_keeps_its_ordinals(harness: &Harness)
             (
                 row.i64("ordinal").expect("ordinal"),
                 row.text("offer_key").expect("offer_key"),
+                row.i64("duplicate_ordinal").expect("duplicate_ordinal"),
             )
         })
         .collect();
@@ -772,8 +790,20 @@ async fn a_repeated_ordinal_is_refused_by_the_table(harness: &Harness) {
 }
 
 async fn recovery_fails_building_and_resets_running_comparisons(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    harness.source("src-b", "Beta").await;
+    harness.source("src-c", "Gamma").await;
+    harness.seed_snapshot("src-c", "snap-c", 1, "active").await;
+    harness
+        .exec(
+            "UPDATE ps_catalog_source_snapshots SET comparison_status = 'complete'
+              WHERE id = 'snap-c'",
+            Vec::new(),
+        )
+        .await;
+
     // Nothing to recover: no write at all.
-    let changes_before = sqlite_changes(harness).await;
+    let marks_before = write_marks(harness).await;
     assert_eq!(
         harness
             .store
@@ -782,25 +812,14 @@ async fn recovery_fails_building_and_resets_running_comparisons(harness: &Harnes
             .expect("recovery"),
         RecoveryReport::default()
     );
-    assert_eq!(sqlite_changes(harness).await, changes_before);
+    assert_eq!(write_marks(harness).await, marks_before);
 
-    harness.source("src-a", "Alpha").await;
     harness.claimed("src-a", "snap-a").await;
-    harness.source("src-b", "Beta").await;
     harness.seed_snapshot("src-b", "snap-b", 1, "active").await;
     harness
         .exec(
             "UPDATE ps_catalog_source_snapshots SET comparison_status = 'running'
               WHERE id = 'snap-b'",
-            Vec::new(),
-        )
-        .await;
-    harness.source("src-c", "Gamma").await;
-    harness.seed_snapshot("src-c", "snap-c", 1, "active").await;
-    harness
-        .exec(
-            "UPDATE ps_catalog_source_snapshots SET comparison_status = 'complete'
-              WHERE id = 'snap-c'",
             Vec::new(),
         )
         .await;
@@ -841,7 +860,7 @@ async fn recovery_fails_building_and_resets_running_comparisons(harness: &Harnes
     );
 
     // A second pass finds nothing and writes nothing.
-    let changes_before = sqlite_changes(harness).await;
+    let marks_before = write_marks(harness).await;
     assert_eq!(
         harness
             .store
@@ -850,7 +869,7 @@ async fn recovery_fails_building_and_resets_running_comparisons(harness: &Harnes
             .expect("recovery"),
         RecoveryReport::default()
     );
-    assert_eq!(sqlite_changes(harness).await, changes_before);
+    assert_eq!(write_marks(harness).await, marks_before);
     // The source can sync again.
     assert_eq!(harness.claimed("src-a", "snap-a2").await.generation, 2);
 }
@@ -922,12 +941,31 @@ async fn recovery_leaves_a_source_whose_lock_it_did_not_take(harness: &Harness) 
     );
 }
 
-/// SQLite's count of rows changed on the one connection of the test pool;
-/// `None` on PostgreSQL.
-async fn sqlite_changes(harness: &Harness) -> Option<i64> {
-    if harness.postgres_engine() {
-        return None;
-    }
-    let rows = harness.rows("SELECT total_changes() AS n", &[]).await;
-    Some(rows.first().expect("one row").i64("n").expect("a count"))
+/// What moves with any write: on SQLite, the count of rows changed on the
+/// test pool's one connection; on PostgreSQL, the row version (`xmin`) of
+/// every source and snapshot row. Never empty.
+async fn write_marks(harness: &Harness) -> Vec<String> {
+    let marks: Vec<String> = if harness.postgres_engine() {
+        harness
+            .rows(
+                "SELECT 'source ' || id || ' ' || xmin::text AS mark FROM ps_catalog_sources
+                 UNION ALL
+                 SELECT 'snapshot ' || id || ' ' || xmin::text FROM ps_catalog_source_snapshots
+                 ORDER BY 1",
+                &[],
+            )
+            .await
+            .iter()
+            .map(|row| row.text("mark").expect("a mark"))
+            .collect()
+    } else {
+        harness
+            .rows("SELECT total_changes() AS n", &[])
+            .await
+            .iter()
+            .map(|row| row.i64("n").expect("a count").to_string())
+            .collect()
+    };
+    assert!(!marks.is_empty(), "the marks see the stored rows");
+    marks
 }
