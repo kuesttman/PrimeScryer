@@ -1537,14 +1537,21 @@ pub fn validate_restore_manifest_table_set(
         return Ok(());
     }
 
+    // PrimeScryer: a bundle written before a fork table existed lacks it.
+    // The restore target is migrated by this build first, so the table is
+    // there, empty, and the restore stays consistent.
     let missing = expected_tables
         .difference(&manifest_tables)
+        .filter(|table| !is_primescryer_table(table))
         .cloned()
         .collect::<Vec<_>>();
     let unexpected = manifest_tables
         .difference(&expected_tables)
         .cloned()
         .collect::<Vec<_>>();
+    if unexpected.is_empty() && missing.is_empty() {
+        return Ok(());
+    }
     if unexpected.is_empty()
         && source_migration_key
             .and_then(migration_number)
@@ -1588,6 +1595,14 @@ pub fn validate_inspected_bundle_is_restorable(
         &backup_export_table_names(),
         summary.source_migration_key.as_deref(),
     )
+}
+
+/// Tables of the PrimeScryer migration track. They all live in the
+/// `PrimeScryer` block of [`BACKUP_TABLE_CATALOG`].
+const PRIMESCRYER_TABLE_PREFIX: &str = "ps_";
+
+fn is_primescryer_table(table: &str) -> bool {
+    table.starts_with(PRIMESCRYER_TABLE_PREFIX)
 }
 
 fn migration_number(migration_key: &str) -> Option<u32> {
@@ -3922,6 +3937,113 @@ mod restore_gate_tests {
             message.contains(RESTORE_VERSION_CONTRACT_HINT),
             "the refusal must state the supported rollback path: {message}"
         );
+    }
+
+    fn export_tables_with_primescryer_tables() -> Vec<String> {
+        let mut tables = backup_export_table_names();
+        tables.extend(["ps_test_sources".to_string(), "ps_test_offers".to_string()]);
+        tables
+    }
+
+    #[test]
+    fn bundle_without_primescryer_tables_restores() {
+        // Written before the fork's tables existed, by upstream Scryer or an
+        // earlier PrimeScryer: none of the ps_ tables are in it.
+        let row_counts = backup_export_table_names()
+            .into_iter()
+            .map(|table| (table, 3))
+            .collect::<BTreeMap<_, _>>();
+        let export_tables = export_tables_with_primescryer_tables();
+        validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0376_fixture"))
+            .expect("a bundle without ps_ tables must restore");
+        validate_restore_manifest_table_set(&row_counts, &export_tables, None)
+            .expect("the tolerance does not depend on the upstream migration key");
+    }
+
+    #[test]
+    fn bundle_missing_one_primescryer_table_restores() {
+        let mut row_counts = export_tables_with_primescryer_tables()
+            .into_iter()
+            .map(|table| (table, 1))
+            .collect::<BTreeMap<_, _>>();
+        row_counts.remove("ps_test_offers");
+        validate_restore_manifest_table_set(
+            &row_counts,
+            &export_tables_with_primescryer_tables(),
+            Some("0376_fixture"),
+        )
+        .expect("a bundle from an earlier ps_ schema must restore");
+    }
+
+    #[test]
+    fn primescryer_tolerance_does_not_hide_other_mismatches() {
+        let export_tables = export_tables_with_primescryer_tables();
+
+        // A missing upstream table is still refused.
+        let mut row_counts = backup_export_table_names()
+            .into_iter()
+            .map(|table| (table, 0))
+            .collect::<BTreeMap<_, _>>();
+        row_counts.remove("application_compatibility_journal");
+        let error =
+            validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0376_fixture"))
+                .expect_err("a missing upstream table is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG)
+        );
+        let message = error.to_string();
+        assert!(
+            message.contains("application_compatibility_journal"),
+            "{message}"
+        );
+        assert!(
+            !message.contains("ps_test_sources"),
+            "tolerated ps_ tables are not reported as missing: {message}"
+        );
+
+        // A ps_ table this build does not know is still unexpected: the
+        // bundle comes from a newer build.
+        let mut row_counts = export_tables
+            .iter()
+            .cloned()
+            .map(|table| (table, 0))
+            .collect::<BTreeMap<_, _>>();
+        row_counts.insert("ps_test_future".to_string(), 0);
+        let error =
+            validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0376_fixture"))
+                .expect_err("an unknown ps_ table is refused");
+        assert!(error.to_string().contains("ps_test_future"), "{error}");
+    }
+
+    #[test]
+    fn primescryer_catalog_entries_form_one_block() {
+        // One contiguous block keeps every fork table in one place in the
+        // catalog. The ledger is ignored; every other fork table is exported.
+        let positions = BACKUP_TABLE_CATALOG
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| is_primescryer_table(entry.table))
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert!(
+            !positions.is_empty(),
+            "the catalog classifies the PrimeScryer ledger"
+        );
+        assert_eq!(
+            positions.last().copied(),
+            positions.first().map(|first| first + positions.len() - 1),
+            "PrimeScryer catalog entries must stay in one contiguous block"
+        );
+        for index in positions {
+            let entry = BACKUP_TABLE_CATALOG[index];
+            let expected = if entry.table == "ps_schema_migrations" {
+                BackupTableClassification::Ignore
+            } else {
+                BackupTableClassification::Export
+            };
+            assert_eq!(entry.classification, expected, "{}", entry.table);
+        }
     }
 
     #[test]
