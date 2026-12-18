@@ -285,6 +285,15 @@ jobs:
                   | .fields.status // empty' \
               | sort -u | paste -sd, -)
             echo "| \`$name\` | $http | $envelope | $found | $codes | ${smg:-none logged} |" >> "$work/table.md"
+            # A probe has measured the gateway only if the operation's data
+            # came back (a successful gateway answer) or the gateway client
+            # logged a status for it (a rejection such as today's 401). An
+            # error raised by the local Scryer alone, like a query the schema
+            # refuses or a rejected bearer, leaves neither and fails the job.
+            if [ "$(jq -r "($path) != null" "$work/$name.out")" != true ] && [ -z "$smg" ]; then
+              echo "::error::$name: no data and no gateway status logged; the probe did not reach the gateway"
+              exit 1
+            fi
           }
 
           : > "$work/table.md"
