@@ -13,7 +13,8 @@
 # as the workflow_dispatch inputs). The commit body is never interpreted, so a
 # squashed PR description can quote a directive safely:
 #   [ci:full]          full Rust suite (nextest_matrix.py lanes)
-#   [ci:clippy]        workspace Clippy
+#   [ci:clippy]        workspace Clippy (always on in a pull request that
+#                      changes a crate, and when a root file changes)
 #   [ci:web]           force the frontend job
 #   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
 #
@@ -344,8 +345,10 @@ jobs:
           dispatch_full = develop_dispatch and not selector
           full = (directive_full or os.environ.get("INPUT_FULL") == "true" or nightly or dispatch_full
                   or (implicit and (root_hit or bool(base_hit))))
+          # A pull request that changes a crate runs workspace Clippy: a
+          # finding that reaches develop fails every later run that has it on.
           clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true" or nightly
-                    or (implicit and root_hit))
+                    or (implicit and (root_hit or (event == "pull_request" and bool(direct)))))
           web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full
                  or (implicit and smoke) or any(p.startswith(WEB_PREFIXES) for p in changed))
 
