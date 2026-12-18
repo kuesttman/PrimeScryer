@@ -1,45 +1,43 @@
 # ADR 0002 — Fontes de catálogo, snapshot e chave de oferta
 
-- **Estado:** proposta (`PSC-16`). Aguarda aprovação do dono.
-- **Relacionadas:** `PSC-24`, `PSC-25`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 4, 7, 8 e 9.
+- **Estado:** proposta, versão 2 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
+- **Relacionadas:** `PSC-24`, `PSC-25`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 7, 8, 9 e 10.
 
 ## Contexto
 
-Uma fonte M3U VOD pode ter 500 mil entradas. Ela muda sem aviso: itens entram, saem e voltam, títulos são corrigidos e a ordem das linhas muda. Muitas URLs carregam usuário e senha no caminho (`/movie/{usuário}/{senha}/{id}.mp4`) ou na query.
+Uma fonte M3U VOD pode ter 500 mil entradas. Ela muda sem aviso: itens entram, saem e voltam, títulos são corrigidos, a ordem das linhas muda e o mesmo título aparece várias vezes em qualidades diferentes. Muitas URLs levam usuário e senha no caminho ou na query.
 
-O resto do pipeline (casamento, comparação, revisão, plano) precisa de uma identidade estável por item. Precisa também de um "estado atual" que nunca seja meio velho e meio novo. Uma leitura truncada ou vazia não pode fazer o acervo parecer sem fonte.
-
-O Scryer já tem uma área chamada `source_import` (`JobKey::SourceImport`, `crates/scryer-application/src/jobs/definitions.rs:208`), que importa configuração de outras ferramentas. O nome novo não pode colidir.
+O resto do pipeline precisa de uma identidade estável por item e de um estado atual que nunca seja meio velho e meio novo. A revisão da versão 1 mostrou três falhas: a chave dependia de unicidade no snapshot inteiro (degraus `tvg-id` único e ordinal), o que exige olhar todas as linhas e permite que uma decisão humana troque de dono; a geração pendente não tinha dono, então job e upload podiam se sobrepor; e os leitores podiam misturar gerações entre duas instruções.
 
 ## Decisão
 
-1. **Nome da área:** `catalog_sources`. Job `JobKey::CatalogSourceSync`, códigos `CATALOG_SOURCE_*`, eventos `CatalogSource*`, tabelas `ps_catalog_*`.
-2. **Snapshot com geração.** Cada leitura que muda algo recebe uma geração por fonte. Ofertas novas e versões novas são gravadas com essa geração enquanto o snapshot está `pending`, e ficam invisíveis porque os leitores filtram pela geração ativa. A troca é uma transação curta que move o ponteiro `active_snapshot_id`/`active_generation` da fonte.
-3. **Snapshot falho não muda nada.** Falha, cancelamento ou reinício marcam o snapshot `failed`; as linhas da geração são desfeitas por dois comandos indexados e idempotentes. `pending` nunca é promovido depois de reinício.
-4. **Proteções.** Snapshot sem entradas aceitas não ativa (`CATALOG_SOURCE_EMPTY`). Snapshot que retiraria mais de 50% das ofertas só ativa com `allowMassWithdrawal` (`CATALOG_SOURCE_MASS_WITHDRAWAL`). Retirar oferta nunca apaga título nem arquivo.
-5. **Leitura igual não escreve.** GET condicional (ETag, Last-Modified). Sem delta, nenhuma linha de snapshot nem evento; só `last_checked_at` e `next_sync_at`.
-6. **Oferta separada da observação.** `ps_catalog_offers` guarda identidade, presença e casamento. `ps_catalog_offer_versions` guarda o que a fonte disse em cada geração (`valid_from_generation`, `valid_to_generation`). Evidência antiga não é sobrescrita.
-7. **Chave de oferta** **[decisão do dono]**. BLAKE3 com `HashDomain::CatalogSourceOfferKey`, sobre a primeira regra que se aplica:
-   1. `provider_item`: id do item na forma Xtream da URL, com os segmentos de usuário e senha descartados;
-   2. `tvg_id`: atributo `tvg-id` não vazio e único no snapshot;
-   3. `normalized`: tipo, forma de busca do título, ano, temporada, episódio e variante;
-   4. `normalized_ordinal`: colisão de (3), com ordinal.
-   O esquema fica gravado em `key_scheme`.
-8. **Fingerprint de conteúdo** sobre campos normalizados, URL redigida e `url_revision` da fonte. A URL com credencial nunca entra em hash.
-9. **Canal ao vivo** é contado como rejeição (`CATALOG_SOURCE_ENTRY_LIVE_CHANNEL`) e não vira oferta.
-10. **Adaptador.** Porta `CatalogSourceAdapter` que devolve lotes de `CatalogEntry` neutro de formato. O M3U é o P0; o Xtream (`player_api`) do P1 implementa a mesma porta e gera as mesmas chaves `provider_item`.
+1. **Nome da área:** `catalog_sources`. Job `JobKey::CatalogSourceSync`, códigos `CATALOG_SOURCE_*`, eventos `CatalogSource*`, tabelas `ps_catalog_*`. `SourceImport` já existe e é outra coisa.
+2. **Ponto de entrada único** para job, disparo manual e upload, com lock por fonte no processo.
+3. **Posse durável.** Na primeira diferença, uma transação aloca a geração (`last_generation + 1`) e grava o snapshot `pending` com `owner_token`, `lease_expires_at`, `base_generation` e `config_revision`. Toda escrita, o descarte e a publicação conferem o token. A recuperação só toma snapshot com lease vencido. Um índice único parcial impede dois snapshots `pending`/`discarding` por fonte.
+4. **Estágio com vigência semiaberta.** Ofertas e variantes têm `[de, até)` em gerações. O estágio grava linhas novas com `de = g` e fecha as antigas com `até = g`. Pela regra `de <= G AND (até IS NULL OR G < até)`, nada disso é visível antes da publicação. A publicação só troca estados e ponteiro, numa transação de custo fixo.
+5. **Leitura consistente.** Ponteiro ativo e linhas são lidos na mesma instrução SQL. O cursor de página carrega a geração e é recusado se ela mudou.
+6. **Snapshot falho não muda nada.** O descarte apaga e reabre as linhas da geração em lotes limitados e retomáveis (estado `discarding`) e termina em `failed`.
+7. **Sem ciclo de FK.** O ponteiro do snapshot ativo não tem FK. A coerência vem do `CHECK` de nulidade conjunta, do índice único de snapshot `active` por fonte e da publicação numa transação.
+8. **Proteções.** Lista sem entradas aceitas não publica (`CATALOG_SOURCE_EMPTY`). Retirada acima de 50% exige `allowMassWithdrawal`. Retirar nunca apaga título nem arquivo. Tentativa sem diferença não cria snapshot nem evento; o resultado fica em `last_attempt_*` da fonte.
+9. **Chave de oferta por entrada** **[decisão do dono D4]**. Identidade lógica = (fonte, tipo, discriminador). O discriminador é o id do provedor qualificado pelo host quando a forma da URL o dá sem credencial; senão, a tupla normalizada (forma de busca do título, ano, temporada, episódio, intervalo, número absoluto e `tvg-id` canônico quando existir). A tupla tem codificação inequívoca (`<bytes>:<valor>`, ausente `~`), versão de esquema `1` e domínio `HashDomain::CatalogSourceOfferKey`. Nenhum pedaço opaco da URL entra.
+10. **Variantes.** Entradas com a mesma chave no mesmo snapshot são variantes da mesma oferta. A chave da variante é um hash dos campos permitidos (host, forma, id público, extensão, transporte, qualidade, idiomas, duração, título e grupo saneados). No máximo 64 por oferta.
+11. **Entrada de casamento imutável por linha.** Se o provedor muda o título de um id, a linha viva é retirada e nasce outra; a decisão humana antiga não se aplica sozinha. Conflito dentro do mesmo snapshot vai para revisão, com resultado independente da ordem das linhas.
+12. **Adaptador.** A porta `CatalogSourceAdapter` devolve lotes de `CatalogEntry` neutro de formato. O Xtream do P1 implementa a mesma porta e gera as mesmas chaves `provider`.
 
 ## Alternativas descartadas
 
-- **Hash da URL como chave.** A URL tem credencial e muda quando o usuário troca a senha; todas as ofertas mudariam de identidade.
-- **Posição da linha na lista como chave.** Qualquer inserção no meio renumera o resto.
-- **Apagar e recriar a lista a cada sincronização.** Escrita proporcional ao tamanho da lista, perde decisões de revisão e quebra a regra de que loop ocioso não escreve.
-- **Tabela de "membros do snapshot" com uma linha por oferta por geração.** 500 mil linhas por leitura, mesmo sem mudança.
-- **Ativar com o que deu para ler.** Uma lista truncada faria metade do acervo parecer sem fonte.
+- **Hash da URL como chave.** A URL tem credencial e muda quando a senha muda.
+- **`tvg-id` único e ordinal de colisão** (versão 1). Exigem olhar todo o snapshot, mudam com inserções e permutações, e fazem uma decisão humana passar para outra oferta.
+- **Fechar versões e marcar retiradas na publicação** (versão 1). A transação final ficava proporcional à diferença, que pode ser a lista inteira.
+- **Tabela de estágio com todas as entradas a cada leitura.** Escrita proporcional à lista mesmo sem mudança.
+- **FK no ponteiro ativo.** Fecha um ciclo que o backup recusa.
+- **Publicar o que deu para ler.** Uma lista truncada faria metade do acervo parecer sem fonte.
 
 ## Consequências
 
-- O custo de escrita de uma sincronização é proporcional ao delta.
-- Retiradas exigem um conjunto de chaves em memória (cerca de 12 MB para 500 mil entradas; teto de 1 milhão).
-- Chaves `normalized_ordinal` são instáveis. A tela mostra o esquema da chave para o operador entender por que uma decisão de revisão não se manteve.
-- Mudar a hierarquia da chave depois que existem ofertas troca a identidade de todas. Isso exigiria migração de chave, com nova ADR.
+- O custo de escrita de uma sincronização é proporcional à diferença; a publicação tem custo fixo.
+- Ler exige juntar a fonte em toda consulta de oferta ou variante. Os índices incluem as colunas de vigência.
+- A memória da passagem de retiradas é de cerca de 64 MB no teto de 1 milhão de entradas.
+- Trocar de host troca a identidade das ofertas `provider`; a guarda de retirada em massa avisa.
+- Um token girado dentro da URL não gera variante nova. O P0 não usa a URL de oferta; o P1 relê a fonte antes de agir.
+- Mudar o esquema da chave exige `key_version` nova e migração de chaves, com ADR própria.
