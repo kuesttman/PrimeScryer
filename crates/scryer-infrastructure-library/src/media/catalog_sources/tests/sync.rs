@@ -8,7 +8,9 @@ use scryer_application::catalog_sources::{CatalogSource, SyncInterval, SyncTrigg
 use scryer_application::{AppResult, RepositoryErrorKind};
 
 use super::super::{UniqueSite, execute_unique};
-use super::{Harness, counts, key, later, new_source, now, offer_writes, offer_writes_of};
+use super::{
+    Harness, counts, key, later, new_source, now, offer_writes, offer_writes_of, sealed, sealed_url,
+};
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime};
 
 on_both_engines!(
@@ -87,9 +89,7 @@ async fn move_url(harness: &Harness, source: &CatalogSource) {
             CatalogSourceEdit {
                 id: source.id.clone(),
                 name: source.name.clone(),
-                url: SourceUrlChange::Replace(EncryptedSourceUrl::from_stored(
-                    "enc:v1:moved".to_owned(),
-                )),
+                url: SourceUrlChange::Replace(sealed_url("moved")),
                 network_policy: source.network_policy,
                 sync_interval: source.sync_interval,
                 enabled: source.enabled,
@@ -161,7 +161,7 @@ async fn a_claim_builds_and_a_second_claim_is_in_progress(harness: &Harness) {
     assert_eq!(claimed.url_revision, 0);
     assert_eq!(
         claimed.url.as_ref().map(EncryptedSourceUrl::stored),
-        Some("enc:v1:src-a")
+        Some(sealed("src-a").as_str())
     );
     assert_eq!(
         snapshot_text(harness, "snap-1", "trigger_source")

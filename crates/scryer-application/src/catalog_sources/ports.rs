@@ -12,12 +12,15 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use chrono::{DateTime, Utc};
 
 use super::builder::BuildSummary;
 use super::domain::{
-    BUILD_BATCH_SIZE, CatalogOffer, CatalogSnapshot, CatalogSource, NetworkPolicy, RejectionCounts,
-    SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncTrigger,
+    BUILD_BATCH_SIZE, CatalogOffer, CatalogSnapshot, CatalogSource, DomainViolation, NetworkPolicy,
+    RejectionCounts, SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncTrigger,
+    has_forbidden_control,
 };
 use super::refusal;
 use super::write::CatalogOfferWrite;
@@ -45,16 +48,43 @@ pub fn failure_backoff_seconds(interval: SyncInterval, consecutive_failures: i64
         .min(interval.seconds())
 }
 
+/// Prefix of the envelope the at-rest encryption helper writes
+/// (`scryer_infrastructure_crypto::encrypt_value`): `enc:v1:` and the
+/// standard base64 of the nonce, the ciphertext and the tag.
+pub const ENCRYPTED_URL_PREFIX: &str = "enc:v1:";
+/// Fewest bytes an envelope decodes to: a 12-byte nonce and a 16-byte tag.
+pub const ENCRYPTED_URL_MIN_BYTES: usize = 12 + 16;
+
 /// The source URL as encrypted by the application. Opaque to the store,
-/// which writes and reads it as is. `Debug` never prints it.
+/// which writes and reads it as is. Only the encryption envelope is
+/// accepted, so a URL in clear never reaches a store. `Debug` never prints
+/// it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct EncryptedSourceUrl(String);
 
 impl EncryptedSourceUrl {
-    /// Wraps the encrypted form, as produced by the encryption helper or read
-    /// from the store.
-    pub fn from_stored(stored: String) -> Self {
-        Self(stored)
+    /// Takes the encrypted form, as the encryption helper writes it or as
+    /// the store reads it back. Empty text, text with a control character
+    /// and anything that is not the envelope (a URL in clear included) are
+    /// refused; the refusal names the field, never the value.
+    pub fn parse(stored: String) -> Result<Self, DomainViolation> {
+        const FIELD: &str = "url_encrypted";
+        if stored.is_empty() {
+            return Err(DomainViolation::Length { field: FIELD });
+        }
+        if has_forbidden_control(&stored) {
+            return Err(DomainViolation::ControlCharacter { field: FIELD });
+        }
+        let sealed = stored
+            .strip_prefix(ENCRYPTED_URL_PREFIX)
+            .and_then(|encoded| STANDARD.decode(encoded).ok())
+            .is_some_and(|bytes| bytes.len() >= ENCRYPTED_URL_MIN_BYTES);
+        if !sealed {
+            return Err(DomainViolation::Invariant {
+                rule: "url_encrypted_is_an_envelope",
+            });
+        }
+        Ok(Self(stored))
     }
 
     /// The encrypted form, to store or to decrypt.
@@ -559,10 +589,54 @@ mod tests {
         assert_eq!(failure_backoff_seconds(hour, 3), 3_600);
     }
 
+    /// An envelope of `bytes` decoded bytes.
+    fn envelope(bytes: usize) -> String {
+        format!(
+            "{ENCRYPTED_URL_PREFIX}{}",
+            STANDARD.encode(vec![7u8; bytes])
+        )
+    }
+
+    #[test]
+    fn only_the_encryption_envelope_is_a_source_url() {
+        let sealed = envelope(ENCRYPTED_URL_MIN_BYTES + 20);
+        assert_eq!(
+            EncryptedSourceUrl::parse(sealed.clone())
+                .expect("an envelope")
+                .stored(),
+            sealed
+        );
+        EncryptedSourceUrl::parse(envelope(ENCRYPTED_URL_MIN_BYTES)).expect("nonce and tag only");
+
+        let field = "url_encrypted";
+        let refused = |value: &str| EncryptedSourceUrl::parse(value.to_owned()).err();
+        assert_eq!(refused(""), Some(DomainViolation::Length { field }));
+        assert_eq!(
+            refused("enc:v1:\u{0}"),
+            Some(DomainViolation::ControlCharacter { field })
+        );
+        for not_sealed in [
+            "https://example.invalid/list.m3u".to_owned(),
+            "enc:v1:".to_owned(),
+            "enc:v1:not base64!".to_owned(),
+            envelope(ENCRYPTED_URL_MIN_BYTES - 1),
+            envelope(40).replacen("enc:v1:", "enc:v2:", 1),
+            format!(" {}", envelope(40)),
+        ] {
+            assert_eq!(
+                EncryptedSourceUrl::parse(not_sealed).err(),
+                Some(DomainViolation::Invariant {
+                    rule: "url_encrypted_is_an_envelope"
+                })
+            );
+        }
+    }
+
     #[test]
     fn debug_never_prints_the_url_or_list_text() {
-        let url = EncryptedSourceUrl::from_stored("enc:v1:opaque-cipher".to_owned());
-        assert!(!format!("{url:?}").contains("opaque"));
+        let sealed = envelope(40);
+        let url = EncryptedSourceUrl::parse(sealed.clone()).expect("an envelope");
+        assert!(!format!("{url:?}").contains(&sealed[ENCRYPTED_URL_PREFIX.len()..]));
         let request = OfferPageRequest {
             source_id: "s".into(),
             after: Some(OfferPageCursor {

@@ -345,7 +345,7 @@ pub(super) fn new_source(id: &str, name: &str) -> NewCatalogSource {
         name: SourceName::parse(name).expect("a valid name"),
         adapter: SourceAdapter::M3u,
         origin: SourceOrigin::Url,
-        url: Some(EncryptedSourceUrl::from_stored(format!("enc:v1:{id}"))),
+        url: Some(sealed_url(id)),
         network_policy: NetworkPolicy::PublicOnly,
         sync_interval: SyncInterval::default(),
         enabled: true,
@@ -400,4 +400,21 @@ pub(super) fn counts(accepted: i64) -> SnapshotCounts {
         duplicate_entries: 0,
         bytes_read: 4096,
     }
+}
+
+/// A synthetic encryption envelope tagged by `tag`: the prefix and 40
+/// base64 characters, which decode to 30 bytes, more than a nonce and a tag.
+pub(super) fn sealed(tag: &str) -> String {
+    let body: String = tag
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .chain(std::iter::repeat('A'))
+        .take(40)
+        .collect();
+    format!("enc:v1:{body}")
+}
+
+/// [`sealed`] as the port's type.
+pub(super) fn sealed_url(tag: &str) -> EncryptedSourceUrl {
+    EncryptedSourceUrl::parse(sealed(tag)).expect("a synthetic envelope")
 }

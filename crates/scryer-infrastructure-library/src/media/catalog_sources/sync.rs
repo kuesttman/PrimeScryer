@@ -10,9 +10,8 @@ use scryer_application::catalog_sources::domain::{
 };
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, ClaimOutcome, ClaimedSnapshot,
-    EncryptedSourceUrl, FAILURE_BACKOFF_WINDOW, FailureOutcome, MAX_OFFER_BATCH, OfferBatchOutcome,
-    RecoveryReport, SnapshotActivation, SnapshotClaim, SnapshotCounts, SnapshotFailure,
-    failure_backoff_seconds,
+    FAILURE_BACKOFF_WINDOW, FailureOutcome, MAX_OFFER_BATCH, OfferBatchOutcome, RecoveryReport,
+    SnapshotActivation, SnapshotClaim, SnapshotCounts, SnapshotFailure, failure_backoff_seconds,
 };
 use scryer_application::catalog_sources::{
     CatalogOfferWrite, OfferKey, SyncInterval, SyncTrigger, refusal,
@@ -21,7 +20,7 @@ use scryer_application::{AppError, AppResult};
 
 use super::{
     CatalogSourceStore, UniqueSite, execute_unique, is_postgres_tx, lock_source, narrow_int,
-    time_arg,
+    opt_source_url, time_arg,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 
@@ -266,9 +265,7 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                         return Ok(ClaimOutcome::Disabled);
                     }
                     let url_revision = row.i64("url_revision")?;
-                    let url = row
-                        .opt_text("url_encrypted")?
-                        .map(EncryptedSourceUrl::from_stored);
+                    let url = opt_source_url(&row)?;
                     let generation = row
                         .i64("last_generation")?
                         .checked_add(1)

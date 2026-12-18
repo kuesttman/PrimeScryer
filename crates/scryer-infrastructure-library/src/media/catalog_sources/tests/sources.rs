@@ -1,20 +1,21 @@
 use scryer_application::RepositoryErrorKind;
 use scryer_application::catalog_sources::ports::{
-    CatalogSourceEdit, CatalogSourceRepository, EncryptedSourceUrl, SourceUrlChange,
-    SourceWriteOutcome,
+    CatalogSnapshotSyncRepository, CatalogSourceEdit, CatalogSourceRepository, EncryptedSourceUrl,
+    SnapshotClaim, SourceUrlChange, SourceWriteOutcome,
 };
 use scryer_application::catalog_sources::{
-    CatalogSource, NetworkPolicy, SourceName, SourceOrigin, SyncInterval, refusal,
+    CatalogSource, NetworkPolicy, SourceName, SourceOrigin, SyncInterval, SyncTrigger, refusal,
 };
 
 use super::super::sources::SOURCES_DUE_SQL;
-use super::{Harness, key, later, new_source, now};
+use super::{Harness, key, later, new_source, now, sealed, sealed_url};
 use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
     a_created_source_reads_back_and_lists_by_name,
     a_taken_name_is_refused_with_its_code,
     a_url_source_needs_an_encrypted_url,
+    a_url_in_clear_never_enters_or_leaves_the_store,
     an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change,
     an_edit_turns_the_schedule_on_and_off,
     archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions,
@@ -51,7 +52,7 @@ async fn a_created_source_reads_back_and_lists_by_name(harness: &Harness) {
     assert_eq!(created.id, "src-b");
     assert_eq!(created.name.as_str(), "Beta");
     assert_eq!(created.origin, SourceOrigin::Url);
-    assert_eq!(created.url_encrypted.as_deref(), Some("enc:v1:src-b"));
+    assert_eq!(created.url_encrypted, Some(sealed("src-b")));
     assert_eq!(created.url_revision, 0);
     assert!(created.enabled);
     assert_eq!(created.network_policy, NetworkPolicy::PublicOnly);
@@ -149,6 +150,65 @@ async fn a_url_source_needs_an_encrypted_url(harness: &Harness) {
     assert_eq!(harness.store.count_sources().await.expect("count"), 0);
 }
 
+async fn a_url_in_clear_never_enters_or_leaves_the_store(harness: &Harness) {
+    let clear = "https://example.invalid/user/pass/list.m3u";
+    // Creating and editing take the URL only as the port's type, which
+    // refuses anything but the encryption envelope.
+    for refused in [clear, "", "enc:v1:", "enc:v1:\u{1b}"] {
+        assert!(EncryptedSourceUrl::parse(refused.to_owned()).is_err());
+    }
+    let source = harness.source("src-a", "Alpha").await;
+    let mut edit = edit_of(&source);
+    edit.url = SourceUrlChange::Replace(sealed_url("other"));
+    written(
+        harness
+            .store
+            .edit_source(edit, later(5))
+            .await
+            .expect("edit"),
+    );
+
+    // A row that holds a URL in clear, written behind the store, is not read
+    // back: the error names the column, never the value.
+    harness
+        .exec(
+            "UPDATE ps_catalog_sources SET url_encrypted = {} WHERE id = 'src-a'",
+            vec![SqlArg::Text(clear.to_owned())],
+        )
+        .await;
+    let errors = [
+        harness
+            .store
+            .get_source("src-a")
+            .await
+            .expect_err("unreadable URL"),
+        harness
+            .store
+            .list_sources(None, None)
+            .await
+            .expect_err("unreadable URL"),
+        harness
+            .store
+            .claim_snapshot(
+                SnapshotClaim {
+                    source_id: "src-a".to_owned(),
+                    snapshot_id: "snap-1".to_owned(),
+                    trigger: SyncTrigger::Manual,
+                },
+                now(),
+            )
+            .await
+            .expect_err("unreadable URL"),
+    ];
+    for error in errors {
+        let text = format!("{error} {error:?}");
+        assert!(text.contains("url_encrypted"), "{text}");
+        assert!(!text.contains("example.invalid"));
+        assert!(!text.contains("pass"));
+    }
+    assert!(harness.statuses("src-a").await.is_empty());
+}
+
 async fn an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change(harness: &Harness) {
     let store = &harness.store;
     let source = harness.source("src-a", "Alpha").await;
@@ -165,10 +225,10 @@ async fn an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change(harne
     assert_eq!(renamed.created_at, now());
 
     let mut edit = edit_of(&renamed);
-    edit.url = SourceUrlChange::Replace(EncryptedSourceUrl::from_stored("enc:v1:new".into()));
+    edit.url = SourceUrlChange::Replace(sealed_url("new"));
     let replaced = written(store.edit_source(edit, later(20)).await.expect("edit"));
     assert_eq!(replaced.url_revision, 1);
-    assert_eq!(replaced.url_encrypted.as_deref(), Some("enc:v1:new"));
+    assert_eq!(replaced.url_encrypted, Some(sealed("new")));
 
     // A stored policy other than the requested one counts as a change.
     harness

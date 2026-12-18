@@ -24,6 +24,7 @@ mod tests;
 
 use chrono::{DateTime, Timelike, Utc};
 use scryer_application::catalog_sources::domain::{SyncInterval, known_reason};
+use scryer_application::catalog_sources::ports::EncryptedSourceUrl;
 use scryer_application::catalog_sources::{
     CatalogRefusal, CatalogSource, NetworkPolicy, SourceAdapter, SourceName, SourceOrigin,
     SyncOutcome, refusal,
@@ -134,6 +135,14 @@ fn opt_narrow_int(row: &SqlRow, column: &str) -> AppResult<Option<i64>> {
     row.opt_i32(column).map(|value| value.map(i64::from))
 }
 
+/// The stored source URL, which must be the encryption envelope; anything
+/// else is an unreadable row, reported without the value.
+fn opt_source_url(row: &SqlRow) -> AppResult<Option<EncryptedSourceUrl>> {
+    row.opt_text("url_encrypted")?
+        .map(|stored| EncryptedSourceUrl::parse(stored).map_err(|_| unreadable("url_encrypted")))
+        .transpose()
+}
+
 /// Reads a row of `ps_catalog_sources` selected with [`SOURCE_COLUMNS`].
 fn source_from_row(row: &SqlRow) -> AppResult<CatalogSource> {
     let name = SourceName::parse(&row.text("name")?).map_err(|_| unreadable("name"))?;
@@ -155,7 +164,7 @@ fn source_from_row(row: &SqlRow) -> AppResult<CatalogSource> {
         name,
         adapter,
         origin,
-        url_encrypted: row.opt_text("url_encrypted")?,
+        url_encrypted: opt_source_url(row)?.map(|url| url.stored().to_owned()),
         url_revision: row.i64("url_revision")?,
         enabled: narrow_int(row, "enabled")? != 0,
         network_policy,
