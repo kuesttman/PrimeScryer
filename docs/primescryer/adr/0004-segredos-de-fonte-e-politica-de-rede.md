@@ -1,6 +1,6 @@
 # ADR 0004 — Segredos de fonte e política de rede
 
-- **Estado:** proposta, versão 3 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
+- **Estado:** proposta, versão 3.1 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
 - **Relacionadas:** `PSC-24`, `PSC-28`, `PSC-30`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 10 e 14.
 
 ## Contexto
@@ -11,11 +11,15 @@ O Scryer já tem cifra obrigatória (`crates/scryer-infrastructure-crypto/src/co
 
 ## Decisão
 
-1. **Nada da URL de oferta é persistido.** Nem URL, nem host, extensão, ID de caminho, logo, forma ou hash. A chave e os fingerprints usam só campos textuais da linha `#EXTINF`. A URL vive só em memória, num tipo com `Debug` e `Display` redigidos.
-2. **URL da fonte cifrada**, com `encrypt_value(…, require_key = true)`. Sem chave, nada é gravado (`CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`). A API expõe só `SecretValue { stored }` e o nome dado pelo operador.
-3. **Segredo em metadado.** Os valores sensíveis são userinfo, valores de query e segmentos de caminho da URL da fonte e de cada entrada, crus e decodificados de percent-encoding. Entrada com um deles (4 caracteres ou mais) num metadado é rejeitada (`CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`). Valor aprendido depois do primeiro lote faz reverificar o `building` antes de ativar, e o `building` nunca é lido pela API.
+1. **Garantia delimitada** **[decisão do dono D5, pendente; esta redação é o padrão provisório]**:
+   - (a) nada da URL de oferta é persistido: nem URL, nem host, extensão, ID de caminho, logo, forma ou hash. A URL vive só em memória, num tipo com `Debug` e `Display` redigidos;
+   - (b) antes do bind, cada campo de texto da entrada é comparado com os componentes sensíveis da URL da própria entrada, da URL de configuração e de um conjunto em memória das credenciais já vistas na sincronização. O conjunto tem teto de 1 024 valores distintos, mínimo de 4 caracteres, comparação sem diferenciar maiúsculas e também na forma percent-decodificada. Campo que contém um deles é gravado como `NULL` e contado. Nada é reverificado depois de gravado;
+   - (c) o nome da fonte é recusado na criação e na edição se contiver componente sensível da URL de configuração (`CATALOG_SOURCE_NAME_CONTAINS_SECRET`);
+   - (d) erro de transporte nunca é formatado nem registrado com a cadeia de causas; vira código e fatos tipados na fronteira.
+2. **Fora da garantia:** metadado de uma entrada que repete uma credencial vista pela primeira vez numa entrada posterior; segredo em representação não reconhecível (base64, segmento de caminho genérico, menos de 4 caracteres). Esses casos podem chegar a uma tabela `Export` e ao backup.
+3. **URL da fonte cifrada**, com `encrypt_value(…, require_key = true)`. Sem chave, nada é gravado (`CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`). A API expõe só `SecretValue { stored }` e o nome dado pelo operador.
 4. **Sem validadores HTTP.** Não há ETag, Last-Modified nem 304, e nada da resposta HTTP é guardado.
-5. **Erros de terceiros** viram código e fatos tipados na fronteira. O texto e a cadeia de causas nunca são formatados para log, erro, evento ou banco.
+5. **Componentes sensíveis** são usuário e senha do userinfo, valores de query, o fragmento e os segmentos de usuário e senha da forma Xtream. Componentes de um `Location` de redirect não entram no conjunto e nunca são registrados.
 6. **Rede só pública.** Redirect revalidado a cada salto, no máximo 3, sem cabeçalho de credencial nem cookie. Credencial em userinfo na URL da fonte é recusada (`CATALOG_SOURCE_URL_EMBEDDED_CREDENTIALS`).
 7. **Permissão por operação.** Leitura, sincronização, upload, decisão e recálculo pedem `require_app_permission(ManageCatalogSettings)`. Criar, alterar, arquivar e desarquivar fonte pedem `require_config_app_permission`, com step-up.
 
@@ -29,6 +33,6 @@ O Scryer já tem cifra obrigatória (`crates/scryer-infrastructure-crypto/src/co
 ## Consequências
 
 - `url_redaction.rs` não muda.
-- Segredo com menos de 4 caracteres, ou em forma não coberta (base64), pode passar num metadado. É risco residual declarado.
+- O que fica fora da garantia (decisão 2) é risco residual declarado até o dono decidir D5.
 - Restaurar o backup em outra instância exige a mesma chave de cifra.
 - A `PSC-30` procura usuário e senha sintéticos em logs, eventos, erros, respostas e colunas, em várias formas (userinfo, query, caminho, fragmento, metadado, maiúsculas, percent-encoded), e precisa achar zero ocorrências.
