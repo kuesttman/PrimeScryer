@@ -10077,6 +10077,8 @@ const ru: LocaleDictionary = {
     "Резервная копия содержит что-то кроме файлов и папок, поэтому её нельзя восстановить.",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "Резервная копия содержит только часть группы связанных таблиц PrimeScryer, поэтому её восстановление нарушит связи между ними.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Таблица PrimeScryer в резервной копии содержит недопустимую метку времени, поэтому резервную копию нельзя восстановить.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Недопустимый пакет резервной копии.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

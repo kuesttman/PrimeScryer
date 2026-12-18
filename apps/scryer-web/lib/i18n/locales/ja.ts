@@ -3051,6 +3051,8 @@ const ja: LocaleDictionary = {
     "このバックアップにはファイルとフォルダー以外のものが含まれているため、復元できません。",
   "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
     "バックアップには相互に関連する PrimeScryer のテーブルの一部しか含まれていないため、復元するとテーブル間の関連が壊れます。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "バックアップ内の PrimeScryer のテーブルに無効なタイムスタンプが含まれているため、このバックアップは復元できません。",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "バックアップバンドルが無効です。",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
