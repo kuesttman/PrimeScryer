@@ -106,6 +106,7 @@ jobs:
       pg_ignored_expected: ${{ steps.classify.outputs.pg_ignored_expected }}
       pg_expected: ${{ steps.classify.outputs.pg_expected }}
       smoke: ${{ steps.classify.outputs.smoke }}
+      rust_changed: ${{ steps.classify.outputs.rust_changed }}
       web: ${{ steps.classify.outputs.web }}
       full: ${{ steps.classify.outputs.full }}
       clippy: ${{ steps.classify.outputs.clippy }}
@@ -173,8 +174,8 @@ jobs:
           git log -1 --format=%B "${message_sha:-$head}" > "$RUNNER_TEMP/commit-message.txt"
           echo "range: $range"
           echo "PSC_EVERYTHING=$everything" >> "$GITHUB_ENV"
-          echo "changed files: $(tr -cd '\0' < "$RUNNER_TEMP/changed.txt" | wc -c)"
-          tr '\0' '\n' < "$RUNNER_TEMP/changed.txt" | head -n 200
+          # The classifier prints the escaped sample of changed paths; no
+          # truncating pipe here, so pipefail cannot trip on SIGPIPE.
 
       - name: Classify validation scope
         id: classify
@@ -190,6 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -I - <<'PY'
+          import json
           import os
           import pathlib
           import re
@@ -285,6 +287,13 @@ jobs:
           # NUL-separated paths from git diff -z; undecodable bytes survive.
           raw = pathlib.Path(os.environ["RUNNER_TEMP"], "changed.txt").read_bytes()
           changed = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
+          # Log sample: each path JSON-quoted, so control characters, invalid
+          # UTF-8 and a leading "::" (workflow commands) print inert.
+          print(f"changed files: {len(changed)}")
+          for path in changed[:200]:
+              print("  " + json.dumps(path))
+          if len(changed) > 200:
+              print(f"  ... {len(changed) - 200} more")
           everything = os.environ.get("PSC_EVERYTHING") == "true"
 
           direct = set()
@@ -362,7 +371,7 @@ jobs:
                                 capture_output=True, check=False)
           if grep.returncode not in (0, 1):
               fail(f"git grep for {PG_MARKER} failed: {grep.stderr.decode(errors='replace').strip()}")
-          ignored_pattern = re.compile(r'#\[ignore\s*=\s*"[^"]*' + PG_MARKER)
+          ignored_pattern = re.compile(r'#\s*\[\s*ignore\s*=\s*"[^"]*' + PG_MARKER)
           pg_all, pg_ignored = set(), {}
           for raw_path in grep.stdout.split(b"\0"):
               if not raw_path:
@@ -381,6 +390,9 @@ jobs:
           pg_expected = bool(pg_all & test_packages) or bool(pg_ignored_packages)
 
           rust = check != "none" or bool(test_packages) or full or clippy
+          # Rust code (a crate, a root file or a CI file) changed in the diff;
+          # the gate requires such a plan to test something.
+          rust_changed = bool(direct) or root_hit or smoke
           if check == "packages" and not check_packages:
               fail("internal: package check without packages")
           outputs = {
@@ -395,6 +407,7 @@ jobs:
               "full": str(full).lower(),
               "clippy": str(clippy).lower(),
               "smoke": str(smoke).lower(),
+              "rust_changed": str(rust_changed).lower(),
           }
           with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
               for key, value in outputs.items():
@@ -636,14 +649,27 @@ jobs:
             if [ "${PIPESTATUS[0]}" -ne 0 ]; then status=1; fi
             if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-postgres-ignored.xml; fi
             summary=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'Summary .* tests? run' | tail -n 1 || true)
-            ran=$(printf '%s' "$summary" | grep -oE '[0-9]+ tests? run' | grep -oE '^[0-9]+' || echo 0)
-            passed=$(printf '%s' "$summary" | grep -oE '[0-9]+ passed' | grep -oE '^[0-9]+' || echo 0)
-            echo "postgres ignored pass: ran=$ran passed=$passed expected>=$PG_IGNORED_EXPECTED"
-            echo "### PostgreSQL ignored parity pass: ran=$ran passed=$passed expected>=$PG_IGNORED_EXPECTED" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$ran" -lt "$PG_IGNORED_EXPECTED" ] || [ "$passed" -ne "$ran" ] || [ "$ran" -eq 0 ]; then
-              echo "::error title=postgres parity::ignored PostgreSQL parity pass ran $ran of $PG_IGNORED_EXPECTED expected tests ($passed passed)"
+            ran=$(printf '%s' "$summary" | grep -oE '[0-9]+ tests? run' | grep -oE '^[0-9]+' || true)
+            passed=$(printf '%s' "$summary" | grep -oE '[0-9]+ passed' | grep -oE '^[0-9]+' || true)
+            echo "postgres ignored pass: ran=${ran:-?} passed=${passed:-?} expected>=${PG_IGNORED_EXPECTED:-?}"
+            echo "### PostgreSQL ignored parity pass: ran=${ran:-?} passed=${passed:-?} expected>=${PG_IGNORED_EXPECTED:-?}" >> "$GITHUB_STEP_SUMMARY"
+            # Fail closed: a missing, empty or non-numeric count never skips
+            # the comparison.
+            numeric='^[0-9]+$'
+            expected="${PG_IGNORED_EXPECTED:-}"
+            if ! [[ "$expected" =~ $numeric ]] || [ "$expected" -eq 0 ]; then
+              echo "::error title=postgres parity::expected count '$expected' is missing, not numeric or zero while the pass is due"
+              status=1
+            elif ! [[ "$ran" =~ $numeric ]] || ! [[ "$passed" =~ $numeric ]]; then
+              echo "::error title=postgres parity::could not read the nextest summary of the ignored PostgreSQL parity pass"
+              status=1
+            elif [ "$ran" -lt "$expected" ] || [ "$passed" -ne "$ran" ] || [ "$ran" -eq 0 ]; then
+              echo "::error title=postgres parity::ignored PostgreSQL parity pass ran $ran of $expected expected tests ($passed passed)"
               status=1
             fi
+          elif [ "${PG_IGNORED_EXPECTED:-}" != 0 ]; then
+            echo "::error title=postgres parity::no packages for the ignored pass but expected count is '${PG_IGNORED_EXPECTED:-}'"
+            status=1
           fi
           exit "$status"
       # Diagnostic only: PostgreSQL write activity during the job. Statistics
@@ -861,7 +887,8 @@ jobs:
     steps:
       # Compares each job's result by name with the plan emitted by changes:
       # a job the plan requires must succeed, a job it waives must be
-      # skipped, and a missing or out-of-domain plan fails.
+      # skipped, and a missing, out-of-domain or incoherent plan fails (for
+      # example, Rust changed but nothing is tested).
       - name: Check every job against the plan
         env:
           R_CHANGES: ${{ needs.changes.result }}
@@ -881,6 +908,9 @@ jobs:
           P_FULL: ${{ needs.changes.outputs.full }}
           P_CLIPPY: ${{ needs.changes.outputs.clippy }}
           P_SMOKE: ${{ needs.changes.outputs.smoke }}
+          P_RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
+          P_CHECK_PACKAGES: ${{ needs.changes.outputs.check_packages }}
+          P_PG_IGNORED_EXPECTED: ${{ needs.changes.outputs.pg_ignored_expected }}
         run: |
           set -euo pipefail
           errors=0
@@ -888,10 +918,36 @@ jobs:
           [ "$R_CHANGES" = success ] || problem "changes: $R_CHANGES (required)"
           [ "$R_FMT" = success ] || problem "fmt: $R_FMT (required)"
           if [ "$R_CHANGES" != success ]; then exit 1; fi
-          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE; do
+          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE P_RUST_CHANGED; do
             case "${!flag}" in true|false) ;; *) problem "plan $flag='${!flag}' is not true or false" ;; esac
           done
           case "$P_CHECK" in none|packages|workspace) ;; *) problem "plan check='$P_CHECK' is out of domain" ;; esac
+          if ! [[ "$P_PG_IGNORED_EXPECTED" =~ ^[0-9]+$ ]]; then
+            problem "plan pg_ignored_expected='$P_PG_IGNORED_EXPECTED' is not a number"
+          fi
+          if [ "$errors" -ne 0 ]; then exit 1; fi
+          # Coherence of the plan itself.
+          if [ "$P_RUST_CHANGED" = true ]; then
+            if [ "$P_FULL" != true ] && [ -z "$P_TEST_PACKAGES" ]; then
+              problem "plan is incoherent: Rust changed but full=false and test_packages is empty"
+            fi
+            [ "$P_CHECK" != none ] || problem "plan is incoherent: Rust changed but check=none"
+          fi
+          if [ "$P_SMOKE" = true ] && [ "$P_RUST_CHANGED" != true ]; then
+            problem "plan is incoherent: smoke=true but rust_changed=false"
+          fi
+          if [ "$P_CHECK" = packages ] && [ -z "$P_CHECK_PACKAGES" ]; then
+            problem "plan is incoherent: check=packages without check_packages"
+          fi
+          if [ "$P_FULL" = true ] && [ "$P_WEB" != true ]; then
+            problem "plan is incoherent: full=true needs web=true (embedded UI)"
+          fi
+          if [ -n "$P_PG_IGNORED_PACKAGES" ] && [ "$P_PG_IGNORED_EXPECTED" -eq 0 ]; then
+            problem "plan is incoherent: ignored PostgreSQL packages with an expected count of 0"
+          fi
+          if [ -z "$P_PG_IGNORED_PACKAGES" ] && [ "$P_PG_IGNORED_EXPECTED" -ne 0 ]; then
+            problem "plan is incoherent: expected ignored PostgreSQL tests without packages"
+          fi
           if [ "$errors" -ne 0 ]; then exit 1; fi
           focused=false
           if [ -n "$P_TEST_PACKAGES" ] || [ -n "$P_PG_IGNORED_PACKAGES" ]; then focused=true; fi
@@ -916,7 +972,7 @@ jobs:
           expect nextest-matrix "$R_NEXTEST_MATRIX" "$matrix"
           expect nextest-full "$R_NEXTEST_FULL" "$P_FULL"
           expect clippy "$R_CLIPPY" "$P_CLIPPY"
-          echo "plan: rust=$P_RUST check=$P_CHECK focused=$focused web=$P_WEB full=$P_FULL clippy=$P_CLIPPY smoke=$P_SMOKE"
+          echo "plan: rust=$P_RUST rust_changed=$P_RUST_CHANGED check=$P_CHECK focused=$focused web=$P_WEB full=$P_FULL clippy=$P_CLIPPY smoke=$P_SMOKE pg_ignored_expected=$P_PG_IGNORED_EXPECTED"
           echo "results: changes=$R_CHANGES fmt=$R_FMT builtins=$R_BUILTINS web=$R_WEB rust-check=$R_RUST_CHECK nextest-focused=$R_NEXTEST_FOCUSED nextest-matrix=$R_NEXTEST_MATRIX nextest-full=$R_NEXTEST_FULL clippy=$R_CLIPPY"
           if [ "$errors" -ne 0 ]; then exit 1; fi
           echo "gate: every job matches the plan"
