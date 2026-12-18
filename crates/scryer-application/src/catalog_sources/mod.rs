@@ -18,9 +18,9 @@ pub mod secrets;
 
 pub use builder::{BuildSummary, SnapshotBuilder};
 pub use compare::{
-    CATALOG_COMPARE_V1, CompareOffer, ComparePolicy, EvidenceScores, LocalEpisode, LocalFacts,
-    LocalTitle, LocalTitleKind, MatchOutcome, OfferDecision, POLICY_VERSION, Possession, compare,
-    offer_imdb_id,
+    CATALOG_COMPARE_V1, CompareOffer, ComparePolicy, ImdbKeys, ImdbRelation, LocalEpisode,
+    LocalFacts, LocalFactsError, LocalTitle, LocalTitleKind, MatchOutcome, OfferDecision,
+    POLICY_VERSION, Possession, TITLES_PER_KEY_CAP, compare, resolution_class,
 };
 pub use domain::{
     AudioHint, AudioHints, CatalogMatch, CatalogOffer, CatalogReviewDecision, CatalogSnapshot,

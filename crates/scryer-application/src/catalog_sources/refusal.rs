@@ -11,7 +11,9 @@
 //! - [`ENTRY_REJECTIONS`] are the keys of a snapshot's `rejections_json`
 //!   counts: one entry of the list was left out or redacted, the sync went on;
 //! - [`COMPARE_REASONS`] are the `reason_code` of a comparison row, at most
-//!   48 ASCII characters.
+//!   48 ASCII characters;
+//! - [`EVIDENCE`] are the `reason` of a candidate in a comparison row's
+//!   `candidates_json`, at most 48 ASCII characters.
 
 use crate::{AppError, RefusalFact};
 
@@ -134,6 +136,24 @@ pub const COMPARE_EPISODE_UNKNOWN: &str = "CATALOG_SOURCE_COMPARE_EPISODE_UNKNOW
 pub const COMPARE_KIND_UNKNOWN: &str = "CATALOG_SOURCE_COMPARE_KIND_UNKNOWN";
 /// The accepted decision's target no longer exists.
 pub const COMPARE_TARGET_REMOVED: &str = "CATALOG_SOURCE_COMPARE_TARGET_REMOVED";
+/// The target is known, but whether the local catalog has a file linked to
+/// it now could not be asserted.
+pub const COMPARE_POSSESSION_UNKNOWN: &str = "CATALOG_SOURCE_COMPARE_POSSESSION_UNKNOWN";
+
+// Candidate evidence.
+
+/// A film whose IMDb id is the one in the offer's `tvg-id`.
+pub const EVIDENCE_IMDB: &str = "CATALOG_SOURCE_EVIDENCE_IMDB";
+/// Same lookup form and same year.
+pub const EVIDENCE_TITLE_YEAR: &str = "CATALOG_SOURCE_EVIDENCE_TITLE_YEAR";
+/// Same lookup form; the offer or the title has no year.
+pub const EVIDENCE_TITLE_YEAR_MISSING: &str = "CATALOG_SOURCE_EVIDENCE_TITLE_YEAR_MISSING";
+/// Same lookup form; the years are one apart.
+pub const EVIDENCE_TITLE_YEAR_ADJACENT: &str = "CATALOG_SOURCE_EVIDENCE_TITLE_YEAR_ADJACENT";
+/// A series under the lookup form that has the offer's episode.
+pub const EVIDENCE_SERIES_EPISODE: &str = "CATALOG_SOURCE_EVIDENCE_SERIES_EPISODE";
+/// A series under the lookup form that does not have the offer's episode.
+pub const EVIDENCE_SERIES_WITHOUT_EPISODE: &str = "CATALOG_SOURCE_EVIDENCE_SERIES_WITHOUT_EPISODE";
 
 /// Every reason the area can name. Clients key translations on these, so
 /// adding, renaming, or removing one must be deliberate.
@@ -187,6 +207,13 @@ pub const ALL: &[&str] = &[
     COMPARE_EPISODE_UNKNOWN,
     COMPARE_KIND_UNKNOWN,
     COMPARE_TARGET_REMOVED,
+    COMPARE_POSSESSION_UNKNOWN,
+    EVIDENCE_IMDB,
+    EVIDENCE_TITLE_YEAR,
+    EVIDENCE_TITLE_YEAR_MISSING,
+    EVIDENCE_TITLE_YEAR_ADJACENT,
+    EVIDENCE_SERIES_EPISODE,
+    EVIDENCE_SERIES_WITHOUT_EPISODE,
 ];
 
 /// The keys a snapshot's `rejections_json` may count.
@@ -207,9 +234,21 @@ pub const COMPARE_REASONS: &[&str] = &[
     COMPARE_EPISODE_UNKNOWN,
     COMPARE_KIND_UNKNOWN,
     COMPARE_TARGET_REMOVED,
+    COMPARE_POSSESSION_UNKNOWN,
 ];
 
-/// Longest `reason_code` the comparison table accepts, in ASCII characters.
+/// The evidence a comparison candidate names (`candidates_json.reason`).
+pub const EVIDENCE: &[&str] = &[
+    EVIDENCE_IMDB,
+    EVIDENCE_TITLE_YEAR,
+    EVIDENCE_TITLE_YEAR_MISSING,
+    EVIDENCE_TITLE_YEAR_ADJACENT,
+    EVIDENCE_SERIES_EPISODE,
+    EVIDENCE_SERIES_WITHOUT_EPISODE,
+];
+
+/// Longest `reason_code` the comparison table accepts, and longest candidate
+/// evidence, in ASCII characters.
 pub const MAX_COMPARE_REASON_CHARS: usize = 48;
 
 /// Key of the refusal fact that holds the 1-based line of the list a refusal
@@ -342,6 +381,19 @@ pub fn describe(reason: &str) -> &'static str {
         COMPARE_EPISODE_UNKNOWN => "the episode is not in the local catalog",
         COMPARE_KIND_UNKNOWN => "the offer kind is unknown",
         COMPARE_TARGET_REMOVED => "the accepted target no longer exists",
+        COMPARE_POSSESSION_UNKNOWN => {
+            "whether the local catalog has a file for the target now is not known"
+        }
+        EVIDENCE_IMDB => "the local film has the IMDb id of the offer",
+        EVIDENCE_TITLE_YEAR => "the local title has the offer title and year",
+        EVIDENCE_TITLE_YEAR_MISSING => "the local title has the offer title; a year is missing",
+        EVIDENCE_TITLE_YEAR_ADJACENT => {
+            "the local title has the offer title; the years are one apart"
+        }
+        EVIDENCE_SERIES_EPISODE => "the local series has the offer title and episode",
+        EVIDENCE_SERIES_WITHOUT_EPISODE => {
+            "the local series has the offer title but not the episode"
+        }
         _ => "the catalog source request was refused",
     }
 }
@@ -373,7 +425,7 @@ mod tests {
 
     #[test]
     fn every_subset_is_listed_in_all() {
-        for subset in [ENTRY_REJECTIONS, COMPARE_REASONS] {
+        for subset in [ENTRY_REJECTIONS, COMPARE_REASONS, EVIDENCE] {
             let distinct = subset.iter().collect::<BTreeSet<_>>();
             assert_eq!(distinct.len(), subset.len());
             for reason in subset {
@@ -383,11 +435,21 @@ mod tests {
         for reason in ENTRY_REJECTIONS {
             assert!(reason.starts_with("CATALOG_SOURCE_ENTRY_"), "{reason}");
         }
+        for reason in COMPARE_REASONS {
+            assert!(reason.starts_with("CATALOG_SOURCE_COMPARE_"), "{reason}");
+        }
+        for evidence in EVIDENCE {
+            assert!(
+                evidence.starts_with("CATALOG_SOURCE_EVIDENCE_"),
+                "{evidence}"
+            );
+            assert!(!COMPARE_REASONS.contains(evidence), "{evidence}");
+        }
     }
 
     #[test]
-    fn comparison_reasons_fit_their_column() {
-        for reason in COMPARE_REASONS {
+    fn comparison_reasons_and_evidence_fit_their_columns() {
+        for reason in COMPARE_REASONS.iter().chain(EVIDENCE) {
             assert!(reason.is_ascii(), "{reason}");
             assert!(reason.len() <= MAX_COMPARE_REASON_CHARS, "{reason}");
         }

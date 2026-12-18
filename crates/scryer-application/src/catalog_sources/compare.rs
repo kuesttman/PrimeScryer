@@ -3,48 +3,56 @@
 //! clock or randomness, so every verdict and every branch of the decision
 //! precedence is a unit test over synthetic facts. Policy
 //! `catalog-compare-v1`, `docs/primescryer/DOMAIN-MODEL.md` sections 8.1 and
-//! 12 and ADR 0003; the model is `evaluate` in Lists.
+//! 12 (amendment 3.4) and ADR 0003; the model is `evaluate` in Lists.
 //!
 //! Precedence, first match wins:
 //!
 //! 1. `accept` → the decided title is the target with confidence 100, and the
-//!    verdict comes from what the local catalog holds for it now. A target
-//!    that is gone is `uncertain` with [`refusal::COMPARE_TARGET_REMOVED`];
+//!    kind of that title, not the offer's, picks the branch: a film reads the
+//!    film's possession, a series reads the decided episode or, without one,
+//!    the offer's season and episode. A target that is gone is `uncertain`
+//!    with [`refusal::COMPARE_TARGET_REMOVED`];
 //! 2. `reject` → `not_in_catalog`;
 //! 3. otherwise the heuristic. `ignore` keeps its verdict.
 //!
 //! The heuristic, in order:
 //!
 //! 1. `kind = unknown` → `uncertain` ([`refusal::COMPARE_KIND_UNKNOWN`]);
-//! 2. no local title with the offer's lookup form or with the IMDb id of its
-//!    `tvg-id` → `not_in_catalog`;
-//! 3. candidates are scored by the evidence table; a hard conflict (year two
-//!    or more apart, a title kind that does not fit the offer, a different
-//!    IMDb id) drops the title;
-//! 4. six titles under the lookup form → `uncertain`
-//!    ([`refusal::COMPARE_TOO_MANY_CANDIDATES`]);
-//! 5. an episode needs exactly one series under the form and that series
-//!    must have the episode; a film needs a best score of 95 or more, 5 above
-//!    the second;
+//! 2. no local title under the offer's lookup form, and, for a film, none
+//!    with the IMDb id of its `tvg-id` → `not_in_catalog`;
+//! 3. six or more titles under the form, or, for a film, with the IMDb id,
+//!    as the collector counted them → `uncertain`
+//!    ([`refusal::COMPARE_TOO_MANY_CANDIDATES`]) with no candidates, so the
+//!    row never depends on which six titles the collector brought;
+//! 4. candidates are scored by the evidence table; a hard conflict (year two
+//!    or more apart, a title kind that does not fit the offer or its facet,
+//!    for a film a different IMDb id) drops the title. The IMDb id never
+//!    takes part in an episode offer;
+//! 5. a film needs a best score of 95 or more, 5 above the second, and no
+//!    other local title with the offer's IMDb id; an episode needs exactly
+//!    one series under the form, and that series must have the episode;
 //! 6. the target's possession gives `owned`, `version_differs` or `missing`.
 //!    `missing` is only ever the asserted fact "no linked file now"; a fact
-//!    the caller could not assert is `uncertain`.
+//!    the collector could not assert is `uncertain`
+//!    ([`refusal::COMPARE_POSSESSION_UNKNOWN`]).
 //!
 //! `in_review` is set only for `uncertain` with no decision, and `in_plan`
 //! only for `missing` or `version_differs` with no `reject` or `ignore`. The
 //! facet does not enter `in_plan`: the plan filters it when it reads.
 //!
-//! Cost per offer is proportional to the titles in [`LocalFacts`] (a handful:
-//! up to six under the form, the IMDb match and an accepted target). Nothing
+//! Cost per offer is proportional to the titles in [`LocalFacts`] (at most
+//! six under the form, six with the IMDb id and an accepted target). Nothing
 //! here iterates a hash map, and the output does not depend on the order of
 //! the facts.
+
+use std::fmt;
 
 use chrono::{DateTime, Utc};
 use scryer_domain::MediaFacet;
 
 use super::domain::{
-    CatalogMatch, CatalogOffer, CatalogReviewDecision, MAX_CANDIDATES, MAX_CONFIDENCE,
-    MatchCandidate, MatchVerdict, OfferKind, Resolution, ReviewDecision,
+    CatalogMatch, CatalogOffer, CatalogReviewDecision, DomainViolation, MAX_CANDIDATES,
+    MAX_CONFIDENCE, MatchCandidate, MatchVerdict, OfferKind, Resolution, ReviewDecision,
 };
 use super::key::canonical_tvg_id;
 use super::refusal;
@@ -52,87 +60,75 @@ use super::refusal;
 /// Version of the comparison policy, stored on every row and snapshot.
 pub const POLICY_VERSION: &str = "catalog-compare-v1";
 
-/// Evidence codes of a candidate (`candidates_json.reason`). Stored, so a
-/// released code is never renamed or reused.
-pub mod evidence {
-    /// The film's IMDb id is the one in the offer's `tvg-id`.
-    pub const IMDB: &str = "CATALOG_COMPARE_IMDB";
-    /// Same lookup form and same year.
-    pub const TITLE_YEAR: &str = "CATALOG_COMPARE_TITLE_YEAR";
-    /// Same lookup form; the offer or the title has no year.
-    pub const TITLE_YEAR_MISSING: &str = "CATALOG_COMPARE_TITLE_YEAR_MISSING";
-    /// Same lookup form; the years are one apart.
-    pub const TITLE_YEAR_ADJACENT: &str = "CATALOG_COMPARE_TITLE_YEAR_ADJACENT";
-    /// A series with the lookup form that has the offer's episode.
-    pub const SERIES_EPISODE: &str = "CATALOG_COMPARE_SERIES_EPISODE";
-    /// A series with the lookup form that does not have the offer's episode.
-    pub const SERIES_WITHOUT_EPISODE: &str = "CATALOG_COMPARE_SERIES_WITHOUT_EPISODE";
+/// Distinct titles the collector counts per lookup form and per IMDb id; a
+/// count this high makes the offer `uncertain`.
+pub const TITLES_PER_KEY_CAP: usize = 6;
 
-    /// Every evidence code.
-    pub const ALL: &[&str] = &[
-        IMDB,
-        TITLE_YEAR,
-        TITLE_YEAR_MISSING,
-        TITLE_YEAR_ADJACENT,
-        SERIES_EPISODE,
-        SERIES_WITHOUT_EPISODE,
-    ];
-}
-
-/// Scores of the evidence table, from 0 to 100.
+/// A score or threshold from 0 to 100, checked where it is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EvidenceScores {
-    /// Film: the IMDb id of the `tvg-id` is the title's.
-    pub imdb: i64,
-    /// Film: same lookup form and same year.
-    pub title_year: i64,
-    /// Film: same lookup form, the year missing on one side.
-    pub title_year_missing: i64,
-    /// Film: same lookup form, years one apart.
-    pub title_year_adjacent: i64,
-    /// Episode: the only series under the form, and it has the episode.
-    pub series_episode: i64,
+struct Score(u8);
+
+impl Score {
+    const fn new(value: u8) -> Self {
+        assert!(value <= 100, "a score is at most 100");
+        Self(value)
+    }
+
+    fn get(self) -> i64 {
+        i64::from(self.0)
+    }
 }
 
-/// The numbers of a comparison policy.
+/// The numbers of a comparison policy. Outside this module only
+/// [`CATALOG_COMPARE_V1`] exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ComparePolicy {
-    /// Stored on every row the policy computes.
-    pub version: &'static str,
-    /// Evidence scores.
-    pub scores: EvidenceScores,
+    version: &'static str,
+    /// Film: the IMDb id of the `tvg-id` is the title's.
+    imdb: Score,
+    /// Film: same lookup form and same year.
+    title_year: Score,
+    /// Film: same lookup form, the year missing on at least one side.
+    title_year_missing: Score,
+    /// Film: same lookup form, years one apart.
+    title_year_adjacent: Score,
+    /// Episode: the only series under the form, and it has the episode.
+    series_episode: Score,
+    /// Episode: one of several series under the form, and it has the episode.
+    series_episode_shared: Score,
     /// Lowest best score that makes an automatic target.
-    pub auto_target_min_score: i64,
+    auto_target_min_score: Score,
     /// Smallest lead of the best score over the second for an automatic
     /// target.
-    pub auto_target_min_lead: i64,
+    auto_target_min_lead: Score,
     /// Most candidates kept on a row; never more than [`MAX_CANDIDATES`].
-    pub max_candidates: usize,
-    /// Titles under one lookup form that make the offer `uncertain`.
-    pub too_many_titles: usize,
+    max_candidates: usize,
+    /// Titles under one form or with one IMDb id that make the offer
+    /// `uncertain`.
+    too_many_titles: usize,
+}
+
+impl ComparePolicy {
+    /// Stored on every row the policy computes.
+    pub const fn version(&self) -> &'static str {
+        self.version
+    }
 }
 
 /// Policy `catalog-compare-v1`.
 pub const CATALOG_COMPARE_V1: ComparePolicy = ComparePolicy {
     version: POLICY_VERSION,
-    scores: EvidenceScores {
-        imdb: 100,
-        title_year: 95,
-        title_year_missing: 85,
-        title_year_adjacent: 80,
-        series_episode: 95,
-    },
-    auto_target_min_score: 95,
-    auto_target_min_lead: 5,
+    imdb: Score::new(100),
+    title_year: Score::new(95),
+    title_year_missing: Score::new(85),
+    title_year_adjacent: Score::new(80),
+    series_episode: Score::new(95),
+    series_episode_shared: Score::new(80),
+    auto_target_min_score: Score::new(95),
+    auto_target_min_lead: Score::new(5),
     max_candidates: MAX_CANDIDATES,
-    too_many_titles: 6,
+    too_many_titles: TITLES_PER_KEY_CAP,
 };
-
-impl Default for ComparePolicy {
-    fn default() -> Self {
-        CATALOG_COMPARE_V1
-    }
-}
 
 /// The fields of an offer the comparison reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,6 +164,84 @@ impl<'a> CompareOffer<'a> {
     }
 }
 
+/// The IMDb id an offer's `tvg-id` names, and the keys that find it.
+///
+/// This is the one identity rule for IMDb ids, shared by the collector and
+/// the comparison: the collector looks titles up by exactly
+/// [`lookup_keys`](Self::lookup_keys) and classifies each title's stored id
+/// with [`relation`](Self::relation).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImdbKeys {
+    prefixed: String,
+    bare: String,
+}
+
+impl ImdbKeys {
+    /// The keys of an offer whose canonical `tvg-id` is exactly `tt` and 7
+    /// to 10 digits; `None` for anything else, a channel id or a bare number
+    /// included.
+    pub fn from_tvg_id(tvg_id: Option<&str>) -> Option<Self> {
+        let prefixed = canonical_tvg_id(tvg_id)?;
+        let digits = prefixed.strip_prefix("tt")?;
+        let valid = (7..=10).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit());
+        if !valid {
+            return None;
+        }
+        let bare = digits.to_owned();
+        Some(Self { prefixed, bare })
+    }
+
+    /// The lookup keys, lowercase: the id with `tt` as the offer wrote it,
+    /// and the same digits without the prefix. Zeros are kept.
+    pub fn lookup_keys(&self) -> [&str; 2] {
+        [&self.prefixed, &self.bare]
+    }
+
+    /// How a title's stored IMDb id relates to the offer's: trimmed and
+    /// lowercased, equal to one of the lookup keys or not.
+    pub fn relation(&self, stored: Option<&str>) -> ImdbRelation {
+        let Some(stored) = stored.map(|value| value.trim().to_ascii_lowercase()) else {
+            return ImdbRelation::Absent;
+        };
+        if stored.is_empty() {
+            ImdbRelation::Absent
+        } else if stored == self.prefixed || stored == self.bare {
+            ImdbRelation::Same
+        } else {
+            ImdbRelation::Different
+        }
+    }
+}
+
+/// How a local title's IMDb id relates to the offer's.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ImdbRelation {
+    /// The title or the offer has no IMDb id.
+    #[default]
+    Absent,
+    /// Same id.
+    Same,
+    /// Both have one, and they differ.
+    Different,
+}
+
+/// The resolution class of a file from its frame size, as the upstream
+/// labels it (`media::release_labels::quality_from_video_dimensions`, by
+/// width or height, so a 1920x800 film is 1080p). The upstream's 1440p
+/// folds into 1080p and 4320p into 2160p: no offer class lies between
+/// them, so every comparison with an offer stays the same.
+pub fn resolution_class(width: Option<i32>, height: Option<i32>) -> Option<Resolution> {
+    // The labels are the upstream's own closed set, not text from outside.
+    match crate::media::release_labels::quality_from_video_dimensions(width, height)? {
+        "4320p" | "2160p" => Some(Resolution::P2160),
+        "1440p" | "1080p" => Some(Resolution::P1080),
+        "720p" => Some(Resolution::P720),
+        "576p" => Some(Resolution::P576),
+        "480p" => Some(Resolution::P480),
+        _ => None,
+    }
+}
+
 /// What a local title is, as far as the comparison cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalTitleKind {
@@ -180,7 +254,7 @@ pub enum LocalTitleKind {
 /// What the local catalog holds now for a film or an episode.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Possession {
-    /// The caller could not assert the fact. Never read as missing.
+    /// The collector could not assert the fact. Never read as missing.
     #[default]
     Unknown,
     /// Asserted: no file is linked now (film: no `media_files` row with the
@@ -188,8 +262,9 @@ pub enum Possession {
     NoLinkedFile,
     /// At least one file is linked now.
     Linked {
-        /// Largest `video_height` among the linked files, when any is known.
-        max_video_height: Option<i64>,
+        /// Highest resolution class among the linked files
+        /// ([`resolution_class`]), when any is known.
+        max_resolution: Option<Resolution>,
     },
 }
 
@@ -206,7 +281,8 @@ pub struct LocalEpisode {
     pub possession: Possession,
 }
 
-/// One local title gathered for the offer.
+/// One local title gathered for the offer. A title found under the form and
+/// by the IMDb id is one entry with both facts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalTitle {
     /// Title id.
@@ -215,27 +291,138 @@ pub struct LocalTitle {
     pub facet: MediaFacet,
     /// Film or series.
     pub kind: LocalTitleKind,
-    /// The lookup form under which the catalog found the title.
-    pub lookup_form: String,
+    /// The catalog found the title under the offer's lookup form (any facet).
+    pub under_form: bool,
+    /// The title's IMDb id against the offer's ([`ImdbKeys::relation`]).
+    pub imdb: ImdbRelation,
     /// Year.
     pub year: Option<i64>,
-    /// IMDb id as stored.
-    pub imdb_id: Option<String>,
     /// Linked files of a film now. Not read for a series.
     pub possession: Possession,
-    /// Episodes of a series the caller gathered for this offer: the one with
-    /// the offer's season and episode, when it exists, and the episode an
-    /// `accept` names. An episode left out does not exist.
+    /// Episodes of a series the collector gathered for this offer: the one
+    /// with the offer's season and episode, when it exists, and the episode
+    /// an `accept` names. An episode left out does not exist.
     pub episodes: Vec<LocalEpisode>,
 }
+
+/// Why [`LocalFacts::new`] refused the facts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LocalFactsError {
+    /// Two entries carry the same title id.
+    DuplicateTitle {
+        /// The repeated id.
+        title_id: String,
+    },
+    /// Below the cap, the titles marked under the form are not the ones
+    /// counted.
+    UnderFormCountMismatch {
+        /// Titles marked `under_form`.
+        listed: usize,
+        /// The collector's count.
+        counted: usize,
+    },
+    /// Below the cap, the titles with the offer's IMDb id are not the ones
+    /// counted.
+    ImdbCountMismatch {
+        /// Titles with [`ImdbRelation::Same`].
+        listed: usize,
+        /// The collector's count.
+        counted: usize,
+    },
+}
+
+impl fmt::Display for LocalFactsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateTitle { .. } => f.write_str("a local title is listed twice"),
+            Self::UnderFormCountMismatch { listed, counted } => write!(
+                f,
+                "{listed} titles are marked under the form, but {counted} were counted"
+            ),
+            Self::ImdbCountMismatch { listed, counted } => write!(
+                f,
+                "{listed} titles have the IMDb id, but {counted} were counted"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for LocalFactsError {}
 
 /// The local catalog facts gathered for one offer, already in memory.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LocalFacts {
-    /// The titles under the offer's lookup form, the title with the IMDb id
-    /// of its `tvg-id`, and the target of an `accept`, each once. A title the
-    /// catalog no longer has is left out.
-    pub titles: Vec<LocalTitle>,
+    titles: Vec<LocalTitle>,
+    titles_under_form: usize,
+    titles_with_imdb: usize,
+}
+
+impl LocalFacts {
+    /// The facts of one offer.
+    ///
+    /// `titles` holds the titles under the offer's lookup form, the titles
+    /// with its IMDb id and the target of an `accept`, each once.
+    /// `titles_under_form` and `titles_with_imdb` are the collector's counts
+    /// of distinct titles, cut at [`TITLES_PER_KEY_CAP`]; at the cap the
+    /// offer is `uncertain` whatever the list holds. Below the cap the list
+    /// must hold exactly the counted titles, so a partial read is refused
+    /// instead of making a title look unique. An episode offer has no IMDb
+    /// facts: its count is 0 and every relation [`ImdbRelation::Absent`].
+    pub fn new(
+        mut titles: Vec<LocalTitle>,
+        titles_under_form: usize,
+        titles_with_imdb: usize,
+    ) -> Result<Self, LocalFactsError> {
+        titles.sort_by(|a, b| a.title_id.as_str().cmp(b.title_id.as_str()));
+        let repeated = titles.windows(2).find_map(|pair| match pair {
+            [a, b] if a.title_id == b.title_id => Some(a.title_id.clone()),
+            _ => None,
+        });
+        if let Some(title_id) = repeated {
+            return Err(LocalFactsError::DuplicateTitle { title_id });
+        }
+        let listed = titles.iter().filter(|title| title.under_form).count();
+        if titles_under_form < TITLES_PER_KEY_CAP && listed != titles_under_form {
+            return Err(LocalFactsError::UnderFormCountMismatch {
+                listed,
+                counted: titles_under_form,
+            });
+        }
+        let listed = titles
+            .iter()
+            .filter(|title| title.imdb == ImdbRelation::Same)
+            .count();
+        if titles_with_imdb < TITLES_PER_KEY_CAP && listed != titles_with_imdb {
+            return Err(LocalFactsError::ImdbCountMismatch {
+                listed,
+                counted: titles_with_imdb,
+            });
+        }
+        Ok(Self {
+            titles,
+            titles_under_form,
+            titles_with_imdb,
+        })
+    }
+
+    /// The titles, by title id.
+    pub fn titles(&self) -> &[LocalTitle] {
+        &self.titles
+    }
+
+    /// Distinct titles under the lookup form, as counted.
+    pub fn titles_under_form(&self) -> usize {
+        self.titles_under_form
+    }
+
+    /// Distinct titles with the offer's IMDb id, as counted.
+    pub fn titles_with_imdb(&self) -> usize {
+        self.titles_with_imdb
+    }
+
+    fn title(&self, title_id: &str) -> Option<&LocalTitle> {
+        self.titles.iter().find(|title| title.title_id == title_id)
+    }
 }
 
 /// The operator's decision on the offer's key, as the comparison reads it.
@@ -255,16 +442,24 @@ pub enum OfferDecision<'a> {
 }
 
 impl<'a> OfferDecision<'a> {
-    /// The decision of a stored row; `None` for an `accept` without a target,
-    /// which the write boundary never lets through.
-    pub fn from_row(row: &'a CatalogReviewDecision) -> Option<Self> {
+    /// The decision of a stored row. A row the write boundary would refuse,
+    /// such as an `accept` without a target, is an error, never "no
+    /// decision".
+    pub fn from_row(row: &'a CatalogReviewDecision) -> Result<Self, DomainViolation> {
+        row.validate()?;
         match row.decision {
-            ReviewDecision::Accept => row.target_title_id.as_deref().map(|title_id| Self::Accept {
-                title_id,
-                episode_id: row.target_episode_id.as_deref(),
-            }),
-            ReviewDecision::Reject => Some(Self::Reject),
-            ReviewDecision::Ignore => Some(Self::Ignore),
+            ReviewDecision::Accept => row
+                .target_title_id
+                .as_deref()
+                .map(|title_id| Self::Accept {
+                    title_id,
+                    episode_id: row.target_episode_id.as_deref(),
+                })
+                .ok_or(DomainViolation::Invariant {
+                    rule: "accept_requires_target",
+                }),
+            ReviewDecision::Reject => Ok(Self::Reject),
+            ReviewDecision::Ignore => Ok(Self::Ignore),
         }
     }
 
@@ -290,11 +485,12 @@ pub struct MatchOutcome {
     pub confidence: i64,
     /// Target title, when there is exactly one.
     pub target_title_id: Option<String>,
-    /// Target episode of an episode offer.
+    /// Target episode of a series target.
     pub target_episode_id: Option<String>,
     /// Facet of the target title.
     pub target_facet: Option<MediaFacet>,
-    /// Up to five candidates, by score and then by title id.
+    /// Up to five candidates, by score and then by title id, each with one
+    /// of [`refusal::EVIDENCE`].
     pub candidates: Vec<MatchCandidate>,
     /// The decision the comparison applied.
     pub decision: Option<ReviewDecision>,
@@ -305,15 +501,16 @@ pub struct MatchOutcome {
 }
 
 impl MatchOutcome {
-    /// The comparison row of `offer` for round `comparison_run`.
+    /// The comparison row of `offer` for round `comparison_run`, checked by
+    /// [`CatalogMatch::validate`].
     pub fn into_row(
         self,
         offer: &CatalogOffer,
         comparison_run: i64,
         policy: &ComparePolicy,
         computed_at: DateTime<Utc>,
-    ) -> CatalogMatch {
-        CatalogMatch {
+    ) -> Result<CatalogMatch, DomainViolation> {
+        let row = CatalogMatch {
             offer_id: offer.id.clone(),
             snapshot_id: offer.snapshot_id.clone(),
             comparison_run,
@@ -331,45 +528,10 @@ impl MatchOutcome {
             in_review: self.in_review,
             policy_version: policy.version.to_owned(),
             computed_at,
-        }
+        };
+        row.validate()?;
+        Ok(row)
     }
-}
-
-/// The IMDb id an offer's `tvg-id` names, as `tt` and at least seven digits,
-/// for looking the title up. Only a canonical `tvg-id` that is exactly an
-/// IMDb id counts: a channel id or a bare number never does.
-pub fn offer_imdb_id(tvg_id: Option<&str>) -> Option<String> {
-    offer_imdb_number(tvg_id).map(|number| format!("tt{number:07}"))
-}
-
-fn offer_imdb_number(tvg_id: Option<&str>) -> Option<u64> {
-    let canonical = canonical_tvg_id(tvg_id)?;
-    let digits = canonical.strip_prefix("tt")?;
-    if !(7..=10).contains(&digits.len()) {
-        return None;
-    }
-    imdb_digits(digits)
-}
-
-/// A stored IMDb id of a local title, with or without `tt`, as a number, so
-/// zero padding does not make two spellings differ.
-fn local_imdb_number(imdb_id: Option<&str>) -> Option<u64> {
-    let trimmed = imdb_id?.trim();
-    let digits = trimmed
-        .strip_prefix("tt")
-        .or_else(|| trimmed.strip_prefix("TT"))
-        .unwrap_or(trimmed);
-    if !(1..=10).contains(&digits.len()) {
-        return None;
-    }
-    imdb_digits(digits)
-}
-
-fn imdb_digits(digits: &str) -> Option<u64> {
-    if !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    digits.parse::<u64>().ok().filter(|number| *number > 0)
 }
 
 /// Compares one offer with the local facts gathered for it.
@@ -459,17 +621,17 @@ impl Verdict<'_> {
 
 /// What the heuristic found before it chose a verdict.
 struct Assessment<'f> {
-    /// The offer's kind is unknown.
-    kind_unknown: bool,
-    /// Some local title has the offer's lookup form or its IMDb id.
+    /// Some local title is under the form or, for a film, has the IMDb id.
     any_title: bool,
-    /// Distinct titles under the offer's lookup form.
-    titles_under_form: usize,
-    /// Surviving candidates, by score and then by title id, with their
-    /// episode for an episode offer.
+    /// A count reached the cap.
+    saturated: bool,
+    /// Surviving candidates, by score and then by title id.
     scored: Vec<Scored<'f>>,
     /// The kept candidates, the first `max_candidates` of `scored`.
     candidates: Vec<MatchCandidate>,
+    /// Film offer: every listed title with the offer's IMDb id, kept or
+    /// dropped.
+    imdb_titles: Vec<&'f str>,
     policy: ComparePolicy,
 }
 
@@ -485,30 +647,36 @@ fn assess<'f>(
     facts: &'f LocalFacts,
     policy: &ComparePolicy,
 ) -> Assessment<'f> {
-    let offer_imdb = offer_imdb_number(offer.tvg_id);
-    let mut titles: Vec<&LocalTitle> = facts.titles.iter().collect();
-    titles.sort_by(|a, b| a.title_id.as_str().cmp(b.title_id.as_str()));
-    titles.dedup_by(|a, b| a.title_id == b.title_id);
+    let film = offer.kind == OfferKind::Movie;
+    let titles_with_imdb = if film { facts.titles_with_imdb } else { 0 };
+    let any_title = facts.titles_under_form > 0 || titles_with_imdb > 0;
+    let saturated = facts.titles_under_form >= policy.too_many_titles
+        || titles_with_imdb >= policy.too_many_titles;
 
-    let mut any_title = false;
-    let mut titles_under_form = 0;
     let mut scored = Vec::new();
-    for title in titles {
-        let same_form = title.lookup_form == offer.title_normalized;
-        let title_imdb = local_imdb_number(title.imdb_id.as_deref());
-        let same_imdb = offer_imdb.is_some() && offer_imdb == title_imdb;
-        if !same_form && !same_imdb {
-            continue;
+    let mut imdb_titles = Vec::new();
+    if !saturated && offer.kind != OfferKind::Unknown {
+        for title in facts.titles() {
+            let same_imdb = film && title.imdb == ImdbRelation::Same;
+            if same_imdb {
+                imdb_titles.push(title.title_id.as_str());
+            }
+            if !title.under_form && !same_imdb {
+                continue;
+            }
+            if conflicts(offer, title) {
+                continue;
+            }
+            if let Some(entry) = score(offer, title, same_imdb, policy) {
+                scored.push(entry);
+            }
         }
-        any_title = true;
-        if same_form {
-            titles_under_form += 1;
-        }
-        if offer.kind == OfferKind::Unknown || conflicts(offer, title, offer_imdb, title_imdb) {
-            continue;
-        }
-        if let Some(entry) = score(offer, title, same_form, same_imdb, &policy.scores) {
-            scored.push(entry);
+        if offer.kind == OfferKind::Episode && scored.len() > 1 {
+            for entry in &mut scored {
+                if entry.episode.is_some() {
+                    entry.score = policy.series_episode_shared.get();
+                }
+            }
         }
     }
     scored.sort_by(|a, b| {
@@ -526,28 +694,24 @@ fn assess<'f>(
         })
         .collect();
     Assessment {
-        kind_unknown: offer.kind == OfferKind::Unknown,
         any_title,
-        titles_under_form,
+        saturated,
         scored,
         candidates,
+        imdb_titles,
         policy: *policy,
     }
 }
 
 /// A hard conflict drops the title: years two or more apart, a title kind
-/// that does not fit the offer or its own facet, or a different IMDb id.
-fn conflicts(
-    offer: &CompareOffer<'_>,
-    title: &LocalTitle,
-    offer_imdb: Option<u64>,
-    title_imdb: Option<u64>,
-) -> bool {
+/// that does not fit the offer or its own facet, or, for a film, a different
+/// IMDb id.
+fn conflicts(offer: &CompareOffer<'_>, title: &LocalTitle) -> bool {
     let years_apart = matches!(
         (offer.year, title.year),
         (Some(a), Some(b)) if a.abs_diff(b) >= 2
     );
-    let imdb_differs = matches!((offer_imdb, title_imdb), (Some(a), Some(b)) if a != b);
+    let imdb_differs = offer.kind == OfferKind::Movie && title.imdb == ImdbRelation::Different;
     years_apart || imdb_differs || !fits(offer.kind, title)
 }
 
@@ -568,43 +732,46 @@ fn fits(kind: OfferKind, title: &LocalTitle) -> bool {
 fn score<'f>(
     offer: &CompareOffer<'_>,
     title: &'f LocalTitle,
-    same_form: bool,
     same_imdb: bool,
-    scores: &EvidenceScores,
+    policy: &ComparePolicy,
 ) -> Option<Scored<'f>> {
-    let entry = |score: i64, evidence: &'static str, episode: Option<&'f LocalEpisode>| Scored {
+    let entry = |score: Score, evidence: &'static str, episode: Option<&'f LocalEpisode>| Scored {
         title,
-        score,
+        score: score.get(),
         evidence,
         episode,
     };
     match offer.kind {
-        OfferKind::Movie if same_imdb => Some(entry(scores.imdb, evidence::IMDB, None)),
-        OfferKind::Movie if same_form => Some(match (offer.year, title.year) {
-            (Some(a), Some(b)) if a == b => entry(scores.title_year, evidence::TITLE_YEAR, None),
+        OfferKind::Movie if same_imdb => Some(entry(policy.imdb, refusal::EVIDENCE_IMDB, None)),
+        OfferKind::Movie if title.under_form => Some(match (offer.year, title.year) {
+            (Some(a), Some(b)) if a == b => {
+                entry(policy.title_year, refusal::EVIDENCE_TITLE_YEAR, None)
+            }
             (Some(_), Some(_)) => entry(
-                scores.title_year_adjacent,
-                evidence::TITLE_YEAR_ADJACENT,
+                policy.title_year_adjacent,
+                refusal::EVIDENCE_TITLE_YEAR_ADJACENT,
                 None,
             ),
             _ => entry(
-                scores.title_year_missing,
-                evidence::TITLE_YEAR_MISSING,
+                policy.title_year_missing,
+                refusal::EVIDENCE_TITLE_YEAR_MISSING,
                 None,
             ),
         }),
-        OfferKind::Episode if same_form => Some(
+        OfferKind::Episode if title.under_form => Some(
             match episode_by_number(title, offer.season_number, offer.episode_number) {
                 Some(episode) => entry(
-                    scores.series_episode,
-                    evidence::SERIES_EPISODE,
+                    policy.series_episode,
+                    refusal::EVIDENCE_SERIES_EPISODE,
                     Some(episode),
                 ),
-                None => entry(0, evidence::SERIES_WITHOUT_EPISODE, None),
+                None => entry(
+                    Score::new(0),
+                    refusal::EVIDENCE_SERIES_WITHOUT_EPISODE,
+                    None,
+                ),
             },
         ),
-        // An episode is never matched by IMDb, and an unknown kind is never
-        // scored.
         _ => None,
     }
 }
@@ -633,12 +800,8 @@ fn episode_by_id<'f>(title: &'f LocalTitle, episode_id: &str) -> Option<&'f Loca
 }
 
 impl<'f> Assessment<'f> {
-    fn best_score(&self) -> i64 {
-        self.scored.first().map_or(0, |entry| entry.score)
-    }
-
     fn into_verdict(self, offer: &CompareOffer<'_>) -> Verdict<'f> {
-        if self.kind_unknown {
+        if offer.kind == OfferKind::Unknown {
             return Verdict::uncertain(refusal::COMPARE_KIND_UNKNOWN, 0, self.candidates);
         }
         if !self.any_title {
@@ -650,15 +813,16 @@ impl<'f> Assessment<'f> {
                 candidates: self.candidates,
             };
         }
-        let best = self.best_score();
-        if self.titles_under_form >= self.policy.too_many_titles {
-            return Verdict::uncertain(refusal::COMPARE_TOO_MANY_CANDIDATES, best, self.candidates);
+        if self.saturated {
+            return Verdict::uncertain(refusal::COMPARE_TOO_MANY_CANDIDATES, 0, Vec::new());
         }
         let Some(top) = self.scored.first() else {
-            // Titles exist under the form or the IMDb id, and every one was
-            // dropped by a hard conflict or carries no evidence.
+            // Titles exist under the form or with the IMDb id, and every one
+            // was dropped by a hard conflict or carries no evidence.
             return Verdict::uncertain(refusal::COMPARE_LOW_CONFIDENCE, 0, self.candidates);
         };
+        let best = top.score;
+        let min_score = self.policy.auto_target_min_score.get();
         if offer.kind == OfferKind::Episode {
             if self.scored.len() > 1 {
                 return Verdict::uncertain(refusal::COMPARE_AMBIGUOUS, best, self.candidates);
@@ -666,7 +830,7 @@ impl<'f> Assessment<'f> {
             let Some(episode) = top.episode else {
                 return Verdict::uncertain(refusal::COMPARE_EPISODE_UNKNOWN, best, self.candidates);
             };
-            if top.score < self.policy.auto_target_min_score {
+            if best < min_score {
                 return Verdict::uncertain(refusal::COMPARE_LOW_CONFIDENCE, best, self.candidates);
             }
             return possessed(
@@ -676,17 +840,22 @@ impl<'f> Assessment<'f> {
                 },
                 episode.possession,
                 offer.resolution,
-                top.score,
+                best,
                 self.candidates,
             );
         }
-        if top.score < self.policy.auto_target_min_score {
+        if best < min_score {
             return Verdict::uncertain(refusal::COMPARE_LOW_CONFIDENCE, best, self.candidates);
         }
         if let Some(second) = self.scored.get(1)
-            && top.score - second.score < self.policy.auto_target_min_lead
+            && best - second.score < self.policy.auto_target_min_lead.get()
         {
             return Verdict::uncertain(refusal::COMPARE_AMBIGUOUS, best, self.candidates);
+        }
+        let winner = top.title.title_id.as_str();
+        if self.imdb_titles.iter().any(|title_id| *title_id != winner) {
+            // The offer's IMDb id names another local title.
+            return Verdict::uncertain(refusal::COMPARE_LOW_CONFIDENCE, best, self.candidates);
         }
         possessed(
             Target {
@@ -695,13 +864,14 @@ impl<'f> Assessment<'f> {
             },
             top.title.possession,
             offer.resolution,
-            top.score,
+            best,
             self.candidates,
         )
     }
 }
 
-/// The verdict of an `accept`: the decided title, confidence 100.
+/// The verdict of an `accept`: the decided title, confidence 100. The kind
+/// of the decided title picks the branch, whatever the offer's kind.
 fn accepted<'f>(
     offer: &CompareOffer<'_>,
     facts: &'f LocalFacts,
@@ -709,34 +879,43 @@ fn accepted<'f>(
     episode_id: Option<&str>,
     candidates: Vec<MatchCandidate>,
 ) -> Verdict<'f> {
-    let mut matching = facts
-        .titles
-        .iter()
-        .filter(|title| title.title_id == title_id);
-    let (Some(title), None) = (matching.next(), matching.next()) else {
-        return Verdict::uncertain(refusal::COMPARE_TARGET_REMOVED, 0, candidates);
+    let Some(title) = facts.title(title_id) else {
+        return Verdict::uncertain(refusal::COMPARE_TARGET_REMOVED, MAX_CONFIDENCE, candidates);
     };
-    let episode = match episode_id {
-        Some(episode_id) => match episode_by_id(title, episode_id) {
-            Some(episode) => Some(episode),
-            None => return Verdict::uncertain(refusal::COMPARE_TARGET_REMOVED, 0, candidates),
-        },
-        None if title.kind == LocalTitleKind::Movie => None,
-        None => match episode_by_number(title, offer.season_number, offer.episode_number) {
+    let episode = match (title.kind, episode_id) {
+        (LocalTitleKind::Movie, None) => None,
+        // A decided episode that is not an episode of the decided title is a
+        // target that no longer exists as decided.
+        (LocalTitleKind::Movie, Some(_)) => {
+            return Verdict::uncertain(refusal::COMPARE_TARGET_REMOVED, MAX_CONFIDENCE, candidates);
+        }
+        (LocalTitleKind::Series, Some(episode_id)) => match episode_by_id(title, episode_id) {
             Some(episode) => Some(episode),
             None => {
-                return Verdict {
-                    verdict: MatchVerdict::Uncertain,
-                    reason_code: Some(refusal::COMPARE_EPISODE_UNKNOWN),
-                    confidence: MAX_CONFIDENCE,
-                    target: Some(Target {
-                        title,
-                        episode_id: None,
-                    }),
+                return Verdict::uncertain(
+                    refusal::COMPARE_TARGET_REMOVED,
+                    MAX_CONFIDENCE,
                     candidates,
-                };
+                );
             }
         },
+        (LocalTitleKind::Series, None) => {
+            match episode_by_number(title, offer.season_number, offer.episode_number) {
+                Some(episode) => Some(episode),
+                None => {
+                    return Verdict {
+                        verdict: MatchVerdict::Uncertain,
+                        reason_code: Some(refusal::COMPARE_EPISODE_UNKNOWN),
+                        confidence: MAX_CONFIDENCE,
+                        target: Some(Target {
+                            title,
+                            episode_id: None,
+                        }),
+                        candidates,
+                    };
+                }
+            }
+        }
     };
     let possession = episode.map_or(title.possession, |episode| episode.possession);
     possessed(
@@ -753,6 +932,8 @@ fn accepted<'f>(
 
 /// The verdict of a single target from what the catalog holds for it now.
 /// `missing` only on the asserted fact; an unknown one is `uncertain`.
+/// Resolutions are compared as classes; without one on either side the
+/// target is `owned`.
 fn possessed(
     target: Target<'_>,
     possession: Possession,
@@ -760,19 +941,22 @@ fn possessed(
     confidence: i64,
     candidates: Vec<MatchCandidate>,
 ) -> Verdict<'_> {
-    let verdict = match possession {
-        Possession::Unknown => MatchVerdict::Uncertain,
-        Possession::NoLinkedFile => MatchVerdict::Missing,
-        Possession::Linked { max_video_height } => match (offer_resolution, max_video_height) {
-            (Some(resolution), Some(height)) if resolution.height() > height => {
-                MatchVerdict::VersionDiffers
+    let (verdict, reason_code) = match possession {
+        Possession::Unknown => (
+            MatchVerdict::Uncertain,
+            Some(refusal::COMPARE_POSSESSION_UNKNOWN),
+        ),
+        Possession::NoLinkedFile => (MatchVerdict::Missing, None),
+        Possession::Linked { max_resolution } => match (offer_resolution, max_resolution) {
+            (Some(offered), Some(held)) if offered.height() > held.height() => {
+                (MatchVerdict::VersionDiffers, None)
             }
-            _ => MatchVerdict::Owned,
+            _ => (MatchVerdict::Owned, None),
         },
     };
     Verdict {
         verdict,
-        reason_code: None,
+        reason_code,
         confidence,
         target: Some(target),
         candidates,
