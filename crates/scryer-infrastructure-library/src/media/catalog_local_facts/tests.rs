@@ -865,10 +865,11 @@ async fn episodes_match_canonical_numbers(datastore: StoreDatastore) {
     );
     // A spaced number is not a number.
     assert!(title(&facts[3], "series-harbor").episodes.is_empty());
-    // An accepted episode with no number is still listed.
+    // An accepted episode with a season that is not a number is still
+    // listed; only that number reads as unnumbered.
     let odd = &title(&facts[4], "series-harbor").episodes;
     assert_eq!(episode_ids(title(&facts[4], "series-harbor")), ["ep-odd"]);
-    assert_eq!((odd[0].season_number, odd[0].episode_number), (-1, -1));
+    assert_eq!((odd[0].season_number, odd[0].episode_number), (-1, 4));
     // An accepted episode of another title is not the target's.
     assert_eq!(episode_ids(title(&facts[5], "series-harbor")), ["ep-1-2"]);
     // An anime title is a series with episodes.
