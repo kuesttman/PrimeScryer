@@ -575,8 +575,9 @@ jobs:
           POSTGRES_PASSWORD: scryer
           POSTGRES_DB: scryer
           # Parallel tests each migrate a whole schema and drop it with
-          # CASCADE, one lock per object. The default lock table (64 per
-          # transaction x 100 connections) runs out under that load.
+          # CASCADE, one lock per object. The lock table is shared by every
+          # session, and at the default of 64 slots per backend it runs out
+          # under that load.
           POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
         ports: ["5432:5432"]
         options: >-
@@ -765,8 +766,9 @@ jobs:
           POSTGRES_PASSWORD: scryer
           POSTGRES_DB: scryer
           # Parallel tests each migrate a whole schema and drop it with
-          # CASCADE, one lock per object. The default lock table (64 per
-          # transaction x 100 connections) runs out under that load.
+          # CASCADE, one lock per object. The lock table is shared by every
+          # session, and at the default of 64 slots per backend it runs out
+          # under that load.
           POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
         ports: ["5432:5432"]
         options: >-
