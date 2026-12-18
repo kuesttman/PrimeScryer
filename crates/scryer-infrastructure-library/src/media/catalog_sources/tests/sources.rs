@@ -1,4 +1,3 @@
-use scryer_application::RepositoryErrorKind;
 use scryer_application::catalog_sources::ports::{
     CatalogSnapshotSyncRepository, CatalogSourceEdit, CatalogSourceRepository, EncryptedSourceUrl,
     SnapshotClaim, SourceUrlChange, SourceWriteOutcome,
@@ -6,9 +5,10 @@ use scryer_application::catalog_sources::ports::{
 use scryer_application::catalog_sources::{
     CatalogSource, NetworkPolicy, SourceName, SourceOrigin, SyncInterval, SyncTrigger, refusal,
 };
+use scryer_application::{AppResult, RepositoryErrorKind};
 
-use super::super::opt_time_arg;
 use super::super::sources::{INSERT_SOURCE_SQL, SOURCES_DUE_SQL};
+use super::super::{UniqueSite, execute_unique, opt_time_arg};
 use super::{Harness, key, later, new_source, now, sealed, sealed_url};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
@@ -16,6 +16,7 @@ on_both_engines!(
     a_created_source_reads_back_and_lists_by_name,
     a_taken_name_is_refused_with_its_code,
     a_url_source_needs_an_encrypted_url,
+    the_name_classifier_reads_the_violated_index,
     a_url_in_clear_never_enters_or_leaves_the_store,
     an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change,
     an_edit_turns_the_schedule_on_and_off,
@@ -173,6 +174,65 @@ async fn a_taken_name_is_refused_with_its_code(harness: &Harness) {
         error.repository_kind(),
         Some(RepositoryErrorKind::UniqueViolation)
     );
+}
+
+/// Renames `src-b` (or moves its id) through the classified write.
+async fn update_classified(harness: &Harness, set: &'static str, value: &str) -> AppResult<u64> {
+    let args = vec![SqlArg::Text(value.to_owned())];
+    SqlRuntime::run_in_transaction(&harness.datastore, "catalog_store_test_unique", move |tx| {
+        let args = args.clone();
+        Box::pin(async move {
+            execute_unique(
+                tx,
+                &format!("UPDATE ps_catalog_sources SET {set} = {{}} WHERE id = 'src-b'"),
+                &args,
+                UniqueSite::SourceName,
+            )
+            .await
+        })
+    })
+    .await
+}
+
+async fn the_name_classifier_reads_the_violated_index(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    harness.source("src-b", "Beta").await;
+
+    let error = update_classified(harness, "name", "Alpha")
+        .await
+        .expect_err("the name is taken");
+    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+
+    // The primary key is not the name index: SQLite reports its own code,
+    // PostgreSQL the key's name.
+    let error = update_classified(harness, "id", "src-a")
+        .await
+        .expect_err("the id is taken");
+    assert_eq!(error.validation_reason(), None);
+    assert_eq!(
+        error.repository_kind(),
+        Some(RepositoryErrorKind::UniqueViolation)
+    );
+
+    // A constraint that is not a uniqueness conflict is never a refusal.
+    let error = update_classified(harness, "name", "")
+        .await
+        .expect_err("an empty name breaks its check");
+    assert_eq!(error.validation_reason(), None);
+    assert_ne!(
+        error.repository_kind(),
+        Some(RepositoryErrorKind::UniqueViolation)
+    );
+    assert_eq!(stored_name(harness, "src-b").await.as_deref(), Some("Beta"));
+}
+
+async fn stored_name(harness: &Harness, id: &str) -> Option<String> {
+    harness
+        .store
+        .get_source(id)
+        .await
+        .expect("read")
+        .map(|source| source.name.as_str().to_owned())
 }
 
 async fn a_url_source_needs_an_encrypted_url(harness: &Harness) {

@@ -1,22 +1,21 @@
 use chrono::{DateTime, Utc};
+use scryer_application::RepositoryErrorKind;
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceEdit, CatalogSourceRepository,
     ClaimOutcome, EncryptedSourceUrl, FailureOutcome, MAX_OFFER_BATCH, OfferBatchOutcome,
-    RecoveryReport, SnapshotActivation, SnapshotFailure, SourceUrlChange,
+    RecoveryReport, SnapshotActivation, SnapshotClaim, SnapshotFailure, SourceUrlChange,
 };
 use scryer_application::catalog_sources::{CatalogSource, SyncInterval, SyncTrigger, refusal};
-use scryer_application::{AppResult, RepositoryErrorKind};
 
-use super::super::{UniqueSite, execute_unique};
 use super::{
     Harness, counts, key, later, new_source, now, offer_writes, offer_writes_of, sealed, sealed_url,
 };
-use crate::queries::sql_runtime::{SqlArg, SqlRuntime};
+use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
     a_claim_builds_and_a_second_claim_is_in_progress,
     a_claim_respects_archive_and_the_schedule_switch,
-    the_unique_classifier_reads_the_violated_index,
+    a_claim_that_meets_a_used_generation_or_id_is_a_repository_error,
     activation_replaces_the_active_snapshot,
     activation_after_a_url_change_is_superseded,
     an_archived_source_does_not_activate,
@@ -179,7 +178,7 @@ async fn a_claim_builds_and_a_second_claim_is_in_progress(harness: &Harness) {
         .await;
     assert_eq!(second, ClaimOutcome::InProgress);
     assert_eq!(second.refusal(), Some(refusal::SYNC_IN_PROGRESS));
-    // The refused claim rolled back, the generation it took included.
+    // The refused claim took no generation.
     assert_eq!(stored(harness, "src-a").await.last_generation, 1);
     assert_eq!(
         harness.statuses("src-a").await,
@@ -235,97 +234,64 @@ async fn a_claim_respects_archive_and_the_schedule_switch(harness: &Harness) {
     assert!(harness.statuses("src-a").await.is_empty());
 }
 
-/// Inserts a snapshot of `src-a` through the classified write at `site`.
-async fn insert_classified(
-    harness: &Harness,
-    snapshot_id: &str,
-    generation: i64,
-    status: &str,
-    site: UniqueSite,
-) -> AppResult<u64> {
-    let args = vec![
-        SqlArg::Text(snapshot_id.to_owned()),
-        SqlArg::I64(generation),
-        SqlArg::Text(status.to_owned()),
-        harness.at(now()),
-    ];
-    SqlRuntime::run_in_transaction(&harness.datastore, "catalog_store_test_unique", move |tx| {
-        let args = args.clone();
-        Box::pin(async move {
-            execute_unique(
-                tx,
-                "INSERT INTO ps_catalog_source_snapshots (id, source_id, generation,
-                     trigger_source, status, url_revision, started_at)
-                 VALUES ({}, 'src-a', {}, 'manual', {}, 0, {})",
-                &args,
-                site,
-            )
-            .await
-        })
-    })
-    .await
-}
-
-async fn the_unique_classifier_reads_the_violated_index(harness: &Harness) {
+async fn a_claim_that_meets_a_used_generation_or_id_is_a_repository_error(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
     harness.claimed("src-a", "snap-1").await;
+    fail(harness, "src-a", "snap-1", refusal::FETCH_FAILED).await;
 
-    let error = insert_classified(
-        harness,
-        "snap-2",
-        2,
-        "building",
-        UniqueSite::BuildingSnapshot,
-    )
-    .await
-    .expect_err("a second building snapshot is refused");
-    assert_eq!(error.validation_reason(), Some(refusal::SYNC_IN_PROGRESS));
-
-    // A constraint that is not a uniqueness conflict is never a refusal.
-    let error = insert_classified(harness, "snap-0", 0, "failed", UniqueSite::BuildingSnapshot)
+    // A generation counter behind the snapshots, as a restore or a manual
+    // fix could leave it: the next generation is already used.
+    harness
+        .exec(
+            "UPDATE ps_catalog_sources SET last_generation = 0 WHERE id = 'src-a'",
+            Vec::new(),
+        )
+        .await;
+    let error = harness
+        .store
+        .claim_snapshot(
+            SnapshotClaim {
+                source_id: "src-a".to_owned(),
+                snapshot_id: "snap-2".to_owned(),
+                trigger: SyncTrigger::Manual,
+            },
+            now(),
+        )
         .await
-        .expect_err("generation 0 breaks its check");
+        .expect_err("the generation is used");
     assert_eq!(error.validation_reason(), None);
-    assert_ne!(
+    assert_eq!(
         error.repository_kind(),
         Some(RepositoryErrorKind::UniqueViolation)
     );
+    assert_eq!(stored(harness, "src-a").await.last_generation, 0);
 
-    // SQLite names no constraint, so at a site any uniqueness conflict of
-    // the statement reads as the site's index: the claim's insert can only
-    // meet that one, since the source lock guards the generation and the id
-    // is new. PostgreSQL names the violated index, so the key, another
-    // unique index of the table, or another site, is not taken for it.
-    if harness.postgres_engine() {
-        let error = insert_classified(harness, "snap-1", 5, "failed", UniqueSite::BuildingSnapshot)
-            .await
-            .expect_err("the id is taken");
-        assert_eq!(error.validation_reason(), None);
-        assert_eq!(
-            error.repository_kind(),
-            Some(RepositoryErrorKind::UniqueViolation)
-        );
-        let error = insert_classified(harness, "snap-3", 1, "failed", UniqueSite::BuildingSnapshot)
-            .await
-            .expect_err("the generation is taken");
-        assert_eq!(error.validation_reason(), None);
-        assert_eq!(
-            error.repository_kind(),
-            Some(RepositoryErrorKind::UniqueViolation)
-        );
-        let error = insert_classified(harness, "snap-4", 2, "building", UniqueSite::SourceName)
-            .await
-            .expect_err("still a second building snapshot");
-        assert_eq!(error.validation_reason(), None);
-        assert_eq!(
-            error.repository_kind(),
-            Some(RepositoryErrorKind::UniqueViolation)
-        );
-    }
+    // A snapshot id already used is not a sync in progress either.
+    harness
+        .exec(
+            "UPDATE ps_catalog_sources SET last_generation = 1 WHERE id = 'src-a'",
+            Vec::new(),
+        )
+        .await;
+    let error = harness
+        .store
+        .claim_snapshot(
+            SnapshotClaim {
+                source_id: "src-a".to_owned(),
+                snapshot_id: "snap-1".to_owned(),
+                trigger: SyncTrigger::Manual,
+            },
+            now(),
+        )
+        .await
+        .expect_err("the id is used");
+    assert_eq!(error.validation_reason(), None);
     assert_eq!(
-        harness.statuses("src-a").await,
-        [(1, "building".to_owned())]
+        error.repository_kind(),
+        Some(RepositoryErrorKind::UniqueViolation)
     );
+    assert_eq!(harness.statuses("src-a").await, [(1, "failed".to_owned())]);
+    assert_eq!(harness.claimed("src-a", "snap-2").await.generation, 2);
 }
 
 async fn activation_replaces_the_active_snapshot(harness: &Harness) {

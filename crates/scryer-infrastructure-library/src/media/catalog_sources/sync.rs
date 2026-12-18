@@ -19,8 +19,7 @@ use scryer_application::catalog_sources::{
 use scryer_application::{AppError, AppResult};
 
 use super::{
-    CatalogSourceStore, UniqueSite, execute_unique, is_postgres_tx, lock_source, narrow_int,
-    opt_source_url, time_arg,
+    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_source_url, time_arg,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 
@@ -43,6 +42,11 @@ const RECOVERY_PENDING_SQL: &str = "SELECT
     EXISTS (SELECT 1 FROM ps_catalog_source_snapshots WHERE status = 'building') AS building,
     EXISTS (SELECT 1 FROM ps_catalog_source_snapshots
              WHERE status = 'active' AND comparison_status = 'running') AS running";
+
+/// The source's building snapshot, served by
+/// `ps_idx_catalog_snapshots_one_building`.
+const BUILDING_SNAPSHOT_SQL: &str = "SELECT id FROM ps_catalog_source_snapshots
+    WHERE source_id = {} AND status = 'building'";
 
 /// The six snapshots before a failed one, newest first, served by
 /// `UNIQUE (source_id, generation)`.
@@ -244,74 +248,79 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
         now: DateTime<Utc>,
     ) -> AppResult<ClaimOutcome> {
         check_ids(&claim.source_id, &claim.snapshot_id)?;
-        let outcome =
-            SqlRuntime::run_in_transaction(&self.datastore, "claim_catalog_snapshot", move |tx| {
-                let claim = claim.clone();
-                Box::pin(async move {
-                    let postgres = is_postgres_tx(tx);
-                    let Some(row) = lock_source(
-                        tx,
-                        &claim.source_id,
-                        "archived_at, enabled, url_revision, last_generation, url_encrypted",
-                    )
-                    .await?
-                    else {
-                        return Ok(ClaimOutcome::NotFound);
-                    };
-                    if row.opt_timestamp("archived_at")?.is_some() {
-                        return Ok(ClaimOutcome::Archived);
-                    }
-                    if claim.trigger == SyncTrigger::Schedule && narrow_int(&row, "enabled")? == 0 {
-                        return Ok(ClaimOutcome::Disabled);
-                    }
-                    let url_revision = row.i64("url_revision")?;
-                    let url = opt_source_url(&row)?;
-                    let generation = row
-                        .i64("last_generation")?
-                        .checked_add(1)
-                        .ok_or_else(|| invalid("last_generation"))?;
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE ps_catalog_sources SET last_generation = {} WHERE id = {}",
-                        &[
-                            SqlArg::I64(generation),
-                            SqlArg::Text(claim.source_id.clone()),
-                        ],
-                    )
-                    .await?;
-                    execute_unique(
-                        tx,
-                        "INSERT INTO ps_catalog_source_snapshots (id, source_id, generation,
+        SqlRuntime::run_in_transaction(&self.datastore, "claim_catalog_snapshot", move |tx| {
+            let claim = claim.clone();
+            Box::pin(async move {
+                let postgres = is_postgres_tx(tx);
+                let Some(row) = lock_source(
+                    tx,
+                    &claim.source_id,
+                    "archived_at, enabled, url_revision, last_generation, url_encrypted",
+                )
+                .await?
+                else {
+                    return Ok(ClaimOutcome::NotFound);
+                };
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    return Ok(ClaimOutcome::Archived);
+                }
+                if claim.trigger == SyncTrigger::Schedule && narrow_int(&row, "enabled")? == 0 {
+                    return Ok(ClaimOutcome::Disabled);
+                }
+                // Under the source lock every claim is serialized, so this
+                // read is exact: a building snapshot means a sync in progress.
+                let building = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    BUILDING_SNAPSHOT_SQL,
+                    &[SqlArg::Text(claim.source_id.clone())],
+                )
+                .await?;
+                if building.is_some() {
+                    return Ok(ClaimOutcome::InProgress);
+                }
+                let url_revision = row.i64("url_revision")?;
+                let url = opt_source_url(&row)?;
+                let generation = row
+                    .i64("last_generation")?
+                    .checked_add(1)
+                    .ok_or_else(|| invalid("last_generation"))?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_catalog_sources SET last_generation = {} WHERE id = {}",
+                    &[
+                        SqlArg::I64(generation),
+                        SqlArg::Text(claim.source_id.clone()),
+                    ],
+                )
+                .await?;
+                // Any uniqueness conflict left here (a generation or an id
+                // already used) is a repository error, never a sync in
+                // progress.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "INSERT INTO ps_catalog_source_snapshots (id, source_id, generation,
                              trigger_source, status, url_revision, started_at)
                          VALUES ({}, {}, {}, {}, 'building', {}, {})",
-                        &[
-                            SqlArg::Text(claim.snapshot_id.clone()),
-                            SqlArg::Text(claim.source_id.clone()),
-                            SqlArg::I64(generation),
-                            SqlArg::Text(claim.trigger.as_str().to_owned()),
-                            SqlArg::I64(url_revision),
-                            time_arg(postgres, now),
-                        ],
-                        UniqueSite::BuildingSnapshot,
-                    )
-                    .await?;
-                    Ok(ClaimOutcome::Claimed(ClaimedSnapshot {
-                        source_id: claim.source_id,
-                        snapshot_id: claim.snapshot_id,
-                        generation,
-                        url_revision,
-                        url,
-                    }))
-                })
+                    &[
+                        SqlArg::Text(claim.snapshot_id.clone()),
+                        SqlArg::Text(claim.source_id.clone()),
+                        SqlArg::I64(generation),
+                        SqlArg::Text(claim.trigger.as_str().to_owned()),
+                        SqlArg::I64(url_revision),
+                        time_arg(postgres, now),
+                    ],
+                )
+                .await?;
+                Ok(ClaimOutcome::Claimed(ClaimedSnapshot {
+                    source_id: claim.source_id,
+                    snapshot_id: claim.snapshot_id,
+                    generation,
+                    url_revision,
+                    url,
+                }))
             })
-            .await;
-        match outcome {
-            // The transaction rolled back, generation included.
-            Err(error) if error.validation_reason() == Some(refusal::SYNC_IN_PROGRESS) => {
-                Ok(ClaimOutcome::InProgress)
-            }
-            other => other,
-        }
+        })
+        .await
     }
 
     async fn write_offer_batch(
