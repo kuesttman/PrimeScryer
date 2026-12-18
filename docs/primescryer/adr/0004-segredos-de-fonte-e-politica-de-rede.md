@@ -1,42 +1,34 @@
 # ADR 0004 — Segredos de fonte e política de rede
 
-- **Estado:** proposta, versão 2 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
-- **Relacionadas:** `PSC-24`, `PSC-28`, `PSC-30`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 10, 16 e 18.
+- **Estado:** proposta, versão 3 (2026-12-18, `PSC-16`). Pendente de aprovação do dono.
+- **Relacionadas:** `PSC-24`, `PSC-28`, `PSC-30`, [DOMAIN-MODEL.md](../DOMAIN-MODEL.md) seções 10 e 14.
 
 ## Contexto
 
-URLs de fonte e de oferta carregam credencial de várias formas: userinfo, query, segmentos de caminho e tokens opacos. O fork é público, e logs, eventos, erros, diagnósticos e backups circulam.
+URLs de fonte e de oferta carregam credencial de várias formas: userinfo, query, segmentos de caminho e tokens opacos. O fork é público, e logs, eventos, erros, diagnósticos e backups circulam. A versão 2 ainda extraía host, extensão, forma e ID de caminho da URL de oferta para a chave e para as evidências, e guardava ETag em claro. A segunda revisão mostrou que um padrão sintático não torna esses dados públicos.
 
-A versão 1 confiava em redação por lista de nomes (`crates/scryer-application/src/url_redaction.rs:21-32`, `:91-110`), que só troca parâmetros conhecidos e userinfo e preserva o resto: caminho, outros parâmetros e fragmento. A revisão mostrou que isso não garante nada para formas desconhecidas, que o fingerprint de URL "redigida" ainda deriva de dados opacos, e que metadados e erros de terceiros podem carregar o segredo.
-
-O Scryer já tem cifra obrigatória (`encrypt_value(key, value, label, require_key)`, `crates/scryer-infrastructure-crypto/src/config.rs:42`), validação de destino público (`crates/scryer-outbound-http/src/lib.rs:1316`) e redirect revalidado (`crates/scryer-application/src/plugins/runtime/http.rs:68-127`). A decisão do coordenador é ser mais estrito que o `SECURITY.md` aqui: no P0, só rede pública.
+O Scryer já tem cifra obrigatória (`crates/scryer-infrastructure-crypto/src/config.rs:42`), validação de destino público (`crates/scryer-outbound-http/src/lib.rs:1316`) e redirect revalidado (`crates/scryer-application/src/plugins/runtime/http.rs:68-127`). No P0, só rede pública.
 
 ## Decisão
 
-1. **Negar por padrão.** O que é observável (log, evento, erro, fingerprint, `rejections_json`, resposta GraphQL, diagnóstico) sai só de campos estruturados permitidos: esquema, host canônico, forma reconhecida da URL, id público (só dígitos, só no esquema `provider`), extensão, metadados saneados, códigos e fatos tipados.
-2. **Nada derivado de pedaços da URL bruta.** Caminho, query, fragmento e userinfo nunca saem nem entram em hash, chave ou fingerprint.
-3. **Cifra obrigatória.** `url_encrypted` da fonte e das variantes com `encrypt_value(…, require_key = true)`. Sem chave, nada é gravado (`CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`).
-4. **`SecretUrl`** na crate `primescryer-m3u`, com `Debug` e `Display` redigidos. A URL em claro só existe em memória.
-5. **Segredo em metadado.** O adaptador conhece os valores sensíveis da fonte (userinfo, valores de query, segmentos de usuário e senha da forma Xtream). Entrada cujo metadado contém um deles (4 caracteres ou mais) é rejeitada com `CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`. `tvg-id` com valor sensível é tratado como ausente.
-6. **Erros de terceiros** são classificados uma vez, na fronteira, em código e fatos tipados. O texto nunca é guardado, logado nem emitido. Erro do `reqwest` usa `without_url()`.
-7. **Rede só pública** (`network_policy = public_only`). Redirect revalidado a cada salto, no máximo 3. A requisição não envia cabeçalho de credencial nem cookie, então nada é encaminhado entre origens. `Location` com userinfo é recusado e nunca é logado.
-8. **Credencial em userinfo** na URL da fonte é recusada (`CATALOG_SOURCE_URL_EMBEDDED_CREDENTIALS`). Na query ou no caminho é aceita, porque é a forma comum dessas fontes, e fica cifrada.
-9. **Limites** contados durante a leitura: 512 MiB, 64 KiB por linha, 1 milhão de entradas, tempo total. Nenhuma sondagem das URLs de oferta no P0.
-10. **Permissão por operação.** Leitura, sincronização, upload, revisão e plano: `ManageCatalogSettings` por `require_app_permission`. Criar e alterar fonte (URL, intervalo, habilitação, rede), mudar o modo de aquisição e apagar fonte: `require_config_app_permission`, com step-up.
+1. **Nada da URL de oferta é persistido.** Nem URL, nem host, extensão, ID de caminho, logo, forma ou hash. A chave e os fingerprints usam só campos textuais da linha `#EXTINF`. A URL vive só em memória, num tipo com `Debug` e `Display` redigidos.
+2. **URL da fonte cifrada**, com `encrypt_value(…, require_key = true)`. Sem chave, nada é gravado (`CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`). A API expõe só `SecretValue { stored }` e o nome dado pelo operador.
+3. **Segredo em metadado.** Os valores sensíveis são userinfo, valores de query e segmentos de caminho da URL da fonte e de cada entrada, crus e decodificados de percent-encoding. Entrada com um deles (4 caracteres ou mais) num metadado é rejeitada (`CATALOG_SOURCE_ENTRY_SECRET_IN_METADATA`). Valor aprendido depois do primeiro lote faz reverificar o `building` antes de ativar, e o `building` nunca é lido pela API.
+4. **Sem validadores HTTP.** Não há ETag, Last-Modified nem 304, e nada da resposta HTTP é guardado.
+5. **Erros de terceiros** viram código e fatos tipados na fronteira. O texto e a cadeia de causas nunca são formatados para log, erro, evento ou banco.
+6. **Rede só pública.** Redirect revalidado a cada salto, no máximo 3, sem cabeçalho de credencial nem cookie. Credencial em userinfo na URL da fonte é recusada (`CATALOG_SOURCE_URL_EMBEDDED_CREDENTIALS`).
+7. **Permissão por operação.** Leitura, sincronização, upload, decisão e recálculo pedem `require_app_permission(ManageCatalogSettings)`. Criar, alterar, arquivar e desarquivar fonte pedem `require_config_app_permission`, com step-up.
 
 ## Alternativas descartadas
 
-- **Redação por lista de nomes como garantia** (versão 1). Deixa passar formas desconhecidas.
-- **Fingerprint da URL redigida.** Ainda deriva de partes opacas da URL.
-- **Guardar a URL em claro e redigir na saída.** Um caminho esquecido vaza, inclusive no backup.
-- **Cifra opcional sem chave.** Instalações sem chave guardariam credencial em claro.
+- **Redação por lista de nomes** (versão 1). Deixa passar formas desconhecidas.
+- **Campos "públicos" extraídos da URL** (versão 2). Um segmento numérico, a extensão ou o host podem carregar segredo ou identificador de conta.
+- **Guardar a URL de oferta cifrada.** O dry-run não a usa; o P1 relê a fonte antes de agir.
 - **Rede privada no P0.** Abre SSRF para a rede do operador antes de uma revisão de segurança própria.
-- **Sondar cada URL de oferta.** 500 mil requisições por leitura, com credencial em uso sem necessidade.
 
 ## Consequências
 
-- A mudança em `url_redaction.rs` prevista na versão 1 deixa de ser necessária.
-- Um token girado dentro da URL não muda chave nem fingerprint. O P0 não usa a URL de oferta; o P1 relê a fonte antes de agir.
-- Segredo com menos de 4 caracteres não é detectável em metadado (risco residual). Uma senha que coincide com texto comum faz entradas serem rejeitadas; as contagens por código mostram isso ao operador.
-- Backup exporta as colunas `enc:v1:`; restaurar em outra instância exige a mesma chave.
-- A `PSC-30` varre logs, eventos, erros e respostas por usuário e senha sintéticos em várias formas (userinfo, query, caminho, fragmento, metadado, maiúsculas, percent-encoded, base64) e precisa achar zero ocorrências.
+- `url_redaction.rs` não muda.
+- Segredo com menos de 4 caracteres, ou em forma não coberta (base64), pode passar num metadado. É risco residual declarado.
+- Restaurar o backup em outra instância exige a mesma chave de cifra.
+- A `PSC-30` procura usuário e senha sintéticos em logs, eventos, erros, respostas e colunas, em várias formas (userinfo, query, caminho, fragmento, metadado, maiúsculas, percent-encoded), e precisa achar zero ocorrências.
