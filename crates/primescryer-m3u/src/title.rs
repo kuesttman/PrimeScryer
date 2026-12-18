@@ -161,7 +161,7 @@ fn match_marker(bytes: &[u8], start: usize) -> Option<(usize, u16, u16)> {
         if bytes.get(position) == Some(&b' ') {
             position += 1;
         }
-        if bytes.get(position)?.to_ascii_lowercase() != b'e' {
+        if !bytes.get(position)?.eq_ignore_ascii_case(&b'e') {
             return None;
         }
         let (episode, mut end) = read_digits(bytes, position + 1, 1, 4)?;
@@ -178,7 +178,7 @@ fn match_marker(bytes: &[u8], start: usize) -> Option<(usize, u16, u16)> {
     }
     if first.is_ascii_digit() {
         let (season, position) = read_digits(bytes, start, 1, 2)?;
-        if bytes.get(position)?.to_ascii_lowercase() != b'x' {
+        if !bytes.get(position)?.eq_ignore_ascii_case(&b'x') {
             return None;
         }
         let (episode, end) = read_digits(bytes, position + 1, 2, 3)?;

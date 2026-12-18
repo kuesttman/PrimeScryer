@@ -56,7 +56,7 @@ fn block(rng: &mut Lcg, mode: u32) -> Vec<u8> {
 }
 
 fn limits_for(rng: &mut Lcg, index: usize) -> M3uLimits {
-    if index % 2 == 0 {
+    if index.is_multiple_of(2) {
         return M3uLimits::default();
     }
     M3uLimits {

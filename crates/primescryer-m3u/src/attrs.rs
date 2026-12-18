@@ -112,6 +112,10 @@ fn scan(body: &str, start: usize, limits: &M3uLimits) -> Scan {
         match bytes.get(pos) {
             None => break,
             Some(b',') => {
+                // The title starts at the first comma outside quotes and keeps
+                // any later commas ("Show, The"). Quoted values never reach
+                // here, so a comma inside them is not a separator. Taking the
+                // last comma instead would cut such titles short.
                 let title = text(body, pos.saturating_add(1), bytes.len());
                 scan.title = Some(title.trim().to_owned());
                 break;

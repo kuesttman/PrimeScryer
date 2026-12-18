@@ -38,7 +38,7 @@ fn debug_and_display_never_contain_the_account() {
             let outputs = [
                 format!("{entry:?}"),
                 format!("{:?}", parsed.items),
-                format!("{:#?}", entry),
+                format!("{entry:#?}"),
                 format!("{:?}", entry.url),
                 format!("{}", entry.url),
                 entry.url.redacted(),
