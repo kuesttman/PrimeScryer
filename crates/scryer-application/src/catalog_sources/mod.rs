@@ -7,6 +7,13 @@
 //! database, the network or a clock. The source of truth is
 //! `docs/primescryer/DOMAIN-MODEL.md`.
 
+pub mod domain;
 pub mod refusal;
 
+pub use domain::{
+    AudioHint, AudioHints, CatalogMatch, CatalogOffer, CatalogReviewDecision, CatalogSnapshot,
+    CatalogSource, ComparisonStatus, DomainViolation, MatchCandidate, MatchVerdict, NetworkPolicy,
+    OfferKey, OfferKind, RejectionCounts, Resolution, ReviewDecision, SnapshotStatus,
+    SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncOutcome, SyncTrigger, VideoCodec,
+};
 pub use refusal::CatalogRefusal;
