@@ -7,11 +7,14 @@
 //! database, the network or a clock. The source of truth is
 //! `docs/primescryer/DOMAIN-MODEL.md`.
 
+pub mod builder;
 pub mod domain;
 pub mod key;
 pub mod offer;
 pub mod refusal;
+pub mod secrets;
 
+pub use builder::{BuildSummary, SnapshotBuilder};
 pub use domain::{
     AudioHint, AudioHints, CatalogMatch, CatalogOffer, CatalogReviewDecision, CatalogSnapshot,
     CatalogSource, ComparisonStatus, DomainViolation, MatchCandidate, MatchVerdict, NetworkPolicy,
@@ -21,3 +24,6 @@ pub use domain::{
 pub use key::{Admission, KEY_VERSION, PreparedOffer, SnapshotKeys, offer_key};
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
 pub use refusal::CatalogRefusal;
+pub use secrets::{
+    EntryCredentials, SanitizeOutcome, SecretSanitizer, SourceUrl, validate_source_name,
+};
