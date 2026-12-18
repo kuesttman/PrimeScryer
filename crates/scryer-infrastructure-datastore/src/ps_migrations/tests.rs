@@ -300,10 +300,31 @@ fn sql_tokens(sql: &str) -> Vec<String> {
             }
             byte if byte.is_ascii_alphabetic() || byte == b'_' => {
                 let start = i;
-                while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                // Both engines accept `$` inside an identifier, so `c$q$` is
+                // one name, never the start of a dollar-quoted string.
+                while i < bytes.len()
+                    && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$')
+                {
                     i += 1;
                 }
-                tokens.push(sql[start..i].to_ascii_lowercase());
+                let word = &sql[start..i];
+                if word.eq_ignore_ascii_case("e") && bytes.get(i) == Some(&b'\'') {
+                    // E'...': a backslash escapes the next byte, so `\'` does
+                    // not end the string.
+                    i += 1;
+                    while i < bytes.len() {
+                        match bytes[i] {
+                            b'\\' => i += 2,
+                            b'\'' if bytes.get(i + 1) == Some(&b'\'') => i += 2,
+                            b'\'' => break,
+                            _ => i += 1,
+                        }
+                    }
+                    i += 1;
+                    tokens.push("<string>".to_string());
+                } else {
+                    tokens.push(word.to_ascii_lowercase());
+                }
             }
             byte if byte.is_ascii_whitespace() => i += 1,
             _ => {
@@ -387,6 +408,11 @@ fn check_target(
     if !name.starts_with(OBJECT_PREFIX) {
         violations.push(format!("{what} {name} does not start with {OBJECT_PREFIX}"));
     }
+    if name == LEDGER_TABLE {
+        violations.push(format!(
+            "{what} {name} is the track's ledger; only the runner writes it"
+        ));
+    }
     index + 1
 }
 
@@ -425,13 +451,13 @@ fn check_create(tokens: &[String], violations: &mut Vec<String>, created: &mut V
         "table" if !unique => {
             let name = skip_phrase(tokens, kind + 1, &["if", "not", "exists"]);
             let after = check_target(tokens, name, "created table", violations);
-            if word_at(tokens, after) != "(" {
-                violations.push(format!(
-                    "CREATE TABLE {} must list its columns",
-                    word_at(tokens, name)
-                ));
+            let table = word_at(tokens, name);
+            if word_at(tokens, after) == "(" {
+                check_table_body(tokens, after, table, violations);
+            } else {
+                violations.push(format!("CREATE TABLE {table} must list its columns"));
             }
-            created.push(word_at(tokens, name).to_string());
+            created.push(table.to_string());
         }
         "index" => {
             let name = skip_phrase(tokens, kind + 1, &["if", "not", "exists"]);
@@ -446,32 +472,134 @@ fn check_create(tokens: &[String], violations: &mut Vec<String>, created: &mut V
     }
 }
 
-fn check_alter_table(tokens: &[String], violations: &mut Vec<String>) {
-    let name = skip_phrase(tokens, 2, &["if", "exists"]);
-    let action = check_target(tokens, name, "altered table", violations);
-    match word_at(tokens, action) {
-        "rename" if word_at(tokens, action + 1) == "to" => {
-            check_target(tokens, action + 2, "renamed table", violations);
-        }
-        // RENAME [COLUMN] a TO b renames a column of this table.
-        "rename" if tokens[action..].iter().any(|token| token == "to") => {}
-        "add" | "drop" | "alter" => {
-            for index in action..tokens.len() {
-                let pair = (word_at(tokens, index), word_at(tokens, index + 1));
-                if matches!(
-                    pair,
-                    ("set", "schema") | ("set", "tablespace") | ("owner", "to") | ("rename", _)
-                ) {
-                    violations.push(format!(
-                        "ALTER TABLE ... {} {} is not accepted by the track",
-                        pair.0, pair.1
-                    ));
+/// The index of the `)` that closes the `(` at `open`.
+fn closing_paren(tokens: &[String], open: usize) -> Option<usize> {
+    let mut depth = 0_usize;
+    for (index, token) in tokens.iter().enumerate().skip(open) {
+        match token.as_str() {
+            "(" => depth += 1,
+            ")" => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(index);
                 }
             }
+            _ => {}
         }
-        other => violations.push(format!(
-            "ALTER TABLE ... {other} is not accepted by the track"
-        )),
+    }
+    None
+}
+
+/// `tokens`, split on commas outside parentheses.
+fn top_level_parts(tokens: &[String]) -> Vec<&[String]> {
+    let mut parts = Vec::new();
+    let mut depth = 0_usize;
+    let mut start = 0;
+    for (index, token) in tokens.iter().enumerate() {
+        match token.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                parts.push(&tokens[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&tokens[start..]);
+    parts
+}
+
+/// The column list of `CREATE TABLE` and what follows it. The list must not
+/// copy another table (`LIKE`), and nothing may follow it but the SQLite
+/// table options `WITHOUT ROWID` and `STRICT`: `INHERITS`, `PARTITION BY`,
+/// `WITH`, `TABLESPACE` and the rest are refused.
+fn check_table_body(tokens: &[String], open: usize, table: &str, violations: &mut Vec<String>) {
+    let Some(close) = closing_paren(tokens, open) else {
+        violations.push(format!(
+            "CREATE TABLE {table} does not close its column list"
+        ));
+        return;
+    };
+    for element in top_level_parts(&tokens[open + 1..close]) {
+        if element.first().is_some_and(|word| word == "like") {
+            violations.push(format!(
+                "CREATE TABLE {table} (LIKE ...) copies another table"
+            ));
+        }
+    }
+    let tail = &tokens[close + 1..];
+    if tail.is_empty() {
+        return;
+    }
+    for option in top_level_parts(tail) {
+        let accepted = matches!(
+            option
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .as_slice(),
+            ["without", "rowid"] | ["strict"]
+        );
+        if !accepted {
+            violations.push(format!(
+                "CREATE TABLE {table} ... {} is not accepted by the track",
+                option.join(" ")
+            ));
+        }
+    }
+}
+
+/// Table constraints that `ADD` must introduce with `CONSTRAINT name`, so a
+/// clause like `ADD UNIQUE (...)` is never read as a column.
+const CONSTRAINT_WORDS: &[&str] = &["check", "unique", "primary", "foreign", "exclude"];
+
+/// One subcommand of `ALTER TABLE`, from the accepted list:
+/// `ADD [COLUMN] name ...`, `ADD CONSTRAINT ...`, `DROP COLUMN ...` and
+/// `ALTER [COLUMN] name` with `SET DEFAULT`, `DROP DEFAULT`, `SET NOT NULL`,
+/// `DROP NOT NULL`, `TYPE` or `SET DATA TYPE`.
+fn alter_clause_is_accepted(clause: &[String]) -> bool {
+    let word = move |index: usize| word_at(clause, index);
+    match word(0) {
+        "add" => match word(1) {
+            "constraint" => is_name(word(2)),
+            "column" => {
+                let name = skip_phrase(clause, 2, &["if", "not", "exists"]);
+                is_name(word(name))
+            }
+            column => is_name(column) && !CONSTRAINT_WORDS.contains(&column),
+        },
+        "drop" => word(1) == "column",
+        "alter" => {
+            let column = if word(1) == "column" { 2 } else { 1 };
+            is_name(word(column))
+                && matches!(
+                    (word(column + 1), word(column + 2), word(column + 3)),
+                    ("set", "default", _)
+                        | ("drop", "default", _)
+                        | ("set", "not", "null")
+                        | ("drop", "not", "null")
+                        | ("type", _, _)
+                        | ("set", "data", "type")
+                )
+        }
+        _ => false,
+    }
+}
+
+/// `ALTER TABLE` on a `ps_` table, with every comma-separated subcommand
+/// from the accepted list. Renames, inheritance, partitions, triggers,
+/// replication, ownership and schema moves are refused.
+fn check_alter_table(tokens: &[String], violations: &mut Vec<String>) {
+    let name = skip_phrase(tokens, 2, &["if", "exists"]);
+    let first = check_target(tokens, name, "altered table", violations);
+    for clause in top_level_parts(&tokens[first.min(tokens.len())..]) {
+        if !alter_clause_is_accepted(clause) {
+            violations.push(format!(
+                "ALTER TABLE ... {} is not accepted by the track",
+                clause.iter().take(3).cloned().collect::<Vec<_>>().join(" ")
+            ));
+        }
     }
 }
 
@@ -505,11 +633,22 @@ fn check_read_sources(tokens: &[String], violations: &mut Vec<String>) {
         }
         let mut next = index + 1;
         loop {
-            if word_at(tokens, next) == "(" {
+            let mut open = next;
+            while word_at(tokens, open) == "(" {
+                open += 1;
+            }
+            if open > next && matches!(word_at(tokens, open), "select" | "values" | "with") {
                 // A subquery: its own FROM is checked where it appears.
                 break;
             }
-            next = check_target(tokens, next, "table read by the statement", violations);
+            // A parenthesised name, `FROM (titles)`, is still a table.
+            let parens = open - next;
+            next = check_target(tokens, open, "table read by the statement", violations);
+            for _ in 0..parens {
+                if word_at(tokens, next) == ")" {
+                    next += 1;
+                }
+            }
             if word_at(tokens, next) == "as" {
                 next += 1;
             }
@@ -703,6 +842,44 @@ fn sql_guard_refuses_what_the_track_does_not_accept() {
         "VACUUM;",
         "GRANT SELECT ON ps_widgets TO PUBLIC;",
         "REPLACE INTO ps_widgets (id) VALUES ('x');",
+        // Rechecking B9: inheritance, an E'' string and `$` inside a name.
+        "CREATE TABLE ps_title_extras (id TEXT PRIMARY KEY NOT NULL) INHERITS (titles);",
+        "ALTER TABLE ps_x ADD COLUMN y TEXT, INHERIT titles;",
+        "INSERT INTO ps_widgets (id) VALUES (E'\\''); DELETE FROM titles; --');",
+        "CREATE TABLE ps_a (c$q$ TEXT PRIMARY KEY NOT NULL); DELETE FROM titles; CREATE TABLE ps_b (d$q$ TEXT PRIMARY KEY NOT NULL);",
+        // Rechecking 9: a parenthesised source and inheritance.
+        "INSERT INTO ps_probe (id) SELECT id FROM (upstream_fixture);",
+        "CREATE TABLE ps_probe (id INTEGER PRIMARY KEY) INHERITS (upstream_fixture);",
+        // CREATE TABLE copies, partitions and storage options.
+        "CREATE TABLE ps_copy (LIKE titles INCLUDING ALL);",
+        "CREATE TABLE ps_copy (id TEXT PRIMARY KEY NOT NULL, LIKE titles);",
+        "CREATE TABLE ps_part PARTITION OF titles FOR VALUES IN ('x');",
+        "CREATE TABLE ps_part (id TEXT PRIMARY KEY NOT NULL) PARTITION BY LIST (id);",
+        "CREATE TABLE ps_opts (id TEXT PRIMARY KEY NOT NULL) WITH (fillfactor = 70);",
+        "CREATE TABLE ps_opts (id TEXT PRIMARY KEY NOT NULL) TABLESPACE pg_default;",
+        "CREATE TABLE ps_opts (id TEXT PRIMARY KEY NOT NULL) WITHOUT ROWID, INHERITS (titles);",
+        // ALTER TABLE subcommands outside the accepted list.
+        "ALTER TABLE ps_widgets RENAME TO ps_gizmos;",
+        "ALTER TABLE ps_widgets RENAME COLUMN total TO amount;",
+        "ALTER TABLE ps_widgets INHERIT titles;",
+        "ALTER TABLE ps_widgets ATTACH PARTITION titles FOR VALUES IN ('x');",
+        "ALTER TABLE ps_widgets ENABLE TRIGGER ALL;",
+        "ALTER TABLE ps_widgets DISABLE TRIGGER ALL;",
+        "ALTER TABLE ps_widgets REPLICA IDENTITY FULL;",
+        "ALTER TABLE ps_widgets ADD COLUMN note TEXT, OWNER TO someone;",
+        "ALTER TABLE ps_widgets ALTER COLUMN total SET DEFAULT 0, SET SCHEMA public;",
+        "ALTER TABLE ps_widgets DROP CONSTRAINT ps_widgets_pkey;",
+        "ALTER TABLE ps_widgets ADD UNIQUE (total);",
+        "ALTER TABLE ps_widgets ALTER COLUMN total SET STATISTICS 100;",
+        "ALTER TABLE ps_widgets;",
+        // The ledger belongs to the runner.
+        "INSERT INTO ps_schema_migrations (version) VALUES (99);",
+        "UPDATE ps_schema_migrations SET checksum = X'00';",
+        "DELETE FROM ps_schema_migrations;",
+        "DROP TABLE ps_schema_migrations;",
+        "ALTER TABLE ps_schema_migrations ADD COLUMN note TEXT;",
+        "CREATE INDEX ps_idx_ledger ON ps_schema_migrations (version);",
+        "INSERT INTO ps_widgets (id) SELECT description FROM ps_schema_migrations;",
     ] {
         let (violations, _) = ps_sql_check(sql);
         assert!(!violations.is_empty(), "guard accepted: {sql}");
@@ -732,8 +909,6 @@ fn sql_guard_accepts_ps_objects_and_ignores_comments_and_literals() {
         "UPDATE ps_widgets SET total = total + 1 WHERE id IN (SELECT widget_id FROM ps_links);",
         "UPDATE ps_widgets SET note = p.note FROM ps_parents p WHERE p.id = ps_widgets.parent_id;",
         "DELETE FROM ps_widgets WHERE id = 'x';",
-        "ALTER TABLE ps_widgets RENAME TO ps_gizmos;",
-        "ALTER TABLE ps_widgets RENAME COLUMN total TO amount;",
         "ALTER TABLE ps_widgets ADD COLUMN link_id TEXT REFERENCES ps_links (id) ON DELETE CASCADE;",
         "ALTER TABLE ps_widgets ALTER COLUMN total SET DEFAULT 0, ADD COLUMN weight INTEGER;",
         "ALTER TABLE ps_widgets DROP COLUMN weight;",
@@ -742,6 +917,18 @@ fn sql_guard_accepts_ps_objects_and_ignores_comments_and_literals() {
         "CREATE UNIQUE INDEX IF NOT EXISTS ps_idx_one_active ON ps_widgets (parent_id) WHERE status = 'active';",
         "CREATE INDEX ps_idx_widgets_total ON ps_widgets USING btree (total);",
         "CREATE TABLE ps_notes (id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL DEFAULT $$DROP TABLE titles$$);",
+        "CREATE TABLE ps_compact (id TEXT PRIMARY KEY NOT NULL) WITHOUT ROWID, STRICT;",
+        "CREATE TABLE ps_strict (id TEXT PRIMARY KEY NOT NULL, note TEXT CHECK (note NOT LIKE '%x%')) STRICT;",
+        "CREATE TABLE ps_dollar (c$q$ TEXT PRIMARY KEY NOT NULL, d$q$ TEXT);",
+        "INSERT INTO ps_widgets (id, note) VALUES ('a', E'it\\'s; DELETE FROM titles');",
+        "INSERT INTO ps_widgets (id) SELECT id FROM (SELECT id FROM ps_parents) AS p;",
+        "INSERT INTO ps_widgets (id) SELECT id FROM (ps_parents) p;",
+        "ALTER TABLE ps_widgets ADD weight INTEGER;",
+        "ALTER TABLE ps_widgets ADD COLUMN IF NOT EXISTS weight INTEGER;",
+        "ALTER TABLE ps_widgets ADD CONSTRAINT ps_widgets_total_check CHECK (total >= 0);",
+        "ALTER TABLE ps_widgets DROP COLUMN IF EXISTS weight, ALTER total DROP DEFAULT;",
+        "ALTER TABLE ps_widgets ALTER COLUMN total SET NOT NULL, ALTER COLUMN note DROP NOT NULL;",
+        "ALTER TABLE ps_widgets ALTER COLUMN total TYPE bigint, ALTER COLUMN note SET DATA TYPE text;",
     ] {
         let (violations, _) = ps_sql_check(sql);
         assert!(violations.is_empty(), "guard refused {sql}: {violations:?}");

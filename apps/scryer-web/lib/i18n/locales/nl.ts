@@ -3029,6 +3029,8 @@ const nl: LocaleDictionary = {
     "Deze back-upbundel is versleuteld en vereist een wachtwoord.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Deze back-up bevat iets anders dan bestanden en mappen, dus hij kan niet worden teruggezet.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "De back-up bevat maar een deel van een groep gekoppelde PrimeScryer-tabellen, dus terugzetten zou de koppelingen tussen die tabellen verbreken.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "De back-upbundel is ongeldig.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

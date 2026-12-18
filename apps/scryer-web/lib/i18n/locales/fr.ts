@@ -3045,6 +3045,8 @@ const fr: LocaleDictionary = {
     "Cette archive de sauvegarde est chiffrée et nécessite un mot de passe.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Cette sauvegarde contient autre chose que des fichiers et des dossiers ; elle ne peut donc pas être restaurée.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "La sauvegarde ne contient qu'une partie d'un groupe de tables PrimeScryer liées entre elles ; la restaurer romprait les liens entre ces tables.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "L'archive de sauvegarde n'est pas valide.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":

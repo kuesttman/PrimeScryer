@@ -3052,6 +3052,8 @@ const de: LocaleDictionary = {
     "Diese Sicherung ist verschlüsselt und erfordert ein Passwort.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Diese Sicherung enthält etwas anderes als Dateien und Ordner und kann daher nicht wiederhergestellt werden.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Die Sicherung enthält nur einen Teil einer Gruppe verknüpfter PrimeScryer-Tabellen, daher würde die Wiederherstellung die Verknüpfungen zwischen ihnen zerstören.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Die Sicherung ist ungültig.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
     "Die Sicherung wurde nicht gefunden.",
