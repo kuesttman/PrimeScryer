@@ -1669,7 +1669,8 @@ pub const BACKUP_BUNDLE_FORK_TABLES_CLEARED_FACT: &str = "clearedTables";
 pub const BACKUP_BUNDLE_FORK_INSTANT_TABLE_FACT: &str = "forkTable";
 /// PrimeScryer: fact naming the instant column that holds the invalid value.
 pub const BACKUP_BUNDLE_FORK_INSTANT_COLUMN_FACT: &str = "instantColumn";
-/// PrimeScryer: fact giving the line of the table's part that holds it.
+/// PrimeScryer: fact giving the line of the table's part that holds it,
+/// counted from 1. The fact is the number, never the line's text.
 pub const BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT: &str = "partLine";
 
 /// PrimeScryer: a kept fork table must not share a foreign key with a table

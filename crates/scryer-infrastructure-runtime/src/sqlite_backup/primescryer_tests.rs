@@ -1025,7 +1025,13 @@ async fn sqlite_restore_refuses_an_invalid_instant_and_writes_nothing() {
             .map(String::as_str),
         Some("computed_at")
     );
-    assert!(facts.contains_key(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT));
+    assert_eq!(
+        facts
+            .get(scryer_application::BACKUP_BUNDLE_FORK_INSTANT_LINE_FACT)
+            .map(String::as_str),
+        Some("2"),
+        "offer-b is the second line of the part, counted from 1"
+    );
     assert!(!error.to_string().contains("not-an-instant"));
     assert_eq!(catalog_rows(&pool).await, catalog_before);
     assert_eq!(user_ids(&pool).await, users_before);

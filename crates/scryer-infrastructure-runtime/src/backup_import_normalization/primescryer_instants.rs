@@ -39,12 +39,12 @@ pub(crate) fn canonical_instant(value: &str) -> Option<String> {
 /// Rewrites each instant column of a fork table's row in canonical form. A
 /// column the row does not carry and a null stay as they are. Any other value
 /// that is not an instant refuses the restore, naming the table, the column
-/// and the line, never the value.
+/// and the line of the part (`line`, counted from 1), never the value.
 pub(crate) fn normalize_fork_instants(
     table: &str,
     object: &mut JsonMap<String, JsonValue>,
     instants: &[&'static str],
-    line_number: usize,
+    line: usize,
 ) -> AppResult<()> {
     for &column in instants {
         let Some(value) = object.get_mut(column) else {
@@ -56,7 +56,7 @@ pub(crate) fn normalize_fork_instants(
             _ => None,
         };
         let Some(canonical) = canonical else {
-            return Err(invalid_instant(table, column, line_number));
+            return Err(invalid_instant(table, column, line));
         };
         *value = JsonValue::String(canonical);
     }

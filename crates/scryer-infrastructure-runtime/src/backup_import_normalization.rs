@@ -696,11 +696,13 @@ impl RestoreRowReaderState {
                 };
                 // PrimeScryer: before the column rules, so a blank instant is
                 // refused on both engines instead of becoming null on one.
+                // The refusal publishes the line counted from 1, like the
+                // fork's other line facts; `line_number` counts from 0.
                 primescryer_instants::normalize_fork_instants(
                     table,
                     &mut object,
                     self.instants,
-                    line_number,
+                    line_number + 1,
                 )?;
                 normalize_import_object_with(
                     table,
