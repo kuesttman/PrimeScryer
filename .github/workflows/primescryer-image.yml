@@ -163,6 +163,7 @@ jobs:
           size=$(docker image inspect --format '{{.Size}}' "$IMAGE_TAG")
           echo "IMAGE_BYTES=$size" >> "$GITHUB_ENV"
           docker image inspect --format '{{.Id}} {{.Architecture}} {{.Os}}' "$IMAGE_TAG"
+          docker image ls "$IMAGE_TAG"
 
       - name: Start container
         run: |
@@ -316,6 +317,7 @@ jobs:
         run: |
           set -euo pipefail
           fmt_bytes() { numfmt --to=iec-i --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-?}"; }
+          summary="$RUNNER_TEMP/summary.md"
           {
             echo "## PrimeScryer image (not published)"
             echo
@@ -347,7 +349,10 @@ jobs:
               echo
               echo "</details>"
             fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          } > "$summary"
+          # Also in the log: the step summary is not readable through the API.
+          cat "$summary"
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Container log on failure
         if: failure()
