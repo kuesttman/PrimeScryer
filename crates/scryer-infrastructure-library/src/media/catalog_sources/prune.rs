@@ -37,7 +37,7 @@ pub(super) const PURGE_BATCH_SQL: &str = "DELETE FROM ps_catalog_offers WHERE id
 /// Summaries of a source beyond its 30 most recent snapshots, oldest first,
 /// served by `UNIQUE (source_id, generation)`. A summary goes only once its
 /// offers are gone: the marker alone is not trusted, so a snapshot that still
-/// has an offer (checked through `UNIQUE (snapshot_id, ordinal)`) stays, and
+/// has an offer (checked through an offer index on `snapshot_id`) stays, and
 /// its offers with it.
 pub(super) const PRUNABLE_SUMMARIES_SQL: &str = "SELECT s.id FROM ps_catalog_source_snapshots s
     WHERE s.source_id = {} AND s.status IN ('superseded', 'failed')
