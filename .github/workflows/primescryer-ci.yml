@@ -9,8 +9,9 @@
 #   schedule                  nightly on develop (default branch): workspace
 #                             check, Clippy and the full Rust suite
 #
-# Directives in the message of the top commit (any trigger, same as the
-# workflow_dispatch inputs):
+# Directives in the subject (first line) of the top commit (any trigger, same
+# as the workflow_dispatch inputs). The commit body is never interpreted, so a
+# squashed PR description can quote a directive safely:
 #   [ci:full]          full Rust suite (nextest_matrix.py lanes)
 #   [ci:clippy]        workspace Clippy
 #   [ci:web]           force the frontend job
@@ -171,7 +172,11 @@ jobs:
             range="$base..$head"
             git -c core.quotePath=false diff -z --name-only --no-renames "$base" "$head" > "$RUNNER_TEMP/changed.txt"
           fi
-          git log -1 --format=%B "${message_sha:-$head}" > "$RUNNER_TEMP/commit-message.txt"
+          # Directives are read from the subject (first line) only: a commit
+          # body, such as a squashed PR description, may document them with
+          # placeholder values and must never be interpreted. sed reads all of
+          # its input, so there is no SIGPIPE under pipefail.
+          git log -1 --format=%B "${message_sha:-$head}" | sed -n 1p > "$RUNNER_TEMP/commit-message.txt"
           echo "range: $range"
           echo "PSC_EVERYTHING=$everything" >> "$GITHUB_ENV"
           # The classifier prints the escaped sample of changed paths; no
