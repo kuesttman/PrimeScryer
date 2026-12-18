@@ -21,6 +21,7 @@ use scryer_application::{AppError, AppResult};
 use super::{
     CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_source_url, time_arg,
 };
+use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 
 /// Columns of one offer row, in bind order.
@@ -42,6 +43,18 @@ const RECOVERY_PENDING_SQL: &str = "SELECT
     EXISTS (SELECT 1 FROM ps_catalog_source_snapshots WHERE status = 'building') AS building,
     EXISTS (SELECT 1 FROM ps_catalog_source_snapshots
              WHERE status = 'active' AND comparison_status = 'running') AS running";
+
+/// The sources with a `building` snapshot or a `running` comparison, in id
+/// order. The recovery takes their source lock and recovers only them.
+const RECOVERY_SOURCES_SQL: &str = "SELECT id FROM ps_catalog_sources WHERE id IN (
+         SELECT source_id FROM ps_catalog_source_snapshots WHERE status = 'building'
+         UNION
+         SELECT source_id FROM ps_catalog_source_snapshots
+          WHERE status = 'active' AND comparison_status = 'running')
+      ORDER BY id";
+
+/// Sources recovered per statement when the locked list outgrows one.
+const RECOVERY_CHUNK: usize = 1_000;
 
 /// The source's building snapshot, served by
 /// `ps_idx_catalog_snapshots_one_building`.
@@ -199,40 +212,60 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
         SqlRuntime::run_in_transaction(&self.datastore, "recover_catalog_snapshots", move |tx| {
             Box::pin(async move {
                 let postgres = is_postgres_tx(tx);
-                if postgres {
-                    // The source lock of every source the recovery touches,
-                    // in id order.
-                    SqlRuntime::fetch_all(
+                // The sources the recovery touches, in id order. PostgreSQL
+                // takes their source lock; SQLite already holds the writer.
+                // Only these sources are recovered: a source whose lock the
+                // recovery did not take keeps its snapshots as they are.
+                let lock_sql = if postgres {
+                    format!("{RECOVERY_SOURCES_SQL} FOR UPDATE")
+                } else {
+                    RECOVERY_SOURCES_SQL.to_owned()
+                };
+                let locked = SqlRuntime::fetch_all(SqlExec::Tx(tx), &lock_sql, &[])
+                    .await?
+                    .iter()
+                    .map(|row| row.text("id"))
+                    .collect::<AppResult<Vec<String>>>()?;
+                if locked.is_empty() {
+                    return Ok(RecoveryReport::default());
+                }
+                let limit = max_binds(&SqlExec::Tx(tx));
+                let (locked, per_statement) =
+                    id_list_statements(&locked, 1, 2, limit, RECOVERY_CHUNK);
+                let mut interrupted_snapshots = 0;
+                let mut reset_comparisons = 0;
+                for chunk in locked.chunks(per_statement) {
+                    let placeholders = std::iter::repeat_n("{}", chunk.len())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let mut args = vec![
+                        SqlArg::Text(refusal::SYNC_INTERRUPTED.to_owned()),
+                        time_arg(postgres, now),
+                    ];
+                    args.extend(chunk.iter().map(|id| SqlArg::Text(id.clone())));
+                    interrupted_snapshots += SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        "SELECT id FROM ps_catalog_sources WHERE id IN (
-                             SELECT source_id FROM ps_catalog_source_snapshots
-                              WHERE status = 'building'
-                             UNION
-                             SELECT source_id FROM ps_catalog_source_snapshots
-                              WHERE status = 'active' AND comparison_status = 'running')
-                          ORDER BY id FOR UPDATE",
-                        &[],
+                        &format!(
+                            "UPDATE ps_catalog_source_snapshots SET status = 'failed',
+                                 failure_reason = {{}}, completed_at = {{}}
+                              WHERE status = 'building' AND source_id IN ({placeholders})"
+                        ),
+                        &args,
+                    )
+                    .await?;
+                    let ids: Vec<SqlArg> =
+                        chunk.iter().map(|id| SqlArg::Text(id.clone())).collect();
+                    reset_comparisons += SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!(
+                            "UPDATE ps_catalog_source_snapshots SET comparison_status = 'pending'
+                              WHERE status = 'active' AND comparison_status = 'running'
+                                AND source_id IN ({placeholders})"
+                        ),
+                        &ids,
                     )
                     .await?;
                 }
-                let interrupted_snapshots = SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "UPDATE ps_catalog_source_snapshots SET status = 'failed',
-                         failure_reason = {}, completed_at = {}
-                      WHERE status = 'building'",
-                    &[
-                        SqlArg::Text(refusal::SYNC_INTERRUPTED.to_owned()),
-                        time_arg(postgres, now),
-                    ],
-                )
-                .await?;
-                let reset_comparisons = SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "UPDATE ps_catalog_source_snapshots SET comparison_status = 'pending'
-                      WHERE status = 'active' AND comparison_status = 'running'",
-                    &[],
-                )
-                .await?;
                 Ok(RecoveryReport {
                     interrupted_snapshots,
                     reset_comparisons,

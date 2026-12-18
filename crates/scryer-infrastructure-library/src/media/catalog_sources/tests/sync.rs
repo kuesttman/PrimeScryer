@@ -10,7 +10,7 @@ use scryer_application::catalog_sources::{CatalogSource, SyncInterval, SyncTrigg
 use super::{
     Harness, counts, key, later, new_source, now, offer_writes, offer_writes_of, sealed, sealed_url,
 };
-use crate::queries::sql_runtime::SqlArg;
+use crate::queries::sql_runtime::{SqlArg, StoreDatastore};
 
 on_both_engines!(
     a_claim_builds_and_a_second_claim_is_in_progress,
@@ -27,6 +27,7 @@ on_both_engines!(
     a_batch_for_a_snapshot_no_longer_building_writes_nothing,
     a_repeated_ordinal_is_refused_by_the_table,
     recovery_fails_building_and_resets_running_comparisons,
+    recovery_leaves_a_source_whose_lock_it_did_not_take,
 );
 
 /// One day, the interval the backoff tests run with.
@@ -852,6 +853,73 @@ async fn recovery_fails_building_and_resets_running_comparisons(harness: &Harnes
     assert_eq!(sqlite_changes(harness).await, changes_before);
     // The source can sync again.
     assert_eq!(harness.claimed("src-a", "snap-a2").await.generation, 2);
+}
+
+/// A snapshot that starts building while the recovery waits for another
+/// source's lock is not the recovery's: it stays `building`. PostgreSQL only;
+/// SQLite runs one writer at a time, so the interleaving cannot occur.
+async fn recovery_leaves_a_source_whose_lock_it_did_not_take(harness: &Harness) {
+    let StoreDatastore::Postgres { pool } = &harness.datastore else {
+        return;
+    };
+    harness.source("src-a", "Alpha").await;
+    harness.claimed("src-a", "snap-a").await;
+    harness.source("src-b", "Beta").await;
+
+    // Another connection holds src-a's lock.
+    let mut holder = pool.begin().await.expect("the holder begins");
+    let holder_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *holder)
+        .await
+        .expect("the holder's backend");
+    sqlx::query("SELECT id FROM ps_catalog_sources WHERE id = 'src-a' FOR UPDATE")
+        .execute(&mut *holder)
+        .await
+        .expect("the holder takes src-a's lock");
+
+    // The recovery picks src-a and waits for its lock.
+    let store = harness.store.clone();
+    let recovery = tokio::spawn(async move { store.recover_interrupted(later(5)).await });
+    let waiting = async {
+        loop {
+            let blocked: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+            )
+            .bind(holder_pid)
+            .fetch_one(pool)
+            .await
+            .expect("read the lock waits");
+            if blocked > 0 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), waiting)
+        .await
+        .expect("the recovery waits on src-a's lock");
+
+    // src-b starts building meanwhile, under its own lock.
+    harness.claimed("src-b", "snap-b").await;
+    holder.commit().await.expect("the holder releases src-a");
+
+    let report = tokio::time::timeout(std::time::Duration::from_secs(120), recovery)
+        .await
+        .expect("the recovery finishes")
+        .expect("the recovery task joins")
+        .expect("recovery");
+    assert_eq!(
+        report,
+        RecoveryReport {
+            interrupted_snapshots: 1,
+            reset_comparisons: 0,
+        }
+    );
+    assert_eq!(harness.statuses("src-a").await, [(1, "failed".to_owned())]);
+    assert_eq!(
+        harness.statuses("src-b").await,
+        [(1, "building".to_owned())]
+    );
 }
 
 /// SQLite's count of rows changed on the one connection of the test pool;
