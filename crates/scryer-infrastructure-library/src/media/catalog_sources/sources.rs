@@ -74,6 +74,13 @@ impl CatalogSourceRepository for CatalogSourceStore {
             return Err(CatalogRefusal::new(refusal::URL_REQUIRED).into_app_error());
         }
         let postgres = self.postgres();
+        // The rule of an edit: an enabled source with nothing scheduled
+        // syncs now; a disabled one keeps no schedule.
+        let next_sync_at = if source.enabled {
+            source.next_sync_at.or(Some(now))
+        } else {
+            None
+        };
         let args = vec![
             SqlArg::Text(source.id.clone()),
             SqlArg::Text(source.name.as_str().to_owned()),
@@ -83,7 +90,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
             SqlArg::I64(i64::from(source.enabled)),
             SqlArg::Text(source.network_policy.as_str().to_owned()),
             SqlArg::I64(source.sync_interval.seconds()),
-            opt_time_arg(postgres, source.next_sync_at),
+            opt_time_arg(postgres, next_sync_at),
             SqlArg::OptText(source.created_by_user_id.clone()),
             time_arg(postgres, now),
             time_arg(postgres, now),

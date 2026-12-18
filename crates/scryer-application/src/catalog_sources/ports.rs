@@ -118,7 +118,8 @@ pub struct NewCatalogSource {
     pub sync_interval: SyncInterval,
     /// Whether the schedule syncs it.
     pub enabled: bool,
-    /// First scheduled sync, if any.
+    /// First scheduled sync. An enabled source without one syncs at
+    /// creation; a disabled source keeps none.
     pub next_sync_at: Option<DateTime<Utc>>,
     /// Who created it.
     pub created_by_user_id: Option<String>,

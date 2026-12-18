@@ -20,6 +20,7 @@ on_both_engines!(
     a_url_in_clear_never_enters_or_leaves_the_store,
     an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change,
     an_edit_turns_the_schedule_on_and_off,
+    a_creation_schedules_by_the_rule_of_an_edit,
     archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions,
     due_sources_are_enabled_scheduled_and_oldest_first,
     due_sources_are_served_by_their_partial_index,
@@ -354,7 +355,11 @@ async fn an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change(harne
 async fn an_edit_turns_the_schedule_on_and_off(harness: &Harness) {
     let store = &harness.store;
     let source = harness.source("src-a", "Alpha").await;
-    assert_eq!(source.next_sync_at, None);
+    assert_eq!(
+        source.next_sync_at,
+        Some(now()),
+        "created enabled with nothing scheduled"
+    );
 
     let mut edit = edit_of(&source);
     edit.enabled = false;
@@ -384,6 +389,38 @@ async fn an_edit_turns_the_schedule_on_and_off(harness: &Harness) {
     edit.enabled = false;
     let disabled = written(store.edit_source(edit, later(60)).await.expect("edit"));
     assert_eq!(disabled.next_sync_at, None);
+}
+
+async fn a_creation_schedules_by_the_rule_of_an_edit(harness: &Harness) {
+    let store = &harness.store;
+    // Enabled with nothing scheduled: it syncs at creation.
+    let unscheduled = store
+        .create_source(new_source("src-a", "Alpha"), later(7))
+        .await
+        .expect("created");
+    assert!(unscheduled.enabled);
+    assert_eq!(unscheduled.next_sync_at, Some(later(7)));
+    assert_eq!(
+        store.sources_due(later(7), 5).await.expect("due"),
+        ["src-a"]
+    );
+
+    // Enabled with a schedule: it keeps it.
+    let mut scheduled = new_source("src-b", "Beta");
+    scheduled.next_sync_at = Some(later(90));
+    let scheduled = store
+        .create_source(scheduled, later(7))
+        .await
+        .expect("created");
+    assert_eq!(scheduled.next_sync_at, Some(later(90)));
+
+    // Disabled: no schedule, whatever was asked.
+    let mut off = new_source("src-c", "Gamma");
+    off.enabled = false;
+    off.next_sync_at = Some(later(5));
+    let off = store.create_source(off, later(7)).await.expect("created");
+    assert!(!off.enabled);
+    assert_eq!(off.next_sync_at, None);
 }
 
 async fn archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions(harness: &Harness) {
@@ -530,7 +567,8 @@ async fn due_sources_are_enabled_scheduled_and_oldest_first(harness: &Harness) {
         source.next_sync_at = due;
         store.create_source(source, now()).await.expect("created");
     }
-    // Disabled (scheduled in the past) and archived sources are not due.
+    // Disabled (created with a past schedule, which it does not keep) and
+    // archived sources are not due.
     let mut disabled = new_source("src-x", "Disabled");
     disabled.enabled = false;
     disabled.next_sync_at = Some(later(-90));
