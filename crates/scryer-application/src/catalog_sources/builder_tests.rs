@@ -660,6 +660,8 @@ fn dashed_episode_ranges_lose_their_episode_but_a_resolution_does_not() {
         "https://example.invalid/vod/2.mkv\n",
         "#EXTINF:-1 group-title=\"Series\",Fake Show S01E05-1080p\n",
         "https://example.invalid/vod/3.mkv\n",
+        "#EXTINF:-1 group-title=\"Series\",Long Show S01E359-360\n",
+        "https://example.invalid/vod/4.mkv\n",
     );
     let (_, offers) = build(playlist, None);
     let shape: Vec<(OfferKind, Option<i64>, Option<i64>)> = offers
@@ -679,6 +681,7 @@ fn dashed_episode_ranges_lose_their_episode_but_a_resolution_does_not() {
             (OfferKind::Unknown, None, None),
             (OfferKind::Unknown, None, None),
             (OfferKind::Episode, Some(1), Some(5)),
+            (OfferKind::Unknown, None, None),
         ]
     );
 }

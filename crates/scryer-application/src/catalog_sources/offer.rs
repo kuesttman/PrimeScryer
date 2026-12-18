@@ -517,13 +517,10 @@ const VIDEO_HEIGHTS: [u16; 5] = [240, 360, 480, 576, 720];
 /// (U+2013) and the em dash (U+2014), as UTF-8.
 const RANGE_DASHES: [&[u8]; 3] = [b"-", "\u{2013}".as_bytes(), "\u{2014}".as_bytes()];
 
-/// Video heights that a number after a dash names instead of an episode
-/// (`S01E05-1080p`, `S01E05-720`).
-const RANGE_VIDEO_HEIGHTS: [u16; 7] = [360, 480, 576, 720, 1080, 1440, 2160];
-
 /// Whether a second episode follows a marker ending at `end`: `E02` glued to
 /// it, or a dash and then `E02`, another marker (`1x02`, `S01E02`) or a bare
-/// episode number that no letter follows and that is not a video height.
+/// episode number that no letter or digit follows. A number followed by `p`
+/// or `i` is a resolution (`S01E05-1080p`), not an episode.
 fn range_follows(bytes: &[u8], end: usize) -> bool {
     let next_is_digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
     if matches!(bytes.get(end), Some(b'e' | b'E')) {
@@ -546,14 +543,7 @@ fn range_follows(bytes: &[u8], end: usize) -> bool {
     let Some(number_end) = digits_end(bytes, after, 1, 4) else {
         return false;
     };
-    if bytes.get(number_end).is_some_and(u8::is_ascii_alphanumeric) {
-        return false;
-    }
-    let number = bytes
-        .get(after..number_end)
-        .and_then(|digits| std::str::from_utf8(digits).ok())
-        .and_then(|digits| digits.parse::<u16>().ok());
-    !number.is_some_and(|value| RANGE_VIDEO_HEIGHTS.contains(&value))
+    !bytes.get(number_end).is_some_and(u8::is_ascii_alphanumeric)
 }
 
 /// End of a run of `min..=max` ASCII digits at `start`; fails when longer.
