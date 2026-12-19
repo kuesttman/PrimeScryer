@@ -1,6 +1,6 @@
 # PrimeScryer — Modelo de domínio do P0
 
-- **Versão 3.6**, 2026-12-18. Emenda 3.6 das [seções 6](#6-índices-e-a-consulta-que-cada-um-serve) e [12](#12-comparação) (desvios do coletor de fatos locais aprovados na `PSC-25b2a`), sobre a versão 3.5 (emenda 3.5 da [seção 8](#8-transações), com agenda, backoff e poda resolvidos na `PSC-25b1`), sobre a versão 3.4 (emenda provisória da comparação ([seções 6](#6-índices-e-a-consulta-que-cada-um-serve), [8.1](#81-precedência-da-decisão), [12](#12-comparação) e [14](#14-invariantes)), pendente de confirmação do dono na D6), sobre a versão 3.3 (emenda provisória da regra de componentes sensíveis da [seção 10](#10-segredos-e-rede)(b), pendente na D5), sobre a versão 3.2 (ajustes finais da rechecagem da 3.1, commits `93c3b6f1a`..`a0f7c938c`), dentro do corte de 5 tabelas da versão 3 (commit `c36448e3c`). A [seção 16](#16-histórico-de-revisão) responde a cada achado.
+- **Versão 3.7**, 2026-12-19. Emenda 3.7 da [seção 7](#7-leitura-consistente) (página parcial em qualquer status, `OFFSET 0` do anti-join da fila no PostgreSQL e custo das decisões ainda não cobertas por rodada, resolvidos na `PSC-25b2b`), sobre a versão 3.6 (emenda 3.6 das [seções 6](#6-índices-e-a-consulta-que-cada-um-serve) e [12](#12-comparação): desvios do coletor de fatos locais aprovados na `PSC-25b2a`), sobre a versão 3.5 (emenda 3.5 da [seção 8](#8-transações), com agenda, backoff e poda resolvidos na `PSC-25b1`), sobre a versão 3.4 (emenda provisória da comparação ([seções 6](#6-índices-e-a-consulta-que-cada-um-serve), [8.1](#81-precedência-da-decisão), [12](#12-comparação) e [14](#14-invariantes)), pendente de confirmação do dono na D6), sobre a versão 3.3 (emenda provisória da regra de componentes sensíveis da [seção 10](#10-segredos-e-rede)(b), pendente na D5), sobre a versão 3.2 (ajustes finais da rechecagem da 3.1, commits `93c3b6f1a`..`a0f7c938c`), dentro do corte de 5 tabelas da versão 3 (commit `c36448e3c`). A [seção 16](#16-histórico-de-revisão) responde a cada achado.
 - **Base:** commit `dcfbc6c72` (Scryer 0.23.3). **Tarefa:** `PSC-16`. Nada aqui vira migration antes da aprovação do dono.
 - **Evidência:** todo `caminho:linha` foi conferido no commit base. **[I]** marca inferência a confirmar na tarefa indicada.
 
@@ -312,17 +312,19 @@ SELECT s.id, s.comparison_status, s.comparison_run, s.comparison_completed_at,
          ON m.snapshot_id = s.id AND m.in_review = 1
         AND (m.sort_key, m.offer_id) > (:after_key, :after_id)            -- omitted on the first page
         AND NOT EXISTS (SELECT 1 FROM ps_catalog_review_decisions d
-                         WHERE d.source_id = s.source_id AND d.offer_key = m.offer_key)
+                         WHERE d.source_id = s.source_id AND d.offer_key = m.offer_key
+                         OFFSET 0)                                    -- OFFSET 0 on PostgreSQL only
   LEFT JOIN ps_catalog_offers o ON o.id = m.offer_id
  WHERE s.source_id = :source_id AND s.status = 'active'     -- next pages: s.id = :cursor_snapshot_id AND s.status = 'active'
  ORDER BY m.sort_key, m.offer_id
  LIMIT :limit;
 ```
 
+- **Anti-join da fila** (emenda 3.7): no PostgreSQL, o `OFFSET 0` impede o planejador de transformar o `NOT EXISTS` em anti-join, e ele fica um subplano por linha que sonda a PK `(source_id, offer_key)`. Sem isso, com mais decisões do que linhas, o planejador lia todas as decisões da fonte por `decisions_recent` a cada página. O SQLite já executa a subconsulta correlacionada. Custo conhecido: uma decisão não tira a linha da fila até uma rodada reescrevê-la, então as decisões ainda não cobertas por rodada são puladas com uma sondagem à PK cada, O(D) por página; a medição fica para a `PSC-30`.
 - **Nenhuma linha:** a fonte não tem snapshot ativo (primeira página: lista vazia) ou o snapshot do cursor deixou de ser ativo (`CATALOG_COMPARISON_CURSOR_STALE`).
 - **Uma linha com `m` nulo:** página vazia. O estado vem da mesma linha.
 - **Cursor:** opaco, leva `(snapshot_id, comparison_run, sort_key, offer_id)`. Se o `snapshot_id` ou o `comparison_run` lidos diferem dos do cursor, a resposta é `CATALOG_COMPARISON_CURSOR_STALE` e as linhas são descartadas.
-- **Resposta:** sempre traz `snapshotId`, `comparisonStatus`, `comparisonRun` e `comparisonCompletedAt` lidos nessa instrução. Quando devolve contagens, elas vêm da mesma instrução que a página e o status, nunca de leitura separada, e só com `complete`; fora disso, a resposta diz que estão sendo recalculadas. Com `running` ou `pending`, as linhas com `row_run` diferente de `comparisonRun` são da rodada anterior, e a resposta marca a página como parcial.
+- **Resposta:** sempre traz `snapshotId`, `comparisonStatus`, `comparisonRun` e `comparisonCompletedAt` lidos nessa instrução. Quando devolve contagens, elas vêm da mesma instrução que a página e o status, nunca de leitura separada, e só com `complete`; fora disso, a resposta diz que estão sendo recalculadas. Em qualquer status, as linhas com `row_run` diferente de `comparisonRun` são de uma rodada anterior, e a resposta marca a página como parcial: uma rodada que falha no meio deixa linhas das duas rodadas sob `failed` (emenda 3.7).
 
 A lista por veredito e o plano usam a mesma forma. A lista de ofertas (sem comparação) usa a mesma forma, com cursor `(snapshot_id, title_normalized, id)` e `CATALOG_SOURCE_PAGE_CURSOR_STALE`. Limites de página: ofertas e comparações têm padrão 100 e máximo 200; snapshots, 20 e 100; decisões, 50 e 100.
 
