@@ -46,6 +46,7 @@ import {
   Gauge,
   Heart,
   Inbox,
+  Link2,
   ListChecks,
   MessagesSquare,
   Palette,
@@ -430,6 +431,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
+    id: "catalogSources",
+    label: (t) => t("settings.catalogSources"),
+    icon: Link2,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
     id: "downloadClients",
     label: (t) => t("settings.downloadClients"),
     requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
@@ -513,6 +520,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "qualityProfiles",
       "delayProfiles",
       "titleTags",
+      "catalogSources",
       "plugins",
       "scripts",
       "listProviderApps",

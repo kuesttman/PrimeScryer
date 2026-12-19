@@ -31,6 +31,7 @@ export const SETTINGS_SECTION_PATH: Record<SettingsSection, string> = {
   qualityProfiles: "quality-profiles",
   delayProfiles: "delay-profiles",
   titleTags: "tags",
+  catalogSources: "catalog-sources",
   acquisition: "acquisition",
   rules: "rules",
   lifecycleRules: "lifecycle-rules",
@@ -623,6 +624,8 @@ const LOCAL_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
   tags: "titleTags",
   "title-tags": "titleTags",
   titletags: "titleTags",
+  "catalog-sources": "catalogSources",
+  catalogsources: "catalogSources",
   plugins: "plugins",
   scripts: "scripts",
 };

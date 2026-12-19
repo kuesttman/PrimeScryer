@@ -14085,6 +14085,196 @@ const ja: LocaleDictionary = {
     "このプラットフォームでは報告されたファイルの削除はサポートされていません。代わりに不良としてマークしてください。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "この項目はタイトルの不良ファイルとしてマークされています。復元してマークを解除するには確認してください。",
+  "catalogSources.refusal.archived":
+    "このカタログソースはアーカイブされています。",
+  "catalogSources.refusal.bodyTooLarge":
+    "リストが同期で読み込める上限を超えています（アップロードしたファイルは 64 MiB まで）。",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "比較で、1 回のバッチに収まる数を超える項目が要求されました。",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "保存済みの判断を比較に適用できませんでした。",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "比較のために読み込んだライブラリのデータに矛盾がありました。",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "比較でライブラリを読み込めませんでした。",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "比較で保存できない結果が生成されました。",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "現在のリストに、このキーを持つ項目はもうありません。",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "選んだタイトルまたはエピソードが存在しないか、エピソードが別のタイトルに属しています。",
+  "catalogSources.refusal.destinationBlocked":
+    "ソースのアドレスは送信ネットワークのポリシーでブロックされています。",
+  "catalogSources.refusal.destinationPrivate":
+    "ソースのアドレスがプライベートまたはローカルのネットワークを指しています。",
+  "catalogSources.refusal.destinationUnresolved":
+    "ソースのホスト名を解決できませんでした。",
+  "catalogSources.refusal.editConflict":
+    "このソースへの別の変更が先に保存されました。再読み込みしてもう一度お試しください。",
+  "catalogSources.refusal.empty": "リストに使える項目がありません。",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "ソースの URL を保存するための暗号化キーがありません。",
+  "catalogSources.refusal.fetchFailed":
+    "リストをダウンロードできませんでした。",
+  "catalogSources.refusal.fetchTimeout":
+    "リストのダウンロードに時間がかかりすぎました。",
+  "catalogSources.refusal.hlsManifest":
+    "アドレスはカタログリストではなく、ストリームのマニフェストを指しています。",
+  "catalogSources.refusal.idInvalid": "カタログソースの ID が無効です。",
+  "catalogSources.refusal.intervalInvalid":
+    "同期間隔は 1 時間から 30 日の間で指定してください。",
+  "catalogSources.refusal.limitReached":
+    "このインスタンスには、アーカイブ済みを含めてカタログソースが上限まであります。",
+  "catalogSources.refusal.lineTooLong":
+    "リストに 64 KiB を超える行があります。",
+  "catalogSources.refusal.massWithdrawal":
+    "新しいリストでは現在の項目の半分以上がなくなるため、有効化されませんでした。",
+  "catalogSources.refusal.nameContainsSecret":
+    "名前にソース URL の機密部分が含まれています。",
+  "catalogSources.refusal.nameInvalid":
+    "名前が 120 文字を超えているか、制御文字が含まれています。",
+  "catalogSources.refusal.nameRequired":
+    "カタログソースの名前を入力してください。",
+  "catalogSources.refusal.nameTaken":
+    "この名前は別のカタログソースで使われています。",
+  "catalogSources.refusal.notFound": "このカタログソースはもう存在しません。",
+  "catalogSources.refusal.notM3u": "内容が M3U プレイリストではありません。",
+  "catalogSources.refusal.offerKeyInvalid": "項目のキーが無効です。",
+  "catalogSources.refusal.pageCursorStale":
+    "ページ移動中にリストが変わりました。再読み込みして最初からやり直してください。",
+  "catalogSources.refusal.pageLimitInvalid":
+    "要求されたページサイズは使用できません。",
+  "catalogSources.refusal.recoveryPending":
+    "サーバーは中断された同期をまだ復旧中です。少ししてからもう一度お試しください。",
+  "catalogSources.refusal.redirectInvalid":
+    "ソースが使用できないアドレスにリダイレクトしました。",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "ソースのリダイレクト回数が多すぎます。",
+  "catalogSources.refusal.syncAborted": "内部エラーのため同期が停止しました。",
+  "catalogSources.refusal.syncInProgress": "このソースはすでに同期中です。",
+  "catalogSources.refusal.syncInterrupted":
+    "再起動により同期が中断されました。",
+  "catalogSources.refusal.syncSuperseded":
+    "同期中にソースの URL またはネットワークポリシーが変更されました。",
+  "catalogSources.refusal.tooManyCredentials":
+    "リストに含まれる異なる認証情報が、1 回の同期で追跡できる数を超えています。",
+  "catalogSources.refusal.tooManyEntries":
+    "リストの項目数が、1 つのスナップショットに保存できる数を超えています。",
+  "catalogSources.refusal.truncated": "リストが途中で終わっています。",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "アップロード型のソースには URL がありません。",
+  "catalogSources.refusal.uploadInvalid":
+    "アップロードしたファイルを読み込めませんでした。",
+  "catalogSources.refusal.uploadOriginUrl":
+    "このソースは URL から同期するため、ファイルのアップロードは受け付けません。",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL のホストの前にユーザー名やパスワードを含めることはできません。",
+  "catalogSources.refusal.urlInvalid":
+    "ホストを含む完全な URL を入力してください。",
+  "catalogSources.refusal.urlRequired": "リストの URL を入力してください。",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL は http または https で始める必要があります。",
+  "catalogSources.refusal.urlUnreadable":
+    "保存された URL は現在のキーでは復号できません。もう一度入力してください。",
+  "catalogSources.active": "有効",
+  "catalogSources.archive": "アーカイブ",
+  "catalogSources.archiveConfirm":
+    "{{name}} の同期が止まり、比較と計画から外れます。判断は保持され、後でアーカイブを解除できます。何も削除されません。",
+  "catalogSources.archiveConfirmTitle":
+    "このカタログソースをアーカイブしますか？",
+  "catalogSources.archiveError": "カタログソースを変更できませんでした。",
+  "catalogSources.archived": "アーカイブ済み",
+  "catalogSources.archivedStatus":
+    "カタログソース {{name}} をアーカイブしました。",
+  "catalogSources.columnEntries": "項目",
+  "catalogSources.columnGeneration": "世代",
+  "catalogSources.columnLastSync": "前回の同期",
+  "catalogSources.columnOrigin": "取得元",
+  "catalogSources.columnStarted": "開始",
+  "catalogSources.create": "カタログソースを追加",
+  "catalogSources.created": "カタログソース {{name}} を追加しました。",
+  "catalogSources.editTitle": "カタログソースを編集",
+  "catalogSources.editorHelp":
+    "URL ソースは定期的または必要なときに読み込まれます。アップロード型のソースは、アップロードしたファイルだけを読み込みます。",
+  "catalogSources.empty":
+    "カタログソースはまだありません。追加して M3U リストを読み込みましょう。",
+  "catalogSources.emptyPage":
+    "このページにはソースがありません。前のページに戻ってください。",
+  "catalogSources.emptyWithArchived":
+    "有効なカタログソースもアーカイブ済みのものもありません。",
+  "catalogSources.enabledLabel": "定期的に同期する",
+  "catalogSources.entriesReadDuplicates":
+    "読み込み: {{read}} · 重複: {{duplicates}}",
+  "catalogSources.entryCounts": "採用: {{accepted}} · 除外: {{rejected}}",
+  "catalogSources.generation": "第 {{generation}} 世代",
+  "catalogSources.history": "スナップショット履歴",
+  "catalogSources.historyEmpty": "このソースはまだ同期されていません。",
+  "catalogSources.historyHelp":
+    "同期ごとにスナップショットが作成され、新しい順に表示されます。失敗したものや置き換えられた古いスナップショットは順次整理されます。",
+  "catalogSources.historyLoadError": "履歴を読み込めませんでした。",
+  "catalogSources.historyTitle": "{{name}} の履歴",
+  "catalogSources.intervalHelp": "1 時間から 30 日（720 時間）まで。",
+  "catalogSources.intervalLabel": "同期間隔（時間）",
+  "catalogSources.listHelp":
+    "このインスタンスが読み込み、提供内容をライブラリと比較する M3U リストです。ソースは削除されません。停止するにはアーカイブしてください。",
+  "catalogSources.listTitle": "設定済みのソース",
+  "catalogSources.loadError": "カタログソースを読み込めませんでした。",
+  "catalogSources.neverSynced": "未同期",
+  "catalogSources.nextSync": "次回の同期: {{date}}",
+  "catalogSources.originUpload": "アップロードしたファイル",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "有効化",
+  "catalogSources.outcomeFailed": "失敗",
+  "catalogSources.pageNumber": "{{page}} ページ",
+  "catalogSources.reasonUnknown": "不明な理由",
+  "catalogSources.saveError": "カタログソースを保存できませんでした。",
+  "catalogSources.saved": "カタログソース {{name}} を保存しました。",
+  "catalogSources.scheduleEvery": "{{hours}} 時間ごとに同期",
+  "catalogSources.scheduleOff": "定期同期はオフ",
+  "catalogSources.showArchived": "アーカイブ済みを表示",
+  "catalogSources.snapshotActive": "有効",
+  "catalogSources.snapshotBuilding": "作成中",
+  "catalogSources.snapshotFailed": "失敗",
+  "catalogSources.snapshotSuperseded": "置き換え済み",
+  "catalogSources.syncActivated":
+    "{{name}} の同期が完了しました。新しいリストが有効です。",
+  "catalogSources.syncEnded":
+    "{{name}} の同期が終了しました。結果は履歴で確認できます。",
+  "catalogSources.syncFailed": "{{name}} の同期に失敗しました: {{reason}}",
+  "catalogSources.syncNow": "今すぐ同期",
+  "catalogSources.syncStartError": "同期を開始できませんでした。",
+  "catalogSources.syncStarted": "{{name}} の同期を開始しました。",
+  "catalogSources.syncing": "同期中…",
+  "catalogSources.triggerManual": "手動",
+  "catalogSources.triggerSchedule": "定期",
+  "catalogSources.triggerUpload": "アップロード",
+  "catalogSources.unarchive": "アーカイブを解除",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} が戻ります。URL ソースはすぐに同期の対象になり、アップロード型のソースは新しいファイルを待ちます。",
+  "catalogSources.unarchiveConfirmTitle":
+    "このカタログソースのアーカイブを解除しますか？",
+  "catalogSources.unarchivedStatus":
+    "カタログソース {{name}} のアーカイブを解除しました。",
+  "catalogSources.uploadEmpty": "選んだファイルは空です。",
+  "catalogSources.uploadError": "リストをアップロードできませんでした。",
+  "catalogSources.uploadList": "リストをアップロード",
+  "catalogSources.uploadOriginHelp":
+    "このソースはリストをアップロードしたときだけ同期します。ファイルは 64 MiB まで。",
+  "catalogSources.uploadTooLarge":
+    "ファイルがアップロードの上限 64 MiB を超えています。",
+  "catalogSources.urlKeepPlaceholder":
+    "URL は保存済みです。変更しない場合は空欄のままにしてください。",
+  "catalogSources.urlLabel": "リストの URL",
+  "catalogSources.urlMissing": "URL 未保存",
+  "catalogSources.urlReplaceLabel": "新しいリストの URL",
+  "catalogSources.urlSecretNotice":
+    "URL は暗号化して保存され、あなたにも二度と表示されません。変更するには新しい URL を入力してください。",
+  "catalogSources.urlStored": "URL 保存済み",
+  "settings.catalogSources": "カタログソース",
+  "catalogSources.hideUrl": "URL を隠す",
+  "catalogSources.showUrl": "URL を表示",
+  "catalogSources.historyEmptyPage":
+    "このページにはスナップショットがありません。前のページに戻ってください。",
 };
 
 export default ja;

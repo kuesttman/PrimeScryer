@@ -14341,6 +14341,198 @@ const es: LocaleDictionary = {
     "Eliminar un archivo reportado no es compatible con esta plataforma. Márcalo como defectuoso en su lugar.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Este elemento es un archivo marcado como defectuoso para su título. Confirma para restaurarlo y quitarle la marca.",
+  "catalogSources.refusal.archived": "Esta fuente de catálogo está archivada.",
+  "catalogSources.refusal.bodyTooLarge":
+    "La lista es más grande de lo que una sincronización puede leer (64 MiB para un archivo subido).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "La comparación pidió más entradas de las que caben en un lote.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "La comparación no pudo aplicar una decisión guardada.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Los datos de la biblioteca leídos para la comparación eran incoherentes.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "La comparación no pudo leer la biblioteca.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "La comparación produjo un resultado que no pudo guardar.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Ninguna entrada de la lista actual tiene ya esta clave.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "El título o episodio elegido no existe, o el episodio pertenece a otro título.",
+  "catalogSources.refusal.destinationBlocked":
+    "La política de red saliente bloquea la dirección de la fuente.",
+  "catalogSources.refusal.destinationPrivate":
+    "La dirección de la fuente apunta a una red privada o local.",
+  "catalogSources.refusal.destinationUnresolved":
+    "No se pudo resolver el nombre de host de la fuente.",
+  "catalogSources.refusal.editConflict":
+    "Otro cambio en esta fuente se guardó antes. Recarga e inténtalo de nuevo.",
+  "catalogSources.refusal.empty": "La lista no tiene entradas utilizables.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "No hay ninguna clave de cifrado disponible para guardar la URL de la fuente.",
+  "catalogSources.refusal.fetchFailed": "No se pudo descargar la lista.",
+  "catalogSources.refusal.fetchTimeout":
+    "La descarga de la lista tardó demasiado.",
+  "catalogSources.refusal.hlsManifest":
+    "La dirección apunta a un manifiesto de transmisión, no a una lista de catálogo.",
+  "catalogSources.refusal.idInvalid":
+    "El ID de la fuente de catálogo no es válido.",
+  "catalogSources.refusal.intervalInvalid":
+    "El intervalo de sincronización debe estar entre 1 hora y 30 días.",
+  "catalogSources.refusal.limitReached":
+    "Esta instancia ya tiene el número máximo de fuentes de catálogo, incluidas las archivadas.",
+  "catalogSources.refusal.lineTooLong":
+    "Una línea de la lista supera los 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "La nueva lista elimina más de la mitad de las entradas actuales, así que no se activó.",
+  "catalogSources.refusal.nameContainsSecret":
+    "El nombre repite una parte confidencial de la URL de la fuente.",
+  "catalogSources.refusal.nameInvalid":
+    "El nombre supera los 120 caracteres o contiene un carácter de control.",
+  "catalogSources.refusal.nameRequired":
+    "Escribe un nombre para la fuente de catálogo.",
+  "catalogSources.refusal.nameTaken":
+    "Otra fuente de catálogo ya tiene este nombre.",
+  "catalogSources.refusal.notFound": "Esta fuente de catálogo ya no existe.",
+  "catalogSources.refusal.notM3u":
+    "El contenido no es una lista de reproducción M3U.",
+  "catalogSources.refusal.offerKeyInvalid":
+    "La clave de la entrada no es válida.",
+  "catalogSources.refusal.pageCursorStale":
+    "La lista cambió mientras pasabas de página. Recarga para empezar de nuevo.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "El tamaño de página solicitado no está permitido.",
+  "catalogSources.refusal.recoveryPending":
+    "El servidor todavía está recuperando sincronizaciones interrumpidas. Inténtalo de nuevo en breve.",
+  "catalogSources.refusal.redirectInvalid":
+    "La fuente redirigió a una dirección que no puede usar.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "La fuente redirigió demasiadas veces.",
+  "catalogSources.refusal.syncAborted":
+    "La sincronización se detuvo por un error interno.",
+  "catalogSources.refusal.syncInProgress":
+    "Esta fuente ya se está sincronizando.",
+  "catalogSources.refusal.syncInterrupted":
+    "Un reinicio interrumpió la sincronización.",
+  "catalogSources.refusal.syncSuperseded":
+    "La URL de la fuente o la política de red cambió durante la sincronización.",
+  "catalogSources.refusal.tooManyCredentials":
+    "La lista contiene más credenciales distintas de las que una sincronización puede controlar.",
+  "catalogSources.refusal.tooManyEntries":
+    "La lista tiene más entradas de las que una instantánea puede guardar.",
+  "catalogSources.refusal.truncated":
+    "La lista terminó antes de estar completa.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Una fuente de archivos subidos no tiene URL.",
+  "catalogSources.refusal.uploadInvalid": "No se pudo leer el archivo subido.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Esta fuente se sincroniza desde su URL; no acepta archivos subidos.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "La URL no debe llevar un nombre de usuario ni una contraseña antes del host.",
+  "catalogSources.refusal.urlInvalid": "Escribe una URL completa con host.",
+  "catalogSources.refusal.urlRequired": "Escribe la URL de la lista.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "La URL debe empezar por http o https.",
+  "catalogSources.refusal.urlUnreadable":
+    "La URL guardada ya no se puede descifrar con la clave actual. Vuelve a escribirla.",
+  "catalogSources.active": "Activa",
+  "catalogSources.archive": "Archivar",
+  "catalogSources.archiveConfirm":
+    "{{name}} deja de sincronizarse y sale de la comparación y del plan. Sus decisiones se conservan y puedes desarchivarla más adelante. No se elimina nada.",
+  "catalogSources.archiveConfirmTitle": "¿Archivar esta fuente de catálogo?",
+  "catalogSources.archiveError": "No se pudo cambiar la fuente de catálogo.",
+  "catalogSources.archived": "Archivada",
+  "catalogSources.archivedStatus": "Fuente de catálogo {{name}} archivada.",
+  "catalogSources.columnEntries": "Entradas",
+  "catalogSources.columnGeneration": "Generación",
+  "catalogSources.columnLastSync": "Última sincronización",
+  "catalogSources.columnOrigin": "Origen",
+  "catalogSources.columnStarted": "Inicio",
+  "catalogSources.create": "Añadir fuente de catálogo",
+  "catalogSources.created": "Fuente de catálogo {{name}} añadida.",
+  "catalogSources.editTitle": "Editar fuente de catálogo",
+  "catalogSources.editorHelp":
+    "Una fuente por URL se lee según una programación o a petición. Una fuente de subida solo lee los archivos que subes.",
+  "catalogSources.empty":
+    "Todavía no hay fuentes de catálogo. Añade una para leer una lista M3U.",
+  "catalogSources.emptyPage":
+    "Esta página no tiene fuentes. Vuelve a la página anterior.",
+  "catalogSources.emptyWithArchived":
+    "No hay fuentes de catálogo, ni activas ni archivadas.",
+  "catalogSources.enabledLabel": "Sincronizar según la programación",
+  "catalogSources.entriesReadDuplicates":
+    "Leídas: {{read}} · Duplicadas: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Aceptadas: {{accepted}} · Rechazadas: {{rejected}}",
+  "catalogSources.generation": "Generación {{generation}}",
+  "catalogSources.history": "Historial de instantáneas",
+  "catalogSources.historyEmpty": "Esta fuente todavía no se ha sincronizado.",
+  "catalogSources.historyHelp":
+    "Cada sincronización escribe una instantánea, la más reciente primero. Las instantáneas fallidas y reemplazadas más antiguas se depuran con el tiempo.",
+  "catalogSources.historyLoadError": "No se pudo cargar el historial.",
+  "catalogSources.historyTitle": "Historial de {{name}}",
+  "catalogSources.intervalHelp": "De 1 hora a 30 días (720 horas).",
+  "catalogSources.intervalLabel": "Intervalo de sincronización (horas)",
+  "catalogSources.listHelp":
+    "Listas M3U que esta instancia lee para comparar lo que ofrecen con tu biblioteca. Las fuentes nunca se eliminan: archiva una para detenerla.",
+  "catalogSources.listTitle": "Fuentes configuradas",
+  "catalogSources.loadError": "No se pudieron cargar las fuentes de catálogo.",
+  "catalogSources.neverSynced": "Nunca sincronizada",
+  "catalogSources.nextSync": "Próxima sincronización: {{date}}",
+  "catalogSources.originUpload": "Archivo subido",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Activada",
+  "catalogSources.outcomeFailed": "Fallida",
+  "catalogSources.pageNumber": "Página {{page}}",
+  "catalogSources.reasonUnknown": "motivo desconocido",
+  "catalogSources.saveError": "No se pudo guardar la fuente de catálogo.",
+  "catalogSources.saved": "Fuente de catálogo {{name}} guardada.",
+  "catalogSources.scheduleEvery": "Se sincroniza cada {{hours}} h",
+  "catalogSources.scheduleOff": "Sincronización programada desactivada",
+  "catalogSources.showArchived": "Mostrar archivadas",
+  "catalogSources.snapshotActive": "Activa",
+  "catalogSources.snapshotBuilding": "En creación",
+  "catalogSources.snapshotFailed": "Fallida",
+  "catalogSources.snapshotSuperseded": "Reemplazada",
+  "catalogSources.syncActivated":
+    "Sincronización de {{name}} terminada. La nueva lista está activa.",
+  "catalogSources.syncEnded":
+    "La sincronización de {{name}} terminó. Consulta el historial para ver el resultado.",
+  "catalogSources.syncFailed":
+    "La sincronización de {{name}} falló: {{reason}}",
+  "catalogSources.syncNow": "Sincronizar ahora",
+  "catalogSources.syncStartError": "No se pudo iniciar la sincronización.",
+  "catalogSources.syncStarted": "Sincronización de {{name}} iniciada.",
+  "catalogSources.syncing": "Sincronizando…",
+  "catalogSources.triggerManual": "Manual",
+  "catalogSources.triggerSchedule": "Programada",
+  "catalogSources.triggerUpload": "Subida",
+  "catalogSources.unarchive": "Desarchivar",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} vuelve. Una fuente por URL queda pendiente de sincronizar de inmediato; una fuente de subida espera un archivo nuevo.",
+  "catalogSources.unarchiveConfirmTitle":
+    "¿Desarchivar esta fuente de catálogo?",
+  "catalogSources.unarchivedStatus":
+    "Fuente de catálogo {{name}} desarchivada.",
+  "catalogSources.uploadEmpty": "El archivo elegido está vacío.",
+  "catalogSources.uploadError": "No se pudo subir la lista.",
+  "catalogSources.uploadList": "Subir una lista",
+  "catalogSources.uploadOriginHelp":
+    "Esta fuente solo se sincroniza cuando subes una lista. Archivos de hasta 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "El archivo supera los 64 MiB, el máximo que admite una subida.",
+  "catalogSources.urlKeepPlaceholder":
+    "Hay una URL guardada. Déjalo en blanco para conservarla.",
+  "catalogSources.urlLabel": "URL de la lista",
+  "catalogSources.urlMissing": "Sin URL guardada",
+  "catalogSources.urlReplaceLabel": "Nueva URL de la lista",
+  "catalogSources.urlSecretNotice":
+    "La URL se guarda cifrada y nunca se vuelve a mostrar, ni siquiera a ti. Para cambiarla, escribe la nueva.",
+  "catalogSources.urlStored": "URL guardada",
+  "settings.catalogSources": "Fuentes de catálogo",
+  "catalogSources.hideUrl": "Ocultar URL",
+  "catalogSources.showUrl": "Mostrar URL",
+  "catalogSources.historyEmptyPage":
+    "Esta página no tiene instantáneas. Vuelve a la página anterior.",
 };
 
 export default es;
