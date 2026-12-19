@@ -770,6 +770,32 @@ fn probes_decisions_by_key(plan: &[String], primary: &str, postgres: bool) -> bo
     })
 }
 
+/// True when the plan reads the queue's rows through
+/// `ps_idx_catalog_matches_review` in its order, with no sort under the
+/// page's limit: on PostgreSQL no Sort node below the inner Limit (the outer
+/// Sort orders at most one page), on SQLite at most the outer temporary
+/// B-tree.
+fn reads_the_queue_in_index_order(plan: &[String], postgres: bool) -> bool {
+    if !postgres {
+        let ordered = plan
+            .iter()
+            .filter(|step| step.contains("USE TEMP B-TREE FOR ORDER BY"))
+            .count();
+        return ordered <= 1
+            && plan.iter().any(|step| {
+                step.contains("SEARCH m") && step.contains("ps_idx_catalog_matches_review")
+            });
+    }
+    let reads_review = plan
+        .iter()
+        .any(|step| step.contains("using ps_idx_catalog_matches_review on ps_catalog_matches m"));
+    let sorted_under_limit = plan
+        .iter()
+        .skip_while(|step| !step.contains("Limit  ("))
+        .any(|step| step.contains("Sort  ("));
+    reads_review && !sorted_under_limit
+}
+
 async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
     let titles: Vec<String> = (1..=300).map(|n| format!("Fake Film {n}")).collect();
@@ -829,6 +855,10 @@ async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
         assert!(
             probes_decisions_by_key(&plan, &primary, harness.postgres_engine()),
             "plan: {plan:?}, index: {primary}"
+        );
+        assert!(
+            reads_the_queue_in_index_order(&plan, harness.postgres_engine()),
+            "plan: {plan:?}"
         );
     }
 }
