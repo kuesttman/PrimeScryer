@@ -11,6 +11,7 @@
  * - While a change of the page's own is in flight, asked-for reads wait for
  *   it, and the one read after the change covers them all.
  * - While the tab is hidden nothing is read; showing it again reads once.
+ * - Once stopped, as when the screen goes away, nothing is read at all.
  */
 
 export type CatalogPageReadRequest = {
@@ -41,6 +42,10 @@ export type CatalogPageRefresher = {
   hold: () => (options?: CatalogPageReleaseOptions) => void;
   /** Read what was asked for while the tab was hidden. */
   resume: () => void;
+  /** Allow reads again, as when the screen mounts. */
+  start: () => void;
+  /** Read nothing more, and ignore the end of a read under way. */
+  stop: () => void;
 };
 
 export function createCatalogPageRefresher({
@@ -54,9 +59,10 @@ export function createCatalogPageRefresher({
   let wanted = false;
   let resetIfInvalid = false;
   let holds = 0;
+  let stopped = false;
 
   const pump = () => {
-    if (reading || holds > 0 || !wanted || isHidden()) return;
+    if (stopped || reading || holds > 0 || !wanted || isHidden()) return;
     wanted = false;
     const request = { resetIfInvalid };
     resetIfInvalid = false;
@@ -106,5 +112,22 @@ export function createCatalogPageRefresher({
     resume() {
       pump();
     },
+    start() {
+      stopped = false;
+    },
+    stop() {
+      stopped = true;
+      generation += 1;
+      reading = false;
+      wanted = false;
+      resetIfInvalid = false;
+    },
   };
+}
+
+/** Whether the page is hidden, as the refreshers of the screen read it. */
+export function documentHidden(): boolean {
+  return (
+    typeof document !== "undefined" && document.visibilityState === "hidden"
+  );
 }

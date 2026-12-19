@@ -175,3 +175,67 @@ test("a failed read does not stop later ones", async () => {
   refresher.request();
   assert.equal(reads.length, 2);
 });
+
+test("the event of a change of the page's own, arriving after the answer, adds at most one read", async () => {
+  // While its read runs.
+  {
+    const { reads, refresher } = harness();
+    refresher.restart();
+    reads[0].finish();
+    await settle();
+
+    const release = refresher.hold();
+    release({ read: true, resetIfInvalid: true });
+    assert.equal(reads.length, 2);
+    refresher.request();
+    reads[1].finish();
+    await settle();
+    reads[2]?.finish();
+    await settle();
+    assert.equal(reads.length, 3, "one read for the change, one for its event");
+  }
+  // After its read ended.
+  {
+    const { reads, refresher } = harness();
+    refresher.restart();
+    reads[0].finish();
+    await settle();
+
+    const release = refresher.hold();
+    release({ read: true, resetIfInvalid: true });
+    reads[1].finish();
+    await settle();
+    refresher.request();
+    reads[2]?.finish();
+    await settle();
+    assert.equal(reads.length, 3, "one read for the change, one for its event");
+  }
+});
+
+test("once stopped, nothing is read: not a queued read, a release, a resume or a request", async () => {
+  const { reads, refresher } = harness();
+  refresher.restart();
+  refresher.request();
+  const release = refresher.hold();
+  refresher.stop();
+
+  reads[0].finish();
+  await settle();
+  release({ read: true });
+  refresher.resume();
+  refresher.request();
+  await settle();
+  assert.equal(reads.length, 1);
+});
+
+test("a screen mounted again after a stop reads again", async () => {
+  const { reads, refresher } = harness();
+  refresher.restart();
+  refresher.stop();
+  refresher.start();
+  refresher.restart();
+  assert.equal(reads.length, 2);
+  reads[0].finish();
+  await settle();
+  assert.equal(reads.length, 2, "the read from before the stop starts nothing");
+});
