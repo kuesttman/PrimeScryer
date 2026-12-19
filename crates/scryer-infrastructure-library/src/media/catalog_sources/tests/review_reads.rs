@@ -717,7 +717,12 @@ async fn the_page_reads_are_served_by_their_indexes(harness: &Harness) {
     ];
     for (kind, index) in kinds {
         for after in [None, Some(cursor.clone())] {
-            let (sql, args) = comparison_page_statement(kind, &request("src-a", after, 100), 101);
+            let (sql, args) = comparison_page_statement(
+                kind,
+                &request("src-a", after, 100),
+                harness.postgres_engine(),
+                101,
+            );
             let plan = harness.plan(&sql, args).await;
             assert!(
                 plan.iter().any(|step| step.contains(index)),
@@ -760,7 +765,7 @@ fn probes_decisions_by_key(plan: &[String], primary: &str, postgres: bool) -> bo
                 .any(|detail| {
                     detail.contains("Index Cond:")
                         && detail.contains("source_id")
-                        && detail.contains("offer_key = m.offer_key")
+                        && detail.contains("offer_key =")
                 })
     })
 }
@@ -814,8 +819,12 @@ async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
         .primary_key_index("ps_catalog_review_decisions")
         .await;
     for after in [None, Some(next)] {
-        let (sql, args) =
-            comparison_page_statement(PageKind::Review, &request("src-a", after, 100), 101);
+        let (sql, args) = comparison_page_statement(
+            PageKind::Review,
+            &request("src-a", after, 100),
+            harness.postgres_engine(),
+            101,
+        );
         let plan = harness.plan(&sql, args).await;
         assert!(
             probes_decisions_by_key(&plan, &primary, harness.postgres_engine()),

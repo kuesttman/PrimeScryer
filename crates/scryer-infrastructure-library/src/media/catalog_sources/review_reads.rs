@@ -58,6 +58,7 @@ const ROW_COLUMNS: &str = "m.offer_id AS offer_id, m.snapshot_id AS row_snapshot
 pub(super) fn comparison_page_statement(
     kind: PageKind<'_>,
     request: &ComparisonPageRequest,
+    postgres: bool,
     fetch: i64,
 ) -> (String, Vec<SqlArg>) {
     let mut args = Vec::new();
@@ -98,10 +99,17 @@ pub(super) fn comparison_page_statement(
     }
     match kind {
         PageKind::Review => {
+            // Each row probes the decisions' primary key by the pair
+            // (source_id, offer_key). On PostgreSQL `OFFSET 0` keeps the
+            // NOT EXISTS a per-row subplan: pulled up into an anti-join, the
+            // planner may hash every decision of the source instead, when its
+            // statistics overestimate the decided share. SQLite already runs
+            // it as a correlated subquery.
             inner.push_str(
                 " AND NOT EXISTS (SELECT 1 FROM ps_catalog_review_decisions d
-                                   WHERE d.source_id = {} AND d.offer_key = m.offer_key)",
+                                   WHERE d.source_id = {} AND d.offer_key = m.offer_key",
             );
+            inner.push_str(if postgres { " OFFSET 0)" } else { ")" });
             args.push(SqlArg::Text(request.source_id.clone()));
         }
         PageKind::Plan(disabled) if !disabled.is_empty() => {
@@ -238,7 +246,8 @@ impl CatalogSourceStore {
         let page_size = usize::try_from(limit)
             .map_err(|_| AppError::Repository("catalog sources: page size".to_owned()))?;
         // One row more than the page tells whether another page follows.
-        let (sql, args) = comparison_page_statement(kind, &request, limit.saturating_add(1));
+        let (sql, args) =
+            comparison_page_statement(kind, &request, self.postgres(), limit.saturating_add(1));
         let sql_rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
         // The plan of a comparison that is not complete, or of a source
         // with no active snapshot, is empty and says so.
