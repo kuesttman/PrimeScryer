@@ -151,6 +151,10 @@ pub struct CatalogSourceEdit {
     /// schedules a sync now; turning it off clears the schedule. Neither
     /// cancels a sync in flight.
     pub enabled: bool,
+    /// The URL revision the edit was checked against. When given, the edit
+    /// is written only if the source is still on it, under the same lock as
+    /// the write; otherwise nothing is written ([`SourceWriteOutcome::Stale`]).
+    pub expected_url_revision: Option<i64>,
 }
 
 /// What an edit, archive or unarchive found.
@@ -158,10 +162,16 @@ pub struct CatalogSourceEdit {
 pub enum SourceWriteOutcome {
     /// The source as written.
     Written(Box<CatalogSource>),
+    /// The source already was as asked (archiving an archived source,
+    /// unarchiving one that is not archived); nothing was written.
+    Unchanged(Box<CatalogSource>),
     /// No source has the id.
     NotFound,
     /// The source is archived (`CATALOG_SOURCE_ARCHIVED`); nothing changed.
     Archived,
+    /// The source left the URL revision the edit expected
+    /// (`CATALOG_SOURCE_EDIT_CONFLICT`); nothing changed.
+    Stale,
 }
 
 /// A request to start building a snapshot (step 2 of a sync).

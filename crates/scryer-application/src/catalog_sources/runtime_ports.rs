@@ -23,9 +23,11 @@ pub trait SourceUrlCipher: Send + Sync {
     /// `CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`.
     fn encrypt(&self, url: &SourceUrl) -> Result<EncryptedSourceUrl, CatalogRefusal>;
 
-    /// Decrypts a stored URL. Without the key that sealed it,
-    /// `CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`; a value that does not open
-    /// to an acceptable URL is refused with that URL's code.
+    /// Decrypts a stored URL. Without a key,
+    /// `CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`; with a key that does not
+    /// open the value (another key sealed it, or it is damaged),
+    /// `CATALOG_SOURCE_URL_UNREADABLE`; a value that opens to a URL that is
+    /// not acceptable is refused with that URL's code.
     fn decrypt(&self, url: &EncryptedSourceUrl) -> Result<SourceUrl, CatalogRefusal>;
 }
 

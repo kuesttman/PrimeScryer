@@ -56,8 +56,10 @@ impl SourceUrlCipher for KeyedSourceUrlCipher {
 
     fn decrypt(&self, url: &EncryptedSourceUrl) -> Result<SourceUrl, CatalogRefusal> {
         let key = self.key()?;
+        // The key is there: a value it does not open is unreadable, not a
+        // missing key.
         let raw = decrypt_value(Some(&key), url.stored().to_owned(), LABEL, true)
-            .map_err(|_| CatalogRefusal::new(refusal::ENCRYPTION_KEY_UNAVAILABLE))?;
+            .map_err(|_| CatalogRefusal::new(refusal::URL_UNREADABLE))?;
         SourceUrl::parse(&raw)
     }
 }

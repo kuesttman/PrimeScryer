@@ -210,7 +210,9 @@ impl CatalogSourceService {
     /// Edits a source. A missing source is `CATALOG_SOURCE_NOT_FOUND`, an
     /// archived one `_ARCHIVED`; a URL given to an uploaded source is
     /// `_UPLOAD_HAS_NO_URL`. The name is checked against the URL in force
-    /// after the edit, as on creation.
+    /// after the edit, as on creation, and the write happens only if the
+    /// source is still on the URL revision that check read: an edit that
+    /// moved it on in between wins, and this one is `_EDIT_CONFLICT`.
     pub async fn edit(&self, input: EditSourceInput) -> AppResult<CatalogSource> {
         let current = self
             .sources
@@ -259,6 +261,7 @@ impl CatalogSourceService {
                     network_policy: current.network_policy,
                     sync_interval: interval,
                     enabled: input.enabled && current.origin == SourceOrigin::Url,
+                    expected_url_revision: Some(current.url_revision),
                 },
                 self.clock.now(),
             )
@@ -290,54 +293,34 @@ impl CatalogSourceService {
         id: &str,
         archived_by_user_id: Option<String>,
     ) -> AppResult<CatalogSource> {
-        let current = self.sources.get_source(id).await?.ok_or_else(not_found)?;
-        if current.archived_at.is_some() {
-            return Ok(current);
-        }
         let outcome = self
             .sources
             .archive_source(id, archived_by_user_id, self.clock.now())
             .await?;
-        let source = match outcome {
-            SourceWriteOutcome::Written(source) => *source,
-            SourceWriteOutcome::NotFound => return Err(not_found()),
-            SourceWriteOutcome::Archived => return Err(refused(refusal::ARCHIVED)),
-        };
-        self.changed(&source.id, SourceChange::Archived).await;
-        Ok(source)
+        self.announce(outcome, SourceChange::Archived).await
     }
 
-    /// Unarchives a source: enabled again (a URL source), with a sync
-    /// scheduled now. Unarchiving a source that is not archived changes
-    /// nothing and emits nothing.
+    /// Unarchives a source, in one write: a URL source comes back enabled
+    /// with a sync due now, an uploaded source comes back disabled with no
+    /// schedule. Unarchiving a source that is not archived changes nothing
+    /// and emits nothing.
     pub async fn unarchive(&self, id: &str) -> AppResult<CatalogSource> {
-        let current = self.sources.get_source(id).await?.ok_or_else(not_found)?;
-        if current.archived_at.is_none() {
-            return Ok(current);
-        }
         let outcome = self.sources.unarchive_source(id, self.clock.now()).await?;
-        let mut source = written(outcome)?;
-        if source.origin == SourceOrigin::Upload && source.enabled {
-            // The store enables and schedules what it unarchives; an
-            // uploaded source has no URL for the schedule to read, so it
-            // goes back to disabled, which clears the schedule.
-            let outcome = self
-                .sources
-                .edit_source(
-                    CatalogSourceEdit {
-                        id: source.id.clone(),
-                        name: source.name.clone(),
-                        url: SourceUrlChange::Keep,
-                        network_policy: source.network_policy,
-                        sync_interval: source.sync_interval,
-                        enabled: false,
-                    },
-                    self.clock.now(),
-                )
-                .await?;
-            source = written(outcome)?;
+        self.announce(outcome, SourceChange::Unarchived).await
+    }
+
+    /// The source an archive or unarchive left, with the event only when it
+    /// wrote something.
+    async fn announce(
+        &self,
+        outcome: SourceWriteOutcome,
+        change: SourceChange,
+    ) -> AppResult<CatalogSource> {
+        if let SourceWriteOutcome::Unchanged(source) = outcome {
+            return Ok(*source);
         }
-        self.changed(&source.id, SourceChange::Unarchived).await;
+        let source = written(outcome)?;
+        self.changed(&source.id, change).await;
         Ok(source)
     }
 
@@ -351,10 +334,13 @@ impl CatalogSourceService {
     }
 }
 
+/// The source an edit wrote. An edit always writes; an outcome without a
+/// write is its refusal.
 fn written(outcome: SourceWriteOutcome) -> AppResult<CatalogSource> {
     match outcome {
-        SourceWriteOutcome::Written(source) => Ok(*source),
+        SourceWriteOutcome::Written(source) | SourceWriteOutcome::Unchanged(source) => Ok(*source),
         SourceWriteOutcome::NotFound => Err(not_found()),
         SourceWriteOutcome::Archived => Err(refused(refusal::ARCHIVED)),
+        SourceWriteOutcome::Stale => Err(refused(refusal::EDIT_CONFLICT)),
     }
 }

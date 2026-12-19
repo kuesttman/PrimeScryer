@@ -20,6 +20,8 @@ on_both_engines!(
     a_url_in_clear_never_enters_or_leaves_the_store,
     an_edit_bumps_the_url_revision_only_when_the_url_or_policy_change,
     an_edit_turns_the_schedule_on_and_off,
+    an_edit_writes_only_on_the_url_revision_it_expects,
+    an_uploaded_source_unarchives_disabled_without_a_schedule,
     a_creation_schedules_by_the_rule_of_an_edit,
     archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions,
     due_sources_are_enabled_scheduled_and_oldest_first,
@@ -41,6 +43,14 @@ fn edit_of(source: &CatalogSource) -> CatalogSourceEdit {
         network_policy: source.network_policy,
         sync_interval: source.sync_interval,
         enabled: source.enabled,
+        expected_url_revision: None,
+    }
+}
+
+fn unchanged(outcome: SourceWriteOutcome) -> CatalogSource {
+    match outcome {
+        SourceWriteOutcome::Unchanged(source) => *source,
+        other => panic!("expected an unchanged source, got {other:?}"),
     }
 }
 
@@ -515,7 +525,7 @@ async fn archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions(har
     );
 
     // Archiving again changes nothing; an archived source is not edited.
-    let again = written(
+    let again = unchanged(
         store
             .archive_source("src-a", None, later(20))
             .await
@@ -556,13 +566,118 @@ async fn archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions(har
         ],
         "unarchiving brings no snapshot back"
     );
-    let unchanged = written(
+    let again = unchanged(
         store
             .unarchive_source("src-a", later(50))
             .await
             .expect("unarchive"),
     );
-    assert_eq!(unchanged, restored);
+    assert_eq!(again, restored);
+}
+
+async fn an_edit_writes_only_on_the_url_revision_it_expects(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Alpha").await;
+    assert_eq!(source.url_revision, 0);
+
+    // A concurrent edit moves the URL on first.
+    let mut first = edit_of(&source);
+    first.url = SourceUrlChange::Replace(sealed_url("moved"));
+    first.expected_url_revision = Some(0);
+    let moved = written(store.edit_source(first, later(10)).await.expect("edit"));
+    assert_eq!(moved.url_revision, 1);
+
+    // The edit checked against revision 0 writes nothing.
+    let mut late = edit_of(&source);
+    late.name = SourceName::parse("Checked against the old URL").expect("valid");
+    late.expected_url_revision = Some(0);
+    assert_eq!(
+        store.edit_source(late, later(20)).await.expect("edit"),
+        SourceWriteOutcome::Stale
+    );
+    let stored = store
+        .get_source("src-a")
+        .await
+        .expect("read")
+        .expect("the source exists");
+    assert_eq!(stored, moved, "nothing of the late edit was written");
+
+    // Checked against the revision in force, it goes through.
+    let mut current = edit_of(&moved);
+    current.name = SourceName::parse("Renamed").expect("valid");
+    current.expected_url_revision = Some(1);
+    let renamed = written(store.edit_source(current, later(30)).await.expect("edit"));
+    assert_eq!(renamed.name.as_str(), "Renamed");
+    assert_eq!(renamed.url_revision, 1);
+
+    // An archived source is told before a stale revision.
+    store
+        .archive_source("src-a", None, later(40))
+        .await
+        .expect("archive");
+    let mut archived = edit_of(&renamed);
+    archived.expected_url_revision = Some(0);
+    assert_eq!(
+        store.edit_source(archived, later(50)).await.expect("edit"),
+        SourceWriteOutcome::Archived
+    );
+}
+
+async fn an_uploaded_source_unarchives_disabled_without_a_schedule(harness: &Harness) {
+    let store = &harness.store;
+    let mut upload = new_source("src-u", "Uploaded");
+    upload.origin = SourceOrigin::Upload;
+    upload.url = None;
+    upload.enabled = false;
+    store
+        .create_source(upload, now())
+        .await
+        .expect("an upload source needs no URL");
+    let mut url_source = new_source("src-a", "By URL");
+    url_source.enabled = false;
+    store
+        .create_source(url_source, now())
+        .await
+        .expect("created");
+    for id in ["src-u", "src-a"] {
+        written(
+            store
+                .archive_source(id, Some("user".to_owned()), later(10))
+                .await
+                .expect("archive"),
+        );
+    }
+
+    let upload = written(
+        store
+            .unarchive_source("src-u", later(20))
+            .await
+            .expect("unarchive"),
+    );
+    assert_eq!(upload.archived_at, None);
+    assert_eq!(upload.archived_by_user_id, None);
+    assert!(
+        !upload.enabled,
+        "an uploaded source has nothing to schedule"
+    );
+    assert_eq!(upload.next_sync_at, None);
+    assert_eq!(upload.updated_at, later(20));
+    upload.validate().expect("the stored row is in the domain");
+
+    let by_url = written(
+        store
+            .unarchive_source("src-a", later(20))
+            .await
+            .expect("unarchive"),
+    );
+    assert!(by_url.enabled);
+    assert_eq!(by_url.next_sync_at, Some(later(20)));
+
+    assert_eq!(
+        store.sources_due(later(30), 10).await.expect("due"),
+        ["src-a".to_owned()],
+        "only the URL source is due"
+    );
 }
 
 async fn due_sources_are_enabled_scheduled_and_oldest_first(harness: &Harness) {

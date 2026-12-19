@@ -45,6 +45,11 @@ pub const INTERVAL_INVALID: &str = "CATALOG_SOURCE_INTERVAL_INVALID";
 pub const ARCHIVED: &str = "CATALOG_SOURCE_ARCHIVED";
 /// No encryption key is available to store the source URL.
 pub const ENCRYPTION_KEY_UNAVAILABLE: &str = "CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE";
+/// The key is present, but the stored source URL does not open with it.
+pub const URL_UNREADABLE: &str = "CATALOG_SOURCE_URL_UNREADABLE";
+/// Another edit changed the source's URL or network policy after this edit
+/// was checked against them; nothing was written.
+pub const EDIT_CONFLICT: &str = "CATALOG_SOURCE_EDIT_CONFLICT";
 
 // Network and reading.
 
@@ -177,6 +182,8 @@ pub const ALL: &[&str] = &[
     INTERVAL_INVALID,
     ARCHIVED,
     ENCRYPTION_KEY_UNAVAILABLE,
+    URL_UNREADABLE,
+    EDIT_CONFLICT,
     DESTINATION_PRIVATE,
     DESTINATION_BLOCKED,
     DESTINATION_UNRESOLVED,
@@ -384,6 +391,8 @@ pub fn describe(reason: &str) -> &'static str {
         ENCRYPTION_KEY_UNAVAILABLE => {
             "no encryption key is available to store or read the source URL"
         }
+        URL_UNREADABLE => "the stored source URL does not open with the encryption key",
+        EDIT_CONFLICT => "the catalog source changed while it was being edited; try again",
         DESTINATION_PRIVATE => "the catalog source points to a private or local address",
         DESTINATION_BLOCKED => "the catalog source destination is blocked",
         DESTINATION_UNRESOLVED => "the catalog source host could not be resolved",

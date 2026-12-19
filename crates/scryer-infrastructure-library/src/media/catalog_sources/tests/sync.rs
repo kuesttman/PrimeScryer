@@ -93,6 +93,7 @@ async fn move_url(harness: &Harness, source: &CatalogSource) {
                 network_policy: source.network_policy,
                 sync_interval: source.sync_interval,
                 enabled: source.enabled,
+                expected_url_revision: None,
             },
             now(),
         )
