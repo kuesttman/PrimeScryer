@@ -204,12 +204,27 @@ async fn the_three_decisions_replace_each_other_and_set_pending(harness: &Harnes
     harness.source("src-a", "Alpha").await;
     activated_with(harness, "src-a", "snap-a", &["Twin", "Twin", "Other"]).await;
     add_title(harness, "title-1", MediaFacet::Movie).await;
-    let offers = offers(harness, "snap-a").await;
     // The two `Twin` entries share a key, told apart by their duplicate
-    // ordinal; the decision takes the title of the first.
+    // ordinal; the decision takes the title of the first. The key hashes
+    // the normalized title, so real duplicates read the same title: the
+    // fixture renames each one to tell which row the decision read.
+    for (duplicate_ordinal, title) in [(1, "twin first"), (2, "twin second")] {
+        harness
+            .exec(
+                "UPDATE ps_catalog_offers SET title_normalized = {}
+                  WHERE snapshot_id = 'snap-a' AND duplicate_ordinal = {} AND ordinal <= 2",
+                vec![
+                    SqlArg::Text(title.to_owned()),
+                    SqlArg::I64(duplicate_ordinal),
+                ],
+            )
+            .await;
+    }
+    let offers = offers(harness, "snap-a").await;
     let twin = offer_key(&offers, 0);
     assert_eq!(offer_key(&offers, 1), twin);
-    let twin_title = offers.first().expect("the first twin").2.clone();
+    assert_eq!(offers.get(1).expect("the second twin").1, 2);
+    let twin_title = "twin first".to_owned();
 
     mark_complete(harness, "snap-a").await;
     let accepted = decided(
