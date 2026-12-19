@@ -81,6 +81,7 @@ macro_rules! on_both_engines_with_catalog {
 }
 
 mod comparison;
+mod comparison_services;
 mod decisions;
 mod prune;
 mod reads;

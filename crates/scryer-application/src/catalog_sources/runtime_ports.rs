@@ -13,6 +13,8 @@ use std::fmt;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
+use super::comparison_ports::VerdictCounts;
+use super::domain::{OfferKey, ReviewDecision};
 use super::ports::EncryptedSourceUrl;
 use super::refusal::CatalogRefusal;
 use super::secrets::SourceUrl;
@@ -91,6 +93,28 @@ pub enum CatalogSourceEvent {
         generation: i64,
         /// The reason code.
         reason: &'static str,
+    },
+    /// `CatalogSourceComparisonCompleted`: a comparison round of the active
+    /// snapshot closed as `complete`.
+    ComparisonCompleted {
+        /// The source.
+        source_id: String,
+        /// The compared snapshot.
+        snapshot_id: String,
+        /// The round.
+        run: i64,
+        /// Offers per verdict.
+        counts: VerdictCounts,
+    },
+    /// `CatalogSourceDecisionChanged`: the operator decided on an offer key
+    /// or cleared the decision.
+    DecisionChanged {
+        /// The source.
+        source_id: String,
+        /// The decided key.
+        offer_key: OfferKey,
+        /// The decision now stored; none once it was cleared.
+        decision: Option<ReviewDecision>,
     },
 }
 

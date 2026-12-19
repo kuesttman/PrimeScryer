@@ -6,7 +6,9 @@
 //!    succeeds, the tick does not sync.
 //! 2. **Sync** up to five due sources, through the single entry point
 //!    [`CatalogSourceSyncService::run`] with the `schedule` trigger.
-//! 3. **Compare**: PSC-25 B3b.
+//! 3. **Compare** the active snapshots with a due comparison, up to 50 000
+//!    offers per tick ([`CatalogComparisonPhase`]); a larger round goes on in
+//!    the next tick. Like the sync, it runs only once the recovery is done.
 //! 4. **Prune** offers of terminal snapshots, round robin by source, within
 //!    a budget of 50 000 offers, and the summaries beyond the 30 most recent
 //!    snapshots of each source served. Then the summaries on their own,
@@ -14,13 +16,15 @@
 //!    source with more than 30 summaries keeps its turn until it converges,
 //!    even when an earlier pass marked its last snapshot and then failed.
 //!
-//! A tick with nothing to do only reads: the due sources, the next
-//! snapshot to prune and the next source with summaries to prune. The report carries ids' counts and reason codes, never
-//! an error's text, a URL or a source name.
+//! A tick with nothing to do only reads: the due sources, the due
+//! comparisons, the next snapshot to prune and the next source with
+//! summaries to prune. The report carries ids' counts and reason codes,
+//! never an error's text, a URL, a source name or a title.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use super::compare_phase::CatalogComparisonPhase;
 use super::domain::PURGE_BATCH_SIZE;
 use super::domain::SyncTrigger;
 use super::ports::{
@@ -61,8 +65,20 @@ pub struct CatalogSourceJobReport {
     pub skipped: u64,
     /// Syncs refused before the claim (busy, archived since).
     pub refused: u64,
-    /// Syncs or reads that hit a store error.
+    /// Syncs, comparisons or reads that hit a store error.
     pub errors: u64,
+    /// Comparison rounds closed as `complete`.
+    pub comparisons_completed: u64,
+    /// Comparison rounds closed as `failed` with a reason code.
+    pub comparisons_failed: u64,
+    /// Comparison rounds a decision, a recompute, a new activation or an
+    /// archive ended under the tick.
+    pub comparisons_interrupted: u64,
+    /// Sources whose comparison was left alone because another comparison
+    /// of the source was running.
+    pub comparisons_busy: u64,
+    /// Offers compared and written.
+    pub offers_compared: u64,
     /// Offers pruned.
     pub offers_pruned: u64,
     /// Snapshots whose offers are now all pruned.
@@ -74,13 +90,14 @@ pub struct CatalogSourceJobReport {
 impl CatalogSourceJobReport {
     /// Whether anything in the tick failed.
     pub fn has_failures(&self) -> bool {
-        self.recovery_failed || self.failed > 0 || self.errors > 0
+        self.recovery_failed || self.failed > 0 || self.errors > 0 || self.comparisons_failed > 0
     }
 
     /// One line for the jobs view.
     pub fn summary(&self) -> String {
         format!(
             "{} due source(s): {} activated, {} failed, {} skipped, {} refused, {} error(s); \
+             {} comparison(s) completed, {} failed, {} offer(s) compared; \
              {} offer(s) and {} summary(ies) pruned",
             self.sources_due,
             self.activated,
@@ -88,6 +105,9 @@ impl CatalogSourceJobReport {
             self.skipped,
             self.refused,
             self.errors,
+            self.comparisons_completed,
+            self.comparisons_failed,
+            self.offers_compared,
             self.offers_pruned,
             self.summaries_pruned
         )
@@ -100,6 +120,8 @@ pub struct CatalogSourceJob {
     sources: Arc<dyn CatalogSourceRepository>,
     prune: Arc<dyn CatalogSnapshotPruneRepository>,
     clock: Arc<dyn CatalogClock>,
+    /// The compare phase; without it, the job compares nothing.
+    comparison: Option<CatalogComparisonPhase>,
     /// The last source the pruning served; in memory, as the model says.
     prune_cursor: tokio::sync::Mutex<Option<String>>,
     /// The last source the summary pass served; in memory too.
@@ -111,6 +133,7 @@ impl std::fmt::Debug for CatalogSourceJob {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CatalogSourceJob")
             .field("prune_budget", &self.prune_budget)
+            .field("comparison", &self.comparison)
             .finish_non_exhaustive()
     }
 }
@@ -128,6 +151,7 @@ impl CatalogSourceJob {
             sources,
             prune,
             clock,
+            comparison: None,
             prune_cursor: tokio::sync::Mutex::new(None),
             summary_cursor: tokio::sync::Mutex::new(None),
             prune_budget: PRUNE_OFFER_BUDGET,
@@ -138,6 +162,12 @@ impl CatalogSourceJob {
     pub fn with_prune_budget(mut self, offers: u64) -> Self {
         let batch = u64::try_from(PURGE_BATCH_SIZE).unwrap_or(u64::MAX);
         self.prune_budget = offers.max(batch);
+        self
+    }
+
+    /// The same job with its compare phase.
+    pub fn with_comparison(mut self, phase: CatalogComparisonPhase) -> Self {
+        self.comparison = Some(phase);
         self
     }
 
@@ -154,6 +184,11 @@ impl CatalogSourceJob {
         {
             return Ok(true);
         }
+        if let Some(phase) = &self.comparison
+            && phase.has_work().await?
+        {
+            return Ok(true);
+        }
         if self.prune.next_snapshot_to_purge(None).await?.is_some() {
             return Ok(true);
         }
@@ -164,13 +199,17 @@ impl CatalogSourceJob {
             .is_some())
     }
 
-    /// One tick: recover, sync, [compare], prune.
+    /// One tick: recover, sync, compare, prune.
     pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
         let mut report = CatalogSourceJobReport::default();
         if self.recover_phase(&mut report).await {
             self.sync_phase(&mut report).await;
+            // The recovery sets running rounds back to pending; until it
+            // succeeds, no round continues.
+            if let Some(phase) = &self.comparison {
+                phase.run(&mut report).await;
+            }
         }
-        // PSC-25 B3b: the compare phase runs here, between sync and prune.
         self.prune_phase(&mut report).await;
         self.summary_phase(&mut report).await;
         Ok(report)

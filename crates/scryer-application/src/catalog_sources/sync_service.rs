@@ -151,12 +151,14 @@ impl Default for SyncLimits {
     }
 }
 
-/// The in-process locks of the sources being synced. Taking one never waits.
+/// In-process locks by source: the sync holds one set, the comparison
+/// another. Taking one never waits.
 #[derive(Clone, Default)]
-struct SourceLocks(Arc<Mutex<HashSet<String>>>);
+pub(super) struct SourceLocks(Arc<Mutex<HashSet<String>>>);
 
 impl SourceLocks {
-    fn try_lock(&self, source_id: &str) -> Option<SourceLockGuard> {
+    /// The source's lock, or none when another task holds it.
+    pub(super) fn try_lock(&self, source_id: &str) -> Option<SourceLockGuard> {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if !held.insert(source_id.to_owned()) {
             return None;
@@ -168,8 +170,8 @@ impl SourceLocks {
     }
 }
 
-/// Releases the source's lock when the sync ends, however it ends.
-struct SourceLockGuard {
+/// Releases the source's lock when the work ends, however it ends.
+pub(super) struct SourceLockGuard {
     locks: Arc<Mutex<HashSet<String>>>,
     source_id: String,
 }

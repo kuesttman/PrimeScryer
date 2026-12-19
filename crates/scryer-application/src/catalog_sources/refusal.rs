@@ -119,6 +119,14 @@ pub const DECISION_TARGET_INVALID: &str = "CATALOG_SOURCE_DECISION_TARGET_INVALI
 pub const DECISION_OFFER_NOT_ACTIVE: &str = "CATALOG_SOURCE_DECISION_OFFER_NOT_ACTIVE";
 /// The comparison the cursor belongs to was recomputed or replaced.
 pub const COMPARISON_CURSOR_STALE: &str = "CATALOG_COMPARISON_CURSOR_STALE";
+/// An id given to a catalog source request is outside the id domain.
+pub const ID_INVALID: &str = "CATALOG_SOURCE_ID_INVALID";
+/// An offer key given to a catalog source request is not a key this server
+/// computes.
+pub const OFFER_KEY_INVALID: &str = "CATALOG_SOURCE_OFFER_KEY_INVALID";
+/// The page size asked for is outside the limits of that list; the largest
+/// size travels as the [`MAX_FACT`] fact.
+pub const PAGE_LIMIT_INVALID: &str = "CATALOG_SOURCE_PAGE_LIMIT_INVALID";
 
 // Comparison round failures, stored as `comparison_failure_reason`.
 
@@ -132,6 +140,9 @@ pub const COMPARISON_BATCH_TOO_LARGE: &str = "CATALOG_COMPARISON_BATCH_TOO_LARGE
 /// A stored decision on an offer key of the batch breaks its invariants, so
 /// the round cannot apply it.
 pub const COMPARISON_DECISION_INVALID: &str = "CATALOG_COMPARISON_DECISION_INVALID";
+/// The comparison of an offer of the batch produced a row outside the
+/// comparison table's domain, so the batch cannot be written.
+pub const COMPARISON_ROW_INVALID: &str = "CATALOG_COMPARISON_ROW_INVALID";
 
 // Entry rejections and redactions, counted in `rejections_json`.
 
@@ -227,10 +238,14 @@ pub const ALL: &[&str] = &[
     DECISION_TARGET_INVALID,
     DECISION_OFFER_NOT_ACTIVE,
     COMPARISON_CURSOR_STALE,
+    ID_INVALID,
+    OFFER_KEY_INVALID,
+    PAGE_LIMIT_INVALID,
     COMPARISON_LOCAL_READ_FAILED,
     COMPARISON_LOCAL_FACTS_INCONSISTENT,
     COMPARISON_BATCH_TOO_LARGE,
     COMPARISON_DECISION_INVALID,
+    COMPARISON_ROW_INVALID,
     ENTRY_LIVE_CHANNEL,
     ENTRY_TITLE_MISSING,
     ENTRY_FIELD_TOO_LONG,
@@ -290,6 +305,7 @@ pub const COMPARISON_FAILURES: &[&str] = &[
     COMPARISON_LOCAL_FACTS_INCONSISTENT,
     COMPARISON_BATCH_TOO_LARGE,
     COMPARISON_DECISION_INVALID,
+    COMPARISON_ROW_INVALID,
 ];
 
 /// Longest `reason_code` the comparison table accepts, and longest candidate
@@ -305,6 +321,10 @@ pub const LINE_FACT: &str = "line";
 /// (`CATALOG_SOURCE_FETCH_FAILED`). The fact is the number, never the
 /// response's text.
 pub const STATUS_FACT: &str = "status";
+
+/// Key of the refusal fact that holds the largest page size a list accepts
+/// (`CATALOG_SOURCE_PAGE_LIMIT_INVALID`).
+pub const MAX_FACT: &str = "max";
 
 /// A catalog sources refusal: the stable reason and typed facts, never text
 /// taken from input.
@@ -451,12 +471,16 @@ pub fn describe(reason: &str) -> &'static str {
         DECISION_TARGET_INVALID => "the decision target does not exist or does not match",
         DECISION_OFFER_NOT_ACTIVE => "no active offer has this key",
         COMPARISON_CURSOR_STALE => "the comparison of this page was recomputed",
+        ID_INVALID => "an id of the request is not valid",
+        OFFER_KEY_INVALID => "the offer key is not valid",
+        PAGE_LIMIT_INVALID => "the page size is outside the limits of this list",
         COMPARISON_LOCAL_READ_FAILED => "reading the local catalog for the comparison failed",
         COMPARISON_LOCAL_FACTS_INCONSISTENT => {
             "the local catalog facts read for an offer are inconsistent"
         }
         COMPARISON_BATCH_TOO_LARGE => "the comparison asked for more offers than one batch holds",
         COMPARISON_DECISION_INVALID => "a stored decision of the comparison batch is not valid",
+        COMPARISON_ROW_INVALID => "the comparison of an offer produced a row that is not valid",
         ENTRY_LIVE_CHANNEL => "the entry is a live channel or a segmented stream",
         ENTRY_TITLE_MISSING => "the entry has no title",
         ENTRY_FIELD_TOO_LONG => "the entry title is too long",

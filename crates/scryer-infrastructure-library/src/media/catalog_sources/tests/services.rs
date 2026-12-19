@@ -1,6 +1,7 @@
 //! The catalog source services over the real store, on both engines: the
 //! source service, the sync from claim to activation or failure, the secrets
-//! that must never leave, and the job's phases.
+//! that must never leave, and the job's phases. The comparison scenarios
+//! live in `comparison_services`, over the same harness.
 //!
 //! The URL cipher is the production one over a generated key. The list
 //! fetcher is scripted in memory, but for one scenario that runs the HTTP
@@ -15,6 +16,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::catalog_sources::comparison_ports::{
+    BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
+    CatalogDecisionRepository, ClearOutcome, ComparisonBatch, ComparisonBatchWrite, ComparisonPage,
+    ComparisonPageRequest, ComparisonRound, DecisionOutcome, DecisionPage, DecisionPageCursor,
+    DecisionRequest, PendingComparison, RecomputeOutcome, RoundCompletion, RoundFailure,
+    RoundStart,
+};
 use scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE;
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository,
@@ -27,11 +35,13 @@ use scryer_application::catalog_sources::refusal::{self, CatalogRefusal};
 use scryer_application::catalog_sources::{
     CatalogClock, CatalogListBody, CatalogListFetcher, CatalogOfferWrite, CatalogSnapshot,
     CatalogSource, CatalogSourceEvent, CatalogSourceEvents, CatalogSourceJob,
-    CatalogSourcesRuntime, EditSourceInput, FetchLimits, HttpCatalogListFetcher, NewSourceInput,
-    NewSourceOrigin, SourceChange, SourceUrl, SourceUrlInput, SyncInput, SyncRunOutcome,
-    SyncTrigger,
+    CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
+    LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
+    NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
+    SyncRunOutcome, SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
+use scryer_domain::MediaFacet;
 use tracing::instrument::WithSubscriber;
 
 use super::{Harness, later};
@@ -47,7 +57,7 @@ const PASS: &str = "synthpass";
 const BOUND: Duration = Duration::from_secs(60);
 
 /// `future`, or a failure once [`BOUND`] passes.
-async fn bounded<F: std::future::Future>(what: &str, future: F) -> F::Output {
+pub(super) async fn bounded<F: std::future::Future>(what: &str, future: F) -> F::Output {
     tokio::time::timeout(BOUND, future)
         .await
         .unwrap_or_else(|_| panic!("{what} did not happen in time"))
@@ -60,7 +70,7 @@ fn source_url() -> String {
 
 /// A list of `count` films named `{prefix} Film n`, each stream URL carrying
 /// the source's credentials in its path.
-fn films(prefix: &str, count: usize) -> Vec<u8> {
+pub(super) fn films(prefix: &str, count: usize) -> Vec<u8> {
     let mut list = String::from("#EXTM3U\n");
     for n in 1..=count {
         let _ = write!(
@@ -170,13 +180,13 @@ impl CatalogListFetcher for ScriptedFetcher {
 
 /// Events as published.
 #[derive(Default)]
-struct RecordedEvents {
+pub(super) struct RecordedEvents {
     events: Mutex<Vec<CatalogSourceEvent>>,
     published: tokio::sync::Notify,
 }
 
 impl RecordedEvents {
-    fn all(&self) -> Vec<CatalogSourceEvent> {
+    pub(super) fn all(&self) -> Vec<CatalogSourceEvent> {
         self.events.lock().expect("lock").clone()
     }
 
@@ -203,7 +213,7 @@ impl CatalogSourceEvents for RecordedEvents {
 }
 
 /// A clock the test moves.
-struct FixedClock(Mutex<DateTime<Utc>>);
+pub(super) struct FixedClock(pub(super) Mutex<DateTime<Utc>>);
 
 impl CatalogClock for FixedClock {
     fn now(&self) -> DateTime<Utc> {
@@ -213,8 +223,8 @@ impl CatalogClock for FixedClock {
 
 /// The real store, recording every call in order and able to fail the
 /// recovery. Writes are the calls that may change a row.
-struct RecordingStore {
-    inner: CatalogSourceStore,
+pub(super) struct RecordingStore {
+    pub(super) inner: CatalogSourceStore,
     calls: Mutex<Vec<&'static str>>,
     fail_recovery: AtomicBool,
     /// An edit another operator makes just before the next `edit_source`.
@@ -227,6 +237,12 @@ struct RecordingStore {
     panic_activation: AtomicBool,
     /// Offer and summary pruning of this source fail with a store error.
     fail_prune_of: Mutex<Option<String>>,
+    /// The next comparison batch reads fail with a store error, before
+    /// reaching the store.
+    pub(super) fail_batch_reads: std::sync::atomic::AtomicU32,
+    /// The next comparison batch writes fail with a store error, before
+    /// reaching the store.
+    pub(super) fail_batch_writes: std::sync::atomic::AtomicU32,
 }
 
 const WRITES: &[&str] = &[
@@ -241,6 +257,13 @@ const WRITES: &[&str] = &[
     "fail_snapshot",
     "purge_offer_batch",
     "prune_snapshot_summaries",
+    "start_comparison_round",
+    "write_comparison_batch",
+    "complete_comparison_round",
+    "fail_comparison_round",
+    "request_recompute",
+    "decide_offer",
+    "clear_decision",
 ];
 
 impl RecordingStore {
@@ -254,6 +277,8 @@ impl RecordingStore {
             fail_failure: AtomicBool::new(false),
             panic_activation: AtomicBool::new(false),
             fail_prune_of: Mutex::new(None),
+            fail_batch_reads: std::sync::atomic::AtomicU32::new(0),
+            fail_batch_writes: std::sync::atomic::AtomicU32::new(0),
         }
     }
 
@@ -268,15 +293,15 @@ impl RecordingStore {
         Ok(())
     }
 
-    fn calls(&self) -> Vec<&'static str> {
+    pub(super) fn calls(&self) -> Vec<&'static str> {
         self.calls.lock().expect("lock").clone()
     }
 
-    fn clear(&self) {
+    pub(super) fn clear(&self) {
         self.calls.lock().expect("lock").clear();
     }
 
-    fn writes(&self) -> Vec<&'static str> {
+    pub(super) fn writes(&self) -> Vec<&'static str> {
         self.calls()
             .into_iter()
             .filter(|call| WRITES.contains(call))
@@ -487,23 +512,200 @@ impl CatalogSourceReadRepository for RecordingStore {
     }
 }
 
+#[async_trait]
+impl CatalogComparisonRepository for RecordingStore {
+    async fn pending_comparisons(&self) -> AppResult<Vec<PendingComparison>> {
+        self.note("pending_comparisons");
+        self.inner.pending_comparisons().await
+    }
+
+    async fn start_comparison_round(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
+    ) -> AppResult<RoundStart> {
+        self.note("start_comparison_round");
+        self.inner
+            .start_comparison_round(source_id, snapshot_id)
+            .await
+    }
+
+    async fn read_comparison_batch(&self, round: &ComparisonRound) -> AppResult<ComparisonBatch> {
+        self.note("read_comparison_batch");
+        let failing = self
+            .fail_batch_reads
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok();
+        if failing {
+            return Err(AppError::Repository(
+                "synthetic batch read failure".to_owned(),
+            ));
+        }
+        self.inner.read_comparison_batch(round).await
+    }
+
+    async fn write_comparison_batch(
+        &self,
+        batch: ComparisonBatchWrite,
+    ) -> AppResult<BatchWriteOutcome> {
+        self.note("write_comparison_batch");
+        let failing = self
+            .fail_batch_writes
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok();
+        if failing {
+            return Err(AppError::Repository(
+                "synthetic batch write failure".to_owned(),
+            ));
+        }
+        self.inner.write_comparison_batch(batch).await
+    }
+
+    async fn complete_comparison_round(
+        &self,
+        round: &ComparisonRound,
+        policy: &ComparePolicy,
+        now: DateTime<Utc>,
+    ) -> AppResult<RoundCompletion> {
+        self.note("complete_comparison_round");
+        self.inner
+            .complete_comparison_round(round, policy, now)
+            .await
+    }
+
+    async fn fail_comparison_round(
+        &self,
+        round: &ComparisonRound,
+        reason: &'static str,
+    ) -> AppResult<RoundFailure> {
+        self.note("fail_comparison_round");
+        self.inner.fail_comparison_round(round, reason).await
+    }
+
+    async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome> {
+        self.note("request_recompute");
+        self.inner.request_recompute(source_id).await
+    }
+}
+
+#[async_trait]
+impl CatalogDecisionRepository for RecordingStore {
+    async fn decide_offer(
+        &self,
+        request: DecisionRequest,
+        now: DateTime<Utc>,
+    ) -> AppResult<DecisionOutcome> {
+        self.note("decide_offer");
+        self.inner.decide_offer(request, now).await
+    }
+
+    async fn clear_decision(
+        &self,
+        source_id: &str,
+        offer_key: &OfferKey,
+    ) -> AppResult<ClearOutcome> {
+        self.note("clear_decision");
+        self.inner.clear_decision(source_id, offer_key).await
+    }
+
+    async fn decision_page(
+        &self,
+        source_id: &str,
+        after: Option<DecisionPageCursor>,
+        limit: Option<i64>,
+    ) -> AppResult<DecisionPage> {
+        self.note("decision_page");
+        self.inner.decision_page(source_id, after, limit).await
+    }
+}
+
+#[async_trait]
+impl CatalogComparisonReadRepository for RecordingStore {
+    async fn review_queue(&self, request: ComparisonPageRequest) -> AppResult<ComparisonPage> {
+        self.note("review_queue");
+        self.inner.review_queue(request).await
+    }
+
+    async fn verdict_page(
+        &self,
+        request: ComparisonPageRequest,
+        verdict: MatchVerdict,
+    ) -> AppResult<ComparisonPage> {
+        self.note("verdict_page");
+        self.inner.verdict_page(request, verdict).await
+    }
+
+    async fn acquisition_plan(
+        &self,
+        request: ComparisonPageRequest,
+        disabled_facets: &[MediaFacet],
+    ) -> AppResult<ComparisonPage> {
+        self.note("acquisition_plan");
+        self.inner.acquisition_plan(request, disabled_facets).await
+    }
+}
+
+/// A local catalog with nothing in it: every offer is `not_in_catalog`. The
+/// scenarios that need real facts use the SQL collector over the upstream
+/// catalog.
+pub(super) struct EmptyCatalog;
+
+#[async_trait]
+impl LocalFactsCollector for EmptyCatalog {
+    async fn collect<'a>(
+        &self,
+        requests: &[LocalFactsRequest<'a>],
+    ) -> Result<Vec<LocalFacts>, LocalFactsCollectError> {
+        requests
+            .iter()
+            .map(|_| {
+                LocalFacts::new(Vec::new(), 0, 0)
+                    .map_err(|error| LocalFactsCollectError::Inconsistent { offer: 0, error })
+            })
+            .collect()
+    }
+}
+
 /// The area over one harness: a runtime, its scripted ports and the
 /// recording store.
-struct Area {
-    runtime: Arc<CatalogSourcesRuntime>,
-    store: Arc<RecordingStore>,
+pub(super) struct Area {
+    pub(super) runtime: Arc<CatalogSourcesRuntime>,
+    pub(super) store: Arc<RecordingStore>,
     fetcher: Arc<ScriptedFetcher>,
-    events: Arc<RecordedEvents>,
-    clock: Arc<FixedClock>,
+    pub(super) events: Arc<RecordedEvents>,
+    pub(super) clock: Arc<FixedClock>,
+    collector: Arc<dyn LocalFactsCollector>,
 }
 
 impl Area {
-    /// A fresh runtime, recovery pending, the key generated.
-    fn new(harness: &Harness) -> Self {
+    /// A fresh runtime, recovery pending, the key generated, over an empty
+    /// local catalog.
+    pub(super) fn new(harness: &Harness) -> Self {
         Self::with_key(harness, Some(EncryptionKey::generate()))
     }
 
     fn with_key(harness: &Harness, key: Option<EncryptionKey>) -> Self {
+        Self::with_ports(harness, key, Arc::new(EmptyCatalog))
+    }
+
+    /// A fresh runtime, recovery pending, reading local facts from
+    /// `collector`.
+    pub(super) fn with_collector(
+        harness: &Harness,
+        collector: Arc<dyn LocalFactsCollector>,
+    ) -> Self {
+        Self::with_ports(harness, Some(EncryptionKey::generate()), collector)
+    }
+
+    fn with_ports(
+        harness: &Harness,
+        key: Option<EncryptionKey>,
+        collector: Arc<dyn LocalFactsCollector>,
+    ) -> Self {
         let store = Arc::new(RecordingStore::new(harness.store.clone()));
         let fetcher = Arc::new(ScriptedFetcher::default());
         let events = Arc::new(RecordedEvents::default());
@@ -514,6 +716,7 @@ impl Area {
             fetcher.clone(),
             events.clone(),
             clock.clone(),
+            collector.clone(),
         ));
         Self {
             runtime,
@@ -521,6 +724,7 @@ impl Area {
             fetcher,
             events,
             clock,
+            collector,
         }
     }
 
@@ -533,6 +737,7 @@ impl Area {
             self.fetcher.clone(),
             self.events.clone(),
             self.clock.clone(),
+            self.collector.clone(),
         ));
         Self {
             runtime,
@@ -540,16 +745,17 @@ impl Area {
             fetcher: self.fetcher.clone(),
             events: self.events.clone(),
             clock: self.clock.clone(),
+            collector: self.collector.clone(),
         }
     }
 
-    async fn recovered(self) -> Self {
+    pub(super) async fn recovered(self) -> Self {
         self.runtime.sync.recover().await.expect("recovery runs");
         self
     }
 
     /// Creates an enabled URL source.
-    async fn source(&self, name: &str) -> CatalogSource {
+    pub(super) async fn source(&self, name: &str) -> CatalogSource {
         self.runtime
             .sources
             .create(
@@ -565,7 +771,7 @@ impl Area {
             .expect("the source is created")
     }
 
-    async fn sync(&self, source_id: &str, list: Vec<u8>, allow: bool) -> SyncRunOutcome {
+    pub(super) async fn sync(&self, source_id: &str, list: Vec<u8>, allow: bool) -> SyncRunOutcome {
         self.fetcher.push(Reply::Body(chunked(&list, 4_096)));
         self.runtime
             .sync
@@ -1560,6 +1766,7 @@ async fn http_sync_keeps_secrets_out_of_logs(harness: &Harness) {
             )),
             events.clone(),
             Arc::new(FixedClock(Mutex::new(later(60)))),
+            Arc::new(EmptyCatalog),
         );
         runtime.sync.recover().await.expect("recovery runs");
         let mut ids = Vec::new();
@@ -1881,6 +2088,10 @@ async fn idle_tick_writes_nothing(harness: &Harness) {
     let area = Area::new(harness).recovered().await;
     let source = area.source("Fixture list").await;
     activated(&area.sync(&source.id, films("Alpha", 5), false).await);
+    // The activation left a comparison due: real work, done by this tick.
+    assert!(area.runtime.job.has_work().await.expect("reads"));
+    let compared = area.runtime.job.tick().await.expect("the tick runs");
+    assert_eq!(compared.comparisons_completed, 1, "{compared:?}");
     area.store.clear();
 
     assert!(
@@ -1889,6 +2100,7 @@ async fn idle_tick_writes_nothing(harness: &Harness) {
     );
     let report = area.runtime.job.tick().await.expect("the tick runs");
     assert_eq!(report.sources_due, 0);
+    assert_eq!(report.offers_compared, 0);
     assert_eq!(report.offers_pruned, 0);
     assert!(area.store.writes().is_empty(), "{:?}", area.store.calls());
 }
@@ -1914,7 +2126,14 @@ async fn tick_runs_its_phases_in_order(harness: &Harness) {
     assert!(report.snapshots_purged >= 1, "{report:?}");
     assert!(area.store.first("recover_interrupted") < area.store.first("sources_due"));
     assert!(area.store.first("sources_due") < area.store.first("claim_snapshot"));
-    assert!(area.store.first("activate_snapshot") < area.store.first("next_snapshot_to_purge"));
+    assert!(area.store.first("activate_snapshot") < area.store.first("start_comparison_round"));
+    assert!(
+        area.store.first("complete_comparison_round") < area.store.first("next_snapshot_to_purge")
+    );
+    assert_eq!(
+        report.comparisons_completed, 2,
+        "both active snapshots compared: {report:?}"
+    );
     assert_eq!(
         harness.statuses(&due.id).await,
         vec![(1, "failed".to_owned()), (2, "active".to_owned())]

@@ -1,11 +1,18 @@
 //! The catalog source runtime an assembly installs: the source service, the
-//! sync service and the job over one store, and the use cases the host and
-//! the job runner call.
+//! sync service, the comparison service and the job over one store, and the
+//! use cases the host and the job runner call.
 
 use std::sync::Arc;
 
+use super::compare_phase::{CatalogComparisonPhase, ComparisonPhasePorts};
+use super::comparison_ports::{
+    CatalogComparisonReadRepository, CatalogComparisonRepository, CatalogDecisionRepository,
+    ComparisonCursor, ComparisonPage,
+};
+use super::comparison_service::{CatalogComparisonService, ComparisonServicePorts};
 use super::fetch::CatalogListFetcher;
 use super::job::{CatalogSourceJob, CatalogSourceJobReport};
+use super::local_facts::LocalFactsCollector;
 use super::ports::{
     CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
     CatalogSourceRepository, RecoveryReport,
@@ -23,6 +30,8 @@ pub struct CatalogSourcesRuntime {
     pub sync: Arc<CatalogSourceSyncService>,
     /// The scheduled job.
     pub job: CatalogSourceJob,
+    /// Recompute, decisions, and the review, verdict and plan reads.
+    pub comparison: CatalogComparisonService,
 }
 
 impl std::fmt::Debug for CatalogSourcesRuntime {
@@ -35,19 +44,24 @@ impl std::fmt::Debug for CatalogSourcesRuntime {
 }
 
 impl CatalogSourcesRuntime {
-    /// The runtime over a store that serves every port of the area.
+    /// The runtime over a store that serves every port of the area, and the
+    /// collector of the local catalog facts.
     pub fn new<S>(
         store: Arc<S>,
         cipher: Arc<dyn SourceUrlCipher>,
         fetcher: Arc<dyn CatalogListFetcher>,
         events: Arc<dyn CatalogSourceEvents>,
         clock: Arc<dyn CatalogClock>,
+        collector: Arc<dyn LocalFactsCollector>,
     ) -> Self
     where
         S: CatalogSourceRepository
             + CatalogSnapshotSyncRepository
             + CatalogSnapshotPruneRepository
             + CatalogSourceReadRepository
+            + CatalogComparisonRepository
+            + CatalogDecisionRepository
+            + CatalogComparisonReadRepository
             + 'static,
     {
         let sources_port: Arc<dyn CatalogSourceRepository> = store.clone();
@@ -60,11 +74,27 @@ impl CatalogSourcesRuntime {
             events: events.clone(),
             clock: clock.clone(),
         }));
-        let job = CatalogSourceJob::new(sync.clone(), sources_port.clone(), store, clock.clone());
+        let comparisons: Arc<dyn CatalogComparisonRepository> = store.clone();
+        let comparison = CatalogComparisonService::new(ComparisonServicePorts {
+            comparisons: comparisons.clone(),
+            decisions: store.clone(),
+            reads: store.clone(),
+            events: events.clone(),
+            clock: clock.clone(),
+        });
+        let phase = CatalogComparisonPhase::new(ComparisonPhasePorts {
+            comparisons,
+            collector,
+            events: events.clone(),
+            clock: clock.clone(),
+        });
+        let job = CatalogSourceJob::new(sync.clone(), sources_port.clone(), store, clock.clone())
+            .with_comparison(phase);
         Self {
             sources: CatalogSourceService::new(sources_port, cipher, events, clock),
             sync,
             job,
+            comparison,
         }
     }
 }
@@ -82,6 +112,28 @@ impl crate::AppUseCase {
             Some(runtime) => runtime.sync.recover().await,
             None => Ok(RecoveryReport::default()),
         }
+    }
+
+    /// The dry-run acquisition plan of a source, with the instance's disabled
+    /// facets read once for the request. Without a runtime, there is no
+    /// source: `CATALOG_SOURCE_NOT_FOUND`.
+    pub async fn catalog_acquisition_plan(
+        &self,
+        source_id: &str,
+        after: Option<ComparisonCursor>,
+        limit: Option<i64>,
+    ) -> AppResult<ComparisonPage> {
+        let Some(runtime) = self.catalog_sources() else {
+            return Err(crate::AppError::not_found_reason(
+                super::refusal::NOT_FOUND,
+                super::refusal::describe(super::refusal::NOT_FOUND),
+            ));
+        };
+        let disabled = self.disabled_facets().await?;
+        runtime
+            .comparison
+            .acquisition_plan(source_id, after, limit, &disabled)
+            .await
     }
 
     /// Whether a tick of the catalog source job has work. A failed read says

@@ -6,12 +6,15 @@
 //! fingerprint, the credential sanitizer, and the pure comparison of an offer
 //! with the local catalog facts gathered for it. Nothing in that core touches
 //! the database, the network or a clock. Around it, the services over ports:
-//! sources, the sync, the list fetcher and the scheduled job. The source of
+//! sources, the sync, the list fetcher, the comparison and decisions, and
+//! the scheduled job. The source of
 //! truth is `docs/primescryer/DOMAIN-MODEL.md`.
 
 pub mod builder;
 pub mod compare;
+pub mod compare_phase;
 pub mod comparison_ports;
+pub mod comparison_service;
 pub mod domain;
 pub mod fetch;
 pub mod job;
@@ -52,6 +55,8 @@ pub use secrets::{
 };
 pub use write::CatalogOfferWrite;
 
+pub use compare_phase::{COMPARE_OFFER_BUDGET, CatalogComparisonPhase, ComparisonPhasePorts};
+pub use comparison_service::{CatalogComparisonService, ComparisonServicePorts, DecideInput};
 pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher};
 pub use job::{CatalogSourceJob, CatalogSourceJobReport};
 pub use runtime::CatalogSourcesRuntime;
