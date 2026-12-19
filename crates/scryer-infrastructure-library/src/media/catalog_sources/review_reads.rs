@@ -277,10 +277,9 @@ impl CatalogSourceStore {
             }
             rows.push(row_from_sql(row)?);
         }
-        let partial = matches!(
-            state.comparison_status,
-            ComparisonStatus::Running | ComparisonStatus::Pending
-        ) && rows.iter().any(|row| row.row_run != state.comparison_run);
+        // In any status: a round that failed midway leaves rows of two
+        // rounds, and `complete` or a pending set by a decision has one.
+        let partial = rows.iter().any(|row| row.row_run != state.comparison_run);
         let warning = incomplete_plan(Some(state.comparison_status));
         let next = if more {
             rows.last().map(|row| ComparisonCursor {

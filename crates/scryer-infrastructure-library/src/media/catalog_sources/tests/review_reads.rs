@@ -1,7 +1,7 @@
 use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
     ComparisonBatchWrite, ComparisonCursor, ComparisonOffer, ComparisonPage, ComparisonPageRequest,
-    ComparisonPageWarning, ComparisonRound, RecomputeOutcome, VerdictCounts,
+    ComparisonPageWarning, ComparisonRound, RecomputeOutcome, RoundFailure, VerdictCounts,
 };
 use scryer_application::catalog_sources::{
     CATALOG_COMPARE_V1, CatalogMatch, ComparisonStatus, MatchVerdict, ReviewDecision, refusal,
@@ -16,6 +16,7 @@ on_both_engines!(
     the_queue_pages_undecided_rows_in_a_stable_order,
     a_cursor_of_another_round_or_snapshot_is_stale,
     rows_of_an_earlier_round_mark_the_page_partial,
+    a_round_that_failed_midway_leaves_a_partial_page,
     an_empty_page_carries_the_state,
     the_verdict_list_holds_one_verdict,
     the_plan_waits_for_a_complete_comparison_and_writes_nothing,
@@ -398,6 +399,42 @@ async fn rows_of_an_earlier_round_mark_the_page_partial(harness: &Harness) {
     let page = queue(harness, "src-a", None, 100).await;
     assert_eq!(status(&page), ComparisonStatus::Complete);
     assert_eq!(counts(&page).map(|counts| counts.uncertain), Some(2));
+}
+
+async fn a_round_that_failed_midway_leaves_a_partial_page(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    activated_with(harness, "src-a", "snap-a", &["One", "Two", "Three"]).await;
+    compared(harness, "src-a", "snap-a", |_| MatchVerdict::Uncertain).await;
+    assert_eq!(
+        harness
+            .store
+            .request_recompute("src-a")
+            .await
+            .expect("recompute"),
+        RecomputeOutcome::Requested
+    );
+    let round = started_round(harness, "src-a", "snap-a").await;
+    let offers = offers_of(harness, &round).await;
+    let (head, _) = offers.split_at(1);
+    let round = match write_rows(harness, &round, head, |_| MatchVerdict::Uncertain).await {
+        BatchWriteOutcome::Written(round) => round,
+        BatchWriteOutcome::RoundEnded => panic!("the round ended"),
+    };
+    assert_eq!(
+        harness
+            .store
+            .fail_comparison_round(&round, refusal::COMPARISON_LOCAL_READ_FAILED)
+            .await
+            .expect("the round fails"),
+        RoundFailure::Failed
+    );
+    let page = queue(harness, "src-a", None, 100).await;
+    assert_eq!(status(&page), ComparisonStatus::Failed);
+    let mut runs: Vec<i64> = page.rows.iter().map(|row| row.row_run).collect();
+    runs.sort_unstable();
+    assert_eq!(runs, vec![1, 1, 2]);
+    assert!(page.partial);
+    assert_eq!(counts(&page), None);
 }
 
 async fn an_empty_page_carries_the_state(harness: &Harness) {

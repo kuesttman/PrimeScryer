@@ -633,8 +633,8 @@ pub struct ComparisonPage {
     pub state: Option<ComparisonState>,
     /// The rows, by sort key then offer id.
     pub rows: Vec<ComparisonRow>,
-    /// Whether some rows are from the previous round: the comparison is
-    /// `running` or `pending` and a row's round differs from the state's.
+    /// Whether some rows are from an earlier round: a row's round differs
+    /// from the state's, whatever the comparison status.
     pub partial: bool,
     /// The cursor of the next page, when there is one.
     pub next: Option<ComparisonCursor>,
