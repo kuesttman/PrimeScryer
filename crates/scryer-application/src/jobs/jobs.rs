@@ -1398,6 +1398,7 @@ impl AppUseCase {
             JobKey::ProwlarrSync => self.prowlarr_sync_tick_has_work().await,
             JobKey::StagedNzbPrune => self.staged_nzb_prune_tick_has_work().await,
             JobKey::ListSync => self.list_sync_tick_has_work().await,
+            JobKey::CatalogSourceSync => self.catalog_source_sync_tick_has_work().await,
             JobKey::FullHashBackfill => self.full_hash_backfill_tick_has_work().await,
             _ => return true,
         };
@@ -2262,6 +2263,21 @@ impl AppUseCase {
                 // A failed list is a warning: the others still synced, and the
                 // failed subscription carries its own reason.
                 if report.failed > 0 {
+                    Ok(JobExecutionOutcome::warning(
+                        Some(summary_text),
+                        summary_json,
+                    ))
+                } else {
+                    Ok(JobExecutionOutcome::new(Some(summary_text), summary_json))
+                }
+            }
+            JobKey::CatalogSourceSync => {
+                let report = self.run_catalog_source_sync_job().await?;
+                let summary_json = serde_json::to_string(&report).ok();
+                let summary_text = report.summary();
+                // A failed source is a warning: the others still synced, and
+                // the failed snapshot carries its own reason code.
+                if report.has_failures() {
                     Ok(JobExecutionOutcome::warning(
                         Some(summary_text),
                         summary_json,

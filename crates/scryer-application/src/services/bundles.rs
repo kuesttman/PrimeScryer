@@ -299,6 +299,8 @@ pub struct AppServices {
     pub(crate) customization: AppCustomizationServices,
     pub(crate) notifications: AppNotificationServices,
     pub(crate) lists: AppListServices,
+    /// PrimeScryer catalog sources; none when the assembly has no store.
+    pub(crate) catalog_sources: Option<Arc<crate::catalog_sources::runtime::CatalogSourcesRuntime>>,
 }
 
 impl AppServices {
@@ -504,6 +506,7 @@ impl AppServices {
             },
             notifications: AppNotificationServices::Disabled,
             lists: AppListServices::disabled(),
+            catalog_sources: None,
         }
     }
 }

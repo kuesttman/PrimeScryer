@@ -704,6 +704,15 @@ impl AppServicesBuilder {
         self.services.integrations.media_server_signals = store;
         self
     }
+    /// Not a required service: an assembly without it has no catalog
+    /// sources, and the catalog source job finds no work.
+    pub fn with_catalog_sources(
+        mut self,
+        runtime: Arc<crate::catalog_sources::runtime::CatalogSourcesRuntime>,
+    ) -> Self {
+        self.services.catalog_sources = Some(runtime);
+        self
+    }
     /// Not a required service: an assembly without a list store has no lists,
     /// and every list use case reads an empty instance.
     pub fn with_list_store<T>(mut self, store: Arc<T>) -> Self

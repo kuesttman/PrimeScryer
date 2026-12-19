@@ -13,10 +13,12 @@ pub mod builder;
 pub mod compare;
 pub mod domain;
 pub mod fetch;
+pub mod job;
 pub mod key;
 pub mod offer;
 pub mod ports;
 pub mod refusal;
+pub mod runtime;
 pub mod runtime_ports;
 pub mod secrets;
 pub mod source_service;
@@ -45,6 +47,8 @@ pub use secrets::{
 pub use write::CatalogOfferWrite;
 
 pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher};
+pub use job::{CatalogSourceJob, CatalogSourceJobReport};
+pub use runtime::CatalogSourcesRuntime;
 pub use runtime_ports::{
     CatalogClock, CatalogSourceEvent, CatalogSourceEvents, NullCatalogSourceEvents, SourceChange,
     SourceUrlCipher, SystemCatalogClock,

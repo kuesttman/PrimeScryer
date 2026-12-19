@@ -11104,6 +11104,10 @@ enum JobKeyValue {
 	"""
 	LIST_SYNC
 	"""
+	Scheduled catalog-source synchronization and pruning.
+	"""
+	CATALOG_SOURCE_SYNC
+	"""
 	Title deletion.
 	"""
 	TITLE_DELETION

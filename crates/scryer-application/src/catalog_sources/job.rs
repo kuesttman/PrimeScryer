@@ -1,0 +1,303 @@
+//! The catalog source job (`JobKey::CatalogSourceSync`, every 15 minutes).
+//!
+//! One tick runs its phases in the order of DOMAIN-MODEL section 8:
+//!
+//! 1. **Recover**, while the startup recovery is still pending. Until it
+//!    succeeds, the tick does not sync.
+//! 2. **Sync** up to five due sources, through the single entry point
+//!    [`CatalogSourceSyncService::run`] with the `schedule` trigger.
+//! 3. **Compare**: PSC-25 B3b.
+//! 4. **Prune** offers of terminal snapshots, round robin by source, within
+//!    a budget of 50 000 offers, and the summaries beyond the 30 most recent
+//!    snapshots of each source served.
+//!
+//! A tick with nothing to do only reads: the due sources and the next
+//! snapshot to prune. The report carries ids' counts and reason codes, never
+//! an error's text, a URL or a source name.
+
+use std::sync::Arc;
+
+use super::domain::PURGE_BATCH_SIZE;
+use super::domain::SyncTrigger;
+use super::ports::{
+    CatalogSnapshotPruneRepository, CatalogSourceRepository, MAX_DUE_SOURCES, PurgeOutcome,
+    PurgeTarget,
+};
+use super::refusal;
+use super::runtime_ports::CatalogClock;
+use super::sync_service::{CatalogSourceSyncService, SyncInput, SyncRunOutcome};
+use crate::AppResult;
+
+/// Offers one tick may prune.
+pub const PRUNE_OFFER_BUDGET: u64 = 50_000;
+
+/// Most store calls of the pruning phase in one tick: a bound on the loop
+/// whatever the store answers.
+const MAX_PRUNE_STEPS: u32 = 64;
+
+/// What one tick did.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct CatalogSourceJobReport {
+    /// The startup recovery ran in this tick.
+    pub recovery_ran: bool,
+    /// The recovery failed; the tick did not sync.
+    pub recovery_failed: bool,
+    /// `building` snapshots the recovery failed.
+    pub interrupted_snapshots: u64,
+    /// Due sources the tick tried to sync.
+    pub sources_due: u64,
+    /// Syncs that activated a snapshot.
+    pub activated: u64,
+    /// Syncs that failed their snapshot with a reason code.
+    pub failed: u64,
+    /// Due sources left alone (disabled since, or stopped under the sync).
+    pub skipped: u64,
+    /// Syncs refused before the claim (busy, archived since).
+    pub refused: u64,
+    /// Syncs or reads that hit a store error.
+    pub errors: u64,
+    /// Offers pruned.
+    pub offers_pruned: u64,
+    /// Snapshots whose offers are now all pruned.
+    pub snapshots_purged: u64,
+    /// Snapshot summaries deleted.
+    pub summaries_pruned: u64,
+}
+
+impl CatalogSourceJobReport {
+    /// Whether anything in the tick failed.
+    pub fn has_failures(&self) -> bool {
+        self.recovery_failed || self.failed > 0 || self.errors > 0
+    }
+
+    /// One line for the jobs view.
+    pub fn summary(&self) -> String {
+        format!(
+            "{} due source(s): {} activated, {} failed, {} skipped, {} refused, {} error(s); \
+             {} offer(s) and {} summary(ies) pruned",
+            self.sources_due,
+            self.activated,
+            self.failed,
+            self.skipped,
+            self.refused,
+            self.errors,
+            self.offers_pruned,
+            self.summaries_pruned
+        )
+    }
+}
+
+/// The job's phases over the area's services.
+pub struct CatalogSourceJob {
+    sync: Arc<CatalogSourceSyncService>,
+    sources: Arc<dyn CatalogSourceRepository>,
+    prune: Arc<dyn CatalogSnapshotPruneRepository>,
+    clock: Arc<dyn CatalogClock>,
+    /// The last source the pruning served; in memory, as the model says.
+    prune_cursor: tokio::sync::Mutex<Option<String>>,
+    prune_budget: u64,
+}
+
+impl std::fmt::Debug for CatalogSourceJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CatalogSourceJob")
+            .field("prune_budget", &self.prune_budget)
+            .finish_non_exhaustive()
+    }
+}
+
+impl CatalogSourceJob {
+    /// The job over its services.
+    pub fn new(
+        sync: Arc<CatalogSourceSyncService>,
+        sources: Arc<dyn CatalogSourceRepository>,
+        prune: Arc<dyn CatalogSnapshotPruneRepository>,
+        clock: Arc<dyn CatalogClock>,
+    ) -> Self {
+        Self {
+            sync,
+            sources,
+            prune,
+            clock,
+            prune_cursor: tokio::sync::Mutex::new(None),
+            prune_budget: PRUNE_OFFER_BUDGET,
+        }
+    }
+
+    /// The same job with another pruning budget, at least one batch.
+    pub fn with_prune_budget(mut self, offers: u64) -> Self {
+        let batch = u64::try_from(PURGE_BATCH_SIZE).unwrap_or(u64::MAX);
+        self.prune_budget = offers.max(batch);
+        self
+    }
+
+    /// Whether a tick has anything to do. Reads only.
+    pub async fn has_work(&self) -> AppResult<bool> {
+        if self.sync.recovery_pending() {
+            return Ok(true);
+        }
+        if !self
+            .sources
+            .sources_due(self.clock.now(), 1)
+            .await?
+            .is_empty()
+        {
+            return Ok(true);
+        }
+        Ok(self.prune.next_snapshot_to_purge(None).await?.is_some())
+    }
+
+    /// One tick: recover, sync, [compare], prune.
+    pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
+        let mut report = CatalogSourceJobReport::default();
+        if self.recover_phase(&mut report).await {
+            self.sync_phase(&mut report).await;
+        }
+        // PSC-25 B3b: the compare phase runs here, between sync and prune.
+        self.prune_phase(&mut report).await;
+        Ok(report)
+    }
+
+    /// Phase 1. Returns whether the tick may sync.
+    async fn recover_phase(&self, report: &mut CatalogSourceJobReport) -> bool {
+        if !self.sync.recovery_pending() {
+            return true;
+        }
+        report.recovery_ran = true;
+        match self.sync.recover().await {
+            Ok(recovered) => {
+                report.interrupted_snapshots = recovered.interrupted_snapshots;
+                true
+            }
+            Err(_) => {
+                report.recovery_failed = true;
+                tracing::warn!("catalog source recovery failed; syncs stay refused");
+                false
+            }
+        }
+    }
+
+    /// Phase 2.
+    async fn sync_phase(&self, report: &mut CatalogSourceJobReport) {
+        let due = match self
+            .sources
+            .sources_due(self.clock.now(), MAX_DUE_SOURCES)
+            .await
+        {
+            Ok(due) => due,
+            Err(_) => {
+                report.errors += 1;
+                tracing::warn!("catalog source sync: the due sources could not be read");
+                return;
+            }
+        };
+        for source_id in due {
+            report.sources_due += 1;
+            match self
+                .sync
+                .run(&source_id, SyncTrigger::Schedule, SyncInput::scheduled())
+                .await
+            {
+                Ok(SyncRunOutcome::Activated { .. }) => report.activated += 1,
+                Ok(SyncRunOutcome::Failed { .. }) => report.failed += 1,
+                Ok(SyncRunOutcome::Skipped | SyncRunOutcome::Stopped { .. }) => report.skipped += 1,
+                Err(error) => match error.reason().filter(|code| refusal::ALL.contains(code)) {
+                    Some(reason) => {
+                        report.refused += 1;
+                        tracing::info!(source_id = %source_id, reason, "catalog source sync refused");
+                    }
+                    None => {
+                        report.errors += 1;
+                        tracing::warn!(source_id = %source_id, "catalog source sync hit a store error");
+                    }
+                },
+            }
+        }
+    }
+
+    /// Phase 4: round robin by source; a batch runs only while it fits the
+    /// remaining budget.
+    async fn prune_phase(&self, report: &mut CatalogSourceJobReport) {
+        let batch = u64::try_from(PURGE_BATCH_SIZE).unwrap_or(u64::MAX);
+        let mut cursor = self.prune_cursor.lock().await;
+        let mut wrapped = cursor.is_none();
+        let mut steps = 0u32;
+        while report.offers_pruned.saturating_add(batch) <= self.prune_budget
+            && steps < MAX_PRUNE_STEPS
+        {
+            steps += 1;
+            let target = match self.prune.next_snapshot_to_purge(cursor.clone()).await {
+                Ok(Some(target)) => target,
+                Ok(None) if !wrapped => {
+                    wrapped = true;
+                    *cursor = None;
+                    continue;
+                }
+                Ok(None) => break,
+                Err(_) => {
+                    report.errors += 1;
+                    tracing::warn!("catalog source pruning: the next snapshot could not be read");
+                    break;
+                }
+            };
+            match self
+                .purge_snapshot(&target, batch, &mut steps, report)
+                .await
+            {
+                Ok(()) => *cursor = Some(target.source_id),
+                Err(()) => break,
+            }
+        }
+    }
+
+    /// Prunes one snapshot's offers while the budget allows, then the
+    /// source's summaries once the snapshot is done.
+    async fn purge_snapshot(
+        &self,
+        target: &PurgeTarget,
+        batch: u64,
+        steps: &mut u32,
+        report: &mut CatalogSourceJobReport,
+    ) -> Result<(), ()> {
+        loop {
+            let outcome = self.prune.purge_offer_batch(target, self.clock.now()).await;
+            let finished = match outcome {
+                Ok(PurgeOutcome::Deleted { offers, finished }) => {
+                    report.offers_pruned = report.offers_pruned.saturating_add(offers);
+                    if finished {
+                        report.snapshots_purged += 1;
+                    }
+                    finished || offers == 0
+                }
+                Ok(PurgeOutcome::Skipped) => true,
+                Err(_) => {
+                    report.errors += 1;
+                    tracing::warn!(source_id = %target.source_id, "catalog source pruning failed");
+                    return Err(());
+                }
+            };
+            if finished {
+                *steps += 1;
+                match self.prune.prune_snapshot_summaries(&target.source_id).await {
+                    Ok(deleted) => {
+                        report.summaries_pruned = report.summaries_pruned.saturating_add(deleted)
+                    }
+                    Err(_) => {
+                        report.errors += 1;
+                        tracing::warn!(
+                            source_id = %target.source_id,
+                            "catalog source summary pruning failed"
+                        );
+                    }
+                }
+                return Ok(());
+            }
+            *steps += 1;
+            if report.offers_pruned.saturating_add(batch) > self.prune_budget
+                || *steps >= MAX_PRUNE_STEPS
+            {
+                return Ok(());
+            }
+        }
+    }
+}
