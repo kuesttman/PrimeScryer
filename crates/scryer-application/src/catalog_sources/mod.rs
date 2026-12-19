@@ -4,17 +4,20 @@
 //! types of the `ps_catalog_*` tables with their write-boundary validation,
 //! the normalized offer built from a parser entry, the offer key and snapshot
 //! fingerprint, the credential sanitizer, and the pure comparison of an offer
-//! with the local catalog facts gathered for it. Nothing here touches the
-//! database, the network or a clock. The source of truth is
-//! `docs/primescryer/DOMAIN-MODEL.md`.
+//! with the local catalog facts gathered for it. Nothing in that core touches
+//! the database, the network or a clock. Around it, the services over ports:
+//! sources, the sync, the list fetcher and the scheduled job. The source of
+//! truth is `docs/primescryer/DOMAIN-MODEL.md`.
 
 pub mod builder;
 pub mod compare;
 pub mod domain;
+pub mod fetch;
 pub mod key;
 pub mod offer;
 pub mod ports;
 pub mod refusal;
+pub mod runtime_ports;
 pub mod secrets;
 pub mod write;
 
@@ -38,3 +41,9 @@ pub use secrets::{
     validate_source_name,
 };
 pub use write::CatalogOfferWrite;
+
+pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher};
+pub use runtime_ports::{
+    CatalogClock, CatalogSourceEvent, CatalogSourceEvents, NullCatalogSourceEvents, SourceChange,
+    SourceUrlCipher, SystemCatalogClock,
+};
