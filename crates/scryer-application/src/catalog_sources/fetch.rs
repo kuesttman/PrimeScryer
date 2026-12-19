@@ -36,8 +36,9 @@ use super::secrets::SourceUrl;
 
 /// Most bytes a sync reads from a source URL (512 MiB).
 pub const MAX_LIST_BYTES: u64 = 512 * 1024 * 1024;
-/// Most bytes an uploaded list may hold (64 MiB), the request cap of the
-/// GraphQL endpoint.
+/// Most bytes an uploaded list may hold (64 MiB). The sync service refuses
+/// a larger upload before it claims a snapshot; this is its own cap, not the
+/// GraphQL endpoint's, which does not bound a multipart request.
 pub const MAX_UPLOAD_BYTES: u64 = 64 * 1024 * 1024;
 /// Bytes an uploaded list hands to the reader at a time.
 const UPLOAD_CHUNK_BYTES: usize = 64 * 1024;
