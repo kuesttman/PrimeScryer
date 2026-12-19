@@ -185,9 +185,16 @@ async fn batch_logs_the_endpoint_without_its_key() {
 /// each request makes exactly one attempt and nothing waits on a timer. The
 /// answer goes out only after the request head has arrived, and connections
 /// stay open, so the client never sees an early message or a reset instead.
-async fn non_http_server() -> (String, tokio::task::JoinHandle<()>) {
+/// Each request line is recorded so the test can check what was sent.
+async fn non_http_server() -> (
+    String,
+    Arc<std::sync::Mutex<Vec<String>>>,
+    tokio::task::JoinHandle<()>,
+) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
+    let request_lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = request_lines.clone();
     let task = tokio::spawn(async move {
         let mut open = Vec::new();
         while let Ok((mut stream, _)) = listener.accept().await {
@@ -199,18 +206,21 @@ async fn non_http_server() -> (String, tokio::task::JoinHandle<()>) {
                     Ok(read) => head.extend_from_slice(&chunk[..read]),
                 }
             }
+            let head = String::from_utf8_lossy(&head);
+            let request_line = head.lines().next().unwrap_or_default().to_string();
+            recorded.lock().unwrap().push(request_line);
             let _ = stream.write_all(b"NOT HTTP\r\n\r\n").await;
             open.push(stream);
         }
     });
-    (format!("http://{address}"), task)
+    (format!("http://{address}"), request_lines, task)
 }
 
 #[tokio::test]
 async fn transport_failures_keep_the_key_out_of_errors_and_logs() {
     let logs = CapturedLogs::default();
     let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
-    let (base, server) = non_http_server().await;
+    let (base, request_lines, server) = non_http_server().await;
     let client = keyed_client(&base);
 
     let get_error = client
@@ -236,6 +246,21 @@ async fn transport_failures_keep_the_key_out_of_errors_and_logs() {
         .to_string();
     server.abort();
 
+    // Both requests reached the listener with the key; only display lost it.
+    let request_lines = request_lines.lock().unwrap().clone();
+    assert_eq!(request_lines.len(), 2, "{request_lines:?}");
+    assert!(
+        request_lines[0].starts_with("GET /graphql?key="),
+        "{request_lines:?}"
+    );
+    assert!(
+        request_lines[1].starts_with("POST /graphql?key="),
+        "{request_lines:?}"
+    );
+    for line in &request_lines {
+        assert!(line.contains(&format!("key={FIXTURE_KEY}")), "{line}");
+    }
+
     for error in [&get_error, &post_error] {
         assert!(error.contains("metadata gateway"), "{error}");
         assert!(!error.contains(FIXTURE_KEY), "{error}");
@@ -244,4 +269,128 @@ async fn transport_failures_keep_the_key_out_of_errors_and_logs() {
     let logs = logs.text();
     assert_logs_redacted(&logs, "APQ GET request failed");
     assert!(logs.contains("sending metadata gateway request"), "{logs}");
+}
+
+/// A gateway or proxy that echoes the request URI back: in the body of an
+/// HTTP error, or in a GraphQL error message.
+struct EchoRequestUri {
+    graphql_error: bool,
+}
+
+impl wiremock::Respond for EchoRequestUri {
+    fn respond(&self, request: &wiremock::Request) -> ResponseTemplate {
+        let uri = request.url.to_string();
+        if self.graphql_error {
+            ResponseTemplate::new(200).set_body_json(json!({
+                "errors": [{ "message": format!("fixture gateway rejected {uri}") }]
+            }))
+        } else {
+            // 400, not 5xx or 401: those take the retry and re-enrollment
+            // paths, which wait on timers or need a signed client.
+            ResponseTemplate::new(400).set_body_string(format!("fixture proxy rejected {uri}"))
+        }
+    }
+}
+
+fn assert_echo_redacted(error: &str, logs: &str) {
+    assert!(
+        error.contains("fixture"),
+        "the echo must reach the error: {error}"
+    );
+    assert!(error.contains("REDACTED"), "{error}");
+    assert!(!error.contains(FIXTURE_KEY), "{error}");
+    assert!(!logs.contains(FIXTURE_KEY), "{logs}");
+}
+
+#[tokio::test]
+async fn echoed_request_uri_is_redacted_in_previews_and_graphql_messages() {
+    for graphql_error in [false, true] {
+        let logs = CapturedLogs::default();
+        let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
+        let server = MockServer::start().await;
+        Mock::given(path("/graphql"))
+            .respond_with(EchoRequestUri { graphql_error })
+            .mount(&server)
+            .await;
+        let client = keyed_client(&server.uri());
+        let queries = vec![MetadataSearchQuery {
+            query: "Fixture Movie".to_string(),
+            type_hint: "movie".to_string(),
+            year: Some(2020),
+            imdb_id: None,
+            tmdb_id: None,
+            tvdb_id: None,
+        }];
+
+        let errors = [
+            client
+                .execute_graphql_apq::<SearchTvdbResponse>(
+                    OP_SEARCH_TVDB,
+                    graphql_docs::SEARCH_TVDB_QUERY,
+                    &client.search_hash,
+                    search_tvdb_variables(),
+                )
+                .await
+                .map(|_| ())
+                .expect_err("APQ GET must fail"),
+            client
+                .execute_graphql::<SearchTvdbResponse>(json!({
+                    "operationName": OP_SEARCH_TVDB,
+                    "query": graphql_docs::SEARCH_TVDB_QUERY,
+                    "variables": search_tvdb_variables(),
+                }))
+                .await
+                .map(|_| ())
+                .expect_err("POST must fail"),
+            client
+                .search_titles_batch(&queries, "movie", "eng", false)
+                .await
+                .map(|_| ())
+                .expect_err("batch must fail"),
+            client
+                .post_batched_graphql_partial("{ fixture }")
+                .await
+                .map(|_| ())
+                .expect_err("bulk partial must fail"),
+        ];
+
+        let logs = logs.text();
+        for error in errors {
+            assert_echo_redacted(&error.to_string(), &logs);
+        }
+        if !graphql_error {
+            assert!(logs.contains("fixture proxy rejected"), "{logs}");
+        }
+        assert_every_request_carried_the_key(&server).await;
+    }
+}
+
+#[tokio::test]
+async fn registration_error_preview_redacts_the_echoed_request_uri() {
+    let logs = CapturedLogs::default();
+    let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
+    let server = MockServer::start().await;
+    Mock::given(path("/api/register-challenge"))
+        .respond_with(EchoRequestUri {
+            graphql_error: false,
+        })
+        .expect(1)
+        .mount(&server)
+        .await;
+    let response = scryer_outbound_http::smg_reqwest_client()
+        .post(format!(
+            "{}/api/register-challenge?key={FIXTURE_KEY}",
+            server.uri()
+        ))
+        .send()
+        .await
+        .unwrap();
+
+    let error = smg_enrollment::registration_response_error(response, "SMG PQ challenge").await;
+
+    let logs = logs.text();
+    assert!(logs.contains("fixture proxy rejected"), "{logs}");
+    assert!(logs.contains("key=REDACTED"), "{logs}");
+    assert!(!logs.contains(FIXTURE_KEY), "{logs}");
+    assert!(!format!("{error:?}").contains(FIXTURE_KEY), "{error:?}");
 }

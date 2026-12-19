@@ -1,3 +1,4 @@
+use scryer_application::url_redaction::EndpointSecrets;
 use scryer_application::{AppError, AppResult};
 
 pub const RESPONSE_BODY_PREVIEW_LIMIT_BYTES: usize = 4 * 1024;
@@ -9,6 +10,9 @@ pub struct ResponseBodyPreview {
     pub content_length: Option<u64>,
     pub content_type: Option<String>,
     pub truncated: bool,
+    /// Secrets of the endpoint the body came from. `text` keeps the body as
+    /// received for parsing; only [`Self::escaped_text`] removes them.
+    display_secrets: EndpointSecrets,
 }
 
 impl ResponseBodyPreview {
@@ -41,11 +45,26 @@ impl ResponseBodyPreview {
             content_length,
             content_type,
             truncated,
+            display_secrets: EndpointSecrets::default(),
         }
     }
 
+    /// Makes [`Self::escaped_text`] replace these secrets, for a body that
+    /// may echo the request URI back.
+    pub fn with_display_redaction(mut self, secrets: &EndpointSecrets) -> Self {
+        self.display_secrets = secrets.clone();
+        self
+    }
+
+    /// The body for a single log line or error message, with the endpoint's
+    /// secrets replaced when [`Self::with_display_redaction`] supplied them.
     pub fn escaped_text(&self) -> String {
-        self.text.escape_debug().collect()
+        let text = if self.truncated {
+            self.display_secrets.redact_truncated(&self.text)
+        } else {
+            self.display_secrets.redact(&self.text)
+        };
+        text.escape_debug().collect()
     }
 }
 

@@ -14,6 +14,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use scryer_application::lists::{
     GATEWAY_LIST_CLIENT_ID_PROVIDERS, gateway_list_client_id_setting_key,
 };
+use scryer_application::url_redaction::EndpointSecrets;
 use scryer_application::{SettingsRepository, SmgScryerUpdateNotice};
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, OutboundRequestError, RequestPolicy, parse_retry_after,
@@ -798,8 +799,11 @@ pub async fn registration_response_error(
         .and_then(|header| header.to_str().ok())
         .and_then(parse_retry_after)
         .map(|(delay, _source)| delay);
+    // The registration URLs derive from the configured endpoint, so the body
+    // may echo its secrets; the request URL is exactly what could be echoed.
+    let secrets = EndpointSecrets::from_endpoint(response.url().as_str());
     let preview = match read_response_body_preview(response, operation).await {
-        Ok(preview) => preview,
+        Ok(preview) => preview.with_display_redaction(&secrets),
         Err(error) => {
             return EnrollmentError::Other(format!(
                 "{operation} failed (HTTP {status}): response body read failed: {error}"
