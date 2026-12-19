@@ -38,7 +38,6 @@ export type CatalogSnapshot = {
   entriesRejected: number;
   duplicateEntries: number;
   startedAt: string;
-  completedAt: string | null;
 };
 
 export type CatalogPage<T> = { items: T[]; nextCursor: string | null };
@@ -247,7 +246,6 @@ export type CatalogSyncSettlement = {
   snapshotId: string;
   outcome: CatalogSyncOutcome;
   reason: string | null;
-  entriesAccepted: number | null;
 };
 
 function recordOf(value: unknown): Record<string, unknown> | null {
@@ -277,8 +275,6 @@ export function catalogSyncSettlementFromEvent(
     snapshotId,
     outcome,
     reason: typeof data.reason === "string" ? data.reason : null,
-    entriesAccepted:
-      typeof data.entries_accepted === "number" ? data.entries_accepted : null,
   };
 }
 
@@ -286,7 +282,6 @@ export type CatalogLatestSnapshot = {
   id: string;
   status: CatalogSnapshotStatus;
   failureReason: string | null;
-  entriesAccepted: number;
 };
 
 /**
@@ -307,6 +302,5 @@ export function catalogSyncSettlementFromLatest(
     snapshotId,
     outcome: activated ? "ACTIVATED" : "FAILED",
     reason: activated ? null : latest.failureReason,
-    entriesAccepted: activated ? latest.entriesAccepted : null,
   };
 }

@@ -52,7 +52,7 @@ import {
 /** A sync this page started and still waits on. */
 type SyncInFlight = { snapshotId: string; name: string };
 
-type SyncStartedPayload = { sourceId: string; snapshotId: string };
+type SyncStartedPayload = { snapshotId: string };
 
 const NO_SYNCS_IN_FLIGHT: ReadonlyMap<string, SyncInFlight> = new Map();
 

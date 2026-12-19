@@ -221,7 +221,6 @@ test("a sync event names the snapshot that ended and how", () => {
       snapshotId: "snapshot-3",
       outcome: "FAILED",
       reason: "CATALOG_SOURCE_FETCH_TIMEOUT",
-      entriesAccepted: null,
     },
   );
   assert.deepEqual(
@@ -241,7 +240,6 @@ test("a sync event names the snapshot that ended and how", () => {
       snapshotId: "snapshot-4",
       outcome: "ACTIVATED",
       reason: null,
-      entriesAccepted: 120,
     },
   );
 });
@@ -266,7 +264,6 @@ test("the newest snapshot tells whether a started sync ended", () => {
     id: "snapshot-3",
     status: "BUILDING" as const,
     failureReason: null,
-    entriesAccepted: 0,
   };
 
   assert.equal(
@@ -283,20 +280,17 @@ test("the newest snapshot tells whether a started sync ended", () => {
       snapshotId: "snapshot-3",
       outcome: "FAILED",
       reason: "CATALOG_SOURCE_EMPTY",
-      entriesAccepted: null,
     },
   );
   assert.deepEqual(
     catalogSyncSettlementFromLatest("snapshot-3", {
       ...latest,
       status: "ACTIVE",
-      entriesAccepted: 42,
     }),
     {
       snapshotId: "snapshot-3",
       outcome: "ACTIVATED",
       reason: null,
-      entriesAccepted: 42,
     },
   );
   assert.equal(

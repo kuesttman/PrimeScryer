@@ -39,7 +39,6 @@ export const catalogSourceSnapshotsQuery = `query CatalogSourceSnapshots($source
       entriesRejected
       duplicateEntries
       startedAt
-      completedAt
     }
     nextCursor
   }
@@ -52,7 +51,6 @@ export const catalogSourceLatestSnapshotQuery = `query CatalogSourceLatestSnapsh
       id
       status
       failureReason
-      entriesAccepted
     }
   }
 }`;
@@ -75,14 +73,12 @@ export const unarchiveCatalogSourceMutation = `mutation UnarchiveCatalogSource($
 
 export const syncCatalogSourceMutation = `mutation SyncCatalogSource($id: ID!) {
   syncCatalogSource(id: $id) {
-    sourceId
     snapshotId
   }
 }`;
 
 export const uploadCatalogSourceMutation = `mutation UploadCatalogSource($id: ID!, $file: CatalogListUpload!) {
   uploadCatalogSource(id: $id, file: $file) {
-    sourceId
     snapshotId
   }
 }`;
