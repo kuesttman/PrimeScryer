@@ -32,7 +32,7 @@ pub use domain::{
 pub use key::{Admission, KEY_VERSION, PreparedOffer, SnapshotKeys, offer_key};
 pub use local_facts::{
     AcceptedTarget, LOCAL_FACTS_BATCH_MAX, LocalFactsCollectError, LocalFactsCollector,
-    LocalFactsRequest,
+    LocalFactsRequest, UNNUMBERED_EPISODE,
 };
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
 pub use refusal::CatalogRefusal;

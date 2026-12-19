@@ -23,6 +23,19 @@ use crate::AppError;
 /// Most offers one batch may carry: the batch size of the comparison round.
 pub const LOCAL_FACTS_BATCH_MAX: usize = 1_000;
 
+/// The season or episode number of a [`LocalEpisode`](super::compare::LocalEpisode)
+/// whose stored number is not canonical.
+///
+/// The upstream stores season and episode numbers as text, written as the
+/// decimal of an integer (`"1"`, never `"01"` nor `" 1"`). The collector
+/// reads a stored value as a number only in that form; any other value, blank,
+/// signed, padded or not a number, is not a number. Such an episode is never
+/// found by an offer's numbers, because no offer carries a negative number,
+/// and it is listed only when an `accept` names it, with this value in place
+/// of each number that is not canonical. A canonical number of the same
+/// episode is kept as read.
+pub const UNNUMBERED_EPISODE: i64 = -1;
+
 /// The target of an `accept` decision on an offer's key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AcceptedTarget<'a> {
@@ -118,7 +131,9 @@ impl From<AppError> for LocalFactsCollectError {
 #[async_trait]
 pub trait LocalFactsCollector: Send + Sync {
     /// One [`LocalFacts`] per request, in the order of `requests`. Reads the
-    /// whole batch with a fixed number of statements.
+    /// whole batch with a fixed number of statements, from one consistent
+    /// view of the catalog. An episode number that is not canonical reads as
+    /// [`UNNUMBERED_EPISODE`].
     async fn collect<'a>(
         &self,
         requests: &[LocalFactsRequest<'a>],
