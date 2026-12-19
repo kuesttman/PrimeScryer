@@ -1078,13 +1078,20 @@ pub(super) fn value_options_sql(
     scope_sql: &str,
     limit: usize,
 ) -> String {
+    // Case variants are one option, spelled as their byte-wise least form.
+    // The comparison is pinned to bytes on both engines so the spelling, and
+    // the option order, do not follow a PostgreSQL database's collation.
+    let collation = match dialect {
+        TitleCatalogSqlDialect::Sqlite => "BINARY",
+        TitleCatalogSqlDialect::Postgres => "\"C\"",
+    };
     let grouped = |from: String, value: String| {
         format!(
-            "SELECT MIN(catalog_option.value) AS value \
+            "SELECT MIN(catalog_option.value COLLATE {collation}) AS value \
                FROM (SELECT {value} AS value FROM {from}) catalog_option \
               WHERE catalog_option.value <> '' \
               GROUP BY LOWER(catalog_option.value) \
-              ORDER BY LOWER(MIN(catalog_option.value)) \
+              ORDER BY LOWER(MIN(catalog_option.value COLLATE {collation})) \
               LIMIT {limit}"
         )
     };
