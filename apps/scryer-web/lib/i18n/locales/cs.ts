@@ -13092,6 +13092,9 @@ const cs: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Synchronizace seznamů",
   "jobs.builtin.ListSync.description":
     "Přečíst splatné odběry seznamů a pak jejich tituly přidat, vyžádat nebo zaznamenat podle nastavení každého seznamu.",
+  "jobs.builtin.CatalogSourceSync.name": "Synchronizace zdrojů katalogu",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Přečíst splatné zdroje katalogu do nových snímků a pak promazat nabídky nahrazených snímků.",
   "jobs.builtin.LocationOperation.name": "Operace s umístěním",
   "jobs.builtin.LocationOperation.description":
     "Přesunout obsah titulů a jejich umístění v katalogu mezi kořeny nebo knihovnami.",

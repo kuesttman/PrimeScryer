@@ -13528,6 +13528,9 @@ const ru: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Синхронизация списков",
   "jobs.builtin.ListSync.description":
     "Чтение подписок на списки по расписанию, затем добавление материалов, создание запросов или запись материалов согласно настройкам каждого списка.",
+  "jobs.builtin.CatalogSourceSync.name": "Синхронизация источников каталога",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Чтение источников каталога по расписанию в новые снимки, затем очистка предложений из замещённых снимков.",
   "jobs.builtin.LocationOperation.name": "Перемещение контента",
   "jobs.builtin.LocationOperation.description":
     "Перемещение контента и записей каталога между корневыми папками или библиотеками.",

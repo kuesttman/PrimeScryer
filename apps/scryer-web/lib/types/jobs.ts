@@ -54,6 +54,7 @@ export type JobKey =
   | "LOCATION_OPERATION"
   | "SOURCE_IMPORT"
   | "EXTERNAL_RULE_IMPORT"
+  | "CATALOG_SOURCE_SYNC"
   | "CUSTOM_JOB";
 
 export type JobScheduleInfo = {

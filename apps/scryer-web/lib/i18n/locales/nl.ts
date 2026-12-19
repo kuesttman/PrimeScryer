@@ -13762,6 +13762,9 @@ const nl: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Lijstsynchronisatie",
   "jobs.builtin.ListSync.description":
     "Lijstabonnementen lezen die aan de beurt zijn, en hun titels toevoegen, aanvragen of vastleggen volgens de instellingen van elke lijst.",
+  "jobs.builtin.CatalogSourceSync.name": "Catalogusbronsynchronisatie",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Catalogusbronnen die aan de beurt zijn inlezen in nieuwe snapshots, en daarna de aanbiedingen van vervangen snapshots opschonen.",
   "jobs.builtin.LocationOperation.name": "Locatiebewerking",
   "jobs.builtin.LocationOperation.description":
     "Titelcontent en de plaatsing in de catalogus verplaatsen tussen hoofdmappen of bibliotheken.",

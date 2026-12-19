@@ -13846,6 +13846,9 @@ const pt_BR: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Sincronização de listas",
   "jobs.builtin.ListSync.description":
     "Lê as inscrições de listas pendentes e depois adiciona, solicita ou registra seus títulos de acordo com as configurações de cada lista.",
+  "jobs.builtin.CatalogSourceSync.name": "Sincronização de fontes de catálogo",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Lê as fontes de catálogo pendentes em novos snapshots e depois remove as ofertas dos snapshots substituídos.",
   "jobs.builtin.LocationOperation.name": "Operação de local",
   "jobs.builtin.LocationOperation.description":
     "Move o conteúdo e o posicionamento no catálogo de títulos entre raízes ou bibliotecas.",

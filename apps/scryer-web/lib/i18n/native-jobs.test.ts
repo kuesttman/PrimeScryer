@@ -49,6 +49,10 @@ test("built-in job names follow the job key, not the backend's wording", () => {
     jobDescription(job("RSS_SYNC", "RSS Sync", "Reworded upstream."), t),
     ru["jobs.builtin.RssSync.description"],
   );
+  assert.equal(
+    jobDisplayName(job("CATALOG_SOURCE_SYNC", "Catalog Source Sync"), t),
+    "Синхронизация источников каталога",
+  );
 });
 
 test("artwork window labels localize without losing the host clock or timezone", () => {

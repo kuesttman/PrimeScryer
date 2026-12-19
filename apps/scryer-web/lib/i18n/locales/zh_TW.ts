@@ -11897,6 +11897,9 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "清單同步",
   "jobs.builtin.ListSync.description":
     "讀取到期的清單訂閱，然後依各清單設定新增、請求或記錄其作品。",
+  "jobs.builtin.CatalogSourceSync.name": "目錄來源同步",
+  "jobs.builtin.CatalogSourceSync.description":
+    "將到期的目錄來源讀取為新快照，然後清理被取代快照中的項目。",
   "jobs.builtin.LocationOperation.name": "位置作業",
   "jobs.builtin.LocationOperation.description":
     "在根目錄或媒體庫之間移動作品內容與目錄位置。",
