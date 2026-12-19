@@ -1292,7 +1292,8 @@ impl DatastoreAssembly {
     }
 
     /// PrimeScryer catalog sources over their store, with the URL sealed by
-    /// the configuration-secret key; events are not wired yet (PSC-28).
+    /// the configuration-secret key and the local catalog facts read from
+    /// the upstream tables; events are not wired yet (PSC-28).
     pub fn catalog_sources_runtime(
         &self,
     ) -> Arc<scryer_application::catalog_sources::CatalogSourcesRuntime> {
@@ -1316,6 +1317,11 @@ impl DatastoreAssembly {
             Arc::new(area::HttpCatalogListFetcher::new()),
             Arc::new(area::NullCatalogSourceEvents),
             Arc::new(area::SystemCatalogClock),
+            Arc::new(
+                scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(
+                    self.datastore(),
+                ),
+            ),
         ))
     }
 
