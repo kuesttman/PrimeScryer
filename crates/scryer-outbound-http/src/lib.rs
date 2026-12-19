@@ -3323,12 +3323,14 @@ impl OutboundHttpClient {
                             "request_label" => policy.request_label.to_string()
                         )
                         .record(backoff.as_secs_f64());
+                        // The request URL can carry a key in its query, and
+                        // the scope already names the destination.
                         debug!(
                             scope = %policy.scope,
                             request_label = policy.request_label.as_ref(),
                             attempt,
                             backoff_ms = backoff.as_millis(),
-                            error = %source,
+                            error = %source.without_url(),
                             "outbound HTTP transport retry"
                         );
                         sleep(backoff).await;
