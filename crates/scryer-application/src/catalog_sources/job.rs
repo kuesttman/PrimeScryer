@@ -18,6 +18,7 @@
 //! snapshot to prune and the next source with summaries to prune. The report carries ids' counts and reason codes, never
 //! an error's text, a URL or a source name.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::domain::PURGE_BATCH_SIZE;
@@ -233,11 +234,13 @@ impl CatalogSourceJob {
     }
 
     /// Phase 4: round robin by source; a batch runs only while it fits the
-    /// remaining budget.
+    /// remaining budget. A source whose pruning fails is counted and passed
+    /// over, so it never holds back the sources after it.
     async fn prune_phase(&self, report: &mut CatalogSourceJobReport) {
         let batch = u64::try_from(PURGE_BATCH_SIZE).unwrap_or(u64::MAX);
         let mut cursor = self.prune_cursor.lock().await;
         let mut wrapped = cursor.is_none();
+        let mut failed = HashSet::new();
         let mut steps = 0u32;
         while report.offers_pruned.saturating_add(batch) <= self.prune_budget
             && steps < MAX_PRUNE_STEPS
@@ -257,21 +260,29 @@ impl CatalogSourceJob {
                     break;
                 }
             };
-            match self
+            // Back at a source that already failed in this pass: the pass
+            // has gone round.
+            if failed.contains(&target.source_id) {
+                break;
+            }
+            if self
                 .purge_snapshot(&target, batch, &mut steps, report)
                 .await
+                .is_err()
             {
-                Ok(()) => *cursor = Some(target.source_id),
-                Err(()) => break,
+                failed.insert(target.source_id.clone());
             }
+            *cursor = Some(target.source_id);
         }
     }
 
     /// Phase 4, summaries: one batch per source with summaries to prune,
-    /// round robin, independent of the offers.
+    /// round robin, independent of the offers. A source whose pruning fails
+    /// is counted and passed over, like in the offers' round.
     async fn summary_phase(&self, report: &mut CatalogSourceJobReport) {
         let mut cursor = self.summary_cursor.lock().await;
         let mut wrapped = cursor.is_none();
+        let mut failed = HashSet::new();
         let mut steps = 0u32;
         while steps < MAX_SUMMARY_STEPS {
             steps += 1;
@@ -293,6 +304,9 @@ impl CatalogSourceJob {
                     break;
                 }
             };
+            if failed.contains(&source_id) {
+                break;
+            }
             match self.prune.prune_snapshot_summaries(&source_id).await {
                 Ok(deleted) => {
                     report.summaries_pruned = report.summaries_pruned.saturating_add(deleted);
@@ -300,7 +314,7 @@ impl CatalogSourceJob {
                 Err(_) => {
                     report.errors += 1;
                     tracing::warn!(source_id = %source_id, "catalog source summary pruning failed");
-                    break;
+                    failed.insert(source_id.clone());
                 }
             }
             *cursor = Some(source_id);

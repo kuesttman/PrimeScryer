@@ -225,6 +225,8 @@ struct RecordingStore {
     fail_failure: AtomicBool,
     /// Activations panic, before reaching the store.
     panic_activation: AtomicBool,
+    /// Offer and summary pruning of this source fail with a store error.
+    fail_prune_of: Mutex<Option<String>>,
 }
 
 const WRITES: &[&str] = &[
@@ -251,11 +253,19 @@ impl RecordingStore {
             fail_activation: AtomicBool::new(false),
             fail_failure: AtomicBool::new(false),
             panic_activation: AtomicBool::new(false),
+            fail_prune_of: Mutex::new(None),
         }
     }
 
     fn note(&self, call: &'static str) {
         self.calls.lock().expect("lock").push(call);
+    }
+
+    fn fail_prune(&self, source_id: &str) -> AppResult<()> {
+        if self.fail_prune_of.lock().expect("lock").as_deref() == Some(source_id) {
+            return Err(AppError::Repository("synthetic pruning failure".to_owned()));
+        }
+        Ok(())
     }
 
     fn calls(&self) -> Vec<&'static str> {
@@ -433,11 +443,13 @@ impl CatalogSnapshotPruneRepository for RecordingStore {
         now: DateTime<Utc>,
     ) -> AppResult<PurgeOutcome> {
         self.note("purge_offer_batch");
+        self.fail_prune(&target.source_id)?;
         self.inner.purge_offer_batch(target, now).await
     }
 
     async fn prune_snapshot_summaries(&self, source_id: &str) -> AppResult<u64> {
         self.note("prune_snapshot_summaries");
+        self.fail_prune(source_id)?;
         self.inner.prune_snapshot_summaries(source_id).await
     }
 
@@ -653,7 +665,9 @@ on_both_engines!(
     idle_tick_writes_nothing,
     tick_runs_its_phases_in_order,
     pruning_respects_its_budget,
+    pruning_passes_over_a_failing_source,
     summary_retention_converges_without_offers_to_purge,
+    summary_retention_passes_over_a_failing_source,
     pending_recovery_blocks_the_sync,
 );
 
@@ -2005,6 +2019,119 @@ async fn summary_retention_converges_without_offers_to_purge(harness: &Harness) 
     let report = area.runtime.job.tick().await.expect("the tick runs");
     assert_eq!(report.summaries_pruned, 0);
     assert!(area.store.writes().is_empty(), "{:?}", area.store.calls());
+}
+
+/// Two uploaded sources, never due, so a tick only prunes; the first in
+/// the rounds' order comes first.
+async fn two_uploaded_sources(area: &Area) -> (String, String) {
+    let mut ids = Vec::new();
+    for name in ["First upload", "Second upload"] {
+        let source = area
+            .runtime
+            .sources
+            .create(
+                NewSourceInput {
+                    name: name.to_owned(),
+                    origin: NewSourceOrigin::Upload,
+                    sync_interval_seconds: None,
+                    enabled: false,
+                },
+                None,
+            )
+            .await
+            .expect("created");
+        ids.push(source.id);
+    }
+    ids.sort();
+    let second = ids.pop().expect("two sources");
+    let first = ids.pop().expect("two sources");
+    (first, second)
+}
+
+async fn pruning_passes_over_a_failing_source(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let (failing, other) = two_uploaded_sources(&area).await;
+    for source_id in [&failing, &other] {
+        harness
+            .seed_snapshot(source_id, &format!("{source_id}-old"), 1, "failed")
+            .await;
+    }
+    *area.store.fail_prune_of.lock().expect("lock") = Some(failing.clone());
+    let pending = "SELECT COUNT(*) AS n FROM ps_catalog_source_snapshots
+                    WHERE source_id = {} AND offers_purged_at IS NULL";
+
+    for _ in 0..2 {
+        let report = area.runtime.job.tick().await.expect("the tick runs");
+        assert!(report.errors >= 1, "{report:?}");
+    }
+    assert_eq!(
+        harness.count(pending, &[SqlArg::Text(other.clone())]).await,
+        0,
+        "the source after the failing one is pruned"
+    );
+    assert_eq!(
+        harness
+            .count(pending, &[SqlArg::Text(failing.clone())])
+            .await,
+        1
+    );
+
+    // Once the failure clears, the failing source converges too.
+    *area.store.fail_prune_of.lock().expect("lock") = None;
+    let report = area.runtime.job.tick().await.expect("the tick runs");
+    assert_eq!(report.errors, 0, "{report:?}");
+    assert_eq!(harness.count(pending, &[SqlArg::Text(failing)]).await, 0);
+}
+
+async fn summary_retention_passes_over_a_failing_source(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let (failing, other) = two_uploaded_sources(&area).await;
+    // 35 failed snapshots each, offers already purged: five summaries per
+    // source beyond the retained thirty.
+    for source_id in [&failing, &other] {
+        for generation in 1..=35 {
+            harness
+                .seed_snapshot(
+                    source_id,
+                    &format!("{source_id}-old-{generation}"),
+                    generation,
+                    "failed",
+                )
+                .await;
+        }
+    }
+    harness
+        .exec(
+            "UPDATE ps_catalog_source_snapshots SET offers_purged_at = {}",
+            vec![harness.at(later(0))],
+        )
+        .await;
+    *area.store.fail_prune_of.lock().expect("lock") = Some(failing.clone());
+    let summaries = "SELECT COUNT(*) AS n FROM ps_catalog_source_snapshots WHERE source_id = {}";
+
+    let report = area.runtime.job.tick().await.expect("the tick runs");
+    assert!(report.errors >= 1, "{report:?}");
+    assert_eq!(report.summaries_pruned, 5, "{report:?}");
+    assert_eq!(
+        harness
+            .count(summaries, &[SqlArg::Text(other.clone())])
+            .await,
+        30,
+        "the source after the failing one converges"
+    );
+    assert_eq!(
+        harness
+            .count(summaries, &[SqlArg::Text(failing.clone())])
+            .await,
+        35
+    );
+
+    // The next tick passes over the failing source again, and the
+    // converged one stays as it is.
+    let report = area.runtime.job.tick().await.expect("the tick runs");
+    assert!(report.errors >= 1, "{report:?}");
+    assert_eq!(report.summaries_pruned, 0, "{report:?}");
+    assert_eq!(harness.count(summaries, &[SqlArg::Text(other)]).await, 30);
 }
 
 async fn pending_recovery_blocks_the_sync(harness: &Harness) {
