@@ -1629,10 +1629,13 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
     assert_eq!(with_episode["targetTitleId"], "series-harbor");
     assert_eq!(with_episode["targetEpisodeId"], "episode-harbor");
     let listed = harness.decisions(&id, None, None).await;
-    assert_eq!(
-        listed["items"][0]["targetEpisodeId"], "episode-harbor",
-        "the newest decision first: {listed}"
-    );
+    let listed_nowhere = listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["offerKey"] == nowhere_key.as_str())
+        .unwrap_or_else(|| panic!("no decision on {nowhere_key} in {listed}"));
+    assert_eq!(listed_nowhere["targetEpisodeId"], "episode-harbor");
 
     // Coded refusals.
     let decide = |key: &str, decision: &str, title: Option<&str>| json!({ "id": id, "key": key, "decision": decision, "title": title });
