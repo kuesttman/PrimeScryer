@@ -67,4 +67,6 @@ pub use runtime_ports::{
 pub use source_service::{
     CatalogSourceService, EditSourceInput, NewSourceInput, NewSourceOrigin, SourceUrlInput,
 };
-pub use sync_service::{CatalogSourceSyncService, SyncInput, SyncLimits, SyncRunOutcome};
+pub use sync_service::{
+    CatalogSourceSyncService, StartedSync, SyncInput, SyncLimits, SyncRunOutcome, SyncStart,
+};

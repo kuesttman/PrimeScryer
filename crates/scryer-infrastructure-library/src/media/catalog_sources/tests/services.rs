@@ -38,7 +38,7 @@ use scryer_application::catalog_sources::{
     CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
     LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
     NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
-    SyncRunOutcome, SyncTrigger,
+    SyncRunOutcome, SyncStart, SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
@@ -862,6 +862,7 @@ on_both_engines!(
     sync_is_superseded_by_a_concurrent_url_change,
     sync_leaves_an_orphan_the_next_claim_fails,
     sync_finishes_when_its_caller_is_dropped,
+    sync_start_answers_once_the_snapshot_is_claimed,
     sync_fails_its_snapshot_on_a_panic_after_its_caller_left,
     http_sync_keeps_secrets_out_of_logs,
     mass_withdrawal_needs_permission,
@@ -1612,6 +1613,51 @@ async fn sync_finishes_when_its_caller_is_dropped(harness: &Harness) {
     assert_eq!(
         harness.statuses(&source.id).await,
         [(1, "superseded".to_owned()), (2, "active".to_owned())]
+    );
+}
+
+async fn sync_start_answers_once_the_snapshot_is_claimed(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher.push(Reply::Held(
+        chunked(&films("Alpha", 10), 4_096),
+        release.clone(),
+    ));
+    let start = area
+        .runtime
+        .sync
+        .start(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect("the sync starts");
+    let SyncStart::Started(started) = start else {
+        panic!("expected a started sync");
+    };
+    assert_eq!(started.source_id, source.id);
+    assert_eq!(started.generation, 1);
+    // The list is held, so nothing past the claim can have happened.
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "building".to_owned())]
+    );
+    let busy = area
+        .runtime
+        .sync
+        .start(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect_err("the started sync holds the source");
+    assert_eq!(reason(&busy), Some(refusal::SYNC_IN_PROGRESS));
+
+    let snapshot_id = started.snapshot_id.clone();
+    release.notify_one();
+    let outcome = bounded("the end of the started sync", (*started).outcome())
+        .await
+        .expect("the sync ends");
+    assert_eq!(activated(&outcome), (1, 10));
+    assert_eq!(snapshot_of(&outcome), snapshot_id);
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "active".to_owned())]
     );
 }
 
