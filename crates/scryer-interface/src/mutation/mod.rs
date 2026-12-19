@@ -1,4 +1,5 @@
 mod application_upgrade;
+mod catalog_sources;
 mod collections;
 mod config;
 mod filesystem;
@@ -54,4 +55,5 @@ pub struct MutationRoot(
     interactive_search::InteractiveSearchMutations,
     scryer_interface_settings::IndexerClientMutations,
     lists::ListMutations,
+    catalog_sources::CatalogSourceMutations,
 );

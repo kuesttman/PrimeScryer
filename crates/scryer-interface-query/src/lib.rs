@@ -21,6 +21,7 @@ use scryer_interface_metadata::MetadataQueries;
 use scryer_interface_settings::SettingsQueries;
 use std::{collections::HashMap, path::Path};
 
+mod catalog_sources;
 mod lists;
 
 use scryer_interface_core as context;
@@ -1083,6 +1084,7 @@ pub struct QueryRoot(
     AccountQueries,
     IndexerErrorQueries,
     lists::ListQueries,
+    catalog_sources::CatalogSourceQueries,
 );
 
 fn indexer_error_operation_value(

@@ -360,6 +360,7 @@ struct EventVisibility {
     imports: HashSet<String>,
     titleless_operational: bool,
     manage_lists: bool,
+    manage_catalog: bool,
 }
 
 impl EventVisibility {
@@ -383,6 +384,7 @@ impl EventVisibility {
             titleless_operational: authorization
                 .has_app_permission(AppPermission::ManageSystemSettings),
             manage_lists: authorization.has_app_permission(AppPermission::ManageLists),
+            manage_catalog: authorization.has_app_permission(AppPermission::ManageCatalogSettings),
         })
     }
 }
@@ -429,6 +431,13 @@ async fn event_allowed(
         // say only that one changed or finished a sync.
         DomainEventPayload::ListSyncFinished(_)
         | DomainEventPayload::ListSubscriptionChanged(_) => Ok(true),
+        // Catalog sources are read by those who manage catalog settings,
+        // the permission every catalog source query asks for.
+        DomainEventPayload::CatalogSourceChanged(_)
+        | DomainEventPayload::CatalogSourceSnapshotActivated(_)
+        | DomainEventPayload::CatalogSourceSyncFailed(_)
+        | DomainEventPayload::CatalogSourceComparisonCompleted(_)
+        | DomainEventPayload::CatalogSourceDecisionChanged(_) => Ok(visibility.manage_catalog),
         DomainEventPayload::ConfigurationChanged(data)
             if data
                 .resource_type

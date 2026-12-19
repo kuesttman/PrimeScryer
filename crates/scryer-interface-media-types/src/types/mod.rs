@@ -1,5 +1,6 @@
 mod acquisition;
 mod analysis;
+mod catalog_sources;
 mod discovery;
 mod events;
 mod external_import;
@@ -25,6 +26,7 @@ mod subtitles;
 
 pub use acquisition::*;
 pub use analysis::*;
+pub use catalog_sources::*;
 pub use discovery::*;
 pub use events::*;
 pub use external_import::*;

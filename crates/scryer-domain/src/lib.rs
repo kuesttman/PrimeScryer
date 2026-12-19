@@ -4,12 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod catalog_source_events;
 pub mod download_identity;
 pub mod import_space;
 pub mod lists;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
+pub use catalog_source_events::*;
 pub use lists::*;
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
@@ -5353,6 +5355,11 @@ pub enum DomainEventType {
     ListSyncFinished,
     ListSubscriptionChanged,
     LifecycleRuleNotified,
+    CatalogSourceChanged,
+    CatalogSourceSnapshotActivated,
+    CatalogSourceSyncFailed,
+    CatalogSourceComparisonCompleted,
+    CatalogSourceDecisionChanged,
 }
 
 impl DomainEventType {
@@ -5429,6 +5436,11 @@ impl DomainEventType {
             Self::ListSyncFinished => "list_sync_finished",
             Self::ListSubscriptionChanged => "list_subscription_changed",
             Self::LifecycleRuleNotified => "lifecycle_rule_notified",
+            Self::CatalogSourceChanged => "catalog_source_changed",
+            Self::CatalogSourceSnapshotActivated => "catalog_source_snapshot_activated",
+            Self::CatalogSourceSyncFailed => "catalog_source_sync_failed",
+            Self::CatalogSourceComparisonCompleted => "catalog_source_comparison_completed",
+            Self::CatalogSourceDecisionChanged => "catalog_source_decision_changed",
         }
     }
 
@@ -5505,6 +5517,11 @@ impl DomainEventType {
             "list_sync_finished" => Some(Self::ListSyncFinished),
             "list_subscription_changed" => Some(Self::ListSubscriptionChanged),
             "lifecycle_rule_notified" => Some(Self::LifecycleRuleNotified),
+            "catalog_source_changed" => Some(Self::CatalogSourceChanged),
+            "catalog_source_snapshot_activated" => Some(Self::CatalogSourceSnapshotActivated),
+            "catalog_source_sync_failed" => Some(Self::CatalogSourceSyncFailed),
+            "catalog_source_comparison_completed" => Some(Self::CatalogSourceComparisonCompleted),
+            "catalog_source_decision_changed" => Some(Self::CatalogSourceDecisionChanged),
             _ => None,
         }
     }
@@ -6576,6 +6593,11 @@ pub enum DomainEventPayload {
     ListSyncFinished(ListSyncFinishedEventData),
     ListSubscriptionChanged(ListSubscriptionChangedEventData),
     LifecycleRuleNotified(LifecycleRuleNotifiedEventData),
+    CatalogSourceChanged(CatalogSourceChangedEventData),
+    CatalogSourceSnapshotActivated(CatalogSourceSnapshotActivatedEventData),
+    CatalogSourceSyncFailed(CatalogSourceSyncFailedEventData),
+    CatalogSourceComparisonCompleted(CatalogSourceComparisonCompletedEventData),
+    CatalogSourceDecisionChanged(CatalogSourceDecisionChangedEventData),
 }
 
 impl DomainEventPayload {
@@ -6654,6 +6676,15 @@ impl DomainEventPayload {
             Self::ListSyncFinished(_) => DomainEventType::ListSyncFinished,
             Self::ListSubscriptionChanged(_) => DomainEventType::ListSubscriptionChanged,
             Self::LifecycleRuleNotified(_) => DomainEventType::LifecycleRuleNotified,
+            Self::CatalogSourceChanged(_) => DomainEventType::CatalogSourceChanged,
+            Self::CatalogSourceSnapshotActivated(_) => {
+                DomainEventType::CatalogSourceSnapshotActivated
+            }
+            Self::CatalogSourceSyncFailed(_) => DomainEventType::CatalogSourceSyncFailed,
+            Self::CatalogSourceComparisonCompleted(_) => {
+                DomainEventType::CatalogSourceComparisonCompleted
+            }
+            Self::CatalogSourceDecisionChanged(_) => DomainEventType::CatalogSourceDecisionChanged,
         }
     }
 }

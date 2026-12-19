@@ -82,7 +82,7 @@ fn not_found() -> AppError {
 }
 
 /// An id of the request, or `CATALOG_SOURCE_ID_INVALID`.
-fn checked_id(value: &str) -> AppResult<()> {
+pub(super) fn checked_id(value: &str) -> AppResult<()> {
     check_id("id", value).map_err(|_| refused(refusal::ID_INVALID))
 }
 
@@ -93,7 +93,7 @@ fn checked_key(value: &str) -> AppResult<OfferKey> {
 
 /// A page size within `limits`, or `CATALOG_SOURCE_PAGE_LIMIT_INVALID` with
 /// the largest size as a fact. None keeps the list's default.
-fn checked_limit(limit: Option<i64>, limits: PageLimits) -> AppResult<Option<i64>> {
+pub(super) fn checked_limit(limit: Option<i64>, limits: PageLimits) -> AppResult<Option<i64>> {
     match limit {
         Some(size) if !(1..=limits.max).contains(&size) => {
             Err(AppError::validation_refused_with_facts(
