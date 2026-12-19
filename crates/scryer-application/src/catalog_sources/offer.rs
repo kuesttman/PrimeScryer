@@ -205,16 +205,7 @@ pub fn normalize_entry(entry: &M3uEntry) -> Result<NormalizedOffer, EntryRejecti
     let tvg_id = optional_text(entry.tvg_id.as_deref(), MAX_TVG_ID_CHARS);
     let tvg_name = optional_text(entry.tvg_name.as_deref(), MAX_TVG_NAME_CHARS);
 
-    let mut hints = TechnicalHints::default();
-    hints.read(title_raw);
-    for extra in [tvg_name.as_deref(), group_title.as_deref()]
-        .into_iter()
-        .flatten()
-    {
-        hints.read(extra);
-    }
-
-    Ok(NormalizedOffer {
+    let mut offer = NormalizedOffer {
         kind,
         title_raw: title_raw.to_owned(),
         title_normalized,
@@ -224,10 +215,32 @@ pub fn normalize_entry(entry: &M3uEntry) -> Result<NormalizedOffer, EntryRejecti
         group_title,
         tvg_id,
         tvg_name,
-        resolution: hints.resolution,
-        video_codec: hints.video_codec,
-        audio_hints: hints.audio,
-    })
+        resolution: None,
+        video_codec: None,
+        audio_hints: AudioHints::default(),
+    };
+    offer.read_technical_hints();
+    Ok(offer)
+}
+
+impl NormalizedOffer {
+    /// Reads the canonical technical values from the text the offer keeps:
+    /// the title, then `tvg-name`, then `group-title`. The sanitizer reads
+    /// them again after it blanks a field, so no value comes from text it
+    /// removed (a credential `1080p` in a `tvg-name` is not a resolution).
+    pub(super) fn read_technical_hints(&mut self) {
+        let mut hints = TechnicalHints::default();
+        hints.read(&self.title_raw);
+        for extra in [self.tvg_name.as_deref(), self.group_title.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            hints.read(extra);
+        }
+        self.resolution = hints.resolution;
+        self.video_codec = hints.video_codec;
+        self.audio_hints = hints.audio;
+    }
 }
 
 /// Whether `value` has more than `max` characters, counting no further.

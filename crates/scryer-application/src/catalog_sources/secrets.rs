@@ -637,7 +637,8 @@ impl SecretSanitizer {
             || haystack.found_in(&self.seen)
     }
 
-    /// Compares every text field of `offer` with the three sets.
+    /// Compares every text field of `offer` with the three sets. A blanked
+    /// field takes its technical values with it.
     pub fn sanitize(&self, own: &EntryCredentials, mut offer: NormalizedOffer) -> SanitizeOutcome {
         if self.repeats_secret(own, &offer.title_raw)
             || self.repeats_secret(own, &offer.title_normalized)
@@ -657,6 +658,10 @@ impl SecretSanitizer {
                 *field = None;
                 fields += 1;
             }
+        }
+        if fields > 0 {
+            // Technical values come only from the text that is left.
+            offer.read_technical_hints();
         }
         let offer = SanitizedOffer(offer);
         if fields == 0 {
