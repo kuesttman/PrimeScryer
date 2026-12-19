@@ -1849,7 +1849,19 @@ fn inline(sql: &str, values: &[&str]) -> String {
     rendered
 }
 
-async fn explain(datastore: &StoreDatastore, sql: &str) -> Vec<String> {
+/// PostgreSQL join strategies every plan is read under. With nested loops
+/// off, no table can be probed with a value of another side of a join, so an
+/// index condition that names a column there comes from the statement's own
+/// constants and holds whichever side of a join the planner reads first.
+const POSTGRES_PLANNERS: [(&str, &str); 2] = [
+    ("planner's choice", "SET LOCAL enable_seqscan = off"),
+    (
+        "no nested loop",
+        "SET LOCAL enable_seqscan = off; SET LOCAL enable_nestloop = off",
+    ),
+];
+
+async fn explain(datastore: &StoreDatastore, sql: &str, settings: &str) -> Vec<String> {
     match datastore {
         StoreDatastore::Sqlite { .. } => SqlRuntime::fetch_all(
             datastore.read_exec(),
@@ -1863,10 +1875,10 @@ async fn explain(datastore: &StoreDatastore, sql: &str) -> Vec<String> {
         .collect(),
         StoreDatastore::Postgres { pool } => {
             let mut tx = pool.begin().await.expect("plan transaction");
-            sqlx::raw_sql("SET LOCAL enable_seqscan = off")
+            sqlx::raw_sql(sqlx::AssertSqlSafe(settings.to_owned()))
                 .execute(&mut *tx)
                 .await
-                .expect("sequential scans off");
+                .expect("planner settings");
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("EXPLAIN {sql}")))
                 .fetch_all(&mut *tx)
                 .await
@@ -1915,6 +1927,27 @@ struct Expected {
     postgres: &'static [(&'static str, &'static str)],
 }
 
+/// The index conditions of every scan of `index` in a PostgreSQL plan: for
+/// each line that scans it, the `Index Cond` lines of that node.
+fn index_conditions<'p>(plan: &'p [String], index: &str) -> Vec<Vec<&'p str>> {
+    let using = format!("using {index} ");
+    let bitmap = format!("Bitmap Index Scan on {index} ");
+    let mut scans = Vec::new();
+    for (at, line) in plan.iter().enumerate() {
+        if !(line.contains(&using) || line.contains(&bitmap)) {
+            continue;
+        }
+        let conditions = plan[at + 1..]
+            .iter()
+            .take_while(|next| !next.contains("->") && !next.trim_start().starts_with("SubPlan"))
+            .filter(|next| next.contains("Index Cond"))
+            .map(String::as_str)
+            .collect();
+        scans.push(conditions);
+    }
+    scans
+}
+
 async fn assert_plan(
     datastore: &StoreDatastore,
     read: &str,
@@ -1922,9 +1955,10 @@ async fn assert_plan(
     values: &[&str],
     expected: &Expected,
 ) {
-    let plan = explain(datastore, &inline(sql, values)).await;
+    let sql = inline(sql, values);
     match datastore {
         StoreDatastore::Sqlite { .. } => {
+            let plan = explain(datastore, &sql, "").await;
             for (table, search) in expected.sqlite {
                 assert!(
                     plan.iter().any(|line| {
@@ -1944,23 +1978,29 @@ async fn assert_plan(
             }
         }
         StoreDatastore::Postgres { .. } => {
-            for (index, column) in expected.postgres {
-                assert!(
-                    plan.iter().any(|line| line.contains(index)),
-                    "{read}: {index} should be used: {plan:#?}"
-                );
-                assert!(
-                    plan.iter()
-                        .any(|line| line.contains("Index Cond") && line.contains(column)),
-                    "{read}: an index condition should name {column}: {plan:#?}"
-                );
-            }
-            for table in POSTGRES_NEVER_SCANNED {
-                let scan = format!("Seq Scan on {table}");
-                assert!(
-                    !plan.iter().any(|line| line.contains(&scan)),
-                    "{read}: {scan}: {plan:#?}"
-                );
+            for (planner, settings) in POSTGRES_PLANNERS {
+                let plan = explain(datastore, &sql, settings).await;
+                for (index, column) in expected.postgres {
+                    let scans = index_conditions(&plan, index);
+                    assert!(
+                        !scans.is_empty(),
+                        "{read} ({planner}): {index} should be used: {plan:#?}"
+                    );
+                    for conditions in scans {
+                        assert!(
+                            conditions.iter().any(|line| line.contains(column)),
+                            "{read} ({planner}): every scan of {index} should be \
+                             sought by {column}: {plan:#?}"
+                        );
+                    }
+                }
+                for table in POSTGRES_NEVER_SCANNED {
+                    let scan = format!("Seq Scan on {table}");
+                    assert!(
+                        !plan.iter().any(|line| line.contains(&scan)),
+                        "{read} ({planner}): {scan}: {plan:#?}"
+                    );
+                }
             }
         }
     }
