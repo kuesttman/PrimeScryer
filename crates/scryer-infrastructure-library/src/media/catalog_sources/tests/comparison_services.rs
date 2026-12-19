@@ -208,7 +208,7 @@ async fn seed_catalog(harness: &Harness) {
         "movie-twin-b",
         "Twin Lanterns",
         MediaFacet::Movie,
-        Some(2010),
+        Some(2004),
     )
     .await;
     add_title(
@@ -239,7 +239,7 @@ fn catalog_list() -> Vec<u8> {
         ("Movies", "Quiet Harbor (2001) 1080p", "movie"),
         ("Movies", "Amber Coast (2002) 1080p", "movie"),
         ("Movies", "Silent Field (2003)", "movie"),
-        ("Movies", "Twin Lanterns", "movie"),
+        ("Movies", "Twin Lanterns (2004)", "movie"),
         ("Movies", "Nowhere Story (2005)", "movie"),
         ("Series", "Signal Fire S01E01", "series"),
         ("Series", "Signal Fire S01E02", "series"),
