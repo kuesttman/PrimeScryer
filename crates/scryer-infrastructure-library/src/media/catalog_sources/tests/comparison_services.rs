@@ -41,6 +41,7 @@ on_both_engines_with_catalog!(
 
 on_both_engines!(
     the_budget_leaves_a_round_running_for_the_next_tick,
+    a_round_that_fits_the_budget_exactly_completes_in_the_tick,
     a_decision_between_ticks_restarts_the_round,
     the_budget_rotates_between_sources,
     a_source_the_budget_did_not_reach_goes_first_next_tick,
@@ -1052,6 +1053,33 @@ async fn the_budget_leaves_a_round_running_for_the_next_tick(harness: &Harness) 
     assert_eq!(state.counts, [0, 0, 0, 1_500, 0], "counted once");
     assert_eq!(rows_per_verdict(harness, &snapshot).await, state.counts);
     assert_eq!(completions(&area).len(), 1);
+}
+
+async fn a_round_that_fits_the_budget_exactly_completes_in_the_tick(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Large list").await;
+    let snapshot = snapshot_of(&area.sync(&source.id, films("Alpha", 2_000), false).await);
+    // Two full batches and a budget of exactly two batches.
+    let job = job_with_budget(&area, Arc::new(EmptyCatalog), 2_000);
+    area.store.clear();
+
+    let report = job.tick().await.expect("the tick runs");
+    assert_eq!(report.offers_compared, 2_000, "{report:?}");
+    assert_eq!(report.comparisons_completed, 1, "{report:?}");
+    let state = comparison_of(harness, &snapshot).await;
+    assert_eq!(
+        (state.status.as_str(), state.run, state.cursor),
+        ("complete", 1, 2_000)
+    );
+    assert_eq!(state.counts, [0, 0, 0, 2_000, 0]);
+    assert_eq!(completions(&area).len(), 1);
+    // The end came from the store's check, not from a third, empty read.
+    let calls = area.store.calls();
+    let count = |name: &str| calls.iter().filter(|call| **call == name).count();
+    assert_eq!(count("read_comparison_batch"), 2, "{calls:?}");
+    assert_eq!(count("write_comparison_batch"), 2, "{calls:?}");
+    assert_eq!(count("complete_comparison_round"), 1, "{calls:?}");
+    assert!(!job.has_work().await.expect("reads"));
 }
 
 async fn a_decision_between_ticks_restarts_the_round(harness: &Harness) {

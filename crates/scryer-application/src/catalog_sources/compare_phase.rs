@@ -30,7 +30,10 @@
 //! it. The budget is charged with every offer read and compared, whether
 //! its batch was written or not; the report's `offers_compared` counts only
 //! the rows written. A round larger than the budget stops between batches
-//! and continues in the next tick. Comparing is a read of the local catalog with no effect
+//! and continues in the next tick; when no batch is left room for, the
+//! phase first asks the store whether any offer remains, so a round that
+//! fits the budget exactly closes in the same tick without reading another
+//! batch. Comparing is a read of the local catalog with no effect
 //! on it, so every offer is compared whatever facets are disabled; the plan
 //! read filters disabled facets. Logs carry ids, rounds, counts and codes,
 //! never a title.
@@ -260,10 +263,9 @@ impl CatalogComparisonPhase {
             }
         };
         let batch_size = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
+        // The caller checked there is room for the first batch; after each
+        // write, the loop goes on only while there is room for another.
         loop {
-            if spent.saturating_add(batch_size) > self.budget {
-                return SourceEnd::BudgetSpent;
-            }
             let batch = match self.ports.comparisons.read_comparison_batch(&round).await {
                 Ok(batch) => batch,
                 Err(_) => {
@@ -338,6 +340,15 @@ impl CatalogComparisonPhase {
                 self.complete(&round, report).await;
                 return SourceEnd::Done;
             }
+            if spent.saturating_add(batch_size) > self.budget {
+                // No room for another batch: the store says whether an offer
+                // is left, so a round that ends on the budget closes now.
+                return if self.complete(&round, report).await {
+                    SourceEnd::BudgetSpent
+                } else {
+                    SourceEnd::Done
+                };
+            }
         }
     }
 
@@ -388,7 +399,8 @@ impl CatalogComparisonPhase {
     }
 
     /// Step 4. The event goes out only when the compare-and-set took.
-    async fn complete(&self, round: &ComparisonRound, report: &mut CatalogSourceJobReport) {
+    /// Answers whether offers remain after the round's cursor.
+    async fn complete(&self, round: &ComparisonRound, report: &mut CatalogSourceJobReport) -> bool {
         let completion = self
             .ports
             .comparisons
@@ -413,10 +425,14 @@ impl CatalogComparisonPhase {
                         counts,
                     })
                     .await;
+                false
             }
             // Offers remain after the cursor: the next tick continues.
-            Ok(RoundCompletion::OffersRemain) => {}
-            Ok(RoundCompletion::RoundEnded) => report.comparisons_interrupted += 1,
+            Ok(RoundCompletion::OffersRemain) => true,
+            Ok(RoundCompletion::RoundEnded) => {
+                report.comparisons_interrupted += 1;
+                false
+            }
             Err(_) => {
                 report.errors += 1;
                 tracing::warn!(
@@ -424,6 +440,7 @@ impl CatalogComparisonPhase {
                     run = round.run,
                     "catalog source comparison could not be completed"
                 );
+                false
             }
         }
     }
