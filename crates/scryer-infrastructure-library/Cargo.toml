@@ -38,6 +38,7 @@ zstd = { version = "0.14", default-features = false }
 zune-core = { version = "=0.5.4", optional = true }
 
 [dev-dependencies]
+primescryer-m3u = { path = "../primescryer-m3u" }
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 tempfile = "3"
 # Paused-clock tests (`start_paused`) run the runtime to idle.

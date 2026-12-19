@@ -1,4 +1,5 @@
 pub mod canonical_tags;
+pub mod catalog_sources;
 pub(crate) mod episode_air;
 pub(crate) mod id_list_statements;
 pub mod images;

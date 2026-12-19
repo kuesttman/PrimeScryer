@@ -1,0 +1,348 @@
+//! Sources: create, edit, read, list, count, archive, unarchive, and the due
+//! sources of a job tick.
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scryer_application::catalog_sources::domain::{MAX_SOURCES, check_id};
+use scryer_application::catalog_sources::ports::{
+    CatalogSourceEdit, CatalogSourceRepository, MAX_DUE_SOURCES, NewCatalogSource, SourceUrlChange,
+    SourceWriteOutcome,
+};
+use scryer_application::catalog_sources::{CatalogRefusal, CatalogSource, SourceOrigin, refusal};
+use scryer_application::{AppError, AppResult};
+
+use super::{
+    CatalogSourceStore, SOURCE_COLUMNS, UniqueSite, execute_unique, is_postgres_tx, lock_source,
+    narrow_int, opt_time_arg, source_from_row, source_in_tx, time_arg,
+};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
+
+/// Inserts a source unless its name is taken, which returns no row: a taken
+/// name is an expected outcome, so it raises no database error (and leaves
+/// no name in the database server's log). Served by
+/// `ps_idx_catalog_sources_name`.
+pub(super) const INSERT_SOURCE_SQL: &str = "INSERT INTO ps_catalog_sources (id, name, adapter,
+    origin, url_encrypted, url_revision, enabled, network_policy, sync_interval_seconds,
+    next_sync_at, last_generation, created_by_user_id, created_at, updated_at)
+    VALUES ({}, {}, {}, {}, {}, 0, {}, {}, {}, {}, 0, {}, {}, {})
+    ON CONFLICT (name) DO NOTHING RETURNING id";
+
+/// Whether another source holds the name, served by
+/// `ps_idx_catalog_sources_name`.
+const NAME_HELD_ELSEWHERE_SQL: &str =
+    "SELECT id FROM ps_catalog_sources WHERE name = {} AND id <> {}";
+
+/// The due sources of a tick, served by `ps_idx_catalog_sources_due`.
+pub(super) const SOURCES_DUE_SQL: &str = "SELECT id FROM ps_catalog_sources
+    WHERE enabled = 1 AND next_sync_at IS NOT NULL AND next_sync_at <= {}
+    ORDER BY next_sync_at, id LIMIT {}";
+
+fn invalid_id(field: &str) -> AppError {
+    AppError::Repository(format!("catalog sources: {field} is not a valid id"))
+}
+
+fn check_ids(fields: &[(&'static str, Option<&str>)]) -> AppResult<()> {
+    for &(field, value) in fields {
+        if let Some(value) = value {
+            check_id(field, value).map_err(|_| invalid_id(field))?;
+        }
+    }
+    Ok(())
+}
+
+fn name_taken() -> AppError {
+    CatalogRefusal::new(refusal::NAME_TAKEN).into_app_error()
+}
+
+fn source_missing() -> AppError {
+    AppError::Repository("catalog sources: a source vanished inside its own transaction".into())
+}
+
+#[async_trait]
+impl CatalogSourceRepository for CatalogSourceStore {
+    async fn create_source(
+        &self,
+        source: NewCatalogSource,
+        now: DateTime<Utc>,
+    ) -> AppResult<CatalogSource> {
+        check_ids(&[
+            ("id", Some(source.id.as_str())),
+            ("created_by_user_id", source.created_by_user_id.as_deref()),
+        ])?;
+        // Invariant 7: a URL source has an encrypted URL.
+        if source.origin == SourceOrigin::Url && source.url.is_none() {
+            return Err(CatalogRefusal::new(refusal::URL_REQUIRED).into_app_error());
+        }
+        let postgres = self.postgres();
+        // The rule of an edit: an enabled source with nothing scheduled
+        // syncs now; a disabled one keeps no schedule.
+        let next_sync_at = if source.enabled {
+            source.next_sync_at.or(Some(now))
+        } else {
+            None
+        };
+        let args = vec![
+            SqlArg::Text(source.id.clone()),
+            SqlArg::Text(source.name.as_str().to_owned()),
+            SqlArg::Text(source.adapter.as_str().to_owned()),
+            SqlArg::Text(source.origin.as_str().to_owned()),
+            SqlArg::OptText(source.url.as_ref().map(|url| url.stored().to_owned())),
+            SqlArg::I64(i64::from(source.enabled)),
+            SqlArg::Text(source.network_policy.as_str().to_owned()),
+            SqlArg::I64(source.sync_interval.seconds()),
+            opt_time_arg(postgres, next_sync_at),
+            SqlArg::OptText(source.created_by_user_id.clone()),
+            time_arg(postgres, now),
+            time_arg(postgres, now),
+        ];
+        let id = source.id;
+        SqlRuntime::run_in_transaction(&self.datastore, "create_catalog_source", move |tx| {
+            let args = args.clone();
+            let id = id.clone();
+            Box::pin(async move {
+                let inserted =
+                    SqlRuntime::fetch_optional(SqlExec::Tx(tx), INSERT_SOURCE_SQL, &args).await?;
+                if inserted.is_none() {
+                    return Err(name_taken());
+                }
+                source_in_tx(tx, &id).await?.ok_or_else(source_missing)
+            })
+        })
+        .await
+    }
+
+    async fn edit_source(
+        &self,
+        edit: CatalogSourceEdit,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        SqlRuntime::run_in_transaction(&self.datastore, "edit_catalog_source", move |tx| {
+            let edit = edit.clone();
+            Box::pin(async move {
+                let postgres = is_postgres_tx(tx);
+                let Some(row) = lock_source(
+                    tx,
+                    &edit.id,
+                    "archived_at, enabled, network_policy, next_sync_at",
+                )
+                .await?
+                else {
+                    return Ok(SourceWriteOutcome::NotFound);
+                };
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    return Ok(SourceWriteOutcome::Archived);
+                }
+                // A taken name is told before the write, under the lock; the
+                // classified write below only covers a concurrent create.
+                let held = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    NAME_HELD_ELSEWHERE_SQL,
+                    &[
+                        SqlArg::Text(edit.name.as_str().to_owned()),
+                        SqlArg::Text(edit.id.clone()),
+                    ],
+                )
+                .await?;
+                if held.is_some() {
+                    return Err(name_taken());
+                }
+                let policy_changed = row.text("network_policy")? != edit.network_policy.as_str();
+                let stored_next = row.opt_timestamp("next_sync_at")?;
+                let was_enabled = narrow_int(&row, "enabled")? != 0;
+                // Turning the schedule on syncs now, whatever schedule was
+                // left behind; an enabled source keeps its schedule, or syncs
+                // now without one; turning it off clears the schedule.
+                // In-flight syncs go on.
+                let next_sync_at = match (was_enabled, edit.enabled) {
+                    (_, false) => None,
+                    (false, true) => Some(now),
+                    (true, true) => stored_next.or(Some(now)),
+                };
+                let (url_set, url_arg, url_changed) = match &edit.url {
+                    SourceUrlChange::Keep => ("", None, false),
+                    SourceUrlChange::Replace(url) => (
+                        "url_encrypted = {}, ",
+                        Some(SqlArg::Text(url.stored().to_owned())),
+                        true,
+                    ),
+                };
+                let bump = i64::from(url_changed || policy_changed);
+                let mut args = vec![SqlArg::Text(edit.name.as_str().to_owned())];
+                args.extend(url_arg);
+                args.extend([
+                    SqlArg::I64(bump),
+                    SqlArg::Text(edit.network_policy.as_str().to_owned()),
+                    SqlArg::I64(edit.sync_interval.seconds()),
+                    SqlArg::I64(i64::from(edit.enabled)),
+                    opt_time_arg(postgres, next_sync_at),
+                    time_arg(postgres, now),
+                    SqlArg::Text(edit.id.clone()),
+                ]);
+                let sql = format!(
+                    "UPDATE ps_catalog_sources SET name = {{}}, {url_set}
+                         url_revision = url_revision + {{}}, network_policy = {{}},
+                         sync_interval_seconds = {{}}, enabled = {{}}, next_sync_at = {{}},
+                         updated_at = {{}}
+                      WHERE id = {{}}"
+                );
+                execute_unique(tx, &sql, &args, UniqueSite::SourceName).await?;
+                let source = source_in_tx(tx, &edit.id)
+                    .await?
+                    .ok_or_else(source_missing)?;
+                Ok(SourceWriteOutcome::Written(Box::new(source)))
+            })
+        })
+        .await
+    }
+
+    async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!("SELECT {SOURCE_COLUMNS} FROM ps_catalog_sources WHERE id = {{}}"),
+            &[SqlArg::Text(id.to_owned())],
+        )
+        .await?;
+        row.as_ref().map(source_from_row).transpose()
+    }
+
+    async fn list_sources(
+        &self,
+        after_name: Option<String>,
+        limit: Option<i64>,
+    ) -> AppResult<Vec<CatalogSource>> {
+        let limit = limit.unwrap_or(MAX_SOURCES).clamp(1, MAX_SOURCES);
+        let (after, mut args) = match after_name {
+            Some(name) => ("WHERE name > {} ", vec![SqlArg::Text(name)]),
+            None => ("", Vec::new()),
+        };
+        args.push(SqlArg::I64(limit));
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT {SOURCE_COLUMNS} FROM ps_catalog_sources {after}ORDER BY name LIMIT {{}}"
+            ),
+            &args,
+        )
+        .await?;
+        rows.iter().map(source_from_row).collect()
+    }
+
+    async fn count_sources(&self) -> AppResult<i64> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM ps_catalog_sources",
+            &[],
+        )
+        .await?;
+        match row {
+            Some(row) => row.i64("total"),
+            None => Ok(0),
+        }
+    }
+
+    async fn archive_source(
+        &self,
+        id: &str,
+        archived_by_user_id: Option<String>,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        check_ids(&[("archived_by_user_id", archived_by_user_id.as_deref())])?;
+        let id = id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "archive_catalog_source", move |tx| {
+            let id = id.clone();
+            let archived_by_user_id = archived_by_user_id.clone();
+            Box::pin(async move {
+                let postgres = is_postgres_tx(tx);
+                let Some(row) = lock_source(tx, &id, "archived_at").await? else {
+                    return Ok(SourceWriteOutcome::NotFound);
+                };
+                if row.opt_timestamp("archived_at")?.is_none() {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_sources SET archived_at = {}, archived_by_user_id = {},
+                             enabled = 0, next_sync_at = NULL, updated_at = {}
+                          WHERE id = {}",
+                        &[
+                            time_arg(postgres, now),
+                            SqlArg::OptText(archived_by_user_id),
+                            time_arg(postgres, now),
+                            SqlArg::Text(id.clone()),
+                        ],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_source_snapshots SET status = 'failed',
+                             failure_reason = {}, completed_at = {}
+                          WHERE source_id = {} AND status = 'building'",
+                        &[
+                            SqlArg::Text(refusal::ARCHIVED.to_owned()),
+                            time_arg(postgres, now),
+                            SqlArg::Text(id.clone()),
+                        ],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_source_snapshots SET status = 'superseded',
+                             superseded_at = {}
+                          WHERE source_id = {} AND status = 'active'",
+                        &[time_arg(postgres, now), SqlArg::Text(id.clone())],
+                    )
+                    .await?;
+                }
+                let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
+                Ok(SourceWriteOutcome::Written(Box::new(source)))
+            })
+        })
+        .await
+    }
+
+    async fn unarchive_source(
+        &self,
+        id: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        let id = id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "unarchive_catalog_source", move |tx| {
+            let id = id.clone();
+            Box::pin(async move {
+                let postgres = is_postgres_tx(tx);
+                let Some(row) = lock_source(tx, &id, "archived_at").await? else {
+                    return Ok(SourceWriteOutcome::NotFound);
+                };
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_sources SET archived_at = NULL,
+                             archived_by_user_id = NULL, enabled = 1, next_sync_at = {},
+                             updated_at = {}
+                          WHERE id = {}",
+                        &[
+                            time_arg(postgres, now),
+                            time_arg(postgres, now),
+                            SqlArg::Text(id.clone()),
+                        ],
+                    )
+                    .await?;
+                }
+                let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
+                Ok(SourceWriteOutcome::Written(Box::new(source)))
+            })
+        })
+        .await
+    }
+
+    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            SOURCES_DUE_SQL,
+            &[
+                time_arg(self.postgres(), now),
+                SqlArg::I64(limit.clamp(1, MAX_DUE_SOURCES)),
+            ],
+        )
+        .await?;
+        rows.iter().map(|row| row.text("id")).collect()
+    }
+}

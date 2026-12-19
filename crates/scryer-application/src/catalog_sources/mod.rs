@@ -13,8 +13,10 @@ pub mod compare;
 pub mod domain;
 pub mod key;
 pub mod offer;
+pub mod ports;
 pub mod refusal;
 pub mod secrets;
+pub mod write;
 
 pub use builder::{BuildSummary, SnapshotBuilder};
 pub use compare::{
@@ -35,3 +37,4 @@ pub use secrets::{
     EntryCredentials, SanitizeOutcome, SanitizedOffer, SecretSanitizer, SourceUrl,
     validate_source_name,
 };
+pub use write::CatalogOfferWrite;

@@ -6030,6 +6030,7 @@ dependencies = [
  "fast_image_resize",
  "image",
  "kamadak-exif",
+ "primescryer-m3u",
  "rayon",
  "reqwest",
  "scryer-application",
