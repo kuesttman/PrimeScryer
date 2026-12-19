@@ -1026,7 +1026,9 @@ fn page_fields() -> String {
 }
 
 /// The synthetic list compared with [`Harness::seed_local_catalog`]: seven
-/// films whose stream URLs carry credentials in their path.
+/// films whose stream URLs carry credentials in their path, some repeating
+/// them in `tvg-name` and `group-title` (blanked by the sanitizer), and an
+/// eighth entry whose title repeats one (left out).
 fn comparison_list() -> String {
     let titles = [
         "Quiet Harbor (2001) 1080p",
@@ -1039,13 +1041,57 @@ fn comparison_list() -> String {
     ];
     let mut list = String::from("#EXTM3U\n");
     for (n, title) in titles.iter().enumerate() {
+        let metadata = if n % 2 == 0 {
+            format!("tvg-name=\"{title} {USER}\" group-title=\"Movies {PASS}\"")
+        } else {
+            "group-title=\"Movies\"".to_owned()
+        };
         let _ = write!(
             list,
-            "#EXTINF:-1 group-title=\"Movies\",{title}\n\
+            "#EXTINF:-1 {metadata},{title}\n\
              http://example.invalid/movie/{USER}/{PASS}/{n}.mkv\n"
         );
     }
+    let _ = write!(
+        list,
+        "#EXTINF:-1 group-title=\"Movies\",Leaked {PASS} Film (2009)\n\
+         http://example.invalid/movie/{USER}/{PASS}/99.mkv\n"
+    );
     list
+}
+
+/// Every `nextCursor` of `transcript`, decoded from base64 URL-safe, one a
+/// line.
+fn decoded_cursors(transcript: &str) -> String {
+    const MARK: &str = "\"nextCursor\":\"";
+    let mut decoded = String::new();
+    for (start, _) in transcript.match_indices(MARK) {
+        let rest = &transcript[start + MARK.len()..];
+        let cursor = &rest[..rest.find('"').expect("a closed cursor")];
+        let mut bits = 0u32;
+        let mut held = 0u32;
+        let mut bytes = Vec::new();
+        for c in cursor.bytes() {
+            let value = match c {
+                b'A'..=b'Z' => c - b'A',
+                b'a'..=b'z' => c - b'a' + 26,
+                b'0'..=b'9' => c - b'0' + 52,
+                b'-' => 62,
+                b'_' => 63,
+                _ => panic!("not base64 URL-safe: {cursor}"),
+            };
+            bits = (bits << 6) | u32::from(value);
+            held += 6;
+            if held >= 8 {
+                held -= 8;
+                bytes.push(u8::try_from(bits >> held).expect("one byte"));
+                bits &= (1 << held) - 1;
+            }
+        }
+        decoded.push_str(&String::from_utf8(bytes).expect("a UTF-8 cursor"));
+        decoded.push('\n');
+    }
+    decoded
 }
 
 /// The titles of the items of a page, in order.
@@ -1074,7 +1120,10 @@ fn item_named<'a>(page: &'a Value, name: &str) -> &'a Value {
 
 impl Harness {
     async fn add_movie(&self, id: &str, name: &str, year: i32) {
-        let facet = MediaFacet::Movie;
+        self.add_title(id, name, year, MediaFacet::Movie).await;
+    }
+
+    async fn add_title(&self, id: &str, name: &str, year: i32, facet: MediaFacet) {
         let root_folder_id = default_library_root_id(&self.ctx, &facet).await;
         self.ctx
             .titles
@@ -1119,6 +1168,19 @@ impl Harness {
             })
             .await
             .expect("a synthetic local title");
+    }
+
+    async fn add_episode(&self, id: &str, title_id: &str) {
+        sqlx::query(
+            "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                                   created_at, monitored)
+             VALUES (?, ?, 'standard', '1', '1', '2026-01-01T00:00:00Z', 1)",
+        )
+        .bind(id)
+        .bind(title_id)
+        .execute(self.ctx.db.pool())
+        .await
+        .expect("a synthetic episode");
     }
 
     async fn add_file(&self, id: &str, title_id: &str, width: i64, height: i64) {
@@ -1543,6 +1605,35 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
     item_named(&third, "Mirror Lake");
     assert_eq!(third["comparison"]["counts"]["uncertain"], 1);
 
+    // An accept may name an episode of its title, never one of another.
+    harness
+        .add_title("series-harbor", "Harbor Tales", 2010, MediaFacet::Series)
+        .await;
+    harness.add_episode("episode-harbor", "series-harbor").await;
+    harness
+        .add_title("series-coast", "Coast Tales", 2011, MediaFacet::Series)
+        .await;
+    harness.add_episode("episode-coast", "series-coast").await;
+    let episode = |key: &str, episode: &str| {
+        json!({ "id": id, "key": key, "decision": "ACCEPT", "title": "series-harbor",
+                "episode": episode })
+    };
+    let refused = harness
+        .refusal(DECIDE, episode(&nowhere_key, "episode-coast"))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_SOURCE_DECISION_TARGET_INVALID");
+    let with_episode = harness
+        .data(DECIDE, episode(&nowhere_key, "episode-harbor"))
+        .await["decideCatalogOffer"]
+        .clone();
+    assert_eq!(with_episode["targetTitleId"], "series-harbor");
+    assert_eq!(with_episode["targetEpisodeId"], "episode-harbor");
+    let listed = harness.decisions(&id, None, None).await;
+    assert_eq!(
+        listed["items"][0]["targetEpisodeId"], "episode-harbor",
+        "the newest decision first: {listed}"
+    );
+
     // Coded refusals.
     let decide = |key: &str, decision: &str, title: Option<&str>| json!({ "id": id, "key": key, "decision": decision, "title": title });
     for (variables, reason) in [
@@ -1649,6 +1740,7 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
         (&lake_key, Some("reject")),
         (&silent_key, Some("ignore")),
         (&lake_key, None),
+        (&nowhere_key, Some("accept")),
     ] {
         assert!(
             events.iter().any(|event| matches!(
@@ -1665,7 +1757,10 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
         .iter()
         .filter(|event| matches!(event, DomainEventPayload::CatalogSourceDecisionChanged(_)))
         .count();
-    assert_eq!(changes, 4, "the second clear changed nothing");
+    assert_eq!(
+        changes, 5,
+        "the second clear and the refused decisions changed nothing"
+    );
     for run in 1..=3 {
         assert!(events.iter().any(|event| matches!(
             event,
@@ -1679,9 +1774,30 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
             if data.run == 1 && data.owned == 1 && data.missing == 2 && data.uncertain == 2
     )));
 
-    // No stream URL or credential reached a response, an error, an event or
-    // a log.
+    // The same events as a client reads them, through the audit log.
+    let audit = harness
+        .data(
+            "{ auditLog(eventTypes: [CATALOG_SOURCE_DECISION_CHANGED, \
+             CATALOG_SOURCE_COMPARISON_COMPLETED]) { eventType payloadJson } }",
+            json!({}),
+        )
+        .await;
+    let audit = audit["auditLog"].as_array().expect("audit events");
+    let audited = |kind: &str| {
+        audit
+            .iter()
+            .filter(|event| event["eventType"] == kind)
+            .count()
+    };
+    assert_eq!(audited("CATALOG_SOURCE_DECISION_CHANGED"), 5);
+    assert_eq!(audited("CATALOG_SOURCE_COMPARISON_COMPLETED"), 3);
+
+    // No stream URL or credential reached a response, an error, a cursor,
+    // an event or a log.
     let mut seen = harness.transcript.lock().unwrap().clone();
+    let cursors = decoded_cursors(&seen);
+    assert!(cursors.lines().count() >= 3, "{cursors}");
+    seen.push_str(&cursors);
     seen.push_str(&serde_json::to_string(&events).unwrap());
     let logs = logs.0.lock().unwrap().clone();
     for secret in [USER, PASS, "example.invalid"] {
@@ -1690,5 +1806,135 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
             "{secret} reached a response or event"
         );
         assert!(!logs.contains(secret), "{secret} reached a log");
+    }
+}
+
+const NOT_IN_CATALOG_PAGE: &str = "query($id: ID!, $limit: Int, $cursor: String) { \
+    catalogComparisonPage(sourceId: $id, verdict: NOT_IN_CATALOG, limit: $limit, \
+    cursor: $cursor) { nextCursor } }";
+const DECISION_PAGE: &str = "query($id: ID!, $limit: Int, $cursor: String) { \
+    catalogOfferDecisions(sourceId: $id, limit: $limit, cursor: $cursor) { nextCursor } }";
+
+#[tokio::test]
+async fn a_complete_comparison_recomputes_and_cursors_of_other_snapshots_or_sources_are_refused() {
+    let harness = Harness::new(films(1), true).await;
+    let mut ids = Vec::new();
+    for name in ["Recomputed source", "Other source"] {
+        let source = harness
+            .create(json!({ "name": name, "origin": "UPLOAD" }))
+            .await;
+        let id = source["id"].as_str().unwrap().to_owned();
+        let accepted = started(
+            harness.upload(&id, &comparison_list()).await,
+            "uploadCatalogSource",
+        );
+        let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+        harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+        ids.push(id);
+    }
+    let (id, other) = (ids[0].clone(), ids[1].clone());
+    // No local catalog: every film is not in it.
+    let every_film = json!({
+        "owned": 0, "missing": 0, "versionDiffers": 0, "notInCatalog": 7,
+        "uncertain": 0, "total": 7,
+    });
+    let first = harness.compared(&id, 1).await;
+    assert_eq!(first["comparison"]["counts"], every_film);
+    harness.compared(&other, 1).await;
+
+    // Recomputing a complete comparison sets it pending, without counts,
+    // and the next tick runs a new round.
+    let requested = harness.data(RECOMPUTE, json!({ "id": id })).await;
+    assert_eq!(requested["recomputeCatalogComparison"], "REQUESTED");
+    let pending = harness.queue(&id, None, None).await;
+    assert_eq!(pending["comparison"]["status"], "PENDING");
+    assert_eq!(pending["comparison"]["counts"], Value::Null);
+    let second = harness.compared(&id, 2).await;
+    assert_eq!(second["comparison"]["counts"], every_film);
+    assert!(second["comparison"]["completedAt"].is_string());
+
+    // A cursor of another source is stale here, and so is one of a snapshot
+    // a later sync superseded.
+    let page =
+        |source: &str, cursor: Option<&str>| json!({ "id": source, "limit": 1, "cursor": cursor });
+    let other_cursor = harness.data(NOT_IN_CATALOG_PAGE, page(&other, None)).await
+        ["catalogComparisonPage"]["nextCursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let refused = harness
+        .refusal(NOT_IN_CATALOG_PAGE, page(&id, Some(&other_cursor)))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_COMPARISON_CURSOR_STALE");
+    let own_cursor = harness.data(NOT_IN_CATALOG_PAGE, page(&id, None)).await
+        ["catalogComparisonPage"]["nextCursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    harness
+        .data(NOT_IN_CATALOG_PAGE, page(&id, Some(&own_cursor)))
+        .await;
+    let accepted = harness.upload_when_free(&id, &comparison_list()).await;
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+    let refused = harness
+        .refusal(NOT_IN_CATALOG_PAGE, page(&id, Some(&own_cursor)))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_COMPARISON_CURSOR_STALE");
+
+    // A decision cursor belongs to its source too.
+    let offers = harness
+        .verdict(&other, "NOT_IN_CATALOG", Some(2), None)
+        .await;
+    for item in offers["items"].as_array().unwrap() {
+        harness
+            .decide(&other, item["offerKey"].as_str().unwrap(), "REJECT", None)
+            .await;
+    }
+    let decision_cursor = harness.data(DECISION_PAGE, page(&other, None)).await
+        ["catalogOfferDecisions"]["nextCursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let last = harness
+        .data(DECISION_PAGE, page(&other, Some(&decision_cursor)))
+        .await;
+    assert_eq!(last["catalogOfferDecisions"]["nextCursor"], Value::Null);
+    let refused = harness
+        .refusal(DECISION_PAGE, page(&id, Some(&decision_cursor)))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_SOURCE_PAGE_CURSOR_INVALID");
+}
+
+#[tokio::test]
+async fn a_credential_spelled_like_a_technical_value_reaches_no_api_field() {
+    // The stream credentials are canonical values (`hevc`, `1080p`). A
+    // `tvg-name` or `group-title` that repeats one is blanked, and no
+    // resolution or codec is read from it.
+    let list = "#EXTM3U\n\
+        #EXTINF:-1 tvg-name=\"Quiet Harbor 1080p\" group-title=\"Filmes hevc\",Quiet Harbor (2001)\n\
+        http://example.invalid/movie/hevc/1080p/1.mkv\n\
+        #EXTINF:-1 tvg-name=\"Amber Coast hevc\" group-title=\"Filmes 1080p\",Amber Coast (2002) 720p\n\
+        http://example.invalid/movie/hevc/1080p/2.mkv\n";
+    let harness = Harness::new(films(1), true).await;
+    let source = harness
+        .create(json!({ "name": "Spelled source", "origin": "UPLOAD" }))
+        .await;
+    let id = source["id"].as_str().unwrap().to_owned();
+    let accepted = started(harness.upload(&id, list).await, "uploadCatalogSource");
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+    harness.compared(&id, 1).await;
+
+    let page = harness.verdict(&id, "NOT_IN_CATALOG", None, None).await;
+    let quiet = item_named(&page, "Quiet Harbor");
+    assert_eq!(quiet["resolution"], Value::Null);
+    assert_eq!(quiet["videoCodec"], Value::Null);
+    let amber = item_named(&page, "Amber Coast");
+    assert_eq!(amber["resolution"], "720p");
+    assert_eq!(amber["videoCodec"], Value::Null);
+    let seen = harness.transcript.lock().unwrap().to_lowercase();
+    for secret in ["1080p", "hevc"] {
+        assert!(!seen.contains(secret), "{secret} reached a response");
     }
 }
