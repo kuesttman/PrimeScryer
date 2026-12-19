@@ -20,8 +20,9 @@ use scryer_application::catalog_sources::comparison_ports::{
 use scryer_application::catalog_sources::refusal;
 use scryer_application::catalog_sources::{
     CatalogComparisonPhase, CatalogSourceEvent, CatalogSourceJob, ComparisonPhasePorts,
-    DecideInput, LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsError,
-    LocalFactsRequest, MatchVerdict, ReviewDecision, SyncRunOutcome,
+    DecideInput, ImdbRelation, LocalFacts, LocalFactsCollectError, LocalFactsCollector,
+    LocalFactsError, LocalFactsRequest, LocalTitle, LocalTitleKind, MatchVerdict, Possession,
+    ReviewDecision, SyncRunOutcome,
 };
 use scryer_application::{AppError, TitleRepository};
 use scryer_domain::title_spelling::title_lookup_form;
@@ -319,6 +320,10 @@ enum Script {
     ReadFails,
     Inconsistent,
     TooFewFacts,
+    /// Each offer matches one local film whose id is outside the common id
+    /// domain, as a row the upstream tables accept but the fork's projection
+    /// refuses.
+    ForeignLocalId,
 }
 
 struct ScriptedCollector(Mutex<Script>);
@@ -352,6 +357,22 @@ impl LocalFactsCollector for ScriptedCollector {
                 },
             }),
             Script::TooFewFacts => Ok(requests.iter().skip(1).map(|_| empty()).collect()),
+            Script::ForeignLocalId => Ok(requests
+                .iter()
+                .map(|_| {
+                    let title = LocalTitle {
+                        title_id: "not a valid id".to_owned(),
+                        facet: MediaFacet::Movie,
+                        kind: LocalTitleKind::Movie,
+                        under_form: true,
+                        imdb: ImdbRelation::Absent,
+                        year: Some(2001),
+                        possession: Possession::NoLinkedFile,
+                        episodes: Vec::new(),
+                    };
+                    LocalFacts::new(vec![title], 1, 0).expect("one title under the form")
+                })
+                .collect()),
         }
     }
 }
@@ -1267,6 +1288,7 @@ async fn collector_failures_fail_the_round_by_type(harness: &Harness) {
             Script::TooFewFacts,
             refusal::COMPARISON_LOCAL_FACTS_INCONSISTENT,
         ),
+        (Script::ForeignLocalId, refusal::COMPARISON_ROW_INVALID),
     ] {
         collector.set(script);
         let report = area.runtime.job.tick().await.expect("the tick runs");
