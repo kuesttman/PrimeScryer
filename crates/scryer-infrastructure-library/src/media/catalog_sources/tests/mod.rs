@@ -54,7 +54,34 @@ macro_rules! on_both_engines {
     )+};
 }
 
+/// [`on_both_engines`] over a database that also holds the upstream
+/// catalog tables (`titles`, `episodes`, ...), replayed from the source
+/// migration catalog before the fork's track.
+macro_rules! on_both_engines_with_catalog {
+    ($($scenario:ident),+ $(,)?) => {$(
+        mod $scenario {
+            #[tokio::test]
+            async fn sqlite() {
+                let harness = super::Harness::sqlite_with_catalog().await;
+                super::$scenario(&harness).await;
+            }
+
+            #[tokio::test]
+            async fn postgres() {
+                let Some(harness) =
+                    super::Harness::postgres_with_catalog(stringify!($scenario)).await
+                else {
+                    return;
+                };
+                super::$scenario(&harness).await;
+                harness.finish().await;
+            }
+        }
+    )+};
+}
+
 mod comparison;
+mod decisions;
 mod prune;
 mod reads;
 mod sources;
@@ -69,6 +96,14 @@ pub(super) struct Harness {
 
 impl Harness {
     pub(super) async fn sqlite() -> Self {
+        Self::sqlite_with(false).await
+    }
+
+    pub(super) async fn sqlite_with_catalog() -> Self {
+        Self::sqlite_with(true).await
+    }
+
+    async fn sqlite_with(upstream_catalog: bool) -> Self {
         // One connection that never expires: the database lives in it.
         let pool = sqlx::sqlite::SqlitePoolOptions::new()
             .max_connections(1)
@@ -78,6 +113,13 @@ impl Harness {
             .connect("sqlite::memory:")
             .await
             .expect("in-memory SQLite opens");
+        if upstream_catalog {
+            scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+                &pool, None, true,
+            )
+            .await
+            .expect("the upstream catalog applies");
+        }
         ps_migrations::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
             .await
             .expect("the fork's migration track applies");
@@ -91,6 +133,14 @@ impl Harness {
     }
 
     pub(super) async fn postgres(test: &str) -> Option<Self> {
+        Self::postgres_with(test, false).await
+    }
+
+    pub(super) async fn postgres_with_catalog(test: &str) -> Option<Self> {
+        Self::postgres_with(test, true).await
+    }
+
+    async fn postgres_with(test: &str, upstream_catalog: bool) -> Option<Self> {
         let Some(url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
             .ok()
             .map(|value| value.trim().to_owned())
@@ -115,6 +165,13 @@ impl Harness {
             .connect_with(options.options([("search_path", schema.as_str())]))
             .await
             .expect("connect to the test schema");
+        if upstream_catalog {
+            scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(
+                &pool, None,
+            )
+            .await
+            .expect("the upstream catalog applies");
+        }
         ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
             .await
             .expect("the fork's migration track applies");
