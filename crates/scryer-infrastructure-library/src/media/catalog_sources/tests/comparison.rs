@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use scryer_application::catalog_sources::comparison_ports::{
-    BatchWriteOutcome, CatalogComparisonRepository, ComparisonBatchWrite, ComparisonOffer,
-    ComparisonRound, PendingComparison, RecomputeOutcome, RoundCompletion, RoundFailure,
-    RoundStart, VerdictCounts,
+    BatchWriteOutcome, COMPARISON_BATCH, CatalogComparisonRepository, ComparisonBatchWrite,
+    ComparisonOffer, ComparisonRound, PendingComparison, RecomputeOutcome, RoundCompletion,
+    RoundFailure, RoundStart, VerdictCounts,
 };
 use scryer_application::catalog_sources::ports::{
     CatalogSnapshotSyncRepository, CatalogSourceReadRepository, CatalogSourceRepository,
@@ -33,6 +33,7 @@ on_both_engines!(
     a_batch_outside_its_round_is_refused_before_any_write,
     recompute_needs_an_active_snapshot_of_a_live_source,
     a_round_completes_only_once_its_cursor_covers_every_offer,
+    a_full_batch_is_written_in_one_round_trip,
     the_round_reads_are_served_by_their_indexes,
 );
 
@@ -661,6 +662,34 @@ async fn a_round_completes_only_once_its_cursor_covers_every_offer(harness: &Har
         })
     );
     assert_eq!(stored(harness, "snap-a").await.status, "complete");
+}
+
+async fn a_full_batch_is_written_in_one_round_trip(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    let titles: Vec<String> = (1..=COMPARISON_BATCH)
+        .map(|n| format!("Fake Film {n}"))
+        .collect();
+    let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+    activated_with(harness, "src-a", "snap-a", &titles).await;
+    let round = started_round(harness, "src-a", "snap-a").await;
+    let offers = batch(harness, &round).await;
+    assert_eq!(offers.len(), COMPARISON_BATCH);
+    // The largest upsert: a thousand rows of seventeen binds each.
+    let round = written(write_rows(harness, &round, &offers, by_ordinal).await);
+    assert_eq!(round.cursor, 1_000);
+    let expected = VerdictCounts {
+        owned: 1,
+        missing: 1,
+        uncertain: 1,
+        not_in_catalog: 1,
+        version_differs: 996,
+    };
+    assert_eq!(stored(harness, "snap-a").await.counts, expected);
+    assert_eq!(
+        completion(harness, &round).await,
+        RoundCompletion::Completed(expected)
+    );
+    assert_eq!(match_rows(harness, "snap-a").await.len(), COMPARISON_BATCH);
 }
 
 async fn the_round_reads_are_served_by_their_indexes(harness: &Harness) {
