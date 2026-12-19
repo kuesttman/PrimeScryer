@@ -3,6 +3,8 @@ import test from "node:test";
 
 import type { DomainEvent } from "../reactive/domain-event-feed.ts";
 import {
+  MAX_CATALOG_UNWATCHED_ENDS,
+  catalogSyncStart,
   EMPTY_CATALOG_SYNC_WATCH,
   catalogSyncEventStep,
   catalogSyncPollStep,
@@ -407,5 +409,51 @@ test("a sync still building, or a forgotten source, ends nothing", () => {
   assert.equal(
     catalogSyncPollStep(forgotten, "snap-a", failedSettlement("snap-a")).read,
     false,
+  );
+});
+
+test("a sync that ends before its mutation answers is not waited on, and its end is told once", () => {
+  // The terminal event arrives first: it reads the page, as any sync end.
+  const event = catalogSyncEventStep(
+    EMPTY_CATALOG_SYNC_WATCH,
+    failedSettlement("snap-a"),
+  );
+  assert.equal(event.read, true);
+  assert.equal(event.ended, null);
+
+  // Then the mutation answers with that snapshot.
+  const start = catalogSyncStart(event.watch, syncOfA);
+  assert.deepEqual(start.ended, failedSettlement("snap-a"));
+  assert.equal(start.watch.bySource.size, 0, "nothing is waited on");
+  assert.equal(start.watch.endedUnwatched.size, 0);
+
+  // A later answer about it, from a poll, finds nothing to end or read.
+  const poll = catalogSyncPollStep(
+    start.watch,
+    "snap-a",
+    failedSettlement("snap-a"),
+  );
+  assert.equal(poll.read, false);
+});
+
+test("a sync whose end has not come is waited on from its start", () => {
+  const start = catalogSyncStart(EMPTY_CATALOG_SYNC_WATCH, syncOfA);
+  assert.equal(start.ended, null);
+  assert.deepEqual(start.watch.bySource.get("source-1"), syncOfA);
+});
+
+test("only the most recent unwatched sync ends are remembered", () => {
+  let watch = EMPTY_CATALOG_SYNC_WATCH;
+  for (let index = 0; index <= MAX_CATALOG_UNWATCHED_ENDS; index += 1) {
+    watch = catalogSyncEventStep(
+      watch,
+      failedSettlement(`snap-${index}`),
+    ).watch;
+  }
+  assert.equal(watch.endedUnwatched.size, MAX_CATALOG_UNWATCHED_ENDS);
+  assert.equal(watch.endedUnwatched.has("snap-0"), false);
+  assert.equal(
+    watch.endedUnwatched.has(`snap-${MAX_CATALOG_UNWATCHED_ENDS}`),
+    true,
   );
 });

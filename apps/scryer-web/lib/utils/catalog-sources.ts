@@ -338,12 +338,22 @@ export type CatalogSyncWatch = {
    * event, when it comes, needs no read of its own.
    */
   readByPoll: ReadonlySet<string>;
+  /**
+   * Recent sync ends whose snapshot was not waited on. A sync this page
+   * starts can end before its mutation answers; its start then finds the end
+   * here instead of waiting on a snapshot that is already over.
+   */
+  endedUnwatched: ReadonlyMap<string, CatalogSyncSettlement>;
 };
 
 export const EMPTY_CATALOG_SYNC_WATCH: CatalogSyncWatch = {
   bySource: new Map(),
   readByPoll: new Set(),
+  endedUnwatched: new Map(),
 };
+
+/** How many unwatched sync ends are remembered; older ones are dropped. */
+export const MAX_CATALOG_UNWATCHED_ENDS = 64;
 
 export function watchCatalogSync(
   watch: CatalogSyncWatch,
@@ -352,6 +362,25 @@ export function watchCatalogSync(
   const bySource = new Map(watch.bySource);
   bySource.set(sync.sourceId, sync);
   return { ...watch, bySource };
+}
+
+/**
+ * A sync this page started, as its mutation answered. When its end already
+ * came, nothing is waited on and the end is returned instead, so the screen
+ * says how it ended without reading anything more: the end already asked
+ * for the read of the page.
+ */
+export function catalogSyncStart(
+  watch: CatalogSyncWatch,
+  sync: CatalogTrackedSync,
+): { watch: CatalogSyncWatch; ended: CatalogSyncSettlement | null } {
+  const ended = watch.endedUnwatched.get(sync.snapshotId) ?? null;
+  if (ended === null) {
+    return { watch: watchCatalogSync(watch, sync), ended: null };
+  }
+  const endedUnwatched = new Map(watch.endedUnwatched);
+  endedUnwatched.delete(sync.snapshotId);
+  return { watch: { ...watch, endedUnwatched }, ended };
 }
 
 /** Stops waiting on a source's sync, as when the source is archived. */
@@ -406,7 +435,17 @@ export function catalogSyncEventStep(
     return { watch: { ...watch, readByPoll }, ended: null, read: false };
   }
   const { bySource, ended } = withoutSnapshot(watch, settlement.snapshotId);
-  return { watch: { ...watch, bySource }, ended, read: true };
+  if (ended !== null) {
+    return { watch: { ...watch, bySource }, ended, read: true };
+  }
+  const endedUnwatched = new Map(watch.endedUnwatched);
+  endedUnwatched.delete(settlement.snapshotId);
+  endedUnwatched.set(settlement.snapshotId, settlement);
+  for (const snapshotId of endedUnwatched.keys()) {
+    if (endedUnwatched.size <= MAX_CATALOG_UNWATCHED_ENDS) break;
+    endedUnwatched.delete(snapshotId);
+  }
+  return { watch: { ...watch, endedUnwatched }, ended: null, read: true };
 }
 
 /**
@@ -424,5 +463,5 @@ export function catalogSyncPollStep(
   if (ended === null) return { watch, ended: null, read: false };
   const readByPoll = new Set(watch.readByPoll);
   readByPoll.add(snapshotId);
-  return { watch: { bySource, readByPoll }, ended, read: true };
+  return { watch: { ...watch, bySource, readByPoll }, ended, read: true };
 }
