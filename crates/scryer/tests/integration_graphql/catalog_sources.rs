@@ -10,7 +10,8 @@ use scryer_application::catalog_sources::{
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{TotpCredentialRecord, TotpRepository, UserRepository};
 use scryer_domain::{
-    AppPermissionMask, DomainEventFilter, DomainEventPayload, DomainEventType, User,
+    AppPermission, AppPermissionMask, DomainEvent, DomainEventFilter, DomainEventPayload,
+    DomainEventType, User,
 };
 use scryer_infrastructure_identity::users::totp_store::TotpStore;
 use scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore;
@@ -627,4 +628,73 @@ async fn a_second_sync_of_a_syncing_source_is_refused() {
     assert_eq!(second["reason"], "CATALOG_SOURCE_SYNC_IN_PROGRESS");
     harness.list_server.set_open(true);
     harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+}
+
+#[tokio::test]
+async fn catalog_source_events_need_the_catalog_permission_in_feed_history_and_audit() {
+    let harness = Harness::new(films(1), true).await;
+    let source = harness
+        .create(json!({ "name": "Visible source", "origin": "UPLOAD" }))
+        .await;
+    let source_id = source["id"].as_str().unwrap().to_owned();
+    let with = |permissions: &[AppPermission]| {
+        let mut actor = harness.actor.clone();
+        actor.authorization.app = AppPermissionMask::from_permissions(permissions.iter().copied());
+        actor
+    };
+    let catalog_only = with(&[AppPermission::ManageCatalogSettings]);
+    let system_only = with(&[AppPermission::ManageSystemSettings]);
+    let both = with(&[
+        AppPermission::ManageCatalogSettings,
+        AppPermission::ManageSystemSettings,
+    ]);
+    let created = |events: &[DomainEvent]| {
+        events.iter().any(|event| {
+            matches!(&event.payload, DomainEventPayload::CatalogSourceChanged(data)
+                if data.source_id == source_id && data.change == "created")
+        })
+    };
+    let history = DomainEventFilter {
+        limit: 100,
+        ..Default::default()
+    };
+    let live = DomainEventFilter {
+        after_sequence: Some(0),
+        limit: 100,
+        ..Default::default()
+    };
+    let app = &harness.app;
+
+    assert!(created(
+        &app.list_domain_events(&catalog_only, &history)
+            .await
+            .unwrap()
+    ));
+    assert!(!created(
+        &app.list_domain_events(&system_only, &history)
+            .await
+            .unwrap()
+    ));
+    let catalog_feed = app
+        .list_domain_events_within_budget(&catalog_only, &live)
+        .await
+        .unwrap();
+    assert!(created(&catalog_feed.events));
+    let system_feed = app
+        .list_domain_events_within_budget(&system_only, &live)
+        .await
+        .unwrap();
+    assert!(!created(&system_feed.events));
+    assert!(!created(
+        &app.audit_log(&system_only, &history).await.unwrap()
+    ));
+    assert!(created(&app.audit_log(&both, &history).await.unwrap()));
+    let denied = app
+        .audit_log(&catalog_only, &history)
+        .await
+        .expect_err("the audit log needs system settings");
+    assert_eq!(
+        denied.reason(),
+        Some("AUTHORIZATION_ACTION_PERMISSION_DENIED")
+    );
 }

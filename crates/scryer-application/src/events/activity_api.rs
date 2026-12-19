@@ -389,6 +389,19 @@ impl EventVisibility {
     }
 }
 
+/// Whether `payload` is one of the catalog source events, which only users
+/// who manage catalog settings may read, in every feed and in the audit log.
+fn is_catalog_source_event(payload: &DomainEventPayload) -> bool {
+    matches!(
+        payload,
+        DomainEventPayload::CatalogSourceChanged(_)
+            | DomainEventPayload::CatalogSourceSnapshotActivated(_)
+            | DomainEventPayload::CatalogSourceSyncFailed(_)
+            | DomainEventPayload::CatalogSourceComparisonCompleted(_)
+            | DomainEventPayload::CatalogSourceDecisionChanged(_)
+    )
+}
+
 async fn event_allowed(
     app: &AppUseCase,
     actor: &User,
@@ -433,11 +446,7 @@ async fn event_allowed(
         | DomainEventPayload::ListSubscriptionChanged(_) => Ok(true),
         // Catalog sources are read by those who manage catalog settings,
         // the permission every catalog source query asks for.
-        DomainEventPayload::CatalogSourceChanged(_)
-        | DomainEventPayload::CatalogSourceSnapshotActivated(_)
-        | DomainEventPayload::CatalogSourceSyncFailed(_)
-        | DomainEventPayload::CatalogSourceComparisonCompleted(_)
-        | DomainEventPayload::CatalogSourceDecisionChanged(_) => Ok(visibility.manage_catalog),
+        payload if is_catalog_source_event(payload) => Ok(visibility.manage_catalog),
         DomainEventPayload::ConfigurationChanged(data)
             if data
                 .resource_type
@@ -1839,7 +1848,12 @@ impl AppUseCase {
         } else {
             filter.limit.min(500)
         };
-        // Audit permissions do not grant access to another member's facts.
+        // Audit permissions do not grant access to another member's facts,
+        // nor to catalog source events without the catalog permission.
+        let manage_catalog = self
+            .authorization_for_actor(actor)
+            .await?
+            .has_app_permission(scryer_domain::AppPermission::ManageCatalogSettings);
         let target_len = filter.limit;
         let forward = filter.after_sequence.is_some() && filter.before_sequence.is_none();
         let mut visible = Vec::new();
@@ -1850,6 +1864,7 @@ impl AppUseCase {
             let batch_len = events.len();
             for event in events {
                 if matches!(&event.stream, scryer_domain::DomainEventStream::User { user_id } if user_id != &actor.id)
+                    || (!manage_catalog && is_catalog_source_event(&event.payload))
                 {
                     continue;
                 }
