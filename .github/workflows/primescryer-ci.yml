@@ -546,6 +546,11 @@ jobs:
         with:
           shared-key: check
           save-if: ${{ env.PSC_SAVE_CACHE }}
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
       - name: cargo check
         env:
           CHECK_SCOPE: ${{ needs.changes.outputs.check }}
