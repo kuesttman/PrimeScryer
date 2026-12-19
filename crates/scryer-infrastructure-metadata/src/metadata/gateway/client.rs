@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 use async_trait::async_trait;
 use aws_lc_rs::digest;
 use reqwest::Client;
+use scryer_application::url_redaction::redact_endpoint_url;
 use scryer_application::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkArtworkUrlResult,
     BulkMetadataResult, ContentCertification, ContentRating, DiscoveryCollectionCompletionInput,
@@ -493,6 +494,9 @@ pub struct MetadataGatewayClient {
     http: Client,
     outbound_http: OutboundHttpClient,
     endpoint: String,
+    /// `endpoint` with its userinfo and query values redacted, for logs. The
+    /// requests themselves always use `endpoint`.
+    endpoint_for_display: String,
     registration_url: String,
     enrollment_config: SmgEnrollmentConfig,
     enrollment_store: Option<Arc<dyn SettingsRepository>>,
@@ -561,8 +565,9 @@ impl MetadataGatewayClient {
             format!("{}/api/register", endpoint.trim_end_matches('/'))
         };
 
+        let endpoint_for_display = redact_endpoint_url(&endpoint);
         debug!(
-            endpoint = %endpoint,
+            endpoint = %endpoint_for_display,
             has_registration_secret = enrollment_config.registration_secret.is_some(),
             %search_hash,
             %search_rich_hash,
@@ -584,6 +589,7 @@ impl MetadataGatewayClient {
         Self {
             outbound_http: smg_outbound_http_client(),
             http,
+            endpoint_for_display,
             endpoint,
             registration_url,
             enrollment_config,
@@ -660,6 +666,7 @@ impl MetadataGatewayClient {
         Self {
             outbound_http: smg_outbound_http_client(),
             http,
+            endpoint_for_display: redact_endpoint_url(&endpoint),
             endpoint,
             registration_url,
             enrollment_config,
@@ -1021,7 +1028,8 @@ impl MetadataGatewayClient {
             if status.is_success() {
                 let body = response.bytes().await.map_err(|error| {
                     AppError::Repository(format!(
-                        "SMG version compatibility response read failed: {error}"
+                        "SMG version compatibility response read failed: {}",
+                        error.without_url()
                     ))
                 })?;
                 let check = parse_version_compatibility_success(&body)?;
@@ -1121,7 +1129,7 @@ impl MetadataGatewayClient {
             .get(&cache_key)
             .map(|e| e.etag.clone());
 
-        debug!(endpoint = %self.endpoint, operation_name, hash, has_etag = cached_etag.is_some(), "APQ GET request");
+        debug!(endpoint = %self.endpoint_for_display, operation_name, hash, has_etag = cached_etag.is_some(), "APQ GET request");
 
         let (client, auth) = self.get_http_client().await?;
 
@@ -1200,7 +1208,7 @@ impl MetadataGatewayClient {
                 let raw = resp
                     .text()
                     .await
-                    .map_err(|e| AppError::Repository(e.to_string()))?;
+                    .map_err(|e| AppError::Repository(e.without_url().to_string()))?;
 
                 let parsed: GraphqlResponse<T> = serde_json::from_str(&raw)
                     .map_err(|e| AppError::Repository(format!("APQ GET: invalid JSON: {e}")))?;
@@ -1354,7 +1362,7 @@ impl MetadataGatewayClient {
         payload: serde_json::Value,
         response_limit: Option<usize>,
     ) -> AppResult<T> {
-        debug!(endpoint = %self.endpoint, "sending metadata gateway request");
+        debug!(endpoint = %self.endpoint_for_display, "sending metadata gateway request");
         let response = self.send_with_retry(&payload).await?;
 
         let status = response.status();
@@ -1443,7 +1451,7 @@ impl MetadataGatewayClient {
             return response
                 .text()
                 .await
-                .map_err(|err| AppError::Repository(err.to_string()));
+                .map_err(|err| AppError::Repository(err.without_url().to_string()));
         };
         let oversized =
             || AppError::Repository("metadata gateway response exceeds size limit".into());
@@ -1457,7 +1465,7 @@ impl MetadataGatewayClient {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|err| AppError::Repository(err.to_string()))?
+            .map_err(|err| AppError::Repository(err.without_url().to_string()))?
         {
             if chunk.len() > limit.saturating_sub(bytes.len()) {
                 return Err(oversized());
@@ -2109,10 +2117,9 @@ impl MetadataGatewayClient {
                     preview.escaped_text()
                 )));
             }
-            let body2 = resp2
-                .text()
-                .await
-                .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+            let body2 = resp2.text().await.map_err(|e| {
+                AppError::Repository(format!("bulk metadata read body: {}", e.without_url()))
+            })?;
             return self.parse_partial_response(&body2);
         }
 
@@ -2135,10 +2142,9 @@ impl MetadataGatewayClient {
             )));
         }
 
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+        let body = resp.text().await.map_err(|e| {
+            AppError::Repository(format!("bulk metadata read body: {}", e.without_url()))
+        })?;
         self.parse_partial_response(&body)
     }
 
@@ -2603,6 +2609,10 @@ fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language:
 #[cfg(test)]
 #[path = "client_clock_skew_tests.rs"]
 mod clock_skew_tests;
+
+#[cfg(test)]
+#[path = "client_redaction_tests.rs"]
+mod redaction_tests;
 
 #[cfg(test)]
 mod tests {
@@ -6995,7 +7005,7 @@ fn map_metadata_gateway_outbound_error(request_label: &str, error: OutboundHttpE
         }
         OutboundHttpError::Transport { source, .. } => AppError::Repository(format!(
             "{request_label} failed: {}",
-            outbound_transport_error_message(&source)
+            outbound_transport_error_message(&source.without_url())
         )),
     }
 }

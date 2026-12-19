@@ -273,7 +273,10 @@ async fn enroll_pq_with_smg(
     }
 
     let challenge: PqChallengeResponse = challenge_response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ challenge response: {e}"))
+        EnrollmentError::Other(format!(
+            "failed to parse SMG PQ challenge response: {}",
+            e.without_url()
+        ))
     })?;
     let nonce = base64::engine::general_purpose::STANDARD
         .decode(challenge.nonce.as_bytes())
@@ -322,7 +325,10 @@ async fn enroll_pq_with_smg(
     }
 
     let reg: PqRegisterResponse = response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ registration response: {e}"))
+        EnrollmentError::Other(format!(
+            "failed to parse SMG PQ registration response: {}",
+            e.without_url()
+        ))
     })?;
     if reg.key_id != pq_key.key_id {
         return Err(EnrollmentError::Other(
@@ -402,7 +408,8 @@ pub async fn rotate_pq_enrollment(
 
     let challenge: PqChallengeResponse = challenge_response.json().await.map_err(|e| {
         EnrollmentError::Other(format!(
-            "failed to parse SMG PQ rotation challenge response: {e}"
+            "failed to parse SMG PQ rotation challenge response: {}",
+            e.without_url()
         ))
     })?;
     let nonce = base64::engine::general_purpose::STANDARD
@@ -444,7 +451,10 @@ pub async fn rotate_pq_enrollment(
     }
 
     let reg: PqRegisterResponse = response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ rotation response: {e}"))
+        EnrollmentError::Other(format!(
+            "failed to parse SMG PQ rotation response: {}",
+            e.without_url()
+        ))
     })?;
     if reg.key_id != next_key.key_id {
         return Err(EnrollmentError::Other(
@@ -703,7 +713,7 @@ fn map_enrollment_outbound_error(operation: &str, error: OutboundHttpError) -> E
             },
         }),
         OutboundHttpError::Transport { source, .. } => {
-            EnrollmentError::Other(format!("{operation} failed: {source}"))
+            EnrollmentError::Other(format!("{operation} failed: {}", source.without_url()))
         }
     }
 }

@@ -64,10 +64,9 @@ pub async fn read_response_body_preview(
     let mut truncated = false;
 
     while bytes.len() < RESPONSE_BODY_PREVIEW_LIMIT_BYTES {
-        let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|error| AppError::Repository(format!("{read_context}: {error}")))?
+        let Some(chunk) = response.chunk().await.map_err(|error| {
+            AppError::Repository(format!("{read_context}: {}", error.without_url()))
+        })?
         else {
             break;
         };
