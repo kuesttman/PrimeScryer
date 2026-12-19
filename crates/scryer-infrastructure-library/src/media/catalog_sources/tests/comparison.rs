@@ -34,6 +34,7 @@ on_both_engines!(
     recompute_needs_an_active_snapshot_of_a_live_source,
     a_round_completes_only_once_its_cursor_covers_every_offer,
     a_full_batch_is_written_in_one_round_trip,
+    the_completion_probes_the_offers_after_the_cursor_by_ordinal,
     the_round_reads_are_served_by_their_indexes,
 );
 
@@ -692,6 +693,57 @@ async fn a_full_batch_is_written_in_one_round_trip(harness: &Harness) {
     assert_eq!(match_rows(harness, "snap-a").await.len(), COMPARISON_BATCH);
 }
 
+async fn the_completion_probes_the_offers_after_the_cursor_by_ordinal(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    let titles: Vec<String> = (1..=300).map(|n| format!("Fake Film {n}")).collect();
+    let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+    activated_with(harness, "src-a", "snap-a", &titles).await;
+    let analyze = if harness.postgres_engine() {
+        "ANALYZE ps_catalog_offers, ps_catalog_source_snapshots"
+    } else {
+        "ANALYZE"
+    };
+    harness.exec(analyze, Vec::new()).await;
+    let ordinal = harness
+        .unique_index("ps_catalog_offers", &["snapshot_id", "ordinal"])
+        .await;
+    // A round completes at the last ordinal, where nothing is left to find:
+    // probed by any other index, the check would read the whole snapshot.
+    for cursor in [300, 290] {
+        let plan = harness
+            .plan(
+                &complete_round_sql(),
+                vec![
+                    harness.at(now()),
+                    SqlArg::Text("catalog-compare-v1".to_owned()),
+                    SqlArg::Text("snap-a".to_owned()),
+                    SqlArg::Text("src-a".to_owned()),
+                    SqlArg::I64(1),
+                    SqlArg::I64(cursor),
+                    SqlArg::Text("snap-a".to_owned()),
+                    SqlArg::I64(cursor),
+                ],
+            )
+            .await;
+        let probed = if harness.postgres_engine() {
+            plan.iter().enumerate().any(|(at, step)| {
+                step.contains(&ordinal)
+                    && plan
+                        .iter()
+                        .skip(at + 1)
+                        .take_while(|detail| !detail.contains("->"))
+                        .any(|detail| {
+                            detail.contains("Index Cond:") && detail.contains("ordinal >")
+                        })
+            })
+        } else {
+            plan.iter()
+                .any(|step| step.contains(&ordinal) && step.contains("ordinal>?"))
+        };
+        assert!(probed, "plan: {plan:?}, index: {ordinal}");
+    }
+}
+
 async fn the_round_reads_are_served_by_their_indexes(harness: &Harness) {
     let pending = harness.plan(PENDING_SQL, vec![SqlArg::I64(100)]).await;
     assert!(
@@ -717,27 +769,6 @@ async fn the_round_reads_are_served_by_their_indexes(harness: &Harness) {
     assert!(
         offers.iter().any(|step| step.contains(&ordinal)),
         "plan: {offers:?}, index: {ordinal}"
-    );
-
-    // The completion's probe for offers after the cursor.
-    let completion = harness
-        .plan(
-            &complete_round_sql(),
-            vec![
-                harness.at(now()),
-                SqlArg::Text("catalog-compare-v1".to_owned()),
-                SqlArg::Text("snap-a".to_owned()),
-                SqlArg::Text("src-a".to_owned()),
-                SqlArg::I64(1),
-                SqlArg::I64(0),
-                SqlArg::Text("snap-a".to_owned()),
-                SqlArg::I64(0),
-            ],
-        )
-        .await;
-    assert!(
-        completion.iter().any(|step| step.contains(&ordinal)),
-        "plan: {completion:?}, index: {ordinal}"
     );
 
     let primary = harness
