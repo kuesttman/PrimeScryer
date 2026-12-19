@@ -1,0 +1,420 @@
+//! Store tests, every scenario on SQLite and on PostgreSQL.
+//!
+//! The schema comes from the fork's migration track, applied by its public
+//! runner (`ps_migrations`) on a fresh database: an in-memory SQLite database,
+//! or an isolated schema of the PostgreSQL test database named by
+//! `SCRYER_TEST_POSTGRES_URL`. Without that URL the PostgreSQL half returns
+//! early. The catalog tables reference no upstream table, so the upstream
+//! catalog is not replayed. Every value is synthetic, and the clock is a fixed
+//! instant passed to the store.
+
+use chrono::{DateTime, TimeDelta, Utc};
+use primescryer_m3u::M3uParser;
+use scryer_application::catalog_sources::ports::{
+    CatalogSnapshotSyncRepository, CatalogSourceRepository, ClaimOutcome, ClaimedSnapshot,
+    EncryptedSourceUrl, NewCatalogSource, SnapshotClaim, SnapshotCounts,
+};
+use scryer_application::catalog_sources::{
+    CatalogOfferWrite, CatalogSource, NetworkPolicy, RejectionCounts, SnapshotBuilder,
+    SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncTrigger,
+};
+use scryer_infrastructure_datastore::MigrationMode;
+use scryer_infrastructure_datastore::ps_migrations;
+
+use super::{CatalogSourceStore, time_arg};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+
+/// Runs each named scenario, `async fn name(harness: &Harness)` of the
+/// calling module, once per engine.
+macro_rules! on_both_engines {
+    ($($scenario:ident),+ $(,)?) => {$(
+        mod $scenario {
+            #[tokio::test]
+            async fn sqlite() {
+                let harness = super::Harness::sqlite().await;
+                super::$scenario(&harness).await;
+            }
+
+            #[tokio::test]
+            async fn postgres() {
+                let Some(harness) = super::Harness::postgres(stringify!($scenario)).await else {
+                    return;
+                };
+                super::$scenario(&harness).await;
+                harness.finish().await;
+            }
+        }
+    )+};
+}
+
+mod prune;
+mod reads;
+mod sources;
+mod sync;
+
+/// One fresh database with the catalog tables, and the store over it.
+pub(super) struct Harness {
+    pub(super) store: CatalogSourceStore,
+    pub(super) datastore: StoreDatastore,
+    scratch: Option<(sqlx::PgPool, String)>,
+}
+
+impl Harness {
+    pub(super) async fn sqlite() -> Self {
+        // One connection that never expires: the database lives in it.
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .min_connections(1)
+            .idle_timeout(None)
+            .max_lifetime(None)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory SQLite opens");
+        ps_migrations::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
+            .await
+            .expect("the fork's migration track applies");
+        let datastore =
+            StoreDatastore::sqlite(pool, std::sync::Arc::new(tokio::sync::Mutex::new(())));
+        Self {
+            store: CatalogSourceStore::new(datastore.clone()),
+            datastore,
+            scratch: None,
+        }
+    }
+
+    pub(super) async fn postgres(test: &str) -> Option<Self> {
+        let Some(url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+        else {
+            eprintln!(
+                "skipped {test}: SCRYER_TEST_POSTGRES_URL must name an isolated test database"
+            );
+            return None;
+        };
+        let admin = sqlx::PgPool::connect(&url)
+            .await
+            .expect("connect to the PostgreSQL test database");
+        let schema = format!("ps_store_{}", uuid::Uuid::new_v4().simple());
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&admin)
+            .await
+            .expect("create the test schema");
+        let options: sqlx::postgres::PgConnectOptions = url.parse().expect("PostgreSQL test URL");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(4)
+            .connect_with(options.options([("search_path", schema.as_str())]))
+            .await
+            .expect("connect to the test schema");
+        ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+            .await
+            .expect("the fork's migration track applies");
+        let datastore = StoreDatastore::Postgres { pool };
+        Some(Self {
+            store: CatalogSourceStore::new(datastore.clone()),
+            datastore,
+            scratch: Some((admin, schema)),
+        })
+    }
+
+    pub(super) async fn finish(self) {
+        if let StoreDatastore::Postgres { pool } = &self.datastore {
+            pool.close().await;
+        }
+        if let Some((admin, schema)) = self.scratch {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+                .execute(&admin)
+                .await
+                .expect("drop the test schema");
+        }
+    }
+
+    pub(super) fn postgres_engine(&self) -> bool {
+        matches!(self.datastore, StoreDatastore::Postgres { .. })
+    }
+
+    /// A timestamp bound the way the store binds it.
+    pub(super) fn at(&self, value: DateTime<Utc>) -> SqlArg {
+        time_arg(self.postgres_engine(), value)
+    }
+
+    /// Runs one write outside the store, for seeding.
+    pub(super) async fn exec(&self, sql: &str, args: Vec<SqlArg>) -> u64 {
+        SqlRuntime::execute_write(&self.datastore, "catalog_store_test_seed", sql, args)
+            .await
+            .expect("the seed statement runs")
+    }
+
+    /// Reads rows outside the store, for assertions.
+    pub(super) async fn rows(&self, sql: &str, args: &[SqlArg]) -> Vec<SqlRow> {
+        SqlRuntime::fetch_all(self.datastore.read_exec(), sql, args)
+            .await
+            .expect("the read runs")
+    }
+
+    /// `SELECT COUNT(*) AS n ...` as a number.
+    pub(super) async fn count(&self, sql: &str, args: &[SqlArg]) -> i64 {
+        let rows = self.rows(sql, args).await;
+        rows.first().expect("one row").i64("n").expect("a count")
+    }
+
+    /// The execution plan of `sql`, one line per step. SQLite gives its
+    /// `EXPLAIN QUERY PLAN`; PostgreSQL its `EXPLAIN` with sequential scans
+    /// turned off for the transaction, so an index in the plan proves that
+    /// index can serve the query.
+    pub(super) async fn plan(&self, sql: &str, args: Vec<SqlArg>) -> Vec<String> {
+        if self.postgres_engine() {
+            let sql = format!("EXPLAIN {sql}");
+            SqlRuntime::run_in_transaction(&self.datastore, "catalog_store_test_plan", move |tx| {
+                let sql = sql.clone();
+                let args = args.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(SqlExec::Tx(tx), "SET LOCAL enable_seqscan = off", &[])
+                        .await?;
+                    let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+                    rows.iter().map(|row| row.text("QUERY PLAN")).collect()
+                })
+            })
+            .await
+            .expect("the plan reads")
+        } else {
+            self.rows(&format!("EXPLAIN QUERY PLAN {sql}"), &args)
+                .await
+                .iter()
+                .map(|row| row.text("detail").expect("a plan step"))
+                .collect()
+        }
+    }
+
+    /// The name the engine gave the index of the table constraint
+    /// `UNIQUE (columns)`.
+    pub(super) async fn unique_index(&self, table: &str, columns: &[&str]) -> String {
+        let rows = if self.postgres_engine() {
+            self.rows(
+                "SELECT indexname::text AS name FROM pg_indexes
+                  WHERE schemaname = current_schema() AND tablename = {} AND indexdef LIKE {}",
+                &[
+                    SqlArg::Text(table.to_owned()),
+                    SqlArg::Text(format!("%({})", columns.join(", "))),
+                ],
+            )
+            .await
+        } else {
+            self.rows(
+                "SELECT list.name AS name FROM pragma_index_list({}) AS list
+                  WHERE list.origin = 'u'
+                    AND (SELECT group_concat(info.name, ',')
+                           FROM (SELECT name FROM pragma_index_info(list.name) ORDER BY seqno)
+                                AS info) = {}",
+                &[
+                    SqlArg::Text(table.to_owned()),
+                    SqlArg::Text(columns.join(",")),
+                ],
+            )
+            .await
+        };
+        assert_eq!(rows.len(), 1, "one index serves the constraint");
+        rows.first()
+            .expect("the index")
+            .text("name")
+            .expect("its name")
+    }
+
+    /// Creates a URL source named `name`, enabled, never synced.
+    pub(super) async fn source(&self, id: &str, name: &str) -> CatalogSource {
+        self.store
+            .create_source(new_source(id, name), now())
+            .await
+            .expect("the source is created")
+    }
+
+    /// Claims a snapshot of the source.
+    pub(super) async fn claim(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
+        trigger: SyncTrigger,
+    ) -> ClaimOutcome {
+        self.store
+            .claim_snapshot(
+                SnapshotClaim {
+                    source_id: source_id.to_owned(),
+                    snapshot_id: snapshot_id.to_owned(),
+                    trigger,
+                },
+                now(),
+            )
+            .await
+            .expect("the claim runs")
+    }
+
+    /// Claims a manual snapshot of the source, which must be free to build.
+    pub(super) async fn claimed(&self, source_id: &str, snapshot_id: &str) -> ClaimedSnapshot {
+        match self
+            .claim(source_id, snapshot_id, SyncTrigger::Manual)
+            .await
+        {
+            ClaimOutcome::Claimed(claimed) => claimed,
+            other => panic!("expected a claimed snapshot, got {other:?}"),
+        }
+    }
+
+    /// Inserts a snapshot row directly, in `status`.
+    pub(super) async fn seed_snapshot(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
+        generation: i64,
+        status: &str,
+    ) {
+        let reason = (status == "failed").then(|| "CATALOG_SOURCE_FETCH_FAILED".to_owned());
+        self.exec(
+            "INSERT INTO ps_catalog_source_snapshots (id, source_id, generation, trigger_source,
+                 status, failure_reason, url_revision, started_at)
+             VALUES ({}, {}, {}, 'manual', {}, {}, 0, {})",
+            vec![
+                SqlArg::Text(snapshot_id.to_owned()),
+                SqlArg::Text(source_id.to_owned()),
+                SqlArg::I64(generation),
+                SqlArg::Text(status.to_owned()),
+                SqlArg::OptText(reason),
+                self.at(now()),
+            ],
+        )
+        .await;
+        self.exec(
+            "UPDATE ps_catalog_sources SET last_generation = {} WHERE id = {} AND last_generation < {}",
+            vec![
+                SqlArg::I64(generation),
+                SqlArg::Text(source_id.to_owned()),
+                SqlArg::I64(generation),
+            ],
+        )
+        .await;
+    }
+
+    /// Inserts a review decision directly.
+    pub(super) async fn seed_decision(&self, source_id: &str, offer_key: &str) {
+        self.exec(
+            "INSERT INTO ps_catalog_review_decisions (source_id, offer_key, key_version, decision,
+                 offer_title, decided_by_user_id, decided_at)
+             VALUES ({}, {}, 1, 'ignore', 'fixture title', 'user', {})",
+            vec![
+                SqlArg::Text(source_id.to_owned()),
+                SqlArg::Text(offer_key.to_owned()),
+                self.at(now()),
+            ],
+        )
+        .await;
+    }
+
+    /// The status of each snapshot of the source, by generation.
+    pub(super) async fn statuses(&self, source_id: &str) -> Vec<(i64, String)> {
+        self.rows(
+            "SELECT generation, status FROM ps_catalog_source_snapshots
+              WHERE source_id = {} ORDER BY generation",
+            &[SqlArg::Text(source_id.to_owned())],
+        )
+        .await
+        .iter()
+        .map(|row| {
+            (
+                row.i64("generation").expect("generation"),
+                row.text("status").expect("status"),
+            )
+        })
+        .collect()
+    }
+}
+
+/// The fixed instant every test runs at.
+pub(super) fn now() -> DateTime<Utc> {
+    DateTime::from_timestamp(1_767_225_600, 0).expect("a valid instant")
+}
+
+/// `now()` plus `seconds`.
+pub(super) fn later(seconds: i64) -> DateTime<Utc> {
+    now() + TimeDelta::seconds(seconds)
+}
+
+/// A URL source with a synthetic encrypted URL.
+pub(super) fn new_source(id: &str, name: &str) -> NewCatalogSource {
+    NewCatalogSource {
+        id: id.to_owned(),
+        name: SourceName::parse(name).expect("a valid name"),
+        adapter: SourceAdapter::M3u,
+        origin: SourceOrigin::Url,
+        url: Some(sealed_url(id)),
+        network_policy: NetworkPolicy::PublicOnly,
+        sync_interval: SyncInterval::default(),
+        enabled: true,
+        next_sync_at: None,
+        created_by_user_id: Some("user".to_owned()),
+    }
+}
+
+/// A 64-character offer key made of one repeated hex digit.
+pub(super) fn key(digit: char) -> String {
+    std::iter::repeat_n(digit, 64).collect()
+}
+
+/// The offer writes of a synthetic playlist of `count` films, `Fake Film 1`
+/// onwards.
+pub(super) fn offer_writes(count: usize) -> Vec<CatalogOfferWrite> {
+    let titles: Vec<String> = (1..=count).map(|n| format!("Fake Film {n}")).collect();
+    offer_writes_of(&titles)
+}
+
+/// The offer writes of a synthetic playlist with one film entry per title,
+/// through the real parser, snapshot builder and write form.
+pub(super) fn offer_writes_of(titles: &[String]) -> Vec<CatalogOfferWrite> {
+    let mut playlist = String::from("#EXTM3U\n");
+    for (n, title) in titles.iter().enumerate() {
+        playlist.push_str("#EXTINF:-1 group-title=\"Movies\",");
+        playlist.push_str(title);
+        playlist.push_str(" (2001)\nhttps://example.invalid/vod/");
+        playlist.push_str(&(n + 1).to_string());
+        playlist.push_str(".mkv\n");
+    }
+    let mut builder = SnapshotBuilder::new(None);
+    let writes: Vec<CatalogOfferWrite> = M3uParser::new(playlist.as_bytes())
+        .filter_map(|item| {
+            builder
+                .push(&item.expect("the synthetic playlist parses"))
+                .expect("the builder accepts the playlist")
+        })
+        .map(|prepared| CatalogOfferWrite::from_prepared(prepared).expect("a writable offer"))
+        .collect();
+    assert_eq!(writes.len(), titles.len(), "every entry becomes an offer");
+    writes
+}
+
+/// The counts of a snapshot of `accepted` offers and no rejection.
+pub(super) fn counts(accepted: i64) -> SnapshotCounts {
+    SnapshotCounts {
+        entries_read: accepted,
+        entries_accepted: accepted,
+        entries_rejected: 0,
+        rejections: RejectionCounts::new(),
+        duplicate_entries: 0,
+        bytes_read: 4096,
+    }
+}
+
+/// A synthetic encryption envelope tagged by `tag`: the prefix and 40
+/// base64 characters, which decode to 30 bytes, more than a nonce and a tag.
+pub(super) fn sealed(tag: &str) -> String {
+    let body: String = tag
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .chain(std::iter::repeat('A'))
+        .take(40)
+        .collect();
+    format!("enc:v1:{body}")
+}
+
+/// [`sealed`] as the port's type.
+pub(super) fn sealed_url(tag: &str) -> EncryptedSourceUrl {
+    EncryptedSourceUrl::parse(sealed(tag)).expect("a synthetic envelope")
+}
