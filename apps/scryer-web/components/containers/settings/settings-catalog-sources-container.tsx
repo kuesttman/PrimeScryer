@@ -123,7 +123,7 @@ export function SettingsCatalogSourcesContainer() {
   const watchRef = React.useRef(EMPTY_CATALOG_SYNC_WATCH);
   const [watch, setWatch] = React.useState(EMPTY_CATALOG_SYNC_WATCH);
   const historySourceIdRef = React.useRef<string | null>(null);
-  const probeRef = React.useRef<Promise<boolean> | null>(null);
+  const probeRef = React.useRef<Promise<CatalogProbeResult> | null>(null);
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const uploadTargetRef = React.useRef<CatalogSource | null>(null);
   const readTicket = React.useRef(0);
