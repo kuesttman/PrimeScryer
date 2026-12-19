@@ -1974,7 +1974,15 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         ds,
         "lookup keys",
         &form_sql(2),
-        &["amber road", "NULL", "tide chart", "2023", "movie"],
+        &[
+            "amber road",
+            "NULL",
+            "tide chart",
+            "2023",
+            "movie",
+            "amber road",
+            "tide chart",
+        ],
         &Expected {
             sqlite: &[(
                 "s",

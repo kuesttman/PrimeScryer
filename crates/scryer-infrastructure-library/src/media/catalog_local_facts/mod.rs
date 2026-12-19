@@ -211,10 +211,31 @@ impl Reader {
         after: &[SqlArg],
         sql: impl Fn(usize) -> String,
     ) -> AppResult<Vec<SqlRow>> {
+        self.fetch_slices(rows, after, false, sql).await
+    }
+
+    /// As [`Self::fetch_rows`], then the first value of each row of the
+    /// slice once more, for a statement that also lists those values.
+    async fn fetch_rows_then_firsts(
+        &mut self,
+        rows: &[Vec<SqlArg>],
+        after: &[SqlArg],
+        sql: impl Fn(usize) -> String,
+    ) -> AppResult<Vec<SqlRow>> {
+        self.fetch_slices(rows, after, true, sql).await
+    }
+
+    async fn fetch_slices(
+        &mut self,
+        rows: &[Vec<SqlArg>],
+        after: &[SqlArg],
+        then_firsts: bool,
+        sql: impl Fn(usize) -> String,
+    ) -> AppResult<Vec<SqlRow>> {
         let Some(first) = rows.first() else {
             return Ok(Vec::new());
         };
-        let width = first.len().max(1);
+        let width = first.len().max(1) + usize::from(then_firsts);
         let binds = rows.len().saturating_mul(width).saturating_add(after.len());
         // A list that fits is one statement; a longer one is read in slices
         // that each fit.
@@ -230,6 +251,9 @@ impl Reader {
                 args.extend_from_slice(row);
             }
             args.extend_from_slice(after);
+            if then_firsts {
+                args.extend(slice.iter().filter_map(|row| row.first().cloned()));
+            }
             read.extend(self.fetch(&sql(slice.len()), &args).await?);
         }
         Ok(read)
@@ -285,24 +309,28 @@ fn anime_shape_sql(alias: &str) -> String {
 
 /// Read 1: titles under the lookup keys in one facet, at most
 /// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds each key's term and
-/// year, then the facet. A key without a year matches every stored year; a
-/// key with one matches only rows stored with that year. Token rows are words
-/// of a name, not a name, so only names and aliases count, as in the
-/// upstream's own exact lanes.
+/// year, then the facet, then each key's term again. A key without a year
+/// matches every stored year; a key with one matches only rows stored with
+/// that year. Token rows are words of a name, not a name, so only names and
+/// aliases count, as in the upstream's own exact lanes. The terms are listed
+/// beside the join so that `idx_title_search_terms_facet_match_term` is
+/// sought by `(facet, match_term)` whichever side of the join the planner
+/// reads first.
 fn form_sql(keys: usize) -> String {
     format!(
         "WITH wanted(term, wanted_year) AS (VALUES {}), \
          found AS (SELECT DISTINCT w.term AS term, w.wanted_year AS wanted_year, \
          s.title_id AS title_id \
          FROM wanted w CROSS JOIN title_search_terms s \
-         WHERE s.facet = {{}} AND s.match_term = w.term \
+         WHERE s.facet = {{}} AND s.match_term IN ({}) AND s.match_term = w.term \
          AND s.term_kind IN ('name', 'alias', 'tagged_alias') \
          AND (w.wanted_year IS NULL OR s.match_year = w.wanted_year)), \
          ranked AS (SELECT term, wanted_year, title_id, \
          ROW_NUMBER() OVER (PARTITION BY term, wanted_year ORDER BY title_id) AS key_rank \
          FROM found) \
          SELECT term, wanted_year, title_id FROM ranked WHERE key_rank <= {TITLES_PER_KEY_CAP}",
-        values_rows(keys, "({}, CAST({} AS BIGINT))")
+        values_rows(keys, "({}, CAST({} AS BIGINT))"),
+        placeholders(keys)
     )
 }
 
@@ -613,7 +641,10 @@ async fn read_forms(
     let mut by_key = BTreeMap::new();
     for facet in &FACETS {
         let facet = [SqlArg::Text(facet.as_str().to_owned())];
-        for row in &reader.fetch_rows(&rows, &facet, form_sql).await? {
+        for row in &reader
+            .fetch_rows_then_firsts(&rows, &facet, form_sql)
+            .await?
+        {
             insert_capped(
                 &mut by_key,
                 (row.text("term")?, row.opt_i64("wanted_year")?),
