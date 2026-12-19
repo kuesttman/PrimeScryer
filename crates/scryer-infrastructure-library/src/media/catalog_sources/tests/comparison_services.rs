@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
 use scryer_application::catalog_sources::comparison_ports::{
-    CatalogComparisonRepository, ClearOutcome, ComparisonPage, RecomputeOutcome, VerdictCounts,
+    CatalogComparisonRepository, ClearOutcome, ComparisonFields, ComparisonPage, RecomputeOutcome,
+    VerdictCounts,
 };
 use scryer_application::catalog_sources::refusal;
 use scryer_application::catalog_sources::{
