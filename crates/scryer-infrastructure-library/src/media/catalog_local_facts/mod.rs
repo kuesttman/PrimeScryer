@@ -202,40 +202,24 @@ impl Reader {
         Ok(rows)
     }
 
-    /// Reads `sql(n)` with `n` rows of `rows` bound, then `after`, once per
-    /// slice of `rows` that fits one statement. Every row binds the same
-    /// number of values. No statement when `rows` is empty.
-    async fn fetch_rows(
+    /// Reads `sql(n)` with `n` rows of `rows` bound, then `after`, then, for
+    /// each entry of `listed`, that value of every row of the slice once
+    /// more, once per slice of `rows` that fits one statement. Every row binds
+    /// the same number of values. No statement when `rows` is empty. The
+    /// listed values feed an `IN` beside the statement's join, which keeps the
+    /// index condition on the probed table whichever side of the join the
+    /// planner reads first.
+    async fn fetch_listed(
         &mut self,
         rows: &[Vec<SqlArg>],
         after: &[SqlArg],
-        sql: impl Fn(usize) -> String,
-    ) -> AppResult<Vec<SqlRow>> {
-        self.fetch_slices(rows, after, false, sql).await
-    }
-
-    /// As [`Self::fetch_rows`], then the first value of each row of the
-    /// slice once more, for a statement that also lists those values.
-    async fn fetch_rows_then_firsts(
-        &mut self,
-        rows: &[Vec<SqlArg>],
-        after: &[SqlArg],
-        sql: impl Fn(usize) -> String,
-    ) -> AppResult<Vec<SqlRow>> {
-        self.fetch_slices(rows, after, true, sql).await
-    }
-
-    async fn fetch_slices(
-        &mut self,
-        rows: &[Vec<SqlArg>],
-        after: &[SqlArg],
-        then_firsts: bool,
+        listed: &[usize],
         sql: impl Fn(usize) -> String,
     ) -> AppResult<Vec<SqlRow>> {
         let Some(first) = rows.first() else {
             return Ok(Vec::new());
         };
-        let width = first.len().max(1) + usize::from(then_firsts);
+        let width = first.len().max(1) + listed.len();
         let binds = rows.len().saturating_mul(width).saturating_add(after.len());
         // A list that fits is one statement; a longer one is read in slices
         // that each fit.
@@ -251,25 +235,36 @@ impl Reader {
                 args.extend_from_slice(row);
             }
             args.extend_from_slice(after);
-            if then_firsts {
-                args.extend(slice.iter().filter_map(|row| row.first().cloned()));
+            for &column in listed {
+                args.extend(slice.iter().filter_map(|row| row.get(column).cloned()));
             }
             read.extend(self.fetch(&sql(slice.len()), &args).await?);
         }
         Ok(read)
     }
 
-    /// Reads `sql(n)` with `n` ids bound, as [`Self::fetch_rows`] does.
+    /// Reads `sql(n)` with `n` ids bound, as [`Self::fetch_listed`] does.
     async fn fetch_by_ids(
         &mut self,
         ids: &[String],
+        sql: impl Fn(usize) -> String,
+    ) -> AppResult<Vec<SqlRow>> {
+        self.fetch_ids_listed(ids, &[], sql).await
+    }
+
+    /// As [`Self::fetch_by_ids`], with the ids listed again as
+    /// [`Self::fetch_listed`] does.
+    async fn fetch_ids_listed(
+        &mut self,
+        ids: &[String],
+        listed: &[usize],
         sql: impl Fn(usize) -> String,
     ) -> AppResult<Vec<SqlRow>> {
         let rows = ids
             .iter()
             .map(|id| vec![SqlArg::Text(id.clone())])
             .collect::<Vec<_>>();
-        self.fetch_rows(&rows, &[], sql).await
+        self.fetch_listed(&rows, &[], listed, sql).await
     }
 
     /// Ends the read transaction.
@@ -315,7 +310,7 @@ fn anime_shape_sql(alias: &str) -> String {
 /// aliases count, as in the upstream's own exact lanes. The terms are listed
 /// beside the join so that `idx_title_search_terms_facet_match_term` is
 /// sought by `(facet, match_term)` whichever side of the join the planner
-/// reads first.
+/// reads first (see [`Reader::fetch_listed`]).
 fn form_sql(keys: usize) -> String {
     format!(
         "WITH wanted(term, wanted_year) AS (VALUES {}), \
@@ -335,7 +330,8 @@ fn form_sql(keys: usize) -> String {
 }
 
 /// Read 2: titles holding one of the IMDb keys as their own id, at most
-/// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds the keys. The
+/// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds the keys, then the
+/// keys again for each branch's `IN` (see [`Reader::fetch_listed`]). The
 /// projection is sought by `idx_title_external_ids_source_value_nocase`
 /// (`source`, `LOWER(external_id)`); the legacy column by
 /// `idx_titles_imdb_id_nocase` (`LOWER(TRIM(imdb_id))`), then compared
@@ -345,20 +341,24 @@ fn imdb_sql(keys: usize) -> String {
         "WITH wanted(imdb_key) AS (VALUES {}), \
          found AS (SELECT w.imdb_key AS imdb_key, e.title_id AS title_id \
          FROM wanted w CROSS JOIN title_external_ids e JOIN titles t ON t.id = e.title_id \
-         WHERE e.source = 'imdb' AND LOWER(e.external_id) = w.imdb_key \
+         WHERE e.source = 'imdb' AND LOWER(e.external_id) IN ({}) \
+         AND LOWER(e.external_id) = w.imdb_key \
          AND (LOWER(t.facet) = 'movie' OR e.external_kind IN ('', 'series') \
          OR {} = '{SHAPE_MOVIE}') \
          UNION \
          SELECT w.imdb_key AS imdb_key, l.id AS title_id \
          FROM wanted w CROSS JOIN titles l \
-         WHERE l.imdb_id IS NOT NULL AND LOWER(TRIM(l.imdb_id)) = w.imdb_key \
+         WHERE l.imdb_id IS NOT NULL AND LOWER(TRIM(l.imdb_id)) IN ({}) \
+         AND LOWER(TRIM(l.imdb_id)) = w.imdb_key \
          AND LOWER(l.imdb_id) = w.imdb_key), \
          ranked AS (SELECT imdb_key, title_id, \
          ROW_NUMBER() OVER (PARTITION BY imdb_key ORDER BY title_id) AS key_rank \
          FROM found) \
          SELECT imdb_key, title_id FROM ranked WHERE key_rank <= {TITLES_PER_KEY_CAP}",
         values_rows(keys, "({})"),
-        anime_shape_sql("t")
+        placeholders(keys),
+        anime_shape_sql("t"),
+        placeholders(keys)
     )
 }
 
@@ -386,15 +386,20 @@ fn title_imdb_sql(ids: usize) -> String {
 
 /// Read 5a: episodes of series titles by season and episode, each title with
 /// its own numbers, compared with the canonical text the upstream stores.
-/// Binds each wanted episode's title id, season and episode number.
+/// Binds each wanted episode's title id, season and episode number, then the
+/// title ids and the seasons again for the `IN` lists (see
+/// [`Reader::fetch_listed`]).
 fn numbered_episodes_sql(wanted: usize) -> String {
     format!(
         "WITH wanted(title_id, season_number, episode_number) AS (VALUES {}) \
          SELECT ep.id, ep.title_id, ep.season_number, ep.episode_number \
          FROM wanted w CROSS JOIN episodes ep \
-         WHERE ep.title_id = w.title_id AND ep.season_number = w.season_number \
+         WHERE ep.title_id IN ({}) AND ep.season_number IN ({}) \
+         AND ep.title_id = w.title_id AND ep.season_number = w.season_number \
          AND ep.episode_number = w.episode_number",
-        values_rows(wanted, "({}, {}, {})")
+        values_rows(wanted, "({}, {}, {})"),
+        placeholders(wanted),
+        placeholders(wanted)
     )
 }
 
@@ -641,10 +646,7 @@ async fn read_forms(
     let mut by_key = BTreeMap::new();
     for facet in &FACETS {
         let facet = [SqlArg::Text(facet.as_str().to_owned())];
-        for row in &reader
-            .fetch_rows_then_firsts(&rows, &facet, form_sql)
-            .await?
-        {
+        for row in &reader.fetch_listed(&rows, &facet, &[0], form_sql).await? {
             insert_capped(
                 &mut by_key,
                 (row.text("term")?, row.opt_i64("wanted_year")?),
@@ -660,7 +662,7 @@ async fn read_imdb(
     keys: &[String],
 ) -> AppResult<BTreeMap<String, BTreeSet<String>>> {
     let mut by_key = BTreeMap::new();
-    for row in &reader.fetch_by_ids(keys, imdb_sql).await? {
+    for row in &reader.fetch_ids_listed(keys, &[0, 0], imdb_sql).await? {
         insert_capped(&mut by_key, row.text("imdb_key")?, row.text("title_id")?);
     }
     Ok(by_key)
@@ -826,7 +828,7 @@ async fn gather(
         .collect::<Vec<_>>();
     let mut numbered = BTreeMap::<(String, i64, i64), Vec<EpisodeRow>>::new();
     for row in &reader
-        .fetch_rows(&wanted_rows, &[], numbered_episodes_sql)
+        .fetch_listed(&wanted_rows, &[], &[0, 1], numbered_episodes_sql)
         .await?
     {
         let episode = EpisodeRow::read(row)?;

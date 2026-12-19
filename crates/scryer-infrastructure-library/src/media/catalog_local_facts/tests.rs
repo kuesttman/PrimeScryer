@@ -1996,7 +1996,14 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         ds,
         "imdb",
         &imdb_sql(2),
-        &["tt0000101", "0000101"],
+        &[
+            "tt0000101",
+            "0000101",
+            "tt0000101",
+            "0000101",
+            "tt0000101",
+            "0000101",
+        ],
         &Expected {
             sqlite: &[
                 ("e", "idx_title_external_ids_source_value_nocase"),
@@ -2036,7 +2043,18 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         ds,
         "episodes by number",
         &numbered_episodes_sql(2),
-        &["series-harbor", "1", "2", "series-harbor", "1", "3"],
+        &[
+            "series-harbor",
+            "1",
+            "2",
+            "series-harbor",
+            "1",
+            "3",
+            "series-harbor",
+            "series-harbor",
+            "1",
+            "1",
+        ],
         &Expected {
             sqlite: &[("ep", "idx_episodes_title (title_id=? AND season_number=?)")],
             postgres: &[("idx_episodes_title", "season_number")],
