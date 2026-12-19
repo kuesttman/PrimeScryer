@@ -19,6 +19,7 @@ pub mod ports;
 pub mod refusal;
 pub mod runtime_ports;
 pub mod secrets;
+pub mod source_service;
 pub mod write;
 
 pub use builder::{BuildSummary, SnapshotBuilder};
@@ -46,4 +47,7 @@ pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogLis
 pub use runtime_ports::{
     CatalogClock, CatalogSourceEvent, CatalogSourceEvents, NullCatalogSourceEvents, SourceChange,
     SourceUrlCipher, SystemCatalogClock,
+};
+pub use source_service::{
+    CatalogSourceService, EditSourceInput, NewSourceInput, NewSourceOrigin, SourceUrlInput,
 };
