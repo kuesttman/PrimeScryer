@@ -215,7 +215,7 @@ impl CatalogComparisonPhase {
         }
         let batch = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
         // Offers read and compared in this tick, written or not.
-        let mut spent = 0;
+        let mut spent: u64 = 0;
         let mut next = None;
         for pending in &due {
             if spent.saturating_add(batch) > self.budget {
