@@ -24,7 +24,7 @@ use super::comparison_ports::{
 };
 use super::domain::{
     CatalogReviewDecision, DECISION_PAGE, MAX_TITLE_CHARS, MatchVerdict, OFFER_PAGE, OfferKey,
-    PageLimits, ReviewDecision, check_id, is_forbidden_control,
+    PageLimits, ReviewDecision, check_id, check_text,
 };
 use super::refusal::{self, CatalogRefusal};
 use super::runtime_ports::{CatalogClock, CatalogSourceEvent, CatalogSourceEvents};
@@ -107,16 +107,14 @@ fn checked_limit(limit: Option<i64>, limits: PageLimits) -> AppResult<Option<i64
 }
 
 /// A comparison cursor whose parts are in their domain, or
-/// `CATALOG_SOURCE_PAGE_CURSOR_INVALID`. Whether it is still current is the
-/// store's to say (`CATALOG_COMPARISON_CURSOR_STALE`).
+/// `CATALOG_SOURCE_PAGE_CURSOR_INVALID`. The sort key has the domain of the
+/// stored row it was copied from, which may be empty. Whether the cursor is
+/// still current is the store's to say (`CATALOG_COMPARISON_CURSOR_STALE`).
 fn checked_cursor(cursor: &ComparisonCursor) -> AppResult<()> {
-    let sort_key_valid = !cursor.sort_key.is_empty()
-        && cursor.sort_key.chars().count() <= MAX_TITLE_CHARS
-        && !cursor.sort_key.chars().any(is_forbidden_control);
     let valid = check_id("snapshot_id", &cursor.snapshot_id).is_ok()
         && check_id("offer_id", &cursor.offer_id).is_ok()
         && cursor.comparison_run >= 1
-        && sort_key_valid;
+        && check_text("sort_key", &cursor.sort_key, 0, MAX_TITLE_CHARS).is_ok();
     if valid {
         Ok(())
     } else {

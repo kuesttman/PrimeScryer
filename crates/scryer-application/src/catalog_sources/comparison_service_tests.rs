@@ -276,14 +276,13 @@ async fn page_sizes_outside_the_limits_are_refused_with_the_largest_size() {
 async fn cursors_outside_their_domain_are_refused_before_the_store() {
     let (service, store, _) = service();
     let mut cursors = Vec::new();
-    for change in 0..6 {
+    for change in 0..5 {
         let mut bad = cursor();
         match change {
             0 => bad.snapshot_id = String::new(),
             1 => bad.offer_id = "with space".to_owned(),
             2 => bad.comparison_run = 0,
-            3 => bad.sort_key = String::new(),
-            4 => bad.sort_key = "line\nbreak".to_owned(),
+            3 => bad.sort_key = "line\nbreak".to_owned(),
             _ => bad.sort_key = "x".repeat(MAX_TITLE_CHARS + 1),
         }
         cursors.push(bad);
@@ -299,13 +298,21 @@ async fn cursors_outside_their_domain_are_refused_before_the_store() {
         );
     }
     assert!(store.calls().is_empty(), "{:?}", store.calls());
-    assert!(
-        service
-            .review_queue(SOURCE, Some(cursor()), None)
-            .await
-            .is_err()
-    );
-    assert_eq!(store.calls(), vec!["review_queue"]);
+    // An empty sort key is in the stored row's domain, so the store may hand
+    // it out in a cursor: it reaches the store like any other.
+    let empty_sort_key = ComparisonCursor {
+        sort_key: String::new(),
+        ..cursor()
+    };
+    for cursor in [cursor(), empty_sort_key] {
+        assert!(
+            service
+                .review_queue(SOURCE, Some(cursor), None)
+                .await
+                .is_err()
+        );
+    }
+    assert_eq!(store.calls(), vec!["review_queue"; 2]);
 }
 
 #[tokio::test]
