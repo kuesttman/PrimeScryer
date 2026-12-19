@@ -1198,8 +1198,12 @@ impl MetadataGatewayClient {
                     .map(|e| e.body.clone())
                     .ok_or_else(|| AppError::Repository("APQ 304 but no cached body".into()))?;
                 debug!(hash, "APQ 304 — serving from ETag cache");
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&body)
-                    .map_err(|e| AppError::Repository(format!("APQ cache: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> = serde_json::from_str(&body).map_err(|e| {
+                    AppError::Repository(format!(
+                        "APQ cache: invalid JSON: {}",
+                        json_error_summary(&e)
+                    ))
+                })?;
                 parsed
                     .data
                     .ok_or_else(|| AppError::Repository("APQ cache: empty data".into()))
@@ -1217,8 +1221,12 @@ impl MetadataGatewayClient {
                     .await
                     .map_err(|e| AppError::Repository(e.without_url().to_string()))?;
 
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw)
-                    .map_err(|e| AppError::Repository(format!("APQ GET: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw).map_err(|e| {
+                    AppError::Repository(format!(
+                        "APQ GET: invalid JSON: {}",
+                        json_error_summary(&e)
+                    ))
+                })?;
 
                 // Check for PersistedQueryNotFound before caching
                 if let Some(ref errors) = parsed.errors {
@@ -1753,10 +1761,13 @@ impl MetadataGatewayClient {
                 content_length = ?preview.content_length,
                 content_type = ?preview.content_type,
                 body_truncated = preview.truncated,
-                error = %err,
+                error = %json_error_summary(&err),
                 "metadata gateway returned invalid JSON"
             );
-            AppError::Repository(format!("metadata gateway returned invalid JSON: {err}"))
+            AppError::Repository(format!(
+                "metadata gateway returned invalid JSON: {}",
+                json_error_summary(&err)
+            ))
         })?;
 
         if let Some(mut errors) = parsed.errors {
@@ -2171,8 +2182,12 @@ impl MetadataGatewayClient {
     }
 
     fn parse_partial_response(&self, body: &str) -> AppResult<serde_json::Value> {
-        let parsed: serde_json::Value = serde_json::from_str(body)
-            .map_err(|e| AppError::Repository(format!("bulk metadata invalid JSON: {e}")))?;
+        let parsed: serde_json::Value = serde_json::from_str(body).map_err(|e| {
+            AppError::Repository(format!(
+                "bulk metadata invalid JSON: {}",
+                json_error_summary(&e)
+            ))
+        })?;
 
         if let Some(errors) = parsed.get("errors")
             && let Some(arr) = errors.as_array()
@@ -7003,6 +7018,23 @@ fn metadata_gateway_transient_delay(attempt: u32) -> Duration {
         attempt,
         METADATA_GATEWAY_TRANSIENT_BASE_DELAY,
         METADATA_GATEWAY_TRANSIENT_MAX_DELAY,
+    )
+}
+
+/// A gateway body that failed to decode, described by category and position
+/// only. serde's own message can quote a string from the body, and a gateway
+/// or proxy that echoes the request URI would put the endpoint key there.
+fn json_error_summary(error: &serde_json::Error) -> String {
+    let category = match error.classify() {
+        serde_json::error::Category::Io => "io",
+        serde_json::error::Category::Syntax => "syntax",
+        serde_json::error::Category::Data => "data",
+        serde_json::error::Category::Eof => "eof",
+    };
+    format!(
+        "{category} error at line {} column {}",
+        error.line(),
+        error.column()
     )
 }
 

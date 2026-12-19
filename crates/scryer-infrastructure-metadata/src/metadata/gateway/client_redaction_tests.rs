@@ -271,97 +271,180 @@ async fn transport_failures_keep_the_key_out_of_errors_and_logs() {
     assert!(logs.contains("sending metadata gateway request"), "{logs}");
 }
 
-/// A gateway or proxy that echoes the request URI back: in the body of an
-/// HTTP error, or in a GraphQL error message.
+/// Where a gateway or proxy echoes the request URI back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Echo {
+    /// In the body of an HTTP error.
+    HttpError,
+    /// In a GraphQL error message.
+    GraphqlError,
+    /// As a string where the client expects an object, so it lands in the
+    /// JSON decode error.
+    DataString,
+}
+
 struct EchoRequestUri {
-    graphql_error: bool,
+    echo: Echo,
 }
 
 impl wiremock::Respond for EchoRequestUri {
     fn respond(&self, request: &wiremock::Request) -> ResponseTemplate {
         let uri = request.url.to_string();
-        if self.graphql_error {
-            ResponseTemplate::new(200).set_body_json(json!({
+        match self.echo {
+            Echo::GraphqlError => ResponseTemplate::new(200).set_body_json(json!({
                 "errors": [{ "message": format!("fixture gateway rejected {uri}") }]
-            }))
-        } else {
+            })),
+            Echo::DataString => ResponseTemplate::new(200).set_body_json(json!({
+                "data": format!("fixture gateway data {uri}")
+            })),
             // 400, not 5xx or 401: those take the retry and re-enrollment
             // paths, which wait on timers or need a signed client.
-            ResponseTemplate::new(400).set_body_string(format!("fixture proxy rejected {uri}"))
+            Echo::HttpError => {
+                ResponseTemplate::new(400).set_body_string(format!("fixture proxy rejected {uri}"))
+            }
         }
     }
 }
 
-fn assert_echo_redacted(error: &str, logs: &str) {
-    assert!(
-        error.contains("fixture"),
-        "the echo must reach the error: {error}"
-    );
-    assert!(error.contains("REDACTED"), "{error}");
-    assert!(!error.contains(FIXTURE_KEY), "{error}");
-    assert!(!logs.contains(FIXTURE_KEY), "{logs}");
+fn search_queries() -> Vec<MetadataSearchQuery> {
+    vec![MetadataSearchQuery {
+        query: "Fixture Movie".to_string(),
+        type_hint: "movie".to_string(),
+        year: Some(2020),
+        imdb_id: None,
+        tmdb_id: None,
+        tvdb_id: None,
+    }]
 }
 
-#[tokio::test]
-async fn echoed_request_uri_is_redacted_in_previews_and_graphql_messages() {
-    for graphql_error in [false, true] {
-        let logs = CapturedLogs::default();
-        let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
-        let server = MockServer::start().await;
-        Mock::given(path("/graphql"))
-            .respond_with(EchoRequestUri { graphql_error })
-            .mount(&server)
-            .await;
-        let client = keyed_client(&server.uri());
-        let queries = vec![MetadataSearchQuery {
-            query: "Fixture Movie".to_string(),
-            type_hint: "movie".to_string(),
-            year: Some(2020),
-            imdb_id: None,
-            tmdb_id: None,
-            tvdb_id: None,
-        }];
-
-        let errors = [
-            client
-                .execute_graphql_apq::<SearchTvdbResponse>(
-                    OP_SEARCH_TVDB,
-                    graphql_docs::SEARCH_TVDB_QUERY,
-                    &client.search_hash,
-                    search_tvdb_variables(),
-                )
-                .await
-                .map(|_| ())
-                .expect_err("APQ GET must fail"),
-            client
-                .execute_graphql::<SearchTvdbResponse>(json!({
-                    "operationName": OP_SEARCH_TVDB,
-                    "query": graphql_docs::SEARCH_TVDB_QUERY,
-                    "variables": search_tvdb_variables(),
-                }))
-                .await
-                .map(|_| ())
-                .expect_err("POST must fail"),
-            client
-                .search_titles_batch(&queries, "movie", "eng", false)
-                .await
-                .map(|_| ())
-                .expect_err("batch must fail"),
+/// The error of every gateway path against `echo`. A string `data` is valid
+/// for the bulk partial path, which returns `data` as JSON, so that path is
+/// only exercised for the other echoes.
+async fn echo_errors(client: &MetadataGatewayClient, echo: Echo) -> Vec<String> {
+    let mut errors = vec![
+        client
+            .execute_graphql_apq::<SearchTvdbResponse>(
+                OP_SEARCH_TVDB,
+                graphql_docs::SEARCH_TVDB_QUERY,
+                &client.search_hash,
+                search_tvdb_variables(),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("APQ GET must fail"),
+        client
+            .execute_graphql::<SearchTvdbResponse>(json!({
+                "operationName": OP_SEARCH_TVDB,
+                "query": graphql_docs::SEARCH_TVDB_QUERY,
+                "variables": search_tvdb_variables(),
+            }))
+            .await
+            .map(|_| ())
+            .expect_err("POST must fail"),
+        client
+            .search_titles_batch(&search_queries(), "movie", "eng", false)
+            .await
+            .map(|_| ())
+            .expect_err("batch must fail"),
+    ];
+    if echo != Echo::DataString {
+        errors.push(
             client
                 .post_batched_graphql_partial("{ fixture }")
                 .await
                 .map(|_| ())
                 .expect_err("bulk partial must fail"),
-        ];
+        );
+    }
+    errors.into_iter().map(|error| error.to_string()).collect()
+}
+
+#[tokio::test]
+async fn echoed_request_uri_is_redacted_in_previews_messages_and_decode_errors() {
+    for echo in [Echo::HttpError, Echo::GraphqlError, Echo::DataString] {
+        let logs = CapturedLogs::default();
+        let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
+        let server = MockServer::start().await;
+        Mock::given(path("/graphql"))
+            .respond_with(EchoRequestUri { echo })
+            .mount(&server)
+            .await;
+        let client = keyed_client(&server.uri());
+
+        let errors = echo_errors(&client, echo).await;
 
         let logs = logs.text();
-        for error in errors {
-            assert_echo_redacted(&error.to_string(), &logs);
+        assert!(!logs.contains(FIXTURE_KEY), "{echo:?}: {logs}");
+        for error in &errors {
+            assert!(!error.contains(FIXTURE_KEY), "{echo:?}: {error}");
+            if echo == Echo::DataString {
+                // Only the category and position of the decode failure.
+                assert!(
+                    error.contains("invalid JSON: data error at line 1 column"),
+                    "{error}"
+                );
+                assert!(!error.contains("fixture gateway data"), "{error}");
+            } else {
+                assert!(
+                    error.contains("fixture"),
+                    "the echo must reach the error: {error}"
+                );
+                assert!(error.contains("key=REDACTED"), "{error}");
+            }
         }
-        if !graphql_error {
-            assert!(logs.contains("fixture proxy rejected"), "{logs}");
+        match echo {
+            Echo::HttpError => assert!(logs.contains("fixture proxy rejected"), "{logs}"),
+            // The preview of the undecodable body is logged, redacted.
+            Echo::DataString => assert!(logs.contains("fixture gateway data"), "{logs}"),
+            Echo::GraphqlError => {}
         }
         assert_every_request_carried_the_key(&server).await;
+    }
+}
+
+#[tokio::test]
+async fn a_two_byte_key_omits_echoed_remote_text_whole() {
+    for echo in [Echo::HttpError, Echo::GraphqlError] {
+        let logs = CapturedLogs::default();
+        let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
+        let server = MockServer::start().await;
+        Mock::given(path("/graphql"))
+            .respond_with(EchoRequestUri { echo })
+            .mount(&server)
+            .await;
+        let client = MetadataGatewayClient::new_without_enrollment_store(
+            format!("{}/graphql?key=k7", server.uri()),
+            SmgEnrollmentConfig {
+                registration_secret: None,
+            },
+        );
+
+        let errors = echo_errors(&client, echo).await;
+
+        let logs = logs.text();
+        assert!(!logs.contains("key=k7"), "{echo:?}: {logs}");
+        assert!(!logs.contains("fixture proxy rejected"), "{logs}");
+        if echo == Echo::HttpError {
+            assert!(logs.contains("[remote text omitted]"), "{logs}");
+        }
+        for error in &errors {
+            assert!(!error.contains("k7"), "{echo:?}: {error}");
+            assert!(
+                error.ends_with("[remote text omitted]"),
+                "{echo:?}: {error}"
+            );
+        }
+        // The key still reaches the gateway.
+        for request in server.received_requests().await.unwrap() {
+            assert!(
+                request
+                    .url
+                    .query_pairs()
+                    .any(|(name, value)| name == "key" && value == "k7"),
+                "{}",
+                request.url
+            );
+        }
     }
 }
 
@@ -372,7 +455,7 @@ async fn registration_error_preview_redacts_the_echoed_request_uri() {
     let server = MockServer::start().await;
     Mock::given(path("/api/register-challenge"))
         .respond_with(EchoRequestUri {
-            graphql_error: false,
+            echo: Echo::HttpError,
         })
         .expect(1)
         .mount(&server)
