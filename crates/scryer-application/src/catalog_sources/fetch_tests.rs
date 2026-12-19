@@ -294,74 +294,101 @@ async fn resolution_counts_against_the_deadline() {
     assert_eq!(refusal.reason(), refusal::FETCH_TIMEOUT);
 }
 
-/// Restores proxy variables on drop.
-struct ProxyEnv(Vec<(&'static str, Option<std::ffi::OsString>)>);
-
-const PROXY_VARIABLES: [&str; 8] = [
+const PROXY_VARIABLES: [&str; 6] = [
     "HTTP_PROXY",
     "http_proxy",
     "HTTPS_PROXY",
     "https_proxy",
     "ALL_PROXY",
     "all_proxy",
-    "NO_PROXY",
-    "no_proxy",
 ];
 
-impl ProxyEnv {
-    /// Points every proxy variable at `proxy` and clears the exceptions.
-    fn set(proxy: &str) -> Self {
-        let saved = PROXY_VARIABLES
-            .iter()
-            .map(|name| (*name, std::env::var_os(name)))
-            .collect();
-        for name in PROXY_VARIABLES {
-            if name.eq_ignore_ascii_case("no_proxy") {
-                // SAFETY: nextest runs each test in its own process, so no
-                // other test shares this environment, and this test sets it
-                // before it starts a fixture server or a client. Nothing in
-                // the process reads these variables concurrently.
-                unsafe { std::env::remove_var(name) };
-            } else {
-                // SAFETY: as above.
-                unsafe { std::env::set_var(name, proxy) };
-            }
-        }
-        Self(saved)
-    }
-}
+/// Set only in the child process of the proxy test.
+const PROXY_CHILD_MARKER: &str = "SCRYER_CATALOG_FETCH_PROXY_CHILD";
+/// The name the child fetches through, pinned to the fixture.
+const PINNED_NAME: &str = "list.example.invalid";
 
-impl Drop for ProxyEnv {
-    fn drop(&mut self) {
-        for (name, value) in &self.0 {
-            match value {
-                // SAFETY: as in `ProxyEnv::set`.
-                Some(value) => unsafe { std::env::set_var(name, value) },
-                // SAFETY: as in `ProxyEnv::set`.
-                None => unsafe { std::env::remove_var(name) },
+/// A "proxy" that records the request line of every connection and closes
+/// it: a request routed through it fails, and the line tells which.
+async fn recording_proxy() -> (u16, Arc<std::sync::Mutex<Vec<String>>>) {
+    let proxy = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let port = proxy.local_addr().expect("address").port();
+    let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&lines);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = proxy.accept().await {
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while head.len() < 4_096 && !head.ends_with(b"\r\n") {
+                match stream.read(&mut byte).await {
+                    Ok(1) => head.push(byte[0]),
+                    _ => break,
+                }
             }
+            recorded
+                .lock()
+                .expect("lock")
+                .push(String::from_utf8_lossy(&head).trim_end().to_owned());
+            drop(stream);
         }
-    }
+    });
+    (port, lines)
 }
 
 #[tokio::test]
 async fn a_proxy_in_the_environment_is_never_used() {
-    // A "proxy" that counts its connections and closes each one: a request
-    // routed through it would fail instead of reaching the fixture.
-    let proxy = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let proxy_port = proxy.local_addr().expect("address").port();
-    let _env = ProxyEnv::set(&format!(
-        "http://synthuser:synthpass@127.0.0.1:{proxy_port}"
-    ));
-    let proxied = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let counter = Arc::clone(&proxied);
-    tokio::spawn(async move {
-        while let Ok((stream, _)) = proxy.accept().await {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            drop(stream);
-        }
-    });
+    // The child process has the proxy variables from its creation, so this
+    // process never changes its own environment.
+    let (proxy_port, lines) = recording_proxy().await;
+    let proxy = format!("http://synthuser:synthpass@127.0.0.1:{proxy_port}");
+    let test_name = format!(
+        "{}::proxy_child_fetches_through_a_pinned_name",
+        module_path!()
+            .split_once("::")
+            .map_or(module_path!(), |(_, rest)| rest)
+    );
+    let mut command = std::process::Command::new(std::env::current_exe().expect("test binary"));
+    command
+        .args([test_name.as_str(), "--exact", "--ignored", "--nocapture"])
+        .env(PROXY_CHILD_MARKER, "1")
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy");
+    for name in PROXY_VARIABLES {
+        command.env(name, &proxy);
+    }
+    let output = tokio::time::timeout(BOUND, tokio::task::spawn_blocking(move || command.output()))
+        .await
+        .expect("the child ends in time")
+        .expect("joined")
+        .expect("the child runs");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "child failed:\n{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("1 passed"), "the child test ran: {stdout}");
 
+    // The proxy saw the control request of an ordinary client, so the
+    // variables were live, and nothing of the fetcher.
+    let lines = lines.lock().expect("lock").clone();
+    assert!(!lines.is_empty(), "the control request reached the proxy");
+    assert!(
+        lines
+            .iter()
+            .all(|line| line.contains(&format!("{PINNED_NAME}:")) && line.contains("/control")),
+        "only the control request reached the proxy: {lines:?}"
+    );
+}
+
+/// Runs only as the child of `a_proxy_in_the_environment_is_never_used`,
+/// with the proxy variables in its environment from the start.
+#[tokio::test]
+#[ignore = "run in its own process by a_proxy_in_the_environment_is_never_used"]
+async fn proxy_child_fetches_through_a_pinned_name() {
+    if std::env::var_os(PROXY_CHILD_MARKER).is_none() {
+        return;
+    }
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/first"))
@@ -373,14 +400,43 @@ async fn a_proxy_in_the_environment_is_never_used() {
         .respond_with(ResponseTemplate::new(200).set_body_string(LIST))
         .mount(&server)
         .await;
-    let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
+    let port = port_of(&server);
+    let fixture = format!("127.0.0.1:{port}");
+    let fetcher = fetcher_resolving(
+        &[port],
+        &[(PINNED_NAME, &[fixture.as_str()])],
+        FetchLimits::default(),
+    );
 
-    let body = opened(&fetcher, &format!("{}/first", server.uri())).await;
+    // The name resolves nowhere but through the pin, so reading the list
+    // proves the pin took the fetch to the fixture, directly.
+    let body = opened(&fetcher, &format!("http://{PINNED_NAME}:{port}/first")).await;
     assert_eq!(drain(body).await.expect("the body reads"), LIST.as_bytes());
     let requests = server.received_requests().await.expect("captured");
     assert_eq!(requests.len(), 2);
     assert_bare(&requests);
-    assert_eq!(proxied.load(std::sync::atomic::Ordering::SeqCst), 0);
+    for request in &requests {
+        assert_eq!(
+            request
+                .headers
+                .get("host")
+                .and_then(|value| value.to_str().ok()),
+            Some(format!("{PINNED_NAME}:{port}").as_str()),
+            "the request went to the fixture under the pinned name"
+        );
+    }
+
+    // Control: an ordinary client honours the variables and goes to the
+    // proxy, which closes the connection.
+    let control = tokio::time::timeout(
+        BOUND,
+        scryer_outbound_http::generic_reqwest_client()
+            .get(format!("http://{PINNED_NAME}:{port}/control"))
+            .send(),
+    )
+    .await
+    .expect("the control request ends in time");
+    assert!(control.is_err(), "the proxy closes every connection");
 }
 
 #[tokio::test]

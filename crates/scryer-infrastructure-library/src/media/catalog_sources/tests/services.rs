@@ -118,7 +118,7 @@ struct ScriptedBody {
 impl CatalogListBody for ScriptedBody {
     async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal> {
         if let Some(hold) = self.hold.take() {
-            hold.notified().await;
+            bounded("the release of a held body", hold.notified()).await;
         }
         match self.chunks.pop_front() {
             Some(chunk) => Ok(Some(chunk)),
@@ -1614,6 +1614,7 @@ async fn http_sync_keeps_secrets_out_of_logs(harness: &Harness) {
         "the sync task's own logs were captured: {captured}"
     );
     assert_clean("a log line", &captured);
+    assert_database_clean(harness).await;
 }
 
 async fn mass_withdrawal_needs_permission(harness: &Harness) {
@@ -1794,6 +1795,35 @@ fn assert_clean(what: &str, text: &str) {
     }
 }
 
+/// No stored text of the area holds the synthetic credentials.
+async fn assert_database_clean(harness: &Harness) {
+    for (table, columns) in [
+        (
+            "ps_catalog_sources",
+            "name || '|' || COALESCE(url_encrypted, '') || '|' || COALESCE(last_sync_reason, '')",
+        ),
+        (
+            "ps_catalog_source_snapshots",
+            "COALESCE(failure_reason, '') || '|' || rejections_json || '|' \
+             || COALESCE(key_fingerprint, '')",
+        ),
+        (
+            "ps_catalog_offers",
+            "offer_key || '|' || title_raw || '|' || title_normalized || '|' \
+             || COALESCE(group_title, '') || '|' || COALESCE(tvg_id, '') || '|' \
+             || COALESCE(tvg_name, '') || '|' || COALESCE(audio_hints_json, '')",
+        ),
+    ] {
+        let rows = harness
+            .rows(&format!("SELECT {columns} AS v FROM {table}"), &[])
+            .await;
+        assert!(!rows.is_empty(), "{table} has rows to check");
+        for row in rows {
+            assert_clean(table, &row.text("v").expect("text"));
+        }
+    }
+}
+
 async fn secrets_never_leave(harness: &Harness) {
     let logs = LogCapture::default();
     let mut seen = String::new();
@@ -1844,31 +1874,7 @@ async fn secrets_never_leave(harness: &Harness) {
 
     assert_clean("an outcome, error, event or debug form", &seen);
     assert_clean("a log line", &logs.0.lock().expect("lock"));
-    for (table, columns) in [
-        (
-            "ps_catalog_sources",
-            "name || '|' || COALESCE(url_encrypted, '') || '|' || COALESCE(last_sync_reason, '')",
-        ),
-        (
-            "ps_catalog_source_snapshots",
-            "COALESCE(failure_reason, '') || '|' || rejections_json || '|' \
-             || COALESCE(key_fingerprint, '')",
-        ),
-        (
-            "ps_catalog_offers",
-            "offer_key || '|' || title_raw || '|' || title_normalized || '|' \
-             || COALESCE(group_title, '') || '|' || COALESCE(tvg_id, '') || '|' \
-             || COALESCE(tvg_name, '') || '|' || COALESCE(audio_hints_json, '')",
-        ),
-    ] {
-        let rows = harness
-            .rows(&format!("SELECT {columns} AS v FROM {table}"), &[])
-            .await;
-        assert!(!rows.is_empty(), "{table} has rows to check");
-        for row in rows {
-            assert_clean(table, &row.text("v").expect("text"));
-        }
-    }
+    assert_database_clean(harness).await;
 }
 
 async fn idle_tick_writes_nothing(harness: &Harness) {
