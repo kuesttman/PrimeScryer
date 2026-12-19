@@ -303,28 +303,34 @@ fn anime_shape_sql(alias: &str) -> String {
 }
 
 /// Read 1: titles under the lookup keys in one facet, at most
-/// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds each key's term and
-/// year, then the facet, then each key's term again. A key without a year
-/// matches every stored year; a key with one matches only rows stored with
-/// that year. Token rows are words of a name, not a name, so only names and
-/// aliases count, as in the upstream's own exact lanes. The terms are listed
-/// beside the join so that `idx_title_search_terms_facet_match_term` is
-/// sought by `(facet, match_term)` whichever side of the join the planner
-/// reads first (see [`Reader::fetch_listed`]).
+/// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds each key's term,
+/// year and spelling, then the facet, then each key's term again. A key
+/// without a year matches every stored year. A key with one is the form
+/// without its final year: it matches only a row stored with that year whose
+/// own spelling (`literal_term`, the name's lookup form before the year is
+/// cut) is the whole form, so the projection cut that very year from the
+/// local name; a title whose name never carried the year is not found by it.
+/// Token rows are words of a name, not a name, so only names and aliases
+/// count, as in the upstream's own exact lanes. The terms are listed beside
+/// the join so that `idx_title_search_terms_facet_match_term` is sought by
+/// `(facet, match_term)` whichever side of the join the planner reads first
+/// (see [`Reader::fetch_listed`]).
 fn form_sql(keys: usize) -> String {
     format!(
-        "WITH wanted(term, wanted_year) AS (VALUES {}), \
+        "WITH wanted(term, wanted_year, spelling) AS (VALUES {}), \
          found AS (SELECT DISTINCT w.term AS term, w.wanted_year AS wanted_year, \
-         s.title_id AS title_id \
+         w.spelling AS spelling, s.title_id AS title_id \
          FROM wanted w CROSS JOIN title_search_terms s \
          WHERE s.facet = {{}} AND s.match_term IN ({}) AND s.match_term = w.term \
          AND s.term_kind IN ('name', 'alias', 'tagged_alias') \
-         AND (w.wanted_year IS NULL OR s.match_year = w.wanted_year)), \
-         ranked AS (SELECT term, wanted_year, title_id, \
-         ROW_NUMBER() OVER (PARTITION BY term, wanted_year ORDER BY title_id) AS key_rank \
-         FROM found) \
-         SELECT term, wanted_year, title_id FROM ranked WHERE key_rank <= {TITLES_PER_KEY_CAP}",
-        values_rows(keys, "({}, CAST({} AS BIGINT))"),
+         AND (w.wanted_year IS NULL \
+         OR (s.match_year = w.wanted_year AND s.literal_term = w.spelling))), \
+         ranked AS (SELECT term, wanted_year, spelling, title_id, \
+         ROW_NUMBER() OVER (PARTITION BY term, wanted_year, spelling ORDER BY title_id) \
+         AS key_rank FROM found) \
+         SELECT term, wanted_year, spelling, title_id FROM ranked \
+         WHERE key_rank <= {TITLES_PER_KEY_CAP}",
+        values_rows(keys, "({}, CAST({} AS BIGINT), CAST({} AS TEXT))"),
         placeholders(keys)
     )
 }
@@ -385,21 +391,26 @@ fn title_imdb_sql(ids: usize) -> String {
 }
 
 /// Read 5a: episodes of series titles by season and episode, each title with
-/// its own numbers, compared with the canonical text the upstream stores.
-/// Binds each wanted episode's title id, season and episode number, then the
-/// title ids and the seasons again for the `IN` lists (see
+/// its own numbers. The upstream writes the decimal of the number when it
+/// hydrates a series, and keeps a number as given when an episode is created
+/// by hand, so each number is sought in its [`number_spellings`]: the
+/// decimal and the decimal with one or two leading zeros. Binds each wanted
+/// episode's title id, then its season's spellings and its episode's, then
+/// the title ids and every season spelling again for the `IN` lists (see
 /// [`Reader::fetch_listed`]).
 fn numbered_episodes_sql(wanted: usize) -> String {
     format!(
-        "WITH wanted(title_id, season_number, episode_number) AS (VALUES {}) \
+        "WITH wanted(title_id, season_0, season_1, season_2, \
+         episode_0, episode_1, episode_2) AS (VALUES {}) \
          SELECT ep.id, ep.title_id, ep.season_number, ep.episode_number \
          FROM wanted w CROSS JOIN episodes ep \
          WHERE ep.title_id IN ({}) AND ep.season_number IN ({}) \
-         AND ep.title_id = w.title_id AND ep.season_number = w.season_number \
-         AND ep.episode_number = w.episode_number",
-        values_rows(wanted, "({}, {}, {})"),
+         AND ep.title_id = w.title_id \
+         AND ep.season_number IN (w.season_0, w.season_1, w.season_2) \
+         AND ep.episode_number IN (w.episode_0, w.episode_1, w.episode_2)",
+        values_rows(wanted, "({}, {}, {}, {}, {}, {}, {})"),
         placeholders(wanted),
-        placeholders(wanted)
+        placeholders(wanted * NUMBER_SPELLINGS)
     )
 }
 
@@ -429,23 +440,53 @@ fn episode_files_sql(ids: usize) -> String {
     )
 }
 
-/// The number a stored season or episode number holds when it is written as
-/// the upstream writes it: the decimal of an integer, without a sign, spaces
-/// or leading zeros. Anything else has no number.
-fn canonical_number(text: &str) -> Option<i64> {
-    let value = text.parse::<i64>().ok()?;
-    (value >= 0 && value.to_string() == text).then_some(value)
+/// The most leading zeros a stored season or episode number may carry and
+/// still be read as its number.
+const MAX_LEADING_ZEROS: usize = 2;
+
+/// How many spellings [`number_spellings`] gives each number.
+const NUMBER_SPELLINGS: usize = MAX_LEADING_ZEROS + 1;
+
+/// The stored spellings of `number` that read as it: its decimal, then the
+/// decimal after one and two leading zeros.
+fn number_spellings(number: i64) -> [String; NUMBER_SPELLINGS] {
+    let decimal = number.to_string();
+    [
+        decimal.clone(),
+        format!("0{decimal}"),
+        format!("00{decimal}"),
+    ]
+}
+
+/// The number a stored season or episode number holds: the decimal of an
+/// integer, without a sign or spaces, with at most [`MAX_LEADING_ZEROS`]
+/// leading zeros. Anything else has no number.
+fn stored_number(text: &str) -> Option<i64> {
+    let trimmed = text.trim_start_matches('0');
+    // All zeros is the number zero: its last zero is the decimal.
+    let decimal = if trimmed.is_empty() && !text.is_empty() {
+        "0"
+    } else {
+        trimmed
+    };
+    let zeros = text.len().saturating_sub(decimal.len());
+    if zeros > MAX_LEADING_ZEROS {
+        return None;
+    }
+    let value = decimal.parse::<i64>().ok()?;
+    (value >= 0 && value.to_string() == decimal).then_some(value)
 }
 
 /// A lookup key: a term and, for the term of a form without its final year,
-/// the year a stored row must carry.
-type FormKey = (String, Option<i64>);
+/// the year a stored row must carry and the whole form its spelling must be.
+type FormKey = (String, Option<i64>, Option<String>);
 
 /// The lookup keys of an offer's lookup form, as the upstream projection
 /// stores a name: the form whole, under any year, and, when it ends in a
-/// year, the form without it under that year.
+/// year, the form without it under that year, for a name spelled as the
+/// whole form.
 fn form_keys(form: &str) -> Vec<FormKey> {
-    let mut keys = vec![(form.to_owned(), None)];
+    let mut keys = vec![(form.to_owned(), None, None)];
     let stripped = strip_trailing_year(form);
     if stripped != form
         && let Some(year) = form
@@ -456,7 +497,7 @@ fn form_keys(form: &str) -> Vec<FormKey> {
         // projection reads `Tide Chart 2023` of 2023.
         let (term, year) = title_match_form(form, form, Some(year));
         if !term.is_empty() && term != form {
-            keys.push((term, year.map(i64::from)));
+            keys.push((term, year.map(i64::from), Some(form.to_owned())));
         }
     }
     keys
@@ -617,11 +658,11 @@ impl EpisodeRow {
             season_number: row
                 .opt_text("season_number")?
                 .as_deref()
-                .and_then(canonical_number),
+                .and_then(stored_number),
             episode_number: row
                 .opt_text("episode_number")?
                 .as_deref()
-                .and_then(canonical_number),
+                .and_then(stored_number),
         })
     }
 }
@@ -641,7 +682,13 @@ async fn read_forms(
 ) -> AppResult<BTreeMap<FormKey, BTreeSet<String>>> {
     let rows = keys
         .iter()
-        .map(|(term, year)| vec![SqlArg::Text(term.clone()), SqlArg::OptI64(*year)])
+        .map(|(term, year, spelling)| {
+            vec![
+                SqlArg::Text(term.clone()),
+                SqlArg::OptI64(*year),
+                SqlArg::OptText(spelling.clone()),
+            ]
+        })
         .collect::<Vec<_>>();
     let mut by_key = BTreeMap::new();
     for facet in &FACETS {
@@ -649,7 +696,11 @@ async fn read_forms(
         for row in &reader.fetch_listed(&rows, &facet, &[0], form_sql).await? {
             insert_capped(
                 &mut by_key,
-                (row.text("term")?, row.opt_i64("wanted_year")?),
+                (
+                    row.text("term")?,
+                    row.opt_i64("wanted_year")?,
+                    row.opt_text("spelling")?,
+                ),
                 row.text("title_id")?,
             );
         }
@@ -819,16 +870,15 @@ async fn gather(
     let wanted_rows = wanted
         .iter()
         .map(|(title_id, season, episode)| {
-            vec![
-                SqlArg::Text(title_id.clone()),
-                SqlArg::Text(season.to_string()),
-                SqlArg::Text(episode.to_string()),
-            ]
+            let mut row = vec![SqlArg::Text(title_id.clone())];
+            row.extend(number_spellings(*season).map(SqlArg::Text));
+            row.extend(number_spellings(*episode).map(SqlArg::Text));
+            row
         })
         .collect::<Vec<_>>();
     let mut numbered = BTreeMap::<(String, i64, i64), Vec<EpisodeRow>>::new();
     for row in &reader
-        .fetch_listed(&wanted_rows, &[], &[0, 1], numbered_episodes_sql)
+        .fetch_listed(&wanted_rows, &[], &[0, 1, 2, 3], numbered_episodes_sql)
         .await?
     {
         let episode = EpisodeRow::read(row)?;

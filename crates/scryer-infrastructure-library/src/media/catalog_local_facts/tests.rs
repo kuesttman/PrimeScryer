@@ -157,7 +157,7 @@ on_both_engines!(
     imdb_counts_stop_at_the_cap,
     anime_titles_read_from_what_they_hold,
     accepted_targets_are_listed_when_they_exist,
-    episodes_match_canonical_numbers,
+    episodes_match_by_number,
     possession_is_asserted_from_complete_reads,
     a_failed_read_fails_the_whole_batch,
     a_title_gone_from_under_its_form_fails_the_batch,
@@ -594,6 +594,26 @@ async fn forms_follow_the_upstream_year_rule(datastore: StoreDatastore) {
         Some(1990),
     )
     .await;
+    // Stored as `tide chart` of 2023 too, but its name never carried the
+    // year: the projection cut nothing from it.
+    add_title(
+        &datastore,
+        "movie-tide-short",
+        "Tide Chart",
+        MediaFacet::Movie,
+        Some(2023),
+    )
+    .await;
+    // A series of 2001 whose name is only the shorter one.
+    add_title(
+        &datastore,
+        "series-meridian",
+        "Meridian",
+        MediaFacet::Series,
+        Some(2001),
+    )
+    .await;
+    add_episode(&datastore, "ep-meridian", "series-meridian", "1", "1").await;
     // The number is part of the name: stored whole, of 2017.
     add_title(
         &datastore,
@@ -616,6 +636,7 @@ async fn forms_follow_the_upstream_year_rule(datastore: StoreDatastore) {
     let bare = form("Tide Chart 2023");
     let parenthesized = form("Tide Chart");
     let tower = form("Signal Tower 2049");
+    let meridian = form("Meridian 2001");
 
     let facts = collect(
         &datastore,
@@ -623,20 +644,29 @@ async fn forms_follow_the_upstream_year_rule(datastore: StoreDatastore) {
             plain(film(&bare, None, None)),
             plain(film(&parenthesized, Some(2023), None)),
             plain(film(&tower, None, None)),
+            plain(episode(&meridian, 1, 1, None)),
         ],
     )
     .await;
 
-    // The form without its year, under that year only.
+    // The form without its year, under that year, only for a name the year
+    // was cut from: the shorter name of the same year is not found.
     assert_eq!(facts[0].titles_under_form(), 1);
     assert_eq!(ids(&facts[0]), ["movie-tide-2023"]);
     // The form whole, under any year: the year is the comparison's to weigh.
-    assert_eq!(facts[1].titles_under_form(), 2);
-    assert_eq!(ids(&facts[1]), ["movie-tide-1990", "movie-tide-2023"]);
+    assert_eq!(facts[1].titles_under_form(), 3);
+    assert_eq!(
+        ids(&facts[1]),
+        ["movie-tide-1990", "movie-tide-2023", "movie-tide-short"]
+    );
     // A number that is part of the name is found whole, and does not find
     // the title of the shorter name.
     assert_eq!(facts[2].titles_under_form(), 1);
     assert_eq!(ids(&facts[2]), ["movie-tower-2049"]);
+    // A year in an episode offer's name does not find the series of that
+    // year whose name never carried it.
+    assert_eq!(facts[3].titles_under_form(), 0);
+    assert!(facts[3].titles().is_empty());
 }
 
 async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore) {
@@ -665,9 +695,31 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
         let id = format!("copper-{index}");
         add_title(&datastore, &id, "Copper Lane", MediaFacet::Movie, None).await;
     }
+    // Five titles under the whole form, and one of the year under the
+    // shorter name, which the year was never cut from: not a sixth.
+    for index in 0..5 {
+        let id = format!("basalt-{index}");
+        add_title(
+            &datastore,
+            &id,
+            "Basalt Point 2004",
+            MediaFacet::Movie,
+            None,
+        )
+        .await;
+    }
+    add_title(
+        &datastore,
+        "basalt-short",
+        "Basalt Point",
+        MediaFacet::Movie,
+        Some(2004),
+    )
+    .await;
     let granite = form("Granite Hollow");
     let silver = form("Silver Gate");
     let copper = form("Copper Lane");
+    let basalt = form("Basalt Point 2004");
 
     let facts = collect(
         &datastore,
@@ -675,6 +727,7 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
             plain(film(&granite, None, None)),
             plain(film(&silver, None, None)),
             plain(film(&copper, None, None)),
+            plain(film(&basalt, None, None)),
         ],
     )
     .await;
@@ -689,6 +742,11 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
         ["copper-0", "copper-1", "copper-2", "copper-3", "copper-4"]
     );
     assert!(facts[2].titles().iter().all(|title| title.under_form));
+    assert_eq!(facts[3].titles_under_form(), 5);
+    assert_eq!(
+        ids(&facts[3]),
+        ["basalt-0", "basalt-1", "basalt-2", "basalt-3", "basalt-4"]
+    );
 }
 
 async fn imdb_keys_follow_the_shared_identity_rule(datastore: StoreDatastore) {
@@ -1196,7 +1254,7 @@ async fn accepted_targets_are_listed_when_they_exist(datastore: StoreDatastore) 
     assert!(facts[1].titles().is_empty());
 }
 
-async fn episodes_match_canonical_numbers(datastore: StoreDatastore) {
+async fn episodes_match_by_number(datastore: StoreDatastore) {
     add_title(
         &datastore,
         "series-harbor",
@@ -1209,9 +1267,11 @@ async fn episodes_match_canonical_numbers(datastore: StoreDatastore) {
     add_episode(&datastore, "ep-1-3", "series-harbor", "1", "3").await;
     add_episode(&datastore, "ep-odd", "series-harbor", "x", "4").await;
     add_episode(&datastore, "ep-spaced", "series-harbor", "1", " 5").await;
-    // The upstream never writes a padded number; one that is there is not
-    // the canonical number.
+    // An episode created by hand keeps its number as given: one or two
+    // leading zeros still read as the number, a third does not.
     add_episode(&datastore, "ep-padded", "series-harbor", "01", "06").await;
+    add_episode(&datastore, "ep-padded-twice", "series-harbor", "001", "007").await;
+    add_episode(&datastore, "ep-overpadded", "series-harbor", "1", "0008").await;
     add_title(
         &datastore,
         "series-other",
@@ -1252,10 +1312,12 @@ async fn episodes_match_canonical_numbers(datastore: StoreDatastore) {
             ),
             plain(episode(&dawn, 1, 1, None)),
             plain(episode(&harbor, 1, 6, None)),
+            plain(episode(&harbor, 1, 7, None)),
+            plain(episode(&harbor, 1, 8, None)),
             accepted(
-                episode(&harbor, 1, 6, None),
+                episode(&harbor, 1, 8, None),
                 "series-harbor",
-                Some("ep-padded"),
+                Some("ep-overpadded"),
             ),
         ],
     )
@@ -1294,17 +1356,37 @@ async fn episodes_match_canonical_numbers(datastore: StoreDatastore) {
     let anime = title(&facts[6], "anime-dawn");
     assert_eq!(anime.kind, LocalTitleKind::Series);
     assert_eq!(episode_ids(anime), ["ep-dawn"]);
-    // A padded number is not found by number.
-    assert!(title(&facts[7], "series-harbor").episodes.is_empty());
-    // Accepted, it is listed without its numbers.
-    let padded = &title(&facts[8], "series-harbor").episodes;
+    // A number with one or two leading zeros is found by number, and reads
+    // as the number.
     assert_eq!(
-        episode_ids(title(&facts[8], "series-harbor")),
-        ["ep-padded"]
+        title(&facts[7], "series-harbor").episodes,
+        [LocalEpisode {
+            episode_id: "ep-padded".into(),
+            season_number: 1,
+            episode_number: 6,
+            possession: Possession::NoLinkedFile,
+        }]
     );
     assert_eq!(
-        (padded[0].season_number, padded[0].episode_number),
-        (UNNUMBERED_EPISODE, UNNUMBERED_EPISODE)
+        title(&facts[8], "series-harbor").episodes,
+        [LocalEpisode {
+            episode_id: "ep-padded-twice".into(),
+            season_number: 1,
+            episode_number: 7,
+            possession: Possession::NoLinkedFile,
+        }]
+    );
+    // Three leading zeros are not a number: not found by number.
+    assert!(title(&facts[9], "series-harbor").episodes.is_empty());
+    // Accepted, it is listed without that number.
+    let overpadded = &title(&facts[10], "series-harbor").episodes;
+    assert_eq!(
+        episode_ids(title(&facts[10], "series-harbor")),
+        ["ep-overpadded"]
+    );
+    assert_eq!(
+        (overpadded[0].season_number, overpadded[0].episode_number),
+        (1, UNNUMBERED_EPISODE)
     );
 }
 
@@ -2017,8 +2099,10 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         &[
             "amber road",
             "NULL",
+            "NULL",
             "tide chart",
             "2023",
+            "tide chart 2023",
             "movie",
             "amber road",
             "tide chart",
@@ -2086,14 +2170,26 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         &[
             "series-harbor",
             "1",
+            "01",
+            "001",
             "2",
+            "02",
+            "002",
             "series-harbor",
             "1",
+            "01",
+            "001",
             "3",
+            "03",
+            "003",
             "series-harbor",
             "series-harbor",
             "1",
             "1",
+            "01",
+            "01",
+            "001",
+            "001",
         ],
         &Expected {
             sqlite: &[("ep", "idx_episodes_title (title_id=? AND season_number=?)")],
