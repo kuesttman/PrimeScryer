@@ -335,6 +335,26 @@ async fn recording_proxy() -> (u16, Arc<std::sync::Mutex<Vec<String>>>) {
     (port, lines)
 }
 
+/// Reads a child's pipe to its end on its own task.
+fn read_all<R>(mut pipe: R) -> tokio::task::JoinHandle<Vec<u8>>
+where
+    R: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
+    tokio::spawn(async move {
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes).await;
+        bytes
+    })
+}
+
+/// The bytes of a pipe reader, bounded.
+async fn bounded_join(reader: tokio::task::JoinHandle<Vec<u8>>) -> Vec<u8> {
+    tokio::time::timeout(BOUND, reader)
+        .await
+        .expect("the child's output ends in time")
+        .expect("joined")
+}
+
 #[tokio::test]
 async fn a_proxy_in_the_environment_is_never_used() {
     // The child process has the proxy variables from its creation, so this
@@ -347,26 +367,34 @@ async fn a_proxy_in_the_environment_is_never_used() {
             .split_once("::")
             .map_or(module_path!(), |(_, rest)| rest)
     );
-    let mut command = std::process::Command::new(std::env::current_exe().expect("test binary"));
+    let mut command = tokio::process::Command::new(std::env::current_exe().expect("test binary"));
     command
         .args([test_name.as_str(), "--exact", "--ignored", "--nocapture"])
         .env(PROXY_CHILD_MARKER, "1")
         .env_remove("NO_PROXY")
-        .env_remove("no_proxy");
+        .env_remove("no_proxy")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
     for name in PROXY_VARIABLES {
         command.env(name, &proxy);
     }
-    let output = tokio::time::timeout(BOUND, tokio::task::spawn_blocking(move || command.output()))
-        .await
-        .expect("the child ends in time")
-        .expect("joined")
-        .expect("the child runs");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        output.status.success(),
-        "child failed:\n{stdout}\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let mut child = command.spawn().expect("the child starts");
+    let stdout = read_all(child.stdout.take().expect("piped stdout"));
+    let stderr = read_all(child.stderr.take().expect("piped stderr"));
+    let status = match tokio::time::timeout(BOUND, child.wait()).await {
+        Ok(status) => status.expect("the child is waited on"),
+        Err(_) => {
+            // Kill and reap the child before failing, so nothing outlives
+            // the test.
+            child.kill().await.expect("the child is killed and reaped");
+            panic!("the child did not end in time");
+        }
+    };
+    let stdout = String::from_utf8_lossy(&bounded_join(stdout).await).into_owned();
+    let stderr = String::from_utf8_lossy(&bounded_join(stderr).await).into_owned();
+    assert!(status.success(), "child failed:\n{stdout}\n{stderr}");
     assert!(stdout.contains("1 passed"), "the child test ran: {stdout}");
 
     // The proxy saw the control request of an ordinary client, so the
