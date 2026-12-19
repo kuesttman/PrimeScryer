@@ -3625,6 +3625,10 @@ const el: LocaleDictionary = {
     "Αυτό το πακέτο αντιγράφου ασφαλείας είναι κρυπτογραφημένο και απαιτεί κωδικό πρόσβασης.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Αυτό το αντίγραφο ασφαλείας περιέχει κάτι άλλο εκτός από αρχεία και φακέλους, οπότε δεν μπορεί να επαναφερθεί.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Το αντίγραφο ασφαλείας περιέχει μόνο μέρος μιας ομάδας συνδεδεμένων πινάκων του PrimeScryer, οπότε η επαναφορά θα διέκοπτε τις συνδέσεις μεταξύ τους.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Ένας πίνακας του PrimeScryer στο αντίγραφο ασφαλείας περιέχει μη έγκυρη χρονική σήμανση, οπότε το αντίγραφο δεν μπορεί να επαναφερθεί.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Το πακέτο αντιγράφου ασφαλείας δεν είναι έγκυρο.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -15020,6 +15024,9 @@ const el: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Συγχρονισμός λιστών",
   "jobs.builtin.ListSync.description":
     "Ανάγνωση των συνδρομών λιστών που είναι προς συγχρονισμό και, στη συνέχεια, προσθήκη, αίτημα ή καταγραφή των τίτλων τους σύμφωνα με τις ρυθμίσεις κάθε λίστας.",
+  "jobs.builtin.CatalogSourceSync.name": "Συγχρονισμός πηγών καταλόγου",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Διάβασε τις πηγές καταλόγου που είναι προγραμματισμένες για συγχρονισμό σε νέα στιγμιότυπα και έπειτα αφαίρεσε τις προσφορές από τα στιγμιότυπα που αντικαταστάθηκαν.",
   "jobs.builtin.LocationOperation.name": "Λειτουργία θέσης",
   "jobs.builtin.LocationOperation.description":
     "Μετακίνηση περιεχομένου τίτλων και τοποθέτησης στον κατάλογο μεταξύ ριζικών φακέλων ή βιβλιοθηκών.",

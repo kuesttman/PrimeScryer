@@ -3553,6 +3553,10 @@ const sr: LocaleDictionary = {
     "Овај пакет резервне копије је шифрован и захтева лозинку.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Ова резервна копија садржи нешто осим датотека и фасцикли, па не може да се врати.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Резервна копија садржи само део групе повезаних табела PrimeScryer-а, па би враћање прекинуло везе између њих.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Једна табела PrimeScryer-а у резервној копији садржи неважећу временску ознаку, па копија не може да се врати.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Пакет резервне копије није важећи.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14718,6 +14722,9 @@ const sr: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Синхронизација листа",
   "jobs.builtin.ListSync.description":
     "Чита доспеле претплате на листе, па додаје, тражи или бележи њихове наслове према подешавањима сваке листе.",
+  "jobs.builtin.CatalogSourceSync.name": "Синхронизација извора каталога",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Учитава изворе каталога који су на реду за синхронизацију у нове снимке стања, па уклања понуде из замењених снимака стања.",
   "jobs.builtin.LocationOperation.name": "Операција локације",
   "jobs.builtin.LocationOperation.description":
     "Премешта садржај наслова и смештај у каталогу између коренских фасцикли или библиотека.",

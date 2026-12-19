@@ -3609,6 +3609,10 @@ const ro: LocaleDictionary = {
     "Acest pachet de backup este criptat și necesită o parolă.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Acest backup conține altceva decât fișiere și foldere, așa că nu poate fi restaurat.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Copia de rezervă conține doar o parte dintr-un grup de tabele PrimeScryer interconectate, așa că restaurarea ar rupe legăturile dintre ele.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Un tabel PrimeScryer din copia de rezervă conține un marcaj temporal nevalid, așa că aceasta nu poate fi restaurată.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Pachetul de backup nu este valid.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14994,6 +14998,9 @@ const ro: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Sincronizarea listelor",
   "jobs.builtin.ListSync.description":
     "Citește abonamentele la liste scadente, apoi adaugă, cere sau înregistrează titlurile lor conform setărilor fiecărei liste.",
+  "jobs.builtin.CatalogSourceSync.name": "Sincronizarea surselor de catalog",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Citește sursele de catalog ajunse la termen în instantanee noi, apoi elimină ofertele din instantaneele înlocuite.",
   "jobs.builtin.LocationOperation.name": "Operațiune de locație",
   "jobs.builtin.LocationOperation.description":
     "Mută conținutul titlurilor și plasarea în catalog între rădăcini sau biblioteci.",

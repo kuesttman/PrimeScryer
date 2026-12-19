@@ -3554,6 +3554,10 @@ const uk: LocaleDictionary = {
     "Цей пакет резервної копії зашифровано, і він потребує пароля.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Ця резервна копія містить щось, окрім файлів і папок, тож її не можна відновити.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Резервна копія містить лише частину групи пов’язаних таблиць PrimeScryer, тому відновлення порушило б зв’язки між ними.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Одна з таблиць PrimeScryer у резервній копії містить недійсну часову позначку, тож копію неможливо відновити.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Пакет резервної копії недійсний.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14736,6 +14740,9 @@ const uk: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Синхронізація списків",
   "jobs.builtin.ListSync.description":
     "Читати підписки на списки, яким настав час, потім додавати, запитувати чи записувати їхні тайтли відповідно до налаштувань кожного списку.",
+  "jobs.builtin.CatalogSourceSync.name": "Синхронізація джерел каталогу",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Зчитувати джерела каталогу, для яких настав час синхронізації, у нові знімки, а потім вилучати пропозиції із замінених знімків.",
   "jobs.builtin.LocationOperation.name": "Операція з розташуванням",
   "jobs.builtin.LocationOperation.description":
     "Переміщувати вміст тайтлів і розміщення в каталозі між кореневими папками чи бібліотеками.",

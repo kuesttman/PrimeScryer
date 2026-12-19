@@ -3554,6 +3554,10 @@ const sv: LocaleDictionary = {
     "Det här säkerhetskopiepaketet är krypterat och kräver ett lösenord.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Den här säkerhetskopian innehåller annat än filer och mappar, så den kan inte återställas.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Säkerhetskopian innehåller bara en del av en grupp sammanlänkade PrimeScryer-tabeller, så en återställning skulle bryta kopplingarna mellan dem.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "En PrimeScryer-tabell i säkerhetskopian innehåller en ogiltig tidsstämpel, så säkerhetskopian kan inte återställas.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Säkerhetskopiepaketet är ogiltigt.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14751,6 +14755,9 @@ const sv: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Listsynkronisering",
   "jobs.builtin.ListSync.description":
     "Läs listprenumerationer som står på tur och lägg sedan till, begär eller registrera deras titlar enligt varje listas inställningar.",
+  "jobs.builtin.CatalogSourceSync.name": "Synkronisering av katalogkällor",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Läs in katalogkällor som står på tur i nya ögonblicksbilder och ta sedan bort erbjudandena från de ersatta ögonblicksbilderna.",
   "jobs.builtin.LocationOperation.name": "Platsåtgärd",
   "jobs.builtin.LocationOperation.description":
     "Flytta titelinnehåll och katalogplacering mellan rötter eller bibliotek.",

@@ -3502,6 +3502,10 @@ const tr: LocaleDictionary = {
     "Bu yedek paketi şifreli ve bir parola gerektiriyor.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Bu yedek dosya ve klasör dışında bir şey içerdiği için geri yüklenemez.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Yedek, birbiriyle bağlantılı PrimeScryer tablolarından oluşan bir grubun yalnızca bir bölümünü içeriyor. Yedeği geri yüklemek bu tablolar arasındaki bağlantıları koparır.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Yedekteki bir PrimeScryer tablosu geçersiz bir zaman damgası içerdiği için yedek geri yüklenemez.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Yedek paketi geçersiz.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND": "Yedek paketi bulunamadı.",
   "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
@@ -14452,6 +14456,9 @@ const tr: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Liste eşitlemesi",
   "jobs.builtin.ListSync.description":
     "Vadesi gelen liste aboneliklerini oku, ardından yapımlarını her listenin ayarlarına göre ekle, iste veya kaydet.",
+  "jobs.builtin.CatalogSourceSync.name": "Katalog kaynaklarını eşitleme",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Eşitleme zamanı gelen katalog kaynaklarını yeni anlık görüntülere aktar, ardından değiştirilen anlık görüntülerdeki teklifleri kaldır.",
   "jobs.builtin.LocationOperation.name": "Konum işlemi",
   "jobs.builtin.LocationOperation.description":
     "Yapım içeriğini ve katalog yerleşimini kökler veya kitaplıklar arasında taşı.",

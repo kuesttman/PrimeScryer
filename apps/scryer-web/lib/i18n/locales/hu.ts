@@ -3576,6 +3576,10 @@ const hu: LocaleDictionary = {
     "Ez a biztonsági mentési csomag titkosított, és jelszót igényel.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Ez a biztonsági mentés fájlokon és mappákon kívül mást is tartalmaz, ezért nem állítható vissza.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "A biztonsági mentés az összekapcsolt PrimeScryer-táblák egy csoportjának csak egy részét tartalmazza, ezért a visszaállítás megszakítaná a táblák közötti kapcsolatokat.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "A biztonsági mentés egyik PrimeScryer-táblája érvénytelen időbélyeget tartalmaz, ezért a mentés nem állítható vissza.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "A biztonsági mentési csomag érvénytelen.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14708,6 +14712,9 @@ const hu: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Listák szinkronizálása",
   "jobs.builtin.ListSync.description":
     "Az esedékes listafeliratkozások beolvasása, majd címeik hozzáadása, kérése vagy rögzítése az egyes listák beállításai szerint.",
+  "jobs.builtin.CatalogSourceSync.name": "Katalógusforrások szinkronizálása",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Beolvassa az esedékes katalógusforrásokat új pillanatképekbe, majd törli a lecserélt pillanatképek ajánlatait.",
   "jobs.builtin.LocationOperation.name": "Helyművelet",
   "jobs.builtin.LocationOperation.description":
     "Címtartalom és katalógusbeli elhelyezés áthelyezése gyökerek vagy könyvtárak között.",

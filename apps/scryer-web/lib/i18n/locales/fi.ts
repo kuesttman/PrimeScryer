@@ -3558,6 +3558,10 @@ const fi: LocaleDictionary = {
     "Tämä varmuuskopiopaketti on salattu ja vaatii salasanan.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Tämä varmuuskopio sisältää muutakin kuin tiedostoja ja kansioita, joten sitä ei voi palauttaa.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Varmuuskopio sisältää vain osan toisiinsa kytkettyjen PrimeScryer-taulujen ryhmästä, joten palauttaminen katkaisisi niiden väliset yhteydet.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Varmuuskopiossa oleva PrimeScryer-taulu sisältää virheellisen aikaleiman, joten varmuuskopiota ei voi palauttaa.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Varmuuskopiopaketti on virheellinen.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14653,6 +14657,9 @@ const fi: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Listojen synkronointi",
   "jobs.builtin.ListSync.description":
     "Lue erääntyneet listatilaukset ja lisää, pyydä tai kirjaa niiden nimikkeet kunkin listan asetusten mukaan.",
+  "jobs.builtin.CatalogSourceSync.name": "Luettelolähteiden synkronointi",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Lue synkronointivuorossa olevat luettelolähteet uusiin tilannevedoksiin ja poista sitten korvattujen tilannevedosten tarjoukset.",
   "jobs.builtin.LocationOperation.name": "Sijaintitoiminto",
   "jobs.builtin.LocationOperation.description":
     "Siirrä nimikkeiden sisältöä ja luettelosijoitusta juurten tai kirjastojen välillä.",

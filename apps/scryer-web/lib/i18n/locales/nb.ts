@@ -3561,6 +3561,10 @@ const nb: LocaleDictionary = {
     "Denne sikkerhetskopipakken er kryptert og krever et passord.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Denne sikkerhetskopien inneholder noe annet enn filer og mapper, så den kan ikke gjenopprettes.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Sikkerhetskopien inneholder bare en del av en gruppe sammenkoblede PrimeScryer-tabeller, så en gjenoppretting ville brutt koblingene mellom dem.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "En PrimeScryer-tabell i sikkerhetskopien inneholder et ugyldig tidsstempel, så sikkerhetskopien kan ikke gjenopprettes.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Sikkerhetskopipakken er ugyldig.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14723,6 +14727,9 @@ const nb: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Listesynkronisering",
   "jobs.builtin.ListSync.description":
     "Les listeabonnementer som står for tur, og legg deretter til, forespør eller registrer titlene etter innstillingene til hver liste.",
+  "jobs.builtin.CatalogSourceSync.name": "Synkronisering av katalogkilder",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Les katalogkildene som står for tur, inn i nye øyeblikksbilder, og fjern deretter tilbudene fra øyeblikksbildene som er erstattet.",
   "jobs.builtin.LocationOperation.name": "Plasseringsoperasjon",
   "jobs.builtin.LocationOperation.description":
     "Flytt tittelinnhold og katalogplassering mellom røtter eller biblioteker.",

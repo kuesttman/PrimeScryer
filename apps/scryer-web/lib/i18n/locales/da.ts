@@ -3561,6 +3561,10 @@ const da: LocaleDictionary = {
     "Denne sikkerhedskopi er krypteret og kræver en adgangskode.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Denne sikkerhedskopi indeholder andet end filer og mapper, så den kan ikke gendannes.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Sikkerhedskopien indeholder kun en del af en gruppe sammenknyttede PrimeScryer-tabeller, så en gendannelse ville bryde forbindelserne mellem dem.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "En PrimeScryer-tabel i sikkerhedskopien indeholder et ugyldigt tidsstempel, så sikkerhedskopien kan ikke gendannes.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Sikkerhedskopien er ugyldig.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
     "Sikkerhedskopien blev ikke fundet.",
@@ -14696,6 +14700,9 @@ const da: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Listesynkronisering",
   "jobs.builtin.ListSync.description":
     "Læs listeabonnementer, der er forfaldne, og tilføj, anmod om eller registrer derefter deres titler efter hver listes indstillinger.",
+  "jobs.builtin.CatalogSourceSync.name": "Synkronisering af katalogkilder",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Læs de katalogkilder, der skal synkroniseres, ind i nye snapshots, og fjern derefter tilbuddene fra de erstattede snapshots.",
   "jobs.builtin.LocationOperation.name": "Placeringshandling",
   "jobs.builtin.LocationOperation.description":
     "Flyt titelindhold og placering i kataloget mellem rødder eller biblioteker.",

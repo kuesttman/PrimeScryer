@@ -3597,6 +3597,10 @@ const pl: LocaleDictionary = {
     "Ten pakiet kopii zapasowej jest zaszyfrowany i wymaga hasła.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Ta kopia zapasowa zawiera coś innego niż pliki i foldery, więc nie można jej przywrócić.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Kopia zapasowa zawiera tylko część grupy powiązanych tabel PrimeScryer, więc jej przywrócenie zerwałoby powiązania między nimi.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Tabela PrimeScryer w kopii zapasowej zawiera nieprawidłowy znacznik czasu, więc nie można przywrócić kopii.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID":
     "Pakiet kopii zapasowej jest nieprawidłowy.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
@@ -14826,6 +14830,9 @@ const pl: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Synchronizacja list",
   "jobs.builtin.ListSync.description":
     "Odczytuje subskrypcje list, na które przyszła pora, a potem dodaje ich tytuły, prosi o nie lub je zapisuje zgodnie z ustawieniami każdej listy.",
+  "jobs.builtin.CatalogSourceSync.name": "Synchronizacja źródeł katalogu",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Wczytuje źródła katalogu, dla których nadszedł czas synchronizacji, do nowych migawek, a następnie usuwa oferty z zastąpionych migawek.",
   "jobs.builtin.LocationOperation.name": "Operacja lokalizacji",
   "jobs.builtin.LocationOperation.description":
     "Przenosi zawartość tytułów i ich umiejscowienie w katalogu między folderami głównymi lub bibliotekami.",
