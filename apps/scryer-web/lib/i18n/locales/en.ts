@@ -13927,6 +13927,92 @@ const en: LocaleDictionary = {
     "The other title or its file no longer exists.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "The shared film file could not be handled because of an unexpected error.",
+  "catalogSources.refusal.archived": "This catalog source is archived.",
+  "catalogSources.refusal.bodyTooLarge":
+    "The list is larger than a sync may read (64 MiB for an uploaded file).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "The comparison asked for more entries than one batch holds.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "A saved decision could not be applied by the comparison.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "The library data read for the comparison was inconsistent.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "The comparison could not read the library.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "The comparison produced a result it could not store.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "No entry of the current list has this key anymore.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "The chosen title or episode does not exist, or the episode belongs to another title.",
+  "catalogSources.refusal.destinationBlocked":
+    "The source address is blocked by the outbound network policy.",
+  "catalogSources.refusal.destinationPrivate":
+    "The source address points to a private or local network.",
+  "catalogSources.refusal.destinationUnresolved":
+    "The source host name could not be resolved.",
+  "catalogSources.refusal.editConflict":
+    "Another change to this source was saved first. Reload and try again.",
+  "catalogSources.refusal.empty": "The list has no usable entries.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "No encryption key is available to store the source URL.",
+  "catalogSources.refusal.fetchFailed": "The list could not be downloaded.",
+  "catalogSources.refusal.fetchTimeout": "Downloading the list took too long.",
+  "catalogSources.refusal.hlsManifest":
+    "The address points to a stream manifest, not a catalog list.",
+  "catalogSources.refusal.idInvalid": "The catalog source ID is not valid.",
+  "catalogSources.refusal.intervalInvalid":
+    "The sync interval must be between 1 hour and 30 days.",
+  "catalogSources.refusal.limitReached":
+    "This instance already has the maximum number of catalog sources, archived ones included.",
+  "catalogSources.refusal.lineTooLong":
+    "A line of the list is longer than 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "The new list drops more than half of the current entries, so it was not activated.",
+  "catalogSources.refusal.nameContainsSecret":
+    "The name repeats a sensitive part of the source URL.",
+  "catalogSources.refusal.nameInvalid":
+    "The name is longer than 120 characters or contains a control character.",
+  "catalogSources.refusal.nameRequired": "Enter a name for the catalog source.",
+  "catalogSources.refusal.nameTaken":
+    "Another catalog source already has this name.",
+  "catalogSources.refusal.notFound": "This catalog source no longer exists.",
+  "catalogSources.refusal.notM3u": "The content is not an M3U playlist.",
+  "catalogSources.refusal.offerKeyInvalid": "The entry key is not valid.",
+  "catalogSources.refusal.pageCursorStale":
+    "The list changed while you were paging. Reload to start again.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "The page size asked for is not allowed.",
+  "catalogSources.refusal.recoveryPending":
+    "The server is still recovering interrupted syncs. Try again shortly.",
+  "catalogSources.refusal.redirectInvalid":
+    "The source redirected to an address it may not use.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "The source redirected too many times.",
+  "catalogSources.refusal.syncAborted":
+    "The sync stopped because of an internal error.",
+  "catalogSources.refusal.syncInProgress": "This source is already syncing.",
+  "catalogSources.refusal.syncInterrupted":
+    "The sync was interrupted by a restart.",
+  "catalogSources.refusal.syncSuperseded":
+    "The source URL or network policy changed while the sync ran.",
+  "catalogSources.refusal.tooManyCredentials":
+    "The list carries more distinct credentials than one sync can track.",
+  "catalogSources.refusal.tooManyEntries":
+    "The list has more entries than one snapshot can keep.",
+  "catalogSources.refusal.truncated": "The list ended before it was complete.",
+  "catalogSources.refusal.uploadHasNoUrl": "An uploaded source has no URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "The uploaded file could not be read.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "This source syncs from its URL; it does not take uploaded files.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "The URL must not carry a user name or password before the host.",
+  "catalogSources.refusal.urlInvalid": "Enter a complete URL with a host.",
+  "catalogSources.refusal.urlRequired": "Enter the URL of the list.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "The URL must start with http or https.",
+  "catalogSources.refusal.urlUnreadable":
+    "The stored URL can no longer be decrypted with the current key. Enter it again.",
 };
 
 export default en;

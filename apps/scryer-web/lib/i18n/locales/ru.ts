@@ -14225,6 +14225,95 @@ const ru: LocaleDictionary = {
     "Другой тайтл или его файл больше не существует.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
+  "catalogSources.refusal.archived":
+    "Этот источник каталога находится в архиве.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Список больше, чем может прочитать синхронизация (для загруженного файла — 64 МиБ).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Сравнение запросило больше записей, чем помещается в один пакет.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Сравнению не удалось применить сохранённое решение.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Данные библиотеки, прочитанные для сравнения, противоречат друг другу.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Сравнению не удалось прочитать библиотеку.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Сравнение дало результат, который не удалось сохранить.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Ни одна запись текущего списка больше не имеет этого ключа.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Выбранный тайтл или эпизод не существует, либо эпизод относится к другому тайтлу.",
+  "catalogSources.refusal.destinationBlocked":
+    "Адрес источника заблокирован политикой исходящей сети.",
+  "catalogSources.refusal.destinationPrivate":
+    "Адрес источника указывает на частную или локальную сеть.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Не удалось разрешить имя хоста источника.",
+  "catalogSources.refusal.editConflict":
+    "Другое изменение этого источника было сохранено раньше. Обновите страницу и повторите попытку.",
+  "catalogSources.refusal.empty": "В списке нет пригодных записей.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Нет ключа шифрования, чтобы сохранить URL источника.",
+  "catalogSources.refusal.fetchFailed": "Не удалось скачать список.",
+  "catalogSources.refusal.fetchTimeout":
+    "Скачивание списка заняло слишком много времени.",
+  "catalogSources.refusal.hlsManifest":
+    "Адрес указывает на манифест потока, а не на список каталога.",
+  "catalogSources.refusal.idInvalid": "Недопустимый ID источника каталога.",
+  "catalogSources.refusal.intervalInvalid":
+    "Интервал синхронизации должен быть от 1 часа до 30 дней.",
+  "catalogSources.refusal.limitReached":
+    "В этом экземпляре уже максимальное число источников каталога, включая архивные.",
+  "catalogSources.refusal.lineTooLong": "Строка списка длиннее 64 КиБ.",
+  "catalogSources.refusal.massWithdrawal":
+    "В новом списке нет более половины текущих записей, поэтому он не активирован.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Название повторяет конфиденциальную часть URL источника.",
+  "catalogSources.refusal.nameInvalid":
+    "Название длиннее 120 символов или содержит управляющий символ.",
+  "catalogSources.refusal.nameRequired": "Введите название источника каталога.",
+  "catalogSources.refusal.nameTaken":
+    "Это название уже занято другим источником каталога.",
+  "catalogSources.refusal.notFound": "Этого источника каталога больше нет.",
+  "catalogSources.refusal.notM3u": "Содержимое не является плейлистом M3U.",
+  "catalogSources.refusal.offerKeyInvalid": "Недопустимый ключ записи.",
+  "catalogSources.refusal.pageCursorStale":
+    "Список изменился во время перелистывания. Обновите, чтобы начать заново.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Запрошенный размер страницы не допускается.",
+  "catalogSources.refusal.recoveryPending":
+    "Сервер ещё восстанавливает прерванные синхронизации. Повторите попытку чуть позже.",
+  "catalogSources.refusal.redirectInvalid":
+    "Источник перенаправил на адрес, который нельзя использовать.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Источник перенаправлял слишком много раз.",
+  "catalogSources.refusal.syncAborted":
+    "Синхронизация остановлена из-за внутренней ошибки.",
+  "catalogSources.refusal.syncInProgress":
+    "Этот источник уже синхронизируется.",
+  "catalogSources.refusal.syncInterrupted":
+    "Синхронизация прервана перезапуском.",
+  "catalogSources.refusal.syncSuperseded":
+    "Во время синхронизации изменился URL источника или сетевая политика.",
+  "catalogSources.refusal.tooManyCredentials":
+    "В списке больше разных учётных данных, чем может отслеживать одна синхронизация.",
+  "catalogSources.refusal.tooManyEntries":
+    "В списке больше записей, чем может хранить один снимок.",
+  "catalogSources.refusal.truncated": "Список оборвался, не будучи полным.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "У источника с загрузкой файлов нет URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Не удалось прочитать загруженный файл.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Этот источник синхронизируется по своему URL и не принимает загруженные файлы.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL не должен содержать имя пользователя или пароль перед хостом.",
+  "catalogSources.refusal.urlInvalid": "Введите полный URL с хостом.",
+  "catalogSources.refusal.urlRequired": "Введите URL списка.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL должен начинаться с http или https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Сохранённый URL больше не расшифровывается текущим ключом. Введите его заново.",
 };
 
 export default ru;

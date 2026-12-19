@@ -14195,6 +14195,98 @@ const nl: LocaleDictionary = {
     "Een gemeld bestand verwijderen wordt op dit platform niet ondersteund. Markeer het in plaats daarvan als slecht.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Dit item is een bestand dat als slecht is gemarkeerd voor de titel. Bevestig om het te herstellen en de markering op te heffen.",
+  "catalogSources.refusal.archived": "Deze catalogusbron is gearchiveerd.",
+  "catalogSources.refusal.bodyTooLarge":
+    "De lijst is groter dan een synchronisatie mag lezen (64 MiB voor een geüpload bestand).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "De vergelijking vroeg om meer items dan één batch kan bevatten.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Een opgeslagen beslissing kon niet in de vergelijking worden toegepast.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "De bibliotheekgegevens die voor de vergelijking zijn gelezen, waren inconsistent.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "De vergelijking kon de bibliotheek niet lezen.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "De vergelijking leverde een resultaat op dat niet kon worden opgeslagen.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Geen item van de huidige lijst heeft deze sleutel nog.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "De gekozen titel of aflevering bestaat niet, of de aflevering hoort bij een andere titel.",
+  "catalogSources.refusal.destinationBlocked":
+    "Het bronadres wordt geblokkeerd door het uitgaande netwerkbeleid.",
+  "catalogSources.refusal.destinationPrivate":
+    "Het bronadres verwijst naar een privé- of lokaal netwerk.",
+  "catalogSources.refusal.destinationUnresolved":
+    "De hostnaam van de bron kon niet worden omgezet.",
+  "catalogSources.refusal.editConflict":
+    "Een andere wijziging aan deze bron is eerst opgeslagen. Laad opnieuw en probeer het nog eens.",
+  "catalogSources.refusal.empty": "De lijst bevat geen bruikbare items.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Er is geen versleutelingssleutel beschikbaar om de bron-URL op te slaan.",
+  "catalogSources.refusal.fetchFailed": "De lijst kon niet worden gedownload.",
+  "catalogSources.refusal.fetchTimeout":
+    "Het downloaden van de lijst duurde te lang.",
+  "catalogSources.refusal.hlsManifest":
+    "Het adres verwijst naar een streammanifest, niet naar een cataloguslijst.",
+  "catalogSources.refusal.idInvalid": "De ID van de catalogusbron is ongeldig.",
+  "catalogSources.refusal.intervalInvalid":
+    "Het synchronisatie-interval moet tussen 1 uur en 30 dagen liggen.",
+  "catalogSources.refusal.limitReached":
+    "Deze instantie heeft al het maximale aantal catalogusbronnen, gearchiveerde meegerekend.",
+  "catalogSources.refusal.lineTooLong":
+    "Een regel van de lijst is langer dan 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "De nieuwe lijst laat meer dan de helft van de huidige items weg en is daarom niet geactiveerd.",
+  "catalogSources.refusal.nameContainsSecret":
+    "De naam herhaalt een gevoelig deel van de bron-URL.",
+  "catalogSources.refusal.nameInvalid":
+    "De naam is langer dan 120 tekens of bevat een besturingsteken.",
+  "catalogSources.refusal.nameRequired":
+    "Voer een naam in voor de catalogusbron.",
+  "catalogSources.refusal.nameTaken":
+    "Een andere catalogusbron heeft deze naam al.",
+  "catalogSources.refusal.notFound": "Deze catalogusbron bestaat niet meer.",
+  "catalogSources.refusal.notM3u": "De inhoud is geen M3U-afspeellijst.",
+  "catalogSources.refusal.offerKeyInvalid":
+    "De sleutel van het item is ongeldig.",
+  "catalogSources.refusal.pageCursorStale":
+    "De lijst is veranderd tijdens het bladeren. Laad opnieuw om opnieuw te beginnen.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "De gevraagde paginagrootte is niet toegestaan.",
+  "catalogSources.refusal.recoveryPending":
+    "De server herstelt nog onderbroken synchronisaties. Probeer het zo meteen opnieuw.",
+  "catalogSources.refusal.redirectInvalid":
+    "De bron stuurde door naar een adres dat ze niet mag gebruiken.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "De bron stuurde te vaak door.",
+  "catalogSources.refusal.syncAborted":
+    "De synchronisatie is gestopt door een interne fout.",
+  "catalogSources.refusal.syncInProgress":
+    "Deze bron wordt al gesynchroniseerd.",
+  "catalogSources.refusal.syncInterrupted":
+    "De synchronisatie is onderbroken door een herstart.",
+  "catalogSources.refusal.syncSuperseded":
+    "De bron-URL of het netwerkbeleid is tijdens de synchronisatie gewijzigd.",
+  "catalogSources.refusal.tooManyCredentials":
+    "De lijst bevat meer verschillende inloggegevens dan één synchronisatie kan bijhouden.",
+  "catalogSources.refusal.tooManyEntries":
+    "De lijst heeft meer items dan één momentopname kan bewaren.",
+  "catalogSources.refusal.truncated":
+    "De lijst eindigde voordat ze volledig was.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Een bron met uploads heeft geen URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Het geüploade bestand kon niet worden gelezen.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Deze bron synchroniseert via haar URL en accepteert geen geüploade bestanden.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "De URL mag vóór de host geen gebruikersnaam of wachtwoord bevatten.",
+  "catalogSources.refusal.urlInvalid": "Voer een volledige URL met host in.",
+  "catalogSources.refusal.urlRequired": "Voer de URL van de lijst in.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "De URL moet beginnen met http of https.",
+  "catalogSources.refusal.urlUnreadable":
+    "De opgeslagen URL kan niet meer worden ontsleuteld met de huidige sleutel. Voer hem opnieuw in.",
 };
 
 export default nl;

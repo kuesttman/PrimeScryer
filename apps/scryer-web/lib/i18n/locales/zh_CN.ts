@@ -12653,6 +12653,76 @@ const zh_CN: LocaleDictionary = {
     "此平台不支持删除被报告的文件。请改为标记为不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此项目是已被标记为其作品不良文件的文件。确认后会还原并取消标记。",
+  "catalogSources.refusal.archived": "此目录源已归档。",
+  "catalogSources.refusal.bodyTooLarge":
+    "列表超过了同步可读取的大小（上传的文件最多 64 MiB）。",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "比对请求的条目数超过了单个批次的容量。",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "比对无法应用已保存的决定。",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "为比对读取的媒体库数据不一致。",
+  "catalogSources.refusal.comparisonLocalReadFailed": "比对无法读取媒体库。",
+  "catalogSources.refusal.comparisonRowInvalid": "比对产生了无法保存的结果。",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "当前列表中已没有带此键的条目。",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "所选作品或剧集不存在，或该剧集属于其他作品。",
+  "catalogSources.refusal.destinationBlocked": "源地址被出站网络策略阻止。",
+  "catalogSources.refusal.destinationPrivate": "源地址指向私有或本地网络。",
+  "catalogSources.refusal.destinationUnresolved": "无法解析源主机名。",
+  "catalogSources.refusal.editConflict":
+    "此源的另一项更改已先保存。请重新加载后再试。",
+  "catalogSources.refusal.empty": "列表中没有可用的条目。",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "没有可用于保存源网址的加密密钥。",
+  "catalogSources.refusal.fetchFailed": "无法下载列表。",
+  "catalogSources.refusal.fetchTimeout": "下载列表耗时过长。",
+  "catalogSources.refusal.hlsManifest": "该地址指向流清单，而不是目录列表。",
+  "catalogSources.refusal.idInvalid": "目录源 ID 无效。",
+  "catalogSources.refusal.intervalInvalid":
+    "同步间隔必须在 1 小时到 30 天之间。",
+  "catalogSources.refusal.limitReached":
+    "此实例的目录源数量已达上限（包括已归档的）。",
+  "catalogSources.refusal.lineTooLong": "列表中有一行超过 64 KiB。",
+  "catalogSources.refusal.massWithdrawal":
+    "新列表删除了超过一半的当前条目，因此未启用。",
+  "catalogSources.refusal.nameContainsSecret": "名称重复了源网址中的敏感部分。",
+  "catalogSources.refusal.nameInvalid": "名称超过 120 个字符或包含控制字符。",
+  "catalogSources.refusal.nameRequired": "请输入目录源的名称。",
+  "catalogSources.refusal.nameTaken": "已有其他目录源使用此名称。",
+  "catalogSources.refusal.notFound": "此目录源已不存在。",
+  "catalogSources.refusal.notM3u": "内容不是 M3U 播放列表。",
+  "catalogSources.refusal.offerKeyInvalid": "条目键无效。",
+  "catalogSources.refusal.pageCursorStale":
+    "翻页期间列表已更改。请重新加载以从头开始。",
+  "catalogSources.refusal.pageLimitInvalid": "不允许所请求的页面大小。",
+  "catalogSources.refusal.recoveryPending":
+    "服务器仍在恢复中断的同步。请稍后再试。",
+  "catalogSources.refusal.redirectInvalid": "源重定向到了不允许使用的地址。",
+  "catalogSources.refusal.redirectLimitExceeded": "源重定向次数过多。",
+  "catalogSources.refusal.syncAborted": "同步因内部错误而停止。",
+  "catalogSources.refusal.syncInProgress": "此源已在同步中。",
+  "catalogSources.refusal.syncInterrupted": "同步因重启而中断。",
+  "catalogSources.refusal.syncSuperseded":
+    "同步期间源网址或网络策略发生了变化。",
+  "catalogSources.refusal.tooManyCredentials":
+    "列表中不同凭据的数量超过了单次同步可跟踪的上限。",
+  "catalogSources.refusal.tooManyEntries":
+    "列表条目数超过了单个快照可保存的上限。",
+  "catalogSources.refusal.truncated": "列表在完整之前就结束了。",
+  "catalogSources.refusal.uploadHasNoUrl": "上传型源没有网址。",
+  "catalogSources.refusal.uploadInvalid": "无法读取上传的文件。",
+  "catalogSources.refusal.uploadOriginUrl":
+    "此源通过网址同步，不接受上传的文件。",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "网址的主机前不能包含用户名或密码。",
+  "catalogSources.refusal.urlInvalid": "请输入包含主机的完整网址。",
+  "catalogSources.refusal.urlRequired": "请输入列表的网址。",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "网址必须以 http 或 https 开头。",
+  "catalogSources.refusal.urlUnreadable":
+    "已保存的网址无法再用当前密钥解密。请重新输入。",
 };
 
 export default zh_CN;

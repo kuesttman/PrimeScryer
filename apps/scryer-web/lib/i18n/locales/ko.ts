@@ -13740,6 +13740,92 @@ const ko: LocaleDictionary = {
     "이 플랫폼에서는 신고된 파일을 삭제할 수 없습니다. 대신 불량으로 표시하세요.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
+  "catalogSources.refusal.archived": "이 카탈로그 소스는 보관되어 있습니다.",
+  "catalogSources.refusal.bodyTooLarge":
+    "목록이 동기화에서 읽을 수 있는 크기보다 큽니다(업로드한 파일은 64MiB까지).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "비교에서 한 배치에 들어갈 수 있는 것보다 많은 항목을 요청했습니다.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "저장된 결정을 비교에 적용할 수 없습니다.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "비교를 위해 읽은 라이브러리 데이터가 일관되지 않았습니다.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "비교에서 라이브러리를 읽을 수 없습니다.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "비교에서 저장할 수 없는 결과가 생성되었습니다.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "현재 목록에 이 키를 가진 항목이 더 이상 없습니다.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "선택한 타이틀이나 에피소드가 없거나, 에피소드가 다른 타이틀에 속해 있습니다.",
+  "catalogSources.refusal.destinationBlocked":
+    "소스 주소가 아웃바운드 네트워크 정책에 의해 차단되었습니다.",
+  "catalogSources.refusal.destinationPrivate":
+    "소스 주소가 사설 또는 로컬 네트워크를 가리킵니다.",
+  "catalogSources.refusal.destinationUnresolved":
+    "소스 호스트 이름을 확인할 수 없습니다.",
+  "catalogSources.refusal.editConflict":
+    "이 소스에 대한 다른 변경이 먼저 저장되었습니다. 새로 고친 뒤 다시 시도하세요.",
+  "catalogSources.refusal.empty": "목록에 사용할 수 있는 항목이 없습니다.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "소스 URL을 저장할 암호화 키가 없습니다.",
+  "catalogSources.refusal.fetchFailed": "목록을 다운로드할 수 없습니다.",
+  "catalogSources.refusal.fetchTimeout":
+    "목록 다운로드가 너무 오래 걸렸습니다.",
+  "catalogSources.refusal.hlsManifest":
+    "주소가 카탈로그 목록이 아닌 스트림 매니페스트를 가리킵니다.",
+  "catalogSources.refusal.idInvalid": "카탈로그 소스 ID가 올바르지 않습니다.",
+  "catalogSources.refusal.intervalInvalid":
+    "동기화 간격은 1시간에서 30일 사이여야 합니다.",
+  "catalogSources.refusal.limitReached":
+    "이 인스턴스에는 보관된 것을 포함해 카탈로그 소스가 이미 최대 개수만큼 있습니다.",
+  "catalogSources.refusal.lineTooLong": "목록의 한 줄이 64KiB보다 깁니다.",
+  "catalogSources.refusal.massWithdrawal":
+    "새 목록에서 현재 항목의 절반 이상이 빠져서 활성화되지 않았습니다.",
+  "catalogSources.refusal.nameContainsSecret":
+    "이름에 소스 URL의 민감한 부분이 들어 있습니다.",
+  "catalogSources.refusal.nameInvalid":
+    "이름이 120자를 넘거나 제어 문자가 들어 있습니다.",
+  "catalogSources.refusal.nameRequired": "카탈로그 소스 이름을 입력하세요.",
+  "catalogSources.refusal.nameTaken":
+    "다른 카탈로그 소스가 이미 이 이름을 사용합니다.",
+  "catalogSources.refusal.notFound":
+    "이 카탈로그 소스는 더 이상 존재하지 않습니다.",
+  "catalogSources.refusal.notM3u": "내용이 M3U 재생 목록이 아닙니다.",
+  "catalogSources.refusal.offerKeyInvalid": "항목 키가 올바르지 않습니다.",
+  "catalogSources.refusal.pageCursorStale":
+    "페이지를 넘기는 동안 목록이 바뀌었습니다. 새로 고쳐 처음부터 다시 시작하세요.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "요청한 페이지 크기는 허용되지 않습니다.",
+  "catalogSources.refusal.recoveryPending":
+    "서버가 아직 중단된 동기화를 복구하는 중입니다. 잠시 후 다시 시도하세요.",
+  "catalogSources.refusal.redirectInvalid":
+    "소스가 사용할 수 없는 주소로 리디렉션했습니다.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "소스가 너무 많이 리디렉션했습니다.",
+  "catalogSources.refusal.syncAborted": "내부 오류로 동기화가 중지되었습니다.",
+  "catalogSources.refusal.syncInProgress": "이 소스는 이미 동기화 중입니다.",
+  "catalogSources.refusal.syncInterrupted":
+    "재시작으로 동기화가 중단되었습니다.",
+  "catalogSources.refusal.syncSuperseded":
+    "동기화하는 동안 소스 URL이나 네트워크 정책이 바뀌었습니다.",
+  "catalogSources.refusal.tooManyCredentials":
+    "목록에 한 번의 동기화가 추적할 수 있는 것보다 많은 서로 다른 자격 증명이 있습니다.",
+  "catalogSources.refusal.tooManyEntries":
+    "목록의 항목 수가 스냅샷 하나에 보관할 수 있는 수보다 많습니다.",
+  "catalogSources.refusal.truncated": "목록이 완전하기 전에 끝났습니다.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "업로드 방식 소스에는 URL이 없습니다.",
+  "catalogSources.refusal.uploadInvalid": "업로드한 파일을 읽을 수 없습니다.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "이 소스는 URL에서 동기화하므로 업로드한 파일을 받지 않습니다.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL의 호스트 앞에 사용자 이름이나 비밀번호를 넣으면 안 됩니다.",
+  "catalogSources.refusal.urlInvalid": "호스트가 포함된 전체 URL을 입력하세요.",
+  "catalogSources.refusal.urlRequired": "목록 URL을 입력하세요.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL은 http 또는 https로 시작해야 합니다.",
+  "catalogSources.refusal.urlUnreadable":
+    "저장된 URL을 현재 키로 더 이상 복호화할 수 없습니다. 다시 입력하세요.",
 };
 
 export default ko;

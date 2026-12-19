@@ -14284,6 +14284,102 @@ const de: LocaleDictionary = {
     "Das Löschen einer gemeldeten Datei wird auf dieser Plattform nicht unterstützt. Markiere sie stattdessen als fehlerhaft.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Dieses Element ist eine für seinen Titel als fehlerhaft markierte Datei. Bestätige, um sie wiederherzustellen und die Markierung aufzuheben.",
+  "catalogSources.refusal.archived": "Diese Katalogquelle ist archiviert.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Die Liste ist größer, als eine Synchronisierung lesen darf (64 MiB bei einer hochgeladenen Datei).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Der Abgleich hat mehr Einträge angefordert, als ein Stapel fasst.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Eine gespeicherte Entscheidung konnte beim Abgleich nicht angewendet werden.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Die für den Abgleich gelesenen Bibliotheksdaten waren widersprüchlich.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Der Abgleich konnte die Bibliothek nicht lesen.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Der Abgleich hat ein Ergebnis erzeugt, das nicht gespeichert werden konnte.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Kein Eintrag der aktuellen Liste hat diesen Schlüssel mehr.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Der gewählte Titel oder die Episode existiert nicht, oder die Episode gehört zu einem anderen Titel.",
+  "catalogSources.refusal.destinationBlocked":
+    "Die Quelladresse wird durch die Richtlinie für ausgehende Verbindungen blockiert.",
+  "catalogSources.refusal.destinationPrivate":
+    "Die Quelladresse zeigt auf ein privates oder lokales Netzwerk.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Der Hostname der Quelle konnte nicht aufgelöst werden.",
+  "catalogSources.refusal.editConflict":
+    "Eine andere Änderung an dieser Quelle wurde zuerst gespeichert. Lade neu und versuche es noch einmal.",
+  "catalogSources.refusal.empty":
+    "Die Liste enthält keine verwendbaren Einträge.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Es ist kein Schlüssel verfügbar, um die Quell-URL verschlüsselt zu speichern.",
+  "catalogSources.refusal.fetchFailed":
+    "Die Liste konnte nicht heruntergeladen werden.",
+  "catalogSources.refusal.fetchTimeout":
+    "Das Herunterladen der Liste hat zu lange gedauert.",
+  "catalogSources.refusal.hlsManifest":
+    "Die Adresse zeigt auf ein Stream-Manifest, nicht auf eine Katalogliste.",
+  "catalogSources.refusal.idInvalid": "Die ID der Katalogquelle ist ungültig.",
+  "catalogSources.refusal.intervalInvalid":
+    "Das Synchronisierungsintervall muss zwischen 1 Stunde und 30 Tagen liegen.",
+  "catalogSources.refusal.limitReached":
+    "Diese Instanz hat bereits die maximale Anzahl an Katalogquellen, archivierte eingeschlossen.",
+  "catalogSources.refusal.lineTooLong":
+    "Eine Zeile der Liste ist länger als 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Die neue Liste lässt mehr als die Hälfte der aktuellen Einträge weg und wurde deshalb nicht aktiviert.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Der Name wiederholt einen vertraulichen Teil der Quell-URL.",
+  "catalogSources.refusal.nameInvalid":
+    "Der Name ist länger als 120 Zeichen oder enthält ein Steuerzeichen.",
+  "catalogSources.refusal.nameRequired":
+    "Gib einen Namen für die Katalogquelle ein.",
+  "catalogSources.refusal.nameTaken":
+    "Eine andere Katalogquelle hat bereits diesen Namen.",
+  "catalogSources.refusal.notFound":
+    "Diese Katalogquelle existiert nicht mehr.",
+  "catalogSources.refusal.notM3u": "Der Inhalt ist keine M3U-Wiedergabeliste.",
+  "catalogSources.refusal.offerKeyInvalid":
+    "Der Schlüssel des Eintrags ist ungültig.",
+  "catalogSources.refusal.pageCursorStale":
+    "Die Liste hat sich beim Blättern geändert. Lade neu, um von vorn zu beginnen.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Die angeforderte Seitengröße ist nicht zulässig.",
+  "catalogSources.refusal.recoveryPending":
+    "Der Server stellt noch unterbrochene Synchronisierungen wieder her. Versuche es gleich noch einmal.",
+  "catalogSources.refusal.redirectInvalid":
+    "Die Quelle hat auf eine Adresse umgeleitet, die sie nicht verwenden darf.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Die Quelle hat zu oft umgeleitet.",
+  "catalogSources.refusal.syncAborted":
+    "Die Synchronisierung wurde wegen eines internen Fehlers abgebrochen.",
+  "catalogSources.refusal.syncInProgress":
+    "Diese Quelle wird bereits synchronisiert.",
+  "catalogSources.refusal.syncInterrupted":
+    "Die Synchronisierung wurde durch einen Neustart unterbrochen.",
+  "catalogSources.refusal.syncSuperseded":
+    "Die Quell-URL oder die Netzwerkrichtlinie hat sich während der Synchronisierung geändert.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Die Liste enthält mehr verschiedene Zugangsdaten, als eine Synchronisierung verfolgen kann.",
+  "catalogSources.refusal.tooManyEntries":
+    "Die Liste hat mehr Einträge, als ein Snapshot speichern kann.",
+  "catalogSources.refusal.truncated":
+    "Die Liste endete, bevor sie vollständig war.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Eine Quelle mit hochgeladenen Listen hat keine URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Die hochgeladene Datei konnte nicht gelesen werden.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Diese Quelle wird über ihre URL synchronisiert und nimmt keine hochgeladenen Dateien an.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "Die URL darf vor dem Host keinen Benutzernamen und kein Passwort enthalten.",
+  "catalogSources.refusal.urlInvalid":
+    "Gib eine vollständige URL mit Host ein.",
+  "catalogSources.refusal.urlRequired": "Gib die URL der Liste ein.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "Die URL muss mit http oder https beginnen.",
+  "catalogSources.refusal.urlUnreadable":
+    "Die gespeicherte URL lässt sich mit dem aktuellen Schlüssel nicht mehr entschlüsseln. Gib sie erneut ein.",
 };
 
 export default de;

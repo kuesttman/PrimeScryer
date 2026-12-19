@@ -12660,6 +12660,78 @@ const zh_TW: LocaleDictionary = {
     "此平台不支援刪除被回報的檔案。請改為標記為不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此項目是已被標記為其作品不良檔案的檔案。確認後會還原並取消標記。",
+  "catalogSources.refusal.archived": "此目錄來源已封存。",
+  "catalogSources.refusal.bodyTooLarge":
+    "清單超過了同步可讀取的大小（上傳的檔案最多 64 MiB）。",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "比對要求的項目數超過了單一批次的容量。",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "比對無法套用已儲存的決定。",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "為比對讀取的媒體庫資料不一致。",
+  "catalogSources.refusal.comparisonLocalReadFailed": "比對無法讀取媒體庫。",
+  "catalogSources.refusal.comparisonRowInvalid": "比對產生了無法儲存的結果。",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "目前清單中已沒有帶此鍵的項目。",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "所選作品或劇集不存在，或該劇集屬於其他作品。",
+  "catalogSources.refusal.destinationBlocked": "來源位址被對外網路政策封鎖。",
+  "catalogSources.refusal.destinationPrivate": "來源位址指向私人或本機網路。",
+  "catalogSources.refusal.destinationUnresolved": "無法解析來源主機名稱。",
+  "catalogSources.refusal.editConflict":
+    "此來源的另一項變更已先儲存。請重新載入後再試。",
+  "catalogSources.refusal.empty": "清單中沒有可用的項目。",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "沒有可用於儲存來源網址的加密金鑰。",
+  "catalogSources.refusal.fetchFailed": "無法下載清單。",
+  "catalogSources.refusal.fetchTimeout": "下載清單耗時過長。",
+  "catalogSources.refusal.hlsManifest":
+    "該位址指向串流清單檔，而不是目錄清單。",
+  "catalogSources.refusal.idInvalid": "目錄來源 ID 無效。",
+  "catalogSources.refusal.intervalInvalid":
+    "同步間隔必須介於 1 小時到 30 天之間。",
+  "catalogSources.refusal.limitReached":
+    "此執行個體的目錄來源數量已達上限（包括已封存的）。",
+  "catalogSources.refusal.lineTooLong": "清單中有一行超過 64 KiB。",
+  "catalogSources.refusal.massWithdrawal":
+    "新清單刪除了超過一半的現有項目，因此未啟用。",
+  "catalogSources.refusal.nameContainsSecret":
+    "名稱重複了來源網址中的敏感部分。",
+  "catalogSources.refusal.nameInvalid": "名稱超過 120 個字元或包含控制字元。",
+  "catalogSources.refusal.nameRequired": "請輸入目錄來源的名稱。",
+  "catalogSources.refusal.nameTaken": "已有其他目錄來源使用此名稱。",
+  "catalogSources.refusal.notFound": "此目錄來源已不存在。",
+  "catalogSources.refusal.notM3u": "內容不是 M3U 播放清單。",
+  "catalogSources.refusal.offerKeyInvalid": "項目鍵無效。",
+  "catalogSources.refusal.pageCursorStale":
+    "翻頁期間清單已變更。請重新載入以從頭開始。",
+  "catalogSources.refusal.pageLimitInvalid": "不允許所要求的頁面大小。",
+  "catalogSources.refusal.recoveryPending":
+    "伺服器仍在復原中斷的同步。請稍後再試。",
+  "catalogSources.refusal.redirectInvalid": "來源重新導向到不允許使用的位址。",
+  "catalogSources.refusal.redirectLimitExceeded": "來源重新導向次數過多。",
+  "catalogSources.refusal.syncAborted": "同步因內部錯誤而停止。",
+  "catalogSources.refusal.syncInProgress": "此來源已在同步中。",
+  "catalogSources.refusal.syncInterrupted": "同步因重新啟動而中斷。",
+  "catalogSources.refusal.syncSuperseded":
+    "同步期間來源網址或網路政策有所變更。",
+  "catalogSources.refusal.tooManyCredentials":
+    "清單中不同憑證的數量超過了單次同步可追蹤的上限。",
+  "catalogSources.refusal.tooManyEntries":
+    "清單項目數超過了單一快照可保存的上限。",
+  "catalogSources.refusal.truncated": "清單在完整之前就結束了。",
+  "catalogSources.refusal.uploadHasNoUrl": "上傳型來源沒有網址。",
+  "catalogSources.refusal.uploadInvalid": "無法讀取上傳的檔案。",
+  "catalogSources.refusal.uploadOriginUrl":
+    "此來源透過網址同步，不接受上傳的檔案。",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "網址的主機前不能包含使用者名稱或密碼。",
+  "catalogSources.refusal.urlInvalid": "請輸入包含主機的完整網址。",
+  "catalogSources.refusal.urlRequired": "請輸入清單的網址。",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "網址必須以 http 或 https 開頭。",
+  "catalogSources.refusal.urlUnreadable":
+    "已儲存的網址無法再用目前的金鑰解密。請重新輸入。",
 };
 
 export default zh_TW;

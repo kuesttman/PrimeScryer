@@ -13899,6 +13899,89 @@ const cs: LocaleDictionary = {
     "Mazání nahlášeného souboru není na této platformě podporováno. Místo toho ho označte jako vadný.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
+  "catalogSources.refusal.archived": "Tento zdroj katalogu je archivovaný.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Seznam je větší, než může synchronizace načíst (u nahraného souboru 64 MiB).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Porovnání požádalo o více položek, než pojme jedna dávka.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Porovnání nemohlo použít uložené rozhodnutí.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Data knihovny načtená pro porovnání byla nekonzistentní.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Porovnání nemohlo načíst knihovnu.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Porovnání vytvořilo výsledek, který nešlo uložit.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Žádná položka aktuálního seznamu už tento klíč nemá.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Zvolený titul nebo epizoda neexistuje, nebo epizoda patří jinému titulu.",
+  "catalogSources.refusal.destinationBlocked":
+    "Adresa zdroje je blokována zásadami odchozí sítě.",
+  "catalogSources.refusal.destinationPrivate":
+    "Adresa zdroje vede do soukromé nebo místní sítě.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Název hostitele zdroje nelze přeložit.",
+  "catalogSources.refusal.editConflict":
+    "Nejdřív byla uložena jiná změna tohoto zdroje. Načtěte stránku znovu a zkuste to znovu.",
+  "catalogSources.refusal.empty": "Seznam neobsahuje žádné použitelné položky.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Pro uložení URL zdroje není k dispozici šifrovací klíč.",
+  "catalogSources.refusal.fetchFailed": "Seznam se nepodařilo stáhnout.",
+  "catalogSources.refusal.fetchTimeout":
+    "Stahování seznamu trvalo příliš dlouho.",
+  "catalogSources.refusal.hlsManifest":
+    "Adresa vede na manifest streamu, ne na seznam katalogu.",
+  "catalogSources.refusal.idInvalid": "ID zdroje katalogu není platné.",
+  "catalogSources.refusal.intervalInvalid":
+    "Interval synchronizace musí být mezi 1 hodinou a 30 dny.",
+  "catalogSources.refusal.limitReached":
+    "Tato instance už má maximální počet zdrojů katalogu, včetně archivovaných.",
+  "catalogSources.refusal.lineTooLong": "Řádek seznamu je delší než 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Nový seznam vynechává více než polovinu aktuálních položek, proto nebyl aktivován.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Název opakuje citlivou část URL zdroje.",
+  "catalogSources.refusal.nameInvalid":
+    "Název je delší než 120 znaků nebo obsahuje řídicí znak.",
+  "catalogSources.refusal.nameRequired": "Zadejte název zdroje katalogu.",
+  "catalogSources.refusal.nameTaken": "Tento název už má jiný zdroj katalogu.",
+  "catalogSources.refusal.notFound": "Tento zdroj katalogu už neexistuje.",
+  "catalogSources.refusal.notM3u": "Obsah není seznam skladeb M3U.",
+  "catalogSources.refusal.offerKeyInvalid": "Klíč položky není platný.",
+  "catalogSources.refusal.pageCursorStale":
+    "Seznam se během listování změnil. Načtěte ho znovu od začátku.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Požadovaná velikost stránky není povolena.",
+  "catalogSources.refusal.recoveryPending":
+    "Server stále obnovuje přerušené synchronizace. Zkuste to za chvíli znovu.",
+  "catalogSources.refusal.redirectInvalid":
+    "Zdroj přesměroval na adresu, kterou nesmí použít.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Zdroj přesměroval příliš mnohokrát.",
+  "catalogSources.refusal.syncAborted":
+    "Synchronizace se zastavila kvůli vnitřní chybě.",
+  "catalogSources.refusal.syncInProgress": "Tento zdroj se už synchronizuje.",
+  "catalogSources.refusal.syncInterrupted": "Synchronizaci přerušil restart.",
+  "catalogSources.refusal.syncSuperseded":
+    "Během synchronizace se změnila URL zdroje nebo zásady sítě.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Seznam obsahuje více různých přihlašovacích údajů, než může jedna synchronizace sledovat.",
+  "catalogSources.refusal.tooManyEntries":
+    "Seznam má více položek, než může jeden snímek uchovat.",
+  "catalogSources.refusal.truncated": "Seznam skončil dřív, než byl úplný.",
+  "catalogSources.refusal.uploadHasNoUrl": "Zdroj s nahráváním nemá URL.",
+  "catalogSources.refusal.uploadInvalid": "Nahraný soubor nelze přečíst.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Tento zdroj se synchronizuje ze své URL; nahrané soubory nepřijímá.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL nesmí před hostitelem obsahovat uživatelské jméno ani heslo.",
+  "catalogSources.refusal.urlInvalid": "Zadejte úplnou URL včetně hostitele.",
+  "catalogSources.refusal.urlRequired": "Zadejte URL seznamu.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL musí začínat http nebo https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Uloženou URL už nelze aktuálním klíčem dešifrovat. Zadejte ji znovu.",
 };
 
 export default cs;
