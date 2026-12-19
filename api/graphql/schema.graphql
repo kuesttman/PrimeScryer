@@ -6610,6 +6610,7 @@ enum DomainEventTypeValue {
 	A review decision on a catalog offer was made or cleared.
 	"""
 	CATALOG_SOURCE_DECISION_CHANGED
+	"""
 	The dates lifecycle rules will delete titles, seasons or episodes on
 	may have moved, for posters that show them.
 	"""
@@ -26635,6 +26636,7 @@ type MutationRoot {
 		"""
 		sourceId: ID!
 	): CatalogRecomputeResult!
+	"""
 	Turn poster and episode overlays on or off for a library and choose
 	its template. Enabling starts a render pass; disabling serves
 	originals at once.
@@ -33038,6 +33040,7 @@ type QueryRoot {
 		"""
 		cursor: String
 	): CatalogOfferDecisionPagePayload!
+	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.
 	"""
