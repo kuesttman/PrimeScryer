@@ -12810,6 +12810,8 @@ const zh_CN: LocaleDictionary = {
     "网址会加密保存，之后不会再显示，包括对你。要更改，请输入新的网址。",
   "catalogSources.urlStored": "已保存网址",
   "settings.catalogSources": "目录源",
+  "catalogSources.hideUrl": "隐藏网址",
+  "catalogSources.showUrl": "显示网址",
 };
 
 export default zh_CN;

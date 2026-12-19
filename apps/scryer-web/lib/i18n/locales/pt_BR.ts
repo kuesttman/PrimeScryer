@@ -14430,6 +14430,8 @@ const pt_BR: LocaleDictionary = {
     "A URL fica guardada criptografada e nunca mais é exibida, nem para você. Para trocá-la, informe a nova.",
   "catalogSources.urlStored": "URL salva",
   "settings.catalogSources": "Fontes de catálogo",
+  "catalogSources.hideUrl": "Ocultar URL",
+  "catalogSources.showUrl": "Mostrar URL",
 };
 
 export default pt_BR;

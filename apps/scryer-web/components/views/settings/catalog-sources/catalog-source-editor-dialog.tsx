@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Lock } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
@@ -35,6 +35,66 @@ type CatalogSourceEditorDialogProps = {
   onSubmit: () => void;
   onClose: () => void;
 };
+
+type CatalogSourceUrlInputProps = {
+  value: string;
+  placeholder: string;
+  disabled: boolean;
+  onChange: (url: string) => void;
+};
+
+/**
+ * The URL is a secret: it is masked unless the operator asks to see it, the
+ * browser is asked not to remember it, and what was stored never comes back
+ * from the server to fill it. The field lives only while the form is open,
+ * so it is masked again every time the form opens.
+ */
+function CatalogSourceUrlInput({
+  value,
+  placeholder,
+  disabled,
+  onChange,
+}: CatalogSourceUrlInputProps) {
+  const t = useTranslate();
+  const [shown, setShown] = React.useState(false);
+  const toggleLabel = shown
+    ? t("catalogSources.hideUrl")
+    : t("catalogSources.showUrl");
+
+  return (
+    <div className="relative">
+      <Input
+        id="settings-catalog-source-url"
+        type={shown ? "text" : "password"}
+        autoComplete="off"
+        ignorePasswordManagers
+        spellCheck={false}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        className="pr-11"
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <button
+        id="settings-catalog-source-url-toggle"
+        type="button"
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        aria-label={toggleLabel}
+        aria-pressed={shown}
+        aria-controls="settings-catalog-source-url"
+        title={toggleLabel}
+        disabled={disabled}
+        onClick={() => setShown((current) => !current)}
+      >
+        {shown ? (
+          <EyeOff className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  );
+}
 
 export function CatalogSourceEditorDialog({
   draft,
@@ -137,22 +197,15 @@ export function CatalogSourceEditorDialog({
                     ? t("catalogSources.urlReplaceLabel")
                     : t("catalogSources.urlLabel")}
                 </Label>
-                {/* A secret field: it starts empty every time, the browser
-                    is asked not to remember it, and what was stored never
-                    comes back from the server to fill it. */}
-                <Input
-                  id="settings-catalog-source-url"
-                  type="text"
-                  inputMode="url"
+                <CatalogSourceUrlInput
                   value={draft.url}
-                  onChange={(event) => update("url", event.target.value)}
                   placeholder={
                     editing && hasStoredUrl
                       ? t("catalogSources.urlKeepPlaceholder")
                       : "https://"
                   }
-                  spellCheck={false}
-                  ignorePasswordManagers
+                  disabled={saving}
+                  onChange={(url) => update("url", url)}
                 />
                 <p className="flex items-start gap-1.5 text-xs text-[var(--scry-muted3)]">
                   <Lock

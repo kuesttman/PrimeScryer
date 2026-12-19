@@ -14080,6 +14080,8 @@ const cs: LocaleDictionary = {
     "URL se ukládá zašifrovaná a už se nikdy nezobrazí, ani vám. Chcete-li ji změnit, zadejte novou.",
   "catalogSources.urlStored": "URL uložena",
   "settings.catalogSources": "Zdroje katalogu",
+  "catalogSources.hideUrl": "Skrýt URL",
+  "catalogSources.showUrl": "Zobrazit URL",
 };
 
 export default cs;

@@ -12819,6 +12819,8 @@ const zh_TW: LocaleDictionary = {
     "網址會加密儲存，之後不會再顯示，包括對你。要變更，請輸入新的網址。",
   "catalogSources.urlStored": "已儲存網址",
   "settings.catalogSources": "目錄來源",
+  "catalogSources.hideUrl": "隱藏網址",
+  "catalogSources.showUrl": "顯示網址",
 };
 
 export default zh_TW;

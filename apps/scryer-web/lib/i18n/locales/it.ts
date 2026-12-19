@@ -14471,6 +14471,8 @@ const it: LocaleDictionary = {
     "L’URL viene salvato cifrato e non viene più mostrato, nemmeno a te. Per cambiarlo, inserisci quello nuovo.",
   "catalogSources.urlStored": "URL salvato",
   "settings.catalogSources": "Fonti del catalogo",
+  "catalogSources.hideUrl": "Nascondi URL",
+  "catalogSources.showUrl": "Mostra URL",
 };
 
 export default it;

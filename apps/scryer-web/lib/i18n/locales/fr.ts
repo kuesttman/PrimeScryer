@@ -14587,6 +14587,8 @@ const fr: LocaleDictionary = {
     "L’URL est enregistrée chiffrée et n’est plus jamais affichée, pas même à vous. Pour la modifier, saisissez la nouvelle.",
   "catalogSources.urlStored": "URL enregistrée",
   "settings.catalogSources": "Sources de catalogue",
+  "catalogSources.hideUrl": "Masquer l’URL",
+  "catalogSources.showUrl": "Afficher l’URL",
 };
 
 export default fr;

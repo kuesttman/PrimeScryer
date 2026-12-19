@@ -14274,6 +14274,8 @@ const ja: LocaleDictionary = {
     "URL は暗号化して保存され、あなたにも二度と表示されません。変更するには新しい URL を入力してください。",
   "catalogSources.urlStored": "URL 保存済み",
   "settings.catalogSources": "カタログソース",
+  "catalogSources.hideUrl": "URL を隠す",
+  "catalogSources.showUrl": "URL を表示",
 };
 
 export default ja;

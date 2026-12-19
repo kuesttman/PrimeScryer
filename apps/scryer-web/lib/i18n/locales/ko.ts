@@ -13922,6 +13922,8 @@ const ko: LocaleDictionary = {
     "URL은 암호화되어 저장되며 본인에게도 다시 표시되지 않습니다. 바꾸려면 새 URL을 입력하세요.",
   "catalogSources.urlStored": "URL 저장됨",
   "settings.catalogSources": "카탈로그 소스",
+  "catalogSources.hideUrl": "URL 숨기기",
+  "catalogSources.showUrl": "URL 표시",
 };
 
 export default ko;

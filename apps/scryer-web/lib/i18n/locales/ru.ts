@@ -14413,6 +14413,8 @@ const ru: LocaleDictionary = {
     "URL хранится в зашифрованном виде и больше никогда не показывается, даже вам. Чтобы изменить его, введите новый.",
   "catalogSources.urlStored": "URL сохранён",
   "settings.catalogSources": "Источники каталога",
+  "catalogSources.hideUrl": "Скрыть URL",
+  "catalogSources.showUrl": "Показать URL",
 };
 
 export default ru;

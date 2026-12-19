@@ -14532,6 +14532,8 @@ const es: LocaleDictionary = {
     "La URL se guarda cifrada y nunca se vuelve a mostrar, ni siquiera a ti. Para cambiarla, escribe la nueva.",
   "catalogSources.urlStored": "URL guardada",
   "settings.catalogSources": "Fuentes de catálogo",
+  "catalogSources.hideUrl": "Ocultar URL",
+  "catalogSources.showUrl": "Mostrar URL",
 };
 
 export default es;

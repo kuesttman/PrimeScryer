@@ -14107,6 +14107,8 @@ const en: LocaleDictionary = {
     "The URL is stored encrypted and is never shown again, not even to you. To change it, enter the new one.",
   "catalogSources.urlStored": "URL saved",
   "settings.catalogSources": "Catalog sources",
+  "catalogSources.hideUrl": "Hide URL",
+  "catalogSources.showUrl": "Show URL",
 };
 
 export default en;

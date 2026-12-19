@@ -14385,6 +14385,8 @@ const nl: LocaleDictionary = {
     "De URL wordt versleuteld opgeslagen en nooit meer getoond, ook niet aan jou. Voer de nieuwe in om hem te wijzigen.",
   "catalogSources.urlStored": "URL opgeslagen",
   "settings.catalogSources": "Catalogusbronnen",
+  "catalogSources.hideUrl": "URL verbergen",
+  "catalogSources.showUrl": "URL tonen",
 };
 
 export default nl;

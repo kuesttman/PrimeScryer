@@ -14482,6 +14482,8 @@ const de: LocaleDictionary = {
     "Die URL wird verschlüsselt gespeichert und nie wieder angezeigt, auch dir nicht. Um sie zu ändern, gib die neue ein.",
   "catalogSources.urlStored": "URL gespeichert",
   "settings.catalogSources": "Katalogquellen",
+  "catalogSources.hideUrl": "URL ausblenden",
+  "catalogSources.showUrl": "URL anzeigen",
 };
 
 export default de;
