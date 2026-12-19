@@ -29,9 +29,11 @@
 use std::collections::HashSet;
 use std::fmt;
 use std::io::{self, BufRead, Read};
+use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use futures_util::FutureExt;
 use primescryer_m3u::{M3uError, M3uLimits, M3uParser};
 use tokio::runtime::Handle;
 use tracing::Instrument;
@@ -394,14 +396,36 @@ impl CatalogSourceSyncService {
         let task = tokio::spawn(
             async move {
                 let _lock = lock;
-                work.complete(&owned, input).await
+                // A panic of the work is caught here, in the task that
+                // outlives its caller, and the snapshot fails by its
+                // compare-and-set before the lock goes. Release builds use
+                // `panic = "abort"`, so there the process ends instead and the
+                // recovery at the next start fails the snapshot.
+                let completion = AssertUnwindSafe(work.complete(&owned, input)).catch_unwind();
+                match completion.await {
+                    Ok(outcome) => outcome,
+                    Err(_) => {
+                        tracing::warn!(
+                            source_id = %owned.source_id,
+                            snapshot_id = %owned.snapshot_id,
+                            "catalog source sync panicked and failed its snapshot as aborted"
+                        );
+                        work.fail(
+                            &owned,
+                            CatalogRefusal::new(refusal::SYNC_ABORTED),
+                            no_counts(),
+                        )
+                        .await
+                    }
+                }
             }
             .in_current_span()
             .with_subscriber(dispatch),
         );
         match task.await {
             Ok(outcome) => outcome,
-            // The task panicked: its lock is released; the snapshot, if
+            // The task itself failed (its failure write panicked, or the
+            // runtime cancelled it): its lock is released; the snapshot, if
             // still building, fails here, and otherwise at the next claim.
             Err(_) => {
                 self.work

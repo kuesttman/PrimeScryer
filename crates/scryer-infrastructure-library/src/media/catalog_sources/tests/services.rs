@@ -223,6 +223,8 @@ struct RecordingStore {
     fail_activation: AtomicBool,
     /// Snapshot failures fail with a store error, before reaching the store.
     fail_failure: AtomicBool,
+    /// Activations panic, before reaching the store.
+    panic_activation: AtomicBool,
 }
 
 const WRITES: &[&str] = &[
@@ -248,6 +250,7 @@ impl RecordingStore {
             edit_first: Mutex::new(None),
             fail_activation: AtomicBool::new(false),
             fail_failure: AtomicBool::new(false),
+            panic_activation: AtomicBool::new(false),
         }
     }
 
@@ -389,6 +392,10 @@ impl CatalogSnapshotSyncRepository for RecordingStore {
         now: DateTime<Utc>,
     ) -> AppResult<ActivationOutcome> {
         self.note("activate_snapshot");
+        assert!(
+            !self.panic_activation.load(Ordering::SeqCst),
+            "synthetic activation panic"
+        );
         if self.fail_activation.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "synthetic activation failure".to_owned(),
@@ -637,6 +644,7 @@ on_both_engines!(
     sync_is_superseded_by_a_concurrent_url_change,
     sync_leaves_an_orphan_the_next_claim_fails,
     sync_finishes_when_its_caller_is_dropped,
+    sync_fails_its_snapshot_on_a_panic_after_its_caller_left,
     http_sync_keeps_secrets_out_of_logs,
     mass_withdrawal_needs_permission,
     too_many_credentials_leave_no_active_offers,
@@ -1385,6 +1393,81 @@ async fn sync_finishes_when_its_caller_is_dropped(harness: &Harness) {
         harness.statuses(&source.id).await,
         [(1, "superseded".to_owned()), (2, "active".to_owned())]
     );
+}
+
+async fn sync_fails_its_snapshot_on_a_panic_after_its_caller_left(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher.push(Reply::Held(
+        chunked(&films("Alpha", 10), 4_096),
+        release.clone(),
+    ));
+    area.store.panic_activation.store(true, Ordering::SeqCst);
+    area.store.clear();
+    let opened = area.fetcher.opened.notified();
+    let runtime = area.runtime.clone();
+    let source_id = source.id.clone();
+    let caller = tokio::spawn(async move {
+        runtime
+            .sync
+            .run(&source_id, SyncTrigger::Manual, SyncInput::fetch(false))
+            .await
+    });
+    bounded("the fetch opening", opened).await;
+    caller.abort();
+    let dropped = bounded("the caller stopping", caller).await;
+    assert!(
+        dropped.is_err_and(|error| error.is_cancelled()),
+        "the caller was dropped"
+    );
+
+    // With nobody waiting, the activation panics; the task itself fails
+    // the snapshot.
+    release.notify_one();
+    area.events
+        .wait_for("the failure of the panicked sync", |event| {
+            matches!(
+                event,
+                CatalogSourceEvent::SyncFailed {
+                    reason: refusal::SYNC_ABORTED,
+                    ..
+                }
+            )
+        })
+        .await;
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "failed".to_owned())]
+    );
+    let snapshot = harness
+        .rows(
+            "SELECT id FROM ps_catalog_source_snapshots WHERE source_id = {}",
+            &[SqlArg::Text(source.id.clone())],
+        )
+        .await
+        .first()
+        .expect("the snapshot")
+        .text("id")
+        .expect("text");
+    assert_eq!(
+        failure_reason(harness, &snapshot).await.as_deref(),
+        Some(refusal::SYNC_ABORTED)
+    );
+    assert_eq!(
+        area.store
+            .calls()
+            .iter()
+            .filter(|call| **call == "claim_snapshot")
+            .count(),
+        1,
+        "no other claim took the snapshot out of building"
+    );
+
+    // The lock went with the task: the next sync claims normally.
+    area.store.panic_activation.store(false, Ordering::SeqCst);
+    let next = area.sync(&source.id, films("Beta", 10), false).await;
+    assert_eq!(activated(&next), (2, 10));
 }
 
 /// A local HTTP fixture: the list path redirects once to a path that
