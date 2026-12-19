@@ -14,7 +14,9 @@ use scryer_application::catalog_sources::{
 };
 use scryer_domain::MediaFacet;
 
-use super::super::comparison::{BATCH_OFFERS_SQL, PENDING_SQL, batch_decisions_statement};
+use super::super::comparison::{
+    BATCH_OFFERS_SQL, PENDING_SQL, batch_decisions_statement, complete_round_sql,
+};
 use super::{
     Harness, activated_with, compared, comparison_row, key, later, now, started_round, write_rows,
 };
@@ -30,6 +32,7 @@ on_both_engines!(
     a_later_round_replaces_the_rows_of_an_earlier_one,
     a_batch_outside_its_round_is_refused_before_any_write,
     recompute_needs_an_active_snapshot_of_a_live_source,
+    a_round_completes_only_once_its_cursor_covers_every_offer,
     the_round_reads_are_served_by_their_indexes,
 );
 
@@ -617,6 +620,49 @@ async fn recompute_needs_an_active_snapshot_of_a_live_source(harness: &Harness) 
     assert_eq!(outcome.refusal(), Some(refusal::ARCHIVED));
 }
 
+async fn completion(harness: &Harness, round: &ComparisonRound) -> RoundCompletion {
+    harness
+        .store
+        .complete_comparison_round(round, &CATALOG_COMPARE_V1, now())
+        .await
+        .expect("complete")
+}
+
+async fn a_round_completes_only_once_its_cursor_covers_every_offer(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    activated_with(harness, "src-a", "snap-a", &["One", "Two", "Three"]).await;
+    let round = started_round(harness, "src-a", "snap-a").await;
+    // Before any batch, and after a batch that stops short of the last
+    // offer, the round goes on and nothing is written.
+    assert_eq!(
+        completion(harness, &round).await,
+        RoundCompletion::OffersRemain
+    );
+    let offers = batch(harness, &round).await;
+    let (head, tail) = offers.split_at(2);
+    let round = written(write_rows(harness, &round, head, |_| MatchVerdict::Owned).await);
+    let before = stored(harness, "snap-a").await;
+    assert_eq!(
+        completion(harness, &round).await,
+        RoundCompletion::OffersRemain
+    );
+    let after = stored(harness, "snap-a").await;
+    assert_eq!(after, before);
+    assert_eq!((after.status.as_str(), after.cursor), ("running", 2));
+    assert_eq!(after.policy_version, None);
+
+    let round = written(write_rows(harness, &round, tail, |_| MatchVerdict::Missing).await);
+    assert_eq!(
+        completion(harness, &round).await,
+        RoundCompletion::Completed(VerdictCounts {
+            owned: 2,
+            missing: 1,
+            ..VerdictCounts::default()
+        })
+    );
+    assert_eq!(stored(harness, "snap-a").await.status, "complete");
+}
+
 async fn the_round_reads_are_served_by_their_indexes(harness: &Harness) {
     let pending = harness.plan(PENDING_SQL, vec![SqlArg::I64(100)]).await;
     assert!(
@@ -642,6 +688,27 @@ async fn the_round_reads_are_served_by_their_indexes(harness: &Harness) {
     assert!(
         offers.iter().any(|step| step.contains(&ordinal)),
         "plan: {offers:?}, index: {ordinal}"
+    );
+
+    // The completion's probe for offers after the cursor.
+    let completion = harness
+        .plan(
+            &complete_round_sql(),
+            vec![
+                harness.at(now()),
+                SqlArg::Text("catalog-compare-v1".to_owned()),
+                SqlArg::Text("snap-a".to_owned()),
+                SqlArg::Text("src-a".to_owned()),
+                SqlArg::I64(1),
+                SqlArg::I64(0),
+                SqlArg::Text("snap-a".to_owned()),
+                SqlArg::I64(0),
+            ],
+        )
+        .await;
+    assert!(
+        completion.iter().any(|step| step.contains(&ordinal)),
+        "plan: {completion:?}, index: {ordinal}"
     );
 
     let primary = harness

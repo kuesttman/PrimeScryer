@@ -68,6 +68,20 @@ pub(super) const BATCH_OFFERS_SQL: &str = "SELECT id, snapshot_id, ordinal, offe
 const ROUND_CAS: &str = "id = {} AND source_id = {} AND status = 'active'
        AND comparison_status = 'running' AND comparison_run = {} AND comparison_cursor = {}";
 
+/// Step 4: the round closes as `complete` only while it is current and its
+/// cursor has passed every offer of the snapshot. The offer probe is served
+/// by `UNIQUE (snapshot_id, ordinal)`. Binds: completion time, policy
+/// version, [`cas_args`], then the snapshot id and the cursor again.
+pub(super) fn complete_round_sql() -> String {
+    format!(
+        "UPDATE ps_catalog_source_snapshots SET comparison_status = 'complete',
+             comparison_completed_at = {{}}, comparison_policy_version = {{}}
+          WHERE {ROUND_CAS}
+            AND NOT EXISTS (SELECT 1 FROM ps_catalog_offers o
+                             WHERE o.snapshot_id = {{}} AND o.ordinal > {{}})"
+    )
+}
+
 /// Columns of one comparison row, in bind order.
 const MATCH_COLUMNS: &str = "offer_id, snapshot_id, comparison_run, offer_key, sort_key, verdict,
     reason_code, confidence, target_title_id, target_episode_id, target_facet, candidates_json,
@@ -462,18 +476,26 @@ impl CatalogComparisonRepository for CatalogSourceStore {
                 }
                 let mut args = vec![time_arg(postgres, now), SqlArg::Text(version.to_owned())];
                 args.extend(cas_args(&round));
-                let closed = SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    &format!(
-                        "UPDATE ps_catalog_source_snapshots SET comparison_status = 'complete',
-                             comparison_completed_at = {{}}, comparison_policy_version = {{}}
-                          WHERE {ROUND_CAS}"
-                    ),
-                    &args,
-                )
-                .await?;
+                args.push(SqlArg::Text(round.snapshot_id.clone()));
+                args.push(SqlArg::I64(round.cursor));
+                let closed =
+                    SqlRuntime::execute(SqlExec::Tx(tx), &complete_round_sql(), &args).await?;
                 if closed != 1 {
-                    return Ok(RoundCompletion::RoundEnded);
+                    // Only on the refusal path: tell a round that is over
+                    // from one whose cursor has not reached the last offer.
+                    let current = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        &format!(
+                            "SELECT 1 AS one FROM ps_catalog_source_snapshots WHERE {ROUND_CAS}"
+                        ),
+                        &cas_args(&round),
+                    )
+                    .await?;
+                    return Ok(if current.is_some() {
+                        RoundCompletion::OffersRemain
+                    } else {
+                        RoundCompletion::RoundEnded
+                    });
                 }
                 let counts = snapshot_counts(tx, &round.snapshot_id).await?;
                 Ok(RoundCompletion::Completed(counts))

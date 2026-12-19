@@ -330,6 +330,9 @@ pub enum BatchWriteOutcome {
 pub enum RoundCompletion {
     /// The comparison is `complete`, with these counts.
     Completed(VerdictCounts),
+    /// Offers of the snapshot remain after the round's cursor; nothing
+    /// changed and the round goes on.
+    OffersRemain,
     /// The round is over; nothing changed.
     RoundEnded,
 }
@@ -670,7 +673,8 @@ pub trait CatalogComparisonRepository: Send + Sync {
     ) -> AppResult<BatchWriteOutcome>;
 
     /// Step 4: closes the round as `complete` under the same
-    /// compare-and-set.
+    /// compare-and-set, only once its cursor has passed every offer of the
+    /// snapshot.
     async fn complete_comparison_round(
         &self,
         round: &ComparisonRound,
