@@ -16441,6 +16441,194 @@ const fi: LocaleDictionary = {
     "Kuvapalvelin ei enää tarjoa tätä kuvaa. Valitse toinen.",
   "titleArtwork.refusal.fetchFailed":
     "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
+  "catalogSources.refusal.archived": "Tämä luettelolähde on arkistoitu.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Luettelo ylittää yhden synkronoinnin kokorajan (ladatulle tiedostolle 64 MiB).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Vertailu pyysi enemmän kohteita kuin yhteen erään mahtuu.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Tallennettua päätöstä ei voitu soveltaa vertailussa.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Vertailua varten luetut kirjastotiedot olivat ristiriitaisia.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Kirjastoa ei voitu lukea vertailun aikana.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Vertailu tuotti tuloksen, jota ei voitu tallentaa.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Nykyisessä luettelossa ei ole enää kohdetta tällä avaimella.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Valittua nimikettä tai jaksoa ei ole, tai jakso kuuluu toiseen nimikkeeseen.",
+  "catalogSources.refusal.destinationBlocked":
+    "Lähteen osoite on estetty lähtevän verkkoliikenteen käytännössä.",
+  "catalogSources.refusal.destinationPrivate":
+    "Lähteen osoite osoittaa yksityiseen tai paikalliseen verkkoon.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Lähteen palvelinnimeä ei voitu selvittää.",
+  "catalogSources.refusal.editConflict":
+    "Toinen muutos lähteeseen tallennettiin ensin. Lataa sivu uudelleen ja yritä uudestaan.",
+  "catalogSources.refusal.empty":
+    "Luettelossa ei ole käyttökelpoisia kohteita.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Lähteen URL-osoitteen tallentamiseen ei ole käytettävissä salausavainta.",
+  "catalogSources.refusal.fetchFailed": "Luetteloa ei voitu ladata.",
+  "catalogSources.refusal.fetchTimeout":
+    "Luettelon lataaminen kesti liian kauan.",
+  "catalogSources.refusal.hlsManifest":
+    "Osoite viittaa suoratoistomanifestiin eikä luetteloon.",
+  "catalogSources.refusal.idInvalid":
+    "Luettelolähteen tunniste on virheellinen.",
+  "catalogSources.refusal.intervalInvalid":
+    "Synkronointivälin on oltava 1 tunnin ja 30 päivän välillä.",
+  "catalogSources.refusal.limitReached":
+    "Tässä instanssissa on jo enimmäismäärä luettelolähteitä, arkistoidut lähteet mukaan lukien.",
+  "catalogSources.refusal.lineTooLong":
+    "Luettelossa on yli 64 KiB:n pituinen rivi.",
+  "catalogSources.refusal.massWithdrawal":
+    "Uudesta luettelosta puuttuu yli puolet nykyisistä kohteista, joten sitä ei otettu käyttöön.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Nimi sisältää luottamuksellisen osan lähteen URL-osoitteesta.",
+  "catalogSources.refusal.nameInvalid":
+    "Nimi on yli 120 merkkiä pitkä tai sisältää ohjausmerkin.",
+  "catalogSources.refusal.nameRequired": "Anna luettelolähteelle nimi.",
+  "catalogSources.refusal.nameTaken":
+    "Toisella luettelolähteellä on jo sama nimi.",
+  "catalogSources.refusal.notFound": "Tätä luettelolähdettä ei enää ole.",
+  "catalogSources.refusal.notM3u": "Sisältö ei ole M3U-soittolista.",
+  "catalogSources.refusal.offerKeyInvalid": "Kohteen avain on virheellinen.",
+  "catalogSources.refusal.pageCursorStale":
+    "Luettelo muuttui selauksen aikana. Aloita alusta lataamalla sivu uudelleen.",
+  "catalogSources.refusal.pageLimitInvalid": "Pyydettyä sivukokoa ei sallita.",
+  "catalogSources.refusal.recoveryPending":
+    "Palvelin palauttaa vielä keskeytyneitä synkronointeja. Yritä hetken kuluttua uudelleen.",
+  "catalogSources.refusal.redirectInvalid":
+    "Lähde ohjasi osoitteeseen, jota se ei saa käyttää.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Lähde ohjasi uudelleen liian monta kertaa.",
+  "catalogSources.refusal.syncAborted":
+    "Synkronointi pysähtyi sisäisen virheen vuoksi.",
+  "catalogSources.refusal.syncInProgress": "Tätä lähdettä synkronoidaan jo.",
+  "catalogSources.refusal.syncInterrupted":
+    "Uudelleenkäynnistys keskeytti synkronoinnin.",
+  "catalogSources.refusal.syncSuperseded":
+    "Lähteen URL-osoite tai verkkokäytäntö muuttui synkronoinnin aikana.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Luettelossa on enemmän erillisiä tunnistetietoja kuin yksi synkronointi pystyy käsittelemään.",
+  "catalogSources.refusal.tooManyEntries":
+    "Luettelossa on enemmän kohteita kuin yhteen tilannevedokseen mahtuu.",
+  "catalogSources.refusal.truncated": "Luettelo päättyi ennenaikaisesti.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Tiedostosta ladattavalla lähteellä ei ole URL-osoitetta.",
+  "catalogSources.refusal.uploadInvalid": "Ladattua tiedostoa ei voitu lukea.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Tämä lähde synkronoidaan URL-osoitteesta, eikä se hyväksy ladattuja tiedostoja.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL-osoitteessa ei saa olla käyttäjänimeä tai salasanaa ennen palvelinnimeä.",
+  "catalogSources.refusal.urlInvalid":
+    "Anna täydellinen URL-osoite, joka sisältää palvelinnimen.",
+  "catalogSources.refusal.urlRequired": "Anna luettelon URL-osoite.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL-osoitteen alun on oltava http tai https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Tallennetun URL-osoitteen salausta ei voi enää purkaa nykyisellä avaimella. Anna osoite uudelleen.",
+  "catalogSources.active": "Aktiivinen",
+  "catalogSources.archive": "Arkistoi",
+  "catalogSources.archiveConfirm":
+    "Lähteen {{name}} synkronointi lakkaa ja lähde poistuu vertailusta ja suunnitelmasta. Päätökset säilyvät, ja voit palauttaa lähteen arkistosta myöhemmin. Mitään ei poisteta.",
+  "catalogSources.archiveConfirmTitle": "Arkistoidaanko tämä luettelolähde?",
+  "catalogSources.archiveError": "Luettelolähdettä ei voitu muuttaa.",
+  "catalogSources.archived": "Arkistoitu",
+  "catalogSources.archivedStatus": "Luettelolähde {{name}} arkistoitiin.",
+  "catalogSources.columnEntries": "Kohteet",
+  "catalogSources.columnGeneration": "Sukupolvi",
+  "catalogSources.columnLastSync": "Viimeisin synkronointi",
+  "catalogSources.columnOrigin": "Alkuperä",
+  "catalogSources.columnStarted": "Aloitettu",
+  "catalogSources.create": "Lisää luettelolähde",
+  "catalogSources.created": "Luettelolähde {{name}} lisättiin.",
+  "catalogSources.editTitle": "Muokkaa luettelolähdettä",
+  "catalogSources.editorHelp":
+    "URL-lähde luetaan ajastetusti tai pyynnöstä. Tiedostolähde lukee vain lataamasi tiedostot.",
+  "catalogSources.empty":
+    "Ei vielä luettelolähteitä. Lisää lähde M3U-listan lukemista varten.",
+  "catalogSources.emptyPage":
+    "Tällä sivulla ei ole lähteitä. Palaa edelliselle sivulle.",
+  "catalogSources.emptyWithArchived":
+    "Ei aktiivisia eikä arkistoituja luettelolähteitä.",
+  "catalogSources.enabledLabel": "Synkronoi ajastetusti",
+  "catalogSources.entriesReadDuplicates":
+    "Luettu: {{read}} · Kaksoiskappaleita: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Hyväksytty: {{accepted}} · Hylätty: {{rejected}}",
+  "catalogSources.generation": "Sukupolvi {{generation}}",
+  "catalogSources.history": "Tilannevedoshistoria",
+  "catalogSources.historyEmpty": "Tätä lähdettä ei ole vielä synkronoitu.",
+  "catalogSources.historyHelp":
+    "Jokainen synkronointi tallentaa tilannevedoksen. Uusimmat näytetään ensin. Vanhat epäonnistuneet ja korvatut tilannevedokset poistetaan ajan mittaan.",
+  "catalogSources.historyLoadError": "Historiaa ei voitu ladata.",
+  "catalogSources.historyTitle": "Lähteen {{name}} historia",
+  "catalogSources.intervalHelp": "1 tunnista 30 päivään (720 tuntia).",
+  "catalogSources.intervalLabel": "Synkronointiväli (tuntia)",
+  "catalogSources.listHelp":
+    "Instanssi lukee näitä M3U-listoja ja vertaa niiden tarjontaa kirjastoosi. Lähteitä ei poisteta. Voit pysäyttää lähteen toiminnan arkistoimalla sen.",
+  "catalogSources.listTitle": "Määritetyt lähteet",
+  "catalogSources.loadError": "Luettelolähteitä ei voitu ladata.",
+  "catalogSources.neverSynced": "Ei koskaan synkronoitu",
+  "catalogSources.nextSync": "Seuraava synkronointi: {{date}}",
+  "catalogSources.originUpload": "Ladattu tiedosto",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Otettu käyttöön",
+  "catalogSources.outcomeFailed": "Epäonnistui",
+  "catalogSources.pageNumber": "Sivu {{page}}",
+  "catalogSources.reasonUnknown": "tuntematon syy",
+  "catalogSources.saveError": "Luettelolähdettä ei voitu tallentaa.",
+  "catalogSources.saved": "Luettelolähde {{name}} tallennettiin.",
+  "catalogSources.scheduleEvery": "Synkronointi {{hours}} h:n välein",
+  "catalogSources.scheduleOff": "Ajastettu synkronointi pois käytöstä",
+  "catalogSources.showArchived": "Näytä arkistoidut",
+  "catalogSources.snapshotActive": "Aktiivinen",
+  "catalogSources.snapshotBuilding": "Luodaan",
+  "catalogSources.snapshotFailed": "Epäonnistui",
+  "catalogSources.snapshotSuperseded": "Korvattu",
+  "catalogSources.syncActivated":
+    "Lähteen {{name}} synkronointi valmistui. Uusi luettelo on käytössä.",
+  "catalogSources.syncEnded":
+    "Lähteen {{name}} synkronointi päättyi. Katso tulos historiasta.",
+  "catalogSources.syncFailed":
+    "Lähteen {{name}} synkronointi epäonnistui: {{reason}}",
+  "catalogSources.syncNow": "Synkronoi nyt",
+  "catalogSources.syncStartError": "Synkronointia ei voitu aloittaa.",
+  "catalogSources.syncStarted": "Lähteen {{name}} synkronointi alkoi.",
+  "catalogSources.syncing": "Synkronoidaan…",
+  "catalogSources.triggerManual": "Manuaalinen",
+  "catalogSources.triggerSchedule": "Ajastettu",
+  "catalogSources.triggerUpload": "Tiedoston lataus",
+  "catalogSources.unarchive": "Palauta arkistosta",
+  "catalogSources.unarchiveConfirm":
+    "Lähde {{name}} palautetaan. URL-lähde on heti valmis synkronoitavaksi. Tiedostolähde odottaa uutta tiedostoa.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Palautetaanko tämä luettelolähde arkistosta?",
+  "catalogSources.unarchivedStatus":
+    "Luettelolähde {{name}} palautettiin arkistosta.",
+  "catalogSources.uploadEmpty": "Valittu tiedosto on tyhjä.",
+  "catalogSources.uploadError": "Luetteloa ei voitu lähettää.",
+  "catalogSources.uploadList": "Lähetä luettelo",
+  "catalogSources.uploadOriginHelp":
+    "Lähde synkronoidaan vain, kun lähetät luettelon. Tiedoston enimmäiskoko on 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Tiedosto ylittää lähetettävän tiedoston 64 MiB:n kokorajan.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL-osoite on tallennettu. Säilytä se jättämällä kenttä tyhjäksi.",
+  "catalogSources.urlLabel": "Luettelon URL-osoite",
+  "catalogSources.urlMissing": "URL-osoitetta ei ole tallennettu",
+  "catalogSources.urlReplaceLabel": "Luettelon uusi URL-osoite",
+  "catalogSources.urlSecretNotice":
+    "URL-osoite tallennetaan salattuna, eikä sitä näytetä enää kenellekään. Muuta osoitetta antamalla uusi.",
+  "catalogSources.urlStored": "URL-osoite tallennettu",
+  "settings.catalogSources": "Luettelolähteet",
+  "catalogSources.hideUrl": "Piilota URL-osoite",
+  "catalogSources.showUrl": "Näytä URL-osoite",
+  "catalogSources.historyEmptyPage":
+    "Tällä sivulla ei ole tilannevedoksia. Palaa edelliselle sivulle.",
 };
 
 export default fi;

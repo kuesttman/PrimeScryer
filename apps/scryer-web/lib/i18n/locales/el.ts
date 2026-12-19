@@ -16844,6 +16844,203 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "catalogSources.refusal.archived":
+    "Αυτή η πηγή καταλόγου έχει αρχειοθετηθεί.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Η λίστα υπερβαίνει το όριο για έναν συγχρονισμό (64 MiB για μεταφορτωμένο αρχείο).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Η σύγκριση ζήτησε περισσότερες εγγραφές από όσες χωρά μία παρτίδα.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Δεν ήταν δυνατή η εφαρμογή μιας αποθηκευμένης απόφασης κατά τη σύγκριση.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Τα δεδομένα της βιβλιοθήκης που διαβάστηκαν για τη σύγκριση ήταν ασυνεπή.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Δεν ήταν δυνατή η ανάγνωση της βιβλιοθήκης κατά τη σύγκριση.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Η σύγκριση έδωσε αποτέλεσμα που δεν ήταν δυνατό να αποθηκευτεί.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Δεν υπάρχει πλέον εγγραφή με αυτό το κλειδί στην τρέχουσα λίστα.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Ο επιλεγμένος τίτλος ή το επεισόδιο δεν υπάρχει ή το επεισόδιο ανήκει σε άλλον τίτλο.",
+  "catalogSources.refusal.destinationBlocked":
+    "Η διεύθυνση της πηγής αποκλείεται από την πολιτική εξερχόμενης δικτυακής κίνησης.",
+  "catalogSources.refusal.destinationPrivate":
+    "Η διεύθυνση της πηγής παραπέμπει σε ιδιωτικό ή τοπικό δίκτυο.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Δεν ήταν δυνατή η επίλυση του ονόματος κεντρικού υπολογιστή της πηγής.",
+  "catalogSources.refusal.editConflict":
+    "Αποθηκεύτηκε πρώτα μια άλλη αλλαγή σε αυτή την πηγή. Φορτώστε ξανά τη σελίδα και δοκιμάστε πάλι.",
+  "catalogSources.refusal.empty": "Η λίστα δεν έχει αξιοποιήσιμες εγγραφές.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Δεν υπάρχει διαθέσιμο κλειδί κρυπτογράφησης για την αποθήκευση του URL της πηγής.",
+  "catalogSources.refusal.fetchFailed": "Δεν ήταν δυνατή η λήψη της λίστας.",
+  "catalogSources.refusal.fetchTimeout":
+    "Η λήψη της λίστας διήρκεσε υπερβολικά πολύ.",
+  "catalogSources.refusal.hlsManifest":
+    "Η διεύθυνση παραπέμπει σε δηλωτικό ροής και όχι σε λίστα καταλόγου.",
+  "catalogSources.refusal.idInvalid":
+    "Το αναγνωριστικό της πηγής καταλόγου δεν είναι έγκυρο.",
+  "catalogSources.refusal.intervalInvalid":
+    "Το διάστημα συγχρονισμού πρέπει να είναι από 1 ώρα έως 30 ημέρες.",
+  "catalogSources.refusal.limitReached":
+    "Αυτή η εγκατάσταση έχει ήδη τον μέγιστο αριθμό πηγών καταλόγου, μαζί με τις αρχειοθετημένες.",
+  "catalogSources.refusal.lineTooLong":
+    "Μία γραμμή της λίστας υπερβαίνει τα 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Η νέα λίστα παραλείπει περισσότερες από τις μισές τρέχουσες εγγραφές και δεν ενεργοποιήθηκε.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Το όνομα επαναλαμβάνει ένα ευαίσθητο τμήμα του URL της πηγής.",
+  "catalogSources.refusal.nameInvalid":
+    "Το όνομα υπερβαίνει τους 120 χαρακτήρες ή περιέχει χαρακτήρα ελέγχου.",
+  "catalogSources.refusal.nameRequired":
+    "Εισαγάγετε όνομα για την πηγή καταλόγου.",
+  "catalogSources.refusal.nameTaken":
+    "Μια άλλη πηγή καταλόγου έχει ήδη αυτό το όνομα.",
+  "catalogSources.refusal.notFound": "Αυτή η πηγή καταλόγου δεν υπάρχει πλέον.",
+  "catalogSources.refusal.notM3u":
+    "Το περιεχόμενο δεν είναι λίστα αναπαραγωγής M3U.",
+  "catalogSources.refusal.offerKeyInvalid":
+    "Το κλειδί της εγγραφής δεν είναι έγκυρο.",
+  "catalogSources.refusal.pageCursorStale":
+    "Η λίστα άλλαξε κατά την περιήγηση στις σελίδες. Φορτώστε τη ξανά για να ξεκινήσετε από την αρχή.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Το ζητούμενο μέγεθος σελίδας δεν επιτρέπεται.",
+  "catalogSources.refusal.recoveryPending":
+    "Ο διακομιστής εξακολουθεί να ανακτά τους συγχρονισμούς που διακόπηκαν. Δοκιμάστε ξανά σε λίγο.",
+  "catalogSources.refusal.redirectInvalid":
+    "Η πηγή παρέπεμψε σε διεύθυνση που δεν επιτρέπεται να χρησιμοποιήσει.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Η πηγή έκανε υπερβολικά πολλές ανακατευθύνσεις.",
+  "catalogSources.refusal.syncAborted":
+    "Ο συγχρονισμός σταμάτησε λόγω εσωτερικού σφάλματος.",
+  "catalogSources.refusal.syncInProgress": "Αυτή η πηγή συγχρονίζεται ήδη.",
+  "catalogSources.refusal.syncInterrupted":
+    "Ο συγχρονισμός διακόπηκε λόγω επανεκκίνησης.",
+  "catalogSources.refusal.syncSuperseded":
+    "Το URL της πηγής ή η πολιτική δικτύου άλλαξε κατά τον συγχρονισμό.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Η λίστα περιέχει περισσότερα διαφορετικά διαπιστευτήρια από όσα μπορεί να διαχειριστεί ένας συγχρονισμός.",
+  "catalogSources.refusal.tooManyEntries":
+    "Η λίστα έχει περισσότερες εγγραφές από όσες χωρά ένα στιγμιότυπο.",
+  "catalogSources.refusal.truncated": "Η λίστα τερματίστηκε πριν ολοκληρωθεί.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Μια πηγή από μεταφορτωμένα αρχεία δεν έχει URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Δεν ήταν δυνατή η ανάγνωση του μεταφορτωμένου αρχείου.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Αυτή η πηγή συγχρονίζεται μέσω του URL της και δεν δέχεται μεταφορτωμένα αρχεία.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "Το URL δεν πρέπει να περιέχει όνομα χρήστη ή κωδικό πρόσβασης πριν από τον κεντρικό υπολογιστή.",
+  "catalogSources.refusal.urlInvalid":
+    "Εισαγάγετε πλήρες URL με όνομα κεντρικού υπολογιστή.",
+  "catalogSources.refusal.urlRequired": "Εισαγάγετε το URL της λίστας.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "Το URL πρέπει να αρχίζει με http ή https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Το αποθηκευμένο URL δεν μπορεί πλέον να αποκρυπτογραφηθεί με το τρέχον κλειδί. Εισαγάγετέ το ξανά.",
+  "catalogSources.active": "Ενεργή",
+  "catalogSources.archive": "Αρχειοθέτηση",
+  "catalogSources.archiveConfirm":
+    "Η πηγή {{name}} παύει να συγχρονίζεται και εξαιρείται από τη σύγκριση και το σχέδιο. Οι αποφάσεις της διατηρούνται και μπορείτε να την επαναφέρετε από το αρχείο αργότερα. Δεν διαγράφεται τίποτα.",
+  "catalogSources.archiveConfirmTitle":
+    "Να αρχειοθετηθεί αυτή η πηγή καταλόγου;",
+  "catalogSources.archiveError":
+    "Δεν ήταν δυνατή η αλλαγή της πηγής καταλόγου.",
+  "catalogSources.archived": "Αρχειοθετημένη",
+  "catalogSources.archivedStatus": "Η πηγή καταλόγου {{name}} αρχειοθετήθηκε.",
+  "catalogSources.columnEntries": "Εγγραφές",
+  "catalogSources.columnGeneration": "Γενιά",
+  "catalogSources.columnLastSync": "Τελευταίος συγχρονισμός",
+  "catalogSources.columnOrigin": "Προέλευση",
+  "catalogSources.columnStarted": "Έναρξη",
+  "catalogSources.create": "Προσθήκη πηγής καταλόγου",
+  "catalogSources.created": "Προστέθηκε η πηγή καταλόγου {{name}}.",
+  "catalogSources.editTitle": "Επεξεργασία πηγής καταλόγου",
+  "catalogSources.editorHelp":
+    "Μια πηγή URL διαβάζεται βάσει προγράμματος ή κατ’ απαίτηση. Μια πηγή μεταφόρτωσης διαβάζει μόνο τα αρχεία που μεταφορτώνετε.",
+  "catalogSources.empty":
+    "Δεν υπάρχουν ακόμη πηγές καταλόγου. Προσθέστε μια πηγή για ανάγνωση λίστας M3U.",
+  "catalogSources.emptyPage":
+    "Δεν υπάρχουν πηγές σε αυτή τη σελίδα. Επιστρέψτε στην προηγούμενη σελίδα.",
+  "catalogSources.emptyWithArchived":
+    "Δεν υπάρχουν ενεργές ή αρχειοθετημένες πηγές καταλόγου.",
+  "catalogSources.enabledLabel": "Συγχρονισμός βάσει προγράμματος",
+  "catalogSources.entriesReadDuplicates":
+    "Αναγνώστηκαν: {{read}} · Διπλότυπα: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Αποδεκτές: {{accepted}} · Απορρίφθηκαν: {{rejected}}",
+  "catalogSources.generation": "Γενιά {{generation}}",
+  "catalogSources.history": "Ιστορικό στιγμιοτύπων",
+  "catalogSources.historyEmpty": "Αυτή η πηγή δεν έχει συγχρονιστεί ακόμη.",
+  "catalogSources.historyHelp":
+    "Κάθε συγχρονισμός αποθηκεύει ένα στιγμιότυπο. Τα νεότερα εμφανίζονται πρώτα. Τα παλαιότερα αποτυχημένα και αντικατεστημένα στιγμιότυπα αφαιρούνται με την πάροδο του χρόνου.",
+  "catalogSources.historyLoadError": "Δεν ήταν δυνατή η φόρτωση του ιστορικού.",
+  "catalogSources.historyTitle": "Ιστορικό πηγής {{name}}",
+  "catalogSources.intervalHelp": "Από 1 ώρα έως 30 ημέρες (720 ώρες).",
+  "catalogSources.intervalLabel": "Διάστημα συγχρονισμού (ώρες)",
+  "catalogSources.listHelp":
+    "Αυτή η εγκατάσταση διαβάζει τις λίστες M3U για να συγκρίνει το περιεχόμενό τους με τη βιβλιοθήκη σας. Οι πηγές δεν διαγράφονται ποτέ. Αρχειοθετήστε μια πηγή για να τη σταματήσετε.",
+  "catalogSources.listTitle": "Ρυθμισμένες πηγές",
+  "catalogSources.loadError": "Δεν ήταν δυνατή η φόρτωση των πηγών καταλόγου.",
+  "catalogSources.neverSynced": "Δεν έχει συγχρονιστεί ποτέ",
+  "catalogSources.nextSync": "Επόμενος συγχρονισμός: {{date}}",
+  "catalogSources.originUpload": "Μεταφορτωμένο αρχείο",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Ενεργοποιήθηκε",
+  "catalogSources.outcomeFailed": "Απέτυχε",
+  "catalogSources.pageNumber": "Σελίδα {{page}}",
+  "catalogSources.reasonUnknown": "άγνωστη αιτία",
+  "catalogSources.saveError":
+    "Δεν ήταν δυνατή η αποθήκευση της πηγής καταλόγου.",
+  "catalogSources.saved": "Αποθηκεύτηκε η πηγή καταλόγου {{name}}.",
+  "catalogSources.scheduleEvery": "Συγχρονισμός ανά {{hours}} ώρ.",
+  "catalogSources.scheduleOff":
+    "Ο προγραμματισμένος συγχρονισμός είναι ανενεργός",
+  "catalogSources.showArchived": "Εμφάνιση αρχειοθετημένων",
+  "catalogSources.snapshotActive": "Ενεργό",
+  "catalogSources.snapshotBuilding": "Δημιουργείται",
+  "catalogSources.snapshotFailed": "Απέτυχε",
+  "catalogSources.snapshotSuperseded": "Αντικαταστάθηκε",
+  "catalogSources.syncActivated":
+    "Ο συγχρονισμός της πηγής {{name}} ολοκληρώθηκε. Η νέα λίστα είναι ενεργή.",
+  "catalogSources.syncEnded":
+    "Ο συγχρονισμός της πηγής {{name}} τερματίστηκε. Δείτε το αποτέλεσμα στο ιστορικό.",
+  "catalogSources.syncFailed":
+    "Ο συγχρονισμός της πηγής {{name}} απέτυχε: {{reason}}",
+  "catalogSources.syncNow": "Συγχρονισμός τώρα",
+  "catalogSources.syncStartError": "Δεν ήταν δυνατή η έναρξη του συγχρονισμού.",
+  "catalogSources.syncStarted": "Ξεκίνησε ο συγχρονισμός της πηγής {{name}}.",
+  "catalogSources.syncing": "Συγχρονίζεται…",
+  "catalogSources.triggerManual": "Χειροκίνητος",
+  "catalogSources.triggerSchedule": "Προγραμματισμένος",
+  "catalogSources.triggerUpload": "Μεταφόρτωση",
+  "catalogSources.unarchive": "Επαναφορά από το αρχείο",
+  "catalogSources.unarchiveConfirm":
+    "Η πηγή {{name}} επανέρχεται. Μια πηγή URL προγραμματίζεται αμέσως για συγχρονισμό, ενώ μια πηγή μεταφόρτωσης περιμένει νέο αρχείο.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Να επανέλθει αυτή η πηγή καταλόγου από το αρχείο;",
+  "catalogSources.unarchivedStatus":
+    "Η πηγή καταλόγου {{name}} επανήλθε από το αρχείο.",
+  "catalogSources.uploadEmpty": "Το επιλεγμένο αρχείο είναι κενό.",
+  "catalogSources.uploadError": "Δεν ήταν δυνατή η μεταφόρτωση της λίστας.",
+  "catalogSources.uploadList": "Μεταφόρτωση λίστας",
+  "catalogSources.uploadOriginHelp":
+    "Η πηγή συγχρονίζεται μόνο όταν μεταφορτώνετε λίστα. Επιτρέπονται αρχεία έως 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Το αρχείο υπερβαίνει το όριο μεταφόρτωσης των 64 MiB.",
+  "catalogSources.urlKeepPlaceholder":
+    "Υπάρχει αποθηκευμένο URL. Αφήστε το πεδίο κενό για να το διατηρήσετε.",
+  "catalogSources.urlLabel": "URL λίστας",
+  "catalogSources.urlMissing": "Δεν έχει αποθηκευτεί URL",
+  "catalogSources.urlReplaceLabel": "Νέο URL λίστας",
+  "catalogSources.urlSecretNotice":
+    "Το URL αποθηκεύεται κρυπτογραφημένο και δεν εμφανίζεται ξανά σε κανέναν, ούτε σε εσάς. Για να το αλλάξετε, εισαγάγετε το νέο URL.",
+  "catalogSources.urlStored": "Το URL αποθηκεύτηκε",
+  "settings.catalogSources": "Πηγές καταλόγου",
+  "catalogSources.hideUrl": "Απόκρυψη URL",
+  "catalogSources.showUrl": "Εμφάνιση URL",
+  "catalogSources.historyEmptyPage":
+    "Δεν υπάρχουν στιγμιότυπα σε αυτή τη σελίδα. Επιστρέψτε στην προηγούμενη σελίδα.",
 };
 
 export default el;

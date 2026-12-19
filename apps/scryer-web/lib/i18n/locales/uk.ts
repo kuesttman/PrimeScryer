@@ -16513,6 +16513,195 @@ const uk: LocaleDictionary = {
     "Сервер зображень більше не надає це зображення. Виберіть інше.",
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
+  "catalogSources.refusal.archived": "Це джерело каталогу архівовано.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Список перевищує граничний розмір для однієї синхронізації (64 МіБ для вивантаженого файлу).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Для порівняння запитано більше записів, ніж уміщується в одному пакеті.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Під час порівняння не вдалося застосувати збережене рішення.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Дані бібліотеки, зчитані для порівняння, виявилися неузгодженими.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Не вдалося зчитати бібліотеку для порівняння.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Не вдалося зберегти результат порівняння.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "У поточному списку більше немає запису з цим ключем.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Вибраного тайтлу чи епізоду не існує або епізод належить до іншого тайтлу.",
+  "catalogSources.refusal.destinationBlocked":
+    "Адресу джерела заблоковано політикою вихідного мережевого трафіку.",
+  "catalogSources.refusal.destinationPrivate":
+    "Адреса джерела вказує на приватну або локальну мережу.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Не вдалося визначити адресу за іменем вузла джерела.",
+  "catalogSources.refusal.editConflict":
+    "Іншу зміну цього джерела було збережено раніше. Оновіть сторінку й повторіть спробу.",
+  "catalogSources.refusal.empty": "Список не містить придатних записів.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Немає ключа шифрування для збереження URL-адреси джерела.",
+  "catalogSources.refusal.fetchFailed": "Не вдалося завантажити список.",
+  "catalogSources.refusal.fetchTimeout":
+    "Завантаження списку тривало надто довго.",
+  "catalogSources.refusal.hlsManifest":
+    "Адреса вказує на маніфест потоку, а не на список каталогу.",
+  "catalogSources.refusal.idInvalid":
+    "Ідентифікатор джерела каталогу недійсний.",
+  "catalogSources.refusal.intervalInvalid":
+    "Інтервал синхронізації має становити від 1 години до 30 днів.",
+  "catalogSources.refusal.limitReached":
+    "Досягнуто максимальної кількості джерел каталогу для цього екземпляра, включно з архівованими.",
+  "catalogSources.refusal.lineTooLong":
+    "Один із рядків списку перевищує 64 КіБ.",
+  "catalogSources.refusal.massWithdrawal":
+    "Новий список не містить понад половини поточних записів, тому його не активовано.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Ім’я містить конфіденційну частину URL-адреси джерела.",
+  "catalogSources.refusal.nameInvalid":
+    "Ім’я довше за 120 символів або містить керівний символ.",
+  "catalogSources.refusal.nameRequired": "Введіть ім’я джерела каталогу.",
+  "catalogSources.refusal.nameTaken":
+    "Інше джерело каталогу вже має таке ім’я.",
+  "catalogSources.refusal.notFound": "Цього джерела каталогу більше не існує.",
+  "catalogSources.refusal.notM3u": "Вміст не є списком відтворення M3U.",
+  "catalogSources.refusal.offerKeyInvalid": "Ключ запису недійсний.",
+  "catalogSources.refusal.pageCursorStale":
+    "Список змінився під час перегляду сторінок. Оновіть сторінку, щоб почати спочатку.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Запитаний розмір сторінки не дозволено.",
+  "catalogSources.refusal.recoveryPending":
+    "Сервер ще відновлює перервані синхронізації. Спробуйте знову за мить.",
+  "catalogSources.refusal.redirectInvalid":
+    "Джерело переспрямувало запит на недозволену адресу.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Джерело виконало забагато переспрямувань.",
+  "catalogSources.refusal.syncAborted":
+    "Синхронізацію зупинено через внутрішню помилку.",
+  "catalogSources.refusal.syncInProgress": "Це джерело вже синхронізується.",
+  "catalogSources.refusal.syncInterrupted":
+    "Синхронізацію перервано перезапуском.",
+  "catalogSources.refusal.syncSuperseded":
+    "Під час синхронізації змінилася URL-адреса джерела або мережева політика.",
+  "catalogSources.refusal.tooManyCredentials":
+    "У списку більше наборів облікових даних, ніж можна обробити за одну синхронізацію.",
+  "catalogSources.refusal.tooManyEntries":
+    "У списку більше записів, ніж може вмістити один знімок.",
+  "catalogSources.refusal.truncated": "Список закінчився передчасно.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Джерело з вивантажуваних файлів не має URL-адреси.",
+  "catalogSources.refusal.uploadInvalid":
+    "Не вдалося прочитати вивантажений файл.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Це джерело синхронізується за URL-адресою й не приймає вивантажені файли.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL-адреса не має містити імені користувача або пароля перед іменем вузла.",
+  "catalogSources.refusal.urlInvalid":
+    "Введіть повну URL-адресу з іменем вузла.",
+  "catalogSources.refusal.urlRequired": "Введіть URL-адресу списку.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL-адреса має починатися з http або https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Збережену URL-адресу більше не можна розшифрувати поточним ключем. Введіть її ще раз.",
+  "catalogSources.active": "Активне",
+  "catalogSources.archive": "Архівувати",
+  "catalogSources.archiveConfirm":
+    "Джерело {{name}} більше не синхронізуватиметься й буде вилучене з порівняння та плану. Рішення зберігаються, а джерело можна згодом відновити з архіву. Нічого не видаляється.",
+  "catalogSources.archiveConfirmTitle": "Архівувати це джерело каталогу?",
+  "catalogSources.archiveError": "Не вдалося змінити джерело каталогу.",
+  "catalogSources.archived": "Архівоване",
+  "catalogSources.archivedStatus": "Джерело каталогу {{name}} архівовано.",
+  "catalogSources.columnEntries": "Записи",
+  "catalogSources.columnGeneration": "Покоління",
+  "catalogSources.columnLastSync": "Остання синхронізація",
+  "catalogSources.columnOrigin": "Походження",
+  "catalogSources.columnStarted": "Початок",
+  "catalogSources.create": "Додати джерело каталогу",
+  "catalogSources.created": "Джерело каталогу {{name}} додано.",
+  "catalogSources.editTitle": "Редагувати джерело каталогу",
+  "catalogSources.editorHelp":
+    "Джерело з URL-адресою зчитується за розкладом або на вимогу. Файлове джерело зчитує лише файли, які ви вивантажуєте.",
+  "catalogSources.empty":
+    "Джерел каталогу ще немає. Додайте джерело, щоб зчитати список M3U.",
+  "catalogSources.emptyPage":
+    "На цій сторінці немає джерел. Поверніться на попередню сторінку.",
+  "catalogSources.emptyWithArchived":
+    "Немає активних або архівованих джерел каталогу.",
+  "catalogSources.enabledLabel": "Синхронізувати за розкладом",
+  "catalogSources.entriesReadDuplicates":
+    "Зчитано: {{read}} · Дублікати: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Прийнято: {{accepted}} · Відхилено: {{rejected}}",
+  "catalogSources.generation": "Покоління {{generation}}",
+  "catalogSources.history": "Історія знімків",
+  "catalogSources.historyEmpty": "Це джерело ще не синхронізувалося.",
+  "catalogSources.historyHelp":
+    "Після кожної синхронізації зберігається знімок. Найновіші показано першими. Старі невдалі й замінені знімки з часом вилучаються.",
+  "catalogSources.historyLoadError": "Не вдалося завантажити історію.",
+  "catalogSources.historyTitle": "Історія джерела {{name}}",
+  "catalogSources.intervalHelp": "Від 1 години до 30 днів (720 годин).",
+  "catalogSources.intervalLabel": "Інтервал синхронізації (год)",
+  "catalogSources.listHelp":
+    "Цей екземпляр зчитує списки M3U, щоб порівнювати їхній вміст із вашою бібліотекою. Джерела ніколи не видаляються. Щоб зупинити джерело, архівуйте його.",
+  "catalogSources.listTitle": "Налаштовані джерела",
+  "catalogSources.loadError": "Не вдалося завантажити джерела каталогу.",
+  "catalogSources.neverSynced": "Ще не синхронізувалося",
+  "catalogSources.nextSync": "Наступна синхронізація: {{date}}",
+  "catalogSources.originUpload": "Вивантажений файл",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Активовано",
+  "catalogSources.outcomeFailed": "Невдало",
+  "catalogSources.pageNumber": "Сторінка {{page}}",
+  "catalogSources.reasonUnknown": "невідома причина",
+  "catalogSources.saveError": "Не вдалося зберегти джерело каталогу.",
+  "catalogSources.saved": "Джерело каталогу {{name}} збережено.",
+  "catalogSources.scheduleEvery": "Синхронізація з інтервалом {{hours}} год",
+  "catalogSources.scheduleOff": "Синхронізацію за розкладом вимкнено",
+  "catalogSources.showArchived": "Показати архівовані",
+  "catalogSources.snapshotActive": "Активний",
+  "catalogSources.snapshotBuilding": "Створюється",
+  "catalogSources.snapshotFailed": "Невдалий",
+  "catalogSources.snapshotSuperseded": "Замінений",
+  "catalogSources.syncActivated":
+    "Синхронізацію джерела {{name}} завершено. Новий список активний.",
+  "catalogSources.syncEnded":
+    "Синхронізація джерела {{name}} закінчилася. Результат дивіться в історії.",
+  "catalogSources.syncFailed":
+    "Помилка синхронізації джерела {{name}}: {{reason}}",
+  "catalogSources.syncNow": "Синхронізувати зараз",
+  "catalogSources.syncStartError": "Не вдалося почати синхронізацію.",
+  "catalogSources.syncStarted": "Синхронізацію джерела {{name}} розпочато.",
+  "catalogSources.syncing": "Синхронізація…",
+  "catalogSources.triggerManual": "Вручну",
+  "catalogSources.triggerSchedule": "За розкладом",
+  "catalogSources.triggerUpload": "Вивантаження файлу",
+  "catalogSources.unarchive": "Відновити з архіву",
+  "catalogSources.unarchiveConfirm":
+    "Джерело {{name}} буде відновлено. Для джерела з URL-адресою одразу настає час синхронізації. Файлове джерело очікує на новий файл.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Відновити це джерело каталогу з архіву?",
+  "catalogSources.unarchivedStatus":
+    "Джерело каталогу {{name}} відновлено з архіву.",
+  "catalogSources.uploadEmpty": "Вибраний файл порожній.",
+  "catalogSources.uploadError": "Не вдалося вивантажити список.",
+  "catalogSources.uploadList": "Вивантажити список",
+  "catalogSources.uploadOriginHelp":
+    "Це джерело синхронізується лише після вивантаження списку. Максимальний розмір файлу — 64 МіБ.",
+  "catalogSources.uploadTooLarge":
+    "Розмір файлу перевищує дозволені для вивантаження 64 МіБ.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL-адресу збережено. Залиште поле порожнім, щоб її зберегти.",
+  "catalogSources.urlLabel": "URL-адреса списку",
+  "catalogSources.urlMissing": "Немає збереженої URL-адреси",
+  "catalogSources.urlReplaceLabel": "Нова URL-адреса списку",
+  "catalogSources.urlSecretNotice":
+    "URL-адреса зберігається зашифрованою й більше нікому не показується, навіть вам. Щоб змінити її, введіть нову адресу.",
+  "catalogSources.urlStored": "URL-адресу збережено",
+  "settings.catalogSources": "Джерела каталогу",
+  "catalogSources.hideUrl": "Приховати URL-адресу",
+  "catalogSources.showUrl": "Показати URL-адресу",
+  "catalogSources.historyEmptyPage":
+    "На цій сторінці немає знімків. Поверніться на попередню сторінку.",
 };
 
 export default uk;

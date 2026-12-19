@@ -16222,6 +16222,186 @@ const tr: LocaleDictionary = {
     "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
+  "catalogSources.refusal.archived": "Bu katalog kaynağı arşivlenmiş.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Liste, tek eşitlemede okunabilecek boyutu aşıyor (yüklenen dosyalar için 64 MiB).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Karşılaştırma, tek gruba sığabilecek olandan daha fazla kayıt istedi.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Karşılaştırma sırasında kayıtlı bir karar uygulanamadı.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Karşılaştırma için okunan kitaplık verileri tutarsızdı.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Karşılaştırma sırasında kitaplık okunamadı.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Karşılaştırma, kaydedilemeyen bir sonuç üretti.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Geçerli listede artık bu anahtara sahip bir kayıt yok.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Seçilen başlık veya bölüm yok ya da bölüm başka bir başlığa ait.",
+  "catalogSources.refusal.destinationBlocked":
+    "Kaynak adresi, giden ağ trafiği ilkesi tarafından engelleniyor.",
+  "catalogSources.refusal.destinationPrivate":
+    "Kaynak adresi özel veya yerel bir ağa işaret ediyor.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Kaynağın ana makine adı çözümlenemedi.",
+  "catalogSources.refusal.editConflict":
+    "Bu kaynakta yapılan başka bir değişiklik önce kaydedildi. Yeniden yükleyip tekrar deneyin.",
+  "catalogSources.refusal.empty": "Listede kullanılabilir kayıt yok.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Kaynak URL’sini saklamak için şifreleme anahtarı yok.",
+  "catalogSources.refusal.fetchFailed": "Liste indirilemedi.",
+  "catalogSources.refusal.fetchTimeout": "Listenin indirilmesi çok uzun sürdü.",
+  "catalogSources.refusal.hlsManifest":
+    "Adres katalog listesi yerine bir akış bildirim dosyasına işaret ediyor.",
+  "catalogSources.refusal.idInvalid": "Katalog kaynağının kimliği geçersiz.",
+  "catalogSources.refusal.intervalInvalid":
+    "Eşitleme aralığı 1 saat ile 30 gün arasında olmalıdır.",
+  "catalogSources.refusal.limitReached":
+    "Bu örnek, arşivlenenler dâhil en fazla katalog kaynağı sayısına ulaştı.",
+  "catalogSources.refusal.lineTooLong": "Listedeki bir satır 64 KiB’den uzun.",
+  "catalogSources.refusal.massWithdrawal":
+    "Yeni liste mevcut kayıtların yarısından fazlasını çıkardığı için etkinleştirilmedi.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Ad, kaynak URL’sinin hassas bir bölümünü içeriyor.",
+  "catalogSources.refusal.nameInvalid":
+    "Ad 120 karakterden uzun veya bir denetim karakteri içeriyor.",
+  "catalogSources.refusal.nameRequired": "Katalog kaynağı için bir ad girin.",
+  "catalogSources.refusal.nameTaken":
+    "Başka bir katalog kaynağı bu adı zaten kullanıyor.",
+  "catalogSources.refusal.notFound": "Bu katalog kaynağı artık yok.",
+  "catalogSources.refusal.notM3u": "İçerik bir M3U oynatma listesi değil.",
+  "catalogSources.refusal.offerKeyInvalid": "Kayıt anahtarı geçersiz.",
+  "catalogSources.refusal.pageCursorStale":
+    "Sayfalar arasında gezinirken liste değişti. Baştan başlamak için yeniden yükleyin.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "İstenen sayfa boyutuna izin verilmiyor.",
+  "catalogSources.refusal.recoveryPending":
+    "Sunucu kesintiye uğrayan eşitlemeleri hâlâ kurtarıyor. Biraz sonra yeniden deneyin.",
+  "catalogSources.refusal.redirectInvalid":
+    "Kaynak, kullanmasına izin verilmeyen bir adrese yönlendirdi.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Kaynak çok fazla yönlendirme yaptı.",
+  "catalogSources.refusal.syncAborted": "Eşitleme bir iç hata nedeniyle durdu.",
+  "catalogSources.refusal.syncInProgress": "Bu kaynak zaten eşitleniyor.",
+  "catalogSources.refusal.syncInterrupted":
+    "Yeniden başlatma eşitlemeyi yarıda kesti.",
+  "catalogSources.refusal.syncSuperseded":
+    "Eşitleme sürerken kaynak URL’si veya ağ ilkesi değişti.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Listede, tek eşitlemede izlenebilecek olandan daha fazla farklı kimlik bilgisi var.",
+  "catalogSources.refusal.tooManyEntries":
+    "Listede tek bir anlık görüntüye sığabilecek olandan daha fazla kayıt var.",
+  "catalogSources.refusal.truncated": "Liste tamamlanmadan sona erdi.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Dosya yüklemeli kaynağın URL’si yok.",
+  "catalogSources.refusal.uploadInvalid": "Yüklenen dosya okunamadı.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Bu kaynak kendi URL’sinden eşitlenir ve yüklenen dosyaları kabul etmez.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL’de ana makineden önce kullanıcı adı veya parola bulunmamalıdır.",
+  "catalogSources.refusal.urlInvalid": "Ana makineyi içeren tam bir URL girin.",
+  "catalogSources.refusal.urlRequired": "Listenin URL’sini girin.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL, http veya https ile başlamalıdır.",
+  "catalogSources.refusal.urlUnreadable":
+    "Kayıtlı URL’nin şifresi artık geçerli anahtarla çözülemiyor. URL’yi yeniden girin.",
+  "catalogSources.active": "Etkin",
+  "catalogSources.archive": "Arşivle",
+  "catalogSources.archiveConfirm":
+    "{{name}} artık eşitlenmez ve karşılaştırma ile plandan çıkarılır. Kararlar saklanır ve kaynağı daha sonra arşivden çıkarabilirsiniz. Hiçbir şey silinmez.",
+  "catalogSources.archiveConfirmTitle": "Bu katalog kaynağı arşivlensin mi?",
+  "catalogSources.archiveError": "Katalog kaynağı değiştirilemedi.",
+  "catalogSources.archived": "Arşivlendi",
+  "catalogSources.archivedStatus": "{{name}} katalog kaynağı arşivlendi.",
+  "catalogSources.columnEntries": "Kayıtlar",
+  "catalogSources.columnGeneration": "Nesil",
+  "catalogSources.columnLastSync": "Son eşitleme",
+  "catalogSources.columnOrigin": "Köken",
+  "catalogSources.columnStarted": "Başlangıç",
+  "catalogSources.create": "Katalog kaynağı ekle",
+  "catalogSources.created": "{{name}} katalog kaynağı eklendi.",
+  "catalogSources.editTitle": "Katalog kaynağını düzenle",
+  "catalogSources.editorHelp":
+    "URL kaynağı zamanlamaya göre veya istek üzerine okunur. Dosya yüklemeli kaynak yalnızca yüklediğiniz dosyaları okur.",
+  "catalogSources.empty":
+    "Henüz katalog kaynağı yok. M3U listesi okumak için bir kaynak ekleyin.",
+  "catalogSources.emptyPage": "Bu sayfada kaynak yok. Önceki sayfaya dönün.",
+  "catalogSources.emptyWithArchived":
+    "Etkin veya arşivlenmiş katalog kaynağı yok.",
+  "catalogSources.enabledLabel": "Zamanlamaya göre eşitle",
+  "catalogSources.entriesReadDuplicates":
+    "Okunan: {{read}} · Yinelenen: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Kabul edilen: {{accepted}} · Reddedilen: {{rejected}}",
+  "catalogSources.generation": "Nesil {{generation}}",
+  "catalogSources.history": "Anlık görüntü geçmişi",
+  "catalogSources.historyEmpty": "Bu kaynak henüz eşitlenmedi.",
+  "catalogSources.historyHelp":
+    "Her eşitleme bir anlık görüntü kaydeder. En yeniler önce gösterilir. Başarısız veya yerini yenisine bırakmış eski anlık görüntüler zamanla temizlenir.",
+  "catalogSources.historyLoadError": "Geçmiş yüklenemedi.",
+  "catalogSources.historyTitle": "{{name}} geçmişi",
+  "catalogSources.intervalHelp": "1 saat ile 30 gün (720 saat) arası.",
+  "catalogSources.intervalLabel": "Eşitleme aralığı (saat)",
+  "catalogSources.listHelp":
+    "Bu örnek, sundukları içerikleri kitaplığınızla karşılaştırmak için bu M3U listelerini okur. Kaynaklar hiçbir zaman silinmez. Bir kaynağı durdurmak için arşivleyin.",
+  "catalogSources.listTitle": "Yapılandırılmış kaynaklar",
+  "catalogSources.loadError": "Katalog kaynakları yüklenemedi.",
+  "catalogSources.neverSynced": "Hiç eşitlenmedi",
+  "catalogSources.nextSync": "Sonraki eşitleme: {{date}}",
+  "catalogSources.originUpload": "Yüklenen dosya",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Etkinleştirildi",
+  "catalogSources.outcomeFailed": "Başarısız",
+  "catalogSources.pageNumber": "Sayfa {{page}}",
+  "catalogSources.reasonUnknown": "bilinmeyen neden",
+  "catalogSources.saveError": "Katalog kaynağı kaydedilemedi.",
+  "catalogSources.saved": "{{name}} katalog kaynağı kaydedildi.",
+  "catalogSources.scheduleEvery": "{{hours}} saatte bir eşitlenir",
+  "catalogSources.scheduleOff": "Zamanlanmış eşitleme kapalı",
+  "catalogSources.showArchived": "Arşivlenenleri göster",
+  "catalogSources.snapshotActive": "Etkin",
+  "catalogSources.snapshotBuilding": "Oluşturuluyor",
+  "catalogSources.snapshotFailed": "Başarısız",
+  "catalogSources.snapshotSuperseded": "Yerine yenisi geldi",
+  "catalogSources.syncActivated":
+    "{{name}} eşitlemesi tamamlandı. Yeni liste etkin.",
+  "catalogSources.syncEnded":
+    "{{name}} eşitlemesi sona erdi. Sonucu geçmişte görebilirsiniz.",
+  "catalogSources.syncFailed": "{{name}} eşitlemesi başarısız oldu: {{reason}}",
+  "catalogSources.syncNow": "Şimdi eşitle",
+  "catalogSources.syncStartError": "Eşitleme başlatılamadı.",
+  "catalogSources.syncStarted": "{{name}} eşitlemesi başladı.",
+  "catalogSources.syncing": "Eşitleniyor…",
+  "catalogSources.triggerManual": "Elle",
+  "catalogSources.triggerSchedule": "Zamanlanmış",
+  "catalogSources.triggerUpload": "Dosya yükleme",
+  "catalogSources.unarchive": "Arşivden çıkar",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} geri getirilir. URL kaynağı hemen eşitlemeye alınır. Dosya yüklemeli kaynak yeni bir dosya bekler.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Bu katalog kaynağı arşivden çıkarılsın mı?",
+  "catalogSources.unarchivedStatus":
+    "{{name}} katalog kaynağı arşivden çıkarıldı.",
+  "catalogSources.uploadEmpty": "Seçilen dosya boş.",
+  "catalogSources.uploadError": "Liste yüklenemedi.",
+  "catalogSources.uploadList": "Liste yükle",
+  "catalogSources.uploadOriginHelp":
+    "Bu kaynak yalnızca liste yüklediğinizde eşitlenir. Dosya boyutu en fazla 64 MiB olabilir.",
+  "catalogSources.uploadTooLarge": "Dosya 64 MiB yükleme sınırını aşıyor.",
+  "catalogSources.urlKeepPlaceholder":
+    "Kayıtlı bir URL var. Korumak için boş bırakın.",
+  "catalogSources.urlLabel": "Liste URL’si",
+  "catalogSources.urlMissing": "Kayıtlı URL yok",
+  "catalogSources.urlReplaceLabel": "Yeni liste URL’si",
+  "catalogSources.urlSecretNotice":
+    "URL şifreli olarak saklanır ve size bile bir daha gösterilmez. Değiştirmek için yeni URL’yi girin.",
+  "catalogSources.urlStored": "URL kaydedildi",
+  "settings.catalogSources": "Katalog kaynakları",
+  "catalogSources.hideUrl": "URL’yi gizle",
+  "catalogSources.showUrl": "URL’yi göster",
+  "catalogSources.historyEmptyPage":
+    "Bu sayfada anlık görüntü yok. Önceki sayfaya dönün.",
 };
 
 export default tr;

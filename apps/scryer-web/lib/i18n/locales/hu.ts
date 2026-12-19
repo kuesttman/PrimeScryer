@@ -16509,6 +16509,196 @@ const hu: LocaleDictionary = {
     "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
   "titleArtwork.refusal.fetchFailed":
     "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
+  "catalogSources.refusal.archived": "Ez a katalógusforrás archiválva van.",
+  "catalogSources.refusal.bodyTooLarge":
+    "A lista meghaladja az egy szinkronizálás során beolvasható méretet (feltöltött fájlnál 64 MiB).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Az összehasonlítás több bejegyzést kért, mint amennyi egy kötegbe fér.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Az összehasonlítás nem tudott alkalmazni egy mentett döntést.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Az összehasonlításhoz beolvasott könyvtáradatok ellentmondásosak voltak.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Az összehasonlítás nem tudta beolvasni a könyvtárat.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Az összehasonlítás eredményét nem lehetett eltárolni.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Az aktuális listában már nincs ilyen kulcsú bejegyzés.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "A kiválasztott cím vagy epizód nem létezik, vagy az epizód másik címhez tartozik.",
+  "catalogSources.refusal.destinationBlocked":
+    "A kimenő hálózati forgalom szabályzata tiltja a forrás címét.",
+  "catalogSources.refusal.destinationPrivate":
+    "A forrás címe privát vagy helyi hálózatra mutat.",
+  "catalogSources.refusal.destinationUnresolved":
+    "A forrás gépnevét nem sikerült feloldani.",
+  "catalogSources.refusal.editConflict":
+    "A forrás egy másik módosítását korábban mentették. Töltse újra, és próbálja meg ismét.",
+  "catalogSources.refusal.empty": "A listában nincs használható bejegyzés.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "A forrás URL-címének tárolásához nem áll rendelkezésre titkosítási kulcs.",
+  "catalogSources.refusal.fetchFailed": "A listát nem sikerült letölteni.",
+  "catalogSources.refusal.fetchTimeout":
+    "A lista letöltése túl sokáig tartott.",
+  "catalogSources.refusal.hlsManifest":
+    "A cím katalóguslista helyett egy közvetítés leírófájljára mutat.",
+  "catalogSources.refusal.idInvalid":
+    "A katalógusforrás azonosítója érvénytelen.",
+  "catalogSources.refusal.intervalInvalid":
+    "A szinkronizálási időköznek 1 óra és 30 nap közé kell esnie.",
+  "catalogSources.refusal.limitReached":
+    "Ez a példány elérte a katalógusforrások maximális számát, az archiváltakkal együtt.",
+  "catalogSources.refusal.lineTooLong":
+    "A lista egyik sora hosszabb 64 KiB-nál.",
+  "catalogSources.refusal.massWithdrawal":
+    "Az új listából a jelenlegi bejegyzések több mint fele hiányzik, ezért a lista nem lett aktiválva.",
+  "catalogSources.refusal.nameContainsSecret":
+    "A név megismétli a forrás URL-címének bizalmas részét.",
+  "catalogSources.refusal.nameInvalid":
+    "A név 120 karakternél hosszabb, vagy vezérlőkaraktert tartalmaz.",
+  "catalogSources.refusal.nameRequired": "Adja meg a katalógusforrás nevét.",
+  "catalogSources.refusal.nameTaken":
+    "Ezt a nevet már használja egy másik katalógusforrás.",
+  "catalogSources.refusal.notFound": "Ez a katalógusforrás már nem létezik.",
+  "catalogSources.refusal.notM3u": "A tartalom nem M3U-lejátszási lista.",
+  "catalogSources.refusal.offerKeyInvalid": "A bejegyzés kulcsa érvénytelen.",
+  "catalogSources.refusal.pageCursorStale":
+    "A lista lapozás közben megváltozott. Töltse újra a kezdéshez.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "A kért oldalméret nem engedélyezett.",
+  "catalogSources.refusal.recoveryPending":
+    "A kiszolgáló még helyreállítja a megszakadt szinkronizálásokat. Próbálja meg újra kis idő múlva.",
+  "catalogSources.refusal.redirectInvalid":
+    "A forrás olyan címre irányított át, amelyet nem használhat.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "A forrás túl sokszor irányított át.",
+  "catalogSources.refusal.syncAborted":
+    "A szinkronizálás belső hiba miatt leállt.",
+  "catalogSources.refusal.syncInProgress":
+    "A forrás szinkronizálása már folyamatban van.",
+  "catalogSources.refusal.syncInterrupted":
+    "A szinkronizálás újraindítás miatt megszakadt.",
+  "catalogSources.refusal.syncSuperseded":
+    "A forrás URL-címe vagy a hálózati szabályzat megváltozott a szinkronizálás közben.",
+  "catalogSources.refusal.tooManyCredentials":
+    "A listában több különböző hitelesítési adat van, mint amennyit egy szinkronizálás kezelni tud.",
+  "catalogSources.refusal.tooManyEntries":
+    "A listában több bejegyzés van, mint amennyi egy pillanatképbe fér.",
+  "catalogSources.refusal.truncated": "A lista idő előtt véget ért.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "A fájlfeltöltéses forráshoz nem tartozik URL-cím.",
+  "catalogSources.refusal.uploadInvalid":
+    "A feltöltött fájlt nem sikerült beolvasni.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Ez a forrás a saját URL-címéről szinkronizál, és nem fogad feltöltött fájlokat.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "Az URL-cím a gépnév előtt nem tartalmazhat felhasználónevet vagy jelszót.",
+  "catalogSources.refusal.urlInvalid":
+    "Adjon meg egy teljes URL-címet gépnévvel.",
+  "catalogSources.refusal.urlRequired": "Adja meg a lista URL-címét.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "Az URL-címnek http vagy https előtaggal kell kezdődnie.",
+  "catalogSources.refusal.urlUnreadable":
+    "A mentett URL-cím a jelenlegi kulccsal már nem fejthető vissza. Adja meg újra.",
+  "catalogSources.active": "Aktív",
+  "catalogSources.archive": "Archiválás",
+  "catalogSources.archiveConfirm":
+    "A(z) {{name}} szinkronizálása leáll, és a forrás kikerül az összehasonlításból és a tervből. A döntések megmaradnak, a forrás pedig később visszaállítható az archívumból. Semmi nem törlődik.",
+  "catalogSources.archiveConfirmTitle": "Archiválja ezt a katalógusforrást?",
+  "catalogSources.archiveError": "A katalógusforrást nem sikerült módosítani.",
+  "catalogSources.archived": "Archiválva",
+  "catalogSources.archivedStatus": "Katalógusforrás archiválva: {{name}}.",
+  "catalogSources.columnEntries": "Bejegyzések",
+  "catalogSources.columnGeneration": "Generáció",
+  "catalogSources.columnLastSync": "Utolsó szinkronizálás",
+  "catalogSources.columnOrigin": "Eredet",
+  "catalogSources.columnStarted": "Kezdés",
+  "catalogSources.create": "Katalógusforrás hozzáadása",
+  "catalogSources.created": "Katalógusforrás hozzáadva: {{name}}.",
+  "catalogSources.editTitle": "Katalógusforrás szerkesztése",
+  "catalogSources.editorHelp":
+    "Az URL-alapú forrás beolvasása ütemezve vagy kérésre történik. A fájlfeltöltéses forrás csak az Ön által feltöltött fájlokat olvassa be.",
+  "catalogSources.empty":
+    "Még nincsenek katalógusforrások. M3U-lista beolvasásához adjon hozzá egy forrást.",
+  "catalogSources.emptyPage":
+    "Ezen az oldalon nincsenek források. Lépjen vissza az előző oldalra.",
+  "catalogSources.emptyWithArchived":
+    "Nincsenek aktív vagy archivált katalógusforrások.",
+  "catalogSources.enabledLabel": "Ütemezett szinkronizálás",
+  "catalogSources.entriesReadDuplicates":
+    "Beolvasva: {{read}} · Ismétlődő: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Elfogadva: {{accepted}} · Elutasítva: {{rejected}}",
+  "catalogSources.generation": "{{generation}}. generáció",
+  "catalogSources.history": "Pillanatképek előzményei",
+  "catalogSources.historyEmpty": "Ez a forrás még nem volt szinkronizálva.",
+  "catalogSources.historyHelp":
+    "Minden szinkronizálás pillanatképet ment. A legújabbak jelennek meg elöl. A régebbi sikertelen és lecserélt pillanatképek idővel törlődnek.",
+  "catalogSources.historyLoadError": "Az előzményeket nem sikerült betölteni.",
+  "catalogSources.historyTitle": "Előzmények: {{name}}",
+  "catalogSources.intervalHelp": "1 órától 30 napig (720 óra).",
+  "catalogSources.intervalLabel": "Szinkronizálási időköz (óra)",
+  "catalogSources.listHelp":
+    "A példány ezeknek az M3U-listáknak a kínálatát hasonlítja össze a könyvtárral. A források sosem törlődnek. Ha le szeretne állítani egy forrást, archiválja.",
+  "catalogSources.listTitle": "Beállított források",
+  "catalogSources.loadError": "A katalógusforrásokat nem sikerült betölteni.",
+  "catalogSources.neverSynced": "Még nem szinkronizált",
+  "catalogSources.nextSync": "Következő szinkronizálás: {{date}}",
+  "catalogSources.originUpload": "Feltöltött fájl",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Aktiválva",
+  "catalogSources.outcomeFailed": "Sikertelen",
+  "catalogSources.pageNumber": "{{page}}. oldal",
+  "catalogSources.reasonUnknown": "ismeretlen ok",
+  "catalogSources.saveError": "A katalógusforrást nem sikerült menteni.",
+  "catalogSources.saved": "Katalógusforrás mentve: {{name}}.",
+  "catalogSources.scheduleEvery": "Szinkronizálás {{hours}} óránként",
+  "catalogSources.scheduleOff": "Ütemezett szinkronizálás kikapcsolva",
+  "catalogSources.showArchived": "Archiváltak megjelenítése",
+  "catalogSources.snapshotActive": "Aktív",
+  "catalogSources.snapshotBuilding": "Készül",
+  "catalogSources.snapshotFailed": "Sikertelen",
+  "catalogSources.snapshotSuperseded": "Lecserélve",
+  "catalogSources.syncActivated":
+    "A(z) {{name}} szinkronizálása befejeződött. Az új lista aktív.",
+  "catalogSources.syncEnded":
+    "A(z) {{name}} szinkronizálása véget ért. Az eredmény az előzményekben látható.",
+  "catalogSources.syncFailed":
+    "A(z) {{name}} szinkronizálása sikertelen: {{reason}}",
+  "catalogSources.syncNow": "Szinkronizálás most",
+  "catalogSources.syncStartError": "A szinkronizálást nem sikerült elindítani.",
+  "catalogSources.syncStarted": "A(z) {{name}} szinkronizálása elindult.",
+  "catalogSources.syncing": "Szinkronizálás…",
+  "catalogSources.triggerManual": "Kézi",
+  "catalogSources.triggerSchedule": "Ütemezett",
+  "catalogSources.triggerUpload": "Feltöltés",
+  "catalogSources.unarchive": "Visszaállítás az archívumból",
+  "catalogSources.unarchiveConfirm":
+    "A rendszer visszaállítja a(z) {{name}} forrást. URL-alapú forrásnál azonnal esedékes a szinkronizálás. A fájlfeltöltéses forrás új fájlra vár.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Visszaállítja ezt a katalógusforrást az archívumból?",
+  "catalogSources.unarchivedStatus":
+    "Katalógusforrás visszaállítva az archívumból: {{name}}.",
+  "catalogSources.uploadEmpty": "A kiválasztott fájl üres.",
+  "catalogSources.uploadError": "A listát nem sikerült feltölteni.",
+  "catalogSources.uploadList": "Lista feltöltése",
+  "catalogSources.uploadOriginHelp":
+    "Ez a forrás csak lista feltöltésekor szinkronizál. A fájl mérete legfeljebb 64 MiB lehet.",
+  "catalogSources.uploadTooLarge":
+    "A fájl meghaladja a 64 MiB-os feltöltési korlátot.",
+  "catalogSources.urlKeepPlaceholder":
+    "Már van mentett URL-cím. A megtartásához hagyja üresen a mezőt.",
+  "catalogSources.urlLabel": "A lista URL-címe",
+  "catalogSources.urlMissing": "Nincs mentett URL-cím",
+  "catalogSources.urlReplaceLabel": "A lista új URL-címe",
+  "catalogSources.urlSecretNotice":
+    "Az URL-cím titkosítva tárolódik, és többé senkinek sem jelenik meg. Módosításához adja meg az új címet.",
+  "catalogSources.urlStored": "URL-cím mentve",
+  "settings.catalogSources": "Katalógusforrások",
+  "catalogSources.hideUrl": "URL-cím elrejtése",
+  "catalogSources.showUrl": "URL-cím megjelenítése",
+  "catalogSources.historyEmptyPage":
+    "Ezen az oldalon nincsenek pillanatképek. Lépjen vissza az előző oldalra.",
 };
 
 export default hu;

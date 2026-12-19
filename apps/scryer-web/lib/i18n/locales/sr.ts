@@ -16490,6 +16490,193 @@ const sr: LocaleDictionary = {
     "Сервер слика више не нуди ову слику. Изаберите другу.",
   "titleArtwork.refusal.fetchFailed":
     "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
+  "catalogSources.refusal.archived": "Овај извор каталога је архивиран.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Листа премашује ограничење за једну синхронизацију (64 MiB за отпремљену датотеку).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "За поређење је затражено више ставки него што стаје у једну групу.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Сачувана одлука није могла да се примени током поређења.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Подаци из библиотеке учитани за поређење нису били доследни.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Библиотека није могла да се прочита током поређења.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Резултат поређења није могао да се сачува.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "На тренутној листи више нема ставке са овим кључем.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Изабрани наслов или епизода не постоји или епизода припада другом наслову.",
+  "catalogSources.refusal.destinationBlocked":
+    "Адресу извора блокирају правила за одлазни мрежни саобраћај.",
+  "catalogSources.refusal.destinationPrivate":
+    "Адреса извора упућује на приватну или локалну мрежу.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Није могуће разрешити име хоста извора.",
+  "catalogSources.refusal.editConflict":
+    "Друга измена овог извора је сачувана пре ваше. Поново учитајте страницу и покушајте опет.",
+  "catalogSources.refusal.empty": "Листа не садржи употребљиве ставке.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Нема кључа за шифровање којим би се сачувао URL извора.",
+  "catalogSources.refusal.fetchFailed": "Није могуће преузети листу.",
+  "catalogSources.refusal.fetchTimeout": "Преузимање листе је трајало предуго.",
+  "catalogSources.refusal.hlsManifest":
+    "Адреса упућује на манифест стрима, а не на листу каталога.",
+  "catalogSources.refusal.idInvalid":
+    "Идентификатор извора каталога није важећи.",
+  "catalogSources.refusal.intervalInvalid":
+    "Интервал синхронизације мора бити од 1 сата до 30 дана.",
+  "catalogSources.refusal.limitReached":
+    "Ова инстанца већ има највећи дозвољени број извора каталога, рачунајући и архивиране.",
+  "catalogSources.refusal.lineTooLong": "Један ред листе је дужи од 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "На новој листи недостаје више од половине тренутних ставки, па није активирана.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Назив понавља осетљив део URL-а извора.",
+  "catalogSources.refusal.nameInvalid":
+    "Назив је дужи од 120 знакова или садржи контролни знак.",
+  "catalogSources.refusal.nameRequired": "Унесите назив извора каталога.",
+  "catalogSources.refusal.nameTaken": "Други извор каталога већ има тај назив.",
+  "catalogSources.refusal.notFound": "Овај извор каталога више не постоји.",
+  "catalogSources.refusal.notM3u": "Садржај није M3U листа за репродукцију.",
+  "catalogSources.refusal.offerKeyInvalid": "Кључ ставке није важећи.",
+  "catalogSources.refusal.pageCursorStale":
+    "Листа се променила док сте прелазили између страница. Поново је учитајте да бисте почели испочетка.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Тражена величина странице није дозвољена.",
+  "catalogSources.refusal.recoveryPending":
+    "Сервер још опоравља прекинуте синхронизације. Покушајте поново за који тренутак.",
+  "catalogSources.refusal.redirectInvalid":
+    "Извор је преусмерио захтев на адресу коју не сме да користи.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Извор је превише пута преусмерио захтев.",
+  "catalogSources.refusal.syncAborted":
+    "Синхронизација је заустављена због интерне грешке.",
+  "catalogSources.refusal.syncInProgress":
+    "Синхронизација овог извора је већ у току.",
+  "catalogSources.refusal.syncInterrupted":
+    "Синхронизацију је прекинуло поновно покретање.",
+  "catalogSources.refusal.syncSuperseded":
+    "URL извора или мрежна правила су промењени током синхронизације.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Листа садржи више различитих података за пријаву него што једна синхронизација може да обради.",
+  "catalogSources.refusal.tooManyEntries":
+    "Листа има више ставки него што стаје у један снимак стања.",
+  "catalogSources.refusal.truncated":
+    "Листа се завршила пре него што је била потпуна.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Извор који користи отпремљене датотеке нема URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Није могуће прочитати отпремљену датотеку.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Овај извор се синхронизује са свог URL-а и не прихвата отпремљене датотеке.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL не сме да садржи корисничко име или лозинку испред имена хоста.",
+  "catalogSources.refusal.urlInvalid": "Унесите потпун URL са именом хоста.",
+  "catalogSources.refusal.urlRequired": "Унесите URL листе.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL мора да почиње са http или https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Сачувани URL више не може да се дешифрује тренутним кључем. Унесите га поново.",
+  "catalogSources.active": "Активан",
+  "catalogSources.archive": "Архивирај",
+  "catalogSources.archiveConfirm":
+    "Извор {{name}} престаје да се синхронизује и изоставља се из поређења и плана. Одлуке се чувају, а извор касније можете вратити из архиве. Ништа се не брише.",
+  "catalogSources.archiveConfirmTitle": "Архивирати овај извор каталога?",
+  "catalogSources.archiveError": "Није могуће изменити извор каталога.",
+  "catalogSources.archived": "Архивиран",
+  "catalogSources.archivedStatus": "Извор каталога {{name}} је архивиран.",
+  "catalogSources.columnEntries": "Ставке",
+  "catalogSources.columnGeneration": "Генерација",
+  "catalogSources.columnLastSync": "Последња синхронизација",
+  "catalogSources.columnOrigin": "Порекло",
+  "catalogSources.columnStarted": "Почетак",
+  "catalogSources.create": "Додај извор каталога",
+  "catalogSources.created": "Извор каталога {{name}} је додат.",
+  "catalogSources.editTitle": "Уреди извор каталога",
+  "catalogSources.editorHelp":
+    "Извор са URL-ом чита се по распореду или на захтев. Извор који користи отпремљене датотеке чита само датотеке које отпремите.",
+  "catalogSources.empty":
+    "Још нема извора каталога. Додајте извор да бисте учитали M3U листу.",
+  "catalogSources.emptyPage":
+    "На овој страници нема извора. Вратите се на претходну страницу.",
+  "catalogSources.emptyWithArchived":
+    "Нема активних ни архивираних извора каталога.",
+  "catalogSources.enabledLabel": "Синхронизуј по распореду",
+  "catalogSources.entriesReadDuplicates":
+    "Прочитано: {{read}} · Дупликати: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Прихваћено: {{accepted}} · Одбијено: {{rejected}}",
+  "catalogSources.generation": "Генерација {{generation}}",
+  "catalogSources.history": "Историја снимака стања",
+  "catalogSources.historyEmpty": "Овај извор још није синхронизован.",
+  "catalogSources.historyHelp":
+    "Свака синхронизација чува снимак стања. Најновији се приказују први. Старији неуспели и замењени снимци стања се временом уклањају.",
+  "catalogSources.historyLoadError": "Није могуће учитати историју.",
+  "catalogSources.historyTitle": "Историја извора {{name}}",
+  "catalogSources.intervalHelp": "Од 1 сата до 30 дана (720 сати).",
+  "catalogSources.intervalLabel": "Интервал синхронизације (сати)",
+  "catalogSources.listHelp":
+    "Инстанца чита ове M3U листе да би упоредила њихову понуду са вашом библиотеком. Извори се никада не бришу. Архивирајте извор да бисте га зауставили.",
+  "catalogSources.listTitle": "Подешени извори",
+  "catalogSources.loadError": "Није могуће учитати изворе каталога.",
+  "catalogSources.neverSynced": "Никада није синхронизован",
+  "catalogSources.nextSync": "Следећа синхронизација: {{date}}",
+  "catalogSources.originUpload": "Отпремљена датотека",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Активирано",
+  "catalogSources.outcomeFailed": "Неуспело",
+  "catalogSources.pageNumber": "Страница {{page}}",
+  "catalogSources.reasonUnknown": "непознат разлог",
+  "catalogSources.saveError": "Није могуће сачувати извор каталога.",
+  "catalogSources.saved": "Извор каталога {{name}} је сачуван.",
+  "catalogSources.scheduleEvery": "Синхронизација у интервалу од {{hours}} ч",
+  "catalogSources.scheduleOff": "Синхронизација по распореду је искључена",
+  "catalogSources.showArchived": "Прикажи архивиране",
+  "catalogSources.snapshotActive": "Активан",
+  "catalogSources.snapshotBuilding": "У изради",
+  "catalogSources.snapshotFailed": "Неуспео",
+  "catalogSources.snapshotSuperseded": "Замењен",
+  "catalogSources.syncActivated":
+    "Синхронизација извора {{name}} је завршена. Нова листа је активна.",
+  "catalogSources.syncEnded":
+    "Синхронизација извора {{name}} је окончана. Погледајте резултат у историји.",
+  "catalogSources.syncFailed":
+    "Синхронизација извора {{name}} није успела: {{reason}}",
+  "catalogSources.syncNow": "Синхронизуј сада",
+  "catalogSources.syncStartError": "Није могуће покренути синхронизацију.",
+  "catalogSources.syncStarted": "Синхронизација извора {{name}} је покренута.",
+  "catalogSources.syncing": "Синхронизација је у току…",
+  "catalogSources.triggerManual": "Ручно",
+  "catalogSources.triggerSchedule": "По распореду",
+  "catalogSources.triggerUpload": "Отпремање",
+  "catalogSources.unarchive": "Врати из архиве",
+  "catalogSources.unarchiveConfirm":
+    "Извор {{name}} се враћа из архиве. За извор са URL-ом одмах долази време за синхронизацију. Извор који користи отпремљене датотеке чека нову датотеку.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Вратити овај извор каталога из архиве?",
+  "catalogSources.unarchivedStatus":
+    "Извор каталога {{name}} је враћен из архиве.",
+  "catalogSources.uploadEmpty": "Изабрана датотека је празна.",
+  "catalogSources.uploadError": "Није могуће отпремити листу.",
+  "catalogSources.uploadList": "Отпреми листу",
+  "catalogSources.uploadOriginHelp":
+    "Овај извор се синхронизује само када отпремите листу. Датотеке могу бити величине до 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Датотека премашује ограничење за отпремање од 64 MiB.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL је сачуван. Оставите поље празно да бисте га задржали.",
+  "catalogSources.urlLabel": "URL листе",
+  "catalogSources.urlMissing": "Није сачуван URL",
+  "catalogSources.urlReplaceLabel": "Нови URL листе",
+  "catalogSources.urlSecretNotice":
+    "URL се чува шифрован и више се никоме не приказује, па ни вама. Да бисте га променили, унесите нови.",
+  "catalogSources.urlStored": "URL је сачуван",
+  "settings.catalogSources": "Извори каталога",
+  "catalogSources.hideUrl": "Сакриј URL",
+  "catalogSources.showUrl": "Прикажи URL",
+  "catalogSources.historyEmptyPage":
+    "На овој страници нема снимака стања. Вратите се на претходну страницу.",
 };
 
 export default sr;
