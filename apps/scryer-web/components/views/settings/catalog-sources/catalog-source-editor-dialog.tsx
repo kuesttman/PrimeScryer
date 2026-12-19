@@ -45,7 +45,7 @@ type CatalogSourceUrlInputProps = {
 
 /**
  * The URL is a secret: it is masked unless the operator asks to see it, the
- * browser is asked not to remember it, and what was stored never comes back
+ * browser is asked not to offer saving it, and what was stored never comes back
  * from the server to fill it. The field lives only while the form is open,
  * so it is masked again every time the form opens.
  */
@@ -66,8 +66,15 @@ function CatalogSourceUrlInput({
       <Input
         id="settings-catalog-source-url"
         type={shown ? "text" : "password"}
-        autoComplete="off"
-        ignorePasswordManagers
+        // "new-password" keeps the browser from offering to save the URL as
+        // a login; the data attributes keep password managers away, which
+        // `ignorePasswordManagers` would do by forcing "off" instead.
+        autoComplete="new-password"
+        data-1p-ignore="true"
+        data-lpignore="true"
+        data-bwignore="true"
+        data-form-type="other"
+        data-protonpass-ignore="true"
         spellCheck={false}
         value={value}
         placeholder={placeholder}
