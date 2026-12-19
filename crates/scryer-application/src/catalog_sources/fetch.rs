@@ -4,21 +4,26 @@
 //! hands back a [`CatalogListBody`] read in chunks, so a sync never holds the
 //! whole list. [`HttpCatalogListFetcher`] is the adapter over the upstream
 //! HTTP client:
-//! - only public destinations (`prepare_untrusted_public_http_target`), each
-//!   one resolved, checked and pinned before it is contacted;
-//! - redirects followed by hand, at most three, each `Location` checked and
-//!   its destination validated again before the next hop;
+//! - only globally routable unicast destinations (`is_public_ip`, which
+//!   judges an IPv4-mapped IPv6 address as its IPv4 address), each one
+//!   resolved within the fetch deadline, checked and pinned before it is
+//!   contacted, by a client that connects directly and never through a proxy;
+//! - redirects (301, 302, 303, 307 and 308 with a usable `Location`) followed
+//!   by hand, at most three, each target validated again before the next
+//!   hop; any other non-2xx answer is a failure with its status as a fact;
 //! - a bare `GET`: no cookie, no credential header, no `If-None-Match` or
 //!   `If-Modified-Since`, and nothing of the response is kept;
 //! - the body counted while it is read, refused past the byte limit;
 //! - a deadline on the answer, on each chunk and on the whole fetch.
 //!
 //! A transport failure becomes a reason code once, here, from the typed
-//! surface (`OutboundDestinationError`, `reqwest::Error::is_*`, the status),
+//! surface (`OutboundDestinationError`, `GuardFailure`,
+//! `reqwest::Error::is_*`, the status),
 //! and is never formatted with its causes nor logged. No URL, nor any part of
 //! a `Location`, ever reaches a log, an error or a value this module returns.
 
 use std::fmt;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -76,34 +81,162 @@ pub trait CatalogListBody: Send {
     async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal>;
 }
 
-/// Turns a URL into a client pinned to its validated destination.
+/// Resolves a host name to the addresses a fetch would contact.
 #[async_trait]
-trait DestinationGuard: Send + Sync {
-    async fn client_for(
-        &self,
-        url: &reqwest::Url,
-    ) -> Result<reqwest::Client, OutboundDestinationError>;
+trait HostResolver: Send + Sync {
+    async fn resolve(&self, host: &str, port: u16) -> std::io::Result<Vec<SocketAddr>>;
 }
 
-/// The production guard: public destinations only, resolved and pinned.
-struct PublicDestinationGuard;
+/// The system resolver.
+struct SystemResolver;
 
 #[async_trait]
-impl DestinationGuard for PublicDestinationGuard {
-    async fn client_for(
-        &self,
-        url: &reqwest::Url,
-    ) -> Result<reqwest::Client, OutboundDestinationError> {
-        scryer_outbound_http::prepare_untrusted_public_http_target_from_url(url.clone(), LABEL)
+impl HostResolver for SystemResolver {
+    async fn resolve(&self, host: &str, port: u16) -> std::io::Result<Vec<SocketAddr>> {
+        tokio::net::lookup_host((host, port))
             .await
-            .map(|target| target.client().clone())
+            .map(Iterator::collect)
+    }
+}
+
+/// Which resolved addresses a fetch may contact.
+trait AddressPolicy: Send + Sync {
+    fn allows(&self, address: SocketAddr) -> bool;
+}
+
+/// The production policy: globally routable unicast addresses only.
+struct PublicAddresses;
+
+impl AddressPolicy for PublicAddresses {
+    fn allows(&self, address: SocketAddr) -> bool {
+        is_public_ip(address.ip())
+    }
+}
+
+/// Whether `ip` is a globally routable unicast address. An IPv4 address
+/// mapped into IPv6 is judged as the IPv4 address it carries.
+///
+/// IPv4 refuses this network (0/8), private space (10/8, 172.16/12,
+/// 192.168/16), shared address space (100.64/10, which holds cloud metadata
+/// endpoints such as 100.100.100.200), loopback, link-local (169.254/16),
+/// IETF protocol assignments (192.0.0/24), documentation, benchmarking
+/// (198.18/15), multicast, reserved space (240/4) and broadcast.
+///
+/// IPv6 allows global unicast (2000::/3) only, without the IETF protocol
+/// assignments (2001::/23, Teredo included), documentation (2001:db8::/32,
+/// 3fff::/20) and 6to4 (2002::/16), which embeds an IPv4 address of any kind.
+/// Everything outside 2000::/3 (loopback, unspecified, IPv4-compatible,
+/// NAT64, unique local, link-local, multicast) is refused.
+fn is_public_ip(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => is_public_ipv4(ip),
+        IpAddr::V6(ip) => is_public_ipv6(ip),
+    }
+}
+
+fn is_public_ipv4(ip: Ipv4Addr) -> bool {
+    let [a, b, c, _] = ip.octets();
+    let this_network = a == 0;
+    let shared = a == 100 && b & 0xC0 == 64;
+    let protocol_assignments = a == 192 && b == 0 && c == 0;
+    let benchmarking = a == 198 && b & 0xFE == 18;
+    // 224/4 multicast, 240/4 reserved and the broadcast address.
+    let multicast_or_reserved = a >= 224;
+    !(this_network
+        || ip.is_private()
+        || shared
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || protocol_assignments
+        || ip.is_documentation()
+        || benchmarking
+        || multicast_or_reserved)
+}
+
+fn is_public_ipv6(ip: Ipv6Addr) -> bool {
+    let [s0, s1, _, _, _, _, _, _] = ip.segments();
+    let global_unicast = s0 & 0xE000 == 0x2000;
+    let protocol_assignments = s0 == 0x2001 && s1 & 0xFE00 == 0;
+    let documentation = (s0 == 0x2001 && s1 == 0x0DB8) || (s0 == 0x3FFF && s1 & 0xF000 == 0);
+    let six_to_four = s0 == 0x2002;
+    global_unicast && !protocol_assignments && !documentation && !six_to_four
+}
+
+/// Loopback IPv4 on the fixture ports, and what the production policy
+/// allows. Fixture servers listen on 127.0.0.1 only; an IPv4-mapped or IPv6
+/// loopback address is still judged by the production policy.
+#[cfg(any(test, feature = "test-support"))]
+struct FixturePorts(Vec<u16>);
+
+#[cfg(any(test, feature = "test-support"))]
+impl AddressPolicy for FixturePorts {
+    fn allows(&self, address: SocketAddr) -> bool {
+        let fixture = matches!(address.ip(), IpAddr::V4(ip) if ip.is_loopback())
+            && self.0.contains(&address.port());
+        fixture || PublicAddresses.allows(address)
+    }
+}
+
+/// Why a destination may not be contacted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GuardFailure {
+    /// An address the policy refuses.
+    Forbidden,
+    /// The host did not resolve, or resolved to nothing.
+    Unresolved,
+    /// No host or port to contact.
+    Invalid,
+    /// The pinned client could not be built.
+    Build,
+}
+
+/// Resolves a destination, checks every address it resolves to and pins
+/// the client to exactly those addresses, so the address checked is the
+/// address contacted. The client connects directly, never through a proxy.
+struct DestinationGuard {
+    resolver: Arc<dyn HostResolver>,
+    policy: Arc<dyn AddressPolicy>,
+}
+
+impl DestinationGuard {
+    fn public() -> Self {
+        Self {
+            resolver: Arc::new(SystemResolver),
+            policy: Arc::new(PublicAddresses),
+        }
+    }
+
+    async fn client_for(&self, url: &reqwest::Url) -> Result<reqwest::Client, GuardFailure> {
+        let host = url.host_str().ok_or(GuardFailure::Invalid)?;
+        let port = url.port_or_known_default().ok_or(GuardFailure::Invalid)?;
+        let literal = host
+            .strip_prefix('[')
+            .and_then(|inner| inner.strip_suffix(']'))
+            .unwrap_or(host)
+            .parse::<IpAddr>();
+        let addresses = match literal {
+            Ok(ip) => vec![SocketAddr::new(ip, port)],
+            Err(_) => self
+                .resolver
+                .resolve(host, port)
+                .await
+                .map_err(|_| GuardFailure::Unresolved)?,
+        };
+        if addresses.is_empty() {
+            return Err(GuardFailure::Unresolved);
+        }
+        if !addresses.iter().all(|address| self.policy.allows(*address)) {
+            return Err(GuardFailure::Forbidden);
+        }
+        scryer_outbound_http::direct_pinned_reqwest_client(host, &addresses)
+            .map_err(|_| GuardFailure::Build)
     }
 }
 
 /// The list fetcher over the upstream HTTP client.
 pub struct HttpCatalogListFetcher {
     limits: FetchLimits,
-    guard: Arc<dyn DestinationGuard>,
+    guard: DestinationGuard,
 }
 
 impl fmt::Debug for HttpCatalogListFetcher {
@@ -130,14 +263,35 @@ impl HttpCatalogListFetcher {
     pub fn with_limits(limits: FetchLimits) -> Self {
         Self {
             limits,
-            guard: Arc::new(PublicDestinationGuard),
+            guard: DestinationGuard::public(),
         }
     }
 
-    /// A fetcher whose destinations go through `guard`; tests only.
+    /// A fetcher that also reaches 127.0.0.1 on `ports`, where a test runs
+    /// its fixture servers; every other destination goes through the
+    /// production policy. Tests only.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn for_fixture_ports(limits: FetchLimits, ports: &[u16]) -> Self {
+        Self {
+            limits,
+            guard: DestinationGuard {
+                resolver: Arc::new(SystemResolver),
+                policy: Arc::new(FixturePorts(ports.to_vec())),
+            },
+        }
+    }
+
+    /// A fetcher with its resolver and policy replaced; tests only.
     #[cfg(test)]
-    fn with_guard(limits: FetchLimits, guard: Arc<dyn DestinationGuard>) -> Self {
-        Self { limits, guard }
+    fn with_parts(
+        limits: FetchLimits,
+        resolver: Arc<dyn HostResolver>,
+        policy: Arc<dyn AddressPolicy>,
+    ) -> Self {
+        Self {
+            limits,
+            guard: DestinationGuard { resolver, policy },
+        }
     }
 }
 
@@ -150,21 +304,35 @@ enum Hop {
     Redirect,
 }
 
-/// The code of a destination the outbound helpers refused. On a redirect,
-/// a target the source may not use is `CATALOG_SOURCE_REDIRECT_INVALID`.
+/// The code of a URL the outbound helpers refused. On a redirect, a target
+/// the source may not use is `CATALOG_SOURCE_REDIRECT_INVALID`.
 fn destination_refusal(error: &OutboundDestinationError, hop: Hop) -> CatalogRefusal {
     use OutboundDestinationError as Error;
     let reason = match (error, hop) {
-        (Error::ResolveFailed { .. } | Error::NoResolvedAddresses { .. }, _) => {
-            refusal::DESTINATION_UNRESOLVED
-        }
         (Error::ClientBuild { .. } | Error::TrustBundle { .. }, _) => refusal::FETCH_FAILED,
         (_, Hop::Redirect) => refusal::REDIRECT_INVALID,
+        (Error::ResolveFailed { .. } | Error::NoResolvedAddresses { .. }, Hop::First) => {
+            refusal::DESTINATION_UNRESOLVED
+        }
         (Error::ForbiddenAddress { .. }, Hop::First) => refusal::DESTINATION_PRIVATE,
         (Error::BlockedLinkLocalOrMetadata { .. }, Hop::First) => refusal::DESTINATION_BLOCKED,
         (Error::UnsupportedScheme { .. }, Hop::First) => refusal::URL_SCHEME_UNSUPPORTED,
         (Error::EmbeddedCredentials { .. }, Hop::First) => refusal::URL_EMBEDDED_CREDENTIALS,
         (Error::InvalidUrl { .. } | Error::MissingHost { .. }, Hop::First) => refusal::URL_INVALID,
+    };
+    CatalogRefusal::new(reason)
+}
+
+/// The code of a destination the guard refused. From the second hop on,
+/// every destination the source may not use, unresolved included, is
+/// `CATALOG_SOURCE_REDIRECT_INVALID`.
+fn guard_refusal(failure: GuardFailure, hop: Hop) -> CatalogRefusal {
+    let reason = match (failure, hop) {
+        (GuardFailure::Build, _) => refusal::FETCH_FAILED,
+        (_, Hop::Redirect) => refusal::REDIRECT_INVALID,
+        (GuardFailure::Forbidden, Hop::First) => refusal::DESTINATION_PRIVATE,
+        (GuardFailure::Unresolved, Hop::First) => refusal::DESTINATION_UNRESOLVED,
+        (GuardFailure::Invalid, Hop::First) => refusal::URL_INVALID,
     };
     CatalogRefusal::new(reason)
 }
@@ -195,18 +363,26 @@ fn transport_refusal(error: &reqwest::Error, phase: Phase) -> CatalogRefusal {
     CatalogRefusal::new(reason)
 }
 
-/// The next hop of a redirect: the `Location`, resolved against the current
-/// URL, must be an absolute `http` or `https` URL with a host and no user
-/// information. Nothing of it is ever logged or returned.
-fn redirect_target(
+/// The `Location` of an answer that redirects, resolved against the
+/// current URL: only 301, 302, 303, 307 and 308 redirect, and only with a
+/// `Location` that is text and resolves to a URL. Any other answer, 304 and
+/// a redirect without a usable `Location` included, is `None` and is judged
+/// by its status. Nothing of the `Location` is ever logged or returned.
+fn redirect_location(
+    status: reqwest::StatusCode,
     current: &reqwest::Url,
     location: Option<&reqwest::header::HeaderValue>,
-) -> Result<reqwest::Url, CatalogRefusal> {
-    let invalid = || CatalogRefusal::new(refusal::REDIRECT_INVALID);
-    let location = location
-        .and_then(|value| value.to_str().ok())
-        .ok_or_else(invalid)?;
-    let next = current.join(location).map_err(|_| invalid())?;
+) -> Option<reqwest::Url> {
+    if !matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) {
+        return None;
+    }
+    let location = location?.to_str().ok()?;
+    current.join(location).ok()
+}
+
+/// The next hop of a redirect: an absolute `http` or `https` URL with a host
+/// and no user information, or `CATALOG_SOURCE_REDIRECT_INVALID`.
+fn redirect_target(next: &reqwest::Url) -> Result<reqwest::Url, CatalogRefusal> {
     scryer_outbound_http::validate_untrusted_public_http_url(next.as_str(), LABEL)
         .map_err(|error| destination_refusal(&error, Hop::Redirect))
 }
@@ -235,11 +411,13 @@ impl CatalogListFetcher for HttpCatalogListFetcher {
             } else {
                 Hop::Redirect
             };
-            let client = self
-                .guard
-                .client_for(&current)
-                .await
-                .map_err(|error| destination_refusal(&error, hop))?;
+            // Resolving the destination counts against the deadlines too.
+            let wait = self.limits.response_timeout.min(remaining(deadline)?);
+            let client = match tokio::time::timeout(wait, self.guard.client_for(&current)).await {
+                Err(_) => return Err(CatalogRefusal::new(refusal::FETCH_TIMEOUT)),
+                Ok(Err(failure)) => return Err(guard_refusal(failure, hop)),
+                Ok(Ok(client)) => client,
+            };
             // A bare GET: the client keeps no cookies and sends no
             // credential or conditional header.
             let request = client.get(current.clone()).timeout(remaining(deadline)?);
@@ -250,12 +428,12 @@ impl CatalogListFetcher for HttpCatalogListFetcher {
                 Ok(Ok(response)) => response,
             };
             let status = response.status();
-            if status.is_redirection() {
+            let location = response.headers().get(reqwest::header::LOCATION);
+            if let Some(next) = redirect_location(status, &current, location) {
                 if redirects >= MAX_REDIRECTS {
                     return Err(CatalogRefusal::new(refusal::REDIRECT_LIMIT_EXCEEDED));
                 }
-                current =
-                    redirect_target(&current, response.headers().get(reqwest::header::LOCATION))?;
+                current = redirect_target(&next)?;
                 redirects += 1;
                 continue;
             }

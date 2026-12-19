@@ -1,58 +1,75 @@
 //! The list fetcher against local fixture servers.
 //!
-//! Production destinations go through the public-only guard, which refuses
-//! every loopback address. The fixtures here listen on loopback, so the tests
-//! hand the fetcher a guard that lets through exactly the fixture's own ports
-//! (with a client pinned the same way) and sends every other destination to
-//! the production guard. That guard type exists only under `cfg(test)`, and
-//! the public constructors always use the public guard.
+//! Production destinations go through the public-only policy, which refuses
+//! every loopback address. The fixtures here listen on 127.0.0.1, so the
+//! tests use `for_fixture_ports`, whose policy lets through exactly the
+//! fixture's own ports on 127.0.0.1 and judges every other address with the
+//! production policy. The client is always the production one: pinned to the
+//! checked addresses and connecting directly. Name resolution is replaced
+//! only where a test needs a host name to resolve to a chosen address.
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use scryer_outbound_http::OutboundDestinationError;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use tokio::sync::oneshot;
 use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 use super::*;
 
-/// Lets through loopback on the fixture ports only.
-struct FixtureGuard {
-    ports: Vec<u16>,
+/// Failure bound of every wait on the real clock. A correct run never
+/// comes near it.
+const BOUND: Duration = Duration::from_secs(60);
+
+fn fetcher_for(ports: &[u16], limits: FetchLimits) -> HttpCatalogListFetcher {
+    HttpCatalogListFetcher::for_fixture_ports(limits, ports)
 }
 
+/// Resolves the listed names to fixed addresses; any other name does not
+/// resolve, and `PENDING` never answers.
+struct FixedResolver(HashMap<&'static str, Vec<SocketAddr>>);
+
+const PENDING: &str = "pending.example.invalid";
+
 #[async_trait]
-impl DestinationGuard for FixtureGuard {
-    async fn client_for(
-        &self,
-        url: &reqwest::Url,
-    ) -> Result<reqwest::Client, OutboundDestinationError> {
-        let fixture = url.host_str() == Some("127.0.0.1")
-            && url.port().is_some_and(|port| self.ports.contains(&port));
-        if fixture {
-            scryer_outbound_http::prepare_plugin_http_target_from_url(
-                url.clone(),
-                LABEL,
-                &scryer_outbound_http::PluginEgressPolicy::default(),
-            )
-            .await
-            .map(|target| target.client().clone())
-        } else {
-            PublicDestinationGuard.client_for(url).await
+impl HostResolver for FixedResolver {
+    async fn resolve(&self, host: &str, _port: u16) -> std::io::Result<Vec<SocketAddr>> {
+        if host == PENDING {
+            std::future::pending::<()>().await;
         }
+        self.0
+            .get(host)
+            .cloned()
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
     }
 }
 
-fn fetcher_for(ports: &[u16], limits: FetchLimits) -> HttpCatalogListFetcher {
-    HttpCatalogListFetcher::with_guard(
+/// A fetcher whose names resolve through `names`, under the fixture policy
+/// for `ports` (none: the production policy alone).
+fn fetcher_resolving(
+    ports: &[u16],
+    names: &[(&'static str, &[&str])],
+    limits: FetchLimits,
+) -> HttpCatalogListFetcher {
+    let names = names
+        .iter()
+        .map(|(name, addresses)| {
+            let addresses = addresses
+                .iter()
+                .map(|address| address.parse::<SocketAddr>().expect("a fixture address"))
+                .collect();
+            (*name, addresses)
+        })
+        .collect();
+    HttpCatalogListFetcher::with_parts(
         limits,
-        Arc::new(FixtureGuard {
-            ports: ports.to_vec(),
-        }),
+        Arc::new(FixedResolver(names)),
+        Arc::new(FixturePorts(ports.to_vec())),
     )
 }
 
@@ -64,41 +81,306 @@ fn url(raw: &str) -> SourceUrl {
     SourceUrl::parse(raw).expect("a fixture URL")
 }
 
+/// Headers a fetch never sends, on any hop.
+const FORBIDDEN_HEADERS: [&str; 5] = [
+    "cookie",
+    "authorization",
+    "proxy-authorization",
+    "if-none-match",
+    "if-modified-since",
+];
+
+fn assert_bare(requests: &[Request]) {
+    assert!(!requests.is_empty());
+    for request in requests {
+        for header in FORBIDDEN_HEADERS {
+            assert!(
+                !request.headers.contains_key(header),
+                "{header} on {}",
+                request.url.path()
+            );
+        }
+    }
+}
+
 /// The reason of a refused open.
 async fn open_refusal(fetcher: &HttpCatalogListFetcher, target: &str) -> CatalogRefusal {
-    match fetcher.open(&url(target)).await {
-        Ok(_) => panic!("the fetch was expected to be refused"),
-        Err(refusal) => refusal,
+    match tokio::time::timeout(BOUND, fetcher.open(&url(target))).await {
+        Err(_) => panic!("the fetch did not settle"),
+        Ok(Ok(_)) => panic!("the fetch was expected to be refused"),
+        Ok(Err(refusal)) => refusal,
     }
+}
+
+/// An open that succeeds.
+async fn opened(fetcher: &HttpCatalogListFetcher, target: &str) -> Box<dyn CatalogListBody> {
+    tokio::time::timeout(BOUND, fetcher.open(&url(target)))
+        .await
+        .expect("the fetch settles")
+        .unwrap_or_else(|refusal| panic!("the fetch was refused: {}", refusal.reason()))
 }
 
 /// Reads a body to the end, or to its first refusal.
 async fn drain(mut body: Box<dyn CatalogListBody>) -> Result<Vec<u8>, CatalogRefusal> {
     let mut all = Vec::new();
-    while let Some(chunk) = body.next_chunk().await? {
-        all.extend_from_slice(&chunk);
+    loop {
+        let chunk = tokio::time::timeout(BOUND, body.next_chunk())
+            .await
+            .expect("the read settles")?;
+        match chunk {
+            Some(chunk) => all.extend_from_slice(&chunk),
+            None => return Ok(all),
+        }
     }
-    Ok(all)
 }
 
 const LIST: &str =
     "#EXTM3U\n#EXTINF:-1,Fixture Film (2001)\nhttp://example.invalid/movie/a/b/1.mkv\n";
 
+/// Literal destinations that are not globally routable unicast.
+const NOT_PUBLIC: &[&str] = &[
+    "http://127.0.0.1:9/list.m3u",
+    "http://0.0.0.1/list.m3u",
+    "http://10.0.0.1/list.m3u",
+    "http://172.16.0.1/list.m3u",
+    "http://192.168.1.1/list.m3u",
+    "http://169.254.169.254/list.m3u",
+    "http://100.64.0.1/list.m3u",
+    "http://100.100.100.200/list.m3u",
+    "http://100.127.255.254/list.m3u",
+    "http://192.0.0.170/list.m3u",
+    "http://192.0.2.1/list.m3u",
+    "http://198.18.0.1/list.m3u",
+    "http://198.19.255.254/list.m3u",
+    "http://224.0.0.1/list.m3u",
+    "http://240.0.0.1/list.m3u",
+    "http://255.255.255.255/list.m3u",
+    "http://[::1]/list.m3u",
+    "http://[::]/list.m3u",
+    "http://[::ffff:127.0.0.1]:9/",
+    "http://[::ffff:a9fe:a9fe]/list.m3u",
+    "http://[::ffff:10.0.0.1]/list.m3u",
+    "http://[::ffff:100.100.100.200]/list.m3u",
+    "http://[::127.0.0.1]/list.m3u",
+    "http://[64:ff9b::7f00:1]/list.m3u",
+    "http://[fc00::1]/list.m3u",
+    "http://[fd00:ec2::254]/list.m3u",
+    "http://[fe80::1]/list.m3u",
+    "http://[ff02::1]/list.m3u",
+    "http://[2001::1]/list.m3u",
+    "http://[2001:db8::1]/list.m3u",
+    "http://[2002:7f00:1::1]/list.m3u",
+    "http://[3fff::1]/list.m3u",
+];
+
 #[tokio::test]
-async fn the_public_guard_refuses_private_and_loopback_destinations() {
+async fn the_public_guard_refuses_every_destination_that_is_not_public() {
     let fetcher = HttpCatalogListFetcher::new();
-    for target in [
-        "http://127.0.0.1:9/list.m3u",
-        "http://10.0.0.1/list.m3u",
-        "http://192.168.1.1/list.m3u",
-        "http://[::1]/list.m3u",
-    ] {
+    for target in NOT_PUBLIC {
         assert_eq!(
             open_refusal(&fetcher, target).await.reason(),
             refusal::DESTINATION_PRIVATE,
             "{target}"
         );
     }
+}
+
+#[test]
+fn only_globally_routable_unicast_is_public() {
+    for public in [
+        "1.1.1.1",
+        "8.8.8.8",
+        "100.63.255.255",
+        "100.128.0.1",
+        "198.17.255.255",
+        "198.20.0.1",
+        "223.255.255.254",
+        "::ffff:8.8.8.8",
+        "2606:4700:4700::1111",
+        "2001:200::1",
+        "2a00:1450::1",
+    ] {
+        let ip = public.parse::<IpAddr>().expect("an address");
+        assert!(is_public_ip(ip), "{public}");
+    }
+    for private in [
+        "100.100.100.200",
+        "::ffff:127.0.0.1",
+        "::ffff:169.254.169.254",
+        "::ffff:100.64.0.1",
+        "192.0.0.9",
+        "198.18.0.1",
+        "240.0.0.1",
+        "2001:1ff::1",
+        "3fff:fff::1",
+    ] {
+        let ip = private.parse::<IpAddr>().expect("an address");
+        assert!(!is_public_ip(ip), "{private}");
+    }
+}
+
+#[tokio::test]
+async fn a_mapped_loopback_address_is_refused_even_on_a_live_fixture_port() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(LIST))
+        .mount(&server)
+        .await;
+    let port = port_of(&server);
+    let fetcher = fetcher_for(&[port], FetchLimits::default());
+    for target in [
+        format!("http://[::ffff:127.0.0.1]:{port}/list.m3u"),
+        format!("http://[::ffff:7f00:1]:{port}/list.m3u"),
+    ] {
+        assert_eq!(
+            open_refusal(&fetcher, &target).await.reason(),
+            refusal::DESTINATION_PRIVATE,
+            "{target}"
+        );
+    }
+    assert!(
+        server
+            .received_requests()
+            .await
+            .expect("captured")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn a_name_that_resolves_to_a_forbidden_address_is_refused() {
+    let fetcher = fetcher_resolving(
+        &[],
+        &[
+            ("mapped.example.invalid", &["[::ffff:127.0.0.1]:80"]),
+            ("metadata.example.invalid", &["[::ffff:a9fe:a9fe]:80"]),
+            ("cgnat.example.invalid", &["100.100.100.200:80"]),
+            ("mixed.example.invalid", &["8.8.8.8:80", "100.64.0.1:80"]),
+            ("empty.example.invalid", &[]),
+        ],
+        FetchLimits::default(),
+    );
+    for name in [
+        "mapped.example.invalid",
+        "metadata.example.invalid",
+        "cgnat.example.invalid",
+        "mixed.example.invalid",
+    ] {
+        assert_eq!(
+            open_refusal(&fetcher, &format!("http://{name}/list.m3u"))
+                .await
+                .reason(),
+            refusal::DESTINATION_PRIVATE,
+            "{name}"
+        );
+    }
+    for name in ["empty.example.invalid", "unknown.example.invalid"] {
+        assert_eq!(
+            open_refusal(&fetcher, &format!("http://{name}/list.m3u"))
+                .await
+                .reason(),
+            refusal::DESTINATION_UNRESOLVED,
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn resolution_counts_against_the_deadline() {
+    // The resolver never answers and nothing else runs, so the paused clock
+    // advances straight to the deadline.
+    let fetcher = fetcher_resolving(&[], &[], timeout_limits());
+    let refusal = open_refusal(&fetcher, &format!("http://{PENDING}/list.m3u")).await;
+    assert_eq!(refusal.reason(), refusal::FETCH_TIMEOUT);
+}
+
+/// Restores proxy variables on drop.
+struct ProxyEnv(Vec<(&'static str, Option<std::ffi::OsString>)>);
+
+const PROXY_VARIABLES: [&str; 8] = [
+    "HTTP_PROXY",
+    "http_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+];
+
+impl ProxyEnv {
+    /// Points every proxy variable at `proxy` and clears the exceptions.
+    fn set(proxy: &str) -> Self {
+        let saved = PROXY_VARIABLES
+            .iter()
+            .map(|name| (*name, std::env::var_os(name)))
+            .collect();
+        for name in PROXY_VARIABLES {
+            if name.eq_ignore_ascii_case("no_proxy") {
+                // SAFETY: nextest runs each test in its own process, so no
+                // other test shares this environment, and this test sets it
+                // before it starts a fixture server or a client. Nothing in
+                // the process reads these variables concurrently.
+                unsafe { std::env::remove_var(name) };
+            } else {
+                // SAFETY: as above.
+                unsafe { std::env::set_var(name, proxy) };
+            }
+        }
+        Self(saved)
+    }
+}
+
+impl Drop for ProxyEnv {
+    fn drop(&mut self) {
+        for (name, value) in &self.0 {
+            match value {
+                // SAFETY: as in `ProxyEnv::set`.
+                Some(value) => unsafe { std::env::set_var(name, value) },
+                // SAFETY: as in `ProxyEnv::set`.
+                None => unsafe { std::env::remove_var(name) },
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_proxy_in_the_environment_is_never_used() {
+    // A "proxy" that counts its connections and closes each one: a request
+    // routed through it would fail instead of reaching the fixture.
+    let proxy = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let proxy_port = proxy.local_addr().expect("address").port();
+    let _env = ProxyEnv::set(&format!(
+        "http://synthuser:synthpass@127.0.0.1:{proxy_port}"
+    ));
+    let proxied = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = Arc::clone(&proxied);
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = proxy.accept().await {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/first"))
+        .respond_with(ResponseTemplate::new(302).insert_header("location", "/list.m3u"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/list.m3u"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(LIST))
+        .mount(&server)
+        .await;
+    let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
+
+    let body = opened(&fetcher, &format!("{}/first", server.uri())).await;
+    assert_eq!(drain(body).await.expect("the body reads"), LIST.as_bytes());
+    let requests = server.received_requests().await.expect("captured");
+    assert_eq!(requests.len(), 2);
+    assert_bare(&requests);
+    assert_eq!(proxied.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
 
 #[tokio::test]
@@ -112,23 +394,12 @@ async fn a_list_is_read_whole_with_a_bare_get() {
         .await;
     let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
 
-    let body = fetcher
-        .open(&url(&format!("{}/list.m3u", server.uri())))
-        .await
-        .expect("the list opens");
+    let body = opened(&fetcher, &format!("{}/list.m3u", server.uri())).await;
     assert_eq!(drain(body).await.expect("the body reads"), LIST.as_bytes());
 
     let requests = server.received_requests().await.expect("captured");
     assert_eq!(requests.len(), 1);
-    for header in [
-        "cookie",
-        "authorization",
-        "proxy-authorization",
-        "if-none-match",
-        "if-modified-since",
-    ] {
-        assert!(!requests[0].headers.contains_key(header), "{header}");
-    }
+    assert_bare(&requests);
 }
 
 #[tokio::test]
@@ -150,58 +421,152 @@ async fn redirects_are_followed_without_carrying_cookies() {
         .await;
     let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
 
-    let body = fetcher
-        .open(&url(&format!("{}/first", server.uri())))
-        .await
-        .expect("the redirect is followed");
+    let body = opened(&fetcher, &format!("{}/first", server.uri())).await;
     assert_eq!(drain(body).await.expect("the body reads"), LIST.as_bytes());
 
     let requests = server.received_requests().await.expect("captured");
     assert_eq!(requests.len(), 2);
-    assert!(!requests[1].headers.contains_key("cookie"));
+    assert_bare(&requests);
 }
 
 #[tokio::test]
-async fn a_redirect_to_a_private_destination_is_refused_at_the_hop() {
+async fn no_hop_carries_a_forbidden_header_across_servers() {
+    // The first server redirects to a second one and back through it, with
+    // a cookie and credentials offered on the way.
+    let first = MockServer::start().await;
+    let second = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/start"))
+        .respond_with(
+            ResponseTemplate::new(301)
+                .insert_header("location", format!("{}/middle", second.uri()).as_str())
+                .insert_header("set-cookie", "session=fixture-session-value")
+                .insert_header("www-authenticate", "Basic realm=\"fixture\""),
+        )
+        .mount(&first)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/middle"))
+        .respond_with(
+            ResponseTemplate::new(307)
+                .insert_header("location", format!("{}/end", first.uri()).as_str())
+                .insert_header("set-cookie", "other=fixture-cookie-value"),
+        )
+        .mount(&second)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/end"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(LIST))
+        .mount(&first)
+        .await;
+    let fetcher = fetcher_for(&[port_of(&first), port_of(&second)], FetchLimits::default());
+
+    let body = opened(&fetcher, &format!("{}/start", first.uri())).await;
+    assert_eq!(drain(body).await.expect("the body reads"), LIST.as_bytes());
+
+    let mut requests = first.received_requests().await.expect("captured");
+    requests.extend(second.received_requests().await.expect("captured"));
+    assert_eq!(requests.len(), 3);
+    assert_bare(&requests);
+}
+
+#[tokio::test]
+async fn a_redirect_to_a_destination_the_source_may_not_use_is_refused_at_the_hop() {
     let server = MockServer::start().await;
-    // Another loopback port: a destination the fixture guard does not allow.
+    let port = port_of(&server);
+    // Another loopback port: a destination the fixture policy does not allow.
     let other = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let other_port = other.local_addr().expect("address").port();
-    for (from, to) in [
+    let targets = [
         ("/to-private", "http://10.0.0.1/list.m3u".to_owned()),
         (
             "/to-loopback",
             format!("http://127.0.0.1:{other_port}/list.m3u"),
         ),
+        (
+            "/to-mapped-loopback",
+            format!("http://[::ffff:127.0.0.1]:{port}/list.m3u"),
+        ),
+        (
+            "/to-mapped-metadata",
+            "http://[::ffff:a9fe:a9fe]/list.m3u".to_owned(),
+        ),
+        ("/to-cgnat", "http://100.100.100.200/list.m3u".to_owned()),
+        (
+            "/to-name-mapped",
+            format!("http://mapped.example.invalid:{port}/list.m3u"),
+        ),
+        (
+            "/to-name-cgnat",
+            "http://cgnat.example.invalid/list.m3u".to_owned(),
+        ),
+        (
+            "/to-unresolved",
+            "http://unknown.example.invalid/list.m3u".to_owned(),
+        ),
         ("/to-file", "file:///etc/passwd".to_owned()),
         (
             "/to-userinfo",
-            "http://user:pass@example.invalid/list.m3u".to_owned(),
+            "http://synthuser:synthpass@example.invalid/list.m3u".to_owned(),
         ),
-    ] {
+    ];
+    for (from, to) in &targets {
         Mock::given(method("GET"))
-            .and(path(from))
+            .and(path(*from))
             .respond_with(ResponseTemplate::new(302).insert_header("location", to.as_str()))
             .mount(&server)
             .await;
     }
-    Mock::given(method("GET"))
-        .and(path("/no-location"))
-        .respond_with(ResponseTemplate::new(302))
-        .mount(&server)
-        .await;
-    let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
+    let mapped = format!("[::ffff:127.0.0.1]:{port}");
+    let fetcher = fetcher_resolving(
+        &[port],
+        &[
+            ("mapped.example.invalid", &[mapped.as_str()]),
+            ("cgnat.example.invalid", &["100.100.100.200:80"]),
+        ],
+        FetchLimits::default(),
+    );
 
-    for from in [
-        "/to-private",
-        "/to-loopback",
-        "/to-file",
-        "/to-userinfo",
-        "/no-location",
-    ] {
+    for (from, _) in &targets {
         let refusal = open_refusal(&fetcher, &format!("{}{from}", server.uri())).await;
         assert_eq!(refusal.reason(), refusal::REDIRECT_INVALID, "{from}");
     }
+    // Only the first hop of each case reached the fixture.
+    let requests = server.received_requests().await.expect("captured");
+    assert_eq!(requests.len(), targets.len());
+}
+
+#[tokio::test]
+async fn a_3xx_that_does_not_redirect_is_a_failure_with_its_status() {
+    let server = MockServer::start().await;
+    let cases: [(&str, u16, Option<&str>); 5] = [
+        ("/not-modified", 304, Some("/list.m3u")),
+        ("/multiple-choices", 300, Some("/list.m3u")),
+        ("/use-proxy", 305, Some("/list.m3u")),
+        ("/no-location", 302, None),
+        ("/bad-location", 302, Some("http://[unclosed/list.m3u")),
+    ];
+    for (from, status, location) in cases {
+        let mut response = ResponseTemplate::new(status);
+        if let Some(location) = location {
+            response = response.insert_header("location", location);
+        }
+        Mock::given(method("GET"))
+            .and(path(from))
+            .respond_with(response)
+            .mount(&server)
+            .await;
+    }
+    let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
+
+    for (from, status, _) in cases {
+        let refusal = open_refusal(&fetcher, &format!("{}{from}", server.uri())).await;
+        assert_eq!(refusal.reason(), refusal::FETCH_FAILED, "{from}");
+        assert_eq!(refusal.status(), Some(status), "{from}");
+    }
+    // None of them was followed.
+    let requests = server.received_requests().await.expect("captured");
+    assert_eq!(requests.len(), cases.len());
 }
 
 /// Mounts `/r0` → `/r1` → … → `/r{hops}`, the last answering the list.
@@ -227,11 +592,9 @@ async fn three_redirects_are_followed_and_a_fourth_is_refused() {
     let three = MockServer::start().await;
     redirect_chain(&three, 3).await;
     let fetcher = fetcher_for(&[port_of(&three)], FetchLimits::default());
-    let body = fetcher
-        .open(&url(&format!("{}/r0", three.uri())))
-        .await
-        .expect("three redirects are allowed");
+    let body = opened(&fetcher, &format!("{}/r0", three.uri())).await;
     assert_eq!(drain(body).await.expect("the body reads"), LIST.as_bytes());
+    assert_bare(&three.received_requests().await.expect("captured"));
 
     let four = MockServer::start().await;
     redirect_chain(&four, 4).await;
@@ -283,10 +646,12 @@ async fn a_declared_length_over_the_limit_is_refused_before_reading() {
 }
 
 /// A one-connection HTTP fixture that reads the request head, writes
-/// `response`, then closes the connection or keeps it open forever.
-async fn raw_server(response: Vec<u8>, keep_open: bool) -> SocketAddr {
+/// `response`, signals that it answered, then closes the connection or keeps
+/// it open forever.
+async fn raw_server(response: Vec<u8>, keep_open: bool) -> (SocketAddr, oneshot::Receiver<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let address = listener.local_addr().expect("address");
+    let (answered, answered_rx) = oneshot::channel();
     tokio::spawn(async move {
         let Ok((mut stream, _)) = listener.accept().await else {
             return;
@@ -303,23 +668,21 @@ async fn raw_server(response: Vec<u8>, keep_open: bool) -> SocketAddr {
             return;
         }
         let _ = stream.flush().await;
+        let _ = answered.send(());
         if keep_open {
             std::future::pending::<()>().await;
         }
     });
-    address
+    (address, answered_rx)
 }
 
 #[tokio::test]
 async fn a_body_without_a_length_is_counted_while_read() {
     let mut response = b"HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n".to_vec();
     response.extend(std::iter::repeat_n(b'#', 100));
-    let address = raw_server(response, false).await;
+    let (address, _) = raw_server(response, false).await;
     let fetcher = fetcher_for(&[address.port()], small_limits(64));
-    let body = fetcher
-        .open(&url(&format!("http://{address}/list.m3u")))
-        .await
-        .expect("the answer has no declared length");
+    let body = opened(&fetcher, &format!("http://{address}/list.m3u")).await;
     assert_eq!(
         drain(body).await.expect_err("too large").reason(),
         refusal::BODY_TOO_LARGE
@@ -330,12 +693,9 @@ async fn a_body_without_a_length_is_counted_while_read() {
 async fn a_body_shorter_than_declared_is_truncated() {
     let response =
         b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\nconnection: close\r\n\r\n#EXTM3U\n".to_vec();
-    let address = raw_server(response, false).await;
+    let (address, _) = raw_server(response, false).await;
     let fetcher = fetcher_for(&[address.port()], FetchLimits::default());
-    let body = fetcher
-        .open(&url(&format!("http://{address}/list.m3u")))
-        .await
-        .expect("the head arrives");
+    let body = opened(&fetcher, &format!("http://{address}/list.m3u")).await;
     assert_eq!(
         drain(body).await.expect_err("cut short").reason(),
         refusal::TRUNCATED
@@ -350,43 +710,65 @@ fn timeout_limits() -> FetchLimits {
     }
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_source_that_never_answers_times_out_on_the_paused_clock() {
-    // The fixture accepts, reads the request and never answers. With the
-    // clock paused, the runtime advances to the deadline once nothing else
-    // can run, so no real time passes.
-    let address = raw_server(Vec::new(), true).await;
+/// Bound of a wait on the paused clock, far past every limit of
+/// `timeout_limits`: reaching it means the fetch's own timeout never fired.
+const PAUSED_BOUND: Duration = Duration::from_secs(24 * 60 * 60);
+
+#[tokio::test]
+async fn a_source_that_never_answers_times_out() {
+    // The fixture reads the request and never answers. The request goes out
+    // on the real clock; the clock is paused only once the fixture has the
+    // request, so the one thing left to happen is the answer timeout.
+    let (address, answered) = raw_server(Vec::new(), true).await;
     let fetcher = fetcher_for(&[address.port()], timeout_limits());
-    let refusal = open_refusal(&fetcher, &format!("http://{address}/list.m3u")).await;
+    let target = url(&format!("http://{address}/list.m3u"));
+    let open = tokio::spawn(async move { fetcher.open(&target).await.err() });
+    tokio::time::timeout(BOUND, answered)
+        .await
+        .expect("the fixture receives the request")
+        .expect("the fixture signals");
+
+    tokio::time::pause();
+    let refusal = tokio::time::timeout(PAUSED_BOUND, open)
+        .await
+        .expect("the answer timeout fires")
+        .expect("the open task completes")
+        .expect("the open is refused");
     assert_eq!(refusal.reason(), refusal::FETCH_TIMEOUT);
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_body_that_stalls_times_out_on_the_paused_clock() {
-    let response = b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n#EXTM3U\n".to_vec();
-    let address = raw_server(response, true).await;
+#[tokio::test]
+async fn a_body_that_stalls_times_out() {
+    // The head and the first bytes arrive on the real clock and are read
+    // whole, however the network splits them. Then the clock is paused, and
+    // the only thing left to happen is the idle timeout of the next read.
+    const SENT: &[u8] = b"#EXTM3U\n";
+    let mut response = b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n".to_vec();
+    response.extend_from_slice(SENT);
+    let (address, answered) = raw_server(response, true).await;
     let fetcher = fetcher_for(&[address.port()], timeout_limits());
-    let mut body = fetcher
-        .open(&url(&format!("http://{address}/list.m3u")))
+    let mut body = opened(&fetcher, &format!("http://{address}/list.m3u")).await;
+    tokio::time::timeout(BOUND, answered)
         .await
-        .expect("the head arrives");
-    let mut refusal = None;
-    // The first chunk may or may not arrive before the stall; the read
-    // after it times out.
-    for _ in 0..3 {
-        match body.next_chunk().await {
-            Ok(Some(_)) => continue,
-            Ok(None) => panic!("the body never ends"),
-            Err(error) => {
-                refusal = Some(error);
-                break;
-            }
-        }
+        .expect("the fixture answers")
+        .expect("the fixture signals");
+    let mut read = Vec::new();
+    while read.len() < SENT.len() {
+        let chunk = tokio::time::timeout(BOUND, body.next_chunk())
+            .await
+            .expect("the sent bytes arrive")
+            .expect("the read succeeds")
+            .expect("the body has not ended");
+        read.extend_from_slice(&chunk);
     }
-    assert_eq!(
-        refusal.map(CatalogRefusal::reason),
-        Some(refusal::FETCH_TIMEOUT)
-    );
+    assert_eq!(read, SENT);
+
+    tokio::time::pause();
+    let refusal = tokio::time::timeout(PAUSED_BOUND, body.next_chunk())
+        .await
+        .expect("the idle timeout fires")
+        .expect_err("the stalled read is refused");
+    assert_eq!(refusal.reason(), refusal::FETCH_TIMEOUT);
 }
 
 #[tokio::test]
