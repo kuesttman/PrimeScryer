@@ -199,6 +199,9 @@ pub struct ClaimedSnapshot {
     pub url_revision: i64,
     /// The encrypted URL of that revision, for a URL source.
     pub url: Option<EncryptedSourceUrl>,
+    /// A `building` snapshot of the source the claim found and failed with
+    /// `CATALOG_SOURCE_SYNC_INTERRUPTED`, in the same transaction.
+    pub interrupted_snapshot_id: Option<String>,
 }
 
 /// What a claim did.
@@ -212,9 +215,6 @@ pub enum ClaimOutcome {
     Archived,
     /// A scheduled sync of a disabled source: a silent no-op.
     Disabled,
-    /// Another snapshot of the source is building
-    /// (`CATALOG_SOURCE_SYNC_IN_PROGRESS`).
-    InProgress,
 }
 
 impl ClaimOutcome {
@@ -222,7 +222,6 @@ impl ClaimOutcome {
     pub fn refusal(&self) -> Option<&'static str> {
         match self {
             Self::Archived => Some(refusal::ARCHIVED),
-            Self::InProgress => Some(refusal::SYNC_IN_PROGRESS),
             Self::Claimed(_) | Self::NotFound | Self::Disabled => None,
         }
     }
@@ -511,7 +510,12 @@ pub trait CatalogSnapshotSyncRepository: Send + Sync {
     async fn recover_interrupted(&self, now: DateTime<Utc>) -> AppResult<RecoveryReport>;
 
     /// Step 2: hands out the next generation and creates the `building`
-    /// snapshot with the source's current URL revision.
+    /// snapshot with the source's current URL revision. The caller holds the
+    /// source's in-process sync lock, and one instance runs per database
+    /// (DOMAIN-MODEL section 2), so a `building` snapshot the claim meets is
+    /// an orphan: it fails, by compare-and-set on `building`, with
+    /// `CATALOG_SOURCE_SYNC_INTERRUPTED` in the claim's transaction, and the
+    /// claim goes on.
     async fn claim_snapshot(
         &self,
         claim: SnapshotClaim,

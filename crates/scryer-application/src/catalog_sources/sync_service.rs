@@ -13,10 +13,18 @@
 //! compare-and-set with the failure's reason code, never an error's text.
 //! Events go out after the commit, and only when the compare-and-set took.
 //!
+//! Everything after the claim runs in a task of its own, which owns the
+//! source's in-process lock and the `building` snapshot: dropping the
+//! caller's future does not abandon the snapshot, the task still takes it to
+//! a terminal. A snapshot left `building` anyway (the process stopped, or
+//! the claim committed under a dropped future) is failed as interrupted by
+//! the next claim of the source.
+//!
 //! Parsing is CPU work proportional to the list, so the reading runs on the
 //! blocking pool: one task reads the body, parses, builds and writes each
 //! batch, waiting on the store from there. Memory stays bounded by one batch
-//! and the builder's declared limits.
+//! and the builder's declared limits. Both tasks carry the caller's tracing
+//! dispatcher and span, so what they log goes where the caller's logs go.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -26,6 +34,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use primescryer_m3u::{M3uError, M3uLimits, M3uParser};
 use tokio::runtime::Handle;
+use tracing::Instrument;
+use tracing::instrument::WithSubscriber;
 
 use super::builder::{BuildSummary, SnapshotBuilder};
 use super::domain::{BUILD_BATCH_SIZE, RejectionCounts, SourceOrigin, SyncTrigger};
@@ -108,6 +118,11 @@ pub enum SyncRunOutcome {
         generation: i64,
         /// The reason code.
         reason: &'static str,
+        /// The HTTP status the source answered, for
+        /// `CATALOG_SOURCE_FETCH_FAILED` on a status; the snapshot stores
+        /// only the code.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        http_status: Option<u16>,
     },
     /// A scheduled sync of a disabled source: nothing was done.
     Skipped,
@@ -187,17 +202,23 @@ pub struct SyncPorts {
 
 /// The sync of catalog sources.
 pub struct CatalogSourceSyncService {
-    ports: SyncPorts,
-    limits: SyncLimits,
+    work: SyncWork,
     recovery_pending: AtomicBool,
     recovery_lock: tokio::sync::Mutex<()>,
     locks: SourceLocks,
 }
 
+/// What the work after a claim needs, cloned into the task that owns it.
+#[derive(Clone)]
+struct SyncWork {
+    ports: SyncPorts,
+    limits: SyncLimits,
+}
+
 impl fmt::Debug for CatalogSourceSyncService {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CatalogSourceSyncService")
-            .field("limits", &self.limits)
+            .field("limits", &self.work.limits)
             .field("recovery_pending", &self.recovery_pending())
             .finish_non_exhaustive()
     }
@@ -249,8 +270,10 @@ impl CatalogSourceSyncService {
     /// [`Self::recover`] succeeds once.
     pub fn new(ports: SyncPorts) -> Self {
         Self {
-            ports,
-            limits: SyncLimits::default(),
+            work: SyncWork {
+                ports,
+                limits: SyncLimits::default(),
+            },
             recovery_pending: AtomicBool::new(true),
             recovery_lock: tokio::sync::Mutex::new(()),
             locks: SourceLocks::default(),
@@ -259,7 +282,7 @@ impl CatalogSourceSyncService {
 
     /// The same service with other limits.
     pub fn with_limits(mut self, limits: SyncLimits) -> Self {
-        self.limits = limits;
+        self.work.limits = limits;
         self
     }
 
@@ -278,10 +301,10 @@ impl CatalogSourceSyncService {
         if !self.recovery_pending() {
             return Ok(RecoveryReport::default());
         }
-        let report = self
-            .ports
+        let ports = &self.work.ports;
+        let report = ports
             .snapshots
-            .recover_interrupted(self.ports.clock.now())
+            .recover_interrupted(ports.clock.now())
             .await?;
         self.recovery_pending.store(false, Ordering::Release);
         if report.interrupted_snapshots > 0 || report.reset_comparisons > 0 {
@@ -301,7 +324,9 @@ impl CatalogSourceSyncService {
     /// of a disabled source returns [`SyncRunOutcome::Skipped`]. A source
     /// with nothing to read (an uploaded source without an upload) is
     /// `_URL_REQUIRED`. Every failure after the claim is a
-    /// [`SyncRunOutcome::Failed`] with its code.
+    /// [`SyncRunOutcome::Failed`] with its code. A `building` snapshot the
+    /// claim meets is an orphan (this caller holds the source's lock) and
+    /// fails as `_SYNC_INTERRUPTED` in the claim's transaction.
     pub async fn run(
         &self,
         source_id: &str,
@@ -317,11 +342,11 @@ impl CatalogSourceSyncService {
         if self.recovery_pending() {
             return Err(refused(refusal::RECOVERY_PENDING));
         }
-        let Some(_lock) = self.locks.try_lock(source_id) else {
+        let Some(lock) = self.locks.try_lock(source_id) else {
             return Err(refused(refusal::SYNC_IN_PROGRESS));
         };
-        let source = self
-            .ports
+        let ports = &self.work.ports;
+        let source = ports
             .sources
             .get_source(source_id)
             .await?
@@ -336,8 +361,7 @@ impl CatalogSourceSyncService {
             return Err(refused(refusal::URL_REQUIRED));
         }
 
-        let claim = self
-            .ports
+        let claim = ports
             .snapshots
             .claim_snapshot(
                 SnapshotClaim {
@@ -345,7 +369,7 @@ impl CatalogSourceSyncService {
                     snapshot_id: uuid::Uuid::new_v4().to_string(),
                     trigger,
                 },
-                self.ports.clock.now(),
+                ports.clock.now(),
             )
             .await?;
         let claimed = match claim {
@@ -353,20 +377,64 @@ impl CatalogSourceSyncService {
             ClaimOutcome::NotFound => return Err(not_found()),
             ClaimOutcome::Archived => return Err(refused(refusal::ARCHIVED)),
             ClaimOutcome::Disabled => return Ok(SyncRunOutcome::Skipped),
-            ClaimOutcome::InProgress => return Err(refused(refusal::SYNC_IN_PROGRESS)),
         };
+        if let Some(orphan) = &claimed.interrupted_snapshot_id {
+            tracing::warn!(
+                source_id = %claimed.source_id,
+                snapshot_id = %orphan,
+                "catalog source sync found a snapshot left building and failed it as interrupted"
+            );
+        }
 
-        let allow_mass_withdrawal = input.allow_mass_withdrawal;
-        match self.read_list(&claimed, input.upload).await {
-            Ok(built) => self.finish(&claimed, built, allow_mass_withdrawal).await,
-            Err(BuildStop::Refused(refusal, counts)) => {
-                self.fail(&claimed, refusal.reason(), counts).await
+        // From here on the task owns the lock and the snapshot, so dropping
+        // this future leaves both to it.
+        let work = self.work.clone();
+        let owned = claimed.clone();
+        let dispatch = tracing::dispatcher::get_default(tracing::Dispatch::clone);
+        let task = tokio::spawn(
+            async move {
+                let _lock = lock;
+                work.complete(&owned, input).await
             }
+            .in_current_span()
+            .with_subscriber(dispatch),
+        );
+        match task.await {
+            Ok(outcome) => outcome,
+            // The task panicked: its lock is released; the snapshot, if
+            // still building, fails here, and otherwise at the next claim.
+            Err(_) => {
+                self.work
+                    .fail(
+                        &claimed,
+                        CatalogRefusal::new(refusal::SYNC_ABORTED),
+                        no_counts(),
+                    )
+                    .await
+            }
+        }
+    }
+}
+
+impl SyncWork {
+    /// Steps 3 to 6 of a claimed snapshot: read, end, activate or fail.
+    async fn complete(
+        &self,
+        claimed: &ClaimedSnapshot,
+        input: SyncInput,
+    ) -> AppResult<SyncRunOutcome> {
+        match self.read_list(claimed, input.upload).await {
+            Ok(built) => {
+                self.finish(claimed, built, input.allow_mass_withdrawal)
+                    .await
+            }
+            Err(BuildStop::Refused(refusal, counts)) => self.fail(claimed, refusal, counts).await,
             Err(BuildStop::Aborted(counts)) => {
-                self.fail(&claimed, refusal::SYNC_ABORTED, counts).await
+                self.fail(claimed, CatalogRefusal::new(refusal::SYNC_ABORTED), counts)
+                    .await
             }
             Err(BuildStop::NotBuilding) => Ok(SyncRunOutcome::Stopped {
-                snapshot_id: claimed.snapshot_id,
+                snapshot_id: claimed.snapshot_id.clone(),
             }),
         }
     }
@@ -410,10 +478,17 @@ impl CatalogSourceSyncService {
         let snapshots = Arc::clone(&self.ports.snapshots);
         let source_id = claimed.source_id.clone();
         let snapshot_id = claimed.snapshot_id.clone();
+        // The blocking pool has no dispatcher or span of its own: carry the
+        // caller's.
+        let dispatch = tracing::dispatcher::get_default(tracing::Dispatch::clone);
+        let span = tracing::Span::current();
         let task = tokio::task::spawn_blocking(move || {
-            let reader = BodyReader::new(body, handle.clone());
-            build_snapshot(reader, limits, config_raw.as_deref(), |batch| {
-                handle.block_on(snapshots.write_offer_batch(&source_id, &snapshot_id, batch))
+            tracing::dispatcher::with_default(&dispatch, || {
+                let _entered = span.enter();
+                let reader = BodyReader::new(body, handle.clone());
+                build_snapshot(reader, limits, config_raw.as_deref(), |batch| {
+                    handle.block_on(snapshots.write_offer_batch(&source_id, &snapshot_id, batch))
+                })
             })
         });
         match task.await {
@@ -437,7 +512,9 @@ impl CatalogSourceSyncService {
             } else {
                 refusal::NOT_M3U
             };
-            return self.fail(claimed, reason, counts).await;
+            return self
+                .fail(claimed, CatalogRefusal::new(reason), counts)
+                .await;
         }
         let previous = match self
             .ports
@@ -446,11 +523,17 @@ impl CatalogSourceSyncService {
             .await
         {
             Ok(previous) => previous,
-            Err(_) => return self.fail(claimed, refusal::SYNC_ABORTED, counts).await,
+            Err(_) => return self.abort(claimed, counts).await,
         };
         let withdrawn = previous.is_some_and(|previous| accepted.saturating_mul(2) < previous);
         if withdrawn && !allow_mass_withdrawal {
-            return self.fail(claimed, refusal::MASS_WITHDRAWAL, counts).await;
+            return self
+                .fail(
+                    claimed,
+                    CatalogRefusal::new(refusal::MASS_WITHDRAWAL),
+                    counts,
+                )
+                .await;
         }
         let outcome = self
             .ports
@@ -469,7 +552,7 @@ impl CatalogSourceSyncService {
             Ok(outcome) => outcome,
             // The activation did not commit: the snapshot is still
             // `building`, so it fails through the compare-and-set.
-            Err(_) => return self.fail(claimed, refusal::SYNC_ABORTED, counts).await,
+            Err(_) => return self.abort(claimed, counts).await,
         };
         match outcome {
             ActivationOutcome::Activated { generation, .. } => {
@@ -498,7 +581,12 @@ impl CatalogSourceSyncService {
                 })
             }
             ActivationOutcome::Superseded => {
-                self.fail(claimed, refusal::SYNC_SUPERSEDED, counts).await
+                self.fail(
+                    claimed,
+                    CatalogRefusal::new(refusal::SYNC_SUPERSEDED),
+                    counts,
+                )
+                .await
             }
             ActivationOutcome::Archived | ActivationOutcome::NotBuilding => {
                 Ok(SyncRunOutcome::Stopped {
@@ -508,14 +596,28 @@ impl CatalogSourceSyncService {
         }
     }
 
-    /// Step 6: fails the snapshot with `reason`. The source, its schedule
-    /// and the event follow only if the compare-and-set took.
+    /// Fails the snapshot on an internal failure, `CATALOG_SOURCE_SYNC_ABORTED`.
+    async fn abort(
+        &self,
+        claimed: &ClaimedSnapshot,
+        counts: SnapshotCounts,
+    ) -> AppResult<SyncRunOutcome> {
+        self.fail(claimed, CatalogRefusal::new(refusal::SYNC_ABORTED), counts)
+            .await
+    }
+
+    /// Step 6: fails the snapshot with the refusal's code. The snapshot
+    /// stores the code only; an HTTP status comes back in the outcome. The
+    /// source, its schedule and the event follow only if the
+    /// compare-and-set took.
     async fn fail(
         &self,
         claimed: &ClaimedSnapshot,
-        reason: &'static str,
+        refusal: CatalogRefusal,
         counts: SnapshotCounts,
     ) -> AppResult<SyncRunOutcome> {
+        let reason = refusal.reason();
+        let http_status = refusal.status();
         let outcome = self
             .ports
             .snapshots
@@ -535,6 +637,7 @@ impl CatalogSourceSyncService {
                     source_id = %claimed.source_id,
                     generation,
                     reason,
+                    http_status,
                     "catalog source sync failed"
                 );
                 self.ports
@@ -550,6 +653,7 @@ impl CatalogSourceSyncService {
                     snapshot_id: claimed.snapshot_id.clone(),
                     generation,
                     reason,
+                    http_status,
                 })
             }
             FailureOutcome::NotBuilding => Ok(SyncRunOutcome::Stopped {

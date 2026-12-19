@@ -61,6 +61,11 @@ const RECOVERY_CHUNK: usize = 1_000;
 const BUILDING_SNAPSHOT_SQL: &str = "SELECT id FROM ps_catalog_source_snapshots
     WHERE source_id = {} AND status = 'building'";
 
+/// Fails an orphaned building snapshot, by compare-and-set on `building`.
+const INTERRUPT_SNAPSHOT_SQL: &str = "UPDATE ps_catalog_source_snapshots SET status = 'failed',
+    failure_reason = {}, completed_at = {}
+    WHERE id = {} AND source_id = {} AND status = 'building'";
+
 /// The six snapshots before a failed one, newest first, served by
 /// `UNIQUE (source_id, generation)`.
 const PREVIOUS_STATUSES_SQL: &str = "SELECT status FROM ps_catalog_source_snapshots
@@ -301,16 +306,34 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                     return Ok(ClaimOutcome::Disabled);
                 }
                 // Under the source lock every claim is serialized, so this
-                // read is exact: a building snapshot means a sync in progress.
+                // read is exact. The caller holds the source's in-process
+                // sync lock and one instance runs per database, so a
+                // building snapshot here is an orphan its sync left behind:
+                // it fails as interrupted, in this transaction.
                 let building = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
                     BUILDING_SNAPSHOT_SQL,
                     &[SqlArg::Text(claim.source_id.clone())],
                 )
                 .await?;
-                if building.is_some() {
-                    return Ok(ClaimOutcome::InProgress);
-                }
+                let interrupted_snapshot_id = match building {
+                    Some(row) => {
+                        let orphan = row.text("id")?;
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            INTERRUPT_SNAPSHOT_SQL,
+                            &[
+                                SqlArg::Text(refusal::SYNC_INTERRUPTED.to_owned()),
+                                time_arg(postgres, now),
+                                SqlArg::Text(orphan.clone()),
+                                SqlArg::Text(claim.source_id.clone()),
+                            ],
+                        )
+                        .await?;
+                        Some(orphan)
+                    }
+                    None => None,
+                };
                 let url_revision = row.i64("url_revision")?;
                 let url = opt_source_url(&row)?;
                 let generation = row
@@ -350,6 +373,7 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                     generation,
                     url_revision,
                     url,
+                    interrupted_snapshot_id,
                 }))
             })
         })

@@ -13,7 +13,7 @@ use super::{
 use crate::queries::sql_runtime::{SqlArg, StoreDatastore};
 
 on_both_engines!(
-    a_claim_builds_and_a_second_claim_is_in_progress,
+    a_claim_builds_and_a_second_claim_fails_the_orphan,
     a_claim_respects_archive_and_the_schedule_switch,
     a_claim_that_meets_a_used_generation_or_id_is_a_repository_error,
     activation_replaces_the_active_snapshot,
@@ -153,7 +153,7 @@ async fn offer_count(harness: &Harness, snapshot_id: &str) -> i64 {
         .await
 }
 
-async fn a_claim_builds_and_a_second_claim_is_in_progress(harness: &Harness) {
+async fn a_claim_builds_and_a_second_claim_fails_the_orphan(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
     let claimed = harness.claimed("src-a", "snap-1").await;
     assert_eq!(claimed.source_id, "src-a");
@@ -175,27 +175,37 @@ async fn a_claim_builds_and_a_second_claim_is_in_progress(harness: &Harness) {
         Some(now())
     );
 
-    let second = harness
-        .claim("src-a", "snap-2", SyncTrigger::Schedule)
-        .await;
-    assert_eq!(second, ClaimOutcome::InProgress);
-    assert_eq!(second.refusal(), Some(refusal::SYNC_IN_PROGRESS));
-    // The refused claim took no generation.
-    assert_eq!(stored(harness, "src-a").await.last_generation, 1);
-    assert_eq!(
-        harness.statuses("src-a").await,
-        [(1, "building".to_owned())]
-    );
+    assert_eq!(claimed.interrupted_snapshot_id, None);
 
-    // Once the first one ends, the next claim takes the next generation.
-    assert!(matches!(
-        fail(harness, "src-a", "snap-1", refusal::FETCH_FAILED).await,
-        FailureOutcome::Failed { generation: 1, .. }
-    ));
-    assert_eq!(harness.claimed("src-a", "snap-2").await.generation, 2);
+    // The caller of a claim holds the source's sync lock, so a building
+    // snapshot it meets was left behind: the claim fails it as interrupted,
+    // in its own transaction, and takes the next generation.
+    let second = harness.claimed("src-a", "snap-2").await;
+    assert_eq!(second.generation, 2);
+    assert_eq!(second.interrupted_snapshot_id.as_deref(), Some("snap-1"));
+    assert_eq!(stored(harness, "src-a").await.last_generation, 2);
     assert_eq!(
         harness.statuses("src-a").await,
         [(1, "failed".to_owned()), (2, "building".to_owned())]
+    );
+    assert_eq!(
+        snapshot_text(harness, "snap-1", "failure_reason")
+            .await
+            .as_deref(),
+        Some(refusal::SYNC_INTERRUPTED)
+    );
+    assert_eq!(
+        snapshot_time(harness, "snap-1", "completed_at").await,
+        Some(now())
+    );
+    // The orphan's own terminal is a no-op now.
+    assert_eq!(
+        fail(harness, "src-a", "snap-1", refusal::FETCH_FAILED).await,
+        FailureOutcome::NotBuilding
+    );
+    assert_eq!(
+        activate(harness, "src-a", "snap-1").await,
+        ActivationOutcome::NotBuilding
     );
 }
 
