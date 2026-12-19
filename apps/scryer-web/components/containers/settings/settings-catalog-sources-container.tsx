@@ -26,6 +26,7 @@ import {
 import {
   type CatalogPageReadRequest,
   createCatalogPageRefresher,
+  documentHidden,
 } from "@/lib/utils/catalog-page-refresher";
 import {
   catalogSourceErrorMessage,
@@ -50,6 +51,7 @@ import {
   catalogSyncPollStep,
   catalogSyncSettlementFromEvent,
   catalogSyncSettlementFromLatest,
+  catalogSyncStart,
   catalogUploadSizeErrorKey,
   currentCatalogCursor,
   draftFromCatalogSource,
@@ -58,7 +60,6 @@ import {
   forgetCatalogSync,
   nextCatalogPage,
   previousCatalogPage,
-  watchCatalogSync,
 } from "@/lib/utils/catalog-sources";
 
 type SyncStartedPayload = { snapshotId: string };
@@ -74,12 +75,6 @@ type SavedCatalogSource = { id: string; name: string };
 const SYNC_BACKSTOP_DELAYS_MS = [5_000, 10_000, 20_000, 30_000, 60_000];
 
 const catalogSourceEvents = forEventTypes(...CATALOG_SOURCE_EVENT_TYPES);
-
-function documentHidden(): boolean {
-  return (
-    typeof document !== "undefined" && document.visibilityState === "hidden"
-  );
-}
 
 /** The source id a catalog source event is about, if it names one. */
 function eventSourceId(event: DomainEvent): string | null {
@@ -205,6 +200,13 @@ export function SettingsCatalogSourcesContainer() {
     latest.read = readPage;
   }, [latest, readPage]);
 
+  // Nothing is read once the screen is gone. Declared before the first read,
+  // so a screen mounted again reads.
+  React.useEffect(() => {
+    refresher.start();
+    return () => refresher.stop();
+  }, [refresher]);
+
   React.useEffect(() => {
     paramsRef.current = { cursor, pageNumber, includeArchived };
     refresher.restart();
@@ -215,11 +217,10 @@ export function SettingsCatalogSourcesContainer() {
   }, [historySource]);
 
   /**
-   * Reads the open history again. A hidden tab reads nothing: showing it
-   * again reads the history once anyway.
+   * Asks the open history for one more read. The history decides when: it
+   * joins asks made while a read runs and holds them while the tab is hidden.
    */
   const refreshHistory = React.useCallback(() => {
-    if (documentHidden()) return;
     setHistoryVersion((current) => current + 1);
   }, []);
 
@@ -303,7 +304,8 @@ export function SettingsCatalogSourcesContainer() {
             step.ended,
             answer.answer === "pending" ? "unknown" : answer.answer,
           );
-          if (step.ended.sourceId === historySourceIdRef.current) {
+          // The history follows the same decision as the page.
+          if (step.read && step.ended.sourceId === historySourceIdRef.current) {
             historyTouched = true;
           }
         }
@@ -333,9 +335,10 @@ export function SettingsCatalogSourcesContainer() {
   const syncPoller = useBackoffPoller(SYNC_BACKSTOP_DELAYS_MS, pollSyncs);
 
   /**
-   * Brings everything up to date in one read of the page: for a feed that
-   * lost track of what changed, and for a tab shown again. Nothing is read
-   * while the tab is hidden; the return reads once.
+   * Brings the page and the waiting syncs up to date in one read of the
+   * page: for a feed that lost track of what changed, and for a tab shown
+   * again. Nothing is read while the tab is hidden; the return reads once.
+   * The open history follows its own return to the tab.
    */
   const refreshAll = React.useCallback(async () => {
     if (documentHidden()) {
@@ -348,8 +351,7 @@ export function SettingsCatalogSourcesContainer() {
     } finally {
       release({ read: true });
     }
-    refreshHistory();
-  }, [probeSyncs, refreshHistory, refresher]);
+  }, [probeSyncs, refresher]);
 
   const refreshAllRef = React.useRef(refreshAll);
   React.useEffect(() => {
@@ -371,9 +373,10 @@ export function SettingsCatalogSourcesContainer() {
   const handleCatalogEvents = React.useCallback(
     (events: readonly DomainEvent[] | null) => {
       if (events === null) {
-        // What changed is unknown, so the page and every waiting sync are
-        // read again, in one read of the page.
+        // What changed is unknown, so the page, every waiting sync and the
+        // open history are read again, the page once.
         void refreshAll();
+        refreshHistory();
         return;
       }
       let read = false;
@@ -386,7 +389,9 @@ export function SettingsCatalogSourcesContainer() {
           setSyncWatch(step.watch);
           if (step.ended) announceEnd(step.ended, settlement);
           read ||= step.read;
-          if (sourceId === null || sourceId === historySourceIdRef.current) {
+          // The history follows the same decision as the page: an end a
+          // poll already read is not read again.
+          if (step.read && sourceId === historySourceIdRef.current) {
             historyTouched = true;
           }
           continue;
@@ -416,20 +421,29 @@ export function SettingsCatalogSourcesContainer() {
     [registerReactiveRefresh],
   );
 
+  /**
+   * A sync this page started, as its mutation answered. The start only
+   * changes what the screen shows (the source is marked as syncing); the
+   * page is read once, when the sync ends. A sync whose end already came
+   * is told as ended and not waited on.
+   */
   const track = React.useCallback(
     (source: CatalogSource, started: SyncStartedPayload) => {
-      setSyncWatch(
-        watchCatalogSync(watchRef.current, {
-          sourceId: source.id,
-          snapshotId: started.snapshotId,
-          name: source.name,
-        }),
-      );
+      const sync = {
+        sourceId: source.id,
+        snapshotId: started.snapshotId,
+        name: source.name,
+      };
+      const start = catalogSyncStart(watchRef.current, sync);
+      setSyncWatch(start.watch);
+      if (start.ended) {
+        announceEnd(sync, start.ended);
+        return;
+      }
       syncPoller.restart();
-      if (source.id === historySourceIdRef.current) refreshHistory();
       showStatus(t("catalogSources.syncStarted", { name: source.name }));
     },
-    [refreshHistory, setSyncWatch, showStatus, syncPoller, t],
+    [announceEnd, setSyncWatch, showStatus, syncPoller, t],
   );
 
   /**
@@ -453,35 +467,32 @@ export function SettingsCatalogSourcesContainer() {
     async (source: CatalogSource) => {
       setBusyId(source.id);
       try {
-        await runOwnChange(async () => {
-          const result = await client
-            .mutation<{ syncCatalogSource?: SyncStartedPayload | null }>(
-              syncCatalogSourceMutation,
-              { id: source.id },
-            )
-            .toPromise();
-          const started = result.data?.syncCatalogSource;
-          if (result.error || !started) {
-            showStatus(
-              catalogSourceErrorMessage(
-                result.error,
-                t,
-                t("catalogSources.syncStartError"),
-              ),
-              { level: "ERROR" },
-            );
-            return false;
-          }
-          track(source, started);
-          return true;
-        });
+        const result = await client
+          .mutation<{ syncCatalogSource?: SyncStartedPayload | null }>(
+            syncCatalogSourceMutation,
+            { id: source.id },
+          )
+          .toPromise();
+        const started = result.data?.syncCatalogSource;
+        if (result.error || !started) {
+          showStatus(
+            catalogSourceErrorMessage(
+              result.error,
+              t,
+              t("catalogSources.syncStartError"),
+            ),
+            { level: "ERROR" },
+          );
+          return;
+        }
+        track(source, started);
       } catch {
         showStatus(t("catalogSources.syncStartError"), { level: "ERROR" });
       } finally {
         setBusyId(null);
       }
     },
-    [client, runOwnChange, showStatus, t, track],
+    [client, showStatus, t, track],
   );
 
   const handleUploadRequest = React.useCallback((source: CatalogSource) => {
@@ -504,35 +515,32 @@ export function SettingsCatalogSourcesContainer() {
       }
       setBusyId(source.id);
       try {
-        await runOwnChange(async () => {
-          const result = await client
-            .mutation<{ uploadCatalogSource?: SyncStartedPayload | null }>(
-              uploadCatalogSourceMutation,
-              { id: source.id, file },
-            )
-            .toPromise();
-          const started = result.data?.uploadCatalogSource;
-          if (result.error || !started) {
-            showStatus(
-              catalogSourceErrorMessage(
-                result.error,
-                t,
-                t("catalogSources.uploadError"),
-              ),
-              { level: "ERROR" },
-            );
-            return false;
-          }
-          track(source, started);
-          return true;
-        });
+        const result = await client
+          .mutation<{ uploadCatalogSource?: SyncStartedPayload | null }>(
+            uploadCatalogSourceMutation,
+            { id: source.id, file },
+          )
+          .toPromise();
+        const started = result.data?.uploadCatalogSource;
+        if (result.error || !started) {
+          showStatus(
+            catalogSourceErrorMessage(
+              result.error,
+              t,
+              t("catalogSources.uploadError"),
+            ),
+            { level: "ERROR" },
+          );
+          return;
+        }
+        track(source, started);
       } catch {
         showStatus(t("catalogSources.uploadError"), { level: "ERROR" });
       } finally {
         setBusyId(null);
       }
     },
-    [client, runOwnChange, showStatus, t, track],
+    [client, showStatus, t, track],
   );
 
   const openCreate = React.useCallback(() => {
