@@ -1,0 +1,714 @@
+//! The sync of a source, end to end (DOMAIN-MODEL section 8, "Recuperar"
+//! and "Sincronizar" steps 1 to 6; section 13).
+//!
+//! [`CatalogSourceSyncService::run`] is the single entry point: the job, the
+//! sync button and an upload all go through it. Refusals before the claim
+//! write nothing and come in the model's order: recovery pending, the
+//! in-process lock of the source busy, the source archived, and a scheduled
+//! sync of a disabled source leaving silently. Then the claim creates the
+//! `building` snapshot; the list is read in a stream, sanitized, keyed and
+//! written in batches of 1 000; the end of the reading checks for an empty or
+//! foreign list and a mass withdrawal; and the snapshot is activated. Any
+//! failure after the claim fails the snapshot through the store's
+//! compare-and-set with the failure's reason code, never an error's text.
+//! Events go out after the commit, and only when the compare-and-set took.
+//!
+//! Parsing is CPU work proportional to the list, so the reading runs on the
+//! blocking pool: one task reads the body, parses, builds and writes each
+//! batch, waiting on the store from there. Memory stays bounded by one batch
+//! and the builder's declared limits.
+
+use std::collections::HashSet;
+use std::fmt;
+use std::io::{self, BufRead, Read};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use primescryer_m3u::{M3uError, M3uLimits, M3uParser};
+use tokio::runtime::Handle;
+
+use super::builder::{BuildSummary, SnapshotBuilder};
+use super::domain::{BUILD_BATCH_SIZE, RejectionCounts, SourceOrigin, SyncTrigger};
+use super::fetch::{CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, UploadedListBody};
+use super::ports::{
+    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
+    CatalogSourceRepository, ClaimOutcome, ClaimedSnapshot, FailureOutcome, OfferBatchOutcome,
+    RecoveryReport, SnapshotActivation, SnapshotClaim, SnapshotCounts, SnapshotFailure,
+};
+use super::refusal::{self, CatalogRefusal};
+use super::runtime_ports::{
+    CatalogClock, CatalogSourceEvent, CatalogSourceEvents, SourceUrlCipher,
+};
+use super::write::CatalogOfferWrite;
+use crate::{AppError, AppResult};
+
+/// What a sync reads.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub struct SyncInput {
+    /// Activate even when the list lost more than half the entries of the
+    /// active snapshot (`allowMassWithdrawal`).
+    pub allow_mass_withdrawal: bool,
+    /// The uploaded list, for an upload; none to fetch the source URL.
+    pub upload: Option<Vec<u8>>,
+}
+
+/// Prints the size of an upload, never its bytes.
+impl fmt::Debug for SyncInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SyncInput")
+            .field("allow_mass_withdrawal", &self.allow_mass_withdrawal)
+            .field("upload_bytes", &self.upload.as_ref().map(Vec::len))
+            .finish()
+    }
+}
+
+impl SyncInput {
+    /// A scheduled sync: fetch the URL, no withdrawal allowed.
+    pub fn scheduled() -> Self {
+        Self::default()
+    }
+
+    /// A sync that fetches the URL.
+    pub fn fetch(allow_mass_withdrawal: bool) -> Self {
+        Self {
+            allow_mass_withdrawal,
+            upload: None,
+        }
+    }
+
+    /// A sync of an uploaded list.
+    pub fn upload(bytes: Vec<u8>, allow_mass_withdrawal: bool) -> Self {
+        Self {
+            allow_mass_withdrawal,
+            upload: Some(bytes),
+        }
+    }
+}
+
+/// How a sync ended once it was not refused.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum SyncRunOutcome {
+    /// The snapshot is active.
+    Activated {
+        /// The snapshot.
+        snapshot_id: String,
+        /// Its generation.
+        generation: i64,
+        /// Entries accepted.
+        entries_accepted: i64,
+        /// Entries rejected.
+        entries_rejected: i64,
+    },
+    /// The sync failed its own snapshot with `reason`.
+    Failed {
+        /// The snapshot.
+        snapshot_id: String,
+        /// Its generation.
+        generation: i64,
+        /// The reason code.
+        reason: &'static str,
+    },
+    /// A scheduled sync of a disabled source: nothing was done.
+    Skipped,
+    /// The snapshot stopped being `building` under the sync (the source was
+    /// archived, or another terminal took it): nothing more was written.
+    Stopped {
+        /// The snapshot.
+        snapshot_id: String,
+    },
+}
+
+/// Bounds of a sync.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SyncLimits {
+    /// Most bytes read from a list (512 MiB).
+    pub max_list_bytes: u64,
+}
+
+impl Default for SyncLimits {
+    fn default() -> Self {
+        Self {
+            max_list_bytes: MAX_LIST_BYTES,
+        }
+    }
+}
+
+/// The in-process locks of the sources being synced. Taking one never waits.
+#[derive(Clone, Default)]
+struct SourceLocks(Arc<Mutex<HashSet<String>>>);
+
+impl SourceLocks {
+    fn try_lock(&self, source_id: &str) -> Option<SourceLockGuard> {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if !held.insert(source_id.to_owned()) {
+            return None;
+        }
+        Some(SourceLockGuard {
+            locks: Arc::clone(&self.0),
+            source_id: source_id.to_owned(),
+        })
+    }
+}
+
+/// Releases the source's lock when the sync ends, however it ends.
+struct SourceLockGuard {
+    locks: Arc<Mutex<HashSet<String>>>,
+    source_id: String,
+}
+
+impl Drop for SourceLockGuard {
+    fn drop(&mut self) {
+        self.locks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.source_id);
+    }
+}
+
+/// The ports a sync needs.
+#[derive(Clone)]
+pub struct SyncPorts {
+    /// Sources.
+    pub sources: Arc<dyn CatalogSourceRepository>,
+    /// Snapshot sync.
+    pub snapshots: Arc<dyn CatalogSnapshotSyncRepository>,
+    /// Reads.
+    pub reads: Arc<dyn CatalogSourceReadRepository>,
+    /// URL cipher.
+    pub cipher: Arc<dyn SourceUrlCipher>,
+    /// List fetcher.
+    pub fetcher: Arc<dyn CatalogListFetcher>,
+    /// Events.
+    pub events: Arc<dyn CatalogSourceEvents>,
+    /// Clock.
+    pub clock: Arc<dyn CatalogClock>,
+}
+
+/// The sync of catalog sources.
+pub struct CatalogSourceSyncService {
+    ports: SyncPorts,
+    limits: SyncLimits,
+    recovery_pending: AtomicBool,
+    recovery_lock: tokio::sync::Mutex<()>,
+    locks: SourceLocks,
+}
+
+impl fmt::Debug for CatalogSourceSyncService {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CatalogSourceSyncService")
+            .field("limits", &self.limits)
+            .field("recovery_pending", &self.recovery_pending())
+            .finish_non_exhaustive()
+    }
+}
+
+fn refused(reason: &'static str) -> AppError {
+    CatalogRefusal::new(reason).into_app_error()
+}
+
+fn not_found() -> AppError {
+    AppError::not_found_reason(refusal::NOT_FOUND, refusal::describe(refusal::NOT_FOUND))
+}
+
+fn no_counts() -> SnapshotCounts {
+    SnapshotCounts {
+        entries_read: 0,
+        entries_accepted: 0,
+        entries_rejected: 0,
+        rejections: RejectionCounts::new(),
+        duplicate_entries: 0,
+        bytes_read: 0,
+    }
+}
+
+/// Why the reading of a list stopped before its end.
+#[derive(Debug)]
+enum BuildStop {
+    /// A refusal of the area, with the counts so far.
+    Refused(CatalogRefusal, SnapshotCounts),
+    /// The snapshot is no longer `building`: stop without a terminal.
+    NotBuilding,
+    /// The store or the reading task failed; its text is dropped.
+    Aborted(SnapshotCounts),
+}
+
+/// A list read to its end.
+#[derive(Debug)]
+struct Built {
+    summary: BuildSummary,
+    fingerprint: String,
+    bytes_read: i64,
+    /// The body is empty, or the parser saw an `#EXTM3U` header or an
+    /// entry: an M3U list, even if nothing in it was kept.
+    looks_like_m3u: bool,
+}
+
+impl CatalogSourceSyncService {
+    /// The service over its ports. The startup recovery is pending until
+    /// [`Self::recover`] succeeds once.
+    pub fn new(ports: SyncPorts) -> Self {
+        Self {
+            ports,
+            limits: SyncLimits::default(),
+            recovery_pending: AtomicBool::new(true),
+            recovery_lock: tokio::sync::Mutex::new(()),
+            locks: SourceLocks::default(),
+        }
+    }
+
+    /// The same service with other limits.
+    pub fn with_limits(mut self, limits: SyncLimits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Whether the startup recovery still has to run.
+    pub fn recovery_pending(&self) -> bool {
+        self.recovery_pending.load(Ordering::Acquire)
+    }
+
+    /// The startup recovery: every `building` snapshot fails with
+    /// `CATALOG_SOURCE_SYNC_INTERRUPTED` and every running comparison is
+    /// pending again. Until it succeeds once, every sync is refused with
+    /// `CATALOG_SOURCE_RECOVERY_PENDING`; after that it never runs again in
+    /// this process, so it can never take a sync in flight.
+    pub async fn recover(&self) -> AppResult<RecoveryReport> {
+        let _serialized = self.recovery_lock.lock().await;
+        if !self.recovery_pending() {
+            return Ok(RecoveryReport::default());
+        }
+        let report = self
+            .ports
+            .snapshots
+            .recover_interrupted(self.ports.clock.now())
+            .await?;
+        self.recovery_pending.store(false, Ordering::Release);
+        if report.interrupted_snapshots > 0 || report.reset_comparisons > 0 {
+            tracing::info!(
+                interrupted_snapshots = report.interrupted_snapshots,
+                reset_comparisons = report.reset_comparisons,
+                "catalog sources recovered from an interrupted run"
+            );
+        }
+        Ok(report)
+    }
+
+    /// Syncs a source. `trigger` is `upload` exactly when `input` carries an
+    /// upload. Refused before any write, in this order:
+    /// `CATALOG_SOURCE_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS` (the source's
+    /// in-process lock is held), `_NOT_FOUND`, `_ARCHIVED`; a scheduled sync
+    /// of a disabled source returns [`SyncRunOutcome::Skipped`]. A source
+    /// with nothing to read (an uploaded source without an upload) is
+    /// `_URL_REQUIRED`. Every failure after the claim is a
+    /// [`SyncRunOutcome::Failed`] with its code.
+    pub async fn run(
+        &self,
+        source_id: &str,
+        trigger: SyncTrigger,
+        input: SyncInput,
+    ) -> AppResult<SyncRunOutcome> {
+        if (trigger == SyncTrigger::Upload) != input.upload.is_some() {
+            return Err(AppError::Validation(
+                "catalog sources: an upload sync takes the uploaded list, and only it does"
+                    .to_owned(),
+            ));
+        }
+        if self.recovery_pending() {
+            return Err(refused(refusal::RECOVERY_PENDING));
+        }
+        let Some(_lock) = self.locks.try_lock(source_id) else {
+            return Err(refused(refusal::SYNC_IN_PROGRESS));
+        };
+        let source = self
+            .ports
+            .sources
+            .get_source(source_id)
+            .await?
+            .ok_or_else(not_found)?;
+        if source.archived_at.is_some() {
+            return Err(refused(refusal::ARCHIVED));
+        }
+        if trigger == SyncTrigger::Schedule && !source.enabled {
+            return Ok(SyncRunOutcome::Skipped);
+        }
+        if input.upload.is_none() && source.origin == SourceOrigin::Upload {
+            return Err(refused(refusal::URL_REQUIRED));
+        }
+
+        let claim = self
+            .ports
+            .snapshots
+            .claim_snapshot(
+                SnapshotClaim {
+                    source_id: source_id.to_owned(),
+                    snapshot_id: uuid::Uuid::new_v4().to_string(),
+                    trigger,
+                },
+                self.ports.clock.now(),
+            )
+            .await?;
+        let claimed = match claim {
+            ClaimOutcome::Claimed(claimed) => claimed,
+            ClaimOutcome::NotFound => return Err(not_found()),
+            ClaimOutcome::Archived => return Err(refused(refusal::ARCHIVED)),
+            ClaimOutcome::Disabled => return Ok(SyncRunOutcome::Skipped),
+            ClaimOutcome::InProgress => return Err(refused(refusal::SYNC_IN_PROGRESS)),
+        };
+
+        let allow_mass_withdrawal = input.allow_mass_withdrawal;
+        match self.read_list(&claimed, input.upload).await {
+            Ok(built) => self.finish(&claimed, built, allow_mass_withdrawal).await,
+            Err(BuildStop::Refused(refusal, counts)) => {
+                self.fail(&claimed, refusal.reason(), counts).await
+            }
+            Err(BuildStop::Aborted(counts)) => {
+                self.fail(&claimed, refusal::SYNC_ABORTED, counts).await
+            }
+            Err(BuildStop::NotBuilding) => Ok(SyncRunOutcome::Stopped {
+                snapshot_id: claimed.snapshot_id,
+            }),
+        }
+    }
+
+    /// Step 3: opens the list and reads it to its end on the blocking pool,
+    /// writing each batch as it fills.
+    async fn read_list(
+        &self,
+        claimed: &ClaimedSnapshot,
+        upload: Option<Vec<u8>>,
+    ) -> Result<Built, BuildStop> {
+        let config_url = claimed
+            .url
+            .as_ref()
+            .map(|sealed| self.ports.cipher.decrypt(sealed))
+            .transpose()
+            .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?;
+        let body: Box<dyn CatalogListBody> = match (upload, &config_url) {
+            (Some(bytes), _) => Box::new(UploadedListBody::new(bytes)),
+            (None, Some(url)) => self
+                .ports
+                .fetcher
+                .open(url)
+                .await
+                .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?,
+            (None, None) => {
+                return Err(BuildStop::Refused(
+                    CatalogRefusal::new(refusal::URL_REQUIRED),
+                    no_counts(),
+                ));
+            }
+        };
+        // The configured URL joins the sanitizer's needles; it stays in
+        // memory and is never logged.
+        let config_raw = config_url.map(|url| url.expose_raw().to_owned());
+        let limits = M3uLimits {
+            max_total_bytes: self.limits.max_list_bytes,
+            ..M3uLimits::default()
+        };
+        let handle = Handle::current();
+        let snapshots = Arc::clone(&self.ports.snapshots);
+        let source_id = claimed.source_id.clone();
+        let snapshot_id = claimed.snapshot_id.clone();
+        let task = tokio::task::spawn_blocking(move || {
+            let reader = BodyReader::new(body, handle.clone());
+            build_snapshot(reader, limits, config_raw.as_deref(), |batch| {
+                handle.block_on(snapshots.write_offer_batch(&source_id, &snapshot_id, batch))
+            })
+        });
+        match task.await {
+            Ok(result) => result,
+            Err(_) => Err(BuildStop::Aborted(no_counts())),
+        }
+    }
+
+    /// Steps 4 and 5: the end of the reading, then the activation.
+    async fn finish(
+        &self,
+        claimed: &ClaimedSnapshot,
+        built: Built,
+        allow_mass_withdrawal: bool,
+    ) -> AppResult<SyncRunOutcome> {
+        let counts = SnapshotCounts::from_summary(&built.summary, built.bytes_read);
+        let accepted = built.summary.entries_accepted;
+        if accepted == 0 {
+            let reason = if built.looks_like_m3u {
+                refusal::EMPTY
+            } else {
+                refusal::NOT_M3U
+            };
+            return self.fail(claimed, reason, counts).await;
+        }
+        let previous = match self
+            .ports
+            .reads
+            .active_entries_accepted(&claimed.source_id)
+            .await
+        {
+            Ok(previous) => previous,
+            Err(_) => return self.fail(claimed, refusal::SYNC_ABORTED, counts).await,
+        };
+        let withdrawn = previous.is_some_and(|previous| accepted.saturating_mul(2) < previous);
+        if withdrawn && !allow_mass_withdrawal {
+            return self.fail(claimed, refusal::MASS_WITHDRAWAL, counts).await;
+        }
+        let outcome = self
+            .ports
+            .snapshots
+            .activate_snapshot(
+                SnapshotActivation {
+                    source_id: claimed.source_id.clone(),
+                    snapshot_id: claimed.snapshot_id.clone(),
+                    counts: counts.clone(),
+                    key_fingerprint: built.fingerprint,
+                },
+                self.ports.clock.now(),
+            )
+            .await;
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            // The activation did not commit: the snapshot is still
+            // `building`, so it fails through the compare-and-set.
+            Err(_) => return self.fail(claimed, refusal::SYNC_ABORTED, counts).await,
+        };
+        match outcome {
+            ActivationOutcome::Activated { generation, .. } => {
+                tracing::info!(
+                    source_id = %claimed.source_id,
+                    generation,
+                    entries_accepted = counts.entries_accepted,
+                    entries_rejected = counts.entries_rejected,
+                    "catalog source snapshot activated"
+                );
+                self.ports
+                    .events
+                    .publish(CatalogSourceEvent::SnapshotActivated {
+                        source_id: claimed.source_id.clone(),
+                        snapshot_id: claimed.snapshot_id.clone(),
+                        generation,
+                        entries_accepted: counts.entries_accepted,
+                        entries_rejected: counts.entries_rejected,
+                    })
+                    .await;
+                Ok(SyncRunOutcome::Activated {
+                    snapshot_id: claimed.snapshot_id.clone(),
+                    generation,
+                    entries_accepted: counts.entries_accepted,
+                    entries_rejected: counts.entries_rejected,
+                })
+            }
+            ActivationOutcome::Superseded => {
+                self.fail(claimed, refusal::SYNC_SUPERSEDED, counts).await
+            }
+            ActivationOutcome::Archived | ActivationOutcome::NotBuilding => {
+                Ok(SyncRunOutcome::Stopped {
+                    snapshot_id: claimed.snapshot_id.clone(),
+                })
+            }
+        }
+    }
+
+    /// Step 6: fails the snapshot with `reason`. The source, its schedule
+    /// and the event follow only if the compare-and-set took.
+    async fn fail(
+        &self,
+        claimed: &ClaimedSnapshot,
+        reason: &'static str,
+        counts: SnapshotCounts,
+    ) -> AppResult<SyncRunOutcome> {
+        let outcome = self
+            .ports
+            .snapshots
+            .fail_snapshot(
+                SnapshotFailure {
+                    source_id: claimed.source_id.clone(),
+                    snapshot_id: claimed.snapshot_id.clone(),
+                    reason,
+                    counts,
+                },
+                self.ports.clock.now(),
+            )
+            .await?;
+        match outcome {
+            FailureOutcome::Failed { generation, .. } => {
+                tracing::warn!(
+                    source_id = %claimed.source_id,
+                    generation,
+                    reason,
+                    "catalog source sync failed"
+                );
+                self.ports
+                    .events
+                    .publish(CatalogSourceEvent::SyncFailed {
+                        source_id: claimed.source_id.clone(),
+                        snapshot_id: claimed.snapshot_id.clone(),
+                        generation,
+                        reason,
+                    })
+                    .await;
+                Ok(SyncRunOutcome::Failed {
+                    snapshot_id: claimed.snapshot_id.clone(),
+                    generation,
+                    reason,
+                })
+            }
+            FailureOutcome::NotBuilding => Ok(SyncRunOutcome::Stopped {
+                snapshot_id: claimed.snapshot_id.clone(),
+            }),
+        }
+    }
+}
+
+/// The refusal behind a parser failure: the body's own refusal when the
+/// reader carried one (read from the typed error, never its text), a list
+/// past the byte limit, or a list cut short.
+fn read_refusal(error: &M3uError) -> CatalogRefusal {
+    match error {
+        M3uError::TotalBytesExceeded { .. } => CatalogRefusal::new(refusal::BODY_TOO_LARGE),
+        M3uError::Read(io) => io
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<CatalogRefusal>())
+            .copied()
+            .unwrap_or(CatalogRefusal::new(refusal::TRUNCATED)),
+        _ => CatalogRefusal::new(refusal::TRUNCATED),
+    }
+}
+
+/// Reads a list to its end: parse, sanitize, key, and hand each full batch
+/// of offers to `write`. Pure but for `write`.
+fn build_snapshot<R: BufRead>(
+    reader: R,
+    limits: M3uLimits,
+    config_url: Option<&str>,
+    mut write: impl FnMut(Vec<CatalogOfferWrite>) -> AppResult<OfferBatchOutcome>,
+) -> Result<Built, BuildStop> {
+    let mut parser = M3uParser::with_limits(reader, limits);
+    let mut builder = SnapshotBuilder::new(config_url);
+    let mut batch = Vec::with_capacity(BUILD_BATCH_SIZE);
+    let bytes = |read: u64| i64::try_from(read).unwrap_or(i64::MAX);
+    while let Some(item) = parser.next() {
+        let counts = |builder: &SnapshotBuilder, read: u64| {
+            SnapshotCounts::from_summary(&builder.summary(), bytes(read))
+        };
+        let item = match item {
+            Ok(item) => item,
+            Err(error) => {
+                let read = parser.stats().bytes_read;
+                return Err(BuildStop::Refused(
+                    read_refusal(&error),
+                    counts(&builder, read),
+                ));
+            }
+        };
+        let read = parser.stats().bytes_read;
+        if parser.stats().looks_like_hls_manifest() {
+            return Err(BuildStop::Refused(
+                CatalogRefusal::new(refusal::HLS_MANIFEST),
+                counts(&builder, read),
+            ));
+        }
+        let prepared = match builder.push(&item) {
+            Ok(Some(prepared)) => prepared,
+            Ok(None) => continue,
+            Err(refusal) => return Err(BuildStop::Refused(refusal, counts(&builder, read))),
+        };
+        let offer = CatalogOfferWrite::from_prepared(prepared)
+            .map_err(|refusal| BuildStop::Refused(refusal, counts(&builder, read)))?;
+        batch.push(offer);
+        if batch.len() >= BUILD_BATCH_SIZE {
+            let full = std::mem::replace(&mut batch, Vec::with_capacity(BUILD_BATCH_SIZE));
+            flush(&mut write, full, || counts(&builder, read))?;
+        }
+    }
+    let read = parser.stats().bytes_read;
+    if !batch.is_empty() {
+        flush(&mut write, batch, || {
+            SnapshotCounts::from_summary(&builder.summary(), bytes(read))
+        })?;
+    }
+    let stats = parser.stats();
+    if stats.looks_like_hls_manifest() {
+        return Err(BuildStop::Refused(
+            CatalogRefusal::new(refusal::HLS_MANIFEST),
+            SnapshotCounts::from_summary(&builder.summary(), bytes(read)),
+        ));
+    }
+    Ok(Built {
+        summary: builder.summary(),
+        fingerprint: builder.fingerprint(),
+        bytes_read: bytes(read),
+        looks_like_m3u: read == 0 || stats.header_lines > 0 || stats.entries_accepted > 0,
+    })
+}
+
+/// Writes one batch; a snapshot no longer `building` stops the reading, and
+/// a store failure aborts it.
+fn flush(
+    write: &mut impl FnMut(Vec<CatalogOfferWrite>) -> AppResult<OfferBatchOutcome>,
+    batch: Vec<CatalogOfferWrite>,
+    counts: impl FnOnce() -> SnapshotCounts,
+) -> Result<(), BuildStop> {
+    match write(batch) {
+        Ok(OfferBatchOutcome::Written { .. }) => Ok(()),
+        Ok(OfferBatchOutcome::NotBuilding) => Err(BuildStop::NotBuilding),
+        Err(_) => Err(BuildStop::Aborted(counts())),
+    }
+}
+
+/// A list body as a blocking [`BufRead`], for the parser on the blocking
+/// pool. A refusal of the body travels inside the I/O error, typed.
+struct BodyReader {
+    body: Box<dyn CatalogListBody>,
+    handle: Handle,
+    chunk: Vec<u8>,
+    position: usize,
+    done: bool,
+}
+
+impl BodyReader {
+    fn new(body: Box<dyn CatalogListBody>, handle: Handle) -> Self {
+        Self {
+            body,
+            handle,
+            chunk: Vec::new(),
+            position: 0,
+            done: false,
+        }
+    }
+}
+
+impl Read for BodyReader {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let available = self.fill_buf()?;
+        let count = available.len().min(out.len());
+        if let (Some(target), Some(source)) = (out.get_mut(..count), available.get(..count)) {
+            target.copy_from_slice(source);
+        }
+        self.consume(count);
+        Ok(count)
+    }
+}
+
+impl BufRead for BodyReader {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        while self.position >= self.chunk.len() && !self.done {
+            match self.handle.block_on(self.body.next_chunk()) {
+                Ok(Some(chunk)) => {
+                    self.chunk = chunk;
+                    self.position = 0;
+                }
+                Ok(None) => self.done = true,
+                Err(refusal) => return Err(io::Error::other(refusal)),
+            }
+        }
+        Ok(self.chunk.get(self.position..).unwrap_or(&[]))
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.position = self.position.saturating_add(amount).min(self.chunk.len());
+    }
+}
+
+#[cfg(test)]
+#[path = "sync_service_tests.rs"]
+mod tests;

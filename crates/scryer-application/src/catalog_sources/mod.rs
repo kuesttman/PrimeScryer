@@ -20,6 +20,7 @@ pub mod refusal;
 pub mod runtime_ports;
 pub mod secrets;
 pub mod source_service;
+pub mod sync_service;
 pub mod write;
 
 pub use builder::{BuildSummary, SnapshotBuilder};
@@ -51,3 +52,4 @@ pub use runtime_ports::{
 pub use source_service::{
     CatalogSourceService, EditSourceInput, NewSourceInput, NewSourceOrigin, SourceUrlInput,
 };
+pub use sync_service::{CatalogSourceSyncService, SyncInput, SyncLimits, SyncRunOutcome};
