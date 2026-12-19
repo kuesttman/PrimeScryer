@@ -20,7 +20,7 @@ use super::ports::{
 };
 use super::runtime_ports::{CatalogClock, CatalogSourceEvents, SourceUrlCipher};
 use super::source_service::CatalogSourceService;
-use super::sync_service::{CatalogSourceSyncService, SyncPorts};
+use super::sync_service::{CatalogSourceSyncService, SyncLimits, SyncPorts};
 use crate::AppResult;
 
 /// The services of the area, sharing one store.
@@ -68,16 +68,50 @@ impl CatalogSourcesRuntime {
             + CatalogComparisonReadRepository
             + 'static,
     {
-        let sources_port: Arc<dyn CatalogSourceRepository> = store.clone();
-        let sync = Arc::new(CatalogSourceSyncService::new(SyncPorts {
-            sources: sources_port.clone(),
-            snapshots: store.clone(),
-            reads: store.clone(),
-            cipher: cipher.clone(),
+        Self::with_sync_limits(
+            store,
+            cipher,
             fetcher,
-            events: events.clone(),
-            clock: clock.clone(),
-        }));
+            events,
+            clock,
+            collector,
+            SyncLimits::default(),
+        )
+    }
+
+    /// [`Self::new`] with the sync bounded by `limits`.
+    pub fn with_sync_limits<S>(
+        store: Arc<S>,
+        cipher: Arc<dyn SourceUrlCipher>,
+        fetcher: Arc<dyn CatalogListFetcher>,
+        events: Arc<dyn CatalogSourceEvents>,
+        clock: Arc<dyn CatalogClock>,
+        collector: Arc<dyn LocalFactsCollector>,
+        limits: SyncLimits,
+    ) -> Self
+    where
+        S: CatalogSourceRepository
+            + CatalogSnapshotSyncRepository
+            + CatalogSnapshotPruneRepository
+            + CatalogSourceReadRepository
+            + CatalogComparisonRepository
+            + CatalogDecisionRepository
+            + CatalogComparisonReadRepository
+            + 'static,
+    {
+        let sources_port: Arc<dyn CatalogSourceRepository> = store.clone();
+        let sync = Arc::new(
+            CatalogSourceSyncService::new(SyncPorts {
+                sources: sources_port.clone(),
+                snapshots: store.clone(),
+                reads: store.clone(),
+                cipher: cipher.clone(),
+                fetcher,
+                events: events.clone(),
+                clock: clock.clone(),
+            })
+            .with_limits(limits),
+        );
         let comparisons: Arc<dyn CatalogComparisonRepository> = store.clone();
         let comparison = CatalogComparisonService::new(ComparisonServicePorts {
             comparisons: comparisons.clone(),

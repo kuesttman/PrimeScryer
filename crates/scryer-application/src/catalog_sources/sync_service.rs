@@ -44,7 +44,10 @@ use tracing::instrument::WithSubscriber;
 use super::builder::{BuildSummary, SnapshotBuilder};
 use super::comparison_service::checked_id;
 use super::domain::{BUILD_BATCH_SIZE, RejectionCounts, SourceOrigin, SyncTrigger};
-use super::fetch::{CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, UploadedListBody};
+use super::fetch::{
+    CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, MAX_UPLOAD_BYTES, UploadedBytes,
+    UploadedListBody,
+};
 use super::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
     CatalogSourceRepository, ClaimOutcome, ClaimedSnapshot, FailureOutcome, OfferBatchOutcome,
@@ -58,13 +61,14 @@ use super::write::CatalogOfferWrite;
 use crate::{AppError, AppResult};
 
 /// What a sync reads.
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Clone, Default)]
 pub struct SyncInput {
     /// Activate even when the list lost more than half the entries of the
     /// active snapshot (`allowMassWithdrawal`).
     pub allow_mass_withdrawal: bool,
-    /// The uploaded list, for an upload; none to fetch the source URL.
-    pub upload: Option<Vec<u8>>,
+    /// The uploaded list, for an upload; none to fetch the source URL. The
+    /// bytes stay shared with the request that carried them.
+    pub upload: Option<UploadedBytes>,
 }
 
 /// Prints the size of an upload, never its bytes.
@@ -72,7 +76,10 @@ impl fmt::Debug for SyncInput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SyncInput")
             .field("allow_mass_withdrawal", &self.allow_mass_withdrawal)
-            .field("upload_bytes", &self.upload.as_ref().map(Vec::len))
+            .field(
+                "upload_bytes",
+                &self.upload.as_ref().map(|bytes| (**bytes).as_ref().len()),
+            )
             .finish()
     }
 }
@@ -92,10 +99,13 @@ impl SyncInput {
     }
 
     /// A sync of an uploaded list.
-    pub fn upload(bytes: Vec<u8>, allow_mass_withdrawal: bool) -> Self {
+    pub fn upload(
+        bytes: impl AsRef<[u8]> + Send + Sync + 'static,
+        allow_mass_withdrawal: bool,
+    ) -> Self {
         Self {
             allow_mass_withdrawal,
-            upload: Some(bytes),
+            upload: Some(Arc::new(bytes)),
         }
     }
 }
@@ -144,12 +154,15 @@ pub enum SyncRunOutcome {
 pub struct SyncLimits {
     /// Most bytes read from a list (512 MiB).
     pub max_list_bytes: u64,
+    /// Most bytes an uploaded list may hold (64 MiB).
+    pub max_upload_bytes: u64,
 }
 
 impl Default for SyncLimits {
     fn default() -> Self {
         Self {
             max_list_bytes: MAX_LIST_BYTES,
+            max_upload_bytes: MAX_UPLOAD_BYTES,
         }
     }
 }
@@ -348,7 +361,9 @@ impl CatalogSourceSyncService {
     /// source's in-process lock is held), `_NOT_FOUND`, `_ARCHIVED`; a
     /// scheduled sync of a disabled source is [`SyncStart::Skipped`]. A
     /// source with nothing to read (an uploaded source without an upload) is
-    /// `_URL_REQUIRED`. A `building` snapshot the claim meets is an orphan
+    /// `_URL_REQUIRED`, an upload to a URL source `_UPLOAD_ORIGIN_URL`, and
+    /// an upload above [`SyncLimits::max_upload_bytes`] `_BODY_TOO_LARGE`;
+    /// none of these reads the upload. A `building` snapshot the claim meets is an orphan
     /// (this caller holds the source's lock) and fails as
     /// `_SYNC_INTERRUPTED` in the claim's transaction. The rest runs in a
     /// task of its own that takes the snapshot to a terminal whether or not
@@ -386,6 +401,15 @@ impl CatalogSourceSyncService {
         }
         if input.upload.is_none() && source.origin == SourceOrigin::Upload {
             return Err(refused(refusal::URL_REQUIRED));
+        }
+        if let Some(upload) = &input.upload {
+            if source.origin == SourceOrigin::Url {
+                return Err(refused(refusal::UPLOAD_ORIGIN_URL));
+            }
+            let size = u64::try_from((**upload).as_ref().len()).unwrap_or(u64::MAX);
+            if size > self.work.limits.max_upload_bytes {
+                return Err(refused(refusal::BODY_TOO_LARGE));
+            }
         }
 
         let claim = ports
@@ -541,7 +565,7 @@ impl SyncWork {
     async fn read_list(
         &self,
         claimed: &ClaimedSnapshot,
-        upload: Option<Vec<u8>>,
+        upload: Option<UploadedBytes>,
     ) -> Result<Built, BuildStop> {
         let config_url = claimed
             .url

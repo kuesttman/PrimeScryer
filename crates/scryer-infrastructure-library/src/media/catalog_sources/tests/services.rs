@@ -38,7 +38,7 @@ use scryer_application::catalog_sources::{
     CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
     LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
     NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
-    SyncRunOutcome, SyncStart, SyncTrigger,
+    SyncLimits, SyncRunOutcome, SyncStart, SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
@@ -862,6 +862,7 @@ on_both_engines!(
     sync_activates_then_replaces,
     sync_failures_carry_their_code,
     sync_of_an_upload_runs_end_to_end,
+    uploads_are_refused_by_origin_and_size_before_a_claim,
     sync_aborts_on_a_store_failure,
     sync_is_superseded_by_a_concurrent_url_change,
     sync_leaves_an_orphan_the_next_claim_fails,
@@ -1474,6 +1475,65 @@ async fn sync_failures_carry_their_code(harness: &Harness) {
             .iter()
             .all(|(_, status)| status == "failed")
     );
+}
+
+async fn uploads_are_refused_by_origin_and_size_before_a_claim(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    // A URL source syncs only from its URL.
+    let url_source = area.source("Fixture list").await;
+    let refused = area
+        .runtime
+        .sync
+        .start(
+            &url_source.id,
+            SyncTrigger::Upload,
+            SyncInput::upload(films("Alpha", 2), false),
+        )
+        .await
+        .expect_err("an upload to a URL source is refused");
+    assert_eq!(reason(&refused), Some(refusal::UPLOAD_ORIGIN_URL));
+    assert!(harness.statuses(&url_source.id).await.is_empty());
+    assert!(area.fetcher.opened_urls().is_empty(), "nothing is fetched");
+
+    // An upload above the cap is refused before its snapshot is claimed.
+    let upload_source = area
+        .runtime
+        .sources
+        .create(
+            NewSourceInput {
+                name: "Uploaded list".to_owned(),
+                origin: NewSourceOrigin::Upload,
+                sync_interval_seconds: None,
+                enabled: false,
+            },
+            None,
+        )
+        .await
+        .expect("created");
+    let capped = CatalogSourcesRuntime::with_sync_limits(
+        area.store.clone(),
+        Arc::new(KeyedSourceUrlCipher::new(Arc::new(RwLock::new(None)))),
+        area.fetcher.clone(),
+        area.events.clone(),
+        area.clock.clone(),
+        area.collector.clone(),
+        SyncLimits {
+            max_upload_bytes: 16,
+            ..SyncLimits::default()
+        },
+    );
+    capped.sync.recover().await.expect("recovery runs");
+    let too_large = capped
+        .sync
+        .start(
+            &upload_source.id,
+            SyncTrigger::Upload,
+            SyncInput::upload(vec![b'#'; 17], false),
+        )
+        .await
+        .expect_err("an upload above the cap is refused");
+    assert_eq!(reason(&too_large), Some(refusal::BODY_TOO_LARGE));
+    assert!(harness.statuses(&upload_source.id).await.is_empty());
 }
 
 async fn sync_of_an_upload_runs_end_to_end(harness: &Harness) {

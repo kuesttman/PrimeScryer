@@ -59,7 +59,10 @@ pub use write::CatalogOfferWrite;
 pub use compare_phase::{COMPARE_OFFER_BUDGET, CatalogComparisonPhase, ComparisonPhasePorts};
 pub use comparison_service::{CatalogComparisonService, ComparisonServicePorts, DecideInput};
 pub use events::DomainCatalogSourceEvents;
-pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher};
+pub use fetch::{
+    CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher, MAX_UPLOAD_BYTES,
+    UploadedBytes,
+};
 pub use job::{CatalogSourceJob, CatalogSourceJobReport};
 pub use runtime::CatalogSourcesRuntime;
 pub use runtime_ports::{
