@@ -76,11 +76,11 @@ fn comparison_cursor(cursor: Option<String>) -> GqlResult<Option<ComparisonCurso
     }))
 }
 
-/// The opaque form of a decision cursor: the key (hex, no `.`), then the
-/// decision time.
-fn encode_decision_cursor(cursor: &DecisionPageCursor) -> String {
+/// The opaque form of a decision cursor: the source id (no `.`), the key
+/// (hex, no `.`), then the decision time.
+fn encode_decision_cursor(source_id: &str, cursor: &DecisionPageCursor) -> String {
     URL_SAFE_NO_PAD.encode(format!(
-        "{}.{}",
+        "{source_id}.{}.{}",
         cursor.offer_key.as_str(),
         cursor
             .decided_at
@@ -88,14 +88,26 @@ fn encode_decision_cursor(cursor: &DecisionPageCursor) -> String {
     ))
 }
 
-/// The decision cursor a client sent back, or
-/// `CATALOG_SOURCE_PAGE_CURSOR_INVALID`.
-fn decision_cursor(cursor: Option<String>) -> GqlResult<Option<DecisionPageCursor>> {
+/// The decision cursor a client sent back for `source_id`, or
+/// `CATALOG_SOURCE_PAGE_CURSOR_INVALID`, also for a cursor of another
+/// source.
+fn decision_cursor(
+    source_id: &str,
+    cursor: Option<String>,
+) -> GqlResult<Option<DecisionPageCursor>> {
     let Some(cursor) = cursor else {
         return Ok(None);
     };
     let text = cursor_text(&cursor)?;
-    let (key, decided_at) = text.split_once('.').ok_or_else(cursor_invalid)?;
+    let mut parts = text.splitn(3, '.');
+    let (Some(cursor_source), Some(key), Some(decided_at)) =
+        (parts.next(), parts.next(), parts.next())
+    else {
+        return Err(cursor_invalid());
+    };
+    if cursor_source != source_id {
+        return Err(cursor_invalid());
+    }
     Ok(Some(DecisionPageCursor {
         decided_at: DateTime::parse_from_rfc3339(decided_at)
             .map_err(|_| cursor_invalid())?
@@ -310,13 +322,16 @@ impl CatalogSourceQueries {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
-        let after = decision_cursor(cursor)?;
+        let after = decision_cursor(source_id.as_str(), cursor)?;
         let page = runtime
             .comparison
             .decisions(source_id.as_str(), after, limit.map(i64::from))
             .await
             .map_err(to_gql_error)?;
-        let next_cursor = page.next.as_ref().map(encode_decision_cursor);
+        let next_cursor = page
+            .next
+            .as_ref()
+            .map(|next| encode_decision_cursor(source_id.as_str(), next));
         // Item payloads only when `items` is selected.
         let items = if ctx.look_ahead().field("items").exists() {
             page.decisions
