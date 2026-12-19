@@ -1,0 +1,1016 @@
+# PrimeScryer fork CI. Builds and tests only; it never publishes images,
+# releases or packages, uses no secrets and runs on GitHub-hosted runners.
+#
+# Triggers
+#   pull_request -> develop   task branches (main path)
+#   push develop              validates integration and saves the Rust cache
+#   push ci/**                validation without a PR: git push origin HEAD:ci/<name>
+#   workflow_dispatch         same switches as the commit directives below
+#   schedule                  nightly on develop (default branch): workspace
+#                             check, Clippy and the full Rust suite
+#
+# Directives in the subject (first line) of the top commit (any trigger, same
+# as the workflow_dispatch inputs). The commit body is never interpreted, so a
+# squashed PR description can quote a directive safely:
+#   [ci:full]          full Rust suite (nextest_matrix.py lanes)
+#   [ci:clippy]        workspace Clippy (always on in a pull request that
+#                      changes a crate, and when a root file changes)
+#   [ci:web]           force the frontend job
+#   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
+#
+# On a push to ci/** only, [ci:pkgs=a,b] instead narrows the whole run to
+# those packages: cargo check of the packages and their reverse dependencies,
+# nextest of the packages only, and no implicit full suite or Clippy even when
+# root files (Cargo.toml, Cargo.lock, ...), base crates or CI files changed.
+# [ci:full] and [ci:clippy] still apply. Pull requests, develop and
+# workflow_dispatch are never narrowed: a directive can add work to the
+# integration gate but never remove it.
+#
+# Changing this workflow, .github/scripts/nextest_matrix.py or
+# .github/actions/** runs a smoke set (workspace check, two small crates with
+# PostgreSQL up, web).
+#
+# The full suite also runs when a changed package is a base crate, one with
+# at least BASE_THRESHOLD in-workspace reverse dependencies (see changes).
+#
+# PostgreSQL: test jobs run a pinned PostgreSQL service and set
+# SCRYER_TEST_POSTGRES_URL, so parity tests stop returning early. Parity tests
+# marked #[ignore] for want of that URL run in a second pass, and a package
+# with parity tests that leaves the database untouched fails the job.
+#
+# Cache: Swatinem/rust-cache saves only on push to develop (and on
+# workflow_dispatch of develop). develop is the default branch, so pull
+# requests and ci/** pushes restore its cache and never save their own.
+name: primescryer-ci
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches:
+      - develop
+      - "ci/**"
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Cargo packages for nextest, separated by spaces or commas (empty = detect from the diff)"
+        type: string
+        default: ""
+      full_nextest:
+        description: "Run the full Rust suite (nextest_matrix.py lanes)"
+        type: boolean
+        default: false
+      clippy:
+        description: "Run workspace Clippy"
+        type: boolean
+        default: false
+      web:
+        description: "Force the frontend checks"
+        type: boolean
+        default: false
+  schedule:
+    # 04:23 UTC daily; GitHub runs schedules on the default branch (develop).
+    - cron: "23 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull requests group by number; everything else by event and ref, so a
+  # push, a dispatch and the nightly run on develop never cancel each other.
+  group: primescryer-ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: true
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_WARNINGS: deny
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  RUST_MIN_STACK: "16777216"
+  SCRYER_SMG_GRAPHQL_URL: https://smg.scryer.media/graphql
+  # Rust cache is written only by develop; everything else restores.
+  PSC_SAVE_CACHE: ${{ github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      rust: ${{ steps.classify.outputs.rust }}
+      check: ${{ steps.classify.outputs.check }}
+      check_packages: ${{ steps.classify.outputs.check_packages }}
+      test_packages: ${{ steps.classify.outputs.test_packages }}
+      pg_ignored_packages: ${{ steps.classify.outputs.pg_ignored_packages }}
+      pg_ignored_expected: ${{ steps.classify.outputs.pg_ignored_expected }}
+      pg_expected: ${{ steps.classify.outputs.pg_expected }}
+      smoke: ${{ steps.classify.outputs.smoke }}
+      rust_changed: ${{ steps.classify.outputs.rust_changed }}
+      web: ${{ steps.classify.outputs.web }}
+      full: ${{ steps.classify.outputs.full }}
+      clippy: ${{ steps.classify.outputs.clippy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve diff range and top commit
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          zero=0000000000000000000000000000000000000000
+          everything=false
+          base=""
+          head="$GITHUB_SHA"
+          merge_base() {
+            local target=origin/main
+            if git rev-parse --verify --quiet refs/remotes/origin/develop >/dev/null; then
+              target=origin/develop
+            fi
+            base="$(git merge-base "$target" "$head")"
+            echo "base: merge-base with $target"
+          }
+          message_sha=""
+          if [ "$EVENT_NAME" = pull_request ]; then
+            test -n "$PR_BASE_SHA"
+            test -n "$PR_HEAD_SHA"
+            # Classify the tree that is tested: the synthetic merge against
+            # its first parent (the base it merges into). Directives still come
+            # from the tip of the PR branch.
+            base="$(git rev-parse HEAD^1)"
+            head="$(git rev-parse HEAD)"
+            message_sha="$PR_HEAD_SHA"
+            echo "base: first parent of the PR merge commit"
+          elif [ "$EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/develop ]; then
+            head="${PUSH_AFTER:-$GITHUB_SHA}"
+            if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "$zero" ] \
+              || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              everything=true
+              echo "base: none (new branch or unknown before); treating every path as changed"
+            else
+              base="$PUSH_BEFORE"
+              echo "base: push before"
+            fi
+          else
+            merge_base
+          fi
+          # NUL-separated and unquoted, so paths with non-ASCII or special
+          # characters reach the classifier verbatim.
+          if [ "$everything" = true ]; then
+            : > "$RUNNER_TEMP/changed.txt"
+            range="<all>"
+          else
+            range="$base..$head"
+            git -c core.quotePath=false diff -z --name-only --no-renames "$base" "$head" > "$RUNNER_TEMP/changed.txt"
+          fi
+          # Directives are read from the subject (first line) only: a commit
+          # body, such as a squashed PR description, may document them with
+          # placeholder values and must never be interpreted. sed reads all of
+          # its input, so there is no SIGPIPE under pipefail.
+          git log -1 --format=%B "${message_sha:-$head}" | sed -n 1p > "$RUNNER_TEMP/commit-message.txt"
+          echo "range: $range"
+          echo "PSC_EVERYTHING=$everything" >> "$GITHUB_ENV"
+          # The classifier prints the escaped sample of changed paths; no
+          # truncating pipe here, so pipefail cannot trip on SIGPIPE.
+
+      - name: Classify validation scope
+        id: classify
+        shell: bash
+        env:
+          # Free text never reaches the shell through ${{ }}: inputs and the
+          # commit message are read from the environment and from files.
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PACKAGES: ${{ inputs.packages }}
+          INPUT_FULL: ${{ inputs.full_nextest }}
+          INPUT_CLIPPY: ${{ inputs.clippy }}
+          INPUT_WEB: ${{ inputs.web }}
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          import tomllib
+
+          # CI files whose change runs the smoke set: this workflow, the lane
+          # generator and the composite actions it uses.
+          SMOKE_FILES = {".github/workflows/primescryer-ci.yml", ".github/scripts/nextest_matrix.py"}
+          SMOKE_DIRS = (".github/actions/",)
+          # Paths whose change validates the whole workspace.
+          ROOT_FILES = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml",
+                        "scripts/materialize-builtins.py"}
+          ROOT_DIRS = (".cargo/", ".config/")
+          # Non-crate paths that crates read at build or test time.
+          EXTRA = {
+              "api/": {"scryer"},
+              "skills/": {"scryer"},
+              "tests/fixtures/": {"scryer", "scryer-application", "scryer-mock-apis"},
+              "test-plugins/": {"scryer-plugins", "scryer"},
+          }
+          WEB_PREFIXES = ("apps/scryer-web/", "api/graphql/")
+          SMOKE_PACKAGES = {"scryer-release-parser", "scryer-domain"}
+          NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+          # A base crate has at least this many transitive in-workspace reverse
+          # dependencies; changing one runs the full suite. The graph has a gap
+          # here: the core crates have 28-30, the SQL, crypto and shared
+          # interface crates 10-11, and every other crate 7 or fewer.
+          BASE_THRESHOLD = 10
+          PG_MARKER = "SCRYER_TEST_POSTGRES_URL"
+
+          def fail(message):
+              print(f"::error title=primescryer-ci::{message}")
+              sys.exit(1)
+
+          root = pathlib.Path(".").resolve()
+          workspace = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]
+          by_dir, manifests = {}, {}
+          for pattern in workspace.get("members", []):
+              for directory in sorted(root.glob(pattern)):
+                  if not (directory / "Cargo.toml").is_file():
+                      continue
+                  data = tomllib.loads((directory / "Cargo.toml").read_text())
+                  name = data["package"]["name"]
+                  by_dir[directory.resolve()] = name
+                  manifests[name] = (directory.resolve(), data)
+
+          workspace_paths = {}
+          for key, spec in workspace.get("dependencies", {}).items():
+              if isinstance(spec, dict) and "path" in spec:
+                  target = by_dir.get((root / spec["path"]).resolve())
+                  if target:
+                      workspace_paths[key] = target
+
+          def tables(data):
+              sections = ("dependencies", "dev-dependencies", "build-dependencies")
+              for section in sections:
+                  yield data.get(section, {})
+              for platform in data.get("target", {}).values():
+                  for section in sections:
+                      yield platform.get(section, {})
+
+          # Reverse edges inside the workspace: normal, dev and build
+          # dependencies, direct `path` ones and `workspace = true` ones whose
+          # [workspace.dependencies] entry has a `path`.
+          dependents = {name: set() for name in manifests}
+          for name, (directory, data) in manifests.items():
+              for table in tables(data):
+                  for key, spec in table.items():
+                      if not isinstance(spec, dict):
+                          continue
+                      if spec.get("workspace") is True:
+                          target = workspace_paths.get(key)
+                      elif "path" in spec:
+                          target = by_dir.get((directory / spec["path"]).resolve())
+                      else:
+                          target = None
+                      if target and target != name:
+                          dependents[target].add(name)
+
+          def closure(packages):
+              seen, pending = set(packages), list(packages)
+              while pending:
+                  for dependent in dependents[pending.pop()]:
+                      if dependent not in seen:
+                          seen.add(dependent)
+                          pending.append(dependent)
+              return seen
+
+          prefixes = sorted(((str(d.relative_to(root)) + "/", n) for d, n in by_dir.items()),
+                            key=lambda item: len(item[0]), reverse=True)
+          # NUL-separated paths from git diff -z; undecodable bytes survive.
+          raw = pathlib.Path(os.environ["RUNNER_TEMP"], "changed.txt").read_bytes()
+          changed = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
+          # Log sample: each path JSON-quoted, so control characters, invalid
+          # UTF-8 and a leading "::" (workflow commands) print inert.
+          print(f"changed files: {len(changed)}")
+          for path in changed[:200]:
+              print("  " + json.dumps(path))
+          if len(changed) > 200:
+              print(f"  ... {len(changed) - 200} more")
+          everything = os.environ.get("PSC_EVERYTHING") == "true"
+
+          direct = set()
+          for path in changed:
+              hit = next((name for prefix, name in prefixes if path.startswith(prefix)), None)
+              if hit:
+                  direct.add(hit)
+              for prefix, names in EXTRA.items():
+                  if path.startswith(prefix):
+                      direct |= names
+          root_hit = everything or any(p in ROOT_FILES or p.startswith(ROOT_DIRS) for p in changed)
+          smoke = any(p in SMOKE_FILES or p.startswith(SMOKE_DIRS) for p in changed)
+
+          message = open(os.path.join(os.environ["RUNNER_TEMP"], "commit-message.txt")).read()
+          directive_full = "[ci:full]" in message
+          directive_clippy = "[ci:clippy]" in message
+          directive_web = "[ci:web]" in message
+          explicit = []
+          for match in re.finditer(r"\[ci:pkgs=([^\]]*)\]", message):
+              explicit += [p for p in re.split(r"[,\s]+", match.group(1)) if p]
+          explicit += [p for p in re.split(r"[,\s]+", os.environ.get("INPUT_PACKAGES", "")) if p]
+          for package in explicit:
+              if not NAME.match(package) or package not in manifests:
+                  fail(f"unknown workspace package in [ci:pkgs=...] or inputs.packages: {package!r}")
+          explicit = set(explicit)
+
+          base_hit = sorted(p for p in direct if len(closure({p})) - 1 >= BASE_THRESHOLD)
+          event = os.environ.get("EVENT_NAME", "")
+          ref = os.environ.get("GITHUB_REF", "")
+          nightly = event == "schedule"
+          # Ad hoc validation only: on a push to ci/**, [ci:pkgs=...] narrows
+          # the scope to those packages even when root files, base crates or
+          # CI files changed. Everywhere else a directive only adds work.
+          ci_push = event == "push" and ref.startswith("refs/heads/ci/")
+          narrowed = ci_push and bool(explicit)
+          implicit = not narrowed
+          selector = (bool(explicit) or directive_full or directive_clippy or directive_web
+                      or any(os.environ.get(k) == "true" for k in ("INPUT_FULL", "INPUT_CLIPPY", "INPUT_WEB")))
+          # A dispatch on develop sits on its own merge base, so the diff is
+          # empty; without a selector it validates the integration branch
+          # with the full suite.
+          develop_dispatch = event == "workflow_dispatch" and ref == "refs/heads/develop"
+          dispatch_full = develop_dispatch and not selector
+          full = (directive_full or os.environ.get("INPUT_FULL") == "true" or nightly or dispatch_full
+                  or (implicit and (root_hit or bool(base_hit))))
+          # A pull request that changes a crate runs workspace Clippy: a
+          # finding that reaches develop fails every later run that has it on.
+          clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true" or nightly
+                    or (implicit and (root_hit or (event == "pull_request" and bool(direct)))))
+          web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full
+                 or (implicit and smoke) or any(p.startswith(WEB_PREFIXES) for p in changed))
+
+          if narrowed:
+              check, check_packages = "packages", closure(explicit)
+          elif root_hit or smoke or develop_dispatch or nightly:
+              check, check_packages = "workspace", set()
+          elif direct:
+              check, check_packages = "packages", closure(direct)
+          else:
+              check, check_packages = "none", set()
+
+          # Outside a ci/** push the directive only adds packages: a pull
+          # request or a develop commit message can never drop the changed
+          # crates from the tests.
+          if full:
+              test_packages = set()
+          elif narrowed:
+              test_packages = explicit
+          else:
+              test_packages = set(direct) | explicit | (SMOKE_PACKAGES if smoke else set())
+
+          # Packages with PostgreSQL parity tests, and the parity tests upstream
+          # marks #[ignore = "requires SCRYER_TEST_POSTGRES_URL ..."].
+          def owner(path):
+              return next((name for prefix, name in prefixes if path.startswith(prefix)), None)
+          grep = subprocess.run(["git", "grep", "-z", "-l", "-F", PG_MARKER, "--", "*.rs"],
+                                capture_output=True, check=False)
+          if grep.returncode not in (0, 1):
+              fail(f"git grep for {PG_MARKER} failed: {grep.stderr.decode(errors='replace').strip()}")
+          ignored_pattern = re.compile(r'#\s*\[\s*ignore\s*=\s*"[^"]*' + PG_MARKER)
+          pg_all, pg_ignored = set(), {}
+          for raw_path in grep.stdout.split(b"\0"):
+              if not raw_path:
+                  continue
+              path = raw_path.decode("utf-8", "surrogateescape")
+              package = owner(path)
+              if not package:
+                  continue
+              pg_all.add(package)
+              count = len(ignored_pattern.findall(pathlib.Path(path).read_text(errors="replace")))
+              if count:
+                  pg_ignored[package] = pg_ignored.get(package, 0) + count
+          # The full suite runs every ignored parity test in the focused job.
+          pg_ignored_packages = set(pg_ignored) if full else set(pg_ignored) & test_packages
+          pg_ignored_expected = sum(pg_ignored[p] for p in pg_ignored_packages)
+          pg_expected = bool(pg_all & test_packages) or bool(pg_ignored_packages)
+
+          rust = check != "none" or bool(test_packages) or full or clippy
+          # Rust code (a crate, a root file or a CI file) changed in the diff;
+          # the gate requires such a plan to test something.
+          rust_changed = bool(direct) or root_hit or smoke
+          if check == "packages" and not check_packages:
+              fail("internal: package check without packages")
+          outputs = {
+              "rust": str(rust).lower(),
+              "check": check,
+              "check_packages": " ".join(sorted(check_packages)),
+              "test_packages": " ".join(sorted(test_packages)),
+              "pg_ignored_packages": " ".join(sorted(pg_ignored_packages)),
+              "pg_ignored_expected": str(pg_ignored_expected),
+              "pg_expected": str(pg_expected).lower(),
+              "web": str(web).lower(),
+              "full": str(full).lower(),
+              "clippy": str(clippy).lower(),
+              "smoke": str(smoke).lower(),
+              "rust_changed": str(rust_changed).lower(),
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
+              for key, value in outputs.items():
+                  handle.write(f"{key}={value}\n")
+          summary = [
+              "### primescryer-ci scope", "",
+              f"- event: {event} {ref}",
+              f"- changed files: {len(changed)}{' (all paths: no diff base)' if everything else ''}",
+              f"- CI smoke set: {str(smoke).lower()}; workspace root changed: {str(root_hit).lower()}",
+              f"- directly changed packages: {' '.join(sorted(direct)) or '(none)'}",
+              f"- base crates changed (>= {BASE_THRESHOLD} reverse deps): {' '.join(base_hit) or '(none)'}; nightly: {str(nightly).lower()}",
+              f"- develop dispatch without selector runs the full suite: {str(dispatch_full).lower()}",
+              f"- packages with PostgreSQL parity tests: {' '.join(sorted(pg_all)) or '(none)'}",
+              f"- ignored PostgreSQL parity tests: {' '.join(f'{k}={v}' for k, v in sorted(pg_ignored.items())) or '(none)'}",
+              f"- directives: full={str(directive_full).lower()} clippy={str(directive_clippy).lower()} "
+              f"web={str(directive_web).lower()} pkgs={' '.join(sorted(explicit)) or '(none)'}; "
+              f"narrowed to pkgs (ci/** push): {str(narrowed).lower()}",
+          ] + [f"- {key}: {value or '(none)'}" for key, value in outputs.items()]
+          print("\n".join(summary))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
+              handle.write("\n".join(summary) + "\n")
+          PY
+
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  builtins:
+    name: builtins
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v2.6.5
+      - name: Install provenance verification tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends b3sum zstd
+      - name: Materialize verified pinned built-ins
+        run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
+      # Same artifact name as upstream so ./.github/actions/download-builtins works.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-builtins-${{ github.run_id }}
+          path: crates/scryer-plugins/builtins
+          if-no-files-found: error
+          retention-days: 3
+
+  web:
+    name: web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/scryer-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: apps/scryer-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - name: Build
+        env:
+          SCRYER_GRAPHQL_URL: /graphql
+          SCRYER_METADATA_GATEWAY_GRAPHQL_URL: https://smg.scryer.media/graphql
+        run: npm run build && test -f dist/index.html
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-web-out-${{ github.run_id }}
+          path: apps/scryer-web/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  rust-check:
+    name: rust-check
+    needs: [changes, builtins]
+    if: needs.changes.outputs.check != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      # Removes preinstalled SDKs of the disposable runner VM, only when the
+      # root filesystem has less than 25 GB free.
+      - name: Disk before
+        run: |
+          df -h /
+          available=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$available" -lt 25 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+      - uses: ./.github/actions/download-builtins
+        with:
+          run-id: ${{ github.run_id }}
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: check
+          save-if: ${{ env.PSC_SAVE_CACHE }}
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
+      - name: cargo check
+        env:
+          CHECK_SCOPE: ${{ needs.changes.outputs.check }}
+          CHECK_PACKAGES: ${{ needs.changes.outputs.check_packages }}
+        run: |
+          set -euo pipefail
+          if [ "$CHECK_SCOPE" = workspace ]; then
+            cargo check --locked --all-targets --workspace
+          else
+            args=()
+            for package in $CHECK_PACKAGES; do args+=(-p "$package"); done
+            cargo check --locked --all-targets "${args[@]}"
+          fi
+      - name: Disk after
+        if: always()
+        run: |
+          df -h /
+          du -sh target ~/.cargo 2>/dev/null || true
+
+  nextest-focused:
+    name: nextest-focused
+    needs: [changes, builtins]
+    if: needs.changes.outputs.test_packages != '' || needs.changes.outputs.pg_ignored_packages != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: scryer
+          POSTGRES_PASSWORD: scryer
+          POSTGRES_DB: scryer
+          # Parallel tests each migrate a whole schema and drop it with
+          # CASCADE, one lock per object. The lock table is shared by every
+          # session, and at the default of 64 slots per backend it runs out
+          # under that load.
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scryer -d scryer"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@localhost:5432/scryer?sslmode=disable
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      # Removes preinstalled SDKs of the disposable runner VM, only when the
+      # root filesystem has less than 25 GB free.
+      - name: Disk before
+        run: |
+          df -h /
+          available=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$available" -lt 25 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+      - uses: ./.github/actions/download-builtins
+        with:
+          run-id: ${{ github.run_id }}
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: test
+          save-if: ${{ env.PSC_SAVE_CACHE }}
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
+      - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
+        with:
+          tool: nextest
+      - name: PostgreSQL activity before tests
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          inserted=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
+            "select tup_inserted from pg_stat_database where datname = current_database()")
+          echo "postgres before: tup_inserted=$inserted"
+          locks=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "show max_locks_per_transaction")
+          echo "postgres before: max_locks_per_transaction=$locks"
+          [ "$locks" = "1024" ]
+          echo "PSC_PG_INSERTED_BEFORE=$inserted" >> "$GITHUB_ENV"
+      - name: Run nextest
+        env:
+          PACKAGES: ${{ needs.changes.outputs.test_packages }}
+          PG_IGNORED_PACKAGES: ${{ needs.changes.outputs.pg_ignored_packages }}
+          PG_IGNORED_EXPECTED: ${{ needs.changes.outputs.pg_ignored_expected }}
+        run: |
+          set -uo pipefail
+          # JUnit comes from a tool config so .config/nextest.toml stays untouched.
+          printf '[profile.default.junit]\npath = "junit.xml"\n' > "$RUNNER_TEMP/primescryer-nextest.toml"
+          tool=(--tool-config-file "primescryer-ci:$RUNNER_TEMP/primescryer-nextest.toml")
+          junit=target/nextest/default/junit.xml
+          status=0
+          if [ -n "$PACKAGES" ]; then
+            args=()
+            for package in $PACKAGES; do args+=(-p "$package"); done
+            cargo nextest run --locked --no-fail-fast "${tool[@]}" "${args[@]}" || status=1
+            if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-focused.xml; fi
+          fi
+          # Second pass: PostgreSQL parity tests that upstream marks
+          # #[ignore = "requires SCRYER_TEST_POSTGRES_URL ..."]. When the
+          # classifier says the pass is due, it must run at least the number
+          # of annotated tests it counted; zero selected tests fail the job.
+          if [ -n "$PG_IGNORED_PACKAGES" ]; then
+            args=()
+            for package in $PG_IGNORED_PACKAGES; do args+=(-p "$package"); done
+            log="$RUNNER_TEMP/nextest-postgres-ignored.log"
+            cargo nextest run --locked --no-fail-fast "${tool[@]}" --run-ignored only --no-tests fail \
+              -E 'test(/postgres/) & !test(/benchmark|timing|measure/)' "${args[@]}" 2>&1 | tee "$log"
+            if [ "${PIPESTATUS[0]}" -ne 0 ]; then status=1; fi
+            if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-postgres-ignored.xml; fi
+            summary=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'Summary .* tests? run' | tail -n 1 || true)
+            ran=$(printf '%s' "$summary" | grep -oE '[0-9]+ tests? run' | grep -oE '^[0-9]+' || true)
+            passed=$(printf '%s' "$summary" | grep -oE '[0-9]+ passed' | grep -oE '^[0-9]+' || true)
+            echo "postgres ignored pass: ran=${ran:-?} passed=${passed:-?} expected>=${PG_IGNORED_EXPECTED:-?}"
+            echo "### PostgreSQL ignored parity pass: ran=${ran:-?} passed=${passed:-?} expected>=${PG_IGNORED_EXPECTED:-?}" >> "$GITHUB_STEP_SUMMARY"
+            # Fail closed: a missing, empty or non-numeric count never skips
+            # the comparison.
+            numeric='^[0-9]+$'
+            expected="${PG_IGNORED_EXPECTED:-}"
+            if ! [[ "$expected" =~ $numeric ]] || [ "$expected" -eq 0 ]; then
+              echo "::error title=postgres parity::expected count '$expected' is missing, not numeric or zero while the pass is due"
+              status=1
+            elif ! [[ "$ran" =~ $numeric ]] || ! [[ "$passed" =~ $numeric ]]; then
+              echo "::error title=postgres parity::could not read the nextest summary of the ignored PostgreSQL parity pass"
+              status=1
+            elif [ "$ran" -lt "$expected" ] || [ "$passed" -ne "$ran" ] || [ "$ran" -eq 0 ]; then
+              echo "::error title=postgres parity::ignored PostgreSQL parity pass ran $ran of $expected expected tests ($passed passed)"
+              status=1
+            fi
+          elif [ "${PG_IGNORED_EXPECTED:-}" != 0 ]; then
+            echo "::error title=postgres parity::no packages for the ignored pass but expected count is '${PG_IGNORED_EXPECTED:-}'"
+            status=1
+          fi
+          exit "$status"
+      # Diagnostic only: PostgreSQL write activity during the job. Statistics
+      # flush asynchronously, so poll for a bounded time when activity is
+      # expected.
+      - name: PostgreSQL activity after tests
+        if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_EXPECTED: ${{ needs.changes.outputs.pg_expected }}
+        run: |
+          set -euo pipefail
+          query() {
+            docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "$1"
+          }
+          before="${PSC_PG_INSERTED_BEFORE:-0}"
+          delta=0
+          for _ in $(seq 1 30); do
+            after=$(query "select tup_inserted from pg_stat_database where datname = current_database()")
+            delta=$((after - before))
+            if [ "$delta" -gt 0 ] || [ "$PG_EXPECTED" != true ]; then break; fi
+            sleep 1
+          done
+          echo "postgres after: tup_inserted=$after delta=$delta expected=$PG_EXPECTED"
+          query "select 'xact_commit=' || xact_commit || ' tup_updated=' || tup_updated || ' tup_deleted=' || tup_deleted from pg_stat_database where datname = current_database()"
+          query "select 'schemas=' || count(*) from pg_namespace where nspname not like 'pg\_%' and nspname <> 'information_schema'"
+          echo "### PostgreSQL activity (diagnostic): tup_inserted delta=$delta (parity packages selected: $PG_EXPECTED)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: nextest-junit-focused
+          path: target/nextest/default/junit-*.xml
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Disk after
+        if: always()
+        run: |
+          df -h /
+          du -sh target ~/.cargo 2>/dev/null || true
+
+  nextest-matrix:
+    name: nextest-matrix
+    needs: changes
+    # Also runs when CI files change, so a broken lane generator fails here
+    # instead of on the next full suite.
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.smoke == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+      # Same validation as upstream scryer.yml (nextest-matrix job).
+      - name: Validate and generate target matrix
+        id: matrix
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts -p 'test_nextest_matrix.py'
+          python3 .github/scripts/nextest_matrix.py matrix >> "$GITHUB_OUTPUT"
+
+  nextest-full:
+    name: nextest (${{ matrix.id }})
+    needs: [changes, builtins, web, nextest-matrix]
+    if: needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.nextest-matrix.outputs.matrix) }}
+    services:
+      postgres:
+        image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: scryer
+          POSTGRES_PASSWORD: scryer
+          POSTGRES_DB: scryer
+          # Parallel tests each migrate a whole schema and drop it with
+          # CASCADE, one lock per object. The lock table is shared by every
+          # session, and at the default of 64 slots per backend it runs out
+          # under that load.
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scryer -d scryer"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@localhost:5432/scryer?sslmode=disable
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      # Removes preinstalled SDKs of the disposable runner VM, only when the
+      # root filesystem has less than 25 GB free.
+      - name: Disk before
+        run: |
+          df -h /
+          available=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$available" -lt 25 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+      - uses: ./.github/actions/download-builtins
+        with:
+          run-id: ${{ github.run_id }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: scryer-web-out-${{ github.run_id }}
+          path: scryer-web-out
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-wasip2
+      # Lanes restore the focused-test cache and never save, so 15 lanes do
+      # not compete for the repository's 10 GB cache budget.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: test
+          save-if: "false"
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
+      - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
+        with:
+          tool: nextest
+      - name: PostgreSQL lock table before lane
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          locks=$(docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c "show max_locks_per_transaction")
+          echo "postgres before lane: max_locks_per_transaction=$locks"
+          [ "$locks" = "1024" ]
+      - name: Run lane
+        env:
+          NEXTEST_LANE: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
+          python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE"
+      # Report only: not every lane holds parity tests.
+      - name: PostgreSQL activity after lane
+        if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
+            "select 'postgres after lane: xact_commit=' || xact_commit || ' tup_inserted=' || tup_inserted from pg_stat_database where datname = current_database()"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: nextest-results-${{ matrix.id }}
+          path: nextest-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Disk after
+        if: always()
+        run: |
+          df -h /
+          du -sh target ~/.cargo 2>/dev/null || true
+
+  clippy:
+    name: clippy
+    needs: [changes, builtins]
+    if: needs.changes.outputs.clippy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      # Removes preinstalled SDKs of the disposable runner VM, only when the
+      # root filesystem has less than 25 GB free.
+      - name: Disk before
+        run: |
+          df -h /
+          available=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$available" -lt 25 ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+      - uses: ./.github/actions/download-builtins
+        with:
+          run-id: ${{ github.run_id }}
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          components: clippy
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: clippy
+          save-if: ${{ env.PSC_SAVE_CACHE }}
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
+      # Same scope as upstream rust-clippy, on the gnu target.
+      - name: Clippy
+        run: |
+          cargo clippy --locked --workspace \
+            --exclude xtask --exclude xtask-migrations --exclude xtask-release --exclude xtask-support \
+            --all-targets --all-features -- -D warnings
+      - name: Disk after
+        if: always()
+        run: |
+          df -h /
+          du -sh target ~/.cargo 2>/dev/null || true
+
+  gate:
+    name: gate
+    if: always()
+    needs: [changes, fmt, builtins, web, rust-check, nextest-focused, nextest-matrix, nextest-full, clippy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # Compares each job's result by name with the plan emitted by changes:
+      # a job the plan requires must succeed, a job it waives must be
+      # skipped, and a missing, out-of-domain or incoherent plan fails (for
+      # example, Rust changed but nothing is tested).
+      - name: Check every job against the plan
+        env:
+          R_CHANGES: ${{ needs.changes.result }}
+          R_FMT: ${{ needs.fmt.result }}
+          R_BUILTINS: ${{ needs.builtins.result }}
+          R_WEB: ${{ needs.web.result }}
+          R_RUST_CHECK: ${{ needs.rust-check.result }}
+          R_NEXTEST_FOCUSED: ${{ needs.nextest-focused.result }}
+          R_NEXTEST_MATRIX: ${{ needs.nextest-matrix.result }}
+          R_NEXTEST_FULL: ${{ needs.nextest-full.result }}
+          R_CLIPPY: ${{ needs.clippy.result }}
+          P_RUST: ${{ needs.changes.outputs.rust }}
+          P_CHECK: ${{ needs.changes.outputs.check }}
+          P_TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+          P_PG_IGNORED_PACKAGES: ${{ needs.changes.outputs.pg_ignored_packages }}
+          P_WEB: ${{ needs.changes.outputs.web }}
+          P_FULL: ${{ needs.changes.outputs.full }}
+          P_CLIPPY: ${{ needs.changes.outputs.clippy }}
+          P_SMOKE: ${{ needs.changes.outputs.smoke }}
+          P_RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
+          P_CHECK_PACKAGES: ${{ needs.changes.outputs.check_packages }}
+          P_PG_IGNORED_EXPECTED: ${{ needs.changes.outputs.pg_ignored_expected }}
+        run: |
+          set -euo pipefail
+          errors=0
+          problem() { echo "::error title=gate::$1"; errors=$((errors + 1)); }
+          [ "$R_CHANGES" = success ] || problem "changes: $R_CHANGES (required)"
+          [ "$R_FMT" = success ] || problem "fmt: $R_FMT (required)"
+          if [ "$R_CHANGES" != success ]; then exit 1; fi
+          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE P_RUST_CHANGED; do
+            case "${!flag}" in true|false) ;; *) problem "plan $flag='${!flag}' is not true or false" ;; esac
+          done
+          case "$P_CHECK" in none|packages|workspace) ;; *) problem "plan check='$P_CHECK' is out of domain" ;; esac
+          if ! [[ "$P_PG_IGNORED_EXPECTED" =~ ^[0-9]+$ ]]; then
+            problem "plan pg_ignored_expected='$P_PG_IGNORED_EXPECTED' is not a number"
+          fi
+          if [ "$errors" -ne 0 ]; then exit 1; fi
+          # Coherence of the plan itself.
+          if [ "$P_RUST_CHANGED" = true ]; then
+            if [ "$P_FULL" != true ] && [ -z "$P_TEST_PACKAGES" ]; then
+              problem "plan is incoherent: Rust changed but full=false and test_packages is empty"
+            fi
+            [ "$P_CHECK" != none ] || problem "plan is incoherent: Rust changed but check=none"
+          fi
+          if [ "$P_SMOKE" = true ] && [ "$P_RUST_CHANGED" != true ]; then
+            problem "plan is incoherent: smoke=true but rust_changed=false"
+          fi
+          if [ "$P_CHECK" = packages ] && [ -z "$P_CHECK_PACKAGES" ]; then
+            problem "plan is incoherent: check=packages without check_packages"
+          fi
+          if [ "$P_FULL" = true ] && [ "$P_WEB" != true ]; then
+            problem "plan is incoherent: full=true needs web=true (embedded UI)"
+          fi
+          if [ -n "$P_PG_IGNORED_PACKAGES" ] && [ "$P_PG_IGNORED_EXPECTED" -eq 0 ]; then
+            problem "plan is incoherent: ignored PostgreSQL packages with an expected count of 0"
+          fi
+          if [ -z "$P_PG_IGNORED_PACKAGES" ] && [ "$P_PG_IGNORED_EXPECTED" -ne 0 ]; then
+            problem "plan is incoherent: expected ignored PostgreSQL tests without packages"
+          fi
+          if [ "$errors" -ne 0 ]; then exit 1; fi
+          focused=false
+          if [ -n "$P_TEST_PACKAGES" ] || [ -n "$P_PG_IGNORED_PACKAGES" ]; then focused=true; fi
+          check=false
+          if [ "$P_CHECK" != none ]; then check=true; fi
+          matrix=false
+          if [ "$P_FULL" = true ] || [ "$P_SMOKE" = true ]; then matrix=true; fi
+          rust=false
+          if [ "$check" = true ] || [ "$focused" = true ] || [ "$P_FULL" = true ] || [ "$P_CLIPPY" = true ]; then rust=true; fi
+          [ "$P_RUST" = "$rust" ] || problem "plan rust=$P_RUST disagrees with the jobs it implies ($rust)"
+          expect() { # job result required
+            if [ "$3" = true ]; then
+              [ "$2" = success ] || problem "$1: $2 (required by the plan)"
+            else
+              [ "$2" = skipped ] || problem "$1: $2 (the plan waived it; expected skipped)"
+            fi
+          }
+          expect builtins "$R_BUILTINS" "$rust"
+          expect web "$R_WEB" "$P_WEB"
+          expect rust-check "$R_RUST_CHECK" "$check"
+          expect nextest-focused "$R_NEXTEST_FOCUSED" "$focused"
+          expect nextest-matrix "$R_NEXTEST_MATRIX" "$matrix"
+          expect nextest-full "$R_NEXTEST_FULL" "$P_FULL"
+          expect clippy "$R_CLIPPY" "$P_CLIPPY"
+          echo "plan: rust=$P_RUST rust_changed=$P_RUST_CHANGED check=$P_CHECK focused=$focused web=$P_WEB full=$P_FULL clippy=$P_CLIPPY smoke=$P_SMOKE pg_ignored_expected=$P_PG_IGNORED_EXPECTED"
+          echo "results: changes=$R_CHANGES fmt=$R_FMT builtins=$R_BUILTINS web=$R_WEB rust-check=$R_RUST_CHECK nextest-focused=$R_NEXTEST_FOCUSED nextest-matrix=$R_NEXTEST_MATRIX nextest-full=$R_NEXTEST_FULL clippy=$R_CLIPPY"
+          if [ "$errors" -ne 0 ]; then exit 1; fi
+          echo "gate: every job matches the plan"
