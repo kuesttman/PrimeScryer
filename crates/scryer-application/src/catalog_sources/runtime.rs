@@ -88,10 +88,11 @@ impl CatalogSourcesRuntime {
             events: events.clone(),
             clock: clock.clone(),
         });
+        let reads: Arc<dyn CatalogSourceReadRepository> = store.clone();
         let job = CatalogSourceJob::new(sync.clone(), sources_port.clone(), store, clock.clone())
             .with_comparison(phase);
         Self {
-            sources: CatalogSourceService::new(sources_port, cipher, events, clock),
+            sources: CatalogSourceService::new(sources_port, reads, cipher, events, clock),
             sync,
             job,
             comparison,

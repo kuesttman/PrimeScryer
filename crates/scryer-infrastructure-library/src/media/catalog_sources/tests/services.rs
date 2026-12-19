@@ -350,9 +350,12 @@ impl CatalogSourceRepository for RecordingStore {
         &self,
         after_name: Option<String>,
         limit: Option<i64>,
+        include_archived: bool,
     ) -> AppResult<Vec<CatalogSource>> {
         self.note("list_sources");
-        self.inner.list_sources(after_name, limit).await
+        self.inner
+            .list_sources(after_name, limit, include_archived)
+            .await
     }
 
     async fn count_sources(&self) -> AppResult<i64> {
@@ -852,6 +855,7 @@ fn snapshot_of(outcome: &SyncRunOutcome) -> String {
 on_both_engines!(
     sources_validate_seal_and_announce,
     sources_archive_and_unarchive,
+    sources_list_and_history_check_their_pages,
     sources_refuse_an_edit_checked_against_an_old_url,
     sources_refuse_without_a_key_and_past_the_limit,
     sources_tell_an_unreadable_url_from_a_missing_key,
@@ -994,6 +998,107 @@ async fn sources_validate_seal_and_announce(harness: &Harness) {
         .await
         .expect_err("a missing source is not found");
     assert_eq!(reason(&missing), Some(refusal::NOT_FOUND));
+}
+
+async fn sources_list_and_history_check_their_pages(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let sources = &area.runtime.sources;
+    let alpha = area.source("Alpha").await;
+    let beta = area.source("Beta").await;
+    sources.archive(&beta.id, None).await.expect("archived");
+    let names = |listed: Vec<CatalogSource>| {
+        listed
+            .into_iter()
+            .map(|source| source.name.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(sources.list(None, None, false).await.expect("list")),
+        ["Alpha"]
+    );
+    assert_eq!(
+        names(sources.list(None, None, true).await.expect("list")),
+        ["Alpha", "Beta"]
+    );
+    assert_eq!(
+        names(
+            sources
+                .list(Some("Alpha".to_owned()), Some(1), true)
+                .await
+                .expect("list")
+        ),
+        ["Beta"]
+    );
+    for size in [0, 101] {
+        let error = sources
+            .list(None, Some(size), true)
+            .await
+            .expect_err("a page size out of range");
+        assert_eq!(reason(&error), Some(refusal::PAGE_LIMIT_INVALID));
+    }
+    let error = sources
+        .list(Some(String::new()), None, true)
+        .await
+        .expect_err("an empty name cursor");
+    assert_eq!(reason(&error), Some(refusal::PAGE_CURSOR_INVALID));
+
+    for prefix in ["One", "Two", "Three"] {
+        let outcome = area.sync(&alpha.id, films(prefix, 5), false).await;
+        assert_eq!(activated(&outcome).1, 5);
+    }
+    let generations = |snapshots: Vec<CatalogSnapshot>| {
+        snapshots
+            .into_iter()
+            .map(|snapshot| snapshot.generation)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        generations(
+            sources
+                .snapshots(&alpha.id, None, None)
+                .await
+                .expect("history")
+        ),
+        [3, 2, 1]
+    );
+    assert_eq!(
+        generations(
+            sources
+                .snapshots(&alpha.id, Some(3), Some(1))
+                .await
+                .expect("history")
+        ),
+        [2]
+    );
+    assert!(
+        sources
+            .snapshots(&beta.id, None, None)
+            .await
+            .expect("an archived source keeps its history")
+            .is_empty()
+    );
+    for size in [0, 101] {
+        let error = sources
+            .snapshots(&alpha.id, None, Some(size))
+            .await
+            .expect_err("a page size out of range");
+        assert_eq!(reason(&error), Some(refusal::PAGE_LIMIT_INVALID));
+    }
+    let error = sources
+        .snapshots(&alpha.id, Some(0), None)
+        .await
+        .expect_err("a generation below one");
+    assert_eq!(reason(&error), Some(refusal::PAGE_CURSOR_INVALID));
+    let error = sources
+        .snapshots("no-such-source", None, None)
+        .await
+        .expect_err("an unknown source");
+    assert_eq!(reason(&error), Some(refusal::NOT_FOUND));
+    let error = sources
+        .snapshots("not an id", None, None)
+        .await
+        .expect_err("an id outside the domain");
+    assert_eq!(reason(&error), Some(refusal::ID_INVALID));
 }
 
 async fn sources_archive_and_unarchive(harness: &Harness) {

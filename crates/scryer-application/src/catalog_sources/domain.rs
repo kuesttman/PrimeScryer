@@ -96,6 +96,11 @@ impl PageLimits {
     }
 }
 
+/// Sources, by name: one page holds every source an instance may keep.
+pub const SOURCE_PAGE: PageLimits = PageLimits {
+    default: MAX_SOURCES,
+    max: MAX_SOURCES,
+};
 /// Offers and comparison rows.
 pub const OFFER_PAGE: PageLimits = PageLimits {
     default: 100,

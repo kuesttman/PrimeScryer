@@ -42,6 +42,7 @@ use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
 use super::builder::{BuildSummary, SnapshotBuilder};
+use super::comparison_service::checked_id;
 use super::domain::{BUILD_BATCH_SIZE, RejectionCounts, SourceOrigin, SyncTrigger};
 use super::fetch::{CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, UploadedListBody};
 use super::ports::{
@@ -342,7 +343,8 @@ impl CatalogSourceSyncService {
     /// Starts the sync of a source and answers once its snapshot is claimed,
     /// without waiting for the list to be read. `trigger` is `upload` exactly
     /// when `input` carries an upload. Refused before any write, in this
-    /// order: `CATALOG_SOURCE_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS` (the
+    /// order: `CATALOG_SOURCE_ID_INVALID` (an id outside the common
+    /// domain), `_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS` (the
     /// source's in-process lock is held), `_NOT_FOUND`, `_ARCHIVED`; a
     /// scheduled sync of a disabled source is [`SyncStart::Skipped`]. A
     /// source with nothing to read (an uploaded source without an upload) is
@@ -363,6 +365,7 @@ impl CatalogSourceSyncService {
                     .to_owned(),
             ));
         }
+        checked_id(source_id)?;
         if self.recovery_pending() {
             return Err(refused(refusal::RECOVERY_PENDING));
         }
