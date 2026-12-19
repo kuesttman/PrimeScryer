@@ -401,6 +401,44 @@ fn config_json_harvests_secrets_hosts_users_and_mapping_paths() {
 }
 
 #[test]
+fn metadata_gateway_key_is_masked_in_older_log_lines() {
+    // URLs already lose their path and query in the bundle; the key can
+    // still appear on its own, for instance in an echoed error body.
+    let line = "WARN metadata gateway request failed (400): rejected canarygatewaykey42";
+    let unregistered = KnownValues::new().into_sanitizer().text(line);
+    assert!(
+        unregistered.contains("canarygatewaykey42"),
+        "{unregistered}"
+    );
+
+    let mut known = KnownValues::new();
+    super::gather::register_metadata_gateway_secrets(
+        &mut known,
+        Some("https://gateway.synthetic.invalid/graphql?gw=canarygatewaykey42"),
+    );
+    super::gather::register_metadata_gateway_secrets(&mut known, None);
+    let masked = known.into_sanitizer().text(line);
+    assert!(!masked.contains("canarygatewaykey42"), "{masked}");
+    assert!(masked.contains("<redacted>"), "{masked}");
+}
+
+#[test]
+fn a_two_byte_metadata_gateway_key_is_masked_too() {
+    let line = "WARN metadata gateway rejected key k7 for this instance";
+    let mut known = KnownValues::new();
+    super::gather::register_metadata_gateway_secrets(
+        &mut known,
+        Some("https://gateway.synthetic.invalid/graphql?gw=k7"),
+    );
+    let masked = known.into_sanitizer().text(line);
+    assert!(
+        !masked.split_whitespace().any(|word| word == "k7"),
+        "{masked}"
+    );
+    assert!(masked.contains("<redacted>"), "{masked}");
+}
+
+#[test]
 fn bundle_file_name_is_versioned_and_timestamped() {
     let at = Utc.with_ymd_and_hms(2026, 11, 10, 19, 5, 0).unwrap();
     assert_eq!(

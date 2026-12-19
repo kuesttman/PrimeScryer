@@ -158,6 +158,196 @@ pub fn redact_optional_url_credentials(value: Option<String>) -> Option<String> 
     value.map(|value| redact_url_credentials(&value))
 }
 
+/// Written in place of every query value by [`redact_endpoint_url`], and in
+/// place of the whole value when it does not parse as a URL.
+pub const REDACTED_ENDPOINT_VALUE: &str = "REDACTED";
+
+/// The form of a configured service endpoint that is safe to log or put in an
+/// error: scheme, host, port and path stay, userinfo and the fragment go, and
+/// every query parameter keeps its name but loses its value. A parameter with
+/// an empty value (`?<token>`) loses its name too, since the name is then the
+/// only place a key can be. Unlike [`redact_url_credentials`], this does not
+/// depend on the parameter's name: an endpoint such as the metadata gateway's
+/// may carry its key under any name. A value that does not parse as a URL is
+/// replaced whole, so the original text never comes back out.
+pub fn redact_endpoint_url(raw: &str) -> String {
+    let Ok(mut url) = url::Url::parse(raw) else {
+        return REDACTED_ENDPOINT_VALUE.to_string();
+    };
+    // Both setters only fail for URLs that cannot carry userinfo at all.
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.set_fragment(None);
+    if url.query().is_some() {
+        let names = url
+            .query_pairs()
+            .map(|(name, value)| {
+                if value.is_empty() {
+                    REDACTED_ENDPOINT_VALUE.to_string()
+                } else {
+                    name.into_owned()
+                }
+            })
+            .collect::<Vec<_>>();
+        let mut pairs = url.query_pairs_mut();
+        pairs.clear();
+        for name in &names {
+            pairs.append_pair(name, REDACTED_ENDPOINT_VALUE);
+        }
+    }
+    url.to_string()
+}
+
+/// Shortest secret [`EndpointSecrets`] replaces inside remote text. Replacing
+/// a shorter one everywhere would also blank out status codes and ordinary
+/// words, so an endpoint with a shorter secret has its remote text omitted
+/// whole instead.
+const MIN_ENDPOINT_SECRET_LEN: usize = 4;
+
+/// What [`EndpointSecrets`] returns in place of remote text when the endpoint
+/// has a secret too short to replace safely.
+pub const REMOTE_TEXT_OMITTED: &str = "[remote text omitted]";
+
+/// The secret parts of a configured endpoint, kept so that text coming back
+/// from the remote side (an error body, a GraphQL error message) can be
+/// cleaned before it is logged or returned: a gateway or proxy that echoes the
+/// request URI would otherwise put the key back in the log.
+///
+/// The secrets are the userinfo and every query value (or the name, for a
+/// parameter with an empty value, as in [`redact_endpoint_url`]), each both as
+/// written in the URL and percent-decoded. Redaction only replaces text for
+/// display; it never decides anything. When any secret is shorter than four
+/// bytes the remote text is omitted whole, see [`REMOTE_TEXT_OMITTED`].
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct EndpointSecrets {
+    /// Longest first, so a secret that contains another is replaced whole.
+    values: Vec<String>,
+    /// Secrets of one to three bytes; any of them omits remote text whole.
+    short: Vec<String>,
+}
+
+impl EndpointSecrets {
+    /// The secrets of `raw`. A value that does not parse as a URL yields none:
+    /// such a value never reaches a request, so nothing can echo it.
+    pub fn from_endpoint(raw: &str) -> Self {
+        let Ok(url) = url::Url::parse(raw) else {
+            return Self::default();
+        };
+        let mut values = Vec::new();
+        let mut push = |raw: &str| {
+            values.push(raw.to_string());
+            values.push(percent_decode(raw));
+        };
+        push(url.username());
+        if let Some(password) = url.password() {
+            push(password);
+        }
+        for pair in url.query().unwrap_or_default().split('&') {
+            match pair.split_once('=') {
+                Some((_, value)) if !value.is_empty() => push(value),
+                Some((name, _)) => push(name),
+                None => push(pair),
+            }
+        }
+        // A query value is form-encoded, so `+` also stands for a space.
+        let form_decoded = url
+            .query_pairs()
+            .map(|(name, value)| if value.is_empty() { name } else { value })
+            .map(|value| value.into_owned())
+            .collect::<Vec<_>>();
+        values.extend(form_decoded);
+        // Debug-escaped forms, as they appear in escaped response previews.
+        let escaped = values
+            .iter()
+            .map(|value| value.escape_debug().to_string())
+            .collect::<Vec<_>>();
+        values.extend(escaped);
+        values.retain(|value| !value.is_empty());
+        let (mut values, mut short): (Vec<_>, Vec<_>) = values
+            .into_iter()
+            .partition(|value| value.len() >= MIN_ENDPOINT_SECRET_LEN);
+        for list in [&mut values, &mut short] {
+            list.sort_by(|left, right| right.len().cmp(&left.len()).then(left.cmp(right)));
+            list.dedup();
+        }
+        Self { values, short }
+    }
+
+    /// Whether there is anything to redact.
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty() && self.short.is_empty()
+    }
+
+    /// Every secret of four bytes or more, for registering with another
+    /// redactor.
+    pub fn values(&self) -> &[String] {
+        &self.values
+    }
+
+    /// Every secret shorter than four bytes. Remote text is omitted whole
+    /// while any exists; another redactor may still want to register them.
+    pub fn short_values(&self) -> &[String] {
+        &self.short
+    }
+
+    /// `text` with every occurrence of a secret replaced by
+    /// [`REDACTED_ENDPOINT_VALUE`], or [`REMOTE_TEXT_OMITTED`] in its place
+    /// when the endpoint has a secret too short to replace safely.
+    pub fn redact(&self, text: &str) -> String {
+        if !self.short.is_empty() {
+            return REMOTE_TEXT_OMITTED.to_string();
+        }
+        let mut output = text.to_string();
+        for secret in &self.values {
+            if output.contains(secret.as_str()) {
+                output = output.replace(secret.as_str(), REDACTED_ENDPOINT_VALUE);
+            }
+        }
+        output
+    }
+
+    /// [`Self::redact`] for text cut off at a length limit: a secret split by
+    /// the cut leaves a prefix at the very end, and that prefix goes too.
+    pub fn redact_truncated(&self, text: &str) -> String {
+        if !self.short.is_empty() {
+            return REMOTE_TEXT_OMITTED.to_string();
+        }
+        let mut output = self.redact(text);
+        let cut = self
+            .values
+            .iter()
+            .filter_map(|secret| {
+                (MIN_ENDPOINT_SECRET_LEN..secret.len())
+                    .rev()
+                    .filter(|len| secret.is_char_boundary(*len))
+                    .find(|len| output.ends_with(&secret[..*len]))
+            })
+            .max();
+        if let Some(len) = cut {
+            output.truncate(output.len() - len);
+            output.push_str(REDACTED_ENDPOINT_VALUE);
+        }
+        output
+    }
+}
+
+impl std::fmt::Debug for EndpointSecrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EndpointSecrets")
+            .field("count", &(self.values.len() + self.short.len()))
+            .finish()
+    }
+}
+
+/// Percent-decodes `raw` without the form rule that turns `+` into a space.
+fn percent_decode(raw: &str) -> String {
+    let encoded = format!("v={}", raw.replace('+', "%2B"));
+    url::form_urlencoded::parse(encoded.as_bytes())
+        .next()
+        .map(|(_, value)| value.into_owned())
+        .unwrap_or_default()
+}
+
 /// A `Debug`/`Display` view of a URL that prints it with credentials removed.
 /// Use it in log fields for a value that must keep its live credential.
 pub struct RedactedUrl<'a>(pub &'a str);
@@ -479,5 +669,105 @@ mod tests {
         let url = "https://indexer.invalid/api?t=get&apikey=live-key";
         assert!(!format!("{}", RedactedUrl(url)).contains("live-key"));
         assert!(!format!("{:?}", RedactedUrl(url)).contains("live-key"));
+    }
+
+    #[test]
+    fn endpoint_redaction_hides_every_query_value_and_the_userinfo() {
+        let raw = "https://user:fixture-pass@gateway.invalid:8443/graphql?key=fixture-key-123&region=eu#frag-secret";
+        let redacted = redact_endpoint_url(raw);
+        assert_eq!(
+            redacted,
+            "https://gateway.invalid:8443/graphql?key=REDACTED&region=REDACTED"
+        );
+        for secret in [
+            "user",
+            "fixture-pass",
+            "fixture-key-123",
+            "eu",
+            "frag-secret",
+        ] {
+            assert!(!redacted.contains(secret), "{secret} leaked: {redacted}");
+        }
+    }
+
+    #[test]
+    fn endpoint_redaction_keeps_a_plain_endpoint_and_is_idempotent() {
+        let plain = "https://smg.example.test/graphql";
+        assert_eq!(redact_endpoint_url(plain), plain);
+        let once = redact_endpoint_url("http://127.0.0.1:9000/graphql?key=fixture-key");
+        assert_eq!(once, "http://127.0.0.1:9000/graphql?key=REDACTED");
+        assert_eq!(redact_endpoint_url(&once), once);
+    }
+
+    #[test]
+    fn endpoint_redaction_hides_a_bare_parameter_name() {
+        let redacted = redact_endpoint_url("https://gateway.invalid/graphql?fixturebaretoken&v=2");
+        assert_eq!(
+            redacted,
+            "https://gateway.invalid/graphql?REDACTED=REDACTED&v=REDACTED"
+        );
+        assert!(!redacted.contains("fixturebaretoken"), "{redacted}");
+        assert_eq!(redact_endpoint_url(&redacted), redacted);
+    }
+
+    #[test]
+    fn endpoint_secrets_redact_echoed_text_in_every_spelling() {
+        let secrets = EndpointSecrets::from_endpoint(
+            "https://fixture-user:fixture-pass@gateway.invalid/graphql?key=fixture%2Fkey+1&fixturebaretoken&mode=fixturemode",
+        );
+        let echoed = "GET /graphql?key=fixture%2Fkey+1&fixturebaretoken&v=2 by fixture-user:fixture-pass \
+                      decoded fixture/key+1 or fixture/key 1, still HTTP 502";
+        let redacted = secrets.redact(echoed);
+        for secret in [
+            "fixture%2Fkey+1",
+            "fixture/key",
+            "fixturebaretoken",
+            "fixture-user",
+            "fixture-pass",
+        ] {
+            assert!(!redacted.contains(secret), "{secret} leaked: {redacted}");
+        }
+        // Text that is not a secret survives, short numbers included.
+        assert!(redacted.contains("v=2"), "{redacted}");
+        assert!(redacted.contains("HTTP 502"), "{redacted}");
+        assert!(secrets.short_values().is_empty());
+        assert!(!format!("{secrets:?}").contains("fixture"));
+    }
+
+    #[test]
+    fn a_short_endpoint_secret_omits_remote_text_whole() {
+        // A two-byte key cannot be replaced without blanking out every "k7".
+        let secrets = EndpointSecrets::from_endpoint(
+            "https://gateway.invalid/graphql?key=k7&region=fixture-region",
+        );
+        assert_eq!(secrets.short_values(), ["k7"]);
+        assert!(!secrets.is_empty());
+        for text in ["rejected /graphql?key=k7", "nothing secret, HTTP 502"] {
+            assert_eq!(secrets.redact(text), REMOTE_TEXT_OMITTED);
+            assert_eq!(secrets.redact_truncated(text), REMOTE_TEXT_OMITTED);
+        }
+        let password = EndpointSecrets::from_endpoint("https://user:pw@gateway.invalid/graphql");
+        assert_eq!(password.short_values(), ["pw"]);
+        assert!(!format!("{secrets:?}").contains("k7"));
+    }
+
+    #[test]
+    fn endpoint_secrets_redact_a_prefix_left_by_truncation() {
+        let secrets =
+            EndpointSecrets::from_endpoint("https://gateway.invalid/graphql?key=fixture-key-7f3a");
+        assert_eq!(
+            secrets.redact_truncated("echo: key=fixture-ke"),
+            "echo: key=REDACTED"
+        );
+        assert_eq!(secrets.redact_truncated("echo: fix"), "echo: fix");
+        assert!(EndpointSecrets::from_endpoint("https://smg.example.test/graphql").is_empty());
+        assert!(EndpointSecrets::from_endpoint("not a url?key=fixture-key").is_empty());
+    }
+
+    #[test]
+    fn endpoint_redaction_never_echoes_an_unparseable_value() {
+        for raw in ["not a url?key=fixture-key", "", "/graphql?key=fixture-key"] {
+            assert_eq!(redact_endpoint_url(raw), REDACTED_ENDPOINT_VALUE, "{raw}");
+        }
     }
 }

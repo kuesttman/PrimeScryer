@@ -143,6 +143,14 @@ impl KnownValues {
         self.insert(value, "redacted", ValueClass::Secret);
     }
 
+    /// A secret registered whatever its length, for a credential known to be
+    /// short (a one-to-three-byte endpoint key). It is matched as a whole
+    /// word, like other short secrets, so it can blank out an ordinary word
+    /// of the same spelling; that is the price of not leaking the key.
+    pub fn short_secret(&mut self, value: &str) {
+        self.insert_with_min(value, "redacted", ValueClass::Secret, 1);
+    }
+
     /// A URL or bare host belonging to an entity; registers the host, the
     /// host with its port, and the URL itself.
     pub fn url(&mut self, pseudonym: &str, raw: &str) {
@@ -255,8 +263,18 @@ impl KnownValues {
     }
 
     fn insert(&mut self, value: &str, pseudonym: &str, class: ValueClass) {
+        self.insert_with_min(value, pseudonym, class, MIN_KNOWN_VALUE_CHARS);
+    }
+
+    fn insert_with_min(
+        &mut self,
+        value: &str,
+        pseudonym: &str,
+        class: ValueClass,
+        min_chars: usize,
+    ) {
         let value = value.trim();
-        if value.chars().count() < MIN_KNOWN_VALUE_CHARS {
+        if value.chars().count() < min_chars {
             if !value.is_empty() {
                 self.skipped_short += 1;
             }

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 use async_trait::async_trait;
 use aws_lc_rs::digest;
 use reqwest::Client;
+use scryer_application::url_redaction::{EndpointSecrets, redact_endpoint_url};
 use scryer_application::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkArtworkUrlResult,
     BulkMetadataResult, ContentCertification, ContentRating, DiscoveryCollectionCompletionInput,
@@ -496,6 +497,12 @@ pub struct MetadataGatewayClient {
     http: Client,
     outbound_http: OutboundHttpClient,
     endpoint: String,
+    /// `endpoint` with its userinfo and query values redacted, for logs. The
+    /// requests themselves always use `endpoint`.
+    endpoint_for_display: String,
+    /// Secrets of `endpoint`, removed from remote text (error bodies,
+    /// GraphQL error messages) before it is logged or returned.
+    endpoint_secrets: EndpointSecrets,
     registration_url: String,
     enrollment_config: SmgEnrollmentConfig,
     enrollment_store: Option<Arc<dyn SettingsRepository>>,
@@ -564,8 +571,9 @@ impl MetadataGatewayClient {
             format!("{}/api/register", endpoint.trim_end_matches('/'))
         };
 
+        let endpoint_for_display = redact_endpoint_url(&endpoint);
         debug!(
-            endpoint = %endpoint,
+            endpoint = %endpoint_for_display,
             has_registration_secret = enrollment_config.registration_secret.is_some(),
             %search_hash,
             %search_rich_hash,
@@ -587,6 +595,8 @@ impl MetadataGatewayClient {
         Self {
             outbound_http: smg_outbound_http_client(),
             http,
+            endpoint_for_display,
+            endpoint_secrets: EndpointSecrets::from_endpoint(&endpoint),
             endpoint,
             registration_url,
             enrollment_config,
@@ -663,6 +673,8 @@ impl MetadataGatewayClient {
         Self {
             outbound_http: smg_outbound_http_client(),
             http,
+            endpoint_for_display: redact_endpoint_url(&endpoint),
+            endpoint_secrets: EndpointSecrets::from_endpoint(&endpoint),
             endpoint,
             registration_url,
             enrollment_config,
@@ -1001,7 +1013,8 @@ impl MetadataGatewayClient {
                     response,
                     "SMG version compatibility response read failed",
                 )
-                .await?;
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
                 retried_after_reenrollment = true;
                 if !self.invalidate_enrollment().await {
                     warn!(
@@ -1024,7 +1037,8 @@ impl MetadataGatewayClient {
             if status.is_success() {
                 let body = response.bytes().await.map_err(|error| {
                     AppError::Repository(format!(
-                        "SMG version compatibility response read failed: {error}"
+                        "SMG version compatibility response read failed: {}",
+                        error.without_url()
                     ))
                 })?;
                 let check = parse_version_compatibility_success(&body)?;
@@ -1041,7 +1055,8 @@ impl MetadataGatewayClient {
                     response,
                     "SMG version compatibility response read failed",
                 )
-                .await?;
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
                 if preview.truncated || !is_version_incompatible_response(preview.text.as_bytes()) {
                     warn!(
                         status = %status,
@@ -1124,7 +1139,7 @@ impl MetadataGatewayClient {
             .get(&cache_key)
             .map(|e| e.etag.clone());
 
-        debug!(endpoint = %self.endpoint, operation_name, hash, has_etag = cached_etag.is_some(), "APQ GET request");
+        debug!(endpoint = %self.endpoint_for_display, operation_name, hash, has_etag = cached_etag.is_some(), "APQ GET request");
 
         let (client, auth) = self.get_http_client().await?;
 
@@ -1186,8 +1201,12 @@ impl MetadataGatewayClient {
                     .map(|e| e.body.clone())
                     .ok_or_else(|| AppError::Repository("APQ 304 but no cached body".into()))?;
                 debug!(hash, "APQ 304 — serving from ETag cache");
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&body)
-                    .map_err(|e| AppError::Repository(format!("APQ cache: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> = serde_json::from_str(&body).map_err(|e| {
+                    AppError::Repository(format!(
+                        "APQ cache: invalid JSON: {}",
+                        json_error_summary(&e)
+                    ))
+                })?;
                 parsed
                     .data
                     .ok_or_else(|| AppError::Repository("APQ cache: empty data".into()))
@@ -1203,10 +1222,14 @@ impl MetadataGatewayClient {
                 let raw = resp
                     .text()
                     .await
-                    .map_err(|e| AppError::Repository(e.to_string()))?;
+                    .map_err(|e| AppError::Repository(e.without_url().to_string()))?;
 
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw)
-                    .map_err(|e| AppError::Repository(format!("APQ GET: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw).map_err(|e| {
+                    AppError::Repository(format!(
+                        "APQ GET: invalid JSON: {}",
+                        json_error_summary(&e)
+                    ))
+                })?;
 
                 // Check for PersistedQueryNotFound before caching
                 if let Some(ref errors) = parsed.errors {
@@ -1232,7 +1255,7 @@ impl MetadataGatewayClient {
                         .first()
                         .map(|e| e.message.as_str())
                         .unwrap_or("metadata gateway returned errors");
-                    return Err(AppError::Repository(msg.to_string()));
+                    return Err(AppError::Repository(self.endpoint_secrets.redact(msg)));
                 }
 
                 // Store ETag + body for future conditional requests (evicts oldest beyond 1000)
@@ -1255,8 +1278,9 @@ impl MetadataGatewayClient {
                     .await
             }
             Ok(resp) if resp.status() == reqwest::StatusCode::METHOD_NOT_ALLOWED => {
-                let preview =
-                    read_response_body_preview(resp, "APQ GET response read failed").await?;
+                let preview = read_response_body_preview(resp, "APQ GET response read failed")
+                    .await?
+                    .with_display_redaction(&self.endpoint_secrets);
                 debug!(
                     hash,
                     body_preview = %preview.escaped_text(),
@@ -1267,8 +1291,9 @@ impl MetadataGatewayClient {
             }
             Ok(resp) => {
                 let status = resp.status();
-                let preview =
-                    read_response_body_preview(resp, "APQ GET response read failed").await?;
+                let preview = read_response_body_preview(resp, "APQ GET response read failed")
+                    .await?
+                    .with_display_redaction(&self.endpoint_secrets);
                 warn!(
                     status = %status,
                     hash,
@@ -1357,7 +1382,7 @@ impl MetadataGatewayClient {
         payload: serde_json::Value,
         response_limit: Option<usize>,
     ) -> AppResult<T> {
-        debug!(endpoint = %self.endpoint, "sending metadata gateway request");
+        debug!(endpoint = %self.endpoint_for_display, "sending metadata gateway request");
         let response = self.send_with_retry(&payload).await?;
 
         let status = response.status();
@@ -1370,7 +1395,8 @@ impl MetadataGatewayClient {
                 response,
                 "metadata gateway auth rejection response read failed",
             )
-            .await?;
+            .await?
+            .with_display_redaction(&self.endpoint_secrets);
             if !self.invalidate_enrollment().await {
                 warn!(
                     status = %status,
@@ -1393,7 +1419,8 @@ impl MetadataGatewayClient {
                     retry_resp,
                     "metadata gateway retry response read failed",
                 )
-                .await?;
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
                 warn!(
                     status = %retry_status,
                     body_preview = %preview.escaped_text(),
@@ -1415,7 +1442,8 @@ impl MetadataGatewayClient {
         if !status.is_success() {
             let preview =
                 read_response_body_preview(response, "metadata gateway response read failed")
-                    .await?;
+                    .await?
+                    .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 status = %status,
                 body_preview = %preview.escaped_text(),
@@ -1446,7 +1474,7 @@ impl MetadataGatewayClient {
             return response
                 .text()
                 .await
-                .map_err(|err| AppError::Repository(err.to_string()));
+                .map_err(|err| AppError::Repository(err.without_url().to_string()));
         };
         let oversized =
             || AppError::Repository("metadata gateway response exceeds size limit".into());
@@ -1460,7 +1488,7 @@ impl MetadataGatewayClient {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|err| AppError::Repository(err.to_string()))?
+            .map_err(|err| AppError::Repository(err.without_url().to_string()))?
         {
             if chunk.len() > limit.saturating_sub(bytes.len()) {
                 return Err(oversized());
@@ -1728,20 +1756,29 @@ impl MetadataGatewayClient {
         raw_text: &str,
     ) -> AppResult<T> {
         let parsed: GraphqlResponse<T> = serde_json::from_str(raw_text).map_err(|err| {
-            let preview = ResponseBodyPreview::from_text(raw_text);
+            let preview = ResponseBodyPreview::from_text(raw_text)
+                .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 body_preview = %preview.escaped_text(),
                 body_preview_bytes = preview.preview_bytes,
                 content_length = ?preview.content_length,
                 content_type = ?preview.content_type,
                 body_truncated = preview.truncated,
-                error = %err,
+                error = %json_error_summary(&err),
                 "metadata gateway returned invalid JSON"
             );
-            AppError::Repository(format!("metadata gateway returned invalid JSON: {err}"))
+            AppError::Repository(format!(
+                "metadata gateway returned invalid JSON: {}",
+                json_error_summary(&err)
+            ))
         })?;
 
-        if let Some(errors) = parsed.errors {
+        if let Some(mut errors) = parsed.errors {
+            // Messages are remote text and may echo the request URI. Codes and
+            // extensions, which decide the outcome, stay as received.
+            for error in &mut errors {
+                error.message = self.endpoint_secrets.redact(&error.message);
+            }
             if let Some(error) = errors.iter().find_map(classify_graphql_error) {
                 warn!(error = %error, "metadata gateway refused the request");
                 return Err(error);
@@ -1755,7 +1792,8 @@ impl MetadataGatewayClient {
         }
 
         if parsed.data.is_none() {
-            let preview = ResponseBodyPreview::from_text(raw_text);
+            let preview = ResponseBodyPreview::from_text(raw_text)
+                .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 body_preview = %preview.escaped_text(),
                 body_preview_bytes = preview.preview_bytes,
@@ -2044,7 +2082,8 @@ impl MetadataGatewayClient {
                 resp,
                 "bulk metadata auth rejection response read failed",
             )
-            .await?;
+            .await?
+            .with_display_redaction(&self.endpoint_secrets);
             if !self.invalidate_enrollment().await {
                 warn!(
                     request = request_label,
@@ -2096,7 +2135,8 @@ impl MetadataGatewayClient {
             if !status2.is_success() {
                 let preview =
                     read_response_body_preview(resp2, "bulk metadata retry response read failed")
-                        .await?;
+                        .await?
+                        .with_display_redaction(&self.endpoint_secrets);
                 warn!(
                     request = request_label,
                     status = %status2,
@@ -2112,16 +2152,16 @@ impl MetadataGatewayClient {
                     preview.escaped_text()
                 )));
             }
-            let body2 = resp2
-                .text()
-                .await
-                .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+            let body2 = resp2.text().await.map_err(|e| {
+                AppError::Repository(format!("bulk metadata read body: {}", e.without_url()))
+            })?;
             return self.parse_partial_response(&body2);
         }
 
         if !status.is_success() {
-            let preview =
-                read_response_body_preview(resp, "bulk metadata response read failed").await?;
+            let preview = read_response_body_preview(resp, "bulk metadata response read failed")
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 request = request_label,
                 status = %status,
@@ -2138,16 +2178,19 @@ impl MetadataGatewayClient {
             )));
         }
 
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+        let body = resp.text().await.map_err(|e| {
+            AppError::Repository(format!("bulk metadata read body: {}", e.without_url()))
+        })?;
         self.parse_partial_response(&body)
     }
 
     fn parse_partial_response(&self, body: &str) -> AppResult<serde_json::Value> {
-        let parsed: serde_json::Value = serde_json::from_str(body)
-            .map_err(|e| AppError::Repository(format!("bulk metadata invalid JSON: {e}")))?;
+        let parsed: serde_json::Value = serde_json::from_str(body).map_err(|e| {
+            AppError::Repository(format!(
+                "bulk metadata invalid JSON: {}",
+                json_error_summary(&e)
+            ))
+        })?;
 
         if let Some(errors) = parsed.get("errors")
             && let Some(arr) = errors.as_array()
@@ -2158,13 +2201,14 @@ impl MetadataGatewayClient {
                     .and_then(|err| err.get("message"))
                     .and_then(|v| v.as_str())
                     .unwrap_or("bulk metadata returned errors without data");
-                return Err(AppError::Repository(msg.to_string()));
+                return Err(AppError::Repository(self.endpoint_secrets.redact(msg)));
             }
             for err in arr {
                 let msg = err
                     .get("message")
                     .and_then(|v| v.as_str())
                     .unwrap_or("unknown");
+                let msg = self.endpoint_secrets.redact(msg);
                 debug!("bulk metadata partial error: {msg}");
             }
         }
@@ -2683,6 +2727,10 @@ mod artwork_listing_tests {
         assert!(missing.is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "client_redaction_tests.rs"]
+mod redaction_tests;
 
 #[cfg(test)]
 mod tests {
@@ -7099,6 +7147,23 @@ fn metadata_gateway_transient_delay(attempt: u32) -> Duration {
     )
 }
 
+/// A gateway body that failed to decode, described by category and position
+/// only. serde's own message can quote a string from the body, and a gateway
+/// or proxy that echoes the request URI would put the endpoint key there.
+fn json_error_summary(error: &serde_json::Error) -> String {
+    let category = match error.classify() {
+        serde_json::error::Category::Io => "io",
+        serde_json::error::Category::Syntax => "syntax",
+        serde_json::error::Category::Data => "data",
+        serde_json::error::Category::Eof => "eof",
+    };
+    format!(
+        "{category} error at line {} column {}",
+        error.line(),
+        error.column()
+    )
+}
+
 fn map_metadata_gateway_outbound_error(request_label: &str, error: OutboundHttpError) -> AppError {
     match error {
         OutboundHttpError::DispatchRejected => AppError::canceled("outbound dispatch closed"),
@@ -7121,7 +7186,7 @@ fn map_metadata_gateway_outbound_error(request_label: &str, error: OutboundHttpE
         }
         OutboundHttpError::Transport { source, .. } => AppError::Repository(format!(
             "{request_label} failed: {}",
-            outbound_transport_error_message(&source)
+            outbound_transport_error_message(&source.without_url())
         )),
     }
 }
