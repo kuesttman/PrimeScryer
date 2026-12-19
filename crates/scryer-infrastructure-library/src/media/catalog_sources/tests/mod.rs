@@ -49,6 +49,7 @@ macro_rules! on_both_engines {
 
 mod prune;
 mod reads;
+mod services;
 mod sources;
 mod sync;
 
