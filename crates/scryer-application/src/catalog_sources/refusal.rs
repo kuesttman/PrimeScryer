@@ -13,7 +13,9 @@
 //! - [`COMPARE_REASONS`] are the `reason_code` of a comparison row, at most
 //!   48 ASCII characters;
 //! - [`EVIDENCE`] are the `reason` of a candidate in a comparison row's
-//!   `candidates_json`, at most 48 ASCII characters.
+//!   `candidates_json`, at most 48 ASCII characters;
+//! - [`COMPARISON_FAILURES`] are the `comparison_failure_reason` of an
+//!   active snapshot whose comparison round closed as `failed`.
 
 use crate::{AppError, RefusalFact};
 
@@ -118,6 +120,19 @@ pub const DECISION_OFFER_NOT_ACTIVE: &str = "CATALOG_SOURCE_DECISION_OFFER_NOT_A
 /// The comparison the cursor belongs to was recomputed or replaced.
 pub const COMPARISON_CURSOR_STALE: &str = "CATALOG_COMPARISON_CURSOR_STALE";
 
+// Comparison round failures, stored as `comparison_failure_reason`.
+
+/// A read of the local catalog failed, so no verdict of the batch could be
+/// asserted.
+pub const COMPARISON_LOCAL_READ_FAILED: &str = "CATALOG_COMPARISON_LOCAL_READ_FAILED";
+/// The local catalog facts read for an offer contradict each other.
+pub const COMPARISON_LOCAL_FACTS_INCONSISTENT: &str = "CATALOG_COMPARISON_LOCAL_FACTS_INCONSISTENT";
+/// The round asked the local catalog for more offers than one batch holds.
+pub const COMPARISON_BATCH_TOO_LARGE: &str = "CATALOG_COMPARISON_BATCH_TOO_LARGE";
+/// A stored decision on an offer key of the batch breaks its invariants, so
+/// the round cannot apply it.
+pub const COMPARISON_DECISION_INVALID: &str = "CATALOG_COMPARISON_DECISION_INVALID";
+
 // Entry rejections and redactions, counted in `rejections_json`.
 
 /// The entry is a live channel or a segmented (HLS or DASH) stream.
@@ -212,6 +227,10 @@ pub const ALL: &[&str] = &[
     DECISION_TARGET_INVALID,
     DECISION_OFFER_NOT_ACTIVE,
     COMPARISON_CURSOR_STALE,
+    COMPARISON_LOCAL_READ_FAILED,
+    COMPARISON_LOCAL_FACTS_INCONSISTENT,
+    COMPARISON_BATCH_TOO_LARGE,
+    COMPARISON_DECISION_INVALID,
     ENTRY_LIVE_CHANNEL,
     ENTRY_TITLE_MISSING,
     ENTRY_FIELD_TOO_LONG,
@@ -262,6 +281,15 @@ pub const EVIDENCE: &[&str] = &[
     EVIDENCE_TITLE_YEAR_ADJACENT,
     EVIDENCE_SERIES_EPISODE,
     EVIDENCE_SERIES_WITHOUT_EPISODE,
+];
+
+/// The reasons a comparison round closes as `failed` with
+/// (`comparison_failure_reason`).
+pub const COMPARISON_FAILURES: &[&str] = &[
+    COMPARISON_LOCAL_READ_FAILED,
+    COMPARISON_LOCAL_FACTS_INCONSISTENT,
+    COMPARISON_BATCH_TOO_LARGE,
+    COMPARISON_DECISION_INVALID,
 ];
 
 /// Longest `reason_code` the comparison table accepts, and longest candidate
@@ -423,6 +451,12 @@ pub fn describe(reason: &str) -> &'static str {
         DECISION_TARGET_INVALID => "the decision target does not exist or does not match",
         DECISION_OFFER_NOT_ACTIVE => "no active offer has this key",
         COMPARISON_CURSOR_STALE => "the comparison of this page was recomputed",
+        COMPARISON_LOCAL_READ_FAILED => "reading the local catalog for the comparison failed",
+        COMPARISON_LOCAL_FACTS_INCONSISTENT => {
+            "the local catalog facts read for an offer are inconsistent"
+        }
+        COMPARISON_BATCH_TOO_LARGE => "the comparison asked for more offers than one batch holds",
+        COMPARISON_DECISION_INVALID => "a stored decision of the comparison batch is not valid",
         ENTRY_LIVE_CHANNEL => "the entry is a live channel or a segmented stream",
         ENTRY_TITLE_MISSING => "the entry has no title",
         ENTRY_FIELD_TOO_LONG => "the entry title is too long",
@@ -479,7 +513,12 @@ mod tests {
 
     #[test]
     fn every_subset_is_listed_in_all() {
-        for subset in [ENTRY_REJECTIONS, COMPARE_REASONS, EVIDENCE] {
+        for subset in [
+            ENTRY_REJECTIONS,
+            COMPARE_REASONS,
+            EVIDENCE,
+            COMPARISON_FAILURES,
+        ] {
             let distinct = subset.iter().collect::<BTreeSet<_>>();
             assert_eq!(distinct.len(), subset.len());
             for reason in subset {
@@ -498,6 +537,10 @@ mod tests {
                 "{evidence}"
             );
             assert!(!COMPARE_REASONS.contains(evidence), "{evidence}");
+        }
+        for failure in COMPARISON_FAILURES {
+            assert!(failure.starts_with("CATALOG_COMPARISON_"), "{failure}");
+            assert!(!COMPARE_REASONS.contains(failure), "{failure}");
         }
     }
 

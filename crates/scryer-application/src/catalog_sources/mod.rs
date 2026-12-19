@@ -11,6 +11,7 @@
 
 pub mod builder;
 pub mod compare;
+pub mod comparison_ports;
 pub mod domain;
 pub mod fetch;
 pub mod job;
