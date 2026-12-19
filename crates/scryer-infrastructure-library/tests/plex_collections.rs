@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{SubsecRound, Utc};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, CollectionPosterRequest, LogoChoice, PlexCollectionMember,
@@ -788,7 +788,9 @@ async fn bounded_member_reads_match_the_full_read_postgres() {
 /// asked for, in key order, and each list's counts and first error.
 async fn bounded_member_reads_match_the_full_read(datastore: StoreDatastore) {
     seed(&datastore).await;
-    let now = Utc::now();
+    // PostgreSQL stores microseconds; a finer clock reading would come back
+    // changed and differ from the rows written.
+    let now = Utc::now().trunc_subsecs(6);
     exec(
         &datastore,
         "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
