@@ -14287,6 +14287,104 @@ const nl: LocaleDictionary = {
     "De URL moet beginnen met http of https.",
   "catalogSources.refusal.urlUnreadable":
     "De opgeslagen URL kan niet meer worden ontsleuteld met de huidige sleutel. Voer hem opnieuw in.",
+  "catalogSources.active": "Actief",
+  "catalogSources.activeSnapshotInHistory":
+    "De laatste synchronisatie is mislukt. Bekijk de geschiedenis voor de actieve momentopname.",
+  "catalogSources.archive": "Archiveren",
+  "catalogSources.archiveConfirm":
+    "{{name}} stopt met synchroniseren en verdwijnt uit de vergelijking en het plan. De beslissingen blijven bewaard en je kunt de bron later uit het archief halen. Er wordt niets verwijderd.",
+  "catalogSources.archiveConfirmTitle": "Deze catalogusbron archiveren?",
+  "catalogSources.archiveError": "De catalogusbron kon niet worden gewijzigd.",
+  "catalogSources.archived": "Gearchiveerd",
+  "catalogSources.archivedStatus": "Catalogusbron {{name}} gearchiveerd.",
+  "catalogSources.columnActiveSnapshot": "Actieve momentopname",
+  "catalogSources.columnEntries": "Items",
+  "catalogSources.columnGeneration": "Generatie",
+  "catalogSources.columnLastSync": "Laatste synchronisatie",
+  "catalogSources.columnOrigin": "Herkomst",
+  "catalogSources.columnStarted": "Gestart",
+  "catalogSources.create": "Catalogusbron toevoegen",
+  "catalogSources.created": "Catalogusbron {{name}} toegevoegd.",
+  "catalogSources.editTitle": "Catalogusbron bewerken",
+  "catalogSources.editorHelp":
+    "Een URL-bron wordt volgens schema of op verzoek gelezen. Een uploadbron leest alleen de bestanden die je uploadt.",
+  "catalogSources.empty":
+    "Nog geen catalogusbronnen. Voeg er een toe om een M3U-lijst te lezen.",
+  "catalogSources.emptyPage":
+    "Deze pagina bevat geen bronnen. Ga terug naar de vorige pagina.",
+  "catalogSources.emptyWithArchived":
+    "Geen catalogusbronnen, actief of gearchiveerd.",
+  "catalogSources.enabledLabel": "Volgens schema synchroniseren",
+  "catalogSources.entriesReadDuplicates":
+    "Gelezen: {{read}} · Duplicaten: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Geaccepteerd: {{accepted}} · Afgewezen: {{rejected}}",
+  "catalogSources.generation": "Generatie {{generation}}",
+  "catalogSources.history": "Geschiedenis van momentopnamen",
+  "catalogSources.historyEmpty": "Deze bron is nog niet gesynchroniseerd.",
+  "catalogSources.historyHelp":
+    "Elke synchronisatie schrijft een momentopname, de nieuwste eerst. Oudere mislukte en vervangen momentopnamen worden na verloop van tijd opgeruimd.",
+  "catalogSources.historyLoadError": "De geschiedenis kon niet worden geladen.",
+  "catalogSources.historyTitle": "Geschiedenis van {{name}}",
+  "catalogSources.intervalHelp": "Van 1 uur tot 30 dagen (720 uur).",
+  "catalogSources.intervalLabel": "Synchronisatie-interval (uren)",
+  "catalogSources.listHelp":
+    "M3U-lijsten die deze instantie leest om het aanbod te vergelijken met je bibliotheek. Bronnen worden nooit verwijderd: archiveer er een om hem te stoppen.",
+  "catalogSources.listTitle": "Ingestelde bronnen",
+  "catalogSources.loadError": "Catalogusbronnen konden niet worden geladen.",
+  "catalogSources.neverSynced": "Nog nooit gesynchroniseerd",
+  "catalogSources.nextSync": "Volgende synchronisatie: {{date}}",
+  "catalogSources.originUpload": "Geüpload bestand",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Geactiveerd",
+  "catalogSources.outcomeFailed": "Mislukt",
+  "catalogSources.pageNumber": "Pagina {{page}}",
+  "catalogSources.reasonUnknown": "onbekende reden",
+  "catalogSources.saveError": "De catalogusbron kon niet worden opgeslagen.",
+  "catalogSources.saved": "Catalogusbron {{name}} opgeslagen.",
+  "catalogSources.scheduleEvery": "Synchroniseert elke {{hours}} u",
+  "catalogSources.scheduleOff": "Geplande synchronisatie uit",
+  "catalogSources.showArchived": "Gearchiveerde tonen",
+  "catalogSources.snapshotActive": "Actief",
+  "catalogSources.snapshotBuilding": "Wordt opgebouwd",
+  "catalogSources.snapshotFailed": "Mislukt",
+  "catalogSources.snapshotSuperseded": "Vervangen",
+  "catalogSources.syncActivated":
+    "Synchronisatie van {{name}} voltooid. De nieuwe lijst is actief.",
+  "catalogSources.syncEnded":
+    "Synchronisatie van {{name}} beëindigd. Bekijk de geschiedenis voor het resultaat.",
+  "catalogSources.syncFailed":
+    "Synchronisatie van {{name}} mislukt: {{reason}}",
+  "catalogSources.syncNow": "Nu synchroniseren",
+  "catalogSources.syncStartError": "De synchronisatie kon niet worden gestart.",
+  "catalogSources.syncStarted": "Synchronisatie van {{name}} gestart.",
+  "catalogSources.syncing": "Bezig met synchroniseren…",
+  "catalogSources.triggerManual": "Handmatig",
+  "catalogSources.triggerSchedule": "Gepland",
+  "catalogSources.triggerUpload": "Upload",
+  "catalogSources.unarchive": "Uit archief halen",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} komt terug. Een URL-bron moet direct worden gesynchroniseerd; een uploadbron wacht op een nieuw bestand.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Deze catalogusbron uit het archief halen?",
+  "catalogSources.unarchivedStatus":
+    "Catalogusbron {{name}} uit het archief gehaald.",
+  "catalogSources.uploadEmpty": "Het gekozen bestand is leeg.",
+  "catalogSources.uploadError": "De lijst kon niet worden geüpload.",
+  "catalogSources.uploadList": "Lijst uploaden",
+  "catalogSources.uploadOriginHelp":
+    "Deze bron synchroniseert alleen wanneer je een lijst uploadt. Bestanden tot 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Het bestand is groter dan 64 MiB, het maximum voor een upload.",
+  "catalogSources.urlKeepPlaceholder":
+    "Er is een URL opgeslagen. Laat leeg om hem te behouden.",
+  "catalogSources.urlLabel": "URL van de lijst",
+  "catalogSources.urlMissing": "Geen URL opgeslagen",
+  "catalogSources.urlReplaceLabel": "Nieuwe URL van de lijst",
+  "catalogSources.urlSecretNotice":
+    "De URL wordt versleuteld opgeslagen en nooit meer getoond, ook niet aan jou. Voer de nieuwe in om hem te wijzigen.",
+  "catalogSources.urlStored": "URL opgeslagen",
+  "settings.catalogSources": "Catalogusbronnen",
 };
 
 export default nl;

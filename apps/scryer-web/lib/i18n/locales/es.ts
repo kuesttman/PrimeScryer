@@ -14434,6 +14434,104 @@ const es: LocaleDictionary = {
     "La URL debe empezar por http o https.",
   "catalogSources.refusal.urlUnreadable":
     "La URL guardada ya no se puede descifrar con la clave actual. Vuelve a escribirla.",
+  "catalogSources.active": "Activa",
+  "catalogSources.activeSnapshotInHistory":
+    "La última sincronización falló. Consulta el historial para ver la instantánea activa.",
+  "catalogSources.archive": "Archivar",
+  "catalogSources.archiveConfirm":
+    "{{name}} deja de sincronizarse y sale de la comparación y del plan. Sus decisiones se conservan y puedes desarchivarla más adelante. No se elimina nada.",
+  "catalogSources.archiveConfirmTitle": "¿Archivar esta fuente de catálogo?",
+  "catalogSources.archiveError": "No se pudo cambiar la fuente de catálogo.",
+  "catalogSources.archived": "Archivada",
+  "catalogSources.archivedStatus": "Fuente de catálogo {{name}} archivada.",
+  "catalogSources.columnActiveSnapshot": "Instantánea activa",
+  "catalogSources.columnEntries": "Entradas",
+  "catalogSources.columnGeneration": "Generación",
+  "catalogSources.columnLastSync": "Última sincronización",
+  "catalogSources.columnOrigin": "Origen",
+  "catalogSources.columnStarted": "Inicio",
+  "catalogSources.create": "Añadir fuente de catálogo",
+  "catalogSources.created": "Fuente de catálogo {{name}} añadida.",
+  "catalogSources.editTitle": "Editar fuente de catálogo",
+  "catalogSources.editorHelp":
+    "Una fuente por URL se lee según una programación o a petición. Una fuente de subida solo lee los archivos que subes.",
+  "catalogSources.empty":
+    "Todavía no hay fuentes de catálogo. Añade una para leer una lista M3U.",
+  "catalogSources.emptyPage":
+    "Esta página no tiene fuentes. Vuelve a la página anterior.",
+  "catalogSources.emptyWithArchived":
+    "No hay fuentes de catálogo, ni activas ni archivadas.",
+  "catalogSources.enabledLabel": "Sincronizar según la programación",
+  "catalogSources.entriesReadDuplicates":
+    "Leídas: {{read}} · Duplicadas: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Aceptadas: {{accepted}} · Rechazadas: {{rejected}}",
+  "catalogSources.generation": "Generación {{generation}}",
+  "catalogSources.history": "Historial de instantáneas",
+  "catalogSources.historyEmpty": "Esta fuente todavía no se ha sincronizado.",
+  "catalogSources.historyHelp":
+    "Cada sincronización escribe una instantánea, la más reciente primero. Las instantáneas fallidas y reemplazadas más antiguas se depuran con el tiempo.",
+  "catalogSources.historyLoadError": "No se pudo cargar el historial.",
+  "catalogSources.historyTitle": "Historial de {{name}}",
+  "catalogSources.intervalHelp": "De 1 hora a 30 días (720 horas).",
+  "catalogSources.intervalLabel": "Intervalo de sincronización (horas)",
+  "catalogSources.listHelp":
+    "Listas M3U que esta instancia lee para comparar lo que ofrecen con tu biblioteca. Las fuentes nunca se eliminan: archiva una para detenerla.",
+  "catalogSources.listTitle": "Fuentes configuradas",
+  "catalogSources.loadError": "No se pudieron cargar las fuentes de catálogo.",
+  "catalogSources.neverSynced": "Nunca sincronizada",
+  "catalogSources.nextSync": "Próxima sincronización: {{date}}",
+  "catalogSources.originUpload": "Archivo subido",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Activada",
+  "catalogSources.outcomeFailed": "Fallida",
+  "catalogSources.pageNumber": "Página {{page}}",
+  "catalogSources.reasonUnknown": "motivo desconocido",
+  "catalogSources.saveError": "No se pudo guardar la fuente de catálogo.",
+  "catalogSources.saved": "Fuente de catálogo {{name}} guardada.",
+  "catalogSources.scheduleEvery": "Se sincroniza cada {{hours}} h",
+  "catalogSources.scheduleOff": "Sincronización programada desactivada",
+  "catalogSources.showArchived": "Mostrar archivadas",
+  "catalogSources.snapshotActive": "Activa",
+  "catalogSources.snapshotBuilding": "En creación",
+  "catalogSources.snapshotFailed": "Fallida",
+  "catalogSources.snapshotSuperseded": "Reemplazada",
+  "catalogSources.syncActivated":
+    "Sincronización de {{name}} terminada. La nueva lista está activa.",
+  "catalogSources.syncEnded":
+    "La sincronización de {{name}} terminó. Consulta el historial para ver el resultado.",
+  "catalogSources.syncFailed":
+    "La sincronización de {{name}} falló: {{reason}}",
+  "catalogSources.syncNow": "Sincronizar ahora",
+  "catalogSources.syncStartError": "No se pudo iniciar la sincronización.",
+  "catalogSources.syncStarted": "Sincronización de {{name}} iniciada.",
+  "catalogSources.syncing": "Sincronizando…",
+  "catalogSources.triggerManual": "Manual",
+  "catalogSources.triggerSchedule": "Programada",
+  "catalogSources.triggerUpload": "Subida",
+  "catalogSources.unarchive": "Desarchivar",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} vuelve. Una fuente por URL queda pendiente de sincronizar de inmediato; una fuente de subida espera un archivo nuevo.",
+  "catalogSources.unarchiveConfirmTitle":
+    "¿Desarchivar esta fuente de catálogo?",
+  "catalogSources.unarchivedStatus":
+    "Fuente de catálogo {{name}} desarchivada.",
+  "catalogSources.uploadEmpty": "El archivo elegido está vacío.",
+  "catalogSources.uploadError": "No se pudo subir la lista.",
+  "catalogSources.uploadList": "Subir una lista",
+  "catalogSources.uploadOriginHelp":
+    "Esta fuente solo se sincroniza cuando subes una lista. Archivos de hasta 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "El archivo supera los 64 MiB, el máximo que admite una subida.",
+  "catalogSources.urlKeepPlaceholder":
+    "Hay una URL guardada. Déjalo en blanco para conservarla.",
+  "catalogSources.urlLabel": "URL de la lista",
+  "catalogSources.urlMissing": "Sin URL guardada",
+  "catalogSources.urlReplaceLabel": "Nueva URL de la lista",
+  "catalogSources.urlSecretNotice":
+    "La URL se guarda cifrada y nunca se vuelve a mostrar, ni siquiera a ti. Para cambiarla, escribe la nueva.",
+  "catalogSources.urlStored": "URL guardada",
+  "settings.catalogSources": "Fuentes de catálogo",
 };
 
 export default es;

@@ -14371,6 +14371,106 @@ const it: LocaleDictionary = {
     "L’URL deve iniziare con http o https.",
   "catalogSources.refusal.urlUnreadable":
     "L’URL salvato non può più essere decifrato con la chiave attuale. Inseriscilo di nuovo.",
+  "catalogSources.active": "Attiva",
+  "catalogSources.activeSnapshotInHistory":
+    "L’ultima sincronizzazione non è riuscita. Consulta la cronologia per l’istantanea attiva.",
+  "catalogSources.archive": "Archivia",
+  "catalogSources.archiveConfirm":
+    "{{name}} smette di sincronizzarsi ed esce dal confronto e dal piano. Le sue decisioni restano e potrai ripristinarla in seguito. Non viene eliminato nulla.",
+  "catalogSources.archiveConfirmTitle": "Archiviare questa fonte del catalogo?",
+  "catalogSources.archiveError":
+    "Impossibile modificare la fonte del catalogo.",
+  "catalogSources.archived": "Archiviata",
+  "catalogSources.archivedStatus": "Fonte del catalogo {{name}} archiviata.",
+  "catalogSources.columnActiveSnapshot": "Istantanea attiva",
+  "catalogSources.columnEntries": "Voci",
+  "catalogSources.columnGeneration": "Generazione",
+  "catalogSources.columnLastSync": "Ultima sincronizzazione",
+  "catalogSources.columnOrigin": "Origine",
+  "catalogSources.columnStarted": "Avvio",
+  "catalogSources.create": "Aggiungi fonte del catalogo",
+  "catalogSources.created": "Fonte del catalogo {{name}} aggiunta.",
+  "catalogSources.editTitle": "Modifica fonte del catalogo",
+  "catalogSources.editorHelp":
+    "Una fonte con URL viene letta secondo una pianificazione o su richiesta. Una fonte a caricamento legge solo i file che carichi.",
+  "catalogSources.empty":
+    "Ancora nessuna fonte del catalogo. Aggiungine una per leggere una lista M3U.",
+  "catalogSources.emptyPage":
+    "Questa pagina non contiene fonti. Torna alla pagina precedente.",
+  "catalogSources.emptyWithArchived":
+    "Nessuna fonte del catalogo, attiva o archiviata.",
+  "catalogSources.enabledLabel": "Sincronizza secondo la pianificazione",
+  "catalogSources.entriesReadDuplicates":
+    "Lette: {{read}} · Duplicati: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Accettate: {{accepted}} · Rifiutate: {{rejected}}",
+  "catalogSources.generation": "Generazione {{generation}}",
+  "catalogSources.history": "Cronologia delle istantanee",
+  "catalogSources.historyEmpty":
+    "Questa fonte non è ancora stata sincronizzata.",
+  "catalogSources.historyHelp":
+    "Ogni sincronizzazione scrive un’istantanea, dalla più recente. Le istantanee fallite o sostituite più vecchie vengono eliminate col tempo.",
+  "catalogSources.historyLoadError": "Impossibile caricare la cronologia.",
+  "catalogSources.historyTitle": "Cronologia di {{name}}",
+  "catalogSources.intervalHelp": "Da 1 ora a 30 giorni (720 ore).",
+  "catalogSources.intervalLabel": "Intervallo di sincronizzazione (ore)",
+  "catalogSources.listHelp":
+    "Liste M3U che questa istanza legge per confrontare ciò che offrono con la tua libreria. Le fonti non vengono mai eliminate: archiviane una per fermarla.",
+  "catalogSources.listTitle": "Fonti configurate",
+  "catalogSources.loadError": "Impossibile caricare le fonti del catalogo.",
+  "catalogSources.neverSynced": "Mai sincronizzata",
+  "catalogSources.nextSync": "Prossima sincronizzazione: {{date}}",
+  "catalogSources.originUpload": "File caricato",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Attivata",
+  "catalogSources.outcomeFailed": "Non riuscita",
+  "catalogSources.pageNumber": "Pagina {{page}}",
+  "catalogSources.reasonUnknown": "motivo sconosciuto",
+  "catalogSources.saveError": "Impossibile salvare la fonte del catalogo.",
+  "catalogSources.saved": "Fonte del catalogo {{name}} salvata.",
+  "catalogSources.scheduleEvery": "Sincronizza ogni {{hours}} h",
+  "catalogSources.scheduleOff": "Sincronizzazione pianificata disattivata",
+  "catalogSources.showArchived": "Mostra archiviate",
+  "catalogSources.snapshotActive": "Attiva",
+  "catalogSources.snapshotBuilding": "In creazione",
+  "catalogSources.snapshotFailed": "Non riuscita",
+  "catalogSources.snapshotSuperseded": "Sostituita",
+  "catalogSources.syncActivated":
+    "Sincronizzazione di {{name}} completata. La nuova lista è attiva.",
+  "catalogSources.syncEnded":
+    "La sincronizzazione di {{name}} è terminata. Consulta la cronologia per il risultato.",
+  "catalogSources.syncFailed":
+    "La sincronizzazione di {{name}} non è riuscita: {{reason}}",
+  "catalogSources.syncNow": "Sincronizza ora",
+  "catalogSources.syncStartError": "Impossibile avviare la sincronizzazione.",
+  "catalogSources.syncStarted": "Sincronizzazione di {{name}} avviata.",
+  "catalogSources.syncing": "Sincronizzazione…",
+  "catalogSources.triggerManual": "Manuale",
+  "catalogSources.triggerSchedule": "Pianificata",
+  "catalogSources.triggerUpload": "Caricamento",
+  "catalogSources.unarchive": "Ripristina dall’archivio",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} torna attiva. Una fonte con URL va sincronizzata subito; una fonte a caricamento attende un nuovo file.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Ripristinare questa fonte del catalogo dall’archivio?",
+  "catalogSources.unarchivedStatus":
+    "Fonte del catalogo {{name}} ripristinata dall’archivio.",
+  "catalogSources.uploadEmpty": "Il file scelto è vuoto.",
+  "catalogSources.uploadError": "Impossibile caricare la lista.",
+  "catalogSources.uploadList": "Carica una lista",
+  "catalogSources.uploadOriginHelp":
+    "Questa fonte si sincronizza solo quando carichi una lista. File fino a 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Il file supera i 64 MiB, il massimo consentito per un caricamento.",
+  "catalogSources.urlKeepPlaceholder":
+    "Un URL è salvato. Lascia vuoto per mantenerlo.",
+  "catalogSources.urlLabel": "URL della lista",
+  "catalogSources.urlMissing": "Nessun URL salvato",
+  "catalogSources.urlReplaceLabel": "Nuovo URL della lista",
+  "catalogSources.urlSecretNotice":
+    "L’URL viene salvato cifrato e non viene più mostrato, nemmeno a te. Per cambiarlo, inserisci quello nuovo.",
+  "catalogSources.urlStored": "URL salvato",
+  "settings.catalogSources": "Fonti del catalogo",
 };
 
 export default it;

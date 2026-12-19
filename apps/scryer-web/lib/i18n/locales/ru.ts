@@ -14314,6 +14314,105 @@ const ru: LocaleDictionary = {
     "URL должен начинаться с http или https.",
   "catalogSources.refusal.urlUnreadable":
     "Сохранённый URL больше не расшифровывается текущим ключом. Введите его заново.",
+  "catalogSources.active": "Активен",
+  "catalogSources.activeSnapshotInHistory":
+    "Последняя синхронизация не удалась. Активный снимок смотрите в истории.",
+  "catalogSources.archive": "В архив",
+  "catalogSources.archiveConfirm":
+    "{{name}} перестанет синхронизироваться и выйдет из сравнения и плана. Решения сохранятся, а позже источник можно вернуть из архива. Ничего не удаляется.",
+  "catalogSources.archiveConfirmTitle":
+    "Отправить этот источник каталога в архив?",
+  "catalogSources.archiveError": "Не удалось изменить источник каталога.",
+  "catalogSources.archived": "В архиве",
+  "catalogSources.archivedStatus":
+    "Источник каталога {{name}} отправлен в архив.",
+  "catalogSources.columnActiveSnapshot": "Активный снимок",
+  "catalogSources.columnEntries": "Записи",
+  "catalogSources.columnGeneration": "Поколение",
+  "catalogSources.columnLastSync": "Последняя синхронизация",
+  "catalogSources.columnOrigin": "Происхождение",
+  "catalogSources.columnStarted": "Начало",
+  "catalogSources.create": "Добавить источник каталога",
+  "catalogSources.created": "Источник каталога {{name}} добавлен.",
+  "catalogSources.editTitle": "Изменить источник каталога",
+  "catalogSources.editorHelp":
+    "Источник с URL читается по расписанию или по запросу. Источник с загрузкой читает только загруженные вами файлы.",
+  "catalogSources.empty":
+    "Источников каталога пока нет. Добавьте источник, чтобы читать список M3U.",
+  "catalogSources.emptyPage":
+    "На этой странице нет источников. Вернитесь на предыдущую страницу.",
+  "catalogSources.emptyWithArchived":
+    "Нет источников каталога — ни активных, ни архивных.",
+  "catalogSources.enabledLabel": "Синхронизировать по расписанию",
+  "catalogSources.entriesReadDuplicates":
+    "Прочитано: {{read}} · Дубликаты: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Принято: {{accepted}} · Отклонено: {{rejected}}",
+  "catalogSources.generation": "Поколение {{generation}}",
+  "catalogSources.history": "История снимков",
+  "catalogSources.historyEmpty": "Этот источник ещё не синхронизировался.",
+  "catalogSources.historyHelp":
+    "Каждая синхронизация записывает снимок, новые — сверху. Старые неудачные и заменённые снимки со временем удаляются.",
+  "catalogSources.historyLoadError": "Не удалось загрузить историю.",
+  "catalogSources.historyTitle": "История {{name}}",
+  "catalogSources.intervalHelp": "От 1 часа до 30 дней (720 часов).",
+  "catalogSources.intervalLabel": "Интервал синхронизации (часы)",
+  "catalogSources.listHelp":
+    "Списки M3U, которые этот экземпляр читает, чтобы сравнить их содержимое с вашей библиотекой. Источники никогда не удаляются: чтобы остановить источник, отправьте его в архив.",
+  "catalogSources.listTitle": "Настроенные источники",
+  "catalogSources.loadError": "Не удалось загрузить источники каталога.",
+  "catalogSources.neverSynced": "Ещё не синхронизировался",
+  "catalogSources.nextSync": "Следующая синхронизация: {{date}}",
+  "catalogSources.originUpload": "Загруженный файл",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Активирован",
+  "catalogSources.outcomeFailed": "Ошибка",
+  "catalogSources.pageNumber": "Страница {{page}}",
+  "catalogSources.reasonUnknown": "неизвестная причина",
+  "catalogSources.saveError": "Не удалось сохранить источник каталога.",
+  "catalogSources.saved": "Источник каталога {{name}} сохранён.",
+  "catalogSources.scheduleEvery": "Синхронизация каждые {{hours}} ч",
+  "catalogSources.scheduleOff": "Синхронизация по расписанию выключена",
+  "catalogSources.showArchived": "Показывать архивные",
+  "catalogSources.snapshotActive": "Активен",
+  "catalogSources.snapshotBuilding": "Создаётся",
+  "catalogSources.snapshotFailed": "Ошибка",
+  "catalogSources.snapshotSuperseded": "Заменён",
+  "catalogSources.syncActivated":
+    "Синхронизация {{name}} завершена. Новый список активен.",
+  "catalogSources.syncEnded":
+    "Синхронизация {{name}} завершилась. Результат смотрите в истории.",
+  "catalogSources.syncFailed": "Синхронизация {{name}} не удалась: {{reason}}",
+  "catalogSources.syncNow": "Синхронизировать сейчас",
+  "catalogSources.syncStartError": "Не удалось запустить синхронизацию.",
+  "catalogSources.syncStarted": "Синхронизация {{name}} запущена.",
+  "catalogSources.syncing": "Синхронизация…",
+  "catalogSources.triggerManual": "Вручную",
+  "catalogSources.triggerSchedule": "По расписанию",
+  "catalogSources.triggerUpload": "Загрузка",
+  "catalogSources.unarchive": "Вернуть из архива",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} вернётся. Источник с URL сразу встанет в очередь на синхронизацию; источник с загрузкой будет ждать нового файла.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Вернуть этот источник каталога из архива?",
+  "catalogSources.unarchivedStatus":
+    "Источник каталога {{name}} возвращён из архива.",
+  "catalogSources.uploadEmpty": "Выбранный файл пуст.",
+  "catalogSources.uploadError": "Не удалось загрузить список.",
+  "catalogSources.uploadList": "Загрузить список",
+  "catalogSources.uploadOriginHelp":
+    "Этот источник синхронизируется только при загрузке списка. Файлы до 64 МиБ.",
+  "catalogSources.uploadTooLarge":
+    "Файл больше 64 МиБ — это максимум для загрузки.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL сохранён. Оставьте поле пустым, чтобы не менять его.",
+  "catalogSources.urlLabel": "URL списка",
+  "catalogSources.urlMissing": "URL не сохранён",
+  "catalogSources.urlReplaceLabel": "Новый URL списка",
+  "catalogSources.urlSecretNotice":
+    "URL хранится в зашифрованном виде и больше никогда не показывается, даже вам. Чтобы изменить его, введите новый.",
+  "catalogSources.urlStored": "URL сохранён",
+  "settings.catalogSources": "Источники каталога",
 };
 
 export default ru;

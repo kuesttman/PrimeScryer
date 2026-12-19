@@ -14380,6 +14380,108 @@ const de: LocaleDictionary = {
     "Die URL muss mit http oder https beginnen.",
   "catalogSources.refusal.urlUnreadable":
     "Die gespeicherte URL lässt sich mit dem aktuellen Schlüssel nicht mehr entschlüsseln. Gib sie erneut ein.",
+  "catalogSources.active": "Aktiv",
+  "catalogSources.activeSnapshotInHistory":
+    "Die letzte Synchronisierung ist fehlgeschlagen. Den aktiven Snapshot findest du im Verlauf.",
+  "catalogSources.archive": "Archivieren",
+  "catalogSources.archiveConfirm":
+    "{{name}} wird nicht mehr synchronisiert und verlässt Abgleich und Plan. Die Entscheidungen bleiben erhalten, und du kannst die Quelle später aus dem Archiv holen. Nichts wird gelöscht.",
+  "catalogSources.archiveConfirmTitle": "Diese Katalogquelle archivieren?",
+  "catalogSources.archiveError":
+    "Die Katalogquelle konnte nicht geändert werden.",
+  "catalogSources.archived": "Archiviert",
+  "catalogSources.archivedStatus": "Katalogquelle {{name}} archiviert.",
+  "catalogSources.columnActiveSnapshot": "Aktiver Snapshot",
+  "catalogSources.columnEntries": "Einträge",
+  "catalogSources.columnGeneration": "Generation",
+  "catalogSources.columnLastSync": "Letzte Synchronisierung",
+  "catalogSources.columnOrigin": "Herkunft",
+  "catalogSources.columnStarted": "Gestartet",
+  "catalogSources.create": "Katalogquelle hinzufügen",
+  "catalogSources.created": "Katalogquelle {{name}} hinzugefügt.",
+  "catalogSources.editTitle": "Katalogquelle bearbeiten",
+  "catalogSources.editorHelp":
+    "Eine URL-Quelle wird nach Zeitplan oder auf Anfrage gelesen. Eine Upload-Quelle liest nur die Dateien, die du hochlädst.",
+  "catalogSources.empty":
+    "Noch keine Katalogquellen. Füge eine hinzu, um eine M3U-Liste zu lesen.",
+  "catalogSources.emptyPage":
+    "Auf dieser Seite gibt es keine Quellen. Geh zur vorherigen Seite zurück.",
+  "catalogSources.emptyWithArchived":
+    "Keine Katalogquellen, weder aktive noch archivierte.",
+  "catalogSources.enabledLabel": "Nach Zeitplan synchronisieren",
+  "catalogSources.entriesReadDuplicates":
+    "Gelesen: {{read}} · Duplikate: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Angenommen: {{accepted}} · Abgelehnt: {{rejected}}",
+  "catalogSources.generation": "Generation {{generation}}",
+  "catalogSources.history": "Snapshot-Verlauf",
+  "catalogSources.historyEmpty":
+    "Diese Quelle wurde noch nicht synchronisiert.",
+  "catalogSources.historyHelp":
+    "Jede Synchronisierung schreibt einen Snapshot, die neuesten zuerst. Ältere fehlgeschlagene und ersetzte Snapshots werden mit der Zeit bereinigt.",
+  "catalogSources.historyLoadError": "Der Verlauf konnte nicht geladen werden.",
+  "catalogSources.historyTitle": "Verlauf von {{name}}",
+  "catalogSources.intervalHelp": "Von 1 Stunde bis 30 Tage (720 Stunden).",
+  "catalogSources.intervalLabel": "Synchronisierungsintervall (Stunden)",
+  "catalogSources.listHelp":
+    "M3U-Listen, die diese Instanz liest, um ihr Angebot mit deiner Bibliothek abzugleichen. Quellen werden nie gelöscht: Archiviere eine, um sie anzuhalten.",
+  "catalogSources.listTitle": "Eingerichtete Quellen",
+  "catalogSources.loadError": "Katalogquellen konnten nicht geladen werden.",
+  "catalogSources.neverSynced": "Noch nie synchronisiert",
+  "catalogSources.nextSync": "Nächste Synchronisierung: {{date}}",
+  "catalogSources.originUpload": "Hochgeladene Datei",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Aktiviert",
+  "catalogSources.outcomeFailed": "Fehlgeschlagen",
+  "catalogSources.pageNumber": "Seite {{page}}",
+  "catalogSources.reasonUnknown": "unbekannter Grund",
+  "catalogSources.saveError":
+    "Die Katalogquelle konnte nicht gespeichert werden.",
+  "catalogSources.saved": "Katalogquelle {{name}} gespeichert.",
+  "catalogSources.scheduleEvery": "Synchronisiert alle {{hours}} h",
+  "catalogSources.scheduleOff": "Geplante Synchronisierung aus",
+  "catalogSources.showArchived": "Archivierte anzeigen",
+  "catalogSources.snapshotActive": "Aktiv",
+  "catalogSources.snapshotBuilding": "Wird erstellt",
+  "catalogSources.snapshotFailed": "Fehlgeschlagen",
+  "catalogSources.snapshotSuperseded": "Ersetzt",
+  "catalogSources.syncActivated":
+    "Synchronisierung von {{name}} abgeschlossen. Die neue Liste ist aktiv.",
+  "catalogSources.syncEnded":
+    "Synchronisierung von {{name}} beendet. Das Ergebnis steht im Verlauf.",
+  "catalogSources.syncFailed":
+    "Synchronisierung von {{name}} fehlgeschlagen: {{reason}}",
+  "catalogSources.syncNow": "Jetzt synchronisieren",
+  "catalogSources.syncStartError":
+    "Die Synchronisierung konnte nicht gestartet werden.",
+  "catalogSources.syncStarted": "Synchronisierung von {{name}} gestartet.",
+  "catalogSources.syncing": "Wird synchronisiert…",
+  "catalogSources.triggerManual": "Manuell",
+  "catalogSources.triggerSchedule": "Geplant",
+  "catalogSources.triggerUpload": "Upload",
+  "catalogSources.unarchive": "Aus dem Archiv holen",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} kommt zurück. Eine URL-Quelle wird sofort zur Synchronisierung fällig; eine Upload-Quelle wartet auf eine neue Datei.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Diese Katalogquelle aus dem Archiv holen?",
+  "catalogSources.unarchivedStatus":
+    "Katalogquelle {{name}} aus dem Archiv geholt.",
+  "catalogSources.uploadEmpty": "Die gewählte Datei ist leer.",
+  "catalogSources.uploadError": "Die Liste konnte nicht hochgeladen werden.",
+  "catalogSources.uploadList": "Liste hochladen",
+  "catalogSources.uploadOriginHelp":
+    "Diese Quelle wird nur synchronisiert, wenn du eine Liste hochlädst. Dateien bis 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Die Datei ist größer als 64 MiB, das Maximum für einen Upload.",
+  "catalogSources.urlKeepPlaceholder":
+    "Eine URL ist gespeichert. Leer lassen, um sie zu behalten.",
+  "catalogSources.urlLabel": "URL der Liste",
+  "catalogSources.urlMissing": "Keine URL gespeichert",
+  "catalogSources.urlReplaceLabel": "Neue URL der Liste",
+  "catalogSources.urlSecretNotice":
+    "Die URL wird verschlüsselt gespeichert und nie wieder angezeigt, auch dir nicht. Um sie zu ändern, gib die neue ein.",
+  "catalogSources.urlStored": "URL gespeichert",
+  "settings.catalogSources": "Katalogquellen",
 };
 
 export default de;
