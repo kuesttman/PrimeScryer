@@ -403,6 +403,46 @@ async fn private_account_schema_has_owner_queries_and_never_exposes_credentials(
     assert_eq!(body["data"]["myListSubscriptions"], json!([]));
 }
 
+/// `api/graphql/schema.graphql` is exactly what the `export-graphql-schema`
+/// bin prints: the web validates its operations and the operator skills
+/// against that file, so a schema change that skips regenerating it would
+/// pass unseen.
+#[test]
+fn the_checked_in_schema_file_is_the_exported_sdl() {
+    let mut sdl = scryer_interface::export_schema_sdl();
+    if !sdl.ends_with('\n') {
+        sdl.push('\n');
+    }
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../api/graphql/schema.graphql"
+    );
+    let file = std::fs::read_to_string(path).expect("api/graphql/schema.graphql");
+    let regenerate = "regenerate it with `cargo run -p scryer-interface --bin \
+                      export-graphql-schema > api/graphql/schema.graphql`";
+    if let Some((line, (exported, checked_in))) = sdl
+        .lines()
+        .zip(file.lines())
+        .enumerate()
+        .find(|(_, (exported, checked_in))| exported != checked_in)
+    {
+        panic!(
+            "api/graphql/schema.graphql differs from the exported SDL at line {}: \
+             exported {exported:?}, checked in {checked_in:?}; {regenerate}",
+            line + 1
+        );
+    }
+    assert_eq!(
+        sdl.lines().count(),
+        file.lines().count(),
+        "api/graphql/schema.graphql has a different number of lines; {regenerate}"
+    );
+    assert!(
+        sdl == file,
+        "api/graphql/schema.graphql differs in line endings; {regenerate}"
+    );
+}
+
 #[tokio::test]
 async fn graphql_introspection_schema_census_matches_contract_baseline() {
     let ctx = TestContext::new().await;
