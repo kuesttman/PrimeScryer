@@ -836,8 +836,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["catalogSources", "catalogSource", "catalogSourceSnapshots"] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
+    // Catalog comparison adds catalogReviewQueue, catalogComparisonPage,
+    // catalogAcquisitionPlan and catalogOfferDecisions: 214->218.
+    for name in [
+        "catalogReviewQueue",
+        "catalogComparisonPage",
+        "catalogAcquisitionPlan",
+        "catalogOfferDecisions",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
     assert_eq!(
-        query_field_count, 214,
+        query_field_count, 218,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1014,8 +1024,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Catalog review adds decideCatalogOffer, clearCatalogOfferDecision and
+    // recomputeCatalogComparison: 316->319.
+    for name in [
+        "decideCatalogOffer",
+        "clearCatalogOfferDecision",
+        "recomputeCatalogComparison",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 316,
+        mutation_field_count, 319,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1726,9 +1748,28 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Catalog comparison adds seven objects and seven enums: 1111->1125.
+    for name in [
+        "CatalogComparisonPagePayload",
+        "CatalogComparisonItemPayload",
+        "CatalogComparisonStatePayload",
+        "CatalogVerdictCountsPayload",
+        "CatalogMatchCandidatePayload",
+        "CatalogOfferDecisionPayload",
+        "CatalogOfferDecisionPagePayload",
+        "CatalogComparisonStatus",
+        "CatalogMatchVerdict",
+        "CatalogOfferKind",
+        "CatalogOfferDecision",
+        "CatalogComparisonPageWarning",
+        "CatalogDecisionClearResult",
+        "CatalogRecomputeResult",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1111,
+        1125,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1750,7 +1791,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
     // Catalog sources add six objects: OBJECT 593->599.
-    assert_eq!(kind_count("OBJECT"), 599);
+    // Catalog comparison adds its page, item, state, counts, candidate,
+    // decision and decision page objects: OBJECT 599->606.
+    assert_eq!(kind_count("OBJECT"), 606);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1769,7 +1812,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
     // Catalog sources add their origin, outcome, status and trigger enums:
     // ENUM 230->234.
-    assert_eq!(kind_count("ENUM"), 234);
+    // Catalog comparison adds its status, verdict, offer kind, decision,
+    // page warning, clear result and recompute result enums: ENUM 234->241.
+    assert_eq!(kind_count("ENUM"), 241);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);

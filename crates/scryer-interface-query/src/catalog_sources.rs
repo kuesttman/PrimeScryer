@@ -1,15 +1,23 @@
 //! Catalog source reads, for users who manage catalog settings. A source's
-//! URL is never returned.
+//! URL is never returned. Comparison and decision pages go through the
+//! comparison service, which checks ids, page sizes and cursors with codes;
+//! their cursors are opaque to clients.
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::catalog_sources::CatalogRefusal;
+use scryer_application::catalog_sources::comparison_ports::{
+    ComparisonCursor, ComparisonPage, DecisionPageCursor,
+};
 use scryer_application::catalog_sources::domain::{SNAPSHOT_PAGE, SOURCE_PAGE};
-use scryer_application::catalog_sources::refusal;
+use scryer_application::catalog_sources::{OfferKey, refusal};
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
-    CatalogSnapshotPagePayload, CatalogSnapshotPayload, CatalogSourcePagePayload,
-    CatalogSourcePayload,
+    CatalogComparisonPagePayload, CatalogMatchVerdictValue, CatalogOfferDecisionPagePayload,
+    CatalogOfferDecisionPayload, CatalogSnapshotPagePayload, CatalogSnapshotPayload,
+    CatalogSourcePagePayload, CatalogSourcePayload,
 };
 
 /// The generation a snapshot page cursor names, or
@@ -22,6 +30,83 @@ fn snapshot_cursor(cursor: Option<String>) -> GqlResult<Option<i64>> {
             })
         })
         .transpose()
+}
+
+fn cursor_invalid() -> async_graphql::Error {
+    to_gql_error(CatalogRefusal::new(refusal::PAGE_CURSOR_INVALID).into_app_error())
+}
+
+/// The text a cursor carries, or `CATALOG_SOURCE_PAGE_CURSOR_INVALID`.
+fn cursor_text(cursor: &str) -> GqlResult<String> {
+    URL_SAFE_NO_PAD
+        .decode(cursor)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .ok_or_else(cursor_invalid)
+}
+
+/// The opaque form of a comparison cursor: the round, the snapshot and offer
+/// ids (which hold no `.`), then the sort key.
+fn encode_comparison_cursor(cursor: &ComparisonCursor) -> String {
+    URL_SAFE_NO_PAD.encode(format!(
+        "{}.{}.{}.{}",
+        cursor.comparison_run, cursor.snapshot_id, cursor.offer_id, cursor.sort_key
+    ))
+}
+
+/// The comparison cursor a client sent back, or
+/// `CATALOG_SOURCE_PAGE_CURSOR_INVALID`. The service checks each part's
+/// domain, and the store whether the cursor is still current.
+fn comparison_cursor(cursor: Option<String>) -> GqlResult<Option<ComparisonCursor>> {
+    let Some(cursor) = cursor else {
+        return Ok(None);
+    };
+    let text = cursor_text(&cursor)?;
+    let mut parts = text.splitn(4, '.');
+    let (Some(run), Some(snapshot_id), Some(offer_id), Some(sort_key)) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err(cursor_invalid());
+    };
+    Ok(Some(ComparisonCursor {
+        snapshot_id: snapshot_id.to_owned(),
+        comparison_run: run.parse::<i64>().map_err(|_| cursor_invalid())?,
+        sort_key: sort_key.to_owned(),
+        offer_id: offer_id.to_owned(),
+    }))
+}
+
+/// The opaque form of a decision cursor: the key (hex, no `.`), then the
+/// decision time.
+fn encode_decision_cursor(cursor: &DecisionPageCursor) -> String {
+    URL_SAFE_NO_PAD.encode(format!(
+        "{}.{}",
+        cursor.offer_key.as_str(),
+        cursor
+            .decided_at
+            .to_rfc3339_opts(SecondsFormat::AutoSi, true)
+    ))
+}
+
+/// The decision cursor a client sent back, or
+/// `CATALOG_SOURCE_PAGE_CURSOR_INVALID`.
+fn decision_cursor(cursor: Option<String>) -> GqlResult<Option<DecisionPageCursor>> {
+    let Some(cursor) = cursor else {
+        return Ok(None);
+    };
+    let text = cursor_text(&cursor)?;
+    let (key, decided_at) = text.split_once('.').ok_or_else(cursor_invalid)?;
+    Ok(Some(DecisionPageCursor {
+        decided_at: DateTime::parse_from_rfc3339(decided_at)
+            .map_err(|_| cursor_invalid())?
+            .with_timezone(&Utc),
+        offer_key: OfferKey::parse(key).map_err(|_| cursor_invalid())?,
+    }))
+}
+
+fn comparison_page(page: ComparisonPage) -> CatalogComparisonPagePayload {
+    let next_cursor = page.next.as_ref().map(encode_comparison_cursor);
+    CatalogComparisonPagePayload::from_domain(page, next_cursor)
 }
 
 /// Whether a page of `len` rows filled the size it was asked for.
@@ -118,6 +203,103 @@ impl CatalogSourceQueries {
                 .map(CatalogSnapshotPayload::from_domain)
                 .collect(),
             next_cursor,
+        })
+    }
+
+    /// A catalog source's review queue: uncertain offers of its active
+    /// snapshot with no decision on their key, by title.
+    async fn catalog_review_queue(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "Page size from 1 through 200; defaults to 100.")] limit: Option<i32>,
+        #[graphql(desc = "Cursor returned by the previous page.")] cursor: Option<String>,
+    ) -> GqlResult<CatalogComparisonPagePayload> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let after = comparison_cursor(cursor)?;
+        let page = runtime
+            .comparison
+            .review_queue(source_id.as_str(), after, limit.map(i64::from))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(comparison_page(page))
+    }
+
+    /// The offers of a catalog source's active snapshot with one verdict, by
+    /// title.
+    async fn catalog_comparison_page(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "The verdict to list.")] verdict: CatalogMatchVerdictValue,
+        #[graphql(desc = "Page size from 1 through 200; defaults to 100.")] limit: Option<i32>,
+        #[graphql(desc = "Cursor returned by the previous page.")] cursor: Option<String>,
+    ) -> GqlResult<CatalogComparisonPagePayload> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let after = comparison_cursor(cursor)?;
+        let page = runtime
+            .comparison
+            .verdict_page(
+                source_id.as_str(),
+                verdict.into_domain(),
+                after,
+                limit.map(i64::from),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(comparison_page(page))
+    }
+
+    /// A catalog source's dry-run acquisition plan: missing and better
+    /// offers, by title, only once the comparison is complete. Offers whose
+    /// target is in a facet turned off for the instance never appear.
+    /// Nothing is downloaded.
+    async fn catalog_acquisition_plan(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "Page size from 1 through 200; defaults to 100.")] limit: Option<i32>,
+        #[graphql(desc = "Cursor returned by the previous page.")] cursor: Option<String>,
+    ) -> GqlResult<CatalogComparisonPagePayload> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let after = comparison_cursor(cursor)?;
+        // Reads the instance's disabled facets once for the request.
+        let page = app
+            .catalog_acquisition_plan(source_id.as_str(), after, limit.map(i64::from))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(comparison_page(page))
+    }
+
+    /// A catalog source's decisions, newest first.
+    async fn catalog_offer_decisions(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "Page size from 1 through 100; defaults to 50.")] limit: Option<i32>,
+        #[graphql(desc = "Cursor returned by the previous page.")] cursor: Option<String>,
+    ) -> GqlResult<CatalogOfferDecisionPagePayload> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let after = decision_cursor(cursor)?;
+        let page = runtime
+            .comparison
+            .decisions(source_id.as_str(), after, limit.map(i64::from))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(CatalogOfferDecisionPagePayload {
+            next_cursor: page.next.as_ref().map(encode_decision_cursor),
+            items: page
+                .decisions
+                .into_iter()
+                .map(CatalogOfferDecisionPayload::from_domain)
+                .collect(),
         })
     }
 }
