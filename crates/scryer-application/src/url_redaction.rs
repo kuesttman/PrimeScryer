@@ -198,10 +198,15 @@ pub fn redact_endpoint_url(raw: &str) -> String {
     url.to_string()
 }
 
-/// Shortest text [`EndpointSecrets`] treats as a secret. Anything shorter is
-/// not a usable credential, and replacing it everywhere would also blank out
-/// status codes and ordinary words in the messages it cleans.
+/// Shortest secret [`EndpointSecrets`] replaces inside remote text. Replacing
+/// a shorter one everywhere would also blank out status codes and ordinary
+/// words, so an endpoint with a shorter secret has its remote text omitted
+/// whole instead.
 const MIN_ENDPOINT_SECRET_LEN: usize = 4;
+
+/// What [`EndpointSecrets`] returns in place of remote text when the endpoint
+/// has a secret too short to replace safely.
+pub const REMOTE_TEXT_OMITTED: &str = "[remote text omitted]";
 
 /// The secret parts of a configured endpoint, kept so that text coming back
 /// from the remote side (an error body, a GraphQL error message) can be
@@ -211,11 +216,14 @@ const MIN_ENDPOINT_SECRET_LEN: usize = 4;
 /// The secrets are the userinfo and every query value (or the name, for a
 /// parameter with an empty value, as in [`redact_endpoint_url`]), each both as
 /// written in the URL and percent-decoded. Redaction only replaces text for
-/// display; it never decides anything.
+/// display; it never decides anything. When any secret is shorter than four
+/// bytes the remote text is omitted whole, see [`REMOTE_TEXT_OMITTED`].
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EndpointSecrets {
     /// Longest first, so a secret that contains another is replaced whole.
     values: Vec<String>,
+    /// Secrets of one to three bytes; any of them omits remote text whole.
+    short: Vec<String>,
 }
 
 impl EndpointSecrets {
@@ -254,25 +262,41 @@ impl EndpointSecrets {
             .map(|value| value.escape_debug().to_string())
             .collect::<Vec<_>>();
         values.extend(escaped);
-        values.retain(|value| value.len() >= MIN_ENDPOINT_SECRET_LEN);
-        values.sort_by(|left, right| right.len().cmp(&left.len()).then(left.cmp(right)));
-        values.dedup();
-        Self { values }
+        values.retain(|value| !value.is_empty());
+        let (mut values, mut short): (Vec<_>, Vec<_>) = values
+            .into_iter()
+            .partition(|value| value.len() >= MIN_ENDPOINT_SECRET_LEN);
+        for list in [&mut values, &mut short] {
+            list.sort_by(|left, right| right.len().cmp(&left.len()).then(left.cmp(right)));
+            list.dedup();
+        }
+        Self { values, short }
     }
 
     /// Whether there is anything to redact.
     pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
+        self.values.is_empty() && self.short.is_empty()
     }
 
-    /// Every secret, for registering with another redactor.
+    /// Every secret of four bytes or more, for registering with another
+    /// redactor.
     pub fn values(&self) -> &[String] {
         &self.values
     }
 
+    /// Every secret shorter than four bytes. Remote text is omitted whole
+    /// while any exists; another redactor may still want to register them.
+    pub fn short_values(&self) -> &[String] {
+        &self.short
+    }
+
     /// `text` with every occurrence of a secret replaced by
-    /// [`REDACTED_ENDPOINT_VALUE`].
+    /// [`REDACTED_ENDPOINT_VALUE`], or [`REMOTE_TEXT_OMITTED`] in its place
+    /// when the endpoint has a secret too short to replace safely.
     pub fn redact(&self, text: &str) -> String {
+        if !self.short.is_empty() {
+            return REMOTE_TEXT_OMITTED.to_string();
+        }
         let mut output = text.to_string();
         for secret in &self.values {
             if output.contains(secret.as_str()) {
@@ -285,6 +309,9 @@ impl EndpointSecrets {
     /// [`Self::redact`] for text cut off at a length limit: a secret split by
     /// the cut leaves a prefix at the very end, and that prefix goes too.
     pub fn redact_truncated(&self, text: &str) -> String {
+        if !self.short.is_empty() {
+            return REMOTE_TEXT_OMITTED.to_string();
+        }
         let mut output = self.redact(text);
         let cut = self
             .values
@@ -307,7 +334,7 @@ impl EndpointSecrets {
 impl std::fmt::Debug for EndpointSecrets {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EndpointSecrets")
-            .field("count", &self.values.len())
+            .field("count", &(self.values.len() + self.short.len()))
             .finish()
     }
 }
@@ -685,7 +712,7 @@ mod tests {
     #[test]
     fn endpoint_secrets_redact_echoed_text_in_every_spelling() {
         let secrets = EndpointSecrets::from_endpoint(
-            "https://fixture-user:fixture-pass@gateway.invalid/graphql?key=fixture%2Fkey+1&fixturebaretoken&v=2",
+            "https://fixture-user:fixture-pass@gateway.invalid/graphql?key=fixture%2Fkey+1&fixturebaretoken&mode=fixturemode",
         );
         let echoed = "GET /graphql?key=fixture%2Fkey+1&fixturebaretoken&v=2 by fixture-user:fixture-pass \
                       decoded fixture/key+1 or fixture/key 1, still HTTP 502";
@@ -699,10 +726,28 @@ mod tests {
         ] {
             assert!(!redacted.contains(secret), "{secret} leaked: {redacted}");
         }
-        // Short values are not secrets, so ordinary text survives.
+        // Text that is not a secret survives, short numbers included.
         assert!(redacted.contains("v=2"), "{redacted}");
         assert!(redacted.contains("HTTP 502"), "{redacted}");
+        assert!(secrets.short_values().is_empty());
         assert!(!format!("{secrets:?}").contains("fixture"));
+    }
+
+    #[test]
+    fn a_short_endpoint_secret_omits_remote_text_whole() {
+        // A two-byte key cannot be replaced without blanking out every "k7".
+        let secrets = EndpointSecrets::from_endpoint(
+            "https://gateway.invalid/graphql?key=k7&region=fixture-region",
+        );
+        assert_eq!(secrets.short_values(), ["k7"]);
+        assert!(!secrets.is_empty());
+        for text in ["rejected /graphql?key=k7", "nothing secret, HTTP 502"] {
+            assert_eq!(secrets.redact(text), REMOTE_TEXT_OMITTED);
+            assert_eq!(secrets.redact_truncated(text), REMOTE_TEXT_OMITTED);
+        }
+        let password = EndpointSecrets::from_endpoint("https://user:pw@gateway.invalid/graphql");
+        assert_eq!(password.short_values(), ["pw"]);
+        assert!(!format!("{secrets:?}").contains("k7"));
     }
 
     #[test]

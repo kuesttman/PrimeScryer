@@ -124,8 +124,13 @@ pub(super) fn register_metadata_gateway_secrets(known: &mut KnownValues, endpoin
     let Some(endpoint) = endpoint else {
         return;
     };
-    for secret in crate::url_redaction::EndpointSecrets::from_endpoint(endpoint).values() {
+    let secrets = crate::url_redaction::EndpointSecrets::from_endpoint(endpoint);
+    for secret in secrets.values() {
         known.secret(secret);
+    }
+    // A key too short for the usual minimum is registered anyway.
+    for secret in secrets.short_values() {
+        known.short_secret(secret);
     }
 }
 
