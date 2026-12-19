@@ -3,13 +3,15 @@
 //! that must never leave, and the job's phases.
 //!
 //! The URL cipher is the production one over a generated key. The list
-//! fetcher is scripted in memory (the HTTP adapter has its own tests over a
-//! local fixture server), the clock is fixed and every value is synthetic.
+//! fetcher is scripted in memory, but for one scenario that runs the HTTP
+//! adapter against a local fixture server (the adapter has its own tests
+//! too); the clock is fixed and every value is synthetic.
 
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -17,16 +19,17 @@ use scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE;
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository,
     CatalogSourceEdit, CatalogSourceReadRepository, CatalogSourceRepository, ClaimOutcome,
-    FailureOutcome, NewCatalogSource, OfferBatchOutcome, OfferPage, OfferPageRequest, PurgeOutcome,
-    PurgeTarget, RecoveryReport, SnapshotActivation, SnapshotClaim, SnapshotFailure,
-    SourceWriteOutcome,
+    EncryptedSourceUrl, FailureOutcome, NewCatalogSource, OfferBatchOutcome, OfferPage,
+    OfferPageRequest, PurgeOutcome, PurgeTarget, RecoveryReport, SnapshotActivation, SnapshotClaim,
+    SnapshotFailure, SourceUrlChange, SourceWriteOutcome,
 };
 use scryer_application::catalog_sources::refusal::{self, CatalogRefusal};
 use scryer_application::catalog_sources::{
     CatalogClock, CatalogListBody, CatalogListFetcher, CatalogOfferWrite, CatalogSnapshot,
     CatalogSource, CatalogSourceEvent, CatalogSourceEvents, CatalogSourceJob,
-    CatalogSourcesRuntime, EditSourceInput, NewSourceInput, NewSourceOrigin, SourceChange,
-    SourceUrl, SourceUrlInput, SyncInput, SyncRunOutcome, SyncTrigger,
+    CatalogSourcesRuntime, EditSourceInput, FetchLimits, HttpCatalogListFetcher, NewSourceInput,
+    NewSourceOrigin, SourceChange, SourceUrl, SourceUrlInput, SyncInput, SyncRunOutcome,
+    SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
 use tracing::instrument::WithSubscriber;
@@ -38,6 +41,17 @@ use crate::queries::sql_runtime::SqlArg;
 
 const USER: &str = "synthuser";
 const PASS: &str = "synthpass";
+
+/// Failure bound of every wait on a condition. A correct run never comes
+/// near it.
+const BOUND: Duration = Duration::from_secs(60);
+
+/// `future`, or a failure once [`BOUND`] passes.
+async fn bounded<F: std::future::Future>(what: &str, future: F) -> F::Output {
+    tokio::time::timeout(BOUND, future)
+        .await
+        .unwrap_or_else(|_| panic!("{what} did not happen in time"))
+}
 
 /// The synthetic source URL, credentials in the query.
 fn source_url() -> String {
@@ -156,18 +170,35 @@ impl CatalogListFetcher for ScriptedFetcher {
 
 /// Events as published.
 #[derive(Default)]
-struct RecordedEvents(Mutex<Vec<CatalogSourceEvent>>);
+struct RecordedEvents {
+    events: Mutex<Vec<CatalogSourceEvent>>,
+    published: tokio::sync::Notify,
+}
 
 impl RecordedEvents {
     fn all(&self) -> Vec<CatalogSourceEvent> {
-        self.0.lock().expect("lock").clone()
+        self.events.lock().expect("lock").clone()
+    }
+
+    /// Waits, bounded, until an event matches; one waiter at a time.
+    async fn wait_for(&self, what: &str, matches: impl Fn(&CatalogSourceEvent) -> bool) {
+        bounded(what, async {
+            loop {
+                if self.all().iter().any(&matches) {
+                    return;
+                }
+                self.published.notified().await;
+            }
+        })
+        .await;
     }
 }
 
 #[async_trait]
 impl CatalogSourceEvents for RecordedEvents {
     async fn publish(&self, event: CatalogSourceEvent) {
-        self.0.lock().expect("lock").push(event);
+        self.events.lock().expect("lock").push(event);
+        self.published.notify_one();
     }
 }
 
@@ -186,6 +217,12 @@ struct RecordingStore {
     inner: CatalogSourceStore,
     calls: Mutex<Vec<&'static str>>,
     fail_recovery: AtomicBool,
+    /// An edit another operator makes just before the next `edit_source`.
+    edit_first: Mutex<Option<CatalogSourceEdit>>,
+    /// Activations fail with a store error, before reaching the store.
+    fail_activation: AtomicBool,
+    /// Snapshot failures fail with a store error, before reaching the store.
+    fail_failure: AtomicBool,
 }
 
 const WRITES: &[&str] = &[
@@ -208,6 +245,9 @@ impl RecordingStore {
             inner,
             calls: Mutex::new(Vec::new()),
             fail_recovery: AtomicBool::new(false),
+            edit_first: Mutex::new(None),
+            fail_activation: AtomicBool::new(false),
+            fail_failure: AtomicBool::new(false),
         }
     }
 
@@ -256,6 +296,10 @@ impl CatalogSourceRepository for RecordingStore {
         now: DateTime<Utc>,
     ) -> AppResult<SourceWriteOutcome> {
         self.note("edit_source");
+        let concurrent = self.edit_first.lock().expect("lock").take();
+        if let Some(concurrent) = concurrent {
+            self.inner.edit_source(concurrent, now).await?;
+        }
         self.inner.edit_source(edit, now).await
     }
 
@@ -345,6 +389,11 @@ impl CatalogSnapshotSyncRepository for RecordingStore {
         now: DateTime<Utc>,
     ) -> AppResult<ActivationOutcome> {
         self.note("activate_snapshot");
+        if self.fail_activation.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "synthetic activation failure".to_owned(),
+            ));
+        }
         self.inner.activate_snapshot(activation, now).await
     }
 
@@ -354,6 +403,9 @@ impl CatalogSnapshotSyncRepository for RecordingStore {
         now: DateTime<Utc>,
     ) -> AppResult<FailureOutcome> {
         self.note("fail_snapshot");
+        if self.fail_failure.load(Ordering::SeqCst) {
+            return Err(AppError::Repository("synthetic failure write".to_owned()));
+        }
         self.inner.fail_snapshot(failure, now).await
     }
 }
@@ -543,12 +595,49 @@ fn failed(outcome: &SyncRunOutcome) -> &'static str {
     }
 }
 
+fn failed_status(outcome: &SyncRunOutcome) -> Option<u16> {
+    match outcome {
+        SyncRunOutcome::Failed { http_status, .. } => *http_status,
+        other => panic!("expected a failure, got {other:?}"),
+    }
+}
+
+async fn failure_reason(harness: &Harness, snapshot_id: &str) -> Option<String> {
+    harness
+        .rows(
+            "SELECT failure_reason FROM ps_catalog_source_snapshots WHERE id = {}",
+            &[SqlArg::Text(snapshot_id.to_owned())],
+        )
+        .await
+        .first()
+        .expect("the snapshot exists")
+        .opt_text("failure_reason")
+        .expect("text")
+}
+
+fn snapshot_of(outcome: &SyncRunOutcome) -> String {
+    match outcome {
+        SyncRunOutcome::Activated { snapshot_id, .. }
+        | SyncRunOutcome::Failed { snapshot_id, .. }
+        | SyncRunOutcome::Stopped { snapshot_id } => snapshot_id.clone(),
+        SyncRunOutcome::Skipped => panic!("a skipped sync has no snapshot"),
+    }
+}
+
 on_both_engines!(
     sources_validate_seal_and_announce,
     sources_archive_and_unarchive,
+    sources_refuse_an_edit_checked_against_an_old_url,
     sources_refuse_without_a_key_and_past_the_limit,
+    sources_tell_an_unreadable_url_from_a_missing_key,
     sync_activates_then_replaces,
     sync_failures_carry_their_code,
+    sync_of_an_upload_runs_end_to_end,
+    sync_aborts_on_a_store_failure,
+    sync_is_superseded_by_a_concurrent_url_change,
+    sync_leaves_an_orphan_the_next_claim_fails,
+    sync_finishes_when_its_caller_is_dropped,
+    http_sync_keeps_secrets_out_of_logs,
     mass_withdrawal_needs_permission,
     too_many_credentials_leave_no_active_offers,
     refusals_come_in_order_without_writes,
@@ -735,6 +824,7 @@ async fn sources_archive_and_unarchive(harness: &Harness) {
         .archive(&upload.id, None)
         .await
         .expect("archived");
+    area.store.clear();
     let upload_back = area
         .runtime
         .sources
@@ -743,6 +833,16 @@ async fn sources_archive_and_unarchive(harness: &Harness) {
         .expect("unarchived");
     assert!(!upload_back.enabled, "an uploaded source stays unscheduled");
     assert_eq!(upload_back.next_sync_at, None);
+    assert_eq!(area.store.writes(), ["unarchive_source"], "one write");
+    let events = area.events.all().len();
+    let again = area
+        .runtime
+        .sources
+        .unarchive(&upload.id)
+        .await
+        .expect("unarchiving again is a no-op");
+    assert_eq!(again, upload_back);
+    assert_eq!(area.events.all().len(), events, "a no-op announces nothing");
     assert_eq!(
         area.events
             .all()
@@ -757,6 +857,117 @@ async fn sources_archive_and_unarchive(harness: &Harness) {
             .count(),
         2
     );
+}
+
+async fn sources_refuse_an_edit_checked_against_an_old_url(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    let sealed = EncryptedSourceUrl::parse(
+        source
+            .url_encrypted
+            .clone()
+            .expect("a URL source keeps its URL"),
+    )
+    .expect("sealed");
+    // Another operator replaces the URL after this edit read and checked
+    // the source, before it writes.
+    *area.store.edit_first.lock().expect("lock") = Some(CatalogSourceEdit {
+        id: source.id.clone(),
+        name: source.name.clone(),
+        url: SourceUrlChange::Replace(sealed),
+        network_policy: source.network_policy,
+        sync_interval: source.sync_interval,
+        enabled: source.enabled,
+        expected_url_revision: None,
+    });
+    let events = area.events.all().len();
+    let error = area
+        .runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: "Renamed against the old URL".to_owned(),
+            url: SourceUrlInput::Keep,
+            sync_interval_seconds: 86_400,
+            enabled: true,
+        })
+        .await
+        .expect_err("the edit lost the race");
+    assert_eq!(reason(&error), Some(refusal::EDIT_CONFLICT));
+    let stored = area.runtime.sources.get(&source.id).await.expect("read");
+    assert_eq!(stored.name, source.name, "the late name was not written");
+    assert_eq!(stored.url_revision, source.url_revision + 1);
+    assert_eq!(
+        area.events.all().len(),
+        events,
+        "a refused edit announces nothing"
+    );
+
+    // Read again, the same edit goes through.
+    let renamed = area
+        .runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: "Renamed against the old URL".to_owned(),
+            url: SourceUrlInput::Keep,
+            sync_interval_seconds: 86_400,
+            enabled: true,
+        })
+        .await
+        .expect("the edit runs on the revision in force");
+    assert_eq!(renamed.name.as_str(), "Renamed against the old URL");
+}
+
+async fn sources_tell_an_unreadable_url_from_a_missing_key(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    // Another key does not open the stored URL: the key is there, the URL is
+    // unreadable.
+    let rekeyed = area
+        .restarted(harness, EncryptionKey::generate())
+        .recovered()
+        .await;
+    let edit = rekeyed
+        .runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: "Fixture list".to_owned(),
+            url: SourceUrlInput::Keep,
+            sync_interval_seconds: 86_400,
+            enabled: true,
+        })
+        .await
+        .expect_err("the stored URL does not open");
+    assert_eq!(reason(&edit), Some(refusal::URL_UNREADABLE));
+    let outcome = rekeyed
+        .runtime
+        .sync
+        .run(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect("the sync runs");
+    assert_eq!(failed(&outcome), refusal::URL_UNREADABLE);
+    assert!(
+        rekeyed.fetcher.opened_urls().is_empty(),
+        "nothing is fetched"
+    );
+
+    // Without a key at all, the key is what is missing.
+    let keyless = Area::with_key(harness, None).recovered().await;
+    let edit = keyless
+        .runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: "Fixture list".to_owned(),
+            url: SourceUrlInput::Keep,
+            sync_interval_seconds: 86_400,
+            enabled: true,
+        })
+        .await
+        .expect_err("no key");
+    assert_eq!(reason(&edit), Some(refusal::ENCRYPTION_KEY_UNAVAILABLE));
 }
 
 async fn sources_refuse_without_a_key_and_past_the_limit(harness: &Harness) {
@@ -894,6 +1105,14 @@ async fn sync_failures_carry_their_code(harness: &Harness) {
         .await
         .expect("the sync runs");
     assert_eq!(failed(&refused), refusal::FETCH_FAILED);
+    assert_eq!(failed_status(&refused), Some(500), "the status comes back");
+    assert_eq!(
+        failure_reason(harness, &snapshot_of(&refused))
+            .await
+            .as_deref(),
+        Some(refusal::FETCH_FAILED),
+        "the snapshot keeps the code only"
+    );
 
     let foreign = area
         .sync(
@@ -921,6 +1140,383 @@ async fn sync_failures_carry_their_code(harness: &Harness) {
             .iter()
             .all(|(_, status)| status == "failed")
     );
+}
+
+async fn sync_of_an_upload_runs_end_to_end(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area
+        .runtime
+        .sources
+        .create(
+            NewSourceInput {
+                name: "Uploaded list".to_owned(),
+                origin: NewSourceOrigin::Upload,
+                sync_interval_seconds: None,
+                enabled: false,
+            },
+            None,
+        )
+        .await
+        .expect("created");
+    // Without the list, an uploaded source has nothing to read.
+    let nothing = area
+        .runtime
+        .sync
+        .run(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect_err("no URL to fetch");
+    assert_eq!(reason(&nothing), Some(refusal::URL_REQUIRED));
+
+    let outcome = area
+        .runtime
+        .sync
+        .run(
+            &source.id,
+            SyncTrigger::Upload,
+            SyncInput::upload(films("Alpha", 12), false),
+        )
+        .await
+        .expect("the upload syncs");
+    assert_eq!(activated(&outcome), (1, 12));
+    assert_eq!(active_offers(harness, &source.id).await, 12);
+    assert!(area.fetcher.opened_urls().is_empty(), "nothing is fetched");
+    let read = area.runtime.sources.get(&source.id).await.expect("read");
+    assert_eq!(read.last_generation, 1);
+    assert!(!read.enabled, "an upload never schedules itself");
+    assert_eq!(read.next_sync_at, None);
+    assert!(matches!(
+        area.events.all().last(),
+        Some(CatalogSourceEvent::SnapshotActivated {
+            generation: 1,
+            entries_accepted: 12,
+            ..
+        })
+    ));
+
+    // A second upload replaces the first.
+    let second = area
+        .runtime
+        .sync
+        .run(
+            &source.id,
+            SyncTrigger::Upload,
+            SyncInput::upload(films("Beta", 8), true),
+        )
+        .await
+        .expect("the upload syncs");
+    assert_eq!(activated(&second), (2, 8));
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "superseded".to_owned()), (2, "active".to_owned())]
+    );
+}
+
+async fn sync_aborts_on_a_store_failure(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    area.store.fail_activation.store(true, Ordering::SeqCst);
+    let outcome = area.sync(&source.id, films("Alpha", 10), false).await;
+    assert_eq!(failed(&outcome), refusal::SYNC_ABORTED);
+    assert_eq!(failed_status(&outcome), None);
+    assert_eq!(
+        failure_reason(harness, &snapshot_of(&outcome))
+            .await
+            .as_deref(),
+        Some(refusal::SYNC_ABORTED)
+    );
+    assert!(matches!(
+        area.events.all().last(),
+        Some(CatalogSourceEvent::SyncFailed {
+            reason: refusal::SYNC_ABORTED,
+            ..
+        })
+    ));
+    assert_eq!(active_offers(harness, &source.id).await, 0);
+}
+
+async fn sync_is_superseded_by_a_concurrent_url_change(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher.push(Reply::Held(
+        chunked(&films("Alpha", 10), 4_096),
+        release.clone(),
+    ));
+    let opened = area.fetcher.opened.notified();
+    let runtime = area.runtime.clone();
+    let source_id = source.id.clone();
+    let in_flight = tokio::spawn(async move {
+        runtime
+            .sync
+            .run(&source_id, SyncTrigger::Manual, SyncInput::fetch(false))
+            .await
+    });
+    bounded("the fetch opening", opened).await;
+    // The operator moves the URL while the list is read.
+    area.runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: "Fixture list".to_owned(),
+            url: SourceUrlInput::Replace(format!("{}&moved=1", source_url())),
+            sync_interval_seconds: 86_400,
+            enabled: true,
+        })
+        .await
+        .expect("an edit does not wait for the sync");
+    release.notify_one();
+    let outcome = bounded("the held sync ending", in_flight)
+        .await
+        .expect("joined")
+        .expect("the sync ends");
+    assert_eq!(failed(&outcome), refusal::SYNC_SUPERSEDED);
+    assert_eq!(
+        failure_reason(harness, &snapshot_of(&outcome))
+            .await
+            .as_deref(),
+        Some(refusal::SYNC_SUPERSEDED)
+    );
+    assert_eq!(active_offers(harness, &source.id).await, 0);
+}
+
+async fn sync_leaves_an_orphan_the_next_claim_fails(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    // The activation and the compare-and-set of the failure both fail: the
+    // snapshot is left building.
+    area.store.fail_activation.store(true, Ordering::SeqCst);
+    area.store.fail_failure.store(true, Ordering::SeqCst);
+    area.fetcher
+        .push(Reply::Body(chunked(&films("Alpha", 10), 4_096)));
+    let error = area
+        .runtime
+        .sync
+        .run(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect_err("the store failed twice");
+    assert_eq!(reason(&error), None, "a store error, not a refusal");
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "building".to_owned())]
+    );
+
+    // The next sync takes the lock, finds the orphan, fails it as
+    // interrupted in its claim and goes on.
+    area.store.fail_activation.store(false, Ordering::SeqCst);
+    area.store.fail_failure.store(false, Ordering::SeqCst);
+    let outcome = area.sync(&source.id, films("Beta", 10), false).await;
+    assert_eq!(activated(&outcome), (2, 10));
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "failed".to_owned()), (2, "active".to_owned())]
+    );
+    let orphan = harness
+        .rows(
+            "SELECT failure_reason FROM ps_catalog_source_snapshots
+              WHERE source_id = {} AND generation = 1",
+            &[SqlArg::Text(source.id.clone())],
+        )
+        .await;
+    assert_eq!(
+        orphan
+            .first()
+            .expect("the orphan")
+            .opt_text("failure_reason")
+            .expect("text")
+            .as_deref(),
+        Some(refusal::SYNC_INTERRUPTED)
+    );
+}
+
+async fn sync_finishes_when_its_caller_is_dropped(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher.push(Reply::Held(
+        chunked(&films("Alpha", 10), 4_096),
+        release.clone(),
+    ));
+    let opened = area.fetcher.opened.notified();
+    let runtime = area.runtime.clone();
+    let source_id = source.id.clone();
+    let caller = tokio::spawn(async move {
+        runtime
+            .sync
+            .run(&source_id, SyncTrigger::Manual, SyncInput::fetch(false))
+            .await
+    });
+    bounded("the fetch opening", opened).await;
+    // The claim is done and the list is being read: drop the caller.
+    caller.abort();
+    let dropped = bounded("the caller stopping", caller).await;
+    assert!(
+        dropped.is_err_and(|error| error.is_cancelled()),
+        "the caller was dropped"
+    );
+
+    // The sync's own task still holds the source's lock.
+    let busy = area
+        .runtime
+        .sync
+        .run(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect_err("the sync goes on without its caller");
+    assert_eq!(reason(&busy), Some(refusal::SYNC_IN_PROGRESS));
+
+    // Released, it takes its snapshot to a terminal on its own.
+    release.notify_one();
+    area.events
+        .wait_for("the activation of the dropped sync", |event| {
+            matches!(
+                event,
+                CatalogSourceEvent::SnapshotActivated { generation: 1, .. }
+            )
+        })
+        .await;
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "active".to_owned())]
+    );
+
+    // The next sync claims normally, nothing left behind.
+    let next = area.sync(&source.id, films("Beta", 10), false).await;
+    assert_eq!(activated(&next), (2, 10));
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "superseded".to_owned()), (2, "active".to_owned())]
+    );
+}
+
+/// A local HTTP fixture: the list path redirects once to a path that
+/// carries the synthetic credentials, which answers the list; `/broken`
+/// answers 500. One request per connection.
+async fn list_server(list: Vec<u8>) -> u16 {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let list = Arc::new(list);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let list = Arc::clone(&list);
+            tokio::spawn(async move {
+                let mut head = Vec::new();
+                let mut buffer = [0u8; 2048];
+                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                    match stream.read(&mut buffer).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(read) => head.extend_from_slice(&buffer[..read]),
+                    }
+                }
+                let line = String::from_utf8_lossy(&head);
+                let path = line.split_whitespace().nth(1).unwrap_or("/").to_owned();
+                let response = if path.starts_with("/get.php") {
+                    format!(
+                        "HTTP/1.1 302 Found\r\nlocation: /list.m3u?username={USER}&password={PASS}\r\n\
+                         content-length: 0\r\nconnection: close\r\n\r\n"
+                    )
+                    .into_bytes()
+                } else if path.starts_with("/list.m3u") {
+                    let mut response = format!(
+                        "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                        list.len()
+                    )
+                    .into_bytes();
+                    response.extend_from_slice(&list);
+                    response
+                } else {
+                    b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\n\
+                      connection: close\r\n\r\n"
+                        .to_vec()
+                };
+                let _ = stream.write_all(&response).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+    port
+}
+
+async fn http_sync_keeps_secrets_out_of_logs(harness: &Harness) {
+    let mut list = String::from_utf8(films("Alpha", 20)).expect("utf-8");
+    let _ = write!(
+        list,
+        "#EXTINF:-1 tvg-name=\"{PASS}\" group-title=\"Movies\",Leaked {USER} Film (2002)\n\
+         https://example.invalid/movie/{USER}/{PASS}/99.mkv\n"
+    );
+    let port = list_server(list.into_bytes()).await;
+    let logs = LogCapture::default();
+    let mut seen = String::new();
+    async {
+        let store = Arc::new(RecordingStore::new(harness.store.clone()));
+        let events = Arc::new(RecordedEvents::default());
+        let runtime = CatalogSourcesRuntime::new(
+            store,
+            Arc::new(KeyedSourceUrlCipher::new(Arc::new(RwLock::new(Some(
+                EncryptionKey::generate(),
+            ))))),
+            Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                FetchLimits::default(),
+                &[port],
+            )),
+            events.clone(),
+            Arc::new(FixedClock(Mutex::new(later(60)))),
+        );
+        runtime.sync.recover().await.expect("recovery runs");
+        let mut ids = Vec::new();
+        for (name, path) in [
+            ("Fixture list", "get.php"),
+            ("Broken list", "broken/get.php"),
+        ] {
+            let source = runtime
+                .sources
+                .create(
+                    NewSourceInput {
+                        name: name.to_owned(),
+                        origin: NewSourceOrigin::Url(format!(
+                            "http://127.0.0.1:{port}/{path}?username={USER}&password={PASS}&type=m3u_plus"
+                        )),
+                        sync_interval_seconds: None,
+                        enabled: true,
+                    },
+                    None,
+                )
+                .await
+                .expect("created");
+            let _ = write!(seen, "{source:?}");
+            ids.push(source.id);
+        }
+        let good = runtime
+            .sync
+            .run(&ids[0], SyncTrigger::Manual, SyncInput::fetch(false))
+            .await
+            .expect("the sync runs");
+        assert_eq!(activated(&good).0, 1, "the list came through the redirect");
+        let _ = write!(seen, "{good:?}");
+        let broken = runtime
+            .sync
+            .run(&ids[1], SyncTrigger::Manual, SyncInput::fetch(false))
+            .await
+            .expect("the sync runs");
+        assert_eq!(failed(&broken), refusal::FETCH_FAILED);
+        assert_eq!(failed_status(&broken), Some(500));
+        let _ = write!(seen, "{broken:?}");
+        let tick = runtime.job.tick().await;
+        let _ = write!(seen, "{tick:?} {:?}", events.all());
+    }
+    .with_subscriber(logs.clone())
+    .await;
+
+    assert_clean("an outcome, error, event or debug form", &seen);
+    let captured = logs.0.lock().expect("lock").clone();
+    assert!(
+        captured.contains("catalog source snapshot activated")
+            && captured.contains("catalog source sync failed"),
+        "the sync task's own logs were captured: {captured}"
+    );
+    assert_clean("a log line", &captured);
 }
 
 async fn mass_withdrawal_needs_permission(harness: &Harness) {
@@ -995,7 +1591,7 @@ async fn refusals_come_in_order_without_writes(harness: &Harness) {
             .run(&source_id, SyncTrigger::Manual, SyncInput::fetch(false))
             .await
     });
-    opened.await;
+    bounded("the fetch opening", opened).await;
     let rows_in_flight = snapshot_rows(harness).await;
     area.runtime
         .sources
@@ -1015,7 +1611,10 @@ async fn refusals_come_in_order_without_writes(harness: &Harness) {
     );
     assert_eq!(snapshot_rows(harness).await, rows_in_flight);
     release.notify_one();
-    let stopped = in_flight.await.expect("joined").expect("the sync ends");
+    let stopped = bounded("the held sync ending", in_flight)
+        .await
+        .expect("joined")
+        .expect("the sync ends");
     assert!(
         matches!(stopped, SyncRunOutcome::Stopped { .. }),
         "an archived source stops the sync: {stopped:?}"
