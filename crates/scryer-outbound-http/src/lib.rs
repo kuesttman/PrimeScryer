@@ -3323,12 +3323,14 @@ impl OutboundHttpClient {
                             "request_label" => policy.request_label.to_string()
                         )
                         .record(backoff.as_secs_f64());
+                        // The request URL can carry a key in its query, and
+                        // the scope already names the destination.
                         debug!(
                             scope = %policy.scope,
                             request_label = policy.request_label.as_ref(),
                             attempt,
                             backoff_ms = backoff.as_millis(),
-                            error = %source,
+                            error = %source.without_url(),
                             "outbound HTTP transport retry"
                         );
                         sleep(backoff).await;
@@ -5289,6 +5291,120 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(hits.load(Ordering::SeqCst), 2);
+    }
+
+    /// Collects every recorded field of every `scryer*` event on this thread.
+    #[derive(Clone, Default)]
+    struct CapturedLogs(Arc<std::sync::Mutex<String>>);
+
+    impl tracing::field::Visit for CapturedLogs {
+        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+            let mut logs = self.0.lock().unwrap();
+            logs.push_str(&format!("{}={value:?}\n", field.name()));
+        }
+    }
+
+    impl tracing::Subscriber for CapturedLogs {
+        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+            metadata.target().starts_with("scryer")
+        }
+        fn max_level_hint(&self) -> Option<tracing::level_filters::LevelFilter> {
+            Some(tracing::level_filters::LevelFilter::TRACE)
+        }
+        fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            span.record(&mut self.clone());
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>) {
+            values.record(&mut self.clone());
+        }
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+        fn event(&self, event: &tracing::Event<'_>) {
+            event.record(&mut self.clone());
+        }
+        fn enter(&self, _: &tracing::span::Id) {}
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    /// The first connection is closed after its request head arrives, a
+    /// retryable transport failure; the second gets `success_response`. Each
+    /// request line is recorded.
+    async fn spawn_http_server_closing_first_connection(
+        success_response: String,
+    ) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener should bind");
+        let address = listener.local_addr().expect("listener should have addr");
+        let request_lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let recorded = request_lines.clone();
+
+        tokio::spawn(async move {
+            for answer in [None, Some(success_response)] {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    return;
+                };
+                let mut head = Vec::new();
+                let mut chunk = [0u8; 1024];
+                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                    match stream.read(&mut chunk).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(read) => head.extend_from_slice(&chunk[..read]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&head);
+                recorded
+                    .lock()
+                    .unwrap()
+                    .push(head.lines().next().unwrap_or_default().to_string());
+                if let Some(answer) = answer {
+                    let _ = stream.write_all(answer.as_bytes()).await;
+                }
+                let _ = stream.shutdown().await;
+            }
+        });
+
+        (format!("http://{address}"), request_lines)
+    }
+
+    #[tokio::test]
+    async fn transport_retry_log_omits_the_request_url() {
+        const FIXTURE_KEY: &str = "fixture-retry-key-91c2";
+        let logs = CapturedLogs::default();
+        let _logging = tracing::dispatcher::set_default(&tracing::Dispatch::new(logs.clone()));
+        let (base, request_lines) = spawn_http_server_closing_first_connection(http_response(
+            200,
+            &[("Content-Type", "application/json")],
+            "{\"ok\":true}",
+        ))
+        .await;
+        let url = format!("{base}/graphql?key={FIXTURE_KEY}");
+
+        let client =
+            OutboundHttpClient::new(generic_reqwest_client(), RateLimitRegistry::isolated());
+        // Zero backoff: the retry happens at once, with no timer to wait on.
+        let policy = RequestPolicy::safe_read("test-server", "transport-retry-log-test")
+            .with_max_retries(1)
+            .with_backoff(Duration::ZERO, Duration::ZERO);
+
+        let response = client
+            .send(policy, || client.client().get(&url))
+            .await
+            .expect("the closed first connection should be retried");
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let request_lines = request_lines.lock().unwrap().clone();
+        assert_eq!(request_lines.len(), 2, "{request_lines:?}");
+        for line in &request_lines {
+            assert!(
+                line.starts_with(&format!("GET /graphql?key={FIXTURE_KEY} ")),
+                "{line}"
+            );
+        }
+        let logs = logs.0.lock().unwrap().clone();
+        assert!(logs.contains("outbound HTTP transport retry"), "{logs}");
+        assert!(logs.contains("transport-retry-log-test"), "{logs}");
+        assert!(!logs.contains(FIXTURE_KEY), "{logs}");
     }
 
     #[tokio::test]
