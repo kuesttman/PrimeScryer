@@ -1690,6 +1690,24 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
             json!({ "id": "bad id" }),
             "CATALOG_SOURCE_ID_INVALID",
         ),
+        // A malformed id is refused as such, before its cursor is read.
+        (
+            QUEUE,
+            json!({ "id": "bad id", "cursor": "!!" }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        (
+            "query($id: ID!, $cursor: String) { catalogAcquisitionPlan(sourceId: $id, \
+             cursor: $cursor) { nextCursor } }",
+            json!({ "id": "bad id", "cursor": "!!" }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        (
+            "query($id: ID!, $cursor: String) { catalogOfferDecisions(sourceId: $id, \
+             cursor: $cursor) { nextCursor } }",
+            json!({ "id": "bad id", "cursor": decisions_first["nextCursor"] }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
         (
             "query($id: ID!, $limit: Int) { catalogOfferDecisions(sourceId: $id, \
              limit: $limit) { nextCursor } }",

@@ -295,6 +295,13 @@ impl CatalogComparisonService {
             .await
     }
 
+    /// Checks a source id with the code of every read and write on it, so a
+    /// caller can refuse a malformed id before it reads anything else of the
+    /// request, such as a cursor.
+    pub fn check_source_id(&self, source_id: &str) -> AppResult<()> {
+        checked_id(source_id)
+    }
+
     /// Checks a comparison page's source id, cursor and size, with the codes
     /// of the page reads, so a caller can refuse a request before reading
     /// anything else for it.

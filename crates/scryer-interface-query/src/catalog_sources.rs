@@ -241,6 +241,11 @@ impl CatalogSourceQueries {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        // A malformed id is refused as such before the cursor is read.
+        runtime
+            .comparison
+            .check_source_id(source_id.as_str())
+            .map_err(to_gql_error)?;
         let after = comparison_cursor(cursor)?;
         let page = runtime
             .comparison
@@ -268,6 +273,11 @@ impl CatalogSourceQueries {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        // A malformed id is refused as such before the cursor is read.
+        runtime
+            .comparison
+            .check_source_id(source_id.as_str())
+            .map_err(to_gql_error)?;
         let after = comparison_cursor(cursor)?;
         let page = runtime
             .comparison
@@ -296,6 +306,12 @@ impl CatalogSourceQueries {
     ) -> GqlResult<CatalogComparisonPagePayload> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        // A malformed id is refused as such before the cursor is read.
+        runtime
+            .comparison
+            .check_source_id(source_id.as_str())
+            .map_err(to_gql_error)?;
         let after = comparison_cursor(cursor)?;
         // Reads the instance's disabled facets once for the request, after
         // the id, cursor and page size are checked.
@@ -322,6 +338,11 @@ impl CatalogSourceQueries {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        // A malformed id is refused as such before the cursor is read.
+        runtime
+            .comparison
+            .check_source_id(source_id.as_str())
+            .map_err(to_gql_error)?;
         let after = decision_cursor(source_id.as_str(), cursor)?;
         // Without `items`, the store reads only what the cursor needs.
         let with_items = ctx.look_ahead().field("items").exists();
