@@ -10,14 +10,21 @@
 
 use chrono::{DateTime, TimeDelta, Utc};
 use primescryer_m3u::M3uParser;
+use scryer_application::catalog_sources::comparison_ports::{
+    BatchWriteOutcome, CatalogComparisonRepository, ComparisonBatchWrite, ComparisonOffer,
+    ComparisonRound, RoundStart,
+};
 use scryer_application::catalog_sources::ports::{
-    CatalogSnapshotSyncRepository, CatalogSourceRepository, ClaimOutcome, ClaimedSnapshot,
-    EncryptedSourceUrl, NewCatalogSource, SnapshotClaim, SnapshotCounts,
+    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceRepository, ClaimOutcome,
+    ClaimedSnapshot, EncryptedSourceUrl, NewCatalogSource, SnapshotActivation, SnapshotClaim,
+    SnapshotCounts,
 };
 use scryer_application::catalog_sources::{
-    CatalogOfferWrite, CatalogSource, NetworkPolicy, RejectionCounts, SnapshotBuilder,
-    SourceAdapter, SourceName, SourceOrigin, SyncInterval, SyncTrigger,
+    CATALOG_COMPARE_V1, CatalogMatch, CatalogOfferWrite, CatalogSource, MatchOutcome, MatchVerdict,
+    NetworkPolicy, RejectionCounts, SnapshotBuilder, SourceAdapter, SourceName, SourceOrigin,
+    SyncInterval, SyncTrigger, refusal,
 };
+use scryer_domain::MediaFacet;
 use scryer_infrastructure_datastore::MigrationMode;
 use scryer_infrastructure_datastore::ps_migrations;
 
@@ -47,6 +54,7 @@ macro_rules! on_both_engines {
     )+};
 }
 
+mod comparison;
 mod prune;
 mod reads;
 mod sources;
@@ -221,6 +229,35 @@ impl Harness {
             .expect("its name")
     }
 
+    /// The name the engine gave the index of the table's primary key.
+    pub(super) async fn primary_key_index(&self, table: &str) -> String {
+        let rows = if self.postgres_engine() {
+            self.rows(
+                "SELECT idx.relname::text AS name
+                   FROM pg_index AS info
+                   JOIN pg_class AS idx ON idx.oid = info.indexrelid
+                   JOIN pg_class AS tbl ON tbl.oid = info.indrelid
+                   JOIN pg_namespace AS ns ON ns.oid = tbl.relnamespace
+                  WHERE info.indisprimary AND tbl.relname = {}
+                    AND ns.nspname = current_schema()",
+                &[SqlArg::Text(table.to_owned())],
+            )
+            .await
+        } else {
+            self.rows(
+                "SELECT list.name AS name FROM pragma_index_list({}) AS list
+                  WHERE list.origin = 'pk'",
+                &[SqlArg::Text(table.to_owned())],
+            )
+            .await
+        };
+        assert_eq!(rows.len(), 1, "one index serves the primary key");
+        rows.first()
+            .expect("the index")
+            .text("name")
+            .expect("its name")
+    }
+
     /// Creates a URL source named `name`, enabled, never synced.
     pub(super) async fn source(&self, id: &str, name: &str) -> CatalogSource {
         self.store
@@ -326,6 +363,137 @@ impl Harness {
         })
         .collect()
     }
+}
+
+/// Builds and activates a snapshot of `source_id` with one film offer per
+/// title, in that order.
+pub(super) async fn activated_with(
+    harness: &Harness,
+    source_id: &str,
+    snapshot_id: &str,
+    titles: &[&str],
+) {
+    harness.claimed(source_id, snapshot_id).await;
+    let titles: Vec<String> = titles.iter().map(|title| (*title).to_owned()).collect();
+    harness
+        .store
+        .write_offer_batch(source_id, snapshot_id, offer_writes_of(&titles))
+        .await
+        .expect("the batch is written");
+    let accepted = i64::try_from(titles.len()).expect("small");
+    let outcome = harness
+        .store
+        .activate_snapshot(
+            SnapshotActivation {
+                source_id: source_id.to_owned(),
+                snapshot_id: snapshot_id.to_owned(),
+                counts: counts(accepted),
+                key_fingerprint: key('f'),
+            },
+            now(),
+        )
+        .await
+        .expect("the activation runs");
+    assert!(matches!(outcome, ActivationOutcome::Activated { .. }));
+}
+
+/// Starts a new comparison round of the snapshot, which must be pending.
+pub(super) async fn started_round(
+    harness: &Harness,
+    source_id: &str,
+    snapshot_id: &str,
+) -> ComparisonRound {
+    match harness
+        .store
+        .start_comparison_round(source_id, snapshot_id)
+        .await
+        .expect("the round starts")
+    {
+        RoundStart::Started(round) => round,
+        other => panic!("expected a new round, got {other:?}"),
+    }
+}
+
+/// A synthetic comparison row of `offer` for round `run`: a target with the
+/// facet for a verdict that has one, the review queue for `uncertain`, the
+/// plan for `missing` and `version_differs`.
+pub(super) fn comparison_row(
+    offer: &ComparisonOffer,
+    run: i64,
+    verdict: MatchVerdict,
+    facet: MediaFacet,
+) -> CatalogMatch {
+    let target = !matches!(
+        verdict,
+        MatchVerdict::NotInCatalog | MatchVerdict::Uncertain
+    );
+    let outcome = MatchOutcome {
+        verdict,
+        reason_code: (verdict == MatchVerdict::Uncertain).then_some(refusal::COMPARE_AMBIGUOUS),
+        confidence: if target { 95 } else { 0 },
+        target_title_id: target.then(|| format!("title-{}", offer.ordinal)),
+        target_episode_id: None,
+        target_facet: target.then_some(facet),
+        candidates: Vec::new(),
+        decision: None,
+        in_plan: matches!(
+            verdict,
+            MatchVerdict::Missing | MatchVerdict::VersionDiffers
+        ),
+        in_review: verdict == MatchVerdict::Uncertain,
+    };
+    offer
+        .match_row(outcome, run, &CATALOG_COMPARE_V1, now())
+        .expect("a valid comparison row")
+}
+
+/// Writes one row per offer, with the verdict `verdict` gives it, as the
+/// batch of `round` that ends at the last offer.
+pub(super) async fn write_rows(
+    harness: &Harness,
+    round: &ComparisonRound,
+    offers: &[ComparisonOffer],
+    verdict: impl Fn(&ComparisonOffer) -> MatchVerdict,
+) -> BatchWriteOutcome {
+    let rows = offers
+        .iter()
+        .map(|offer| comparison_row(offer, round.run, verdict(offer), MediaFacet::Movie))
+        .collect();
+    harness
+        .store
+        .write_comparison_batch(ComparisonBatchWrite {
+            round: round.clone(),
+            last_ordinal: offers.last().expect("a batch has offers").ordinal,
+            rows,
+        })
+        .await
+        .expect("the batch write runs")
+}
+
+/// Runs a whole round of the snapshot, one batch, every offer with the
+/// verdict `verdict` gives it, and completes it. Returns the round.
+pub(super) async fn compared(
+    harness: &Harness,
+    source_id: &str,
+    snapshot_id: &str,
+    verdict: impl Fn(&ComparisonOffer) -> MatchVerdict,
+) -> ComparisonRound {
+    let round = started_round(harness, source_id, snapshot_id).await;
+    let batch = harness
+        .store
+        .read_comparison_batch(&round)
+        .await
+        .expect("the batch reads");
+    let round = match write_rows(harness, &round, &batch.offers, verdict).await {
+        BatchWriteOutcome::Written(round) => round,
+        BatchWriteOutcome::RoundEnded => panic!("the round ended"),
+    };
+    harness
+        .store
+        .complete_comparison_round(&round, &CATALOG_COMPARE_V1, now())
+        .await
+        .expect("the round completes");
+    round
 }
 
 /// The fixed instant every test runs at.

@@ -1,10 +1,11 @@
 //! Dual-dialect storage for PrimeScryer catalog sources (`ps_catalog_*`).
 //!
 //! One store type implements the catalog source ports, one area per file:
-//! sources, the sync of a snapshot, pruning, and reads. Every write runs in
-//! `run_in_transaction` and starts with the source lock of DOMAIN-MODEL
-//! section 2: on PostgreSQL a `SELECT ... FOR UPDATE` of the source row, on
-//! SQLite the writer gate the wrapper holds. Locks are taken in one order:
+//! sources, the sync of a snapshot, pruning, reads, and the comparison
+//! round. Every write runs in `run_in_transaction` and starts with the
+//! source lock of DOMAIN-MODEL section 2: on PostgreSQL a
+//! `SELECT ... FOR UPDATE` of the source row, on SQLite the writer gate the
+//! wrapper holds. Locks are taken in one order:
 //! source, then snapshot, then child rows. Every closure can run again on a
 //! busy retry, so it changes state only through its transaction.
 //!
@@ -15,6 +16,7 @@
 //! literally. Errors never carry a URL, a source name, a title or a column
 //! value.
 
+mod comparison;
 mod prune;
 mod reads;
 mod sources;
