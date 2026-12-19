@@ -435,10 +435,8 @@ async fn catalog_sources_are_managed_synced_and_listed_through_graphql() {
     assert_eq!(older["items"][0]["status"], "SUPERSEDED");
     let cursor = harness
         .refusal(
-            &format!(
-                "query($id: ID!) {{ catalogSourceSnapshots(sourceId: $id, cursor: \"x\") \
-                 {{ nextCursor }} }}"
-            ),
+            "query($id: ID!) { catalogSourceSnapshots(sourceId: $id, cursor: \"x\") \
+             { nextCursor } }",
             json!({ "id": upload_id }),
         )
         .await;
@@ -544,6 +542,20 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
 
     // With form login on and a factor enrolled, settings changes need a
     // recent step-up; syncs do not.
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness
+        .ctx
+        .settings_store
+        .upsert_setting_value(
+            "system",
+            "auth.mfa.require_config_step_up",
+            None,
+            "true",
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
     harness
         .ctx
         .auth_runtime
