@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createBackoffPoller } from "./backoff-poller.ts";
 import {
   type CatalogPageReadRequest,
+  type CatalogProbeResult,
   createCatalogPageRefresher,
+  runCatalogRefreshCycle,
 } from "./catalog-page-refresher.ts";
+import {
+  EMPTY_CATALOG_SYNC_WATCH,
+  catalogSyncAnswered,
+} from "./catalog-sources.ts";
 
 /** A page read the test finishes by hand. */
 type Read = { request: CatalogPageReadRequest; finish: () => void };
@@ -238,4 +245,143 @@ test("a screen mounted again after a stop reads again", async () => {
   reads[0].finish();
   await settle();
   assert.equal(reads.length, 2, "the read from before the stop starts nothing");
+});
+
+/** A probe the test answers by hand. */
+function controlledProbe() {
+  let answer: (found: CatalogProbeResult) => void = () => undefined;
+  let calls = 0;
+  const pending = new Promise<CatalogProbeResult>((resolve) => {
+    answer = resolve;
+  });
+  return {
+    probe: () => {
+      calls += 1;
+      return pending;
+    },
+    answer: (found: CatalogProbeResult) => answer(found),
+    calls: () => calls,
+  };
+}
+
+test("the degraded feed reads the history once per cycle, when the probe closes", async () => {
+  const page = harness();
+  const history = harness();
+  page.refresher.restart();
+  page.reads[0].finish();
+  await settle();
+  const { probe, answer } = controlledProbe();
+
+  const cycle = runCatalogRefreshCycle({
+    page: page.refresher,
+    history: history.refresher,
+    probe,
+    everything: true,
+  });
+  // A live event asks for the history while the probe runs.
+  history.refresher.request();
+  assert.equal(
+    history.reads.length,
+    0,
+    "nothing is read before the probe closes",
+  );
+
+  // The probe finds that the open source's sync ended.
+  answer({ read: true, historyTouched: true });
+  assert.equal(await cycle, true);
+  await settle();
+  history.reads[0]?.finish();
+  page.reads[1]?.finish();
+  await settle();
+  assert.equal(history.reads.length, 1);
+  assert.equal(page.reads.length, 2, "and the page once");
+});
+
+test("a tab shown again reads the history once, though the poll and the return share the probe", async () => {
+  const page = harness();
+  const history = harness({ hidden: true });
+  page.refresher.restart();
+  page.reads[0].finish();
+  await settle();
+  // Asked for while the tab was hidden.
+  history.refresher.request();
+  assert.equal(history.reads.length, 0);
+  history.state.hidden = false;
+
+  // The held poll and the return of the tab run with the same probe.
+  const { probe, answer, calls } = controlledProbe();
+  const poll = runCatalogRefreshCycle({
+    page: page.refresher,
+    history: history.refresher,
+    probe,
+    everything: false,
+  });
+  const shown = runCatalogRefreshCycle({
+    page: page.refresher,
+    history: history.refresher,
+    probe,
+    everything: true,
+  });
+  answer({ read: true, historyTouched: true });
+  await Promise.all([poll, shown]);
+  await settle();
+  history.reads[0]?.finish();
+  page.reads[1]?.finish();
+  await settle();
+  assert.equal(calls(), 2, "both cycles asked, the probe answered once");
+  assert.equal(history.reads.length, 1);
+  assert.equal(page.reads.length, 2);
+});
+
+test("a sync answer that arrives after leaving the screen follows nothing and queries nothing", async () => {
+  const page = harness();
+  const history = harness();
+  page.refresher.restart();
+  page.reads[0].finish();
+  await settle();
+  let probes = 0;
+  const timers: Array<() => void> = [];
+  const poller = createBackoffPoller({
+    delaysMs: [5_000],
+    isHidden: () => false,
+    clock: {
+      setTimeout: (callback) => {
+        timers.push(callback);
+        return timers.length;
+      },
+      clearTimeout: () => undefined,
+    },
+    poll: () =>
+      runCatalogRefreshCycle({
+        page: page.refresher,
+        history: history.refresher,
+        probe: async () => {
+          probes += 1;
+          return { read: true, historyTouched: true };
+        },
+        everything: false,
+      }),
+  });
+
+  // A sync started before leaving is still being polled.
+  poller.restart();
+  // The screen goes away.
+  page.refresher.stop();
+  history.refresher.stop();
+
+  // The mutation answers now.
+  const answer = catalogSyncAnswered(
+    page.refresher.isStopped(),
+    EMPTY_CATALOG_SYNC_WATCH,
+    { sourceId: "source-1", snapshotId: "snap-a", name: "Harbor" },
+  );
+  assert.equal(answer.kind, "ignored");
+
+  // The poll that was due runs, and stops without asking anything.
+  for (const timer of timers.splice(0)) timer();
+  await settle();
+  assert.equal(probes, 0);
+  assert.equal(timers.length, 0, "no further poll is scheduled");
+  assert.equal(page.reads.length, 1);
+  assert.equal(history.reads.length, 0);
 });

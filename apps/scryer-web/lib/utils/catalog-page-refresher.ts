@@ -46,6 +46,8 @@ export type CatalogPageRefresher = {
   start: () => void;
   /** Read nothing more, and ignore the end of a read under way. */
   stop: () => void;
+  /** Whether it was stopped, as when the screen is gone. */
+  isStopped: () => boolean;
 };
 
 export function createCatalogPageRefresher({
@@ -122,6 +124,7 @@ export function createCatalogPageRefresher({
       wanted = false;
       resetIfInvalid = false;
     },
+    isStopped: () => stopped,
   };
 }
 
@@ -130,4 +133,50 @@ export function documentHidden(): boolean {
   return (
     typeof document !== "undefined" && document.visibilityState === "hidden"
   );
+}
+
+/** What a probe of the syncs a screen waits on found. */
+export type CatalogProbeResult = {
+  /** A sync ended, so the page has to be read. */
+  read: boolean;
+  /** A sync of the source whose history is open ended. */
+  historyTouched: boolean;
+};
+
+export type CatalogRefreshCycleOptions = {
+  page: CatalogPageRefresher;
+  /** Takes the asks for one more read of the open history. */
+  history: CatalogPageRefresher;
+  probe: () => Promise<CatalogProbeResult>;
+  /**
+   * Read the page and the history whatever the probe finds: for a feed that
+   * lost track of what changed, and for a tab shown again.
+   */
+  everything: boolean;
+};
+
+/**
+ * One refresh cycle: probe the waiting syncs, then read the page and the
+ * history at most once each, when the probe closes. Both are held while it
+ * runs, so asks made meanwhile, from the feed or from another cycle sharing
+ * the same probe, join those reads. A stopped screen runs no cycle.
+ * Resolves whether the cycle ran.
+ */
+export async function runCatalogRefreshCycle({
+  page,
+  history,
+  probe,
+  everything,
+}: CatalogRefreshCycleOptions): Promise<boolean> {
+  if (page.isStopped()) return false;
+  const releasePage = page.hold();
+  const releaseHistory = history.hold();
+  let found: CatalogProbeResult = { read: false, historyTouched: false };
+  try {
+    found = await probe();
+  } finally {
+    releasePage({ read: everything || found.read });
+    releaseHistory({ read: everything || found.historyTouched });
+  }
+  return true;
 }

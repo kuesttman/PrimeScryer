@@ -28,7 +28,8 @@ import {
  * Reads go through the same refresher as the source list: one at a time,
  * asks made while one runs join one read after it, and whether the tab is
  * hidden is checked when the query is about to start. Asks made while it is
- * hidden wait, and showing the tab again reads once.
+ * hidden wait for the next ask; the screen asks once when the tab is shown
+ * again, after it probed the syncs it waits on, so the return reads once.
  */
 export function useCatalogSourceSnapshots(
   sourceId: string | null,
@@ -133,23 +134,6 @@ export function useCatalogSourceSnapshots(
     seenVersionRef.current = refreshVersion;
     if (paramsRef.current.sourceId !== null) refresher.request();
   }, [refreshVersion, refresher]);
-
-  // Showing the tab again reads the open history once, with whatever was
-  // asked for while it was hidden.
-  React.useEffect(() => {
-    if (typeof document === "undefined") return;
-    const onVisibilityChange = () => {
-      if (
-        document.visibilityState === "visible" &&
-        paramsRef.current.sourceId !== null
-      ) {
-        refresher.request();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () =>
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [refresher]);
 
   const nextCursor = load.page?.nextCursor ?? null;
   return {

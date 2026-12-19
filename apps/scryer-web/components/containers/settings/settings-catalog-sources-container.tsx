@@ -25,8 +25,10 @@ import {
 } from "@/lib/reactive/domain-event-feed";
 import {
   type CatalogPageReadRequest,
+  type CatalogProbeResult,
   createCatalogPageRefresher,
   documentHidden,
+  runCatalogRefreshCycle,
 } from "@/lib/utils/catalog-page-refresher";
 import {
   catalogSourceErrorMessage,
@@ -47,11 +49,11 @@ import {
   type CatalogTrackedSync,
   catalogPageNumber,
   catalogSourceInputFromDraft,
+  catalogSyncAnswered,
   catalogSyncEventStep,
   catalogSyncPollStep,
   catalogSyncSettlementFromEvent,
   catalogSyncSettlementFromLatest,
-  catalogSyncStart,
   catalogUploadSizeErrorKey,
   currentCatalogCursor,
   draftFromCatalogSource,
@@ -200,12 +202,30 @@ export function SettingsCatalogSourcesContainer() {
     latest.read = readPage;
   }, [latest, readPage]);
 
+  // Asks for one more read of the open history. Held like the page while a
+  // refresh cycle probes the syncs, so the asks of one cycle make one read;
+  // the history itself joins asks made while a read runs and holds them
+  // while the tab is hidden.
+  const [historyAsks] = React.useState(() =>
+    createCatalogPageRefresher({
+      read: () => {
+        setHistoryVersion((current) => current + 1);
+        return Promise.resolve();
+      },
+      isHidden: () => false,
+    }),
+  );
+
   // Nothing is read once the screen is gone. Declared before the first read,
   // so a screen mounted again reads.
   React.useEffect(() => {
     refresher.start();
-    return () => refresher.stop();
-  }, [refresher]);
+    historyAsks.start();
+    return () => {
+      refresher.stop();
+      historyAsks.stop();
+    };
+  }, [historyAsks, refresher]);
 
   React.useEffect(() => {
     paramsRef.current = { cursor, pageNumber, includeArchived };
@@ -216,13 +236,10 @@ export function SettingsCatalogSourcesContainer() {
     historySourceIdRef.current = historySource?.id ?? null;
   }, [historySource]);
 
-  /**
-   * Asks the open history for one more read. The history decides when: it
-   * joins asks made while a read runs and holds them while the tab is hidden.
-   */
+  /** Asks the open history for one more read. */
   const refreshHistory = React.useCallback(() => {
-    setHistoryVersion((current) => current + 1);
-  }, []);
+    historyAsks.request();
+  }, [historyAsks]);
 
   const setSyncWatch = React.useCallback((next: CatalogSyncWatch) => {
     watchRef.current = next;
@@ -259,13 +276,13 @@ export function SettingsCatalogSourcesContainer() {
   /**
    * Asks how the newest snapshot of each source this page waits on stands,
    * by the snapshot each one waits on. One probe runs at a time; a second
-   * caller shares it. Resolves whether the page has to be read.
+   * caller shares it. Resolves what it found; the refresh cycle reads.
    */
-  const probeSyncs = React.useCallback((): Promise<boolean> => {
+  const probeSyncs = React.useCallback((): Promise<CatalogProbeResult> => {
     if (probeRef.current) return probeRef.current;
-    const probe = (async () => {
+    const probe = (async (): Promise<CatalogProbeResult> => {
       const waiting = [...watchRef.current.bySource.values()];
-      if (waiting.length === 0) return false;
+      if (waiting.length === 0) return { read: false, historyTouched: false };
       const answers = await Promise.all(
         waiting.map(async (sync) => {
           const result = await client
@@ -311,47 +328,48 @@ export function SettingsCatalogSourcesContainer() {
         }
         read ||= step.read;
       }
-      if (historyTouched) refreshHistory();
-      return read;
+      return { read, historyTouched };
     })().finally(() => {
       probeRef.current = null;
     });
     probeRef.current = probe;
     return probe;
-  }, [announceEnd, client, refreshHistory, setSyncWatch]);
+  }, [announceEnd, client, setSyncWatch]);
 
-  /** The backstop poll: reads the page once when a probe saw a sync end. */
+  /**
+   * The backstop poll: reads the page and the open history once when a probe
+   * saw a sync end. A screen that is gone runs nothing and stops polling.
+   */
   const pollSyncs = React.useCallback(async (): Promise<boolean> => {
-    const release = refresher.hold();
-    let read = false;
-    try {
-      read = await probeSyncs();
-    } finally {
-      release({ read });
-    }
-    return watchRef.current.bySource.size > 0;
-  }, [probeSyncs, refresher]);
+    const ran = await runCatalogRefreshCycle({
+      page: refresher,
+      history: historyAsks,
+      probe: probeSyncs,
+      everything: false,
+    });
+    return ran && watchRef.current.bySource.size > 0;
+  }, [historyAsks, probeSyncs, refresher]);
 
   const syncPoller = useBackoffPoller(SYNC_BACKSTOP_DELAYS_MS, pollSyncs);
 
   /**
-   * Brings the page and the waiting syncs up to date in one read of the
-   * page: for a feed that lost track of what changed, and for a tab shown
-   * again. Nothing is read while the tab is hidden; the return reads once.
-   * The open history follows its own return to the tab.
+   * Brings the page, the waiting syncs and the open history up to date, the
+   * page and the history read once each when the probe closes: for a feed
+   * that lost track of what changed, and for a tab shown again. Nothing is
+   * read while the tab is hidden; the return reads once.
    */
   const refreshAll = React.useCallback(async () => {
     if (documentHidden()) {
       refresher.request();
       return;
     }
-    const release = refresher.hold();
-    try {
-      await probeSyncs();
-    } finally {
-      release({ read: true });
-    }
-  }, [probeSyncs, refresher]);
+    await runCatalogRefreshCycle({
+      page: refresher,
+      history: historyAsks,
+      probe: probeSyncs,
+      everything: true,
+    });
+  }, [historyAsks, probeSyncs, refresher]);
 
   const refreshAllRef = React.useRef(refreshAll);
   React.useEffect(() => {
@@ -374,9 +392,8 @@ export function SettingsCatalogSourcesContainer() {
     (events: readonly DomainEvent[] | null) => {
       if (events === null) {
         // What changed is unknown, so the page, every waiting sync and the
-        // open history are read again, the page once.
+        // open history are read again, each once.
         void refreshAll();
-        refreshHistory();
         return;
       }
       let read = false;
@@ -434,16 +451,22 @@ export function SettingsCatalogSourcesContainer() {
         snapshotId: started.snapshotId,
         name: source.name,
       };
-      const start = catalogSyncStart(watchRef.current, sync);
-      setSyncWatch(start.watch);
-      if (start.ended) {
-        announceEnd(sync, start.ended);
+      // An answer that arrives after the screen is gone follows nothing.
+      const answer = catalogSyncAnswered(
+        refresher.isStopped(),
+        watchRef.current,
+        sync,
+      );
+      if (answer.kind === "ignored") return;
+      setSyncWatch(answer.watch);
+      if (answer.kind === "ended") {
+        announceEnd(sync, answer.settlement);
         return;
       }
       syncPoller.restart();
       showStatus(t("catalogSources.syncStarted", { name: source.name }));
     },
-    [announceEnd, setSyncWatch, showStatus, syncPoller, t],
+    [announceEnd, refresher, setSyncWatch, showStatus, syncPoller, t],
   );
 
   /**

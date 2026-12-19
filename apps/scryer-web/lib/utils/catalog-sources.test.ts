@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { DomainEvent } from "../reactive/domain-event-feed.ts";
 import {
+  catalogSyncAnswered,
   MAX_CATALOG_UNWATCHED_ENDS,
   catalogSyncStart,
   EMPTY_CATALOG_SYNC_WATCH,
@@ -456,4 +457,19 @@ test("only the most recent unwatched sync ends are remembered", () => {
     watch.endedUnwatched.has(`snap-${MAX_CATALOG_UNWATCHED_ENDS}`),
     true,
   );
+});
+
+test("the answer of a sync is followed, told as ended, or ignored once the screen is gone", () => {
+  assert.equal(
+    catalogSyncAnswered(false, EMPTY_CATALOG_SYNC_WATCH, syncOfA).kind,
+    "follow",
+  );
+  const ended = catalogSyncEventStep(
+    EMPTY_CATALOG_SYNC_WATCH,
+    failedSettlement("snap-a"),
+  ).watch;
+  assert.equal(catalogSyncAnswered(false, ended, syncOfA).kind, "ended");
+  assert.deepEqual(catalogSyncAnswered(true, ended, syncOfA), {
+    kind: "ignored",
+  });
 });

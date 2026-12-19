@@ -389,6 +389,33 @@ export function catalogSyncStart(
   return { watch: { ...watch, endedUnwatched }, ended };
 }
 
+/** What to do with the answer of a sync or upload this page started. */
+export type CatalogSyncAnswer =
+  | { kind: "ignored" }
+  | {
+      kind: "ended";
+      watch: CatalogSyncWatch;
+      settlement: CatalogSyncSettlement;
+    }
+  | { kind: "follow"; watch: CatalogSyncWatch };
+
+/**
+ * The answer of a sync or upload this page started. A screen already gone
+ * ignores it, so nothing is followed or polled; a sync whose end already
+ * came is only told; any other is followed until it ends.
+ */
+export function catalogSyncAnswered(
+  screenGone: boolean,
+  watch: CatalogSyncWatch,
+  sync: CatalogTrackedSync,
+): CatalogSyncAnswer {
+  if (screenGone) return { kind: "ignored" };
+  const start = catalogSyncStart(watch, sync);
+  return start.ended
+    ? { kind: "ended", watch: start.watch, settlement: start.ended }
+    : { kind: "follow", watch: start.watch };
+}
+
 /** Stops waiting on a source's sync, as when the source is archived. */
 export function forgetCatalogSync(
   watch: CatalogSyncWatch,
