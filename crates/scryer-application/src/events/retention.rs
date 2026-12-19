@@ -86,9 +86,9 @@ pub(crate) const fn retention_class_for_domain_event_type(
         | DomainEventType::CatalogSourceSnapshotActivated
         | DomainEventType::CatalogSourceSyncFailed
         | DomainEventType::CatalogSourceComparisonCompleted
-        | DomainEventType::CatalogSourceDecisionChanged => {
-            DomainEventRetentionClass::OperationalProjection
-        }
+        | DomainEventType::CatalogSourceDecisionChanged
+        | DomainEventType::LifecycleDeletionDatesChanged
+        | DomainEventType::TitleArtworkChanged => DomainEventRetentionClass::OperationalProjection,
         DomainEventType::DiscoverySearchCompleted
         | DomainEventType::AcquisitionSearchCompleted
         | DomainEventType::AcquisitionCandidateRejected => {
@@ -110,8 +110,8 @@ pub fn user_facing_domain_event_types() -> Vec<DomainEventType> {
 }
 
 /// What the live feed carries to an open page: the history a member can read,
-/// and the list and catalog source announcements a page waits on, which stay
-/// out of that history.
+/// and the list, catalog source and deletion-date announcements a page waits
+/// on, which stay out of that history.
 pub fn live_feed_domain_event_types() -> Vec<DomainEventType> {
     DomainEventType::variants()
         .filter(|event_type| {
@@ -124,6 +124,7 @@ pub fn live_feed_domain_event_types() -> Vec<DomainEventType> {
                     | DomainEventType::CatalogSourceSyncFailed
                     | DomainEventType::CatalogSourceComparisonCompleted
                     | DomainEventType::CatalogSourceDecisionChanged
+                    | DomainEventType::LifecycleDeletionDatesChanged
             ) || retention_class_for_domain_event_type(*event_type)
                 == DomainEventRetentionClass::UserFacingHistory
         })
