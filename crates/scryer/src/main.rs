@@ -2158,6 +2158,16 @@ async fn bootstrap_application(
         tracing::warn!(error = %error, "failed to reconcile interrupted script runs on startup");
     }
 
+    // PrimeScryer catalog sources: syncs cut off by the previous process fail
+    // with their code. Until this succeeds, syncs are refused and the job
+    // retries it every tick.
+    if let Err(error) = app_use_case.recover_catalog_sources().await {
+        tracing::warn!(
+            reason = error.reason().unwrap_or("CATALOG_SOURCE_RECOVERY_PENDING"),
+            "catalog source recovery failed on startup; the job retries it"
+        );
+    }
+
     // Durable lifecycle search intents resume with their original job ids.
     // Keep those reservations out of generic interrupted-job reconciliation.
     match app_use_case.resume_interrupted_lifecycle_searches().await {
