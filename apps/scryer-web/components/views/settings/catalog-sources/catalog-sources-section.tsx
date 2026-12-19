@@ -30,6 +30,7 @@ import {
   type CatalogListLoad,
   type CatalogSource,
   catalogListView,
+  catalogPagerShown,
 } from "@/lib/utils/catalog-sources";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -139,22 +140,17 @@ export function CatalogSourcesSection({
             <TableHeader>
               <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                 <TableHead
-                  className={`w-[22%] font-semibold ${MUTED_TEXT_CLASS}`}
+                  className={`w-[26%] font-semibold ${MUTED_TEXT_CLASS}`}
                 >
                   {t("label.name")}
                 </TableHead>
                 <TableHead
-                  className={`w-[16%] font-semibold ${MUTED_TEXT_CLASS}`}
+                  className={`w-[22%] font-semibold ${MUTED_TEXT_CLASS}`}
                 >
                   {t("catalogSources.columnOrigin")}
                 </TableHead>
                 <TableHead className={`font-semibold ${MUTED_TEXT_CLASS}`}>
                   {t("catalogSources.columnLastSync")}
-                </TableHead>
-                <TableHead
-                  className={`w-[22%] font-semibold ${MUTED_TEXT_CLASS}`}
-                >
-                  {t("catalogSources.columnActiveSnapshot")}
                 </TableHead>
                 <TableActionsHead className="w-44">
                   {t("label.actions")}
@@ -234,6 +230,22 @@ export function CatalogSourcesSection({
                             )}
                             <span>{formatDate(source.lastSyncAt)}</span>
                           </div>
+                          {source.lastSyncOutcome === "ACTIVATED" &&
+                          source.lastSyncGeneration !== null ? (
+                            <>
+                              <div className="text-[var(--scry-ink2)]">
+                                {t("catalogSources.generation", {
+                                  generation: source.lastSyncGeneration,
+                                })}
+                              </div>
+                              <div>
+                                {t("catalogSources.entryCounts", {
+                                  accepted: source.lastSyncEntriesAccepted ?? 0,
+                                  rejected: source.lastSyncEntriesRejected ?? 0,
+                                })}
+                              </div>
+                            </>
+                          ) : null}
                           {source.lastSyncOutcome === "FAILED" &&
                           source.lastSyncReason ? (
                             <div className="text-[var(--scry-danger-text)]">
@@ -254,28 +266,6 @@ export function CatalogSourcesSection({
                           })}
                         </div>
                       ) : null}
-                    </TableCell>
-                    <TableCell className={MUTED_TEXT_CLASS}>
-                      {source.lastSyncOutcome === "ACTIVATED" &&
-                      source.lastSyncGeneration !== null ? (
-                        <div className="space-y-1">
-                          <div className="text-[var(--scry-ink2)]">
-                            {t("catalogSources.generation", {
-                              generation: source.lastSyncGeneration,
-                            })}
-                          </div>
-                          <div>
-                            {t("catalogSources.entryCounts", {
-                              accepted: source.lastSyncEntriesAccepted ?? 0,
-                              rejected: source.lastSyncEntriesRejected ?? 0,
-                            })}
-                          </div>
-                        </div>
-                      ) : source.lastSyncOutcome === "FAILED" ? (
-                        t("catalogSources.activeSnapshotInHistory")
-                      ) : (
-                        "—"
-                      )}
                     </TableCell>
                     <TableActionsCell className="w-44">
                       <div className="flex items-center justify-center gap-1">
@@ -362,8 +352,7 @@ export function CatalogSourcesSection({
           </Table>
         )}
 
-        {view === "rows" &&
-        (pageNumber > 1 || (load.page?.nextCursor ?? null) !== null) ? (
+        {catalogPagerShown(view, pageNumber, load.page?.nextCursor ?? null) ? (
           <div
             id="settings-catalog-sources-pager"
             className="flex items-center justify-between gap-3 border-t border-border px-3 py-2"

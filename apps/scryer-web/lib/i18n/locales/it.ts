@@ -14372,8 +14372,6 @@ const it: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "L’URL salvato non può più essere decifrato con la chiave attuale. Inseriscilo di nuovo.",
   "catalogSources.active": "Attiva",
-  "catalogSources.activeSnapshotInHistory":
-    "L’ultima sincronizzazione non è riuscita. Consulta la cronologia per l’istantanea attiva.",
   "catalogSources.archive": "Archivia",
   "catalogSources.archiveConfirm":
     "{{name}} smette di sincronizzarsi ed esce dal confronto e dal piano. Le sue decisioni restano e potrai ripristinarla in seguito. Non viene eliminato nulla.",
@@ -14382,7 +14380,6 @@ const it: LocaleDictionary = {
     "Impossibile modificare la fonte del catalogo.",
   "catalogSources.archived": "Archiviata",
   "catalogSources.archivedStatus": "Fonte del catalogo {{name}} archiviata.",
-  "catalogSources.columnActiveSnapshot": "Istantanea attiva",
   "catalogSources.columnEntries": "Voci",
   "catalogSources.columnGeneration": "Generazione",
   "catalogSources.columnLastSync": "Ultima sincronizzazione",
@@ -14473,6 +14470,8 @@ const it: LocaleDictionary = {
   "settings.catalogSources": "Fonti del catalogo",
   "catalogSources.hideUrl": "Nascondi URL",
   "catalogSources.showUrl": "Mostra URL",
+  "catalogSources.historyEmptyPage":
+    "Questa pagina non contiene istantanee. Torna alla pagina precedente.",
 };
 
 export default it;

@@ -12718,8 +12718,6 @@ const zh_HK: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "已儲存的網址無法再用目前的金鑰解密。請重新輸入。",
   "catalogSources.active": "啟用",
-  "catalogSources.activeSnapshotInHistory":
-    "上次同步失敗。請在記錄中查看目前快照。",
   "catalogSources.archive": "歸檔",
   "catalogSources.archiveConfirm":
     "{{name}} 將停止同步，並退出比對和計劃。其決定會保留，之後可以取消歸檔。不會刪除任何內容。",
@@ -12727,7 +12725,6 @@ const zh_HK: LocaleDictionary = {
   "catalogSources.archiveError": "無法更改目錄來源。",
   "catalogSources.archived": "已歸檔",
   "catalogSources.archivedStatus": "已歸檔目錄來源 {{name}}。",
-  "catalogSources.columnActiveSnapshot": "目前快照",
   "catalogSources.columnEntries": "項目",
   "catalogSources.columnGeneration": "代次",
   "catalogSources.columnLastSync": "上次同步",
@@ -12806,6 +12803,7 @@ const zh_HK: LocaleDictionary = {
   "settings.catalogSources": "目錄來源",
   "catalogSources.hideUrl": "隱藏網址",
   "catalogSources.showUrl": "顯示網址",
+  "catalogSources.historyEmptyPage": "此頁沒有快照。請返回上一頁。",
 };
 
 export default zh_HK;

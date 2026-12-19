@@ -14315,8 +14315,6 @@ const ru: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "Сохранённый URL больше не расшифровывается текущим ключом. Введите его заново.",
   "catalogSources.active": "Активен",
-  "catalogSources.activeSnapshotInHistory":
-    "Последняя синхронизация не удалась. Активный снимок смотрите в истории.",
   "catalogSources.archive": "В архив",
   "catalogSources.archiveConfirm":
     "{{name}} перестанет синхронизироваться и выйдет из сравнения и плана. Решения сохранятся, а позже источник можно вернуть из архива. Ничего не удаляется.",
@@ -14326,7 +14324,6 @@ const ru: LocaleDictionary = {
   "catalogSources.archived": "В архиве",
   "catalogSources.archivedStatus":
     "Источник каталога {{name}} отправлен в архив.",
-  "catalogSources.columnActiveSnapshot": "Активный снимок",
   "catalogSources.columnEntries": "Записи",
   "catalogSources.columnGeneration": "Поколение",
   "catalogSources.columnLastSync": "Последняя синхронизация",
@@ -14415,6 +14412,8 @@ const ru: LocaleDictionary = {
   "settings.catalogSources": "Источники каталога",
   "catalogSources.hideUrl": "Скрыть URL",
   "catalogSources.showUrl": "Показать URL",
+  "catalogSources.historyEmptyPage":
+    "На этой странице нет снимков. Вернитесь на предыдущую страницу.",
 };
 
 export default ru;

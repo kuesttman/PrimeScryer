@@ -13827,8 +13827,6 @@ const ko: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "저장된 URL을 현재 키로 더 이상 복호화할 수 없습니다. 다시 입력하세요.",
   "catalogSources.active": "활성",
-  "catalogSources.activeSnapshotInHistory":
-    "마지막 동기화에 실패했습니다. 활성 스냅샷은 기록에서 확인하세요.",
   "catalogSources.archive": "보관",
   "catalogSources.archiveConfirm":
     "{{name}}의 동기화가 멈추고 비교와 계획에서 빠집니다. 결정은 유지되며 나중에 보관을 해제할 수 있습니다. 삭제되는 것은 없습니다.",
@@ -13836,7 +13834,6 @@ const ko: LocaleDictionary = {
   "catalogSources.archiveError": "카탈로그 소스를 변경할 수 없습니다.",
   "catalogSources.archived": "보관됨",
   "catalogSources.archivedStatus": "카탈로그 소스 {{name}}을(를) 보관했습니다.",
-  "catalogSources.columnActiveSnapshot": "활성 스냅샷",
   "catalogSources.columnEntries": "항목",
   "catalogSources.columnGeneration": "세대",
   "catalogSources.columnLastSync": "마지막 동기화",
@@ -13924,6 +13921,8 @@ const ko: LocaleDictionary = {
   "settings.catalogSources": "카탈로그 소스",
   "catalogSources.hideUrl": "URL 숨기기",
   "catalogSources.showUrl": "URL 표시",
+  "catalogSources.historyEmptyPage":
+    "이 페이지에는 스냅샷이 없습니다. 이전 페이지로 돌아가세요.",
 };
 
 export default ko;

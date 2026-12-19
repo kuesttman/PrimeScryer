@@ -14334,8 +14334,6 @@ const pt_BR: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "A URL guardada não pode mais ser descriptografada com a chave atual. Informe-a de novo.",
   "catalogSources.active": "Ativa",
-  "catalogSources.activeSnapshotInHistory":
-    "A última sincronização falhou. Veja o histórico para o snapshot ativo.",
   "catalogSources.archive": "Arquivar",
   "catalogSources.archiveConfirm":
     "{{name}} para de sincronizar e sai da comparação e do plano. As decisões ficam guardadas e você pode desarquivá-la depois. Nada é excluído.",
@@ -14344,7 +14342,6 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível alterar a fonte de catálogo.",
   "catalogSources.archived": "Arquivada",
   "catalogSources.archivedStatus": "Fonte de catálogo {{name}} arquivada.",
-  "catalogSources.columnActiveSnapshot": "Snapshot ativo",
   "catalogSources.columnEntries": "Entradas",
   "catalogSources.columnGeneration": "Geração",
   "catalogSources.columnLastSync": "Última sincronização",
@@ -14432,6 +14429,8 @@ const pt_BR: LocaleDictionary = {
   "settings.catalogSources": "Fontes de catálogo",
   "catalogSources.hideUrl": "Ocultar URL",
   "catalogSources.showUrl": "Mostrar URL",
+  "catalogSources.historyEmptyPage":
+    "Esta página não tem snapshots. Volte para a página anterior.",
 };
 
 export default pt_BR;

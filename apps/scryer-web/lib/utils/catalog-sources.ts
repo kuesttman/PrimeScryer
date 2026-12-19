@@ -235,6 +235,20 @@ export function catalogListView<T>(load: CatalogListLoad<T>): CatalogListView {
   return load.page.items.length === 0 ? "empty" : "rows";
 }
 
+/**
+ * Whether a paged list shows its pager: with rows, and also on an empty page
+ * reached through a cursor (the last full page hands out a cursor to a page
+ * with nothing on it), so the way back is never hidden.
+ */
+export function catalogPagerShown(
+  view: CatalogListView,
+  pageNumber: number,
+  nextCursor: string | null,
+): boolean {
+  if (view !== "rows" && view !== "empty") return false;
+  return pageNumber > 1 || nextCursor !== null;
+}
+
 /** The live events after which the source list may read differently. */
 export const CATALOG_SOURCE_EVENT_TYPES = [
   "CATALOG_SOURCE_CHANGED",

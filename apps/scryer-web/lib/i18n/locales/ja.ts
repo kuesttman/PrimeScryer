@@ -14177,8 +14177,6 @@ const ja: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "保存された URL は現在のキーでは復号できません。もう一度入力してください。",
   "catalogSources.active": "有効",
-  "catalogSources.activeSnapshotInHistory":
-    "前回の同期は失敗しました。有効なスナップショットは履歴で確認できます。",
   "catalogSources.archive": "アーカイブ",
   "catalogSources.archiveConfirm":
     "{{name}} の同期が止まり、比較と計画から外れます。判断は保持され、後でアーカイブを解除できます。何も削除されません。",
@@ -14188,7 +14186,6 @@ const ja: LocaleDictionary = {
   "catalogSources.archived": "アーカイブ済み",
   "catalogSources.archivedStatus":
     "カタログソース {{name}} をアーカイブしました。",
-  "catalogSources.columnActiveSnapshot": "有効なスナップショット",
   "catalogSources.columnEntries": "項目",
   "catalogSources.columnGeneration": "世代",
   "catalogSources.columnLastSync": "前回の同期",
@@ -14276,6 +14273,8 @@ const ja: LocaleDictionary = {
   "settings.catalogSources": "カタログソース",
   "catalogSources.hideUrl": "URL を隠す",
   "catalogSources.showUrl": "URL を表示",
+  "catalogSources.historyEmptyPage":
+    "このページにはスナップショットがありません。前のページに戻ってください。",
 };
 
 export default ja;

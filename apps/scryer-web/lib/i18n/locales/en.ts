@@ -14014,8 +14014,6 @@ const en: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "The stored URL can no longer be decrypted with the current key. Enter it again.",
   "catalogSources.active": "Active",
-  "catalogSources.activeSnapshotInHistory":
-    "The last sync failed. See the history for the active snapshot.",
   "catalogSources.archive": "Archive",
   "catalogSources.archiveConfirm":
     "{{name}} stops syncing and leaves the comparison and the plan. Its decisions are kept, and you can unarchive it later. Nothing is deleted.",
@@ -14023,7 +14021,6 @@ const en: LocaleDictionary = {
   "catalogSources.archiveError": "The catalog source could not be changed.",
   "catalogSources.archived": "Archived",
   "catalogSources.archivedStatus": "Catalog source {{name}} archived.",
-  "catalogSources.columnActiveSnapshot": "Active snapshot",
   "catalogSources.columnEntries": "Entries",
   "catalogSources.columnGeneration": "Generation",
   "catalogSources.columnLastSync": "Last sync",
@@ -14109,6 +14106,8 @@ const en: LocaleDictionary = {
   "settings.catalogSources": "Catalog sources",
   "catalogSources.hideUrl": "Hide URL",
   "catalogSources.showUrl": "Show URL",
+  "catalogSources.historyEmptyPage":
+    "This page has no snapshots. Go back to the previous page.",
 };
 
 export default en;

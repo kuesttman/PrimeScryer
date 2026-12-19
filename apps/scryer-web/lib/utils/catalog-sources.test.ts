@@ -7,6 +7,7 @@ import {
   type CatalogSource,
   catalogListView,
   catalogPageNumber,
+  catalogPagerShown,
   catalogSourceInputFromDraft,
   catalogSyncSettlementFromEvent,
   catalogSyncSettlementFromLatest,
@@ -203,6 +204,16 @@ function event(eventType: string, payloadJson: unknown): DomainEvent {
     payloadJson,
   };
 }
+
+test("an empty page reached through a cursor keeps the pager, so the way back stays", () => {
+  assert.equal(catalogPagerShown("empty", 2, null), true);
+  assert.equal(catalogPagerShown("rows", 3, null), true);
+  assert.equal(catalogPagerShown("rows", 1, "Harbor lights"), true);
+  assert.equal(catalogPagerShown("empty", 1, null), false);
+  assert.equal(catalogPagerShown("rows", 1, null), false);
+  assert.equal(catalogPagerShown("loading", 2, null), false);
+  assert.equal(catalogPagerShown("error", 2, null), false);
+});
 
 test("a sync event names the snapshot that ended and how", () => {
   assert.deepEqual(

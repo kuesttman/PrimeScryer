@@ -13983,8 +13983,6 @@ const cs: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "Uloženou URL už nelze aktuálním klíčem dešifrovat. Zadejte ji znovu.",
   "catalogSources.active": "Aktivní",
-  "catalogSources.activeSnapshotInHistory":
-    "Poslední synchronizace selhala. Aktivní snímek najdete v historii.",
   "catalogSources.archive": "Archivovat",
   "catalogSources.archiveConfirm":
     "{{name}} přestane synchronizovat a zmizí z porovnání i plánu. Jeho rozhodnutí zůstanou a později ho můžete obnovit z archivu. Nic se nesmaže.",
@@ -13992,7 +13990,6 @@ const cs: LocaleDictionary = {
   "catalogSources.archiveError": "Zdroj katalogu se nepodařilo změnit.",
   "catalogSources.archived": "Archivováno",
   "catalogSources.archivedStatus": "Zdroj katalogu {{name}} byl archivován.",
-  "catalogSources.columnActiveSnapshot": "Aktivní snímek",
   "catalogSources.columnEntries": "Položky",
   "catalogSources.columnGeneration": "Generace",
   "catalogSources.columnLastSync": "Poslední synchronizace",
@@ -14082,6 +14079,8 @@ const cs: LocaleDictionary = {
   "settings.catalogSources": "Zdroje katalogu",
   "catalogSources.hideUrl": "Skrýt URL",
   "catalogSources.showUrl": "Zobrazit URL",
+  "catalogSources.historyEmptyPage":
+    "Na této stránce nejsou žádné snímky. Vraťte se na předchozí stránku.",
 };
 
 export default cs;

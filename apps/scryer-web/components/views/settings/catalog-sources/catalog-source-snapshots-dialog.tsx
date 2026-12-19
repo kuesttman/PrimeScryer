@@ -24,6 +24,7 @@ import {
   type CatalogSource,
   type CatalogSyncTrigger,
   catalogListView,
+  catalogPagerShown,
 } from "@/lib/utils/catalog-sources";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -112,7 +113,9 @@ export function CatalogSourceSnapshotsDialog({
           </div>
         ) : view === "empty" ? (
           <p className={`text-sm ${MUTED_TEXT_CLASS}`}>
-            {t("catalogSources.historyEmpty")}
+            {pageNumber > 1
+              ? t("catalogSources.historyEmptyPage")
+              : t("catalogSources.historyEmpty")}
           </p>
         ) : (
           <Table overflow="clip" layout="fixed" density="dense">
@@ -184,8 +187,7 @@ export function CatalogSourceSnapshotsDialog({
           </Table>
         )}
 
-        {view === "rows" &&
-        (pageNumber > 1 || (load.page?.nextCursor ?? null) !== null) ? (
+        {catalogPagerShown(view, pageNumber, load.page?.nextCursor ?? null) ? (
           <div className="flex items-center justify-between gap-3">
             <p className={`text-[12.5px] ${MUTED_TEXT_CLASS}`}>
               {t("catalogSources.pageNumber", { page: pageNumber })}

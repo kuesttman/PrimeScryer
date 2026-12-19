@@ -14381,8 +14381,6 @@ const de: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "Die gespeicherte URL lässt sich mit dem aktuellen Schlüssel nicht mehr entschlüsseln. Gib sie erneut ein.",
   "catalogSources.active": "Aktiv",
-  "catalogSources.activeSnapshotInHistory":
-    "Die letzte Synchronisierung ist fehlgeschlagen. Den aktiven Snapshot findest du im Verlauf.",
   "catalogSources.archive": "Archivieren",
   "catalogSources.archiveConfirm":
     "{{name}} wird nicht mehr synchronisiert und verlässt Abgleich und Plan. Die Entscheidungen bleiben erhalten, und du kannst die Quelle später aus dem Archiv holen. Nichts wird gelöscht.",
@@ -14391,7 +14389,6 @@ const de: LocaleDictionary = {
     "Die Katalogquelle konnte nicht geändert werden.",
   "catalogSources.archived": "Archiviert",
   "catalogSources.archivedStatus": "Katalogquelle {{name}} archiviert.",
-  "catalogSources.columnActiveSnapshot": "Aktiver Snapshot",
   "catalogSources.columnEntries": "Einträge",
   "catalogSources.columnGeneration": "Generation",
   "catalogSources.columnLastSync": "Letzte Synchronisierung",
@@ -14484,6 +14481,8 @@ const de: LocaleDictionary = {
   "settings.catalogSources": "Katalogquellen",
   "catalogSources.hideUrl": "URL ausblenden",
   "catalogSources.showUrl": "URL anzeigen",
+  "catalogSources.historyEmptyPage":
+    "Auf dieser Seite gibt es keine Snapshots. Geh zur vorherigen Seite zurück.",
 };
 
 export default de;

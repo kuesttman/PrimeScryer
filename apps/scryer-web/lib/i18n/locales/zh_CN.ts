@@ -12724,8 +12724,6 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "已保存的网址无法再用当前密钥解密。请重新输入。",
   "catalogSources.active": "启用",
-  "catalogSources.activeSnapshotInHistory":
-    "上次同步失败。请在历史记录中查看当前快照。",
   "catalogSources.archive": "归档",
   "catalogSources.archiveConfirm":
     "{{name}} 将停止同步，并退出比对和计划。其决定会保留，之后可以取消归档。不会删除任何内容。",
@@ -12733,7 +12731,6 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.archiveError": "无法更改目录源。",
   "catalogSources.archived": "已归档",
   "catalogSources.archivedStatus": "已归档目录源 {{name}}。",
-  "catalogSources.columnActiveSnapshot": "当前快照",
   "catalogSources.columnEntries": "条目",
   "catalogSources.columnGeneration": "代次",
   "catalogSources.columnLastSync": "上次同步",
@@ -12812,6 +12809,7 @@ const zh_CN: LocaleDictionary = {
   "settings.catalogSources": "目录源",
   "catalogSources.hideUrl": "隐藏网址",
   "catalogSources.showUrl": "显示网址",
+  "catalogSources.historyEmptyPage": "此页没有快照。请返回上一页。",
 };
 
 export default zh_CN;

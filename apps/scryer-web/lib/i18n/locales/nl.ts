@@ -14288,8 +14288,6 @@ const nl: LocaleDictionary = {
   "catalogSources.refusal.urlUnreadable":
     "De opgeslagen URL kan niet meer worden ontsleuteld met de huidige sleutel. Voer hem opnieuw in.",
   "catalogSources.active": "Actief",
-  "catalogSources.activeSnapshotInHistory":
-    "De laatste synchronisatie is mislukt. Bekijk de geschiedenis voor de actieve momentopname.",
   "catalogSources.archive": "Archiveren",
   "catalogSources.archiveConfirm":
     "{{name}} stopt met synchroniseren en verdwijnt uit de vergelijking en het plan. De beslissingen blijven bewaard en je kunt de bron later uit het archief halen. Er wordt niets verwijderd.",
@@ -14297,7 +14295,6 @@ const nl: LocaleDictionary = {
   "catalogSources.archiveError": "De catalogusbron kon niet worden gewijzigd.",
   "catalogSources.archived": "Gearchiveerd",
   "catalogSources.archivedStatus": "Catalogusbron {{name}} gearchiveerd.",
-  "catalogSources.columnActiveSnapshot": "Actieve momentopname",
   "catalogSources.columnEntries": "Items",
   "catalogSources.columnGeneration": "Generatie",
   "catalogSources.columnLastSync": "Laatste synchronisatie",
@@ -14387,6 +14384,8 @@ const nl: LocaleDictionary = {
   "settings.catalogSources": "Catalogusbronnen",
   "catalogSources.hideUrl": "URL verbergen",
   "catalogSources.showUrl": "URL tonen",
+  "catalogSources.historyEmptyPage":
+    "Deze pagina bevat geen momentopnamen. Ga terug naar de vorige pagina.",
 };
 
 export default nl;
