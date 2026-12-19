@@ -16274,6 +16274,188 @@ const cs: LocaleDictionary = {
     "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
   "titleArtwork.refusal.fetchFailed":
     "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
+  "catalogSources.refusal.archived": "Tento zdroj katalogu je archivovaný.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Seznam je větší, než může synchronizace načíst (u nahraného souboru 64 MiB).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Porovnání požádalo o více položek, než pojme jedna dávka.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Porovnání nemohlo použít uložené rozhodnutí.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Data knihovny načtená pro porovnání byla nekonzistentní.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Porovnání nemohlo načíst knihovnu.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Porovnání vytvořilo výsledek, který nešlo uložit.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Žádná položka aktuálního seznamu už tento klíč nemá.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Zvolený titul nebo epizoda neexistuje, nebo epizoda patří jinému titulu.",
+  "catalogSources.refusal.destinationBlocked":
+    "Adresa zdroje je blokována zásadami odchozí sítě.",
+  "catalogSources.refusal.destinationPrivate":
+    "Adresa zdroje vede do soukromé nebo místní sítě.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Název hostitele zdroje nelze přeložit.",
+  "catalogSources.refusal.editConflict":
+    "Nejdřív byla uložena jiná změna tohoto zdroje. Načtěte stránku znovu a zkuste to znovu.",
+  "catalogSources.refusal.empty": "Seznam neobsahuje žádné použitelné položky.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Pro uložení URL zdroje není k dispozici šifrovací klíč.",
+  "catalogSources.refusal.fetchFailed": "Seznam se nepodařilo stáhnout.",
+  "catalogSources.refusal.fetchTimeout":
+    "Stahování seznamu trvalo příliš dlouho.",
+  "catalogSources.refusal.hlsManifest":
+    "Adresa vede na manifest streamu, ne na seznam katalogu.",
+  "catalogSources.refusal.idInvalid": "ID zdroje katalogu není platné.",
+  "catalogSources.refusal.intervalInvalid":
+    "Interval synchronizace musí být mezi 1 hodinou a 30 dny.",
+  "catalogSources.refusal.limitReached":
+    "Tato instance už má maximální počet zdrojů katalogu, včetně archivovaných.",
+  "catalogSources.refusal.lineTooLong": "Řádek seznamu je delší než 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Nový seznam vynechává více než polovinu aktuálních položek, proto nebyl aktivován.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Název opakuje citlivou část URL zdroje.",
+  "catalogSources.refusal.nameInvalid":
+    "Název je delší než 120 znaků nebo obsahuje řídicí znak.",
+  "catalogSources.refusal.nameRequired": "Zadejte název zdroje katalogu.",
+  "catalogSources.refusal.nameTaken": "Tento název už má jiný zdroj katalogu.",
+  "catalogSources.refusal.notFound": "Tento zdroj katalogu už neexistuje.",
+  "catalogSources.refusal.notM3u": "Obsah není seznam skladeb M3U.",
+  "catalogSources.refusal.offerKeyInvalid": "Klíč položky není platný.",
+  "catalogSources.refusal.pageCursorStale":
+    "Seznam se během listování změnil. Načtěte ho znovu od začátku.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Požadovaná velikost stránky není povolena.",
+  "catalogSources.refusal.recoveryPending":
+    "Server stále obnovuje přerušené synchronizace. Zkuste to za chvíli znovu.",
+  "catalogSources.refusal.redirectInvalid":
+    "Zdroj přesměroval na adresu, kterou nesmí použít.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Zdroj přesměroval příliš mnohokrát.",
+  "catalogSources.refusal.syncAborted":
+    "Synchronizace se zastavila kvůli vnitřní chybě.",
+  "catalogSources.refusal.syncInProgress": "Tento zdroj se už synchronizuje.",
+  "catalogSources.refusal.syncInterrupted": "Synchronizaci přerušil restart.",
+  "catalogSources.refusal.syncSuperseded":
+    "Během synchronizace se změnila URL zdroje nebo zásady sítě.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Seznam obsahuje více různých přihlašovacích údajů, než může jedna synchronizace sledovat.",
+  "catalogSources.refusal.tooManyEntries":
+    "Seznam má více položek, než může jeden snímek uchovat.",
+  "catalogSources.refusal.truncated": "Seznam skončil dřív, než byl úplný.",
+  "catalogSources.refusal.uploadHasNoUrl": "Zdroj s nahráváním nemá URL.",
+  "catalogSources.refusal.uploadInvalid": "Nahraný soubor nelze přečíst.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Tento zdroj se synchronizuje ze své URL; nahrané soubory nepřijímá.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL nesmí před hostitelem obsahovat uživatelské jméno ani heslo.",
+  "catalogSources.refusal.urlInvalid": "Zadejte úplnou URL včetně hostitele.",
+  "catalogSources.refusal.urlRequired": "Zadejte URL seznamu.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL musí začínat http nebo https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Uloženou URL už nelze aktuálním klíčem dešifrovat. Zadejte ji znovu.",
+  "catalogSources.active": "Aktivní",
+  "catalogSources.archive": "Archivovat",
+  "catalogSources.archiveConfirm":
+    "{{name}} přestane synchronizovat a zmizí z porovnání i plánu. Jeho rozhodnutí zůstanou a později ho můžete obnovit z archivu. Nic se nesmaže.",
+  "catalogSources.archiveConfirmTitle": "Archivovat tento zdroj katalogu?",
+  "catalogSources.archiveError": "Zdroj katalogu se nepodařilo změnit.",
+  "catalogSources.archived": "Archivováno",
+  "catalogSources.archivedStatus": "Zdroj katalogu {{name}} byl archivován.",
+  "catalogSources.columnEntries": "Položky",
+  "catalogSources.columnGeneration": "Generace",
+  "catalogSources.columnLastSync": "Poslední synchronizace",
+  "catalogSources.columnOrigin": "Původ",
+  "catalogSources.columnStarted": "Zahájeno",
+  "catalogSources.create": "Přidat zdroj katalogu",
+  "catalogSources.created": "Zdroj katalogu {{name}} byl přidán.",
+  "catalogSources.editTitle": "Upravit zdroj katalogu",
+  "catalogSources.editorHelp":
+    "Zdroj s URL se načítá podle plánu nebo na vyžádání. Zdroj s nahráváním čte jen soubory, které nahrajete.",
+  "catalogSources.empty":
+    "Zatím žádné zdroje katalogu. Přidejte zdroj a načtěte seznam M3U.",
+  "catalogSources.emptyPage":
+    "Na této stránce nejsou žádné zdroje. Vraťte se na předchozí stránku.",
+  "catalogSources.emptyWithArchived":
+    "Žádné zdroje katalogu, aktivní ani archivované.",
+  "catalogSources.enabledLabel": "Synchronizovat podle plánu",
+  "catalogSources.entriesReadDuplicates":
+    "Načteno: {{read}} · Duplicity: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Přijato: {{accepted}} · Odmítnuto: {{rejected}}",
+  "catalogSources.generation": "Generace {{generation}}",
+  "catalogSources.history": "Historie snímků",
+  "catalogSources.historyEmpty": "Tento zdroj se zatím nesynchronizoval.",
+  "catalogSources.historyHelp":
+    "Každá synchronizace zapíše snímek, nejnovější jsou nahoře. Starší neúspěšné a nahrazené snímky se časem odstraňují.",
+  "catalogSources.historyLoadError": "Historii se nepodařilo načíst.",
+  "catalogSources.historyTitle": "Historie zdroje {{name}}",
+  "catalogSources.intervalHelp": "Od 1 hodiny do 30 dnů (720 hodin).",
+  "catalogSources.intervalLabel": "Interval synchronizace (hodiny)",
+  "catalogSources.listHelp":
+    "Seznamy M3U, které tato instance načítá, aby porovnala jejich nabídku s vaší knihovnou. Zdroje se nikdy nemažou: zdroj zastavíte archivací.",
+  "catalogSources.listTitle": "Nastavené zdroje",
+  "catalogSources.loadError": "Zdroje katalogu se nepodařilo načíst.",
+  "catalogSources.neverSynced": "Dosud nesynchronizováno",
+  "catalogSources.nextSync": "Další synchronizace: {{date}}",
+  "catalogSources.originUpload": "Nahraný soubor",
+  "catalogSources.originUrl": "URL adresa",
+  "catalogSources.outcomeActivated": "Aktivováno",
+  "catalogSources.outcomeFailed": "Selhalo",
+  "catalogSources.pageNumber": "Stránka {{page}}",
+  "catalogSources.reasonUnknown": "neznámý důvod",
+  "catalogSources.saveError": "Zdroj katalogu se nepodařilo uložit.",
+  "catalogSources.saved": "Zdroj katalogu {{name}} byl uložen.",
+  "catalogSources.scheduleEvery": "Synchronizace každých {{hours}} h",
+  "catalogSources.scheduleOff": "Plánovaná synchronizace vypnuta",
+  "catalogSources.showArchived": "Zobrazit archivované",
+  "catalogSources.snapshotActive": "Aktivní",
+  "catalogSources.snapshotBuilding": "Vytváří se",
+  "catalogSources.snapshotFailed": "Selhalo",
+  "catalogSources.snapshotSuperseded": "Nahrazeno",
+  "catalogSources.syncActivated":
+    "Synchronizace zdroje {{name}} skončila. Nový seznam je aktivní.",
+  "catalogSources.syncEnded":
+    "Synchronizace zdroje {{name}} skončila. Výsledek najdete v historii.",
+  "catalogSources.syncFailed":
+    "Synchronizace zdroje {{name}} selhala: {{reason}}",
+  "catalogSources.syncNow": "Synchronizovat nyní",
+  "catalogSources.syncStartError": "Synchronizaci se nepodařilo spustit.",
+  "catalogSources.syncStarted": "Synchronizace zdroje {{name}} byla spuštěna.",
+  "catalogSources.syncing": "Synchronizuje se…",
+  "catalogSources.triggerManual": "Ručně",
+  "catalogSources.triggerSchedule": "Plánovaně",
+  "catalogSources.triggerUpload": "Nahrání",
+  "catalogSources.unarchive": "Obnovit z archivu",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} se vrátí. Zdroj s URL se hned zařadí k synchronizaci; zdroj s nahráváním čeká na nový soubor.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Obnovit tento zdroj katalogu z archivu?",
+  "catalogSources.unarchivedStatus":
+    "Zdroj katalogu {{name}} byl obnoven z archivu.",
+  "catalogSources.uploadEmpty": "Vybraný soubor je prázdný.",
+  "catalogSources.uploadError": "Seznam se nepodařilo nahrát.",
+  "catalogSources.uploadList": "Nahrát seznam",
+  "catalogSources.uploadOriginHelp":
+    "Tento zdroj se synchronizuje, jen když nahrajete seznam. Soubory do 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Soubor je větší než 64 MiB, což je nejvíc, kolik smí nahrávání obsahovat.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL je uložena. Nechte prázdné, chcete-li ji ponechat.",
+  "catalogSources.urlLabel": "URL seznamu",
+  "catalogSources.urlMissing": "URL není uložena",
+  "catalogSources.urlReplaceLabel": "Nová URL seznamu",
+  "catalogSources.urlSecretNotice":
+    "URL se ukládá zašifrovaná a už se nikdy nezobrazí, ani vám. Chcete-li ji změnit, zadejte novou.",
+  "catalogSources.urlStored": "URL uložena",
+  "settings.catalogSources": "Zdroje katalogu",
+  "catalogSources.hideUrl": "Skrýt URL",
+  "catalogSources.showUrl": "Zobrazit URL",
+  "catalogSources.historyEmptyPage":
+    "Na této stránce nejsou žádné snímky. Vraťte se na předchozí stránku.",
 };
 
 export default cs;

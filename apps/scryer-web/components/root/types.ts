@@ -34,6 +34,7 @@ export type SettingsSection =
   | "qualityProfiles"
   | "delayProfiles"
   | "titleTags"
+  | "catalogSources"
   | "acquisition"
   | "rules"
   | "lifecycleRules"

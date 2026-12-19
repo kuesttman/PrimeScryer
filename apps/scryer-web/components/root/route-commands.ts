@@ -705,6 +705,15 @@ export function buildRouteCommands({
             onSelect: buildNavigate(onNavigate, "settings", "titleTags"),
           } satisfies RouteCommand,
           {
+            id: "settings-catalog-sources",
+            label: `${settingsGroupLabel} / ${t("settings.catalogSources")}`,
+            description: t("settings.catalogSources"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "catalog", "sources", "m3u", "playlist"],
+            icon: Settings,
+            onSelect: buildNavigate(onNavigate, "settings", "catalogSources"),
+          } satisfies RouteCommand,
+          {
             id: "settings-rules",
             label: `${automationGroupLabel} / ${t("nav.rules")} / ${t("settings.rulesScoring")}`,
             description: t("settings.rulesScoring"),

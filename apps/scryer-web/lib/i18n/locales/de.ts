@@ -16700,6 +16700,205 @@ const de: LocaleDictionary = {
     "Der Bildserver liefert dieses Artwork nicht mehr aus. Wähle ein anderes.",
   "titleArtwork.refusal.fetchFailed":
     "Das Artwork konnte gerade nicht abgerufen werden. Nichts wurde geändert; versuche es gleich noch einmal.",
+  "catalogSources.refusal.archived": "Diese Katalogquelle ist archiviert.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Die Liste ist größer, als eine Synchronisierung lesen darf (64 MiB bei einer hochgeladenen Datei).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Der Abgleich hat mehr Einträge angefordert, als ein Stapel fasst.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Eine gespeicherte Entscheidung konnte beim Abgleich nicht angewendet werden.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Die für den Abgleich gelesenen Bibliotheksdaten waren widersprüchlich.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Der Abgleich konnte die Bibliothek nicht lesen.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Der Abgleich hat ein Ergebnis erzeugt, das nicht gespeichert werden konnte.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Kein Eintrag der aktuellen Liste hat diesen Schlüssel mehr.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Der gewählte Titel oder die Episode existiert nicht, oder die Episode gehört zu einem anderen Titel.",
+  "catalogSources.refusal.destinationBlocked":
+    "Die Quelladresse wird durch die Richtlinie für ausgehende Verbindungen blockiert.",
+  "catalogSources.refusal.destinationPrivate":
+    "Die Quelladresse zeigt auf ein privates oder lokales Netzwerk.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Der Hostname der Quelle konnte nicht aufgelöst werden.",
+  "catalogSources.refusal.editConflict":
+    "Eine andere Änderung an dieser Quelle wurde zuerst gespeichert. Lade neu und versuche es noch einmal.",
+  "catalogSources.refusal.empty":
+    "Die Liste enthält keine verwendbaren Einträge.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Es ist kein Schlüssel verfügbar, um die Quell-URL verschlüsselt zu speichern.",
+  "catalogSources.refusal.fetchFailed":
+    "Die Liste konnte nicht heruntergeladen werden.",
+  "catalogSources.refusal.fetchTimeout":
+    "Das Herunterladen der Liste hat zu lange gedauert.",
+  "catalogSources.refusal.hlsManifest":
+    "Die Adresse zeigt auf ein Stream-Manifest, nicht auf eine Katalogliste.",
+  "catalogSources.refusal.idInvalid": "Die ID der Katalogquelle ist ungültig.",
+  "catalogSources.refusal.intervalInvalid":
+    "Das Synchronisierungsintervall muss zwischen 1 Stunde und 30 Tagen liegen.",
+  "catalogSources.refusal.limitReached":
+    "Diese Instanz hat bereits die maximale Anzahl an Katalogquellen, archivierte eingeschlossen.",
+  "catalogSources.refusal.lineTooLong":
+    "Eine Zeile der Liste ist länger als 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Die neue Liste lässt mehr als die Hälfte der aktuellen Einträge weg und wurde deshalb nicht aktiviert.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Der Name wiederholt einen vertraulichen Teil der Quell-URL.",
+  "catalogSources.refusal.nameInvalid":
+    "Der Name ist länger als 120 Zeichen oder enthält ein Steuerzeichen.",
+  "catalogSources.refusal.nameRequired":
+    "Gib einen Namen für die Katalogquelle ein.",
+  "catalogSources.refusal.nameTaken":
+    "Eine andere Katalogquelle hat bereits diesen Namen.",
+  "catalogSources.refusal.notFound":
+    "Diese Katalogquelle existiert nicht mehr.",
+  "catalogSources.refusal.notM3u": "Der Inhalt ist keine M3U-Wiedergabeliste.",
+  "catalogSources.refusal.offerKeyInvalid":
+    "Der Schlüssel des Eintrags ist ungültig.",
+  "catalogSources.refusal.pageCursorStale":
+    "Die Liste hat sich beim Blättern geändert. Lade neu, um von vorn zu beginnen.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Die angeforderte Seitengröße ist nicht zulässig.",
+  "catalogSources.refusal.recoveryPending":
+    "Der Server stellt noch unterbrochene Synchronisierungen wieder her. Versuche es gleich noch einmal.",
+  "catalogSources.refusal.redirectInvalid":
+    "Die Quelle hat auf eine Adresse umgeleitet, die sie nicht verwenden darf.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Die Quelle hat zu oft umgeleitet.",
+  "catalogSources.refusal.syncAborted":
+    "Die Synchronisierung wurde wegen eines internen Fehlers abgebrochen.",
+  "catalogSources.refusal.syncInProgress":
+    "Diese Quelle wird bereits synchronisiert.",
+  "catalogSources.refusal.syncInterrupted":
+    "Die Synchronisierung wurde durch einen Neustart unterbrochen.",
+  "catalogSources.refusal.syncSuperseded":
+    "Die Quell-URL oder die Netzwerkrichtlinie hat sich während der Synchronisierung geändert.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Die Liste enthält mehr verschiedene Zugangsdaten, als eine Synchronisierung verfolgen kann.",
+  "catalogSources.refusal.tooManyEntries":
+    "Die Liste hat mehr Einträge, als ein Snapshot speichern kann.",
+  "catalogSources.refusal.truncated":
+    "Die Liste endete, bevor sie vollständig war.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Eine Quelle mit hochgeladenen Listen hat keine URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Die hochgeladene Datei konnte nicht gelesen werden.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Diese Quelle wird über ihre URL synchronisiert und nimmt keine hochgeladenen Dateien an.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "Die URL darf vor dem Host keinen Benutzernamen und kein Passwort enthalten.",
+  "catalogSources.refusal.urlInvalid":
+    "Gib eine vollständige URL mit Host ein.",
+  "catalogSources.refusal.urlRequired": "Gib die URL der Liste ein.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "Die URL muss mit http oder https beginnen.",
+  "catalogSources.refusal.urlUnreadable":
+    "Die gespeicherte URL lässt sich mit dem aktuellen Schlüssel nicht mehr entschlüsseln. Gib sie erneut ein.",
+  "catalogSources.active": "Aktiv",
+  "catalogSources.archive": "Archivieren",
+  "catalogSources.archiveConfirm":
+    "{{name}} wird nicht mehr synchronisiert und verlässt Abgleich und Plan. Die Entscheidungen bleiben erhalten, und du kannst die Quelle später aus dem Archiv holen. Nichts wird gelöscht.",
+  "catalogSources.archiveConfirmTitle": "Diese Katalogquelle archivieren?",
+  "catalogSources.archiveError":
+    "Die Katalogquelle konnte nicht geändert werden.",
+  "catalogSources.archived": "Archiviert",
+  "catalogSources.archivedStatus": "Katalogquelle {{name}} archiviert.",
+  "catalogSources.columnEntries": "Einträge",
+  "catalogSources.columnGeneration": "Generation",
+  "catalogSources.columnLastSync": "Letzte Synchronisierung",
+  "catalogSources.columnOrigin": "Herkunft",
+  "catalogSources.columnStarted": "Gestartet",
+  "catalogSources.create": "Katalogquelle hinzufügen",
+  "catalogSources.created": "Katalogquelle {{name}} hinzugefügt.",
+  "catalogSources.editTitle": "Katalogquelle bearbeiten",
+  "catalogSources.editorHelp":
+    "Eine URL-Quelle wird nach Zeitplan oder auf Anfrage gelesen. Eine Upload-Quelle liest nur die Dateien, die du hochlädst.",
+  "catalogSources.empty":
+    "Noch keine Katalogquellen. Füge eine hinzu, um eine M3U-Liste zu lesen.",
+  "catalogSources.emptyPage":
+    "Auf dieser Seite gibt es keine Quellen. Geh zur vorherigen Seite zurück.",
+  "catalogSources.emptyWithArchived":
+    "Keine Katalogquellen, weder aktive noch archivierte.",
+  "catalogSources.enabledLabel": "Nach Zeitplan synchronisieren",
+  "catalogSources.entriesReadDuplicates":
+    "Gelesen: {{read}} · Duplikate: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Angenommen: {{accepted}} · Abgelehnt: {{rejected}}",
+  "catalogSources.generation": "Generation {{generation}}",
+  "catalogSources.history": "Snapshot-Verlauf",
+  "catalogSources.historyEmpty":
+    "Diese Quelle wurde noch nicht synchronisiert.",
+  "catalogSources.historyHelp":
+    "Jede Synchronisierung schreibt einen Snapshot, die neuesten zuerst. Ältere fehlgeschlagene und ersetzte Snapshots werden mit der Zeit bereinigt.",
+  "catalogSources.historyLoadError": "Der Verlauf konnte nicht geladen werden.",
+  "catalogSources.historyTitle": "Verlauf von {{name}}",
+  "catalogSources.intervalHelp": "Von 1 Stunde bis 30 Tage (720 Stunden).",
+  "catalogSources.intervalLabel": "Synchronisierungsintervall (Stunden)",
+  "catalogSources.listHelp":
+    "M3U-Listen, die diese Instanz liest, um ihr Angebot mit deiner Bibliothek abzugleichen. Quellen werden nie gelöscht: Archiviere eine, um sie anzuhalten.",
+  "catalogSources.listTitle": "Eingerichtete Quellen",
+  "catalogSources.loadError": "Katalogquellen konnten nicht geladen werden.",
+  "catalogSources.neverSynced": "Noch nie synchronisiert",
+  "catalogSources.nextSync": "Nächste Synchronisierung: {{date}}",
+  "catalogSources.originUpload": "Hochgeladene Datei",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Aktiviert",
+  "catalogSources.outcomeFailed": "Fehlgeschlagen",
+  "catalogSources.pageNumber": "Seite {{page}}",
+  "catalogSources.reasonUnknown": "unbekannter Grund",
+  "catalogSources.saveError":
+    "Die Katalogquelle konnte nicht gespeichert werden.",
+  "catalogSources.saved": "Katalogquelle {{name}} gespeichert.",
+  "catalogSources.scheduleEvery": "Synchronisiert alle {{hours}} h",
+  "catalogSources.scheduleOff": "Geplante Synchronisierung aus",
+  "catalogSources.showArchived": "Archivierte anzeigen",
+  "catalogSources.snapshotActive": "Aktiv",
+  "catalogSources.snapshotBuilding": "Wird erstellt",
+  "catalogSources.snapshotFailed": "Fehlgeschlagen",
+  "catalogSources.snapshotSuperseded": "Ersetzt",
+  "catalogSources.syncActivated":
+    "Synchronisierung von {{name}} abgeschlossen. Die neue Liste ist aktiv.",
+  "catalogSources.syncEnded":
+    "Synchronisierung von {{name}} beendet. Das Ergebnis steht im Verlauf.",
+  "catalogSources.syncFailed":
+    "Synchronisierung von {{name}} fehlgeschlagen: {{reason}}",
+  "catalogSources.syncNow": "Jetzt synchronisieren",
+  "catalogSources.syncStartError":
+    "Die Synchronisierung konnte nicht gestartet werden.",
+  "catalogSources.syncStarted": "Synchronisierung von {{name}} gestartet.",
+  "catalogSources.syncing": "Wird synchronisiert…",
+  "catalogSources.triggerManual": "Manuell",
+  "catalogSources.triggerSchedule": "Geplant",
+  "catalogSources.triggerUpload": "Upload",
+  "catalogSources.unarchive": "Aus dem Archiv holen",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} kommt zurück. Eine URL-Quelle wird sofort zur Synchronisierung fällig; eine Upload-Quelle wartet auf eine neue Datei.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Diese Katalogquelle aus dem Archiv holen?",
+  "catalogSources.unarchivedStatus":
+    "Katalogquelle {{name}} aus dem Archiv geholt.",
+  "catalogSources.uploadEmpty": "Die gewählte Datei ist leer.",
+  "catalogSources.uploadError": "Die Liste konnte nicht hochgeladen werden.",
+  "catalogSources.uploadList": "Liste hochladen",
+  "catalogSources.uploadOriginHelp":
+    "Diese Quelle wird nur synchronisiert, wenn du eine Liste hochlädst. Dateien bis 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Die Datei ist größer als 64 MiB, das Maximum für einen Upload.",
+  "catalogSources.urlKeepPlaceholder":
+    "Eine URL ist gespeichert. Leer lassen, um sie zu behalten.",
+  "catalogSources.urlLabel": "URL der Liste",
+  "catalogSources.urlMissing": "Keine URL gespeichert",
+  "catalogSources.urlReplaceLabel": "Neue URL der Liste",
+  "catalogSources.urlSecretNotice":
+    "Die URL wird verschlüsselt gespeichert und nie wieder angezeigt, auch dir nicht. Um sie zu ändern, gib die neue ein.",
+  "catalogSources.urlStored": "URL gespeichert",
+  "settings.catalogSources": "Katalogquellen",
+  "catalogSources.hideUrl": "URL ausblenden",
+  "catalogSources.showUrl": "URL anzeigen",
+  "catalogSources.historyEmptyPage":
+    "Auf dieser Seite gibt es keine Snapshots. Geh zur vorherigen Seite zurück.",
 };
 
 export default de;

@@ -14833,6 +14833,163 @@ const zh_CN: LocaleDictionary = {
     "图片服务器已不再提供此图片。请选择其他图片。",
   "titleArtwork.refusal.fetchFailed":
     "暂时无法获取此图片。未做任何更改，请稍后重试。",
+  "catalogSources.refusal.archived": "此目录源已归档。",
+  "catalogSources.refusal.bodyTooLarge":
+    "列表超过了同步可读取的大小（上传的文件最多 64 MiB）。",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "比对请求的条目数超过了单个批次的容量。",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "比对无法应用已保存的决定。",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "为比对读取的媒体库数据不一致。",
+  "catalogSources.refusal.comparisonLocalReadFailed": "比对无法读取媒体库。",
+  "catalogSources.refusal.comparisonRowInvalid": "比对产生了无法保存的结果。",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "当前列表中已没有带此键的条目。",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "所选作品或剧集不存在，或该剧集属于其他作品。",
+  "catalogSources.refusal.destinationBlocked": "源地址被出站网络策略阻止。",
+  "catalogSources.refusal.destinationPrivate": "源地址指向私有或本地网络。",
+  "catalogSources.refusal.destinationUnresolved": "无法解析源主机名。",
+  "catalogSources.refusal.editConflict":
+    "此源的另一项更改已先保存。请重新加载后再试。",
+  "catalogSources.refusal.empty": "列表中没有可用的条目。",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "没有可用于保存源网址的加密密钥。",
+  "catalogSources.refusal.fetchFailed": "无法下载列表。",
+  "catalogSources.refusal.fetchTimeout": "下载列表耗时过长。",
+  "catalogSources.refusal.hlsManifest": "该地址指向流清单，而不是目录列表。",
+  "catalogSources.refusal.idInvalid": "目录源 ID 无效。",
+  "catalogSources.refusal.intervalInvalid":
+    "同步间隔必须在 1 小时到 30 天之间。",
+  "catalogSources.refusal.limitReached":
+    "此实例的目录源数量已达上限（包括已归档的）。",
+  "catalogSources.refusal.lineTooLong": "列表中有一行超过 64 KiB。",
+  "catalogSources.refusal.massWithdrawal":
+    "新列表删除了超过一半的当前条目，因此未启用。",
+  "catalogSources.refusal.nameContainsSecret": "名称重复了源网址中的敏感部分。",
+  "catalogSources.refusal.nameInvalid": "名称超过 120 个字符或包含控制字符。",
+  "catalogSources.refusal.nameRequired": "请输入目录源的名称。",
+  "catalogSources.refusal.nameTaken": "已有其他目录源使用此名称。",
+  "catalogSources.refusal.notFound": "此目录源已不存在。",
+  "catalogSources.refusal.notM3u": "内容不是 M3U 播放列表。",
+  "catalogSources.refusal.offerKeyInvalid": "条目键无效。",
+  "catalogSources.refusal.pageCursorStale":
+    "翻页期间列表已更改。请重新加载以从头开始。",
+  "catalogSources.refusal.pageLimitInvalid": "不允许所请求的页面大小。",
+  "catalogSources.refusal.recoveryPending":
+    "服务器仍在恢复中断的同步。请稍后再试。",
+  "catalogSources.refusal.redirectInvalid": "源重定向到了不允许使用的地址。",
+  "catalogSources.refusal.redirectLimitExceeded": "源重定向次数过多。",
+  "catalogSources.refusal.syncAborted": "同步因内部错误而停止。",
+  "catalogSources.refusal.syncInProgress": "此源已在同步中。",
+  "catalogSources.refusal.syncInterrupted": "同步因重启而中断。",
+  "catalogSources.refusal.syncSuperseded":
+    "同步期间源网址或网络策略发生了变化。",
+  "catalogSources.refusal.tooManyCredentials":
+    "列表中不同凭据的数量超过了单次同步可跟踪的上限。",
+  "catalogSources.refusal.tooManyEntries":
+    "列表条目数超过了单个快照可保存的上限。",
+  "catalogSources.refusal.truncated": "列表在完整之前就结束了。",
+  "catalogSources.refusal.uploadHasNoUrl": "上传型源没有网址。",
+  "catalogSources.refusal.uploadInvalid": "无法读取上传的文件。",
+  "catalogSources.refusal.uploadOriginUrl":
+    "此源通过网址同步，不接受上传的文件。",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "网址的主机前不能包含用户名或密码。",
+  "catalogSources.refusal.urlInvalid": "请输入包含主机的完整网址。",
+  "catalogSources.refusal.urlRequired": "请输入列表的网址。",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "网址必须以 http 或 https 开头。",
+  "catalogSources.refusal.urlUnreadable":
+    "已保存的网址无法再用当前密钥解密。请重新输入。",
+  "catalogSources.active": "启用",
+  "catalogSources.archive": "归档",
+  "catalogSources.archiveConfirm":
+    "{{name}} 将停止同步，并退出比对和计划。其决定会保留，之后可以取消归档。不会删除任何内容。",
+  "catalogSources.archiveConfirmTitle": "要归档此目录源吗？",
+  "catalogSources.archiveError": "无法更改目录源。",
+  "catalogSources.archived": "已归档",
+  "catalogSources.archivedStatus": "已归档目录源 {{name}}。",
+  "catalogSources.columnEntries": "条目",
+  "catalogSources.columnGeneration": "代次",
+  "catalogSources.columnLastSync": "上次同步",
+  "catalogSources.columnOrigin": "来源方式",
+  "catalogSources.columnStarted": "开始时间",
+  "catalogSources.create": "添加目录源",
+  "catalogSources.created": "已添加目录源 {{name}}。",
+  "catalogSources.editTitle": "编辑目录源",
+  "catalogSources.editorHelp":
+    "网址源会按计划或按需读取。上传型源只读取你上传的文件。",
+  "catalogSources.empty": "还没有目录源。添加一个即可读取 M3U 列表。",
+  "catalogSources.emptyPage": "此页没有源。请返回上一页。",
+  "catalogSources.emptyWithArchived": "没有任何目录源（启用或已归档）。",
+  "catalogSources.enabledLabel": "按计划同步",
+  "catalogSources.entriesReadDuplicates":
+    "已读取：{{read}} · 重复：{{duplicates}}",
+  "catalogSources.entryCounts": "已接受：{{accepted}} · 已拒绝：{{rejected}}",
+  "catalogSources.generation": "第 {{generation}} 代",
+  "catalogSources.history": "快照历史记录",
+  "catalogSources.historyEmpty": "此源尚未同步。",
+  "catalogSources.historyHelp":
+    "每次同步都会写入一个快照，最新的排在前面。较旧的失败和已被替换的快照会随时间清理。",
+  "catalogSources.historyLoadError": "无法加载历史记录。",
+  "catalogSources.historyTitle": "{{name}} 的历史记录",
+  "catalogSources.intervalHelp": "1 小时到 30 天（720 小时）。",
+  "catalogSources.intervalLabel": "同步间隔（小时）",
+  "catalogSources.listHelp":
+    "此实例读取的 M3U 列表，用于将其提供的内容与你的媒体库比对。源不会被删除：要停止某个源，请将其归档。",
+  "catalogSources.listTitle": "已配置的源",
+  "catalogSources.loadError": "无法加载目录源。",
+  "catalogSources.neverSynced": "从未同步",
+  "catalogSources.nextSync": "下次同步：{{date}}",
+  "catalogSources.originUpload": "上传的文件",
+  "catalogSources.originUrl": "网址",
+  "catalogSources.outcomeActivated": "已启用",
+  "catalogSources.outcomeFailed": "失败",
+  "catalogSources.pageNumber": "第 {{page}} 页",
+  "catalogSources.reasonUnknown": "未知原因",
+  "catalogSources.saveError": "无法保存目录源。",
+  "catalogSources.saved": "已保存目录源 {{name}}。",
+  "catalogSources.scheduleEvery": "每 {{hours}} 小时同步",
+  "catalogSources.scheduleOff": "定时同步已关闭",
+  "catalogSources.showArchived": "显示已归档",
+  "catalogSources.snapshotActive": "当前",
+  "catalogSources.snapshotBuilding": "生成中",
+  "catalogSources.snapshotFailed": "失败",
+  "catalogSources.snapshotSuperseded": "已替换",
+  "catalogSources.syncActivated": "{{name}} 同步完成。新列表已启用。",
+  "catalogSources.syncEnded": "{{name}} 同步已结束。请在历史记录中查看结果。",
+  "catalogSources.syncFailed": "{{name}} 同步失败：{{reason}}",
+  "catalogSources.syncNow": "立即同步",
+  "catalogSources.syncStartError": "无法开始同步。",
+  "catalogSources.syncStarted": "已开始同步 {{name}}。",
+  "catalogSources.syncing": "同步中…",
+  "catalogSources.triggerManual": "手动",
+  "catalogSources.triggerSchedule": "定时",
+  "catalogSources.triggerUpload": "上传",
+  "catalogSources.unarchive": "取消归档",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} 将恢复。网址源会立即等待同步；上传型源会等待新文件。",
+  "catalogSources.unarchiveConfirmTitle": "要取消归档此目录源吗？",
+  "catalogSources.unarchivedStatus": "已取消归档目录源 {{name}}。",
+  "catalogSources.uploadEmpty": "所选文件为空。",
+  "catalogSources.uploadError": "无法上传列表。",
+  "catalogSources.uploadList": "上传列表",
+  "catalogSources.uploadOriginHelp":
+    "此源仅在你上传列表时同步。文件最大 64 MiB。",
+  "catalogSources.uploadTooLarge": "文件超过上传上限 64 MiB。",
+  "catalogSources.urlKeepPlaceholder": "已保存网址。留空即可保留。",
+  "catalogSources.urlLabel": "列表网址",
+  "catalogSources.urlMissing": "未保存网址",
+  "catalogSources.urlReplaceLabel": "新的列表网址",
+  "catalogSources.urlSecretNotice":
+    "网址会加密保存，之后不会再显示，包括对你。要更改，请输入新的网址。",
+  "catalogSources.urlStored": "已保存网址",
+  "settings.catalogSources": "目录源",
+  "catalogSources.hideUrl": "隐藏网址",
+  "catalogSources.showUrl": "显示网址",
+  "catalogSources.historyEmptyPage": "此页没有快照。请返回上一页。",
 };
 
 export default zh_CN;

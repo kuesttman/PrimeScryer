@@ -27,6 +27,7 @@ import {
   Download,
   FolderCog,
   Inbox,
+  Link2,
   Puzzle,
   Rss,
   Server,
@@ -146,6 +147,11 @@ const SettingsTitleTagsContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-title-tags-container")
   ).SettingsTitleTagsContainer,
+}));
+const SettingsCatalogSourcesContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-catalog-sources-container")
+  ).SettingsCatalogSourcesContainer,
 }));
 const SettingsSeedingProfilesContainer = lazy(async () => ({
   default: (
@@ -484,9 +490,12 @@ export const SettingsContainer = memo(function SettingsContainer({
                                             : settingsSection === "titleTags"
                                               ? t("settings.titleTags")
                                               : settingsSection ===
-                                                  "acquisition"
-                                                ? t("settings.acquisition")
-                                                : t("settings.qualityProfiles");
+                                                  "catalogSources"
+                                                ? t("settings.catalogSources")
+                                                : settingsSection ===
+                                                    "acquisition"
+                                                  ? t("settings.acquisition")
+                                                  : t("settings.qualityProfiles");
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -522,6 +531,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       section: "titleTags" as const,
       label: t("settings.titleTags"),
       icon: Tag,
+      visible: canManageCatalogSettings,
+    },
+    {
+      section: "catalogSources" as const,
+      label: t("settings.catalogSources"),
+      icon: Link2,
       visible: canManageCatalogSettings,
     },
     {
@@ -708,6 +723,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "qualityProfiles" &&
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
+                  settingsSection !== "catalogSources" &&
                   settingsSection !== "plugins" &&
                   settingsSection !== "scripts"
                     ? t("settings.sectionTitle", {
@@ -878,6 +894,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     <SettingsTitleTagsContainer
                       canManageCatalogSettings={canManageCatalogSettings}
                     />
+                  ) : settingsSection === "catalogSources" ? (
+                    <SettingsCatalogSourcesContainer />
                   ) : settingsSection === "acquisition" ? (
                     <SettingsAcquisitionContainer />
                   ) : (

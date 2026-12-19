@@ -16081,6 +16081,189 @@ const ko: LocaleDictionary = {
     "이미지 호스트가 더 이상 이 아트워크를 제공하지 않습니다. 다른 것을 선택하세요.",
   "titleArtwork.refusal.fetchFailed":
     "지금은 이 아트워크를 가져올 수 없습니다. 변경된 내용은 없습니다. 잠시 후 다시 시도하세요.",
+  "catalogSources.refusal.archived": "이 카탈로그 소스는 보관되어 있습니다.",
+  "catalogSources.refusal.bodyTooLarge":
+    "목록이 동기화에서 읽을 수 있는 크기보다 큽니다(업로드한 파일은 64MiB까지).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "비교에서 한 배치에 들어갈 수 있는 것보다 많은 항목을 요청했습니다.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "저장된 결정을 비교에 적용할 수 없습니다.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "비교를 위해 읽은 라이브러리 데이터가 일관되지 않았습니다.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "비교에서 라이브러리를 읽을 수 없습니다.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "비교에서 저장할 수 없는 결과가 생성되었습니다.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "현재 목록에 이 키를 가진 항목이 더 이상 없습니다.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "선택한 타이틀이나 에피소드가 없거나, 에피소드가 다른 타이틀에 속해 있습니다.",
+  "catalogSources.refusal.destinationBlocked":
+    "소스 주소가 아웃바운드 네트워크 정책에 의해 차단되었습니다.",
+  "catalogSources.refusal.destinationPrivate":
+    "소스 주소가 사설 또는 로컬 네트워크를 가리킵니다.",
+  "catalogSources.refusal.destinationUnresolved":
+    "소스 호스트 이름을 확인할 수 없습니다.",
+  "catalogSources.refusal.editConflict":
+    "이 소스에 대한 다른 변경이 먼저 저장되었습니다. 새로 고친 뒤 다시 시도하세요.",
+  "catalogSources.refusal.empty": "목록에 사용할 수 있는 항목이 없습니다.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "소스 URL을 저장할 암호화 키가 없습니다.",
+  "catalogSources.refusal.fetchFailed": "목록을 다운로드할 수 없습니다.",
+  "catalogSources.refusal.fetchTimeout":
+    "목록 다운로드가 너무 오래 걸렸습니다.",
+  "catalogSources.refusal.hlsManifest":
+    "주소가 카탈로그 목록이 아닌 스트림 매니페스트를 가리킵니다.",
+  "catalogSources.refusal.idInvalid": "카탈로그 소스 ID가 올바르지 않습니다.",
+  "catalogSources.refusal.intervalInvalid":
+    "동기화 간격은 1시간에서 30일 사이여야 합니다.",
+  "catalogSources.refusal.limitReached":
+    "이 인스턴스에는 보관된 것을 포함해 카탈로그 소스가 이미 최대 개수만큼 있습니다.",
+  "catalogSources.refusal.lineTooLong": "목록의 한 줄이 64KiB보다 깁니다.",
+  "catalogSources.refusal.massWithdrawal":
+    "새 목록에서 현재 항목의 절반 이상이 빠져서 활성화되지 않았습니다.",
+  "catalogSources.refusal.nameContainsSecret":
+    "이름에 소스 URL의 민감한 부분이 들어 있습니다.",
+  "catalogSources.refusal.nameInvalid":
+    "이름이 120자를 넘거나 제어 문자가 들어 있습니다.",
+  "catalogSources.refusal.nameRequired": "카탈로그 소스 이름을 입력하세요.",
+  "catalogSources.refusal.nameTaken":
+    "다른 카탈로그 소스가 이미 이 이름을 사용합니다.",
+  "catalogSources.refusal.notFound":
+    "이 카탈로그 소스는 더 이상 존재하지 않습니다.",
+  "catalogSources.refusal.notM3u": "내용이 M3U 재생 목록이 아닙니다.",
+  "catalogSources.refusal.offerKeyInvalid": "항목 키가 올바르지 않습니다.",
+  "catalogSources.refusal.pageCursorStale":
+    "페이지를 넘기는 동안 목록이 바뀌었습니다. 새로 고쳐 처음부터 다시 시작하세요.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "요청한 페이지 크기는 허용되지 않습니다.",
+  "catalogSources.refusal.recoveryPending":
+    "서버가 아직 중단된 동기화를 복구하는 중입니다. 잠시 후 다시 시도하세요.",
+  "catalogSources.refusal.redirectInvalid":
+    "소스가 사용할 수 없는 주소로 리디렉션했습니다.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "소스가 너무 많이 리디렉션했습니다.",
+  "catalogSources.refusal.syncAborted": "내부 오류로 동기화가 중지되었습니다.",
+  "catalogSources.refusal.syncInProgress": "이 소스는 이미 동기화 중입니다.",
+  "catalogSources.refusal.syncInterrupted":
+    "재시작으로 동기화가 중단되었습니다.",
+  "catalogSources.refusal.syncSuperseded":
+    "동기화하는 동안 소스 URL이나 네트워크 정책이 바뀌었습니다.",
+  "catalogSources.refusal.tooManyCredentials":
+    "목록에 한 번의 동기화가 추적할 수 있는 것보다 많은 서로 다른 자격 증명이 있습니다.",
+  "catalogSources.refusal.tooManyEntries":
+    "목록의 항목 수가 스냅샷 하나에 보관할 수 있는 수보다 많습니다.",
+  "catalogSources.refusal.truncated": "목록이 완전하기 전에 끝났습니다.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "업로드 방식 소스에는 URL이 없습니다.",
+  "catalogSources.refusal.uploadInvalid": "업로드한 파일을 읽을 수 없습니다.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "이 소스는 URL에서 동기화하므로 업로드한 파일을 받지 않습니다.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL의 호스트 앞에 사용자 이름이나 비밀번호를 넣으면 안 됩니다.",
+  "catalogSources.refusal.urlInvalid": "호스트가 포함된 전체 URL을 입력하세요.",
+  "catalogSources.refusal.urlRequired": "목록 URL을 입력하세요.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL은 http 또는 https로 시작해야 합니다.",
+  "catalogSources.refusal.urlUnreadable":
+    "저장된 URL을 현재 키로 더 이상 복호화할 수 없습니다. 다시 입력하세요.",
+  "catalogSources.active": "활성",
+  "catalogSources.archive": "보관",
+  "catalogSources.archiveConfirm":
+    "{{name}}의 동기화가 멈추고 비교와 계획에서 빠집니다. 결정은 유지되며 나중에 보관을 해제할 수 있습니다. 삭제되는 것은 없습니다.",
+  "catalogSources.archiveConfirmTitle": "이 카탈로그 소스를 보관할까요?",
+  "catalogSources.archiveError": "카탈로그 소스를 변경할 수 없습니다.",
+  "catalogSources.archived": "보관됨",
+  "catalogSources.archivedStatus": "카탈로그 소스 {{name}}을(를) 보관했습니다.",
+  "catalogSources.columnEntries": "항목",
+  "catalogSources.columnGeneration": "세대",
+  "catalogSources.columnLastSync": "마지막 동기화",
+  "catalogSources.columnOrigin": "출처",
+  "catalogSources.columnStarted": "시작",
+  "catalogSources.create": "카탈로그 소스 추가",
+  "catalogSources.created": "카탈로그 소스 {{name}}을(를) 추가했습니다.",
+  "catalogSources.editTitle": "카탈로그 소스 편집",
+  "catalogSources.editorHelp":
+    "URL 소스는 예약된 시간이나 요청할 때 읽습니다. 업로드 소스는 업로드한 파일만 읽습니다.",
+  "catalogSources.empty":
+    "아직 카탈로그 소스가 없습니다. 소스를 추가해 M3U 목록을 읽어 보세요.",
+  "catalogSources.emptyPage":
+    "이 페이지에는 소스가 없습니다. 이전 페이지로 돌아가세요.",
+  "catalogSources.emptyWithArchived":
+    "활성 또는 보관된 카탈로그 소스가 없습니다.",
+  "catalogSources.enabledLabel": "예약에 따라 동기화",
+  "catalogSources.entriesReadDuplicates":
+    "읽음: {{read}} · 중복: {{duplicates}}",
+  "catalogSources.entryCounts": "수락: {{accepted}} · 거부: {{rejected}}",
+  "catalogSources.generation": "{{generation}}세대",
+  "catalogSources.history": "스냅샷 기록",
+  "catalogSources.historyEmpty": "이 소스는 아직 동기화되지 않았습니다.",
+  "catalogSources.historyHelp":
+    "동기화할 때마다 스냅샷이 기록되며 최신순으로 표시됩니다. 실패했거나 교체된 오래된 스냅샷은 시간이 지나면 정리됩니다.",
+  "catalogSources.historyLoadError": "기록을 불러올 수 없습니다.",
+  "catalogSources.historyTitle": "{{name}} 기록",
+  "catalogSources.intervalHelp": "1시간부터 30일(720시간)까지입니다.",
+  "catalogSources.intervalLabel": "동기화 간격(시간)",
+  "catalogSources.listHelp":
+    "이 인스턴스가 읽어서 제공 내용을 라이브러리와 비교하는 M3U 목록입니다. 소스는 삭제되지 않습니다. 멈추려면 보관하세요.",
+  "catalogSources.listTitle": "설정된 소스",
+  "catalogSources.loadError": "카탈로그 소스를 불러올 수 없습니다.",
+  "catalogSources.neverSynced": "동기화한 적 없음",
+  "catalogSources.nextSync": "다음 동기화: {{date}}",
+  "catalogSources.originUpload": "업로드한 파일",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "활성화됨",
+  "catalogSources.outcomeFailed": "실패",
+  "catalogSources.pageNumber": "{{page}}페이지",
+  "catalogSources.reasonUnknown": "알 수 없는 이유",
+  "catalogSources.saveError": "카탈로그 소스를 저장할 수 없습니다.",
+  "catalogSources.saved": "카탈로그 소스 {{name}}을(를) 저장했습니다.",
+  "catalogSources.scheduleEvery": "{{hours}}시간마다 동기화",
+  "catalogSources.scheduleOff": "예약 동기화 꺼짐",
+  "catalogSources.showArchived": "보관된 항목 표시",
+  "catalogSources.snapshotActive": "활성",
+  "catalogSources.snapshotBuilding": "생성 중",
+  "catalogSources.snapshotFailed": "실패",
+  "catalogSources.snapshotSuperseded": "교체됨",
+  "catalogSources.syncActivated":
+    "{{name}} 동기화가 끝났습니다. 새 목록이 활성화되었습니다.",
+  "catalogSources.syncEnded":
+    "{{name}} 동기화가 끝났습니다. 결과는 기록에서 확인하세요.",
+  "catalogSources.syncFailed": "{{name}} 동기화에 실패했습니다: {{reason}}",
+  "catalogSources.syncNow": "지금 동기화",
+  "catalogSources.syncStartError": "동기화를 시작할 수 없습니다.",
+  "catalogSources.syncStarted": "{{name}} 동기화를 시작했습니다.",
+  "catalogSources.syncing": "동기화 중…",
+  "catalogSources.triggerManual": "수동",
+  "catalogSources.triggerSchedule": "예약",
+  "catalogSources.triggerUpload": "업로드",
+  "catalogSources.unarchive": "보관 해제",
+  "catalogSources.unarchiveConfirm":
+    "{{name}}이(가) 돌아옵니다. URL 소스는 곧바로 동기화 대상이 되고, 업로드 소스는 새 파일을 기다립니다.",
+  "catalogSources.unarchiveConfirmTitle":
+    "이 카탈로그 소스의 보관을 해제할까요?",
+  "catalogSources.unarchivedStatus":
+    "카탈로그 소스 {{name}}의 보관을 해제했습니다.",
+  "catalogSources.uploadEmpty": "선택한 파일이 비어 있습니다.",
+  "catalogSources.uploadError": "목록을 업로드할 수 없습니다.",
+  "catalogSources.uploadList": "목록 업로드",
+  "catalogSources.uploadOriginHelp":
+    "이 소스는 목록을 업로드할 때만 동기화합니다. 파일은 64MiB까지입니다.",
+  "catalogSources.uploadTooLarge":
+    "파일이 업로드 최대 크기인 64MiB보다 큽니다.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL이 저장되어 있습니다. 유지하려면 비워 두세요.",
+  "catalogSources.urlLabel": "목록 URL",
+  "catalogSources.urlMissing": "저장된 URL 없음",
+  "catalogSources.urlReplaceLabel": "새 목록 URL",
+  "catalogSources.urlSecretNotice":
+    "URL은 암호화되어 저장되며 본인에게도 다시 표시되지 않습니다. 바꾸려면 새 URL을 입력하세요.",
+  "catalogSources.urlStored": "URL 저장됨",
+  "settings.catalogSources": "카탈로그 소스",
+  "catalogSources.hideUrl": "URL 숨기기",
+  "catalogSources.showUrl": "URL 표시",
+  "catalogSources.historyEmptyPage":
+    "이 페이지에는 스냅샷이 없습니다. 이전 페이지로 돌아가세요.",
 };
 
 export default ko;

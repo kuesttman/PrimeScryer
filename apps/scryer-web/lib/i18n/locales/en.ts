@@ -16171,6 +16171,187 @@ const en: LocaleDictionary = {
     "The image host no longer serves that artwork. Pick another one.",
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
+  "catalogSources.refusal.archived": "This catalog source is archived.",
+  "catalogSources.refusal.bodyTooLarge":
+    "The list is larger than a sync may read (64 MiB for an uploaded file).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "The comparison asked for more entries than one batch holds.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "A saved decision could not be applied by the comparison.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "The library data read for the comparison was inconsistent.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "The comparison could not read the library.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "The comparison produced a result it could not store.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "No entry of the current list has this key anymore.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "The chosen title or episode does not exist, or the episode belongs to another title.",
+  "catalogSources.refusal.destinationBlocked":
+    "The source address is blocked by the outbound network policy.",
+  "catalogSources.refusal.destinationPrivate":
+    "The source address points to a private or local network.",
+  "catalogSources.refusal.destinationUnresolved":
+    "The source host name could not be resolved.",
+  "catalogSources.refusal.editConflict":
+    "Another change to this source was saved first. Reload and try again.",
+  "catalogSources.refusal.empty": "The list has no usable entries.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "No encryption key is available to store the source URL.",
+  "catalogSources.refusal.fetchFailed": "The list could not be downloaded.",
+  "catalogSources.refusal.fetchTimeout": "Downloading the list took too long.",
+  "catalogSources.refusal.hlsManifest":
+    "The address points to a stream manifest, not a catalog list.",
+  "catalogSources.refusal.idInvalid": "The catalog source ID is not valid.",
+  "catalogSources.refusal.intervalInvalid":
+    "The sync interval must be between 1 hour and 30 days.",
+  "catalogSources.refusal.limitReached":
+    "This instance already has the maximum number of catalog sources, archived ones included.",
+  "catalogSources.refusal.lineTooLong":
+    "A line of the list is longer than 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "The new list drops more than half of the current entries, so it was not activated.",
+  "catalogSources.refusal.nameContainsSecret":
+    "The name repeats a sensitive part of the source URL.",
+  "catalogSources.refusal.nameInvalid":
+    "The name is longer than 120 characters or contains a control character.",
+  "catalogSources.refusal.nameRequired": "Enter a name for the catalog source.",
+  "catalogSources.refusal.nameTaken":
+    "Another catalog source already has this name.",
+  "catalogSources.refusal.notFound": "This catalog source no longer exists.",
+  "catalogSources.refusal.notM3u": "The content is not an M3U playlist.",
+  "catalogSources.refusal.offerKeyInvalid": "The entry key is not valid.",
+  "catalogSources.refusal.pageCursorStale":
+    "The list changed while you were paging. Reload to start again.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "The page size asked for is not allowed.",
+  "catalogSources.refusal.recoveryPending":
+    "The server is still recovering interrupted syncs. Try again shortly.",
+  "catalogSources.refusal.redirectInvalid":
+    "The source redirected to an address it may not use.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "The source redirected too many times.",
+  "catalogSources.refusal.syncAborted":
+    "The sync stopped because of an internal error.",
+  "catalogSources.refusal.syncInProgress": "This source is already syncing.",
+  "catalogSources.refusal.syncInterrupted":
+    "The sync was interrupted by a restart.",
+  "catalogSources.refusal.syncSuperseded":
+    "The source URL or network policy changed while the sync ran.",
+  "catalogSources.refusal.tooManyCredentials":
+    "The list carries more distinct credentials than one sync can track.",
+  "catalogSources.refusal.tooManyEntries":
+    "The list has more entries than one snapshot can keep.",
+  "catalogSources.refusal.truncated": "The list ended before it was complete.",
+  "catalogSources.refusal.uploadHasNoUrl": "An uploaded source has no URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "The uploaded file could not be read.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "This source syncs from its URL; it does not take uploaded files.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "The URL must not carry a user name or password before the host.",
+  "catalogSources.refusal.urlInvalid": "Enter a complete URL with a host.",
+  "catalogSources.refusal.urlRequired": "Enter the URL of the list.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "The URL must start with http or https.",
+  "catalogSources.refusal.urlUnreadable":
+    "The stored URL can no longer be decrypted with the current key. Enter it again.",
+  "catalogSources.active": "Active",
+  "catalogSources.archive": "Archive",
+  "catalogSources.archiveConfirm":
+    "{{name}} stops syncing and leaves the comparison and the plan. Its decisions are kept, and you can unarchive it later. Nothing is deleted.",
+  "catalogSources.archiveConfirmTitle": "Archive this catalog source?",
+  "catalogSources.archiveError": "The catalog source could not be changed.",
+  "catalogSources.archived": "Archived",
+  "catalogSources.archivedStatus": "Catalog source {{name}} archived.",
+  "catalogSources.columnEntries": "Entries",
+  "catalogSources.columnGeneration": "Generation",
+  "catalogSources.columnLastSync": "Last sync",
+  "catalogSources.columnOrigin": "Origin",
+  "catalogSources.columnStarted": "Started",
+  "catalogSources.create": "Add catalog source",
+  "catalogSources.created": "Catalog source {{name}} added.",
+  "catalogSources.editTitle": "Edit catalog source",
+  "catalogSources.editorHelp":
+    "A URL source is read on a schedule or on demand. An upload source reads only the files you upload.",
+  "catalogSources.empty":
+    "No catalog sources yet. Add one to read an M3U list.",
+  "catalogSources.emptyPage":
+    "This page has no sources. Go back to the previous page.",
+  "catalogSources.emptyWithArchived": "No catalog sources, active or archived.",
+  "catalogSources.enabledLabel": "Sync on a schedule",
+  "catalogSources.entriesReadDuplicates":
+    "Read: {{read}} · Duplicates: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Accepted: {{accepted}} · Rejected: {{rejected}}",
+  "catalogSources.generation": "Generation {{generation}}",
+  "catalogSources.history": "Snapshot history",
+  "catalogSources.historyEmpty": "This source has not synced yet.",
+  "catalogSources.historyHelp":
+    "Each sync writes a snapshot, newest first. Older failed and replaced snapshots are pruned over time.",
+  "catalogSources.historyLoadError": "The history could not be loaded.",
+  "catalogSources.historyTitle": "History of {{name}}",
+  "catalogSources.intervalHelp": "From 1 hour to 30 days (720 hours).",
+  "catalogSources.intervalLabel": "Sync interval (hours)",
+  "catalogSources.listHelp":
+    "M3U lists this instance reads to compare what they offer with your library. Sources are never deleted: archive one to stop it.",
+  "catalogSources.listTitle": "Configured sources",
+  "catalogSources.loadError": "Catalog sources could not be loaded.",
+  "catalogSources.neverSynced": "Never synced",
+  "catalogSources.nextSync": "Next sync: {{date}}",
+  "catalogSources.originUpload": "Uploaded file",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Activated",
+  "catalogSources.outcomeFailed": "Failed",
+  "catalogSources.pageNumber": "Page {{page}}",
+  "catalogSources.reasonUnknown": "unknown reason",
+  "catalogSources.saveError": "The catalog source could not be saved.",
+  "catalogSources.saved": "Catalog source {{name}} saved.",
+  "catalogSources.scheduleEvery": "Syncs every {{hours}} h",
+  "catalogSources.scheduleOff": "Scheduled sync off",
+  "catalogSources.showArchived": "Show archived",
+  "catalogSources.snapshotActive": "Active",
+  "catalogSources.snapshotBuilding": "Building",
+  "catalogSources.snapshotFailed": "Failed",
+  "catalogSources.snapshotSuperseded": "Replaced",
+  "catalogSources.syncActivated":
+    "Sync of {{name}} finished. The new list is active.",
+  "catalogSources.syncEnded":
+    "Sync of {{name}} ended. See the history for the result.",
+  "catalogSources.syncFailed": "Sync of {{name}} failed: {{reason}}",
+  "catalogSources.syncNow": "Sync now",
+  "catalogSources.syncStartError": "The sync could not be started.",
+  "catalogSources.syncStarted": "Sync of {{name}} started.",
+  "catalogSources.syncing": "Syncing…",
+  "catalogSources.triggerManual": "Manual",
+  "catalogSources.triggerSchedule": "Scheduled",
+  "catalogSources.triggerUpload": "Upload",
+  "catalogSources.unarchive": "Unarchive",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} comes back. A URL source is due for a sync at once; an upload source waits for a new file.",
+  "catalogSources.unarchiveConfirmTitle": "Unarchive this catalog source?",
+  "catalogSources.unarchivedStatus": "Catalog source {{name}} unarchived.",
+  "catalogSources.uploadEmpty": "The chosen file is empty.",
+  "catalogSources.uploadError": "The list could not be uploaded.",
+  "catalogSources.uploadList": "Upload a list",
+  "catalogSources.uploadOriginHelp":
+    "This source syncs only when you upload a list. Files up to 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "The file is larger than 64 MiB, the most an upload may carry.",
+  "catalogSources.urlKeepPlaceholder":
+    "A URL is saved. Leave blank to keep it.",
+  "catalogSources.urlLabel": "List URL",
+  "catalogSources.urlMissing": "No URL saved",
+  "catalogSources.urlReplaceLabel": "New list URL",
+  "catalogSources.urlSecretNotice":
+    "The URL is stored encrypted and is never shown again, not even to you. To change it, enter the new one.",
+  "catalogSources.urlStored": "URL saved",
+  "settings.catalogSources": "Catalog sources",
+  "catalogSources.hideUrl": "Hide URL",
+  "catalogSources.showUrl": "Show URL",
+  "catalogSources.historyEmptyPage":
+    "This page has no snapshots. Go back to the previous page.",
 };
 
 export default en;

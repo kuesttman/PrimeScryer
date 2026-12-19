@@ -53,6 +53,7 @@ import {
   History,
   Inbox,
   LayoutGrid,
+  Link2,
   ListChecks,
   Layers,
   MessagesSquare,
@@ -453,6 +454,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
+    id: "catalogSources",
+    label: (t) => t("settings.catalogSources"),
+    icon: Link2,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
     id: "downloadClients",
     label: (t) => t("settings.downloadClients"),
     requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
@@ -560,6 +567,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "qualityProfiles",
       "delayProfiles",
       "titleTags",
+      "catalogSources",
       "plugins",
       "scripts",
       "listProviderApps",

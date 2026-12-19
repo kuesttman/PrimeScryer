@@ -16549,6 +16549,197 @@ const nl: LocaleDictionary = {
     "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
+  "catalogSources.refusal.archived": "Deze catalogusbron is gearchiveerd.",
+  "catalogSources.refusal.bodyTooLarge":
+    "De lijst is groter dan een synchronisatie mag lezen (64 MiB voor een geüpload bestand).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "De vergelijking vroeg om meer items dan één batch kan bevatten.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Een opgeslagen beslissing kon niet in de vergelijking worden toegepast.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "De bibliotheekgegevens die voor de vergelijking zijn gelezen, waren inconsistent.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "De vergelijking kon de bibliotheek niet lezen.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "De vergelijking leverde een resultaat op dat niet kon worden opgeslagen.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Geen item van de huidige lijst heeft deze sleutel nog.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "De gekozen titel of aflevering bestaat niet, of de aflevering hoort bij een andere titel.",
+  "catalogSources.refusal.destinationBlocked":
+    "Het bronadres wordt geblokkeerd door het uitgaande netwerkbeleid.",
+  "catalogSources.refusal.destinationPrivate":
+    "Het bronadres verwijst naar een privé- of lokaal netwerk.",
+  "catalogSources.refusal.destinationUnresolved":
+    "De hostnaam van de bron kon niet worden omgezet.",
+  "catalogSources.refusal.editConflict":
+    "Een andere wijziging aan deze bron is eerst opgeslagen. Laad opnieuw en probeer het nog eens.",
+  "catalogSources.refusal.empty": "De lijst bevat geen bruikbare items.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Er is geen versleutelingssleutel beschikbaar om de bron-URL op te slaan.",
+  "catalogSources.refusal.fetchFailed": "De lijst kon niet worden gedownload.",
+  "catalogSources.refusal.fetchTimeout":
+    "Het downloaden van de lijst duurde te lang.",
+  "catalogSources.refusal.hlsManifest":
+    "Het adres verwijst naar een streammanifest, niet naar een cataloguslijst.",
+  "catalogSources.refusal.idInvalid": "De ID van de catalogusbron is ongeldig.",
+  "catalogSources.refusal.intervalInvalid":
+    "Het synchronisatie-interval moet tussen 1 uur en 30 dagen liggen.",
+  "catalogSources.refusal.limitReached":
+    "Deze instantie heeft al het maximale aantal catalogusbronnen, gearchiveerde meegerekend.",
+  "catalogSources.refusal.lineTooLong":
+    "Een regel van de lijst is langer dan 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "De nieuwe lijst laat meer dan de helft van de huidige items weg en is daarom niet geactiveerd.",
+  "catalogSources.refusal.nameContainsSecret":
+    "De naam herhaalt een gevoelig deel van de bron-URL.",
+  "catalogSources.refusal.nameInvalid":
+    "De naam is langer dan 120 tekens of bevat een besturingsteken.",
+  "catalogSources.refusal.nameRequired":
+    "Voer een naam in voor de catalogusbron.",
+  "catalogSources.refusal.nameTaken":
+    "Een andere catalogusbron heeft deze naam al.",
+  "catalogSources.refusal.notFound": "Deze catalogusbron bestaat niet meer.",
+  "catalogSources.refusal.notM3u": "De inhoud is geen M3U-afspeellijst.",
+  "catalogSources.refusal.offerKeyInvalid":
+    "De sleutel van het item is ongeldig.",
+  "catalogSources.refusal.pageCursorStale":
+    "De lijst is veranderd tijdens het bladeren. Laad opnieuw om opnieuw te beginnen.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "De gevraagde paginagrootte is niet toegestaan.",
+  "catalogSources.refusal.recoveryPending":
+    "De server herstelt nog onderbroken synchronisaties. Probeer het zo meteen opnieuw.",
+  "catalogSources.refusal.redirectInvalid":
+    "De bron stuurde door naar een adres dat ze niet mag gebruiken.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "De bron stuurde te vaak door.",
+  "catalogSources.refusal.syncAborted":
+    "De synchronisatie is gestopt door een interne fout.",
+  "catalogSources.refusal.syncInProgress":
+    "Deze bron wordt al gesynchroniseerd.",
+  "catalogSources.refusal.syncInterrupted":
+    "De synchronisatie is onderbroken door een herstart.",
+  "catalogSources.refusal.syncSuperseded":
+    "De bron-URL of het netwerkbeleid is tijdens de synchronisatie gewijzigd.",
+  "catalogSources.refusal.tooManyCredentials":
+    "De lijst bevat meer verschillende inloggegevens dan één synchronisatie kan bijhouden.",
+  "catalogSources.refusal.tooManyEntries":
+    "De lijst heeft meer items dan één momentopname kan bewaren.",
+  "catalogSources.refusal.truncated":
+    "De lijst eindigde voordat ze volledig was.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "Een bron met uploads heeft geen URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Het geüploade bestand kon niet worden gelezen.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Deze bron synchroniseert via haar URL en accepteert geen geüploade bestanden.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "De URL mag vóór de host geen gebruikersnaam of wachtwoord bevatten.",
+  "catalogSources.refusal.urlInvalid": "Voer een volledige URL met host in.",
+  "catalogSources.refusal.urlRequired": "Voer de URL van de lijst in.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "De URL moet beginnen met http of https.",
+  "catalogSources.refusal.urlUnreadable":
+    "De opgeslagen URL kan niet meer worden ontsleuteld met de huidige sleutel. Voer hem opnieuw in.",
+  "catalogSources.active": "Actief",
+  "catalogSources.archive": "Archiveren",
+  "catalogSources.archiveConfirm":
+    "{{name}} stopt met synchroniseren en verdwijnt uit de vergelijking en het plan. De beslissingen blijven bewaard en je kunt de bron later uit het archief halen. Er wordt niets verwijderd.",
+  "catalogSources.archiveConfirmTitle": "Deze catalogusbron archiveren?",
+  "catalogSources.archiveError": "De catalogusbron kon niet worden gewijzigd.",
+  "catalogSources.archived": "Gearchiveerd",
+  "catalogSources.archivedStatus": "Catalogusbron {{name}} gearchiveerd.",
+  "catalogSources.columnEntries": "Items",
+  "catalogSources.columnGeneration": "Generatie",
+  "catalogSources.columnLastSync": "Laatste synchronisatie",
+  "catalogSources.columnOrigin": "Herkomst",
+  "catalogSources.columnStarted": "Gestart",
+  "catalogSources.create": "Catalogusbron toevoegen",
+  "catalogSources.created": "Catalogusbron {{name}} toegevoegd.",
+  "catalogSources.editTitle": "Catalogusbron bewerken",
+  "catalogSources.editorHelp":
+    "Een URL-bron wordt volgens schema of op verzoek gelezen. Een uploadbron leest alleen de bestanden die je uploadt.",
+  "catalogSources.empty":
+    "Nog geen catalogusbronnen. Voeg er een toe om een M3U-lijst te lezen.",
+  "catalogSources.emptyPage":
+    "Deze pagina bevat geen bronnen. Ga terug naar de vorige pagina.",
+  "catalogSources.emptyWithArchived":
+    "Geen catalogusbronnen, actief of gearchiveerd.",
+  "catalogSources.enabledLabel": "Volgens schema synchroniseren",
+  "catalogSources.entriesReadDuplicates":
+    "Gelezen: {{read}} · Duplicaten: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Geaccepteerd: {{accepted}} · Afgewezen: {{rejected}}",
+  "catalogSources.generation": "Generatie {{generation}}",
+  "catalogSources.history": "Geschiedenis van momentopnamen",
+  "catalogSources.historyEmpty": "Deze bron is nog niet gesynchroniseerd.",
+  "catalogSources.historyHelp":
+    "Elke synchronisatie schrijft een momentopname, de nieuwste eerst. Oudere mislukte en vervangen momentopnamen worden na verloop van tijd opgeruimd.",
+  "catalogSources.historyLoadError": "De geschiedenis kon niet worden geladen.",
+  "catalogSources.historyTitle": "Geschiedenis van {{name}}",
+  "catalogSources.intervalHelp": "Van 1 uur tot 30 dagen (720 uur).",
+  "catalogSources.intervalLabel": "Synchronisatie-interval (uren)",
+  "catalogSources.listHelp":
+    "M3U-lijsten die deze instantie leest om het aanbod te vergelijken met je bibliotheek. Bronnen worden nooit verwijderd: archiveer er een om hem te stoppen.",
+  "catalogSources.listTitle": "Ingestelde bronnen",
+  "catalogSources.loadError": "Catalogusbronnen konden niet worden geladen.",
+  "catalogSources.neverSynced": "Nog nooit gesynchroniseerd",
+  "catalogSources.nextSync": "Volgende synchronisatie: {{date}}",
+  "catalogSources.originUpload": "Geüpload bestand",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Geactiveerd",
+  "catalogSources.outcomeFailed": "Mislukt",
+  "catalogSources.pageNumber": "Pagina {{page}}",
+  "catalogSources.reasonUnknown": "onbekende reden",
+  "catalogSources.saveError": "De catalogusbron kon niet worden opgeslagen.",
+  "catalogSources.saved": "Catalogusbron {{name}} opgeslagen.",
+  "catalogSources.scheduleEvery": "Synchroniseert elke {{hours}} u",
+  "catalogSources.scheduleOff": "Geplande synchronisatie uit",
+  "catalogSources.showArchived": "Gearchiveerde tonen",
+  "catalogSources.snapshotActive": "Actief",
+  "catalogSources.snapshotBuilding": "Wordt opgebouwd",
+  "catalogSources.snapshotFailed": "Mislukt",
+  "catalogSources.snapshotSuperseded": "Vervangen",
+  "catalogSources.syncActivated":
+    "Synchronisatie van {{name}} voltooid. De nieuwe lijst is actief.",
+  "catalogSources.syncEnded":
+    "Synchronisatie van {{name}} beëindigd. Bekijk de geschiedenis voor het resultaat.",
+  "catalogSources.syncFailed":
+    "Synchronisatie van {{name}} mislukt: {{reason}}",
+  "catalogSources.syncNow": "Nu synchroniseren",
+  "catalogSources.syncStartError": "De synchronisatie kon niet worden gestart.",
+  "catalogSources.syncStarted": "Synchronisatie van {{name}} gestart.",
+  "catalogSources.syncing": "Bezig met synchroniseren…",
+  "catalogSources.triggerManual": "Handmatig",
+  "catalogSources.triggerSchedule": "Gepland",
+  "catalogSources.triggerUpload": "Upload",
+  "catalogSources.unarchive": "Uit archief halen",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} komt terug. Een URL-bron moet direct worden gesynchroniseerd; een uploadbron wacht op een nieuw bestand.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Deze catalogusbron uit het archief halen?",
+  "catalogSources.unarchivedStatus":
+    "Catalogusbron {{name}} uit het archief gehaald.",
+  "catalogSources.uploadEmpty": "Het gekozen bestand is leeg.",
+  "catalogSources.uploadError": "De lijst kon niet worden geüpload.",
+  "catalogSources.uploadList": "Lijst uploaden",
+  "catalogSources.uploadOriginHelp":
+    "Deze bron synchroniseert alleen wanneer je een lijst uploadt. Bestanden tot 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Het bestand is groter dan 64 MiB, het maximum voor een upload.",
+  "catalogSources.urlKeepPlaceholder":
+    "Er is een URL opgeslagen. Laat leeg om hem te behouden.",
+  "catalogSources.urlLabel": "URL van de lijst",
+  "catalogSources.urlMissing": "Geen URL opgeslagen",
+  "catalogSources.urlReplaceLabel": "Nieuwe URL van de lijst",
+  "catalogSources.urlSecretNotice":
+    "De URL wordt versleuteld opgeslagen en nooit meer getoond, ook niet aan jou. Voer de nieuwe in om hem te wijzigen.",
+  "catalogSources.urlStored": "URL opgeslagen",
+  "settings.catalogSources": "Catalogusbronnen",
+  "catalogSources.hideUrl": "URL verbergen",
+  "catalogSources.showUrl": "URL tonen",
+  "catalogSources.historyEmptyPage":
+    "Deze pagina bevat geen momentopnamen. Ga terug naar de vorige pagina.",
 };
 
 export default nl;
