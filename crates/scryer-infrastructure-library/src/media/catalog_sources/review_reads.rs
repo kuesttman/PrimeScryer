@@ -287,7 +287,8 @@ impl CatalogSourceStore {
             rows.push(row_from_sql(row)?);
         }
         // In any status: a round that failed midway leaves rows of two
-        // rounds, and `complete` or a pending set by a decision has one.
+        // rounds, and so does a pending set by a decision or a recompute
+        // while a round was running; only `complete` always has one.
         let partial = rows.iter().any(|row| row.row_run != state.comparison_run);
         let warning = incomplete_plan(Some(state.comparison_status));
         let next = if more {
