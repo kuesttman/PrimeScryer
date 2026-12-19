@@ -530,7 +530,7 @@ impl CatalogComparisonRepository for RecordingStore {
         self.note("read_comparison_batch");
         let failing = self
             .fail_batch_reads
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
                 left.checked_sub(1)
             })
             .is_ok();

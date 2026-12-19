@@ -1308,6 +1308,21 @@ async fn an_archive_under_the_round_ends_it_without_writes(harness: &Harness) {
     );
 }
 
+/// When the snapshot's last comparison round completed.
+async fn completed_stamp(harness: &Harness, snapshot: &str) -> Option<chrono::DateTime<Utc>> {
+    harness
+        .rows(
+            "SELECT comparison_completed_at FROM ps_catalog_source_snapshots
+              WHERE id = {}",
+            &[SqlArg::Text(snapshot.to_owned())],
+        )
+        .await
+        .first()
+        .expect("the snapshot")
+        .opt_timestamp("comparison_completed_at")
+        .expect("an instant")
+}
+
 async fn an_idle_tick_writes_nothing(harness: &Harness) {
     let area = Area::new(harness).recovered().await;
     let source = area.source("Fixture list").await;
@@ -1315,23 +1330,7 @@ async fn an_idle_tick_writes_nothing(harness: &Harness) {
     area.runtime.job.tick().await.expect("the tick runs");
     let before = comparison_of(harness, &snapshot).await;
     assert_eq!(before.status, "complete");
-    let stamp = |harness: &Harness| {
-        let snapshot = snapshot.clone();
-        async move {
-            harness
-                .rows(
-                    "SELECT comparison_completed_at FROM ps_catalog_source_snapshots
-                      WHERE id = {}",
-                    &[SqlArg::Text(snapshot)],
-                )
-                .await
-                .first()
-                .expect("the snapshot")
-                .opt_timestamp("comparison_completed_at")
-                .expect("an instant")
-        }
-    };
-    let completed_at = stamp(harness).await;
+    let completed_at = completed_stamp(harness, &snapshot).await;
     assert!(completed_at.is_some());
 
     area.store.clear();
@@ -1348,5 +1347,5 @@ async fn an_idle_tick_writes_nothing(harness: &Harness) {
     );
     let after = comparison_of(harness, &snapshot).await;
     assert_eq!((after.run, after.cursor), (before.run, before.cursor));
-    assert_eq!(stamp(harness).await, completed_at);
+    assert_eq!(completed_stamp(harness, &snapshot).await, completed_at);
 }
