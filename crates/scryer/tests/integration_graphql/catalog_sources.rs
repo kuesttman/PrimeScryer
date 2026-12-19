@@ -1,0 +1,618 @@
+//! Catalog sources through GraphQL: management, syncs by URL and by upload,
+//! coded refusals, permissions, events, and the source URL staying secret.
+
+use super::*;
+use async_graphql::{Request, UploadValue, Variables};
+use scryer_application::catalog_sources::{
+    CatalogSourcesRuntime, DomainCatalogSourceEvents, FetchLimits, HttpCatalogListFetcher,
+    SystemCatalogClock,
+};
+use scryer_application::testing::AppUseCaseTestExt;
+use scryer_application::{TotpCredentialRecord, TotpRepository, UserRepository};
+use scryer_domain::{
+    AppPermissionMask, DomainEventFilter, DomainEventPayload, DomainEventType, User,
+};
+use scryer_infrastructure_identity::users::totp_store::TotpStore;
+use scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore;
+use scryer_infrastructure_library::catalog_sources::{CatalogSourceStore, KeyedSourceUrlCipher};
+use scryer_interface::context::{InteractiveSession, MfaVerification};
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex};
+use tracing_subscriber::layer::SubscriberExt;
+
+const USER: &str = "synthuser";
+const PASS: &str = "synthpass";
+
+const SOURCE_FIELDS: &str = "id name origin hasUrl enabled syncIntervalSeconds nextSyncAt \
+    lastSyncAt lastSyncOutcome lastSyncReason lastSyncGeneration lastSyncEntriesAccepted \
+    lastSyncEntriesRejected archivedAt createdAt updatedAt";
+const SNAPSHOT_FIELDS: &str = "id sourceId generation status trigger failureReason entriesRead \
+    entriesAccepted entriesRejected duplicateEntries bytesRead rejections { code count } \
+    startedAt completedAt activatedAt supersededAt";
+
+/// A synthetic list of `count` films whose stream URLs carry the source's
+/// credentials in their path.
+fn films(count: usize) -> String {
+    let mut list = String::from("#EXTM3U\n");
+    for n in 1..=count {
+        let _ = write!(
+            list,
+            "#EXTINF:-1 group-title=\"Movies\",Fixture Film {n} (2001)\n\
+             http://example.invalid/movie/{USER}/{PASS}/{n}.mkv\n"
+        );
+    }
+    list
+}
+
+/// Records the fields of every event and span the application crates emit.
+#[derive(Clone, Default)]
+struct CapturedLogs(Arc<Mutex<String>>);
+
+struct FieldWriter<'a>(&'a mut String);
+
+impl tracing::field::Visit for FieldWriter<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        let _ = write!(self.0, "{}={value:?} ", field.name());
+    }
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for CapturedLogs {
+    fn on_new_span(
+        &self,
+        attrs: &tracing::span::Attributes<'_>,
+        _id: &tracing::span::Id,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if attrs.metadata().target().starts_with("scryer") {
+            attrs.record(&mut FieldWriter(&mut self.0.lock().unwrap()));
+        }
+    }
+
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if event.metadata().target().starts_with("scryer") {
+            event.record(&mut FieldWriter(&mut self.0.lock().unwrap()));
+        }
+    }
+}
+
+struct Harness {
+    ctx: TestContext,
+    app: scryer_application::AppUseCase,
+    schema: scryer_interface::context::ApiSchema,
+    actor: User,
+    list_server: crate::common::GatedHttpServer,
+}
+
+impl Harness {
+    /// A test app whose catalog source runtime may fetch only from its list
+    /// server, which serves `list` once its gate is open.
+    async fn new(list: String, open: bool) -> Self {
+        let ctx = TestContext::new().await;
+        let list_server = crate::common::GatedHttpServer::start(list, open).await;
+        let port = list_server
+            .uri()
+            .rsplit(':')
+            .next()
+            .and_then(|port| port.parse::<u16>().ok())
+            .expect("list server port");
+        let events = Arc::new(DomainCatalogSourceEvents::new());
+        let runtime = Arc::new(
+            CatalogSourcesRuntime::new(
+                Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
+                Arc::new(KeyedSourceUrlCipher::new(ctx.db.encryption_key_state())),
+                Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                    FetchLimits::default(),
+                    &[port],
+                )),
+                events.clone(),
+                Arc::new(SystemCatalogClock),
+                Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
+            )
+            .with_domain_events(events),
+        );
+        let app = ctx
+            .app
+            .with_test_overrides(|builder| builder.with_catalog_sources(runtime));
+        app.recover_catalog_sources()
+            .await
+            .expect("catalog source recovery");
+        let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+        let mut actor = User::new_admin("catalog-operator");
+        actor.authorization.app = AppPermissionMask::ALL;
+        actor.authorization.loaded = true;
+        ctx.users.create(actor.clone()).await.unwrap();
+        Self {
+            ctx,
+            app,
+            schema,
+            actor,
+            list_server,
+        }
+    }
+
+    fn source_url(&self) -> String {
+        format!(
+            "{}/get.php?username={USER}&password={PASS}&type=m3u_plus",
+            self.list_server.uri()
+        )
+    }
+
+    async fn execute(&self, request: Request) -> async_graphql::Response {
+        self.schema.execute(request).await
+    }
+
+    fn request(&self, query: &str, variables: Value) -> Request {
+        Request::new(query)
+            .variables(Variables::from_json(variables))
+            .data(self.actor.clone())
+            .data(InteractiveSession)
+            .data(MfaVerification {
+                step_up_verified_until: Some(i64::MAX),
+                ..Default::default()
+            })
+    }
+
+    /// The data of a query that must succeed, as JSON.
+    async fn data(&self, query: &str, variables: Value) -> Value {
+        let response = self.execute(self.request(query, variables)).await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        response.data.into_json().unwrap()
+    }
+
+    /// The extensions of the only error of a query that must fail.
+    async fn refusal(&self, query: &str, variables: Value) -> Value {
+        refusal_of(self.execute(self.request(query, variables)).await)
+    }
+
+    async fn create(&self, input: Value) -> Value {
+        self.data(
+            &format!(
+                "mutation($input: CreateCatalogSourceInput!) {{ \
+                 createCatalogSource(input: $input) {{ {SOURCE_FIELDS} }} }}"
+            ),
+            json!({ "input": input }),
+        )
+        .await["createCatalogSource"]
+            .clone()
+    }
+
+    async fn upload(&self, source_id: &str, list: &str) -> async_graphql::Response {
+        let mut request = self.request(
+            "mutation($id: ID!, $file: Upload!) { uploadCatalogSource(id: $id, file: $file) \
+             { sourceId snapshotId generation status } }",
+            json!({ "id": source_id, "file": null }),
+        );
+        request.set_upload(
+            "variables.file",
+            UploadValue {
+                filename: "list.m3u".to_owned(),
+                content_type: Some("audio/x-mpegurl".to_owned()),
+                content: list.as_bytes().to_vec().into(),
+            },
+        );
+        self.execute(request).await
+    }
+
+    async fn snapshots(&self, source_id: &str, limit: i64, cursor: Option<&str>) -> Value {
+        self.data(
+            &format!(
+                "query($id: ID!, $limit: Int, $cursor: String) {{ catalogSourceSnapshots(\
+                 sourceId: $id, limit: $limit, cursor: $cursor) {{ items {{ {SNAPSHOT_FIELDS} }} \
+                 nextCursor }} }}"
+            ),
+            json!({ "id": source_id, "limit": limit, "cursor": cursor }),
+        )
+        .await["catalogSourceSnapshots"]
+            .clone()
+    }
+
+    /// Waits until the snapshot `snapshot_id` reaches `status`.
+    async fn wait_for_snapshot(&self, source_id: &str, snapshot_id: &str, status: &str) -> Value {
+        let found = Arc::new(Mutex::new(Value::Null));
+        crate::common::wait_until(&format!("snapshot {snapshot_id} {status}"), || {
+            let found = found.clone();
+            async move {
+                let page = self.snapshots(source_id, 100, None).await;
+                let snapshot = page["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|item| item["id"] == snapshot_id)
+                    .cloned();
+                match snapshot {
+                    Some(snapshot) if snapshot["status"] == status => {
+                        *found.lock().unwrap() = snapshot;
+                        true
+                    }
+                    _ => false,
+                }
+            }
+        })
+        .await;
+        found.lock().unwrap().clone()
+    }
+
+    async fn catalog_events(&self) -> Vec<DomainEventPayload> {
+        self.app
+            .list_domain_events(
+                &self.actor,
+                &DomainEventFilter {
+                    event_types: Some(vec![
+                        DomainEventType::CatalogSourceChanged,
+                        DomainEventType::CatalogSourceSnapshotActivated,
+                        DomainEventType::CatalogSourceSyncFailed,
+                    ]),
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("catalog source events")
+            .into_iter()
+            .map(|event| event.payload)
+            .collect()
+    }
+}
+
+fn refusal_of(response: async_graphql::Response) -> Value {
+    assert_eq!(response.errors.len(), 1, "{response:?}");
+    serde_json::to_value(&response.errors[0]).unwrap()["extensions"].clone()
+}
+
+fn started(response: async_graphql::Response, field: &str) -> Value {
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    response.data.into_json().unwrap()[field].clone()
+}
+
+#[tokio::test]
+async fn catalog_sources_are_managed_synced_and_listed_through_graphql() {
+    let logs = CapturedLogs::default();
+    let _logs = tracing::subscriber::set_default(tracing_subscriber::registry().with(logs.clone()));
+    let harness = Harness::new(films(2), true).await;
+    let mut seen = String::new();
+
+    let url_source = harness
+        .create(json!({ "name": "Fixture source", "origin": "URL", "url": harness.source_url() }))
+        .await;
+    seen.push_str(&url_source.to_string());
+    assert_eq!(url_source["origin"], "URL");
+    assert_eq!(url_source["hasUrl"], true);
+    assert_eq!(url_source["enabled"], true);
+    assert_eq!(url_source["syncIntervalSeconds"], 86_400);
+    let url_id = url_source["id"].as_str().unwrap().to_owned();
+
+    let upload_source = harness
+        .create(json!({ "name": "Upload source", "origin": "UPLOAD", "enabled": true }))
+        .await;
+    assert_eq!(upload_source["hasUrl"], false);
+    assert_eq!(upload_source["enabled"], false);
+    assert_eq!(upload_source["nextSyncAt"], Value::Null);
+    let upload_id = upload_source["id"].as_str().unwrap().to_owned();
+
+    // Coded refusals reach the client as codes.
+    let create = format!(
+        "mutation($input: CreateCatalogSourceInput!) {{ createCatalogSource(input: $input) \
+         {{ {SOURCE_FIELDS} }} }}"
+    );
+    let taken = harness
+        .refusal(
+            &create,
+            json!({ "input": { "name": "Fixture source", "origin": "UPLOAD" } }),
+        )
+        .await;
+    assert_eq!(taken["code"], "VALIDATION_ERROR");
+    assert_eq!(taken["reason"], "CATALOG_SOURCE_NAME_TAKEN");
+    let invalid = harness
+        .refusal(
+            &create,
+            json!({ "input": { "name": "Broken source", "origin": "URL", "url": "not a url" } }),
+        )
+        .await;
+    assert_eq!(invalid["reason"], "CATALOG_SOURCE_URL_INVALID");
+    let upload_with_url = harness
+        .refusal(
+            &create,
+            json!({ "input": {
+                "name": "Upload with url",
+                "origin": "UPLOAD",
+                "url": harness.source_url(),
+            } }),
+        )
+        .await;
+    assert_eq!(
+        upload_with_url["reason"],
+        "CATALOG_SOURCE_UPLOAD_HAS_NO_URL"
+    );
+    seen.push_str(&upload_with_url.to_string());
+
+    // An edit without a URL keeps the stored one.
+    let edited = harness
+        .data(
+            &format!(
+                "mutation($input: UpdateCatalogSourceInput!) {{ \
+                 updateCatalogSource(input: $input) {{ {SOURCE_FIELDS} }} }}"
+            ),
+            json!({ "input": {
+                "id": url_id,
+                "name": "Renamed source",
+                "syncIntervalSeconds": 7_200,
+                "enabled": true,
+            } }),
+        )
+        .await["updateCatalogSource"]
+        .clone();
+    seen.push_str(&edited.to_string());
+    assert_eq!(edited["name"], "Renamed source");
+    assert_eq!(edited["syncIntervalSeconds"], 7_200);
+    assert_eq!(edited["hasUrl"], true);
+
+    // Pages by name, archived sources only when asked for.
+    let list = format!(
+        "query($limit: Int, $cursor: String, $all: Boolean) {{ catalogSources(limit: $limit, \
+         cursor: $cursor, includeArchived: $all) {{ items {{ {SOURCE_FIELDS} }} nextCursor }} }}"
+    );
+    let first = harness.data(&list, json!({ "limit": 1 })).await["catalogSources"].clone();
+    assert_eq!(first["items"][0]["name"], "Renamed source");
+    assert_eq!(first["nextCursor"], "Renamed source");
+    let second = harness
+        .data(&list, json!({ "limit": 1, "cursor": "Renamed source" }))
+        .await["catalogSources"]
+        .clone();
+    assert_eq!(second["items"][0]["name"], "Upload source");
+    let last = harness
+        .data(&list, json!({ "limit": 1, "cursor": "Upload source" }))
+        .await["catalogSources"]
+        .clone();
+    assert_eq!(last["items"], json!([]));
+    assert_eq!(last["nextCursor"], Value::Null);
+    let limit = harness.refusal(&list, json!({ "limit": 0 })).await;
+    assert_eq!(limit["reason"], "CATALOG_SOURCE_PAGE_LIMIT_INVALID");
+
+    let archive =
+        format!("mutation($id: ID!) {{ archiveCatalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}");
+    let archived =
+        harness.data(&archive, json!({ "id": upload_id })).await["archiveCatalogSource"].clone();
+    assert!(archived["archivedAt"].is_string());
+    let active_only = harness.data(&list, json!({})).await["catalogSources"].clone();
+    assert_eq!(active_only["items"].as_array().unwrap().len(), 1);
+    let everything = harness.data(&list, json!({ "all": true })).await["catalogSources"].clone();
+    assert_eq!(everything["items"].as_array().unwrap().len(), 2);
+    let refused = refusal_of(harness.upload(&upload_id, &films(1)).await);
+    assert_eq!(refused["reason"], "CATALOG_SOURCE_ARCHIVED");
+    let unarchived = harness
+        .data(
+            &format!(
+                "mutation($id: ID!) {{ unarchiveCatalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"
+            ),
+            json!({ "id": upload_id }),
+        )
+        .await["unarchiveCatalogSource"]
+        .clone();
+    assert_eq!(unarchived["archivedAt"], Value::Null);
+
+    let missing = harness
+        .refusal(
+            &format!("query($id: ID!) {{ catalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"),
+            json!({ "id": "00000000-0000-4000-8000-000000000000" }),
+        )
+        .await;
+    assert_eq!(missing["code"], "NOT_FOUND");
+    assert_eq!(missing["reason"], "CATALOG_SOURCE_NOT_FOUND");
+
+    // An upload answers once the sync started; the snapshot then activates.
+    let first_upload = started(
+        harness.upload(&upload_id, &films(3)).await,
+        "uploadCatalogSource",
+    );
+    assert_eq!(first_upload["sourceId"], upload_id);
+    assert_eq!(first_upload["generation"], 1);
+    assert_eq!(first_upload["status"], "BUILDING");
+    let first_snapshot_id = first_upload["snapshotId"].as_str().unwrap().to_owned();
+    let snapshot = harness
+        .wait_for_snapshot(&upload_id, &first_snapshot_id, "ACTIVE")
+        .await;
+    seen.push_str(&snapshot.to_string());
+    assert_eq!(snapshot["trigger"], "UPLOAD");
+    assert_eq!(snapshot["entriesAccepted"], 3);
+    assert_eq!(snapshot["failureReason"], Value::Null);
+    let second_upload = started(
+        harness.upload(&upload_id, &films(3)).await,
+        "uploadCatalogSource",
+    );
+    let second_snapshot_id = second_upload["snapshotId"].as_str().unwrap().to_owned();
+    harness
+        .wait_for_snapshot(&upload_id, &second_snapshot_id, "ACTIVE")
+        .await;
+    let newest = harness.snapshots(&upload_id, 1, None).await;
+    assert_eq!(newest["items"][0]["generation"], 2);
+    assert_eq!(newest["nextCursor"], "2");
+    let older = harness.snapshots(&upload_id, 1, Some("2")).await;
+    assert_eq!(older["items"][0]["generation"], 1);
+    assert_eq!(older["items"][0]["status"], "SUPERSEDED");
+    let cursor = harness
+        .refusal(
+            &format!(
+                "query($id: ID!) {{ catalogSourceSnapshots(sourceId: $id, cursor: \"x\") \
+                 {{ nextCursor }} }}"
+            ),
+            json!({ "id": upload_id }),
+        )
+        .await;
+    assert_eq!(cursor["reason"], "CATALOG_SOURCE_PAGE_CURSOR_INVALID");
+
+    // A URL sync reads the list server.
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) \
+             { sourceId snapshotId generation status } }",
+            json!({ "id": url_id }),
+        )
+        .await["syncCatalogSource"]
+        .clone();
+    let url_snapshot_id = sync["snapshotId"].as_str().unwrap().to_owned();
+    let url_snapshot = harness
+        .wait_for_snapshot(&url_id, &url_snapshot_id, "ACTIVE")
+        .await;
+    seen.push_str(&url_snapshot.to_string());
+    assert_eq!(url_snapshot["trigger"], "MANUAL");
+    assert_eq!(url_snapshot["entriesAccepted"], 2);
+    let source = harness
+        .data(
+            &format!("query($id: ID!) {{ catalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"),
+            json!({ "id": url_id }),
+        )
+        .await["catalogSource"]
+        .clone();
+    seen.push_str(&source.to_string());
+    assert_eq!(source["lastSyncOutcome"], "ACTIVATED");
+    assert_eq!(source["lastSyncGeneration"], 1);
+    assert_eq!(source["lastSyncEntriesAccepted"], 2);
+
+    // The events carry ids, generations and counts.
+    crate::common::wait_until("the URL snapshot activation event", || async {
+        harness.catalog_events().await.iter().any(|event| {
+            matches!(event, DomainEventPayload::CatalogSourceSnapshotActivated(data)
+                if data.snapshot_id == url_snapshot_id)
+        })
+    })
+    .await;
+    let events = harness.catalog_events().await;
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceChanged(data)
+            if data.source_id == url_id && data.change == "created"
+    )));
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceChanged(data)
+            if data.source_id == upload_id && data.change == "archived"
+    )));
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceSnapshotActivated(data)
+            if data.source_id == upload_id
+                && data.snapshot_id == first_snapshot_id
+                && data.generation == 1
+                && data.entries_accepted == 3
+                && data.entries_rejected == 0
+    )));
+    seen.push_str(&serde_json::to_string(&events).unwrap());
+
+    // The URL and its credentials never come back.
+    let logs = logs.0.lock().unwrap().clone();
+    for secret in [USER, PASS, "get.php"] {
+        assert!(
+            !seen.contains(secret),
+            "{secret} reached a response or event"
+        );
+        assert!(!logs.contains(secret), "{secret} reached a log");
+    }
+}
+
+#[tokio::test]
+async fn catalog_source_operations_need_catalog_permission_and_settings_need_step_up() {
+    let harness = Harness::new(films(1), true).await;
+    let mut restricted = harness.actor.clone();
+    restricted.authorization.app = AppPermissionMask::NONE;
+    let as_restricted = |query: &str, variables: Value| {
+        Request::new(query)
+            .variables(Variables::from_json(variables))
+            .data(restricted.clone())
+            .data(MfaVerification {
+                step_up_verified_until: Some(i64::MAX),
+                ..Default::default()
+            })
+    };
+    for (query, variables) in [
+        ("{ catalogSources { nextCursor } }", json!({})),
+        (
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({ "id": "source-1" }),
+        ),
+        (
+            "mutation { createCatalogSource(input: {name: \"Denied\", origin: UPLOAD}) { id } }",
+            json!({}),
+        ),
+    ] {
+        let refused = refusal_of(harness.execute(as_restricted(query, variables)).await);
+        assert_eq!(refused["reason"], "AUTHORIZATION_ACTION_PERMISSION_DENIED");
+    }
+
+    // With form login on and a factor enrolled, settings changes need a
+    // recent step-up; syncs do not.
+    harness
+        .ctx
+        .auth_runtime
+        .apply_saved_security_settings(true, true);
+    let now = chrono::Utc::now();
+    TotpStore::new(
+        harness.ctx.db.datastore(),
+        harness.ctx.db.encryption_key_state(),
+    )
+    .upsert_credential(TotpCredentialRecord {
+        id: "catalog-factor".into(),
+        user_id: harness.actor.id.clone(),
+        secret_base32: "JBSWY3DPEHPK3PXP".into(),
+        algorithm: "SHA1".into(),
+        digits: 6,
+        period_seconds: 30,
+        last_accepted_step: None,
+        created_at: now.to_rfc3339(),
+        updated_at: now.to_rfc3339(),
+        last_used_at: None,
+    })
+    .await
+    .unwrap();
+    let without_step_up = |query: &str| {
+        Request::new(query)
+            .data(harness.actor.clone())
+            .data(InteractiveSession)
+            .data(MfaVerification {
+                step_up_verified_until: None,
+                ..Default::default()
+            })
+    };
+    let create =
+        "mutation { createCatalogSource(input: {name: \"Stepped\", origin: UPLOAD}) { id } }";
+    let refused = refusal_of(harness.execute(without_step_up(create)).await);
+    assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED");
+    let created = harness.data(create, json!({})).await;
+    let id = created["createCatalogSource"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let sync = refusal_of(
+        harness
+            .execute(without_step_up(&format!(
+                "mutation {{ syncCatalogSource(id: \"{id}\") {{ snapshotId }} }}"
+            )))
+            .await,
+    );
+    // Past authorization: an uploaded source has no URL to sync from.
+    assert_eq!(sync["reason"], "CATALOG_SOURCE_URL_REQUIRED");
+}
+
+#[tokio::test]
+async fn a_second_sync_of_a_syncing_source_is_refused() {
+    let harness = Harness::new(films(1), false).await;
+    let source = harness
+        .create(json!({ "name": "Held source", "origin": "URL", "url": harness.source_url() }))
+        .await;
+    let id = source["id"].as_str().unwrap().to_owned();
+    let sync = "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId status } }";
+    let first = harness.data(sync, json!({ "id": id })).await["syncCatalogSource"].clone();
+    assert_eq!(first["status"], "BUILDING");
+    let snapshot_id = first["snapshotId"].as_str().unwrap().to_owned();
+    crate::common::wait_until("the held list request", || async {
+        harness.list_server.received() > 0
+    })
+    .await;
+    let second = harness.refusal(sync, json!({ "id": id })).await;
+    assert_eq!(second["reason"], "CATALOG_SOURCE_SYNC_IN_PROGRESS");
+    harness.list_server.set_open(true);
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+}

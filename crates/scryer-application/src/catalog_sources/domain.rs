@@ -743,6 +743,11 @@ impl RejectionCounts {
         self.0.get(code).copied().unwrap_or(0)
     }
 
+    /// Every code with its count, codes in byte order.
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, i64)> + '_ {
+        self.0.iter().map(|(code, count)| (*code, *count))
+    }
+
     /// Sum of every count.
     pub fn total(&self) -> i64 {
         self.0

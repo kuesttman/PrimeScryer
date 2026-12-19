@@ -130,6 +130,17 @@ impl crate::AppUseCase {
         self.services.catalog_sources.as_ref()
     }
 
+    /// The catalog source runtime for a request about one source. Without a
+    /// runtime there is no source: `CATALOG_SOURCE_NOT_FOUND`.
+    pub fn catalog_source_runtime(&self) -> AppResult<&Arc<CatalogSourcesRuntime>> {
+        self.catalog_sources().ok_or_else(|| {
+            crate::AppError::not_found_reason(
+                super::refusal::NOT_FOUND,
+                super::refusal::describe(super::refusal::NOT_FOUND),
+            )
+        })
+    }
+
     /// The startup recovery of the area. Without a runtime there is nothing
     /// to recover.
     pub async fn recover_catalog_sources(&self) -> AppResult<RecoveryReport> {
@@ -148,12 +159,7 @@ impl crate::AppUseCase {
         after: Option<ComparisonCursor>,
         limit: Option<i64>,
     ) -> AppResult<ComparisonPage> {
-        let Some(runtime) = self.catalog_sources() else {
-            return Err(crate::AppError::not_found_reason(
-                super::refusal::NOT_FOUND,
-                super::refusal::describe(super::refusal::NOT_FOUND),
-            ));
-        };
+        let runtime = self.catalog_source_runtime()?;
         let disabled = self.disabled_facets().await?;
         runtime
             .comparison
