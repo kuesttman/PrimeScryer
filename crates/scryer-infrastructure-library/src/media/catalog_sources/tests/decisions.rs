@@ -507,7 +507,7 @@ async fn decisions_page_newest_first(harness: &Harness) {
         .await,
     );
 
-    let mut tied = vec![keys.get(1).expect("key"), keys.get(2).expect("key")];
+    let mut tied = [keys.get(1).expect("key"), keys.get(2).expect("key")];
     tied.sort();
     let expected = vec![
         (later(5), (*tied.get(1).expect("key")).clone()),
