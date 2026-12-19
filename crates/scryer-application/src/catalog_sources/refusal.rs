@@ -47,6 +47,11 @@ pub const INTERVAL_INVALID: &str = "CATALOG_SOURCE_INTERVAL_INVALID";
 pub const ARCHIVED: &str = "CATALOG_SOURCE_ARCHIVED";
 /// No encryption key is available to store the source URL.
 pub const ENCRYPTION_KEY_UNAVAILABLE: &str = "CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE";
+/// The key is present, but the stored source URL does not open with it.
+pub const URL_UNREADABLE: &str = "CATALOG_SOURCE_URL_UNREADABLE";
+/// Another edit changed the source's URL or network policy after this edit
+/// was checked against them; nothing was written.
+pub const EDIT_CONFLICT: &str = "CATALOG_SOURCE_EDIT_CONFLICT";
 
 // Network and reading.
 
@@ -101,6 +106,13 @@ pub const SYNC_INTERRUPTED: &str = "CATALOG_SOURCE_SYNC_INTERRUPTED";
 pub const PAGE_CURSOR_INVALID: &str = "CATALOG_SOURCE_PAGE_CURSOR_INVALID";
 /// The snapshot the page cursor belongs to is no longer active.
 pub const PAGE_CURSOR_STALE: &str = "CATALOG_SOURCE_PAGE_CURSOR_STALE";
+/// No catalog source has the id.
+pub const NOT_FOUND: &str = "CATALOG_SOURCE_NOT_FOUND";
+/// An uploaded source was given a URL; it has none.
+pub const UPLOAD_HAS_NO_URL: &str = "CATALOG_SOURCE_UPLOAD_HAS_NO_URL";
+/// The sync stopped on an internal failure (the store or the sync task),
+/// whose text is never kept.
+pub const SYNC_ABORTED: &str = "CATALOG_SOURCE_SYNC_ABORTED";
 /// The decision target does not exist, or the episode belongs to another title.
 pub const DECISION_TARGET_INVALID: &str = "CATALOG_SOURCE_DECISION_TARGET_INVALID";
 /// No offer of the active snapshot has the decided key.
@@ -185,6 +197,8 @@ pub const ALL: &[&str] = &[
     INTERVAL_INVALID,
     ARCHIVED,
     ENCRYPTION_KEY_UNAVAILABLE,
+    URL_UNREADABLE,
+    EDIT_CONFLICT,
     DESTINATION_PRIVATE,
     DESTINATION_BLOCKED,
     DESTINATION_UNRESOLVED,
@@ -205,6 +219,9 @@ pub const ALL: &[&str] = &[
     SYNC_IN_PROGRESS,
     SYNC_SUPERSEDED,
     SYNC_INTERRUPTED,
+    NOT_FOUND,
+    UPLOAD_HAS_NO_URL,
+    SYNC_ABORTED,
     PAGE_CURSOR_INVALID,
     PAGE_CURSOR_STALE,
     DECISION_TARGET_INVALID,
@@ -284,6 +301,11 @@ pub const MAX_COMPARE_REASON_CHARS: usize = 48;
 /// the line's text.
 pub const LINE_FACT: &str = "line";
 
+/// Key of the refusal fact that holds the HTTP status a source answered with
+/// (`CATALOG_SOURCE_FETCH_FAILED`). The fact is the number, never the
+/// response's text.
+pub const STATUS_FACT: &str = "status";
+
 /// A catalog sources refusal: the stable reason and typed facts, never text
 /// taken from input.
 ///
@@ -295,12 +317,17 @@ pub const LINE_FACT: &str = "line";
 pub struct CatalogRefusal {
     reason: &'static str,
     line: Option<u64>,
+    status: Option<u16>,
 }
 
 impl CatalogRefusal {
     /// A refusal naming `reason`, one of [`ALL`].
     pub const fn new(reason: &'static str) -> Self {
-        Self { reason, line: None }
+        Self {
+            reason,
+            line: None,
+            status: None,
+        }
     }
 
     /// The same refusal about line `line` of the list (1-based).
@@ -308,7 +335,23 @@ impl CatalogRefusal {
         Self {
             reason: self.reason,
             line: Some(line),
+            status: self.status,
         }
+    }
+
+    /// The same refusal about the HTTP status `status` a source answered
+    /// with.
+    pub const fn with_status(self, status: u16) -> Self {
+        Self {
+            reason: self.reason,
+            line: self.line,
+            status: Some(status),
+        }
+    }
+
+    /// The HTTP status the refusal is about, when it is about one.
+    pub const fn status(self) -> Option<u16> {
+        self.status
     }
 
     /// The stable reason.
@@ -324,13 +367,17 @@ impl CatalogRefusal {
     /// The validation error a client receives: the reason, a fixed sentence
     /// that never repeats input, and the facts as [`RefusalFact`]s.
     pub fn into_app_error(self) -> AppError {
-        match self.line {
-            Some(line) => AppError::validation_refused_with_facts(
-                self.reason,
-                describe(self.reason),
-                vec![RefusalFact::new(LINE_FACT, line.to_string())],
-            ),
-            None => refused(self.reason, describe(self.reason)),
+        let mut facts = Vec::new();
+        if let Some(line) = self.line {
+            facts.push(RefusalFact::new(LINE_FACT, line.to_string()));
+        }
+        if let Some(status) = self.status {
+            facts.push(RefusalFact::new(STATUS_FACT, status.to_string()));
+        }
+        if facts.is_empty() {
+            refused(self.reason, describe(self.reason))
+        } else {
+            AppError::validation_refused_with_facts(self.reason, describe(self.reason), facts)
         }
     }
 }
@@ -369,7 +416,11 @@ pub fn describe(reason: &str) -> &'static str {
         }
         INTERVAL_INVALID => "the sync interval must be between one hour and thirty days",
         ARCHIVED => "the catalog source is archived",
-        ENCRYPTION_KEY_UNAVAILABLE => "no encryption key is available to store the source URL",
+        ENCRYPTION_KEY_UNAVAILABLE => {
+            "no encryption key is available to store or read the source URL"
+        }
+        URL_UNREADABLE => "the stored source URL does not open with the encryption key",
+        EDIT_CONFLICT => "the catalog source changed while it was being edited; try again",
         DESTINATION_PRIVATE => "the catalog source points to a private or local address",
         DESTINATION_BLOCKED => "the catalog source destination is blocked",
         DESTINATION_UNRESOLVED => "the catalog source host could not be resolved",
@@ -392,6 +443,9 @@ pub fn describe(reason: &str) -> &'static str {
         SYNC_IN_PROGRESS => "the catalog source is already syncing",
         SYNC_SUPERSEDED => "the catalog source changed while it was syncing",
         SYNC_INTERRUPTED => "the catalog sync was interrupted",
+        NOT_FOUND => "no catalog source has this id",
+        UPLOAD_HAS_NO_URL => "an uploaded catalog source has no URL",
+        SYNC_ABORTED => "the catalog sync stopped on an internal failure",
         PAGE_CURSOR_INVALID => "the page cursor is not valid",
         PAGE_CURSOR_STALE => "the snapshot of this page is no longer active",
         DECISION_TARGET_INVALID => "the decision target does not exist or does not match",
@@ -524,6 +578,16 @@ mod tests {
         assert_eq!(
             error.refusal_facts(),
             &[RefusalFact::new(LINE_FACT, "42")][..]
+        );
+
+        let refusal = CatalogRefusal::new(FETCH_FAILED).with_status(503);
+        assert_eq!(refusal.status(), Some(503));
+        assert_eq!(refusal.line(), None);
+        let error = refusal.into_app_error();
+        assert_eq!(error.validation_reason(), Some(FETCH_FAILED));
+        assert_eq!(
+            error.refusal_facts(),
+            &[RefusalFact::new(STATUS_FACT, "503")][..]
         );
     }
 }

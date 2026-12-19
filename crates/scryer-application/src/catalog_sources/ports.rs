@@ -151,6 +151,10 @@ pub struct CatalogSourceEdit {
     /// schedules a sync now; turning it off clears the schedule. Neither
     /// cancels a sync in flight.
     pub enabled: bool,
+    /// The URL revision the edit was checked against. When given, the edit
+    /// is written only if the source is still on it, under the same lock as
+    /// the write; otherwise nothing is written ([`SourceWriteOutcome::Stale`]).
+    pub expected_url_revision: Option<i64>,
 }
 
 /// What an edit, archive or unarchive found.
@@ -158,10 +162,16 @@ pub struct CatalogSourceEdit {
 pub enum SourceWriteOutcome {
     /// The source as written.
     Written(Box<CatalogSource>),
+    /// The source already was as asked (archiving an archived source,
+    /// unarchiving one that is not archived); nothing was written.
+    Unchanged(Box<CatalogSource>),
     /// No source has the id.
     NotFound,
     /// The source is archived (`CATALOG_SOURCE_ARCHIVED`); nothing changed.
     Archived,
+    /// The source left the URL revision the edit expected
+    /// (`CATALOG_SOURCE_EDIT_CONFLICT`); nothing changed.
+    Stale,
 }
 
 /// A request to start building a snapshot (step 2 of a sync).
@@ -189,6 +199,9 @@ pub struct ClaimedSnapshot {
     pub url_revision: i64,
     /// The encrypted URL of that revision, for a URL source.
     pub url: Option<EncryptedSourceUrl>,
+    /// A `building` snapshot of the source the claim found and failed with
+    /// `CATALOG_SOURCE_SYNC_INTERRUPTED`, in the same transaction.
+    pub interrupted_snapshot_id: Option<String>,
 }
 
 /// What a claim did.
@@ -202,9 +215,6 @@ pub enum ClaimOutcome {
     Archived,
     /// A scheduled sync of a disabled source: a silent no-op.
     Disabled,
-    /// Another snapshot of the source is building
-    /// (`CATALOG_SOURCE_SYNC_IN_PROGRESS`).
-    InProgress,
 }
 
 impl ClaimOutcome {
@@ -212,7 +222,6 @@ impl ClaimOutcome {
     pub fn refusal(&self) -> Option<&'static str> {
         match self {
             Self::Archived => Some(refusal::ARCHIVED),
-            Self::InProgress => Some(refusal::SYNC_IN_PROGRESS),
             Self::Claimed(_) | Self::NotFound | Self::Disabled => None,
         }
     }
@@ -501,7 +510,12 @@ pub trait CatalogSnapshotSyncRepository: Send + Sync {
     async fn recover_interrupted(&self, now: DateTime<Utc>) -> AppResult<RecoveryReport>;
 
     /// Step 2: hands out the next generation and creates the `building`
-    /// snapshot with the source's current URL revision.
+    /// snapshot with the source's current URL revision. The caller holds the
+    /// source's in-process sync lock, and one instance runs per database
+    /// (DOMAIN-MODEL section 2), so a `building` snapshot the claim meets is
+    /// an orphan: it fails, by compare-and-set on `building`, with
+    /// `CATALOG_SOURCE_SYNC_INTERRUPTED` in the claim's transaction, and the
+    /// claim goes on.
     async fn claim_snapshot(
         &self,
         claim: SnapshotClaim,
@@ -556,6 +570,16 @@ pub trait CatalogSnapshotPruneRepository: Send + Sync {
     /// snapshots, only `superseded` or `failed` ones whose offers are pruned.
     /// Returns how many it deleted.
     async fn prune_snapshot_summaries(&self, source_id: &str) -> AppResult<u64>;
+
+    /// The next source, by id after `after_source_id` (round robin), with a
+    /// summary [`Self::prune_snapshot_summaries`] would delete, or none.
+    /// Whether any offer is left to purge plays no part, so a source whose
+    /// last pass marked its snapshots and then failed is still found. Reads
+    /// only.
+    async fn next_source_with_prunable_summaries(
+        &self,
+        after_source_id: Option<String>,
+    ) -> AppResult<Option<String>>;
 }
 
 /// Reads of snapshots and offers.

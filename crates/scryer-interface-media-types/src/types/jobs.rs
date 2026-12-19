@@ -50,6 +50,8 @@ pub enum JobKeyValue {
     MediaServerSignalSync,
     /// Scheduled list-subscription synchronization.
     ListSync,
+    /// Scheduled catalog-source synchronization and pruning.
+    CatalogSourceSync,
     /// Title deletion.
     TitleDeletion,
     /// Library deletion: the library and its titles' catalog records.

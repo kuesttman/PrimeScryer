@@ -1348,6 +1348,21 @@ pub async fn prepare_untrusted_public_http_target_from_url(
     })
 }
 
+/// A client for `host` pinned to `resolved_addrs`, the addresses the caller
+/// already resolved and validated, that connects directly: it follows no
+/// redirect and uses no proxy, whatever the environment configures, so the
+/// pinned address is the one contacted and no proxy credential is sent.
+pub fn direct_pinned_reqwest_client(
+    host: &str,
+    resolved_addrs: &[SocketAddr],
+) -> Result<Client, reqwest::Error> {
+    reqwest_client_builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .resolve_to_addrs(host, resolved_addrs)
+        .build()
+}
+
 pub async fn validate_public_http_destination(
     url: &reqwest::Url,
     label: &'static str,

@@ -6839,6 +6839,20 @@ pub async fn start_background_acquisition_poller(
     )
     .await;
 
+    let catalog_source_cadence = std::time::Duration::from_secs(
+        crate::jobs::CATALOG_SOURCE_SYNC_INTERVAL_SECONDS.unsigned_abs(),
+    );
+    let catalog_source_offset = std::time::Duration::from_secs(
+        crate::jobs::CATALOG_SOURCE_SYNC_INITIAL_DELAY_SECONDS.unsigned_abs(),
+    );
+    app.advertise_job_next_run_at(
+        JobKey::CatalogSourceSync,
+        Utc::now()
+            + chrono::Duration::from_std(catalog_source_offset)
+                .unwrap_or_else(|_| chrono::Duration::zero()),
+    )
+    .await;
+
     let acquisition_poll_period =
         std::time::Duration::from_secs(settings.poll_interval_seconds.max(1) as u64);
     let mut poll_interval = new_skip_interval(acquisition_poll_period);
@@ -6873,6 +6887,11 @@ pub async fn start_background_acquisition_poller(
         list_sync_cadence,
     );
     list_sync_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut catalog_source_interval = tokio::time::interval_at(
+        tokio::time::Instant::now() + catalog_source_offset,
+        catalog_source_cadence,
+    );
+    catalog_source_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut watchdog_interval = new_skip_interval(SCHEDULED_TASK_WATCHDOG_PERIOD);
 
     // Consume immediate intervals.
@@ -7293,6 +7312,21 @@ pub async fn start_background_acquisition_poller(
                     if let Err(e) = app.run_scheduled_job_now(JobKey::ListSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "scheduled list sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "list_sync").increment(1);
+                    }
+                }).await;
+            }
+            _ = catalog_source_interval.tick() => {
+                let cadence = catalog_source_cadence;
+                let next_run_in =
+                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::minutes(15));
+                admit_scheduled_job(&app, &mut supervisor, "catalog_source_sync", cadence, Some((JobKey::CatalogSourceSync, next_run_in)), move |app| async move {
+                    app.advertise_job_next_run_at(
+                        JobKey::CatalogSourceSync,
+                        Utc::now() + next_run_in,
+                    ).await;
+                    if let Err(e) = app.run_scheduled_job_now(JobKey::CatalogSourceSync, JobTriggerSource::ScheduledInterval).await {
+                        warn!(reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"), "scheduled catalog source sync failed");
+                        metrics::counter!("scryer_task_errors_total", "task" => "catalog_source_sync").increment(1);
                     }
                 }).await;
             }

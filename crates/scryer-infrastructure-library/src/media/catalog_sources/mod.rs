@@ -16,6 +16,7 @@
 //! literally. Errors never carry a URL, a source name, a title or a column
 //! value.
 
+mod cipher;
 mod comparison;
 mod decisions;
 mod prune;
@@ -25,6 +26,8 @@ mod sources;
 mod sync;
 #[cfg(test)]
 mod tests;
+
+pub use cipher::KeyedSourceUrlCipher;
 
 use chrono::{DateTime, Timelike, Utc};
 use scryer_application::catalog_sources::domain::{SyncInterval, known_reason};

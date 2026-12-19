@@ -13880,6 +13880,9 @@ const de: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Listensynchronisierung",
   "jobs.builtin.ListSync.description":
     "Fällige Listenabonnements lesen und ihre Titel dann gemäß den Einstellungen jeder Liste hinzufügen, anfragen oder erfassen.",
+  "jobs.builtin.CatalogSourceSync.name": "Katalogquellen-Synchronisierung",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Fällige Katalogquellen in neue Snapshots einlesen und dann die Angebote ersetzter Snapshots bereinigen.",
   "jobs.builtin.LocationOperation.name": "Ortsvorgang",
   "jobs.builtin.LocationOperation.description":
     "Titelinhalte und Katalogplatzierung zwischen Stammordnern oder Bibliotheken verschieben.",

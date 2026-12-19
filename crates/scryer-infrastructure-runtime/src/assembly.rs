@@ -1291,6 +1291,34 @@ impl DatastoreAssembly {
         Arc::new(ListStore::new(self.datastore(), encryption_key))
     }
 
+    /// PrimeScryer catalog sources over their store, with the URL sealed by
+    /// the configuration-secret key; events are not wired yet (PSC-28).
+    pub fn catalog_sources_runtime(
+        &self,
+    ) -> Arc<scryer_application::catalog_sources::CatalogSourcesRuntime> {
+        use scryer_application::catalog_sources as area;
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        let store = Arc::new(
+            scryer_infrastructure_library::catalog_sources::CatalogSourceStore::new(
+                self.datastore(),
+            ),
+        );
+        Arc::new(area::CatalogSourcesRuntime::new(
+            store,
+            Arc::new(
+                scryer_infrastructure_library::catalog_sources::KeyedSourceUrlCipher::new(
+                    encryption_key,
+                ),
+            ),
+            Arc::new(area::HttpCatalogListFetcher::new()),
+            Arc::new(area::NullCatalogSourceEvents),
+            Arc::new(area::SystemCatalogClock),
+        ))
+    }
+
     pub fn settings_store(&self) -> Arc<SettingsStore> {
         match &self.stores {
             DatastoreStores::Sqlite { settings_store, .. } => settings_store.clone(),
@@ -1774,6 +1802,7 @@ impl DatastoreAssembly {
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_catalog_sources(self.catalog_sources_runtime())
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
                 .with_media_files(media_file_store.clone())
@@ -1909,6 +1938,7 @@ impl DatastoreAssembly {
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_catalog_sources(self.catalog_sources_runtime())
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
                 .with_media_files(media_file_store.clone())

@@ -13979,6 +13979,10 @@ const fr: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Synchronisation des listes",
   "jobs.builtin.ListSync.description":
     "Lit les abonnements de listes arrivés à échéance, puis ajoute, demande ou enregistre leurs titres selon les paramètres de chaque liste.",
+  "jobs.builtin.CatalogSourceSync.name":
+    "Synchronisation des sources de catalogue",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Lit les sources de catalogue arrivées à échéance dans de nouveaux instantanés, puis purge les offres des instantanés remplacés.",
   "jobs.builtin.LocationOperation.name": "Opération d'emplacement",
   "jobs.builtin.LocationOperation.description":
     "Déplace le contenu des titres et leur emplacement dans le catalogue entre racines ou bibliothèques.",

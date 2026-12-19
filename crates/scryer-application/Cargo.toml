@@ -28,6 +28,9 @@ runtime-plugin-trust = [
     "dep:sha2",
     "dep:zstd",
 ]
+# Test seams for other crates' tests, such as a list fetcher that also
+# reaches local fixture servers. Never enabled in a release build.
+test-support = []
 
 [dependencies]
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.3" }

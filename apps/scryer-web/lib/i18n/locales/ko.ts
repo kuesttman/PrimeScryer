@@ -13350,6 +13350,9 @@ const ko: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "목록 동기화",
   "jobs.builtin.ListSync.description":
     "예정된 목록 구독을 읽은 다음, 각 목록 설정에 따라 타이틀을 추가, 요청 또는 기록합니다.",
+  "jobs.builtin.CatalogSourceSync.name": "카탈로그 소스 동기화",
+  "jobs.builtin.CatalogSourceSync.description":
+    "예정된 카탈로그 소스를 새 스냅샷으로 읽은 다음, 대체된 스냅샷의 오퍼를 정리합니다.",
   "jobs.builtin.LocationOperation.name": "위치 작업",
   "jobs.builtin.LocationOperation.description":
     "루트 또는 라이브러리 간에 타이틀 콘텐츠와 카탈로그 위치를 옮깁니다.",

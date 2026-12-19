@@ -13560,6 +13560,9 @@ const en: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "List Sync",
   "jobs.builtin.ListSync.description":
     "Read due list subscriptions, then add, request, or record their titles according to each list's settings.",
+  "jobs.builtin.CatalogSourceSync.name": "Catalog Source Sync",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Read due catalog sources into new snapshots, then prune the offers of replaced snapshots.",
   "jobs.builtin.LocationOperation.name": "Location Operation",
   "jobs.builtin.LocationOperation.description":
     "Move title content and catalog placement between roots or libraries.",

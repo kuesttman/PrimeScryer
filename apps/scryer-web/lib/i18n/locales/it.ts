@@ -13872,6 +13872,10 @@ const it: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Sincronizzazione liste",
   "jobs.builtin.ListSync.description":
     "Legge le sottoscrizioni di liste in scadenza, poi aggiunge, richiede o registra i loro titoli secondo le impostazioni di ogni lista.",
+  "jobs.builtin.CatalogSourceSync.name":
+    "Sincronizzazione sorgenti di catalogo",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Legge le sorgenti di catalogo in scadenza in nuove istantanee, poi elimina le offerte delle istantanee sostituite.",
   "jobs.builtin.LocationOperation.name": "Operazione sulla posizione",
   "jobs.builtin.LocationOperation.description":
     "Sposta il contenuto dei titoli e la loro collocazione nel catalogo tra radici o librerie.",

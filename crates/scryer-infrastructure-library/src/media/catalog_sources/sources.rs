@@ -123,7 +123,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 let Some(row) = lock_source(
                     tx,
                     &edit.id,
-                    "archived_at, enabled, network_policy, next_sync_at",
+                    "archived_at, enabled, network_policy, next_sync_at, url_revision",
                 )
                 .await?
                 else {
@@ -131,6 +131,14 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 };
                 if row.opt_timestamp("archived_at")?.is_some() {
                     return Ok(SourceWriteOutcome::Archived);
+                }
+                // The name was checked against the URL of this revision;
+                // another edit that moved the source on wins, and this one
+                // writes nothing.
+                if let Some(expected) = edit.expected_url_revision
+                    && row.i64("url_revision")? != expected
+                {
+                    return Ok(SourceWriteOutcome::Stale);
                 }
                 // A taken name is told before the write, under the lock; the
                 // classified write below only covers a concurrent create.
@@ -256,41 +264,43 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 let Some(row) = lock_source(tx, &id, "archived_at").await? else {
                     return Ok(SourceWriteOutcome::NotFound);
                 };
-                if row.opt_timestamp("archived_at")?.is_none() {
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE ps_catalog_sources SET archived_at = {}, archived_by_user_id = {},
-                             enabled = 0, next_sync_at = NULL, updated_at = {}
-                          WHERE id = {}",
-                        &[
-                            time_arg(postgres, now),
-                            SqlArg::OptText(archived_by_user_id),
-                            time_arg(postgres, now),
-                            SqlArg::Text(id.clone()),
-                        ],
-                    )
-                    .await?;
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE ps_catalog_source_snapshots SET status = 'failed',
-                             failure_reason = {}, completed_at = {}
-                          WHERE source_id = {} AND status = 'building'",
-                        &[
-                            SqlArg::Text(refusal::ARCHIVED.to_owned()),
-                            time_arg(postgres, now),
-                            SqlArg::Text(id.clone()),
-                        ],
-                    )
-                    .await?;
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE ps_catalog_source_snapshots SET status = 'superseded',
-                             superseded_at = {}
-                          WHERE source_id = {} AND status = 'active'",
-                        &[time_arg(postgres, now), SqlArg::Text(id.clone())],
-                    )
-                    .await?;
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
+                    return Ok(SourceWriteOutcome::Unchanged(Box::new(source)));
                 }
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_catalog_sources SET archived_at = {}, archived_by_user_id = {},
+                         enabled = 0, next_sync_at = NULL, updated_at = {}
+                      WHERE id = {}",
+                    &[
+                        time_arg(postgres, now),
+                        SqlArg::OptText(archived_by_user_id),
+                        time_arg(postgres, now),
+                        SqlArg::Text(id.clone()),
+                    ],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_catalog_source_snapshots SET status = 'failed',
+                         failure_reason = {}, completed_at = {}
+                      WHERE source_id = {} AND status = 'building'",
+                    &[
+                        SqlArg::Text(refusal::ARCHIVED.to_owned()),
+                        time_arg(postgres, now),
+                        SqlArg::Text(id.clone()),
+                    ],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_catalog_source_snapshots SET status = 'superseded',
+                         superseded_at = {}
+                      WHERE source_id = {} AND status = 'active'",
+                    &[time_arg(postgres, now), SqlArg::Text(id.clone())],
+                )
+                .await?;
                 let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
                 Ok(SourceWriteOutcome::Written(Box::new(source)))
             })
@@ -308,24 +318,32 @@ impl CatalogSourceRepository for CatalogSourceStore {
             let id = id.clone();
             Box::pin(async move {
                 let postgres = is_postgres_tx(tx);
-                let Some(row) = lock_source(tx, &id, "archived_at").await? else {
+                let Some(row) = lock_source(tx, &id, "archived_at, origin").await? else {
                     return Ok(SourceWriteOutcome::NotFound);
                 };
-                if row.opt_timestamp("archived_at")?.is_some() {
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE ps_catalog_sources SET archived_at = NULL,
-                             archived_by_user_id = NULL, enabled = 1, next_sync_at = {},
-                             updated_at = {}
-                          WHERE id = {}",
-                        &[
-                            time_arg(postgres, now),
-                            time_arg(postgres, now),
-                            SqlArg::Text(id.clone()),
-                        ],
-                    )
-                    .await?;
+                if row.opt_timestamp("archived_at")?.is_none() {
+                    let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
+                    return Ok(SourceWriteOutcome::Unchanged(Box::new(source)));
                 }
+                // A URL source comes back enabled with a sync due now; an
+                // uploaded source has no URL for a schedule to read, so it
+                // comes back disabled with none.
+                let from_url = row.text("origin")? == SourceOrigin::Url.as_str();
+                let next_sync_at = from_url.then_some(now);
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_catalog_sources SET archived_at = NULL,
+                         archived_by_user_id = NULL, enabled = {}, next_sync_at = {},
+                         updated_at = {}
+                      WHERE id = {}",
+                    &[
+                        SqlArg::I64(i64::from(from_url)),
+                        opt_time_arg(postgres, next_sync_at),
+                        time_arg(postgres, now),
+                        SqlArg::Text(id.clone()),
+                    ],
+                )
+                .await?;
                 let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
                 Ok(SourceWriteOutcome::Written(Box::new(source)))
             })

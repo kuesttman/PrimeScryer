@@ -13690,6 +13690,9 @@ const ja: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "リストの同期",
   "jobs.builtin.ListSync.description":
     "同期時期の来たリストの購読を読み取り、各リストの設定に従ってタイトルを追加、リクエスト、または記録します。",
+  "jobs.builtin.CatalogSourceSync.name": "カタログソースの同期",
+  "jobs.builtin.CatalogSourceSync.description":
+    "同期時期の来たカタログソースを新しいスナップショットに読み込み、置き換えられたスナップショットのオファーを整理します。",
   "jobs.builtin.LocationOperation.name": "場所の操作",
   "jobs.builtin.LocationOperation.description":
     "タイトルのコンテンツとカタログ上の配置を、ルートやライブラリの間で移動します。",

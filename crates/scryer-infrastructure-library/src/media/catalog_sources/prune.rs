@@ -47,6 +47,23 @@ pub(super) const PRUNABLE_SUMMARIES_SQL: &str = "SELECT s.id FROM ps_catalog_sou
                          WHERE source_id = {} ORDER BY generation DESC LIMIT 1 OFFSET {})
     ORDER BY s.generation LIMIT {}";
 
+/// The next source after a floor (`''` for the first) with a summary
+/// [`PRUNABLE_SUMMARIES_SQL`] would delete. Sources are found through their
+/// primary key and are at most `MAX_SOURCES`; per source, the retention
+/// floor and the summaries below it are read through
+/// `UNIQUE (source_id, generation)`, and the offer check is an index probe.
+pub(super) const NEXT_SOURCE_WITH_PRUNABLE_SUMMARIES_SQL: &str = "SELECT src.id
+    FROM ps_catalog_sources src
+    WHERE src.id > {}
+      AND EXISTS (SELECT 1 FROM ps_catalog_source_snapshots s
+          WHERE s.source_id = src.id AND s.status IN ('superseded', 'failed')
+            AND s.offers_purged_at IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM ps_catalog_offers o WHERE o.snapshot_id = s.id)
+            AND s.generation < (SELECT r.generation FROM ps_catalog_source_snapshots r
+                                WHERE r.source_id = src.id
+                                ORDER BY r.generation DESC LIMIT 1 OFFSET {}))
+    ORDER BY src.id LIMIT 1";
+
 fn summary_args(source_id: &str, limit: i64) -> Vec<SqlArg> {
     vec![
         SqlArg::Text(source_id.to_owned()),
@@ -177,5 +194,21 @@ impl CatalogSnapshotPruneRepository for CatalogSourceStore {
             })
         })
         .await
+    }
+
+    async fn next_source_with_prunable_summaries(
+        &self,
+        after_source_id: Option<String>,
+    ) -> AppResult<Option<String>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            NEXT_SOURCE_WITH_PRUNABLE_SUMMARIES_SQL,
+            &[
+                SqlArg::Text(after_source_id.unwrap_or_default()),
+                SqlArg::I64(SNAPSHOTS_RETAINED_PER_SOURCE - 1),
+            ],
+        )
+        .await?;
+        row.map(|row| row.text("id")).transpose()
     }
 }
