@@ -436,7 +436,7 @@ fn owns_external_id(title: &TitleRow, kind: &str) -> bool {
 
 /// A title's IMDb ids against the offer's: the same id if any of them is,
 /// otherwise a different one if any carries an id.
-fn imdb_relation(keys: &ImdbKeys, stored: impl Iterator<Item = &'_ str>) -> ImdbRelation {
+fn imdb_relation<'v>(keys: &ImdbKeys, stored: impl Iterator<Item = &'v str>) -> ImdbRelation {
     let mut relation = ImdbRelation::Absent;
     for value in stored {
         match keys.relation(Some(value)) {
