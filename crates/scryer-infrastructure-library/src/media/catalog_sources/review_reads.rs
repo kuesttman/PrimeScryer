@@ -112,10 +112,11 @@ pub(super) fn comparison_page_statement(
                 .map(|facet| format!("'{facet}'"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            // A row without a target facet has no facet to disable.
-            inner.push_str(" AND (m.target_facet IS NULL OR m.target_facet NOT IN (");
+            // Section 9's form: with any facet disabled, a row without a
+            // target facet is not eligible either (NOT IN over NULL).
+            inner.push_str(" AND m.target_facet NOT IN (");
             inner.push_str(&list);
-            inner.push_str("))");
+            inner.push(')');
         }
         PageKind::Verdict(_) | PageKind::Plan(_) => {}
     }

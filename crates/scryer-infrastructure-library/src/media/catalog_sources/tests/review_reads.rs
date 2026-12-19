@@ -20,6 +20,7 @@ on_both_engines!(
     the_verdict_list_holds_one_verdict,
     the_plan_waits_for_a_complete_comparison_and_writes_nothing,
     the_plan_leaves_out_disabled_facets_and_decided_rows,
+    a_plan_row_without_a_facet_leaves_once_any_facet_is_disabled,
     the_page_reads_are_served_by_their_indexes,
 );
 
@@ -611,6 +612,50 @@ async fn the_plan_leaves_out_disabled_facets_and_decided_rows(harness: &Harness)
     assert!(nothing.rows.is_empty());
     assert!(nothing.warning.is_none());
     assert_eq!(status(&nothing), ComparisonStatus::Complete);
+}
+
+async fn a_plan_row_without_a_facet_leaves_once_any_facet_is_disabled(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    activated_with(harness, "src-a", "snap-a", &["One", "Two"]).await;
+    let round = started_round(harness, "src-a", "snap-a").await;
+    let offers = offers_of(harness, &round).await;
+    let rows = offers
+        .iter()
+        .map(|offer| {
+            let mut row =
+                comparison_row(offer, round.run, MatchVerdict::Missing, MediaFacet::Movie);
+            if offer.ordinal == 2 {
+                row.target_facet = None;
+            }
+            row
+        })
+        .collect();
+    let round = write(harness, &round, 2, rows).await;
+    complete(harness, &round).await;
+    let with_facet = offers
+        .iter()
+        .find(|offer| offer.ordinal == 1)
+        .expect("an offer")
+        .id
+        .clone();
+
+    let all = plan(harness, "src-a", &[]).await;
+    assert_eq!(all.rows.len(), 2);
+    assert!(all.rows.iter().any(|row| row.target_facet.is_none()));
+    for disabled in [
+        &[MediaFacet::Anime][..],
+        &[MediaFacet::Series, MediaFacet::Anime][..],
+    ] {
+        let page = plan(harness, "src-a", disabled).await;
+        assert_eq!(ids(&page), vec![with_facet.clone()]);
+    }
+    let none = plan(
+        harness,
+        "src-a",
+        &[MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime],
+    )
+    .await;
+    assert!(none.rows.is_empty());
 }
 
 async fn the_page_reads_are_served_by_their_indexes(harness: &Harness) {
