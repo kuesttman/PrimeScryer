@@ -362,7 +362,7 @@ async fn rows_of_an_earlier_round_mark_the_page_partial(harness: &Harness) {
     assert!(!page.partial);
     assert_eq!(counts(&page).map(|counts| counts.uncertain), Some(2));
 
-    // Pending: the rows are all of the earlier round.
+    // Pending keeps the run, so its rows are not of an earlier round.
     assert_eq!(
         harness
             .store
@@ -374,7 +374,7 @@ async fn rows_of_an_earlier_round_mark_the_page_partial(harness: &Harness) {
     let page = queue(harness, "src-a", None, 100).await;
     assert_eq!(status(&page), ComparisonStatus::Pending);
     assert_eq!(page.rows.len(), 2);
-    assert!(page.partial);
+    assert!(!page.partial);
     assert_eq!(counts(&page), None);
 
     // Running, before and after the round replaced every row.
@@ -657,9 +657,23 @@ async fn the_page_reads_are_served_by_their_indexes(harness: &Harness) {
             );
             if matches!(kind, PageKind::Review) {
                 // The anti-join probes the decisions by their primary key.
+                // PostgreSQL may also take the other index that leads with
+                // `source_id` while the tables are empty; either way the
+                // decisions are read through an index, never scanned.
+                let served = |step: &String| {
+                    step.contains(&decisions)
+                        || (harness.postgres_engine()
+                            && step.contains("ps_idx_catalog_decisions_recent"))
+                };
                 assert!(
-                    plan.iter().any(|step| step.contains(&decisions)),
+                    plan.iter().any(served),
                     "plan: {plan:?}, index: {decisions}"
+                );
+                assert!(
+                    !plan
+                        .iter()
+                        .any(|step| step.contains("Seq Scan on ps_catalog_review_decisions")),
+                    "plan: {plan:?}"
                 );
             }
         }

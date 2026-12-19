@@ -257,12 +257,25 @@ impl Harness {
     /// `UNIQUE (columns)`.
     pub(super) async fn unique_index(&self, table: &str, columns: &[&str]) -> String {
         let rows = if self.postgres_engine() {
+            // Catalog rows only: `pg_indexes` calls `pg_get_indexdef`, which
+            // opens every index it lists and fails when another test drops
+            // its schema at the same moment.
             self.rows(
-                "SELECT indexname::text AS name FROM pg_indexes
-                  WHERE schemaname = current_schema() AND tablename = {} AND indexdef LIKE {}",
+                "SELECT idx.relname::text AS name
+                   FROM pg_index AS info
+                   JOIN pg_class AS idx ON idx.oid = info.indexrelid
+                   JOIN pg_class AS tbl ON tbl.oid = info.indrelid
+                   JOIN pg_namespace AS ns ON ns.oid = tbl.relnamespace
+                  WHERE ns.nspname = current_schema() AND tbl.relname = {}
+                    AND EXISTS (SELECT 1 FROM pg_constraint AS con
+                                 WHERE con.conindid = info.indexrelid AND con.contype = 'u')
+                    AND (SELECT string_agg(att.attname::text, ',' ORDER BY cols.ord)
+                           FROM unnest(info.indkey::int2[]) WITH ORDINALITY AS cols (attnum, ord)
+                           JOIN pg_attribute AS att
+                             ON att.attrelid = tbl.oid AND att.attnum = cols.attnum) = {}",
                 &[
                     SqlArg::Text(table.to_owned()),
-                    SqlArg::Text(format!("%({})", columns.join(", "))),
+                    SqlArg::Text(columns.join(",")),
                 ],
             )
             .await
