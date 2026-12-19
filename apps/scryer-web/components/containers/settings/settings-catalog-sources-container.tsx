@@ -63,6 +63,9 @@ import {
 
 type SyncStartedPayload = { snapshotId: string };
 
+/** What a change of a source answers with. */
+type SavedCatalogSource = { id: string; name: string };
+
 /**
  * The live feed normally says when a sync ends. These polls only cover a
  * feed that never connects or misses the event, and stop once no sync this
@@ -564,21 +567,21 @@ export function SettingsCatalogSourcesContainer() {
         const result =
           built.kind === "create"
             ? await client
-                .mutation<{ createCatalogSource?: CatalogSource | null }>(
+                .mutation<{ createCatalogSource?: SavedCatalogSource | null }>(
                   createCatalogSourceMutation,
                   { input: built.input },
                 )
                 .toPromise()
             : await client
-                .mutation<{ updateCatalogSource?: CatalogSource | null }>(
+                .mutation<{ updateCatalogSource?: SavedCatalogSource | null }>(
                   updateCatalogSourceMutation,
                   { input: built.input },
                 )
                 .toPromise();
         const data = result.data as
           | {
-              createCatalogSource?: CatalogSource | null;
-              updateCatalogSource?: CatalogSource | null;
+              createCatalogSource?: SavedCatalogSource | null;
+              updateCatalogSource?: SavedCatalogSource | null;
             }
           | undefined;
         const saved =
@@ -620,21 +623,21 @@ export function SettingsCatalogSourcesContainer() {
       await runOwnChange(async () => {
         const result = unarchiving
           ? await client
-              .mutation<{ unarchiveCatalogSource?: CatalogSource | null }>(
+              .mutation<{ unarchiveCatalogSource?: SavedCatalogSource | null }>(
                 unarchiveCatalogSourceMutation,
                 { id: source.id },
               )
               .toPromise()
           : await client
-              .mutation<{ archiveCatalogSource?: CatalogSource | null }>(
+              .mutation<{ archiveCatalogSource?: SavedCatalogSource | null }>(
                 archiveCatalogSourceMutation,
                 { id: source.id },
               )
               .toPromise();
         const data = result.data as
           | {
-              unarchiveCatalogSource?: CatalogSource | null;
-              archiveCatalogSource?: CatalogSource | null;
+              unarchiveCatalogSource?: SavedCatalogSource | null;
+              archiveCatalogSource?: SavedCatalogSource | null;
             }
           | undefined;
         const saved = unarchiving

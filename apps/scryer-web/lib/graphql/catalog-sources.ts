@@ -55,20 +55,29 @@ export const catalogSourceLatestSnapshotQuery = `query CatalogSourceLatestSnapsh
   }
 }`;
 
+/**
+ * What a change answers with: the screen reads the page again afterwards,
+ * so it only needs the source's name for its message.
+ */
+const SAVED_CATALOG_SOURCE_FIELDS = `
+    id
+    name
+`;
+
 export const createCatalogSourceMutation = `mutation CreateCatalogSource($input: CreateCatalogSourceInput!) {
-  createCatalogSource(input: $input) {${CATALOG_SOURCE_FIELDS}}
+  createCatalogSource(input: $input) {${SAVED_CATALOG_SOURCE_FIELDS}}
 }`;
 
 export const updateCatalogSourceMutation = `mutation UpdateCatalogSource($input: UpdateCatalogSourceInput!) {
-  updateCatalogSource(input: $input) {${CATALOG_SOURCE_FIELDS}}
+  updateCatalogSource(input: $input) {${SAVED_CATALOG_SOURCE_FIELDS}}
 }`;
 
 export const archiveCatalogSourceMutation = `mutation ArchiveCatalogSource($id: ID!) {
-  archiveCatalogSource(id: $id) {${CATALOG_SOURCE_FIELDS}}
+  archiveCatalogSource(id: $id) {${SAVED_CATALOG_SOURCE_FIELDS}}
 }`;
 
 export const unarchiveCatalogSourceMutation = `mutation UnarchiveCatalogSource($id: ID!) {
-  unarchiveCatalogSource(id: $id) {${CATALOG_SOURCE_FIELDS}}
+  unarchiveCatalogSource(id: $id) {${SAVED_CATALOG_SOURCE_FIELDS}}
 }`;
 
 export const syncCatalogSourceMutation = `mutation SyncCatalogSource($id: ID!) {
