@@ -537,6 +537,9 @@ pub struct ComparisonState {
     pub comparison_run: i64,
     /// When its last round completed.
     pub comparison_completed_at: Option<DateTime<Utc>>,
+    /// Why its comparison failed, one of [`refusal::COMPARISON_FAILURES`],
+    /// only with `failed`.
+    pub comparison_failure_reason: Option<&'static str>,
     /// The verdict counts, only with `complete`: otherwise they are being
     /// recomputed.
     pub counts: Option<VerdictCounts>,
@@ -549,6 +552,8 @@ pub struct ComparisonRow {
     pub offer_id: String,
     /// Offer key, to decide on.
     pub offer_key: OfferKey,
+    /// What the offer is.
+    pub kind: OfferKind,
     /// The offer's normalized title.
     pub sort_key: String,
     /// Verdict.
@@ -590,6 +595,7 @@ impl fmt::Debug for ComparisonRow {
         f.debug_struct("ComparisonRow")
             .field("offer_id", &self.offer_id)
             .field("offer_key", &self.offer_key)
+            .field("kind", &self.kind)
             .field("verdict", &self.verdict)
             .field("reason_code", &self.reason_code)
             .field("confidence", &self.confidence)

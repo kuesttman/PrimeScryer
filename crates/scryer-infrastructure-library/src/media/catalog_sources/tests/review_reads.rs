@@ -436,6 +436,31 @@ async fn a_round_that_failed_midway_leaves_a_partial_page(harness: &Harness) {
     assert_eq!(runs, vec![1, 1, 2]);
     assert!(page.partial);
     assert_eq!(counts(&page), None);
+    assert_eq!(
+        page.state
+            .as_ref()
+            .expect("a state")
+            .comparison_failure_reason,
+        Some(refusal::COMPARISON_LOCAL_READ_FAILED)
+    );
+    // A recompute reopens it: pending again, the old reason no longer listed.
+    assert_eq!(
+        harness
+            .store
+            .request_recompute("src-a")
+            .await
+            .expect("recompute"),
+        RecomputeOutcome::Requested
+    );
+    let page = queue(harness, "src-a", None, 100).await;
+    assert_eq!(status(&page), ComparisonStatus::Pending);
+    assert_eq!(
+        page.state
+            .as_ref()
+            .expect("a state")
+            .comparison_failure_reason,
+        None
+    );
 }
 
 async fn an_empty_page_carries_the_state(harness: &Harness) {
@@ -452,6 +477,7 @@ async fn an_empty_page_carries_the_state(harness: &Harness) {
     assert_eq!(state.snapshot_id, "snap-a");
     assert_eq!(state.comparison_status, ComparisonStatus::Pending);
     assert_eq!(state.counts, None);
+    assert_eq!(state.comparison_failure_reason, None);
     assert!(page.rows.is_empty());
     assert!(!page.partial);
 

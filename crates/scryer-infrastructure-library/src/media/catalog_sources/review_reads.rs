@@ -19,13 +19,13 @@ use scryer_application::catalog_sources::comparison_ports::{
 };
 use scryer_application::catalog_sources::domain::OFFER_PAGE;
 use scryer_application::catalog_sources::{
-    CatalogRefusal, ComparisonStatus, MatchCandidate, MatchVerdict, OfferKey, Resolution,
-    ReviewDecision, VideoCodec, refusal,
+    CatalogRefusal, ComparisonStatus, MatchCandidate, MatchVerdict, OfferKey, OfferKind,
+    Resolution, ReviewDecision, VideoCodec, refusal,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
 
-use super::{CatalogSourceStore, narrow_int, opt_narrow_int, unreadable};
+use super::{CatalogSourceStore, narrow_int, opt_narrow_int, opt_reason, unreadable};
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime};
 
 /// Which rows a page lists.
@@ -42,7 +42,7 @@ pub(super) enum PageKind<'a> {
 
 /// The columns of a page's rows, from the inner select.
 const ROW_COLUMNS: &str = "m.offer_id AS offer_id, m.snapshot_id AS row_snapshot_id,
-    m.offer_key AS offer_key, m.sort_key AS sort_key, m.verdict AS verdict,
+    m.offer_key AS offer_key, o.kind AS kind, m.sort_key AS sort_key, m.verdict AS verdict,
     m.reason_code AS reason_code, m.confidence AS confidence,
     m.target_title_id AS target_title_id, m.target_episode_id AS target_episode_id,
     m.target_facet AS target_facet, m.candidates_json AS candidates_json,
@@ -135,6 +135,7 @@ pub(super) fn comparison_page_statement(
         "SELECT s.id AS state_id, s.comparison_status AS state_status,
                 s.comparison_run AS state_run,
                 s.comparison_completed_at AS state_completed_at,
+                s.comparison_failure_reason AS state_failure_reason,
                 s.owned_count AS state_owned, s.missing_count AS state_missing,
                 s.version_differs_count AS state_version_differs,
                 s.not_in_catalog_count AS state_not_in_catalog,
@@ -172,6 +173,13 @@ fn state_from_row(row: &SqlRow) -> AppResult<ComparisonState> {
         comparison_status,
         comparison_run: row.i64("state_run")?,
         comparison_completed_at: row.opt_timestamp("state_completed_at")?,
+        // Only a failed comparison has a reason; a stale one from before a
+        // reopening is never listed.
+        comparison_failure_reason: if comparison_status == ComparisonStatus::Failed {
+            opt_reason(row, "state_failure_reason")?
+        } else {
+            None
+        },
         counts,
     })
 }
@@ -179,6 +187,7 @@ fn state_from_row(row: &SqlRow) -> AppResult<ComparisonState> {
 fn row_from_sql(row: &SqlRow) -> AppResult<ComparisonRow> {
     let offer_key =
         OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?;
+    let kind = OfferKind::parse(&row.text("kind")?).ok_or_else(|| unreadable("kind"))?;
     let verdict =
         MatchVerdict::parse(&row.text("verdict")?).ok_or_else(|| unreadable("verdict"))?;
     let reason_code = match row.opt_text("reason_code")? {
@@ -212,6 +221,7 @@ fn row_from_sql(row: &SqlRow) -> AppResult<ComparisonRow> {
     Ok(ComparisonRow {
         offer_id: row.text("offer_id")?,
         offer_key,
+        kind,
         sort_key: row.text("sort_key")?,
         verdict,
         reason_code,
