@@ -1862,6 +1862,16 @@ fn build_test_router(
     build_test_router_with(app, schema, auth_runtime, false)
 }
 
+/// The test GraphQL router over an app and schema a test built itself, such
+/// as one with service overrides.
+pub fn graphql_router(
+    app: AppUseCase,
+    schema: ApiSchema,
+    auth_runtime: AuthRuntimeStateHandle,
+) -> Router {
+    build_test_router_with(app, schema, auth_runtime, false)
+}
+
 /// `request_loaders` attaches the request-scoped dataloaders the production
 /// GraphQL handler attaches, so resolvers take their batched path.
 fn build_test_router_with(

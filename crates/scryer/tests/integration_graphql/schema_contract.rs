@@ -1707,8 +1707,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    // Catalog sources add six objects, two inputs and four enums:
-    // 1098->1110.
+    // Catalog sources add six objects, two inputs, four enums and the
+    // CatalogListUpload scalar: 1098->1111.
     for name in [
         "CatalogSourcePayload",
         "CatalogSourcePagePayload",
@@ -1722,12 +1722,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "CatalogSyncOutcome",
         "CatalogSnapshotStatus",
         "CatalogSyncTrigger",
+        "CatalogListUpload",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     assert_eq!(
         public_types.len(),
-        1110,
+        1111,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1769,7 +1770,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Catalog sources add their origin, outcome, status and trigger enums:
     // ENUM 230->234.
     assert_eq!(kind_count("ENUM"), 234);
-    assert_eq!(kind_count("SCALAR"), 10);
+    // Catalog list uploads use their own scalar, which refuses a reference
+    // to no file with a reason: SCALAR 10->11.
+    assert_eq!(kind_count("SCALAR"), 11);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));

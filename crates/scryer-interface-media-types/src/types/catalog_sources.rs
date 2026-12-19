@@ -2,12 +2,55 @@
 //! accepted on input and never returned, encrypted or not; a payload says only
 //! whether one is stored.
 
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
+use std::sync::Arc;
+
+use async_graphql::{
+    Context, Enum, ID, InputObject, InputValueResult, Scalar, ScalarType, SimpleObject, Value,
+};
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::{
     CatalogSnapshot, CatalogSource, SnapshotStatus, SourceOrigin, StartedSync, SyncOutcome,
-    SyncTrigger,
+    SyncTrigger, UploadedBytes,
 };
+
+/// The value GraphQL multipart puts in a variable that carries a file.
+const MULTIPART_FILE_PREFIX: &str = "#__graphql_file__:";
+
+/// A catalog list uploaded through GraphQL multipart. Any value is accepted
+/// here and checked by [`CatalogListUpload::bytes`], so a value that names no
+/// file of the request is refused with a reason instead of failing the
+/// request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CatalogListUpload(Option<usize>);
+
+/// A catalog list supplied through GraphQL multipart upload.
+#[Scalar(name = "CatalogListUpload")]
+impl ScalarType for CatalogListUpload {
+    fn parse(value: Value) -> InputValueResult<Self> {
+        let index = match &value {
+            Value::String(text) => text
+                .strip_prefix(MULTIPART_FILE_PREFIX)
+                .and_then(|index| index.parse::<usize>().ok()),
+            _ => None,
+        };
+        Ok(Self(index))
+    }
+
+    fn to_value(&self) -> Value {
+        Value::Null
+    }
+}
+
+impl CatalogListUpload {
+    /// The bytes of the file this value names, shared with the request; none
+    /// when it names no file of the request.
+    pub fn bytes(&self, ctx: &Context<'_>) -> Option<UploadedBytes> {
+        let upload = ctx.query_env.uploads.get(self.0?)?;
+        // The multipart files stay in memory (async-graphql without its
+        // `tempfile` feature), so this shares them instead of copying.
+        Some(Arc::new(upload.content.clone()))
+    }
+}
 
 /// Where a catalog source reads its list from.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

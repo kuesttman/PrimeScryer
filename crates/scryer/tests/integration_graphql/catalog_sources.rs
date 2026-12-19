@@ -5,7 +5,7 @@ use super::*;
 use async_graphql::{Request, UploadValue, Variables};
 use scryer_application::catalog_sources::{
     CatalogSourcesRuntime, DomainCatalogSourceEvents, FetchLimits, HttpCatalogListFetcher,
-    SystemCatalogClock,
+    SyncLimits, SystemCatalogClock,
 };
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{TotpCredentialRecord, TotpRepository, UserRepository};
@@ -23,6 +23,9 @@ use tracing_subscriber::layer::SubscriberExt;
 
 const USER: &str = "synthuser";
 const PASS: &str = "synthpass";
+
+const UPLOAD: &str = "mutation($id: ID!, $file: CatalogListUpload!) { \
+    uploadCatalogSource(id: $id, file: $file) { sourceId snapshotId generation status } }";
 
 const SOURCE_FIELDS: &str = "id name origin hasUrl enabled syncIntervalSeconds nextSyncAt \
     lastSyncAt lastSyncOutcome lastSyncReason lastSyncGeneration lastSyncEntriesAccepted \
@@ -86,12 +89,19 @@ struct Harness {
     schema: scryer_interface::context::ApiSchema,
     actor: User,
     list_server: crate::common::GatedHttpServer,
+    /// Every response the schema gave, as JSON, for the secrecy checks.
+    transcript: Mutex<String>,
 }
 
 impl Harness {
     /// A test app whose catalog source runtime may fetch only from its list
     /// server, which serves `list` once its gate is open.
     async fn new(list: String, open: bool) -> Self {
+        Self::with_limits(list, open, SyncLimits::default()).await
+    }
+
+    /// As [`Harness::new`], with the sync limits given.
+    async fn with_limits(list: String, open: bool, limits: SyncLimits) -> Self {
         let ctx = TestContext::new().await;
         let list_server = crate::common::GatedHttpServer::start(list, open).await;
         let port = list_server
@@ -102,7 +112,7 @@ impl Harness {
             .expect("list server port");
         let events = Arc::new(DomainCatalogSourceEvents::new());
         let runtime = Arc::new(
-            CatalogSourcesRuntime::new(
+            CatalogSourcesRuntime::with_sync_limits(
                 Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
                 Arc::new(KeyedSourceUrlCipher::new(ctx.db.encryption_key_state())),
                 Arc::new(HttpCatalogListFetcher::for_fixture_ports(
@@ -112,6 +122,7 @@ impl Harness {
                 events.clone(),
                 Arc::new(SystemCatalogClock),
                 Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
+                limits,
             )
             .with_domain_events(events),
         );
@@ -132,6 +143,7 @@ impl Harness {
             schema,
             actor,
             list_server,
+            transcript: Mutex::new(String::new()),
         }
     }
 
@@ -143,7 +155,12 @@ impl Harness {
     }
 
     async fn execute(&self, request: Request) -> async_graphql::Response {
-        self.schema.execute(request).await
+        let response = self.schema.execute(request).await;
+        self.transcript
+            .lock()
+            .unwrap()
+            .push_str(&serde_json::to_string(&response).unwrap());
+        response
     }
 
     fn request(&self, query: &str, variables: Value) -> Request {
@@ -182,11 +199,7 @@ impl Harness {
     }
 
     async fn upload(&self, source_id: &str, list: &str) -> async_graphql::Response {
-        let mut request = self.request(
-            "mutation($id: ID!, $file: Upload!) { uploadCatalogSource(id: $id, file: $file) \
-             { sourceId snapshotId generation status } }",
-            json!({ "id": source_id, "file": null }),
-        );
+        let mut request = self.request(UPLOAD, json!({ "id": source_id, "file": null }));
         request.set_upload(
             "variables.file",
             UploadValue {
@@ -196,6 +209,81 @@ impl Harness {
             },
         );
         self.execute(request).await
+    }
+
+    /// Uploads `list` once the source's previous sync let go of it. A sync
+    /// holds the source until its task ends, a little after its snapshot is
+    /// final; the refusal of the upload is the signal that it still does.
+    async fn upload_when_free(&self, source_id: &str, list: &str) -> Value {
+        let accepted = Arc::new(Mutex::new(Value::Null));
+        crate::common::wait_until(&format!("source {source_id} free to upload"), || {
+            let accepted = accepted.clone();
+            async move {
+                let response = self.upload(source_id, list).await;
+                if response.errors.is_empty() {
+                    *accepted.lock().unwrap() =
+                        response.data.into_json().unwrap()["uploadCatalogSource"].clone();
+                    return true;
+                }
+                let refused = refusal_of(response);
+                assert_eq!(refused["reason"], "CATALOG_SOURCE_SYNC_IN_PROGRESS");
+                false
+            }
+        })
+        .await;
+        accepted.lock().unwrap().clone()
+    }
+
+    /// Posts an upload of `list` as a GraphQL multipart request to the HTTP
+    /// endpoint, and returns its JSON response.
+    async fn upload_over_http(&self, source_id: &str, list: &[u8]) -> Value {
+        const BOUNDARY: &str = "catalog-list-boundary";
+        let operations = json!({
+            "query": UPLOAD,
+            "variables": { "id": source_id, "file": null },
+        });
+        let mut body = Vec::new();
+        for (name, value) in [
+            ("operations", operations.to_string()),
+            ("map", json!({ "0": ["variables.file"] }).to_string()),
+        ] {
+            body.extend_from_slice(
+                format!(
+                    "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n\
+                     {value}\r\n"
+                )
+                .as_bytes(),
+            );
+        }
+        body.extend_from_slice(
+            format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"0\"; \
+                 filename=\"list.m3u\"\r\nContent-Type: audio/x-mpegurl\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(list);
+        body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+        let router = crate::common::graphql_router(
+            self.app.clone(),
+            self.schema.clone(),
+            self.ctx.auth_runtime.clone(),
+        );
+        let request = axum::http::Request::builder()
+            .method("POST")
+            .uri("/graphql")
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(axum::body::Body::from(body))
+            .unwrap();
+        let response = tower::ServiceExt::oneshot(router, request).await.unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        serde_json::from_slice(&bytes).unwrap()
     }
 
     async fn snapshots(&self, source_id: &str, limit: i64, cursor: Option<&str>) -> Value {
@@ -420,10 +508,7 @@ async fn catalog_sources_are_managed_synced_and_listed_through_graphql() {
     assert_eq!(snapshot["trigger"], "UPLOAD");
     assert_eq!(snapshot["entriesAccepted"], 3);
     assert_eq!(snapshot["failureReason"], Value::Null);
-    let second_upload = started(
-        harness.upload(&upload_id, &films(3)).await,
-        "uploadCatalogSource",
-    );
+    let second_upload = harness.upload_when_free(&upload_id, &films(3)).await;
     let second_snapshot_id = second_upload["snapshotId"].as_str().unwrap().to_owned();
     harness
         .wait_for_snapshot(&upload_id, &second_snapshot_id, "ACTIVE")
@@ -501,7 +586,9 @@ async fn catalog_sources_are_managed_synced_and_listed_through_graphql() {
     )));
     seen.push_str(&serde_json::to_string(&events).unwrap());
 
-    // The URL and its credentials never come back.
+    // The URL and its credentials never come back, in any response (data
+    // and every error with its message) or log.
+    seen.push_str(&harness.transcript.lock().unwrap());
     let logs = logs.0.lock().unwrap().clone();
     for secret in [USER, PASS, "get.php"] {
         assert!(
@@ -526,19 +613,46 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
                 ..Default::default()
             })
     };
-    for (query, variables) in [
+    let id = json!({ "id": "source-1" });
+    let operations = [
         ("{ catalogSources { nextCursor } }", json!({})),
         (
-            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
-            json!({ "id": "source-1" }),
+            "query($id: ID!) { catalogSource(id: $id) { id } }",
+            id.clone(),
+        ),
+        (
+            "query($id: ID!) { catalogSourceSnapshots(sourceId: $id) { nextCursor } }",
+            id.clone(),
         ),
         (
             "mutation { createCatalogSource(input: {name: \"Denied\", origin: UPLOAD}) { id } }",
             json!({}),
         ),
-    ] {
+        (
+            "mutation($id: ID!) { updateCatalogSource(input: {id: $id, name: \"Denied\", \
+             syncIntervalSeconds: 7200, enabled: true}) { id } }",
+            id.clone(),
+        ),
+        (
+            "mutation($id: ID!) { archiveCatalogSource(id: $id) { id } }",
+            id.clone(),
+        ),
+        (
+            "mutation($id: ID!) { unarchiveCatalogSource(id: $id) { id } }",
+            id.clone(),
+        ),
+        (
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            id.clone(),
+        ),
+        (UPLOAD, json!({ "id": "source-1", "file": "list.m3u" })),
+    ];
+    for (query, variables) in operations {
         let refused = refusal_of(harness.execute(as_restricted(query, variables)).await);
-        assert_eq!(refused["reason"], "AUTHORIZATION_ACTION_PERMISSION_DENIED");
+        assert_eq!(
+            refused["reason"], "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+            "{query}"
+        );
     }
 
     // With form login on and a factor enrolled, settings changes need a
@@ -580,8 +694,9 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
     })
     .await
     .unwrap();
-    let without_step_up = |query: &str| {
+    let without_step_up = |query: &str, variables: Value| {
         Request::new(query)
+            .variables(Variables::from_json(variables))
             .data(harness.actor.clone())
             .data(InteractiveSession)
             .data(MfaVerification {
@@ -591,22 +706,153 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
     };
     let create =
         "mutation { createCatalogSource(input: {name: \"Stepped\", origin: UPLOAD}) { id } }";
-    let refused = refusal_of(harness.execute(without_step_up(create)).await);
+    let refused = refusal_of(harness.execute(without_step_up(create, json!({}))).await);
     assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED");
     let created = harness.data(create, json!({})).await;
-    let id = created["createCatalogSource"]["id"]
+    let id = json!({
+        "id": created["createCatalogSource"]["id"].as_str().unwrap(),
+    });
+    for query in [
+        "mutation($id: ID!) { updateCatalogSource(input: {id: $id, name: \"Stepped again\", \
+         syncIntervalSeconds: 7200, enabled: false}) { id } }",
+        "mutation($id: ID!) { archiveCatalogSource(id: $id) { id } }",
+        "mutation($id: ID!) { unarchiveCatalogSource(id: $id) { id } }",
+    ] {
+        let refused = refusal_of(harness.execute(without_step_up(query, id.clone())).await);
+        assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED", "{query}");
+    }
+    // Syncs need no step-up: both get past authorization to the source's own
+    // refusal. An uploaded source has no URL to sync from, and this upload
+    // names no uploaded file.
+    let sync = refusal_of(
+        harness
+            .execute(without_step_up(
+                "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+                id.clone(),
+            ))
+            .await,
+    );
+    assert_eq!(sync["reason"], "CATALOG_SOURCE_URL_REQUIRED");
+    let upload = refusal_of(
+        harness
+            .execute(without_step_up(
+                UPLOAD,
+                json!({ "id": id["id"], "file": "list.m3u" }),
+            ))
+            .await,
+    );
+    assert_eq!(upload["reason"], "CATALOG_SOURCE_UPLOAD_INVALID");
+}
+
+#[tokio::test]
+async fn a_list_that_is_not_m3u_fails_its_snapshot_with_a_code_and_an_event() {
+    let harness = Harness::new(films(1), true).await;
+    let source = harness
+        .create(json!({ "name": "Wrong list", "origin": "UPLOAD" }))
+        .await;
+    let source_id = source["id"].as_str().unwrap().to_owned();
+    let accepted = started(
+        harness.upload(&source_id, "this is not a playlist\n").await,
+        "uploadCatalogSource",
+    );
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    let snapshot = harness
+        .wait_for_snapshot(&source_id, &snapshot_id, "FAILED")
+        .await;
+    assert_eq!(snapshot["failureReason"], "CATALOG_SOURCE_NOT_M3U");
+    assert_eq!(snapshot["entriesAccepted"], 0);
+    assert_eq!(snapshot["activatedAt"], Value::Null);
+    crate::common::wait_until("the sync failure event", || async {
+        harness.catalog_events().await.iter().any(|event| {
+            matches!(event, DomainEventPayload::CatalogSourceSyncFailed(data)
+                if data.snapshot_id == snapshot_id)
+        })
+    })
+    .await;
+    let events = harness.catalog_events().await;
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceSyncFailed(data)
+            if data.source_id == source_id
+                && data.snapshot_id == snapshot_id
+                && data.generation == 1
+                && data.reason == "CATALOG_SOURCE_NOT_M3U"
+    )));
+    let source = harness
+        .data(
+            &format!("query($id: ID!) {{ catalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"),
+            json!({ "id": source_id }),
+        )
+        .await["catalogSource"]
+        .clone();
+    assert_eq!(source["lastSyncReason"], "CATALOG_SOURCE_NOT_M3U");
+}
+
+#[tokio::test]
+async fn uploads_over_http_are_refused_above_the_cap_and_for_url_sources() {
+    // A list of one film fits; one of five does not.
+    let cap = 256;
+    assert!(films(1).len() as u64 <= cap && films(5).len() as u64 > cap);
+    let harness = Harness::with_limits(
+        films(1),
+        true,
+        SyncLimits {
+            max_upload_bytes: cap,
+            ..SyncLimits::default()
+        },
+    )
+    .await;
+    let source = harness
+        .create(json!({ "name": "Capped source", "origin": "UPLOAD" }))
+        .await;
+    let source_id = source["id"].as_str().unwrap().to_owned();
+
+    let too_large = harness
+        .upload_over_http(&source_id, films(5).as_bytes())
+        .await;
+    assert_eq!(
+        too_large["errors"][0]["extensions"]["reason"], "CATALOG_SOURCE_BODY_TOO_LARGE",
+        "{too_large}"
+    );
+    // Refused before a snapshot was claimed.
+    assert_eq!(
+        harness.snapshots(&source_id, 10, None).await["items"],
+        json!([])
+    );
+
+    let fits = harness
+        .upload_over_http(&source_id, films(1).as_bytes())
+        .await;
+    assert!(fits["errors"].is_null(), "{fits}");
+    let snapshot_id = fits["data"]["uploadCatalogSource"]["snapshotId"]
         .as_str()
         .unwrap()
         .to_owned();
-    let sync = refusal_of(
-        harness
-            .execute(without_step_up(&format!(
-                "mutation {{ syncCatalogSource(id: \"{id}\") {{ snapshotId }} }}"
-            )))
-            .await,
+    let snapshot = harness
+        .wait_for_snapshot(&source_id, &snapshot_id, "ACTIVE")
+        .await;
+    assert_eq!(snapshot["generation"], 1);
+    assert_eq!(snapshot["entriesAccepted"], 1);
+
+    let url_source = harness
+        .create(json!({
+            "name": "URL source",
+            "origin": "URL",
+            "url": harness.source_url(),
+            "enabled": false,
+        }))
+        .await;
+    let url_id = url_source["id"].as_str().unwrap().to_owned();
+    let refused = harness.upload_over_http(&url_id, films(1).as_bytes()).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"], "CATALOG_SOURCE_UPLOAD_ORIGIN_URL",
+        "{refused}"
     );
-    // Past authorization: an uploaded source has no URL to sync from.
-    assert_eq!(sync["reason"], "CATALOG_SOURCE_URL_REQUIRED");
+    assert_eq!(
+        harness.snapshots(&url_id, 10, None).await["items"],
+        json!([])
+    );
+    assert_eq!(harness.list_server.received(), 0);
 }
 
 #[tokio::test]

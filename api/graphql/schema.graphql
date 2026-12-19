@@ -1960,6 +1960,11 @@ enum CatalogDiscoverySurfaceValue {
 }
 
 """
+A catalog list supplied through GraphQL multipart upload.
+"""
+scalar CatalogListUpload
+
+"""
 Health state reported by the plugin catalog runtime.
 """
 enum CatalogRefreshStateValue {
@@ -24497,7 +24502,7 @@ type MutationRoot {
 		"""
 		The M3U list, supplied through GraphQL multipart upload.
 		"""
-		file: Upload!,
+		file: CatalogListUpload!,
 		"""
 		Whether the sync may activate a list that drops most of the active one; defaults to false.
 		"""

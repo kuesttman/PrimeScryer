@@ -2,40 +2,25 @@
 //! Settings changes need a recent second-factor check where form login is on.
 //! A source's URL is accepted on input and never returned.
 
-use async_graphql::{Context, ID, Object, Result as GqlResult, Upload, UploadValue};
+use async_graphql::{Context, ID, Object, Result as GqlResult};
+use scryer_application::AppError;
 use scryer_application::catalog_sources::{
     CatalogRefusal, CatalogSourcesRuntime, EditSourceInput, NewSourceInput, NewSourceOrigin,
     SourceUrlInput, SyncInput, SyncStart, SyncTrigger, refusal,
 };
-use scryer_application::{AppError, AppResult};
 use scryer_domain::AppPermission;
-use std::io::Read;
+use tracing::Instrument;
 
 use crate::context::{
     app_from_ctx, require_app_permission, require_config_app_permission, to_gql_error,
 };
 use crate::types::{
-    CatalogSourceOriginValue, CatalogSourcePayload, CatalogSyncStartedPayload,
+    CatalogListUpload, CatalogSourceOriginValue, CatalogSourcePayload, CatalogSyncStartedPayload,
     CreateCatalogSourceInput, UpdateCatalogSourceInput,
 };
 
 fn refused(reason: &'static str) -> async_graphql::Error {
     to_gql_error(CatalogRefusal::new(reason).into_app_error())
-}
-
-/// The bytes of an uploaded list, read off the async runtime. The request
-/// size cap of the GraphQL endpoint bounds them.
-async fn read_upload(upload: UploadValue) -> AppResult<Vec<u8>> {
-    tokio::task::spawn_blocking(move || {
-        let mut bytes = Vec::new();
-        upload
-            .into_read()
-            .read_to_end(&mut bytes)
-            .map(|_| bytes)
-            .map_err(|_| CatalogRefusal::new(refusal::UPLOAD_INVALID).into_app_error())
-    })
-    .await
-    .map_err(|_| CatalogRefusal::new(refusal::UPLOAD_INVALID).into_app_error())?
 }
 
 /// Starts a sync and answers once its snapshot is claimed. The rest runs in
@@ -54,15 +39,32 @@ async fn start_sync(
     {
         SyncStart::Started(started) => {
             let payload = CatalogSyncStartedPayload::from_started(&started);
+            let span = tracing::info_span!(
+                "catalog_source_sync",
+                source_id = %started.source_id,
+                snapshot_id = %started.snapshot_id,
+                generation = started.generation,
+            );
             // Awaiting the outcome keeps the sync's own failure path for a
             // task that stops early; the outcome is already on the snapshot.
-            tokio::spawn(async move {
-                let _outcome = (*started).outcome().await;
-            });
+            // A shutdown may cancel both; the startup recovery then fails the
+            // `building` snapshot as `CATALOG_SOURCE_SYNC_INTERRUPTED`.
+            tokio::spawn(
+                async move {
+                    if let Err(error) = (*started).outcome().await {
+                        tracing::warn!(
+                            reason = error.reason().unwrap_or(refusal::SYNC_ABORTED),
+                            "catalog source sync stopped after it was accepted"
+                        );
+                    }
+                }
+                .instrument(span),
+            );
             Ok(payload)
         }
-        // Only a scheduled sync of a disabled source is skipped.
-        SyncStart::Skipped => Err(to_gql_error(AppError::Validation(
+        // A guard no client can trip: only a scheduled sync of a disabled
+        // source is skipped, and operators never schedule.
+        SyncStart::Skipped => Err(to_gql_error(AppError::Repository(
             "catalog sources: an operator sync was skipped".to_owned(),
         ))),
     }
@@ -197,24 +199,27 @@ impl CatalogSourceMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "ID of the source.")] id: ID,
-        #[graphql(desc = "The M3U list, supplied through GraphQL multipart upload.")] file: Upload,
+        #[graphql(desc = "The M3U list, supplied through GraphQL multipart upload.")]
+        file: CatalogListUpload,
         #[graphql(
             desc = "Whether the sync may activate a list that drops most of the active one; defaults to false."
         )]
         allow_mass_withdrawal: Option<bool>,
     ) -> GqlResult<CatalogSyncStartedPayload> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let upload = file
+            .bytes(ctx)
+            .ok_or_else(|| refused(refusal::UPLOAD_INVALID))?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
-        let upload = file
-            .value(ctx)
-            .map_err(|_| refused(refusal::UPLOAD_INVALID))?;
-        let bytes = read_upload(upload).await.map_err(to_gql_error)?;
         start_sync(
             runtime,
             id.as_str(),
             SyncTrigger::Upload,
-            SyncInput::upload(bytes, allow_mass_withdrawal.unwrap_or(false)),
+            SyncInput {
+                allow_mass_withdrawal: allow_mass_withdrawal.unwrap_or(false),
+                upload: Some(upload),
+            },
         )
         .await
     }
