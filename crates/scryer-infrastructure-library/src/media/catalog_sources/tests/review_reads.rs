@@ -19,7 +19,7 @@ on_both_engines!(
     an_empty_page_carries_the_state,
     the_verdict_list_holds_one_verdict,
     the_plan_waits_for_a_complete_comparison_and_writes_nothing,
-    the_plan_leaves_out_disabled_facets_and_decided_rows,
+    the_plan_follows_in_plan_and_leaves_out_disabled_facets,
     a_plan_row_without_a_facet_leaves_once_any_facet_is_disabled,
     the_page_reads_are_served_by_their_indexes,
 );
@@ -541,7 +541,7 @@ async fn the_plan_waits_for_a_complete_comparison_and_writes_nothing(harness: &H
     assert_eq!(fingerprint(harness).await, before);
 }
 
-async fn the_plan_leaves_out_disabled_facets_and_decided_rows(harness: &Harness) {
+async fn the_plan_follows_in_plan_and_leaves_out_disabled_facets(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
     activated_with(
         harness,
@@ -563,7 +563,9 @@ async fn the_plan_leaves_out_disabled_facets_and_decided_rows(harness: &Harness)
                 _ => (MatchVerdict::Missing, MediaFacet::Movie),
             };
             let mut row = comparison_row(offer, round.run, verdict, facet);
-            // A rejected and an ignored offer are out of the plan.
+            // Rows the comparison left out of the plan, as it does for a
+            // rejected or an ignored offer: the store follows `in_plan` and
+            // reads no decision (section 9).
             match offer.ordinal {
                 4 => row.decision = Some(ReviewDecision::Reject),
                 5 => {
