@@ -3,40 +3,61 @@
 //! "Leituras do upstream", and section 12).
 //!
 //! Only reads: no table of the fork is read or written, and nothing touches a
-//! file or the disk. A batch costs a fixed number of statements, whatever the
-//! number of offers in it (one more per slice of binds when an id list is
-//! longer than one statement accepts):
+//! file or the disk. Every read of a batch runs in one read transaction, so
+//! the facts of the batch come from one view of the catalog: on PostgreSQL a
+//! `REPEATABLE READ READ ONLY` transaction, on SQLite one deferred
+//! transaction, whose snapshot is taken by its first read. A title or an
+//! episode removed while the batch is read is still read whole, with the
+//! files it had, instead of an episode whose links are already gone.
 //!
-//! 1. the lookup form, once per facet, by `idx_title_search_terms_facet_match_term`;
-//! 2. the IMDb id of film offers, by `idx_title_external_ids_source_value_nocase`;
+//! A batch costs a fixed number of statements, whatever the number of offers
+//! in it (one more per slice of binds when a list is longer than one statement
+//! accepts):
+//!
+//! 1. the lookup keys, once per facet, by `idx_title_search_terms_facet_match_term`;
+//! 2. the IMDb id of film offers, by `idx_title_external_ids_source_value_nocase`
+//!    and, for the legacy `titles.imdb_id` column, by `idx_titles_imdb_id_nocase`;
 //! 3. the titles found, by the primary key of `titles`;
 //! 4. the IMDb ids those titles hold, by `idx_title_external_ids_title_id`;
-//! 5. the episodes of the offers' season and episode, by `idx_episodes_title`,
-//!    and the episodes an `accept` names, by the primary key of `episodes`;
+//! 5. the episodes of the offers' season and episode, by `idx_episodes_title`
+//!    on both its columns, and the episodes an `accept` names, by the primary
+//!    key of `episodes`;
 //! 6. the files of film titles, by `idx_media_files_title_path_size`;
 //! 7. the files of those episodes, by `idx_file_episode_map_episode`.
 //!
 //! A read that is empty for the batch is not issued, so a batch may cost
 //! fewer statements, never more.
 //!
+//! The lookup keys of an offer are the keys the upstream's own projection
+//! stores for a name (`title_spelling::title_match_form`): the offer's lookup
+//! form whole, under any year, and, when the form ends in a year, the form
+//! without it under that year. A local `Tide Chart 2023` of 2023 is stored as
+//! `tide chart` of 2023, and both `Tide Chart 2023` and `Tide Chart (2023)`
+//! find it; a name whose number is part of it keeps the number and is found
+//! whole.
+//!
 //! Counts are cut at [`TITLES_PER_KEY_CAP`] without depending on which rows
-//! were read: every distinct title under a form or with an IMDb id is read,
-//! and only the count, never the choice, stops at the cap. At the cap the
-//! offer is `uncertain` whatever the facts list, so the titles under that key
-//! are not listed nor read further.
+//! were read: each key reads at most that many distinct titles, chosen by
+//! title id in SQL, and only the count, never the choice, stops at the cap.
+//! At the cap the offer is `uncertain` whatever the facts list, so the titles
+//! under that key are not listed nor read further.
 //!
 //! Which IMDb ids belong to a title follows the upstream
 //! (`media/titles/store.rs`, `external_ids_support_title_hydration`): a film
 //! holds every IMDb id it carries, and a series or anime title only the ids
 //! that are not kinded as something else, because it also carries the ids of
-//! the films mapped to it. The lookup and the classification of the titles'
-//! ids apply the same rule, so a title counted by its IMDb id is always the
-//! one that [`ImdbKeys::relation`] calls [`ImdbRelation::Same`].
+//! the films mapped to it. The legacy `titles.imdb_id` column is the title's
+//! own id whatever its facet. The lookup and the classification of the
+//! titles' ids apply the same rule, so a title counted by its IMDb id is
+//! always the one that [`ImdbKeys::relation`] calls [`ImdbRelation::Same`].
 //!
-//! A film title is a film; a series or anime title is a series. The upstream
-//! has no field that marks an anime title as a film: it runs every anime
-//! title through the series facet handler, with episodes
-//! (`catalog/facets/handler.rs`, `catalog/facets/series.rs`).
+//! A film title is a film and a series title a series. The upstream keeps no
+//! field that says what an anime title is, so an anime title is read from what
+//! it holds: with episodes, or with a TMDB, IMDb or TVDB id kinded as a
+//! series, it is a series; otherwise, with such an id kinded as a film, it is
+//! a film, with the possession of a film and every IMDb id it carries; with
+//! neither, it is a film whose possession is [`Possession::Unknown`], so it is
+//! never `missing`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -44,31 +65,36 @@ use async_trait::async_trait;
 use scryer_application::catalog_sources::{
     AcceptedTarget, CompareOffer, ImdbKeys, ImdbRelation, LOCAL_FACTS_BATCH_MAX, LocalEpisode,
     LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, LocalTitle,
-    LocalTitleKind, OfferKind, Possession, Resolution, TITLES_PER_KEY_CAP, resolution_class,
+    LocalTitleKind, OfferKind, Possession, Resolution, TITLES_PER_KEY_CAP, UNNUMBERED_EPISODE,
+    resolution_class,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
+use scryer_domain::title_spelling::{strip_trailing_year, title_match_form};
 
-use crate::media::id_list_statements::{id_list_statements, max_binds};
-use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
+use crate::media::id_list_statements::max_binds;
+use crate::queries::sql_runtime::{
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
+};
 
-/// Most ids one statement binds once a list is longer than one statement
-/// accepts.
-const ID_CHUNK: usize = 5_000;
+/// Most rows of a list one statement binds once the list is longer than one
+/// statement accepts.
+const ROW_CHUNK: usize = 5_000;
 
-/// The facets whose lookup forms are read, one statement each.
+/// The facets whose lookup keys are read, one statement each.
 const FACETS: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
-
-/// The `source` the upstream stores IMDb ids under (lowercased on write).
-const IMDB_SOURCE: &str = "imdb";
 
 /// The kinds of external id a series or anime title holds as its own.
 const OWN_SERIES_KINDS: [&str; 2] = ["", "series"];
 
-/// Season and episode numbers of an episode an `accept` names whose stored
-/// number is not a canonical decimal. No offer carries a negative number, so
-/// such an episode is never found by number.
-const UNNUMBERED: i64 = -1;
+/// How an anime title reads, from [`anime_shape_sql`].
+const SHAPE_SERIES: &str = "series";
+const SHAPE_MOVIE: &str = "movie";
+const SHAPE_UNKNOWN: &str = "unknown";
+
+/// The transaction a PostgreSQL batch reads in: one snapshot for every
+/// statement, and no write.
+const POSTGRES_READ_BEGIN: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
 
 /// Reads the local catalog facts of offer batches from the upstream tables.
 #[derive(Clone)]
@@ -92,12 +118,23 @@ impl CatalogLocalFactsStore {
                 offers: requests.len(),
             });
         }
-        let mut reader = Reader {
-            datastore: &self.datastore,
-            statements: 0,
-        };
-        let facts = gather(&mut reader, requests).await?;
-        Ok((facts, reader.statements))
+        if requests.is_empty() {
+            return Ok((Vec::new(), 0));
+        }
+        read_batch(Reader::begin(&self.datastore).await?, requests).await
+    }
+
+    /// [`Self::collect_counted`] with `pause` run once the statement it names
+    /// has been read, inside the batch.
+    #[cfg(test)]
+    async fn collect_paused(
+        &self,
+        requests: &[LocalFactsRequest<'_>],
+        pause: tests::Pause,
+    ) -> Result<(Vec<LocalFacts>, usize), LocalFactsCollectError> {
+        let mut reader = Reader::begin(&self.datastore).await?;
+        reader.pause = Some(pause);
+        read_batch(reader, requests).await
     }
 }
 
@@ -111,44 +148,109 @@ impl LocalFactsCollector for CatalogLocalFactsStore {
     }
 }
 
-/// Issues the reads of one batch and counts them.
-struct Reader<'d> {
-    datastore: &'d StoreDatastore,
-    statements: usize,
+async fn read_batch(
+    mut reader: Reader,
+    requests: &[LocalFactsRequest<'_>],
+) -> Result<(Vec<LocalFacts>, usize), LocalFactsCollectError> {
+    let facts = gather(&mut reader, requests).await?;
+    let statements = reader.statements;
+    reader.finish().await?;
+    Ok((facts, statements))
 }
 
-impl Reader<'_> {
-    async fn fetch(&mut self, sql: &str, args: &[SqlArg]) -> AppResult<Vec<SqlRow>> {
-        self.statements += 1;
-        SqlRuntime::fetch_all(self.datastore.read_exec(), sql, args).await
+/// Issues the reads of one batch, in one read transaction, and counts them.
+struct Reader {
+    tx: SqlTx<'static>,
+    max_binds: usize,
+    statements: usize,
+    #[cfg(test)]
+    pause: Option<tests::Pause>,
+}
+
+impl Reader {
+    async fn begin(datastore: &StoreDatastore) -> AppResult<Self> {
+        let max_binds = max_binds(&datastore.read_exec());
+        let tx = match datastore {
+            StoreDatastore::Sqlite { pool, .. } => {
+                SqlTx::Sqlite(pool.begin().await.map_err(repo_err)?)
+            }
+            StoreDatastore::Postgres { pool } => SqlTx::Postgres(
+                pool.begin_with(POSTGRES_READ_BEGIN)
+                    .await
+                    .map_err(repo_err)?,
+            ),
+        };
+        Ok(Self {
+            tx,
+            max_binds,
+            statements: 0,
+            #[cfg(test)]
+            pause: None,
+        })
     }
 
-    /// Reads `sql(n)` with `before`, then `n` ids, then `after` bound, once
-    /// per slice of `ids` that fits one statement. No statement when `ids`
-    /// is empty.
-    async fn fetch_by_ids(
+    async fn fetch(&mut self, sql: &str, args: &[SqlArg]) -> AppResult<Vec<SqlRow>> {
+        self.statements += 1;
+        let rows = SqlRuntime::fetch_all(SqlExec::Tx(&mut self.tx), sql, args).await?;
+        #[cfg(test)]
+        {
+            let read = self.statements;
+            if let Some(pause) = self.pause.take_if(|pause| pause.after == read) {
+                pause.run.await;
+            }
+        }
+        Ok(rows)
+    }
+
+    /// Reads `sql(n)` with `n` rows of `rows` bound, then `after`, once per
+    /// slice of `rows` that fits one statement. Every row binds the same
+    /// number of values. No statement when `rows` is empty.
+    async fn fetch_rows(
         &mut self,
-        ids: &[String],
-        before: &[SqlArg],
+        rows: &[Vec<SqlArg>],
         after: &[SqlArg],
         sql: impl Fn(usize) -> String,
     ) -> AppResult<Vec<SqlRow>> {
-        if ids.is_empty() {
+        let Some(first) = rows.first() else {
             return Ok(Vec::new());
-        }
-        let other_binds = before.len() + after.len();
-        let limit = max_binds(&self.datastore.read_exec());
-        let chunk = limit.saturating_sub(other_binds).clamp(1, ID_CHUNK);
-        let (ids, per_statement) = id_list_statements(ids, 1, other_binds, limit, chunk);
-        let mut rows = Vec::new();
-        for slice in ids.chunks(per_statement) {
-            let mut args = Vec::with_capacity(other_binds + slice.len());
-            args.extend_from_slice(before);
-            args.extend(slice.iter().cloned().map(SqlArg::Text));
+        };
+        let width = first.len().max(1);
+        let binds = rows.len().saturating_mul(width).saturating_add(after.len());
+        // A list that fits is one statement; a longer one is read in slices
+        // that each fit.
+        let per_statement = if binds <= self.max_binds {
+            rows.len()
+        } else {
+            (self.max_binds.saturating_sub(after.len()) / width).clamp(1, ROW_CHUNK)
+        };
+        let mut read = Vec::new();
+        for slice in rows.chunks(per_statement) {
+            let mut args = Vec::with_capacity(slice.len() * width + after.len());
+            for row in slice {
+                args.extend_from_slice(row);
+            }
             args.extend_from_slice(after);
-            rows.extend(self.fetch(&sql(slice.len()), &args).await?);
+            read.extend(self.fetch(&sql(slice.len()), &args).await?);
         }
-        Ok(rows)
+        Ok(read)
+    }
+
+    /// Reads `sql(n)` with `n` ids bound, as [`Self::fetch_rows`] does.
+    async fn fetch_by_ids(
+        &mut self,
+        ids: &[String],
+        sql: impl Fn(usize) -> String,
+    ) -> AppResult<Vec<SqlRow>> {
+        let rows = ids
+            .iter()
+            .map(|id| vec![SqlArg::Text(id.clone())])
+            .collect::<Vec<_>>();
+        self.fetch_rows(&rows, &[], sql).await
+    }
+
+    /// Ends the read transaction.
+    async fn finish(self) -> AppResult<()> {
+        self.tx.commit().await
     }
 }
 
@@ -156,60 +258,115 @@ fn placeholders(count: usize) -> String {
     vec!["{}"; count].join(", ")
 }
 
-/// Read 1: titles under lookup forms in one facet. Binds the facet, then the
-/// forms. Token rows are words of a name, not a name, so only names and
-/// aliases count, as in the upstream's own exact lanes.
-fn form_sql(forms: usize) -> String {
+/// `count` rows of a `VALUES` list, each with `row` as its placeholders.
+fn values_rows(count: usize, row: &str) -> String {
+    vec![row; count].join(", ")
+}
+
+/// What an anime title held by alias `alias` reads as: [`SHAPE_SERIES`],
+/// [`SHAPE_MOVIE`] or [`SHAPE_UNKNOWN`]; empty for any other facet. Episodes
+/// first, then a TMDB, IMDb or TVDB id kinded as a series, then one kinded as
+/// a film. `(source || '')` keeps the source out of the index choice, so the
+/// ids are sought by `idx_title_external_ids_title_id`.
+fn anime_shape_sql(alias: &str) -> String {
     format!(
-        "SELECT DISTINCT match_term, title_id FROM title_search_terms \
-         WHERE facet = {{}} AND match_term IN ({}) \
-         AND term_kind IN ('name', 'alias', 'tagged_alias')",
-        placeholders(forms)
+        "CASE WHEN LOWER({alias}.facet) <> 'anime' THEN '' \
+         WHEN EXISTS (SELECT 1 FROM episodes ev WHERE ev.title_id = {alias}.id) \
+         THEN '{SHAPE_SERIES}' \
+         WHEN EXISTS (SELECT 1 FROM title_external_ids xs WHERE xs.title_id = {alias}.id \
+         AND (xs.source || '') IN ('tmdb', 'imdb', 'tvdb') \
+         AND xs.external_kind IN ('series', 'tv')) THEN '{SHAPE_SERIES}' \
+         WHEN EXISTS (SELECT 1 FROM title_external_ids xm WHERE xm.title_id = {alias}.id \
+         AND (xm.source || '') IN ('tmdb', 'imdb', 'tvdb') \
+         AND xm.external_kind = 'movie') THEN '{SHAPE_MOVIE}' \
+         ELSE '{SHAPE_UNKNOWN}' END"
     )
 }
 
-/// Read 2: titles holding one of the IMDb keys as their own id. Binds the
-/// keys. `LOWER(e.external_id)` is the expression of
-/// `idx_title_external_ids_source_value_nocase`.
+/// Read 1: titles under the lookup keys in one facet, at most
+/// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds each key's term and
+/// year, then the facet. A key without a year matches every stored year; a
+/// key with one matches only rows stored with that year. Token rows are words
+/// of a name, not a name, so only names and aliases count, as in the
+/// upstream's own exact lanes.
+fn form_sql(keys: usize) -> String {
+    format!(
+        "WITH wanted(term, wanted_year) AS (VALUES {}), \
+         found AS (SELECT DISTINCT w.term AS term, w.wanted_year AS wanted_year, \
+         s.title_id AS title_id \
+         FROM wanted w CROSS JOIN title_search_terms s \
+         WHERE s.facet = {{}} AND s.match_term = w.term \
+         AND s.term_kind IN ('name', 'alias', 'tagged_alias') \
+         AND (w.wanted_year IS NULL OR s.match_year = w.wanted_year)), \
+         ranked AS (SELECT term, wanted_year, title_id, \
+         ROW_NUMBER() OVER (PARTITION BY term, wanted_year ORDER BY title_id) AS key_rank \
+         FROM found) \
+         SELECT term, wanted_year, title_id FROM ranked WHERE key_rank <= {TITLES_PER_KEY_CAP}",
+        values_rows(keys, "({}, CAST({} AS BIGINT))")
+    )
+}
+
+/// Read 2: titles holding one of the IMDb keys as their own id, at most
+/// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds the keys. The
+/// projection is sought by `idx_title_external_ids_source_value_nocase`
+/// (`source`, `LOWER(external_id)`); the legacy column by
+/// `idx_titles_imdb_id_nocase` (`LOWER(TRIM(imdb_id))`), then compared
+/// without trimming, as the projection is.
 fn imdb_sql(keys: usize) -> String {
     format!(
-        "SELECT DISTINCT LOWER(e.external_id) AS imdb_key, e.title_id \
-         FROM title_external_ids e JOIN titles t ON t.id = e.title_id \
-         WHERE e.source = 'imdb' AND LOWER(e.external_id) IN ({}) \
-         AND (LOWER(t.facet) = 'movie' OR e.external_kind IN ('', 'series'))",
-        placeholders(keys)
+        "WITH wanted(imdb_key) AS (VALUES {}), \
+         found AS (SELECT w.imdb_key AS imdb_key, e.title_id AS title_id \
+         FROM wanted w CROSS JOIN title_external_ids e JOIN titles t ON t.id = e.title_id \
+         WHERE e.source = 'imdb' AND LOWER(e.external_id) = w.imdb_key \
+         AND (LOWER(t.facet) = 'movie' OR e.external_kind IN ('', 'series') \
+         OR {} = '{SHAPE_MOVIE}') \
+         UNION \
+         SELECT w.imdb_key AS imdb_key, l.id AS title_id \
+         FROM wanted w CROSS JOIN titles l \
+         WHERE l.imdb_id IS NOT NULL AND LOWER(TRIM(l.imdb_id)) = w.imdb_key \
+         AND LOWER(l.imdb_id) = w.imdb_key), \
+         ranked AS (SELECT imdb_key, title_id, \
+         ROW_NUMBER() OVER (PARTITION BY imdb_key ORDER BY title_id) AS key_rank \
+         FROM found) \
+         SELECT imdb_key, title_id FROM ranked WHERE key_rank <= {TITLES_PER_KEY_CAP}",
+        values_rows(keys, "({})"),
+        anime_shape_sql("t")
     )
 }
 
-/// Read 3: the titles found. Binds the title ids.
+/// Read 3: the titles found, with their legacy IMDb id and, for anime, what
+/// they read as. Binds the title ids.
 fn titles_sql(ids: usize) -> String {
     format!(
-        "SELECT id, facet, year FROM titles WHERE id IN ({})",
+        "SELECT t.id, t.facet, t.year, t.imdb_id, {} AS anime_shape \
+         FROM titles t WHERE t.id IN ({})",
+        anime_shape_sql("t"),
         placeholders(ids)
     )
 }
 
-/// Read 4: the external ids of the titles found, of which the IMDb ids are
-/// kept. Binds the title ids.
+/// Read 4: the IMDb ids of the titles found in the projection. Binds the
+/// title ids. `(source || '')` keeps the source out of the index choice: the
+/// rows are sought by title, not by every IMDb id of the catalog.
 fn title_imdb_sql(ids: usize) -> String {
     format!(
-        "SELECT title_id, source, external_kind, external_id FROM title_external_ids \
-         WHERE title_id IN ({})",
+        "SELECT x.title_id, x.external_kind, x.external_id FROM title_external_ids x \
+         WHERE (x.source || '') = 'imdb' AND x.title_id IN ({})",
         placeholders(ids)
     )
 }
 
-/// Read 5a: episodes of series titles by season and episode, compared without
-/// leading zeros. Binds the title ids, then the seasons and the episodes as
-/// [`number_key`] writes them; the exact numbers are checked in memory.
-fn numbered_episodes_sql(titles: usize, seasons: usize, episodes: usize) -> String {
+/// Read 5a: episodes of series titles by season and episode, each title with
+/// its own numbers, compared with the canonical text the upstream stores.
+/// Binds each wanted episode's title id, season and episode number.
+fn numbered_episodes_sql(wanted: usize) -> String {
     format!(
-        "SELECT id, title_id, season_number, episode_number FROM episodes \
-         WHERE title_id IN ({}) AND LTRIM(season_number, '0') IN ({}) \
-         AND LTRIM(episode_number, '0') IN ({})",
-        placeholders(titles),
-        placeholders(seasons),
-        placeholders(episodes)
+        "WITH wanted(title_id, season_number, episode_number) AS (VALUES {}) \
+         SELECT ep.id, ep.title_id, ep.season_number, ep.episode_number \
+         FROM wanted w CROSS JOIN episodes ep \
+         WHERE ep.title_id = w.title_id AND ep.season_number = w.season_number \
+         AND ep.episode_number = w.episode_number",
+        values_rows(wanted, "({}, {}, {})")
     )
 }
 
@@ -239,33 +396,50 @@ fn episode_files_sql(ids: usize) -> String {
     )
 }
 
-/// The canonical value of a stored season or episode number: only ASCII
-/// digits, leading zeros allowed (`"01"` is 1). Anything else, blank, signed,
-/// spaced or not a number, has no number and matches no offer.
+/// The number a stored season or episode number holds when it is written as
+/// the upstream writes it: the decimal of an integer, without a sign, spaces
+/// or leading zeros. Anything else has no number.
 fn canonical_number(text: &str) -> Option<i64> {
-    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
+    let value = text.parse::<i64>().ok()?;
+    (value >= 0 && value.to_string() == text).then_some(value)
+}
+
+/// A lookup key: a term and, for the term of a form without its final year,
+/// the year a stored row must carry.
+type FormKey = (String, Option<i64>);
+
+/// The lookup keys of an offer's lookup form, as the upstream projection
+/// stores a name: the form whole, under any year, and, when it ends in a
+/// year, the form without it under that year.
+fn form_keys(form: &str) -> Vec<FormKey> {
+    let mut keys = vec![(form.to_owned(), None)];
+    let stripped = strip_trailing_year(form);
+    if stripped != form
+        && let Some(year) = form
+            .rsplit_once(' ')
+            .and_then(|(_, year)| year.parse::<i32>().ok())
+    {
+        // The form read as the name of a title of that year, as the
+        // projection reads `Tide Chart 2023` of 2023.
+        let (term, year) = title_match_form(form, form, Some(year));
+        if !term.is_empty() && term != form {
+            keys.push((term, year.map(i64::from)));
+        }
     }
-    text.parse().ok()
+    keys
 }
 
-/// A number as `LTRIM(column, '0')` reads its canonical spelling.
-fn number_key(value: i64) -> String {
-    value.to_string().trim_start_matches('0').to_owned()
-}
-
-/// Whether an external id of a title with `facet` and `kind` is the title's
-/// own: the same rule as the `imdb_sql` predicate.
-fn owns_external_id(facet: &MediaFacet, kind: &str) -> bool {
-    *facet == MediaFacet::Movie || OWN_SERIES_KINDS.contains(&kind)
+/// Whether an external id kinded `kind` is the own id of a title.
+fn owns_external_id(title: &TitleRow, kind: &str) -> bool {
+    title.owns_every_kind || OWN_SERIES_KINDS.contains(&kind)
 }
 
 /// A title's IMDb ids against the offer's: the same id if any of them is,
 /// otherwise a different one if any carries an id.
-fn imdb_relation(keys: &ImdbKeys, stored: Option<&[String]>) -> ImdbRelation {
+fn imdb_relation(keys: &ImdbKeys, stored: impl Iterator<Item = &'_ str>) -> ImdbRelation {
     let mut relation = ImdbRelation::Absent;
-    for value in stored.into_iter().flatten() {
-        match keys.relation(Some(value.as_str())) {
+    for value in stored {
+        match keys.relation(Some(value)) {
             ImdbRelation::Same => return ImdbRelation::Same,
             ImdbRelation::Different => relation = ImdbRelation::Different,
             ImdbRelation::Absent => {}
@@ -295,7 +469,7 @@ fn file_class(row: &SqlRow) -> AppResult<Option<Resolution>> {
 
 /// What one offer needs read.
 struct OfferPlan<'r> {
-    form: &'r str,
+    keys: Vec<FormKey>,
     /// Film offers only.
     imdb: Option<ImdbKeys>,
     /// Season and episode, when the offer carries both.
@@ -311,8 +485,13 @@ impl<'r> OfferPlan<'r> {
         } else {
             None
         };
+        let keys = if offer.title_normalized.is_empty() {
+            Vec::new()
+        } else {
+            form_keys(offer.title_normalized)
+        };
         Self {
-            form: offer.title_normalized,
+            keys,
             imdb,
             numbers: offer.season_number.zip(offer.episode_number),
             accepted: request.accepted,
@@ -322,7 +501,7 @@ impl<'r> OfferPlan<'r> {
 
 /// The titles one offer found by its keys, before the titles are read.
 struct Found {
-    /// Titles under the form; complete below the cap.
+    /// Titles under the lookup keys; complete below the cap.
     under_form: BTreeSet<String>,
     form_count: usize,
     imdb_count: usize,
@@ -334,10 +513,16 @@ struct Found {
 impl Found {
     fn new(
         plan: &OfferPlan<'_>,
-        by_form: &BTreeMap<String, BTreeSet<String>>,
+        by_form: &BTreeMap<FormKey, BTreeSet<String>>,
         by_imdb: &BTreeMap<String, BTreeSet<String>>,
     ) -> Self {
-        let under_form = by_form.get(plan.form).cloned().unwrap_or_default();
+        let under_form = plan
+            .keys
+            .iter()
+            .filter_map(|key| by_form.get(key))
+            .flatten()
+            .cloned()
+            .collect::<BTreeSet<_>>();
         let form_count = under_form.len().min(TITLES_PER_KEY_CAP);
         let with_imdb = plan
             .imdb
@@ -371,7 +556,15 @@ impl Found {
 struct TitleRow {
     facet: MediaFacet,
     kind: LocalTitleKind,
+    /// A film whose files say whether the catalog holds it. False for an
+    /// anime title that has nothing saying it is a film.
+    possession_known: bool,
+    /// Every IMDb id the title carries is its own: a film, or an anime title
+    /// read as a film.
+    owns_every_kind: bool,
     year: Option<i64>,
+    /// The legacy `titles.imdb_id` column.
+    legacy_imdb: Option<String>,
 }
 
 /// An episode as read.
@@ -400,9 +593,9 @@ impl EpisodeRow {
     }
 }
 
-/// Adds `value` to the set of `key`, counting no further than the cap: past
-/// it only the count matters, and the cap is already reached.
-fn insert_capped(map: &mut BTreeMap<String, BTreeSet<String>>, key: String, value: String) {
+/// Adds `value` to the set of `key`, keeping no more than the cap: past it
+/// only the count matters, and the cap is already reached.
+fn insert_capped<K: Ord>(map: &mut BTreeMap<K, BTreeSet<String>>, key: K, value: String) {
     let titles = map.entry(key).or_default();
     if titles.len() < TITLES_PER_KEY_CAP {
         titles.insert(value);
@@ -410,78 +603,87 @@ fn insert_capped(map: &mut BTreeMap<String, BTreeSet<String>>, key: String, valu
 }
 
 async fn read_forms(
-    reader: &mut Reader<'_>,
-    forms: &[String],
-) -> AppResult<BTreeMap<String, BTreeSet<String>>> {
-    let mut by_form = BTreeMap::new();
+    reader: &mut Reader,
+    keys: &[FormKey],
+) -> AppResult<BTreeMap<FormKey, BTreeSet<String>>> {
+    let rows = keys
+        .iter()
+        .map(|(term, year)| vec![SqlArg::Text(term.clone()), SqlArg::OptI64(*year)])
+        .collect::<Vec<_>>();
+    let mut by_key = BTreeMap::new();
     for facet in &FACETS {
-        let rows = reader
-            .fetch_by_ids(
-                forms,
-                &[SqlArg::Text(facet.as_str().to_owned())],
-                &[],
-                form_sql,
-            )
-            .await?;
-        for row in &rows {
-            insert_capped(&mut by_form, row.text("match_term")?, row.text("title_id")?);
+        let facet = [SqlArg::Text(facet.as_str().to_owned())];
+        for row in &reader.fetch_rows(&rows, &facet, form_sql).await? {
+            insert_capped(
+                &mut by_key,
+                (row.text("term")?, row.opt_i64("wanted_year")?),
+                row.text("title_id")?,
+            );
         }
     }
-    Ok(by_form)
+    Ok(by_key)
 }
 
 async fn read_imdb(
-    reader: &mut Reader<'_>,
+    reader: &mut Reader,
     keys: &[String],
 ) -> AppResult<BTreeMap<String, BTreeSet<String>>> {
     let mut by_key = BTreeMap::new();
-    for row in &reader.fetch_by_ids(keys, &[], &[], imdb_sql).await? {
+    for row in &reader.fetch_by_ids(keys, imdb_sql).await? {
         insert_capped(&mut by_key, row.text("imdb_key")?, row.text("title_id")?);
     }
     Ok(by_key)
 }
 
-async fn read_titles(
-    reader: &mut Reader<'_>,
-    ids: &[String],
-) -> AppResult<BTreeMap<String, TitleRow>> {
+fn unknown_title(what: &str) -> AppError {
+    AppError::Repository(format!(
+        "a local title has {what} the collector does not know"
+    ))
+}
+
+async fn read_titles(reader: &mut Reader, ids: &[String]) -> AppResult<BTreeMap<String, TitleRow>> {
     let mut titles = BTreeMap::new();
-    for row in &reader.fetch_by_ids(ids, &[], &[], titles_sql).await? {
-        let facet = MediaFacet::parse(&row.text("facet")?).ok_or_else(|| {
-            AppError::Repository("a local title has a facet the collector does not know".into())
-        })?;
-        let kind = match facet {
-            MediaFacet::Movie => LocalTitleKind::Movie,
-            MediaFacet::Series | MediaFacet::Anime => LocalTitleKind::Series,
+    for row in &reader.fetch_by_ids(ids, titles_sql).await? {
+        let facet =
+            MediaFacet::parse(&row.text("facet")?).ok_or_else(|| unknown_title("a facet"))?;
+        let shape = row.text("anime_shape")?;
+        // (kind, possession known, owns every kind)
+        let (kind, possession_known, owns_every_kind) = match (&facet, shape.as_str()) {
+            (MediaFacet::Movie, _) => (LocalTitleKind::Movie, true, true),
+            (MediaFacet::Series, _) => (LocalTitleKind::Series, false, false),
+            (MediaFacet::Anime, SHAPE_SERIES) => (LocalTitleKind::Series, false, false),
+            (MediaFacet::Anime, SHAPE_MOVIE) => (LocalTitleKind::Movie, true, true),
+            (MediaFacet::Anime, SHAPE_UNKNOWN) => (LocalTitleKind::Movie, false, false),
+            (MediaFacet::Anime, _) => return Err(unknown_title("a shape")),
         };
         titles.insert(
             row.text("id")?,
             TitleRow {
                 facet,
                 kind,
+                possession_known,
+                owns_every_kind,
                 year: row.opt_i64("year")?,
+                legacy_imdb: row.opt_text("imdb_id")?,
             },
         );
     }
     Ok(titles)
 }
 
-/// The IMDb ids each title holds as its own.
+/// The IMDb ids each title holds as its own in the projection.
 async fn read_title_imdb(
-    reader: &mut Reader<'_>,
+    reader: &mut Reader,
     ids: &[String],
     titles: &BTreeMap<String, TitleRow>,
 ) -> AppResult<BTreeMap<String, Vec<String>>> {
     let mut by_title = BTreeMap::<String, Vec<String>>::new();
-    for row in &reader.fetch_by_ids(ids, &[], &[], title_imdb_sql).await? {
-        if row.text("source")? != IMDB_SOURCE {
-            continue;
-        }
+    for row in &reader.fetch_by_ids(ids, title_imdb_sql).await? {
         let title_id = row.text("title_id")?;
         let Some(title) = titles.get(&title_id) else {
             continue;
         };
-        if owns_external_id(&title.facet, &row.text("external_kind")?) {
+        if owns_external_id(title, &row.text("external_kind")?) {
             by_title
                 .entry(title_id)
                 .or_default()
@@ -521,8 +723,16 @@ fn is_series(titles: &BTreeMap<String, TitleRow>, id: &str) -> bool {
         .is_some_and(|title| title.kind == LocalTitleKind::Series)
 }
 
+fn sorted<T: Ord>(values: impl IntoIterator<Item = T>) -> Vec<T> {
+    values
+        .into_iter()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 async fn gather(
-    reader: &mut Reader<'_>,
+    reader: &mut Reader,
     requests: &[LocalFactsRequest<'_>],
 ) -> Result<Vec<LocalFacts>, LocalFactsCollectError> {
     if requests.is_empty() {
@@ -530,104 +740,81 @@ async fn gather(
     }
     let plans = requests.iter().map(OfferPlan::new).collect::<Vec<_>>();
 
-    // 1 and 2: the titles under each form and with each IMDb key.
-    let forms = plans
-        .iter()
-        .map(|plan| plan.form.to_owned())
-        .filter(|form| !form.is_empty())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    let by_form = read_forms(reader, &forms).await?;
-    let keys = plans
-        .iter()
-        .filter_map(|plan| plan.imdb.as_ref())
-        .flat_map(ImdbKeys::lookup_keys)
-        .map(str::to_owned)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    let by_imdb = read_imdb(reader, &keys).await?;
+    // 1 and 2: the titles under each lookup key and with each IMDb key.
+    let form_keys = sorted(plans.iter().flat_map(|plan| plan.keys.iter().cloned()));
+    let by_form = read_forms(reader, &form_keys).await?;
+    let imdb_keys = sorted(
+        plans
+            .iter()
+            .filter_map(|plan| plan.imdb.as_ref())
+            .flat_map(ImdbKeys::lookup_keys)
+            .map(str::to_owned),
+    );
+    let by_imdb = read_imdb(reader, &imdb_keys).await?;
     let found = plans
         .iter()
         .map(|plan| Found::new(plan, &by_form, &by_imdb))
         .collect::<Vec<_>>();
 
     // 3: the titles to list.
-    let title_ids = found
-        .iter()
-        .flat_map(|found| found.listed.iter().cloned())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
+    let title_ids = sorted(found.iter().flat_map(|found| found.listed.iter().cloned()));
     let titles = read_titles(reader, &title_ids).await?;
 
     // 4: the IMDb ids of the titles listed for a film offer with an IMDb id.
-    let imdb_title_ids = plans
-        .iter()
-        .zip(&found)
-        .filter(|(plan, _)| plan.imdb.is_some())
-        .flat_map(|(_, found)| found.listed.iter())
-        .filter(|id| titles.contains_key(*id))
-        .cloned()
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
+    let imdb_title_ids = sorted(
+        plans
+            .iter()
+            .zip(&found)
+            .filter(|(plan, _)| plan.imdb.is_some())
+            .flat_map(|(_, found)| found.listed.iter())
+            .filter(|id| titles.contains_key(*id))
+            .cloned(),
+    );
     let title_imdb = read_title_imdb(reader, &imdb_title_ids, &titles).await?;
 
-    // 5: the episodes of the offers' numbers and the accepted episodes.
-    let mut series_ids = BTreeSet::new();
-    let mut seasons = BTreeSet::new();
-    let mut episode_numbers = BTreeSet::new();
+    // 5: each listed series title with the offer's own numbers, and the
+    // accepted episodes.
+    let mut wanted = BTreeSet::new();
     for (plan, found) in plans.iter().zip(&found) {
         let Some((season, episode)) = plan.numbers else {
             continue;
         };
-        let mut any_series = false;
         for id in found.listed.iter().filter(|id| is_series(&titles, id)) {
-            series_ids.insert(id.clone());
-            any_series = true;
-        }
-        if any_series {
-            seasons.insert(number_key(season));
-            episode_numbers.insert(number_key(episode));
+            wanted.insert((id.clone(), season, episode));
         }
     }
-    let mut numbered = BTreeMap::<(String, i64, i64), Vec<EpisodeRow>>::new();
-    if !seasons.is_empty() {
-        let after = seasons
-            .iter()
-            .chain(&episode_numbers)
-            .cloned()
-            .map(SqlArg::Text)
-            .collect::<Vec<_>>();
-        let series_ids = series_ids.into_iter().collect::<Vec<_>>();
-        let (season_count, episode_count) = (seasons.len(), episode_numbers.len());
-        let rows = reader
-            .fetch_by_ids(&series_ids, &[], &after, move |titles| {
-                numbered_episodes_sql(titles, season_count, episode_count)
-            })
-            .await?;
-        for row in &rows {
-            let episode = EpisodeRow::read(row)?;
-            if let (Some(season), Some(number)) = (episode.season_number, episode.episode_number) {
-                numbered
-                    .entry((episode.title_id.clone(), season, number))
-                    .or_default()
-                    .push(episode);
-            }
-        }
-    }
-    let accepted_episode_ids = plans
+    let wanted_rows = wanted
         .iter()
-        .filter_map(|plan| plan.accepted.and_then(|target| target.episode_id))
-        .map(str::to_owned)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
+        .map(|(title_id, season, episode)| {
+            vec![
+                SqlArg::Text(title_id.clone()),
+                SqlArg::Text(season.to_string()),
+                SqlArg::Text(episode.to_string()),
+            ]
+        })
         .collect::<Vec<_>>();
+    let mut numbered = BTreeMap::<(String, i64, i64), Vec<EpisodeRow>>::new();
+    for row in &reader
+        .fetch_rows(&wanted_rows, &[], numbered_episodes_sql)
+        .await?
+    {
+        let episode = EpisodeRow::read(row)?;
+        if let (Some(season), Some(number)) = (episode.season_number, episode.episode_number) {
+            numbered
+                .entry((episode.title_id.clone(), season, number))
+                .or_default()
+                .push(episode);
+        }
+    }
+    let accepted_episode_ids = sorted(
+        plans
+            .iter()
+            .filter_map(|plan| plan.accepted.and_then(|target| target.episode_id))
+            .map(str::to_owned),
+    );
     let mut accepted_episodes = BTreeMap::<String, EpisodeRow>::new();
     for row in &reader
-        .fetch_by_ids(&accepted_episode_ids, &[], &[], accepted_episodes_sql)
+        .fetch_by_ids(&accepted_episode_ids, accepted_episodes_sql)
         .await?
     {
         let episode = EpisodeRow::read(row)?;
@@ -666,29 +853,20 @@ async fn gather(
     // 6 and 7: the files of the film titles and of the listed episodes.
     let movie_ids = titles
         .iter()
-        .filter(|(_, title)| title.kind == LocalTitleKind::Movie)
+        .filter(|(_, title)| title.kind == LocalTitleKind::Movie && title.possession_known)
         .map(|(id, _)| id.clone())
         .collect::<Vec<_>>();
     let movie_files = linked_classes(
-        &reader
-            .fetch_by_ids(&movie_ids, &[], &[], movie_files_sql)
-            .await?,
+        &reader.fetch_by_ids(&movie_ids, movie_files_sql).await?,
         "title_id",
     )?;
-    let episode_ids = offer_episodes
-        .iter()
-        .flat_map(|by_title| {
-            by_title
-                .values()
-                .flat_map(|episodes| episodes.keys().cloned())
-        })
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
+    let episode_ids = sorted(offer_episodes.iter().flat_map(|by_title| {
+        by_title
+            .values()
+            .flat_map(|episodes| episodes.keys().cloned())
+    }));
     let episode_files = linked_classes(
-        &reader
-            .fetch_by_ids(&episode_ids, &[], &[], episode_files_sql)
-            .await?,
+        &reader.fetch_by_ids(&episode_ids, episode_files_sql).await?,
         "episode_id",
     )?;
 
@@ -703,10 +881,17 @@ async fn gather(
                 continue;
             };
             let imdb = plan.imdb.as_ref().map_or(ImdbRelation::Absent, |keys| {
-                imdb_relation(keys, title_imdb.get(title_id).map(Vec::as_slice))
+                let own = title_imdb.get(title_id).into_iter().flatten();
+                imdb_relation(
+                    keys,
+                    own.map(String::as_str).chain(title.legacy_imdb.as_deref()),
+                )
             });
             let (possession, title_episodes) = match title.kind {
-                LocalTitleKind::Movie => (possession_of(&movie_files, title_id), Vec::new()),
+                LocalTitleKind::Movie if title.possession_known => {
+                    (possession_of(&movie_files, title_id), Vec::new())
+                }
+                LocalTitleKind::Movie => (Possession::Unknown, Vec::new()),
                 LocalTitleKind::Series => (
                     Possession::Unknown,
                     episodes
@@ -715,8 +900,8 @@ async fn gather(
                         .flat_map(BTreeMap::values)
                         .map(|episode| LocalEpisode {
                             episode_id: episode.id.clone(),
-                            season_number: episode.season_number.unwrap_or(UNNUMBERED),
-                            episode_number: episode.episode_number.unwrap_or(UNNUMBERED),
+                            season_number: episode.season_number.unwrap_or(UNNUMBERED_EPISODE),
+                            episode_number: episode.episode_number.unwrap_or(UNNUMBERED_EPISODE),
                             possession: possession_of(&episode_files, &episode.id),
                         })
                         .collect(),
