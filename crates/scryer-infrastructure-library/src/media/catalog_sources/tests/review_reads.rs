@@ -23,6 +23,7 @@ on_both_engines!(
     the_plan_follows_in_plan_and_leaves_out_disabled_facets,
     a_plan_row_without_a_facet_leaves_once_any_facet_is_disabled,
     the_page_reads_are_served_by_their_indexes,
+    the_queue_probes_each_decision_by_its_key,
 );
 
 fn request(source_id: &str, after: Option<ComparisonCursor>, limit: i64) -> ComparisonPageRequest {
@@ -704,9 +705,6 @@ async fn the_page_reads_are_served_by_their_indexes(harness: &Harness) {
         sort_key: "title".to_owned(),
         offer_id: "offer-1".to_owned(),
     };
-    let decisions = harness
-        .primary_key_index("ps_catalog_review_decisions")
-        .await;
     let disabled = [MediaFacet::Anime];
     let kinds = [
         (PageKind::Review, "ps_idx_catalog_matches_review"),
@@ -739,27 +737,89 @@ async fn the_page_reads_are_served_by_their_indexes(harness: &Harness) {
                         || step.trim_end() == "SCAN m"),
                 "plan: {plan:?}"
             );
-            if matches!(kind, PageKind::Review) {
-                // The anti-join probes the decisions by their primary key.
-                // PostgreSQL may also take the other index that leads with
-                // `source_id` while the tables are empty; either way the
-                // decisions are read through an index, never scanned.
-                let served = |step: &String| {
-                    step.contains(&decisions)
-                        || (harness.postgres_engine()
-                            && step.contains("ps_idx_catalog_decisions_recent"))
-                };
-                assert!(
-                    plan.iter().any(served),
-                    "plan: {plan:?}, index: {decisions}"
-                );
-                assert!(
-                    !plan
-                        .iter()
-                        .any(|step| step.contains("Seq Scan on ps_catalog_review_decisions")),
-                    "plan: {plan:?}"
-                );
-            }
         }
+    }
+}
+
+/// True when the plan reads the decisions through `primary` with a lookup
+/// on both `source_id` and `offer_key`: on SQLite the search step names
+/// both columns, on PostgreSQL the `Index Cond` under the decisions scan.
+fn probes_decisions_by_key(plan: &[String], primary: &str, postgres: bool) -> bool {
+    if !postgres {
+        return plan.iter().any(|step| {
+            step.contains(primary) && step.contains("source_id=?") && step.contains("offer_key=")
+        });
+    }
+    plan.iter().enumerate().any(|(at, step)| {
+        step.contains("on ps_catalog_review_decisions d")
+            && step.contains(primary)
+            && plan
+                .iter()
+                .skip(at + 1)
+                .take_while(|detail| !detail.contains("->"))
+                .any(|detail| {
+                    detail.contains("Index Cond:")
+                        && detail.contains("source_id")
+                        && detail.contains("offer_key = m.offer_key")
+                })
+    })
+}
+
+async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    let titles: Vec<String> = (1..=300).map(|n| format!("Fake Film {n}")).collect();
+    let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+    activated_with(harness, "src-a", "snap-a", &titles).await;
+    compared(harness, "src-a", "snap-a", |_| MatchVerdict::Uncertain).await;
+    // Decisions on every other offer, and many more on keys of no offer, so
+    // the source holds far more decisions than a page has rows.
+    harness
+        .exec(
+            "INSERT INTO ps_catalog_review_decisions (source_id, offer_key, key_version,
+                 decision, offer_title, decided_by_user_id, decided_at)
+             SELECT source_id, offer_key, key_version, 'ignore', 'fixture title', 'user', {}
+               FROM ps_catalog_offers WHERE snapshot_id = 'snap-a' AND ordinal % 2 = 0",
+            vec![harness.at(now())],
+        )
+        .await;
+    let synthetic = if harness.postgres_engine() {
+        "INSERT INTO ps_catalog_review_decisions (source_id, offer_key, key_version, decision,
+             offer_title, decided_by_user_id, decided_at)
+         SELECT 'src-a', lpad(to_hex(n), 64, '0'), 1, 'ignore', 'fixture title', 'user', {}
+           FROM generate_series(1, 3000) AS n"
+    } else {
+        "WITH RECURSIVE numbers (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 3000)
+         INSERT INTO ps_catalog_review_decisions (source_id, offer_key, key_version, decision,
+             offer_title, decided_by_user_id, decided_at)
+         SELECT 'src-a', printf('%064x', n), 1, 'ignore', 'fixture title', 'user', {}
+           FROM numbers"
+    };
+    harness.exec(synthetic, vec![harness.at(now())]).await;
+    let analyze = if harness.postgres_engine() {
+        "ANALYZE ps_catalog_review_decisions, ps_catalog_matches, ps_catalog_offers,
+                 ps_catalog_source_snapshots"
+    } else {
+        "ANALYZE"
+    };
+    harness.exec(analyze, Vec::new()).await;
+
+    // The queue is the undecided half, a page at a time.
+    let first = queue(harness, "src-a", None, 100).await;
+    assert_eq!(first.rows.len(), 100);
+    let next = first.next.clone().expect("a next page");
+    let (walked, _) = walk_queue(harness, "src-a", 100).await;
+    assert_eq!(walked.len(), 150);
+
+    let primary = harness
+        .primary_key_index("ps_catalog_review_decisions")
+        .await;
+    for after in [None, Some(next)] {
+        let (sql, args) =
+            comparison_page_statement(PageKind::Review, &request("src-a", after, 100), 101);
+        let plan = harness.plan(&sql, args).await;
+        assert!(
+            probes_decisions_by_key(&plan, &primary, harness.postgres_engine()),
+            "plan: {plan:?}, index: {primary}"
+        );
     }
 }
