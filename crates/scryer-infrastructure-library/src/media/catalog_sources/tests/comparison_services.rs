@@ -43,6 +43,7 @@ on_both_engines!(
     the_budget_leaves_a_round_running_for_the_next_tick,
     a_decision_between_ticks_restarts_the_round,
     the_budget_rotates_between_sources,
+    a_source_the_budget_did_not_reach_goes_first_next_tick,
     collector_failures_fail_the_round_by_type,
     a_stored_decision_the_round_cannot_apply_fails_it,
     a_store_error_leaves_the_round_running,
@@ -1125,6 +1126,55 @@ async fn the_budget_rotates_between_sources(harness: &Harness) {
     assert_eq!(comparison_of(harness, &first).await.status, "complete");
     assert_eq!(comparison_of(harness, &second).await.status, "complete");
     assert_eq!(completions(&area).len(), 2);
+}
+
+async fn a_source_the_budget_did_not_reach_goes_first_next_tick(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let mut sources = Vec::new();
+    for name in ["First list", "Second list", "Third list"] {
+        sources.push(area.source(name).await.id);
+    }
+    sources.sort();
+    // The first source in the listing nearly fills a budget of two batches
+    // and goes back to pending before every tick.
+    let mut snapshots = Vec::new();
+    for (source_id, (prefix, count)) in
+        sources
+            .iter()
+            .zip([("Alpha", 1_500), ("Beta", 5), ("Gamma", 5)])
+    {
+        let outcome = area.sync(source_id, films(prefix, count), false).await;
+        snapshots.push(snapshot_of(&outcome));
+    }
+    let (big, second, third) = (&snapshots[0], &snapshots[1], &snapshots[2]);
+    let job = job_with_budget(&area, Arc::new(EmptyCatalog), 2_000);
+
+    let first = job.tick().await.expect("the tick runs");
+    assert_eq!(first.comparisons_completed, 1, "{first:?}");
+    assert_eq!(comparison_of(harness, big).await.status, "complete");
+    // Not enough budget was left for a batch: neither was served.
+    assert_eq!(comparison_of(harness, second).await.status, "pending");
+    assert_eq!(comparison_of(harness, third).await.status, "pending");
+
+    let decided = key_at(harness, big, 1).await;
+    area.runtime
+        .comparison
+        .decide(
+            decide(&sources[0], &decided, ReviewDecision::Ignore),
+            "user",
+        )
+        .await
+        .expect("decided");
+    assert_eq!(comparison_of(harness, big).await.status, "pending");
+
+    // The next tick starts with the sources the budget did not reach, then
+    // gets back to the first one.
+    let next = job.tick().await.expect("the tick runs");
+    assert_eq!(next.comparisons_completed, 2, "{next:?}");
+    assert_eq!(comparison_of(harness, second).await.status, "complete");
+    assert_eq!(comparison_of(harness, third).await.status, "complete");
+    let state = comparison_of(harness, big).await;
+    assert_eq!((state.status.as_str(), state.run), ("running", 2));
 }
 
 async fn collector_failures_fail_the_round_by_type(harness: &Harness) {

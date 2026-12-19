@@ -2,9 +2,11 @@
 //! "Comparar" steps 1 to 5, and section 13).
 //!
 //! One tick reads the active snapshots with a due comparison once, then
-//! serves them in source order, starting after the source where the budget
-//! ran out in the previous tick, until the budget of offers is spent. For
-//! each source:
+//! serves them in source order until the budget of offers is spent. The next
+//! tick resumes where this one left: at the first source the budget did not
+//! reach, or after the source whose round used the budget up, so a large
+//! source does not hold back the others and no source is skipped. For each
+//! source:
 //!
 //! 1. the source's in-process comparison lock, without waiting (separate
 //!    from the sync's); busy, the source is left for the next tick, with no
@@ -71,10 +73,28 @@ pub struct CatalogComparisonPhase {
     ports: ComparisonPhasePorts,
     locks: SourceLocks,
     budget: u64,
-    /// The source where the budget ran out in the last tick; in memory. The
-    /// next tick starts after it, so a large source does not hold back the
-    /// others.
-    cursor: Mutex<Option<String>>,
+    /// Where the next tick starts in the due list; in memory, so a restart
+    /// only resets the rotation.
+    cursor: Mutex<Option<Resume>>,
+}
+
+/// Where the next tick starts in the due list, which is by source id.
+#[derive(Clone, Debug)]
+enum Resume {
+    /// At this source: the budget ran out before it was served.
+    At(String),
+    /// After this source: its round used the rest of the budget.
+    After(String),
+}
+
+impl Resume {
+    /// Whether the next tick starts at `source_id`, or at a later one.
+    fn starts_at(&self, source_id: &str) -> bool {
+        match self {
+            Self::At(at) => source_id >= at.as_str(),
+            Self::After(after) => source_id > after.as_str(),
+        }
+    }
 }
 
 impl std::fmt::Debug for CatalogComparisonPhase {
@@ -176,32 +196,32 @@ impl CatalogComparisonPhase {
         if due.is_empty() {
             return;
         }
-        let last = self
+        let resume = self
             .cursor
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        if let Some(last) = last {
-            // The listing is by source id: start after the last one served.
+        if let Some(resume) = resume {
             let first = due
                 .iter()
-                .position(|pending| pending.source_id.as_str() > last.as_str())
+                .position(|pending| resume.starts_at(&pending.source_id))
                 .unwrap_or(due.len());
             due.rotate_left(first);
         }
         let batch = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
-        let mut stopped_at = None;
+        let mut next = None;
         for pending in &due {
             if report.offers_compared.saturating_add(batch) > self.budget {
-                stopped_at = Some(pending.source_id.clone());
+                // Not served: the next tick starts with it.
+                next = Some(Resume::At(pending.source_id.clone()));
                 break;
             }
             if let SourceEnd::BudgetSpent = self.compare_source(pending, report).await {
-                stopped_at = Some(pending.source_id.clone());
+                next = Some(Resume::After(pending.source_id.clone()));
                 break;
             }
         }
-        *self.cursor.lock().unwrap_or_else(PoisonError::into_inner) = stopped_at;
+        *self.cursor.lock().unwrap_or_else(PoisonError::into_inner) = next;
     }
 
     /// Steps 1 to 5 for one source, within what is left of the budget.
