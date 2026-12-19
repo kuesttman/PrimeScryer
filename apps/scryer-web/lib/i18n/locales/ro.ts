@@ -16801,6 +16801,196 @@ const ro: LocaleDictionary = {
     "Serverul de imagini nu mai oferă această imagine. Alege alta.",
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
+  "catalogSources.refusal.archived": "Această sursă de catalog este arhivată.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Lista depășește dimensiunea permisă pentru o sincronizare (64 MiB pentru un fișier încărcat).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Compararea a cerut mai multe intrări decât încap într-un lot.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "O decizie salvată nu a putut fi aplicată în timpul comparării.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Datele bibliotecii citite pentru comparare erau inconsistente.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Biblioteca nu a putut fi citită în timpul comparării.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Compararea a produs un rezultat care nu a putut fi stocat.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Nicio intrare din lista curentă nu mai are această cheie.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Titlul sau episodul ales nu există ori episodul aparține altui titlu.",
+  "catalogSources.refusal.destinationBlocked":
+    "Adresa sursei este blocată de politica de trafic de ieșire.",
+  "catalogSources.refusal.destinationPrivate":
+    "Adresa sursei indică o rețea privată sau locală.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Numele de gazdă al sursei nu a putut fi rezolvat.",
+  "catalogSources.refusal.editConflict":
+    "O altă modificare a sursei a fost salvată mai întâi. Reîncarcă și încearcă din nou.",
+  "catalogSources.refusal.empty": "Lista nu conține intrări utilizabile.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Nu este disponibilă nicio cheie de criptare pentru a stoca adresa URL a sursei.",
+  "catalogSources.refusal.fetchFailed": "Lista nu a putut fi descărcată.",
+  "catalogSources.refusal.fetchTimeout":
+    "Descărcarea listei a durat prea mult.",
+  "catalogSources.refusal.hlsManifest":
+    "Adresa indică un manifest de streaming, nu o listă de catalog.",
+  "catalogSources.refusal.idInvalid": "ID-ul sursei de catalog nu este valid.",
+  "catalogSources.refusal.intervalInvalid":
+    "Intervalul de sincronizare trebuie să fie între 1 oră și 30 de zile.",
+  "catalogSources.refusal.limitReached":
+    "Această instanță a atins numărul maxim de surse de catalog, inclusiv cele arhivate.",
+  "catalogSources.refusal.lineTooLong": "O linie din listă depășește 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Noua listă elimină mai mult de jumătate dintre intrările actuale, așa că nu a fost activată.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Numele repetă o parte sensibilă din adresa URL a sursei.",
+  "catalogSources.refusal.nameInvalid":
+    "Numele depășește 120 de caractere sau conține un caracter de control.",
+  "catalogSources.refusal.nameRequired":
+    "Introdu un nume pentru sursa de catalog.",
+  "catalogSources.refusal.nameTaken":
+    "O altă sursă de catalog are deja acest nume.",
+  "catalogSources.refusal.notFound": "Această sursă de catalog nu mai există.",
+  "catalogSources.refusal.notM3u": "Conținutul nu este o listă de redare M3U.",
+  "catalogSources.refusal.offerKeyInvalid": "Cheia intrării nu este validă.",
+  "catalogSources.refusal.pageCursorStale":
+    "Lista s-a modificat în timp ce navigai între pagini. Reîncarcă pentru a o lua de la început.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Dimensiunea cerută pentru pagină nu este permisă.",
+  "catalogSources.refusal.recoveryPending":
+    "Serverul recuperează încă sincronizările întrerupte. Încearcă din nou în curând.",
+  "catalogSources.refusal.redirectInvalid":
+    "Sursa a redirecționat către o adresă pe care nu o poate folosi.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Sursa a redirecționat de prea multe ori.",
+  "catalogSources.refusal.syncAborted":
+    "Sincronizarea s-a oprit din cauza unei erori interne.",
+  "catalogSources.refusal.syncInProgress":
+    "Această sursă se sincronizează deja.",
+  "catalogSources.refusal.syncInterrupted":
+    "Sincronizarea a fost întreruptă de o repornire.",
+  "catalogSources.refusal.syncSuperseded":
+    "Adresa URL a sursei sau politica de rețea s-a schimbat în timpul sincronizării.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Lista conține mai multe seturi distincte de date de autentificare decât poate gestiona o sincronizare.",
+  "catalogSources.refusal.tooManyEntries":
+    "Lista are mai multe intrări decât încap într-un instantaneu.",
+  "catalogSources.refusal.truncated":
+    "Lista s-a încheiat înainte de a fi completă.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "O sursă bazată pe fișiere încărcate nu are adresă URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Fișierul încărcat nu a putut fi citit.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Această sursă se sincronizează prin adresa sa URL și nu acceptă fișiere încărcate.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "Adresa URL nu trebuie să conțină un nume de utilizator sau o parolă înaintea gazdei.",
+  "catalogSources.refusal.urlInvalid":
+    "Introdu o adresă URL completă, cu numele gazdei.",
+  "catalogSources.refusal.urlRequired": "Introdu adresa URL a listei.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "Adresa URL trebuie să înceapă cu http sau https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Adresa URL stocată nu mai poate fi decriptată cu cheia curentă. Introdu adresa din nou.",
+  "catalogSources.active": "Activă",
+  "catalogSources.archive": "Arhivează",
+  "catalogSources.archiveConfirm":
+    "Sursa {{name}} nu se mai sincronizează și este scoasă din comparare și din plan. Deciziile sunt păstrate, iar sursa poate fi scoasă din arhivă mai târziu. Nu se șterge nimic.",
+  "catalogSources.archiveConfirmTitle": "Arhivezi această sursă de catalog?",
+  "catalogSources.archiveError": "Sursa de catalog nu a putut fi modificată.",
+  "catalogSources.archived": "Arhivată",
+  "catalogSources.archivedStatus": "Sursa de catalog {{name}} a fost arhivată.",
+  "catalogSources.columnEntries": "Intrări",
+  "catalogSources.columnGeneration": "Generație",
+  "catalogSources.columnLastSync": "Ultima sincronizare",
+  "catalogSources.columnOrigin": "Origine",
+  "catalogSources.columnStarted": "Început",
+  "catalogSources.create": "Adaugă o sursă de catalog",
+  "catalogSources.created": "Sursa de catalog {{name}} a fost adăugată.",
+  "catalogSources.editTitle": "Editează sursa de catalog",
+  "catalogSources.editorHelp":
+    "O sursă cu adresă URL este citită la intervale programate sau la cerere. O sursă bazată pe încărcări citește doar fișierele pe care le încarci.",
+  "catalogSources.empty":
+    "Nu există încă surse de catalog. Adaugă una pentru a citi o listă M3U.",
+  "catalogSources.emptyPage":
+    "Nu există surse pe această pagină. Revino la pagina anterioară.",
+  "catalogSources.emptyWithArchived":
+    "Nu există surse de catalog active sau arhivate.",
+  "catalogSources.enabledLabel": "Sincronizare programată",
+  "catalogSources.entriesReadDuplicates":
+    "Citite: {{read}} · Duplicate găsite: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Acceptate: {{accepted}} · Respinse: {{rejected}}",
+  "catalogSources.generation": "Generația {{generation}}",
+  "catalogSources.history": "Istoricul instantaneelor",
+  "catalogSources.historyEmpty": "Această sursă nu a fost sincronizată încă.",
+  "catalogSources.historyHelp":
+    "Fiecare sincronizare salvează un instantaneu. Cele mai noi apar primele. Instantaneele vechi eșuate sau înlocuite sunt eliminate în timp.",
+  "catalogSources.historyLoadError": "Istoricul nu a putut fi încărcat.",
+  "catalogSources.historyTitle": "Istoricul sursei {{name}}",
+  "catalogSources.intervalHelp": "Între 1 oră și 30 de zile (720 de ore).",
+  "catalogSources.intervalLabel": "Interval de sincronizare (ore)",
+  "catalogSources.listHelp":
+    "Instanța citește aceste liste M3U pentru a compara ce oferă cu biblioteca ta. Sursele nu sunt șterse niciodată. Arhivează o sursă pentru a o opri.",
+  "catalogSources.listTitle": "Surse configurate",
+  "catalogSources.loadError": "Sursele de catalog nu au putut fi încărcate.",
+  "catalogSources.neverSynced": "Nesincronizată până acum",
+  "catalogSources.nextSync": "Următoarea sincronizare: {{date}}",
+  "catalogSources.originUpload": "Fișier încărcat",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Activată",
+  "catalogSources.outcomeFailed": "Eșuată",
+  "catalogSources.pageNumber": "Pagina {{page}}",
+  "catalogSources.reasonUnknown": "motiv necunoscut",
+  "catalogSources.saveError": "Sursa de catalog nu a putut fi salvată.",
+  "catalogSources.saved": "Sursa de catalog {{name}} a fost salvată.",
+  "catalogSources.scheduleEvery": "Se sincronizează la fiecare {{hours}} h",
+  "catalogSources.scheduleOff": "Sincronizarea programată este dezactivată",
+  "catalogSources.showArchived": "Afișează sursele arhivate",
+  "catalogSources.snapshotActive": "Activ",
+  "catalogSources.snapshotBuilding": "În curs de creare",
+  "catalogSources.snapshotFailed": "Eșuat",
+  "catalogSources.snapshotSuperseded": "Înlocuit",
+  "catalogSources.syncActivated":
+    "Sincronizarea sursei {{name}} s-a încheiat. Noua listă este activă.",
+  "catalogSources.syncEnded":
+    "Sincronizarea sursei {{name}} s-a încheiat. Consultă istoricul pentru rezultat.",
+  "catalogSources.syncFailed":
+    "Sincronizarea sursei {{name}} a eșuat: {{reason}}",
+  "catalogSources.syncNow": "Sincronizează acum",
+  "catalogSources.syncStartError": "Sincronizarea nu a putut fi pornită.",
+  "catalogSources.syncStarted": "Sincronizarea sursei {{name}} a început.",
+  "catalogSources.syncing": "Se sincronizează…",
+  "catalogSources.triggerManual": "Manuală",
+  "catalogSources.triggerSchedule": "Programată",
+  "catalogSources.triggerUpload": "Încărcare",
+  "catalogSources.unarchive": "Scoate din arhivă",
+  "catalogSources.unarchiveConfirm":
+    "Sursa {{name}} revine. O sursă cu adresă URL devine imediat eligibilă pentru sincronizare. O sursă bazată pe încărcări așteaptă un fișier nou.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Scoți din arhivă această sursă de catalog?",
+  "catalogSources.unarchivedStatus":
+    "Sursa de catalog {{name}} a fost scoasă din arhivă.",
+  "catalogSources.uploadEmpty": "Fișierul ales este gol.",
+  "catalogSources.uploadError": "Lista nu a putut fi încărcată.",
+  "catalogSources.uploadList": "Încarcă o listă",
+  "catalogSources.uploadOriginHelp":
+    "Această sursă se sincronizează numai când încarci o listă. Fișierele pot avea cel mult 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Fișierul depășește limita de încărcare de 64 MiB.",
+  "catalogSources.urlKeepPlaceholder":
+    "Există o adresă URL salvată. Lasă câmpul gol pentru a o păstra.",
+  "catalogSources.urlLabel": "Adresa URL a listei",
+  "catalogSources.urlMissing": "Nicio adresă URL salvată",
+  "catalogSources.urlReplaceLabel": "Noua adresă URL a listei",
+  "catalogSources.urlSecretNotice":
+    "Adresa URL este stocată criptat și nu va mai fi afișată nimănui. Pentru a o schimba, introdu noua adresă.",
+  "catalogSources.urlStored": "Adresă URL salvată",
+  "settings.catalogSources": "Surse de catalog",
+  "catalogSources.hideUrl": "Ascunde adresa URL",
+  "catalogSources.showUrl": "Afișează adresa URL",
+  "catalogSources.historyEmptyPage":
+    "Nu există instantanee pe această pagină. Revino la pagina anterioară.",
 };
 
 export default ro;

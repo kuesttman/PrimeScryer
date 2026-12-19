@@ -16503,6 +16503,195 @@ const nb: LocaleDictionary = {
     "Bildeverten leverer ikke lenger dette bildet. Velg et annet.",
   "titleArtwork.refusal.fetchFailed":
     "Bildet kunne ikke hentes akkurat nå. Ingenting ble endret; prøv igjen om litt.",
+  "catalogSources.refusal.archived": "Denne katalogkilden er arkivert.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Listen overskrider grensen for én synkronisering (64 MiB for en opplastet fil).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Sammenligningen ba om flere oppføringer enn det er plass til i én gruppe.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "En lagret avgjørelse kunne ikke brukes i sammenligningen.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Bibliotekdataene som ble lest for sammenligningen, var inkonsistente.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Biblioteket kunne ikke leses under sammenligningen.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Sammenligningen ga et resultat som ikke kunne lagres.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Ingen oppføring i den gjeldende listen har denne nøkkelen lenger.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Den valgte tittelen eller episoden finnes ikke, eller episoden tilhører en annen tittel.",
+  "catalogSources.refusal.destinationBlocked":
+    "Kildens adresse er blokkert av reglene for utgående nettverkstrafikk.",
+  "catalogSources.refusal.destinationPrivate":
+    "Kildens adresse peker til et privat eller lokalt nettverk.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Vertsnavnet til kilden kunne ikke slås opp.",
+  "catalogSources.refusal.editConflict":
+    "En annen endring av kilden ble lagret først. Last inn på nytt og prøv igjen.",
+  "catalogSources.refusal.empty": "Listen har ingen brukbare oppføringer.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Det finnes ingen krypteringsnøkkel for å lagre kildens URL.",
+  "catalogSources.refusal.fetchFailed": "Listen kunne ikke lastes ned.",
+  "catalogSources.refusal.fetchTimeout":
+    "Nedlastingen av listen tok for lang tid.",
+  "catalogSources.refusal.hlsManifest":
+    "Adressen peker til et strømmemanifest, ikke en katalogliste.",
+  "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldig.",
+  "catalogSources.refusal.intervalInvalid":
+    "Synkroniseringsintervallet må være mellom 1 time og 30 dager.",
+  "catalogSources.refusal.limitReached":
+    "Denne instansen har allerede maksimalt antall katalogkilder, inkludert arkiverte kilder.",
+  "catalogSources.refusal.lineTooLong":
+    "En linje i listen er lengre enn 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Den nye listen utelater mer enn halvparten av de gjeldende oppføringene og ble derfor ikke aktivert.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Navnet gjentar en sensitiv del av kildens URL.",
+  "catalogSources.refusal.nameInvalid":
+    "Navnet er lengre enn 120 tegn eller inneholder et kontrolltegn.",
+  "catalogSources.refusal.nameRequired": "Skriv inn et navn for katalogkilden.",
+  "catalogSources.refusal.nameTaken":
+    "En annen katalogkilde har allerede dette navnet.",
+  "catalogSources.refusal.notFound": "Denne katalogkilden finnes ikke lenger.",
+  "catalogSources.refusal.notM3u": "Innholdet er ikke en M3U-spilleliste.",
+  "catalogSources.refusal.offerKeyInvalid": "Oppføringsnøkkelen er ugyldig.",
+  "catalogSources.refusal.pageCursorStale":
+    "Listen endret seg mens du bladde. Last inn på nytt for å begynne forfra.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Den forespurte sidestørrelsen er ikke tillatt.",
+  "catalogSources.refusal.recoveryPending":
+    "Tjeneren gjenoppretter fortsatt avbrutte synkroniseringer. Prøv igjen om litt.",
+  "catalogSources.refusal.redirectInvalid":
+    "Kilden omdirigerte til en adresse den ikke kan bruke.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Kilden omdirigerte for mange ganger.",
+  "catalogSources.refusal.syncAborted":
+    "Synkroniseringen stoppet på grunn av en intern feil.",
+  "catalogSources.refusal.syncInProgress":
+    "Denne kilden synkroniseres allerede.",
+  "catalogSources.refusal.syncInterrupted":
+    "Synkroniseringen ble avbrutt av en omstart.",
+  "catalogSources.refusal.syncSuperseded":
+    "Kildens URL eller nettverksreglene ble endret under synkroniseringen.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Listen har flere ulike påloggingsopplysninger enn én synkronisering kan håndtere.",
+  "catalogSources.refusal.tooManyEntries":
+    "Listen har flere oppføringer enn ett øyeblikksbilde kan inneholde.",
+  "catalogSources.refusal.truncated":
+    "Listen tok slutt før den var fullstendig.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "En kilde basert på opplasting har ingen URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Den opplastede filen kunne ikke leses.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Denne kilden synkroniseres via sin URL og tar ikke imot opplastede filer.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL-en kan ikke inneholde brukernavn eller passord foran vertsnavnet.",
+  "catalogSources.refusal.urlInvalid":
+    "Skriv inn en fullstendig URL med et vertsnavn.",
+  "catalogSources.refusal.urlRequired": "Skriv inn listens URL.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL-en må begynne med http eller https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Den lagrede URL-en kan ikke lenger dekrypteres med gjeldende nøkkel. Skriv den inn på nytt.",
+  "catalogSources.active": "Aktiv",
+  "catalogSources.archive": "Arkiver",
+  "catalogSources.archiveConfirm":
+    "{{name}} slutter å synkroniseres og tas ut av sammenligningen og planen. Avgjørelsene beholdes, og du kan hente kilden ut av arkivet senere. Ingenting slettes.",
+  "catalogSources.archiveConfirmTitle": "Arkivere denne katalogkilden?",
+  "catalogSources.archiveError": "Katalogkilden kunne ikke endres.",
+  "catalogSources.archived": "Arkivert",
+  "catalogSources.archivedStatus": "Katalogkilden {{name}} er arkivert.",
+  "catalogSources.columnEntries": "Oppføringer",
+  "catalogSources.columnGeneration": "Generasjon",
+  "catalogSources.columnLastSync": "Siste synkronisering",
+  "catalogSources.columnOrigin": "Opprinnelse",
+  "catalogSources.columnStarted": "Startet",
+  "catalogSources.create": "Legg til katalogkilde",
+  "catalogSources.created": "Katalogkilden {{name}} er lagt til.",
+  "catalogSources.editTitle": "Rediger katalogkilde",
+  "catalogSources.editorHelp":
+    "En URL-kilde leses til planlagte tider eller ved behov. En kilde basert på opplasting leser bare filene du laster opp.",
+  "catalogSources.empty":
+    "Ingen katalogkilder ennå. Legg til en kilde for å lese en M3U-liste.",
+  "catalogSources.emptyPage":
+    "Denne siden har ingen kilder. Gå tilbake til forrige side.",
+  "catalogSources.emptyWithArchived":
+    "Ingen aktive eller arkiverte katalogkilder.",
+  "catalogSources.enabledLabel": "Synkroniser til planlagte tider",
+  "catalogSources.entriesReadDuplicates":
+    "Lest: {{read}} · Duplikater: {{duplicates}}",
+  "catalogSources.entryCounts": "Godkjent: {{accepted}} · Avvist: {{rejected}}",
+  "catalogSources.generation": "Generasjon {{generation}}",
+  "catalogSources.history": "Historikk over øyeblikksbilder",
+  "catalogSources.historyEmpty": "Denne kilden er ikke synkronisert ennå.",
+  "catalogSources.historyHelp":
+    "Hver synkronisering lagrer et øyeblikksbilde. De nyeste vises først. Eldre mislykkede og erstattede øyeblikksbilder ryddes bort over tid.",
+  "catalogSources.historyLoadError": "Historikken kunne ikke lastes inn.",
+  "catalogSources.historyTitle": "Historikk for {{name}}",
+  "catalogSources.intervalHelp": "Fra 1 time til 30 dager (720 timer).",
+  "catalogSources.intervalLabel": "Synkroniseringsintervall (timer)",
+  "catalogSources.listHelp":
+    "Instansen leser disse M3U-listene for å sammenligne innholdet med biblioteket ditt. Kilder slettes aldri. Arkiver en kilde for å stoppe den.",
+  "catalogSources.listTitle": "Konfigurerte kilder",
+  "catalogSources.loadError": "Katalogkildene kunne ikke lastes inn.",
+  "catalogSources.neverSynced": "Aldri synkronisert",
+  "catalogSources.nextSync": "Neste synkronisering: {{date}}",
+  "catalogSources.originUpload": "Opplastet fil",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Aktivert",
+  "catalogSources.outcomeFailed": "Mislyktes",
+  "catalogSources.pageNumber": "Side {{page}}",
+  "catalogSources.reasonUnknown": "ukjent årsak",
+  "catalogSources.saveError": "Katalogkilden kunne ikke lagres.",
+  "catalogSources.saved": "Katalogkilden {{name}} er lagret.",
+  "catalogSources.scheduleEvery": "Synkroniseres hver {{hours}} t",
+  "catalogSources.scheduleOff": "Planlagt synkronisering er slått av",
+  "catalogSources.showArchived": "Vis arkiverte",
+  "catalogSources.snapshotActive": "Aktivt",
+  "catalogSources.snapshotBuilding": "Opprettes",
+  "catalogSources.snapshotFailed": "Mislyktes",
+  "catalogSources.snapshotSuperseded": "Erstattet",
+  "catalogSources.syncActivated":
+    "Synkroniseringen av {{name}} er fullført. Den nye listen er aktiv.",
+  "catalogSources.syncEnded":
+    "Synkroniseringen av {{name}} er avsluttet. Se resultatet i historikken.",
+  "catalogSources.syncFailed":
+    "Synkroniseringen av {{name}} mislyktes: {{reason}}",
+  "catalogSources.syncNow": "Synkroniser nå",
+  "catalogSources.syncStartError": "Synkroniseringen kunne ikke startes.",
+  "catalogSources.syncStarted": "Synkroniseringen av {{name}} har startet.",
+  "catalogSources.syncing": "Synkroniserer…",
+  "catalogSources.triggerManual": "Manuell",
+  "catalogSources.triggerSchedule": "Planlagt",
+  "catalogSources.triggerUpload": "Opplasting",
+  "catalogSources.unarchive": "Hent ut av arkivet",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} hentes ut av arkivet. En URL-kilde blir straks klar for synkronisering. En kilde basert på opplasting venter på en ny fil.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Hente denne katalogkilden ut av arkivet?",
+  "catalogSources.unarchivedStatus":
+    "Katalogkilden {{name}} er hentet ut av arkivet.",
+  "catalogSources.uploadEmpty": "Den valgte filen er tom.",
+  "catalogSources.uploadError": "Listen kunne ikke lastes opp.",
+  "catalogSources.uploadList": "Last opp en liste",
+  "catalogSources.uploadOriginHelp":
+    "Kilden synkroniseres bare når du laster opp en liste. Filene kan være opptil 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Filen overskrider opplastingsgrensen på 64 MiB.",
+  "catalogSources.urlKeepPlaceholder":
+    "En URL er lagret. La feltet stå tomt for å beholde den.",
+  "catalogSources.urlLabel": "Listens URL",
+  "catalogSources.urlMissing": "Ingen URL lagret",
+  "catalogSources.urlReplaceLabel": "Ny URL for listen",
+  "catalogSources.urlSecretNotice":
+    "URL-en lagres kryptert og vises aldri igjen, heller ikke for deg. Skriv inn en ny URL for å endre den.",
+  "catalogSources.urlStored": "URL lagret",
+  "settings.catalogSources": "Katalogkilder",
+  "catalogSources.hideUrl": "Skjul URL",
+  "catalogSources.showUrl": "Vis URL",
+  "catalogSources.historyEmptyPage":
+    "Denne siden har ingen øyeblikksbilder. Gå tilbake til forrige side.",
 };
 
 export default nb;

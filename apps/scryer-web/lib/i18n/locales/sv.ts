@@ -16526,6 +16526,194 @@ const sv: LocaleDictionary = {
     "Bildvärden levererar inte längre den bilden. Välj en annan.",
   "titleArtwork.refusal.fetchFailed":
     "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
+  "catalogSources.refusal.archived": "Den här katalogkällan är arkiverad.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Listan överskrider gränsen för en synkronisering (64 MiB för en uppladdad fil).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Jämförelsen begärde fler poster än vad som ryms i en omgång.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Ett sparat beslut kunde inte tillämpas i jämförelsen.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Biblioteksdata som lästes in för jämförelsen var inkonsekventa.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Biblioteket kunde inte läsas in vid jämförelsen.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Jämförelsen gav ett resultat som inte kunde sparas.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Ingen post i den aktuella listan har längre den här nyckeln.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Den valda titeln eller avsnittet finns inte, eller så tillhör avsnittet en annan titel.",
+  "catalogSources.refusal.destinationBlocked":
+    "Källans adress blockeras av reglerna för utgående nätverkstrafik.",
+  "catalogSources.refusal.destinationPrivate":
+    "Källans adress pekar på ett privat eller lokalt nätverk.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Källans värdnamn kunde inte slås upp.",
+  "catalogSources.refusal.editConflict":
+    "En annan ändring av källan sparades först. Läs in på nytt och försök igen.",
+  "catalogSources.refusal.empty": "Listan har inga användbara poster.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Det finns ingen krypteringsnyckel för att spara källans URL.",
+  "catalogSources.refusal.fetchFailed": "Listan kunde inte hämtas.",
+  "catalogSources.refusal.fetchTimeout":
+    "Det tog för lång tid att hämta listan.",
+  "catalogSources.refusal.hlsManifest":
+    "Adressen pekar på ett strömningsmanifest, inte en kataloglista.",
+  "catalogSources.refusal.idInvalid": "Katalogkällans ID är ogiltigt.",
+  "catalogSources.refusal.intervalInvalid":
+    "Synkroniseringsintervallet måste vara mellan 1 timme och 30 dagar.",
+  "catalogSources.refusal.limitReached":
+    "Instansen har redan det högsta tillåtna antalet katalogkällor, inklusive arkiverade källor.",
+  "catalogSources.refusal.lineTooLong": "En rad i listan är längre än 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Den nya listan saknar mer än hälften av de nuvarande posterna och aktiverades därför inte.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Namnet återger en känslig del av källans URL.",
+  "catalogSources.refusal.nameInvalid":
+    "Namnet är längre än 120 tecken eller innehåller ett kontrolltecken.",
+  "catalogSources.refusal.nameRequired": "Ange ett namn för katalogkällan.",
+  "catalogSources.refusal.nameTaken":
+    "En annan katalogkälla har redan det här namnet.",
+  "catalogSources.refusal.notFound": "Den här katalogkällan finns inte längre.",
+  "catalogSources.refusal.notM3u": "Innehållet är inte en M3U-spellista.",
+  "catalogSources.refusal.offerKeyInvalid": "Postens nyckel är ogiltig.",
+  "catalogSources.refusal.pageCursorStale":
+    "Listan ändrades medan du bläddrade. Läs in på nytt för att börja om.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Den begärda sidstorleken är inte tillåten.",
+  "catalogSources.refusal.recoveryPending":
+    "Servern återställer fortfarande avbrutna synkroniseringar. Försök igen om en stund.",
+  "catalogSources.refusal.redirectInvalid":
+    "Källan omdirigerade till en adress som den inte får använda.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Källan omdirigerade för många gånger.",
+  "catalogSources.refusal.syncAborted":
+    "Synkroniseringen stoppades på grund av ett internt fel.",
+  "catalogSources.refusal.syncInProgress":
+    "Den här källan synkroniseras redan.",
+  "catalogSources.refusal.syncInterrupted":
+    "Synkroniseringen avbröts av en omstart.",
+  "catalogSources.refusal.syncSuperseded":
+    "Källans URL eller nätverksreglerna ändrades under synkroniseringen.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Listan innehåller fler olika inloggningsuppgifter än vad en synkronisering kan hantera.",
+  "catalogSources.refusal.tooManyEntries":
+    "Listan har fler poster än vad som ryms i en ögonblicksbild.",
+  "catalogSources.refusal.truncated": "Listan tog slut innan den var komplett.",
+  "catalogSources.refusal.uploadHasNoUrl":
+    "En källa som bygger på uppladdning har ingen URL.",
+  "catalogSources.refusal.uploadInvalid":
+    "Den uppladdade filen kunde inte läsas.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Den här källan synkroniseras via sin URL och tar inte emot uppladdade filer.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL:en får inte innehålla användarnamn eller lösenord före värdnamnet.",
+  "catalogSources.refusal.urlInvalid":
+    "Ange en fullständig URL med ett värdnamn.",
+  "catalogSources.refusal.urlRequired": "Ange listans URL.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL:en måste börja med http eller https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Den sparade URL:en går inte längre att dekryptera med den aktuella nyckeln. Ange den på nytt.",
+  "catalogSources.active": "Aktiv",
+  "catalogSources.archive": "Arkivera",
+  "catalogSources.archiveConfirm":
+    "{{name}} slutar synkroniseras och tas bort från jämförelsen och planen. Besluten sparas och du kan återställa källan från arkivet senare. Ingenting raderas.",
+  "catalogSources.archiveConfirmTitle": "Arkivera den här katalogkällan?",
+  "catalogSources.archiveError": "Katalogkällan kunde inte ändras.",
+  "catalogSources.archived": "Arkiverad",
+  "catalogSources.archivedStatus": "Katalogkällan {{name}} har arkiverats.",
+  "catalogSources.columnEntries": "Poster",
+  "catalogSources.columnGeneration": "Kataloggeneration",
+  "catalogSources.columnLastSync": "Senaste synkronisering",
+  "catalogSources.columnOrigin": "Ursprung",
+  "catalogSources.columnStarted": "Startad",
+  "catalogSources.create": "Lägg till katalogkälla",
+  "catalogSources.created": "Katalogkällan {{name}} har lagts till.",
+  "catalogSources.editTitle": "Redigera katalogkälla",
+  "catalogSources.editorHelp":
+    "En URL-källa läses in enligt schema eller vid behov. En källa som bygger på uppladdning läser bara de filer du laddar upp.",
+  "catalogSources.empty":
+    "Inga katalogkällor ännu. Lägg till en källa för att läsa en M3U-lista.",
+  "catalogSources.emptyPage":
+    "Den här sidan saknar källor. Gå tillbaka till föregående sida.",
+  "catalogSources.emptyWithArchived":
+    "Inga aktiva eller arkiverade katalogkällor.",
+  "catalogSources.enabledLabel": "Synkronisera enligt schema",
+  "catalogSources.entriesReadDuplicates":
+    "Lästa: {{read}} · Dubbletter: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Godkända: {{accepted}} · Avvisade: {{rejected}}",
+  "catalogSources.generation": "Kataloggeneration {{generation}}",
+  "catalogSources.history": "Historik över ögonblicksbilder",
+  "catalogSources.historyEmpty": "Den här källan har inte synkroniserats ännu.",
+  "catalogSources.historyHelp":
+    "Varje synkronisering sparar en ögonblicksbild. De senaste visas först. Äldre misslyckade och ersatta ögonblicksbilder rensas bort med tiden.",
+  "catalogSources.historyLoadError": "Historiken kunde inte läsas in.",
+  "catalogSources.historyTitle": "Historik för {{name}}",
+  "catalogSources.intervalHelp": "Från 1 timme till 30 dagar (720 timmar).",
+  "catalogSources.intervalLabel": "Synkroniseringsintervall (timmar)",
+  "catalogSources.listHelp":
+    "Instansen läser dessa M3U-listor för att jämföra deras utbud med ditt bibliotek. Källor raderas aldrig. Arkivera en källa för att stoppa den.",
+  "catalogSources.listTitle": "Konfigurerade källor",
+  "catalogSources.loadError": "Katalogkällorna kunde inte läsas in.",
+  "catalogSources.neverSynced": "Aldrig synkroniserad",
+  "catalogSources.nextSync": "Nästa synkronisering: {{date}}",
+  "catalogSources.originUpload": "Uppladdad fil",
+  "catalogSources.originUrl": "URL",
+  "catalogSources.outcomeActivated": "Aktiverad",
+  "catalogSources.outcomeFailed": "Misslyckades",
+  "catalogSources.pageNumber": "Sida {{page}}",
+  "catalogSources.reasonUnknown": "okänd orsak",
+  "catalogSources.saveError": "Katalogkällan kunde inte sparas.",
+  "catalogSources.saved": "Katalogkällan {{name}} har sparats.",
+  "catalogSources.scheduleEvery": "Synkroniseras med {{hours}} h mellanrum",
+  "catalogSources.scheduleOff": "Schemalagd synkronisering är avstängd",
+  "catalogSources.showArchived": "Visa arkiverade",
+  "catalogSources.snapshotActive": "Aktiv",
+  "catalogSources.snapshotBuilding": "Skapas",
+  "catalogSources.snapshotFailed": "Misslyckades",
+  "catalogSources.snapshotSuperseded": "Ersatt",
+  "catalogSources.syncActivated":
+    "Synkroniseringen av {{name}} är klar. Den nya listan är aktiv.",
+  "catalogSources.syncEnded":
+    "Synkroniseringen av {{name}} har avslutats. Se resultatet i historiken.",
+  "catalogSources.syncFailed":
+    "Synkroniseringen av {{name}} misslyckades: {{reason}}",
+  "catalogSources.syncNow": "Synkronisera nu",
+  "catalogSources.syncStartError": "Synkroniseringen kunde inte startas.",
+  "catalogSources.syncStarted": "Synkroniseringen av {{name}} har startat.",
+  "catalogSources.syncing": "Synkroniserar…",
+  "catalogSources.triggerManual": "Manuell",
+  "catalogSources.triggerSchedule": "Schemalagd",
+  "catalogSources.triggerUpload": "Uppladdning",
+  "catalogSources.unarchive": "Återställ från arkiv",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} återställs. En URL-källa blir genast klar för synkronisering. En källa som bygger på uppladdning väntar på en ny fil.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Återställa den här katalogkällan från arkivet?",
+  "catalogSources.unarchivedStatus":
+    "Katalogkällan {{name}} har återställts från arkivet.",
+  "catalogSources.uploadEmpty": "Den valda filen är tom.",
+  "catalogSources.uploadError": "Listan kunde inte laddas upp.",
+  "catalogSources.uploadList": "Ladda upp en lista",
+  "catalogSources.uploadOriginHelp":
+    "Källan synkroniseras bara när du laddar upp en lista. Filer får vara högst 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Filen överskrider uppladdningsgränsen på 64 MiB.",
+  "catalogSources.urlKeepPlaceholder":
+    "En URL är sparad. Lämna fältet tomt för att behålla den.",
+  "catalogSources.urlLabel": "Listans URL",
+  "catalogSources.urlMissing": "Ingen URL sparad",
+  "catalogSources.urlReplaceLabel": "Ny URL till listan",
+  "catalogSources.urlSecretNotice":
+    "URL:en lagras krypterad och visas aldrig igen, inte ens för dig. Ange en ny URL för att ändra den.",
+  "catalogSources.urlStored": "URL sparad",
+  "settings.catalogSources": "Katalogkällor",
+  "catalogSources.hideUrl": "Dölj URL",
+  "catalogSources.showUrl": "Visa URL",
+  "catalogSources.historyEmptyPage":
+    "Den här sidan saknar ögonblicksbilder. Gå tillbaka till föregående sida.",
 };
 
 export default sv;
