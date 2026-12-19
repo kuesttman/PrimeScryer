@@ -18,7 +18,7 @@ use crate::queries::sql_runtime::SqlArg;
 on_both_engines_with_catalog!(
     the_three_decisions_replace_each_other_and_set_pending,
     refusals_follow_the_model_order,
-    invariant_seven_is_refused_before_any_bind,
+    invariant_seven_is_refused_after_the_source_and_offer_guards,
 );
 
 on_both_engines!(
@@ -351,32 +351,47 @@ async fn refusals_follow_the_model_order(harness: &Harness) {
     assert_eq!(episode.target_episode_id.as_deref(), Some("episode-2"));
 }
 
-async fn invariant_seven_is_refused_before_any_bind(harness: &Harness) {
+async fn invariant_seven_is_refused_after_the_source_and_offer_guards(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
+    harness.source("src-b", "Beta").await;
     activated_with(harness, "src-a", "snap-a", &["Film"]).await;
+    activated_with(harness, "src-b", "snap-b", &["Film"]).await;
     add_title(harness, "title-1", MediaFacet::Movie).await;
     let film = offer_key(&offers(harness, "snap-a").await, 0);
-    for source in ["src-a", "missing"] {
-        // Refused even for a source that does not exist: the check runs
-        // before the transaction opens.
-        for (decision, title, episode) in [
-            (ReviewDecision::Accept, None, None),
-            (ReviewDecision::Accept, None, Some("episode-1")),
-            (ReviewDecision::Reject, Some("title-1"), None),
-            (ReviewDecision::Ignore, None, Some("episode-1")),
-        ] {
+    let inactive = OfferKey::parse(&key('9')).expect("a key");
+    harness
+        .store
+        .archive_source("src-b", None, now())
+        .await
+        .expect("archive");
+    let shapes = [
+        (ReviewDecision::Accept, None, None),
+        (ReviewDecision::Accept, None, Some("episode-1")),
+        (ReviewDecision::Reject, Some("title-1"), None),
+        (ReviewDecision::Ignore, None, Some("episode-1")),
+    ];
+    // Section 8: the source, then the offer, then the target. A target of
+    // the wrong shape loses to each earlier refusal.
+    for (source, offer, expected) in [
+        ("missing", &film, DecisionOutcome::NotFound),
+        ("src-b", &film, DecisionOutcome::Archived),
+        ("src-a", &inactive, DecisionOutcome::OfferNotActive),
+        ("src-a", &film, DecisionOutcome::TargetInvalid),
+    ] {
+        for (decision, title, episode) in shapes {
             assert_eq!(
                 decide(
                     harness,
-                    request(source, &film, decision, title, episode),
+                    request(source, offer, decision, title, episode),
                     now()
                 )
                 .await,
-                DecisionOutcome::TargetInvalid
+                expected
             );
         }
     }
     assert_eq!(decision_count(harness, "src-a").await, 0);
+    assert_eq!(decision_count(harness, "src-b").await, 0);
     assert_eq!(comparison_status(harness, "snap-a").await, "pending");
 }
 

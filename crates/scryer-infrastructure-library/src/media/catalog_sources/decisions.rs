@@ -138,10 +138,6 @@ impl CatalogDecisionRepository for CatalogSourceStore {
         check_id("source_id", &request.source_id).map_err(|_| invalid("source_id"))?;
         check_id("decided_by_user_id", &request.decided_by_user_id)
             .map_err(|_| invalid("decided_by_user_id"))?;
-        // Invariant 7, before any bind: what is left to refuse is the target.
-        if request.check().is_err() {
-            return Ok(DecisionOutcome::TargetInvalid);
-        }
         let decided_at = to_millis(now);
         SqlRuntime::run_in_transaction(&self.datastore, "decide_catalog_offer", move |tx| {
             let request = request.clone();
@@ -166,6 +162,12 @@ impl CatalogDecisionRepository for CatalogSourceStore {
                 else {
                     return Ok(DecisionOutcome::OfferNotActive);
                 };
+                // DOMAIN-MODEL section 8: the source, then the offer, then
+                // the target. The shape of the target (invariant 7) is
+                // refused before the target is bound anywhere.
+                if request.check().is_err() {
+                    return Ok(DecisionOutcome::TargetInvalid);
+                }
                 if let Some(title_id) = request.target_title_id.as_deref()
                     && !target_exists(tx, title_id, request.target_episode_id.as_deref()).await?
                 {

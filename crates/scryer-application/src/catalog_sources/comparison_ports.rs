@@ -384,7 +384,8 @@ pub struct DecisionRequest {
 }
 
 impl DecisionRequest {
-    /// Invariant 7 and the id columns' domain, checked before any bind.
+    /// Invariant 7 and the id columns' domain, checked before the target is
+    /// bound anywhere.
     pub fn check(&self) -> Result<(), DomainViolation> {
         check_id("source_id", &self.source_id)?;
         check_id("decided_by_user_id", &self.decided_by_user_id)?;
@@ -696,7 +697,9 @@ pub trait CatalogDecisionRepository: Send + Sync {
     /// Stores the decision on the key, replacing any earlier one, and sets
     /// the active snapshot's comparison to `pending`. The target title and
     /// episode are read from the local catalog by primary key, never
-    /// written.
+    /// written. Refusals follow DOMAIN-MODEL section 8: an unknown source,
+    /// then an archived one, then a key with no active offer, then the
+    /// target, whose shape (invariant 7) is checked before it is bound.
     async fn decide_offer(
         &self,
         request: DecisionRequest,
