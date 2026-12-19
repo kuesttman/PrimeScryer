@@ -14,8 +14,8 @@ use std::collections::BTreeSet;
 
 use async_trait::async_trait;
 use scryer_application::catalog_sources::comparison_ports::{
-    CatalogComparisonReadRepository, ComparisonCursor, ComparisonPage, ComparisonPageRequest,
-    ComparisonPageWarning, ComparisonRow, ComparisonState, VerdictCounts,
+    CatalogComparisonReadRepository, ComparisonCursor, ComparisonFields, ComparisonPage,
+    ComparisonPageRequest, ComparisonPageWarning, ComparisonRow, ComparisonState, VerdictCounts,
 };
 use scryer_application::catalog_sources::domain::OFFER_PAGE;
 use scryer_application::catalog_sources::{
@@ -40,13 +40,12 @@ pub(super) enum PageKind<'a> {
     Plan(&'a [MediaFacet]),
 }
 
-/// The columns of a page's rows, from the inner select.
+/// The columns of a page's rows, from the inner select, but the candidates.
 const ROW_COLUMNS: &str = "m.offer_id AS offer_id, m.snapshot_id AS row_snapshot_id,
     m.offer_key AS offer_key, o.kind AS kind, m.sort_key AS sort_key, m.verdict AS verdict,
     m.reason_code AS reason_code, m.confidence AS confidence,
     m.target_title_id AS target_title_id, m.target_episode_id AS target_episode_id,
-    m.target_facet AS target_facet, m.candidates_json AS candidates_json,
-    m.decision AS decision, m.comparison_run AS row_run, o.title_raw AS title_raw,
+    m.target_facet AS target_facet, m.decision AS decision, m.comparison_run AS row_run, o.title_raw AS title_raw,
     o.year AS year, o.season_number AS season_number, o.episode_number AS episode_number,
     o.resolution AS resolution, o.video_codec AS video_codec";
 
@@ -64,8 +63,14 @@ pub(super) fn comparison_page_statement(
     let mut args = Vec::new();
     // The snapshot the rows belong to, by the partial unique index of the
     // active snapshot or, after a cursor, by its primary key.
+    // The candidates only when the caller shows them.
+    let candidates = if request.fields.candidates {
+        ", m.candidates_json AS candidates_json"
+    } else {
+        ""
+    };
     let mut inner = format!(
-        "SELECT {ROW_COLUMNS} FROM ps_catalog_matches m
+        "SELECT {ROW_COLUMNS}{candidates} FROM ps_catalog_matches m
            LEFT JOIN ps_catalog_offers o ON o.id = m.offer_id
           WHERE m.snapshot_id = (SELECT id FROM ps_catalog_source_snapshots WHERE "
     );
@@ -184,7 +189,7 @@ fn state_from_row(row: &SqlRow) -> AppResult<ComparisonState> {
     })
 }
 
-fn row_from_sql(row: &SqlRow) -> AppResult<ComparisonRow> {
+fn row_from_sql(row: &SqlRow, fields: ComparisonFields) -> AppResult<ComparisonRow> {
     let offer_key =
         OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?;
     let kind = OfferKind::parse(&row.text("kind")?).ok_or_else(|| unreadable("kind"))?;
@@ -204,8 +209,12 @@ fn row_from_sql(row: &SqlRow) -> AppResult<ComparisonRow> {
         .opt_text("target_facet")?
         .map(|value| MediaFacet::parse(&value).ok_or_else(|| unreadable("target_facet")))
         .transpose()?;
-    let candidates = MatchCandidate::decode_all(&row.text("candidates_json")?)
-        .map_err(|_| unreadable("candidates_json"))?;
+    let candidates = if fields.candidates {
+        MatchCandidate::decode_all(&row.text("candidates_json")?)
+            .map_err(|_| unreadable("candidates_json"))?
+    } else {
+        Vec::new()
+    };
     let decision = row
         .opt_text("decision")?
         .map(|value| ReviewDecision::parse(&value).ok_or_else(|| unreadable("decision")))
@@ -294,7 +303,7 @@ impl CatalogSourceStore {
                 more = true;
                 break;
             }
-            rows.push(row_from_sql(row)?);
+            rows.push(row_from_sql(row, request.fields)?);
         }
         // In any status: a round that failed midway leaves rows of two
         // rounds, and so does a pending set by a decision or a recompute

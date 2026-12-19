@@ -1,10 +1,12 @@
 use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
-    ComparisonBatchWrite, ComparisonCursor, ComparisonOffer, ComparisonPage, ComparisonPageRequest,
-    ComparisonPageWarning, ComparisonRound, RecomputeOutcome, RoundFailure, VerdictCounts,
+    ComparisonBatchWrite, ComparisonCursor, ComparisonFields, ComparisonOffer, ComparisonPage,
+    ComparisonPageRequest, ComparisonPageWarning, ComparisonRound, RecomputeOutcome, RoundFailure,
+    VerdictCounts,
 };
 use scryer_application::catalog_sources::{
-    CATALOG_COMPARE_V1, CatalogMatch, ComparisonStatus, MatchVerdict, ReviewDecision, refusal,
+    CATALOG_COMPARE_V1, CatalogMatch, ComparisonStatus, MatchCandidate, MatchVerdict,
+    ReviewDecision, refusal,
 };
 use scryer_domain::MediaFacet;
 
@@ -24,6 +26,7 @@ on_both_engines!(
     a_plan_row_without_a_facet_leaves_once_any_facet_is_disabled,
     the_page_reads_are_served_by_their_indexes,
     the_queue_probes_each_decision_by_its_key,
+    a_page_without_candidates_neither_reads_nor_decodes_them,
 );
 
 fn request(source_id: &str, after: Option<ComparisonCursor>, limit: i64) -> ComparisonPageRequest {
@@ -31,6 +34,7 @@ fn request(source_id: &str, after: Option<ComparisonCursor>, limit: i64) -> Comp
         source_id: source_id.to_owned(),
         after,
         limit: Some(limit),
+        fields: ComparisonFields::ALL,
     }
 }
 
@@ -887,4 +891,78 @@ async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
             "plan: {plan:?}"
         );
     }
+}
+
+async fn a_page_without_candidates_neither_reads_nor_decodes_them(harness: &Harness) {
+    harness.source("src-a", "Alpha").await;
+    activated_with(harness, "src-a", "snap-a", &["Alpha", "Bravo"]).await;
+    let round = started_round(harness, "src-a", "snap-a").await;
+    let offers = offers_of(harness, &round).await;
+    let rows = offers
+        .iter()
+        .map(|offer| {
+            let mut row =
+                comparison_row(offer, round.run, MatchVerdict::Uncertain, MediaFacet::Movie);
+            row.candidates = vec![MatchCandidate {
+                title_id: format!("title-{}", offer.ordinal),
+                score: 60,
+                reason: refusal::EVIDENCE_TITLE_YEAR.to_owned(),
+            }];
+            row
+        })
+        .collect();
+    let round = write(harness, &round, 2, rows).await;
+    complete(harness, &round).await;
+    let without = ComparisonPageRequest {
+        fields: ComparisonFields { candidates: false },
+        ..request("src-a", None, 100)
+    };
+
+    // The statement leaves the column out.
+    let (with_sql, _) = comparison_page_statement(
+        PageKind::Review,
+        &request("src-a", None, 100),
+        harness.postgres_engine(),
+        101,
+    );
+    assert!(with_sql.contains("candidates_json"));
+    let (without_sql, _) =
+        comparison_page_statement(PageKind::Review, &without, harness.postgres_engine(), 101);
+    assert!(!without_sql.contains("candidates_json"));
+
+    // The same rows, with no candidates.
+    let full = queue(harness, "src-a", None, 100).await;
+    assert_eq!(full.rows.len(), 2);
+    assert!(full.rows.iter().all(|row| row.candidates.len() == 1));
+    let lean = harness
+        .store
+        .review_queue(without.clone())
+        .await
+        .expect("the queue reads");
+    let mut expected = full.clone();
+    for row in &mut expected.rows {
+        row.candidates.clear();
+    }
+    assert_eq!(lean, expected);
+
+    // Unreadable candidates fail only the read that decodes them.
+    harness
+        .exec(
+            "UPDATE ps_catalog_matches SET candidates_json = 'not json' WHERE snapshot_id = {}",
+            vec![SqlArg::Text("snap-a".to_owned())],
+        )
+        .await;
+    assert!(
+        harness
+            .store
+            .review_queue(request("src-a", None, 100))
+            .await
+            .is_err()
+    );
+    let lean = harness
+        .store
+        .verdict_page(without, MatchVerdict::Uncertain)
+        .await
+        .expect("the verdict page reads without candidates");
+    assert_eq!(lean.rows.len(), 2);
 }

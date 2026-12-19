@@ -8,7 +8,7 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::catalog_sources::CatalogRefusal;
 use scryer_application::catalog_sources::comparison_ports::{
-    ComparisonCursor, ComparisonPage, DecisionPageCursor,
+    ComparisonCursor, ComparisonFields, ComparisonPage, DecisionPageCursor,
 };
 use scryer_application::catalog_sources::domain::{SNAPSHOT_PAGE, SOURCE_PAGE};
 use scryer_application::catalog_sources::{OfferKey, refusal};
@@ -104,8 +104,19 @@ fn decision_cursor(cursor: Option<String>) -> GqlResult<Option<DecisionPageCurso
     }))
 }
 
-fn comparison_page(page: ComparisonPage) -> CatalogComparisonPagePayload {
+/// The optional row parts a comparison page query selects.
+fn comparison_fields(ctx: &Context<'_>) -> ComparisonFields {
+    ComparisonFields {
+        candidates: ctx.look_ahead().field("items").field("candidates").exists(),
+    }
+}
+
+/// The payload of a page, with item payloads only when `items` is selected.
+fn comparison_page(ctx: &Context<'_>, mut page: ComparisonPage) -> CatalogComparisonPagePayload {
     let next_cursor = page.next.as_ref().map(encode_comparison_cursor);
+    if !ctx.look_ahead().field("items").exists() {
+        page.rows.clear();
+    }
     CatalogComparisonPagePayload::from_domain(page, next_cursor)
 }
 
@@ -221,10 +232,15 @@ impl CatalogSourceQueries {
         let after = comparison_cursor(cursor)?;
         let page = runtime
             .comparison
-            .review_queue(source_id.as_str(), after, limit.map(i64::from))
+            .review_queue(
+                source_id.as_str(),
+                after,
+                limit.map(i64::from),
+                comparison_fields(ctx),
+            )
             .await
             .map_err(to_gql_error)?;
-        Ok(comparison_page(page))
+        Ok(comparison_page(ctx, page))
     }
 
     /// The offers of a catalog source's active snapshot with one verdict, by
@@ -248,10 +264,11 @@ impl CatalogSourceQueries {
                 verdict.into_domain(),
                 after,
                 limit.map(i64::from),
+                comparison_fields(ctx),
             )
             .await
             .map_err(to_gql_error)?;
-        Ok(comparison_page(page))
+        Ok(comparison_page(ctx, page))
     }
 
     /// A catalog source's dry-run acquisition plan: missing and better
@@ -268,12 +285,18 @@ impl CatalogSourceQueries {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let after = comparison_cursor(cursor)?;
-        // Reads the instance's disabled facets once for the request.
+        // Reads the instance's disabled facets once for the request, after
+        // the id, cursor and page size are checked.
         let page = app
-            .catalog_acquisition_plan(source_id.as_str(), after, limit.map(i64::from))
+            .catalog_acquisition_plan(
+                source_id.as_str(),
+                after,
+                limit.map(i64::from),
+                comparison_fields(ctx),
+            )
             .await
             .map_err(to_gql_error)?;
-        Ok(comparison_page(page))
+        Ok(comparison_page(ctx, page))
     }
 
     /// A catalog source's decisions, newest first.
@@ -293,13 +316,16 @@ impl CatalogSourceQueries {
             .decisions(source_id.as_str(), after, limit.map(i64::from))
             .await
             .map_err(to_gql_error)?;
-        Ok(CatalogOfferDecisionPagePayload {
-            next_cursor: page.next.as_ref().map(encode_decision_cursor),
-            items: page
-                .decisions
+        let next_cursor = page.next.as_ref().map(encode_decision_cursor);
+        // Item payloads only when `items` is selected.
+        let items = if ctx.look_ahead().field("items").exists() {
+            page.decisions
                 .into_iter()
                 .map(CatalogOfferDecisionPayload::from_domain)
-                .collect(),
-        })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(CatalogOfferDecisionPagePayload { next_cursor, items })
     }
 }

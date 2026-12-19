@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::compare_phase::{CatalogComparisonPhase, ComparisonPhasePorts};
 use super::comparison_ports::{
     CatalogComparisonReadRepository, CatalogComparisonRepository, CatalogDecisionRepository,
-    ComparisonCursor, ComparisonPage,
+    ComparisonCursor, ComparisonFields, ComparisonPage,
 };
 use super::comparison_service::{CatalogComparisonService, ComparisonServicePorts};
 use super::events::DomainCatalogSourceEvents;
@@ -185,19 +185,24 @@ impl crate::AppUseCase {
     }
 
     /// The dry-run acquisition plan of a source, with the instance's disabled
-    /// facets read once for the request. Without a runtime, there is no
-    /// source: `CATALOG_SOURCE_NOT_FOUND`.
+    /// facets read once for the request, after its id, cursor and page size
+    /// are checked. Without a runtime, there is no source:
+    /// `CATALOG_SOURCE_NOT_FOUND`.
     pub async fn catalog_acquisition_plan(
         &self,
         source_id: &str,
         after: Option<ComparisonCursor>,
         limit: Option<i64>,
+        fields: ComparisonFields,
     ) -> AppResult<ComparisonPage> {
         let runtime = self.catalog_source_runtime()?;
+        runtime
+            .comparison
+            .check_page(source_id, after.as_ref(), limit)?;
         let disabled = self.disabled_facets().await?;
         runtime
             .comparison
-            .acquisition_plan(source_id, after, limit, &disabled)
+            .acquisition_plan(source_id, after, limit, fields, &disabled)
             .await
     }
 

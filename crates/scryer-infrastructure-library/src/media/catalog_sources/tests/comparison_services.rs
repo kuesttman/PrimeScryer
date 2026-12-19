@@ -622,7 +622,7 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
     let plan = area
         .runtime
         .comparison
-        .acquisition_plan(&source.id, None, None, &[])
+        .acquisition_plan(&source.id, None, None, ComparisonFields::ALL, &[])
         .await
         .expect("the plan reads");
     assert!(plan.rows.is_empty());
@@ -700,13 +700,19 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
 
     let comparison = &area.runtime.comparison;
     let queue = comparison
-        .review_queue(&source.id, None, None)
+        .review_queue(&source.id, None, None, ComparisonFields::ALL)
         .await
         .expect("the queue reads");
     assert_eq!(keys(&queue), vec![twin.clone()]);
     assert!(!queue.partial);
     let missing_page = comparison
-        .verdict_page(&source.id, MatchVerdict::Missing, None, None)
+        .verdict_page(
+            &source.id,
+            MatchVerdict::Missing,
+            None,
+            None,
+            ComparisonFields::ALL,
+        )
         .await
         .expect("the verdict page reads");
     assert_eq!(
@@ -714,7 +720,7 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
         sorted(vec![missing.clone(), episode_missing.clone()])
     );
     let plan = comparison
-        .acquisition_plan(&source.id, None, None, &[])
+        .acquisition_plan(&source.id, None, None, ComparisonFields::ALL, &[])
         .await
         .expect("the plan reads");
     assert_eq!(plan.warning, None);
@@ -727,18 +733,30 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
         ])
     );
     let films_only = comparison
-        .acquisition_plan(&source.id, None, None, &[MediaFacet::Series])
+        .acquisition_plan(
+            &source.id,
+            None,
+            None,
+            ComparisonFields::ALL,
+            &[MediaFacet::Series],
+        )
         .await
         .expect("the plan reads");
     assert_eq!(keys(&films_only), sorted(vec![differs, missing]));
     // A page of one row, then the rest from its cursor.
     let first = comparison
-        .acquisition_plan(&source.id, None, Some(1), &[])
+        .acquisition_plan(&source.id, None, Some(1), ComparisonFields::ALL, &[])
         .await
         .expect("the plan reads");
     assert_eq!(first.rows.len(), 1);
     let rest = comparison
-        .acquisition_plan(&source.id, first.next.clone(), Some(200), &[])
+        .acquisition_plan(
+            &source.id,
+            first.next.clone(),
+            Some(200),
+            ComparisonFields::ALL,
+            &[],
+        )
         .await
         .expect("the next page reads");
     assert_eq!(rest.rows.len(), 2);
@@ -853,7 +871,7 @@ async fn decisions_end_a_running_round_and_apply_in_the_next(harness: &Harness) 
     assert_eq!(rows_per_verdict(harness, &snapshot).await, state.counts);
     assert!(
         comparison
-            .review_queue(&source.id, None, None)
+            .review_queue(&source.id, None, None, ComparisonFields::ALL)
             .await
             .expect("the queue reads")
             .rows
@@ -861,7 +879,7 @@ async fn decisions_end_a_running_round_and_apply_in_the_next(harness: &Harness) 
         "every uncertain offer is decided"
     );
     let plan = comparison
-        .acquisition_plan(&source.id, None, None, &[])
+        .acquisition_plan(&source.id, None, None, ComparisonFields::ALL, &[])
         .await
         .expect("the plan reads");
     assert_eq!(keys(&plan), sorted(vec![twin.clone(), episode_missing]));
@@ -875,7 +893,7 @@ async fn decisions_end_a_running_round_and_apply_in_the_next(harness: &Harness) 
         ClearOutcome::Cleared
     );
     let plan = comparison
-        .acquisition_plan(&source.id, None, None, &[])
+        .acquisition_plan(&source.id, None, None, ComparisonFields::ALL, &[])
         .await
         .expect("the plan reads");
     assert!(plan.rows.is_empty());
@@ -1039,7 +1057,13 @@ async fn service_refusals_are_coded(harness: &Harness) {
         .expect_err("refused");
     assert_eq!(error.reason(), Some(refusal::ARCHIVED));
     let page = comparison
-        .verdict_page(&source.id, MatchVerdict::Missing, None, None)
+        .verdict_page(
+            &source.id,
+            MatchVerdict::Missing,
+            None,
+            None,
+            ComparisonFields::ALL,
+        )
         .await
         .expect("reads");
     assert!(page.state.is_none() && page.rows.is_empty());

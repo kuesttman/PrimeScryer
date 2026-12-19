@@ -523,6 +523,22 @@ pub struct ComparisonPageRequest {
     pub after: Option<ComparisonCursor>,
     /// Page size; clamped to the comparison page limits.
     pub limit: Option<i64>,
+    /// The optional parts of a row the caller uses.
+    pub fields: ComparisonFields,
+}
+
+/// The optional parts of a comparison row a page reads. A caller that does
+/// not show one leaves it out, and the store neither reads nor decodes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComparisonFields {
+    /// The row's candidates (`candidates_json`); without, a row's
+    /// `candidates` is empty.
+    pub candidates: bool,
+}
+
+impl ComparisonFields {
+    /// Every part of a row.
+    pub const ALL: Self = Self { candidates: true };
 }
 
 /// The comparison state of the active snapshot a page was read from, read in
