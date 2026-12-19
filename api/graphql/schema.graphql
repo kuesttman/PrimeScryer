@@ -1835,6 +1835,194 @@ type CanonicalTagVocabularyPayload {
 }
 
 """
+One offer of a catalog source's active snapshot with its comparison: the
+offer's text fields, never its stream URL.
+"""
+type CatalogComparisonItemPayload {
+	"""
+	ID of the offer.
+	"""
+	offerId: ID!
+	"""
+	The offer key, to decide on.
+	"""
+	offerKey: String!
+	"""
+	What the offer is.
+	"""
+	kind: CatalogOfferKind!
+	"""
+	The offer's title as listed.
+	"""
+	title: String!
+	"""
+	Year of the offer, or null.
+	"""
+	year: Int
+	"""
+	Season of an episode, or null.
+	"""
+	seasonNumber: Int
+	"""
+	Episode number of an episode, or null.
+	"""
+	episodeNumber: Int
+	"""
+	Canonical resolution of the offer, such as 1080p, or null.
+	"""
+	resolution: String
+	"""
+	Canonical video codec of the offer, or null.
+	"""
+	videoCodec: String
+	"""
+	The verdict.
+	"""
+	verdict: CatalogMatchVerdict!
+	"""
+	Reason code of an uncertain verdict, or null.
+	"""
+	reasonCode: String
+	"""
+	Confidence from 0 to 100.
+	"""
+	confidence: Int!
+	"""
+	ID of the target title, or null.
+	"""
+	targetTitleId: ID
+	"""
+	ID of the target episode, or null.
+	"""
+	targetEpisodeId: ID
+	"""
+	Facet of the target title, or null.
+	"""
+	targetFacet: MediaFacetValue
+	"""
+	Up to five candidate titles, by score.
+	"""
+	candidates: [CatalogMatchCandidatePayload!]!
+	"""
+	The decision the round that wrote the row applied, or null. A newer
+	decision shows here once a later round completes.
+	"""
+	appliedDecision: CatalogOfferDecision
+	"""
+	The round that wrote the row; one older than the state's round is
+	from an earlier round.
+	"""
+	comparisonRun: Int!
+}
+
+"""
+A page of comparison rows of a catalog source's active snapshot, by
+title, read in one statement with the comparison state.
+"""
+type CatalogComparisonPagePayload {
+	"""
+	The active snapshot's comparison state, or null when the source has
+	no active snapshot.
+	"""
+	comparison: CatalogComparisonStatePayload
+	"""
+	The rows of the page.
+	"""
+	items: [CatalogComparisonItemPayload!]!
+	"""
+	Cursor of the next page, or null on the last page. A cursor of an
+	earlier round or snapshot is refused as stale.
+	"""
+	nextCursor: String
+	"""
+	Whether some rows are from an earlier round than the state's.
+	"""
+	partial: Boolean!
+	"""
+	Why the page is empty, when it is empty for a reason, or null.
+	"""
+	warning: CatalogComparisonPageWarning
+}
+
+"""
+Why a comparison page holds no items although the source has offers.
+"""
+enum CatalogComparisonPageWarning {
+	"""
+	The plan lists items only once the comparison is complete.
+	"""
+	COMPARISON_INCOMPLETE
+}
+
+"""
+The comparison state of a catalog source's active snapshot, read with the
+page it came with.
+"""
+type CatalogComparisonStatePayload {
+	"""
+	ID of the active snapshot.
+	"""
+	snapshotId: ID!
+	"""
+	State of its comparison.
+	"""
+	status: CatalogComparisonStatus!
+	"""
+	Its comparison round, from 0 before the first round.
+	"""
+	run: Int!
+	"""
+	When its last round completed, or null.
+	"""
+	completedAt: DateTime
+	"""
+	Reason code of a failed comparison, or null.
+	"""
+	failureReason: String
+	"""
+	Offers per verdict, only when the comparison is complete; otherwise
+	null while they are recomputed.
+	"""
+	counts: CatalogVerdictCountsPayload
+}
+
+"""
+State of the comparison of a catalog source's active snapshot.
+"""
+enum CatalogComparisonStatus {
+	"""
+	A new round is due; the job starts it on its next tick.
+	"""
+	PENDING
+	"""
+	A round is running.
+	"""
+	RUNNING
+	"""
+	The last round finished; counts are valid.
+	"""
+	COMPLETE
+	"""
+	The last round failed; the failure reason code says why.
+	"""
+	FAILED
+}
+
+"""
+What clearing a decision on a catalog offer key did.
+"""
+enum CatalogDecisionClearResult {
+	"""
+	The decision is gone and the comparison is pending again.
+	"""
+	CLEARED
+	"""
+	The key had no decision; nothing changed.
+	"""
+	NO_DECISION
+}
+
+"""
 Classification of a catalog discovery group.
 """
 enum CatalogDiscoveryGroupKindValue {
@@ -1963,6 +2151,153 @@ enum CatalogDiscoverySurfaceValue {
 A catalog list supplied through GraphQL multipart upload.
 """
 scalar CatalogListUpload
+
+"""
+A local title the comparison considered for an offer, with its evidence.
+"""
+type CatalogMatchCandidatePayload {
+	"""
+	ID of the local title.
+	"""
+	titleId: ID!
+	"""
+	Evidence code that made it a candidate.
+	"""
+	reason: String!
+	"""
+	Score from 0 to 100.
+	"""
+	score: Int!
+}
+
+"""
+Verdict of the comparison of one catalog offer with the local catalog.
+"""
+enum CatalogMatchVerdict {
+	"""
+	The local catalog has a file linked to the target now.
+	"""
+	OWNED
+	"""
+	The target exists locally with no linked file now.
+	"""
+	MISSING
+	"""
+	Owned, but the offer has a higher resolution class.
+	"""
+	VERSION_DIFFERS
+	"""
+	No local title fits the offer, or the operator rejected it.
+	"""
+	NOT_IN_CATALOG
+	"""
+	Anything else; the reason code says why.
+	"""
+	UNCERTAIN
+}
+
+"""
+An operator's decision on a catalog offer key.
+"""
+enum CatalogOfferDecision {
+	"""
+	The offer is the decided target title, or episode of it.
+	"""
+	ACCEPT
+	"""
+	The offer is not in the local catalog.
+	"""
+	REJECT
+	"""
+	Keep the heuristic verdict, out of the plan and the review queue.
+	"""
+	IGNORE
+}
+
+"""
+A page of a catalog source's decisions, newest first.
+"""
+type CatalogOfferDecisionPagePayload {
+	"""
+	The decisions of the page.
+	"""
+	items: [CatalogOfferDecisionPayload!]!
+	"""
+	Cursor of the next page, or null on the last page.
+	"""
+	nextCursor: String
+}
+
+"""
+An operator's decision on a catalog offer key. It holds for every offer
+with the key, in any snapshot of the source.
+"""
+type CatalogOfferDecisionPayload {
+	"""
+	ID of the source.
+	"""
+	sourceId: ID!
+	"""
+	The decided offer key.
+	"""
+	offerKey: String!
+	"""
+	The decision.
+	"""
+	decision: CatalogOfferDecision!
+	"""
+	ID of the target title of an accept, or null.
+	"""
+	targetTitleId: ID
+	"""
+	ID of the target episode of an accept, or null.
+	"""
+	targetEpisodeId: ID
+	"""
+	Normalized title of the decided offer.
+	"""
+	offerTitle: String!
+	"""
+	ID of the user who decided.
+	"""
+	decidedByUserId: ID!
+	"""
+	When the decision was made.
+	"""
+	decidedAt: DateTime!
+}
+
+"""
+What a catalog offer is.
+"""
+enum CatalogOfferKind {
+	"""
+	A film.
+	"""
+	MOVIE
+	"""
+	One episode of a series.
+	"""
+	EPISODE
+	"""
+	Nothing in the entry says, or it names a range of episodes.
+	"""
+	UNKNOWN
+}
+
+"""
+What a request to recompute a catalog comparison did.
+"""
+enum CatalogRecomputeResult {
+	"""
+	The comparison is pending; the job starts a new round on its next tick.
+	"""
+	REQUESTED
+	"""
+	The source has no active snapshot to compare; nothing changed.
+	"""
+	NO_ACTIVE_SNAPSHOT
+}
 
 """
 Health state reported by the plugin catalog runtime.
@@ -2249,6 +2584,36 @@ enum CatalogSyncTrigger {
 	An upload.
 	"""
 	UPLOAD
+}
+
+"""
+Offers of a complete comparison, per verdict.
+"""
+type CatalogVerdictCountsPayload {
+	"""
+	Owned offers.
+	"""
+	owned: Int!
+	"""
+	Missing offers.
+	"""
+	missing: Int!
+	"""
+	Offers owned at a lower resolution class.
+	"""
+	versionDiffers: Int!
+	"""
+	Offers not in the local catalog.
+	"""
+	notInCatalog: Int!
+	"""
+	Uncertain offers.
+	"""
+	uncertain: Int!
+	"""
+	Every compared offer.
+	"""
+	total: Int!
 }
 
 """
@@ -24508,6 +24873,59 @@ type MutationRoot {
 		"""
 		allowMassWithdrawal: Boolean
 	): CatalogSyncStartedPayload!
+	"""
+	Decide on a catalog offer key: accept it as a local title (or an
+	episode of it), reject it, or ignore it. The decision replaces any
+	earlier one on the key and holds for every offer with the key; the
+	comparison becomes pending and the job's next round applies it.
+	"""
+	decideCatalogOffer(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		Key of an offer of the source's active snapshot.
+		"""
+		offerKey: String!,
+		"""
+		The decision.
+		"""
+		decision: CatalogOfferDecision!,
+		"""
+		Target title of an accept; omitted for a reject or an ignore.
+		"""
+		targetTitleId: ID,
+		"""
+		Target episode of an accept, an episode of the target title.
+		"""
+		targetEpisodeId: ID
+	): CatalogOfferDecisionPayload!
+	"""
+	Clear the decision on a catalog offer key. The comparison becomes
+	pending and the job's next round computes the offer's verdict again.
+	"""
+	clearCatalogOfferDecision(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		The decided offer key.
+		"""
+		offerKey: String!
+	): CatalogDecisionClearResult!
+	"""
+	Compare a catalog source's active snapshot again with the local
+	catalog. The comparison becomes pending and the job's next tick starts
+	a new round.
+	"""
+	recomputeCatalogComparison(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!
+	): CatalogRecomputeResult!
 }
 
 """
@@ -29356,6 +29774,83 @@ type QueryRoot {
 		"""
 		cursor: String
 	): CatalogSnapshotPagePayload!
+	"""
+	A catalog source's review queue: uncertain offers of its active
+	snapshot with no decision on their key, by title.
+	"""
+	catalogReviewQueue(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		Page size from 1 through 200; defaults to 100.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String
+	): CatalogComparisonPagePayload!
+	"""
+	The offers of a catalog source's active snapshot with one verdict, by
+	title.
+	"""
+	catalogComparisonPage(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		The verdict to list.
+		"""
+		verdict: CatalogMatchVerdict!,
+		"""
+		Page size from 1 through 200; defaults to 100.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String
+	): CatalogComparisonPagePayload!
+	"""
+	A catalog source's dry-run acquisition plan: missing and better
+	offers, by title, only once the comparison is complete. Offers whose
+	target is in a facet turned off for the instance never appear.
+	Nothing is downloaded.
+	"""
+	catalogAcquisitionPlan(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		Page size from 1 through 200; defaults to 100.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String
+	): CatalogComparisonPagePayload!
+	"""
+	A catalog source's decisions, newest first.
+	"""
+	catalogOfferDecisions(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		Page size from 1 through 100; defaults to 50.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String
+	): CatalogOfferDecisionPagePayload!
 }
 
 """

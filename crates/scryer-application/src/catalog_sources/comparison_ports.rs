@@ -480,6 +480,23 @@ pub struct DecisionPageCursor {
     pub offer_key: OfferKey,
 }
 
+/// What a decision page reads. A caller that shows only the page's cursor
+/// reads no decision: the store then selects only the key and time and
+/// decodes them only for the page's last row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecisionFields {
+    /// The decisions; without, a page's `decisions` is empty and only its
+    /// `next` is set.
+    pub decisions: bool,
+}
+
+impl DecisionFields {
+    /// The decisions and the cursor.
+    pub const ALL: Self = Self { decisions: true };
+    /// Only the cursor.
+    pub const CURSOR: Self = Self { decisions: false };
+}
+
 /// A page of a source's decisions, newest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecisionPage {
@@ -523,6 +540,22 @@ pub struct ComparisonPageRequest {
     pub after: Option<ComparisonCursor>,
     /// Page size; clamped to the comparison page limits.
     pub limit: Option<i64>,
+    /// The optional parts of a row the caller uses.
+    pub fields: ComparisonFields,
+}
+
+/// The optional parts of a comparison row a page reads. A caller that does
+/// not show one leaves it out, and the store neither reads nor decodes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComparisonFields {
+    /// The row's candidates (`candidates_json`); without, a row's
+    /// `candidates` is empty.
+    pub candidates: bool,
+}
+
+impl ComparisonFields {
+    /// Every part of a row.
+    pub const ALL: Self = Self { candidates: true };
 }
 
 /// The comparison state of the active snapshot a page was read from, read in
@@ -537,6 +570,9 @@ pub struct ComparisonState {
     pub comparison_run: i64,
     /// When its last round completed.
     pub comparison_completed_at: Option<DateTime<Utc>>,
+    /// Why its comparison failed, one of [`refusal::COMPARISON_FAILURES`],
+    /// only with `failed`.
+    pub comparison_failure_reason: Option<&'static str>,
     /// The verdict counts, only with `complete`: otherwise they are being
     /// recomputed.
     pub counts: Option<VerdictCounts>,
@@ -549,6 +585,8 @@ pub struct ComparisonRow {
     pub offer_id: String,
     /// Offer key, to decide on.
     pub offer_key: OfferKey,
+    /// What the offer is.
+    pub kind: OfferKind,
     /// The offer's normalized title.
     pub sort_key: String,
     /// Verdict.
@@ -590,6 +628,7 @@ impl fmt::Debug for ComparisonRow {
         f.debug_struct("ComparisonRow")
             .field("offer_id", &self.offer_id)
             .field("offer_key", &self.offer_key)
+            .field("kind", &self.kind)
             .field("verdict", &self.verdict)
             .field("reason_code", &self.reason_code)
             .field("confidence", &self.confidence)
@@ -725,6 +764,7 @@ pub trait CatalogDecisionRepository: Send + Sync {
         source_id: &str,
         after: Option<DecisionPageCursor>,
         limit: Option<i64>,
+        fields: DecisionFields,
     ) -> AppResult<DecisionPage>;
 }
 

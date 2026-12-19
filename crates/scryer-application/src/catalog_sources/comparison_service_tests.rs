@@ -90,6 +90,7 @@ impl CatalogDecisionRepository for Untouched {
         _: &str,
         _: Option<DecisionPageCursor>,
         _: Option<i64>,
+        _: DecisionFields,
     ) -> AppResult<DecisionPage> {
         self.note("decision_page")
     }
@@ -200,12 +201,12 @@ async fn ids_and_keys_outside_their_domain_are_refused_before_the_store() {
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::ID_INVALID));
         let error = service
-            .review_queue(bad_id, None, None)
+            .review_queue(bad_id, None, None, ComparisonFields::ALL)
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::ID_INVALID));
         let error = service
-            .decisions(bad_id, None, None)
+            .decisions(bad_id, None, None, DecisionFields::ALL)
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::ID_INVALID));
@@ -238,7 +239,13 @@ async fn page_sizes_outside_the_limits_are_refused_with_the_largest_size() {
     let (service, store, _) = service();
     for (limit, max) in [(0, "200"), (-1, "200"), (201, "200")] {
         let error = service
-            .verdict_page(SOURCE, MatchVerdict::Missing, None, Some(limit))
+            .verdict_page(
+                SOURCE,
+                MatchVerdict::Missing,
+                None,
+                Some(limit),
+                ComparisonFields::ALL,
+            )
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::PAGE_LIMIT_INVALID));
@@ -247,14 +254,14 @@ async fn page_sizes_outside_the_limits_are_refused_with_the_largest_size() {
             &[RefusalFact::new(refusal::MAX_FACT, max)][..]
         );
         let error = service
-            .acquisition_plan(SOURCE, None, Some(limit), &[])
+            .acquisition_plan(SOURCE, None, Some(limit), ComparisonFields::ALL, &[])
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::PAGE_LIMIT_INVALID));
     }
     for limit in [0, 101] {
         let error = service
-            .decisions(SOURCE, None, Some(limit))
+            .decisions(SOURCE, None, Some(limit), DecisionFields::ALL)
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::PAGE_LIMIT_INVALID));
@@ -267,7 +274,12 @@ async fn page_sizes_outside_the_limits_are_refused_with_the_largest_size() {
 
     // Within the limits, the request reaches the store.
     for limit in [None, Some(1), Some(200)] {
-        assert!(service.review_queue(SOURCE, None, limit).await.is_err());
+        assert!(
+            service
+                .review_queue(SOURCE, None, limit, ComparisonFields::ALL)
+                .await
+                .is_err()
+        );
     }
     assert_eq!(store.calls(), vec!["review_queue"; 3]);
 }
@@ -289,7 +301,7 @@ async fn cursors_outside_their_domain_are_refused_before_the_store() {
     }
     for bad in cursors {
         let error = service
-            .review_queue(SOURCE, Some(bad), None)
+            .review_queue(SOURCE, Some(bad), None, ComparisonFields::ALL)
             .await
             .expect_err("refused");
         assert_eq!(
@@ -307,7 +319,7 @@ async fn cursors_outside_their_domain_are_refused_before_the_store() {
     for cursor in [cursor(), empty_sort_key] {
         assert!(
             service
-                .review_queue(SOURCE, Some(cursor), None)
+                .review_queue(SOURCE, Some(cursor), None, ComparisonFields::ALL)
                 .await
                 .is_err()
         );

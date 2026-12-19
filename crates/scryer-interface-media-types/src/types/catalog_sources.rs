@@ -1,6 +1,7 @@
 //! GraphQL catalog source types. A source's URL may carry credentials: it is
 //! accepted on input and never returned, encrypted or not; a payload says only
-//! whether one is stored.
+//! whether one is stored. Comparison rows carry the offer's text fields and
+//! never anything of its stream URL, which no column stores.
 
 use std::sync::Arc;
 
@@ -8,10 +9,17 @@ use async_graphql::{
     Context, Enum, ID, InputObject, InputValueResult, Scalar, ScalarType, SimpleObject, Value,
 };
 use chrono::{DateTime, Utc};
-use scryer_application::catalog_sources::{
-    CatalogSnapshot, CatalogSource, SnapshotStatus, SourceOrigin, StartedSync, SyncOutcome,
-    SyncTrigger, UploadedBytes,
+use scryer_application::catalog_sources::comparison_ports::{
+    ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
+    RecomputeOutcome, VerdictCounts,
 };
+use scryer_application::catalog_sources::{
+    CatalogReviewDecision, CatalogSnapshot, CatalogSource, ComparisonStatus, MatchCandidate,
+    MatchVerdict, OfferKind, ReviewDecision, SnapshotStatus, SourceOrigin, StartedSync,
+    SyncOutcome, SyncTrigger, UploadedBytes,
+};
+
+use super::MediaFacetValue;
 
 /// The value GraphQL multipart puts in a variable that carries a file.
 const MULTIPART_FILE_PREFIX: &str = "#__graphql_file__:";
@@ -349,4 +357,424 @@ pub struct UpdateCatalogSourceInput {
     pub sync_interval_seconds: i64,
     /// Whether the schedule syncs the source; always false for an uploaded source.
     pub enabled: bool,
+}
+
+/// State of the comparison of a catalog source's active snapshot.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "CatalogComparisonStatus",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum CatalogComparisonStatusValue {
+    /// A new round is due; the job starts it on its next tick.
+    Pending,
+    /// A round is running.
+    Running,
+    /// The last round finished; counts are valid.
+    Complete,
+    /// The last round failed; the failure reason code says why.
+    Failed,
+}
+
+impl CatalogComparisonStatusValue {
+    pub fn from_domain(value: ComparisonStatus) -> Self {
+        match value {
+            ComparisonStatus::Pending => Self::Pending,
+            ComparisonStatus::Running => Self::Running,
+            ComparisonStatus::Complete => Self::Complete,
+            ComparisonStatus::Failed => Self::Failed,
+        }
+    }
+}
+
+/// Verdict of the comparison of one catalog offer with the local catalog.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "CatalogMatchVerdict", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum CatalogMatchVerdictValue {
+    /// The local catalog has a file linked to the target now.
+    Owned,
+    /// The target exists locally with no linked file now.
+    Missing,
+    /// Owned, but the offer has a higher resolution class.
+    VersionDiffers,
+    /// No local title fits the offer, or the operator rejected it.
+    NotInCatalog,
+    /// Anything else; the reason code says why.
+    Uncertain,
+}
+
+impl CatalogMatchVerdictValue {
+    pub fn from_domain(value: MatchVerdict) -> Self {
+        match value {
+            MatchVerdict::Owned => Self::Owned,
+            MatchVerdict::Missing => Self::Missing,
+            MatchVerdict::VersionDiffers => Self::VersionDiffers,
+            MatchVerdict::NotInCatalog => Self::NotInCatalog,
+            MatchVerdict::Uncertain => Self::Uncertain,
+        }
+    }
+
+    pub fn into_domain(self) -> MatchVerdict {
+        match self {
+            Self::Owned => MatchVerdict::Owned,
+            Self::Missing => MatchVerdict::Missing,
+            Self::VersionDiffers => MatchVerdict::VersionDiffers,
+            Self::NotInCatalog => MatchVerdict::NotInCatalog,
+            Self::Uncertain => MatchVerdict::Uncertain,
+        }
+    }
+}
+
+/// What a catalog offer is.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "CatalogOfferKind", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum CatalogOfferKindValue {
+    /// A film.
+    Movie,
+    /// One episode of a series.
+    Episode,
+    /// Nothing in the entry says, or it names a range of episodes.
+    Unknown,
+}
+
+impl CatalogOfferKindValue {
+    pub fn from_domain(value: OfferKind) -> Self {
+        match value {
+            OfferKind::Movie => Self::Movie,
+            OfferKind::Episode => Self::Episode,
+            OfferKind::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// An operator's decision on a catalog offer key.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "CatalogOfferDecision", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum CatalogOfferDecisionValue {
+    /// The offer is the decided target title, or episode of it.
+    Accept,
+    /// The offer is not in the local catalog.
+    Reject,
+    /// Keep the heuristic verdict, out of the plan and the review queue.
+    Ignore,
+}
+
+impl CatalogOfferDecisionValue {
+    pub fn from_domain(value: ReviewDecision) -> Self {
+        match value {
+            ReviewDecision::Accept => Self::Accept,
+            ReviewDecision::Reject => Self::Reject,
+            ReviewDecision::Ignore => Self::Ignore,
+        }
+    }
+
+    pub fn into_domain(self) -> ReviewDecision {
+        match self {
+            Self::Accept => ReviewDecision::Accept,
+            Self::Reject => ReviewDecision::Reject,
+            Self::Ignore => ReviewDecision::Ignore,
+        }
+    }
+}
+
+/// Why a comparison page holds no items although the source has offers.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "CatalogComparisonPageWarning",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum CatalogComparisonPageWarningValue {
+    /// The plan lists items only once the comparison is complete.
+    ComparisonIncomplete,
+}
+
+impl CatalogComparisonPageWarningValue {
+    pub fn from_domain(value: ComparisonPageWarning) -> Self {
+        match value {
+            ComparisonPageWarning::ComparisonIncomplete => Self::ComparisonIncomplete,
+        }
+    }
+}
+
+/// What clearing a decision on a catalog offer key did.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "CatalogDecisionClearResult",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum CatalogDecisionClearResultValue {
+    /// The decision is gone and the comparison is pending again.
+    Cleared,
+    /// The key had no decision; nothing changed.
+    NoDecision,
+}
+
+impl CatalogDecisionClearResultValue {
+    /// The result of an outcome that is not a refusal; none for a refusal.
+    pub fn from_outcome(value: ClearOutcome) -> Option<Self> {
+        match value {
+            ClearOutcome::Cleared => Some(Self::Cleared),
+            ClearOutcome::NoDecision => Some(Self::NoDecision),
+            ClearOutcome::NotFound | ClearOutcome::Archived => None,
+        }
+    }
+}
+
+/// What a request to recompute a catalog comparison did.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "CatalogRecomputeResult", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum CatalogRecomputeResultValue {
+    /// The comparison is pending; the job starts a new round on its next tick.
+    Requested,
+    /// The source has no active snapshot to compare; nothing changed.
+    NoActiveSnapshot,
+}
+
+impl CatalogRecomputeResultValue {
+    /// The result of an outcome that is not a refusal; none for a refusal.
+    pub fn from_outcome(value: RecomputeOutcome) -> Option<Self> {
+        match value {
+            RecomputeOutcome::Requested => Some(Self::Requested),
+            RecomputeOutcome::NoActiveSnapshot => Some(Self::NoActiveSnapshot),
+            RecomputeOutcome::NotFound | RecomputeOutcome::Archived => None,
+        }
+    }
+}
+
+/// Offers of a complete comparison, per verdict.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogVerdictCountsPayload {
+    /// Owned offers.
+    pub owned: i64,
+    /// Missing offers.
+    pub missing: i64,
+    /// Offers owned at a lower resolution class.
+    pub version_differs: i64,
+    /// Offers not in the local catalog.
+    pub not_in_catalog: i64,
+    /// Uncertain offers.
+    pub uncertain: i64,
+    /// Every compared offer.
+    pub total: i64,
+}
+
+impl CatalogVerdictCountsPayload {
+    pub fn from_domain(counts: VerdictCounts) -> Self {
+        Self {
+            owned: counts.owned,
+            missing: counts.missing,
+            version_differs: counts.version_differs,
+            not_in_catalog: counts.not_in_catalog,
+            uncertain: counts.uncertain,
+            total: counts.total(),
+        }
+    }
+}
+
+/// The comparison state of a catalog source's active snapshot, read with the
+/// page it came with.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogComparisonStatePayload {
+    /// ID of the active snapshot.
+    pub snapshot_id: ID,
+    /// State of its comparison.
+    pub status: CatalogComparisonStatusValue,
+    /// Its comparison round, from 0 before the first round.
+    pub run: i64,
+    /// When its last round completed, or null.
+    pub completed_at: Option<DateTime<Utc>>,
+    /// Reason code of a failed comparison, or null.
+    pub failure_reason: Option<String>,
+    /// Offers per verdict, only when the comparison is complete; otherwise
+    /// null while they are recomputed.
+    pub counts: Option<CatalogVerdictCountsPayload>,
+}
+
+impl CatalogComparisonStatePayload {
+    pub fn from_domain(state: ComparisonState) -> Self {
+        Self {
+            snapshot_id: ID::from(state.snapshot_id),
+            status: CatalogComparisonStatusValue::from_domain(state.comparison_status),
+            run: state.comparison_run,
+            completed_at: state.comparison_completed_at,
+            failure_reason: state.comparison_failure_reason.map(str::to_owned),
+            counts: state.counts.map(CatalogVerdictCountsPayload::from_domain),
+        }
+    }
+}
+
+/// A local title the comparison considered for an offer, with its evidence.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogMatchCandidatePayload {
+    /// ID of the local title.
+    pub title_id: ID,
+    /// Evidence code that made it a candidate.
+    pub reason: String,
+    /// Score from 0 to 100.
+    pub score: i64,
+}
+
+impl CatalogMatchCandidatePayload {
+    pub fn from_domain(candidate: MatchCandidate) -> Self {
+        Self {
+            title_id: ID::from(candidate.title_id),
+            reason: candidate.reason,
+            score: candidate.score,
+        }
+    }
+}
+
+/// One offer of a catalog source's active snapshot with its comparison: the
+/// offer's text fields, never its stream URL.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogComparisonItemPayload {
+    /// ID of the offer.
+    pub offer_id: ID,
+    /// The offer key, to decide on.
+    pub offer_key: String,
+    /// What the offer is.
+    pub kind: CatalogOfferKindValue,
+    /// The offer's title as listed.
+    pub title: String,
+    /// Year of the offer, or null.
+    pub year: Option<i64>,
+    /// Season of an episode, or null.
+    pub season_number: Option<i64>,
+    /// Episode number of an episode, or null.
+    pub episode_number: Option<i64>,
+    /// Canonical resolution of the offer, such as 1080p, or null.
+    pub resolution: Option<String>,
+    /// Canonical video codec of the offer, or null.
+    pub video_codec: Option<String>,
+    /// The verdict.
+    pub verdict: CatalogMatchVerdictValue,
+    /// Reason code of an uncertain verdict, or null.
+    pub reason_code: Option<String>,
+    /// Confidence from 0 to 100.
+    pub confidence: i64,
+    /// ID of the target title, or null.
+    pub target_title_id: Option<ID>,
+    /// ID of the target episode, or null.
+    pub target_episode_id: Option<ID>,
+    /// Facet of the target title, or null.
+    pub target_facet: Option<MediaFacetValue>,
+    /// Up to five candidate titles, by score.
+    pub candidates: Vec<CatalogMatchCandidatePayload>,
+    /// The decision the round that wrote the row applied, or null. A newer
+    /// decision shows here once a later round completes.
+    pub applied_decision: Option<CatalogOfferDecisionValue>,
+    /// The round that wrote the row; one older than the state's round is
+    /// from an earlier round.
+    pub comparison_run: i64,
+}
+
+impl CatalogComparisonItemPayload {
+    pub fn from_domain(row: ComparisonRow) -> Self {
+        Self {
+            offer_id: ID::from(row.offer_id),
+            offer_key: row.offer_key.as_str().to_owned(),
+            kind: CatalogOfferKindValue::from_domain(row.kind),
+            title: row.title_raw,
+            year: row.year,
+            season_number: row.season_number,
+            episode_number: row.episode_number,
+            resolution: row.resolution.map(|value| value.as_str().to_owned()),
+            video_codec: row.video_codec.map(|value| value.as_str().to_owned()),
+            verdict: CatalogMatchVerdictValue::from_domain(row.verdict),
+            reason_code: row.reason_code.map(str::to_owned),
+            confidence: row.confidence,
+            target_title_id: row.target_title_id.map(ID::from),
+            target_episode_id: row.target_episode_id.map(ID::from),
+            target_facet: row.target_facet.map(MediaFacetValue::from_domain),
+            candidates: row
+                .candidates
+                .into_iter()
+                .map(CatalogMatchCandidatePayload::from_domain)
+                .collect(),
+            applied_decision: row.decision.map(CatalogOfferDecisionValue::from_domain),
+            comparison_run: row.row_run,
+        }
+    }
+}
+
+/// A page of comparison rows of a catalog source's active snapshot, by
+/// title, read in one statement with the comparison state.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogComparisonPagePayload {
+    /// The active snapshot's comparison state, or null when the source has
+    /// no active snapshot.
+    pub comparison: Option<CatalogComparisonStatePayload>,
+    /// The rows of the page.
+    pub items: Vec<CatalogComparisonItemPayload>,
+    /// Cursor of the next page, or null on the last page. A cursor of an
+    /// earlier round or snapshot is refused as stale.
+    pub next_cursor: Option<String>,
+    /// Whether some rows are from an earlier round than the state's.
+    pub partial: bool,
+    /// Why the page is empty, when it is empty for a reason, or null.
+    pub warning: Option<CatalogComparisonPageWarningValue>,
+}
+
+impl CatalogComparisonPagePayload {
+    pub fn from_domain(page: ComparisonPage, next_cursor: Option<String>) -> Self {
+        Self {
+            comparison: page.state.map(CatalogComparisonStatePayload::from_domain),
+            items: page
+                .rows
+                .into_iter()
+                .map(CatalogComparisonItemPayload::from_domain)
+                .collect(),
+            next_cursor,
+            partial: page.partial,
+            warning: page
+                .warning
+                .map(CatalogComparisonPageWarningValue::from_domain),
+        }
+    }
+}
+
+/// An operator's decision on a catalog offer key. It holds for every offer
+/// with the key, in any snapshot of the source.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogOfferDecisionPayload {
+    /// ID of the source.
+    pub source_id: ID,
+    /// The decided offer key.
+    pub offer_key: String,
+    /// The decision.
+    pub decision: CatalogOfferDecisionValue,
+    /// ID of the target title of an accept, or null.
+    pub target_title_id: Option<ID>,
+    /// ID of the target episode of an accept, or null.
+    pub target_episode_id: Option<ID>,
+    /// Normalized title of the decided offer.
+    pub offer_title: String,
+    /// ID of the user who decided.
+    pub decided_by_user_id: ID,
+    /// When the decision was made.
+    pub decided_at: DateTime<Utc>,
+}
+
+impl CatalogOfferDecisionPayload {
+    pub fn from_domain(decision: CatalogReviewDecision) -> Self {
+        Self {
+            source_id: ID::from(decision.source_id),
+            offer_key: decision.offer_key.as_str().to_owned(),
+            decision: CatalogOfferDecisionValue::from_domain(decision.decision),
+            target_title_id: decision.target_title_id.map(ID::from),
+            target_episode_id: decision.target_episode_id.map(ID::from),
+            offer_title: decision.offer_title,
+            decided_by_user_id: ID::from(decision.decided_by_user_id),
+            decided_at: decision.decided_at,
+        }
+    }
+}
+
+/// A page of a catalog source's decisions, newest first.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogOfferDecisionPagePayload {
+    /// The decisions of the page.
+    pub items: Vec<CatalogOfferDecisionPayload>,
+    /// Cursor of the next page, or null on the last page.
+    pub next_cursor: Option<String>,
 }

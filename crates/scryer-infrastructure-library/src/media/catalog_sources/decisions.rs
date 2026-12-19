@@ -12,8 +12,8 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::comparison_ports::{
-    CatalogDecisionRepository, ClearOutcome, DecisionOutcome, DecisionPage, DecisionPageCursor,
-    DecisionRequest,
+    CatalogDecisionRepository, ClearOutcome, DecisionFields, DecisionOutcome, DecisionPage,
+    DecisionPageCursor, DecisionRequest,
 };
 use scryer_application::catalog_sources::domain::{DECISION_PAGE, check_id};
 use scryer_application::catalog_sources::{CatalogReviewDecision, OfferKey, ReviewDecision};
@@ -51,17 +51,26 @@ const PENDING_SQL: &str = "UPDATE ps_catalog_source_snapshots SET comparison_sta
 const DECISION_COLUMNS: &str = "source_id, offer_key, key_version, decision, target_title_id,
     target_episode_id, offer_title, decided_by_user_id, decided_at";
 
+/// The columns a page that shows only its cursor reads.
+const CURSOR_COLUMNS: &str = "offer_key, decided_at";
+
 /// A page of a source's decisions, newest first, after the cursor, served
-/// by `ps_idx_catalog_decisions_recent`.
+/// by `ps_idx_catalog_decisions_recent`. Without the decisions in `fields`,
+/// only the key and time are selected.
 pub(super) fn decision_page_statement(
     source_id: &str,
     after: Option<&DecisionPageCursor>,
+    fields: DecisionFields,
     postgres: bool,
     fetch: i64,
 ) -> (String, Vec<SqlArg>) {
-    let mut sql = format!(
-        "SELECT {DECISION_COLUMNS} FROM ps_catalog_review_decisions WHERE source_id = {{}}"
-    );
+    let columns = if fields.decisions {
+        DECISION_COLUMNS
+    } else {
+        CURSOR_COLUMNS
+    };
+    let mut sql =
+        format!("SELECT {columns} FROM ps_catalog_review_decisions WHERE source_id = {{}}");
     let mut args = vec![SqlArg::Text(source_id.to_owned())];
     if let Some(cursor) = after {
         // A row value, so the index starts right after the cursor even among
@@ -257,6 +266,7 @@ impl CatalogDecisionRepository for CatalogSourceStore {
         source_id: &str,
         after: Option<DecisionPageCursor>,
         limit: Option<i64>,
+        fields: DecisionFields,
     ) -> AppResult<DecisionPage> {
         let limit = DECISION_PAGE.clamp(limit);
         let page_size = usize::try_from(limit).map_err(|_| invalid("page size"))?;
@@ -264,10 +274,30 @@ impl CatalogDecisionRepository for CatalogSourceStore {
         let (sql, args) = decision_page_statement(
             source_id,
             after.as_ref(),
+            fields,
             self.postgres(),
             limit.saturating_add(1),
         );
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+        if !fields.decisions {
+            // Only the cursor: the key and time of the page's last row, and
+            // only when another page follows.
+            let next = match rows.get(page_size).and(page_size.checked_sub(1)) {
+                Some(last) => {
+                    let row = rows.get(last).ok_or_else(|| invalid("page size"))?;
+                    Some(DecisionPageCursor {
+                        decided_at: row.timestamp("decided_at")?,
+                        offer_key: OfferKey::parse(&row.text("offer_key")?)
+                            .map_err(|_| super::unreadable("offer_key"))?,
+                    })
+                }
+                None => None,
+            };
+            return Ok(DecisionPage {
+                decisions: Vec::new(),
+                next,
+            });
+        }
         let mut decisions = rows
             .iter()
             .map(decision_from_row)

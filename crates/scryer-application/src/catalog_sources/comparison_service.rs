@@ -19,8 +19,9 @@ use scryer_domain::MediaFacet;
 
 use super::comparison_ports::{
     CatalogComparisonReadRepository, CatalogComparisonRepository, CatalogDecisionRepository,
-    ClearOutcome, ComparisonCursor, ComparisonPage, ComparisonPageRequest, DecisionOutcome,
-    DecisionPage, DecisionPageCursor, DecisionRequest, RecomputeOutcome,
+    ClearOutcome, ComparisonCursor, ComparisonFields, ComparisonPage, ComparisonPageRequest,
+    DecisionFields, DecisionOutcome, DecisionPage, DecisionPageCursor, DecisionRequest,
+    RecomputeOutcome,
 };
 use super::domain::{
     CatalogReviewDecision, DECISION_PAGE, MAX_TITLE_CHARS, MatchVerdict, OFFER_PAGE, OfferKey,
@@ -239,8 +240,9 @@ impl CatalogComparisonService {
         source_id: &str,
         after: Option<ComparisonCursor>,
         limit: Option<i64>,
+        fields: ComparisonFields,
     ) -> AppResult<ComparisonPage> {
-        let request = Self::page_request(source_id, after, limit)?;
+        let request = Self::page_request(source_id, after, limit, fields)?;
         self.ports.reads.review_queue(request).await
     }
 
@@ -251,23 +253,26 @@ impl CatalogComparisonService {
         verdict: MatchVerdict,
         after: Option<ComparisonCursor>,
         limit: Option<i64>,
+        fields: ComparisonFields,
     ) -> AppResult<ComparisonPage> {
-        let request = Self::page_request(source_id, after, limit)?;
+        let request = Self::page_request(source_id, after, limit, fields)?;
         self.ports.reads.verdict_page(request, verdict).await
     }
 
     /// The dry-run acquisition plan, only once the comparison is `complete`;
     /// rows whose target facet is in `disabled_facets` never come out. The
     /// caller reads the disabled facets once per request
-    /// (`AppUseCase::disabled_facets`). Never writes.
+    /// (`AppUseCase::disabled_facets`), after [`check_page`](Self::check_page).
+    /// Never writes.
     pub async fn acquisition_plan(
         &self,
         source_id: &str,
         after: Option<ComparisonCursor>,
         limit: Option<i64>,
+        fields: ComparisonFields,
         disabled_facets: &[MediaFacet],
     ) -> AppResult<ComparisonPage> {
-        let request = Self::page_request(source_id, after, limit)?;
+        let request = Self::page_request(source_id, after, limit, fields)?;
         self.ports
             .reads
             .acquisition_plan(request, disabled_facets)
@@ -280,19 +285,45 @@ impl CatalogComparisonService {
         source_id: &str,
         after: Option<DecisionPageCursor>,
         limit: Option<i64>,
+        fields: DecisionFields,
     ) -> AppResult<DecisionPage> {
         checked_id(source_id)?;
         let limit = checked_limit(limit, DECISION_PAGE)?;
         self.ports
             .decisions
-            .decision_page(source_id, after, limit)
+            .decision_page(source_id, after, limit, fields)
             .await
+    }
+
+    /// Checks a source id with the code of every read and write on it, so a
+    /// caller can refuse a malformed id before it reads anything else of the
+    /// request, such as a cursor.
+    pub fn check_source_id(&self, source_id: &str) -> AppResult<()> {
+        checked_id(source_id)
+    }
+
+    /// Checks a comparison page's source id, cursor and size, with the codes
+    /// of the page reads, so a caller can refuse a request before reading
+    /// anything else for it.
+    pub fn check_page(
+        &self,
+        source_id: &str,
+        after: Option<&ComparisonCursor>,
+        limit: Option<i64>,
+    ) -> AppResult<()> {
+        checked_id(source_id)?;
+        if let Some(cursor) = after {
+            checked_cursor(cursor)?;
+        }
+        checked_limit(limit, OFFER_PAGE)?;
+        Ok(())
     }
 
     fn page_request(
         source_id: &str,
         after: Option<ComparisonCursor>,
         limit: Option<i64>,
+        fields: ComparisonFields,
     ) -> AppResult<ComparisonPageRequest> {
         checked_id(source_id)?;
         if let Some(cursor) = &after {
@@ -302,6 +333,7 @@ impl CatalogComparisonService {
             source_id: source_id.to_owned(),
             after,
             limit: checked_limit(limit, OFFER_PAGE)?,
+            fields,
         })
     }
 }

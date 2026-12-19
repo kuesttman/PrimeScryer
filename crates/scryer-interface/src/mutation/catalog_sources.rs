@@ -1,12 +1,13 @@
-//! Catalog source changes and syncs, for users who manage catalog settings.
-//! Settings changes need a recent second-factor check where form login is on.
-//! A source's URL is accepted on input and never returned.
+//! Catalog source changes, syncs and review decisions, for users who manage
+//! catalog settings. Settings changes need a recent second-factor check where
+//! form login is on; syncs, decisions and recomputes do not. A source's URL
+//! is accepted on input and never returned.
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::AppError;
 use scryer_application::catalog_sources::{
-    CatalogRefusal, CatalogSourcesRuntime, EditSourceInput, NewSourceInput, NewSourceOrigin,
-    SourceUrlInput, SyncInput, SyncStart, SyncTrigger, refusal,
+    CatalogRefusal, CatalogSourcesRuntime, DecideInput, EditSourceInput, NewSourceInput,
+    NewSourceOrigin, SourceUrlInput, SyncInput, SyncStart, SyncTrigger, refusal,
 };
 use scryer_domain::AppPermission;
 use tracing::Instrument;
@@ -15,12 +16,28 @@ use crate::context::{
     app_from_ctx, require_app_permission, require_config_app_permission, to_gql_error,
 };
 use crate::types::{
-    CatalogListUpload, CatalogSourceOriginValue, CatalogSourcePayload, CatalogSyncStartedPayload,
-    CreateCatalogSourceInput, UpdateCatalogSourceInput,
+    CatalogDecisionClearResultValue, CatalogListUpload, CatalogOfferDecisionPayload,
+    CatalogOfferDecisionValue, CatalogRecomputeResultValue, CatalogSourceOriginValue,
+    CatalogSourcePayload, CatalogSyncStartedPayload, CreateCatalogSourceInput,
+    UpdateCatalogSourceInput,
 };
 
 fn refused(reason: &'static str) -> async_graphql::Error {
     to_gql_error(CatalogRefusal::new(reason).into_app_error())
+}
+
+/// The error of an outcome the comparison service did not turn into one
+/// itself: its reason code, or `CATALOG_SOURCE_NOT_FOUND` for an outcome
+/// without one. The service already refuses both, so this guards a change of
+/// the service, not a path a client reaches.
+fn outcome_refused(reason: Option<&'static str>) -> async_graphql::Error {
+    match reason {
+        Some(reason) => refused(reason),
+        None => to_gql_error(AppError::not_found_reason(
+            refusal::NOT_FOUND,
+            refusal::describe(refusal::NOT_FOUND),
+        )),
+    }
 }
 
 /// Starts a sync and answers once its snapshot is claimed. The rest runs in
@@ -222,5 +239,80 @@ impl CatalogSourceMutations {
             },
         )
         .await
+    }
+
+    /// Decide on a catalog offer key: accept it as a local title (or an
+    /// episode of it), reject it, or ignore it. The decision replaces any
+    /// earlier one on the key and holds for every offer with the key; the
+    /// comparison becomes pending and the job's next round applies it.
+    async fn decide_catalog_offer(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "Key of an offer of the source's active snapshot.")] offer_key: String,
+        #[graphql(desc = "The decision.")] decision: CatalogOfferDecisionValue,
+        #[graphql(desc = "Target title of an accept; omitted for a reject or an ignore.")]
+        target_title_id: Option<ID>,
+        #[graphql(desc = "Target episode of an accept, an episode of the target title.")]
+        target_episode_id: Option<ID>,
+    ) -> GqlResult<CatalogOfferDecisionPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let decision = runtime
+            .comparison
+            .decide(
+                DecideInput {
+                    source_id: source_id.to_string(),
+                    offer_key,
+                    decision: decision.into_domain(),
+                    target_title_id: target_title_id.map(|id| id.to_string()),
+                    target_episode_id: target_episode_id.map(|id| id.to_string()),
+                },
+                &actor.id,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(CatalogOfferDecisionPayload::from_domain(decision))
+    }
+
+    /// Clear the decision on a catalog offer key. The comparison becomes
+    /// pending and the job's next round computes the offer's verdict again.
+    async fn clear_catalog_offer_decision(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "The decided offer key.")] offer_key: String,
+    ) -> GqlResult<CatalogDecisionClearResultValue> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let outcome = runtime
+            .comparison
+            .clear_decision(source_id.as_str(), &offer_key)
+            .await
+            .map_err(to_gql_error)?;
+        CatalogDecisionClearResultValue::from_outcome(outcome)
+            .ok_or_else(|| outcome_refused(outcome.refusal()))
+    }
+
+    /// Compare a catalog source's active snapshot again with the local
+    /// catalog. The comparison becomes pending and the job's next tick starts
+    /// a new round.
+    async fn recompute_catalog_comparison(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+    ) -> GqlResult<CatalogRecomputeResultValue> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let outcome = runtime
+            .comparison
+            .request_recompute(source_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        CatalogRecomputeResultValue::from_outcome(outcome)
+            .ok_or_else(|| outcome_refused(outcome.refusal()))
     }
 }

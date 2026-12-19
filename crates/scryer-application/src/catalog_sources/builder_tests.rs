@@ -774,3 +774,54 @@ fn only_numeric_xtream_paths_and_userinfo_before_the_query_are_credentials() {
     );
     assert!(offers.iter().take(3).all(|p| p.offer().tvg_name.is_some()));
 }
+
+#[test]
+fn a_credential_spelled_like_a_technical_value_leaves_no_hint() {
+    // The user and password are canonical values (`hevc`, `1080p`): a
+    // `tvg-name` or `group-title` that repeats one is blanked, and no
+    // resolution or codec comes from it.
+    let playlist = concat!(
+        "#EXTM3U\n",
+        "#EXTINF:-1 tvg-name=\"Quiet Harbor 1080p\" group-title=\"Filmes hevc\",Quiet Harbor (2001)\n",
+        "https://example.invalid/movie/hevc/1080p/1.mkv\n",
+        "#EXTINF:-1 tvg-name=\"Amber Coast hevc\" group-title=\"Filmes 1080p\",Amber Coast (2002) 720p\n",
+        "https://example.invalid/movie/hevc/1080p/2.mkv\n",
+        "#EXTINF:-1 tvg-name=\"Silent Field x264\" group-title=\"Filmes\",Silent Field (2003)\n",
+        "https://example.invalid/movie/hevc/1080p/3.mkv\n",
+    );
+    let (builder, offers) = build(playlist, None);
+    let offers = offers.expect("no refusal");
+    assert_eq!(offers.len(), 3);
+    let hints: Vec<_> = offers
+        .iter()
+        .map(|prepared| {
+            let offer = prepared.offer();
+            (
+                offer.tvg_name.as_deref(),
+                offer.group_title.as_deref(),
+                offer.resolution,
+                offer.video_codec,
+            )
+        })
+        .collect();
+    assert_eq!(
+        hints,
+        [
+            (None, None, None, None),
+            (None, None, Some(Resolution::P720), None),
+            (
+                Some("Silent Field x264"),
+                Some("Filmes"),
+                None,
+                Some(VideoCodec::H264)
+            ),
+        ]
+    );
+    assert_eq!(
+        builder
+            .summary()
+            .rejections
+            .get(refusal::ENTRY_SECRET_IN_METADATA),
+        4
+    );
+}
