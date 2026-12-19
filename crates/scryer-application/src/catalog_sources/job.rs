@@ -9,10 +9,13 @@
 //! 3. **Compare**: PSC-25 B3b.
 //! 4. **Prune** offers of terminal snapshots, round robin by source, within
 //!    a budget of 50 000 offers, and the summaries beyond the 30 most recent
-//!    snapshots of each source served.
+//!    snapshots of each source served. Then the summaries on their own,
+//!    round robin by source, whether or not offers were left to purge: a
+//!    source with more than 30 summaries keeps its turn until it converges,
+//!    even when an earlier pass marked its last snapshot and then failed.
 //!
-//! A tick with nothing to do only reads: the due sources and the next
-//! snapshot to prune. The report carries ids' counts and reason codes, never
+//! A tick with nothing to do only reads: the due sources, the next
+//! snapshot to prune and the next source with summaries to prune. The report carries ids' counts and reason codes, never
 //! an error's text, a URL or a source name.
 
 use std::sync::Arc;
@@ -34,6 +37,9 @@ pub const PRUNE_OFFER_BUDGET: u64 = 50_000;
 /// Most store calls of the pruning phase in one tick: a bound on the loop
 /// whatever the store answers.
 const MAX_PRUNE_STEPS: u32 = 64;
+
+/// Most sources the summary pass serves in one tick, each with one batch.
+const MAX_SUMMARY_STEPS: u32 = 16;
 
 /// What one tick did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -95,6 +101,8 @@ pub struct CatalogSourceJob {
     clock: Arc<dyn CatalogClock>,
     /// The last source the pruning served; in memory, as the model says.
     prune_cursor: tokio::sync::Mutex<Option<String>>,
+    /// The last source the summary pass served; in memory too.
+    summary_cursor: tokio::sync::Mutex<Option<String>>,
     prune_budget: u64,
 }
 
@@ -120,6 +128,7 @@ impl CatalogSourceJob {
             prune,
             clock,
             prune_cursor: tokio::sync::Mutex::new(None),
+            summary_cursor: tokio::sync::Mutex::new(None),
             prune_budget: PRUNE_OFFER_BUDGET,
         }
     }
@@ -144,7 +153,14 @@ impl CatalogSourceJob {
         {
             return Ok(true);
         }
-        Ok(self.prune.next_snapshot_to_purge(None).await?.is_some())
+        if self.prune.next_snapshot_to_purge(None).await?.is_some() {
+            return Ok(true);
+        }
+        Ok(self
+            .prune
+            .next_source_with_prunable_summaries(None)
+            .await?
+            .is_some())
     }
 
     /// One tick: recover, sync, [compare], prune.
@@ -155,6 +171,7 @@ impl CatalogSourceJob {
         }
         // PSC-25 B3b: the compare phase runs here, between sync and prune.
         self.prune_phase(&mut report).await;
+        self.summary_phase(&mut report).await;
         Ok(report)
     }
 
@@ -247,6 +264,46 @@ impl CatalogSourceJob {
                 Ok(()) => *cursor = Some(target.source_id),
                 Err(()) => break,
             }
+        }
+    }
+
+    /// Phase 4, summaries: one batch per source with summaries to prune,
+    /// round robin, independent of the offers.
+    async fn summary_phase(&self, report: &mut CatalogSourceJobReport) {
+        let mut cursor = self.summary_cursor.lock().await;
+        let mut wrapped = cursor.is_none();
+        let mut steps = 0u32;
+        while steps < MAX_SUMMARY_STEPS {
+            steps += 1;
+            let source_id = match self
+                .prune
+                .next_source_with_prunable_summaries(cursor.clone())
+                .await
+            {
+                Ok(Some(source_id)) => source_id,
+                Ok(None) if !wrapped => {
+                    wrapped = true;
+                    *cursor = None;
+                    continue;
+                }
+                Ok(None) => break,
+                Err(_) => {
+                    report.errors += 1;
+                    tracing::warn!("catalog source pruning: the next summaries could not be read");
+                    break;
+                }
+            };
+            match self.prune.prune_snapshot_summaries(&source_id).await {
+                Ok(deleted) => {
+                    report.summaries_pruned = report.summaries_pruned.saturating_add(deleted);
+                }
+                Err(_) => {
+                    report.errors += 1;
+                    tracing::warn!(source_id = %source_id, "catalog source summary pruning failed");
+                    break;
+                }
+            }
+            *cursor = Some(source_id);
         }
     }
 

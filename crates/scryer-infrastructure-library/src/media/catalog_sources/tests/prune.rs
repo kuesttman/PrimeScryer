@@ -7,7 +7,8 @@ use scryer_application::catalog_sources::ports::{
 use scryer_application::catalog_sources::{CatalogOfferWrite, refusal};
 
 use super::super::prune::{
-    NEXT_TO_PURGE_AFTER_SQL, NEXT_TO_PURGE_SQL, PRUNABLE_SUMMARIES_SQL, PURGE_BATCH_SQL,
+    NEXT_SOURCE_WITH_PRUNABLE_SUMMARIES_SQL, NEXT_TO_PURGE_AFTER_SQL, NEXT_TO_PURGE_SQL,
+    PRUNABLE_SUMMARIES_SQL, PURGE_BATCH_SQL,
 };
 use super::{Harness, counts, key, now, offer_writes};
 use crate::queries::sql_runtime::SqlArg;
@@ -21,7 +22,112 @@ on_both_engines!(
     the_next_snapshot_to_purge_is_served_by_its_partial_index,
     a_purge_batch_is_served_by_the_ordinal_index,
     summary_pruning_is_served_by_its_indexes,
+    sources_with_prunable_summaries_rotate_whatever_offers_are_left,
+    the_next_source_with_prunable_summaries_is_served_by_its_indexes,
 );
+
+/// `count` failed snapshots of the source, generations 1 onwards, their
+/// offers marked purged or not.
+async fn seed_failed(harness: &Harness, source_id: &str, count: i64, purged: bool) {
+    harness
+        .source(source_id, &format!("Source {source_id}"))
+        .await;
+    for generation in 1..=count {
+        harness
+            .seed_snapshot(
+                source_id,
+                &format!("{source_id}-{generation}"),
+                generation,
+                "failed",
+            )
+            .await;
+    }
+    if purged {
+        harness
+            .exec(
+                "UPDATE ps_catalog_source_snapshots SET offers_purged_at = {}
+                  WHERE source_id = {}",
+                vec![harness.at(now()), SqlArg::Text(source_id.to_owned())],
+            )
+            .await;
+    }
+}
+
+async fn next_with_summaries(harness: &Harness, after: Option<&str>) -> Option<String> {
+    harness
+        .store
+        .next_source_with_prunable_summaries(after.map(str::to_owned))
+        .await
+        .expect("the read runs")
+}
+
+async fn sources_with_prunable_summaries_rotate_whatever_offers_are_left(harness: &Harness) {
+    // Every snapshot of src-a and src-d is marked purged, as a pass that
+    // then failed before pruning the summaries leaves them: no offer is left
+    // to purge, but more than 30 summaries are. src-b keeps fewer than 30;
+    // src-c has more, but its offers are not purged yet.
+    seed_failed(harness, "src-a", 35, true).await;
+    seed_failed(harness, "src-b", 10, true).await;
+    seed_failed(harness, "src-c", 40, false).await;
+    seed_failed(harness, "src-d", 32, true).await;
+    assert_eq!(
+        harness
+            .store
+            .next_snapshot_to_purge(None)
+            .await
+            .expect("read"),
+        Some(target("src-c", "src-c-1")),
+        "only src-c has offers to purge"
+    );
+
+    assert_eq!(
+        next_with_summaries(harness, None).await.as_deref(),
+        Some("src-a")
+    );
+    assert_eq!(
+        next_with_summaries(harness, Some("src-a")).await.as_deref(),
+        Some("src-d")
+    );
+    assert_eq!(next_with_summaries(harness, Some("src-d")).await, None);
+
+    assert_eq!(
+        harness
+            .store
+            .prune_snapshot_summaries("src-a")
+            .await
+            .expect("prune"),
+        5
+    );
+    assert_eq!(
+        next_with_summaries(harness, None).await.as_deref(),
+        Some("src-d")
+    );
+    assert_eq!(
+        harness
+            .store
+            .prune_snapshot_summaries("src-d")
+            .await
+            .expect("prune"),
+        2
+    );
+    assert_eq!(next_with_summaries(harness, None).await, None);
+}
+
+async fn the_next_source_with_prunable_summaries_is_served_by_its_indexes(harness: &Harness) {
+    let generations = harness
+        .unique_index("ps_catalog_source_snapshots", &["source_id", "generation"])
+        .await;
+    let plan = harness
+        .plan(
+            NEXT_SOURCE_WITH_PRUNABLE_SUMMARIES_SQL,
+            vec![SqlArg::Text(String::new()), SqlArg::I64(29)],
+        )
+        .await;
+    assert!(
+        plan.iter().any(|step| step.contains(&generations)),
+        "plan: {plan:?}, index: {generations}"
+    );
+}
 
 fn target(source_id: &str, snapshot_id: &str) -> PurgeTarget {
     PurgeTarget {

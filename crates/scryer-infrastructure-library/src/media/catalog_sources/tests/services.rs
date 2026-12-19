@@ -381,6 +381,16 @@ impl CatalogSnapshotPruneRepository for RecordingStore {
         self.note("prune_snapshot_summaries");
         self.inner.prune_snapshot_summaries(source_id).await
     }
+
+    async fn next_source_with_prunable_summaries(
+        &self,
+        after_source_id: Option<String>,
+    ) -> AppResult<Option<String>> {
+        self.note("next_source_with_prunable_summaries");
+        self.inner
+            .next_source_with_prunable_summaries(after_source_id)
+            .await
+    }
 }
 
 #[async_trait]
@@ -546,6 +556,7 @@ on_both_engines!(
     idle_tick_writes_nothing,
     tick_runs_its_phases_in_order,
     pruning_respects_its_budget,
+    summary_retention_converges_without_offers_to_purge,
     pending_recovery_blocks_the_sync,
 );
 
@@ -1251,6 +1262,67 @@ async fn pruning_respects_its_budget(harness: &Harness) {
         20,
         "the active snapshot stays"
     );
+}
+
+async fn summary_retention_converges_without_offers_to_purge(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    // An uploaded source: never due, so the tick only prunes.
+    let source = area
+        .runtime
+        .sources
+        .create(
+            NewSourceInput {
+                name: "Uploaded list".to_owned(),
+                origin: NewSourceOrigin::Upload,
+                sync_interval_seconds: None,
+                enabled: false,
+            },
+            None,
+        )
+        .await
+        .expect("created");
+    // 45 failed snapshots whose offers an earlier pass purged and marked,
+    // before it failed to prune their summaries.
+    for generation in 1..=45 {
+        harness
+            .seed_snapshot(
+                &source.id,
+                &format!("old-{generation}"),
+                generation,
+                "failed",
+            )
+            .await;
+    }
+    harness
+        .exec(
+            "UPDATE ps_catalog_source_snapshots SET offers_purged_at = {} WHERE source_id = {}",
+            vec![harness.at(later(0)), SqlArg::Text(source.id.clone())],
+        )
+        .await;
+    area.store.clear();
+    assert!(
+        area.runtime.job.has_work().await.expect("reads"),
+        "summaries beyond the retained thirty are work"
+    );
+    let report = area.runtime.job.tick().await.expect("the tick runs");
+    assert_eq!(report.offers_pruned, 0);
+    assert_eq!(report.summaries_pruned, 15, "{report:?}");
+    assert_eq!(
+        harness
+            .count(
+                "SELECT COUNT(*) AS n FROM ps_catalog_source_snapshots WHERE source_id = {}",
+                &[SqlArg::Text(source.id.clone())],
+            )
+            .await,
+        30
+    );
+
+    // Converged: the next tick finds nothing and writes nothing.
+    area.store.clear();
+    assert!(!area.runtime.job.has_work().await.expect("reads"));
+    let report = area.runtime.job.tick().await.expect("the tick runs");
+    assert_eq!(report.summaries_pruned, 0);
+    assert!(area.store.writes().is_empty(), "{:?}", area.store.calls());
 }
 
 async fn pending_recovery_blocks_the_sync(harness: &Harness) {

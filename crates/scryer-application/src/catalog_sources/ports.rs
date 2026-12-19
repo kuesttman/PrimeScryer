@@ -566,6 +566,16 @@ pub trait CatalogSnapshotPruneRepository: Send + Sync {
     /// snapshots, only `superseded` or `failed` ones whose offers are pruned.
     /// Returns how many it deleted.
     async fn prune_snapshot_summaries(&self, source_id: &str) -> AppResult<u64>;
+
+    /// The next source, by id after `after_source_id` (round robin), with a
+    /// summary [`Self::prune_snapshot_summaries`] would delete, or none.
+    /// Whether any offer is left to purge plays no part, so a source whose
+    /// last pass marked its snapshots and then failed is still found. Reads
+    /// only.
+    async fn next_source_with_prunable_summaries(
+        &self,
+        after_source_id: Option<String>,
+    ) -> AppResult<Option<String>>;
 }
 
 /// Reads of snapshots and offers.
