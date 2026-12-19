@@ -44,6 +44,7 @@ on_both_engines!(
     a_decision_between_ticks_restarts_the_round,
     the_budget_rotates_between_sources,
     a_source_the_budget_did_not_reach_goes_first_next_tick,
+    the_budget_charges_offers_whose_write_failed,
     collector_failures_fail_the_round_by_type,
     a_stored_decision_the_round_cannot_apply_fails_it,
     a_store_error_leaves_the_round_running,
@@ -1175,6 +1176,49 @@ async fn a_source_the_budget_did_not_reach_goes_first_next_tick(harness: &Harnes
     assert_eq!(comparison_of(harness, third).await.status, "complete");
     let state = comparison_of(harness, big).await;
     assert_eq!((state.status.as_str(), state.run), ("running", 2));
+}
+
+async fn the_budget_charges_offers_whose_write_failed(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let mut sources = Vec::new();
+    for name in ["First list", "Second list"] {
+        sources.push(area.source(name).await.id);
+    }
+    sources.sort();
+    let mut snapshots = Vec::new();
+    for (source_id, prefix) in sources.iter().zip(["Alpha", "Beta"]) {
+        snapshots.push(snapshot_of(
+            &area.sync(source_id, films(prefix, 5), false).await,
+        ));
+    }
+    let (first, second) = (&snapshots[0], &snapshots[1]);
+    // A budget of one batch, and the first write is refused.
+    let job = job_with_budget(&area, Arc::new(EmptyCatalog), 1);
+    area.store.fail_batch_writes.store(1, Ordering::SeqCst);
+    area.store.clear();
+
+    let report = job.tick().await.expect("the tick runs");
+    assert_eq!(report.errors, 1, "{report:?}");
+    assert_eq!(report.offers_compared, 0, "nothing was written: {report:?}");
+    // The five offers read and compared were charged: no batch fits in what
+    // is left, so the second source waits for the next tick.
+    let calls = area.store.calls();
+    let starts = calls
+        .iter()
+        .filter(|call| **call == "start_comparison_round")
+        .count();
+    assert_eq!(starts, 1, "{calls:?}");
+    let state = comparison_of(harness, first).await;
+    assert_eq!((state.status.as_str(), state.cursor), ("running", 0));
+    assert_eq!(comparison_of(harness, second).await.status, "pending");
+
+    let report = job.tick().await.expect("the tick runs");
+    assert_eq!(report.comparisons_completed, 1, "{report:?}");
+    assert_eq!(report.offers_compared, 5, "{report:?}");
+    assert_eq!(comparison_of(harness, second).await.status, "complete");
+    assert_eq!(comparison_of(harness, first).await.status, "running");
+    job.tick().await.expect("the tick runs");
+    assert_eq!(comparison_of(harness, first).await.status, "complete");
 }
 
 async fn collector_failures_fail_the_round_by_type(harness: &Harness) {

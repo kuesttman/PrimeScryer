@@ -27,8 +27,10 @@
 //!
 //! A store error in the middle of a round is counted and the tick moves to
 //! the next source: the round stays `running` and the next tick continues
-//! it. A round larger than the budget stops between batches and continues
-//! in the next tick. Comparing is a read of the local catalog with no effect
+//! it. The budget is charged with every offer read and compared, whether
+//! its batch was written or not; the report's `offers_compared` counts only
+//! the rows written. A round larger than the budget stops between batches
+//! and continues in the next tick. Comparing is a read of the local catalog with no effect
 //! on it, so every offer is compared whatever facets are disabled; the plan
 //! read filters disabled facets. Logs carry ids, rounds, counts and codes,
 //! never a title.
@@ -51,7 +53,7 @@ use super::runtime_ports::{CatalogClock, CatalogSourceEvent, CatalogSourceEvents
 use super::sync_service::SourceLocks;
 use crate::AppResult;
 
-/// Offers one tick may compare.
+/// Offers one tick may read and compare.
 pub const COMPARE_OFFER_BUDGET: u64 = 50_000;
 
 /// The ports the compare phase needs.
@@ -209,14 +211,16 @@ impl CatalogComparisonPhase {
             due.rotate_left(first);
         }
         let batch = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
+        // Offers read and compared in this tick, written or not.
+        let mut spent = 0;
         let mut next = None;
         for pending in &due {
-            if report.offers_compared.saturating_add(batch) > self.budget {
+            if spent.saturating_add(batch) > self.budget {
                 // Not served: the next tick starts with it.
                 next = Some(Resume::At(pending.source_id.clone()));
                 break;
             }
-            if let SourceEnd::BudgetSpent = self.compare_source(pending, report).await {
+            if let SourceEnd::BudgetSpent = self.compare_source(pending, &mut spent, report).await {
                 next = Some(Resume::After(pending.source_id.clone()));
                 break;
             }
@@ -224,10 +228,12 @@ impl CatalogComparisonPhase {
         *self.cursor.lock().unwrap_or_else(PoisonError::into_inner) = next;
     }
 
-    /// Steps 1 to 5 for one source, within what is left of the budget.
+    /// Steps 1 to 5 for one source, within what is left of the budget;
+    /// `spent` grows with every batch read.
     async fn compare_source(
         &self,
         pending: &PendingComparison,
+        spent: &mut u64,
         report: &mut CatalogSourceJobReport,
     ) -> SourceEnd {
         let source_id = pending.source_id.as_str();
@@ -255,7 +261,7 @@ impl CatalogComparisonPhase {
         };
         let batch_size = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
         loop {
-            if report.offers_compared.saturating_add(batch_size) > self.budget {
+            if spent.saturating_add(batch_size) > self.budget {
                 return SourceEnd::BudgetSpent;
             }
             let batch = match self.ports.comparisons.read_comparison_batch(&round).await {
@@ -274,6 +280,8 @@ impl CatalogComparisonPhase {
                 self.complete(&round, report).await;
                 return SourceEnd::Done;
             };
+            let read = u64::try_from(batch.offers.len()).unwrap_or(u64::MAX);
+            *spent = spent.saturating_add(read);
             let short = batch.offers.len() < COMPARISON_BATCH;
             let rows = match self.batch_rows(&round, batch).await {
                 Ok(rows) => rows,

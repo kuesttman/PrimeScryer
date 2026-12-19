@@ -240,6 +240,9 @@ pub(super) struct RecordingStore {
     /// The next comparison batch reads fail with a store error, before
     /// reaching the store.
     pub(super) fail_batch_reads: std::sync::atomic::AtomicU32,
+    /// The next comparison batch writes fail with a store error, before
+    /// reaching the store.
+    pub(super) fail_batch_writes: std::sync::atomic::AtomicU32,
 }
 
 const WRITES: &[&str] = &[
@@ -275,6 +278,7 @@ impl RecordingStore {
             panic_activation: AtomicBool::new(false),
             fail_prune_of: Mutex::new(None),
             fail_batch_reads: std::sync::atomic::AtomicU32::new(0),
+            fail_batch_writes: std::sync::atomic::AtomicU32::new(0),
         }
     }
 
@@ -547,6 +551,17 @@ impl CatalogComparisonRepository for RecordingStore {
         batch: ComparisonBatchWrite,
     ) -> AppResult<BatchWriteOutcome> {
         self.note("write_comparison_batch");
+        let failing = self
+            .fail_batch_writes
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok();
+        if failing {
+            return Err(AppError::Repository(
+                "synthetic batch write failure".to_owned(),
+            ));
+        }
         self.inner.write_comparison_batch(batch).await
     }
 
