@@ -1,8 +1,10 @@
 //! The sync of a source, end to end (DOMAIN-MODEL section 8, "Recuperar"
 //! and "Sincronizar" steps 1 to 6; section 13).
 //!
-//! [`CatalogSourceSyncService::run`] is the single entry point: the job, the
-//! sync button and an upload all go through it. Refusals before the claim
+//! [`CatalogSourceSyncService::start`] is the single entry point: the job,
+//! the sync button and an upload all go through it, the job waiting for the
+//! end through [`CatalogSourceSyncService::run`] and the API answering once
+//! the snapshot is claimed. Refusals before the claim
 //! write nothing and come in the model's order: recovery pending, the
 //! in-process lock of the source busy, the source archived, and a scheduled
 //! sync of a disabled source leaving silently. Then the claim creates the
@@ -40,8 +42,12 @@ use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
 use super::builder::{BuildSummary, SnapshotBuilder};
+use super::comparison_service::checked_id;
 use super::domain::{BUILD_BATCH_SIZE, RejectionCounts, SourceOrigin, SyncTrigger};
-use super::fetch::{CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, UploadedListBody};
+use super::fetch::{
+    CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, MAX_UPLOAD_BYTES, UploadedBytes,
+    UploadedListBody,
+};
 use super::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
     CatalogSourceRepository, ClaimOutcome, ClaimedSnapshot, FailureOutcome, OfferBatchOutcome,
@@ -55,13 +61,14 @@ use super::write::CatalogOfferWrite;
 use crate::{AppError, AppResult};
 
 /// What a sync reads.
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Clone, Default)]
 pub struct SyncInput {
     /// Activate even when the list lost more than half the entries of the
     /// active snapshot (`allowMassWithdrawal`).
     pub allow_mass_withdrawal: bool,
-    /// The uploaded list, for an upload; none to fetch the source URL.
-    pub upload: Option<Vec<u8>>,
+    /// The uploaded list, for an upload; none to fetch the source URL. The
+    /// bytes stay shared with the request that carried them.
+    pub upload: Option<UploadedBytes>,
 }
 
 /// Prints the size of an upload, never its bytes.
@@ -69,7 +76,10 @@ impl fmt::Debug for SyncInput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SyncInput")
             .field("allow_mass_withdrawal", &self.allow_mass_withdrawal)
-            .field("upload_bytes", &self.upload.as_ref().map(Vec::len))
+            .field(
+                "upload_bytes",
+                &self.upload.as_ref().map(|bytes| (**bytes).as_ref().len()),
+            )
             .finish()
     }
 }
@@ -89,10 +99,13 @@ impl SyncInput {
     }
 
     /// A sync of an uploaded list.
-    pub fn upload(bytes: Vec<u8>, allow_mass_withdrawal: bool) -> Self {
+    pub fn upload(
+        bytes: impl AsRef<[u8]> + Send + Sync + 'static,
+        allow_mass_withdrawal: bool,
+    ) -> Self {
         Self {
             allow_mass_withdrawal,
-            upload: Some(bytes),
+            upload: Some(Arc::new(bytes)),
         }
     }
 }
@@ -141,12 +154,15 @@ pub enum SyncRunOutcome {
 pub struct SyncLimits {
     /// Most bytes read from a list (512 MiB).
     pub max_list_bytes: u64,
+    /// Most bytes an uploaded list may hold (64 MiB).
+    pub max_upload_bytes: u64,
 }
 
 impl Default for SyncLimits {
     fn default() -> Self {
         Self {
             max_list_bytes: MAX_LIST_BYTES,
+            max_upload_bytes: MAX_UPLOAD_BYTES,
         }
     }
 }
@@ -321,28 +337,50 @@ impl CatalogSourceSyncService {
         Ok(report)
     }
 
-    /// Syncs a source. `trigger` is `upload` exactly when `input` carries an
-    /// upload. Refused before any write, in this order:
-    /// `CATALOG_SOURCE_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS` (the source's
-    /// in-process lock is held), `_NOT_FOUND`, `_ARCHIVED`; a scheduled sync
-    /// of a disabled source returns [`SyncRunOutcome::Skipped`]. A source
-    /// with nothing to read (an uploaded source without an upload) is
-    /// `_URL_REQUIRED`. Every failure after the claim is a
-    /// [`SyncRunOutcome::Failed`] with its code. A `building` snapshot the
-    /// claim meets is an orphan (this caller holds the source's lock) and
-    /// fails as `_SYNC_INTERRUPTED` in the claim's transaction.
+    /// Syncs a source and waits for its end: [`Self::start`], then
+    /// [`StartedSync::outcome`]. Every failure after the claim is a
+    /// [`SyncRunOutcome::Failed`] with its code; a scheduled sync of a
+    /// disabled source is [`SyncRunOutcome::Skipped`].
     pub async fn run(
         &self,
         source_id: &str,
         trigger: SyncTrigger,
         input: SyncInput,
     ) -> AppResult<SyncRunOutcome> {
+        match self.start(source_id, trigger, input).await? {
+            SyncStart::Skipped => Ok(SyncRunOutcome::Skipped),
+            SyncStart::Started(started) => (*started).outcome().await,
+        }
+    }
+
+    /// Starts the sync of a source and answers once its snapshot is claimed,
+    /// without waiting for the list to be read. `trigger` is `upload` exactly
+    /// when `input` carries an upload. Refused before any write, in this
+    /// order: `CATALOG_SOURCE_ID_INVALID` (an id outside the common
+    /// domain), `_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS` (the
+    /// source's in-process lock is held), `_NOT_FOUND`, `_ARCHIVED`; a
+    /// scheduled sync of a disabled source is [`SyncStart::Skipped`]. A
+    /// source with nothing to read (an uploaded source without an upload) is
+    /// `_URL_REQUIRED`, an upload to a URL source `_UPLOAD_ORIGIN_URL`, and
+    /// an upload above [`SyncLimits::max_upload_bytes`] `_BODY_TOO_LARGE`;
+    /// none of these reads the upload. A `building` snapshot the claim meets is an orphan
+    /// (this caller holds the source's lock) and fails as
+    /// `_SYNC_INTERRUPTED` in the claim's transaction. The rest runs in a
+    /// task of its own that takes the snapshot to a terminal whether or not
+    /// anyone waits for it.
+    pub async fn start(
+        &self,
+        source_id: &str,
+        trigger: SyncTrigger,
+        input: SyncInput,
+    ) -> AppResult<SyncStart> {
         if (trigger == SyncTrigger::Upload) != input.upload.is_some() {
             return Err(AppError::Validation(
                 "catalog sources: an upload sync takes the uploaded list, and only it does"
                     .to_owned(),
             ));
         }
+        checked_id(source_id)?;
         if self.recovery_pending() {
             return Err(refused(refusal::RECOVERY_PENDING));
         }
@@ -359,10 +397,19 @@ impl CatalogSourceSyncService {
             return Err(refused(refusal::ARCHIVED));
         }
         if trigger == SyncTrigger::Schedule && !source.enabled {
-            return Ok(SyncRunOutcome::Skipped);
+            return Ok(SyncStart::Skipped);
         }
         if input.upload.is_none() && source.origin == SourceOrigin::Upload {
             return Err(refused(refusal::URL_REQUIRED));
+        }
+        if let Some(upload) = &input.upload {
+            if source.origin == SourceOrigin::Url {
+                return Err(refused(refusal::UPLOAD_ORIGIN_URL));
+            }
+            let size = u64::try_from((**upload).as_ref().len()).unwrap_or(u64::MAX);
+            if size > self.work.limits.max_upload_bytes {
+                return Err(refused(refusal::BODY_TOO_LARGE));
+            }
         }
 
         let claim = ports
@@ -380,7 +427,7 @@ impl CatalogSourceSyncService {
             ClaimOutcome::Claimed(claimed) => claimed,
             ClaimOutcome::NotFound => return Err(not_found()),
             ClaimOutcome::Archived => return Err(refused(refusal::ARCHIVED)),
-            ClaimOutcome::Disabled => return Ok(SyncRunOutcome::Skipped),
+            ClaimOutcome::Disabled => return Ok(SyncStart::Skipped),
         };
         if let Some(orphan) = &claimed.interrupted_snapshot_id {
             tracing::warn!(
@@ -424,7 +471,55 @@ impl CatalogSourceSyncService {
             .in_current_span()
             .with_subscriber(dispatch),
         );
-        match task.await {
+        Ok(SyncStart::Started(Box::new(StartedSync {
+            source_id: claimed.source_id.clone(),
+            snapshot_id: claimed.snapshot_id.clone(),
+            generation: claimed.generation,
+            task,
+            work: self.work.clone(),
+            claimed,
+        })))
+    }
+}
+
+/// How a sync started once it was not refused.
+#[derive(Debug)]
+pub enum SyncStart {
+    /// A scheduled sync of a disabled source: nothing was done.
+    Skipped,
+    /// The snapshot is claimed and its list is being read.
+    Started(Box<StartedSync>),
+}
+
+/// A claimed snapshot whose list a task of its own reads to a terminal.
+/// Dropping it leaves the sync to that task.
+pub struct StartedSync {
+    /// The source.
+    pub source_id: String,
+    /// The claimed `building` snapshot.
+    pub snapshot_id: String,
+    /// Its generation.
+    pub generation: i64,
+    task: tokio::task::JoinHandle<AppResult<SyncRunOutcome>>,
+    work: SyncWork,
+    claimed: ClaimedSnapshot,
+}
+
+/// Prints the ids and the generation only.
+impl fmt::Debug for StartedSync {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StartedSync")
+            .field("source_id", &self.source_id)
+            .field("snapshot_id", &self.snapshot_id)
+            .field("generation", &self.generation)
+            .finish_non_exhaustive()
+    }
+}
+
+impl StartedSync {
+    /// Waits for the end of the sync.
+    pub async fn outcome(self) -> AppResult<SyncRunOutcome> {
+        match self.task.await {
             Ok(outcome) => outcome,
             // The task itself failed (its failure write panicked, or the
             // runtime cancelled it): its lock is released; the snapshot, if
@@ -432,7 +527,7 @@ impl CatalogSourceSyncService {
             Err(_) => {
                 self.work
                     .fail(
-                        &claimed,
+                        &self.claimed,
                         CatalogRefusal::new(refusal::SYNC_ABORTED),
                         no_counts(),
                     )
@@ -470,7 +565,7 @@ impl SyncWork {
     async fn read_list(
         &self,
         claimed: &ClaimedSnapshot,
-        upload: Option<Vec<u8>>,
+        upload: Option<UploadedBytes>,
     ) -> Result<Built, BuildStop> {
         let config_url = claimed
             .url

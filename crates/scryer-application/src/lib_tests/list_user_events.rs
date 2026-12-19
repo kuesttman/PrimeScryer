@@ -254,3 +254,75 @@ async fn public_list_refresh_events_reach_every_member_and_list_settings_reach_l
         sequences
     );
 }
+
+#[tokio::test]
+async fn audit_log_reads_no_catalog_event_type_without_the_catalog_permission() {
+    let harness = bootstrap_media_request_app();
+    let events = &harness.domain_events;
+    let system_only = test_user_with_app_permissions(
+        "system-auditor",
+        AppPermissionMask::from_permissions([scryer_domain::AppPermission::ManageSystemSettings]),
+    );
+    let both = test_user_with_app_permissions(
+        "catalog-auditor",
+        AppPermissionMask::from_permissions([
+            scryer_domain::AppPermission::ManageSystemSettings,
+            scryer_domain::AppPermission::ManageCatalogSettings,
+        ]),
+    );
+    let catalog_types = vec![
+        DomainEventType::CatalogSourceChanged,
+        DomainEventType::CatalogSourceSyncFailed,
+    ];
+    let catalog_only = DomainEventFilter {
+        event_types: Some(catalog_types.clone()),
+        after_sequence: Some(0),
+        limit: 10,
+        ..Default::default()
+    };
+
+    // Every asked-for type is withheld: empty, without reading the log.
+    let reads = events.list_calls.load(Ordering::SeqCst);
+    assert!(
+        harness
+            .app
+            .audit_log(&system_only, &catalog_only)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(events.list_calls.load(Ordering::SeqCst), reads);
+
+    // A mixed filter reads only the types the actor may see.
+    events.list_filters.lock().await.clear();
+    let mut mixed = catalog_only.clone();
+    mixed
+        .event_types
+        .as_mut()
+        .unwrap()
+        .push(DomainEventType::ConfigurationChanged);
+    harness.app.audit_log(&system_only, &mixed).await.unwrap();
+    let read_types: Vec<_> = events
+        .list_filters
+        .lock()
+        .await
+        .iter()
+        .map(|filter| filter.event_types.clone())
+        .collect();
+    assert_eq!(
+        read_types,
+        vec![Some(vec![DomainEventType::ConfigurationChanged])]
+    );
+
+    // With the catalog permission the catalog types are read as asked.
+    events.list_filters.lock().await.clear();
+    harness.app.audit_log(&both, &catalog_only).await.unwrap();
+    let read_types: Vec<_> = events
+        .list_filters
+        .lock()
+        .await
+        .iter()
+        .map(|filter| filter.event_types.clone())
+        .collect();
+    assert_eq!(read_types, vec![Some(catalog_types)]);
+}

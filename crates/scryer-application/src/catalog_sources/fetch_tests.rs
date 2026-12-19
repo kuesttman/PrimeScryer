@@ -856,7 +856,25 @@ async fn a_body_that_stalls_times_out() {
 }
 
 #[tokio::test]
-async fn an_upload_is_one_chunk() {
-    let body: Box<dyn CatalogListBody> = Box::new(UploadedListBody::new(LIST.as_bytes().to_vec()));
+async fn an_upload_reads_back_whole() {
+    let body: Box<dyn CatalogListBody> =
+        Box::new(UploadedListBody::new(Arc::new(LIST.as_bytes().to_vec())));
     assert_eq!(drain(body).await.expect("in memory"), LIST.as_bytes());
+}
+
+#[tokio::test]
+async fn a_large_upload_comes_in_bounded_chunks_and_ends() {
+    let bytes: Vec<u8> = (0..UPLOAD_CHUNK_BYTES * 2 + 7)
+        .map(|n| u8::try_from(n % 251).expect("below 251"))
+        .collect();
+    let mut body = UploadedListBody::new(Arc::new(bytes.clone()));
+    let mut read = Vec::new();
+    while let Some(chunk) = body.next_chunk().await.expect("in memory") {
+        assert!(!chunk.is_empty() && chunk.len() <= UPLOAD_CHUNK_BYTES);
+        read.extend_from_slice(&chunk);
+    }
+    assert_eq!(read, bytes);
+    assert_eq!(body.next_chunk().await.expect("in memory"), None);
+    let mut empty = UploadedListBody::new(Arc::new(Vec::<u8>::new()));
+    assert_eq!(empty.next_chunk().await.expect("in memory"), None);
 }

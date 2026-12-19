@@ -831,8 +831,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Switching a title's library numbering previews its moves through
     // `libraryNumberingSwitchPreview`: 210->211.
     assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
+    // Catalog sources add catalogSources, catalogSource and
+    // catalogSourceSnapshots: 211->214.
+    for name in ["catalogSources", "catalogSource", "catalogSourceSnapshots"] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
     assert_eq!(
-        query_field_count, 211,
+        query_field_count, 214,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -995,8 +1000,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Catalog sources add six mutations: 310->316.
+    for name in [
+        "createCatalogSource",
+        "updateCatalogSource",
+        "archiveCatalogSource",
+        "unarchiveCatalogSource",
+        "syncCatalogSource",
+        "uploadCatalogSource",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 310,
+        mutation_field_count, 316,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1688,9 +1707,28 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Catalog sources add six objects, two inputs, four enums and the
+    // CatalogListUpload scalar: 1098->1111.
+    for name in [
+        "CatalogSourcePayload",
+        "CatalogSourcePagePayload",
+        "CatalogSnapshotPayload",
+        "CatalogSnapshotPagePayload",
+        "CatalogRejectionCountPayload",
+        "CatalogSyncStartedPayload",
+        "CreateCatalogSourceInput",
+        "UpdateCatalogSourceInput",
+        "CatalogSourceOrigin",
+        "CatalogSyncOutcome",
+        "CatalogSnapshotStatus",
+        "CatalogSyncTrigger",
+        "CatalogListUpload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1098,
+        1111,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1711,7 +1749,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 593);
+    // Catalog sources add six objects: OBJECT 593->599.
+    assert_eq!(kind_count("OBJECT"), 599);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1719,15 +1758,21 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
     // Library numbering adds its switch, preview and pending-choice inputs:
     // INPUT_OBJECT 260->263.
-    assert_eq!(kind_count("INPUT_OBJECT"), 263);
+    // Catalog sources add their create and update inputs: INPUT_OBJECT
+    // 263->265.
+    assert_eq!(kind_count("INPUT_OBJECT"), 265);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
-    assert_eq!(kind_count("ENUM"), 230);
-    assert_eq!(kind_count("SCALAR"), 10);
+    // Catalog sources add their origin, outcome, status and trigger enums:
+    // ENUM 230->234.
+    assert_eq!(kind_count("ENUM"), 234);
+    // Catalog list uploads use their own scalar, which refuses a reference
+    // to no file with a reason: SCALAR 10->11.
+    assert_eq!(kind_count("SCALAR"), 11);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));

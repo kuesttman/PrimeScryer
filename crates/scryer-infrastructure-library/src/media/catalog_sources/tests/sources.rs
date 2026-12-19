@@ -14,6 +14,7 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
 on_both_engines!(
     a_created_source_reads_back_and_lists_by_name,
+    archived_sources_leave_the_list_unless_asked_for,
     a_taken_name_is_refused_with_its_code,
     a_url_source_needs_an_encrypted_url,
     the_name_classifier_reads_the_violated_index,
@@ -102,17 +103,62 @@ async fn a_created_source_reads_back_and_lists_by_name(harness: &Harness) {
             .map(|source| source.name.as_str().to_owned())
             .collect::<Vec<_>>()
     };
-    let all = store.list_sources(None, None).await.expect("list");
+    let all = store.list_sources(None, None, true).await.expect("list");
     assert_eq!(names(all), ["Alpha", "Beta", "Gamma"]);
-    let first = store.list_sources(None, Some(2)).await.expect("list");
+    let first = store.list_sources(None, Some(2), true).await.expect("list");
     assert_eq!(names(first), ["Alpha", "Beta"]);
     let rest = store
-        .list_sources(Some("Beta".to_owned()), Some(2))
+        .list_sources(Some("Beta".to_owned()), Some(2), true)
         .await
         .expect("list");
     assert_eq!(names(rest), ["Gamma"]);
-    let clamped = store.list_sources(None, Some(0)).await.expect("list");
+    let clamped = store.list_sources(None, Some(0), true).await.expect("list");
     assert_eq!(names(clamped), ["Alpha"]);
+}
+
+async fn archived_sources_leave_the_list_unless_asked_for(harness: &Harness) {
+    let store = &harness.store;
+    for (id, name) in [
+        ("src-a", "Alpha"),
+        ("src-b", "Beta"),
+        ("src-c", "Gamma"),
+        ("src-d", "Delta"),
+    ] {
+        harness.source(id, name).await;
+    }
+    for id in ["src-b", "src-d"] {
+        written(
+            store
+                .archive_source(id, None, later(10))
+                .await
+                .expect("archive"),
+        );
+    }
+    let names = |sources: Vec<CatalogSource>| {
+        sources
+            .into_iter()
+            .map(|source| source.name.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(store.list_sources(None, None, true).await.expect("list")),
+        ["Alpha", "Beta", "Delta", "Gamma"]
+    );
+    assert_eq!(
+        names(store.list_sources(None, None, false).await.expect("list")),
+        ["Alpha", "Gamma"]
+    );
+    // The cursor and the filter combine: the page after Alpha skips the
+    // archived Beta and Delta.
+    assert_eq!(
+        names(
+            store
+                .list_sources(Some("Alpha".to_owned()), Some(1), false)
+                .await
+                .expect("list")
+        ),
+        ["Gamma"]
+    );
 }
 
 async fn a_taken_name_is_refused_with_its_code(harness: &Harness) {
@@ -292,7 +338,7 @@ async fn a_url_in_clear_never_enters_or_leaves_the_store(harness: &Harness) {
             .expect_err("unreadable URL"),
         harness
             .store
-            .list_sources(None, None)
+            .list_sources(None, None, true)
             .await
             .expect_err("unreadable URL"),
         harness

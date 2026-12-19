@@ -110,6 +110,10 @@ pub const PAGE_CURSOR_STALE: &str = "CATALOG_SOURCE_PAGE_CURSOR_STALE";
 pub const NOT_FOUND: &str = "CATALOG_SOURCE_NOT_FOUND";
 /// An uploaded source was given a URL; it has none.
 pub const UPLOAD_HAS_NO_URL: &str = "CATALOG_SOURCE_UPLOAD_HAS_NO_URL";
+/// The uploaded list could not be read from the request.
+pub const UPLOAD_INVALID: &str = "CATALOG_SOURCE_UPLOAD_INVALID";
+/// A URL source was given an uploaded list; it syncs only from its URL.
+pub const UPLOAD_ORIGIN_URL: &str = "CATALOG_SOURCE_UPLOAD_ORIGIN_URL";
 /// The sync stopped on an internal failure (the store or the sync task),
 /// whose text is never kept.
 pub const SYNC_ABORTED: &str = "CATALOG_SOURCE_SYNC_ABORTED";
@@ -232,6 +236,8 @@ pub const ALL: &[&str] = &[
     SYNC_INTERRUPTED,
     NOT_FOUND,
     UPLOAD_HAS_NO_URL,
+    UPLOAD_INVALID,
+    UPLOAD_ORIGIN_URL,
     SYNC_ABORTED,
     PAGE_CURSOR_INVALID,
     PAGE_CURSOR_STALE,
@@ -465,6 +471,8 @@ pub fn describe(reason: &str) -> &'static str {
         SYNC_INTERRUPTED => "the catalog sync was interrupted",
         NOT_FOUND => "no catalog source has this id",
         UPLOAD_HAS_NO_URL => "an uploaded catalog source has no URL",
+        UPLOAD_INVALID => "the uploaded list could not be read",
+        UPLOAD_ORIGIN_URL => "a URL catalog source syncs only from its URL",
         SYNC_ABORTED => "the catalog sync stopped on an internal failure",
         PAGE_CURSOR_INVALID => "the page cursor is not valid",
         PAGE_CURSOR_STALE => "the snapshot of this page is no longer active",

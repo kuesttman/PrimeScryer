@@ -10,7 +10,7 @@ use crate::event_views::{
 use crate::events::retention::user_facing_domain_event_types;
 use scryer_domain::{
     AcquisitionCandidateRejectedEventData, AppPermission, ConfigurationChangeAction,
-    ConfigurationChangedEventData, DomainEventPayload, DownloadQueueCommandAction,
+    ConfigurationChangedEventData, DomainEventPayload, DomainEventType, DownloadQueueCommandAction,
     DownloadQueueItemCommandIssuedEventData, ImportRequestKind, ImportRequestedEventData,
     LibraryPermission, MediaFacet, MetadataHydrationState, MetadataHydrationUpdatedEventData,
     PostProcessingCompletedEventData, PostProcessingResult, SubtitleDownloadedEventData,
@@ -360,6 +360,7 @@ struct EventVisibility {
     imports: HashSet<String>,
     titleless_operational: bool,
     manage_lists: bool,
+    manage_catalog: bool,
 }
 
 impl EventVisibility {
@@ -383,8 +384,28 @@ impl EventVisibility {
             titleless_operational: authorization
                 .has_app_permission(AppPermission::ManageSystemSettings),
             manage_lists: authorization.has_app_permission(AppPermission::ManageLists),
+            manage_catalog: authorization.has_app_permission(AppPermission::ManageCatalogSettings),
         })
     }
+}
+
+/// Whether `event_type` is one of the catalog source events, which only
+/// users who manage catalog settings may read, in every feed and in the audit
+/// log.
+fn is_catalog_source_event_type(event_type: DomainEventType) -> bool {
+    matches!(
+        event_type,
+        DomainEventType::CatalogSourceChanged
+            | DomainEventType::CatalogSourceSnapshotActivated
+            | DomainEventType::CatalogSourceSyncFailed
+            | DomainEventType::CatalogSourceComparisonCompleted
+            | DomainEventType::CatalogSourceDecisionChanged
+    )
+}
+
+/// Whether `payload` is one of the catalog source events.
+fn is_catalog_source_event(payload: &DomainEventPayload) -> bool {
+    is_catalog_source_event_type(payload.event_type())
 }
 
 async fn event_allowed(
@@ -429,6 +450,9 @@ async fn event_allowed(
         // say only that one changed or finished a sync.
         DomainEventPayload::ListSyncFinished(_)
         | DomainEventPayload::ListSubscriptionChanged(_) => Ok(true),
+        // Catalog sources are read by those who manage catalog settings,
+        // the permission every catalog source query asks for.
+        payload if is_catalog_source_event(payload) => Ok(visibility.manage_catalog),
         DomainEventPayload::ConfigurationChanged(data)
             if data
                 .resource_type
@@ -1830,7 +1854,26 @@ impl AppUseCase {
         } else {
             filter.limit.min(500)
         };
-        // Audit permissions do not grant access to another member's facts.
+        // Audit permissions do not grant access to another member's facts,
+        // nor to catalog source events without the catalog permission.
+        let manage_catalog = self
+            .authorization_for_actor(actor)
+            .await?
+            .has_app_permission(scryer_domain::AppPermission::ManageCatalogSettings);
+        // Asked-for types the actor may not read leave the database filter,
+        // so the read pages only over events it may see; when none is left
+        // there is nothing to read. An empty list means every type to the
+        // store, so it never reaches it. Without a type filter the catalog
+        // events are skipped as they are read, like other members' events.
+        if !manage_catalog
+            && let Some(event_types) = filter.event_types.as_mut()
+            && !event_types.is_empty()
+        {
+            event_types.retain(|event_type| !is_catalog_source_event_type(*event_type));
+            if event_types.is_empty() {
+                return Ok(Vec::new());
+            }
+        }
         let target_len = filter.limit;
         let forward = filter.after_sequence.is_some() && filter.before_sequence.is_none();
         let mut visible = Vec::new();
@@ -1841,6 +1884,7 @@ impl AppUseCase {
             let batch_len = events.len();
             for event in events {
                 if matches!(&event.stream, scryer_domain::DomainEventStream::User { user_id } if user_id != &actor.id)
+                    || (!manage_catalog && is_catalog_source_event(&event.payload))
                 {
                     continue;
                 }

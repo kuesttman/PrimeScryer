@@ -1292,8 +1292,9 @@ impl DatastoreAssembly {
     }
 
     /// PrimeScryer catalog sources over their store, with the URL sealed by
-    /// the configuration-secret key and the local catalog facts read from
-    /// the upstream tables; events are not wired yet (PSC-28).
+    /// the configuration-secret key, the local catalog facts read from the
+    /// upstream tables, and events published to the domain event stream once
+    /// the services builder binds the sink.
     pub fn catalog_sources_runtime(
         &self,
     ) -> Arc<scryer_application::catalog_sources::CatalogSourcesRuntime> {
@@ -1307,22 +1308,26 @@ impl DatastoreAssembly {
                 self.datastore(),
             ),
         );
-        Arc::new(area::CatalogSourcesRuntime::new(
-            store,
-            Arc::new(
-                scryer_infrastructure_library::catalog_sources::KeyedSourceUrlCipher::new(
-                    encryption_key,
+        let events = Arc::new(area::DomainCatalogSourceEvents::new());
+        Arc::new(
+            area::CatalogSourcesRuntime::new(
+                store,
+                Arc::new(
+                    scryer_infrastructure_library::catalog_sources::KeyedSourceUrlCipher::new(
+                        encryption_key,
+                    ),
                 ),
-            ),
-            Arc::new(area::HttpCatalogListFetcher::new()),
-            Arc::new(area::NullCatalogSourceEvents),
-            Arc::new(area::SystemCatalogClock),
-            Arc::new(
-                scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(
-                    self.datastore(),
+                Arc::new(area::HttpCatalogListFetcher::new()),
+                events.clone(),
+                Arc::new(area::SystemCatalogClock),
+                Arc::new(
+                    scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(
+                        self.datastore(),
+                    ),
                 ),
-            ),
-        ))
+            )
+            .with_domain_events(events),
+        )
     }
 
     pub fn settings_store(&self) -> Arc<SettingsStore> {

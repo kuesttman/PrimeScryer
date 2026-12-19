@@ -36,6 +36,12 @@ use super::secrets::SourceUrl;
 
 /// Most bytes a sync reads from a source URL (512 MiB).
 pub const MAX_LIST_BYTES: u64 = 512 * 1024 * 1024;
+/// Most bytes an uploaded list may hold (64 MiB). The sync service refuses
+/// a larger upload before it claims a snapshot; this is its own cap, not the
+/// GraphQL endpoint's, which does not bound a multipart request.
+pub const MAX_UPLOAD_BYTES: u64 = 64 * 1024 * 1024;
+/// Bytes an uploaded list hands to the reader at a time.
+const UPLOAD_CHUNK_BYTES: usize = 64 * 1024;
 /// Most redirects a fetch follows.
 pub const MAX_REDIRECTS: usize = 3;
 /// Label the outbound helpers attach to their own errors. Those errors are
@@ -483,22 +489,28 @@ impl CatalogListBody for HttpListBody {
     }
 }
 
-/// An uploaded list already in memory, handed over in one chunk.
+/// The bytes of an uploaded list, shared with the request that carried them
+/// so they are held once.
+pub type UploadedBytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
+
+/// An uploaded list already in memory, handed over in chunks.
 pub struct UploadedListBody {
-    bytes: Option<Vec<u8>>,
+    bytes: UploadedBytes,
+    offset: usize,
 }
 
 impl UploadedListBody {
     /// The body of an upload.
-    pub fn new(bytes: Vec<u8>) -> Self {
-        Self { bytes: Some(bytes) }
+    pub fn new(bytes: UploadedBytes) -> Self {
+        Self { bytes, offset: 0 }
     }
 }
 
 impl fmt::Debug for UploadedListBody {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("UploadedListBody")
-            .field("bytes", &self.bytes.as_ref().map_or(0, Vec::len))
+            .field("bytes", &(*self.bytes).as_ref().len())
+            .field("offset", &self.offset)
             .finish()
     }
 }
@@ -506,7 +518,16 @@ impl fmt::Debug for UploadedListBody {
 #[async_trait]
 impl CatalogListBody for UploadedListBody {
     async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal> {
-        Ok(self.bytes.take())
+        let all = (*self.bytes).as_ref();
+        if self.offset >= all.len() {
+            return Ok(None);
+        }
+        let end = all
+            .len()
+            .min(self.offset.saturating_add(UPLOAD_CHUNK_BYTES));
+        let chunk = all[self.offset..end].to_vec();
+        self.offset = end;
+        Ok(Some(chunk))
     }
 }
 

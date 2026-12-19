@@ -1,5 +1,6 @@
 //! The source service: create, edit, read, list, archive and unarchive
-//! catalog sources (DOMAIN-MODEL sections 8, 10, 13 and 14).
+//! catalog sources, and read their snapshot history (DOMAIN-MODEL sections
+//! 7, 8, 10, 13 and 14).
 //!
 //! It validates what an operator gives before anything is written: the URL
 //! (`CATALOG_SOURCE_URL_*`), the name against the URL's sensitive components
@@ -12,13 +13,15 @@
 use std::fmt;
 use std::sync::Arc;
 
+use super::comparison_service::{checked_id, checked_limit};
 use super::domain::{
-    CatalogSource, DEFAULT_SYNC_INTERVAL_SECONDS, MAX_SOURCES, NetworkPolicy, SourceAdapter,
-    SourceOrigin, SyncInterval,
+    CatalogSnapshot, CatalogSource, DEFAULT_SYNC_INTERVAL_SECONDS, MAX_SOURCE_NAME_CHARS,
+    MAX_SOURCES, NetworkPolicy, SNAPSHOT_PAGE, SOURCE_PAGE, SourceAdapter, SourceOrigin,
+    SyncInterval, check_text,
 };
 use super::ports::{
-    CatalogSourceEdit, CatalogSourceRepository, EncryptedSourceUrl, NewCatalogSource,
-    SourceUrlChange, SourceWriteOutcome,
+    CatalogSourceEdit, CatalogSourceReadRepository, CatalogSourceRepository, EncryptedSourceUrl,
+    NewCatalogSource, SourceUrlChange, SourceWriteOutcome,
 };
 use super::refusal::{self, CatalogRefusal};
 use super::runtime_ports::{
@@ -98,6 +101,7 @@ pub struct EditSourceInput {
 #[derive(Clone)]
 pub struct CatalogSourceService {
     sources: Arc<dyn CatalogSourceRepository>,
+    reads: Arc<dyn CatalogSourceReadRepository>,
     cipher: Arc<dyn SourceUrlCipher>,
     events: Arc<dyn CatalogSourceEvents>,
     clock: Arc<dyn CatalogClock>,
@@ -135,12 +139,14 @@ impl CatalogSourceService {
     /// The service over its ports.
     pub fn new(
         sources: Arc<dyn CatalogSourceRepository>,
+        reads: Arc<dyn CatalogSourceReadRepository>,
         cipher: Arc<dyn SourceUrlCipher>,
         events: Arc<dyn CatalogSourceEvents>,
         clock: Arc<dyn CatalogClock>,
     ) -> Self {
         Self {
             sources,
+            reads,
             cipher,
             events,
             clock,
@@ -207,13 +213,15 @@ impl CatalogSourceService {
         Ok(source)
     }
 
-    /// Edits a source. A missing source is `CATALOG_SOURCE_NOT_FOUND`, an
+    /// Edits a source. An id outside the common domain is
+    /// `CATALOG_SOURCE_ID_INVALID`, a missing source `_NOT_FOUND`, an
     /// archived one `_ARCHIVED`; a URL given to an uploaded source is
     /// `_UPLOAD_HAS_NO_URL`. The name is checked against the URL in force
     /// after the edit, as on creation, and the write happens only if the
     /// source is still on the URL revision that check read: an edit that
     /// moved it on in between wins, and this one is `_EDIT_CONFLICT`.
     pub async fn edit(&self, input: EditSourceInput) -> AppResult<CatalogSource> {
+        checked_id(&input.id)?;
         let current = self
             .sources
             .get_source(&input.id)
@@ -271,18 +279,58 @@ impl CatalogSourceService {
         Ok(source)
     }
 
-    /// One source, or `CATALOG_SOURCE_NOT_FOUND`.
+    /// One source, `CATALOG_SOURCE_NOT_FOUND`, or `_ID_INVALID` for an id
+    /// outside the common domain.
     pub async fn get(&self, id: &str) -> AppResult<CatalogSource> {
+        checked_id(id)?;
         self.sources.get_source(id).await?.ok_or_else(not_found)
     }
 
-    /// Sources by name, after `after_name`, at most `limit` (1 to 100).
+    /// Sources by name, after the name `after_name`, archived ones only when
+    /// `include_archived`. A page holds `limit` sources (1 to 100, every
+    /// source by default); a size outside that is
+    /// `CATALOG_SOURCE_PAGE_LIMIT_INVALID` and a name no source could have is
+    /// `_PAGE_CURSOR_INVALID`.
     pub async fn list(
         &self,
         after_name: Option<String>,
         limit: Option<i64>,
+        include_archived: bool,
     ) -> AppResult<Vec<CatalogSource>> {
-        self.sources.list_sources(after_name, limit).await
+        let limit = checked_limit(limit, SOURCE_PAGE)?;
+        if let Some(name) = &after_name
+            && check_text("after_name", name, 1, MAX_SOURCE_NAME_CHARS).is_err()
+        {
+            return Err(refused(refusal::PAGE_CURSOR_INVALID));
+        }
+        self.sources
+            .list_sources(after_name, Some(SOURCE_PAGE.clamp(limit)), include_archived)
+            .await
+    }
+
+    /// A source's snapshots, newest first, before the generation
+    /// `before_generation`. A page holds `limit` snapshots (1 to 100, 20 by
+    /// default); a size outside that is `CATALOG_SOURCE_PAGE_LIMIT_INVALID`
+    /// and a generation below 1 `_PAGE_CURSOR_INVALID`. An unknown source is
+    /// `_NOT_FOUND`, archived ones included.
+    pub async fn snapshots(
+        &self,
+        source_id: &str,
+        before_generation: Option<i64>,
+        limit: Option<i64>,
+    ) -> AppResult<Vec<CatalogSnapshot>> {
+        let limit = checked_limit(limit, SNAPSHOT_PAGE)?;
+        if before_generation.is_some_and(|generation| generation < 1) {
+            return Err(refused(refusal::PAGE_CURSOR_INVALID));
+        }
+        self.get(source_id).await?;
+        self.reads
+            .snapshot_history(
+                source_id,
+                before_generation,
+                Some(SNAPSHOT_PAGE.clamp(limit)),
+            )
+            .await
     }
 
     /// Archives a source: it leaves sync, comparison and plan at once, and
@@ -293,6 +341,7 @@ impl CatalogSourceService {
         id: &str,
         archived_by_user_id: Option<String>,
     ) -> AppResult<CatalogSource> {
+        checked_id(id)?;
         let outcome = self
             .sources
             .archive_source(id, archived_by_user_id, self.clock.now())
@@ -305,6 +354,7 @@ impl CatalogSourceService {
     /// schedule. Unarchiving a source that is not archived changes nothing
     /// and emits nothing.
     pub async fn unarchive(&self, id: &str) -> AppResult<CatalogSource> {
+        checked_id(id)?;
         let outcome = self.sources.unarchive_source(id, self.clock.now()).await?;
         self.announce(outcome, SourceChange::Unarchived).await
     }

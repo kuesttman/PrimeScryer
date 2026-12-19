@@ -470,11 +470,13 @@ pub trait CatalogSourceRepository: Send + Sync {
     /// One source.
     async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>>;
 
-    /// Sources by name, after `after_name`, at most `limit` (1 to 100).
+    /// Sources by name, after `after_name`, at most `limit` (1 to 100);
+    /// archived ones only when `include_archived`.
     async fn list_sources(
         &self,
         after_name: Option<String>,
         limit: Option<i64>,
+        include_archived: bool,
     ) -> AppResult<Vec<CatalogSource>>;
 
     /// Number of sources, archived ones included, for the instance limit.

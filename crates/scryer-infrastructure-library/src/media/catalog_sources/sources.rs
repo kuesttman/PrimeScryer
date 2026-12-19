@@ -217,17 +217,28 @@ impl CatalogSourceRepository for CatalogSourceStore {
         &self,
         after_name: Option<String>,
         limit: Option<i64>,
+        include_archived: bool,
     ) -> AppResult<Vec<CatalogSource>> {
         let limit = limit.unwrap_or(MAX_SOURCES).clamp(1, MAX_SOURCES);
-        let (after, mut args) = match after_name {
-            Some(name) => ("WHERE name > {} ", vec![SqlArg::Text(name)]),
-            None => ("", Vec::new()),
+        let mut conditions = Vec::new();
+        let mut args = Vec::new();
+        if let Some(name) = after_name {
+            conditions.push("name > {}");
+            args.push(SqlArg::Text(name));
+        }
+        if !include_archived {
+            conditions.push("archived_at IS NULL");
+        }
+        let filter = if conditions.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {} ", conditions.join(" AND "))
         };
         args.push(SqlArg::I64(limit));
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT {SOURCE_COLUMNS} FROM ps_catalog_sources {after}ORDER BY name LIMIT {{}}"
+                "SELECT {SOURCE_COLUMNS} FROM ps_catalog_sources {filter}ORDER BY name LIMIT {{}}"
             ),
             &args,
         )

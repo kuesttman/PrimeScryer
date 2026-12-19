@@ -1960,6 +1960,11 @@ enum CatalogDiscoverySurfaceValue {
 }
 
 """
+A catalog list supplied through GraphQL multipart upload.
+"""
+scalar CatalogListUpload
+
+"""
 Health state reported by the plugin catalog runtime.
 """
 enum CatalogRefreshStateValue {
@@ -1971,6 +1976,279 @@ enum CatalogRefreshStateValue {
 	Catalog is usable with degraded availability.
 	"""
 	DEGRADED
+}
+
+"""
+How many entries of a snapshot one reason rejected or redacted.
+"""
+type CatalogRejectionCountPayload {
+	"""
+	The reason code.
+	"""
+	code: String!
+	"""
+	Entries it counts.
+	"""
+	count: Int!
+}
+
+"""
+A page of a catalog source's snapshots, newest first.
+"""
+type CatalogSnapshotPagePayload {
+	"""
+	The snapshots of the page.
+	"""
+	items: [CatalogSnapshotPayload!]!
+	"""
+	Cursor of the next page, or null on the last page.
+	"""
+	nextCursor: String
+}
+
+"""
+One snapshot of a catalog source: the list one sync read.
+"""
+type CatalogSnapshotPayload {
+	"""
+	ID of the snapshot.
+	"""
+	id: ID!
+	"""
+	ID of the source.
+	"""
+	sourceId: ID!
+	"""
+	Generation within the source, from 1.
+	"""
+	generation: Int!
+	"""
+	Where the snapshot is in its life cycle.
+	"""
+	status: CatalogSnapshotStatus!
+	"""
+	What started the sync.
+	"""
+	trigger: CatalogSyncTrigger!
+	"""
+	Reason code of a failed snapshot, or null.
+	"""
+	failureReason: String
+	"""
+	Entries read.
+	"""
+	entriesRead: Int!
+	"""
+	Entries accepted.
+	"""
+	entriesAccepted: Int!
+	"""
+	Entries rejected.
+	"""
+	entriesRejected: Int!
+	"""
+	Entries repeated within the list.
+	"""
+	duplicateEntries: Int!
+	"""
+	Bytes read.
+	"""
+	bytesRead: Int!
+	"""
+	Rejections and redactions by reason code.
+	"""
+	rejections: [CatalogRejectionCountPayload!]!
+	"""
+	When the sync started.
+	"""
+	startedAt: DateTime!
+	"""
+	When the sync ended, or null.
+	"""
+	completedAt: DateTime
+	"""
+	When the snapshot became active, or null.
+	"""
+	activatedAt: DateTime
+	"""
+	When a newer snapshot replaced it, or null.
+	"""
+	supersededAt: DateTime
+}
+
+"""
+Life cycle of a catalog snapshot.
+"""
+enum CatalogSnapshotStatus {
+	"""
+	Being written by a sync.
+	"""
+	BUILDING
+	"""
+	The snapshot the source currently offers.
+	"""
+	ACTIVE
+	"""
+	Replaced by a newer active snapshot.
+	"""
+	SUPERSEDED
+	"""
+	The sync failed or was interrupted.
+	"""
+	FAILED
+}
+
+"""
+Where a catalog source reads its list from.
+"""
+enum CatalogSourceOrigin {
+	"""
+	A URL fetched on schedule or on demand.
+	"""
+	URL
+	"""
+	Lists the operator uploads.
+	"""
+	UPLOAD
+}
+
+"""
+A page of catalog sources, by name.
+"""
+type CatalogSourcePagePayload {
+	"""
+	The sources of the page.
+	"""
+	items: [CatalogSourcePayload!]!
+	"""
+	Cursor of the next page, or null on the last page.
+	"""
+	nextCursor: String
+}
+
+"""
+A catalog source. Its URL is never returned.
+"""
+type CatalogSourcePayload {
+	"""
+	ID of the source.
+	"""
+	id: ID!
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	Where the list comes from.
+	"""
+	origin: CatalogSourceOrigin!
+	"""
+	Whether a URL is stored. The URL itself is never returned.
+	"""
+	hasUrl: Boolean!
+	"""
+	Whether the schedule syncs the source; always false for an uploaded source.
+	"""
+	enabled: Boolean!
+	"""
+	How often the schedule syncs the source, in seconds.
+	"""
+	syncIntervalSeconds: Int!
+	"""
+	When the schedule next syncs the source, or null.
+	"""
+	nextSyncAt: DateTime
+	"""
+	When the last sync ended, or null.
+	"""
+	lastSyncAt: DateTime
+	"""
+	How the last sync ended, or null.
+	"""
+	lastSyncOutcome: CatalogSyncOutcome
+	"""
+	Reason code of the last failed sync, or null.
+	"""
+	lastSyncReason: String
+	"""
+	Generation of the last sync's snapshot, or null.
+	"""
+	lastSyncGeneration: Int
+	"""
+	Entries the last sync accepted, or null.
+	"""
+	lastSyncEntriesAccepted: Int
+	"""
+	Entries the last sync rejected, or null.
+	"""
+	lastSyncEntriesRejected: Int
+	"""
+	When the source was archived, or null.
+	"""
+	archivedAt: DateTime
+	"""
+	When the source was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the source's settings last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+How the last sync of a catalog source ended.
+"""
+enum CatalogSyncOutcome {
+	"""
+	A snapshot was activated.
+	"""
+	ACTIVATED
+	"""
+	The sync failed; the reason code says why.
+	"""
+	FAILED
+}
+
+"""
+A sync that started: its snapshot is claimed and the list is read in the
+background. Follow the snapshot for the outcome.
+"""
+type CatalogSyncStartedPayload {
+	"""
+	ID of the source.
+	"""
+	sourceId: ID!
+	"""
+	ID of the snapshot the sync writes.
+	"""
+	snapshotId: ID!
+	"""
+	Generation of that snapshot.
+	"""
+	generation: Int!
+	"""
+	Status of the snapshot when the sync was accepted.
+	"""
+	status: CatalogSnapshotStatus!
+}
+
+"""
+What started a catalog sync.
+"""
+enum CatalogSyncTrigger {
+	"""
+	The scheduled job.
+	"""
+	SCHEDULE
+	"""
+	An operator's sync request.
+	"""
+	MANUAL
+	"""
+	An upload.
+	"""
+	UPLOAD
 }
 
 """
@@ -2387,6 +2665,33 @@ input CreateBackupInput {
 	Encryption password; it is not returned in backup metadata.
 	"""
 	password: String!
+}
+
+"""
+A new catalog source.
+"""
+input CreateCatalogSourceInput {
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	Where the list comes from.
+	"""
+	origin: CatalogSourceOrigin!
+	"""
+	The list's URL, for a URL source only. It is stored encrypted and never returned.
+	"""
+	url: String
+	"""
+	How often the schedule syncs the source, in seconds; the default when omitted.
+	"""
+	syncIntervalSeconds: Int
+	"""
+	Whether the schedule syncs the source; defaults to true. An uploaded
+	source is always stored disabled.
+	"""
+	enabled: Boolean
 }
 
 """
@@ -5603,6 +5908,26 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	A catalog source was created, edited, archived or unarchived.
+	"""
+	CATALOG_SOURCE_CHANGED
+	"""
+	A sync of a catalog source activated its snapshot.
+	"""
+	CATALOG_SOURCE_SNAPSHOT_ACTIVATED
+	"""
+	A sync of a catalog source failed its snapshot.
+	"""
+	CATALOG_SOURCE_SYNC_FAILED
+	"""
+	A comparison of a catalog source's active snapshot completed.
+	"""
+	CATALOG_SOURCE_COMPARISON_COMPLETED
+	"""
+	A review decision on a catalog offer was made or cleared.
+	"""
+	CATALOG_SOURCE_DECISION_CHANGED
 }
 
 """
@@ -24114,6 +24439,75 @@ type MutationRoot {
 		"""
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
+	"""
+	Create a catalog source.
+	"""
+	createCatalogSource(
+		"""
+		The new source.
+		"""
+		input: CreateCatalogSourceInput!
+	): CatalogSourcePayload!
+	"""
+	Change a catalog source's settings.
+	"""
+	updateCatalogSource(
+		"""
+		The source and its new settings.
+		"""
+		input: UpdateCatalogSourceInput!
+	): CatalogSourcePayload!
+	"""
+	Archive a catalog source: it stops syncing at once and its decisions stay.
+	"""
+	archiveCatalogSource(
+		"""
+		ID of the source.
+		"""
+		id: ID!
+	): CatalogSourcePayload!
+	"""
+	Bring an archived catalog source back. A URL source comes back enabled
+	with a sync due now; an uploaded source comes back disabled.
+	"""
+	unarchiveCatalogSource(
+		"""
+		ID of the source.
+		"""
+		id: ID!
+	): CatalogSourcePayload!
+	"""
+	Sync a URL catalog source now. Answers once the sync started; the
+	snapshot it names carries the outcome.
+	"""
+	syncCatalogSource(
+		"""
+		ID of the source.
+		"""
+		id: ID!,
+		"""
+		Whether the sync may activate a list that drops most of the active one; defaults to false.
+		"""
+		allowMassWithdrawal: Boolean
+	): CatalogSyncStartedPayload!
+	"""
+	Sync a catalog source from an uploaded list. Answers once the sync
+	started; the snapshot it names carries the outcome.
+	"""
+	uploadCatalogSource(
+		"""
+		ID of the source.
+		"""
+		id: ID!,
+		"""
+		The M3U list, supplied through GraphQL multipart upload.
+		"""
+		file: CatalogListUpload!,
+		"""
+		Whether the sync may activate a list that drops most of the active one; defaults to false.
+		"""
+		allowMassWithdrawal: Boolean
+	): CatalogSyncStartedPayload!
 }
 
 """
@@ -28919,6 +29313,49 @@ type QueryRoot {
 	management permission.
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
+	"""
+	Catalog sources by name. Archived sources are left out unless asked for.
+	"""
+	catalogSources(
+		"""
+		Page size from 1 through 100; defaults to 100.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String,
+		"""
+		Whether archived sources are listed; defaults to false.
+		"""
+		includeArchived: Boolean
+	): CatalogSourcePagePayload!
+	"""
+	One catalog source, archived or not.
+	"""
+	catalogSource(
+		"""
+		ID of the source.
+		"""
+		id: ID!
+	): CatalogSourcePayload!
+	"""
+	A catalog source's snapshots, newest first.
+	"""
+	catalogSourceSnapshots(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		Page size from 1 through 100; defaults to 20.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String
+	): CatalogSnapshotPagePayload!
 }
 
 """
@@ -37179,6 +37616,32 @@ input UpdateBackupSettingsInput {
 	Filesystem path used for custom backups.
 	"""
 	customBackupPath: String
+}
+
+"""
+New settings of a catalog source.
+"""
+input UpdateCatalogSourceInput {
+	"""
+	ID of the source.
+	"""
+	id: ID!
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	A new URL; omitted keeps the stored one. It is stored encrypted and never returned.
+	"""
+	url: String
+	"""
+	How often the schedule syncs the source, in seconds.
+	"""
+	syncIntervalSeconds: Int!
+	"""
+	Whether the schedule syncs the source; always false for an uploaded source.
+	"""
+	enabled: Boolean!
 }
 
 """

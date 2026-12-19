@@ -96,6 +96,11 @@ impl PageLimits {
     }
 }
 
+/// Sources, by name: one page holds every source an instance may keep.
+pub const SOURCE_PAGE: PageLimits = PageLimits {
+    default: MAX_SOURCES,
+    max: MAX_SOURCES,
+};
 /// Offers and comparison rows.
 pub const OFFER_PAGE: PageLimits = PageLimits {
     default: 100,
@@ -736,6 +741,11 @@ impl RejectionCounts {
     /// The count of `code`.
     pub fn get(&self, code: &str) -> i64 {
         self.0.get(code).copied().unwrap_or(0)
+    }
+
+    /// Every code with its count, codes in byte order.
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, i64)> + '_ {
+        self.0.iter().map(|(code, count)| (*code, *count))
     }
 
     /// Sum of every count.

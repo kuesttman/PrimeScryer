@@ -127,8 +127,8 @@ pub trait CatalogSourceEvents: Send + Sync {
     async fn publish(&self, event: CatalogSourceEvent);
 }
 
-/// Drops every event. The assembly uses it until the area's events join the
-/// domain event stream.
+/// Drops every event, for a runtime whose events nobody reads. The assembly
+/// installs [`super::events::DomainCatalogSourceEvents`] instead.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NullCatalogSourceEvents;
 

@@ -7382,6 +7382,156 @@ mod tests {
         );
     }
 
+    /// Records every field of every span and event, whatever its target.
+    #[derive(Clone, Default)]
+    struct EveryLog(Arc<Mutex<String>>);
+
+    struct EveryField<'a>(&'a mut String);
+
+    impl tracing::field::Visit for EveryField<'_> {
+        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+            use std::fmt::Write as _;
+            let _ = write!(self.0, "{}={value:?} ", field.name());
+        }
+    }
+
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for EveryLog {
+        fn on_new_span(
+            &self,
+            attrs: &tracing::span::Attributes<'_>,
+            _id: &tracing::span::Id,
+            _ctx: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            attrs.record(&mut EveryField(&mut self.0.lock().unwrap()));
+        }
+
+        fn on_record(
+            &self,
+            _id: &tracing::span::Id,
+            values: &tracing::span::Record<'_>,
+            _ctx: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            values.record(&mut EveryField(&mut self.0.lock().unwrap()));
+        }
+
+        fn on_event(
+            &self,
+            event: &tracing::Event<'_>,
+            _ctx: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            event.record(&mut EveryField(&mut self.0.lock().unwrap()));
+        }
+    }
+
+    /// The production GraphQL route, and an API key of the default
+    /// administrator to call it with.
+    async fn graphql_route_with_admin_key(context: &common::TestContext) -> (Router, String) {
+        let admin = context
+            .app
+            .find_or_create_default_user()
+            .await
+            .expect("default administrator");
+        let created = context
+            .app
+            .create_api_key(
+                &admin,
+                scryer_application::CreateApiKey {
+                    label: "catalog upload check".into(),
+                    expiry: scryer_application::ApiKeyExpiryPreset::Never,
+                },
+            )
+            .await
+            .expect("create API key");
+        let state = AuthState {
+            app: context.app.clone(),
+            schema: context.schema.clone(),
+            auth_runtime: context.auth_runtime.clone(),
+            rate_limiter: ScryerRateLimiter::from_env(Default::default()),
+            ws_origin_policy: WebSocketOriginPolicy::default(),
+            list_account_origin_policy: Default::default(),
+            authless_web_client_proof: AuthlessWebClientProofState::new(),
+        };
+        let router = Router::new()
+            .route("/graphql", post(graphql_handler))
+            .with_state(state);
+        (router, created.raw_key)
+    }
+
+    async fn post_graphql(
+        router: &Router,
+        key: &str,
+        body: &serde_json::Value,
+    ) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/graphql")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, format!("Bearer {key}"))
+            .extension(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))))
+            .body(Body::from(body.to_string()))
+            .expect("GraphQL request");
+        let response = router
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("GraphQL response");
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("GraphQL response body");
+        (
+            status,
+            serde_json::from_slice(&bytes).expect("GraphQL JSON response"),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_catalog_upload_that_names_no_uploaded_file_is_refused_with_a_code() {
+        let context = common::TestContext::new().await;
+        let (router, key) = graphql_route_with_admin_key(&context).await;
+        // A suffix that is not a number, and an index with no uploaded file
+        // behind it: neither may take the server down.
+        for file in ["#__graphql_file__:x", "#__graphql_file__:7", "list.m3u"] {
+            let body = serde_json::json!({
+                "query": "mutation($id: ID!, $file: CatalogListUpload!) { \
+                          uploadCatalogSource(id: $id, file: $file) { snapshotId } }",
+                "variables": { "id": "source-1", "file": file },
+            });
+            let (status, response) = post_graphql(&router, &key, &body).await;
+            assert_eq!(status, StatusCode::OK, "{file}: {response}");
+            assert_eq!(
+                response["errors"][0]["extensions"]["reason"], "CATALOG_SOURCE_UPLOAD_INVALID",
+                "{file}: {response}"
+            );
+            assert!(response["data"].is_null(), "{file}: {response}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_malformed_operation_with_a_source_url_leaves_no_trace_in_the_logs() {
+        let logs = EveryLog::default();
+        let _logs =
+            tracing::subscriber::set_default(tracing_subscriber::layer::SubscriberExt::with(
+                tracing_subscriber::registry(),
+                logs.clone(),
+            ));
+        let context = common::TestContext::new().await;
+        let (router, key) = graphql_route_with_admin_key(&context).await;
+        // The closing braces are missing, so the operation never parses.
+        let body = serde_json::json!({
+            "query": "mutation { createCatalogSource(input: { name: \"Broken\", origin: URL, \
+                      url: \"http://example.invalid/get.php?username=synthuser&password=synthpass\" \
+                      }) { id ",
+        });
+        let (_, response) = post_graphql(&router, &key, &body).await;
+        assert!(response["errors"][0]["message"].is_string(), "{response}");
+        assert!(response["data"].is_null(), "{response}");
+        let logs = logs.0.lock().unwrap().clone();
+        for secret in ["synthuser", "synthpass", "get.php"] {
+            assert!(!logs.contains(secret), "{secret} reached a log");
+        }
+    }
+
     #[tokio::test]
     async fn oversized_graphql_batch_returns_before_authentication_metering() {
         let context = common::TestContext::new().await;

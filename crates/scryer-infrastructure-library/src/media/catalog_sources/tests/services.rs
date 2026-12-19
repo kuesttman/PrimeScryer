@@ -38,7 +38,7 @@ use scryer_application::catalog_sources::{
     CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
     LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
     NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
-    SyncRunOutcome, SyncTrigger,
+    SyncLimits, SyncRunOutcome, SyncStart, SyncTrigger,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
@@ -350,9 +350,12 @@ impl CatalogSourceRepository for RecordingStore {
         &self,
         after_name: Option<String>,
         limit: Option<i64>,
+        include_archived: bool,
     ) -> AppResult<Vec<CatalogSource>> {
         self.note("list_sources");
-        self.inner.list_sources(after_name, limit).await
+        self.inner
+            .list_sources(after_name, limit, include_archived)
+            .await
     }
 
     async fn count_sources(&self) -> AppResult<i64> {
@@ -852,16 +855,19 @@ fn snapshot_of(outcome: &SyncRunOutcome) -> String {
 on_both_engines!(
     sources_validate_seal_and_announce,
     sources_archive_and_unarchive,
+    sources_list_and_history_check_their_pages,
     sources_refuse_an_edit_checked_against_an_old_url,
     sources_refuse_without_a_key_and_past_the_limit,
     sources_tell_an_unreadable_url_from_a_missing_key,
     sync_activates_then_replaces,
     sync_failures_carry_their_code,
     sync_of_an_upload_runs_end_to_end,
+    uploads_are_refused_by_origin_and_size_before_a_claim,
     sync_aborts_on_a_store_failure,
     sync_is_superseded_by_a_concurrent_url_change,
     sync_leaves_an_orphan_the_next_claim_fails,
     sync_finishes_when_its_caller_is_dropped,
+    sync_start_answers_once_the_snapshot_is_claimed,
     sync_fails_its_snapshot_on_a_panic_after_its_caller_left,
     http_sync_keeps_secrets_out_of_logs,
     mass_withdrawal_needs_permission,
@@ -993,6 +999,107 @@ async fn sources_validate_seal_and_announce(harness: &Harness) {
         .await
         .expect_err("a missing source is not found");
     assert_eq!(reason(&missing), Some(refusal::NOT_FOUND));
+}
+
+async fn sources_list_and_history_check_their_pages(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let sources = &area.runtime.sources;
+    let alpha = area.source("Alpha").await;
+    let beta = area.source("Beta").await;
+    sources.archive(&beta.id, None).await.expect("archived");
+    let names = |listed: Vec<CatalogSource>| {
+        listed
+            .into_iter()
+            .map(|source| source.name.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(sources.list(None, None, false).await.expect("list")),
+        ["Alpha"]
+    );
+    assert_eq!(
+        names(sources.list(None, None, true).await.expect("list")),
+        ["Alpha", "Beta"]
+    );
+    assert_eq!(
+        names(
+            sources
+                .list(Some("Alpha".to_owned()), Some(1), true)
+                .await
+                .expect("list")
+        ),
+        ["Beta"]
+    );
+    for size in [0, 101] {
+        let error = sources
+            .list(None, Some(size), true)
+            .await
+            .expect_err("a page size out of range");
+        assert_eq!(reason(&error), Some(refusal::PAGE_LIMIT_INVALID));
+    }
+    let error = sources
+        .list(Some(String::new()), None, true)
+        .await
+        .expect_err("an empty name cursor");
+    assert_eq!(reason(&error), Some(refusal::PAGE_CURSOR_INVALID));
+
+    for prefix in ["One", "Two", "Three"] {
+        let outcome = area.sync(&alpha.id, films(prefix, 5), false).await;
+        assert_eq!(activated(&outcome).1, 5);
+    }
+    let generations = |snapshots: Vec<CatalogSnapshot>| {
+        snapshots
+            .into_iter()
+            .map(|snapshot| snapshot.generation)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        generations(
+            sources
+                .snapshots(&alpha.id, None, None)
+                .await
+                .expect("history")
+        ),
+        [3, 2, 1]
+    );
+    assert_eq!(
+        generations(
+            sources
+                .snapshots(&alpha.id, Some(3), Some(1))
+                .await
+                .expect("history")
+        ),
+        [2]
+    );
+    assert!(
+        sources
+            .snapshots(&beta.id, None, None)
+            .await
+            .expect("an archived source keeps its history")
+            .is_empty()
+    );
+    for size in [0, 101] {
+        let error = sources
+            .snapshots(&alpha.id, None, Some(size))
+            .await
+            .expect_err("a page size out of range");
+        assert_eq!(reason(&error), Some(refusal::PAGE_LIMIT_INVALID));
+    }
+    let error = sources
+        .snapshots(&alpha.id, Some(0), None)
+        .await
+        .expect_err("a generation below one");
+    assert_eq!(reason(&error), Some(refusal::PAGE_CURSOR_INVALID));
+    let error = sources
+        .snapshots("no-such-source", None, None)
+        .await
+        .expect_err("an unknown source");
+    assert_eq!(reason(&error), Some(refusal::NOT_FOUND));
+    let error = sources
+        .snapshots("not an id", None, None)
+        .await
+        .expect_err("an id outside the domain");
+    assert_eq!(reason(&error), Some(refusal::ID_INVALID));
 }
 
 async fn sources_archive_and_unarchive(harness: &Harness) {
@@ -1370,6 +1477,65 @@ async fn sync_failures_carry_their_code(harness: &Harness) {
     );
 }
 
+async fn uploads_are_refused_by_origin_and_size_before_a_claim(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    // A URL source syncs only from its URL.
+    let url_source = area.source("Fixture list").await;
+    let refused = area
+        .runtime
+        .sync
+        .start(
+            &url_source.id,
+            SyncTrigger::Upload,
+            SyncInput::upload(films("Alpha", 2), false),
+        )
+        .await
+        .expect_err("an upload to a URL source is refused");
+    assert_eq!(reason(&refused), Some(refusal::UPLOAD_ORIGIN_URL));
+    assert!(harness.statuses(&url_source.id).await.is_empty());
+    assert!(area.fetcher.opened_urls().is_empty(), "nothing is fetched");
+
+    // An upload above the cap is refused before its snapshot is claimed.
+    let upload_source = area
+        .runtime
+        .sources
+        .create(
+            NewSourceInput {
+                name: "Uploaded list".to_owned(),
+                origin: NewSourceOrigin::Upload,
+                sync_interval_seconds: None,
+                enabled: false,
+            },
+            None,
+        )
+        .await
+        .expect("created");
+    let capped = CatalogSourcesRuntime::with_sync_limits(
+        area.store.clone(),
+        Arc::new(KeyedSourceUrlCipher::new(Arc::new(RwLock::new(None)))),
+        area.fetcher.clone(),
+        area.events.clone(),
+        area.clock.clone(),
+        area.collector.clone(),
+        SyncLimits {
+            max_upload_bytes: 16,
+            ..SyncLimits::default()
+        },
+    );
+    capped.sync.recover().await.expect("recovery runs");
+    let too_large = capped
+        .sync
+        .start(
+            &upload_source.id,
+            SyncTrigger::Upload,
+            SyncInput::upload(vec![b'#'; 17], false),
+        )
+        .await
+        .expect_err("an upload above the cap is refused");
+    assert_eq!(reason(&too_large), Some(refusal::BODY_TOO_LARGE));
+    assert!(harness.statuses(&upload_source.id).await.is_empty());
+}
+
 async fn sync_of_an_upload_runs_end_to_end(harness: &Harness) {
     let area = Area::new(harness).recovered().await;
     let source = area
@@ -1612,6 +1778,51 @@ async fn sync_finishes_when_its_caller_is_dropped(harness: &Harness) {
     assert_eq!(
         harness.statuses(&source.id).await,
         [(1, "superseded".to_owned()), (2, "active".to_owned())]
+    );
+}
+
+async fn sync_start_answers_once_the_snapshot_is_claimed(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Fixture list").await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher.push(Reply::Held(
+        chunked(&films("Alpha", 10), 4_096),
+        release.clone(),
+    ));
+    let start = area
+        .runtime
+        .sync
+        .start(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect("the sync starts");
+    let SyncStart::Started(started) = start else {
+        panic!("expected a started sync");
+    };
+    assert_eq!(started.source_id, source.id);
+    assert_eq!(started.generation, 1);
+    // The list is held, so nothing past the claim can have happened.
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "building".to_owned())]
+    );
+    let busy = area
+        .runtime
+        .sync
+        .start(&source.id, SyncTrigger::Manual, SyncInput::fetch(false))
+        .await
+        .expect_err("the started sync holds the source");
+    assert_eq!(reason(&busy), Some(refusal::SYNC_IN_PROGRESS));
+
+    let snapshot_id = started.snapshot_id.clone();
+    release.notify_one();
+    let outcome = bounded("the end of the started sync", (*started).outcome())
+        .await
+        .expect("the sync ends");
+    assert_eq!(activated(&outcome), (1, 10));
+    assert_eq!(snapshot_of(&outcome), snapshot_id);
+    assert_eq!(
+        harness.statuses(&source.id).await,
+        [(1, "active".to_owned())]
     );
 }
 
