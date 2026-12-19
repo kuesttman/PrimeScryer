@@ -352,8 +352,14 @@ export const EMPTY_CATALOG_SYNC_WATCH: CatalogSyncWatch = {
   endedUnwatched: new Map(),
 };
 
-/** How many unwatched sync ends are remembered; older ones are dropped. */
-export const MAX_CATALOG_UNWATCHED_ENDS = 64;
+/**
+ * How many unwatched sync ends are remembered; older ones are dropped. The
+ * ends of other sources' syncs fill this memory too, and an instance holds
+ * at most 100 sources (`MAX_SOURCES` in the catalog sources domain), so
+ * even if every other source ended a sync between this page's sync ending
+ * and its mutation answering, that end is still here.
+ */
+export const MAX_CATALOG_UNWATCHED_ENDS = 256;
 
 export function watchCatalogSync(
   watch: CatalogSyncWatch,
