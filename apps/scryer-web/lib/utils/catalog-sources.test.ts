@@ -1,0 +1,307 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { DomainEvent } from "../reactive/domain-event-feed.ts";
+import {
+  MAX_CATALOG_UPLOAD_BYTES,
+  type CatalogSource,
+  catalogListView,
+  catalogPageNumber,
+  catalogSourceInputFromDraft,
+  catalogSyncSettlementFromEvent,
+  catalogSyncSettlementFromLatest,
+  catalogUploadSizeErrorKey,
+  currentCatalogCursor,
+  draftFromCatalogSource,
+  emptyCatalogSourceDraft,
+  firstCatalogPage,
+  nextCatalogPage,
+  previousCatalogPage,
+} from "./catalog-sources.ts";
+
+function source(overrides: Partial<CatalogSource> = {}): CatalogSource {
+  return {
+    id: "source-1",
+    name: "Harbor lights",
+    origin: "URL",
+    hasUrl: true,
+    enabled: true,
+    syncIntervalSeconds: 86_400,
+    nextSyncAt: null,
+    lastSyncAt: null,
+    lastSyncOutcome: null,
+    lastSyncReason: null,
+    lastSyncGeneration: null,
+    lastSyncEntriesAccepted: null,
+    lastSyncEntriesRejected: null,
+    archivedAt: null,
+    ...overrides,
+  };
+}
+
+test("an upload up to 64 MiB is sent, and a larger or empty one is stopped first", () => {
+  assert.equal(catalogUploadSizeErrorKey(1), null);
+  assert.equal(catalogUploadSizeErrorKey(MAX_CATALOG_UPLOAD_BYTES), null);
+  assert.equal(
+    catalogUploadSizeErrorKey(MAX_CATALOG_UPLOAD_BYTES + 1),
+    "catalogSources.uploadTooLarge",
+  );
+  assert.equal(catalogUploadSizeErrorKey(0), "catalogSources.uploadEmpty");
+  assert.equal(MAX_CATALOG_UPLOAD_BYTES, 64 * 1024 * 1024);
+});
+
+test("editing a source never starts with its URL filled in", () => {
+  const draft = draftFromCatalogSource(source({ hasUrl: true }));
+
+  assert.equal(draft.url, "");
+  assert.equal(draft.id, "source-1");
+  assert.equal(draft.intervalHours, "24");
+});
+
+test("a blank URL while editing keeps the stored one", () => {
+  const draft = draftFromCatalogSource(source());
+  const result = catalogSourceInputFromDraft(draft);
+
+  assert.equal(result.kind, "update");
+  assert.ok(result.kind === "update" && !("url" in result.input));
+});
+
+test("a URL typed while editing replaces the stored one", () => {
+  const draft = {
+    ...draftFromCatalogSource(source()),
+    url: " https://lists.example.invalid/new.m3u ",
+  };
+  const result = catalogSourceInputFromDraft(draft);
+
+  assert.deepEqual(result, {
+    kind: "update",
+    input: {
+      id: "source-1",
+      name: "Harbor lights",
+      url: "https://lists.example.invalid/new.m3u",
+      syncIntervalSeconds: 86_400,
+      enabled: true,
+    },
+  });
+});
+
+test("a new URL source needs a URL, and an upload source never sends one", () => {
+  const urlDraft = { ...emptyCatalogSourceDraft(), name: "Harbor lights" };
+  assert.deepEqual(catalogSourceInputFromDraft(urlDraft), {
+    kind: "invalid",
+    errorKey: "catalogSources.refusal.urlRequired",
+  });
+
+  const uploadDraft = {
+    ...urlDraft,
+    origin: "UPLOAD" as const,
+    url: "https://lists.example.invalid/ignored.m3u",
+  };
+  assert.deepEqual(catalogSourceInputFromDraft(uploadDraft), {
+    kind: "create",
+    input: {
+      name: "Harbor lights",
+      origin: "UPLOAD",
+      syncIntervalSeconds: 86_400,
+      enabled: false,
+    },
+  });
+});
+
+test("the form refuses a blank name and an interval outside 1 hour to 30 days", () => {
+  const draft = draftFromCatalogSource(source());
+
+  assert.deepEqual(catalogSourceInputFromDraft({ ...draft, name: "  " }), {
+    kind: "invalid",
+    errorKey: "catalogSources.refusal.nameRequired",
+  });
+  for (const intervalHours of ["", "0.5", "721", "soon"]) {
+    assert.deepEqual(catalogSourceInputFromDraft({ ...draft, intervalHours }), {
+      kind: "invalid",
+      errorKey: "catalogSources.refusal.intervalInvalid",
+    });
+  }
+  const weekly = catalogSourceInputFromDraft({
+    ...draft,
+    intervalHours: "168",
+  });
+  assert.ok(
+    weekly.kind === "update" && weekly.input.syncIntervalSeconds === 604_800,
+  );
+});
+
+test("the list shows loading only before its first page, then rows or empty", () => {
+  assert.equal(
+    catalogListView({ loading: true, error: null, page: null }),
+    "loading",
+  );
+  assert.equal(
+    catalogListView({
+      loading: false,
+      error: null,
+      page: { items: [], nextCursor: null },
+    }),
+    "empty",
+  );
+  assert.equal(
+    catalogListView({
+      loading: true,
+      error: null,
+      page: { items: [source()], nextCursor: null },
+    }),
+    "rows",
+  );
+});
+
+test("a failed read shows its error, even over a page already shown", () => {
+  assert.equal(
+    catalogListView({ loading: false, error: "Load failed", page: null }),
+    "error",
+  );
+  assert.equal(
+    catalogListView({
+      loading: false,
+      error: "Load failed",
+      page: { items: [source()], nextCursor: "c2" },
+    }),
+    "error",
+  );
+});
+
+test("paging forward remembers each cursor so paging back returns to it", () => {
+  let paging = firstCatalogPage();
+  assert.equal(currentCatalogCursor(paging), null);
+  assert.equal(catalogPageNumber(paging), 1);
+
+  paging = nextCatalogPage(paging, "c2");
+  paging = nextCatalogPage(paging, "c3");
+  assert.equal(currentCatalogCursor(paging), "c3");
+  assert.equal(catalogPageNumber(paging), 3);
+
+  paging = previousCatalogPage(paging);
+  assert.equal(currentCatalogCursor(paging), "c2");
+
+  paging = previousCatalogPage(previousCatalogPage(paging));
+  assert.equal(currentCatalogCursor(paging), null);
+  assert.equal(catalogPageNumber(paging), 1);
+});
+
+test("the last page has no next page", () => {
+  const paging = firstCatalogPage();
+  assert.equal(nextCatalogPage(paging, null), paging);
+});
+
+function event(eventType: string, payloadJson: unknown): DomainEvent {
+  return {
+    sequence: 7,
+    eventId: "event-7",
+    eventType,
+    titleId: null,
+    facet: null,
+    streamKind: "system",
+    streamId: null,
+    payloadJson,
+  };
+}
+
+test("a sync event names the snapshot that ended and how", () => {
+  assert.deepEqual(
+    catalogSyncSettlementFromEvent(
+      event("CATALOG_SOURCE_SYNC_FAILED", {
+        type: "catalog_source_sync_failed",
+        data: {
+          source_id: "source-1",
+          snapshot_id: "snapshot-3",
+          generation: 3,
+          reason: "CATALOG_SOURCE_FETCH_TIMEOUT",
+        },
+      }),
+    ),
+    {
+      snapshotId: "snapshot-3",
+      outcome: "FAILED",
+      reason: "CATALOG_SOURCE_FETCH_TIMEOUT",
+      entriesAccepted: null,
+    },
+  );
+  assert.deepEqual(
+    catalogSyncSettlementFromEvent(
+      event("CATALOG_SOURCE_SNAPSHOT_ACTIVATED", {
+        type: "catalog_source_snapshot_activated",
+        data: {
+          source_id: "source-1",
+          snapshot_id: "snapshot-4",
+          generation: 4,
+          entries_accepted: 120,
+          entries_rejected: 3,
+        },
+      }),
+    ),
+    {
+      snapshotId: "snapshot-4",
+      outcome: "ACTIVATED",
+      reason: null,
+      entriesAccepted: 120,
+    },
+  );
+});
+
+test("other events and malformed payloads settle no sync", () => {
+  assert.equal(
+    catalogSyncSettlementFromEvent(
+      event("CATALOG_SOURCE_CHANGED", {
+        data: { source_id: "source-1", change: "edited" },
+      }),
+    ),
+    null,
+  );
+  assert.equal(
+    catalogSyncSettlementFromEvent(event("CATALOG_SOURCE_SYNC_FAILED", null)),
+    null,
+  );
+});
+
+test("the newest snapshot tells whether a started sync ended", () => {
+  const latest = {
+    id: "snapshot-3",
+    status: "BUILDING" as const,
+    failureReason: null,
+    entriesAccepted: 0,
+  };
+
+  assert.equal(
+    catalogSyncSettlementFromLatest("snapshot-3", latest),
+    "pending",
+  );
+  assert.deepEqual(
+    catalogSyncSettlementFromLatest("snapshot-3", {
+      ...latest,
+      status: "FAILED",
+      failureReason: "CATALOG_SOURCE_EMPTY",
+    }),
+    {
+      snapshotId: "snapshot-3",
+      outcome: "FAILED",
+      reason: "CATALOG_SOURCE_EMPTY",
+      entriesAccepted: null,
+    },
+  );
+  assert.deepEqual(
+    catalogSyncSettlementFromLatest("snapshot-3", {
+      ...latest,
+      status: "ACTIVE",
+      entriesAccepted: 42,
+    }),
+    {
+      snapshotId: "snapshot-3",
+      outcome: "ACTIVATED",
+      reason: null,
+      entriesAccepted: 42,
+    },
+  );
+  assert.equal(
+    catalogSyncSettlementFromLatest("snapshot-3", { ...latest, id: "snap-4" }),
+    "unknown",
+  );
+  assert.equal(catalogSyncSettlementFromLatest("snapshot-3", null), "unknown");
+});
