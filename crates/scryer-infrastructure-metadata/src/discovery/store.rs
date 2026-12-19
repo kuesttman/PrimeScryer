@@ -9011,6 +9011,19 @@ mod tests {
         assert_eq!(options(language).await?, ["en", "ja"]);
         assert_eq!(options(country).await?, ["JP", "US"]);
         assert_eq!(options(age).await?, ["PG-13", "R"]);
+        // Case variants are one option, spelled as their byte-wise least form
+        // on both engines, whatever the PostgreSQL database's collation.
+        SqlRuntime::execute_write(
+            &store.datastore,
+            "test_country_case_variant",
+            "UPDATE discovery_titles SET origin_country = {} WHERE target_key = {}",
+            vec![
+                SqlArg::Text("us".to_string()),
+                SqlArg::Text("tmdb:movie:902".to_string()),
+            ],
+        )
+        .await?;
+        assert_eq!(options(country).await?, ["JP", "US"]);
         assert!(
             store
                 .list_discovery_value_options(
