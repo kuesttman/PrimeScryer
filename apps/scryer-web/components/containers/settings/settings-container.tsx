@@ -495,7 +495,9 @@ export const SettingsContainer = memo(function SettingsContainer({
                                                 : settingsSection ===
                                                     "acquisition"
                                                   ? t("settings.acquisition")
-                                                  : t("settings.qualityProfiles");
+                                                  : t(
+                                                      "settings.qualityProfiles",
+                                                    );
   const primarySettingsNav = [
     {
       section: "profile" as const,
