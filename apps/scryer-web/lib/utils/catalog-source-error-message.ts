@@ -5,9 +5,13 @@ import {
 } from "../graphql/error-message.ts";
 
 /**
- * The server names why it refused a catalog sources request: a
- * `VALIDATION_ERROR` carries the condition as `extensions.reason`, beside the
- * English sentence (`crates/scryer-application/src/catalog_sources/refusal.rs`).
+ * The server names why it refused a catalog sources request: the error's
+ * `extensions.code` says what kind of failure it is and `extensions.reason`
+ * the condition, beside the English sentence
+ * (`crates/scryer-application/src/catalog_sources/refusal.rs`). Almost every
+ * code travels as a `VALIDATION_ERROR`; the ones listed in
+ * `CATALOG_SOURCE_REASON_ERROR_CODES` travel under another error code, and a
+ * reason is only read under the error code it travels with.
  * The same codes are stored as the reason of a failed sync
  * (`lastSyncReason`) and of a failed snapshot (`failureReason`). Each code
  * listed here is said in the viewer's language; any other failure, with or
@@ -116,11 +120,40 @@ export function catalogSourceReasonText(code: string, t: Translate): string {
   return key ? t(key) : code;
 }
 
-/** The translation key for the reason a catalog sources request was refused. */
+/** The error code a catalog reason travels under when it is not a validation. */
+export const CATALOG_SOURCE_REASON_ERROR_CODES: Readonly<
+  Record<string, string>
+> = {
+  CATALOG_SOURCE_NOT_FOUND: "NOT_FOUND",
+};
+
+const VALIDATION_ERROR = "VALIDATION_ERROR";
+
+/** The error code `reason` travels under. */
+function errorCodeOfReason(reason: string): string {
+  return Object.hasOwn(CATALOG_SOURCE_REASON_ERROR_CODES, reason)
+    ? CATALOG_SOURCE_REASON_ERROR_CODES[reason]
+    : VALIDATION_ERROR;
+}
+
+const REFUSAL_ERROR_CODES = [
+  VALIDATION_ERROR,
+  ...new Set(Object.values(CATALOG_SOURCE_REASON_ERROR_CODES)),
+];
+
+/**
+ * The translation key for the reason a catalog sources request was refused,
+ * read by the pair of error code and reason the server sends together.
+ */
 export function catalogSourceRefusalKey(error: unknown): string | null {
-  return catalogSourceReasonKey(
-    graphQlErrorExtension(error, "VALIDATION_ERROR", "reason"),
-  );
+  for (const errorCode of REFUSAL_ERROR_CODES) {
+    const reason = graphQlErrorExtension(error, errorCode, "reason");
+    if (reason !== null && errorCodeOfReason(reason) === errorCode) {
+      const key = catalogSourceReasonKey(reason);
+      if (key) return key;
+    }
+  }
+  return null;
 }
 
 /**
