@@ -7,6 +7,7 @@ import {
   CATALOG_SOURCE_REASON_ERROR_CODES,
   CATALOG_SOURCE_REFUSAL_KEYS,
   catalogSourceErrorMessage,
+  catalogSourcePageCursorRefused,
   catalogSourceReasonText,
   catalogSourceRefusalKey,
 } from "./catalog-source-error-message.ts";
@@ -154,4 +155,29 @@ test("a stored failure code is translated, and an unknown one stays as the code"
     catalogSourceReasonText("CATALOG_SOURCE_SOMETHING_NEW", t),
     "CATALOG_SOURCE_SOMETHING_NEW",
   );
+});
+
+test("a refused page cursor is told apart from other refusals", () => {
+  for (const reason of [
+    "CATALOG_SOURCE_PAGE_CURSOR_INVALID",
+    "CATALOG_SOURCE_PAGE_CURSOR_STALE",
+  ]) {
+    assert.equal(
+      catalogSourcePageCursorRefused(
+        refusal("validation: cursor", { code: "VALIDATION_ERROR", reason }),
+      ),
+      true,
+      reason,
+    );
+  }
+  assert.equal(
+    catalogSourcePageCursorRefused(
+      refusal("validation: name", {
+        code: "VALIDATION_ERROR",
+        reason: "CATALOG_SOURCE_NAME_TAKEN",
+      }),
+    ),
+    false,
+  );
+  assert.equal(catalogSourcePageCursorRefused({}), false);
 });

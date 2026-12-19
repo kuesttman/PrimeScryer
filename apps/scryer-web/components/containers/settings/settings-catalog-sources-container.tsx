@@ -24,20 +24,30 @@ import {
   forEventTypes,
 } from "@/lib/reactive/domain-event-feed";
 import {
+  type CatalogPageReadRequest,
+  createCatalogPageRefresher,
+} from "@/lib/utils/catalog-page-refresher";
+import {
   catalogSourceErrorMessage,
+  catalogSourcePageCursorRefused,
   catalogSourceReasonText,
 } from "@/lib/utils/catalog-source-error-message";
 import {
   CATALOG_SOURCE_EVENT_TYPES,
   CATALOG_SOURCE_PAGE_SIZE,
+  EMPTY_CATALOG_SYNC_WATCH,
   type CatalogLatestSnapshot,
   type CatalogListLoad,
   type CatalogPage,
   type CatalogSource,
   type CatalogSourceDraft,
   type CatalogSyncSettlement,
+  type CatalogSyncWatch,
+  type CatalogTrackedSync,
   catalogPageNumber,
   catalogSourceInputFromDraft,
+  catalogSyncEventStep,
+  catalogSyncPollStep,
   catalogSyncSettlementFromEvent,
   catalogSyncSettlementFromLatest,
   catalogUploadSizeErrorKey,
@@ -45,16 +55,13 @@ import {
   draftFromCatalogSource,
   emptyCatalogSourceDraft,
   firstCatalogPage,
+  forgetCatalogSync,
   nextCatalogPage,
   previousCatalogPage,
+  watchCatalogSync,
 } from "@/lib/utils/catalog-sources";
 
-/** A sync this page started and still waits on. */
-type SyncInFlight = { snapshotId: string; name: string };
-
 type SyncStartedPayload = { snapshotId: string };
-
-const NO_SYNCS_IN_FLIGHT: ReadonlyMap<string, SyncInFlight> = new Map();
 
 /**
  * The live feed normally says when a sync ends. These polls only cover a
@@ -65,6 +72,12 @@ const SYNC_BACKSTOP_DELAYS_MS = [5_000, 10_000, 20_000, 30_000, 60_000];
 
 const catalogSourceEvents = forEventTypes(...CATALOG_SOURCE_EVENT_TYPES);
 
+function documentHidden(): boolean {
+  return (
+    typeof document !== "undefined" && document.visibilityState === "hidden"
+  );
+}
+
 /** The source id a catalog source event is about, if it names one. */
 function eventSourceId(event: DomainEvent): string | null {
   const payload = event.payloadJson as
@@ -72,6 +85,13 @@ function eventSourceId(event: DomainEvent): string | null {
   const sourceId = payload?.data?.source_id;
   return typeof sourceId === "string" ? sourceId : null;
 }
+
+/** What the page reads with: the page shown and the archived filter. */
+type PageParams = {
+  cursor: string | null;
+  pageNumber: number;
+  includeArchived: boolean;
+};
 
 export function SettingsCatalogSourcesContainer() {
   const client = useClient();
@@ -100,80 +120,127 @@ export function SettingsCatalogSourcesContainer() {
   const [historyVersion, setHistoryVersion] = React.useState(0);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   // The ref is what callbacks read; the state mirrors it for rendering.
-  const inFlightRef = React.useRef(NO_SYNCS_IN_FLIGHT);
-  const [inFlight, setInFlight] = React.useState(NO_SYNCS_IN_FLIGHT);
-  // Sources this page just changed and already shows as saved, so the live
-  // event of that change does not read the page again right after.
-  const appliedChangesRef = React.useRef(new Set<string>());
+  const watchRef = React.useRef(EMPTY_CATALOG_SYNC_WATCH);
+  const [watch, setWatch] = React.useState(EMPTY_CATALOG_SYNC_WATCH);
+  const historySourceIdRef = React.useRef<string | null>(null);
+  const probeRef = React.useRef<Promise<boolean> | null>(null);
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const uploadTargetRef = React.useRef<CatalogSource | null>(null);
   const readTicket = React.useRef(0);
 
   const cursor = currentCatalogCursor(paging);
+  const pageNumber = catalogPageNumber(paging);
+  const paramsRef = React.useRef<PageParams>({
+    cursor,
+    pageNumber,
+    includeArchived,
+  });
 
-  const reload = React.useCallback(async () => {
-    const ticket = ++readTicket.current;
-    setLoad((current) => ({ ...current, loading: true }));
-    const result = await client
-      .query<{ catalogSources?: CatalogPage<CatalogSource> | null }>(
-        catalogSourcesQuery,
-        { limit: CATALOG_SOURCE_PAGE_SIZE, cursor, includeArchived },
-        { requestPolicy: "network-only" },
-      )
-      .toPromise();
-    if (ticket !== readTicket.current) return;
-    const page = result.data?.catalogSources;
-    if (result.error || !page) {
-      setLoad((current) => ({
-        loading: false,
-        error: catalogSourceErrorMessage(
-          result.error,
-          t,
-          t("catalogSources.loadError"),
-        ),
-        page: current.page,
-      }));
-      return;
-    }
-    setLoad({ loading: false, error: null, page });
-  }, [client, cursor, includeArchived, t]);
-
-  React.useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  const reloadRef = React.useRef(reload);
-  React.useEffect(() => {
-    reloadRef.current = reload;
-  }, [reload]);
-
-  const setTracked = React.useCallback(
-    (next: ReadonlyMap<string, SyncInFlight>) => {
-      inFlightRef.current = next;
-      setInFlight(next);
+  /** Reads the page shown; the refresher decides when. */
+  const readPage = React.useCallback(
+    async ({ resetIfInvalid }: CatalogPageReadRequest) => {
+      const ticket = ++readTicket.current;
+      const params = paramsRef.current;
+      setLoad((current) => ({ ...current, loading: true }));
+      const result = await client
+        .query<{ catalogSources?: CatalogPage<CatalogSource> | null }>(
+          catalogSourcesQuery,
+          {
+            limit: CATALOG_SOURCE_PAGE_SIZE,
+            cursor: params.cursor,
+            includeArchived: params.includeArchived,
+          },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      if (ticket !== readTicket.current) return;
+      const page = result.data?.catalogSources;
+      // A page beyond the first that can no longer be read, or that a change
+      // of this page's own left empty, starts the list over.
+      if (
+        params.pageNumber > 1 &&
+        (catalogSourcePageCursorRefused(result.error) ||
+          (resetIfInvalid && page && page.items.length === 0))
+      ) {
+        setPaging(firstCatalogPage());
+        return;
+      }
+      if (result.error || !page) {
+        setLoad((current) => ({
+          loading: false,
+          error: catalogSourceErrorMessage(
+            result.error,
+            t,
+            t("catalogSources.loadError"),
+          ),
+          page: current.page,
+        }));
+        return;
+      }
+      setLoad({ loading: false, error: null, page });
     },
-    [],
+    [client, t],
   );
 
-  /** Says how a sync this page started ended and stops waiting on it. */
-  const settle = React.useCallback(
-    (sourceId: string, settlement: CatalogSyncSettlement | "unknown") => {
-      const tracked = inFlightRef.current.get(sourceId);
-      if (!tracked) return;
-      const next = new Map(inFlightRef.current);
-      next.delete(sourceId);
-      setTracked(next);
-      setHistoryVersion((current) => current + 1);
+  // The refresher lives as long as the screen; each read calls the latest
+  // `readPage` the screen rendered with.
+  const [{ latest, refresher }] = React.useState(() => {
+    const latest: {
+      read: (request: CatalogPageReadRequest) => Promise<unknown>;
+    } = { read: () => Promise.resolve() };
+    return {
+      latest,
+      refresher: createCatalogPageRefresher({
+        read: (request) => latest.read(request),
+        isHidden: documentHidden,
+      }),
+    };
+  });
+  // Declared before the effect that starts the first read, so that read
+  // already goes through `readPage`.
+  React.useEffect(() => {
+    latest.read = readPage;
+  }, [latest, readPage]);
+
+  React.useEffect(() => {
+    paramsRef.current = { cursor, pageNumber, includeArchived };
+    refresher.restart();
+  }, [cursor, includeArchived, pageNumber, refresher]);
+
+  React.useEffect(() => {
+    historySourceIdRef.current = historySource?.id ?? null;
+  }, [historySource]);
+
+  /**
+   * Reads the open history again. A hidden tab reads nothing: showing it
+   * again reads the history once anyway.
+   */
+  const refreshHistory = React.useCallback(() => {
+    if (documentHidden()) return;
+    setHistoryVersion((current) => current + 1);
+  }, []);
+
+  const setSyncWatch = React.useCallback((next: CatalogSyncWatch) => {
+    watchRef.current = next;
+    setWatch(next);
+  }, []);
+
+  /** Says how a sync this page started ended. */
+  const announceEnd = React.useCallback(
+    (
+      sync: CatalogTrackedSync,
+      settlement: CatalogSyncSettlement | "unknown",
+    ) => {
       if (settlement === "unknown") {
-        showStatus(t("catalogSources.syncEnded", { name: tracked.name }));
+        showStatus(t("catalogSources.syncEnded", { name: sync.name }));
       } else if (settlement.outcome === "ACTIVATED") {
-        showStatus(t("catalogSources.syncActivated", { name: tracked.name }), {
+        showStatus(t("catalogSources.syncActivated", { name: sync.name }), {
           level: "SUCCESS",
         });
       } else {
         showStatus(
           t("catalogSources.syncFailed", {
-            name: tracked.name,
+            name: sync.name,
             reason: settlement.reason
               ? catalogSourceReasonText(settlement.reason, t)
               : t("catalogSources.reasonUnknown"),
@@ -182,83 +249,153 @@ export function SettingsCatalogSourcesContainer() {
         );
       }
     },
-    [setTracked, showStatus, t],
+    [showStatus, t],
   );
 
-  /** Asks each source this page waits on how its newest sync stands. */
-  const probeInFlight = React.useCallback(async (): Promise<boolean> => {
-    const waiting = [...inFlightRef.current];
-    if (waiting.length === 0) return false;
-    const answers = await Promise.all(
-      waiting.map(async ([sourceId, tracked]) => {
-        const result = await client
-          .query<{
-            catalogSourceSnapshots?: {
-              items: CatalogLatestSnapshot[];
-            } | null;
-          }>(
-            catalogSourceLatestSnapshotQuery,
-            { sourceId },
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
-        if (result.error || !result.data?.catalogSourceSnapshots) {
-          return null;
+  /**
+   * Asks how the newest snapshot of each source this page waits on stands,
+   * by the snapshot each one waits on. One probe runs at a time; a second
+   * caller shares it. Resolves whether the page has to be read.
+   */
+  const probeSyncs = React.useCallback((): Promise<boolean> => {
+    if (probeRef.current) return probeRef.current;
+    const probe = (async () => {
+      const waiting = [...watchRef.current.bySource.values()];
+      if (waiting.length === 0) return false;
+      const answers = await Promise.all(
+        waiting.map(async (sync) => {
+          const result = await client
+            .query<{
+              catalogSourceSnapshots?: {
+                items: CatalogLatestSnapshot[];
+              } | null;
+            }>(
+              catalogSourceLatestSnapshotQuery,
+              { sourceId: sync.sourceId },
+              { requestPolicy: "network-only" },
+            )
+            .toPromise();
+          if (result.error || !result.data?.catalogSourceSnapshots) {
+            return null;
+          }
+          const latest = result.data.catalogSourceSnapshots.items[0] ?? null;
+          return {
+            snapshotId: sync.snapshotId,
+            answer: catalogSyncSettlementFromLatest(sync.snapshotId, latest),
+          };
+        }),
+      );
+      let read = false;
+      let historyTouched = false;
+      for (const answer of answers) {
+        if (answer === null) continue;
+        const step = catalogSyncPollStep(
+          watchRef.current,
+          answer.snapshotId,
+          answer.answer,
+        );
+        setSyncWatch(step.watch);
+        if (step.ended) {
+          announceEnd(
+            step.ended,
+            answer.answer === "pending" ? "unknown" : answer.answer,
+          );
+          if (step.ended.sourceId === historySourceIdRef.current) {
+            historyTouched = true;
+          }
         }
-        const latest = result.data.catalogSourceSnapshots.items[0] ?? null;
-        return {
-          sourceId,
-          settlement: catalogSyncSettlementFromLatest(
-            tracked.snapshotId,
-            latest,
-          ),
-        };
-      }),
-    );
-    let settledAny = false;
-    for (const answer of answers) {
-      if (answer === null || answer.settlement === "pending") continue;
-      settle(answer.sourceId, answer.settlement);
-      settledAny = true;
-    }
-    if (settledAny) void reloadRef.current();
-    return inFlightRef.current.size > 0;
-  }, [client, settle]);
+        read ||= step.read;
+      }
+      if (historyTouched) refreshHistory();
+      return read;
+    })().finally(() => {
+      probeRef.current = null;
+    });
+    probeRef.current = probe;
+    return probe;
+  }, [announceEnd, client, refreshHistory, setSyncWatch]);
 
-  const syncPoller = useBackoffPoller(SYNC_BACKSTOP_DELAYS_MS, probeInFlight);
+  /** The backstop poll: reads the page once when a probe saw a sync end. */
+  const pollSyncs = React.useCallback(async (): Promise<boolean> => {
+    const release = refresher.hold();
+    let read = false;
+    try {
+      read = await probeSyncs();
+    } finally {
+      release({ read });
+    }
+    return watchRef.current.bySource.size > 0;
+  }, [probeSyncs, refresher]);
+
+  const syncPoller = useBackoffPoller(SYNC_BACKSTOP_DELAYS_MS, pollSyncs);
+
+  /**
+   * Brings everything up to date in one read of the page: for a feed that
+   * lost track of what changed, and for a tab shown again. Nothing is read
+   * while the tab is hidden; the return reads once.
+   */
+  const refreshAll = React.useCallback(async () => {
+    if (documentHidden()) {
+      refresher.request();
+      return;
+    }
+    const release = refresher.hold();
+    try {
+      await probeSyncs();
+    } finally {
+      release({ read: true });
+    }
+    refreshHistory();
+  }, [probeSyncs, refreshHistory, refresher]);
+
+  const refreshAllRef = React.useRef(refreshAll);
+  React.useEffect(() => {
+    refreshAllRef.current = refreshAll;
+  }, [refreshAll]);
+
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAllRef.current();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
 
   const handleCatalogEvents = React.useCallback(
     (events: readonly DomainEvent[] | null) => {
       if (events === null) {
-        // What changed is unknown, so read the page and every waiting sync.
-        void reloadRef.current();
-        void probeInFlight();
+        // What changed is unknown, so the page and every waiting sync are
+        // read again, in one read of the page.
+        void refreshAll();
         return;
       }
-      let needsReload = false;
+      let read = false;
+      let historyTouched = false;
       for (const event of events) {
+        const sourceId = eventSourceId(event);
         const settlement = catalogSyncSettlementFromEvent(event);
         if (settlement) {
-          for (const [sourceId, tracked] of inFlightRef.current) {
-            if (tracked.snapshotId === settlement.snapshotId) {
-              settle(sourceId, settlement);
-            }
+          const step = catalogSyncEventStep(watchRef.current, settlement);
+          setSyncWatch(step.watch);
+          if (step.ended) announceEnd(step.ended, settlement);
+          read ||= step.read;
+          if (sourceId === null || sourceId === historySourceIdRef.current) {
+            historyTouched = true;
           }
-          needsReload = true;
           continue;
         }
-        const sourceId = eventSourceId(event);
-        if (sourceId !== null && appliedChangesRef.current.delete(sourceId)) {
-          continue;
-        }
-        needsReload = true;
+        // Every other change, this page's own included, is read from the
+        // server; a read under way absorbs it into at most one more read.
+        read = true;
       }
-      if (needsReload) {
-        void reloadRef.current();
-        setHistoryVersion((current) => current + 1);
-      }
+      if (read) refresher.request();
+      if (historyTouched) refreshHistory();
     },
-    [probeInFlight, settle],
+    [announceEnd, refreshAll, refreshHistory, refresher, setSyncWatch],
   );
 
   const handleCatalogEventsRef = React.useRef(handleCatalogEvents);
@@ -276,68 +413,72 @@ export function SettingsCatalogSourcesContainer() {
     [registerReactiveRefresh],
   );
 
-  /** Puts a source the server just returned into the page shown. */
-  const applySaved = React.useCallback(
-    (saved: CatalogSource) => {
-      appliedChangesRef.current.add(saved.id);
-      setLoad((current) => {
-        if (!current.page) return current;
-        const hidden = saved.archivedAt !== null && !includeArchived;
-        const items = hidden
-          ? current.page.items.filter((item) => item.id !== saved.id)
-          : current.page.items.map((item) =>
-              item.id === saved.id ? saved : item,
-            );
-        return { ...current, page: { ...current.page, items } };
-      });
-    },
-    [includeArchived],
-  );
-
   const track = React.useCallback(
     (source: CatalogSource, started: SyncStartedPayload) => {
-      const next = new Map(inFlightRef.current);
-      next.set(source.id, {
-        snapshotId: started.snapshotId,
-        name: source.name,
-      });
-      setTracked(next);
+      setSyncWatch(
+        watchCatalogSync(watchRef.current, {
+          sourceId: source.id,
+          snapshotId: started.snapshotId,
+          name: source.name,
+        }),
+      );
       syncPoller.restart();
+      if (source.id === historySourceIdRef.current) refreshHistory();
       showStatus(t("catalogSources.syncStarted", { name: source.name }));
     },
-    [setTracked, showStatus, syncPoller, t],
+    [refreshHistory, setSyncWatch, showStatus, syncPoller, t],
+  );
+
+  /**
+   * Runs a change of this page's own. Live events that arrive meanwhile wait
+   * for it, and the page is read once after a change that went through.
+   */
+  const runOwnChange = React.useCallback(
+    async (change: () => Promise<boolean>) => {
+      const release = refresher.hold();
+      let changed = false;
+      try {
+        changed = await change();
+      } finally {
+        release({ read: changed, resetIfInvalid: changed });
+      }
+    },
+    [refresher],
   );
 
   const handleSync = React.useCallback(
     async (source: CatalogSource) => {
       setBusyId(source.id);
       try {
-        const result = await client
-          .mutation<{ syncCatalogSource?: SyncStartedPayload | null }>(
-            syncCatalogSourceMutation,
-            { id: source.id },
-          )
-          .toPromise();
-        const started = result.data?.syncCatalogSource;
-        if (result.error || !started) {
-          showStatus(
-            catalogSourceErrorMessage(
-              result.error,
-              t,
-              t("catalogSources.syncStartError"),
-            ),
-            { level: "ERROR" },
-          );
-          return;
-        }
-        track(source, started);
+        await runOwnChange(async () => {
+          const result = await client
+            .mutation<{ syncCatalogSource?: SyncStartedPayload | null }>(
+              syncCatalogSourceMutation,
+              { id: source.id },
+            )
+            .toPromise();
+          const started = result.data?.syncCatalogSource;
+          if (result.error || !started) {
+            showStatus(
+              catalogSourceErrorMessage(
+                result.error,
+                t,
+                t("catalogSources.syncStartError"),
+              ),
+              { level: "ERROR" },
+            );
+            return false;
+          }
+          track(source, started);
+          return true;
+        });
       } catch {
         showStatus(t("catalogSources.syncStartError"), { level: "ERROR" });
       } finally {
         setBusyId(null);
       }
     },
-    [client, showStatus, t, track],
+    [client, runOwnChange, showStatus, t, track],
   );
 
   const handleUploadRequest = React.useCallback((source: CatalogSource) => {
@@ -360,32 +501,35 @@ export function SettingsCatalogSourcesContainer() {
       }
       setBusyId(source.id);
       try {
-        const result = await client
-          .mutation<{ uploadCatalogSource?: SyncStartedPayload | null }>(
-            uploadCatalogSourceMutation,
-            { id: source.id, file },
-          )
-          .toPromise();
-        const started = result.data?.uploadCatalogSource;
-        if (result.error || !started) {
-          showStatus(
-            catalogSourceErrorMessage(
-              result.error,
-              t,
-              t("catalogSources.uploadError"),
-            ),
-            { level: "ERROR" },
-          );
-          return;
-        }
-        track(source, started);
+        await runOwnChange(async () => {
+          const result = await client
+            .mutation<{ uploadCatalogSource?: SyncStartedPayload | null }>(
+              uploadCatalogSourceMutation,
+              { id: source.id, file },
+            )
+            .toPromise();
+          const started = result.data?.uploadCatalogSource;
+          if (result.error || !started) {
+            showStatus(
+              catalogSourceErrorMessage(
+                result.error,
+                t,
+                t("catalogSources.uploadError"),
+              ),
+              { level: "ERROR" },
+            );
+            return false;
+          }
+          track(source, started);
+          return true;
+        });
       } catch {
         showStatus(t("catalogSources.uploadError"), { level: "ERROR" });
       } finally {
         setBusyId(null);
       }
     },
-    [client, showStatus, t, track],
+    [client, runOwnChange, showStatus, t, track],
   );
 
   const openCreate = React.useCallback(() => {
@@ -416,15 +560,32 @@ export function SettingsCatalogSourcesContainer() {
     setSaving(true);
     setEditorError(null);
     try {
-      if (built.kind === "create") {
-        const result = await client
-          .mutation<{ createCatalogSource?: CatalogSource | null }>(
-            createCatalogSourceMutation,
-            { input: built.input },
-          )
-          .toPromise();
-        const created = result.data?.createCatalogSource;
-        if (result.error || !created) {
+      await runOwnChange(async () => {
+        const result =
+          built.kind === "create"
+            ? await client
+                .mutation<{ createCatalogSource?: CatalogSource | null }>(
+                  createCatalogSourceMutation,
+                  { input: built.input },
+                )
+                .toPromise()
+            : await client
+                .mutation<{ updateCatalogSource?: CatalogSource | null }>(
+                  updateCatalogSourceMutation,
+                  { input: built.input },
+                )
+                .toPromise();
+        const data = result.data as
+          | {
+              createCatalogSource?: CatalogSource | null;
+              updateCatalogSource?: CatalogSource | null;
+            }
+          | undefined;
+        const saved =
+          built.kind === "create"
+            ? data?.createCatalogSource
+            : data?.updateCatalogSource;
+        if (result.error || !saved) {
           setEditorError(
             catalogSourceErrorMessage(
               result.error,
@@ -432,46 +593,23 @@ export function SettingsCatalogSourcesContainer() {
               t("catalogSources.saveError"),
             ),
           );
-          return;
+          return false;
         }
-        // Where a new source lands depends on the order by name, so the
-        // page is read again rather than guessed.
-        appliedChangesRef.current.add(created.id);
         closeEditor();
-        showStatus(t("catalogSources.created", { name: created.name }), {
-          level: "SUCCESS",
-        });
-        void reload();
-        return;
-      }
-      const result = await client
-        .mutation<{ updateCatalogSource?: CatalogSource | null }>(
-          updateCatalogSourceMutation,
-          { input: built.input },
-        )
-        .toPromise();
-      const updated = result.data?.updateCatalogSource;
-      if (result.error || !updated) {
-        setEditorError(
-          catalogSourceErrorMessage(
-            result.error,
-            t,
-            t("catalogSources.saveError"),
-          ),
+        showStatus(
+          built.kind === "create"
+            ? t("catalogSources.created", { name: saved.name })
+            : t("catalogSources.saved", { name: saved.name }),
+          { level: "SUCCESS" },
         );
-        return;
-      }
-      applySaved(updated);
-      closeEditor();
-      showStatus(t("catalogSources.saved", { name: updated.name }), {
-        level: "SUCCESS",
+        return true;
       });
     } catch {
       setEditorError(t("catalogSources.saveError"));
     } finally {
       setSaving(false);
     }
-  }, [applySaved, client, closeEditor, draft, reload, showStatus, t]);
+  }, [client, closeEditor, draft, runOwnChange, showStatus, t]);
 
   const confirmArchiveToggle = React.useCallback(async () => {
     const source = pendingArchive;
@@ -479,60 +617,60 @@ export function SettingsCatalogSourcesContainer() {
     const unarchiving = source.archivedAt !== null;
     setArchiving(true);
     try {
-      const result = unarchiving
-        ? await client
-            .mutation<{ unarchiveCatalogSource?: CatalogSource | null }>(
-              unarchiveCatalogSourceMutation,
-              { id: source.id },
-            )
-            .toPromise()
-        : await client
-            .mutation<{ archiveCatalogSource?: CatalogSource | null }>(
-              archiveCatalogSourceMutation,
-              { id: source.id },
-            )
-            .toPromise();
-      const data = result.data as
-        | {
-            unarchiveCatalogSource?: CatalogSource | null;
-            archiveCatalogSource?: CatalogSource | null;
-          }
-        | undefined;
-      const saved = unarchiving
-        ? data?.unarchiveCatalogSource
-        : data?.archiveCatalogSource;
-      if (result.error || !saved) {
+      await runOwnChange(async () => {
+        const result = unarchiving
+          ? await client
+              .mutation<{ unarchiveCatalogSource?: CatalogSource | null }>(
+                unarchiveCatalogSourceMutation,
+                { id: source.id },
+              )
+              .toPromise()
+          : await client
+              .mutation<{ archiveCatalogSource?: CatalogSource | null }>(
+                archiveCatalogSourceMutation,
+                { id: source.id },
+              )
+              .toPromise();
+        const data = result.data as
+          | {
+              unarchiveCatalogSource?: CatalogSource | null;
+              archiveCatalogSource?: CatalogSource | null;
+            }
+          | undefined;
+        const saved = unarchiving
+          ? data?.unarchiveCatalogSource
+          : data?.archiveCatalogSource;
+        if (result.error || !saved) {
+          showStatus(
+            catalogSourceErrorMessage(
+              result.error,
+              t,
+              t("catalogSources.archiveError"),
+            ),
+            { level: "ERROR" },
+          );
+          return false;
+        }
+        if (!unarchiving) {
+          // Archiving fails the sync it interrupts, which the archive
+          // message already explains; nothing is left to wait on.
+          setSyncWatch(forgetCatalogSync(watchRef.current, source.id));
+        }
         showStatus(
-          catalogSourceErrorMessage(
-            result.error,
-            t,
-            t("catalogSources.archiveError"),
-          ),
-          { level: "ERROR" },
+          unarchiving
+            ? t("catalogSources.unarchivedStatus", { name: saved.name })
+            : t("catalogSources.archivedStatus", { name: saved.name }),
+          { level: "SUCCESS" },
         );
-        return;
-      }
-      applySaved(saved);
-      if (!unarchiving && inFlightRef.current.has(source.id)) {
-        // Archiving fails the sync it interrupts, which the archive message
-        // already explains; nothing is left to wait on.
-        const next = new Map(inFlightRef.current);
-        next.delete(source.id);
-        setTracked(next);
-      }
-      showStatus(
-        unarchiving
-          ? t("catalogSources.unarchivedStatus", { name: saved.name })
-          : t("catalogSources.archivedStatus", { name: saved.name }),
-        { level: "SUCCESS" },
-      );
-      setPendingArchive(null);
+        setPendingArchive(null);
+        return true;
+      });
     } catch {
       showStatus(t("catalogSources.archiveError"), { level: "ERROR" });
     } finally {
       setArchiving(false);
     }
-  }, [applySaved, client, pendingArchive, setTracked, showStatus, t]);
+  }, [client, pendingArchive, runOwnChange, setSyncWatch, showStatus, t]);
 
   const handleIncludeArchivedChange = React.useCallback((next: boolean) => {
     setIncludeArchived(next);
@@ -541,15 +679,18 @@ export function SettingsCatalogSourcesContainer() {
 
   const handleRetry = React.useCallback(() => {
     // A stale cursor cannot be read again, so a retry starts from page one.
-    if (catalogPageNumber(paging) > 1) {
+    if (pageNumber > 1) {
       setPaging(firstCatalogPage());
     } else {
-      void reload();
+      refresher.request();
     }
-  }, [paging, reload]);
+  }, [pageNumber, refresher]);
 
   const nextCursor = load.page?.nextCursor ?? null;
-  const syncingIds = React.useMemo(() => new Set(inFlight.keys()), [inFlight]);
+  const syncingIds = React.useMemo(
+    () => new Set(watch.bySource.keys()),
+    [watch],
+  );
   const archiveTarget = pendingArchive;
   const unarchivingTarget = archiveTarget?.archivedAt != null;
 
@@ -557,7 +698,7 @@ export function SettingsCatalogSourcesContainer() {
     <>
       <CatalogSourcesSection
         load={load}
-        pageNumber={catalogPageNumber(paging)}
+        pageNumber={pageNumber}
         includeArchived={includeArchived}
         syncingIds={syncingIds}
         busyId={busyId}

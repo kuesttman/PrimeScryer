@@ -169,3 +169,17 @@ export function catalogSourceErrorMessage(
   const key = catalogSourceRefusalKey(error);
   return key ? t(key) : userFacingGraphQlErrorMessage(error, fallback, t);
 }
+
+const PAGE_CURSOR_REASONS = new Set([
+  "CATALOG_SOURCE_PAGE_CURSOR_INVALID",
+  "CATALOG_SOURCE_PAGE_CURSOR_STALE",
+]);
+
+/**
+ * Whether the server refused the page cursor, so that page cannot be read
+ * again and the list starts over from its first page.
+ */
+export function catalogSourcePageCursorRefused(error: unknown): boolean {
+  const reason = graphQlErrorExtension(error, VALIDATION_ERROR, "reason");
+  return reason !== null && PAGE_CURSOR_REASONS.has(reason);
+}

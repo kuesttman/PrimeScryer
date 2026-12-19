@@ -318,3 +318,111 @@ export function catalogSyncSettlementFromLatest(
     reason: activated ? null : latest.failureReason,
   };
 }
+
+/** A sync this page started and still waits on. */
+export type CatalogTrackedSync = {
+  sourceId: string;
+  snapshotId: string;
+  name: string;
+};
+
+/**
+ * The syncs this page waits on. A source runs one sync at a time, so they are
+ * kept by source, but a sync only ends by its own snapshot: a late answer
+ * about an earlier snapshot of the same source never ends the newer one.
+ */
+export type CatalogSyncWatch = {
+  bySource: ReadonlyMap<string, CatalogTrackedSync>;
+  /**
+   * Snapshots whose end a poll saw first and read the page for. Their live
+   * event, when it comes, needs no read of its own.
+   */
+  readByPoll: ReadonlySet<string>;
+};
+
+export const EMPTY_CATALOG_SYNC_WATCH: CatalogSyncWatch = {
+  bySource: new Map(),
+  readByPoll: new Set(),
+};
+
+export function watchCatalogSync(
+  watch: CatalogSyncWatch,
+  sync: CatalogTrackedSync,
+): CatalogSyncWatch {
+  const bySource = new Map(watch.bySource);
+  bySource.set(sync.sourceId, sync);
+  return { ...watch, bySource };
+}
+
+/** Stops waiting on a source's sync, as when the source is archived. */
+export function forgetCatalogSync(
+  watch: CatalogSyncWatch,
+  sourceId: string,
+): CatalogSyncWatch {
+  if (!watch.bySource.has(sourceId)) return watch;
+  const bySource = new Map(watch.bySource);
+  bySource.delete(sourceId);
+  return { ...watch, bySource };
+}
+
+/** What one piece of news about a sync changes. */
+export type CatalogSyncStep = {
+  watch: CatalogSyncWatch;
+  /** The sync of this page it ended, if any. */
+  ended: CatalogTrackedSync | null;
+  /** Whether the page has to be read to show it. */
+  read: boolean;
+};
+
+function withoutSnapshot(
+  watch: CatalogSyncWatch,
+  snapshotId: string,
+): {
+  bySource: Map<string, CatalogTrackedSync>;
+  ended: CatalogTrackedSync | null;
+} {
+  let ended: CatalogTrackedSync | null = null;
+  const bySource = new Map(watch.bySource);
+  for (const [sourceId, sync] of watch.bySource) {
+    if (sync.snapshotId === snapshotId) {
+      ended = sync;
+      bySource.delete(sourceId);
+    }
+  }
+  return { bySource, ended };
+}
+
+/**
+ * A live event said a sync ended. Any sync's end changes its source's row,
+ * so the page is read, unless a poll already saw this end and read it.
+ */
+export function catalogSyncEventStep(
+  watch: CatalogSyncWatch,
+  settlement: CatalogSyncSettlement,
+): CatalogSyncStep {
+  if (watch.readByPoll.has(settlement.snapshotId)) {
+    const readByPoll = new Set(watch.readByPoll);
+    readByPoll.delete(settlement.snapshotId);
+    return { watch: { ...watch, readByPoll }, ended: null, read: false };
+  }
+  const { bySource, ended } = withoutSnapshot(watch, settlement.snapshotId);
+  return { watch: { ...watch, bySource }, ended, read: true };
+}
+
+/**
+ * A poll answered about the snapshot it asked for. Only a sync still waited
+ * on under that snapshot ends; an answer the live event already settled, or
+ * one about an earlier snapshot, changes nothing.
+ */
+export function catalogSyncPollStep(
+  watch: CatalogSyncWatch,
+  snapshotId: string,
+  answer: CatalogSyncSettlement | "pending" | "unknown",
+): CatalogSyncStep {
+  if (answer === "pending") return { watch, ended: null, read: false };
+  const { bySource, ended } = withoutSnapshot(watch, snapshotId);
+  if (ended === null) return { watch, ended: null, read: false };
+  const readByPoll = new Set(watch.readByPoll);
+  readByPoll.add(snapshotId);
+  return { watch: { bySource, readByPoll }, ended, read: true };
+}

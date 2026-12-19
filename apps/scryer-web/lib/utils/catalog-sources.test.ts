@@ -3,6 +3,11 @@ import test from "node:test";
 
 import type { DomainEvent } from "../reactive/domain-event-feed.ts";
 import {
+  EMPTY_CATALOG_SYNC_WATCH,
+  catalogSyncEventStep,
+  catalogSyncPollStep,
+  forgetCatalogSync,
+  watchCatalogSync,
   MAX_CATALOG_UPLOAD_BYTES,
   type CatalogSource,
   catalogListView,
@@ -309,4 +314,98 @@ test("the newest snapshot tells whether a started sync ended", () => {
     "unknown",
   );
   assert.equal(catalogSyncSettlementFromLatest("snapshot-3", null), "unknown");
+});
+
+const syncOfA = { sourceId: "source-1", snapshotId: "snap-a", name: "Harbor" };
+const syncOfB = { sourceId: "source-1", snapshotId: "snap-b", name: "Harbor" };
+
+function failedSettlement(snapshotId: string) {
+  return {
+    snapshotId,
+    outcome: "FAILED" as const,
+    reason: "CATALOG_SOURCE_EMPTY",
+  };
+}
+
+test("a late answer about sync A does not end sync B of the same source", () => {
+  // The stream ended A, then B started while a poll about A was under way.
+  const ended = catalogSyncEventStep(
+    watchCatalogSync(EMPTY_CATALOG_SYNC_WATCH, syncOfA),
+    failedSettlement("snap-a"),
+  );
+  assert.deepEqual(ended.ended, syncOfA);
+  const watching = watchCatalogSync(ended.watch, syncOfB);
+
+  const lateAnswer = catalogSyncPollStep(
+    watching,
+    "snap-a",
+    failedSettlement("snap-a"),
+  );
+  assert.equal(lateAnswer.ended, null);
+  assert.equal(lateAnswer.read, false);
+  assert.deepEqual(lateAnswer.watch.bySource.get("source-1"), syncOfB);
+
+  const unknownAnswer = catalogSyncPollStep(watching, "snap-a", "unknown");
+  assert.deepEqual(unknownAnswer.watch.bySource.get("source-1"), syncOfB);
+});
+
+test("the stream and a poll that both see a sync end read the page once", () => {
+  const watching = watchCatalogSync(EMPTY_CATALOG_SYNC_WATCH, syncOfA);
+
+  const streamFirst = catalogSyncEventStep(
+    watching,
+    failedSettlement("snap-a"),
+  );
+  const thenPoll = catalogSyncPollStep(
+    streamFirst.watch,
+    "snap-a",
+    failedSettlement("snap-a"),
+  );
+  assert.deepEqual(
+    [streamFirst.read, thenPoll.read],
+    [true, false],
+    "stream first",
+  );
+
+  const pollFirst = catalogSyncPollStep(
+    watching,
+    "snap-a",
+    failedSettlement("snap-a"),
+  );
+  const thenStream = catalogSyncEventStep(
+    pollFirst.watch,
+    failedSettlement("snap-a"),
+  );
+  assert.deepEqual(
+    [pollFirst.read, thenStream.read],
+    [true, false],
+    "poll first",
+  );
+  assert.deepEqual(pollFirst.ended, syncOfA);
+  assert.equal(thenStream.ended, null);
+  assert.equal(thenStream.watch.readByPoll.size, 0);
+});
+
+test("the end of another session's sync still reads the page", () => {
+  const step = catalogSyncEventStep(
+    watchCatalogSync(EMPTY_CATALOG_SYNC_WATCH, syncOfA),
+    failedSettlement("snap-elsewhere"),
+  );
+  assert.equal(step.read, true);
+  assert.equal(step.ended, null);
+  assert.deepEqual(step.watch.bySource.get("source-1"), syncOfA);
+});
+
+test("a sync still building, or a forgotten source, ends nothing", () => {
+  const watching = watchCatalogSync(EMPTY_CATALOG_SYNC_WATCH, syncOfA);
+  const building = catalogSyncPollStep(watching, "snap-a", "pending");
+  assert.equal(building.read, false);
+  assert.equal(building.watch, watching);
+
+  const forgotten = forgetCatalogSync(watching, "source-1");
+  assert.equal(forgotten.bySource.size, 0);
+  assert.equal(
+    catalogSyncPollStep(forgotten, "snap-a", failedSettlement("snap-a")).read,
+    false,
+  );
 });
