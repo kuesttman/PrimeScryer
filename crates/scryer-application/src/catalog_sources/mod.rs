@@ -12,6 +12,7 @@
 
 pub mod builder;
 pub mod compare;
+pub mod compare_phase;
 pub mod comparison_ports;
 pub mod comparison_service;
 pub mod domain;
@@ -54,6 +55,7 @@ pub use secrets::{
 };
 pub use write::CatalogOfferWrite;
 
+pub use compare_phase::{COMPARE_OFFER_BUDGET, CatalogComparisonPhase, ComparisonPhasePorts};
 pub use comparison_service::{CatalogComparisonService, ComparisonServicePorts, DecideInput};
 pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher};
 pub use job::{CatalogSourceJob, CatalogSourceJobReport};
