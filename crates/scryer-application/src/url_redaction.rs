@@ -158,6 +158,39 @@ pub fn redact_optional_url_credentials(value: Option<String>) -> Option<String> 
     value.map(|value| redact_url_credentials(&value))
 }
 
+/// Written in place of every query value by [`redact_endpoint_url`], and in
+/// place of the whole value when it does not parse as a URL.
+pub const REDACTED_ENDPOINT_VALUE: &str = "REDACTED";
+
+/// The form of a configured service endpoint that is safe to log or put in an
+/// error: scheme, host, port and path stay, userinfo and the fragment go, and
+/// every query parameter keeps its name but loses its value. Unlike
+/// [`redact_url_credentials`], this does not depend on the parameter's name:
+/// an endpoint such as the metadata gateway's may carry its key under any
+/// name. A value that does not parse as a URL is replaced whole, so the
+/// original text never comes back out.
+pub fn redact_endpoint_url(raw: &str) -> String {
+    let Ok(mut url) = url::Url::parse(raw) else {
+        return REDACTED_ENDPOINT_VALUE.to_string();
+    };
+    // Both setters only fail for URLs that cannot carry userinfo at all.
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.set_fragment(None);
+    if url.query().is_some() {
+        let names = url
+            .query_pairs()
+            .map(|(name, _)| name.into_owned())
+            .collect::<Vec<_>>();
+        let mut pairs = url.query_pairs_mut();
+        pairs.clear();
+        for name in &names {
+            pairs.append_pair(name, REDACTED_ENDPOINT_VALUE);
+        }
+    }
+    url.to_string()
+}
+
 /// A `Debug`/`Display` view of a URL that prints it with credentials removed.
 /// Use it in log fields for a value that must keep its live credential.
 pub struct RedactedUrl<'a>(pub &'a str);
@@ -478,5 +511,40 @@ mod tests {
         let url = "https://indexer.invalid/api?t=get&apikey=live-key";
         assert!(!format!("{}", RedactedUrl(url)).contains("live-key"));
         assert!(!format!("{:?}", RedactedUrl(url)).contains("live-key"));
+    }
+
+    #[test]
+    fn endpoint_redaction_hides_every_query_value_and_the_userinfo() {
+        let raw = "https://user:fixture-pass@gateway.invalid:8443/graphql?key=fixture-key-123&region=eu#frag-secret";
+        let redacted = redact_endpoint_url(raw);
+        assert_eq!(
+            redacted,
+            "https://gateway.invalid:8443/graphql?key=REDACTED&region=REDACTED"
+        );
+        for secret in [
+            "user",
+            "fixture-pass",
+            "fixture-key-123",
+            "eu",
+            "frag-secret",
+        ] {
+            assert!(!redacted.contains(secret), "{secret} leaked: {redacted}");
+        }
+    }
+
+    #[test]
+    fn endpoint_redaction_keeps_a_plain_endpoint_and_is_idempotent() {
+        let plain = "https://smg.example.test/graphql";
+        assert_eq!(redact_endpoint_url(plain), plain);
+        let once = redact_endpoint_url("http://127.0.0.1:9000/graphql?key=fixture-key");
+        assert_eq!(once, "http://127.0.0.1:9000/graphql?key=REDACTED");
+        assert_eq!(redact_endpoint_url(&once), once);
+    }
+
+    #[test]
+    fn endpoint_redaction_never_echoes_an_unparseable_value() {
+        for raw in ["not a url?key=fixture-key", "", "/graphql?key=fixture-key"] {
+            assert_eq!(redact_endpoint_url(raw), REDACTED_ENDPOINT_VALUE, "{raw}");
+        }
     }
 }
