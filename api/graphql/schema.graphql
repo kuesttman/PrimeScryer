@@ -5603,6 +5603,26 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	A catalog source was created, edited, archived or unarchived.
+	"""
+	CATALOG_SOURCE_CHANGED
+	"""
+	A sync of a catalog source activated its snapshot.
+	"""
+	CATALOG_SOURCE_SNAPSHOT_ACTIVATED
+	"""
+	A sync of a catalog source failed its snapshot.
+	"""
+	CATALOG_SOURCE_SYNC_FAILED
+	"""
+	A comparison of a catalog source's active snapshot completed.
+	"""
+	CATALOG_SOURCE_COMPARISON_COMPLETED
+	"""
+	A review decision on a catalog offer was made or cleared.
+	"""
+	CATALOG_SOURCE_DECISION_CHANGED
 }
 
 """

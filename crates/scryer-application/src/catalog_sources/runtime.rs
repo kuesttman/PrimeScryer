@@ -10,6 +10,7 @@ use super::comparison_ports::{
     ComparisonCursor, ComparisonPage,
 };
 use super::comparison_service::{CatalogComparisonService, ComparisonServicePorts};
+use super::events::DomainCatalogSourceEvents;
 use super::fetch::CatalogListFetcher;
 use super::job::{CatalogSourceJob, CatalogSourceJobReport};
 use super::local_facts::LocalFactsCollector;
@@ -32,6 +33,9 @@ pub struct CatalogSourcesRuntime {
     pub job: CatalogSourceJob,
     /// Recompute, decisions, and the review, verdict and plan reads.
     pub comparison: CatalogComparisonService,
+    /// The domain event sink the services publish to, when the assembly
+    /// installed one; the services builder binds it.
+    domain_events: Option<Arc<DomainCatalogSourceEvents>>,
 }
 
 impl std::fmt::Debug for CatalogSourcesRuntime {
@@ -96,6 +100,26 @@ impl CatalogSourcesRuntime {
             sync,
             job,
             comparison,
+            domain_events: None,
+        }
+    }
+
+    /// The same runtime with `sink` recorded as the domain event sink its
+    /// services were built over, for the services builder to bind.
+    pub fn with_domain_events(mut self, sink: Arc<DomainCatalogSourceEvents>) -> Self {
+        self.domain_events = Some(sink);
+        self
+    }
+
+    /// Binds the domain event sink, if any, to the event log and the live
+    /// feed's wake signal.
+    pub(crate) fn bind_domain_events(
+        &self,
+        log: Arc<dyn crate::DomainEventRepository>,
+        wake: tokio::sync::broadcast::Sender<i64>,
+    ) {
+        if let Some(sink) = &self.domain_events {
+            sink.bind(log, wake);
         }
     }
 }

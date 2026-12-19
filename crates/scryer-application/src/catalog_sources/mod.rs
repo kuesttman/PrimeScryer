@@ -16,6 +16,7 @@ pub mod compare_phase;
 pub mod comparison_ports;
 pub mod comparison_service;
 pub mod domain;
+pub mod events;
 pub mod fetch;
 pub mod job;
 pub mod key;
@@ -57,6 +58,7 @@ pub use write::CatalogOfferWrite;
 
 pub use compare_phase::{COMPARE_OFFER_BUDGET, CatalogComparisonPhase, ComparisonPhasePorts};
 pub use comparison_service::{CatalogComparisonService, ComparisonServicePorts, DecideInput};
+pub use events::DomainCatalogSourceEvents;
 pub use fetch::{CatalogListBody, CatalogListFetcher, FetchLimits, HttpCatalogListFetcher};
 pub use job::{CatalogSourceJob, CatalogSourceJobReport};
 pub use runtime::CatalogSourcesRuntime;

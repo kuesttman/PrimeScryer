@@ -924,6 +924,16 @@ pub enum DomainEventTypeValue {
     ListSubscriptionChanged,
     /// A lifecycle rule applied its actions and sent its own message.
     LifecycleRuleNotified,
+    /// A catalog source was created, edited, archived or unarchived.
+    CatalogSourceChanged,
+    /// A sync of a catalog source activated its snapshot.
+    CatalogSourceSnapshotActivated,
+    /// A sync of a catalog source failed its snapshot.
+    CatalogSourceSyncFailed,
+    /// A comparison of a catalog source's active snapshot completed.
+    CatalogSourceComparisonCompleted,
+    /// A review decision on a catalog offer was made or cleared.
+    CatalogSourceDecisionChanged,
 }
 
 impl DomainEventTypeValue {
@@ -1000,6 +1010,13 @@ impl DomainEventTypeValue {
             DomainEventType::ListSyncFinished => Self::ListSyncFinished,
             DomainEventType::ListSubscriptionChanged => Self::ListSubscriptionChanged,
             DomainEventType::LifecycleRuleNotified => Self::LifecycleRuleNotified,
+            DomainEventType::CatalogSourceChanged => Self::CatalogSourceChanged,
+            DomainEventType::CatalogSourceSnapshotActivated => Self::CatalogSourceSnapshotActivated,
+            DomainEventType::CatalogSourceSyncFailed => Self::CatalogSourceSyncFailed,
+            DomainEventType::CatalogSourceComparisonCompleted => {
+                Self::CatalogSourceComparisonCompleted
+            }
+            DomainEventType::CatalogSourceDecisionChanged => Self::CatalogSourceDecisionChanged,
         }
     }
 
@@ -1076,6 +1093,13 @@ impl DomainEventTypeValue {
             Self::ListSyncFinished => DomainEventType::ListSyncFinished,
             Self::ListSubscriptionChanged => DomainEventType::ListSubscriptionChanged,
             Self::LifecycleRuleNotified => DomainEventType::LifecycleRuleNotified,
+            Self::CatalogSourceChanged => DomainEventType::CatalogSourceChanged,
+            Self::CatalogSourceSnapshotActivated => DomainEventType::CatalogSourceSnapshotActivated,
+            Self::CatalogSourceSyncFailed => DomainEventType::CatalogSourceSyncFailed,
+            Self::CatalogSourceComparisonCompleted => {
+                DomainEventType::CatalogSourceComparisonCompleted
+            }
+            Self::CatalogSourceDecisionChanged => DomainEventType::CatalogSourceDecisionChanged,
         }
     }
 }
