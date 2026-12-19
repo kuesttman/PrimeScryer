@@ -116,6 +116,19 @@ pub(super) fn error_kind(error: &crate::AppError) -> &'static str {
     }
 }
 
+/// Registers the secret parts of the metadata gateway endpoint
+/// (`SCRYER_METADATA_GATEWAY_GRAPHQL_URL`): its userinfo and query values.
+/// Logs written before the gateway client redacted the endpoint may still
+/// carry the key, and the bundle masks it there.
+pub(super) fn register_metadata_gateway_secrets(known: &mut KnownValues, endpoint: Option<&str>) {
+    let Some(endpoint) = endpoint else {
+        return;
+    };
+    for secret in crate::url_redaction::EndpointSecrets::from_endpoint(endpoint).values() {
+        known.secret(secret);
+    }
+}
+
 impl AppUseCase {
     /// Registers every identifying value the instance holds. Returns the
     /// sources that could not be read; logs and metrics are left out of the
@@ -427,6 +440,7 @@ impl AppUseCase {
         if let Some(secret) = &self.services.config.smg_registration_secret {
             known.secret(secret);
         }
+        register_metadata_gateway_secrets(known, self.services.config.smg_gateway_url.as_deref());
         // The SMG instance id and request-signing key id identify this
         // installation to the gateway.
         for key in SMG_IDENTITY_SETTING_KEYS {
