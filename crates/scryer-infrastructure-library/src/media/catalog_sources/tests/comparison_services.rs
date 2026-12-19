@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
 use scryer_application::catalog_sources::comparison_ports::{
-    CatalogComparisonRepository, ClearOutcome, ComparisonFields, ComparisonPage, RecomputeOutcome,
-    VerdictCounts,
+    CatalogComparisonRepository, ClearOutcome, ComparisonFields, ComparisonPage, DecisionFields,
+    RecomputeOutcome, VerdictCounts,
 };
 use scryer_application::catalog_sources::refusal;
 use scryer_application::catalog_sources::{
@@ -903,7 +903,7 @@ async fn decisions_end_a_running_round_and_apply_in_the_next(harness: &Harness) 
         Some("COMPARISON_INCOMPLETE")
     );
     let decisions = comparison
-        .decisions(&source.id, None, None)
+        .decisions(&source.id, None, None, DecisionFields::ALL)
         .await
         .expect("the decisions read");
     assert_eq!(decisions.decisions.len(), 3);
@@ -987,7 +987,7 @@ async fn service_refusals_are_coded(harness: &Harness) {
     assert_eq!(comparison_of(harness, &snapshot).await.status, "complete");
     assert!(
         comparison
-            .decisions(&source.id, None, None)
+            .decisions(&source.id, None, None, DecisionFields::ALL)
             .await
             .expect("reads")
             .decisions

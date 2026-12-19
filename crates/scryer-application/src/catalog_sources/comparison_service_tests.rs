@@ -90,6 +90,7 @@ impl CatalogDecisionRepository for Untouched {
         _: &str,
         _: Option<DecisionPageCursor>,
         _: Option<i64>,
+        _: DecisionFields,
     ) -> AppResult<DecisionPage> {
         self.note("decision_page")
     }
@@ -205,7 +206,7 @@ async fn ids_and_keys_outside_their_domain_are_refused_before_the_store() {
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::ID_INVALID));
         let error = service
-            .decisions(bad_id, None, None)
+            .decisions(bad_id, None, None, DecisionFields::ALL)
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::ID_INVALID));
@@ -260,7 +261,7 @@ async fn page_sizes_outside_the_limits_are_refused_with_the_largest_size() {
     }
     for limit in [0, 101] {
         let error = service
-            .decisions(SOURCE, None, Some(limit))
+            .decisions(SOURCE, None, Some(limit), DecisionFields::ALL)
             .await
             .expect_err("refused");
         assert_eq!(error.validation_reason(), Some(refusal::PAGE_LIMIT_INVALID));

@@ -20,7 +20,8 @@ use scryer_domain::MediaFacet;
 use super::comparison_ports::{
     CatalogComparisonReadRepository, CatalogComparisonRepository, CatalogDecisionRepository,
     ClearOutcome, ComparisonCursor, ComparisonFields, ComparisonPage, ComparisonPageRequest,
-    DecisionOutcome, DecisionPage, DecisionPageCursor, DecisionRequest, RecomputeOutcome,
+    DecisionFields, DecisionOutcome, DecisionPage, DecisionPageCursor, DecisionRequest,
+    RecomputeOutcome,
 };
 use super::domain::{
     CatalogReviewDecision, DECISION_PAGE, MAX_TITLE_CHARS, MatchVerdict, OFFER_PAGE, OfferKey,
@@ -284,12 +285,13 @@ impl CatalogComparisonService {
         source_id: &str,
         after: Option<DecisionPageCursor>,
         limit: Option<i64>,
+        fields: DecisionFields,
     ) -> AppResult<DecisionPage> {
         checked_id(source_id)?;
         let limit = checked_limit(limit, DECISION_PAGE)?;
         self.ports
             .decisions
-            .decision_page(source_id, after, limit)
+            .decision_page(source_id, after, limit, fields)
             .await
     }
 

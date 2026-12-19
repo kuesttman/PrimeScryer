@@ -480,6 +480,23 @@ pub struct DecisionPageCursor {
     pub offer_key: OfferKey,
 }
 
+/// What a decision page reads. A caller that shows only the page's cursor
+/// reads no decision: the store then selects only the key and time and
+/// decodes them only for the page's last row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecisionFields {
+    /// The decisions; without, a page's `decisions` is empty and only its
+    /// `next` is set.
+    pub decisions: bool,
+}
+
+impl DecisionFields {
+    /// The decisions and the cursor.
+    pub const ALL: Self = Self { decisions: true };
+    /// Only the cursor.
+    pub const CURSOR: Self = Self { decisions: false };
+}
+
 /// A page of a source's decisions, newest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecisionPage {
@@ -747,6 +764,7 @@ pub trait CatalogDecisionRepository: Send + Sync {
         source_id: &str,
         after: Option<DecisionPageCursor>,
         limit: Option<i64>,
+        fields: DecisionFields,
     ) -> AppResult<DecisionPage>;
 }
 

@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use scryer_application::TitleRepository;
 use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonRepository, CatalogDecisionRepository, ClearOutcome,
-    DecisionOutcome, DecisionPageCursor, DecisionRequest,
+    DecisionFields, DecisionOutcome, DecisionPageCursor, DecisionRequest,
 };
 use scryer_application::catalog_sources::ports::CatalogSourceRepository;
 use scryer_application::catalog_sources::{
@@ -194,7 +194,7 @@ fn decided(outcome: DecisionOutcome) -> CatalogReviewDecision {
 async fn stored_decisions(harness: &Harness, source_id: &str) -> Vec<CatalogReviewDecision> {
     harness
         .store
-        .decision_page(source_id, None, Some(100))
+        .decision_page(source_id, None, Some(100), DecisionFields::ALL)
         .await
         .expect("the decisions read")
         .decisions
@@ -545,11 +545,12 @@ async fn decisions_page_newest_first(harness: &Harness) {
         (now(), keys.first().expect("key").clone()),
     ];
     let mut seen = Vec::new();
+    let mut cursors = Vec::new();
     let mut after = None;
     loop {
         let page = harness
             .store
-            .decision_page("src-a", after, Some(2))
+            .decision_page("src-a", after, Some(2), DecisionFields::ALL)
             .await
             .expect("the page reads");
         assert!(page.decisions.len() <= 2);
@@ -558,20 +559,51 @@ async fn decisions_page_newest_first(harness: &Harness) {
                 .iter()
                 .map(|decision| (decision.decided_at, decision.offer_key.clone())),
         );
+        cursors.push(page.next.clone());
         match page.next {
             Some(next) => after = Some(next),
             None => break,
         }
     }
     assert_eq!(seen, expected);
-    assert!(
-        harness
+    assert_eq!(cursors.len(), 2);
+
+    // A page that shows only its cursor reads no decision and gives the
+    // same cursors, page after page.
+    let mut cursor_only = Vec::new();
+    let mut after = None;
+    loop {
+        let page = harness
             .store
-            .decision_page("missing", None, None)
+            .decision_page("src-a", after, Some(2), DecisionFields::CURSOR)
             .await
-            .expect("the page reads")
-            .decisions
-            .is_empty()
+            .expect("the cursor page reads");
+        assert!(page.decisions.is_empty());
+        cursor_only.push(page.next.clone());
+        match page.next {
+            Some(next) => after = Some(next),
+            None => break,
+        }
+    }
+    assert_eq!(cursor_only, cursors);
+    for fields in [DecisionFields::ALL, DecisionFields::CURSOR] {
+        let page = harness
+            .store
+            .decision_page("missing", None, None, fields)
+            .await
+            .expect("the page reads");
+        assert!(page.decisions.is_empty() && page.next.is_none());
+    }
+    let (sql, _) = decision_page_statement(
+        "src-a",
+        None,
+        DecisionFields::CURSOR,
+        harness.postgres_engine(),
+        3,
+    );
+    assert!(
+        sql.starts_with("SELECT offer_key, decided_at FROM"),
+        "{sql}"
     );
 }
 
@@ -598,13 +630,16 @@ async fn the_decision_statements_are_served_by_their_indexes(harness: &Harness) 
         offer_key: OfferKey::parse(&key('a')).expect("a key"),
     };
     for after in [None, Some(&cursor)] {
-        let (sql, args) = decision_page_statement("src-a", after, harness.postgres_engine(), 51);
-        let plan = harness.plan(&sql, args).await;
-        assert!(
-            plan.iter()
-                .any(|step| step.contains("ps_idx_catalog_decisions_recent")),
-            "plan: {plan:?}"
-        );
+        for fields in [DecisionFields::ALL, DecisionFields::CURSOR] {
+            let (sql, args) =
+                decision_page_statement("src-a", after, fields, harness.postgres_engine(), 51);
+            let plan = harness.plan(&sql, args).await;
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("ps_idx_catalog_decisions_recent")),
+                "plan: {plan:?}"
+            );
+        }
     }
 
     // PostgreSQL names the index an upsert resolves conflicts on; SQLite's

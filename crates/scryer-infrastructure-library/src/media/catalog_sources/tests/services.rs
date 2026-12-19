@@ -19,9 +19,9 @@ use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
     CatalogDecisionRepository, ClearOutcome, ComparisonBatch, ComparisonBatchWrite, ComparisonPage,
-    ComparisonPageRequest, ComparisonRound, DecisionOutcome, DecisionPage, DecisionPageCursor,
-    DecisionRequest, PendingComparison, RecomputeOutcome, RoundCompletion, RoundFailure,
-    RoundStart,
+    ComparisonPageRequest, ComparisonRound, DecisionFields, DecisionOutcome, DecisionPage,
+    DecisionPageCursor, DecisionRequest, PendingComparison, RecomputeOutcome, RoundCompletion,
+    RoundFailure, RoundStart,
 };
 use scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE;
 use scryer_application::catalog_sources::ports::{
@@ -620,9 +620,12 @@ impl CatalogDecisionRepository for RecordingStore {
         source_id: &str,
         after: Option<DecisionPageCursor>,
         limit: Option<i64>,
+        fields: DecisionFields,
     ) -> AppResult<DecisionPage> {
         self.note("decision_page");
-        self.inner.decision_page(source_id, after, limit).await
+        self.inner
+            .decision_page(source_id, after, limit, fields)
+            .await
     }
 }
 

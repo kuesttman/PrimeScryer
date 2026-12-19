@@ -8,7 +8,7 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, SecondsFormat, Utc};
 use scryer_application::catalog_sources::CatalogRefusal;
 use scryer_application::catalog_sources::comparison_ports::{
-    ComparisonCursor, ComparisonFields, ComparisonPage, DecisionPageCursor,
+    ComparisonCursor, ComparisonFields, ComparisonPage, DecisionFields, DecisionPageCursor,
 };
 use scryer_application::catalog_sources::domain::{SNAPSHOT_PAGE, SOURCE_PAGE};
 use scryer_application::catalog_sources::{OfferKey, refusal};
@@ -323,24 +323,27 @@ impl CatalogSourceQueries {
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
         let after = decision_cursor(source_id.as_str(), cursor)?;
+        // Without `items`, the store reads only what the cursor needs.
+        let with_items = ctx.look_ahead().field("items").exists();
+        let fields = if with_items {
+            DecisionFields::ALL
+        } else {
+            DecisionFields::CURSOR
+        };
         let page = runtime
             .comparison
-            .decisions(source_id.as_str(), after, limit.map(i64::from))
+            .decisions(source_id.as_str(), after, limit.map(i64::from), fields)
             .await
             .map_err(to_gql_error)?;
         let next_cursor = page
             .next
             .as_ref()
             .map(|next| encode_decision_cursor(source_id.as_str(), next));
-        // Item payloads only when `items` is selected.
-        let items = if ctx.look_ahead().field("items").exists() {
-            page.decisions
-                .into_iter()
-                .map(CatalogOfferDecisionPayload::from_domain)
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let items = page
+            .decisions
+            .into_iter()
+            .map(CatalogOfferDecisionPayload::from_domain)
+            .collect();
         Ok(CatalogOfferDecisionPagePayload { next_cursor, items })
     }
 }
