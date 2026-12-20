@@ -592,7 +592,7 @@ test("a wait after a lost run says how many and when the next run may start", ()
   assert.ok(normalized);
   assert.equal(
     jobRunWaitingText(normalized, tp, (value) => `at ${value}`),
-    "Its last run was lost to its host or connection (2 in a row), so the next run waits a while. Scryer tries again by at 2026-12-15T18:00:00Z.",
+    "Its last run was lost to its host or connection (2 in a row), so the next run waits a while. PrimeScryer tries again by at 2026-12-15T18:00:00Z.",
   );
   // Without facts the plain sentence is shown.
   assert.equal(
@@ -656,7 +656,7 @@ test("a failure is filled from the facts kept with its reason", () => {
       },
       tp,
     ),
-    "Scryer stopped 3 times during this step it runs itself (Joining pieces), so the transcode was not started again.",
+    "PrimeScryer stopped 3 times during this step it runs itself (Joining pieces), so the transcode was not started again.",
   );
   assert.equal(
     jobRunOutcomeText(

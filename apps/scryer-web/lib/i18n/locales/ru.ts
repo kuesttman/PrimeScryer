@@ -99,7 +99,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Этот элемент — файл, помеченный плохим для своего тайтла. Подтвердите, чтобы восстановить его и снять пометку.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Scryer не может подключиться к шлюзу метаданных, поскольку системные часы расходятся более чем на 5 минут. Синхронизируйте системные часы и перезапустите Scryer.",
+    "PrimeScryer не может подключиться к шлюзу метаданных, поскольку системные часы расходятся более чем на 5 минут. Синхронизируйте системные часы и перезапустите PrimeScryer.",
   "httpRelease.refusal.detailsUnavailable":
     "Сведения об этом релизе больше недоступны. Повторите поиск, чтобы скачать его.",
   "httpRelease.refusal.live":
@@ -142,7 +142,7 @@ const ru: LocaleDictionary = {
     "Корзина выключена, поэтому ничего не удалено. Снова откройте предпросмотр.",
   "settings.downloadClientHttpDownloadDir": "Папка загрузок",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Куда записываются готовые файлы и их части (путь, как его видит Scryer). Очередь этого загрузчика хранится во вложенной папке .scryer-http.",
+    "Куда записываются готовые файлы и их части (путь, как его видит PrimeScryer). Очередь этого загрузчика хранится во вложенной папке .scryer-http.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "Одновременные загрузки",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "Сколько релизов загружается одновременно (от 1 до 8).",
@@ -154,7 +154,7 @@ const ru: LocaleDictionary = {
     "Ограничивает загрузку на этот компьютер; общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
   "settings.downloadClientTorboxApiKey": "API-токен",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "Скопируйте хост, порт и ключ API в InfiniDysk: Настройки → Клиент загрузки. Scryer должен видеть папку завершённых загрузок и точку монтирования InfiniDysk по тем же путям или через сопоставление путей. Удаление задания из InfiniDysk никогда не удаляет его файлы из точки монтирования.",
+    "Скопируйте хост, порт и ключ API в InfiniDysk: Настройки → Клиент загрузки. PrimeScryer должен видеть папку завершённых загрузок и точку монтирования InfiniDysk по тем же путям или через сопоставление путей. Удаление задания из InfiniDysk никогда не удаляет его файлы из точки монтирования.",
   "settings.downloadClientTorboxApiKeyHelp": "API-токен учётной записи TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Только из кэша",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -216,10 +216,10 @@ const ru: LocaleDictionary = {
     "У этого клиента TorBox нет такой загрузки.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "У клиента TorBox нет API-токена.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "В аккаунте TorBox больше элементов, чем Scryer проверяет для новой загрузки. Удалите часть элементов в TorBox.",
+    "В аккаунте TorBox больше элементов, чем PrimeScryer проверяет для новой загрузки. Удалите часть элементов в TorBox.",
   "settings.publicUrlTitle": "Публичный URL",
   "settings.publicUrlHelp":
-    "Адрес, по которому люди и сервисы обращаются к Scryer, например https://scryer.example.com. Привязка аккаунтов и OAuth применяют изменение сразу, а ключи доступа — после перезапуска Scryer.",
+    "Адрес, по которому люди и сервисы обращаются к PrimeScryer, например https://scryer.example.com. Привязка аккаунтов и OAuth применяют изменение сразу, а ключи доступа — после перезапуска PrimeScryer.",
   "settings.publicUrlLabel": "Публичный URL",
   "settings.publicUrlEnvironmentLocked":
     "Задан через SCRYER_PUBLIC_URL. Чтобы изменить его, измените переменную окружения.",
@@ -234,9 +234,9 @@ const ru: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "Публичный URL не должен содержать строку запроса или фрагмент.",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer обслуживается из корня, поэтому публичный URL не должен содержать путь.",
+    "PrimeScryer обслуживается из корня, поэтому публичный URL не должен содержать путь.",
   "settings.publicUrlError.path_mismatch":
-    "Путь публичного URL должен быть пустым или совпадать с базовым путём Scryer.",
+    "Путь публичного URL должен быть пустым или совпадать с базовым путём PrimeScryer.",
   "settings.publicUrlError.environment_locked":
     "Публичный URL задан через SCRYER_PUBLIC_URL и не может быть изменён здесь.",
   "settings.publicUrlError.save_and_reset":
@@ -244,7 +244,7 @@ const ru: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "После этого изменения зарегистрированные ключи доступа перестанут работать. Подтвердите, чтобы сохранить.",
   "settings.publicUrlPasskeyRestart":
-    "Ключи доступа учитывают изменение публичного URL после перезапуска Scryer.",
+    "Ключи доступа учитывают изменение публичного URL после перезапуска PrimeScryer.",
   "settings.publicUrlClear": "Очистить публичный URL",
   "settings.publicUrlSaved": "Публичный URL сохранён.",
   "settings.publicUrlLoadError": "Не удалось загрузить публичный URL.",
@@ -273,9 +273,9 @@ const ru: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "Ключи доступа есть у {{users}} пользователей. У {{passkeyOnly}} из них нет приложения-аутентификатора в качестве второго фактора, и они потеряют доступ: войти не получится, пока их факторы не будут сброшены.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer не удалось подсчитать зарегистрированные ключи доступа; считайте, что часть пользователей потеряет доступ.",
+    "PrimeScryer не удалось подсчитать зарегистрированные ключи доступа; считайте, что часть пользователей потеряет доступ.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "Чтобы восстановить доступ, администратор, который ещё может войти, может открыть «{{users}}» и выполнить «{{reset}}» для каждого заблокированного пользователя; либо верните прежний публичный URL и перезапустите Scryer; либо запустите Scryer с SCRYER_RECOVERY_ADMIN_PASSWORD, чтобы войти как администратор восстановления.",
+    "Чтобы восстановить доступ, администратор, который ещё может войти, может открыть «{{users}}» и выполнить «{{reset}}» для каждого заблокированного пользователя; либо верните прежний публичный URL и перезапустите PrimeScryer; либо запустите PrimeScryer с SCRYER_RECOVERY_ADMIN_PASSWORD, чтобы войти как администратор восстановления.",
   "settings.publicUrlPasskeyWarningConfirm": "Всё равно сохранить",
   "scoring.mandatoryRejection": "Обязательное требование не выполнено",
   "scoring.finalScoreRejection": "Итоговая оценка отклонена",
@@ -311,11 +311,11 @@ const ru: LocaleDictionary = {
   "folderBrowser.selectPath": "Выбрать путь",
   "folderBrowser.go": "Перейти",
   "folderBrowser.descriptionFileOrFolder":
-    "Просмотрите пути на хосте Scryer и выберите файл или папку.",
+    "Просмотрите пути на хосте PrimeScryer и выберите файл или папку.",
   "folderBrowser.descriptionFile":
-    "Просмотрите пути на хосте Scryer и выберите файл.",
+    "Просмотрите пути на хосте PrimeScryer и выберите файл.",
   "folderBrowser.descriptionFolder":
-    "Просмотрите пути на хосте Scryer и выберите папку.",
+    "Просмотрите пути на хосте PrimeScryer и выберите папку.",
   "folderBrowser.loading": "Загрузка папок",
   "folderBrowser.emptyFilesAndFolders": "Нет файлов или вложенных каталогов",
   "folderBrowser.emptyFolders": "Нет вложенных каталогов",
@@ -348,9 +348,9 @@ const ru: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Здесь уже есть файл или папка с таким именем. Некоторые диски не различают заглавные и строчные буквы.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "У Scryer нет прав на создание папок здесь. Проверьте права на папку для пользователя, от имени которого работает Scryer (PUID и PGID в Docker).",
+    "У PrimeScryer нет прав на создание папок здесь. Проверьте права на папку для пользователя, от имени которого работает PrimeScryer (PUID и PGID в Docker).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Этот диск доступен только для чтения. Если Scryer работает в Docker, проверьте, что том не смонтирован только для чтения (:ro).",
+    "Этот диск доступен только для чтения. Если PrimeScryer работает в Docker, проверьте, что том не смонтирован только для чтения (:ro).",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "Диск заполнен или исчерпана квота хранилища.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -360,7 +360,7 @@ const ru: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "Диск или сетевая папка не отвечает. Проверьте, что они подключены и смонтированы.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer не удалось создать папку. Подробности в журнале сервера.",
+    "PrimeScryer не удалось создать папку. Подробности в журнале сервера.",
   "label.discard": "Отменить изменения",
   "label.clear": "Очистить",
   "label.add": "Добавить",
@@ -410,8 +410,8 @@ const ru: LocaleDictionary = {
   "nav.auditLogs": "Журналы аудита",
   "nav.users": "Пользователи",
   "nav.securityAccess": "Безопасность и доступ",
-  "nav.mobileTitle": "Навигация Scryer",
-  "nav.mobileDescription": "Основная навигация Scryer",
+  "nav.mobileTitle": "Навигация PrimeScryer",
+  "nav.mobileDescription": "Основная навигация PrimeScryer",
   "nav.mobileTrigger": "Открыть навигацию",
   "nav.group.catalogs": "Каталоги",
   "nav.group.discover": "Обзор",
@@ -469,7 +469,7 @@ const ru: LocaleDictionary = {
   "settings.securityLoginSettings": "Настройки входа",
   "settings.securityMcpEnabled": "Разрешить MCP-сервер",
   "settings.securityMcpEnabledHelp":
-    "Позволяет агентам для программирования использовать навыки Scryer через MCP по адресу /mcp с ключом API. Если выключено, каждый запрос MCP отклоняется; ключи API продолжают работать с GraphQL API.",
+    "Позволяет агентам для программирования использовать навыки PrimeScryer через MCP по адресу /mcp с ключом API. Если выключено, каждый запрос MCP отклоняется; ключи API продолжают работать с GraphQL API.",
   "settings.securityMcpEnvOverride":
     "Задана переменная SCRYER_MCP_ENABLED, и она определяет, отвечает ли MCP-сервер. Сохранённый выбор применится после удаления переменной.",
   "settings.securityLocalTrust": "Доверие к локальной сети",
@@ -478,7 +478,7 @@ const ru: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "Небезопасно за обратным прокси, который не передаёт адреса клиентов. Тогда каждый запрос приходит с локального адреса прокси и обходит вход.",
   "settings.securityAuthlessProxyWarning":
-    "Без входа Scryer пускает любого, кто обращается с локального адреса. За обратным прокси, который не передаёт адреса клиентов, каждый посетитель приходит с локального адреса прокси и получает полный доступ.",
+    "Без входа PrimeScryer пускает любого, кто обращается с локального адреса. За обратным прокси, который не передаёт адреса клиентов, каждый посетитель приходит с локального адреса прокси и получает полный доступ.",
   "settings.securityRestrictLocalTrustToProxies":
     "Доверять переданным адресам только от доверенных прокси",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -495,36 +495,36 @@ const ru: LocaleDictionary = {
   "settings.openMediaServers": "Открыть медиасерверы",
   "settings.securitySkipLocalIps": "Пропускать локальные IP-адреса",
   "settings.securitySkipLocalIpsHelp":
-    "Если параметр включён, пользователи из диапазонов 10.0.0.0/8, 172.16.0.0/12 и 192.168.0.0/16 смогут получать доступ к Scryer без входа в систему.",
+    "Если параметр включён, пользователи из диапазонов 10.0.0.0/8, 172.16.0.0/12 и 192.168.0.0/16 смогут получать доступ к PrimeScryer без входа в систему.",
   "settings.securityMfaConfigStepUp":
     "Требовать MFA для изменения конфигурации",
   "settings.securityMfaConfigStepUpHelp":
     "Если параметр включён, изменение системных настроек и конфигурации компонентов потребует недавнего подтверждения MFA.",
   "settings.securityMfaPasswordLogin": "Требовать MFA при входе по паролю",
   "settings.securityMfaPasswordLoginHelp":
-    "Если параметр включён, для входа в Scryer по имени пользователя и паролю потребуется одноразовый код. Использование ключей доступа не изменится.",
+    "Если параметр включён, для входа в PrimeScryer по имени пользователя и паролю потребуется одноразовый код. Использование ключей доступа не изменится.",
   "settings.securityTotpJellyfinLogin":
     "Требовать MFA для входа через Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
-    "Если параметр включён, вход через передачу пароля Jellyfin потребует MFA-код пользователя Scryer.",
+    "Если параметр включён, вход через передачу пароля Jellyfin потребует MFA-код пользователя PrimeScryer.",
   "settings.securityTotpEmbyLoginHelp":
-    "Если параметр включён, вход через Emby, с локальной учётной записью Emby или через Emby Connect, потребует зарегистрированный в Scryer ключ доступа или фактор аутентификации пользователя.",
+    "Если параметр включён, вход через Emby, с локальной учётной записью Emby или через Emby Connect, потребует зарегистрированный в PrimeScryer ключ доступа или фактор аутентификации пользователя.",
   "settings.securitySavedPreference": "Сохранённый параметр",
   "settings.securityEffectiveMode": "Текущий режим работы",
   "settings.securityOverrideTitle": "Переопределение конфигурации активно",
   "settings.securityOverrideDescription":
-    "Конфигурация окружения в настоящее время переопределяет сохранённый параметр. Измените конфигурацию развёртывания и перезапустите Scryer, чтобы применить другой режим работы.",
+    "Конфигурация окружения в настоящее время переопределяет сохранённый параметр. Измените конфигурацию развёртывания и перезапустите PrimeScryer, чтобы применить другой режим работы.",
   "settings.securityOverrideReason": "Источник переопределения: {{override}}",
   "settings.securityModeEnabled": "Вход через форму включён",
   "settings.securityModeDisabled": "Открытый режим администратора",
   "settings.securityConfirmTitle": "Включить вход через форму?",
   "settings.securityConfirmDescription":
-    "Введите пароль, прежде чем Scryer начнёт требовать вход в систему.",
+    "Введите пароль, прежде чем PrimeScryer начнёт требовать вход в систему.",
   "settings.securityConfirmPassword": "Пароль",
   "settings.securityConfirmAction": "Включить",
   "settings.securityDisableConfirmTitle": "Отключить вход через форму?",
   "settings.securityDisableConfirmDescription":
-    "После перезагрузки Scryer вернётся в открытый режим администратора.",
+    "После перезагрузки PrimeScryer вернётся в открытый режим администратора.",
   "settings.securityDisableConfirmAction": "Отключить",
   "settings.securityCredentialsInvalid": "Неверный пароль.",
   "settings.securityCredentialsInsufficient":
@@ -832,7 +832,7 @@ const ru: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Использовать по умолчанию",
   "settings.rootFolderInvalid": "Недействительна",
   "settings.rootFolderInvalidTooltip":
-    "Scryer не удалось получить доступ к этой корневой папке на хосте.",
+    "PrimeScryer не удалось получить доступ к этой корневой папке на хосте.",
   "settings.rootFolderValidationUnavailable":
     "Проверка корневых папок временно недоступна. Сохранённые пути не были помечены как недействительные.",
   "settings.unsavedLibraryChangesTitle": "Несохранённые изменения библиотеки",
@@ -926,7 +926,7 @@ const ru: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
+    "Объектов в папках .scry-ex корней библиотек, созданных не PrimeScryer и оставленных на месте: {{unmarked}}",
   "jobs.triggerSource.manual": "Вручную",
   "jobs.triggerSource.scheduledStartup": "Запуск по расписанию при старте",
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
@@ -938,7 +938,7 @@ const ru: LocaleDictionary = {
   "deletePreview.error":
     "Не удалось подготовить предварительный просмотр удаления.",
   "deletePreview.folderUnknown":
-    "Scryer не может определить, в какой папке лежат файлы этого тайтла, поэтому ничего не удалит с диска.",
+    "PrimeScryer не может определить, в какой папке лежат файлы этого тайтла, поэтому ничего не удалит с диска.",
   "deletePreview.removeFromCatalogOnly": "Убрать только из каталога",
   "deletePreview.files": "Файлы",
   "deletePreview.media": "Медиафайлы",
@@ -999,7 +999,7 @@ const ru: LocaleDictionary = {
   "settings.acquisitionSaved": "Настройки получения контента сохранены.",
   "settings.acquisitionEnabled": "Автоматическое получение",
   "settings.acquisitionEnabledHelp":
-    "Ищет у индексаторов недостающие и улучшаемые элементы, следит за RSS-лентами и обрабатывает неудачные загрузки. Если выключено, Scryer ищет только по вашей команде.",
+    "Ищет у индексаторов недостающие и улучшаемые элементы, следит за RSS-лентами и обрабатывает неудачные загрузки. Если выключено, PrimeScryer ищет только по вашей команде.",
   "qualityProfile.minUpgradeScoreDelta":
     "Минимальная разница оценки в одном уровне качества",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -1015,7 +1015,7 @@ const ru: LocaleDictionary = {
   "settings.acquisitionConvergence": "Расписание поиска",
   "settings.acquisitionPollIntervalSeconds": "Интервал проверки загрузок",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Как часто клиенты загрузки проверяются на неудачные загрузки. Изменение вступает в силу после перезапуска Scryer.",
+    "Как часто клиенты загрузки проверяются на неудачные загрузки. Изменение вступает в силу после перезапуска PrimeScryer.",
   "settings.acquisitionWalkIntervalSeconds": "Интервал поиска по библиотеке",
   "settings.acquisitionWalkIntensity": "Интенсивность поиска",
   "settings.acquisitionWalkIntensityHelp":
@@ -1027,7 +1027,7 @@ const ru: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Активный: примерно половина времени, по четыре названия",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Как часто Scryer проверяет недостающие и улучшаемые элементы и ищет часть из них. Добавление названия или изменение профиля качества сразу запускает поиск.",
+    "Как часто PrimeScryer проверяет недостающие и улучшаемые элементы и ищет часть из них. Добавление названия или изменение профиля качества сразу запускает поиск.",
   "settings.acquisitionMaxScopesPerCycle": "Элементов за один поиск",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Наибольшее число разыскиваемых элементов, которое просматривает один поиск по библиотеке. Сколько запросов отправляется на самом деле, решают лимиты индексаторов.",
@@ -1106,14 +1106,14 @@ const ru: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Автоматически добавлять новых подтверждённых пользователей",
   "settings.mediaServerRefreshOffer":
-    "Обновлять библиотеку этого сервера, когда Scryer импортирует, переименовывает, удаляет или перемещает медиа",
+    "Обновлять библиотеку этого сервера, когда PrimeScryer импортирует, переименовывает, удаляет или перемещает медиа",
   "settings.mediaServerRefreshOfferHelp":
     "Подписывает это подключение в разделе «Уведомления» на: {{events}}. Изменить или удалить подписку можно там.",
   "settings.mediaServerRefreshPluginMissing":
     "Для обновления библиотеки после импорта нужен плагин уведомлений этого сервера, но он не установлен. Чтобы установить его, откройте",
   "settings.mediaServerPathMappings": "Сопоставление путей",
   "settings.mediaServerPathMappingsHelp":
-    "Каждое правило сохраняется в формате: путь сервера => путь Scryer.",
+    "Каждое правило сохраняется в формате: путь сервера => путь PrimeScryer.",
   "settings.mediaServerValidation":
     "Необходимо указать название и базовый URL.",
   "settings.noMediaServersFound": "Подключения к медиасерверам не найдены.",
@@ -1157,13 +1157,13 @@ const ru: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Удалять завершённые",
   "settings.downloadClientRemoveFailed": "Удалять неудачные",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "«Удалять неудачные» относится к загрузкам, завершившимся ошибкой в клиенте. Торрент, импорт которого Scryer отклонил, всегда обрабатывается как импортированный: он раздаётся до цели, после чего клиент его удаляет.",
+    "«Удалять неудачные» относится к загрузкам, завершившимся ошибкой в клиенте. Торрент, импорт которого PrimeScryer отклонил, всегда обрабатывается как импортированный: он раздаётся до цели, после чего клиент его удаляет.",
   "settings.downloadClientUseSslInfo":
     "Использовать SSL/TLS при подключении к этому клиенту загрузки.",
   "settings.downloadClientFilesystemPathMapping":
     "Сопоставление путей файловой системы (расширенные настройки)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Сопоставление удалённых путей требуется редко. Используйте его только в том случае, если Scryer и этот клиент загрузки используют одну и ту же папку загрузок, но видят её по разным путям файловой системы.",
+    "Сопоставление удалённых путей требуется редко. Используйте его только в том случае, если PrimeScryer и этот клиент загрузки используют одну и ту же папку загрузок, но видят её по разным путям файловой системы.",
   "settings.downloadClientRemotePathMappings": "Сопоставление удалённых путей",
   "settings.downloadClientRemotePathMappingsHelp":
     "Каждое правило сохраняется в формате УДАЛЁННЫЙ ПУТЬ => ЛОКАЛЬНЫЙ ПУТЬ.",
@@ -1172,10 +1172,10 @@ const ru: LocaleDictionary = {
     "Путь, сообщаемый клиентом загрузки.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Локальный путь",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Путь, который Scryer должен использовать на этом компьютере.",
+    "Путь, который PrimeScryer должен использовать на этом компьютере.",
   "settings.downloadClientRemotePathMappingsAdd": "Добавить сопоставление",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Сопоставления путей ещё не настроены. Добавьте их только в том случае, если Scryer не может получить доступ к пути, сообщаемому клиентом загрузки.",
+    "Сопоставления путей ещё не настроены. Добавьте их только в том случае, если PrimeScryer не может получить доступ к пути, сообщаемому клиентом загрузки.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Пример",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "При наличии строки сопоставления необходимо указать удалённый путь.",
@@ -1188,11 +1188,11 @@ const ru: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd поддерживает аутентификацию как по API-ключу, так и по имени пользователя и паролю. Для Decypharr обычно используются следующие параметры: хост — :8282, базовый URL — /sabnzbd, имя пользователя — ваш URL Arr, пароль — токен Arr.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "Для NzbDav направьте завершённые загрузки, совместимые с SAB, в подключённую папку completed-symlinks, убедитесь, что Scryer имеет к ней локальный доступ, и добавьте сопоставления удалённых путей, если NzbDav сообщает другой путь.",
+    "Для NzbDav направьте завершённые загрузки, совместимые с SAB, в подключённую папку completed-symlinks, убедитесь, что PrimeScryer имеет к ней локальный доступ, и добавьте сопоставления удалённых путей, если NzbDav сообщает другой путь.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "Для qBittorrent с поддержкой Decypharr используйте URL вашего Arr в качестве имени пользователя, а токен Arr — в качестве пароля. Затем укажите соответствующее имя Arr (например, radarr или sonarr) в разделе маршрутизации клиентов загрузки.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Импорт завершённых загрузок работает только с путями, к которым Scryer имеет локальный доступ. В случае Decypharr и NzbDav Scryer импортирует данные из папки завершённых символических ссылок, указанной клиентом. Поэтому подключите этот путь к Scryer и настройте сопоставление удалённых путей, если указанные пути отличаются.",
+    "Импорт завершённых загрузок работает только с путями, к которым PrimeScryer имеет локальный доступ. В случае Decypharr и NzbDav PrimeScryer импортирует данные из папки завершённых символических ссылок, указанной клиентом. Поэтому подключите этот путь к PrimeScryer и настройте сопоставление удалённых путей, если указанные пути отличаются.",
   "settings.downloadClientNamePlaceholder": "Мой клиент загрузки",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "например, api",
@@ -1262,7 +1262,7 @@ const ru: LocaleDictionary = {
   "settings.renameTemplateLabel": "Шаблон переименования",
   "settings.renameTemplateNoExtensionTitle": "Сохранить без {ext}?",
   "settings.renameTemplateNoExtensionDescription":
-    "В этом шаблоне переименования нет токена {ext}. Scryer добавит расширение каждого файла в конец имени.",
+    "В этом шаблоне переименования нет токена {ext}. PrimeScryer добавит расширение каждого файла в конец имени.",
   "settings.renameTemplateNoExtensionConfirm": "Всё равно сохранить",
   "settings.renameTemplatePlaceholder": "Заполнитель",
   "settings.renameTemplateRequired":
@@ -1353,7 +1353,7 @@ const ru: LocaleDictionary = {
     "{{total}} элементов, {{renamable}} можно переименовать, {{noop}} без изменений, {{conflicts}} конфликтов, {{errors}} ошибок",
   "settings.sectionTitle": "Настройки • {{section}}",
   "settings.verificationDepthHelp":
-    "Насколько тщательно Scryer проверяет скопированный файл, прежде чем трогать оригинал.",
+    "Насколько тщательно PrimeScryer проверяет скопированный файл, прежде чем трогать оригинал.",
   "settings.verificationDepthLabel": "Глубина проверки",
   "settings.verificationDepthFull": "Полное перечитывание",
   "settings.verificationDepthFullHelp":
@@ -1371,7 +1371,7 @@ const ru: LocaleDictionary = {
     "Определяет формат отображения даты и времени в интерфейсе.",
   "settings.historyRetentionTitle": "Хранение истории",
   "settings.historyRetentionHelp":
-    "Этот параметр определяет срок хранения истории пользователей и журнала аудита Scryer. Изменения вступят в силу при следующем запуске процедуры очистки.",
+    "Этот параметр определяет срок хранения истории пользователей и журнала аудита PrimeScryer. Изменения вступят в силу при следующем запуске процедуры очистки.",
   "settings.historyRetentionExternalHelp":
     "Очистка временных данных, связанных с получением контента, всё равно будет выполняться. Этот параметр не влияет на историю, сохраняемую SABnzbd, NZBGet или Weaver.",
   "settings.featuresHeader": "Функции",
@@ -1390,11 +1390,11 @@ const ru: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "Спрашивать у TheDiscDB, какой тайтл на Blu-ray является фильмом",
   "settings.thediscdbLookupHelp":
-    "Когда автоматический импорт — это папка диска Blu-ray, Scryer отправляет отпечаток, составленный из размеров видеофайлов диска, стороннему сервису TheDiscDB, чтобы узнать, какой тайтл является фильмом. Больше ничего о вашей библиотеке или диске не отправляется.",
+    "Когда автоматический импорт — это папка диска Blu-ray, PrimeScryer отправляет отпечаток, составленный из размеров видеофайлов диска, стороннему сервису TheDiscDB, чтобы узнать, какой тайтл является фильмом. Больше ничего о вашей библиотеке или диске не отправляется.",
   "settings.srrdbFilenameRecoveryLabel":
     "Восстанавливать запутанные имена файлов через srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
-    "Когда автоматический импорт из SABnzbd или NZBGet содержит видеофайлы с запутанными именами, Scryer отправляет контрольную сумму CRC-32 и размер каждого файла в стороннюю службу srrdb.com, чтобы найти исходное имя файла. Больше ничего о вашей библиотеке или файле не отправляется. Файлы на диске никогда не переименовываются.",
+    "Когда автоматический импорт из SABnzbd или NZBGet содержит видеофайлы с запутанными именами, PrimeScryer отправляет контрольную сумму CRC-32 и размер каждого файла в стороннюю службу srrdb.com, чтобы найти исходное имя файла. Больше ничего о вашей библиотеке или файле не отправляется. Файлы на диске никогда не переименовываются.",
   "discovery.personalizedDisabled":
     "Персонализированные рекомендации отключены для этого экземпляра.",
   "discovery.rail.becauseYouLike.action": "Потому что вам нравятся боевики",
@@ -1630,18 +1630,18 @@ const ru: LocaleDictionary = {
   "label.copied": "Скопировано",
   "label.dismiss": "Скрыть",
   "pwa.offline": "Вы не в сети. Некоторые функции могут быть недоступны.",
-  "pwa.installApp": "Установить Scryer",
+  "pwa.installApp": "Установить PrimeScryer",
   "pwa.iosInstallHint":
     "Нажмите кнопку «Поделиться» и выберите «Добавить на экран «Домой»», чтобы установить приложение.",
-  "smgUpgrade.deprecatedTitle": "Рекомендуется обновить Scryer",
+  "smgUpgrade.deprecatedTitle": "Рекомендуется обновить PrimeScryer",
   "smgUpgrade.deprecatedBody":
-    "Поддержка этой версии Scryer скоро завершится. Обновите приложение, чтобы продолжить работу.",
-  "smgUpgrade.blockedTitle": "Требуется обновление Scryer",
+    "Поддержка этой версии PrimeScryer скоро завершится. Обновите приложение, чтобы продолжить работу.",
+  "smgUpgrade.blockedTitle": "Требуется обновление PrimeScryer",
   "smgUpgrade.blockedBody":
-    "Эта версия Scryer больше не поддерживается. Обновите приложение, чтобы продолжить работу.",
+    "Эта версия PrimeScryer больше не поддерживается. Обновите приложение, чтобы продолжить работу.",
   "smgUpgrade.minimumVersion": "Минимальная поддерживаемая версия: {{version}}",
   "smgUpgrade.deadline": "Окончание поддержки: {{date}}",
-  "smgUpdate.title": "Доступно обновление Scryer",
+  "smgUpdate.title": "Доступно обновление PrimeScryer",
   "smgUpdate.body":
     "Вы используете версию {{current}}. Последняя версия: {{latest}}.",
   "smgUpdate.releaseNotes": "Примечания к выпуску",
@@ -1848,9 +1848,9 @@ const ru: LocaleDictionary = {
   "search.addConfigAudioRequireNone": "Не требовать",
   "title.preferredAudioLanguages": "Предпочитаемые языки аудио",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Scryer не знает этот язык аудио.",
+    "PrimeScryer не знает этот язык аудио.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Scryer не знает язык аудио маршрута.",
+    "PrimeScryer не знает язык аудио маршрута.",
   "requests.requestedAudioLanguages": "Запрошенные языки аудио",
   "requests.requestedRequiredAudio": "Обязательные: {{languages}}",
   "requests.requestedPreferredAudio": "Предпочитаемые: {{languages}}",
@@ -1886,7 +1886,7 @@ const ru: LocaleDictionary = {
   "title.changeFolderAction": "Изменить папку",
   "title.changeFolderDialogTitle": "Изменить папку",
   "title.changeFolderDialogDescription":
-    "Выберите папку, которая относится к «{{name}}». Scryer переназначит владение и повторно просканирует папку; файлы не перемещаются.",
+    "Выберите папку, которая относится к «{{name}}». PrimeScryer переназначит владение и повторно просканирует папку; файлы не перемещаются.",
   "title.changeFolderLibrary": "Библиотека",
   "title.changeFolderCurrentFolder": "Текущая папка",
   "title.changeFolderCurrentFolderUnknown": "Отобразится после выбора папки",
@@ -2030,12 +2030,12 @@ const ru: LocaleDictionary = {
   "activity.import": "Импорт",
   "activity.activity": "Активность",
   "activity.history": "История",
-  "activity.running.title": "Выполняется в Scryer",
+  "activity.running.title": "Выполняется в PrimeScryer",
   "activity.running.waiting": "Перекодирований в очереди: {{count}}",
   "activity.running.showAllFailures": "Показать все сбои ({{count}})",
   "activity.running.dismissAll": "Скрыть все",
   "activity.running.openRun": "Открыть в Заданиях",
-  "activity.jobs.runsInScryer": "Выполняется в Scryer",
+  "activity.jobs.runsInScryer": "Выполняется в PrimeScryer",
   "activity.jobs.runsOnWorker": "Выполняется на {{worker}}",
   "activity.jobs.finishesAt": "Ожидаемое завершение {{value}}",
   "activity.jobs.pause": "Приостановить",
@@ -2074,7 +2074,7 @@ const ru: LocaleDictionary = {
   "activity.jobs.services.state.failing": "Сбоит",
   "activity.jobs.services.lastActivity": "Последняя активность {{value}}",
   "activity.jobs.services.nextWake": "Следующий запуск {{value}}",
-  "activity.jobs.services.noActivity": "Нет активности с запуска Scryer",
+  "activity.jobs.services.noActivity": "Нет активности с запуска PrimeScryer",
   "activity.jobs.progress.items": "Элементы: {{done}} из {{total}}",
   "activity.jobs.progress.files": "Файлы: {{done}} из {{total}}",
   "activity.jobs.progress.titles": "Тайтлы: {{done}} из {{total}}",
@@ -2118,7 +2118,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Кодирование раз за разом завершалось ошибкой: ffmpeg слишком долго не продвигался.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Кодирование раз за разом завершалось ошибкой: обработчик не смог отправить результат в Scryer.",
+    "Кодирование раз за разом завершалось ошибкой: обработчик не смог отправить результат в PrimeScryer.",
   "transcoding.job.reason.passEnd.workerError":
     "Кодирование раз за разом завершалось ошибкой: обработчик не смог запустить ffmpeg или следить за ним.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -2139,7 +2139,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "Исходный файл был заменён, перемещён или удалён после постановки задания в очередь.",
   "transcoding.job.reason.assemblyUnavailable":
-    "Все части получены, но этот Scryer пока не умеет объединять их в один файл.",
+    "Все части получены, но этот PrimeScryer пока не умеет объединять их в один файл.",
   "transcoding.job.reason.assemblyFailed":
     "Не удалось объединить части в один файл.",
   "transcoding.join.reason.inputUnreadable": "Не удалось прочитать часть.",
@@ -2213,7 +2213,7 @@ const ru: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Не удалось объединить слой Dolby Vision в прочитанном виде.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Ожидание свободного места во временной папке Scryer для перекодирования.",
+    "Ожидание свободного места во временной папке PrimeScryer для перекодирования.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодирование раз за разом завершалось ошибкой: ffmpeg не остановился по команде. Обработчик не возьмёт другое кодирование, пока процесс не завершится.",
   "transcoding.job.reason.sourceInterlaced":
@@ -2229,7 +2229,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "сначала верхнее поле",
   "transcoding.job.fieldOrder.bottomFirst": "сначала нижнее поле",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Ожидание свободного места во временной папке Scryer для перекодирования: свободно {{available}}, нужно {{required}}.",
+    "Ожидание свободного места во временной папке PrimeScryer для перекодирования: свободно {{available}}, нужно {{required}}.",
   "transcoding.job.reason.notFound":
     "Задание перекодирования больше не существует.",
   "transcoding.job.reason.mediaFileNotFound": "Медиафайл больше не существует.",
@@ -2274,7 +2274,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Задание перекодирования находится в состоянии, которое этого не допускает.",
   "transcoding.job.reason.scratchPathOutside":
-    "Записанный временный путь лежит вне временной папки Scryer для перекодирования, поэтому он не удалён.",
+    "Записанный временный путь лежит вне временной папки PrimeScryer для перекодирования, поэтому он не удалён.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Копию импорта диска снова ставит в очередь сам импорт, а не это действие.",
   "transcoding.job.reason.destinationTakenAt":
@@ -2290,7 +2290,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "Перекодированный файл проверен и сохранён, но его пока не удалось поместить в библиотеку. Оригинал не изменён.",
   "transcoding.job.reason.placementRetryAt":
-    "Scryer повторит попытку не позднее {{time}}.",
+    "PrimeScryer повторит попытку не позднее {{time}}.",
   "transcoding.job.reason.placementAttempts":
     "Попыток на данный момент: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Приостановлено администратором.",
@@ -2358,7 +2358,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "Файл больше не связан ни с одним эпизодом, поэтому результат перекодирования не размещён, а оригинал остался без изменений.",
   "transcoding.job.reason.diedWithScryer":
-    "Scryer остановился, пока сам выполнял это перекодирование, поэтому оно не было запущено повторно.",
+    "PrimeScryer остановился, пока сам выполнял это перекодирование, поэтому оно не было запущено повторно.",
   "transcoding.job.reason.waitingAfterLostRun":
     "Его последний запуск потерян из-за хоста или соединения, поэтому следующий запуск немного подождёт.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -2368,13 +2368,13 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "Его запуски терялись из-за хоста или соединения {{count}} раз подряд, не завершив новых сегментов, поэтому перекодирование остановлено.",
   "transcoding.job.reason.workerAwayTooLong":
-    "Его обработчик отсутствовал дольше, чем ждёт Scryer, поэтому перекодирование вернулось в очередь для другого обработчика.",
+    "Его обработчик отсутствовал дольше, чем ждёт PrimeScryer, поэтому перекодирование вернулось в очередь для другого обработчика.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "Его обработчик отсутствовал больше {{minutes}} мин, поэтому перекодирование вернулось в очередь для другого обработчика.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Scryer останавливался {{count}} раз во время этого шага, который выполняет сам ({{phase}}), поэтому перекодирование не запущено снова.",
+    "PrimeScryer останавливался {{count}} раз во время этого шага, который выполняет сам ({{phase}}), поэтому перекодирование не запущено снова.",
   "transcoding.job.reason.runPanicked":
-    "Перекодирование остановилось из-за внутренней ошибки Scryer.",
+    "Перекодирование остановилось из-за внутренней ошибки PrimeScryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg аварийно завершился во время кодирования, поэтому перекодирование не повторялось, а оригинал остался без изменений.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -2431,7 +2431,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "сопоставленный файл дал сбой на одном из прошлых проходов",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "Scryer не смог прочитать источник, чтобы проверить его",
+    "PrimeScryer не смог прочитать источник, чтобы проверить его",
   "transcoding.job.sourceFallback.proofMalformed":
     "сохранённое доказательство содержимого источника повреждено",
   "activity.importFilter.pending": "Ожидание",
@@ -2443,7 +2443,7 @@ const ru: LocaleDictionary = {
   "activity.activityFilter.postProcessing": "Постобработка",
   "activity.activityFilter.seeding": "Раздаётся",
   "activity.historyFilter.all": "Все",
-  "activity.scryerSubmitted": "Отправлено Scryer",
+  "activity.scryerSubmitted": "Отправлено PrimeScryer",
   "activity.selectAllImportItems": "Выбрать все элементы импорта",
   "activity.selectImportItem": "Выбрать элемент импорта",
   "activity.selectedImportCount": "Выбрано: {{count}}",
@@ -2518,7 +2518,7 @@ const ru: LocaleDictionary = {
   "queue.reassignTitle": "Изменить материал",
   "queue.assignTitleTitle": "Назначение материала для загрузки",
   "queue.assignTitleDescription":
-    "Выберите материал из библиотеки, которому принадлежит эта заблокированная загрузка. После назначения Scryer повторно проверит импорт.",
+    "Выберите материал из библиотеки, которому принадлежит эта заблокированная загрузка. После назначения PrimeScryer повторно проверит импорт.",
   "queue.assignTitlePlaceholder": "Поиск материалов...",
   "queue.assignTitleResults": "Подходящие материалы",
   "queue.assignTitleEmpty": "Подходящие материалы не найдены.",
@@ -2540,7 +2540,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Скрыть можно только заблокированный импорт, возобновить — только скрытый. Обновите очередь и повторите действие.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "У загрузки нет подтверждённой истории добавления Scryer. Релиз не заблокирован, данные не удалены, повторный поиск не запрошен.",
+    "У загрузки нет подтверждённой истории добавления PrimeScryer. Релиз не заблокирован, данные не удалены, повторный поиск не запрошен.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Этот элемент клиента теперь относится к другой загрузке. Обновите очередь и повторите действие.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -2552,7 +2552,7 @@ const ru: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "{{download}} в {{client}} импортирован, но источники всё ещё удерживаются. Освобождение снимает удержание со всех импортов этой загрузки. Временные папки распаковки удаляются, только если все видео в них импортированы и они больше нигде не используются.",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} настроен удалять завершённые загрузки. Как только Scryer подтвердит импорт, эта загрузка и её файлы будут удалены из клиента загрузок.",
+    "{{client}} настроен удалять завершённые загрузки. Как только PrimeScryer подтвердит импорт, эта загрузка и её файлы будут удалены из клиента загрузок.",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} настроен сохранять завершённые загрузки, поэтому эта загрузка останется в клиенте загрузок.",
   "queue.releaseHeldSourcesSuccess": "Удерживаемые источники освобождены.",
@@ -2565,12 +2565,12 @@ const ru: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "Не удалось распаковать архивы этой загрузки, и нераспакованные архивы так и не были импортированы. Освобождение отмечает загрузку импортированной, позволяя клиенту загрузок удалить её, только если доказано, что импортирован каждый ожидаемый файл; всё, что не было импортировано, удаляется вместе с ней.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "У Scryer нет записи о том, почему эти источники удерживаются. Освобождение отмечает загрузку импортированной, позволяя клиенту загрузок удалить её, только если доказано, что импортирован каждый ожидаемый файл; всё, что не было импортировано, удаляется вместе с ней.",
+    "У PrimeScryer нет записи о том, почему эти источники удерживаются. Освобождение отмечает загрузку импортированной, позволяя клиенту загрузок удалить её, только если доказано, что импортирован каждый ожидаемый файл; всё, что не было импортировано, удаляется вместе с ней.",
   "queue.releaseHeldSourcesTitles": "Освобождение затрагивает: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} удаляет завершённые загрузки после выполнения требований раздачи. Как только Scryer подтвердит импорт, эта загрузка и её файлы будут удалены по окончании раздачи.",
+    "{{client}} удаляет завершённые загрузки после выполнения требований раздачи. Как только PrimeScryer подтвердит импорт, эта загрузка и её файлы будут удалены по окончании раздачи.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer не удалось определить, что {{client}} сделает с этой загрузкой после освобождения.",
+    "PrimeScryer не удалось определить, что {{client}} сделает с этой загрузкой после освобождения.",
   "queue.releaseHeldSourcesAwaitingImport":
     "Удерживаемые источники освобождены. Загрузка импортирована не полностью, поэтому она возвращена к импорту и ничего не удалено.",
   "queue.releaseHeldSourcesNotSettled":
@@ -2635,7 +2635,7 @@ const ru: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Этот торрент не достиг цели раздачи. Удаление сразу остановит раздачу.",
   "queue.seedingWarning.unknown":
-    "Scryer не может определить, достиг ли этот торрент цели раздачи. Удаление сразу остановит раздачу.",
+    "PrimeScryer не может определить, достиг ли этот торрент цели раздачи. Удаление сразу остановит раздачу.",
   "queue.markFailedConfirmDescription":
     "Релиз добавляется в чёрный список, а клиент загрузки удаляет эту загрузку и её файлы.",
   "queue.manualUnavailableForResult":
@@ -2698,7 +2698,7 @@ const ru: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Отключено до {{time}}",
   "settings.indexerCoolingDownUntil": "Пауза · возобновится {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Индексер попросил Scryer снизить темп. Поиск возобновится автоматически.",
+    "Индексер попросил PrimeScryer снизить темп. Поиск возобновится автоматически.",
   "settings.indexerLastError": "Ошибка: {{time}}",
   "settings.indexerLastSearched": "Последний поиск: {{time}}",
   "settings.indexerNoActivity": "Нет активности",
@@ -2726,9 +2726,9 @@ const ru: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "Не удалось прочитать изображение для входа от плагина.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Этот индексатор требует проверку входа, которую Scryer не может показать.",
+    "Этот индексатор требует проверку входа, которую PrimeScryer не может показать.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "Изображение для входа в формате, который Scryer не показывает.",
+    "Изображение для входа в формате, который PrimeScryer не показывает.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Изображение для входа слишком большое для показа.",
   "settings.managedIndexerBadge": "Управляемый",
@@ -2771,7 +2771,7 @@ const ru: LocaleDictionary = {
     "Сбросить MFA для пользователя {{name}}? При следующем входе ему потребуется повторно настроить MFA.",
   "settings.loginEnabled": "Вход разрешён",
   "settings.loginDisabled": "Вход запрещён",
-  "settings.accountOrigin.scryer": "Учётная запись Scryer",
+  "settings.accountOrigin.scryer": "Учётная запись PrimeScryer",
   "settings.accountOrigin.mediaServerLogin":
     "Создана при входе через {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -2846,7 +2846,7 @@ const ru: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Конфигурация аудиоканалов (например, 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "Коды языков аудио ISO 639-3 (например, eng, jpn). Включают языки из листинга индексатора, зафиксированные при захвате релиза, и языки, которые выводит Scryer: метка dual-audio или MULTi добавляет язык оригинала тайтла (и eng, если язык не указан), а релиз без метки добавляет язык оригинала, когда профиль требует языки аудио. Файлы, найденные сканированием, принятые или импортированные до того, как начали сохраняться снимки листинга, дают только то, что видно по имени и самому файлу",
+    "Коды языков аудио ISO 639-3 (например, eng, jpn). Включают языки из листинга индексатора, зафиксированные при захвате релиза, и языки, которые выводит PrimeScryer: метка dual-audio или MULTi добавляет язык оригинала тайтла (и eng, если язык не указан), а релиз без метки добавляет язык оригинала, когда профиль требует языки аудио. Файлы, найденные сканированием, принятые или импортированные до того, как начали сохраняться снимки листинга, дают только то, что видно по имени и самому файлу",
   "settings.refReleaseIndexerLanguages":
     "Коды языков аудио ISO 639-3, которые сообщил сам листинг индексатора, зафиксированные при захвате релиза. Никогда не выводятся из имени или тайтла; пусто, если индексатор ничего не сообщил",
   "settings.refReleaseLangsSub": "Коды языков субтитров ISO 639-3",
@@ -2944,7 +2944,7 @@ const ru: LocaleDictionary = {
     "Обязательные языки аудио (коды ISO 639-3)",
   "settings.refSectionContext": "— Контекст материала и поиска",
   "settings.refCtxTitleId":
-    "Внутренний идентификатор материала в Scryer, если конкретный материал уже известен",
+    "Внутренний идентификатор материала в PrimeScryer, если конкретный материал уже известен",
   "settings.refCtxLibraryName":
     "Определённое имя библиотеки, если оценка выполняется в рамках конкретной библиотеки",
   "settings.refCtxMediaType":
@@ -3041,7 +3041,7 @@ const ru: LocaleDictionary = {
     "Истинно, если поток субтитров помечен как принудительный",
   "settings.refSubtitleStreamDefault":
     "Истинно, если поток субтитров помечен как используемый по умолчанию",
-  "settings.refSectionBuiltins": "Пользовательские функции Scryer",
+  "settings.refSectionBuiltins": "Пользовательские функции PrimeScryer",
   "settings.refBuiltinsIntro":
     "Эти вспомогательные функции доступны в ваших правилах Rego в дополнение к основным встроенным функциям Rego, regex и time. Другие группы встроенных функций OPA, например encoding, glob, semver, net и http, недоступны.",
   "settings.refFnBlockScore":
@@ -3082,7 +3082,7 @@ const ru: LocaleDictionary = {
   "settings.subtitleProviderStatus": "Статус",
   "settings.subtitleProviderFacets": "Типы контента",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer выполняет поиск у этого провайдера только для выбранных типов контента. Рекомендации плагина задают начальные значения по умолчанию, но не ограничивают ваш выбор.",
+    "PrimeScryer выполняет поиск у этого провайдера только для выбранных типов контента. Рекомендации плагина задают начальные значения по умолчанию, но не ограничивают ваш выбор.",
   "settings.subtitleProviderEmpty": "Провайдеры субтитров пока не настроены.",
   "settings.subtitleProviderCreate": "Добавить провайдера субтитров",
   "settings.subtitleProviderCreateNew": "Создать нового провайдера субтитров",
@@ -3176,7 +3176,7 @@ const ru: LocaleDictionary = {
     "Вывод не сохранён. Включите режим отладки для этого скрипта, чтобы увидеть вывод.",
   "settings.pp.envHeading": "Переменные окружения",
   "settings.pp.envDescription":
-    "Скрипты получают JSON-данные в SCRYER_METADATA, а также показанные ниже вспомогательные переменные. Значения могут быть null, если Scryer не располагает соответствующими данными.",
+    "Скрипты получают JSON-данные в SCRYER_METADATA, а также показанные ниже вспомогательные переменные. Значения могут быть null, если PrimeScryer не располагает соответствующими данными.",
   "settings.pp.created": "Скрипт создан.",
   "settings.pp.updated": "Скрипт обновлён.",
   "settings.pp.deleted": "Скрипт удалён.",
@@ -3240,7 +3240,7 @@ const ru: LocaleDictionary = {
   "settings.pluginInstallManually": "Установить вручную",
   "settings.pluginManualUploadTitle": "Загрузка локального файла",
   "settings.pluginManualUploadHelp":
-    "Загрузите локальную сборку плагина для быстрого тестирования. Scryer принимает необработанные файлы .wasm и пакеты .wasm.zst.",
+    "Загрузите локальную сборку плагина для быстрого тестирования. PrimeScryer принимает необработанные файлы .wasm и пакеты .wasm.zst.",
   "settings.pluginManualUploadSelect": "Выбрать файл плагина",
   "settings.pluginManualUploadInstall": "Проверить и установить файл",
   "settings.pluginManualUploadNoFile": "Файл плагина не выбран.",
@@ -3251,7 +3251,7 @@ const ru: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Установить локальный файл плагина?",
   "settings.pluginManualUploadConfirmDescription":
-    "Вы собираетесь запустить непроверенный локальный код плагина внутри Scryer. Устанавливайте только файлы, которые вы создали самостоятельно или которым явно доверяете.",
+    "Вы собираетесь запустить непроверенный локальный код плагина внутри PrimeScryer. Устанавливайте только файлы, которые вы создали самостоятельно или которым явно доверяете.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Я понимаю, что этот плагин будет выполнять пользовательский код с разрешениями, указанными в его манифесте.",
   "settings.pluginManualUploadConfirmAction": "Установить локальный плагин",
@@ -3307,7 +3307,7 @@ const ru: LocaleDictionary = {
     "Выбраны все известные уровни качества.",
   "qualityProfile.archivalQuality": "Архивное качество",
   "qualityProfile.archivalQualityInfo":
-    "Уровень качества, который будет сохраняться для долгосрочного хранения. Scryer может сначала загрузить версию более высокого качества, если архивная версия ещё недоступна, а затем заменить её, когда будет найден архивный релиз.",
+    "Уровень качества, который будет сохраняться для долгосрочного хранения. PrimeScryer может сначала загрузить версию более высокого качества, если архивная версия ещё недоступна, а затем заменить её, когда будет найден архивный релиз.",
   "qualityProfile.qualityTiers": "Уровни качества",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Разрешить HDR",
@@ -3480,11 +3480,11 @@ const ru: LocaleDictionary = {
   "mediaIssue.delete": "Удалить",
   "mediaIssue.deleteTitle": "Удалить файл и искать замену?",
   "mediaIssue.deleteHint":
-    "Файл помечается плохим и удаляется вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+    "Файл помечается плохим и удаляется вместе с копией, оставшейся в папке загрузки. Затем PrimeScryer ищет замену.",
   "mediaIssue.deleteRecycleHint":
-    "Файл помечается плохим и перемещается в корзину вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+    "Файл помечается плохим и перемещается в корзину вместе с копией, оставшейся в папке загрузки. Затем PrimeScryer ищет замену.",
   "mediaIssue.deletePermanentHint":
-    "Корзина отключена. Файл помечается плохим и удаляется безвозвратно вместе с копией, оставшейся в папке загрузки. Затем Scryer ищет замену.",
+    "Корзина отключена. Файл помечается плохим и удаляется безвозвратно вместе с копией, оставшейся в папке загрузки. Затем PrimeScryer ищет замену.",
   "mediaIssue.deleteAndSearch": "Удалить и искать",
   "mediaIssue.markBadKeepFile": "Пометить и оставить файл",
   "mediaIssue.markBadTitle": "Пометить этот файл плохим?",
@@ -3567,7 +3567,7 @@ const ru: LocaleDictionary = {
     "Включать фильмы, классифицированные как филлеры, в очередь загрузки",
   "settings.importModeLabel": "Режим импорта",
   "settings.importModeDescription":
-    "Выберите, должен ли Scryer сохранять исходный файл после импорта в библиотеку или удалять его.",
+    "Выберите, должен ли PrimeScryer сохранять исходный файл после импорта в библиотеку или удалять его.",
   "settings.importModeHardlinkCopy": "Жёсткая ссылка / Копирование",
   "settings.importModeMove": "Перемещение",
   "settings.setPermissionsLinuxLabel": "Устанавливать права Unix",
@@ -3594,7 +3594,7 @@ const ru: LocaleDictionary = {
   "settings.libraryFullHashBackfillDisableTitle":
     "Отключить ночное хеширование?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Отключение снижает способность Scryer гарантировать, что некоторые перемещения файлов на 100 % безопасны.",
+    "Отключение снижает способность PrimeScryer гарантировать, что некоторые перемещения файлов на 100 % безопасны.",
   "settings.libraryFullHashBackfillDisableConfirm": "Отключить",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Ночное хеширование для этой библиотеки включено.",
@@ -3690,7 +3690,7 @@ const ru: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Сервис отклонил данные для входа. Проверьте API-ключ, имя пользователя или пароль.",
   "plugins.failure.rateLimited":
-    "Сервис попросил Scryer снизить частоту запросов. Повторите попытку немного позже.",
+    "Сервис попросил PrimeScryer снизить частоту запросов. Повторите попытку немного позже.",
   "plugins.failure.upstreamUnavailable":
     "Не удалось связаться с сервисом, или он не ответил. Проверьте адрес и повторите попытку.",
   "plugins.failure.unsupported": "Плагин не поддерживает эту операцию.",
@@ -3699,7 +3699,7 @@ const ru: LocaleDictionary = {
   "plugins.failure.permanent":
     "Плагину не удалось выполнить этот запрос. Повторная попытка не поможет, пока что-то не изменится.",
   "plugins.failure.hostFailure":
-    "Плагин неожиданно остановился. Подробности есть в журнале Scryer.",
+    "Плагин неожиданно остановился. Подробности есть в журнале PrimeScryer.",
   "plugins.failure.timedOut": "Плагин слишком долго не отвечал.",
   "plugins.failure.resourceLimit": "Плагину не хватило памяти.",
   "plugins.failure.withDetail": "{{reason}} Подробности: {{detail}}",
@@ -3802,7 +3802,7 @@ const ru: LocaleDictionary = {
     "Администратор отключил этот тип медиа для всех.",
   "profile.facetVisibilitySaved": "Настройка типов медиа сохранена.",
   "profile.appearanceDescription":
-    "Настройте внешний вид Scryer для своей учётной записи.",
+    "Настройте внешний вид PrimeScryer для своей учётной записи.",
   "profile.highlightColor": "Цвет выделения",
   "profile.highlightColorHelp":
     "Используется для выделения выбранных элементов, активной навигации, значков и основных действий.",
@@ -3879,7 +3879,7 @@ const ru: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (уже привязана)",
   "profile.linkAccountPassword": "Пароль",
   "profile.linkAccountPasswordlessHint":
-    "Оставьте поле пустым, если для этой учётной записи Jellyfin пароль не используется. Учётные записи без пароля можно привязать, но их нельзя использовать для входа в Scryer.",
+    "Оставьте поле пустым, если для этой учётной записи Jellyfin пароль не используется. Учётные записи без пароля можно привязать, но их нельзя использовать для входа в PrimeScryer.",
   "profile.linkAccountSubmit": "Подключить учётную запись",
   "profile.linkAccountCancel": "Отмена",
   "profile.linkAccountNoConnections": "Нет доступных подключений.",
@@ -3898,7 +3898,7 @@ const ru: LocaleDictionary = {
     "Не удалось выполнить вход. Проверьте введённые данные и попробуйте снова.",
   "auth.signInRateLimited":
     "Слишком много попыток входа. Подождите немного и повторите попытку.",
-  "auth.signInWithScryerPassword": "Войти с помощью пароля Scryer",
+  "auth.signInWithScryerPassword": "Войти с помощью пароля PrimeScryer",
   "auth.signInWithJellyfin": "Войти через Jellyfin / Silo",
   "auth.jellyfinFailed": "Не удалось выполнить вход через Jellyfin.",
   "auth.signInWithPlex": "Войти через Plex",
@@ -3908,10 +3908,10 @@ const ru: LocaleDictionary = {
   "auth.passkeyUnsupported": "Этот браузер не поддерживает ключи доступа.",
   "auth.passkeyCancelled": "Запрос ключа доступа был отменён.",
   "auth.totpCodeRequired":
-    "Введите одноразовый код Scryer, чтобы завершить вход.",
-  "auth.mfaSetupTitle": "Настройка MFA в Scryer",
+    "Введите одноразовый код PrimeScryer, чтобы завершить вход.",
+  "auth.mfaSetupTitle": "Настройка MFA в PrimeScryer",
   "auth.mfaSetupDescription":
-    "Вход выполнен успешно. Настройте одноразовые коды Scryer сейчас, чтобы в будущем можно было подтверждать вход.",
+    "Вход выполнен успешно. Настройте одноразовые коды PrimeScryer сейчас, чтобы в будущем можно было подтверждать вход.",
   "auth.mfaSetupStartFailed": "Не удалось начать настройку MFA.",
   "auth.mfaSetupCompleteFailed": "Не удалось завершить настройку MFA.",
   "auth.mfaSetupCancel": "Вернуться к входу",
@@ -4148,7 +4148,7 @@ const ru: LocaleDictionary = {
   "pending.grabRejected":
     "Загрузка отклонена — релиз заблокирован или недоступен.",
   "pending.dismissed": "Релиз отклонён.",
-  "setup.welcomeTitle": "Добро пожаловать в Scryer",
+  "setup.welcomeTitle": "Добро пожаловать в PrimeScryer",
   "setup.welcomeDescription":
     "Давайте настроим основные параметры, чтобы начать работу.",
   "setup.freshSetup": "Настроить с нуля",
@@ -4156,10 +4156,10 @@ const ru: LocaleDictionary = {
     "Настройте пути к медиафайлам, установите провайдеров, например qBittorrent, и поэтапно добавьте клиентов и индексаторы.",
   "setup.importSetup": "Импорт из Sonarr / Radarr",
   "setup.importSetupDescription":
-    "Перенесите существующую конфигурацию в Scryer.",
+    "Перенесите существующую конфигурацию в PrimeScryer.",
   "setup.restoreSetup": "Восстановить из резервной копии",
   "setup.restoreSetupDescription":
-    "Загрузите резервную копию Scryer и восстановите этот новый экземпляр.",
+    "Загрузите резервную копию PrimeScryer и восстановите этот новый экземпляр.",
   "setup.stepAppearance": "Внешний вид",
   "setup.appearanceTitle": "Выберите оформление",
   "setup.appearanceDescription":
@@ -4167,18 +4167,18 @@ const ru: LocaleDictionary = {
   "setup.stepPrivacy": "Конфиденциальность",
   "setup.privacyTitle": "Ваша конфиденциальность",
   "setup.privacyDescription":
-    "Ваши медиафайлы остаются на вашем сервере. Эти параметры определяют, что Scryer отправляет другим сервисам. Все три можно изменить позже в настройках.",
+    "Ваши медиафайлы остаются на вашем сервере. Эти параметры определяют, что PrimeScryer отправляет другим сервисам. Все три можно изменить позже в настройках.",
   "setup.privacyPolicyLink": "Прочитать политику конфиденциальности Scryer",
   "setup.privacyDiscoveryIs":
     "Отправляет в шлюз метаданных Scryer только идентификаторы метаданных (TMDB, TVDB, AniDB и подобные) тайтлов из ваших библиотек, чтобы рекомендации могли предлагать тайтлы, похожие на те, что у вас есть.",
   "setup.privacyDiscoveryIsNot":
     "Данные обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
   "setup.privacySrrdbIs":
-    "Если у загрузки из SABnzbd или NZBGet запутанные имена файлов, Scryer отправляет контрольную сумму и размер каждого видеофайла на srrdb.com, чтобы узнать его настоящее имя.",
+    "Если у загрузки из SABnzbd или NZBGet запутанные имена файлов, PrimeScryer отправляет контрольную сумму и размер каждого видеофайла на srrdb.com, чтобы узнать его настоящее имя.",
   "setup.privacySrrdbIsNot":
     "Он не отправляет имена файлов, пути и ничего другого о вашей библиотеке и никогда не переименовывает ваши файлы.",
   "setup.privacyDiscdbIs":
-    "Когда автоматический импорт — это папка диска Blu-ray, Scryer отправляет в TheDiscDB отпечаток, составленный из размеров видеофайлов диска, чтобы узнать, какое название на диске является фильмом.",
+    "Когда автоматический импорт — это папка диска Blu-ray, PrimeScryer отправляет в TheDiscDB отпечаток, составленный из размеров видеофайлов диска, чтобы узнать, какое название на диске является фильмом.",
   "setup.privacyDiscdbIsNot":
     "Он не отправляет имена файлов, пути и ничего другого о вашей библиотеке или диске.",
   "setup.stepPersona": "Профиль",
@@ -4203,7 +4203,7 @@ const ru: LocaleDictionary = {
   "setup.restoreChooseAnother": "Выбрать другой архив",
   "setup.restoreSummaryTitle": "Содержимое резервной копии",
   "setup.restoreConfirmDescription":
-    "Будет заменена база данных нового экземпляра, восстановлены секретные данные и выполнен перезапуск Scryer.",
+    "Будет заменена база данных нового экземпляра, восстановлены секретные данные и выполнен перезапуск PrimeScryer.",
   "setup.restoreCreatedAt": "Создан",
   "setup.restoreSourceVersion": "Версия источника",
   "setup.restoreSourceEngine": "Движок источника",
@@ -4227,7 +4227,7 @@ const ru: LocaleDictionary = {
     "Максимальная совместимость. Предпочтение H.264 перед H.265, отказ от Dolby Vision и поддержка большинства устройств.",
   "setup.pluginsTitle": "Установите провайдеров, которых хотите использовать",
   "setup.pluginsDescription":
-    "Некоторые сервисы, например qBittorrent, необходимо установить как плагины, прежде чем их можно будет настроить в Scryer.",
+    "Некоторые сервисы, например qBittorrent, необходимо установить как плагины, прежде чем их можно будет настроить в PrimeScryer.",
   "setup.pluginsBuiltInTitle": "Уже включено",
   "setup.pluginsBuiltInDescription":
     "NZBGet и SABnzbd уже доступны и не требуют дополнительной установки.",
@@ -4237,7 +4237,7 @@ const ru: LocaleDictionary = {
     "Плагины не найдены. Обновите реестр или продолжайте использовать встроенные провайдеры.",
   "setup.mediaPathsTitle": "Где хранятся ваши медиафайлы?",
   "setup.mediaPathsDescription":
-    "Укажите корневые папки, в которых Scryer будет организовывать ваши фильмы и сериалы.",
+    "Укажите корневые папки, в которых PrimeScryer будет организовывать ваши фильмы и сериалы.",
   "setup.moviesPath": "Путь к фильмам",
   "setup.seriesPath": "Путь к сериалам",
   "setup.animePath": "Путь к аниме",
@@ -4252,13 +4252,13 @@ const ru: LocaleDictionary = {
     "Не удалось проверить указанные пути. Вы можете продолжить настройку и изменить их позже в настройках.",
   "setup.downloadClientTitle": "Добавьте клиент загрузки",
   "setup.downloadClientDescription":
-    "Scryer отправляет загрузки в выбранный вами клиент. Плагины, установленные на предыдущем этапе, появятся здесь.",
+    "PrimeScryer отправляет загрузки в выбранный вами клиент. Плагины, установленные на предыдущем этапе, появятся здесь.",
   "setup.weaverHook":
     "Никогда не слышали о Weaver? Это лучший загрузчик для Usenet и торрентов, созданный для работы со Scryer.",
   "setup.weaverHookLink": "Посмотреть",
   "setup.indexerTitle": "Добавьте индексатор",
   "setup.indexerDescription":
-    "Индексаторы предоставляют базу данных релизов, в которой выполняет поиск Scryer.",
+    "Индексаторы предоставляют базу данных релизов, в которой выполняет поиск PrimeScryer.",
   "setup.summaryTitle": "Всё готово",
   "setup.summaryDescription":
     "Ниже приведены выбранные вами параметры. Вы сможете изменить их позже в настройках.",
@@ -4288,7 +4288,7 @@ const ru: LocaleDictionary = {
   "setup.summaryImportedIndexers": "Импортировано индексаторов",
   "setup.monitorWarmupTitle": "Подготовка импорта состояния отслеживания",
   "setup.monitorWarmupDescription":
-    "Scryer в фоновом режиме получает состояние отслеживания, чтобы ускорить заключительный этап импорта.",
+    "PrimeScryer в фоновом режиме получает состояние отслеживания, чтобы ускорить заключительный этап импорта.",
   "setup.monitorWarmupQueued": "Ожидание данных о ходе выполнения…",
   "setup.monitorWarmupLoadingIndexers": "Обнаружение индексаторов",
   "setup.monitorWarmupLoadingMovies": "Загрузка фильмов",
@@ -4297,11 +4297,11 @@ const ru: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Создание снимка состояния",
   "setup.monitorWarmupReady": "Готово",
   "setup.monitorWarmupFailed":
-    "Во время фоновой подготовки произошла ошибка. Scryer повторит попытку при запуске импорта.",
+    "Во время фоновой подготовки произошла ошибка. PrimeScryer повторит попытку при запуске импорта.",
   "setup.monitorWarmupCanceled":
-    "Фоновая подготовка была отменена. При необходимости Scryer запустит её снова.",
+    "Фоновая подготовка была отменена. При необходимости PrimeScryer запустит её снова.",
   "setup.importFinalizeFailed":
-    "Scryer не удалось завершить подготовку состояния отслеживания для этого импорта.",
+    "PrimeScryer не удалось завершить подготовку состояния отслеживания для этого импорта.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr скрывает этот API-ключ. Введите его вручную, чтобы продолжить импорт:",
   "setup.stepLibraries": "Библиотеки",
@@ -4311,7 +4311,7 @@ const ru: LocaleDictionary = {
   "setup.finishImport": "Завершить импорт",
   "setup.connectMultiTitle": "Подключение к Sonarr, Radarr и Prowlarr",
   "setup.connectMultiDescription":
-    "Добавьте URL-адрес и API-ключ для каждого экземпляра, из которого Scryer должен импортировать данные. Можно подключить несколько экземпляров каждого сервиса, но требуется как минимум один.",
+    "Добавьте URL-адрес и API-ключ для каждого экземпляра, из которого PrimeScryer должен импортировать данные. Можно подключить несколько экземпляров каждого сервиса, но требуется как минимум один.",
   "setup.librariesTitle": "Библиотеки и сопоставление",
   "setup.librariesDescription":
     "Создайте отдельную библиотеку для каждого способа организации контента, а затем сопоставьте с ней все корневые каталоги источников.",
@@ -4323,7 +4323,7 @@ const ru: LocaleDictionary = {
     "Выберите, какие клиенты загрузки и индексаторы необходимо импортировать.",
   "setup.importReadyTitle": "Всё готово к импорту",
   "setup.importReadyDescription":
-    "Проверьте настройки перед тем, как Scryer выполнит импорт.",
+    "Проверьте настройки перед тем, как PrimeScryer выполнит импорт.",
   "setup.addInstance": "Добавить {{product}}",
   "setup.instanceName": "Имя экземпляра",
   "setup.unnamedInstance": "Безымянный экземпляр",
@@ -4367,19 +4367,19 @@ const ru: LocaleDictionary = {
   "setup.noPathSet": "(путь не указан)",
   "setup.remapTitle": "Переназначение пути",
   "setup.remapExplain":
-    "Scryer сохраняет путь, сообщаемый {{instance}}, в качестве исходного, чтобы корректно восстанавливать состояние отслеживания. Если на сервере Scryer эти файлы находятся по другому пути, укажите его ниже.",
+    "PrimeScryer сохраняет путь, сообщаемый {{instance}}, в качестве исходного, чтобы корректно восстанавливать состояние отслеживания. Если на сервере PrimeScryer эти файлы находятся по другому пути, укажите его ниже.",
   "setup.remapAsReported": "Как указано источником",
-  "setup.remapScryerHostPath": "Путь на сервере Scryer",
+  "setup.remapScryerHostPath": "Путь на сервере PrimeScryer",
   "setup.remapResetToSource": "Сбросить к исходному пути",
   "setup.remapSave": "Сохранить",
   "setup.mappedPathValidationChecking":
-    "Проверка доступа Scryer ко всем сопоставленным путям источников…",
+    "Проверка доступа PrimeScryer ко всем сопоставленным путям источников…",
   "setup.invalidMappedPathTitle":
-    "Scryer не может получить доступ к этому сопоставленному пути",
+    "PrimeScryer не может получить доступ к этому сопоставленному пути",
   "setup.invalidMappedPathsTitle":
-    "Scryer не может получить доступ к {{count}} сопоставленным путям",
+    "PrimeScryer не может получить доступ к {{count}} сопоставленным путям",
   "setup.invalidMappedPathsHelp":
-    "Эти каталоги назначены, но их пути недоступны для Scryer. Перед продолжением переназначьте каждый каталог на соответствующую папку на сервере Scryer.",
+    "Эти каталоги назначены, но их пути недоступны для PrimeScryer. Перед продолжением переназначьте каждый каталог на соответствующую папку на сервере PrimeScryer.",
   "setup.remapInvalidRootAria": "Переназначить {{name}} из {{path}}",
   "setup.library": "Библиотека",
   "setup.qualityProfile": "Профиль качества",
@@ -4404,7 +4404,7 @@ const ru: LocaleDictionary = {
   "setup.passwordRequired": "Требуется пароль.",
   "setup.indexerApiKeyHelpLink": "Найти API-ключ индексатора",
   "setup.provenanceSource": "Источник",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "Загрузка клиентов и индексаторов…",
   "setup.duplicatesMerged": "Дубликаты из разных экземпляров объединены",
   "setup.summaryLibraries": "Библиотеки",
@@ -4413,7 +4413,7 @@ const ru: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} Sonarr · {{radarr}} Radarr",
   "setup.summaryRootsMapped": "Сопоставленные каталоги источников",
-  "setup.summaryRootsMappedDetail": "Направлены в библиотеки Scryer",
+  "setup.summaryRootsMappedDetail": "Направлены в библиотеки PrimeScryer",
   "setup.summaryPathsRemapped": "Переназначенные пути",
   "setup.summaryPathsRemappedDetail":
     "Исходные пути сохранены для корректного переноса состояния отслеживания",
@@ -4421,7 +4421,7 @@ const ru: LocaleDictionary = {
   "setup.summaryIndexersEnabled": "Поддерживаются и включены",
   "setup.fetchingMonitoredStatus": "Получение состояния отслеживания…",
   "setup.fetchingMonitoredStatusDetail":
-    "Scryer в фоновом режиме получает состояние отслеживания для каждого объекта из подключённых экземпляров.",
+    "PrimeScryer в фоновом режиме получает состояние отслеживания для каждого объекта из подключённых экземпляров.",
   "setup.monitoredStatusSynced": "Состояние отслеживания синхронизировано",
   "setup.monitoredStatusSyncedDetail":
     "Состояние отслеживания для всех объектов было получено из подключённых экземпляров.",
@@ -4432,11 +4432,11 @@ const ru: LocaleDictionary = {
   "setup.importWarmupFailedTitle":
     "Не удалось синхронизировать состояние отслеживания",
   "setup.importWarmupFailedDetail":
-    "Scryer не удалось получить состояние отслеживания из подключённых экземпляров. Проверьте соединения и повторите попытку.",
+    "PrimeScryer не удалось получить состояние отслеживания из подключённых экземпляров. Проверьте соединения и повторите попытку.",
   "setup.importWarmupRetrying": "Перезапуск синхронизации…",
   "setup.importWarmupSessionExpiredTitle": "Подготовка к импорту истекла",
   "setup.importWarmupSessionExpired":
-    "Подготовленные данные для импорта больше недоступны. Возможно, Scryer был перезапущен или процесс слишком долго оставался бездействующим. Повторно подключитесь к своим экземплярам, чтобы начать новый импорт.",
+    "Подготовленные данные для импорта больше недоступны. Возможно, PrimeScryer был перезапущен или процесс слишком долго оставался бездействующим. Повторно подключитесь к своим экземплярам, чтобы начать новый импорт.",
   "setup.importReconnect": "Подключиться снова",
   "setup.importUnmappedRootsNotice":
     "Некоторые обнаруженные каталоги источников ещё не привязаны к библиотеке. Вернитесь к шагу «Библиотеки» и сопоставьте их перед завершением импорта.",
@@ -4653,7 +4653,8 @@ const ru: LocaleDictionary = {
   "appUpgrade.confirmTitle": "Обновить приложение?",
   "appUpgrade.confirmDescription": "Обновить до {{version}}?",
   "appUpgrade.confirmAction": "Начать обновление",
-  "appUpgrade.restartNotice": "Scryer будет перезапущен во время обновления.",
+  "appUpgrade.restartNotice":
+    "PrimeScryer будет перезапущен во время обновления.",
   "appUpgrade.uacNotice": "Windows покажет локальный запрос повышения прав.",
   "appUpgrade.startFailed": "Не удалось начать обновление.",
   "appUpgrade.targetChanged":
@@ -4664,7 +4665,7 @@ const ru: LocaleDictionary = {
   "appUpgrade.noUpdate": "Нет доступных обновлений",
   "appUpgrade.installationKind": "Тип установки",
   "appUpgrade.managementOwner": "Управление обновлением",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Оператор",
   "appUpgrade.eligibility": "Возможность обновления",
   "appUpgrade.eligibility.eligible":
@@ -4684,11 +4685,11 @@ const ru: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Каталог установки недоступен для записи.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS запускает Scryer из временной копии. Переместите Scryer в папку «Программы» и откройте его оттуда.",
+    "macOS запускает PrimeScryer из временной копии. Переместите PrimeScryer в папку «Программы» и откройте его оттуда.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer запущен с тома, доступного только для чтения. Перетащите Scryer в папку «Программы» и откройте его оттуда.",
+    "PrimeScryer запущен с тома, доступного только для чтения. Перетащите PrimeScryer в папку «Программы» и откройте его оттуда.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Это приложение запущено не приложением Scryer, поэтому его нельзя перезапустить после обновления.",
+    "Это приложение запущено не приложением PrimeScryer, поэтому его нельзя перезапустить после обновления.",
   "appUpgrade.eligibility.unknown":
     "Сведения о возможности обновления недоступны.",
   "appUpgrade.rebootRequired":
@@ -4905,16 +4906,16 @@ const ru: LocaleDictionary = {
     "{{title}} исключён из правил жизненного цикла.",
   "settings.refLifecycleTitle": "Справочник входных данных жизненного цикла",
   "settings.refLifecycleIntro":
-    "Каждое правило жизненного цикла получает один объект input на субъект: input.subject определяет, что оценивается, input.library — где он находится, input.facts содержит снимок фактов, а сам input несёт конверт оценки. Факт — это обычное значение, а ключ просто отсутствует, когда сообщать нечего, поэтому пишите input.facts.monitored, а не проверку статуса. Если правило читает факт, который Scryer не смог наблюдать для этого субъекта, Scryer сам удержит субъект — писать такую защиту вручную не нужно.",
+    "Каждое правило жизненного цикла получает один объект input на субъект: input.subject определяет, что оценивается, input.library — где он находится, input.facts содержит снимок фактов, а сам input несёт конверт оценки. Факт — это обычное значение, а ключ просто отсутствует, когда сообщать нечего, поэтому пишите input.facts.monitored, а не проверку статуса. Если правило читает факт, который PrimeScryer не смог наблюдать для этого субъекта, PrimeScryer сам удержит субъект — писать такую защиту вручную не нужно.",
   "settings.refLifecycleOutputTitle": "Результат правила",
   "settings.refLifecycleOutputIntro":
     "Правило указывает, что делать, определяя действия и необязательные unknown и reasons. Объект подходит, когда для него выполняется хотя бы одно действие. Решение, не соответствующее в точности этой форме, отклоняется, а не приводится к типу.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — логическое значение. Устанавливайте его, когда само правило не может принять решение; unknown всегда имеет приоритет над совпадением. Факты, которые Scryer не смог наблюдать, уже обрабатываются автоматически.",
+    "unknown — логическое значение. Устанавливайте его, когда само правило не может принять решение; unknown всегда имеет приоритет над совпадением. Факты, которые PrimeScryer не смог наблюдать, уже обрабатываются автоматически.",
   "settings.refLifecycleOutputReasons":
     "reasons — список или набор не более чем из 32 коротких машинных кодов длиной до 120 символов каждый, объясняющих решение. Они сохраняются у кандидата и показываются в предпросмотре.",
   "settings.refLifecycleOutputNoPackage":
-    "Не пишите строки package или import. Scryer добавляет их при сохранении правила и удаляет обратно для редактора.",
+    "Не пишите строки package или import. PrimeScryer добавляет их при сохранении правила и удаляет обратно для редактора.",
   "settings.refLifecycleSectionInput": "— Конверт оценки",
   "settings.refLifecycleInputSchemaVersion":
     "Версия документа входных данных жизненного цикла, под которую написано правило",
@@ -4924,7 +4925,7 @@ const ru: LocaleDictionary = {
     "— Оцениваемый тайтл, сезон или эпизод",
   "settings.refLifecycleSubjectKind": "Уровень оценки: тайтл, сезон или эпизод",
   "settings.refLifecycleSubjectTitleId":
-    "Идентификатор Scryer для тайтла, к которому относится субъект",
+    "Идентификатор PrimeScryer для тайтла, к которому относится субъект",
   "settings.refLifecycleSubjectSeasonNumber":
     "Номер сезона; присутствует только для субъектов-сезонов",
   "settings.refLifecycleSubjectEpisodeId":
@@ -5049,8 +5050,8 @@ const ru: LocaleDictionary = {
     "Самая дальняя серия сезона, которую посмотрел или смотрит сейчас один запросивший, независимо от даты выхода; null, если таких нет",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Вышедшие серии сезона, которые посмотрел любой привязанный пользователь; null, если число вышедших серий равно null",
-  "settings.refLifecycleWatchProgressUserId": "ID пользователя Scryer.",
-  "settings.refLifecycleWatchProgressUsername": "Имя пользователя Scryer",
+  "settings.refLifecycleWatchProgressUserId": "ID пользователя PrimeScryer.",
+  "settings.refLifecycleWatchProgressUsername": "Имя пользователя PrimeScryer",
   "settings.refLifecycleWatchProgressIsRequester":
     "Запрашивал ли пользователь тайтл",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -5082,7 +5083,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsActiveRetentionClaims":
     "Сколько сроков хранения по запросам всё ещё удерживают субъект",
   "settings.refLifecycleObsStatus":
-    "known, absent или unknown. absent означает, что источник ответил и значения нет; unknown означает, что Scryer не смог выяснить. Проверяйте это перед чтением value — неизвестный факт никогда не приводится к false, 0 или пустой строке.",
+    "known, absent или unknown. absent означает, что источник ответил и значения нет; unknown означает, что PrimeScryer не смог выяснить. Проверяйте это перед чтением value — неизвестный факт никогда не приводится к false, 0 или пустой строке.",
   "settings.refLifecycleSectionObservations":
     "— Те же факты в виде полных конвертов, для правил, которым нужно отличать absent от unknown или читать причину. Чтение факта здесь отключает для него автоматическое удержание: ответственность за трёхзначный ответ берёте на себя вы.",
   "settings.refLifecycleSectionObsFiles":
@@ -5114,7 +5115,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Метка времени RFC3339 первого импорта",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Всегда unknown с причиной not_yet_collected: Scryer пока не записывает улучшения, поэтому правило, которое читает это значение, откладывается",
+    "Всегда unknown с причиной not_yet_collected: PrimeScryer пока не записывает улучшения, поэтому правило, которое читает это значение, откладывается",
   "settings.refLifecycleFactsHasFileValue":
     "True, когда на диске есть хотя бы один файл",
   "settings.refLifecycleFactsFileCountValue": "Количество файлов на диске",
@@ -5133,7 +5134,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Всегда unknown с причиной not_yet_collected: состояние загрузок пока не считывается, поэтому правило, которое читает это значение, откладывается",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Идентификаторы всех, кто смотрел субъект, отсортированные и без повторов; пустой список означает, что не смотрел никто. Для сезона или сериала человек учитывается только после просмотра каждой вышедшей в нём серии, включая отсутствующие файлы. Будущие серии исключаются; отсутствующая история серий или неустановленные даты выхода дают unknown. Факты о просмотрах неизвестны, когда не подключён ни один медиасервер (no_media_server_connection), когда подключение ни разу не синхронизировалось начисто (signal_sync_never_succeeded), когда последняя чистая синхронизация старше 48 часов (signals_stale), когда ни у кого нет подтверждённой привязанной учётной записи медиасервера (no_linked_participants), когда привязанные учётные записи есть, но ни одна синхронизация их ещё не прочитала (participants_not_yet_swept), и когда просмотр невозможно связать с пользователем Scryer (signal_identity_missing).",
+    "Идентификаторы всех, кто смотрел субъект, отсортированные и без повторов; пустой список означает, что не смотрел никто. Для сезона или сериала человек учитывается только после просмотра каждой вышедшей в нём серии, включая отсутствующие файлы. Будущие серии исключаются; отсутствующая история серий или неустановленные даты выхода дают unknown. Факты о просмотрах неизвестны, когда не подключён ни один медиасервер (no_media_server_connection), когда подключение ни разу не синхронизировалось начисто (signal_sync_never_succeeded), когда последняя чистая синхронизация старше 48 часов (signals_stale), когда ни у кого нет подтверждённой привязанной учётной записи медиасервера (no_linked_participants), когда привязанные учётные записи есть, но ни одна синхронизация их ещё не прочитала (participants_not_yet_swept), и когда просмотр невозможно связать с пользователем PrimeScryer (signal_identity_missing).",
   "settings.refLifecycleFactsSeasonProgressValue":
     "По одной записи на каждый сезон в области, по номеру сезона. Просмотренная серия учитывается в том, насколько далеко продвинулся зритель, независимо от даты выхода; у сезона с серией, выход которой нельзя установить, число вышедших и просмотренных серий равно null. Показатели запросивших берутся по лучшему отдельному запросившему и равны null, если тайтл никто не запрашивал. Unknown с причиной requester_not_linked или requester_not_yet_swept, когда запросившего невозможно наблюдать. Unknown, пока сигналы просмотров неполные или устарели или пока у просмотренного элемента нет привязанного пользователя; absent с причиной not_a_series для фильма.",
   "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
@@ -5221,7 +5222,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Есть ли тайтл в списке к просмотру одного из его запросивших",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Когда Scryer впервые увидел тайтл в каком-либо списке к просмотру",
+    "Когда PrimeScryer впервые увидел тайтл в каком-либо списке к просмотру",
   "settings.refLifecycleFactsWatchlistOrigins":
     "Поставщики, в чьих списках к просмотру тайтл есть сейчас",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -5248,8 +5249,8 @@ const ru: LocaleDictionary = {
     "— Одна запись на каждого зрителя в input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Одна запись на каждого зрителя в input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "ID пользователя Scryer.",
-  "settings.refLifecycleWatcherUsername": "Имя пользователя Scryer",
+  "settings.refLifecycleWatcherUserId": "ID пользователя PrimeScryer.",
+  "settings.refLifecycleWatcherUsername": "Имя пользователя PrimeScryer",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Когда пользователь в последний раз смотрел субъект; null, если у одного из его просмотров нет времени",
   "settings.refLifecycleWatcherPlayCount":
@@ -5258,7 +5259,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Рейтинг по собственной шкале источника, если источник её даёт",
   "settings.refLifecycleRatingNormalized":
-    "Рейтинг по общей шкале Scryer, сопоставимый между источниками",
+    "Рейтинг по общей шкале PrimeScryer, сопоставимый между источниками",
   "settings.refLifecycleRatingVotes":
     "Количество голосов за рейтингом, если источник его даёт",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -5278,7 +5279,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Оценка популярности; отсутствует, если поставщик не дал значения",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Дата выхода (YYYY-MM-DD): самая ранняя известная Scryer дата выхода фильма любого типа и в любой стране. absent для сериала или если в полученных датах выхода нет ни одной; unknown с причиной not_yet_collected, пока у фильма нет даты и его даты выхода не получены",
+    "Дата выхода (YYYY-MM-DD): самая ранняя известная PrimeScryer дата выхода фильма любого типа и в любой стране. absent для сериала или если в полученных датах выхода нет ни одной; unknown с причиной not_yet_collected, пока у фильма нет даты и его даты выхода не получены",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Полных дней с момента добавления субъекта по часам оценки",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -5318,17 +5319,17 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Все награды, полученные тайтлом; см. input.facts.awards[] ниже",
   "settings.refLifecycleFactsAgeRatingValue":
-    "Минимальный возраст по сохранённым возрастным рейтингам, в первую очередь по рейтингу США; отсутствует с причиной no_age_rating, если ни один его не указывает, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как Scryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
+    "Минимальный возраст по сохранённым возрастным рейтингам, в первую очередь по рейтингу США; отсутствует с причиной no_age_rating, если ни один его не указывает, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как PrimeScryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
   "settings.refLifecycleFactsCertificationsValue":
-    "По одной записи на сертификат; отсутствует с причиной no_certifications, если их нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как Scryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
+    "По одной записи на сертификат; отсутствует с причиной no_certifications, если их нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как PrimeScryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "Метка сертификата США; отсутствует с причиной no_us_certification, если её нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как Scryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
+    "Метка сертификата США; отсутствует с причиной no_us_certification, если её нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как PrimeScryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Эта метка в виде числа, от младшей к старшей; отсутствует с причиной no_us_certification, если метки США нет, и unrankable_certification, если Scryer её не ранжирует, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как Scryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
+    "Эта метка в виде числа, от младшей к старшей; отсутствует с причиной no_us_certification, если метки США нет, и unrankable_certification, если PrimeScryer её не ранжирует, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как PrimeScryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
   "settings.refLifecycleFactsAwardCountValue":
-    "Число полученных наград; известный ноль, если наград нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как Scryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
+    "Число полученных наград; известный ноль, если наград нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как PrimeScryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
   "settings.refLifecycleFactsAwardsValue":
-    "По одной записи на каждую полученную награду; известный пустой список, если наград нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как Scryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
+    "По одной записи на каждую полученную награду; известный пустой список, если наград нет, неизвестно с причиной metadata_not_stored, пока метаданные тайтла не сохранены с тех пор, как PrimeScryer начал их хранить, или снова после повторного сопоставления, и с причиной metadata_unreadable, если хранилище не удалось прочитать",
   "settings.refLifecycleSectionCertifications":
     "— По одной записи на сертификат в input.facts.certifications",
   "settings.refLifecycleSectionObsCertifications":
@@ -5351,7 +5352,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work, если награду получил тайтл, person, если её получил человек за этот тайтл",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Сумма воспроизведений всеми учётными записями на всех включённых медиасерверах, связанными с пользователем Scryer или нет. Неизвестно с причиной audience_not_read, пока все учётные записи не прочитаны недавно, и с обычными причинами, когда факты просмотра неизвестны.",
+    "Сумма воспроизведений всеми учётными записями на всех включённых медиасерверах, связанными с пользователем PrimeScryer или нет. Неизвестно с причиной audience_not_read, пока все учётные записи не прочитаны недавно, и с обычными причинами, когда факты просмотра неизвестны.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "ID пользователей, в чьих списках к просмотру есть тайтл. Список к просмотру — это собственный включённый и авторизованный watchlist пользователя в Plex, Trakt, TMDb или MDBList, список plan-to-watch в Simkl или MyAnimeList или список planning в AniList. Неизвестно с причиной watchlist_not_synced, пока какой-либо список ни разу не синхронизировался, завершился ошибкой в последний раз, выключен, настроен не синхронизироваться или потерял свою учётную запись, и с причиной watchlist_stale, пока какой-либо давно не синхронизировался.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -5361,15 +5362,15 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "True, если тайтл есть в списке к просмотру запросившего; отсутствует с причиной title_not_requested, если его никто не запрашивал, неизвестно с причиной watchlist_not_synced или watchlist_stale, пока какой-либо список давно не синхронизировался",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Метка времени RFC3339, когда Scryer впервые увидел тайтл в каком-либо списке к просмотру; отсутствует с причиной not_on_a_watchlist, если его нет ни в одном списке, неизвестно с причиной watchlist_not_synced или watchlist_stale, пока какой-либо список давно не синхронизировался",
+    "Метка времени RFC3339, когда PrimeScryer впервые увидел тайтл в каком-либо списке к просмотру; отсутствует с причиной not_on_a_watchlist, если его нет ни в одном списке, неизвестно с причиной watchlist_not_synced или watchlist_stale, пока какой-либо список давно не синхронизировался",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Поставщики, в чьих списках к просмотру тайтл есть сейчас; неизвестно с причиной watchlist_not_synced или watchlist_stale, пока какой-либо список давно не синхронизировался",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "ID пользователей, отметивших объект как избранное на включённом сервере Jellyfin или Emby. Тайтл учитывает каждое своё избранное; избранное сериала или сезона учитывается для каждого сезона и эпизода сериала; избранное эпизода — для этого эпизода, его сезона и сериала. Scryer не умеет читать избранное Plex: неизвестно с причиной favorites_unsupported, если все включённые серверы — Plex, и с причиной favorite_member_unobservable, пока связанного пользователя видно только через Plex. Неизвестно с причиной favorites_member_not_read, пока избранное связанного пользователя давно не читалось полностью, и с причиной favorites_unreadable, если сохранённое избранное не удалось прочитать. После обновления факты избранного остаются неизвестными, пока первый обход не прочитает избранное.",
+    "ID пользователей, отметивших объект как избранное на включённом сервере Jellyfin или Emby. Тайтл учитывает каждое своё избранное; избранное сериала или сезона учитывается для каждого сезона и эпизода сериала; избранное эпизода — для этого эпизода, его сезона и сериала. PrimeScryer не умеет читать избранное Plex: неизвестно с причиной favorites_unsupported, если все включённые серверы — Plex, и с причиной favorite_member_unobservable, пока связанного пользователя видно только через Plex. Неизвестно с причиной favorites_member_not_read, пока избранное связанного пользователя давно не читалось полностью, и с причиной favorites_unreadable, если сохранённое избранное не удалось прочитать. После обновления факты избранного остаются неизвестными, пока первый обход не прочитает избранное.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Имена пользователей, отметивших объект как избранное, с подсчётом как для favorited_by_user_ids; неизвестно с причиной user_not_found, если кого-то из них больше нет, и по тем же причинам, что и favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Истина, когда объект покрывает избранное, прочитанное из Jellyfin или Emby, с подсчётом как для favorited_by_user_ids, независимо от того, связана ли учётная запись с пользователем Scryer. Ложь, когда избранное каждой учётной записи на каждом включённом сервере Jellyfin и Emby недавно прочитано полностью и ничто не покрывает объект. Неизвестно с причиной audience_favorites_not_read, пока у какой-либо учётной записи на таком сервере нет недавнего полного чтения, с причиной audience_favorites_unsupported, пока включён сервер Plex, ведь у учётных записей Plex может быть избранное, которое Scryer не читает, и с причиной favorites_unsupported, favorite_member_unobservable или favorites_unreadable, как для favorited_by_user_ids.",
+    "Истина, когда объект покрывает избранное, прочитанное из Jellyfin или Emby, с подсчётом как для favorited_by_user_ids, независимо от того, связана ли учётная запись с пользователем PrimeScryer. Ложь, когда избранное каждой учётной записи на каждом включённом сервере Jellyfin и Emby недавно прочитано полностью и ничто не покрывает объект. Неизвестно с причиной audience_favorites_not_read, пока у какой-либо учётной записи на таком сервере нет недавнего полного чтения, с причиной audience_favorites_unsupported, пока включён сервер Plex, ведь у учётных записей Plex может быть избранное, которое PrimeScryer не читает, и с причиной favorites_unsupported, favorite_member_unobservable или favorites_unreadable, как для favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Истина, когда объект отметил как избранное кто-то из запросивших, с подсчётом как для favorited_by_user_ids; отсутствует с причиной title_not_requested, если тайтл никто не запрашивал, неизвестно с причиной requester_not_linked, если у запросившего нет связанной учётной записи медиасервера, с причиной favorites_member_not_read, если избранное запросившего давно не читалось полностью, и с причиной favorites_unsupported, favorite_member_unobservable или favorites_unreadable, как для favorited_by_user_ids.",
   "settings.refLifecycleFileAudioLanguages": "Языки аудиодорожек в файле",
@@ -5452,7 +5453,7 @@ const ru: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Нет профиля перекодирования с именем, указанным в этом правиле.",
   "settings.refLifecycleFileTranscoded":
-    "Истинно, если этот файл создан перекодированием в Scryer",
+    "Истинно, если этот файл создан перекодированием в PrimeScryer",
   "settings.refLifecycleFileTranscodeProfile":
     "Имя профиля перекодирования, создавшего этот файл; отсутствует, если файл не перекодировался",
   "settings.refLifecycleFileSource":
@@ -5557,7 +5558,7 @@ const ru: LocaleDictionary = {
     "Любое другое имя правила — ваш собственный помощник. Он влияет на результат, только если его использует действие, unknown или reasons.",
   "settings.refLifecycleActionsTitle": "Действия",
   "settings.refLifecycleActionsOrder":
-    "Scryer применяет действия объекта в таком порядке, независимо от порядка в исходном коде: {{order}}.",
+    "PrimeScryer применяет действия объекта в таком порядке, независимо от порядка в исходном коде: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) возвращает число полных дней между меткой времени RFC3339 и временем вычисления, поэтому days_since(input.facts.added_at) > 180 означает «добавлено более 180 дней назад».",
   "settings.refLifecycleActionsNotify":
@@ -5578,7 +5579,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Укажите целевой профиль",
   "settings.lifecycleTemplateDeadWantedTitle": "Мёртвые запрошенные записи",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Отслеживаемые тайтлы, для которых так и не появился ни один файл. Факты — это обычные значения, поэтому тайтл, у которого Scryer не видит состояние отслеживания или наличия файла, удерживается, а не совпадает. После отсрочки в 30 дней область снимается с отслеживания, а всё, что уже есть на диске, остаётся нетронутым.",
+    "Отслеживаемые тайтлы, для которых так и не появился ни один файл. Факты — это обычные значения, поэтому тайтл, у которого PrimeScryer не видит состояние отслеживания или наличия файла, удерживается, а не совпадает. После отсрочки в 30 дней область снимается с отслеживания, а всё, что уже есть на диске, остаётся нетронутым.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Устаревание библиотеки",
   "settings.lifecycleTemplateLibraryAgingDescription":
     "Внимание: этот шаблон удаляет тайтл вместе с файлами. Всё, у чего есть файл, устаревает, если на нём нет тега «keep». Сначала идёт отсрочка в 180 дней, и прежде чем что-либо будет удалено, должны совпасть общие ограничители экземпляра и собственное вооружение правила.",
@@ -5605,7 +5606,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "Посмотрели все, кто запрашивал",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с запрошенными фильмами, которые посмотрели все запросившие их пользователи, после отсрочки в 30 дней. Только фильмы: Scryer записывает просмотры по фильмам и эпизодам, но не по сериалам, поэтому сериал удерживается, а не совпадает. Правило также удерживается, если у запросившего нет привязанной учётной записи медиасервера или последняя синхронизация сигналов старше 48 часов — неполная картина просмотров не является основанием для удаления.",
+    "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с запрошенными фильмами, которые посмотрели все запросившие их пользователи, после отсрочки в 30 дней. Только фильмы: PrimeScryer записывает просмотры по фильмам и эпизодам, но не по сериалам, поэтому сериал удерживается, а не совпадает. Правило также удерживается, если у запросившего нет привязанной учётной записи медиасервера или последняя синхронизация сигналов старше 48 часов — неполная картина просмотров не является основанием для удаления.",
   "settings.lifecycleTemplateExpiredLeasesTitle": "Истёкшее хранение запросов",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с тайтлами, у которых истекли все сроки хранения по запросам, после отсрочки в 7 дней. Хранение, которое ещё не началось — тайтл не импортирован, — остаётся нетронутым, как и тайтл, у которого срока хранения никогда не было.",
@@ -5738,7 +5739,7 @@ const ru: LocaleDictionary = {
     "Отклоняет запрос из личного списка участника, когда его профиль качества выше 1080p. Публичные списки и ручные запросы не затрагиваются.",
   "settings.refReqTitle": "Справочник входных данных запросов",
   "settings.refReqIntro":
-    "Правило запроса читает один документ, описывающий запрос, того, кто его сделал, целевую библиотеку и то, что Scryer знает о медиа. Факты — это обычные значения. Факт, который Scryer не смог наблюдать, просто отсутствует, и правило, читающее отсутствующий факт, удерживает запрос для человека, а не гадает — эту защиту вы никогда не пишете сами.",
+    "Правило запроса читает один документ, описывающий запрос, того, кто его сделал, целевую библиотеку и то, что PrimeScryer знает о медиа. Факты — это обычные значения. Факт, который PrimeScryer не смог наблюдать, просто отсутствует, и правило, читающее отсутствующий факт, удерживает запрос для человека, а не гадает — эту защиту вы никогда не пишете сами.",
   "settings.refReqOutputTitle": "Что определяет правило запроса",
   "settings.refReqOutputIntro":
     "Правило должно определять голос, значение, меняющее одобрение, или add_tags; правило без всего этого отклоняется при сохранении. Головы со значением присваивают простой литерал через :=.",
@@ -5768,14 +5769,14 @@ const ru: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" — устойчивые коды, которые видит запросивший.',
   "settings.refReqOutputNoPackage":
-    "Не пишите строки package и import. Scryer добавляет их сам и убирает обратно, когда передаёт сопоставитель в этот редактор.",
+    "Не пишите строки package и import. PrimeScryer добавляет их сам и убирает обратно, когда передаёт сопоставитель в этот редактор.",
   "search.keepFor": "Хранить",
   "search.keepForForever": "Вечно",
   "search.keepForDays": "{{count}} дней",
   "search.keepForCustom": "Указать число дней…",
   "search.keepForCustomLabel": "Дней хранения",
   "search.keepForHelp":
-    "Сколько Scryer будет хранить это медиа для вас. Когда срок истечёт, правило жизненного цикла может его удалить; вечное хранение не истекает.",
+    "Сколько PrimeScryer будет хранить это медиа для вас. Когда срок истечёт, правило жизненного цикла может его удалить; вечное хранение не истекает.",
   "requests.preflightAutoApprove": "Это будет одобрено автоматически",
   "requests.preflightManualReview": "Это требует одобрения",
   "requests.preflightDeny": "Это было бы отклонено: {{reasons}}",
@@ -5808,7 +5809,7 @@ const ru: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Связи сериала с фильмом, которые обслуживает файл",
   "settings.refReqSectionReportFacts":
-    "— Что Scryer знает об авторе отчёта и медиа",
+    "— Что PrimeScryer знает об авторе отчёта и медиа",
   "settings.refReqSectionReportObservations":
     "— Известен ли каждый факт отчёта",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -5822,7 +5823,7 @@ const ru: LocaleDictionary = {
     "Этот пример отчёта пометил бы файл плохим. Запрошенные удаление и поиск всё равно ждали бы оператора.",
   "requests.preflightReason": "Причина: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Scryer не смог прочитать всё об этом тайтле, поэтому решение примет человек.",
+    "PrimeScryer не смог прочитать всё об этом тайтле, поэтому решение примет человек.",
   "requests.leaseForever": "Хранится вечно",
   "requests.leaseRequested": "Запрошено {{count}} дней",
   "requests.leaseDormant": "{{count}} дней с первого импорта",
@@ -5914,9 +5915,9 @@ const ru: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "Медиасерверы и поставщики учётных данных, привязанные к учётной записи",
   "settings.refReqRequesterCreatedAt":
-    "Когда создана учётная запись; отсутствует у записей, созданных до того, как Scryer начал это записывать",
+    "Когда создана учётная запись; отсутствует у записей, созданных до того, как PrimeScryer начал это записывать",
   "settings.refReqRequesterLastLoginAt":
-    "Когда учётная запись входила в последний раз; отсутствует, если у Scryer нет записи о входе",
+    "Когда учётная запись входила в последний раз; отсутствует, если у PrimeScryer нет записи о входе",
   "settings.refReqRequesterAccountAgeDays":
     "Целых дней с создания учётной записи; отсутствует, если неизвестно время создания",
   "settings.refReqSectionLibrary": "— Библиотека, в которую направлен запрос",
@@ -5959,7 +5960,7 @@ const ru: LocaleDictionary = {
   "settings.refReqExternalIdsTvdb":
     "Идентификатор TVDB, если он был у поставщика",
   "settings.refReqSectionFacts":
-    "— Что Scryer знает о медиа и об истории этого пользователя. Факт, который Scryer не смог наблюдать, отсутствует, и чтение отсутствующего факта удерживает запрос для человека",
+    "— Что PrimeScryer знает о медиа и об истории этого пользователя. Факт, который PrimeScryer не смог наблюдать, отсутствует, и чтение отсутствующего факта удерживает запрос для человека",
   "settings.refReqFactsAgeRating":
     "Минимальный возраст, подразумеваемый возрастным рейтингом",
   "settings.refReqFactsCertifications":
@@ -5972,7 +5973,7 @@ const ru: LocaleDictionary = {
     "Рекомендует ли Common Sense Media тайтл для его возрастной категории",
   "settings.refReqFactsGenres": "Названия жанров тайтла",
   "settings.refReqFactsCanonicalTagKeys":
-    "Канонические ключи меток Scryer для тайтла",
+    "Канонические ключи меток PrimeScryer для тайтла",
   "settings.refReqFactsThemes": "Названия тем тайтла",
   "settings.refReqFactsIsAdult":
     "Помечен ли тайтл в метаданных как контент для взрослых",
@@ -6067,7 +6068,7 @@ const ru: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Те же факты в виде полных конвертов, для правил, которым нужно отличать «отсутствует» от «неизвестно» или прочитать причину. Чтение факта здесь отключает для него автоматическое удержание: вы берёте на себя ответственность за трёхзначный ответ.",
   "settings.refReqObsStatus":
-    "known, absent или unknown. absent означает, что источник ответил и значения нет; unknown — что Scryer не смог выяснить. Проверяйте это перед чтением value: неизвестный факт никогда не превращается в false, 0 или пустую строку.",
+    "known, absent или unknown. absent означает, что источник ответил и значения нет; unknown — что PrimeScryer не смог выяснить. Проверяйте это перед чтением value: неизвестный факт никогда не превращается в false, 0 или пустую строку.",
   "settings.refReqObsObservedAt":
     "Когда значение было получено, если источник записал время",
   "settings.refReqObsReason":
@@ -6081,7 +6082,7 @@ const ru: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Американский возрастной рейтинг; absent, когда американского рейтинга в метаданных нет",
   "settings.refReqFactsCertificationRankValue":
-    "Этот рейтинг числом, от меньшего к большему; absent, когда Scryer не ранжирует такую метку",
+    "Этот рейтинг числом, от меньшего к большему; absent, когда PrimeScryer не ранжирует такую метку",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Истина, когда Common Sense Media рекомендует тайтл для его возрастной категории",
   "settings.refReqFactsGenresValue":
@@ -6179,7 +6180,7 @@ const ru: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Целых дней до самой ранней известной даты; absent с причиной already_released после выхода или no_release_date, если дата неизвестна",
   "settings.refReqFactsOtherRequesterCountValue":
-    "Число разных других пользователей; unknown с причиной catalog_unavailable, если Scryer не смог прочитать запросы",
+    "Число разных других пользователей; unknown с причиной catalog_unavailable, если PrimeScryer не смог прочитать запросы",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "True, если запрос другого участника ещё ждёт решения; unknown как у other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -6219,9 +6220,9 @@ const ru: LocaleDictionary = {
     "Эти тайтлы покинут текущую библиотеку и станут частью библиотеки {{library}}.",
   "move.transferIntoLibrary": "Переносится в библиотеку {{library}}.",
   "move.sameNameWarning":
-    "В библиотеке {{library}} уже есть тайтл с названием «{{title}}». Scryer никогда не объединяет по названию, поэтому после переноса останутся два тайтла с этим названием.",
+    "В библиотеке {{library}} уже есть тайтл с названием «{{title}}». PrimeScryer никогда не объединяет по названию, поэтому после переноса останутся два тайтла с этим названием.",
   "move.ambiguousDestinationHelp":
-    "Несколько тайтлов в библиотеке назначения имеют ту же идентификацию, что и этот, и Scryer не будет угадывать между ними. Сначала разберитесь с идентификацией в библиотеке назначения, затем переместите этот тайтл снова.",
+    "Несколько тайтлов в библиотеке назначения имеют ту же идентификацию, что и этот, и PrimeScryer не будет угадывать между ними. Сначала разберитесь с идентификацией в библиотеке назначения, затем переместите этот тайтл снова.",
   "move.ambiguousCandidateShared": "Общее: {{identities}}",
   "move.mergeStatement":
     "Объединяется с «{{title}}». Два тайтла становятся одним: идентификация этого тайтла поглощается, а настройки «{{title}}» имеют приоритет.",
@@ -6609,7 +6610,7 @@ const ru: LocaleDictionary = {
   "grabDialog.season": "Сезон",
   "grabDialog.episode": "Эпизод",
   "grabDialog.episodic.help":
-    "Оставьте оба поля пустыми, и Scryer определит сезон и эпизод по имени релиза.",
+    "Оставьте оба поля пустыми, и PrimeScryer определит сезон и эпизод по имени релиза.",
   "grabDialog.episodic.incomplete":
     "Укажите сезон и эпизод вместе либо оставьте оба поля пустыми.",
   "grabDialog.client": "Клиент загрузки",
@@ -6651,7 +6652,7 @@ const ru: LocaleDictionary = {
     "{{label}} стоит на {{count}} тайтлах. Удаление уберёт его со всех них и из любого профиля задержки, который по нему фильтрует. Правила, которые его называют, перестанут срабатывать.",
   "settings.titleTagLabelRequired": "Введите метку для тега.",
   "settings.titleTagLabelReserved":
-    "Метка не может начинаться с scryer: — этот префикс зарезервирован для настроек, которые Scryer пишет сам.",
+    "Метка не может начинаться с scryer: — этот префикс зарезервирован для настроек, которые PrimeScryer пишет сам.",
   "settings.titleTagLabelTooLong": "Метка не может быть длиннее 64 символов.",
   "settings.titleTagLabelInvalid":
     "Метка не может содержать управляющие символы.",
@@ -6788,7 +6789,7 @@ const ru: LocaleDictionary = {
   "lists.url.help": "Вставьте адрес списка от поддерживаемого провайдера.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Scryer не может отслеживать этот адрес. Поддерживаемые списки есть в каталоге провайдеров ниже.",
+    "PrimeScryer не может отслеживать этот адрес. Поддерживаемые списки есть в каталоге провайдеров ниже.",
   "lists.followed.heading": "Отслеживаемые списки",
   "lists.followed.empty": "Публичные списки пока не отслеживаются.",
   "lists.followed.emptyManager":
@@ -6919,7 +6920,7 @@ const ru: LocaleDictionary = {
   "lists.detail.noCap": "Без ограничения",
   "lists.detail.openAtProvider": "Открыть у провайдера",
   "lists.detail.pausedUntil":
-    "Провайдер попросил Scryer снизить частоту запросов. Синхронизация возобновится после {{time}}.",
+    "Провайдер попросил PrimeScryer снизить частоту запросов. Синхронизация возобновится после {{time}}.",
   "lists.detail.titles": "Тайтлы ({{count}})",
   "lists.detail.title": "Тайтл",
   "lists.detail.state": "Состояние",
@@ -6934,7 +6935,7 @@ const ru: LocaleDictionary = {
     "{{total}} в списке · {{added}} добавлено · {{held}} отложено",
   "lists.unfollow.title": "Перестать отслеживать {{name}}?",
   "lists.unfollow.description":
-    "Scryer перестанет синхронизировать этот список. Тайтлы останутся в библиотеке, а ожидающие запросы — в разделе «Запросы».",
+    "PrimeScryer перестанет синхронизировать этот список. Тайтлы останутся в библиотеке, а ожидающие запросы — в разделе «Запросы».",
   "lists.status.followed": "Список {{name}} отслеживается.",
   "lists.status.updated": "{{name}} сохранён.",
   "lists.status.unfollowed": "Список {{name}} больше не отслеживается.",
@@ -7033,7 +7034,7 @@ const ru: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Не удалось проверить подтверждение. Повторяем попытки, пока сессия не истечёт.",
   "lists.accounts.originNotAllowed":
-    "По этому адресу нельзя подключать аккаунты. Если Scryer доступен через опубликованный порт контейнера, обратный прокси или имя хоста, попросите администратора задать публичный URL Scryer; иначе откройте Scryer через localhost или адрес, на котором он слушает.",
+    "По этому адресу нельзя подключать аккаунты. Если PrimeScryer доступен через опубликованный порт контейнера, обратный прокси или имя хоста, попросите администратора задать публичный URL PrimeScryer; иначе откройте PrimeScryer через localhost или адрес, на котором он слушает.",
   "lists.accounts.linkExpired":
     "Срок этой сессии истёк. Начните новое подключение на странице списков.",
   "lists.accounts.popupBlocked":
@@ -7061,9 +7062,9 @@ const ru: LocaleDictionary = {
   "episodeAssign.action": "Переназначить",
   "episodeAssign.dialogTitle": "Назначить эпизоду",
   "episodeAssign.dialogDescription":
-    "Выберите эпизод, к которому относится {{name}}. Scryer переименует файл для этого эпизода и переместит его на место.",
+    "Выберите эпизод, к которому относится {{name}}. PrimeScryer переименует файл для этого эпизода и переместит его на место.",
   "episodeAssign.pendingDescription":
-    "Scryer не смог определить, какой это эпизод: {{name}}. Выберите эпизод, и Scryer импортирует файл туда.",
+    "PrimeScryer не смог определить, какой это эпизод: {{name}}. Выберите эпизод, и PrimeScryer импортирует файл туда.",
   "episodeAssign.unnamed": "этот файл",
   "episodeAssign.targetLabel": "Эпизод",
   "episodeAssign.loadingEpisodes": "Загрузка эпизодов…",
@@ -7096,7 +7097,7 @@ const ru: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Имя, которое получается для этого эпизода, уже занято другим файлом. Переместите или удалите его и повторите попытку.",
   "episodeAssign.refusal.renameRefused":
-    "Scryer не смог задать имя файла для этого эпизода. Проверьте папку библиотеки и шаблон именования тайтла.",
+    "PrimeScryer не смог задать имя файла для этого эпизода. Проверьте папку библиотеки и шаблон именования тайтла.",
   "episodeAssign.refusal.renameFailed":
     "Не удалось переместить файл под новое имя. Файл и его эпизоды остались без изменений.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -7138,7 +7139,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Отложено: для тайтла идёт захват, загрузка или импорт.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Отложено: Scryer не смог определить, идёт ли для тайтла захват, загрузка или импорт.",
+    "Отложено: PrimeScryer не смог определить, идёт ли для тайтла захват, загрузка или импорт.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Отложено: очистка хранилища сейчас удаляет файлы. Действие подождёт её завершения.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -7159,7 +7160,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "Действие завершилось ошибкой и повторяться не будет. Ошибка указана в истории действий.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Действие прервалось до завершения, например при перезапуске Scryer. Оно освобождено для повторного запуска.",
+    "Действие прервалось до завершения, например при перезапуске PrimeScryer. Оно освобождено для повторного запуска.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Отложено: часть файлов нельзя сопоставить с эпизодами этого сезона или эпизода, поэтому удалять их небезопасно.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -7211,9 +7212,9 @@ const ru: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Это правило читает data вне своего пакета. Используйте input.",
   "error.ruleWithTargetNotAllowed":
-    'Это правило не может заменить {{path}} через "with". Его решение должно опираться на то, что наблюдал Scryer.',
+    'Это правило не может заменить {{path}} через "with". Его решение должно опираться на то, что наблюдал PrimeScryer.',
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} имеет значение для Scryer и не может быть функцией. Запишите его как правило.",
+    "{{path}} имеет значение для PrimeScryer и не может быть функцией. Запишите его как правило.",
   "error.ruleQualityProfileUnknown":
     "Профиля качества с таким именем нет, поэтому правило не может его применить.",
   "error.ruleQualityProfileAmbiguous":
@@ -7224,7 +7225,7 @@ const ru: LocaleDictionary = {
     "Библиотека, к которой применяется это правило, добавляет несколько профилей качества с таким именем. Переименуйте один, чтобы правило называло единственный профиль.",
   "error.ruleMonitorUnsupported":
     "Ни одна библиотека, к которой относится правило, не принимает этот тип отслеживания.",
-  "error.ruleAudioLanguageUnknown": "Scryer не знает этот язык аудио.",
+  "error.ruleAudioLanguageUnknown": "PrimeScryer не знает этот язык аудио.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Задайте число тайтлов за запуск. Оно нужно этим действиям правила: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -7248,11 +7249,11 @@ const ru: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Это правило сохранено до того, как правила стали объявлять свои действия, поэтому оно никогда не запускается. Замените его исходный код, чтобы оно снова работало.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Воспроизводил ли субъект кто-либо с учётной записью на подключённом медиасервере, связанной со Scryer или нет; никого не называет",
+    "Воспроизводил ли субъект кто-либо с учётной записью на подключённом медиасервере, связанной со PrimeScryer или нет; никого не называет",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Когда кто-либо с учётной записью на подключённом медиасервере в последний раз воспроизводил субъект",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "True, если субъект воспроизвела любая учётная запись на включённом медиасервере, независимо от того, связана ли она с пользователем Scryer; для сезонов и сериалов учитывается любой вышедший эпизод. Неизвестно с причиной audience_not_read, пока синхронизация за последние 48 часов не прочитает все учётные записи на всех включённых подключениях, и с обычными причинами, когда факты просмотра неизвестны.",
+    "True, если субъект воспроизвела любая учётная запись на включённом медиасервере, независимо от того, связана ли она с пользователем PrimeScryer; для сезонов и сериалов учитывается любой вышедший эпизод. Неизвестно с причиной audience_not_read, пока синхронизация за последние 48 часов не прочитает все учётные записи на всех включённых подключениях, и с обычными причинами, когда факты просмотра неизвестны.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Метка времени RFC3339 последнего воспроизведения любой учётной записью; отсутствует с причиной never_watched, если никто не воспроизводил, и неизвестна с причиной play_time_missing (episode_play_time_missing для сезонов и сериалов), если у воспроизведения нет записанного времени, или audience_not_read, если прочитаны не все учётные записи",
   "settings.lifecyclePreviewFacts": "Факты, прочитанные правилом",
@@ -7291,10 +7292,11 @@ const ru: LocaleDictionary = {
   "setup.sourceImportState.failed": "Ошибка",
   "setup.sourceImportState.interrupted": "Прервано",
   "setup.sourceImportState.skipped": "Пропущено",
-  "initialAuth.title": "Настройте доступ к Scryer",
+  "initialAuth.title": "Настройте доступ к PrimeScryer",
   "initialAuth.description":
     "Прежде чем продолжить, выберите, нужен ли вход в систему для этого экземпляра.",
-  "initialAuth.choose": "Как пользователи должны получать доступ к Scryer?",
+  "initialAuth.choose":
+    "Как пользователи должны получать доступ к PrimeScryer?",
   "initialAuth.passwordMode": "Требовать пароль администратора",
   "initialAuth.noAuthMode": "Продолжить без аутентификации",
   "initialAuth.environment":
@@ -7308,7 +7310,7 @@ const ru: LocaleDictionary = {
     "Я понимаю, что любой, кто имеет доступ к этому экземпляру без аутентификации, может действовать как администратор. Существующие сетевые ограничения по-прежнему действуют.",
   "initialAuth.code": "Код настройки",
   "initialAuth.codeHelp":
-    "Найдите одноразовый код в консоли сервера или в выводе контейнера/службы. В настольной версии откройте logs/console.log в папке данных Scryer. При перезапуске Scryer код заменяется.",
+    "Найдите одноразовый код в консоли сервера или в выводе контейнера/службы. В настольной версии откройте logs/console.log в папке данных PrimeScryer. При перезапуске PrimeScryer код заменяется.",
   "initialAuth.continue": "Сохранить пароль и продолжить",
   "initialAuth.continueWithout":
     "Подтвердить отключение аутентификации и продолжить",
@@ -7324,7 +7326,7 @@ const ru: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Войдите с временным паролем администратора и замените его.",
   "initialAuth.invalidCode":
-    "Введите код настройки из консоли сервера или, в настольной версии, из logs/console.log в папке данных Scryer.",
+    "Введите код настройки из консоли сервера или, в настольной версии, из logs/console.log в папке данных PrimeScryer.",
   "initialAuth.rateLimited":
     "Слишком много неверных кодов настройки. Подождите минуту и повторите попытку.",
   "initialAuth.modeConflict":
@@ -7360,7 +7362,7 @@ const ru: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "Ключи API не поддерживаются для подключений WebSocket.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Для доступа к WebSocket без аутентификации требуется подтверждение от веб-клиента Scryer.",
+    "Для доступа к WebSocket без аутентификации требуется подтверждение от веб-клиента PrimeScryer.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Недопустимое разрешённое имя хоста. Укажите до 64 имён хостов без схемы, порта и пути.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -7368,7 +7370,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Добавьте доверенный прокси, прежде чем доверять переданным адресам только от доверенных прокси.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "К Scryer обратились по имени хоста, которого нет в списке разрешённых имён хостов.",
+    "К PrimeScryer обратились по имени хоста, которого нет в списке разрешённых имён хостов.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "URL артефакта указывает на частный или иной запрещённый адрес назначения.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -8159,9 +8161,9 @@ const ru: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "Приложение-источник не предоставляет ожидаемый API. Проверьте URL и его базовый путь.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "Приложение-источник вернуло ответ, который Scryer не смог прочитать.",
+    "Приложение-источник вернуло ответ, который PrimeScryer не смог прочитать.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "Приложение-источник вернуло больше данных, чем принимает Scryer.",
+    "Приложение-источник вернуло больше данных, чем принимает PrimeScryer.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Этот запрос на импорт правил недопустим.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -8173,7 +8175,7 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Для этого источника требуется ключ API.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer пока не может преобразовать правила из этого источника.",
+    "PrimeScryer пока не может преобразовать правила из этого источника.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Не удалось прочитать правила из приложения-источника.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -8189,15 +8191,15 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "Источник ссылается на больше подключённых приложений, чем читает один импорт.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Этот пользовательский формат использует условия, которые Scryer не может преобразовать, поэтому правило не сохранено.",
+    "Этот пользовательский формат использует условия, которые PrimeScryer не может преобразовать, поэтому правило не сохранено.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Не удалось прочитать этот пользовательский формат, поэтому правило не сохранено.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Профили качества оценивают этот формат по-разному, и Scryer не может сопоставить некоторые из них с одним профилем качества Scryer. Правило даёт 0, пока вы его не проверите.",
+    "Профили качества оценивают этот формат по-разному, и PrimeScryer не может сопоставить некоторые из них с одним профилем качества PrimeScryer. Правило даёт 0, пока вы его не проверите.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer не удалось подготовить импорт по собственным настройкам. Правила не сохранены.",
+    "PrimeScryer не удалось подготовить импорт по собственным настройкам. Правила не сохранены.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Оценка зависит от профиля качества Scryer с тем же именем.",
+    "Оценка зависит от профиля качества PrimeScryer с тем же именем.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Все профили качества оценивают этот формат в 0, поэтому правило даёт 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -8332,7 +8334,7 @@ const ru: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Не удалось найти внешнюю учётную запись.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Для создания ключа API Scryer учётная запись Jellyfin должна иметь права администратора.",
+    "Для создания ключа API PrimeScryer учётная запись Jellyfin должна иметь права администратора.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Недопустимые учётные данные администратора Jellyfin.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -8427,7 +8429,7 @@ const ru: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Архивы загрузки распаковываются; импорт ждёт их.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Папка распаковки загрузки содержит то, что Scryer для неё не создавал; она оставлена как есть. Освободите её и повторите импорт.",
+    "Папка распаковки загрузки содержит то, что PrimeScryer для неё не создавал; она оставлена как есть. Освободите её и повторите импорт.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Предыдущая распаковка архивов загрузки не удалась; следующая попытка ещё не наступила.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -8663,7 +8665,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Корень источника ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Тайтл ручного импорта не соответствует запросу Scryer, по которому была получена эта загрузка.",
+    "Тайтл ручного импорта не соответствует запросу PrimeScryer, по которому была получена эта загрузка.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Выбранный вручную тайтл не совпадает с тайтлом, для которого была отправлена эта загрузка.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -8909,7 +8911,7 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Выбор для ручного импорта недоступен; откройте окно импорта заново.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Тайтл ручного импорта не соответствует запросу Scryer, по которому была получена эта загрузка.",
+    "Тайтл ручного импорта не соответствует запросу PrimeScryer, по которому была получена эта загрузка.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Сопоставленный клиент загрузки больше не существует.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -9394,7 +9396,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "Промежуточный путь назначения занят файлом, который это перемещение не записывало. Оба файла сохранены; переместите или удалите этот файл и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer не может записать этот файл в место назначения. Источник сохранён; проверьте права доступа к папке и повторите попытку.",
+    "PrimeScryer не может записать этот файл в место назначения. Источник сохранён; проверьте права доступа к папке и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Выберите библиотеку или корневой каталог назначения.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -9666,11 +9668,11 @@ const ru: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Набор правил жизненного цикла не найден.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Это правило входит в состав Scryer и не редактируется. Его можно просмотреть и изменить его состояние.",
+    "Это правило входит в состав PrimeScryer и не редактируется. Его можно просмотреть и изменить его состояние.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Это правило входит в состав Scryer и не может быть удалено. Вместо этого отключите его.",
+    "Это правило входит в состав PrimeScryer и не может быть удалено. Вместо этого отключите его.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Это правило входит в состав Scryer и не может быть переименовано.",
+    "Это правило входит в состав PrimeScryer и не может быть переименовано.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Недопустимый исходный код правила жизненного цикла.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -9757,7 +9759,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Неподдерживаемый формат изображения.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "Этот прогрессивный JPEG использует субдискретизацию цвета, которую Scryer не может декодировать.",
+    "Этот прогрессивный JPEG использует субдискретизацию цвета, которую PrimeScryer не может декодировать.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "В образе нет распознанных программ диска.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -10183,7 +10185,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "Не удалось подтвердить доверие к артефакту плагина.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Этот плагин заблокирован в этой версии Scryer, поэтому его нельзя протестировать.",
+    "Этот плагин заблокирован в этой версии PrimeScryer, поэтому его нельзя протестировать.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Распаковка плагинов brotli не включена в эту сборку.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -10331,7 +10333,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Этот плагин недоступен в каталоге плагинов.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "У плагина больше нет релиза, совместимого с этой версией Scryer.",
+    "У плагина больше нет релиза, совместимого с этой версией PrimeScryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Этот плагин больше не установлен.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -10341,7 +10343,7 @@ const ru: LocaleDictionary = {
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
     "Данные слишком велики для проверки размера после распаковки.",
   "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
-    "Этот тип поставщика зарезервирован для собственного кода Scryer.",
+    "Этот тип поставщика зарезервирован для собственного кода PrimeScryer.",
   "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND":
     "Конфигурация прокси не найдена.",
   "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
@@ -10675,9 +10677,9 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Пакет резервной копии ещё создаётся.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Таблицы резервной копии не совпадают с тем, что может восстановить эта версия Scryer.",
+    "Таблицы резервной копии не совпадают с тем, что может восстановить эта версия PrimeScryer.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Резервная копия содержит больше записей, чем бывает в резервной копии Scryer, поэтому её нельзя восстановить.",
+    "Резервная копия содержит больше записей, чем бывает в резервной копии PrimeScryer, поэтому её нельзя восстановить.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Манифест контрольных сумм резервной копии неполон.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -10759,7 +10761,7 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Это подключение для входа не настроено для внешнего входа.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Не удалось выделить имя пользователя Scryer для внешней учётной записи.",
+    "Не удалось выделить имя пользователя PrimeScryer для внешней учётной записи.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Недопустимые учётные данные.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE": "Учётные данные недоступны.",
   "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT": "Текущий пароль неверен.",
@@ -10801,7 +10803,7 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Эта версия зашифрованной резервной копии не поддерживается.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Пользователи под внешним управлением не могут установить пароль Scryer.",
+    "Пользователи под внешним управлением не могут установить пароль PrimeScryer.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Внешняя учётная запись отключена.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -10843,7 +10845,7 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Для приглашения Jellyfin необходимо выбрать пользователя Jellyfin из списка.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Для приглашений Jellyfin необходим сохранённый ключ API Jellyfin, чтобы Scryer мог определить неизменяемый ID пользователя.",
+    "Для приглашений Jellyfin необходим сохранённый ключ API Jellyfin, чтобы PrimeScryer мог определить неизменяемый ID пользователя.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Авторизация привязки Jellyfin изменилась.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -10944,7 +10946,7 @@ const ru: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Для приглашения в Plex выберите пользователя Plex из списка.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Для приглашений в Plex нужен сохранённый токен Plex, чтобы Scryer мог определить неизменяемый идентификатор пользователя.",
+    "Для приглашений в Plex нужен сохранённый токен Plex, чтобы PrimeScryer мог определить неизменяемый идентификатор пользователя.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "Перед использованием Plex для аутентификации необходимо обнаружить сервер Plex.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -11316,7 +11318,7 @@ const ru: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Присвойте этой голове простой литерал: строку в кавычках, целое число для set_lease_days или список строк в кавычках для голов тегов и языков аудио.",
   "error.ruleActionValueInvalid":
-    "Значение этой головы недопустимо: имя не может быть пустым, теги должны быть допустимыми метками, срок хранения — от 0 до 3650 дней, а значения отслеживания и языков — из тех, что предлагает Scryer.",
+    "Значение этой головы недопустимо: имя не может быть пустым, теги должны быть допустимыми метками, срок хранения — от 0 до 3650 дней, а значения отслеживания и языков — из тех, что предлагает PrimeScryer.",
   "error.ruleActionUnknownQualityProfile":
     "Профиля качества с таким именем нет, поэтому правило не может его применить.",
   "error.ruleActionUndefinedTag":
@@ -11326,7 +11328,7 @@ const ru: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Пометить запрошенный тайтл тегом, если факт выполняется.",
   "error.ruleHostHelperRedefined":
-    "days_since предоставляется Scryer и не может быть переопределён. Дайте своему помощнику другое имя.",
+    "days_since предоставляется PrimeScryer и не может быть переопределён. Дайте своему помощнику другое имя.",
   "error.ruleUnreferencedRule":
     "Это правило не является действием, и ничто в исходном коде его не использует. Проверьте написание, если оно задумывалось как действие.",
   "error.ruleMatchRequired":
@@ -11635,7 +11637,7 @@ const ru: LocaleDictionary = {
   "palette.title": "Цветовая палитра",
   "palette.description":
     "Выберите оформление своей учётной записи для всех устройств.",
-  "palette.scryerDefault": "Scryer по умолчанию",
+  "palette.scryerDefault": "PrimeScryer по умолчанию",
   "palette.slate": "Сланец",
   "palette.ocean": "Океан",
   "palette.forest": "Лес",
@@ -11930,7 +11932,7 @@ const ru: LocaleDictionary = {
   "settings.enableFormLogin": "Включить вход",
   "settings.securitySetAdminPasswordTitle": "Задайте пароль администратора",
   "settings.securitySetAdminPasswordDescription":
-    "У вашей учётной записи ещё нет пароля. Задайте его сейчас, и Scryer включит вход с этим паролем.",
+    "У вашей учётной записи ещё нет пароля. Задайте его сейчас, и PrimeScryer включит вход с этим паролем.",
   "settings.securitySetAdminPasswordAction": "Задать пароль и включить",
   "settings.securitySetAdminPasswordMinLength": "Не менее {{count}} символов.",
   "settings.securityPasswordTooShort":
@@ -12013,7 +12015,7 @@ const ru: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Получить этот URL через сохранённый прокси и показать публичный IP, сообщённый конечной точкой.",
   "settings.proxyTestSolverDescription":
-    "Попросить сервис решения проверок получить этот URL и показать его исходящий IP. Это проверяет получение данных, но не подтверждает решение проверок или маршрут остального трафика Scryer.",
+    "Попросить сервис решения проверок получить этот URL и показать его исходящий IP. Это проверяет получение данных, но не подтверждает решение проверок или маршрут остального трафика PrimeScryer.",
   "settings.proxyTestRunning": "Проверка исходящего соединения…",
   "settings.proxyTestExitIp": "Выходной IP-адрес прокси",
   "settings.proxyTestSolverIp": "Выходной IP-адрес сервиса обхода защиты",
@@ -12102,7 +12104,7 @@ const ru: LocaleDictionary = {
   "settings.seedingProfiles": "Профили сидирования",
   "settings.seedingProfileExisting": "Существующие профили сидирования",
   "settings.seedingProfileNone":
-    "Профили сидирования не настроены. Торренты добавляются в загрузку без целей сидирования Scryer и подчиняются собственным ограничениям клиента загрузки.",
+    "Профили сидирования не настроены. Торренты добавляются в загрузку без целей сидирования PrimeScryer и подчиняются собственным ограничениям клиента загрузки.",
   "settings.seedingProfileCreate": "Создать профиль",
   "settings.seedingProfileCreateNew": "Создать профиль сидирования",
   "settings.seedingProfileEdit": "Изменить профиль",
@@ -12168,7 +12170,7 @@ const ru: LocaleDictionary = {
     "Повышать итоговые цели до минимального коэффициента отдачи и времени сидирования, указанных релизом, чтобы приватные трекеры не фиксировали нарушение hit and run.",
   "settings.seedingProfilePostImportTrackingLabel": "После импорта",
   "settings.seedingProfilePostImportTrackingHelp":
-    "Продолжает ли Scryer управлять торрентом после импорта файлов.",
+    "Продолжает ли PrimeScryer управлять торрентом после импорта файлов.",
   "settings.seedingProfilePostImportTrackingPark":
     "Продолжать управление до достижения целей",
   "settings.seedingProfilePostImportTrackingHandOff":
@@ -12176,7 +12178,7 @@ const ru: LocaleDictionary = {
   "settings.seedingProfilePostImportTrackingHandOffBadge":
     "Управление передано",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "После импорта Scryer прекращает управление этим торрентом: запись остаётся в клиенте, никогда не удаляется автоматически и исчезает из очереди. Цели сидирования и действие при их достижении больше не применяются — действуют собственные ограничения клиента. Во время сидирования файлы по-прежнему импортируются через жёсткие ссылки или копирование.",
+    "После импорта PrimeScryer прекращает управление этим торрентом: запись остаётся в клиенте, никогда не удаляется автоматически и исчезает из очереди. Цели сидирования и действие при их достижении больше не применяются — действуют собственные ограничения клиента. Во время сидирования файлы по-прежнему импортируются через жёсткие ссылки или копирование.",
   "settings.seedingProfileGoalMetActionLabel": "При достижении цели",
   "settings.seedingProfileGoalMetActionHelp":
     "Что происходит с торрентом после достижения цели сидирования.",
@@ -12351,7 +12353,7 @@ const ru: LocaleDictionary = {
   "queue.seeding.seedTime": "Время сидирования: {{value}}",
   "queue.seeding.private": "Приватный трекер",
   "queue.seeding.privateTooltip":
-    "Приватный трекер. Scryer никогда не удаляет этот торрент из клиента самостоятельно, если не достигнута цель профиля сидирования.",
+    "Приватный трекер. PrimeScryer никогда не удаляет этот торрент из клиента самостоятельно, если не достигнута цель профиля сидирования.",
   "queue.assignTitleSearchHint": "Введите название тайтла для поиска…",
   "queue.passwordRetryAccepted": "Пароль обновлён, повторная попытка принята.",
   "queue.passwordRetryRefused":
@@ -12454,14 +12456,14 @@ const ru: LocaleDictionary = {
   "settings.arrImportStatePending": "Ожидает",
   "settings.arrImportStateFailed": "Не импортировано",
   "settings.arrImportUnmatchedProfiles":
-    "Профили качества без профиля Scryer с тем же именем: {{names}}",
+    "Профили качества без профиля PrimeScryer с тем же именем: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Имена профилей качества, которые источник повторяет с разными оценками: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
   "settings.maintainerrImportAction": "Перенести из Maintainerr",
   "settings.maintainerrImportTitle": "Перенос из Maintainerr",
   "settings.maintainerrImportDescription":
-    "Scryer читает группы правил работающего Maintainerr и сохраняет каждую как правило жизненного цикла.",
+    "PrimeScryer читает группы правил работающего Maintainerr и сохраняет каждую как правило жизненного цикла.",
   "settings.maintainerrImportBaseUrl": "URL Maintainerr",
   "settings.maintainerrImportStart": "Начать импорт",
   "settings.maintainerrImportStartAnother": "Импортировать снова",
@@ -12491,7 +12493,7 @@ const ru: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "В группе больше правил, чем вмещает одно правило жизненного цикла.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Тип медиа группы не тот, с которым работает Scryer.",
+    "Тип медиа группы не тот, с которым работает PrimeScryer.",
   "settings.maintainerrImportCode.ruleInvalid": "Правило составлено неверно.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "Правило сравнивает с другим свойством, которого нет.",
@@ -12502,44 +12504,44 @@ const ru: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Правило читает свойство, которого нет в списке Maintainerr.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Правило читает свойство, для которого у Scryer нет соответствующего факта.",
+    "Правило читает свойство, для которого у PrimeScryer нет соответствующего факта.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Правило читает коллекции, плейлисты или метки медиасервера.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Правило читает свойство, которое у Scryer есть только для другого типа медиа.",
+    "Правило читает свойство, которое у PrimeScryer есть только для другого типа медиа.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Сравнение в правиле нельзя точно выразить в Scryer.",
+    "Сравнение в правиле нельзя точно выразить в PrimeScryer.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Правило сравнивает даты на равенство, а это зависит от часового пояса Maintainerr.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Правило читает список, который в Scryer хранится лишь частично, так что оно могло бы совпасть с тайтлами, с которыми не совпало бы в Maintainerr.",
+    "Правило читает список, который в PrimeScryer хранится лишь частично, так что оно могло бы совпасть с тайтлами, с которыми не совпало бы в Maintainerr.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "Правило срабатывает при отсутствии значения, а в Scryer его может не быть там, где в Maintainerr оно есть.",
+    "Правило срабатывает при отсутствии значения, а в PrimeScryer его может не быть там, где в Maintainerr оно есть.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "Правило сравнивает дату, которую Scryer может записать иначе, чем Maintainerr, в направлении, при котором оно могло бы совпасть с лишними тайтлами.",
+    "Правило сравнивает дату, которую PrimeScryer может записать иначе, чем Maintainerr, в направлении, при котором оно могло бы совпасть с лишними тайтлами.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Правило называет пользователя, которого нет в Scryer, и совпало бы с каждым тайтлом без его просмотров.",
+    "Правило называет пользователя, которого нет в PrimeScryer, и совпало бы с каждым тайтлом без его просмотров.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "В Maintainerr группа относится к одной библиотеке медиасервера; импортированное правило относится ко всем библиотекам Scryer.",
+    "В Maintainerr группа относится к одной библиотеке медиасервера; импортированное правило относится ко всем библиотекам PrimeScryer.",
   "settings.maintainerrImportCode.customValueInvalid":
     "Значение правила нельзя прочитать так, как его читает Maintainerr.",
   "settings.maintainerrImportCode.actionMissing": "У группы нет действия.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "У действия группы нет аналога в Scryer для её типа медиа.",
+    "У действия группы нет аналога в PrimeScryer для её типа медиа.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Профиля качества группы нет в списке Sonarr или Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Ни один профиль качества Scryer не называется как профиль качества группы.",
+    "Ни один профиль качества PrimeScryer не называется как профиль качества группы.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "Переведённое правило больше, чем допускается для правила жизненного цикла.",
   "settings.maintainerrImportCode.sourceInvalid":
     "Переведённое правило не прошло проверку правил жизненного цикла.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Правило называет пользователя, которого нет в Scryer, поэтому для этого пользователя оно ни с чем не совпадает.",
+    "Правило называет пользователя, которого нет в PrimeScryer, поэтому для этого пользователя оно ни с чем не совпадает.",
   "settings.maintainerrImportCode.factApproximate":
-    "Правило читает факт Scryer, который немного отличается от факта Maintainerr.",
+    "Правило читает факт PrimeScryer, который немного отличается от факта Maintainerr.",
   "settings.maintainerrImportCode.actionApproximate":
-    "Действие группы соответствует действиям Scryer, которые немного отличаются от действий Maintainerr.",
+    "Действие группы соответствует действиям PrimeScryer, которые немного отличаются от действий Maintainerr.",
   "settings.arrImportDiagnosticAtCondition": "{{message}} (условие {{number}})",
   "settings.refReleaseNormalizedTokens":
     "Упорядоченные нормализованные токены, полученные парсером релиза",
@@ -12650,13 +12652,13 @@ const ru: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Максимум загрузок в месяц",
   "form.indexerMonthlyLimitPlaceholder": "Без ограничений",
   "form.indexerMonthlyLimitHelp":
-    "Учитывается только трафик этого экземпляра Scryer. Загрузка резервируется до получения файла и остаётся учтённой, если результат неизвестен. Лимиты сбрасываются в 00:00 UTC в первый день месяца.",
+    "Учитывается только трафик этого экземпляра PrimeScryer. Загрузка резервируется до получения файла и остаётся учтённой, если результат неизвестен. Лимиты сбрасываются в 00:00 UTC в первый день месяца.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Максимум запросов в месяц должен быть целым числом не меньше 1 или пустым.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Максимум загрузок в месяц должен быть целым числом не меньше 1 или пустым.",
   "form.subtitleProviderFacetsRequired":
-    "Выберите хотя бы один тип содержимого. Scryer никогда не выполняет поиск через провайдера, у которого не выбран ни один тип.",
+    "Выберите хотя бы один тип содержимого. PrimeScryer никогда не выполняет поиск через провайдера, у которого не выбран ни один тип.",
   "qualityProfile.qualityPreference": "Приоритет качества",
   "qualityProfile.qualityPreferenceHelp":
     "Наиболее предпочтительное — вверху. По этому порядку релизы сравниваются на шаге «Уровень качества» в порядке решения. Новые уровни добавляются с самым низким приоритетом.",
@@ -12877,27 +12879,27 @@ const ru: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Запросы восстановления должны отправляться отдельно. Перезагрузите страницу и повторите попытку.",
   "setup.restoreRefusal.restartFailed":
-    "Восстановление подготовлено, но Scryer не удалось перезапуститься для его применения. Повторная попытка восстановления снова запустит перезапуск без повторной подготовки резервной копии; также можно перезапустить Scryer для завершения.",
+    "Восстановление подготовлено, но PrimeScryer не удалось перезапуститься для его применения. Повторная попытка восстановления снова запустит перезапуск без повторной подготовки резервной копии; также можно перезапустить PrimeScryer для завершения.",
   "setup.recommendedHeading": "Рекомендуется",
   "setup.recommendedHint":
-    "Плагины, нужные большинству установок. Установите те, которые соответствуют вашему использованию Scryer.",
+    "Плагины, нужные большинству установок. Установите те, которые соответствуют вашему использованию PrimeScryer.",
   "setup.recommendedArchiveTitle": "Распаковка архивов",
   "setup.recommendedArchiveReason":
     "Установите, если используете торренты или загружаете субтитры. И те и другие часто поставляются в архивах RAR или ZIP.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Субтитры",
   "setup.recommendedSubtitlesReason":
-    "Установите, если Scryer управляет вашими субтитрами. Enhanced Sync синхронизирует субтитры с видео, OpenSubtitles поддерживает фильмы и сериалы, а Jimaku и AnimeTosho — аниме.",
+    "Установите, если PrimeScryer управляет вашими субтитрами. Enhanced Sync синхронизирует субтитры с видео, OpenSubtitles поддерживает фильмы и сериалы, а Jimaku и AnimeTosho — аниме.",
   "setup.recommendedAdvancedIndexersTitle":
     "Расширенная поддержка индексаторов",
   "setup.recommendedAdvancedIndexersReason":
     "Установите, если используете более сложные индексаторы Prowlarr, построенные на движке Cardigann.",
   "setup.recommendedMediaServerTitle": "Медиасервер",
   "setup.recommendedMediaServerReason":
-    "Обновляет медиасервер после импорта в Scryer. Выберите тот, которым пользуетесь.",
+    "Обновляет медиасервер после импорта в PrimeScryer. Выберите тот, которым пользуетесь.",
   "setup.rulePacksHeading": "Наборы правил",
   "setup.rulePacksHint":
-    "Правила оценки от сообщества, помогающие Scryer выбирать лучший релиз. Их можно изменить позже в разделе «Настройки → Правила».",
+    "Правила оценки от сообщества, помогающие PrimeScryer выбирать лучший релиз. Их можно изменить позже в разделе «Настройки → Правила».",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Оценивает релизы по рекомендациям TRaSH Guides для релиз-групп, звука, HDR, размера и нежелательных релизов.",
@@ -13061,7 +13063,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRuleView": "Просмотр",
   "settings.lifecycleRuleViewTitle": "Просмотр встроенного правила",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Это правило входит в состав Scryer и не редактируется. Его состояние меняется в списке правил.",
+    "Это правило входит в состав PrimeScryer и не редактируется. Его состояние меняется в списке правил.",
   "settings.lifecycleSwitchEnabled": "Жизненный цикл",
   "settings.lifecycleSwitchEnabledHelp":
     "Проверять правила и показывать их кандидатов на этом экземпляре.",
@@ -13103,7 +13105,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "Удалено: {{completed}} · осталось: {{remaining}}",
   "settings.refLifecycleSubjectId":
-    "ID тайтла, коллекции или эпизода Scryer для выбранной области действия",
+    "ID тайтла, коллекции или эпизода PrimeScryer для выбранной области действия",
   "settings.refLifecycleCollectionId":
     "ID коллекции сезона, которой принадлежит сезон или эпизод, если известен",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
@@ -13193,7 +13195,7 @@ const ru: LocaleDictionary = {
   "settings.refReqRequestListSourceType":
     "Тип списка у провайдера, в нижнем регистре (например watchlist, plantowatch или list)",
   "move.gatheringInfo": "Сбор всех сведений...",
-  "move.methodManaged": "Scryer переместит файлы",
+  "move.methodManaged": "PrimeScryer переместит файлы",
   "move.methodManual": "Я перемещу файлы сам",
   "move.manualLoading": "Загрузка инструкций по папкам...",
   "move.manualInstructions":
@@ -13202,7 +13204,7 @@ const ru: LocaleDictionary = {
   "move.manualMappingChanged":
     "Расположение файлов в каталоге изменилось. Проверьте обновлённые папки, прежде чем снова нажать «Далее».",
   "move.manualStructure":
-    "Используйте указанные ниже папки назначения, сохраняя имена файлов и относительную структуру папок. Кнопка «Далее» обновит каталог, исходя из того, что вы переместили файлы; Scryer не будет их проверять или изменять.",
+    "Используйте указанные ниже папки назначения, сохраняя имена файлов и относительную структуру папок. Кнопка «Далее» обновит каталог, исходя из того, что вы переместили файлы; PrimeScryer не будет их проверять или изменять.",
   "move.manualSource": "Текущая папка",
   "move.manualDestination": "Переместить в папку",
   "move.retryInstructions": "Загрузить инструкции заново",
@@ -13418,7 +13420,7 @@ const ru: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Выберите провайдера и список или вставьте ссылку.",
   "lists.refusal.linkNotRecognized":
-    "Эта ссылка не ведёт на список, на который Scryer может подписаться.",
+    "Эта ссылка не ведёт на список, на который PrimeScryer может подписаться.",
   "lists.refusal.providerNotInstalled": "Провайдер этого списка не установлен.",
   "lists.refusal.providerUnavailable":
     "Провайдер этого списка сейчас недоступен.",
@@ -13474,11 +13476,11 @@ const ru: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "Провайдер не принял подтверждение доступа. Начните подключение заново.",
   "lists.refusal.accountAuthBusy":
-    "Сейчас Scryer обрабатывает слишком много подключений учётных записей. Повторите попытку чуть позже.",
+    "Сейчас PrimeScryer обрабатывает слишком много подключений учётных записей. Повторите попытку чуть позже.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Службе входа Scryer не удалось подтвердить этот сервер. Повторите попытку через несколько минут. Если проблема сохраняется, администратору следует проверить правильность часов сервера и доступ к интернету.",
+    "Службе входа PrimeScryer не удалось подтвердить этот сервер. Повторите попытку через несколько минут. Если проблема сохраняется, администратору следует проверить правильность часов сервера и доступ к интернету.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "У собственного приложения этого сервера для провайдера указан адрес обратного вызова, не совпадающий с адресом, по которому открыт Scryer. Администратору необходимо исправить его в настройках провайдера.",
+    "У собственного приложения этого сервера для провайдера указан адрес обратного вызова, не совпадающий с адресом, по которому открыт PrimeScryer. Администратору необходимо исправить его в настройках провайдера.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "Ответ провайдера непригоден для использования. Начните подключение заново.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -13490,11 +13492,11 @@ const ru: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Провайдер сейчас не отвечает. Повторите попытку позже.",
   "lists.refusal.accountAuthRateLimited":
-    "Провайдер попросил Scryer снизить частоту запросов. Подождите минуту и повторите попытку.",
+    "Провайдер попросил PrimeScryer снизить частоту запросов. Подождите минуту и повторите попытку.",
   "lists.refusal.accountAuthReconnectRequired":
     "Провайдер больше не принимает эти данные входа. Начните подключение заново.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Служба входа Scryer сейчас не отвечает. Повторите попытку позже.",
+    "Служба входа PrimeScryer сейчас не отвечает. Повторите попытку позже.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Этому серверу не удалось связаться с провайдером. Проверьте его подключение к интернету и повторите попытку.",
   "lists.refusal.accountAuthUnsupported":
@@ -13547,7 +13549,7 @@ const ru: LocaleDictionary = {
     "Переформатировать отступы скрипта с учётом выбранного языка (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: подсказки · Tab: отступ · Shift+Alt+F: форматирование отступов",
-  "script.editor.injectedVariable": "Переменная окружения Scryer",
+  "script.editor.injectedVariable": "Переменная окружения PrimeScryer",
   "script.editor.snippet": "Фрагмент кода на выбранном языке",
   "script.editor.env.SCRYER_METADATA":
     "Метаданные JSON, описывающие этот импорт или задание по расписанию. Прочитайте их из окружения и разберите как JSON.",
@@ -13559,16 +13561,17 @@ const ru: LocaleDictionary = {
     "Категория импортированного тайтла: movie, series или anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Название импортированного тайтла.",
   "script.editor.env.SCRYER_TITLE_ID":
-    "Идентификатор импортированного тайтла в Scryer.",
+    "Идентификатор импортированного тайтла в PrimeScryer.",
   "script.editor.env.SCRYER_JOB_ID":
-    "Идентификатор задания по расписанию в Scryer.",
+    "Идентификатор задания по расписанию в PrimeScryer.",
   "script.editor.env.SCRYER_JOB_NAME": "Название задания по расписанию.",
   "script.editor.env.SCRYER_RUN_ID":
     "Идентификатор этого запуска задания по расписанию.",
   "script.editor.env.SCRYER_TRIGGER_SOURCE":
     "Способ запуска этого задания, например manual, startup или schedule.",
   "script.editor.inlineHelp": "Скрипт выполняется на выбранном выше языке.",
-  "script.editor.filePathHelp": "Абсолютный путь к скрипту на хосте Scryer.",
+  "script.editor.filePathHelp":
+    "Абсолютный путь к скрипту на хосте PrimeScryer.",
   "script.editor.selectFile": "Выбрать файл скрипта",
   "script.editor.fileRequired": "Выберите файл скрипта перед сохранением.",
   "script.editor.required": "Необходимо указать название и скрипт.",
@@ -13590,7 +13593,7 @@ const ru: LocaleDictionary = {
   "script.schedule.kind.daily": "Ежедневно",
   "script.schedule.kind.weekly": "Еженедельно",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Также запускать при старте Scryer",
+  "script.schedule.runOnStartup": "Также запускать при старте PrimeScryer",
   "script.schedule.manualHelp":
     "Задание выполняется только при нажатии «Запустить сейчас».",
   "script.schedule.every": "Каждые",
@@ -13637,13 +13640,13 @@ const ru: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} в {{time}}",
   "settings.scriptInterpreters.title": "Интерпретаторы скриптов",
   "settings.scriptInterpreters.description":
-    "Программы, которые Scryer использует для запуска скриптов на каждом языке. Оставьте поле пустым, чтобы использовать программу, найденную в PATH.",
+    "Программы, которые PrimeScryer использует для запуска скриптов на каждом языке. Оставьте поле пустым, чтобы использовать программу, найденную в PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "В образе контейнера Scryer нет интерпретаторов. Установите нужные и укажите здесь пути к ним.",
+    "В образе контейнера PrimeScryer нет интерпретаторов. Установите нужные и укажите здесь пути к ним.",
   "settings.scriptInterpreters.powershellHelp":
     "Скрипты PowerShell запускаются через pwsh — это PowerShell 7.",
   "settings.scriptInterpreters.statusAvailable": "Найдено в {{path}}",
@@ -13654,7 +13657,7 @@ const ru: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Добавление Python в контейнер",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Соберите образ на основе образа Scryer, который устанавливает Python, и запускайте его вместо стандартного:",
+    "Соберите образ на основе образа PrimeScryer, который устанавливает Python, и запускайте его вместо стандартного:",
   "settings.scriptInterpreters.containerPythonAfter":
     "После этого Python будет найден без указания пути здесь. Пакеты, которые импортируют ваши скрипты, должны быть установлены в том же образе.",
   "settings.scriptInterpreters.saved": "Пути к интерпретаторам сохранены",
@@ -13764,7 +13767,7 @@ const ru: LocaleDictionary = {
     "Ожидается сверка клиента OAuth плагина Jellyfin",
   "uiText.retryClientList": "Повторить загрузку списка клиентов",
   "uiText.managedApplications": "Управляемые приложения",
-  "uiText.managedByScryer": "Управляется Scryer",
+  "uiText.managedByScryer": "Управляется PrimeScryer",
   "uiText.customApplications": "Пользовательские приложения",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Пользовательские приложения OAuth не зарегистрированы.",
@@ -13788,7 +13791,7 @@ const ru: LocaleDictionary = {
   "uiText.aPIKeys": "Ключи API",
   "uiText.copyThisKeyNow": "Скопируйте этот ключ сейчас",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "В целях безопасности Scryer больше не покажет этот ключ.",
+    "В целях безопасности PrimeScryer больше не покажет этот ключ.",
   "uiText.copyKey": "Скопировать ключ",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "Создание ключей API запрещено текущей политикой безопасности.",
@@ -13800,7 +13803,7 @@ const ru: LocaleDictionary = {
     "Показывать ссылку поддержки проекта внизу панели навигации.",
   "uiText.connectedApps": "Подключённые приложения",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "Интеграции OAuth, которым разрешён доступ к Scryer от вашего имени.",
+    "Интеграции OAuth, которым разрешён доступ к PrimeScryer от вашего имени.",
   "uiText.noConnectedApps": "Нет подключённых приложений.",
   "uiText.authorized": "Доступ разрешён:",
   "uiText.lastUsed": "Последнее использование:",
@@ -13827,7 +13830,7 @@ const ru: LocaleDictionary = {
   "uiText.migration": "Миграция",
   "uiText.indexerStatsLast24h": "Статистика индексаторов за 24 часа",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Счётчики учитывают запросы, отправленные Scryer. Счётчики дочерних индексаторов Prowlarr не включают внутренние запросы Prowlarr.",
+    "Счётчики учитывают запросы, отправленные PrimeScryer. Счётчики дочерних индексаторов Prowlarr не включают внутренние запросы Prowlarr.",
   "uiText.lastQuery": "Последний запрос:",
   "uiText.observedCallsToday": "Зафиксировано вызовов сегодня:",
   "uiText.since": "(с",
@@ -13996,7 +13999,7 @@ const ru: LocaleDictionary = {
   "requests.noMatchingQueueItems": "Нет записей, соответствующих фильтрам.",
   "requests.myTitle": "Мои запросы",
   "requests.myCopy":
-    "Следите за тайтлами, которые вы запросили у Scryer. Вы получите уведомление, когда они станут доступны.",
+    "Следите за тайтлами, которые вы запросили у PrimeScryer. Вы получите уведомление, когда они станут доступны.",
   "requests.facetFilter.label": "Типы медиа",
   "requests.status.dismissed": "Отклонено",
   "label.movie": "Фильм",
@@ -14043,7 +14046,7 @@ const ru: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Введите публичный URL с HTTPS, чтобы определить точный URL обратного вызова.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Используется встроенная политика URL обратного вызова Scryer.",
+    "Используется встроенная политика URL обратного вызова PrimeScryer.",
   "oauth.ui.Register_an_application": "Зарегистрировать приложение",
   "oauth.ui.Save_application": "Сохранить приложение",
   "oauth.ui.Create_application": "Создать приложение",
@@ -14397,7 +14400,7 @@ const ru: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Путь папки конфликта указывает на файл, а не на каталог.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "У Scryer нет разрешения на чтение файла или папки конфликта.",
+    "У PrimeScryer нет разрешения на чтение файла или папки конфликта.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Не удалось прочитать файл или папку конфликта. Проверьте доступ к хранилищу и обновите предпросмотр.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -14465,56 +14468,57 @@ const ru: LocaleDictionary = {
   "settings.copyVerificationTitle": "Проверка копирования",
   "settings.copyVerificationScope":
     "Применяется к импорту из клиентов загрузки и к перемещению библиотек и корневых папок. По умолчанию используется быстрая проверка. Выберите полную, если переносите данные с диска, который собираетесь очистить.",
-  "initialAuth.networkHeading": "Кто может подключаться к Scryer?",
+  "initialAuth.networkHeading": "Кто может подключаться к PrimeScryer?",
   "initialAuth.networkLocal": "Только этот компьютер",
   "initialAuth.networkLocalBody": "Доступен по адресу localhost.",
-  "initialAuth.networkOther": "Другие компьютеры могут подключаться к Scryer",
+  "initialAuth.networkOther":
+    "Другие компьютеры могут подключаться к PrimeScryer",
   "initialAuth.networkOtherBody":
-    "Другие устройства в вашей сети смогут подключаться к Scryer. Изменение вступит в силу после перезапуска.",
+    "Другие устройства в вашей сети смогут подключаться к PrimeScryer. Изменение вступит в силу после перезапуска.",
   "initialAuth.networkContainer":
     "Сетевой доступ определяется портами, которые публикует ваш контейнер.",
   "initialAuth.networkEnvironment":
-    "В этой установке адрес Scryer задан переменной SCRYER_BIND.",
+    "В этой установке адрес PrimeScryer задан переменной SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Без аутентификации любой в вашей сети, кто может подключиться к Scryer, получает полные права администратора, а доступ без аутентификации с других компьютеров считается устаревшим. Если Scryer будут пользоваться с других компьютеров, выберите вместо этого «Требовать пароль администратора».",
-  "initialAuth.restartTitle": "Перезапуск Scryer",
+    "Без аутентификации любой в вашей сети, кто может подключиться к PrimeScryer, получает полные права администратора, а доступ без аутентификации с других компьютеров считается устаревшим. Если PrimeScryer будут пользоваться с других компьютеров, выберите вместо этого «Требовать пароль администратора».",
+  "initialAuth.restartTitle": "Перезапуск PrimeScryer",
   "initialAuth.restartBody":
-    "Настройки сохранены. Другие компьютеры смогут подключиться к Scryer после его перезапуска.",
+    "Настройки сохранены. Другие компьютеры смогут подключиться к PrimeScryer после его перезапуска.",
   "initialAuth.restartNow": "Перезапустить сейчас",
   "initialAuth.restartLater": "Перезапустить позже",
-  "initialAuth.restarting": "Перезапуск Scryer…",
+  "initialAuth.restarting": "Перезапуск PrimeScryer…",
   "initialAuth.restartUnreachable":
-    "Scryer не отвечает уже 45 секунд. Проверьте вывод сервера, затем перезагрузите эту страницу.",
+    "PrimeScryer не отвечает уже 45 секунд. Проверьте вывод сервера, затем перезагрузите эту страницу.",
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Введите IP-адрес без порта, например 127.0.0.1 или 192.168.1.20.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "В этой установке адрес Scryer задан переменной SCRYER_BIND, поэтому здесь его изменить нельзя.",
+    "В этой установке адрес PrimeScryer задан переменной SCRYER_BIND, поэтому здесь его изменить нельзя.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Выберите адрес или значение по умолчанию, но не то и другое одновременно.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer уже использует эту сетевую настройку, перезапуск не нужен.",
+    "PrimeScryer уже использует эту сетевую настройку, перезапуск не нужен.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer не может перезапустить себя в этой среде. Перезапустите его тем же способом, каким запускали.",
+    "PrimeScryer не может перезапустить себя в этой среде. Перезапустите его тем же способом, каким запускали.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "В NZBGet параметр KeepHistory равен 0, поэтому завершённые загрузки удаляются раньше, чем Scryer успевает их импортировать. Установите KeepHistory в NZBGet не меньше 1.",
+    "В NZBGet параметр KeepHistory равен 0, поэтому завершённые загрузки удаляются раньше, чем PrimeScryer успевает их импортировать. Установите KeepHistory в NZBGet не меньше 1.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Эта версия NZBGet слишком старая. Scryer требуется NZBGet 12.0 или новее.",
+    "Эта версия NZBGet слишком старая. PrimeScryer требуется NZBGet 12.0 или новее.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Проверка подключения к клиенту загрузки не пройдена.",
   "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
     "Выберите раздел обзора, который нужно открыть.",
   "settings.publicUrlBindPending": "Адрес прослушивания после перезапуска",
   "settings.networkGroupTitle": "Сеть",
-  "settings.networkTitle": "Кто может подключаться к Scryer",
+  "settings.networkTitle": "Кто может подключаться к PrimeScryer",
   "settings.networkHelp":
-    "Выберите, кто может открывать Scryer: только этот компьютер или и другие компьютеры в вашей сети. Изменения вступят в силу после перезапуска Scryer.",
+    "Выберите, кто может открывать PrimeScryer: только этот компьютер или и другие компьютеры в вашей сети. Изменения вступят в силу после перезапуска PrimeScryer.",
   "settings.networkAdvanced": "Дополнительно",
   "settings.networkCustom": "Определённый адрес этого компьютера",
   "settings.networkCustomLabel": "IP-адрес",
   "settings.networkCustomHelp":
-    "Введите IP-адрес, принадлежащий этому компьютеру, например его адрес в вашей сети. Scryer сохранит текущий порт.",
+    "Введите IP-адрес, принадлежащий этому компьютеру, например его адрес в вашей сети. PrimeScryer сохранит текущий порт.",
   "settings.networkPinnedEnvironment":
-    "В этой установке адрес Scryer задан переменной SCRYER_BIND, поэтому здесь его изменить нельзя.",
+    "В этой установке адрес PrimeScryer задан переменной SCRYER_BIND, поэтому здесь его изменить нельзя.",
   "settings.networkPinnedContainer":
     "Сетевой доступ определяется портами, которые публикует ваш контейнер, поэтому здесь его изменить нельзя.",
   "settings.networkClear": "Использовать значение по умолчанию",
@@ -14525,20 +14529,20 @@ const ru: LocaleDictionary = {
     "Не удалось сохранить настройки сетевого доступа.",
   "settings.networkPendingSource": "После перезапуска",
   "settings.networkRestartPending":
-    "После перезапуска Scryer будет прослушивать адрес {{address}}.",
+    "После перезапуска PrimeScryer будет прослушивать адрес {{address}}.",
   "settings.networkRestartNow": "Перезапустить сейчас",
-  "settings.networkRestarting": "Перезапуск Scryer…",
+  "settings.networkRestarting": "Перезапуск PrimeScryer…",
   "settings.networkRestartUnreachable":
-    "Scryer не отвечает уже 45 секунд. Если вы изменили, кто может к нему подключаться, откройте его по новому адресу ({{address}}) или проверьте вывод сервера.",
-  "settings.networkRestartFailed": "Не удалось перезапустить Scryer.",
+    "PrimeScryer не отвечает уже 45 секунд. Если вы изменили, кто может к нему подключаться, откройте его по новому адресу ({{address}}) или проверьте вывод сервера.",
+  "settings.networkRestartFailed": "Не удалось перезапустить PrimeScryer.",
   "settings.networkFallbackTitle":
-    "Scryer прослушивает адрес {{address}} вместо настроенного.",
+    "PrimeScryer прослушивает адрес {{address}} вместо настроенного.",
   "settings.networkFallback.unbindable":
-    "Scryer не смог использовать адрес {{address}}, поэтому остался доступен только с этого компьютера. Убедитесь, что адрес принадлежит этому компьютеру, и выберите его снова.",
+    "PrimeScryer не смог использовать адрес {{address}}, поэтому остался доступен только с этого компьютера. Убедитесь, что адрес принадлежит этому компьютеру, и выберите его снова.",
   "settings.networkFallback.storedInvalid":
-    "Сохранённый сетевой адрес недействителен, поэтому Scryer использовал адрес по умолчанию. Выберите адрес снова, чтобы заменить его.",
+    "Сохранённый сетевой адрес недействителен, поэтому PrimeScryer использовал адрес по умолчанию. Выберите адрес снова, чтобы заменить его.",
   "settings.networkFallback.storedUnreadable":
-    "Не удалось прочитать сохранённый сетевой адрес, поэтому Scryer использовал адрес по умолчанию. Выберите адрес снова, чтобы заменить его.",
+    "Не удалось прочитать сохранённый сетевой адрес, поэтому PrimeScryer использовал адрес по умолчанию. Выберите адрес снова, чтобы заменить его.",
   "dashboard.recycleBin": "Ожидают удаления",
   "dashboard.panel.recycleBinDescription":
     "Файлы в корзине, которые будут безвозвратно удалены в ближайшие 72 часа, включая просроченные.",
@@ -14598,7 +14602,7 @@ const ru: LocaleDictionary = {
   "settings.watchSyncReason.requestFailed":
     "Не удалось связаться с медиасервером.",
   "settings.watchSyncReason.responseUnreadable":
-    "Медиасервер прислал ответ, который Scryer не смог прочитать.",
+    "Медиасервер прислал ответ, который PrimeScryer не смог прочитать.",
   "settings.watchSyncReason.itemsUnreadable":
     "Некоторые просмотренные элементы не удалось прочитать.",
   "settings.watchSyncReason.pagingNotHonoured":
@@ -14610,7 +14614,7 @@ const ru: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "Часть избранного не удалось сопоставить с медиа библиотеки, поэтому избранное этой учётной записи не считается известным.",
   "settings.watchSyncReason.storeFailed":
-    "Scryer не смог сохранить прочитанную историю просмотров.",
+    "PrimeScryer не смог сохранить прочитанную историю просмотров.",
   "settings.watchSyncReason.sourceUnavailable":
     "Чтение истории просмотров недоступно в этой сборке.",
   "discovery.browseBy.action": "Боевики",
@@ -14705,7 +14709,7 @@ const ru: LocaleDictionary = {
     "В этой сводке показано до 50 связанных событий из последних 5000 событий загрузок и файлов тайтла. Более старая связанная история может быть не включена.",
   "qualityProfile.decisionOrder": "Порядок решения",
   "qualityProfile.decisionOrderInfo":
-    "Когда два релиза подходят под этот профиль, Scryer проверяет эти шаги сверху вниз. Решает первый шаг, который их различает. Оценка всегда решает последней.",
+    "Когда два релиза подходят под этот профиль, PrimeScryer проверяет эти шаги сверху вниз. Решает первый шаг, который их различает. Оценка всегда решает последней.",
   "qualityProfile.decisionGateQualityTier": "Уровень качества",
   "qualityProfile.decisionGateQualityTierDescription":
     "Побеждает релиз из уровня, который стоит выше в предпочтениях качества этого профиля.",
@@ -14815,7 +14819,7 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "По одному коду причины в строке",
   "settings.proxyReachThrough": "Подключаться через",
   "settings.proxyReachThroughHelp":
-    "Scryer отправляет запросы к этому решателю через выбранный транспортный прокси или туннель. «Напрямую» — подключение из собственной сети Scryer.",
+    "PrimeScryer отправляет запросы к этому решателю через выбранный транспортный прокси или туннель. «Напрямую» — подключение из собственной сети PrimeScryer.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "К решателю проверок нельзя подключаться через другой решатель проверок.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -14828,9 +14832,9 @@ const ru: LocaleDictionary = {
     "Через другой прокси можно подключаться только к решателю проверок.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Через этот прокси подключаются один или несколько решателей проверок. Сначала измените их.",
-  "tours.onboarding.welcome.title": "Добро пожаловать в Scryer",
+  "tours.onboarding.welcome.title": "Добро пожаловать в PrimeScryer",
   "tours.onboarding.welcome.body":
-    "Scryer находит, скачивает и упорядочивает ваши фильмы, сериалы и аниме. Вот короткая экскурсия; её можно пропустить в любой момент.",
+    "PrimeScryer находит, скачивает и упорядочивает ваши фильмы, сериалы и аниме. Вот короткая экскурсия; её можно пропустить в любой момент.",
   "tours.onboarding.search.title": "Ищите что угодно",
   "tours.onboarding.search.body":
     "Находите тайтл, настройку или действие откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
@@ -14842,22 +14846,22 @@ const ru: LocaleDictionary = {
     "Смотрите рекомендации на основе ваших библиотек, запрашивайте тайтлы и следите за каждым запросом в разделе «Запросы».",
   "tours.onboarding.lists.title": "Списки",
   "tours.onboarding.lists.body":
-    "Подписывайтесь на списки из таких источников, как Trakt или ваш список Plex Watchlist. Scryer синхронизирует их и добавляет или запрашивает их тайтлы за вас.",
+    "Подписывайтесь на списки из таких источников, как Trakt или ваш список Plex Watchlist. PrimeScryer синхронизирует их и добавляет или запрашивает их тайтлы за вас.",
   "tours.onboarding.activity.title": "Активность",
   "tours.onboarding.activity.body":
     "Загрузки и импорт в реальном времени, а также всё, что ждёт вашего решения.",
   "tours.onboarding.indexers.title": "Индексаторы и клиенты загрузки",
   "tours.onboarding.indexers.body":
-    "Scryer нужен хотя бы один индексатор, чтобы находить релизы, и клиент загрузки, чтобы их скачивать. Клиенты загрузки — следующий пункт меню.",
+    "PrimeScryer нужен хотя бы один индексатор, чтобы находить релизы, и клиент загрузки, чтобы их скачивать. Клиенты загрузки — следующий пункт меню.",
   "tours.onboarding.qualityProfiles.title": "Профили качества",
   "tours.onboarding.qualityProfiles.body":
-    "Профиль качества задаёт, какое качество допустимо для тайтла и когда Scryer продолжает искать релиз лучше.",
+    "Профиль качества задаёт, какое качество допустимо для тайтла и когда PrimeScryer продолжает искать релиз лучше.",
   "tours.onboarding.rules.title": "Правила",
   "tours.onboarding.rules.body":
-    "Правила оценивают релизы, чтобы Scryer выбирал нужные вам и пропускал ненужные.",
+    "Правила оценивают релизы, чтобы PrimeScryer выбирал нужные вам и пропускал ненужные.",
   "tours.onboarding.mediaServers.title": "Медиасерверы",
   "tours.onboarding.mediaServers.body":
-    "Подключите Jellyfin / Silo, Plex или Emby, чтобы Scryer знал, что вы уже посмотрели. Чтобы сервер обновлялся после импорта в Scryer, установите также плагин этого сервера в разделе «Плагины».",
+    "Подключите Jellyfin / Silo, Plex или Emby, чтобы PrimeScryer знал, что вы уже посмотрели. Чтобы сервер обновлялся после импорта в PrimeScryer, установите также плагин этого сервера в разделе «Плагины».",
   "tours.onboarding.notifications.title": "Уведомления",
   "tours.onboarding.notifications.body":
     "Узнавайте о захватах, импортах и всём, что требует внимания, где угодно. Добавьте канал для каждого сервиса, а затем подписку на то, о чём он должен сообщать. Сервисы берутся из панели «Плагины» рядом с этой страницей. Там же Jellyfin / Silo, Plex и Emby: ваш сервер обновляется после импорта только когда установлен его плагин, даже если он уже подключён в разделе «Медиасерверы».",
@@ -14876,7 +14880,7 @@ const ru: LocaleDictionary = {
     "Соберите фильтр из условий и сохраните его. Сохранённые фильтры работают в каталогах, а также в разделах «Обзор», «Разыскиваемое», «Календарь» и «История».",
   "tours.release0240.overlays.title": "Наложения на постеры",
   "tours.release0240.overlays.body":
-    "Scryer может рисовать значки качества на постерах и обложках эпизодов и отправлять их на ваши медиасерверы. Библиотеки и шаблоны выбираются здесь.",
+    "PrimeScryer может рисовать значки качества на постерах и обложках эпизодов и отправлять их на ваши медиасерверы. Библиотеки и шаблоны выбираются здесь.",
   "tours.release0240.jobs.title": "Долгие задания — в Активности",
   "tours.release0240.jobs.body":
     "Сканирования, перемещения, перекодирования и другие долгие задания показываются над загрузками, пока выполняются. Задание со сбоем остаётся там, пока вы его не скроете.",
@@ -14885,7 +14889,7 @@ const ru: LocaleDictionary = {
     "Колокольчик хранит закрытые вами сообщения и показывает задачи, которые ещё выполняются в фоне.",
   "tours.release0240.transcoding.title": "Перекодирование (бета)",
   "tours.release0240.transcoding.body":
-    "Сохраните профили перекодирования и назначьте один профилю качества — Scryer перекодирует его файлы на обработчиках: на этом сервере, на машинах с запущенным обработчиком или на SSH-хостах. Здесь можно добавить обработчики и выбрать, когда они работают.",
+    "Сохраните профили перекодирования и назначьте один профилю качества — PrimeScryer перекодирует его файлы на обработчиках: на этом сервере, на машинах с запущенным обработчиком или на SSH-хостах. Здесь можно добавить обработчики и выбрать, когда они работают.",
   "tours.release0240.appearance.title": "Новые стили и палитры",
   "tours.release0240.appearance.body":
     "Выберите для своей учётной записи стиль «Стандартный», «Квадратный» или «Стекло» и одну из новых палитр, среди которых «Терминал», «Высокий контраст» и неоновые палитры для стиля «Стекло».",
@@ -14980,7 +14984,7 @@ const ru: LocaleDictionary = {
     "По адресу API Silo ответил не Silo.",
   "settings.mediaServerSiloApiUrl": "Адрес API Silo",
   "settings.mediaServerSiloApiUrlHelp":
-    "Для подключения Jellyfin, которое обслуживает Silo: собственный адрес API Silo, через который Scryer делает то, что не умеет API Jellyfin, например отправляет наложения. Для Jellyfin оставьте пустым.",
+    "Для подключения Jellyfin, которое обслуживает Silo: собственный адрес API Silo, через который PrimeScryer делает то, что не умеет API Jellyfin, например отправляет наложения. Для Jellyfin оставьте пустым.",
   "settings.mediaServerSiloDetected": "Обнаружен Silo",
   "settings.overlays.title": "Наложения",
   "settings.overlays.navTemplates": "Шаблоны библиотек",
@@ -15015,7 +15019,8 @@ const ru: LocaleDictionary = {
   "settings.overlays.pushFailedCount": "С ошибкой: {{count}}",
   "settings.overlays.pushItemSeasons": "Постеры сезонов:",
   "settings.overlays.pushItemEpisodes": "Обложки эпизодов:",
-  "settings.overlays.pushItemBadged": "с изображением от Scryer: {{count}}",
+  "settings.overlays.pushItemBadged":
+    "с изображением от PrimeScryer: {{count}}",
   "settings.overlays.pushItemUnsupported":
     "не поддерживается сервером: {{count}}",
   "settings.overlays.pushItemSkipped": "пропущено: {{count}}",
@@ -15074,10 +15079,10 @@ const ru: LocaleDictionary = {
   "settings.overlays.episodesFor": "Наложения на эпизоды для {{library}}",
   "settings.overlays.enablePostersTitle": "Включить наложения на постеры?",
   "settings.overlays.enablePostersConfirm":
-    "Scryer сохраняет в своей папке данных отрисованный постер для каждого тайтла в {{library}}. Убедитесь, что на диске хватает места.",
+    "PrimeScryer сохраняет в своей папке данных отрисованный постер для каждого тайтла в {{library}}. Убедитесь, что на диске хватает места.",
   "settings.overlays.enableEpisodesTitle": "Включить наложения на эпизоды?",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer сохраняет в своей папке данных собственное изображение для каждого эпизода с файлом в {{library}}; это может занять много места на диске. Scryer заменяет изображения эпизодов на медиасервере своей копией исходного кадра эпизода. Если позже выключить эту настройку, вернётся простой кадр, а не собственная титульная карточка, которая была там раньше.",
+    "PrimeScryer сохраняет в своей папке данных собственное изображение для каждого эпизода с файлом в {{library}}; это может занять много места на диске. PrimeScryer заменяет изображения эпизодов на медиасервере своей копией исходного кадра эпизода. Если позже выключить эту настройку, вернётся простой кадр, а не собственная титульная карточка, которая была там раньше.",
   "settings.overlays.diskEstimatePosters":
     "Оценка места на диске: {{size}} (тайтлов: {{count}}).",
   "settings.overlays.diskEstimateEpisodes":
@@ -15276,7 +15281,7 @@ const ru: LocaleDictionary = {
   "settings.collectionPosters.on": "Вкл.",
   "settings.collectionPosters.off": "Выкл.",
   "settings.collectionPosters.help":
-    "Scryer загружает постер заново, только когда вы меняете его оформление здесь; постер, изменённый в Plex, до тех пор остаётся как есть.",
+    "PrimeScryer загружает постер заново, только когда вы меняете его оформление здесь; постер, изменённый в Plex, до тех пор остаётся как есть.",
   "settings.collectionPosters.empty":
     "Ни один список пока не показывается в Plex как коллекция.",
   "settings.collectionPosters.enabled": "Рисовать постер этой коллекции",
@@ -15300,7 +15305,7 @@ const ru: LocaleDictionary = {
   "settings.collectionPosters.logoUploadFailed":
     "Не удалось загрузить изображение.",
   "settings.collectionPosters.noLogo":
-    "У Scryer нет логотипа этого поставщика.",
+    "У PrimeScryer нет логотипа этого поставщика.",
   "settings.collectionPosters.resetColour": "Цвет поставщика",
   "settings.collectionPosters.save": "Сохранить постер",
   "settings.collectionPosters.saved":
@@ -15310,7 +15315,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.showDeletionDates":
     "Показывать даты удаления по жизненному циклу",
   "settings.overlays.showDeletionDatesHelp":
-    "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в Scryer. Включать наложения библиотеки для этого не нужно.",
+    "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в PrimeScryer. Включать наложения библиотеки для этого не нужно.",
   "filterBuilder.matchAria": "Как объединяются условия рейтинга",
   "filterBuilder.matchAll": "Все",
   "filterBuilder.matchAny": "Любое",
@@ -15467,7 +15472,7 @@ const ru: LocaleDictionary = {
     "Список неполный: показаны только первые 2000 значений.",
   "title.catalogFilters.unknownProfile": "Неизвестный профиль",
   "savedFilters.unreadable":
-    "Сохранено более новой версией Scryer; здесь применить нельзя.",
+    "Сохранено более новой версией PrimeScryer; здесь применить нельзя.",
   "discovery.originalTitle": "Оригинальное название",
   "savedFilters.openDiscoverWithThis": "Открывать обзор с этими фильтрами",
   "pageFilters.button": "Фильтры",
@@ -15531,9 +15536,9 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Часть фильма на этом диске нельзя чисто вырезать из её клипа. Проверьте его в разделе «Ручной импорт».",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "Фильм на этом диске разбит на большее число кусков, чем Scryer может прочитать как один источник. Проверьте его в разделе «Ручной импорт».",
+    "Фильм на этом диске разбит на большее число кусков, чем PrimeScryer может прочитать как один источник. Проверьте его в разделе «Ручной импорт».",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "Фильм на этом диске в Dolby Vision, но Scryer не может определить, какой поток его несёт, поэтому диск не был скопирован. Проверьте его в разделе «Ручной импорт».",
+    "Фильм на этом диске в Dolby Vision, но PrimeScryer не может определить, какой поток его несёт, поэтому диск не был скопирован. Проверьте его в разделе «Ручной импорт».",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "В фильме на этом диске есть Dolby Vision, и профиль перекодирования тайтла потеряет его: он преобразует только звук или кодирует видео с настройками, которые не переносят Dolby Vision. Выберите профиль перекодирования, который кодирует 10-битный AV1 через SVT-AV1 или libaom либо 10-битный HEVC через x265, или профиль, который только копирует, либо проверьте его в ручном импорте.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
@@ -15683,7 +15688,7 @@ const ru: LocaleDictionary = {
   "notifications.clearAll": "Очистить всё",
   "transcoding.title": "Перекодирование",
   "transcoding.disabledByEnvironment":
-    "Хостинг этого сервера отключил перекодирование с помощью {{variable}}. Включить его в Scryer нельзя.",
+    "Хостинг этого сервера отключил перекодирование с помощью {{variable}}. Включить его в PrimeScryer нельзя.",
   "transcoding.refusal.disabledByEnvironment":
     "Перекодирование на этом сервере отключено его хостингом.",
   "transcoding.tab.settings": "Настройки",
@@ -15694,7 +15699,7 @@ const ru: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "Перезапуск в {{time}}.",
   "transcoding.localWorker.exit.ended": "Он остановился.",
   "transcoding.localWorker.exit.usage":
-    "Он остановился: он отклонил аргументы, с которыми его запустил Scryer.",
+    "Он остановился: он отклонил аргументы, с которыми его запустил PrimeScryer.",
   "transcoding.localWorker.exit.stateUnusable":
     "Он остановился: не удалось использовать его папку состояния.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15702,16 +15707,16 @@ const ru: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Он остановился: его рабочую папку использует другой процесс обработчика.",
   "transcoding.localWorker.exit.failed":
-    "Он остановился после ошибки. Подробности в журнале Scryer.",
+    "Он остановился после ошибки. Подробности в журнале PrimeScryer.",
   "transcoding.localWorker.exit.killed":
-    "Он был внезапно остановлен. Подробности в журнале Scryer.",
+    "Он был внезапно остановлен. Подробности в журнале PrimeScryer.",
   "transcoding.localWorker.exit.startFailed":
-    "Его не удалось запустить. Подробности в журнале Scryer.",
-  "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
+    "Его не удалось запустить. Подробности в журнале PrimeScryer.",
+  "transcoding.managedFfmpeg.title": "ffmpeg от PrimeScryer",
   "transcoding.managedFfmpeg.help":
-    "Scryer может скачать собственную сборку ffmpeg, чтобы выполнять перекодирование на этом компьютере. Устанавливаются только подписанные выпуски ffmpeg от Scryer, и каждый проверяется перед использованием.",
+    "PrimeScryer может скачать собственную сборку ffmpeg, чтобы выполнять перекодирование на этом компьютере. Устанавливаются только подписанные выпуски ffmpeg от PrimeScryer, и каждый проверяется перед использованием.",
   "transcoding.managedFfmpeg.unavailable":
-    "Для этой платформы сборки ffmpeg от Scryer нет.",
+    "Для этой платформы сборки ffmpeg от PrimeScryer нет.",
   "transcoding.managedFfmpeg.notInstalled": "Не установлен.",
   "transcoding.managedFfmpeg.installed": "Установлен: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "Доступна версия {{version}}.",
@@ -15721,9 +15726,9 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Установить ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Обновить до {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "ffmpeg от Scryer устанавливается в фоне.",
+    "ffmpeg от PrimeScryer устанавливается в фоне.",
   "transcoding.managedFfmpeg.updateStarted":
-    "ffmpeg от Scryer обновляется в фоне.",
+    "ffmpeg от PrimeScryer обновляется в фоне.",
   "transcoding.managedFfmpeg.phase.verifying": "Проверка выпуска {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Загрузка {{version}}: {{downloaded}} из {{total}}",
@@ -15732,30 +15737,30 @@ const ru: LocaleDictionary = {
     "Последняя попытка не удалась ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Обновлять автоматически",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Устанавливать новые выпуски ffmpeg от Scryer по мере их публикации. Установленная сборка используется, пока новая не пройдёт проверку.",
+    "Устанавливать новые выпуски ffmpeg от PrimeScryer по мере их публикации. Установленная сборка используется, пока новая не пройдёт проверку.",
   "transcoding.managedFfmpeg.enabled": "Перекодировать на этом компьютере",
   "transcoding.managedFfmpeg.enabledHelp":
-    "ffmpeg от Scryer берёт задания перекодирования на этом компьютере. По умолчанию выключено.",
+    "ffmpeg от PrimeScryer берёт задания перекодирования на этом компьютере. По умолчанию выключено.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "ffmpeg от Scryer будет брать задания перекодирования на этом компьютере после установки. Установка не включает этот параметр.",
+    "ffmpeg от PrimeScryer будет брать задания перекодирования на этом компьютере после установки. Установка не включает этот параметр.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Этот компьютер — маленький хост, поэтому перекодирование выполняется только на удалённых обработчиках и SSH-хостах.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "ffmpeg от Scryer не установлен.",
+    "ffmpeg от PrimeScryer не установлен.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Для этой платформы сборки ffmpeg от Scryer нет.",
+    "Для этой платформы сборки ffmpeg от PrimeScryer нет.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Установка или обновление ffmpeg от Scryer уже выполняется.",
+    "Установка или обновление ffmpeg от PrimeScryer уже выполняется.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "ffmpeg от Scryer уже установлен. Чтобы сменить его, используйте обновление.",
+    "ffmpeg от PrimeScryer уже установлен. Чтобы сменить его, используйте обновление.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Более новый выпуск ffmpeg от Scryer неизвестен.",
+    "Более новый выпуск ffmpeg от PrimeScryer неизвестен.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "Не удалось скачать выпуск ffmpeg. Повторите попытку позже.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "Не удалось проверить подпись выпуска ffmpeg, поэтому ничего не установлено.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Scryer не может прочитать манифест выпуска ffmpeg, поэтому ничего не установлено.",
+    "PrimeScryer не может прочитать манифест выпуска ffmpeg, поэтому ничего не установлено.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "Скачанный архив ffmpeg не соответствует своему выпуску, поэтому ничего не установлено.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -15763,24 +15768,24 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "ffmpeg в архиве не соответствует своему выпуску, поэтому ничего не установлено.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Не удалось сохранить ffmpeg от Scryer на этом компьютере.",
+    "Не удалось сохранить ffmpeg от PrimeScryer на этом компьютере.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Эта сборка Scryer не умеет проверять выпуски ffmpeg, поэтому не устанавливает их.",
+    "Эта сборка PrimeScryer не умеет проверять выпуски ffmpeg, поэтому не устанавливает их.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Исполняемый файл этого выпуска отсутствует. Переустановите его, чтобы снова использовать ffmpeg от Scryer.",
+    "Исполняемый файл этого выпуска отсутствует. Переустановите его, чтобы снова использовать ffmpeg от PrimeScryer.",
   "transcoding.managedFfmpeg.reinstall": "Переустановить {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Этой сборке ffmpeg от Scryer нужна glibc {{required}} или новее, а в этой системе glibc {{host}}, поэтому ничего не установлено.",
+    "Этой сборке ffmpeg от PrimeScryer нужна glibc {{required}} или новее, а в этой системе glibc {{host}}, поэтому ничего не установлено.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "ffmpeg {{version}} от Scryer загружен, но не запустился, поэтому не установлен.",
+    "ffmpeg {{version}} от PrimeScryer загружен, но не запустился, поэтому не установлен.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "ffmpeg {{version}} от Scryer загружен, но не запустился, поэтому не используется. По-прежнему используется {{kept}}.",
+    "ffmpeg {{version}} от PrimeScryer загружен, но не запустился, поэтому не используется. По-прежнему используется {{kept}}.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не установлен.",
+    "ffmpeg {{version}} от PrimeScryer загружен, но сообщает версию старше, чем нужна PrimeScryer, поэтому не установлен.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
+    "ffmpeg {{version}} от PrimeScryer загружен, но сообщает версию старше, чем нужна PrimeScryer, поэтому не используется. По-прежнему используется {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
+    "Не удалось установить ffmpeg от PrimeScryer. Подробности — в журнале сервера.",
   "transcoding.settings.addWindow": "Добавить окно",
   "transcoding.settings.allowedAlways": "Перекодирование сейчас разрешено.",
   "transcoding.settings.allowedUntil":
@@ -15862,9 +15867,9 @@ const ru: LocaleDictionary = {
   "transcoding.expert.commandLine": "Командная строка",
   "transcoding.expert.test": "Проверить",
   "transcoding.expert.testMachine": "Проверить на",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg Scryer",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg PrimeScryer",
   "transcoding.expert.noTestMachine":
-    "Не на чем проверить. Включите ffmpeg Scryer, добавьте SSH-хост или подключите обработчик.",
+    "Не на чем проверить. Включите ffmpeg PrimeScryer, добавьте SSH-хост или подключите обработчик.",
   "transcoding.expert.testPassed":
     "Успешно на {{machine}}: кадров: {{frames}}, время: {{seconds}} с",
   "transcoding.expert.testFailed": "Ошибка на {{machine}}",
@@ -15942,12 +15947,12 @@ const ru: LocaleDictionary = {
     "Как только закодированная версия проверена и попала в библиотеку, исходный файл удаляется — в корзину, если она включена. Для диска вся загрузка вместе с дополнительными материалами удаляется безвозвратно, если для её клиента загрузки включено «Удалять завершённые». Торрент сначала завершает раздачу.",
   "transcoding.mediaInfo.sectionSource": "Источник кодирования",
   "transcoding.mediaInfo.kind": "Создано",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Перекодирование в Scryer",
-  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Кодирование вне Scryer",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Перекодирование в PrimeScryer",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Кодирование вне PrimeScryer",
   "transcoding.queue.action": "Перекодировать",
   "transcoding.queue.title": "Перекодировать этот файл",
   "transcoding.queue.description":
-    "Scryer кодирует этот файл выбранным профилем и оставляет оригинал рядом, если вы не выберете его замену.",
+    "PrimeScryer кодирует этот файл выбранным профилем и оставляет оригинал рядом, если вы не выберете его замену.",
   "transcoding.queue.pickProfile": "Выберите профиль",
   "transcoding.queue.replace": "Заменить оригинал",
   "transcoding.queue.replaceHelp":
@@ -15963,7 +15968,7 @@ const ru: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "Качество",
   "transcoding.record.button": "Сведения о перекодировании",
   "transcoding.record.title": "Сведения о перекодировании",
-  "transcoding.record.description": "Чем Scryer создал этот файл.",
+  "transcoding.record.description": "Чем PrimeScryer создал этот файл.",
   "transcoding.record.none":
     "Для этого файла запись о перекодировании не хранится.",
   "transcoding.record.sectionProfile": "Настройки профиля",
@@ -16030,7 +16035,7 @@ const ru: LocaleDictionary = {
     "Нет: тип содержимого тайтла неизвестен",
   "transcoding.record.tuningSkipped": "{{setting}} пропущено: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "ffmpeg исполнителя — не сборка Scryer",
+    "ffmpeg исполнителя — не сборка PrimeScryer",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "исполнитель не читает этот параметр",
   "transcoding.record.tuningSetting.x265Tune": "Настройка tune для x265",
@@ -16039,8 +16044,8 @@ const ru: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "Обработчик сократил эту команду, чтобы уложиться в лимит отчёта.",
   "transcoding.record.argumentsCutByScryer":
-    "Scryer запустил полную команду; эта запись хранит её сокращённой, чтобы уложиться в лимит.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Как их запустил Scryer",
+    "PrimeScryer запустил полную команду; эта запись хранит её сокращённой, чтобы уложиться в лимит.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Как их запустил PrimeScryer",
   "transcoding.record.origin.AWAITING_REPORT":
     "Обработчик ещё не сообщил, с какими аргументами запускался",
   "transcoding.record.notReportedYet": "Ещё не сообщено",
@@ -16050,9 +16055,10 @@ const ru: LocaleDictionary = {
   "transcoding.record.origin.REPORTED_BY_WORKER": "Как их запустил обработчик",
   "transcoding.record.commandLine": "Командная строка",
   "transcoding.record.noArguments": "Аргументы ещё не записаны.",
-  "transcoding.record.refused": "Scryer не смог собрать аргументы ({{code}}).",
+  "transcoding.record.refused":
+    "PrimeScryer не смог собрать аргументы ({{code}}).",
   "transcoding.record.executor": "Выполнено на",
-  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg Scryer",
+  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg PrimeScryer",
   "transcoding.record.executor.SSH_HOST": "SSH-хост",
   "transcoding.record.executor.REMOTE_WORKER": "Удалённый обработчик",
   "transcoding.record.encoderLibrary": "Библиотека кодировщика",
@@ -16060,7 +16066,7 @@ const ru: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "Выпуск ffmpeg",
   "transcoding.record.distribution": "Сборка ffmpeg",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg под управлением Scryer",
+    "scryer-ffmpeg под управлением PrimeScryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Выпуск scryer-ffmpeg",
   "transcoding.record.forkLevel": "Уровень форка",
@@ -16083,20 +16089,20 @@ const ru: LocaleDictionary = {
   "transcoding.help.effort":
     "Большее усилие даёт файл меньшего размера при том же качестве, но занимает больше времени.",
   "transcoding.help.byContent":
-    "Scryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
+    "PrimeScryer отличает аниме и анимацию от игрового видео и добавляет настройку, которую кодировщик предусматривает для такого изображения. Качество, битрейт и скорость остаются заданными.",
   "transcoding.help.qualityScale":
     "10 — наивысшее качество и самый большой файл.",
   "transcoding.help.resolution":
     "«Как в источнике» сохраняет исходный размер кадра.",
   "transcoding.help.simpleVideo":
-    "На уровне Простой глубину цвета и усилие выбирает Scryer.",
+    "На уровне Простой глубину цвета и усилие выбирает PrimeScryer.",
   "transcoding.help.hdr":
     "Преобразовать в SDR переводит HDR-источник в SDR и отбрасывает его Dolby Vision; SDR-источник кодируется как есть. H.264 всегда 8-битный SDR.",
   "transcoding.level.SIMPLE": "Простой",
   "transcoding.level.INTERMEDIATE": "Средний",
   "transcoding.level.EXPERT": "Эксперт",
   "transcoding.levelHelp.SIMPLE":
-    "Выберите пресет качества, остальное выберет Scryer.",
+    "Выберите пресет качества, остальное выберет PrimeScryer.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Задайте качество от 1 до 10 и выберите HDR, глубину цвета и усилие.",
   "transcoding.levelHelp.EXPERT": "Напишите аргументы ffmpeg сами.",
@@ -16182,13 +16188,13 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "Аргумент, начинающийся с {{argument}}, слишком длинный. Сократите его.",
   "transcoding.refusal.expertWord":
-    "Удалите лишнее слово. Каждое слово должно быть параметром или его значением, потому что выходной файл Scryer записывает сам.",
+    "Удалите лишнее слово. Каждое слово должно быть параметром или его значением, потому что выходной файл PrimeScryer записывает сам.",
   "transcoding.refusal.expertWordNamed":
-    "Удалите {{argument}}. Каждое слово должно быть параметром или его значением, потому что выходной файл Scryer записывает сам.",
+    "Удалите {{argument}}. Каждое слово должно быть параметром или его значением, потому что выходной файл PrimeScryer записывает сам.",
   "transcoding.refusal.expertOption":
-    "Удалите параметр, который Scryer задаёт сам или который выходит за пределы кодирования.",
+    "Удалите параметр, который PrimeScryer задаёт сам или который выходит за пределы кодирования.",
   "transcoding.refusal.expertOptionNamed":
-    "Удалите {{argument}}. Scryer задаёт этот параметр сам, или он выходит за пределы кодирования.",
+    "Удалите {{argument}}. PrimeScryer задаёт этот параметр сам, или он выходит за пределы кодирования.",
   "transcoding.refusal.expertNoValue":
     "У параметра нет значения. Задайте его или удалите параметр.",
   "transcoding.refusal.expertNoValueNamed":
@@ -16247,9 +16253,9 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "Можно зарегистрировать не более {{max}} обработчиков.",
   "transcoding.refusal.workerNameReserved":
-    "Это имя зарезервировано для обработчиков, которые Scryer запускает сам. Выберите имя без двоеточия, отличное от local.",
+    "Это имя зарезервировано для обработчиков, которые PrimeScryer запускает сам. Выберите имя без двоеточия, отличное от local.",
   "transcoding.refusal.workerStartedByScryer":
-    "Scryer запускает этот обработчик сам. Измените его через его SSH-хост или настройку локального обработчика.",
+    "PrimeScryer запускает этот обработчик сам. Измените его через его SSH-хост или настройку локального обработчика.",
   "transcoding.refusal.workerNameTaken":
     "Обработчик с таким именем уже существует.",
   "transcoding.refusal.workerNotFound": "Этот обработчик больше не существует.",
@@ -16259,31 +16265,31 @@ const ru: LocaleDictionary = {
     "В рабочей папке меньше свободного места, чем нужно обработчику.",
   "transcoding.health.ffmpegMissing": "ffmpeg не найден.",
   "transcoding.health.noUsableEncoder":
-    "ffmpeg обработчика не предлагает ни одного кодировщика, который может использовать Scryer.",
+    "ffmpeg обработчика не предлагает ни одного кодировщика, который может использовать PrimeScryer.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Обработчик настроен только на аппаратное кодирование, но ни один аппаратный кодировщик не прошёл проверку.",
   "transcoding.health.clockSkew":
-    "Часы обработчика расходятся с часами Scryer сильнее, чем допускает соединение.",
+    "Часы обработчика расходятся с часами PrimeScryer сильнее, чем допускает соединение.",
   "transcoding.health.sourceGuardUnavailable":
     "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
   "transcoding.health.ffmpegTooOld":
-    "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
+    "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует PrimeScryer, поэтому он не получает заданий.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "ffmpeg обработчика не сообщает номер версии. Scryer нужен ffmpeg {{minimum}} или новее, поэтому обработчик не получает заданий.",
+    "ffmpeg обработчика не сообщает номер версии. PrimeScryer нужен ffmpeg {{minimum}} или новее, поэтому обработчик не получает заданий.",
   "transcoding.workers.title": "Обработчики",
   "transcoding.workers.help":
-    "Обработчик — это машина, выполняющая кодирование ffmpeg для Scryer. Зарегистрируйте его здесь, затем передайте ему токен.",
+    "Обработчик — это машина, выполняющая кодирование ffmpeg для PrimeScryer. Зарегистрируйте его здесь, затем передайте ему токен.",
   "transcoding.workers.empty": "Нет зарегистрированных обработчиков.",
   "transcoding.workers.register": "Зарегистрировать обработчик",
   "transcoding.workers.registerHelp":
-    "Назовите обработчик. Затем Scryer один раз покажет токен для его подключения.",
+    "Назовите обработчик. Затем PrimeScryer один раз покажет токен для его подключения.",
   "transcoding.workers.tokenTitle": "Токен для {{name}}",
   "transcoding.workers.tokenHelp":
     "Передайте этот токен обработчику для подключения. Он показан только сейчас, действует один раз и истекает, если не использован.",
   "transcoding.workers.enrolmentHelp":
-    "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
+    "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи PrimeScryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
   "transcoding.workers.linkNotListening":
-    "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
+    "Связь с обработчиками не принимает подключения, поэтому показан только токен. Задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите PrimeScryer, чтобы выдавать строки регистрации.",
   "transcoding.workers.disconnected": "Не подключён",
   "transcoding.workers.holdsJob": "Удерживает задание",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
@@ -16330,14 +16336,14 @@ const ru: LocaleDictionary = {
   "transcoding.workers.standing.refused":
     "Слишком старая версия для подключения; обновите её",
   "transcoding.workers.standing.tooNew":
-    "Слишком новая версия для этого Scryer; обновите Scryer",
+    "Слишком новая версия для этого PrimeScryer; обновите PrimeScryer",
   "transcoding.workers.standing.latestUnknown": "Последняя версия неизвестна",
   "transcoding.refusal.tooManyParkedJobs":
     "Не получает заданий: у обработчика слишком много отложенных заданий. Освободите их, чтобы он снова мог получать задания.",
   "transcoding.refusal.parkedAfterFailedPasses":
     "Не получает заданий: обработчик несколько раз подряд провалил проходы в разных заданиях. Он снова получит задания после следующей регистрации.",
   "transcoding.refusal.subtitleUnsupported":
-    "В этом файле есть дорожка субтитров, которую перекодирование не может перенести: TTML, телетекст или формат, неизвестный Scryer.",
+    "В этом файле есть дорожка субтитров, которую перекодирование не может перенести: TTML, телетекст или формат, неизвестный PrimeScryer.",
   "transcoding.notice.losesHdr10Plus":
     "При кодировании динамические метаданные HDR10+ источника теряются, остаётся только HDR10.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -16380,7 +16386,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "Обработчик раз за разом падал на нём.",
   "transcoding.workers.parkedReason.unknown":
-    "Причина, неизвестная этому Scryer.",
+    "Причина, неизвестная этому PrimeScryer.",
   "transcoding.workers.capabilities": "Возможности",
   "transcoding.capabilities.title": "Возможности {{name}}",
   "transcoding.capabilities.help":
@@ -16398,7 +16404,7 @@ const ru: LocaleDictionary = {
   "transcoding.capabilities.configuration": "Флаги configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Видеокодировщики",
   "transcoding.capabilities.videoEncodersEmpty":
-    "В этом ffmpeg нет ни одного видеокодировщика, который использует Scryer.",
+    "В этом ffmpeg нет ни одного видеокодировщика, который использует PrimeScryer.",
   "transcoding.capabilities.hardware": "Аппаратный",
   "transcoding.capabilities.software": "Программный",
   "transcoding.capabilities.bitDepths": "Битовая глубина",
@@ -16476,7 +16482,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Сопоставление {{row}}, {{side}}: этот путь нельзя сопоставить.",
   "transcoding.refusal.mappingDuplicate":
-    "Сопоставление {{row}} сопоставляет путь Scryer, который уже сопоставлен другим сопоставлением.",
+    "Сопоставление {{row}} сопоставляет путь PrimeScryer, который уже сопоставлен другим сопоставлением.",
   "transcoding.refusal.sshHostNameTaken":
     "SSH-хост с таким именем уже существует.",
   "transcoding.refusal.sshHostNotFound": "Этого SSH-хоста больше нет.",
@@ -16496,17 +16502,17 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Рабочая папка должна быть полным путём на хосте длиной не больше {{max}} символов.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Связь Scryer с обработчиками не работает, поэтому запущенный обработчик не может подключиться.",
+    "Связь PrimeScryer с обработчиками не работает, поэтому запущенный обработчик не может подключиться.",
   "transcoding.refusal.startedWorkerRevoked":
     "Этот обработчик отозван, поэтому он не запускается.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "Обработчик предъявил другой ключ, а не тот, что Scryer хранит для него.",
+    "Обработчик предъявил другой ключ, а не тот, что PrimeScryer хранит для него.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "Обработчик использует версию связи, которую этот Scryer не поддерживает. Установите подходящий scryer-transcode-worker.",
+    "Обработчик использует версию связи, которую этот PrimeScryer не поддерживает. Установите подходящий scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Не удалось установить связь с обработчиком.",
   "transcoding.refusal.startedWorkerNotFound":
-    "Scryer не запускает этот обработчик.",
+    "PrimeScryer не запускает этот обработчик.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "Хост запустил обработчик, не подключив его ввод и вывод.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -16514,7 +16520,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Обработчик по этому пути нельзя запустить на хосте: он не найден или не исполняемый, либо собран для другой архитектуры.",
   "transcoding.refusal.sshWorkerUsage":
-    "Обработчик не принял командную строку Scryer. Возможно, он слишком старый для работы через SSH.",
+    "Обработчик не принял командную строку PrimeScryer. Возможно, он слишком старый для работы через SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Обработчик не смог использовать свою папку состояния в рабочей папке.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16529,11 +16535,11 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "Путь к обработчику должен быть полным путём на хосте длиной не больше {{max}} символов.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "В прокси этого хоста не хватает настройки, нужной Scryer для подключения. Проверь прокси.",
+    "В прокси этого хоста не хватает настройки, нужной PrimeScryer для подключения. Проверь прокси.",
   "transcoding.refusal.sshHostKeyMismatch":
     "SSH-ключ хоста не совпадает с ключом, закреплённым в его прокси.",
   "transcoding.refusal.sshHostConnectFailed":
-    "Scryer не удалось подключиться к хосту.",
+    "PrimeScryer не удалось подключиться к хосту.",
   "transcoding.refusal.sshHostAuthFailed":
     "Хост не принял пользователя и ключ прокси.",
   "transcoding.refusal.sshHostExecRefused": "Хост отказался выполнить команду.",
@@ -16545,14 +16551,14 @@ const ru: LocaleDictionary = {
   "transcoding.mappings.open": "Сопоставления хранилища",
   "transcoding.mappings.title": "Сопоставления хранилища для {{name}}",
   "transcoding.mappings.help":
-    "Если на этой машине подключено медиахранилище Scryer, сопоставь каждую папку, как её видит Scryer, с той же папкой, как её видит эта машина. Тогда кодирование читает файл на месте, а не получает его через соединение.",
+    "Если на этой машине подключено медиахранилище PrimeScryer, сопоставь каждую папку, как её видит PrimeScryer, с той же папкой, как её видит эта машина. Тогда кодирование читает файл на месте, а не получает его через соединение.",
   "transcoding.mappings.checkHelp":
-    "Перед использованием сопоставленного файла машина проверяет, что это тот же файл, что и у Scryer. Если он отличается или не читается, файл передаётся через соединение.",
+    "Перед использованием сопоставленного файла машина проверяет, что это тот же файл, что и у PrimeScryer. Если он отличается или не читается, файл передаётся через соединение.",
   "transcoding.mappings.empty":
     "Сопоставлений хранилища нет. Файлы передаются через соединение.",
   "transcoding.mappings.add": "Добавить сопоставление",
   "transcoding.mappings.removeRow": "Удалить сопоставление {{row}}",
-  "transcoding.mappings.scryerPath": "Путь в Scryer",
+  "transcoding.mappings.scryerPath": "Путь в PrimeScryer",
   "transcoding.mappings.hostPath": "Путь на этой машине",
   "transcoding.mappings.path": "Путь",
   "transcoding.threads.open": "Потоки CPU",
@@ -16572,7 +16578,7 @@ const ru: LocaleDictionary = {
     "Выберите «Автоматически» или введите целое число потоков.",
   "transcoding.sshHosts.title": "SSH-хосты",
   "transcoding.sshHosts.help":
-    "Машина, к которой Scryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
+    "Машина, к которой PrimeScryer подключается через прокси SSH-туннеля, чтобы запускать на ней ffmpeg. Каждый хост, как и обработчик, выполняет одно кодирование за раз.",
   "transcoding.sshHosts.add": "Добавить SSH-хост",
   "transcoding.sshHosts.edit": "Изменить SSH-хост",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16590,7 +16596,7 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "Прокси этого хоста выключен, поэтому хост не используется.",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer подключается с пользователем, ключом и закреплённым ключом хоста самого прокси.",
+    "PrimeScryer подключается с пользователем, ключом и закреплённым ключом хоста самого прокси.",
   "transcoding.sshHosts.proxy": "Прокси SSH-туннеля",
   "transcoding.sshHosts.proxyPlaceholder": "Выбери прокси",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (выключен)",
@@ -16610,7 +16616,7 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "Сбросить ключ обработчика для {{name}}?",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Scryer забудет ключ, который предъявил обработчик этого хоста, и сохранит тот, что он предъявит при следующем запуске. Делайте это, если папка состояния обработчика потеряна или хост пересобран. Его соединение завершится, а выполняемое задание вернётся в очередь.",
+    "PrimeScryer забудет ключ, который предъявил обработчик этого хоста, и сохранит тот, что он предъявит при следующем запуске. Делайте это, если папка состояния обработчика потеряна или хост пересобран. Его соединение завершится, а выполняемое задание вернётся в очередь.",
   "transcoding.sshHosts.resetWorkerKeyDone": "Ключ обработчика сброшен.",
   "transcoding.sshHosts.removeTitle": "Удалить {{name}}?",
   "transcoding.sshHosts.removeHelp":

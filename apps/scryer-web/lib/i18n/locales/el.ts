@@ -38,7 +38,7 @@ const el: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Μια διαδρομή φακέλου της διένεξης δείχνει σε αρχείο αντί για κατάλογο.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Το Scryer δεν έχει δικαίωμα ανάγνωσης ενός αρχείου ή φακέλου της διένεξης.",
+    "Το PrimeScryer δεν έχει δικαίωμα ανάγνωσης ενός αρχείου ή φακέλου της διένεξης.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Δεν ήταν δυνατή η ανάγνωση ενός αρχείου ή φακέλου της διένεξης. Ελέγξτε την πρόσβαση στον αποθηκευτικό χώρο και ανανεώστε την προεπισκόπηση.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -156,11 +156,11 @@ const el: LocaleDictionary = {
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Αυτό το στοιχείο είναι αρχείο που έχει σημειωθεί ως προβληματικό για τον τίτλο του. Επιβεβαιώστε για να το επαναφέρετε και να αφαιρέσετε τη σήμανση.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Το Scryer δεν μπορεί να συνδεθεί στην πύλη μεταδεδομένων, επειδή το ρολόι του συστήματός σας αποκλίνει περισσότερο από 5 λεπτά. Συγχρονίστε το ρολόι του συστήματος και επανεκκινήστε το Scryer.",
-  "initialAuth.title": "Ρύθμιση πρόσβασης στο Scryer",
+    "Το PrimeScryer δεν μπορεί να συνδεθεί στην πύλη μεταδεδομένων, επειδή το ρολόι του συστήματός σας αποκλίνει περισσότερο από 5 λεπτά. Συγχρονίστε το ρολόι του συστήματος και επανεκκινήστε το PrimeScryer.",
+  "initialAuth.title": "Ρύθμιση πρόσβασης στο PrimeScryer",
   "initialAuth.description":
     "Πριν συνεχίσετε, επιλέξτε αν αυτή η εγκατάσταση απαιτεί σύνδεση.",
-  "initialAuth.choose": "Πώς θα έχουν πρόσβαση οι χρήστες στο Scryer;",
+  "initialAuth.choose": "Πώς θα έχουν πρόσβαση οι χρήστες στο PrimeScryer;",
   "initialAuth.passwordMode": "Απαίτηση κωδικού πρόσβασης διαχειριστή",
   "initialAuth.noAuthMode": "Συνέχεια χωρίς έλεγχο ταυτότητας",
   "initialAuth.environment":
@@ -172,30 +172,30 @@ const el: LocaleDictionary = {
   "initialAuth.mismatch": "Οι κωδικοί πρόσβασης δεν ταιριάζουν.",
   "initialAuth.acknowledge":
     "Κατανοώ ότι οποιοσδήποτε έχει πρόσβαση σε αυτή την εγκατάσταση χωρίς έλεγχο ταυτότητας μπορεί να ενεργεί ως διαχειριστής. Οι υπάρχοντες περιορισμοί δικτύου εξακολουθούν να ισχύουν.",
-  "initialAuth.networkHeading": "Ποιος μπορεί να φτάσει στο Scryer;",
+  "initialAuth.networkHeading": "Ποιος μπορεί να φτάσει στο PrimeScryer;",
   "initialAuth.networkLocal": "Μόνο αυτός ο υπολογιστής",
   "initialAuth.networkLocalBody": "Προσβάσιμο στο localhost.",
   "initialAuth.networkOther":
-    "Άλλοι υπολογιστές μπορούν να επικοινωνούν με το Scryer",
+    "Άλλοι υπολογιστές μπορούν να επικοινωνούν με το PrimeScryer",
   "initialAuth.networkOtherBody":
-    "Άλλες συσκευές στο δίκτυό σας μπορούν να φτάσουν στο Scryer. Ισχύει μετά από επανεκκίνηση.",
+    "Άλλες συσκευές στο δίκτυό σας μπορούν να φτάσουν στο PrimeScryer. Ισχύει μετά από επανεκκίνηση.",
   "initialAuth.networkContainer":
     "Η πρόσβαση δικτύου καθορίζεται από τις θύρες που δημοσιεύει το κοντέινερ σας.",
   "initialAuth.networkEnvironment":
-    "Αυτή η εγκατάσταση καθορίζει τη διεύθυνση του Scryer με το SCRYER_BIND.",
+    "Αυτή η εγκατάσταση καθορίζει τη διεύθυνση του PrimeScryer με το SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Χωρίς έλεγχο ταυτότητας, οποιοσδήποτε στο δίκτυό σας που μπορεί να φτάσει στο Scryer αποκτά πλήρη πρόσβαση διαχειριστή, και η πρόσβαση χωρίς έλεγχο ταυτότητας από άλλους υπολογιστές είναι υπό κατάργηση. Αν άλλοι υπολογιστές πρέπει να χρησιμοποιούν το Scryer, επιλέξτε αντί γι' αυτό «Απαίτηση κωδικού πρόσβασης διαχειριστή».",
-  "initialAuth.restartTitle": "Επανεκκίνηση του Scryer",
+    "Χωρίς έλεγχο ταυτότητας, οποιοσδήποτε στο δίκτυό σας που μπορεί να φτάσει στο PrimeScryer αποκτά πλήρη πρόσβαση διαχειριστή, και η πρόσβαση χωρίς έλεγχο ταυτότητας από άλλους υπολογιστές είναι υπό κατάργηση. Αν άλλοι υπολογιστές πρέπει να χρησιμοποιούν το PrimeScryer, επιλέξτε αντί γι' αυτό «Απαίτηση κωδικού πρόσβασης διαχειριστή».",
+  "initialAuth.restartTitle": "Επανεκκίνηση του PrimeScryer",
   "initialAuth.restartBody":
-    "Η ρύθμιση αποθηκεύτηκε. Άλλοι υπολογιστές μπορούν να φτάσουν στο Scryer μετά την επανεκκίνησή του.",
+    "Η ρύθμιση αποθηκεύτηκε. Άλλοι υπολογιστές μπορούν να φτάσουν στο PrimeScryer μετά την επανεκκίνησή του.",
   "initialAuth.restartNow": "Επανεκκίνηση τώρα",
   "initialAuth.restartLater": "Επανεκκίνηση αργότερα",
-  "initialAuth.restarting": "Επανεκκίνηση του Scryer…",
+  "initialAuth.restarting": "Επανεκκίνηση του PrimeScryer…",
   "initialAuth.restartUnreachable":
-    "Το Scryer δεν έχει απαντήσει εδώ και 45 δευτερόλεπτα. Ελέγξτε την έξοδο του διακομιστή και φορτώστε ξανά αυτή τη σελίδα.",
+    "Το PrimeScryer δεν έχει απαντήσει εδώ και 45 δευτερόλεπτα. Ελέγξτε την έξοδο του διακομιστή και φορτώστε ξανά αυτή τη σελίδα.",
   "initialAuth.code": "Κωδικός ρύθμισης",
   "initialAuth.codeHelp":
-    "Βρείτε τον κωδικό μίας χρήσης στην κονσόλα του διακομιστή ή στην έξοδο του κοντέινερ/της υπηρεσίας. Σε επιτραπέζιο υπολογιστή, ανοίξτε το logs/console.log στον φάκελο δεδομένων του Scryer. Η επανεκκίνηση του Scryer αντικαθιστά τον κωδικό.",
+    "Βρείτε τον κωδικό μίας χρήσης στην κονσόλα του διακομιστή ή στην έξοδο του κοντέινερ/της υπηρεσίας. Σε επιτραπέζιο υπολογιστή, ανοίξτε το logs/console.log στον φάκελο δεδομένων του PrimeScryer. Η επανεκκίνηση του PrimeScryer αντικαθιστά τον κωδικό.",
   "initialAuth.continue": "Αποθήκευση κωδικού και συνέχεια",
   "initialAuth.continueWithout":
     "Επιβεβαίωση χωρίς έλεγχο ταυτότητας και συνέχεια",
@@ -212,7 +212,7 @@ const el: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Συνδεθείτε με τον προσωρινό κωδικό διαχειριστή και αντικαταστήστε τον.",
   "initialAuth.invalidCode":
-    "Εισαγάγετε τον κωδικό ρύθμισης από την κονσόλα του διακομιστή ή, σε επιτραπέζιο υπολογιστή, από το logs/console.log στον φάκελο δεδομένων του Scryer.",
+    "Εισαγάγετε τον κωδικό ρύθμισης από την κονσόλα του διακομιστή ή, σε επιτραπέζιο υπολογιστή, από το logs/console.log στον φάκελο δεδομένων του PrimeScryer.",
   "initialAuth.rateLimited":
     "Πάρα πολλοί λανθασμένοι κωδικοί ρύθμισης. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
   "initialAuth.modeConflict":
@@ -232,13 +232,13 @@ const el: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Εισαγάγετε μια διεύθυνση IP, όπως 127.0.0.1 ή 192.168.1.20, χωρίς θύρα.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "Το SCRYER_BIND ορίζει τη διεύθυνση του Scryer σε αυτή την εγκατάσταση, οπότε δεν μπορεί να αλλάξει εδώ.",
+    "Το SCRYER_BIND ορίζει τη διεύθυνση του PrimeScryer σε αυτή την εγκατάσταση, οπότε δεν μπορεί να αλλάξει εδώ.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Επιλέξτε μια διεύθυνση ή την προεπιλογή, όχι και τα δύο.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Το Scryer χρησιμοποιεί ήδη αυτή τη ρύθμιση δικτύου, οπότε δεν χρειάζεται επανεκκίνηση.",
+    "Το PrimeScryer χρησιμοποιεί ήδη αυτή τη ρύθμιση δικτύου, οπότε δεν χρειάζεται επανεκκίνηση.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Το Scryer δεν μπορεί να επανεκκινηθεί μόνο του εδώ. Επανεκκινήστε το με τον τρόπο που το ξεκινήσατε.",
+    "Το PrimeScryer δεν μπορεί να επανεκκινηθεί μόνο του εδώ. Επανεκκινήστε το με τον τρόπο που το ξεκινήσατε.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Ο κατάλογος προφίλ καθυστέρησης δεν είναι έγκυρος.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -258,7 +258,7 @@ const el: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "Τα κλειδιά API δεν υποστηρίζονται για συνδέσεις WebSocket.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Για πρόσβαση WebSocket χωρίς έλεγχο ταυτότητας απαιτείται απόδειξη προγράμματος-πελάτη web του Scryer.",
+    "Για πρόσβαση WebSocket χωρίς έλεγχο ταυτότητας απαιτείται απόδειξη προγράμματος-πελάτη web του PrimeScryer.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Ένα επιτρεπόμενο όνομα κεντρικού υπολογιστή δεν είναι έγκυρο. Εισαγάγετε έως 64 ονόματα κεντρικών υπολογιστών χωρίς σχήμα, θύρα ή διαδρομή.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -266,7 +266,7 @@ const el: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Προσθέστε ένα αξιόπιστο proxy πριν εμπιστευτείτε προωθημένες διευθύνσεις μόνο από αξιόπιστα proxy.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "Η πρόσβαση στο Scryer έγινε μέσω ονόματος κεντρικού υπολογιστή που δεν βρίσκεται στη λίστα επιτρεπόμενων ονομάτων του.",
+    "Η πρόσβαση στο PrimeScryer έγινε μέσω ονόματος κεντρικού υπολογιστή που δεν βρίσκεται στη λίστα επιτρεπόμενων ονομάτων του.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "Το URL του πακέτου επιλύεται σε ιδιωτικό ή άλλον απαγορευμένο προορισμό.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -522,13 +522,13 @@ const el: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "Το αναγνωριστικό εργασίας NZBGet δεν είναι έγκυρο.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "Η ρύθμιση KeepHistory του NZBGet είναι 0, οπότε οι ολοκληρωμένες λήψεις αφαιρούνται πριν μπορέσει το Scryer να τις εισαγάγει. Ορίστε το KeepHistory σε τουλάχιστον 1 στο NZBGet.",
+    "Η ρύθμιση KeepHistory του NZBGet είναι 0, οπότε οι ολοκληρωμένες λήψεις αφαιρούνται πριν μπορέσει το PrimeScryer να τις εισαγάγει. Ορίστε το KeepHistory σε τουλάχιστον 1 στο NZBGet.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "Το NZBGet δεν υποστηρίζει αυτή την υπογραφή αιτήματος.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "Το αναγνωριστικό ουράς NZBGet δεν είναι έγκυρο.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Αυτή η έκδοση του NZBGet είναι πολύ παλιά. Το Scryer χρειάζεται NZBGet 12.0 ή νεότερο.",
+    "Αυτή η έκδοση του NZBGet είναι πολύ παλιά. Το PrimeScryer χρειάζεται NZBGet 12.0 ή νεότερο.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Το NZB που επιλύθηκε ξεπερνά το όριο μεγέθους.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -1076,9 +1076,9 @@ const el: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "Η εφαρμογή προέλευσης δεν προσφέρει το αναμενόμενο API. Ελέγξτε το URL και τη βασική διαδρομή του.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "Η εφαρμογή προέλευσης επέστρεψε απάντηση που το Scryer δεν μπόρεσε να διαβάσει.",
+    "Η εφαρμογή προέλευσης επέστρεψε απάντηση που το PrimeScryer δεν μπόρεσε να διαβάσει.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "Η εφαρμογή προέλευσης επέστρεψε περισσότερα δεδομένα από όσα δέχεται το Scryer.",
+    "Η εφαρμογή προέλευσης επέστρεψε περισσότερα δεδομένα από όσα δέχεται το PrimeScryer.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Αυτό το αίτημα εισαγωγής κανόνων δεν είναι έγκυρο.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -1090,7 +1090,7 @@ const el: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Απαιτείται κλειδί API για αυτή την πηγή.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Το Scryer δεν μπορεί ακόμα να μετατρέψει κανόνες από αυτή την πηγή.",
+    "Το PrimeScryer δεν μπορεί ακόμα να μετατρέψει κανόνες από αυτή την πηγή.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Δεν ήταν δυνατή η ανάγνωση των κανόνων από την εφαρμογή προέλευσης.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -1106,15 +1106,15 @@ const el: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "Η πηγή αναφέρεται σε περισσότερες συνδεδεμένες εφαρμογές από όσες διαβάζει μία εισαγωγή.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Αυτή η προσαρμοσμένη μορφή χρησιμοποιεί συνθήκες που το Scryer δεν μπορεί να μετατρέψει, οπότε δεν αποθηκεύτηκε κανόνας.",
+    "Αυτή η προσαρμοσμένη μορφή χρησιμοποιεί συνθήκες που το PrimeScryer δεν μπορεί να μετατρέψει, οπότε δεν αποθηκεύτηκε κανόνας.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Δεν ήταν δυνατή η ανάγνωση αυτής της προσαρμοσμένης μορφής, οπότε δεν αποθηκεύτηκε κανόνας.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Τα προφίλ ποιότητας βαθμολογούν αυτή τη μορφή διαφορετικά και το Scryer δεν μπορεί να αντιστοιχίσει ορισμένα από αυτά σε ένα προφίλ ποιότητας του Scryer. Ο κανόνας βαθμολογεί 0 μέχρι να τον ελέγξετε.",
+    "Τα προφίλ ποιότητας βαθμολογούν αυτή τη μορφή διαφορετικά και το PrimeScryer δεν μπορεί να αντιστοιχίσει ορισμένα από αυτά σε ένα προφίλ ποιότητας του PrimeScryer. Ο κανόνας βαθμολογεί 0 μέχρι να τον ελέγξετε.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Το Scryer δεν μπόρεσε να προετοιμάσει την εισαγωγή από τις δικές του ρυθμίσεις. Δεν αποθηκεύτηκαν κανόνες.",
+    "Το PrimeScryer δεν μπόρεσε να προετοιμάσει την εισαγωγή από τις δικές του ρυθμίσεις. Δεν αποθηκεύτηκαν κανόνες.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Η βαθμολογία ακολουθεί το προφίλ ποιότητας του Scryer με το ίδιο όνομα.",
+    "Η βαθμολογία ακολουθεί το προφίλ ποιότητας του PrimeScryer με το ίδιο όνομα.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Κάθε προφίλ ποιότητας βαθμολογεί αυτή τη μορφή με 0, οπότε ο κανόνας βαθμολογεί 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -1250,7 +1250,7 @@ const el: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Δεν βρέθηκε ο εξωτερικός λογαριασμός.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Ο λογαριασμός Jellyfin πρέπει να είναι διαχειριστής για να δημιουργήσει κλειδί API του Scryer.",
+    "Ο λογαριασμός Jellyfin πρέπει να είναι διαχειριστής για να δημιουργήσει κλειδί API του PrimeScryer.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Μη έγκυρα διαπιστευτήρια διαχειριστή Jellyfin.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1345,7 +1345,7 @@ const el: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Οι αρχειοθήκες της λήψης αποσυμπιέζονται· η εισαγωγή τις περιμένει.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Ο φάκελος αποσυμπίεσης της λήψης περιέχει κάτι που δεν δημιούργησε το Scryer γι' αυτήν· παραμένει στη θέση του. Αδειάστε τον και δοκιμάστε ξανά την εισαγωγή.",
+    "Ο φάκελος αποσυμπίεσης της λήψης περιέχει κάτι που δεν δημιούργησε το PrimeScryer γι' αυτήν· παραμένει στη θέση του. Αδειάστε τον και δοκιμάστε ξανά την εισαγωγή.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Μια προηγούμενη αποσυμπίεση των αρχειοθηκών της λήψης απέτυχε· δεν έχει έρθει ακόμα η ώρα για την επόμενη προσπάθεια.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1583,7 +1583,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Ο ριζικός φάκελος προέλευσης χειροκίνητης εισαγωγής δεν είναι προσβάσιμος.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του Scryer που έστειλε αυτή τη λήψη στο πρόγραμμα λήψης.",
+    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του PrimeScryer που έστειλε αυτή τη λήψη στο πρόγραμμα λήψης.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Ο τίτλος που επιλέχθηκε χειροκίνητα δεν είναι ο τίτλος για τον οποίο υποβλήθηκε αυτή η λήψη.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1835,7 +1835,7 @@ const el: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Η επιλογή χειροκίνητης εισαγωγής δεν είναι διαθέσιμη· ανοίξτε ξανά το παράθυρο εισαγωγής.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του Scryer που έστειλε αυτή τη λήψη στο πρόγραμμα λήψης.",
+    "Ο τίτλος χειροκίνητης εισαγωγής δεν ταιριάζει με την υποβολή του PrimeScryer που έστειλε αυτή τη λήψη στο πρόγραμμα λήψης.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Ένα αντιστοιχισμένο πρόγραμμα λήψης δεν υπάρχει πλέον.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -2325,7 +2325,7 @@ const el: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "Η διαδρομή προετοιμασίας στον προορισμό είναι κατειλημμένη από αρχείο που δεν έγραψε αυτή η μετακίνηση. Και τα δύο αρχεία διατηρήθηκαν· μετακινήστε ή αφαιρέστε εκείνο το αρχείο και δοκιμάστε ξανά.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Το Scryer δεν επιτρέπεται να γράψει αυτό το αρχείο στον προορισμό. Η πηγή διατηρήθηκε· ελέγξτε τα δικαιώματα του φακέλου και δοκιμάστε ξανά.",
+    "Το PrimeScryer δεν επιτρέπεται να γράψει αυτό το αρχείο στον προορισμό. Η πηγή διατηρήθηκε· ελέγξτε τα δικαιώματα του φακέλου και δοκιμάστε ξανά.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Επιλέξτε βιβλιοθήκη ή ριζικό φάκελο προορισμού.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -2597,11 +2597,11 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Δεν βρέθηκε το σύνολο κανόνων κύκλου ζωής.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Αυτός ο κανόνας περιλαμβάνεται στο Scryer και η επεξεργασία του δεν είναι δυνατή. Μπορείτε να τον δείτε και να αλλάξετε την κατάστασή του.",
+    "Αυτός ο κανόνας περιλαμβάνεται στο PrimeScryer και η επεξεργασία του δεν είναι δυνατή. Μπορείτε να τον δείτε και να αλλάξετε την κατάστασή του.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Αυτός ο κανόνας περιλαμβάνεται στο Scryer και δεν μπορεί να διαγραφεί. Ορίστε τον σε Απενεργοποιημένο.",
+    "Αυτός ο κανόνας περιλαμβάνεται στο PrimeScryer και δεν μπορεί να διαγραφεί. Ορίστε τον σε Απενεργοποιημένο.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Αυτός ο κανόνας περιλαμβάνεται στο Scryer και δεν μπορεί να μετονομαστεί.",
+    "Αυτός ο κανόνας περιλαμβάνεται στο PrimeScryer και δεν μπορεί να μετονομαστεί.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Ο πηγαίος κώδικας του κανόνα κύκλου ζωής δεν είναι έγκυρος.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -2688,7 +2688,7 @@ const el: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Μη υποστηριζόμενη μορφή εικόνας.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "Αυτό το progressive JPEG χρησιμοποιεί διάταξη υποδειγματοληψίας χρώματος που το Scryer δεν μπορεί να αποκωδικοποιήσει.",
+    "Αυτό το progressive JPEG χρησιμοποιεί διάταξη υποδειγματοληψίας χρώματος που το PrimeScryer δεν μπορεί να αποκωδικοποιήσει.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Η εικόνα δεν έχει αναγνωρισμένους τίτλους δίσκου.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -3125,7 +3125,7 @@ const el: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "Το πακέτο του πρόσθετου δεν ήταν δυνατό να θεωρηθεί αξιόπιστο.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Αυτό το πρόσθετο είναι αποκλεισμένο σε αυτή την έκδοση του Scryer, οπότε δεν μπορεί να δοκιμαστεί.",
+    "Αυτό το πρόσθετο είναι αποκλεισμένο σε αυτή την έκδοση του PrimeScryer, οπότε δεν μπορεί να δοκιμαστεί.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Η αποσυμπίεση brotli πρόσθετων δεν έχει μεταγλωττιστεί σε αυτόν τον στόχο.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -3274,7 +3274,7 @@ const el: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Αυτό το πρόσθετο δεν είναι διαθέσιμο στον κατάλογο πρόσθετων.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Το πρόσθετο δεν έχει πλέον κυκλοφορία συμβατή με αυτή την έκδοση του Scryer.",
+    "Το πρόσθετο δεν έχει πλέον κυκλοφορία συμβατή με αυτή την έκδοση του PrimeScryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Αυτό το πρόσθετο δεν είναι πλέον εγκατεστημένο.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3284,7 +3284,7 @@ const el: LocaleDictionary = {
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
     "Το περιεχόμενο είναι πολύ μεγάλο για να επικυρωθεί το αποσυμπιεσμένο μέγεθός του.",
   "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
-    "Αυτός ο τύπος παρόχου προορίζεται για κώδικα του ίδιου του Scryer.",
+    "Αυτός ο τύπος παρόχου προορίζεται για κώδικα του ίδιου του PrimeScryer.",
   "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND":
     "Δεν βρέθηκε η διαμόρφωση του proxy.",
   "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
@@ -3358,7 +3358,7 @@ const el: LocaleDictionary = {
   "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
     "Οι ρυθμίσεις του παρόχου υποτίτλων πρέπει να είναι αντικείμενο JSON.",
   "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
-    "Από τον πάροχο υποτίτλων λείπει μια υποχρεωτική σύνδεση με το Scryer.",
+    "Από τον πάροχο υποτίτλων λείπει μια υποχρεωτική σύνδεση με το PrimeScryer.",
   "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
     "Η διαδρομή εισόδου υποτίτλων πρέπει να ορίζει αρχείο.",
   "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LARGE":
@@ -3638,9 +3638,9 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Το πακέτο αντιγράφου ασφαλείας δημιουργείται ακόμα.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Οι πίνακες του αντιγράφου ασφαλείας δεν ταιριάζουν με όσα μπορεί να επαναφέρει αυτή η έκδοση του Scryer.",
+    "Οι πίνακες του αντιγράφου ασφαλείας δεν ταιριάζουν με όσα μπορεί να επαναφέρει αυτή η έκδοση του PrimeScryer.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Αυτό το αντίγραφο ασφαλείας περιέχει περισσότερες εγγραφές από όσες έχει ένα αντίγραφο ασφαλείας του Scryer, οπότε δεν μπορεί να επαναφερθεί.",
+    "Αυτό το αντίγραφο ασφαλείας περιέχει περισσότερες εγγραφές από όσες έχει ένα αντίγραφο ασφαλείας του PrimeScryer, οπότε δεν μπορεί να επαναφερθεί.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Το δηλωτικό αθροισμάτων ελέγχου του αντιγράφου ασφαλείας είναι ελλιπές.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3722,7 +3722,7 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Αυτή η σύνδεση εισόδου δεν είναι ρυθμισμένη για εξωτερική σύνδεση.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Δεν ήταν δυνατή η απόδοση ονόματος χρήστη Scryer για τον εξωτερικό λογαριασμό.",
+    "Δεν ήταν δυνατή η απόδοση ονόματος χρήστη PrimeScryer για τον εξωτερικό λογαριασμό.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Μη έγκυρα διαπιστευτήρια.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Τα διαπιστευτήρια δεν είναι διαθέσιμα.",
@@ -3766,7 +3766,7 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Αυτή η έκδοση κρυπτογραφημένου αντιγράφου ασφαλείας δεν υποστηρίζεται.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Οι χρήστες με εξωτερική διαχείριση δεν μπορούν να ορίσουν κωδικό πρόσβασης Scryer.",
+    "Οι χρήστες με εξωτερική διαχείριση δεν μπορούν να ορίσουν κωδικό πρόσβασης PrimeScryer.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Ο εξωτερικός λογαριασμός είναι απενεργοποιημένος.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -3808,7 +3808,7 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Οι προσκλήσεις Jellyfin απαιτούν επιλογή χρήστη Jellyfin από τον επιλογέα.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Οι προσκλήσεις Jellyfin απαιτούν αποθηκευμένο κλειδί API του Jellyfin, ώστε το Scryer να προσδιορίσει το αμετάβλητο αναγνωριστικό χρήστη.",
+    "Οι προσκλήσεις Jellyfin απαιτούν αποθηκευμένο κλειδί API του Jellyfin, ώστε το PrimeScryer να προσδιορίσει το αμετάβλητο αναγνωριστικό χρήστη.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Η εξουσιοδότηση της σύνδεσης λογαριασμού Jellyfin άλλαξε.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -3910,7 +3910,7 @@ const el: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Οι προσκλήσεις Plex απαιτούν επιλογή χρήστη Plex από τον επιλογέα.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Οι προσκλήσεις Plex απαιτούν αποθηκευμένο διακριτικό Plex, ώστε το Scryer να προσδιορίσει το αμετάβλητο αναγνωριστικό χρήστη.",
+    "Οι προσκλήσεις Plex απαιτούν αποθηκευμένο διακριτικό Plex, ώστε το PrimeScryer να προσδιορίσει το αμετάβλητο αναγνωριστικό χρήστη.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "Απαιτείται εντοπισμός διακομιστή Plex πριν χρησιμοποιηθεί το Plex για έλεγχο ταυτότητας.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -4020,7 +4020,7 @@ const el: LocaleDictionary = {
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
     "Οι ρυθμίσεις ειδικά για anime απαιτούν εύρος anime.",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Αυτή η γλώσσα ήχου δεν αναγνωρίζεται από το Scryer.",
+    "Αυτή η γλώσσα ήχου δεν αναγνωρίζεται από το PrimeScryer.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Τα αυτόματα αντίγραφα ασφαλείας απαιτούν κλειδί αντιγράφων ασφαλείας.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -4285,7 +4285,7 @@ const el: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Δώστε σε αυτή την κεφαλή απλή σταθερή τιμή: συμβολοσειρά σε εισαγωγικά, ακέραιο αριθμό για το set_lease_days ή λίστα συμβολοσειρών σε εισαγωγικά για κεφαλές ετικετών και γλωσσών ήχου.",
   "error.ruleActionValueInvalid":
-    "Η τιμή αυτής της κεφαλής δεν είναι έγκυρη: ένα όνομα δεν μπορεί να είναι κενό, οι ετικέτες πρέπει να είναι έγκυρες, η περίοδος κράτησης είναι από 0 έως 3650 ημέρες, και οι τιμές παρακολούθησης και γλώσσας πρέπει να είναι από αυτές που προσφέρει το Scryer.",
+    "Η τιμή αυτής της κεφαλής δεν είναι έγκυρη: ένα όνομα δεν μπορεί να είναι κενό, οι ετικέτες πρέπει να είναι έγκυρες, η περίοδος κράτησης είναι από 0 έως 3650 ημέρες, και οι τιμές παρακολούθησης και γλώσσας πρέπει να είναι από αυτές που προσφέρει το PrimeScryer.",
   "error.ruleActionUnknownQualityProfile":
     "Κανένα προφίλ ποιότητας δεν έχει αυτό το όνομα, οπότε ο κανόνας δεν μπορεί να το εφαρμόσει.",
   "error.ruleActionUndefinedTag":
@@ -4295,7 +4295,7 @@ const el: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Προσθήκη ετικέτας στον ζητούμενο τίτλο όταν ισχύει μια συνθήκη.",
   "error.ruleHostHelperRedefined":
-    "Το days_since παρέχεται από το Scryer και δεν μπορεί να οριστεί ξανά. Δώστε άλλο όνομα στη δική σας βοηθητική συνάρτηση.",
+    "Το days_since παρέχεται από το PrimeScryer και δεν μπορεί να οριστεί ξανά. Δώστε άλλο όνομα στη δική σας βοηθητική συνάρτηση.",
   "error.ruleUnreferencedRule":
     "Αυτός ο κανόνας δεν είναι ενέργεια και τίποτα άλλο στον πηγαίο κώδικα δεν τον χρησιμοποιεί. Ελέγξτε την ορθογραφία αν προοριζόταν για ενέργεια.",
   "error.ruleMatchRequired":
@@ -4404,9 +4404,9 @@ const el: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Υπάρχει ήδη εδώ αρχείο ή φάκελος με αυτό το όνομα. Ορισμένοι δίσκοι θεωρούν ίδια τα ονόματα με κεφαλαία και πεζά.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Το Scryer δεν επιτρέπεται να δημιουργεί φακέλους εδώ. Ελέγξτε τα δικαιώματα του φακέλου για τον χρήστη με τον οποίο εκτελείται το Scryer (PUID και PGID στο Docker).",
+    "Το PrimeScryer δεν επιτρέπεται να δημιουργεί φακέλους εδώ. Ελέγξτε τα δικαιώματα του φακέλου για τον χρήστη με τον οποίο εκτελείται το PrimeScryer (PUID και PGID στο Docker).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Αυτός ο δίσκος είναι μόνο για ανάγνωση. Αν το Scryer εκτελείται στο Docker, ελέγξτε ότι ο τόμος δεν είναι προσαρτημένος μόνο για ανάγνωση (:ro).",
+    "Αυτός ο δίσκος είναι μόνο για ανάγνωση. Αν το PrimeScryer εκτελείται στο Docker, ελέγξτε ότι ο τόμος δεν είναι προσαρτημένος μόνο για ανάγνωση (:ro).",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "Ο δίσκος είναι γεμάτος ή το όριο αποθηκευτικού χώρου έχει εξαντληθεί.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -4416,7 +4416,7 @@ const el: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "Ο δίσκος ή ο κοινόχρηστος φάκελος δικτύου δεν αποκρίνεται. Ελέγξτε ότι είναι συνδεδεμένος και προσαρτημένος.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Το Scryer δεν μπόρεσε να δημιουργήσει τον φάκελο. Οι λεπτομέρειες βρίσκονται στο αρχείο καταγραφής του διακομιστή.",
+    "Το PrimeScryer δεν μπόρεσε να δημιουργήσει τον φάκελο. Οι λεπτομέρειες βρίσκονται στο αρχείο καταγραφής του διακομιστή.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "Οι εγγραφές του φίλτρου καταλόγου δεν μπορούν να είναι κενές.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -4660,7 +4660,7 @@ const el: LocaleDictionary = {
   "palette.title": "Χρωματική παλέτα",
   "palette.description":
     "Επιλέξτε εμφάνιση για τον λογαριασμό σας σε όλες τις συσκευές.",
-  "palette.scryerDefault": "Προεπιλογή Scryer",
+  "palette.scryerDefault": "Προεπιλογή PrimeScryer",
   "palette.slate": "Σχιστόλιθος",
   "palette.ocean": "Ωκεανός",
   "palette.forest": "Δάσος",
@@ -4715,7 +4715,7 @@ const el: LocaleDictionary = {
     "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος, οπότε δεν διαγράφηκε τίποτα. Κάντε ξανά προεπισκόπηση.",
   "settings.downloadClientHttpDownloadDir": "Φάκελος λήψεων",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Πού γράφονται τα ολοκληρωμένα αρχεία και τα μερικά τους, όπως τα βλέπει το Scryer. Το Scryer κρατά την ουρά αυτού του προγράμματος λήψης σε φάκελο .scryer-http μέσα σε αυτόν.",
+    "Πού γράφονται τα ολοκληρωμένα αρχεία και τα μερικά τους, όπως τα βλέπει το PrimeScryer. Το PrimeScryer κρατά την ουρά αυτού του προγράμματος λήψης σε φάκελο .scryer-http μέσα σε αυτόν.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "Ταυτόχρονες λήψεις",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "Πόσες κυκλοφορίες λαμβάνονται ταυτόχρονα (1 έως 8).",
@@ -4728,7 +4728,7 @@ const el: LocaleDictionary = {
     "Περιορίζει τη λήψη σε αυτό το μηχάνημα, κοινό για όλες τις λήψεις αυτού του προγράμματος. Κενό ή 0 σημαίνει απεριόριστο.",
   "settings.downloadClientTorboxApiKey": "Διακριτικό API",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "Αντιγράψτε τον host, τη θύρα και το κλειδί API από τις Ρυθμίσεις → Πρόγραμμα λήψης στο InfiniDysk. Το Scryer πρέπει να βλέπει τον φάκελο ολοκληρωμένων λήψεων του InfiniDysk και την προσάρτησή του στις ίδιες διαδρομές ή μέσω αντιστοίχισης διαδρομής. Η αφαίρεση μιας εργασίας από το InfiniDysk δεν διαγράφει ποτέ τα αρχεία της από την προσάρτηση.",
+    "Αντιγράψτε τον host, τη θύρα και το κλειδί API από τις Ρυθμίσεις → Πρόγραμμα λήψης στο InfiniDysk. Το PrimeScryer πρέπει να βλέπει τον φάκελο ολοκληρωμένων λήψεων του InfiniDysk και την προσάρτησή του στις ίδιες διαδρομές ή μέσω αντιστοίχισης διαδρομής. Η αφαίρεση μιας εργασίας από το InfiniDysk δεν διαγράφει ποτέ τα αρχεία της από την προσάρτηση.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Το διακριτικό API του λογαριασμού TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Μόνο από την κρυφή μνήμη",
@@ -4796,10 +4796,10 @@ const el: LocaleDictionary = {
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "Το πρόγραμμα λήψης TorBox δεν έχει διακριτικό API.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "Ο λογαριασμός TorBox περιέχει περισσότερα στοιχεία από όσα ελέγχει το Scryer για μια νέα λήψη. Αφαιρέστε ορισμένα στοιχεία στο TorBox.",
+    "Ο λογαριασμός TorBox περιέχει περισσότερα στοιχεία από όσα ελέγχει το PrimeScryer για μια νέα λήψη. Αφαιρέστε ορισμένα στοιχεία στο TorBox.",
   "settings.publicUrlTitle": "Δημόσια διεύθυνση URL",
   "settings.publicUrlHelp":
-    "Η διεύθυνση που χρησιμοποιούν άτομα και υπηρεσίες για να φτάσουν στο Scryer, όπως https://scryer.example.com. Η σύνδεση λογαριασμών και το OAuth εφαρμόζουν μια αλλαγή αμέσως· τα κλειδιά πρόσβασης μετά την επανεκκίνηση του Scryer.",
+    "Η διεύθυνση που χρησιμοποιούν άτομα και υπηρεσίες για να φτάσουν στο PrimeScryer, όπως https://scryer.example.com. Η σύνδεση λογαριασμών και το OAuth εφαρμόζουν μια αλλαγή αμέσως· τα κλειδιά πρόσβασης μετά την επανεκκίνηση του PrimeScryer.",
   "settings.publicUrlLabel": "Δημόσια διεύθυνση URL",
   "settings.publicUrlEnvironmentLocked":
     "Ορίζεται από το SCRYER_PUBLIC_URL. Αλλάξτε τη μεταβλητή περιβάλλοντος για να την επεξεργαστείτε.",
@@ -4814,9 +4814,9 @@ const el: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "Η δημόσια διεύθυνση URL δεν πρέπει να περιλαμβάνει συμβολοσειρά ερωτήματος ή τμήμα.",
   "settings.publicUrlError.path_not_allowed":
-    "Το Scryer εξυπηρετείται στη ρίζα, οπότε η δημόσια διεύθυνση URL δεν πρέπει να περιλαμβάνει διαδρομή.",
+    "Το PrimeScryer εξυπηρετείται στη ρίζα, οπότε η δημόσια διεύθυνση URL δεν πρέπει να περιλαμβάνει διαδρομή.",
   "settings.publicUrlError.path_mismatch":
-    "Η διαδρομή της δημόσιας διεύθυνσης URL πρέπει να είναι κενή ή να ταιριάζει με τη βασική διαδρομή στην οποία εξυπηρετείται το Scryer.",
+    "Η διαδρομή της δημόσιας διεύθυνσης URL πρέπει να είναι κενή ή να ταιριάζει με τη βασική διαδρομή στην οποία εξυπηρετείται το PrimeScryer.",
   "settings.publicUrlError.environment_locked":
     "Η δημόσια διεύθυνση URL ορίζεται από το SCRYER_PUBLIC_URL και δεν μπορεί να αλλάξει εδώ.",
   "settings.publicUrlError.save_and_reset":
@@ -4824,7 +4824,7 @@ const el: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Αυτή η αλλαγή θα σταματήσει τη λειτουργία των καταχωρισμένων κλειδιών πρόσβασης. Επιβεβαιώστε την για αποθήκευση.",
   "settings.publicUrlPasskeyRestart":
-    "Τα κλειδιά πρόσβασης εφαρμόζουν την αλλαγή δημόσιας διεύθυνσης URL μετά την επανεκκίνηση του Scryer.",
+    "Τα κλειδιά πρόσβασης εφαρμόζουν την αλλαγή δημόσιας διεύθυνσης URL μετά την επανεκκίνηση του PrimeScryer.",
   "settings.publicUrlClear": "Διαγραφή δημόσιας διεύθυνσης URL",
   "settings.publicUrlSaved": "Η δημόσια διεύθυνση URL αποθηκεύτηκε.",
   "settings.publicUrlLoadError":
@@ -4840,16 +4840,16 @@ const el: LocaleDictionary = {
   "settings.publicUrlBindAddress": "Διεύθυνση ακρόασης",
   "settings.publicUrlBindPending": "Διεύθυνση ακρόασης μετά την επανεκκίνηση",
   "settings.networkGroupTitle": "Δίκτυο",
-  "settings.networkTitle": "Ποιος έχει πρόσβαση στο Scryer",
+  "settings.networkTitle": "Ποιος έχει πρόσβαση στο PrimeScryer",
   "settings.networkHelp":
-    "Επιλέξτε αν μόνο αυτός ο υπολογιστής ή και άλλοι υπολογιστές του δικτύου σας μπορούν να ανοίξουν το Scryer. Οι αλλαγές ισχύουν μετά την επανεκκίνηση του Scryer.",
+    "Επιλέξτε αν μόνο αυτός ο υπολογιστής ή και άλλοι υπολογιστές του δικτύου σας μπορούν να ανοίξουν το PrimeScryer. Οι αλλαγές ισχύουν μετά την επανεκκίνηση του PrimeScryer.",
   "settings.networkAdvanced": "Για προχωρημένους",
   "settings.networkCustom": "Συγκεκριμένη διεύθυνση σε αυτόν τον υπολογιστή",
   "settings.networkCustomLabel": "Διεύθυνση IP",
   "settings.networkCustomHelp":
-    "Εισαγάγετε διεύθυνση IP που ανήκει σε αυτόν τον υπολογιστή, όπως τη διεύθυνσή του στο δίκτυό σας. Το Scryer διατηρεί την τρέχουσα θύρα του.",
+    "Εισαγάγετε διεύθυνση IP που ανήκει σε αυτόν τον υπολογιστή, όπως τη διεύθυνσή του στο δίκτυό σας. Το PrimeScryer διατηρεί την τρέχουσα θύρα του.",
   "settings.networkPinnedEnvironment":
-    "Αυτά τα στοιχεία ελέγχου είναι απενεργοποιημένα, επειδή το SCRYER_BIND στη διαμόρφωση εκκίνησης του Scryer παρακάμπτει αυτή τη ρύθμιση. Οι εκτελέσεις ανάπτυξης που ξεκινούν με cargo xtask serve το ορίζουν αυτόματα. Αλλάξτε τη διεύθυνση στη διαμόρφωση εκκίνησης και επανεκκινήστε το Scryer ή αφαιρέστε την παράκαμψη για να τη διαχειρίζεστε εδώ.",
+    "Αυτά τα στοιχεία ελέγχου είναι απενεργοποιημένα, επειδή το SCRYER_BIND στη διαμόρφωση εκκίνησης του PrimeScryer παρακάμπτει αυτή τη ρύθμιση. Οι εκτελέσεις ανάπτυξης που ξεκινούν με cargo xtask serve το ορίζουν αυτόματα. Αλλάξτε τη διεύθυνση στη διαμόρφωση εκκίνησης και επανεκκινήστε το PrimeScryer ή αφαιρέστε την παράκαμψη για να τη διαχειρίζεστε εδώ.",
   "settings.networkPinnedContainer":
     "Η πρόσβαση δικτύου καθορίζεται από τις θύρες που δημοσιεύει το κοντέινερ σας, οπότε δεν μπορεί να αλλάξει εδώ.",
   "settings.networkClear": "Χρήση προεπιλογής",
@@ -4860,20 +4860,21 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η αποθήκευση της πρόσβασης δικτύου.",
   "settings.networkPendingSource": "Μετά την επανεκκίνηση",
   "settings.networkRestartPending":
-    "Το Scryer θα ακούει στη διεύθυνση {{address}} μετά την επανεκκίνησή του.",
+    "Το PrimeScryer θα ακούει στη διεύθυνση {{address}} μετά την επανεκκίνησή του.",
   "settings.networkRestartNow": "Επανεκκίνηση τώρα",
-  "settings.networkRestarting": "Επανεκκίνηση του Scryer…",
+  "settings.networkRestarting": "Επανεκκίνηση του PrimeScryer…",
   "settings.networkRestartUnreachable":
-    "Το Scryer δεν έχει απαντήσει για 45 δευτερόλεπτα. Αν αλλάξατε ποιος έχει πρόσβαση σε αυτό, ανοίξτε το στη νέα του διεύθυνση ({{address}}) ή ελέγξτε την έξοδο του διακομιστή.",
-  "settings.networkRestartFailed": "Δεν ήταν δυνατή η επανεκκίνηση του Scryer.",
+    "Το PrimeScryer δεν έχει απαντήσει για 45 δευτερόλεπτα. Αν αλλάξατε ποιος έχει πρόσβαση σε αυτό, ανοίξτε το στη νέα του διεύθυνση ({{address}}) ή ελέγξτε την έξοδο του διακομιστή.",
+  "settings.networkRestartFailed":
+    "Δεν ήταν δυνατή η επανεκκίνηση του PrimeScryer.",
   "settings.networkFallbackTitle":
-    "Το Scryer ακούει στη διεύθυνση {{address}} αντί για τη ρυθμισμένη διεύθυνση.",
+    "Το PrimeScryer ακούει στη διεύθυνση {{address}} αντί για τη ρυθμισμένη διεύθυνση.",
   "settings.networkFallback.unbindable":
-    "Το Scryer δεν μπόρεσε να χρησιμοποιήσει τη διεύθυνση {{address}}, οπότε παρέμεινε προσβάσιμο μόνο από αυτόν τον υπολογιστή. Ελέγξτε ότι η διεύθυνση ανήκει σε αυτόν τον υπολογιστή και επιλέξτε ξανά.",
+    "Το PrimeScryer δεν μπόρεσε να χρησιμοποιήσει τη διεύθυνση {{address}}, οπότε παρέμεινε προσβάσιμο μόνο από αυτόν τον υπολογιστή. Ελέγξτε ότι η διεύθυνση ανήκει σε αυτόν τον υπολογιστή και επιλέξτε ξανά.",
   "settings.networkFallback.storedInvalid":
-    "Η αποθηκευμένη διεύθυνση δικτύου δεν είναι έγκυρη, οπότε το Scryer χρησιμοποίησε την προεπιλογή του. Επιλέξτε ξανά για να την αντικαταστήσετε.",
+    "Η αποθηκευμένη διεύθυνση δικτύου δεν είναι έγκυρη, οπότε το PrimeScryer χρησιμοποίησε την προεπιλογή του. Επιλέξτε ξανά για να την αντικαταστήσετε.",
   "settings.networkFallback.storedUnreadable":
-    "Η αποθηκευμένη διεύθυνση δικτύου δεν μπόρεσε να διαβαστεί, οπότε το Scryer χρησιμοποίησε την προεπιλογή του. Επιλέξτε ξανά για να την αντικαταστήσετε.",
+    "Η αποθηκευμένη διεύθυνση δικτύου δεν μπόρεσε να διαβαστεί, οπότε το PrimeScryer χρησιμοποίησε την προεπιλογή του. Επιλέξτε ξανά για να την αντικαταστήσετε.",
   "settings.publicUrlTrustedProxies": "Αξιόπιστα proxy",
   "settings.publicUrlPasskeyRpId":
     "Αναγνωριστικό εξαρτώμενου μέρους κλειδιών πρόσβασης",
@@ -4892,9 +4893,9 @@ const el: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "Χρήστες με κλειδιά πρόσβασης: {{users}}. Χωρίς εφαρμογή ελέγχου ταυτότητας ως δεύτερο παράγοντα: {{passkeyOnly}}. Αυτοί οι χρήστες θα κλειδωθούν έξω: δεν θα μπορούν να συνδεθούν καθόλου μέχρι να γίνει επαναφορά των παραγόντων τους.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Το Scryer δεν μπόρεσε να μετρήσει τα καταχωρισμένα κλειδιά πρόσβασης· υποθέστε ότι ορισμένοι χρήστες θα κλειδωθούν έξω.",
+    "Το PrimeScryer δεν μπόρεσε να μετρήσει τα καταχωρισμένα κλειδιά πρόσβασης· υποθέστε ότι ορισμένοι χρήστες θα κλειδωθούν έξω.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "Για να αποκαταστήσετε την πρόσβαση, ένας διαχειριστής που μπορεί ακόμα να συνδεθεί μπορεί να ανοίξει το {{users}} και να χρησιμοποιήσει το {{reset}} για κάθε κλειδωμένο χρήστη· ή επαναφέρετε τη δημόσια διεύθυνση URL και επανεκκινήστε το Scryer· ή ξεκινήστε το Scryer με το SCRYER_RECOVERY_ADMIN_PASSWORD για να συνδεθείτε ως διαχειριστής ανάκτησης.",
+    "Για να αποκαταστήσετε την πρόσβαση, ένας διαχειριστής που μπορεί ακόμα να συνδεθεί μπορεί να ανοίξει το {{users}} και να χρησιμοποιήσει το {{reset}} για κάθε κλειδωμένο χρήστη· ή επαναφέρετε τη δημόσια διεύθυνση URL και επανεκκινήστε το PrimeScryer· ή ξεκινήστε το PrimeScryer με το SCRYER_RECOVERY_ADMIN_PASSWORD για να συνδεθείτε ως διαχειριστής ανάκτησης.",
   "settings.publicUrlPasskeyWarningConfirm": "Αποθήκευση ούτως ή άλλως",
   "settings.pluginSettings": "Ρυθμίσεις πρόσθετου",
   "settings.pluginSettingsLoadFailed":
@@ -5042,11 +5043,11 @@ const el: LocaleDictionary = {
   "folderBrowser.selectPath": "Επιλογή διαδρομής",
   "folderBrowser.go": "Μετάβαση",
   "folderBrowser.descriptionFileOrFolder":
-    "Περιηγηθείτε σε διαδρομές του κεντρικού υπολογιστή του Scryer και επιλέξτε αρχείο ή φάκελο.",
+    "Περιηγηθείτε σε διαδρομές του κεντρικού υπολογιστή του PrimeScryer και επιλέξτε αρχείο ή φάκελο.",
   "folderBrowser.descriptionFile":
-    "Περιηγηθείτε σε διαδρομές του κεντρικού υπολογιστή του Scryer και επιλέξτε αρχείο.",
+    "Περιηγηθείτε σε διαδρομές του κεντρικού υπολογιστή του PrimeScryer και επιλέξτε αρχείο.",
   "folderBrowser.descriptionFolder":
-    "Περιηγηθείτε σε διαδρομές του κεντρικού υπολογιστή του Scryer και επιλέξτε φάκελο.",
+    "Περιηγηθείτε σε διαδρομές του κεντρικού υπολογιστή του PrimeScryer και επιλέξτε φάκελο.",
   "folderBrowser.loading": "Φόρτωση φακέλων",
   "folderBrowser.emptyFilesAndFolders": "Δεν υπάρχουν αρχεία ή υποκατάλογοι",
   "folderBrowser.emptyFolders": "Δεν υπάρχουν υποκατάλογοι",
@@ -5114,8 +5115,8 @@ const el: LocaleDictionary = {
   "nav.auditLogs": "Αρχεία καταγραφής ελέγχου",
   "nav.users": "Χρήστες",
   "nav.securityAccess": "Ασφάλεια και πρόσβαση",
-  "nav.mobileTitle": "Πλοήγηση Scryer",
-  "nav.mobileDescription": "Κύρια πλοήγηση του Scryer",
+  "nav.mobileTitle": "Πλοήγηση PrimeScryer",
+  "nav.mobileDescription": "Κύρια πλοήγηση του PrimeScryer",
   "nav.mobileTrigger": "Άνοιγμα πλοήγησης",
   "nav.group.overview": "Επισκόπηση",
   "nav.group.catalogs": "Κατάλογοι",
@@ -5348,10 +5349,10 @@ const el: LocaleDictionary = {
   "settings.openMediaServers": "Άνοιγμα διακομιστών πολυμέσων",
   "settings.securitySkipLocalIps": "Παράλειψη για τοπικές IP",
   "settings.securitySkipLocalIpsHelp":
-    "Όταν είναι ενεργό, όσοι συνδέονται από 10.0.0.0/8, 172.16.0.0/12 ή 192.168.0.0/16 έχουν πρόσβαση στο Scryer χωρίς σύνδεση.",
+    "Όταν είναι ενεργό, όσοι συνδέονται από 10.0.0.0/8, 172.16.0.0/12 ή 192.168.0.0/16 έχουν πρόσβαση στο PrimeScryer χωρίς σύνδεση.",
   "settings.securityMcpEnabled": "Να επιτρέπεται ο διακομιστής MCP",
   "settings.securityMcpEnabledHelp":
-    "Επιτρέπει σε πράκτορες προγραμματισμού να χρησιμοποιούν τις δεξιότητες του Scryer μέσω MCP στο /mcp με κλειδί API. Όταν είναι ανενεργό, κάθε αίτημα MCP απορρίπτεται· τα κλειδιά API συνεχίζουν να λειτουργούν με το GraphQL API.",
+    "Επιτρέπει σε πράκτορες προγραμματισμού να χρησιμοποιούν τις δεξιότητες του PrimeScryer μέσω MCP στο /mcp με κλειδί API. Όταν είναι ανενεργό, κάθε αίτημα MCP απορρίπτεται· τα κλειδιά API συνεχίζουν να λειτουργούν με το GraphQL API.",
   "settings.securityMcpEnvOverride":
     "Το SCRYER_MCP_ENABLED είναι ορισμένο και καθορίζει αν απαντά ο διακομιστής MCP. Η αποθηκευμένη επιλογή ισχύει αφού αφαιρεθεί η μεταβλητή.",
   "settings.securityLocalTrust": "Εμπιστοσύνη τοπικού δικτύου",
@@ -5360,7 +5361,7 @@ const el: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "Μη ασφαλές πίσω από αντίστροφο proxy που δεν προωθεί τις διευθύνσεις των πελατών. Τότε κάθε αίτημα φτάνει από την τοπική διεύθυνση του proxy και παρακάμπτει τη σύνδεση.",
   "settings.securityAuthlessProxyWarning":
-    "Χωρίς σύνδεση, το Scryer δέχεται οποιονδήποτε συνδέεται από τοπική διεύθυνση. Πίσω από αντίστροφο proxy που δεν προωθεί τις διευθύνσεις των πελατών, κάθε επισκέπτης φτάνει από την τοπική διεύθυνση του proxy και αποκτά πλήρη πρόσβαση.",
+    "Χωρίς σύνδεση, το PrimeScryer δέχεται οποιονδήποτε συνδέεται από τοπική διεύθυνση. Πίσω από αντίστροφο proxy που δεν προωθεί τις διευθύνσεις των πελατών, κάθε επισκέπτης φτάνει από την τοπική διεύθυνση του proxy και αποκτά πλήρη πρόσβαση.",
   "settings.securityRestrictLocalTrustToProxies":
     "Εμπιστοσύνη σε προωθημένες διευθύνσεις μόνο από αξιόπιστα proxy",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -5376,30 +5377,30 @@ const el: LocaleDictionary = {
   "settings.securityMfaPasswordLogin":
     "Απαίτηση MFA για σύνδεση με κωδικό πρόσβασης",
   "settings.securityMfaPasswordLoginHelp":
-    "Όταν είναι ενεργό, η σύνδεση με όνομα χρήστη και κωδικό πρόσβασης του Scryer απαιτεί κωδικό μίας χρήσης. Τα κλειδιά πρόσβασης δεν επηρεάζονται.",
+    "Όταν είναι ενεργό, η σύνδεση με όνομα χρήστη και κωδικό πρόσβασης του PrimeScryer απαιτεί κωδικό μίας χρήσης. Τα κλειδιά πρόσβασης δεν επηρεάζονται.",
   "settings.securityTotpJellyfinLogin":
     "Απαίτηση MFA για σύνδεση μέσω Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
-    "Όταν είναι ενεργό, η σύνδεση με διαβίβαση κωδικού πρόσβασης Jellyfin απαιτεί το καταχωρισμένο κλειδί πρόσβασης Scryer ή την εφαρμογή ελέγχου ταυτότητας του χρήστη.",
+    "Όταν είναι ενεργό, η σύνδεση με διαβίβαση κωδικού πρόσβασης Jellyfin απαιτεί το καταχωρισμένο κλειδί πρόσβασης PrimeScryer ή την εφαρμογή ελέγχου ταυτότητας του χρήστη.",
   "settings.securityTotpEmbyLoginHelp":
-    "Όταν είναι ενεργό, η σύνδεση μέσω Emby, με τοπικό λογαριασμό Emby ή μέσω Emby Connect, απαιτεί το καταχωρισμένο κλειδί πρόσβασης ή τον παράγοντα επαλήθευσης του χρήστη στο Scryer.",
+    "Όταν είναι ενεργό, η σύνδεση μέσω Emby, με τοπικό λογαριασμό Emby ή μέσω Emby Connect, απαιτεί το καταχωρισμένο κλειδί πρόσβασης ή τον παράγοντα επαλήθευσης του χρήστη στο PrimeScryer.",
   "settings.securitySavedPreference": "Αποθηκευμένη προτίμηση",
   "settings.securityEffectiveMode": "Ισχύουσα λειτουργία εκτέλεσης",
   "settings.securityOverrideTitle": "Ενεργή παράκαμψη ανάπτυξης",
   "settings.securityOverrideDescription":
-    "Η διαμόρφωση περιβάλλοντος παρακάμπτει αυτή τη στιγμή την αποθηκευμένη προτίμηση. Αλλάξτε τη διαμόρφωση ανάπτυξης και επανεκκινήστε το Scryer για άλλη λειτουργία εκτέλεσης.",
+    "Η διαμόρφωση περιβάλλοντος παρακάμπτει αυτή τη στιγμή την αποθηκευμένη προτίμηση. Αλλάξτε τη διαμόρφωση ανάπτυξης και επανεκκινήστε το PrimeScryer για άλλη λειτουργία εκτέλεσης.",
   "settings.securityOverrideReason": "Πηγή παράκαμψης: {{override}}",
   "settings.securityModeEnabled": "Η σύνδεση με φόρμα είναι ενεργή",
   "settings.securityModeDisabled": "Λειτουργία ανοιχτής διαχείρισης",
   "settings.securityConfirmTitle": "Ενεργοποίηση σύνδεσης με φόρμα;",
   "settings.securityConfirmDescription":
-    "Εισαγάγετε τον κωδικό πρόσβασής σας πριν το Scryer αρχίσει να απαιτεί σύνδεση.",
+    "Εισαγάγετε τον κωδικό πρόσβασής σας πριν το PrimeScryer αρχίσει να απαιτεί σύνδεση.",
   "settings.securityConfirmPassword": "Κωδικός πρόσβασης",
   "settings.securityConfirmAction": "Ενεργοποίηση",
   "settings.securitySetAdminPasswordTitle":
     "Ορισμός κωδικού πρόσβασης διαχειριστή",
   "settings.securitySetAdminPasswordDescription":
-    "Ο λογαριασμός σας δεν έχει ακόμα κωδικό πρόσβασης. Επιλέξτε έναν τώρα και το Scryer θα ενεργοποιήσει τη σύνδεση με αυτόν.",
+    "Ο λογαριασμός σας δεν έχει ακόμα κωδικό πρόσβασης. Επιλέξτε έναν τώρα και το PrimeScryer θα ενεργοποιήσει τη σύνδεση με αυτόν.",
   "settings.securitySetAdminPasswordAction": "Ορισμός κωδικού και ενεργοποίηση",
   "settings.securitySetAdminPasswordMinLength":
     "Τουλάχιστον {{count}} χαρακτήρες.",
@@ -5407,7 +5408,7 @@ const el: LocaleDictionary = {
     "Ο κωδικός πρόσβασης πρέπει να έχει τουλάχιστον {{count}} χαρακτήρες.",
   "settings.securityDisableConfirmTitle": "Απενεργοποίηση σύνδεσης με φόρμα;",
   "settings.securityDisableConfirmDescription":
-    "Το Scryer θα επιστρέψει σε λειτουργία ανοιχτής διαχείρισης μετά την επαναφόρτωση.",
+    "Το PrimeScryer θα επιστρέψει σε λειτουργία ανοιχτής διαχείρισης μετά την επαναφόρτωση.",
   "settings.securityDisableConfirmAction": "Απενεργοποίηση",
   "settings.securityCredentialsInvalid": "Λανθασμένος κωδικός πρόσβασης.",
   "settings.securityCredentialsInsufficient":
@@ -5574,7 +5575,7 @@ const el: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Ανάκτηση αυτής της διεύθυνσης URL μέσω του αποθηκευμένου proxy και εμφάνιση της δημόσιας IP που αναφέρει το τελικό σημείο.",
   "settings.proxyTestSolverDescription":
-    "Ζητά από τον επιλυτή να ανακτήσει αυτή τη διεύθυνση URL και εμφανίζει την εξερχόμενη IP του. Ελέγχει την ανάκτηση, αλλά όχι την επίλυση προκλήσεων ούτε τη διαδρομή που χρησιμοποιεί η υπόλοιπη κίνηση του Scryer.",
+    "Ζητά από τον επιλυτή να ανακτήσει αυτή τη διεύθυνση URL και εμφανίζει την εξερχόμενη IP του. Ελέγχει την ανάκτηση, αλλά όχι την επίλυση προκλήσεων ούτε τη διαδρομή που χρησιμοποιεί η υπόλοιπη κίνηση του PrimeScryer.",
   "settings.proxyTestRunning": "Δοκιμή της εξερχόμενης σύνδεσης…",
   "settings.proxyTestExitIp": "IP εξόδου του proxy",
   "settings.proxyTestSolverIp": "IP εξόδου του επιλυτή",
@@ -5807,7 +5808,7 @@ const el: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Ορισμός ως προεπιλογής",
   "settings.rootFolderInvalid": "Μη έγκυρος",
   "settings.rootFolderInvalidTooltip":
-    "Το Scryer δεν μπόρεσε να περιηγηθεί σε αυτόν τον ριζικό φάκελο από τον κεντρικό υπολογιστή.",
+    "Το PrimeScryer δεν μπόρεσε να περιηγηθεί σε αυτόν τον ριζικό φάκελο από τον κεντρικό υπολογιστή.",
   "settings.rootFolderValidationUnavailable":
     "Η επικύρωση ριζικών φακέλων είναι προσωρινά μη διαθέσιμη. Οι αποθηκευμένες διαδρομές δεν σημειώθηκαν ως μη έγκυρες.",
   "settings.unsavedLibraryChangesTitle": "Μη αποθηκευμένες αλλαγές βιβλιοθήκης",
@@ -5912,7 +5913,7 @@ const el: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+    "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το PrimeScryer και παραμένουν στη θέση τους: {{unmarked}}",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",
@@ -5946,7 +5947,7 @@ const el: LocaleDictionary = {
   "deletePreview.error":
     "Δεν ήταν δυνατή η προετοιμασία της προεπισκόπησης διαγραφής.",
   "deletePreview.folderUnknown":
-    "Το Scryer δεν μπορεί να προσδιορίσει ποιος φάκελος περιέχει τα αρχεία αυτού του τίτλου, οπότε δεν θα διαγράψει τίποτα από τον δίσκο.",
+    "Το PrimeScryer δεν μπορεί να προσδιορίσει ποιος φάκελος περιέχει τα αρχεία αυτού του τίτλου, οπότε δεν θα διαγράψει τίποτα από τον δίσκο.",
   "deletePreview.removeFromCatalogOnly": "Αφαίρεση μόνο από τον κατάλογο",
   "deletePreview.files": "Αρχεία",
   "deletePreview.media": "Πολυμέσα",
@@ -6006,7 +6007,7 @@ const el: LocaleDictionary = {
   "settings.acquisitionSaved": "Οι ρυθμίσεις απόκτησης αποθηκεύτηκαν.",
   "settings.acquisitionEnabled": "Αυτόματη απόκτηση",
   "settings.acquisitionEnabledHelp":
-    "Αναζητά στους indexer στοιχεία που λείπουν ή μπορούν να αναβαθμιστούν, παρακολουθεί ροές RSS και χειρίζεται αποτυχημένες λήψεις. Όταν είναι ανενεργή, το Scryer αναζητά μόνο όταν του το ζητήσετε.",
+    "Αναζητά στους indexer στοιχεία που λείπουν ή μπορούν να αναβαθμιστούν, παρακολουθεί ροές RSS και χειρίζεται αποτυχημένες λήψεις. Όταν είναι ανενεργή, το PrimeScryer αναζητά μόνο όταν του το ζητήσετε.",
   "qualityProfile.minUpgradeScoreDelta":
     "Ελάχιστη διαφορά βαθμολογίας στην ίδια βαθμίδα",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -6022,10 +6023,10 @@ const el: LocaleDictionary = {
   "settings.acquisitionConvergence": "Πρόγραμμα αναζήτησης",
   "settings.acquisitionPollIntervalSeconds": "Διάστημα ελέγχου λήψεων",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Πόσο συχνά ελέγχονται τα προγράμματα λήψης για αποτυχημένες λήψεις. Μια αλλαγή ισχύει μετά την επανεκκίνηση του Scryer.",
+    "Πόσο συχνά ελέγχονται τα προγράμματα λήψης για αποτυχημένες λήψεις. Μια αλλαγή ισχύει μετά την επανεκκίνηση του PrimeScryer.",
   "settings.acquisitionWalkIntervalSeconds": "Διάστημα αναζήτησης βιβλιοθήκης",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Πόσο συχνά το Scryer ελέγχει τα στοιχεία που λείπουν ή μπορούν να αναβαθμιστούν και αναζητά μερικά από αυτά. Η προσθήκη τίτλου ή η αλλαγή προφίλ ποιότητας ξεκινά αμέσως αναζήτηση.",
+    "Πόσο συχνά το PrimeScryer ελέγχει τα στοιχεία που λείπουν ή μπορούν να αναβαθμιστούν και αναζητά μερικά από αυτά. Η προσθήκη τίτλου ή η αλλαγή προφίλ ποιότητας ξεκινά αμέσως αναζήτηση.",
   "settings.acquisitionWalkIntensity": "Ένταση αναζήτησης",
   "settings.acquisitionWalkIntensityHelp":
     "Πόσο από το μηχάνημα μπορούν να χρησιμοποιούν οι αναζητήσεις βιβλιοθήκης. Η Κανονική γίνεται Ήπια μόλις αναζητούνται πάνω από 10.000 στοιχεία. Η Εντατική δεν αλλάζει ποτέ.",
@@ -6147,7 +6148,7 @@ const el: LocaleDictionary = {
   "settings.seedingProfiles": "Προφίλ seeding",
   "settings.seedingProfileExisting": "Υπάρχοντα προφίλ seeding",
   "settings.seedingProfileNone":
-    "Δεν έχουν ρυθμιστεί προφίλ seeding. Τα torrent λαμβάνονται χωρίς στόχους seeding του Scryer και ακολουθούν τα όρια του προγράμματος λήψης σας.",
+    "Δεν έχουν ρυθμιστεί προφίλ seeding. Τα torrent λαμβάνονται χωρίς στόχους seeding του PrimeScryer και ακολουθούν τα όρια του προγράμματος λήψης σας.",
   "settings.seedingProfileCreate": "Δημιουργία προφίλ",
   "settings.seedingProfileCreateNew": "Δημιουργία νέου προφίλ seeding",
   "settings.seedingProfileEdit": "Επεξεργασία προφίλ",
@@ -6219,14 +6220,14 @@ const el: LocaleDictionary = {
     "Αύξηση των στόχων στην ελάχιστη αναλογία και στον ελάχιστο χρόνο seeding που δηλώνει μια κυκλοφορία, ώστε οι ιδιωτικοί tracker να μην καταγράφουν hit and run.",
   "settings.seedingProfilePostImportTrackingLabel": "Μετά την εισαγωγή",
   "settings.seedingProfilePostImportTrackingHelp":
-    "Αν το Scryer συνεχίζει να διαχειρίζεται το torrent αφού εισαχθούν τα αρχεία.",
+    "Αν το PrimeScryer συνεχίζει να διαχειρίζεται το torrent αφού εισαχθούν τα αρχεία.",
   "settings.seedingProfilePostImportTrackingPark":
     "Συνέχιση διαχείρισης μέχρι να επιτευχθούν οι στόχοι",
   "settings.seedingProfilePostImportTrackingHandOff":
     "Παράδοση στο πρόγραμμα λήψης",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Παραδόθηκε",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "Μετά την εισαγωγή, το Scryer σταματά να διαχειρίζεται αυτό το torrent: η εγγραφή παραμένει στο πρόγραμμα, δεν αφαιρείται ποτέ αυτόματα και φεύγει από την ουρά. Οι στόχοι seeding και η ενέργεια επίτευξης στόχου δεν ισχύουν πλέον — ισχύουν τα όρια του προγράμματός σας. Τα αρχεία εξακολουθούν να εισάγονται με hardlink ή αντιγραφή όσο το torrent κάνει seeding.",
+    "Μετά την εισαγωγή, το PrimeScryer σταματά να διαχειρίζεται αυτό το torrent: η εγγραφή παραμένει στο πρόγραμμα, δεν αφαιρείται ποτέ αυτόματα και φεύγει από την ουρά. Οι στόχοι seeding και η ενέργεια επίτευξης στόχου δεν ισχύουν πλέον — ισχύουν τα όρια του προγράμματός σας. Τα αρχεία εξακολουθούν να εισάγονται με hardlink ή αντιγραφή όσο το torrent κάνει seeding.",
   "settings.seedingProfileGoalMetActionLabel": "Όταν επιτευχθεί ο στόχος",
   "settings.seedingProfileGoalMetActionHelp":
     "Τι συμβαίνει στο torrent μόλις επιτευχθεί ο στόχος seeding.",
@@ -6288,18 +6289,18 @@ const el: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Αυτόματη προσθήκη νέων επαληθευμένων χρηστών",
   "settings.mediaServerRefreshOffer":
-    "Ανανέωση της βιβλιοθήκης αυτού του διακομιστή όταν το Scryer εισάγει, μετονομάζει, διαγράφει ή μετακινεί πολυμέσα",
+    "Ανανέωση της βιβλιοθήκης αυτού του διακομιστή όταν το PrimeScryer εισάγει, μετονομάζει, διαγράφει ή μετακινεί πολυμέσα",
   "settings.mediaServerRefreshOfferHelp":
     "Εγγράφει αυτή τη σύνδεση στις Ειδοποιήσεις για: {{events}}. Μπορείτε να το αλλάξετε ή να το αφαιρέσετε εκεί.",
   "settings.mediaServerRefreshPluginMissing":
     "Η ανανέωση βιβλιοθήκης μετά από εισαγωγές χρειάζεται το πρόσθετο ειδοποιήσεων αυτού του διακομιστή, το οποίο δεν είναι εγκατεστημένο. Για να το εγκαταστήσετε, ανοίξτε",
   "settings.mediaServerSiloApiUrl": "Διεύθυνση API του Silo",
   "settings.mediaServerSiloApiUrlHelp":
-    "Για σύνδεση Jellyfin που εξυπηρετείται από το Silo: η διεύθυνση API του ίδιου του Silo, την οποία χρησιμοποιεί το Scryer για όσα δεν μπορεί να κάνει το API του Jellyfin, όπως η αποστολή επικαλύψεων. Αφήστε κενό για Jellyfin.",
+    "Για σύνδεση Jellyfin που εξυπηρετείται από το Silo: η διεύθυνση API του ίδιου του Silo, την οποία χρησιμοποιεί το PrimeScryer για όσα δεν μπορεί να κάνει το API του Jellyfin, όπως η αποστολή επικαλύψεων. Αφήστε κενό για Jellyfin.",
   "settings.mediaServerSiloDetected": "Εντοπίστηκε Silo",
   "settings.mediaServerPathMappings": "Αντιστοιχίσεις διαδρομών",
   "settings.mediaServerPathMappingsHelp":
-    "Κάθε κανόνας αποθηκεύεται ως διαδρομή διακομιστή => διαδρομή Scryer.",
+    "Κάθε κανόνας αποθηκεύεται ως διαδρομή διακομιστή => διαδρομή PrimeScryer.",
   "settings.mediaServerValidation":
     "Απαιτούνται όνομα και βασική διεύθυνση URL.",
   "settings.noMediaServersFound":
@@ -6339,7 +6340,7 @@ const el: LocaleDictionary = {
   "settings.watchSyncReason.requestFailed":
     "Δεν ήταν δυνατή η πρόσβαση στον διακομιστή πολυμέσων.",
   "settings.watchSyncReason.responseUnreadable":
-    "Ο διακομιστής πολυμέσων έστειλε απάντηση που το Scryer δεν μπόρεσε να διαβάσει.",
+    "Ο διακομιστής πολυμέσων έστειλε απάντηση που το PrimeScryer δεν μπόρεσε να διαβάσει.",
   "settings.watchSyncReason.itemsUnreadable":
     "Ορισμένα στοιχεία που παρακολουθήθηκαν δεν μπόρεσαν να διαβαστούν.",
   "settings.watchSyncReason.pagingNotHonoured":
@@ -6351,7 +6352,7 @@ const el: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "Ορισμένα αγαπημένα δεν αντιστοιχίστηκαν σε πολυμέσα της βιβλιοθήκης, οπότε τα αγαπημένα αυτού του λογαριασμού δεν θεωρούνται γνωστά.",
   "settings.watchSyncReason.storeFailed":
-    "Το Scryer δεν μπόρεσε να αποθηκεύσει το ιστορικό παρακολούθησης που διάβασε.",
+    "Το PrimeScryer δεν μπόρεσε να αποθηκεύσει το ιστορικό παρακολούθησης που διάβασε.",
   "settings.watchSyncReason.sourceUnavailable":
     "Η ανάγνωση ιστορικού παρακολούθησης δεν είναι διαθέσιμη σε αυτή την έκδοση.",
   "settings.apiKeyConfigured": "Το κλειδί API αποθηκεύτηκε",
@@ -6392,13 +6393,13 @@ const el: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Αφαίρεση ολοκληρωμένων",
   "settings.downloadClientRemoveFailed": "Αφαίρεση αποτυχημένων",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "Η Αφαίρεση αποτυχημένων καλύπτει λήψεις που απέτυχαν στο πρόγραμμα λήψης. Ένα torrent του οποίου την εισαγωγή απέρριψε το Scryer καθαρίζεται πάντα όπως ένα εισαγμένο: κάνει seeding μέχρι τον στόχο του και μετά το πρόγραμμα το αφαιρεί.",
+    "Η Αφαίρεση αποτυχημένων καλύπτει λήψεις που απέτυχαν στο πρόγραμμα λήψης. Ένα torrent του οποίου την εισαγωγή απέρριψε το PrimeScryer καθαρίζεται πάντα όπως ένα εισαγμένο: κάνει seeding μέχρι τον στόχο του και μετά το πρόγραμμα το αφαιρεί.",
   "settings.downloadClientUseSslInfo":
     "Χρήση SSL/TLS κατά τη σύνδεση σε αυτό το πρόγραμμα λήψης.",
   "settings.downloadClientFilesystemPathMapping":
     "Αντιστοίχιση διαδρομών συστήματος αρχείων (για προχωρημένους)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Οι αντιστοιχίσεις απομακρυσμένων διαδρομών χρειάζονται σπάνια. Χρησιμοποιήστε τις μόνο όταν το Scryer και αυτό το πρόγραμμα λήψης βλέπουν τον ίδιο φάκελο λήψεων σε διαφορετικές διαδρομές συστήματος αρχείων.",
+    "Οι αντιστοιχίσεις απομακρυσμένων διαδρομών χρειάζονται σπάνια. Χρησιμοποιήστε τις μόνο όταν το PrimeScryer και αυτό το πρόγραμμα λήψης βλέπουν τον ίδιο φάκελο λήψεων σε διαφορετικές διαδρομές συστήματος αρχείων.",
   "settings.downloadClientRemotePathMappings":
     "Αντιστοιχίσεις απομακρυσμένων διαδρομών",
   "settings.downloadClientRemotePathMappingsHelp":
@@ -6409,10 +6410,10 @@ const el: LocaleDictionary = {
     "Διαδρομή που αναφέρει το πρόγραμμα λήψης.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Τοπική διαδρομή",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Διαδρομή που πρέπει να χρησιμοποιεί το Scryer σε αυτό το μηχάνημα.",
+    "Διαδρομή που πρέπει να χρησιμοποιεί το PrimeScryer σε αυτό το μηχάνημα.",
   "settings.downloadClientRemotePathMappingsAdd": "Προσθήκη αντιστοίχισης",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Δεν έχουν ρυθμιστεί ακόμα αντιστοιχίσεις διαδρομών. Προσθέστε μία μόνο αν το Scryer δεν μπορεί να διαβάσει τη διαδρομή που αναφέρει το πρόγραμμα λήψης.",
+    "Δεν έχουν ρυθμιστεί ακόμα αντιστοιχίσεις διαδρομών. Προσθέστε μία μόνο αν το PrimeScryer δεν μπορεί να διαβάσει τη διαδρομή που αναφέρει το πρόγραμμα λήψης.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Παράδειγμα",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "Η Απομακρυσμένη διαδρομή απαιτείται όταν υπάρχει γραμμή αντιστοίχισης.",
@@ -6425,11 +6426,11 @@ const el: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "Το SABnzbd υποστηρίζει είτε κλειδί API είτε όνομα χρήστη/κωδικό πρόσβασης. Για το Decypharr, συνήθως: host :8282, βάση URL /sabnzbd, όνομα χρήστη = η διεύθυνση URL του Arr σας, κωδικός πρόσβασης = το διακριτικό του Arr σας.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "Για το NzbDav, κατευθύνετε τις ολοκληρωμένες λήψεις συμβατές με SAB στη διαδρομή completed-symlinks που είναι προσαρτημένη, βεβαιωθείτε ότι το Scryer μπορεί να διαβάσει τοπικά αυτή την προσάρτηση και προσθέστε αντιστοιχίσεις απομακρυσμένων διαδρομών αν το NzbDav αναφέρει διαφορετική ορατή διαδρομή.",
+    "Για το NzbDav, κατευθύνετε τις ολοκληρωμένες λήψεις συμβατές με SAB στη διαδρομή completed-symlinks που είναι προσαρτημένη, βεβαιωθείτε ότι το PrimeScryer μπορεί να διαβάσει τοπικά αυτή την προσάρτηση και προσθέστε αντιστοιχίσεις απομακρυσμένων διαδρομών αν το NzbDav αναφέρει διαφορετική ορατή διαδρομή.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "Για qBittorrent που βασίζεται στο Decypharr, χρησιμοποιήστε τη διεύθυνση URL του Arr ως όνομα χρήστη και το διακριτικό του Arr ως κωδικό πρόσβασης. Ορίστε το αντίστοιχο όνομα Arr, όπως radarr ή sonarr, στη Δρομολόγηση προγραμμάτων λήψης για αυτόν τον τύπο πολυμέσων.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Η εισαγωγή ολοκληρωμένων λήψεων λειτουργεί μόνο από διαδρομές που το Scryer μπορεί να διαβάσει τοπικά. Για το Decypharr και το NzbDav, το Scryer εισάγει από τον φάκελο completed symlink που αναφέρει το πρόγραμμα, οπότε προσαρτήστε αυτή τη διαδρομή στο Scryer και προσθέστε αντιστοιχίσεις απομακρυσμένων διαδρομών όταν οι αναφερόμενες διαδρομές διαφέρουν.",
+    "Η εισαγωγή ολοκληρωμένων λήψεων λειτουργεί μόνο από διαδρομές που το PrimeScryer μπορεί να διαβάσει τοπικά. Για το Decypharr και το NzbDav, το PrimeScryer εισάγει από τον φάκελο completed symlink που αναφέρει το πρόγραμμα, οπότε προσαρτήστε αυτή τη διαδρομή στο PrimeScryer και προσθέστε αντιστοιχίσεις απομακρυσμένων διαδρομών όταν οι αναφερόμενες διαδρομές διαφέρουν.",
   "settings.downloadClientNamePlaceholder": "Το πρόγραμμα λήψης μου",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "π.χ. api",
@@ -6499,7 +6500,7 @@ const el: LocaleDictionary = {
   "settings.renameTemplateLabel": "Πρότυπο μετονομασίας",
   "settings.renameTemplateNoExtensionTitle": "Αποθήκευση χωρίς {ext};",
   "settings.renameTemplateNoExtensionDescription":
-    "Αυτό το πρότυπο μετονομασίας δεν έχει διακριτικό {ext}. Το Scryer θα προσθέσει την επέκταση κάθε αρχείου στο τέλος του ονόματος.",
+    "Αυτό το πρότυπο μετονομασίας δεν έχει διακριτικό {ext}. Το PrimeScryer θα προσθέσει την επέκταση κάθε αρχείου στο τέλος του ονόματος.",
   "settings.renameTemplateNoExtensionConfirm": "Αποθήκευση ούτως ή άλλως",
   "settings.renameTemplatePlaceholder": "Σύμβολο κράτησης θέσης",
   "settings.renameTemplateRequired": "Απαιτείται πρότυπο μετονομασίας.",
@@ -6623,7 +6624,7 @@ const el: LocaleDictionary = {
     "Καθορίζει πώς εμφανίζονται οι ημερομηνίες και οι ώρες στη διεπαφή.",
   "settings.historyRetentionTitle": "Διατήρηση ιστορικού",
   "settings.historyRetentionHelp":
-    "Αυτό διατηρεί το ιστορικό του Scryer που βλέπουν οι χρήστες και το ίχνος ελέγχου. Οι αλλαγές ισχύουν στην επόμενη εκτέλεση συντήρησης.",
+    "Αυτό διατηρεί το ιστορικό του PrimeScryer που βλέπουν οι χρήστες και το ίχνος ελέγχου. Οι αλλαγές ισχύουν στην επόμενη εκτέλεση συντήρησης.",
   "settings.historyRetentionExternalHelp":
     "Ο λειτουργικός καθαρισμός των προσωρινών δεδομένων απόκτησης εξακολουθεί να εκτελείται, και αυτό δεν ελέγχει το ιστορικό που διατηρούν το SABnzbd, το NZBGet ή το Weaver.",
   "settings.featuresHeader": "Λειτουργίες",
@@ -6656,11 +6657,11 @@ const el: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "Ερώτηση στο TheDiscDB για το ποιος τίτλος ενός Blu-ray είναι η ταινία",
   "settings.thediscdbLookupHelp":
-    "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το Scryer στέλνει στο TheDiscDB, μια υπηρεσία τρίτου, ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος είναι η ταινία. Τίποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο δεν αποστέλλεται.",
+    "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το PrimeScryer στέλνει στο TheDiscDB, μια υπηρεσία τρίτου, ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος είναι η ταινία. Τίποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο δεν αποστέλλεται.",
   "settings.srrdbFilenameRecoveryLabel":
     "Ανάκτηση συσκοτισμένων ονομάτων αρχείων από το srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
-    "Όταν μια αυτόματη εισαγωγή από το SABnzbd ή το NZBGet περιέχει αρχεία βίντεο με συσκοτισμένα ονόματα, το Scryer στέλνει το άθροισμα ελέγχου CRC-32 και το μέγεθος κάθε αρχείου στο srrdb.com, μια υπηρεσία τρίτου μέρους, για να βρει το αρχικό όνομα αρχείου. Δεν αποστέλλεται τίποτα άλλο για τη βιβλιοθήκη σας ή το αρχείο. Τα αρχεία στον δίσκο δεν μετονομάζονται ποτέ.",
+    "Όταν μια αυτόματη εισαγωγή από το SABnzbd ή το NZBGet περιέχει αρχεία βίντεο με συσκοτισμένα ονόματα, το PrimeScryer στέλνει το άθροισμα ελέγχου CRC-32 και το μέγεθος κάθε αρχείου στο srrdb.com, μια υπηρεσία τρίτου μέρους, για να βρει το αρχικό όνομα αρχείου. Δεν αποστέλλεται τίποτα άλλο για τη βιβλιοθήκη σας ή το αρχείο. Τα αρχεία στον δίσκο δεν μετονομάζονται ποτέ.",
   "discovery.personalizedDisabled":
     "Η εξατομικευμένη ανακάλυψη είναι απενεργοποιημένη σε αυτή την εγκατάσταση.",
   "discovery.browseBy.action": "Δράση",
@@ -6818,7 +6819,7 @@ const el: LocaleDictionary = {
   "settings.securitySessionDurationSuffix": "ημέρες",
   "settings.generalSaved": "Οι γενικές ρυθμίσεις αποθηκεύτηκαν.",
   "settings.verificationDepthHelp":
-    "Πόσο διεξοδικά επαληθεύει το Scryer ένα αντιγραμμένο αρχείο πριν αγγίξει την πηγή.",
+    "Πόσο διεξοδικά επαληθεύει το PrimeScryer ένα αντιγραμμένο αρχείο πριν αγγίξει την πηγή.",
   "settings.verificationDepthLabel": "Βάθος επαλήθευσης",
   "settings.verificationDepthFull": "Πλήρης επανανάγνωση",
   "settings.verificationDepthFullHelp":
@@ -7009,18 +7010,18 @@ const el: LocaleDictionary = {
   "label.copied": "Αντιγράφηκε",
   "pwa.offline":
     "Είστε εκτός σύνδεσης. Ορισμένες λειτουργίες μπορεί να μην είναι διαθέσιμες.",
-  "pwa.installApp": "Εγκατάσταση του Scryer",
+  "pwa.installApp": "Εγκατάσταση του PrimeScryer",
   "pwa.iosInstallHint":
     "Πατήστε το κουμπί κοινοποίησης και επιλέξτε «Προσθήκη στην οθόνη Αφετηρίας» για εγκατάσταση.",
-  "smgUpgrade.deprecatedTitle": "Συνιστάται ενημέρωση του Scryer",
+  "smgUpgrade.deprecatedTitle": "Συνιστάται ενημέρωση του PrimeScryer",
   "smgUpgrade.deprecatedBody":
-    "Αυτή η έκδοση του Scryer πλησιάζει στο τέλος της υποστήριξης. Αναβαθμίστε σύντομα για να συνεχίσετε να χρησιμοποιείτε το Scryer.",
-  "smgUpgrade.blockedTitle": "Απαιτείται ενημέρωση του Scryer",
+    "Αυτή η έκδοση του PrimeScryer πλησιάζει στο τέλος της υποστήριξης. Αναβαθμίστε σύντομα για να συνεχίσετε να χρησιμοποιείτε το PrimeScryer.",
+  "smgUpgrade.blockedTitle": "Απαιτείται ενημέρωση του PrimeScryer",
   "smgUpgrade.blockedBody":
-    "Αυτή η έκδοση του Scryer δεν υποστηρίζεται πλέον. Αναβαθμίστε τώρα για να συνεχίσετε να χρησιμοποιείτε το Scryer.",
+    "Αυτή η έκδοση του PrimeScryer δεν υποστηρίζεται πλέον. Αναβαθμίστε τώρα για να συνεχίσετε να χρησιμοποιείτε το PrimeScryer.",
   "smgUpgrade.minimumVersion": "Ελάχιστη υποστηριζόμενη έκδοση: {{version}}",
   "smgUpgrade.deadline": "Λήξη υποστήριξης: {{date}}",
-  "smgUpdate.title": "Υπάρχει διαθέσιμη ενημέρωση του Scryer",
+  "smgUpdate.title": "Υπάρχει διαθέσιμη ενημέρωση του PrimeScryer",
   "smgUpdate.body":
     "Εκτελείτε την έκδοση {{current}}. Η πιο πρόσφατη είναι η {{latest}}.",
   "smgUpdate.releaseNotes": "Σημειώσεις έκδοσης",
@@ -7287,7 +7288,7 @@ const el: LocaleDictionary = {
   "title.changeFolderAction": "Αλλαγή φακέλου",
   "title.changeFolderDialogTitle": "Αλλαγή φακέλου",
   "title.changeFolderDialogDescription":
-    "Επιλέξτε τον φάκελο που ανήκει σε: {{name}}. Το Scryer αναθέτει ξανά την κατοχή και σαρώνει ξανά τον φάκελο· δεν μετακινούνται αρχεία.",
+    "Επιλέξτε τον φάκελο που ανήκει σε: {{name}}. Το PrimeScryer αναθέτει ξανά την κατοχή και σαρώνει ξανά τον φάκελο· δεν μετακινούνται αρχεία.",
   "title.changeFolderLibrary": "Βιβλιοθήκη",
   "title.changeFolderCurrentFolder": "Τρέχων φάκελος",
   "title.changeFolderCurrentFolderUnknown":
@@ -7458,12 +7459,12 @@ const el: LocaleDictionary = {
   "activity.import": "Εισαγωγή",
   "activity.activity": "Δραστηριότητα",
   "activity.history": "Ιστορικό",
-  "activity.running.title": "Εκτελούνται στο Scryer",
+  "activity.running.title": "Εκτελούνται στο PrimeScryer",
   "activity.running.waiting": "Διακωδικοποιήσεις σε αναμονή: {{count}}",
   "activity.running.showAllFailures": "Εμφάνιση όλων των αποτυχιών ({{count}})",
   "activity.running.dismissAll": "Απόρριψη όλων",
   "activity.running.openRun": "Προβολή στις Εργασίες",
-  "activity.jobs.runsInScryer": "Εκτελείται στο Scryer",
+  "activity.jobs.runsInScryer": "Εκτελείται στο PrimeScryer",
   "activity.jobs.runsOnWorker": "Εκτελείται σε: {{worker}}",
   "activity.jobs.finishesAt": "Αναμενόμενη ολοκλήρωση {{value}}",
   "activity.jobs.pause": "Παύση",
@@ -7502,7 +7503,7 @@ const el: LocaleDictionary = {
   "activity.jobs.services.lastActivity": "Τελευταία δραστηριότητα {{value}}",
   "activity.jobs.services.nextWake": "Επόμενη αφύπνιση {{value}}",
   "activity.jobs.services.noActivity":
-    "Καμία δραστηριότητα από την εκκίνηση του Scryer",
+    "Καμία δραστηριότητα από την εκκίνηση του PrimeScryer",
   "activity.jobs.progress.items": "{{done}} από {{total}} στοιχεία",
   "activity.jobs.progress.files": "{{done}} από {{total}} αρχεία",
   "activity.jobs.progress.titles": "{{done}} από {{total}} τίτλους",
@@ -7548,7 +7549,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg δεν σημείωσε πρόοδο για πολύ ώρα.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο εργάτης δεν μπόρεσε να στείλει το αποτέλεσμα στο Scryer.",
+    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο εργάτης δεν μπόρεσε να στείλει το αποτέλεσμα στο PrimeScryer.",
   "transcoding.job.reason.passEnd.workerError":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: ο εργάτης δεν μπόρεσε να ξεκινήσει ή να παρακολουθήσει το ffmpeg.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7569,7 +7570,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "Το αρχείο πηγής αντικαταστάθηκε, μετακινήθηκε ή διαγράφηκε αφού η εργασία μπήκε στην ουρά.",
   "transcoding.job.reason.assemblyUnavailable":
-    "Όλα τα τμήματα έφτασαν, αλλά αυτό το Scryer δεν μπορεί ακόμα να τα ενώσει σε ένα αρχείο.",
+    "Όλα τα τμήματα έφτασαν, αλλά αυτό το PrimeScryer δεν μπορεί ακόμα να τα ενώσει σε ένα αρχείο.",
   "transcoding.job.reason.assemblyFailed":
     "Η ένωση των τμημάτων σε ένα αρχείο απέτυχε.",
   "transcoding.join.reason.inputUnreadable":
@@ -7645,7 +7646,7 @@ const el: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Ένα επίπεδο Dolby Vision δεν μπόρεσε να συγχωνευθεί όπως διαβάστηκε.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer.",
+    "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του PrimeScryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg δεν σταμάτησε όταν του ζητήθηκε. Ο εργάτης δεν αναλαμβάνει άλλη κωδικοποίηση μέχρι να τερματιστεί.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7661,7 +7662,7 @@ const el: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "πρώτα το πάνω πεδίο",
   "transcoding.job.fieldOrder.bottomFirst": "πρώτα το κάτω πεδίο",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer: {{available}} ελεύθερα, χρειάζονται {{required}}.",
+    "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του PrimeScryer: {{available}} ελεύθερα, χρειάζονται {{required}}.",
   "transcoding.job.reason.notFound":
     "Η εργασία διακωδικοποίησης δεν υπάρχει πια.",
   "transcoding.job.reason.mediaFileNotFound":
@@ -7707,7 +7708,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Η εργασία διακωδικοποίησης βρίσκεται σε κατάσταση που δεν το επιτρέπει.",
   "transcoding.job.reason.scratchPathOutside":
-    "Μια καταγεγραμμένη προσωρινή διαδρομή βρίσκεται εκτός του προσωρινού φακέλου διακωδικοποίησης του Scryer, οπότε δεν διαγράφηκε.",
+    "Μια καταγεγραμμένη προσωρινή διαδρομή βρίσκεται εκτός του προσωρινού φακέλου διακωδικοποίησης του PrimeScryer, οπότε δεν διαγράφηκε.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Το αντίγραφο μιας εισαγωγής δίσκου μπαίνει ξανά στην ουρά από την εισαγωγή του, όχι από εδώ.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7723,7 +7724,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "Η διακωδικοποίηση επαληθεύτηκε και διατηρείται, αλλά δεν ήταν ακόμη δυνατό να τοποθετηθεί στη βιβλιοθήκη. Το πρωτότυπο είναι αμετάβλητο.",
   "transcoding.job.reason.placementRetryAt":
-    "Το Scryer θα προσπαθήσει ξανά έως τις {{time}}.",
+    "Το PrimeScryer θα προσπαθήσει ξανά έως τις {{time}}.",
   "transcoding.job.reason.placementAttempts":
     "Προσπάθειες μέχρι τώρα: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Σε παύση από διαχειριστή.",
@@ -7789,7 +7790,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "Το αρχείο δεν συνδέεται πλέον με κανένα επεισόδιο, οπότε η διακωδικοποίησή του δεν τοποθετήθηκε και το πρωτότυπο έμεινε όπως ήταν.",
   "transcoding.job.reason.diedWithScryer":
-    "Το Scryer σταμάτησε ενώ εκτελούσε το ίδιο αυτή τη διακωδικοποίηση, οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
+    "Το PrimeScryer σταμάτησε ενώ εκτελούσε το ίδιο αυτή τη διακωδικοποίηση, οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
   "transcoding.job.reason.waitingAfterLostRun":
     "Η τελευταία εκτέλεσή της χάθηκε λόγω του κεντρικού υπολογιστή ή της σύνδεσης, οπότε η επόμενη εκτέλεση περιμένει λίγο.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -7799,13 +7800,13 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "Οι εκτελέσεις της χάθηκαν λόγω του κεντρικού υπολογιστή ή της σύνδεσης {{count}} φορές συνεχόμενα χωρίς να ολοκληρώσουν νέα τμήματα, οπότε η διακωδικοποίηση σταμάτησε.",
   "transcoding.job.reason.workerAwayTooLong":
-    "Ο εργάτης της έλειπε περισσότερο απ' όσο περιμένει το Scryer, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
+    "Ο εργάτης της έλειπε περισσότερο απ' όσο περιμένει το PrimeScryer, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "Ο εργάτης της έλειπε πάνω από {{minutes}} λεπτά, οπότε η διακωδικοποίηση επέστρεψε στην ουρά για άλλον εργάτη.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Το Scryer σταμάτησε {{count}} φορές σε αυτό το βήμα που εκτελεί το ίδιο ({{phase}}), οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
+    "Το PrimeScryer σταμάτησε {{count}} φορές σε αυτό το βήμα που εκτελεί το ίδιο ({{phase}}), οπότε η διακωδικοποίηση δεν ξεκίνησε ξανά.",
   "transcoding.job.reason.runPanicked":
-    "Η διακωδικοποίηση σταμάτησε λόγω εσωτερικού σφάλματος στο Scryer.",
+    "Η διακωδικοποίηση σταμάτησε λόγω εσωτερικού σφάλματος στο PrimeScryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "Το ffmpeg κατέρρευσε κατά την κωδικοποίηση, οπότε η διακωδικοποίηση δεν δοκιμάστηκε ξανά. Το πρωτότυπο έμεινε όπως ήταν.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -7864,7 +7865,7 @@ const el: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "το αντιστοιχισμένο αρχείο απέτυχε σε προηγούμενο πέρασμα",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "το Scryer δεν μπόρεσε να διαβάσει την πηγή για να την επαληθεύσει",
+    "το PrimeScryer δεν μπόρεσε να διαβάσει την πηγή για να την επαληθεύσει",
   "transcoding.job.sourceFallback.proofMalformed":
     "η αποθηκευμένη απόδειξη περιεχομένου της πηγής είναι κακοσχηματισμένη",
   "activity.importFilter.pending": "Σε εκκρεμότητα",
@@ -7877,7 +7878,7 @@ const el: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seeding",
   "activity.activityFilter.warning": "Προειδοποίηση",
   "activity.historyFilter.all": "Όλα",
-  "activity.scryerSubmitted": "Υποβλήθηκε από το Scryer",
+  "activity.scryerSubmitted": "Υποβλήθηκε από το PrimeScryer",
   "activity.selectAllImportItems": "Επιλογή όλων των στοιχείων εισαγωγής",
   "activity.selectImportItem": "Επιλογή στοιχείου εισαγωγής",
   "activity.selectedImportCount": "Επιλεγμένα: {{count}}",
@@ -7968,7 +7969,7 @@ const el: LocaleDictionary = {
   "queue.seeding.seedTime": "Seeding: {{value}}",
   "queue.seeding.private": "Ιδιωτικός tracker",
   "queue.seeding.privateTooltip":
-    "Ιδιωτικός tracker. Το Scryer δεν αφαιρεί ποτέ μόνο του αυτό το torrent από το πρόγραμμα λήψης, εκτός αν επιτευχθεί ένας στόχος προφίλ seeding.",
+    "Ιδιωτικός tracker. Το PrimeScryer δεν αφαιρεί ποτέ μόνο του αυτό το torrent από το πρόγραμμα λήψης, εκτός αν επιτευχθεί ένας στόχος προφίλ seeding.",
   "queue.errorCode": "Κωδικός σφάλματος",
   "queue.showDetails": "Εμφάνιση λεπτομερειών",
   "queue.hideDetails": "Απόκρυψη λεπτομερειών",
@@ -7976,7 +7977,7 @@ const el: LocaleDictionary = {
   "queue.reassignTitle": "Αλλαγή τίτλου",
   "queue.assignTitleTitle": "Ανάθεση τίτλου λήψης",
   "queue.assignTitleDescription":
-    "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο ανήκει αυτή η αποκλεισμένη λήψη. Το Scryer θα ελέγξει ξανά την εισαγωγή μετά την ανάθεση.",
+    "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο ανήκει αυτή η αποκλεισμένη λήψη. Το PrimeScryer θα ελέγξει ξανά την εισαγωγή μετά την ανάθεση.",
   "queue.assignTitlePlaceholder": "Αναζήτηση τίτλων...",
   "queue.assignTitleResults": "Αντίστοιχοι τίτλοι",
   "queue.assignTitleEmpty": "Δεν βρέθηκαν αντίστοιχοι τίτλοι.",
@@ -7999,7 +8000,7 @@ const el: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Μόνο μια αποκλεισμένη εισαγωγή μπορεί να απορριφθεί, και μόνο μια απορριφθείσα εισαγωγή μπορεί να συνεχιστεί. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Δεν υπάρχει επαληθευμένο ιστορικό ότι το Scryer έστειλε αυτή τη λήψη στο πρόγραμμα λήψης. Δεν μπήκε στη λίστα αποκλεισμού ούτε διαγράφηκε, και δεν ζητήθηκε αναζήτηση αντικατάστασης.",
+    "Δεν υπάρχει επαληθευμένο ιστορικό ότι το PrimeScryer έστειλε αυτή τη λήψη στο πρόγραμμα λήψης. Δεν μπήκε στη λίστα αποκλεισμού ούτε διαγράφηκε, και δεν ζητήθηκε αναζήτηση αντικατάστασης.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Αυτό το στοιχείο του προγράμματος λήψης ανήκει πλέον σε άλλη λήψη. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -8011,7 +8012,7 @@ const el: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "Η εισαγωγή της λήψης {{download}} από το πρόγραμμα λήψης {{client}} ολοκληρώθηκε, αλλά οι πηγές της εξακολουθούν να είναι δεσμευμένες. Η αποδέσμευση καταργεί τη δέσμευση σε κάθε εισαγωγή αυτής της λήψης. Οι προσωρινοί φάκελοι αποσυμπίεσης αφαιρούνται μόνο όταν κάθε βίντεο σε αυτούς έχει εισαχθεί και τίποτα άλλο δεν τους χρησιμοποιεί.",
   "queue.releaseHeldSourcesClientRemoves":
-    "Το {{client}} είναι ρυθμισμένο να αφαιρεί τις ολοκληρωμένες λήψεις. Μόλις το Scryer επιβεβαιώσει την εισαγωγή, αυτή η λήψη και τα αρχεία της θα αφαιρεθούν από το πρόγραμμα λήψης.",
+    "Το {{client}} είναι ρυθμισμένο να αφαιρεί τις ολοκληρωμένες λήψεις. Μόλις το PrimeScryer επιβεβαιώσει την εισαγωγή, αυτή η λήψη και τα αρχεία της θα αφαιρεθούν από το πρόγραμμα λήψης.",
   "queue.releaseHeldSourcesClientKeeps":
     "Το {{client}} είναι ρυθμισμένο να διατηρεί τις ολοκληρωμένες λήψεις, οπότε αυτή η λήψη παραμένει στο πρόγραμμα λήψης.",
   "queue.releaseHeldSourcesSuccess": "Οι δεσμευμένες πηγές αποδεσμεύτηκαν.",
@@ -8024,12 +8025,12 @@ const el: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "Η αποσυμπίεση αρχείων απέτυχε για αυτή τη λήψη, και τα μη αποσυμπιεσμένα αρχεία της δεν εισήχθησαν ποτέ. Η αποδέσμευση επισημαίνει τη λήψη ως εισαχθείσα, ώστε το πρόγραμμα λήψης να μπορεί να την αφαιρέσει, μόνο αν αποδεικνύεται ότι κάθε αρχείο που πρέπει να περιέχει έχει εισαχθεί· ό,τι δεν εισήχθη ποτέ αφαιρείται μαζί της.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Το Scryer δεν έχει καταγραφή του γιατί αυτές οι πηγές είναι δεσμευμένες. Η αποδέσμευση επισημαίνει τη λήψη ως εισαχθείσα, ώστε το πρόγραμμα λήψης να μπορεί να την αφαιρέσει, μόνο αν αποδεικνύεται ότι κάθε αρχείο που πρέπει να περιέχει έχει εισαχθεί· ό,τι δεν εισήχθη ποτέ αφαιρείται μαζί της.",
+    "Το PrimeScryer δεν έχει καταγραφή του γιατί αυτές οι πηγές είναι δεσμευμένες. Η αποδέσμευση επισημαίνει τη λήψη ως εισαχθείσα, ώστε το πρόγραμμα λήψης να μπορεί να την αφαιρέσει, μόνο αν αποδεικνύεται ότι κάθε αρχείο που πρέπει να περιέχει έχει εισαχθεί· ό,τι δεν εισήχθη ποτέ αφαιρείται μαζί της.",
   "queue.releaseHeldSourcesTitles": "Αυτή η κυκλοφορία καλύπτει: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "Το {{client}} αφαιρεί τις ολοκληρωμένες λήψεις μόλις καλυφθούν οι απαιτήσεις seeding τους. Μόλις το Scryer επιβεβαιώσει την εισαγωγή, αυτή η λήψη και τα αρχεία της θα αφαιρεθούν όταν τελειώσει το seeding.",
+    "Το {{client}} αφαιρεί τις ολοκληρωμένες λήψεις μόλις καλυφθούν οι απαιτήσεις seeding τους. Μόλις το PrimeScryer επιβεβαιώσει την εισαγωγή, αυτή η λήψη και τα αρχεία της θα αφαιρεθούν όταν τελειώσει το seeding.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Το Scryer δεν μπόρεσε να προσδιορίσει τι θα κάνει το {{client}} με αυτή τη λήψη μετά την αποδέσμευση.",
+    "Το PrimeScryer δεν μπόρεσε να προσδιορίσει τι θα κάνει το {{client}} με αυτή τη λήψη μετά την αποδέσμευση.",
   "queue.releaseHeldSourcesAwaitingImport":
     "Οι δεσμευμένες πηγές αποδεσμεύτηκαν. Η λήψη δεν έχει εισαχθεί πλήρως, οπότε επέστρεψε στην εισαγωγή και δεν αφαιρέθηκε τίποτα.",
   "queue.releaseHeldSourcesNotSettled":
@@ -8104,7 +8105,7 @@ const el: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Αυτό το torrent δεν έχει επιτύχει τον στόχο seeding του. Η αφαίρεσή του σταματά αμέσως το seeding.",
   "queue.seedingWarning.unknown":
-    "Το Scryer δεν μπορεί να διαπιστώσει αν αυτό το torrent έχει επιτύχει τον στόχο seeding του. Η αφαίρεσή του σταματά αμέσως το seeding.",
+    "Το PrimeScryer δεν μπορεί να διαπιστώσει αν αυτό το torrent έχει επιτύχει τον στόχο seeding του. Η αφαίρεσή του σταματά αμέσως το seeding.",
   "queue.markFailedConfirmDescription":
     "Η κυκλοφορία μπαίνει στη λίστα αποκλεισμού και το πρόγραμμα λήψης διαγράφει αυτή τη λήψη και τα αρχεία της.",
   "queue.manualUnavailableForResult":
@@ -8183,7 +8184,7 @@ const el: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Ανενεργός έως {{time}}",
   "settings.indexerCoolingDownUntil": "Σε αναμονή · συνεχίζει {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Ο indexer ζήτησε από το Scryer να επιβραδύνει. Η αναζήτηση συνεχίζεται αυτόματα.",
+    "Ο indexer ζήτησε από το PrimeScryer να επιβραδύνει. Η αναζήτηση συνεχίζεται αυτόματα.",
   "settings.indexerLastError": "Σφάλμα {{time}}",
   "settings.indexerLastSearched": "Αναζήτηση {{time}}",
   "settings.indexerNoActivity": "Καμία δραστηριότητα",
@@ -8212,9 +8213,9 @@ const el: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "Δεν ήταν δυνατή η ανάγνωση της εικόνας σύνδεσης του πρόσθετου.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Αυτός ο indexer ζητά ένα είδος ελέγχου σύνδεσης που το Scryer δεν μπορεί να εμφανίσει.",
+    "Αυτός ο indexer ζητά ένα είδος ελέγχου σύνδεσης που το PrimeScryer δεν μπορεί να εμφανίσει.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "Η εικόνα σύνδεσης είναι σε μορφή που το Scryer δεν εμφανίζει.",
+    "Η εικόνα σύνδεσης είναι σε μορφή που το PrimeScryer δεν εμφανίζει.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Η εικόνα σύνδεσης είναι πολύ μεγάλη για να εμφανιστεί.",
   "settings.advancedConfig": "Για προχωρημένους",
@@ -8258,7 +8259,7 @@ const el: LocaleDictionary = {
     "Επαναφορά παραγόντων ελέγχου ταυτότητας για τον χρήστη {{name}}; Όλες οι ενεργές συνεδρίες και οι καταχωρισμένοι παράγοντες ελέγχου ταυτότητας θα ανακληθούν. Θα χρειαστεί ξανά τα κύρια διαπιστευτήριά του. Αν η πολιτική σύνδεσης απαιτεί MFA, θα πρέπει να καταχωρίσει νέο κλειδί πρόσβασης ή εφαρμογή ελέγχου ταυτότητας· διαφορετικά, η επόμενη σύνδεσή του με κωδικό πρόσβασης θα πετύχει χωρίς καταχώριση.",
   "settings.loginEnabled": "Η σύνδεση είναι ενεργή",
   "settings.loginDisabled": "Η σύνδεση είναι ανενεργή",
-  "settings.accountOrigin.scryer": "Λογαριασμός Scryer",
+  "settings.accountOrigin.scryer": "Λογαριασμός PrimeScryer",
   "settings.accountOrigin.mediaServerLogin":
     "Δημιουργήθηκε μέσω σύνδεσης {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8388,14 +8389,14 @@ const el: LocaleDictionary = {
   "settings.arrImportStatePending": "Σε εκκρεμότητα",
   "settings.arrImportStateFailed": "Δεν εισήχθη",
   "settings.arrImportUnmatchedProfiles":
-    "Προφίλ ποιότητας χωρίς ομώνυμο προφίλ Scryer: {{names}}",
+    "Προφίλ ποιότητας χωρίς ομώνυμο προφίλ PrimeScryer: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Ονόματα προφίλ ποιότητας που η πηγή επαναλαμβάνει με διαφορετικές βαθμολογίες: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
   "settings.maintainerrImportAction": "Μετάβαση από το Maintainerr",
   "settings.maintainerrImportTitle": "Μετάβαση από το Maintainerr",
   "settings.maintainerrImportDescription":
-    "Το Scryer διαβάζει τις ομάδες κανόνων ενός Maintainerr σε λειτουργία και αποθηκεύει την καθεμία ως κανόνα κύκλου ζωής.",
+    "Το PrimeScryer διαβάζει τις ομάδες κανόνων ενός Maintainerr σε λειτουργία και αποθηκεύει την καθεμία ως κανόνα κύκλου ζωής.",
   "settings.maintainerrImportBaseUrl": "Διεύθυνση URL του Maintainerr",
   "settings.maintainerrImportStart": "Έναρξη εισαγωγής",
   "settings.maintainerrImportStartAnother": "Νέα εισαγωγή",
@@ -8425,7 +8426,7 @@ const el: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "Η ομάδα έχει περισσότερους κανόνες από όσους χωρά ένας κανόνας κύκλου ζωής.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Ο τύπος πολυμέσων της ομάδας δεν είναι από αυτούς που διαχειρίζεται το Scryer.",
+    "Ο τύπος πολυμέσων της ομάδας δεν είναι από αυτούς που διαχειρίζεται το PrimeScryer.",
   "settings.maintainerrImportCode.ruleInvalid":
     "Ένας κανόνας είναι κακοσχηματισμένος.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
@@ -8437,44 +8438,44 @@ const el: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Ένας κανόνας διαβάζει μια ιδιότητα που το Maintainerr δεν αναφέρει.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Ένας κανόνας διαβάζει μια ιδιότητα για την οποία το Scryer δεν έχει αντίστοιχο στοιχείο.",
+    "Ένας κανόνας διαβάζει μια ιδιότητα για την οποία το PrimeScryer δεν έχει αντίστοιχο στοιχείο.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Ένας κανόνας διαβάζει συλλογές, λίστες αναπαραγωγής ή ετικέτες του διακομιστή πολυμέσων.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Ένας κανόνας διαβάζει μια ιδιότητα που το Scryer έχει μόνο για άλλον τύπο πολυμέσων.",
+    "Ένας κανόνας διαβάζει μια ιδιότητα που το PrimeScryer έχει μόνο για άλλον τύπο πολυμέσων.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Η σύγκριση ενός κανόνα δεν μπορεί να εκφραστεί ακριβώς στο Scryer.",
+    "Η σύγκριση ενός κανόνα δεν μπορεί να εκφραστεί ακριβώς στο PrimeScryer.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Ένας κανόνας ελέγχει ισότητα ημερομηνιών, που εξαρτάται από τη ζώνη ώρας του Maintainerr.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Ένας κανόνας διαβάζει μια λίστα που το Scryer έχει μόνο εν μέρει, με τρόπο που θα μπορούσε να ταιριάξει τίτλους που το Maintainerr δεν θα ταίριαζε.",
+    "Ένας κανόνας διαβάζει μια λίστα που το PrimeScryer έχει μόνο εν μέρει, με τρόπο που θα μπορούσε να ταιριάξει τίτλους που το Maintainerr δεν θα ταίριαζε.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "Ένας κανόνας ταιριάζει με την απουσία μιας τιμής, την οποία το Scryer μπορεί να μην έχει εκεί όπου την έχει το Maintainerr.",
+    "Ένας κανόνας ταιριάζει με την απουσία μιας τιμής, την οποία το PrimeScryer μπορεί να μην έχει εκεί όπου την έχει το Maintainerr.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "Ένας κανόνας συγκρίνει μια ημερομηνία που το Scryer μπορεί να καταγράφει διαφορετικά από το Maintainerr, προς μια κατεύθυνση που θα μπορούσε να ταιριάξει τίτλους που το Maintainerr δεν θα ταίριαζε.",
+    "Ένας κανόνας συγκρίνει μια ημερομηνία που το PrimeScryer μπορεί να καταγράφει διαφορετικά από το Maintainerr, προς μια κατεύθυνση που θα μπορούσε να ταιριάξει τίτλους που το Maintainerr δεν θα ταίριαζε.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Ένας κανόνας αναφέρει χρήστη με όνομα που δεν έχει κανένας χρήστης του Scryer, και θα ταίριαζε με κάθε τίτλο χωρίς αναπαραγωγές από αυτόν.",
+    "Ένας κανόνας αναφέρει χρήστη με όνομα που δεν έχει κανένας χρήστης του PrimeScryer, και θα ταίριαζε με κάθε τίτλο χωρίς αναπαραγωγές από αυτόν.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Η ομάδα ισχύει για μία βιβλιοθήκη διακομιστή πολυμέσων στο Maintainerr· ο εισαγμένος κανόνας ισχύει για κάθε βιβλιοθήκη του Scryer.",
+    "Η ομάδα ισχύει για μία βιβλιοθήκη διακομιστή πολυμέσων στο Maintainerr· ο εισαγμένος κανόνας ισχύει για κάθε βιβλιοθήκη του PrimeScryer.",
   "settings.maintainerrImportCode.customValueInvalid":
     "Η τιμή ενός κανόνα δεν μπορεί να διαβαστεί όπως τη διαβάζει το Maintainerr.",
   "settings.maintainerrImportCode.actionMissing": "Η ομάδα δεν έχει ενέργεια.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "Η ενέργεια της ομάδας δεν έχει αντίστοιχη στο Scryer για τον τύπο πολυμέσων της.",
+    "Η ενέργεια της ομάδας δεν έχει αντίστοιχη στο PrimeScryer για τον τύπο πολυμέσων της.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Το προφίλ ποιότητας της ομάδας δεν είναι από αυτά που αναφέρει το Sonarr ή το Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Κανένα προφίλ ποιότητας του Scryer δεν έχει το όνομα του προφίλ ποιότητας της ομάδας.",
+    "Κανένα προφίλ ποιότητας του PrimeScryer δεν έχει το όνομα του προφίλ ποιότητας της ομάδας.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "Ο μεταφρασμένος κανόνας είναι μεγαλύτερος από όσο επιτρέπεται για κανόνα κύκλου ζωής.",
   "settings.maintainerrImportCode.sourceInvalid":
     "Ο μεταφρασμένος κανόνας δεν πέρασε την επικύρωση κανόνων κύκλου ζωής.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Ένας κανόνας αναφέρει χρήστη με όνομα που δεν έχει κανένας χρήστης του Scryer, οπότε δεν ταιριάζει με τίποτα για αυτόν τον χρήστη.",
+    "Ένας κανόνας αναφέρει χρήστη με όνομα που δεν έχει κανένας χρήστης του PrimeScryer, οπότε δεν ταιριάζει με τίποτα για αυτόν τον χρήστη.",
   "settings.maintainerrImportCode.factApproximate":
-    "Ένας κανόνας διαβάζει ένα στοιχείο του Scryer που διαφέρει ελαφρώς από αυτό του Maintainerr.",
+    "Ένας κανόνας διαβάζει ένα στοιχείο του PrimeScryer που διαφέρει ελαφρώς από αυτό του Maintainerr.",
   "settings.maintainerrImportCode.actionApproximate":
-    "Η ενέργεια της ομάδας αντιστοιχεί σε ενέργειες του Scryer που διαφέρουν ελαφρώς από αυτές του Maintainerr.",
+    "Η ενέργεια της ομάδας αντιστοιχεί σε ενέργειες του PrimeScryer που διαφέρουν ελαφρώς από αυτές του Maintainerr.",
   "settings.arrImportDiagnosticAtCondition": "{{message}} (συνθήκη {{number}})",
   "settings.refTitle": "Αναφορά πλαισίου εισόδου",
   "settings.refSubtitle":
@@ -8501,7 +8502,7 @@ const el: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Διάταξη καναλιών ήχου (π.χ. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "Κωδικοί γλώσσας ήχου ISO 639-3 (π.χ. eng, jpn). Περιλαμβάνει τις γλώσσες που ανέφερε η καταχώριση του indexer, παγωμένες τη στιγμή της λήψης της κυκλοφορίας, και γλώσσες που συμπεραίνει το Scryer: μια ένδειξη dual-audio ή MULTi προσθέτει την αρχική γλώσσα του τίτλου (και eng όταν δεν κατονομάζεται γλώσσα), και μια κυκλοφορία χωρίς ετικέτα προσθέτει την αρχική γλώσσα όταν το προφίλ απαιτεί γλώσσες ήχου. Τα αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων συνεισφέρουν μόνο όσα δείχνουν το όνομα και το αρχείο",
+    "Κωδικοί γλώσσας ήχου ISO 639-3 (π.χ. eng, jpn). Περιλαμβάνει τις γλώσσες που ανέφερε η καταχώριση του indexer, παγωμένες τη στιγμή της λήψης της κυκλοφορίας, και γλώσσες που συμπεραίνει το PrimeScryer: μια ένδειξη dual-audio ή MULTi προσθέτει την αρχική γλώσσα του τίτλου (και eng όταν δεν κατονομάζεται γλώσσα), και μια κυκλοφορία χωρίς ετικέτα προσθέτει την αρχική γλώσσα όταν το προφίλ απαιτεί γλώσσες ήχου. Τα αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων συνεισφέρουν μόνο όσα δείχνουν το όνομα και το αρχείο",
   "settings.refReleaseIndexerLanguages":
     "Κωδικοί γλώσσας ήχου ISO 639-3 που ανέφερε η ίδια η καταχώριση του indexer, παγωμένοι τη στιγμή της λήψης της κυκλοφορίας. Δεν συμπεραίνονται ποτέ από το όνομα ή τον τίτλο· κενό όταν ο indexer δεν ανέφερε τίποτα",
   "settings.refReleaseLangsSub": "Κωδικοί γλώσσας υποτίτλων ISO 639-3",
@@ -8682,7 +8683,7 @@ const el: LocaleDictionary = {
     "Αριθμός καλυπτόμενων μελών, όταν είναι γνωστός",
   "settings.refSectionContext": "— Πλαίσιο τίτλου και αναζήτησης",
   "settings.refCtxTitleId":
-    "Εσωτερικό αναγνωριστικό τίτλου Scryer όταν είναι ήδη γνωστός συγκεκριμένος τίτλος",
+    "Εσωτερικό αναγνωριστικό τίτλου PrimeScryer όταν είναι ήδη γνωστός συγκεκριμένος τίτλος",
   "settings.refCtxLibraryName":
     "Επιλυμένο όνομα βιβλιοθήκης όταν η αξιολόγηση περιορίζεται σε συγκεκριμένη βιβλιοθήκη",
   "settings.refCtxMediaType":
@@ -8772,7 +8773,7 @@ const el: LocaleDictionary = {
     "True όταν η ροή υποτίτλων επισημαίνεται ως υποχρεωτική (forced)",
   "settings.refSubtitleStreamDefault":
     "True όταν η ροή υποτίτλων επισημαίνεται ως προεπιλεγμένη",
-  "settings.refSectionBuiltins": "Προσαρμοσμένες συναρτήσεις Scryer",
+  "settings.refSectionBuiltins": "Προσαρμοσμένες συναρτήσεις PrimeScryer",
   "settings.refBuiltinsIntro":
     "Αυτές οι βοηθητικές συναρτήσεις είναι διαθέσιμες στους κανόνες Rego σας, επιπλέον των βασικών ενσωματωμένων συναρτήσεων Rego, regex και time. Άλλες ομάδες ενσωματωμένων συναρτήσεων OPA, όπως encoding, glob, semver, net και http, δεν είναι διαθέσιμες.",
   "settings.refFnBlockScore":
@@ -8839,7 +8840,7 @@ const el: LocaleDictionary = {
   "settings.overlays.pushFailedCount": "Απέτυχαν: {{count}}",
   "settings.overlays.pushItemSeasons": "Αφίσες σεζόν:",
   "settings.overlays.pushItemEpisodes": "Κάρτες τίτλου επεισοδίων:",
-  "settings.overlays.pushItemBadged": "Με εικόνα Scryer: {{count}}",
+  "settings.overlays.pushItemBadged": "Με εικόνα PrimeScryer: {{count}}",
   "settings.overlays.pushItemUnsupported":
     "Δεν υποστηρίζονται από τον διακομιστή: {{count}}",
   "settings.overlays.pushItemSkipped": "Παραλείφθηκαν: {{count}}",
@@ -8900,11 +8901,11 @@ const el: LocaleDictionary = {
   "settings.overlays.episodesFor": "Επικαλύψεις επεισοδίων για «{{library}}»",
   "settings.overlays.enablePostersTitle": "Ενεργοποίηση επικαλύψεων αφισών;",
   "settings.overlays.enablePostersConfirm":
-    "Το Scryer αποθηκεύει μια αποδοσμένη αφίσα για κάθε τίτλο της βιβλιοθήκης «{{library}}» στον φάκελο δεδομένων του. Βεβαιωθείτε ότι υπάρχει χώρος.",
+    "Το PrimeScryer αποθηκεύει μια αποδοσμένη αφίσα για κάθε τίτλο της βιβλιοθήκης «{{library}}» στον φάκελο δεδομένων του. Βεβαιωθείτε ότι υπάρχει χώρος.",
   "settings.overlays.enableEpisodesTitle":
     "Ενεργοποίηση επικαλύψεων επεισοδίων;",
   "settings.overlays.enableEpisodesConfirm":
-    "Το Scryer αποθηκεύει τη δική του εικόνα για κάθε επεισόδιο με αρχείο της βιβλιοθήκης «{{library}}» στον φάκελο δεδομένων του, κάτι που μπορεί να πιάσει πολύ χώρο στον δίσκο. Το Scryer αντικαθιστά τις εικόνες επεισοδίων του διακομιστή πολυμέσων με το δικό του αντίγραφο του καρέ επεισοδίου από την πηγή. Η απενεργοποίηση αργότερα επαναφέρει το απλό καρέ, όχι μια προσαρμοσμένη κάρτα τίτλου που υπήρχε πριν.",
+    "Το PrimeScryer αποθηκεύει τη δική του εικόνα για κάθε επεισόδιο με αρχείο της βιβλιοθήκης «{{library}}» στον φάκελο δεδομένων του, κάτι που μπορεί να πιάσει πολύ χώρο στον δίσκο. Το PrimeScryer αντικαθιστά τις εικόνες επεισοδίων του διακομιστή πολυμέσων με το δικό του αντίγραφο του καρέ επεισοδίου από την πηγή. Η απενεργοποίηση αργότερα επαναφέρει το απλό καρέ, όχι μια προσαρμοσμένη κάρτα τίτλου που υπήρχε πριν.",
   "settings.overlays.diskEstimatePosters":
     "Εκτιμώμενος χώρος στον δίσκο: {{size}} για τίτλους: {{count}}.",
   "settings.overlays.diskEstimateEpisodes":
@@ -9081,7 +9082,7 @@ const el: LocaleDictionary = {
   "settings.subtitleProviderStatus": "Κατάσταση",
   "settings.subtitleProviderFacets": "Τύποι περιεχομένου",
   "settings.subtitleProviderFacetsHelp":
-    "Το Scryer αναζητά σε αυτόν τον πάροχο μόνο για τους επιλεγμένους τύπους περιεχομένου. Οι συστάσεις των πρόσθετων ορίζουν αυτές τις προεπιλογές, αλλά δεν περιορίζουν τις επιλογές σας.",
+    "Το PrimeScryer αναζητά σε αυτόν τον πάροχο μόνο για τους επιλεγμένους τύπους περιεχομένου. Οι συστάσεις των πρόσθετων ορίζουν αυτές τις προεπιλογές, αλλά δεν περιορίζουν τις επιλογές σας.",
   "settings.subtitleProviderEmpty":
     "Δεν έχουν ρυθμιστεί ακόμα πάροχοι υποτίτλων.",
   "settings.subtitleProviderCreate": "Προσθήκη παρόχου υποτίτλων",
@@ -9176,7 +9177,7 @@ const el: LocaleDictionary = {
     "Η έξοδος δεν καταγράφηκε. Ενεργοποιήστε τη λειτουργία εντοπισμού σφαλμάτων σε αυτό το σενάριο για να βλέπετε την έξοδο.",
   "settings.pp.envHeading": "Μεταβλητές περιβάλλοντος",
   "settings.pp.envDescription":
-    "Τα σενάρια λαμβάνουν δεδομένα JSON στο SCRYER_METADATA, καθώς και τις βοηθητικές μεταβλητές που φαίνονται παρακάτω. Οι τιμές μπορεί να είναι null όταν το Scryer δεν τις έχει.",
+    "Τα σενάρια λαμβάνουν δεδομένα JSON στο SCRYER_METADATA, καθώς και τις βοηθητικές μεταβλητές που φαίνονται παρακάτω. Οι τιμές μπορεί να είναι null όταν το PrimeScryer δεν τις έχει.",
   "settings.pp.created": "Το σενάριο δημιουργήθηκε.",
   "settings.pp.updated": "Το σενάριο ενημερώθηκε.",
   "settings.pp.deleted": "Το σενάριο διαγράφηκε.",
@@ -9250,7 +9251,7 @@ const el: LocaleDictionary = {
   "settings.pluginInstallManually": "Χειροκίνητη εγκατάσταση",
   "settings.pluginManualUploadTitle": "Ανέβασμα τοπικού αρχείου",
   "settings.pluginManualUploadHelp":
-    "Ανεβάστε μια τοπική έκδοση πρόσθετου για γρήγορες δοκιμές. Το Scryer δέχεται σκέτα αρχεία .wasm και πακέτα .wasm.zst.",
+    "Ανεβάστε μια τοπική έκδοση πρόσθετου για γρήγορες δοκιμές. Το PrimeScryer δέχεται σκέτα αρχεία .wasm και πακέτα .wasm.zst.",
   "settings.pluginManualUploadSelect": "Επιλογή αρχείου πρόσθετου",
   "settings.pluginManualUploadInstall": "Έλεγχος και εγκατάσταση αρχείου",
   "settings.pluginManualUploadNoFile": "Δεν επιλέχθηκε αρχείο πρόσθετου.",
@@ -9260,7 +9261,7 @@ const el: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Εγκατάσταση τοπικού αρχείου πρόσθετου;",
   "settings.pluginManualUploadConfirmDescription":
-    "Πρόκειται να εκτελέσετε μη επαληθευμένο τοπικό κώδικα πρόσθετου μέσα στο Scryer. Εγκαταστήστε μόνο αρχεία που δημιουργήσατε οι ίδιοι ή εμπιστεύεστε ρητά.",
+    "Πρόκειται να εκτελέσετε μη επαληθευμένο τοπικό κώδικα πρόσθετου μέσα στο PrimeScryer. Εγκαταστήστε μόνο αρχεία που δημιουργήσατε οι ίδιοι ή εμπιστεύεστε ρητά.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Κατανοώ ότι αυτό το πρόσθετο θα εκτελεί προσαρμοσμένο κώδικα με τα δικαιώματα που δηλώνει το manifest του.",
   "settings.pluginManualUploadConfirmAction": "Εγκατάσταση τοπικού πρόσθετου",
@@ -9305,7 +9306,7 @@ const el: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Μέγιστες λήψεις ανά μήνα",
   "form.indexerMonthlyLimitPlaceholder": "Χωρίς όριο",
   "form.indexerMonthlyLimitHelp":
-    "Μετρά μόνο την κίνηση που παρατηρεί αυτή η εγκατάσταση του Scryer. Μια λήψη δεσμεύεται πριν από την ανάκτηση της κυκλοφορίας και παραμένει καταμετρημένη αν το αποτέλεσμά της είναι αβέβαιο. Τα όρια μηδενίζονται στις 00:00 UTC την πρώτη κάθε μήνα.",
+    "Μετρά μόνο την κίνηση που παρατηρεί αυτή η εγκατάσταση του PrimeScryer. Μια λήψη δεσμεύεται πριν από την ανάκτηση της κυκλοφορίας και παραμένει καταμετρημένη αν το αποτέλεσμά της είναι αβέβαιο. Τα όρια μηδενίζονται στις 00:00 UTC την πρώτη κάθε μήνα.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Τα μέγιστα αιτήματα ανά μήνα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9313,7 +9314,7 @@ const el: LocaleDictionary = {
   "form.providerTypePlaceholder": "Τύπος παρόχου",
   "form.subtitleProviderValidation": "Απαιτούνται όνομα και τύπος παρόχου.",
   "form.subtitleProviderFacetsRequired":
-    "Επιλέξτε τουλάχιστον έναν τύπο περιεχομένου. Το Scryer δεν αναζητά ποτέ σε πάροχο που δεν έχει κανέναν.",
+    "Επιλέξτε τουλάχιστον έναν τύπο περιεχομένου. Το PrimeScryer δεν αναζητά ποτέ σε πάροχο που δεν έχει κανέναν.",
   "form.apiKeyInputPlaceholder": "κλειδί API",
   "form.apiKeyStoredPlaceholder": "αποθηκευμένο (αφήστε κενό για διατήρηση)",
   "form.usernamePlaceholder": "όνομα χρήστη",
@@ -9346,7 +9347,7 @@ const el: LocaleDictionary = {
     "Επιλέχθηκαν όλες οι γνωστές βαθμίδες ποιότητας.",
   "qualityProfile.archivalQuality": "Αρχειακή ποιότητα",
   "qualityProfile.archivalQualityInfo":
-    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα. Το Scryer μπορεί να κατεβάσει πρώτα υψηλότερη ποιότητα αν δεν υπάρχει ακόμα αρχειακή ποιότητα, και να την αντικαταστήσει αργότερα όταν βρεθεί κυκλοφορία αρχειακής ποιότητας.",
+    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα. Το PrimeScryer μπορεί να κατεβάσει πρώτα υψηλότερη ποιότητα αν δεν υπάρχει ακόμα αρχειακή ποιότητα, και να την αντικαταστήσει αργότερα όταν βρεθεί κυκλοφορία αρχειακής ποιότητας.",
   "qualityProfile.qualityTiers": "Βαθμίδες ποιότητας",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Επιτρέπεται HDR",
@@ -9674,11 +9675,11 @@ const el: LocaleDictionary = {
   "mediaIssue.delete": "Διαγραφή",
   "mediaIssue.deleteTitle": "Διαγραφή αυτού του αρχείου και νέα αναζήτηση;",
   "mediaIssue.deleteHint":
-    "Το αρχείο επισημαίνεται ως προβληματικό και διαγράφεται, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
+    "Το αρχείο επισημαίνεται ως προβληματικό και διαγράφεται, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το PrimeScryer αναζητά αντικατάσταση.",
   "mediaIssue.deleteRecycleHint":
-    "Το αρχείο επισημαίνεται ως προβληματικό και μεταφέρεται στον κάδο ανακύκλωσης, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
+    "Το αρχείο επισημαίνεται ως προβληματικό και μεταφέρεται στον κάδο ανακύκλωσης, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το PrimeScryer αναζητά αντικατάσταση.",
   "mediaIssue.deletePermanentHint":
-    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος. Το αρχείο επισημαίνεται ως προβληματικό και διαγράφεται οριστικά, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το Scryer αναζητά αντικατάσταση.",
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος. Το αρχείο επισημαίνεται ως προβληματικό και διαγράφεται οριστικά, μαζί με όποιο αντίγραφο έχει μείνει στον φάκελο λήψης του. Στη συνέχεια το PrimeScryer αναζητά αντικατάσταση.",
   "mediaIssue.deleteAndSearch": "Διαγραφή και αναζήτηση",
   "mediaIssue.markBadKeepFile": "Σήμανση, διατήρηση αρχείου",
   "mediaIssue.markBadTitle": "Σήμανση αυτού του αρχείου ως προβληματικού;",
@@ -9782,7 +9783,7 @@ const el: LocaleDictionary = {
     "Συμπερίληψη ταινιών που χαρακτηρίζονται filler στην ουρά λήψεων",
   "settings.importModeLabel": "Λειτουργία εισαγωγής",
   "settings.importModeDescription":
-    "Επιλέξτε αν το Scryer διατηρεί το αρχείο στην πλευρά της λήψης ή το αφαιρεί μετά από επαληθευμένη εισαγωγή στη βιβλιοθήκη.",
+    "Επιλέξτε αν το PrimeScryer διατηρεί το αρχείο στην πλευρά της λήψης ή το αφαιρεί μετά από επαληθευμένη εισαγωγή στη βιβλιοθήκη.",
   "settings.importModeHardlinkCopy": "Hardlink / Αντιγραφή",
   "settings.importModeMove": "Μετακίνηση",
   "settings.setPermissionsLinuxLabel": "Ορισμός δικαιωμάτων Unix",
@@ -9809,7 +9810,7 @@ const el: LocaleDictionary = {
   "settings.libraryFullHashBackfillDisableTitle":
     "Απενεργοποίηση νυχτερινού κατακερματισμού;",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Η απενεργοποίηση μειώνει την ικανότητα του Scryer να διασφαλίζει ότι ορισμένες μετακινήσεις αρχείων είναι 100% ασφαλείς.",
+    "Η απενεργοποίηση μειώνει την ικανότητα του PrimeScryer να διασφαλίζει ότι ορισμένες μετακινήσεις αρχείων είναι 100% ασφαλείς.",
   "settings.libraryFullHashBackfillDisableConfirm": "Απενεργοποίηση",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Ο νυχτερινός κατακερματισμός ενεργοποιήθηκε για αυτή τη βιβλιοθήκη.",
@@ -9929,7 +9930,7 @@ const el: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Η υπηρεσία απέρριψε τα στοιχεία σύνδεσης. Ελέγξτε το κλειδί API, το όνομα χρήστη ή τον κωδικό πρόσβασης.",
   "plugins.failure.rateLimited":
-    "Η υπηρεσία ζήτησε από το Scryer να επιβραδύνει. Δοκιμάστε ξανά σε λίγο.",
+    "Η υπηρεσία ζήτησε από το PrimeScryer να επιβραδύνει. Δοκιμάστε ξανά σε λίγο.",
   "plugins.failure.upstreamUnavailable":
     "Η υπηρεσία δεν ήταν προσβάσιμη ή δεν απάντησε. Ελέγξτε τη διεύθυνση και δοκιμάστε ξανά.",
   "plugins.failure.unsupported": "Το πρόσθετο δεν το υποστηρίζει αυτό.",
@@ -9938,7 +9939,7 @@ const el: LocaleDictionary = {
   "plugins.failure.permanent":
     "Δεν ήταν δυνατή η ολοκλήρωση του αιτήματος. Μια νέα δοκιμή δεν θα βοηθήσει μέχρι να αλλάξει κάτι.",
   "plugins.failure.hostFailure":
-    "Το πρόσθετο σταμάτησε απροσδόκητα. Το αρχείο καταγραφής του Scryer έχει τις λεπτομέρειες.",
+    "Το πρόσθετο σταμάτησε απροσδόκητα. Το αρχείο καταγραφής του PrimeScryer έχει τις λεπτομέρειες.",
   "plugins.failure.timedOut": "Το πρόσθετο άργησε πολύ να απαντήσει.",
   "plugins.failure.resourceLimit": "Το πρόσθετο εξάντλησε τη μνήμη του.",
   "plugins.failure.withDetail": "{{reason}} Λεπτομέρειες: {{detail}}",
@@ -10044,7 +10045,7 @@ const el: LocaleDictionary = {
     "Ένας διαχειριστής απενεργοποίησε αυτόν τον τύπο πολυμέσων για όλους.",
   "profile.facetVisibilitySaved": "Η προτίμηση τύπων πολυμέσων αποθηκεύτηκε.",
   "profile.appearanceDescription":
-    "Προσαρμόστε την εμφάνιση του Scryer για τον λογαριασμό σας.",
+    "Προσαρμόστε την εμφάνιση του PrimeScryer για τον λογαριασμό σας.",
   "profile.highlightColor": "Χρώμα έμφασης",
   "profile.highlightColorHelp":
     "Χρησιμοποιείται στην επιλογή, την ενεργή πλοήγηση, τα σήματα και τις κύριες ενέργειες.",
@@ -10127,7 +10128,7 @@ const el: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (ήδη συνδεδεμένος)",
   "profile.linkAccountPassword": "Κωδικός πρόσβασης",
   "profile.linkAccountPasswordlessHint":
-    "Αφήστε κενό αν αυτός ο λογαριασμός Jellyfin δεν έχει κωδικό πρόσβασης. Οι λογαριασμοί χωρίς κωδικό μπορούν να συνδεθούν, αλλά όχι να χρησιμοποιηθούν για σύνδεση στο Scryer.",
+    "Αφήστε κενό αν αυτός ο λογαριασμός Jellyfin δεν έχει κωδικό πρόσβασης. Οι λογαριασμοί χωρίς κωδικό μπορούν να συνδεθούν, αλλά όχι να χρησιμοποιηθούν για σύνδεση στο PrimeScryer.",
   "profile.linkAccountSubmit": "Σύνδεση λογαριασμού",
   "profile.linkAccountCancel": "Ακύρωση",
   "profile.linkAccountNoConnections": "Δεν υπάρχει κατάλληλη σύνδεση.",
@@ -10146,7 +10147,7 @@ const el: LocaleDictionary = {
     "Η σύνδεση απέτυχε. Ελέγξτε τα στοιχεία σύνδεσης και δοκιμάστε ξανά.",
   "auth.signInRateLimited":
     "Πάρα πολλές προσπάθειες σύνδεσης. Περιμένετε λίγο και δοκιμάστε ξανά.",
-  "auth.signInWithScryerPassword": "Σύνδεση με κωδικό πρόσβασης Scryer",
+  "auth.signInWithScryerPassword": "Σύνδεση με κωδικό πρόσβασης PrimeScryer",
   "auth.signInWithJellyfin": "Σύνδεση με Jellyfin / Silo",
   "auth.jellyfinFailed": "Η σύνδεση με Jellyfin απέτυχε.",
   "auth.signInWithPlex": "Σύνδεση με Plex",
@@ -10157,10 +10158,10 @@ const el: LocaleDictionary = {
     "Αυτό το πρόγραμμα περιήγησης δεν υποστηρίζει κλειδιά πρόσβασης.",
   "auth.passkeyCancelled": "Το αίτημα κλειδιού πρόσβασης ακυρώθηκε.",
   "auth.totpCodeRequired":
-    "Εισαγάγετε τον κωδικό μίας χρήσης του Scryer για να ολοκληρώσετε τη σύνδεση.",
-  "auth.mfaSetupTitle": "Ρύθμιση MFA του Scryer",
+    "Εισαγάγετε τον κωδικό μίας χρήσης του PrimeScryer για να ολοκληρώσετε τη σύνδεση.",
+  "auth.mfaSetupTitle": "Ρύθμιση MFA του PrimeScryer",
   "auth.mfaSetupDescription":
-    "Η σύνδεσή σας πέτυχε. Ρυθμίστε τώρα τους κωδικούς μίας χρήσης του Scryer, ώστε να μπορούν να επαληθεύονται οι μελλοντικές συνδέσεις.",
+    "Η σύνδεσή σας πέτυχε. Ρυθμίστε τώρα τους κωδικούς μίας χρήσης του PrimeScryer, ώστε να μπορούν να επαληθεύονται οι μελλοντικές συνδέσεις.",
   "auth.mfaSetupStartFailed": "Δεν ήταν δυνατή η έναρξη της ρύθμισης MFA.",
   "auth.mfaSetupCompleteFailed":
     "Δεν ήταν δυνατή η ολοκλήρωση της ρύθμισης MFA.",
@@ -10452,17 +10453,17 @@ const el: LocaleDictionary = {
   "pending.grabRejected":
     "Η αποστολή για λήψη απορρίφθηκε — η κυκλοφορία είναι αποκλεισμένη ή μη διαθέσιμη.",
   "pending.dismissed": "Η κυκλοφορία απορρίφθηκε.",
-  "setup.welcomeTitle": "Καλώς ήρθατε στο Scryer",
+  "setup.welcomeTitle": "Καλώς ήρθατε στο PrimeScryer",
   "setup.welcomeDescription": "Ας ρυθμίσουμε τα βασικά για να ξεκινήσετε.",
   "setup.freshSetup": "Ρύθμιση από την αρχή",
   "setup.freshSetupDescription":
     "Ρυθμίστε διαδρομές πολυμέσων, εγκαταστήστε παρόχους όπως το qBittorrent και προσθέστε προγράμματα λήψης και indexer βήμα προς βήμα.",
   "setup.importSetup": "Εισαγωγή από Sonarr / Radarr",
   "setup.importSetupDescription":
-    "Μεταφέρετε την υπάρχουσα διαμόρφωσή σας στο Scryer.",
+    "Μεταφέρετε την υπάρχουσα διαμόρφωσή σας στο PrimeScryer.",
   "setup.restoreSetup": "Επαναφορά από αντίγραφο ασφαλείας",
   "setup.restoreSetupDescription":
-    "Ανεβάστε ένα πακέτο αντιγράφου ασφαλείας του Scryer και επαναφέρετε αυτή τη νέα εγκατάσταση.",
+    "Ανεβάστε ένα πακέτο αντιγράφου ασφαλείας του PrimeScryer και επαναφέρετε αυτή τη νέα εγκατάσταση.",
   "setup.stepAppearance": "Εμφάνιση",
   "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
   "setup.appearanceDescription":
@@ -10470,18 +10471,18 @@ const el: LocaleDictionary = {
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":
-    "Τα αρχεία πολυμέσων σας μένουν στον διακομιστή σας. Αυτές οι επιλογές ορίζουν τι στέλνει το Scryer σε άλλες υπηρεσίες. Μπορείτε να αλλάξετε και τις τρεις αργότερα στις Ρυθμίσεις.",
+    "Τα αρχεία πολυμέσων σας μένουν στον διακομιστή σας. Αυτές οι επιλογές ορίζουν τι στέλνει το PrimeScryer σε άλλες υπηρεσίες. Μπορείτε να αλλάξετε και τις τρεις αργότερα στις Ρυθμίσεις.",
   "setup.privacyPolicyLink": "Διαβάστε την πολιτική απορρήτου του Scryer",
   "setup.privacyDiscoveryIs":
     "Στέλνει μόνο αναγνωριστικά μεταδεδομένων (TMDB, TVDB, AniDB και παρόμοια) για τους τίτλους των βιβλιοθηκών σας στην πύλη μεταδεδομένων του Scryer, ώστε η Ανακάλυψη να προτείνει τίτλους παρόμοιους με αυτούς που έχετε.",
   "setup.privacyDiscoveryIsNot":
     "Τα δεδομένα επεξεργάζονται ανώνυμα και δεν διατηρούνται. Η πύλη τα κρατά μόνο όσο δημιουργεί τις προτάσεις σας και μετά τα διαγράφει. Δεν περιέχουν ποτέ στοιχεία προσωπικής ταυτοποίησης.",
   "setup.privacySrrdbIs":
-    "Όταν μια λήψη από το SABnzbd ή το NZBGet έχει συσκοτισμένα ονόματα αρχείων, το Scryer στέλνει το άθροισμα ελέγχου και το μέγεθος κάθε αρχείου βίντεο στο srrdb.com για να βρει το πραγματικό του όνομα.",
+    "Όταν μια λήψη από το SABnzbd ή το NZBGet έχει συσκοτισμένα ονόματα αρχείων, το PrimeScryer στέλνει το άθροισμα ελέγχου και το μέγεθος κάθε αρχείου βίντεο στο srrdb.com για να βρει το πραγματικό του όνομα.",
   "setup.privacySrrdbIsNot":
     "Δεν στέλνει ονόματα αρχείων, διαδρομές ή οτιδήποτε άλλο για τη βιβλιοθήκη σας και δεν μετονομάζει ποτέ τα αρχεία σας.",
   "setup.privacyDiscdbIs":
-    "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το Scryer στέλνει στο TheDiscDB ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος του δίσκου είναι η ταινία.",
+    "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το PrimeScryer στέλνει στο TheDiscDB ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος του δίσκου είναι η ταινία.",
   "setup.privacyDiscdbIsNot":
     "Δεν στέλνει ονόματα αρχείων, διαδρομές ή οτιδήποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο.",
   "setup.stepPersona": "Προφίλ βαθμολόγησης",
@@ -10508,7 +10509,7 @@ const el: LocaleDictionary = {
   "setup.restoreChooseAnother": "Επιλογή άλλου πακέτου",
   "setup.restoreSummaryTitle": "Περιεχόμενα πακέτου",
   "setup.restoreConfirmDescription":
-    "Αυτό αντικαθιστά τη βάση δεδομένων της νέας ρύθμισης, γράφει τα μυστικά της εγκατάστασης που επαναφέρεται και επανεκκινεί το Scryer στην επαναφερμένη εγκατάσταση.",
+    "Αυτό αντικαθιστά τη βάση δεδομένων της νέας ρύθμισης, γράφει τα μυστικά της εγκατάστασης που επαναφέρεται και επανεκκινεί το PrimeScryer στην επαναφερμένη εγκατάσταση.",
   "setup.restoreRefusal.deadlineExceeded":
     "Η επαναφορά ξεπέρασε το όριο της μίας ώρας και σταμάτησε με ασφάλεια. Δοκιμάστε ξανά.",
   "setup.restoreRefusal.maintenanceActive":
@@ -10522,7 +10523,7 @@ const el: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Τα αιτήματα επαναφοράς πρέπει να αποστέλλονται μεμονωμένα. Φορτώστε ξανά τη σελίδα και δοκιμάστε ξανά.",
   "setup.restoreRefusal.restartFailed":
-    "Η επαναφορά προετοιμάστηκε, αλλά το Scryer δεν μπόρεσε να επανεκκινήσει σε αυτήν. Η επιλογή «Επανάληψη επαναφοράς» εκτελεί ξανά την επανεκκίνηση χωρίς να προετοιμάσει δεύτερη φορά το αντίγραφο ασφαλείας, ή επανεκκινήστε το Scryer για να ολοκληρωθεί.",
+    "Η επαναφορά προετοιμάστηκε, αλλά το PrimeScryer δεν μπόρεσε να επανεκκινήσει σε αυτήν. Η επιλογή «Επανάληψη επαναφοράς» εκτελεί ξανά την επανεκκίνηση χωρίς να προετοιμάσει δεύτερη φορά το αντίγραφο ασφαλείας, ή επανεκκινήστε το PrimeScryer για να ολοκληρωθεί.",
   "setup.restoreCreatedAt": "Δημιουργήθηκε",
   "setup.restoreSourceVersion": "Έκδοση πηγής",
   "setup.restoreSourceEngine": "Μηχανή πηγής",
@@ -10547,7 +10548,7 @@ const el: LocaleDictionary = {
   "setup.pluginsTitle":
     "Εγκαταστήστε τους παρόχους που θέλετε να χρησιμοποιήσετε",
   "setup.pluginsDescription":
-    "Ορισμένες υπηρεσίες, όπως το qBittorrent, προστίθενται ως πρόσθετα πριν μπορέσουν να ρυθμιστούν στο Scryer.",
+    "Ορισμένες υπηρεσίες, όπως το qBittorrent, προστίθενται ως πρόσθετα πριν μπορέσουν να ρυθμιστούν στο PrimeScryer.",
   "setup.pluginsBuiltInTitle": "Ήδη περιλαμβάνονται",
   "setup.pluginsBuiltInDescription":
     "Τα NZBGet και SABnzbd είναι έτοιμα για ρύθμιση χωρίς να εγκαταστήσετε τίποτα επιπλέον.",
@@ -10557,23 +10558,23 @@ const el: LocaleDictionary = {
     "Δεν βρέθηκαν πρόσθετα. Ανανεώστε το μητρώο ή συνεχίστε με τους ενσωματωμένους παρόχους.",
   "setup.recommendedHeading": "Προτεινόμενα",
   "setup.recommendedHint":
-    "Τα πρόσθετα που χρειάζονται οι περισσότερες εγκαταστάσεις. Εγκαταστήστε όσα ταιριάζουν με τον τρόπο που χρησιμοποιείτε το Scryer.",
+    "Τα πρόσθετα που χρειάζονται οι περισσότερες εγκαταστάσεις. Εγκαταστήστε όσα ταιριάζουν με τον τρόπο που χρησιμοποιείτε το PrimeScryer.",
   "setup.recommendedArchiveTitle": "Αποσυμπίεση αρχείων",
   "setup.recommendedArchiveReason":
     "Εγκαταστήστε το αν χρησιμοποιείτε torrent ή κατεβάζετε υπότιτλους. Και τα δύο συχνά έρχονται συμπιεσμένα σε αρχεία RAR ή ZIP.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Υπότιτλοι",
   "setup.recommendedSubtitlesReason":
-    "Εγκαταστήστε το αν το Scryer διαχειρίζεται τους υπότιτλούς σας. Το Enhanced Sync συγχρονίζει τους υπότιτλους με το βίντεο, το OpenSubtitles καλύπτει ταινίες και τηλεόραση, και τα Jimaku και AnimeTosho καλύπτουν anime.",
+    "Εγκαταστήστε το αν το PrimeScryer διαχειρίζεται τους υπότιτλούς σας. Το Enhanced Sync συγχρονίζει τους υπότιτλους με το βίντεο, το OpenSubtitles καλύπτει ταινίες και τηλεόραση, και τα Jimaku και AnimeTosho καλύπτουν anime.",
   "setup.recommendedAdvancedIndexersTitle": "Προηγμένοι indexer",
   "setup.recommendedAdvancedIndexersReason":
     "Εγκαταστήστε το αν χρησιμοποιείτε τους πιο σύνθετους indexer του Prowlarr, αυτούς που βασίζονται στη μηχανή Cardigann.",
   "setup.recommendedMediaServerTitle": "Διακομιστής πολυμέσων",
   "setup.recommendedMediaServerReason":
-    "Ανανεώνει τον διακομιστή πολυμέσων σας όταν το Scryer εισάγει κάτι. Επιλέξτε αυτόν που χρησιμοποιείτε.",
+    "Ανανεώνει τον διακομιστή πολυμέσων σας όταν το PrimeScryer εισάγει κάτι. Επιλέξτε αυτόν που χρησιμοποιείτε.",
   "setup.rulePacksHeading": "Πακέτα κανόνων",
   "setup.rulePacksHint":
-    "Κανόνες βαθμολόγησης της κοινότητας που βοηθούν το Scryer να επιλέξει την καλύτερη κυκλοφορία. Μπορείτε να τους προσαρμόσετε αργότερα στις Ρυθμίσεις → Κανόνες.",
+    "Κανόνες βαθμολόγησης της κοινότητας που βοηθούν το PrimeScryer να επιλέξει την καλύτερη κυκλοφορία. Μπορείτε να τους προσαρμόσετε αργότερα στις Ρυθμίσεις → Κανόνες.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Βαθμολογεί τις κυκλοφορίες σύμφωνα με τις συστάσεις των TRaSH Guides για ομάδες κυκλοφορίας, ήχο, HDR, μέγεθος και ανεπιθύμητες κυκλοφορίες.",
@@ -10585,7 +10586,7 @@ const el: LocaleDictionary = {
   "setup.otherPluginsHeading": "Περισσότερα πρόσθετα",
   "setup.mediaPathsTitle": "Πού αποθηκεύονται τα πολυμέσα σας;",
   "setup.mediaPathsDescription":
-    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τις ταινίες και τις σειρές σας.",
+    "Ορίστε τους ριζικούς φακέλους όπου το PrimeScryer θα οργανώνει τις ταινίες και τις σειρές σας.",
   "setup.moviesPath": "Διαδρομή ταινιών",
   "setup.seriesPath": "Διαδρομή σειρών",
   "setup.animePath": "Διαδρομή anime",
@@ -10604,13 +10605,13 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η επαλήθευση αυτών των διαδρομών. Μπορείτε να συνεχίσετε και να τις αλλάξετε αργότερα στις Ρυθμίσεις.",
   "setup.downloadClientTitle": "Προσθήκη προγράμματος λήψης",
   "setup.downloadClientDescription":
-    "Το Scryer στέλνει τις λήψεις στο πρόγραμμα λήψης της προτίμησής σας. Τα πρόσθετα που εγκαταστάθηκαν στο προηγούμενο βήμα θα εμφανιστούν εδώ.",
+    "Το PrimeScryer στέλνει τις λήψεις στο πρόγραμμα λήψης της προτίμησής σας. Τα πρόσθετα που εγκαταστάθηκαν στο προηγούμενο βήμα θα εμφανιστούν εδώ.",
   "setup.weaverHook":
     "Δεν έχετε ακούσει για το Weaver; Είναι το καλύτερο πρόγραμμα λήψης για Usenet και torrent και είναι φτιαγμένο για να δουλεύει με το Scryer.",
   "setup.weaverHookLink": "Δείτε το",
   "setup.indexerTitle": "Προσθήκη indexer",
   "setup.indexerDescription":
-    "Οι indexer παρέχουν τη βάση δεδομένων κυκλοφοριών στην οποία αναζητά το Scryer.",
+    "Οι indexer παρέχουν τη βάση δεδομένων κυκλοφοριών στην οποία αναζητά το PrimeScryer.",
   "setup.summaryTitle": "Όλα έτοιμα",
   "setup.summaryDescription":
     "Αυτά ρυθμίσατε. Μπορείτε να αλλάξετε οποιοδήποτε από αυτά αργότερα στις Ρυθμίσεις.",
@@ -10641,7 +10642,7 @@ const el: LocaleDictionary = {
   "setup.monitorWarmupTitle":
     "Προετοιμασία εισαγωγής κατάστασης παρακολούθησης",
   "setup.monitorWarmupDescription":
-    "Το Scryer φέρνει την κατάσταση παρακολούθησης στο παρασκήνιο, ώστε το τελικό βήμα εισαγωγής να είναι ταχύτερο.",
+    "Το PrimeScryer φέρνει την κατάσταση παρακολούθησης στο παρασκήνιο, ώστε το τελικό βήμα εισαγωγής να είναι ταχύτερο.",
   "setup.monitorWarmupQueued": "Αναμονή για λεπτομέρειες προόδου…",
   "setup.monitorWarmupLoadingIndexers": "Εντοπισμός indexer",
   "setup.monitorWarmupLoadingMovies": "Φόρτωση ταινιών",
@@ -10650,11 +10651,11 @@ const el: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Δημιουργία στιγμιότυπου",
   "setup.monitorWarmupReady": "Έτοιμο",
   "setup.monitorWarmupFailed":
-    "Η προετοιμασία στο παρασκήνιο συνάντησε σφάλμα. Το Scryer θα δοκιμάσει ξανά όταν ξεκινήσετε την εισαγωγή.",
+    "Η προετοιμασία στο παρασκήνιο συνάντησε σφάλμα. Το PrimeScryer θα δοκιμάσει ξανά όταν ξεκινήσετε την εισαγωγή.",
   "setup.monitorWarmupCanceled":
-    "Η προετοιμασία στο παρασκήνιο ακυρώθηκε. Το Scryer θα την ξεκινήσει ξανά αν χρειαστεί.",
+    "Η προετοιμασία στο παρασκήνιο ακυρώθηκε. Το PrimeScryer θα την ξεκινήσει ξανά αν χρειαστεί.",
   "setup.importFinalizeFailed":
-    "Το Scryer δεν μπόρεσε να ολοκληρώσει την προετοιμασία της κατάστασης παρακολούθησης για αυτή την εισαγωγή.",
+    "Το PrimeScryer δεν μπόρεσε να ολοκληρώσει την προετοιμασία της κατάστασης παρακολούθησης για αυτή την εισαγωγή.",
   "setup.apiKeyMasked":
     "Το Sonarr/Radarr κρύβει αυτό το κλειδί API. Εισαγάγετέ το χειροκίνητα για να συνεχιστεί η εισαγωγή:",
   "setup.stepLibraries": "Βιβλιοθήκες",
@@ -10664,7 +10665,7 @@ const el: LocaleDictionary = {
   "setup.finishImport": "Ολοκλήρωση εισαγωγής",
   "setup.connectMultiTitle": "Σύνδεση με Sonarr, Radarr και Prowlarr",
   "setup.connectMultiDescription":
-    "Προσθέστε τη διεύθυνση URL και το κλειδί API για κάθε εγκατάσταση από την οποία θα αντλεί το Scryer. Μπορείτε να συνδέσετε περισσότερες από μία από κάθε είδος — απαιτείται τουλάχιστον μία.",
+    "Προσθέστε τη διεύθυνση URL και το κλειδί API για κάθε εγκατάσταση από την οποία θα αντλεί το PrimeScryer. Μπορείτε να συνδέσετε περισσότερες από μία από κάθε είδος — απαιτείται τουλάχιστον μία.",
   "setup.librariesTitle": "Βιβλιοθήκες και αντιστοίχιση",
   "setup.librariesDescription":
     "Δημιουργήστε μια βιβλιοθήκη για κάθε τρόπο με τον οποίο θέλετε να ταξινομείτε το περιεχόμενο και αντιστοιχίστε σε αυτήν κάθε ριζικό φάκελο πηγής.",
@@ -10675,7 +10676,8 @@ const el: LocaleDictionary = {
   "setup.sourcesDescription":
     "Επιλέξτε ποια προγράμματα λήψης και ποιους indexer θα μεταφέρετε.",
   "setup.importReadyTitle": "Έτοιμο για εισαγωγή",
-  "setup.importReadyDescription": "Ελέγξτε τα πάντα πριν τα φέρει το Scryer.",
+  "setup.importReadyDescription":
+    "Ελέγξτε τα πάντα πριν τα φέρει το PrimeScryer.",
   "setup.addInstance": "Προσθήκη {{product}}",
   "setup.instanceName": "Όνομα εγκατάστασης",
   "setup.unnamedInstance": "Εγκατάσταση χωρίς όνομα",
@@ -10719,19 +10721,19 @@ const el: LocaleDictionary = {
   "setup.noPathSet": "(δεν έχει οριστεί διαδρομή)",
   "setup.remapTitle": "Νέα αντιστοίχιση διαδρομής",
   "setup.remapExplain":
-    "Το Scryer κρατά τη διαδρομή που αναφέρει το {{instance}} ως προέλευση, ώστε να μπορεί να εφαρμόσει ξανά σωστά την κατάσταση παρακολούθησης. Αν αυτά τα αρχεία βρίσκονται σε άλλη διαδρομή στον υπολογιστή του Scryer, ορίστε την παρακάτω.",
+    "Το PrimeScryer κρατά τη διαδρομή που αναφέρει το {{instance}} ως προέλευση, ώστε να μπορεί να εφαρμόσει ξανά σωστά την κατάσταση παρακολούθησης. Αν αυτά τα αρχεία βρίσκονται σε άλλη διαδρομή στον υπολογιστή του PrimeScryer, ορίστε την παρακάτω.",
   "setup.remapAsReported": "Όπως αναφέρθηκε από την πηγή",
-  "setup.remapScryerHostPath": "Διαδρομή στον υπολογιστή του Scryer",
+  "setup.remapScryerHostPath": "Διαδρομή στον υπολογιστή του PrimeScryer",
   "setup.remapResetToSource": "Επαναφορά στην πηγή",
   "setup.remapSave": "Αποθήκευση αντιστοίχισης",
   "setup.mappedPathValidationChecking":
-    "Έλεγχος ότι το Scryer έχει πρόσβαση σε κάθε αντιστοιχισμένη διαδρομή πηγής…",
+    "Έλεγχος ότι το PrimeScryer έχει πρόσβαση σε κάθε αντιστοιχισμένη διαδρομή πηγής…",
   "setup.invalidMappedPathTitle":
-    "Το Scryer δεν έχει πρόσβαση σε αυτή την αντιστοιχισμένη διαδρομή πηγής",
+    "Το PrimeScryer δεν έχει πρόσβαση σε αυτή την αντιστοιχισμένη διαδρομή πηγής",
   "setup.invalidMappedPathsTitle":
-    "Αντιστοιχισμένες διαδρομές πηγής χωρίς πρόσβαση από το Scryer: {{count}}",
+    "Αντιστοιχισμένες διαδρομές πηγής χωρίς πρόσβαση από το PrimeScryer: {{count}}",
   "setup.invalidMappedPathsHelp":
-    "Αυτοί οι ριζικοί φάκελοι έχουν ανατεθεί, αλλά οι διαδρομές τους δεν είναι ορατές στο Scryer. Αντιστοιχίστε τον καθένα στον αντίστοιχο φάκελο του υπολογιστή του Scryer πριν συνεχίσετε.",
+    "Αυτοί οι ριζικοί φάκελοι έχουν ανατεθεί, αλλά οι διαδρομές τους δεν είναι ορατές στο PrimeScryer. Αντιστοιχίστε τον καθένα στον αντίστοιχο φάκελο του υπολογιστή του PrimeScryer πριν συνεχίσετε.",
   "setup.remapInvalidRootAria":
     "Νέα αντιστοίχιση του ριζικού φακέλου {{name}} από {{path}}",
   "setup.library": "Βιβλιοθήκη",
@@ -10756,7 +10758,7 @@ const el: LocaleDictionary = {
   "setup.passwordRequired": "Απαιτείται κωδικός πρόσβασης.",
   "setup.indexerApiKeyHelpLink": "Βρείτε το κλειδί API του indexer σας",
   "setup.provenanceSource": "Πηγή",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "Φόρτωση προγραμμάτων λήψης και indexer…",
   "setup.duplicatesMerged": "Τα διπλότυπα συγχωνεύτηκαν μεταξύ εγκαταστάσεων",
   "setup.summaryLibraries": "Βιβλιοθήκες",
@@ -10765,7 +10767,8 @@ const el: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "Sonarr: {{sonarr}} · Radarr: {{radarr}}",
   "setup.summaryRootsMapped": "Αντιστοιχισμένοι ριζικοί φάκελοι πηγής",
-  "setup.summaryRootsMappedDetail": "Δρομολογημένοι σε βιβλιοθήκη του Scryer",
+  "setup.summaryRootsMappedDetail":
+    "Δρομολογημένοι σε βιβλιοθήκη του PrimeScryer",
   "setup.summaryPathsRemapped": "Διαδρομές με νέα αντιστοίχιση",
   "setup.summaryPathsRemappedDetail":
     "Η προέλευση διατηρείται για την κατάσταση παρακολούθησης",
@@ -10820,11 +10823,11 @@ const el: LocaleDictionary = {
   "setup.importWarmupFailedTitle":
     "Ο συγχρονισμός της κατάστασης παρακολούθησης απέτυχε",
   "setup.importWarmupFailedDetail":
-    "Το Scryer δεν μπόρεσε να ολοκληρώσει τη λήψη της κατάστασης παρακολούθησης από τις εγκαταστάσεις σας. Ελέγξτε τις συνδέσεις και δοκιμάστε ξανά.",
+    "Το PrimeScryer δεν μπόρεσε να ολοκληρώσει τη λήψη της κατάστασης παρακολούθησης από τις εγκαταστάσεις σας. Ελέγξτε τις συνδέσεις και δοκιμάστε ξανά.",
   "setup.importWarmupRetrying": "Επανεκκίνηση συγχρονισμού…",
   "setup.importWarmupSessionExpiredTitle": "Η προετοιμασία εισαγωγής έληξε",
   "setup.importWarmupSessionExpired":
-    "Η προετοιμασία της εισαγωγής σας δεν είναι πλέον διαθέσιμη — το Scryer μπορεί να επανεκκινήθηκε ή έμεινε ανενεργό για πολύ. Συνδεθείτε ξανά στις εγκαταστάσεις σας για να ξεκινήσετε νέα εισαγωγή.",
+    "Η προετοιμασία της εισαγωγής σας δεν είναι πλέον διαθέσιμη — το PrimeScryer μπορεί να επανεκκινήθηκε ή έμεινε ανενεργό για πολύ. Συνδεθείτε ξανά στις εγκαταστάσεις σας για να ξεκινήσετε νέα εισαγωγή.",
   "setup.importReconnect": "Επανασύνδεση",
   "setup.applyingImport": "Εφαρμογή εισαγωγής…",
   "setup.applyingImportDetail":
@@ -11175,7 +11178,8 @@ const el: LocaleDictionary = {
   "appUpgrade.confirmTitle": "Αναβάθμιση εφαρμογής;",
   "appUpgrade.confirmDescription": "Αναβάθμιση σε {{version}};",
   "appUpgrade.confirmAction": "Έναρξη αναβάθμισης",
-  "appUpgrade.restartNotice": "Το Scryer θα επανεκκινηθεί κατά την αναβάθμιση.",
+  "appUpgrade.restartNotice":
+    "Το PrimeScryer θα επανεκκινηθεί κατά την αναβάθμιση.",
   "appUpgrade.uacNotice":
     "Τα Windows θα εμφανίσουν τοπικό αίτημα αύξησης δικαιωμάτων.",
   "appUpgrade.startFailed": "Δεν ήταν δυνατή η έναρξη της αναβάθμισης.",
@@ -11187,7 +11191,7 @@ const el: LocaleDictionary = {
   "appUpgrade.noUpdate": "Δεν υπάρχει διαθέσιμη ενημέρωση",
   "appUpgrade.installationKind": "Είδος εγκατάστασης",
   "appUpgrade.managementOwner": "Υπεύθυνος αναβάθμισης",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Διαχειριστής",
   "appUpgrade.eligibility": "Δυνατότητα αναβάθμισης",
   "appUpgrade.eligibility.eligible":
@@ -11207,11 +11211,11 @@ const el: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Ο κατάλογος εγκατάστασης δεν είναι εγγράψιμος.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "Το macOS εκτελεί το Scryer από προσωρινό αντίγραφο. Μετακινήστε το Scryer στον φάκελο Εφαρμογές και ανοίξτε το από εκεί.",
+    "Το macOS εκτελεί το PrimeScryer από προσωρινό αντίγραφο. Μετακινήστε το PrimeScryer στον φάκελο Εφαρμογές και ανοίξτε το από εκεί.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Το Scryer εκτελείται από τόμο μόνο για ανάγνωση. Σύρετε το Scryer στον φάκελο Εφαρμογές και ανοίξτε το από εκεί.",
+    "Το PrimeScryer εκτελείται από τόμο μόνο για ανάγνωση. Σύρετε το PrimeScryer στον φάκελο Εφαρμογές και ανοίξτε το από εκεί.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Αυτή η εφαρμογή δεν ξεκίνησε από την εφαρμογή Scryer, οπότε δεν μπορεί να επανεκκινηθεί μετά από αναβάθμιση.",
+    "Αυτή η εφαρμογή δεν ξεκίνησε από την εφαρμογή PrimeScryer, οπότε δεν μπορεί να επανεκκινηθεί μετά από αναβάθμιση.",
   "appUpgrade.eligibility.unknown":
     "Η δυνατότητα αναβάθμισης δεν είναι διαθέσιμη.",
   "appUpgrade.rebootRequired":
@@ -11365,7 +11369,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleRuleView": "Προβολή",
   "settings.lifecycleRuleViewTitle": "Προβολή ενσωματωμένου κανόνα",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Αυτός ο κανόνας συνοδεύει το Scryer και δεν μπορεί να τροποποιηθεί. Ορίστε την κατάστασή του από τη λίστα κανόνων.",
+    "Αυτός ο κανόνας συνοδεύει το PrimeScryer και δεν μπορεί να τροποποιηθεί. Ορίστε την κατάστασή του από τη λίστα κανόνων.",
   "settings.lifecycleSwitchEnabled": "Κύκλος ζωής",
   "settings.lifecycleSwitchEnabledHelp":
     "Αξιολόγηση κανόνων και εμφάνιση των υποψηφίων τους σε αυτή την εγκατάσταση.",
@@ -11491,16 +11495,16 @@ const el: LocaleDictionary = {
     "Εξαιρέθηκε από τους κανόνες κύκλου ζωής: {{title}}.",
   "settings.refLifecycleTitle": "Αναφορά εισόδου κύκλου ζωής",
   "settings.refLifecycleIntro":
-    "Κάθε κανόνας κύκλου ζωής λαμβάνει ένα αντικείμενο εισόδου ανά αντικείμενο αξιολόγησης: το input.subject προσδιορίζει τι αξιολογείται, το input.library λέει πού βρίσκεται, το input.facts φέρει το στιγμιότυπο στοιχείων και το πλαίσιο αξιολόγησης βρίσκεται στο ίδιο το input. Ένα στοιχείο είναι απλή τιμή και το κλειδί απλώς λείπει όταν δεν υπάρχει τίποτα να αναφερθεί — οπότε γράψτε input.facts.monitored, όχι έλεγχο κατάστασης. Αν ένας κανόνας διαβάζει στοιχείο που το Scryer δεν μπόρεσε να παρατηρήσει για αυτό το αντικείμενο, το Scryer θέτει το αντικείμενο σε αναμονή για εσάς· δεν χρειάζεται ποτέ να γράψετε μόνοι σας αυτόν τον έλεγχο.",
+    "Κάθε κανόνας κύκλου ζωής λαμβάνει ένα αντικείμενο εισόδου ανά αντικείμενο αξιολόγησης: το input.subject προσδιορίζει τι αξιολογείται, το input.library λέει πού βρίσκεται, το input.facts φέρει το στιγμιότυπο στοιχείων και το πλαίσιο αξιολόγησης βρίσκεται στο ίδιο το input. Ένα στοιχείο είναι απλή τιμή και το κλειδί απλώς λείπει όταν δεν υπάρχει τίποτα να αναφερθεί — οπότε γράψτε input.facts.monitored, όχι έλεγχο κατάστασης. Αν ένας κανόνας διαβάζει στοιχείο που το PrimeScryer δεν μπόρεσε να παρατηρήσει για αυτό το αντικείμενο, το PrimeScryer θέτει το αντικείμενο σε αναμονή για εσάς· δεν χρειάζεται ποτέ να γράψετε μόνοι σας αυτόν τον έλεγχο.",
   "settings.refLifecycleOutputTitle": "Έξοδος κανόνα",
   "settings.refLifecycleOutputIntro":
     "Ένας κανόνας λέει τι να γίνει ορίζοντας actions, καθώς και τα προαιρετικά unknown και reasons. Ένα αντικείμενο ταιριάζει όταν ισχύει τουλάχιστον μία action για αυτό. Μια απόφαση που δεν έχει ακριβώς αυτή τη μορφή απορρίπτεται αντί να μετατραπεί.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — boolean. Ορίστε το όταν ο ίδιος ο κανόνας δεν βλέπει αρκετά για να αποφασίσει· το unknown υπερισχύει πάντα μιας αντιστοίχισης. Τα στοιχεία που το Scryer δεν μπόρεσε να παρατηρήσει αντιμετωπίζονται ήδη για εσάς, οπότε αυτό είναι μόνο για δικές σας κρίσεις.",
+    "unknown — boolean. Ορίστε το όταν ο ίδιος ο κανόνας δεν βλέπει αρκετά για να αποφασίσει· το unknown υπερισχύει πάντα μιας αντιστοίχισης. Τα στοιχεία που το PrimeScryer δεν μπόρεσε να παρατηρήσει αντιμετωπίζονται ήδη για εσάς, οπότε αυτό είναι μόνο για δικές σας κρίσεις.",
   "settings.refLifecycleOutputReasons":
     "reasons — λίστα ή σύνολο έως 32 σύντομων κωδικών μηχανής, το πολύ 120 χαρακτήρων ο καθένας, που εξηγούν την απόφαση. Αποθηκεύονται στο υποψήφιο και εμφανίζονται στην προεπισκόπηση.",
   "settings.refLifecycleOutputNoPackage":
-    "Μη γράφετε γραμμή package ή import. Το Scryer προσθέτει και τις δύο όταν αποθηκεύει τον κανόνα και τις αφαιρεί ξανά για τον επεξεργαστή.",
+    "Μη γράφετε γραμμή package ή import. Το PrimeScryer προσθέτει και τις δύο όταν αποθηκεύει τον κανόνα και τις αφαιρεί ξανά για τον επεξεργαστή.",
   "settings.refLifecycleSectionInput": "— Το πλαίσιο αξιολόγησης",
   "settings.refLifecycleInputSchemaVersion":
     "Έκδοση του εγγράφου εισόδου κύκλου ζωής για την οποία γράφτηκε αυτός ο κανόνας",
@@ -11524,13 +11528,13 @@ const el: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "Διαγράφηκαν: {{completed}} · απομένουν: {{remaining}}",
   "settings.refLifecycleSubjectId":
-    "Αναγνωριστικό τίτλου, συλλογής ή επεισοδίου του Scryer για το επιλεγμένο εύρος",
+    "Αναγνωριστικό τίτλου, συλλογής ή επεισοδίου του PrimeScryer για το επιλεγμένο εύρος",
   "settings.refLifecycleCollectionId":
     "Αναγνωριστικό της συλλογής σεζόν στην οποία ανήκουν αντικείμενα σεζόν και επεισοδίου, όταν είναι γνωστό",
   "settings.refLifecycleSubjectKind":
     "Επίπεδο αξιολόγησης: title, season ή episode",
   "settings.refLifecycleSubjectTitleId":
-    "Αναγνωριστικό Scryer του τίτλου στον οποίο ανήκει το αντικείμενο",
+    "Αναγνωριστικό PrimeScryer του τίτλου στον οποίο ανήκει το αντικείμενο",
   "settings.refLifecycleSubjectSeasonNumber":
     "Αριθμός σεζόν για αντικείμενα σεζόν και επεισοδίου, όταν είναι γνωστός",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11690,7 +11694,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsRequestListName":
     "Η δημόσια λίστα που ζήτησε τον τίτλο",
   "settings.refLifecycleObsStatus":
-    "known, absent ή unknown. Το absent σημαίνει ότι η πηγή απάντησε και δεν υπάρχει τιμή· το unknown σημαίνει ότι το Scryer δεν μπόρεσε να το μάθει. Ελέγξτε το πριν διαβάσετε το value — ένα άγνωστο στοιχείο δεν μετατρέπεται ποτέ σε false, 0 ή κενή συμβολοσειρά.",
+    "known, absent ή unknown. Το absent σημαίνει ότι η πηγή απάντησε και δεν υπάρχει τιμή· το unknown σημαίνει ότι το PrimeScryer δεν μπόρεσε να το μάθει. Ελέγξτε το πριν διαβάσετε το value — ένα άγνωστο στοιχείο δεν μετατρέπεται ποτέ σε false, 0 ή κενή συμβολοσειρά.",
   "settings.refLifecycleSectionObservations":
     "— Τα ίδια στοιχεία ως πλήρη πλαίσια, για κανόνες που πρέπει να ξεχωρίζουν το absent από το unknown ή να διαβάζουν την αιτία. Η ανάγνωση ενός στοιχείου εδώ εξαιρεί αυτό το στοιχείο από την αυτόματη αναμονή: αναλαμβάνετε την ευθύνη για την τρίτιμη απάντηση.",
   "settings.refLifecycleSectionObsFiles":
@@ -11722,7 +11726,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Χρονική σήμανση RFC3339 της πρώτης εισαγωγής",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Πάντα unknown με αιτία not_yet_collected: το Scryer δεν καταγράφει ακόμα αναβαθμίσεις, οπότε ένας κανόνας που το διαβάζει τίθεται σε αναμονή",
+    "Πάντα unknown με αιτία not_yet_collected: το PrimeScryer δεν καταγράφει ακόμα αναβαθμίσεις, οπότε ένας κανόνας που το διαβάζει τίθεται σε αναμονή",
   "settings.refLifecycleFactsHasFileValue":
     "True όταν υπάρχει τουλάχιστον ένα αρχείο στον δίσκο",
   "settings.refLifecycleFactsFileCountValue": "Αριθμός αρχείων στον δίσκο",
@@ -11744,7 +11748,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Πάντα unknown με αιτία not_yet_collected: η κατάσταση λήψης δεν διαβάζεται ακόμα, οπότε ένας κανόνας που το διαβάζει τίθεται σε αναμονή",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Αναγνωριστικά όλων όσων το αναπαρήγαγαν, ταξινομημένα και χωρίς διπλότυπα· κενή λίστα σημαίνει ότι δεν το έχει δει κανείς. Για σεζόν ή σειρά, ένα πρόσωπο μετρά μόνο αφού δει κάθε προβληθέν επεισόδιό της, μαζί με αρχεία που λείπουν. Τα μελλοντικά επεισόδια εξαιρούνται· το ιστορικό επεισοδίων που λείπει ή οι ανεπίλυτες ημερομηνίες προβολής είναι άγνωστα. Τα στοιχεία προβολής είναι άγνωστα όταν δεν είναι συνδεδεμένος διακομιστής πολυμέσων (no_media_server_connection), όταν μια σύνδεση δεν έχει συγχρονιστεί ποτέ χωρίς σφάλματα (signal_sync_never_succeeded), όταν ο τελευταίος επιτυχής συγχρονισμός είναι παλαιότερος από 48 ώρες (signals_stale), όταν κανείς δεν έχει επαληθευμένο συνδεδεμένο λογαριασμό διακομιστή πολυμέσων (no_linked_participants), όταν υπάρχουν συνδεδεμένοι λογαριασμοί αλλά δεν τους έχει διαβάσει ακόμα συγχρονισμός (participants_not_yet_swept), και όταν μια αναπαραγωγή δεν μπορεί να αποδοθεί σε χρήστη του Scryer (signal_identity_missing).",
+    "Αναγνωριστικά όλων όσων το αναπαρήγαγαν, ταξινομημένα και χωρίς διπλότυπα· κενή λίστα σημαίνει ότι δεν το έχει δει κανείς. Για σεζόν ή σειρά, ένα πρόσωπο μετρά μόνο αφού δει κάθε προβληθέν επεισόδιό της, μαζί με αρχεία που λείπουν. Τα μελλοντικά επεισόδια εξαιρούνται· το ιστορικό επεισοδίων που λείπει ή οι ανεπίλυτες ημερομηνίες προβολής είναι άγνωστα. Τα στοιχεία προβολής είναι άγνωστα όταν δεν είναι συνδεδεμένος διακομιστής πολυμέσων (no_media_server_connection), όταν μια σύνδεση δεν έχει συγχρονιστεί ποτέ χωρίς σφάλματα (signal_sync_never_succeeded), όταν ο τελευταίος επιτυχής συγχρονισμός είναι παλαιότερος από 48 ώρες (signals_stale), όταν κανείς δεν έχει επαληθευμένο συνδεδεμένο λογαριασμό διακομιστή πολυμέσων (no_linked_participants), όταν υπάρχουν συνδεδεμένοι λογαριασμοί αλλά δεν τους έχει διαβάσει ακόμα συγχρονισμός (participants_not_yet_swept), και όταν μια αναπαραγωγή δεν μπορεί να αποδοθεί σε χρήστη του PrimeScryer (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Ονόματα χρηστών των watched_by_user_ids, με την ίδια σειρά· unknown όποτε είναι κι εκείνα τα αναγνωριστικά, και unknown με αιτία user_not_found όταν κάποιος από αυτούς τους λογαριασμούς δεν υπάρχει πια",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11859,7 +11863,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Αν μια λίστα παρακολούθησης ενός από τους αιτούντες του τίτλου τον περιέχει",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Πότε είδε το Scryer για πρώτη φορά τον τίτλο σε οποιαδήποτε λίστα παρακολούθησης",
+    "Πότε είδε το PrimeScryer για πρώτη φορά τον τίτλο σε οποιαδήποτε λίστα παρακολούθησης",
   "settings.refLifecycleFactsWatchlistOrigins":
     "Πάροχοι των οποίων οι λίστες παρακολούθησης περιέχουν τώρα τον τίτλο",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -11900,8 +11904,8 @@ const el: LocaleDictionary = {
     "— Μία καταχώριση ανά θεατή στο input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Μία καταχώριση ανά θεατή στο input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "Αναγνωριστικό του χρήστη Scryer.",
-  "settings.refLifecycleWatcherUsername": "Όνομα χρήστη του χρήστη Scryer",
+  "settings.refLifecycleWatcherUserId": "Αναγνωριστικό του χρήστη PrimeScryer.",
+  "settings.refLifecycleWatcherUsername": "Όνομα χρήστη του χρήστη PrimeScryer",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Πότε αναπαρήγαγε τελευταία φορά το αντικείμενο· null όταν μία από τις αναπαραγωγές του δεν έχει χρόνο",
   "settings.refLifecycleWatcherPlayCount":
@@ -11924,9 +11928,9 @@ const el: LocaleDictionary = {
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Προβληθέντα επεισόδια της σεζόν που έχει αναπαραγάγει οποιοσδήποτε συνδεδεμένος χρήστης· null όταν ο αριθμός προβληθέντων είναι null",
   "settings.refLifecycleWatchProgressUserId":
-    "Αναγνωριστικό του χρήστη Scryer.",
+    "Αναγνωριστικό του χρήστη PrimeScryer.",
   "settings.refLifecycleWatchProgressUsername":
-    "Όνομα χρήστη του χρήστη Scryer",
+    "Όνομα χρήστη του χρήστη PrimeScryer",
   "settings.refLifecycleWatchProgressIsRequester":
     "Αν ο χρήστης ζήτησε τον τίτλο",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -11945,7 +11949,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Η βαθμολογία στην κλίμακα της ίδιας της πηγής, όταν η πηγή δίνει μία",
   "settings.refLifecycleRatingNormalized":
-    "Η βαθμολογία στην κοινή κλίμακα του Scryer, συγκρίσιμη μεταξύ πηγών",
+    "Η βαθμολογία στην κοινή κλίμακα του PrimeScryer, συγκρίσιμη μεταξύ πηγών",
   "settings.refLifecycleRatingVotes":
     "Αριθμός ψήφων πίσω από τη βαθμολογία, όταν η πηγή δίνει έναν",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -11965,7 +11969,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Βαθμολογία δημοτικότητας· absent όταν ο πάροχος δεν έδωσε τιμή",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Ημερομηνία κυκλοφορίας (YYYY-MM-DD): η πιο πρώιμη ημερομηνία κυκλοφορίας που γνωρίζει το Scryer για την ταινία, οποιουδήποτε είδους και από οποιαδήποτε αγορά. Absent για σειρά ή όταν οι ληφθείσες ημερομηνίες κυκλοφορίας δεν περιέχουν καμία· unknown με αιτία not_yet_collected όσο η ταινία δεν έχει ημερομηνία και οι ημερομηνίες κυκλοφορίας της δεν έχουν ληφθεί",
+    "Ημερομηνία κυκλοφορίας (YYYY-MM-DD): η πιο πρώιμη ημερομηνία κυκλοφορίας που γνωρίζει το PrimeScryer για την ταινία, οποιουδήποτε είδους και από οποιαδήποτε αγορά. Absent για σειρά ή όταν οι ληφθείσες ημερομηνίες κυκλοφορίας δεν περιέχουν καμία· unknown με αιτία not_yet_collected όσο η ταινία δεν έχει ημερομηνία και οι ημερομηνίες κυκλοφορίας της δεν έχουν ληφθεί",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Ολόκληρες ημέρες από την προσθήκη του αντικειμένου, μετρημένες με το ρολόι αξιολόγησης",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -12005,17 +12009,17 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Κάθε βραβείο που κέρδισε ο τίτλος· δείτε παρακάτω το input.facts.awards[]",
   "settings.refLifecycleFactsAgeRatingValue":
-    "Ελάχιστη ηλικία που δίνουν οι αποθηκευμένες διαβαθμίσεις περιεχομένου, πρώτα η διαβάθμιση ΗΠΑ· absent με αιτία no_age_rating όταν καμία δεν δίνει, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το Scryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
+    "Ελάχιστη ηλικία που δίνουν οι αποθηκευμένες διαβαθμίσεις περιεχομένου, πρώτα η διαβάθμιση ΗΠΑ· absent με αιτία no_age_rating όταν καμία δεν δίνει, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το PrimeScryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleFactsCertificationsValue":
-    "Μία καταχώριση ανά πιστοποίηση· absent με αιτία no_certifications όταν δεν υπάρχει καμία, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το Scryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
+    "Μία καταχώριση ανά πιστοποίηση· absent με αιτία no_certifications όταν δεν υπάρχει καμία, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το PrimeScryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "Η σήμανση πιστοποίησης ΗΠΑ· absent με αιτία no_us_certification όταν δεν υπάρχει, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το Scryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
+    "Η σήμανση πιστοποίησης ΗΠΑ· absent με αιτία no_us_certification όταν δεν υπάρχει, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το PrimeScryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Αυτή η σήμανση ως αριθμός, με τη χαμηλότερη πρώτη· absent με αιτία no_us_certification όταν δεν υπάρχει σήμανση ΗΠΑ και unrankable_certification όταν το Scryer δεν την κατατάσσει, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το Scryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
+    "Αυτή η σήμανση ως αριθμός, με τη χαμηλότερη πρώτη· absent με αιτία no_us_certification όταν δεν υπάρχει σήμανση ΗΠΑ και unrankable_certification όταν το PrimeScryer δεν την κατατάσσει, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το PrimeScryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleFactsAwardCountValue":
-    "Αριθμός βραβείων που κέρδισε· γνωστό μηδέν όταν δεν κέρδισε κανένα, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το Scryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
+    "Αριθμός βραβείων που κέρδισε· γνωστό μηδέν όταν δεν κέρδισε κανένα, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το PrimeScryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleFactsAwardsValue":
-    "Μία καταχώριση ανά βραβείο που κέρδισε· γνωστή κενή λίστα όταν δεν κέρδισε κανένα, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το Scryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
+    "Μία καταχώριση ανά βραβείο που κέρδισε· γνωστή κενή λίστα όταν δεν κέρδισε κανένα, unknown με αιτία metadata_not_stored μέχρι να αποθηκευτούν τα μεταδεδομένα του τίτλου αφότου το PrimeScryer άρχισε να τα κρατά, ή ξανά μετά από νέα αντιστοίχιση, και με αιτία metadata_unreadable όταν ο χώρος αποθήκευσης δεν μπόρεσε να διαβαστεί",
   "settings.refLifecycleSectionCertifications":
     "— Μία καταχώριση ανά πιστοποίηση στο input.facts.certifications",
   "settings.refLifecycleSectionObsCertifications":
@@ -12040,7 +12044,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work όταν το κέρδισε ο τίτλος, person όταν το κέρδισε ένα πρόσωπο για τον τίτλο",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Αναπαραγωγές από κάθε λογαριασμό σε κάθε ενεργό διακομιστή πολυμέσων, συνδεδεμένο με χρήστη του Scryer ή όχι, αθροισμένες. Unknown με αιτία audience_not_read μέχρι να έχει διαβαστεί πρόσφατα κάθε λογαριασμός, και με τις συνήθεις αιτίες των στοιχείων προβολής όποτε τα στοιχεία προβολής είναι άγνωστα.",
+    "Αναπαραγωγές από κάθε λογαριασμό σε κάθε ενεργό διακομιστή πολυμέσων, συνδεδεμένο με χρήστη του PrimeScryer ή όχι, αθροισμένες. Unknown με αιτία audience_not_read μέχρι να έχει διαβαστεί πρόσφατα κάθε λογαριασμός, και με τις συνήθεις αιτίες των στοιχείων προβολής όποτε τα στοιχεία προβολής είναι άγνωστα.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Αναγνωριστικά των χρηστών των οποίων οι λίστες παρακολούθησης περιέχουν τον τίτλο. Λίστα παρακολούθησης είναι η δική του ενεργή λίστα παρακολούθησης Plex, Trakt, TMDb ή MDBList ενός χρήστη με σύνδεση, η λίστα plan-to-watch του Simkl ή του MyAnimeList, ή η λίστα planning του AniList. Unknown με αιτία watchlist_not_synced όσο κάποια λίστα παρακολούθησης δεν έχει συγχρονιστεί ποτέ, απέτυχε την τελευταία φορά, είναι απενεργοποιημένη, έχει οριστεί να μη συγχρονίζεται ή έχει χάσει τον λογαριασμό της, και με αιτία watchlist_stale όσο κάποια δεν έχει συγχρονιστεί πρόσφατα.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -12050,15 +12054,15 @@ const el: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "True όταν η λίστα παρακολούθησης ενός αιτούντος περιέχει τον τίτλο· absent με αιτία title_not_requested όταν κανείς δεν τον ζήτησε, unknown με αιτία watchlist_not_synced ή watchlist_stale όσο κάποια λίστα παρακολούθησης δεν έχει συγχρονιστεί πρόσφατα",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Χρονική σήμανση RFC3339 της στιγμής που το Scryer είδε για πρώτη φορά τον τίτλο σε οποιαδήποτε λίστα παρακολούθησης· absent με αιτία not_on_a_watchlist όταν καμία λίστα παρακολούθησης δεν τον περιέχει, unknown με αιτία watchlist_not_synced ή watchlist_stale όσο κάποια λίστα παρακολούθησης δεν έχει συγχρονιστεί πρόσφατα",
+    "Χρονική σήμανση RFC3339 της στιγμής που το PrimeScryer είδε για πρώτη φορά τον τίτλο σε οποιαδήποτε λίστα παρακολούθησης· absent με αιτία not_on_a_watchlist όταν καμία λίστα παρακολούθησης δεν τον περιέχει, unknown με αιτία watchlist_not_synced ή watchlist_stale όσο κάποια λίστα παρακολούθησης δεν έχει συγχρονιστεί πρόσφατα",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Πάροχοι των οποίων οι λίστες παρακολούθησης περιέχουν τώρα τον τίτλο· unknown με αιτία watchlist_not_synced ή watchlist_stale όσο κάποια λίστα παρακολούθησης δεν έχει συγχρονιστεί πρόσφατα",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "Αναγνωριστικά των χρηστών που σημείωσαν το αντικείμενο ως αγαπημένο σε ενεργό διακομιστή Jellyfin ή Emby. Ένας τίτλος μετρά κάθε σήμανσή του ως αγαπημένου· μια σειρά ή σεζόν ως αγαπημένη μετρά για κάθε σεζόν και επεισόδιο της σειράς· ένα επεισόδιο ως αγαπημένο μετρά για αυτό το επεισόδιο, τη σεζόν του και τη σειρά. Το Scryer δεν μπορεί να διαβάσει τα αγαπημένα του Plex: unknown με αιτία favorites_unsupported όταν κάθε ενεργός διακομιστής είναι Plex, και με αιτία favorite_member_unobservable όσο ένας συνδεδεμένος χρήστης φαίνεται μόνο μέσω Plex. Unknown με αιτία favorites_member_not_read όσο τα αγαπημένα ενός συνδεδεμένου χρήστη δεν έχουν πρόσφατη πλήρη ανάγνωση, και με αιτία favorites_unreadable όταν τα αποθηκευμένα αγαπημένα δεν μπόρεσαν να διαβαστούν. Μετά από αναβάθμιση τα στοιχεία αγαπημένων μένουν άγνωστα μέχρι ο πρώτος κύκλος να διαβάσει τα αγαπημένα.",
+    "Αναγνωριστικά των χρηστών που σημείωσαν το αντικείμενο ως αγαπημένο σε ενεργό διακομιστή Jellyfin ή Emby. Ένας τίτλος μετρά κάθε σήμανσή του ως αγαπημένου· μια σειρά ή σεζόν ως αγαπημένη μετρά για κάθε σεζόν και επεισόδιο της σειράς· ένα επεισόδιο ως αγαπημένο μετρά για αυτό το επεισόδιο, τη σεζόν του και τη σειρά. Το PrimeScryer δεν μπορεί να διαβάσει τα αγαπημένα του Plex: unknown με αιτία favorites_unsupported όταν κάθε ενεργός διακομιστής είναι Plex, και με αιτία favorite_member_unobservable όσο ένας συνδεδεμένος χρήστης φαίνεται μόνο μέσω Plex. Unknown με αιτία favorites_member_not_read όσο τα αγαπημένα ενός συνδεδεμένου χρήστη δεν έχουν πρόσφατη πλήρη ανάγνωση, και με αιτία favorites_unreadable όταν τα αποθηκευμένα αγαπημένα δεν μπόρεσαν να διαβαστούν. Μετά από αναβάθμιση τα στοιχεία αγαπημένων μένουν άγνωστα μέχρι ο πρώτος κύκλος να διαβάσει τα αγαπημένα.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Ονόματα των χρηστών που σημείωσαν το αντικείμενο ως αγαπημένο, μετρημένα όπως στο favorited_by_user_ids· unknown με αιτία user_not_found όταν κάποιος από αυτούς δεν υπάρχει πια, και για τις ίδιες αιτίες με το favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "True όταν ένα αγαπημένο που διαβάστηκε από Jellyfin ή Emby καλύπτει το αντικείμενο, μετρημένο όπως στο favorited_by_user_ids, είτε ο λογαριασμός είναι συνδεδεμένος με χρήστη του Scryer είτε όχι. False μόλις κάθε λογαριασμός σε κάθε ενεργό διακομιστή Jellyfin και Emby έχει διαβαστεί πρόσφατα πλήρως για αγαπημένα και κανένα δεν καλύπτει το αντικείμενο. Unknown με αιτία audience_favorites_not_read όσο κάποιος λογαριασμός σε τέτοιον διακομιστή δεν έχει πρόσφατη πλήρη ανάγνωση, με αιτία audience_favorites_unsupported όσο είναι ενεργός διακομιστής Plex, αφού λογαριασμοί Plex μπορεί να έχουν αγαπημένα που το Scryer δεν μπορεί να διαβάσει, και με αιτία favorites_unsupported, favorite_member_unobservable ή favorites_unreadable όπως στο favorited_by_user_ids.",
+    "True όταν ένα αγαπημένο που διαβάστηκε από Jellyfin ή Emby καλύπτει το αντικείμενο, μετρημένο όπως στο favorited_by_user_ids, είτε ο λογαριασμός είναι συνδεδεμένος με χρήστη του PrimeScryer είτε όχι. False μόλις κάθε λογαριασμός σε κάθε ενεργό διακομιστή Jellyfin και Emby έχει διαβαστεί πρόσφατα πλήρως για αγαπημένα και κανένα δεν καλύπτει το αντικείμενο. Unknown με αιτία audience_favorites_not_read όσο κάποιος λογαριασμός σε τέτοιον διακομιστή δεν έχει πρόσφατη πλήρη ανάγνωση, με αιτία audience_favorites_unsupported όσο είναι ενεργός διακομιστής Plex, αφού λογαριασμοί Plex μπορεί να έχουν αγαπημένα που το PrimeScryer δεν μπορεί να διαβάσει, και με αιτία favorites_unsupported, favorite_member_unobservable ή favorites_unreadable όπως στο favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "True όταν ένας αιτών σημείωσε το αντικείμενο ως αγαπημένο, μετρημένο όπως στο favorited_by_user_ids· absent με αιτία title_not_requested όταν κανείς δεν το ζήτησε, unknown με αιτία requester_not_linked όταν ένας αιτών δεν έχει συνδεδεμένο λογαριασμό διακομιστή πολυμέσων, με αιτία favorites_member_not_read όταν τα αγαπημένα ενός αιτούντος δεν έχουν πρόσφατη πλήρη ανάγνωση, και με αιτία favorites_unsupported, favorite_member_unobservable ή favorites_unreadable όπως στο favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -12160,7 +12164,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Κανένα προφίλ διακωδικοποίησης δεν έχει το όνομα που δίνει αυτός ο κανόνας.",
   "settings.refLifecycleFileTranscoded":
-    "True όταν αυτό το αρχείο δημιουργήθηκε από τη διακωδικοποίηση του Scryer",
+    "True όταν αυτό το αρχείο δημιουργήθηκε από τη διακωδικοποίηση του PrimeScryer",
   "settings.refLifecycleFileTranscodeProfile":
     "Όνομα του προφίλ διακωδικοποίησης που δημιούργησε αυτό το αρχείο· λείπει όταν το αρχείο δεν διακωδικοποιήθηκε",
   "settings.refLifecycleFileSource":
@@ -12267,7 +12271,7 @@ const el: LocaleDictionary = {
     "Οποιοδήποτε άλλο όνομα κανόνα είναι δική σας βοηθητική συνάρτηση. Έχει αποτέλεσμα μόνο όταν τη χρησιμοποιεί μια ενέργεια, το unknown ή το reasons.",
   "settings.refLifecycleActionsTitle": "Ενέργειες",
   "settings.refLifecycleActionsOrder":
-    "Το Scryer εφαρμόζει τις ενέργειες ενός αντικειμένου με αυτή τη σειρά, όποια σειρά κι αν έχουν στον πηγαίο κώδικα: {{order}}.",
+    "Το PrimeScryer εφαρμόζει τις ενέργειες ενός αντικειμένου με αυτή τη σειρά, όποια σειρά κι αν έχουν στον πηγαίο κώδικα: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "Το days_since(timestamp) επιστρέφει τις ολόκληρες ημέρες μεταξύ μιας χρονικής σήμανσης RFC3339 και του χρόνου αξιολόγησης, οπότε days_since(input.facts.added_at) > 180 σημαίνει ότι προστέθηκε πριν από περισσότερες από 180 ημέρες.",
   "settings.refLifecycleActionsNotify":
@@ -12288,7 +12292,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Ορίστε προφίλ-στόχο",
   "settings.lifecycleTemplateDeadWantedTitle": "Νεκρές ζητούμενες καταχωρίσεις",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Τίτλοι που ακόμα παρακολουθείτε και για τους οποίους δεν έφτασε ποτέ αρχείο. Τα στοιχεία είναι απλές τιμές, οπότε ένας τίτλος του οποίου την κατάσταση παρακολούθησης ή αρχείων δεν βλέπει το Scryer τίθεται σε αναμονή αντί να ταιριάξει. Μετά από περίοδο χάριτος 30 ημερών το εύρος βγαίνει από την παρακολούθηση και ό,τι υπάρχει ήδη στον δίσκο μένει ανέγγιχτο.",
+    "Τίτλοι που ακόμα παρακολουθείτε και για τους οποίους δεν έφτασε ποτέ αρχείο. Τα στοιχεία είναι απλές τιμές, οπότε ένας τίτλος του οποίου την κατάσταση παρακολούθησης ή αρχείων δεν βλέπει το PrimeScryer τίθεται σε αναμονή αντί να ταιριάξει. Μετά από περίοδο χάριτος 30 ημερών το εύρος βγαίνει από την παρακολούθηση και ό,τι υπάρχει ήδη στον δίσκο μένει ανέγγιχτο.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Γήρανση βιβλιοθήκης",
   "settings.lifecycleTemplateLibraryAgingDescription":
     'Προσοχή: αυτό το πρότυπο διαγράφει τον τίτλο και τα αρχεία του. Ό,τι έχει αρχείο λήγει, εκτός αν φέρει την ετικέτα "keep". Πρώτα τρέχει περίοδος χάριτος 180 ημερών, και οι πύλες της εγκατάστασης μαζί με την ενεργοποίηση αυτού του κανόνα πρέπει ακόμα να συμφωνούν πριν αφαιρεθεί οτιδήποτε.',
@@ -12316,7 +12320,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "Το είδαν όλοι όσοι το ζήτησαν",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Προσοχή: αυτό το πρότυπο διαγράφει τον τίτλο και τα αρχεία του. Ταιριάζει με ταινίες από αιτήματα που έχουν πλέον αναπαραγάγει όλοι οι αιτούντες τους, μετά από περίοδο χάριτος 30 ημερών. Μόνο ταινίες: το Scryer καταγράφει αναπαραγωγές ανά ταινία και ανά επεισόδιο, ποτέ ανά σειρά, οπότε μια σειρά τίθεται σε αναμονή αντί να ταιριάξει. Τίθεται επίσης σε αναμονή όποτε ένας αιτών δεν έχει συνδεδεμένο λογαριασμό διακομιστή πολυμέσων ή ο τελευταίος συγχρονισμός σημάτων είναι παλαιότερος από 48 ώρες — μια ελλιπής εικόνα προβολής δεν αποτελεί βάση για διαγραφή.",
+    "Προσοχή: αυτό το πρότυπο διαγράφει τον τίτλο και τα αρχεία του. Ταιριάζει με ταινίες από αιτήματα που έχουν πλέον αναπαραγάγει όλοι οι αιτούντες τους, μετά από περίοδο χάριτος 30 ημερών. Μόνο ταινίες: το PrimeScryer καταγράφει αναπαραγωγές ανά ταινία και ανά επεισόδιο, ποτέ ανά σειρά, οπότε μια σειρά τίθεται σε αναμονή αντί να ταιριάξει. Τίθεται επίσης σε αναμονή όποτε ένας αιτών δεν έχει συνδεδεμένο λογαριασμό διακομιστή πολυμέσων ή ο τελευταίος συγχρονισμός σημάτων είναι παλαιότερος από 48 ώρες — μια ελλιπής εικόνα προβολής δεν αποτελεί βάση για διαγραφή.",
   "settings.lifecycleTemplateExpiredLeasesTitle":
     "Ληγμένες περίοδοι κράτησης αιτημάτων",
   "settings.lifecycleTemplateExpiredLeasesDescription":
@@ -12458,7 +12462,7 @@ const el: LocaleDictionary = {
     "Απορρίπτει ένα αίτημα από την προσωπική λίστα ενός μέλους όταν το προφίλ ποιότητάς του ξεπερνά τα 1080p. Οι δημόσιες λίστες και τα χειροκίνητα αιτήματα μένουν ανέγγιχτα.",
   "settings.refReqTitle": "Αναφορά εισόδου αιτημάτων",
   "settings.refReqIntro":
-    "Ένας κανόνας αιτημάτων διαβάζει ένα έγγραφο που περιγράφει το αίτημα, το πρόσωπο που το έκανε, τη βιβλιοθήκη που στοχεύει και ό,τι γνωρίζει το Scryer για τα πολυμέσα. Τα στοιχεία είναι απλές τιμές. Ένα στοιχείο που το Scryer δεν μπόρεσε να παρατηρήσει απλώς λείπει, και ένας κανόνας που διαβάζει στοιχείο που λείπει θέτει το αίτημα σε αναμονή για ένα πρόσωπο αντί να μαντέψει — δεν χρειάζεται ποτέ να γράψετε μόνοι σας αυτόν τον έλεγχο.",
+    "Ένας κανόνας αιτημάτων διαβάζει ένα έγγραφο που περιγράφει το αίτημα, το πρόσωπο που το έκανε, τη βιβλιοθήκη που στοχεύει και ό,τι γνωρίζει το PrimeScryer για τα πολυμέσα. Τα στοιχεία είναι απλές τιμές. Ένα στοιχείο που το PrimeScryer δεν μπόρεσε να παρατηρήσει απλώς λείπει, και ένας κανόνας που διαβάζει στοιχείο που λείπει θέτει το αίτημα σε αναμονή για ένα πρόσωπο αντί να μαντέψει — δεν χρειάζεται ποτέ να γράψετε μόνοι σας αυτόν τον έλεγχο.",
   "settings.refReqOutputTitle": "Τι ορίζει ένας κανόνας αιτημάτων",
   "settings.refReqOutputIntro":
     "Ένας κανόνας πρέπει να ορίζει ψήφο, τιμή που διαμορφώνει την έγκριση ή add_tags· ένας κανόνας που δεν ορίζει κανένα από αυτά απορρίπτεται κατά την αποθήκευση. Οι κεφαλές με τιμή δέχονται απλές σταθερές τιμές με :=.",
@@ -12489,7 +12493,7 @@ const el: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" — σταθεροί κωδικοί που εμφανίζονται στον αιτούντα.',
   "settings.refReqOutputNoPackage":
-    "Μη γράφετε γραμμή package ή import. Το Scryer δημιουργεί και τις δύο και τις αφαιρεί ξανά όταν δίνει το κριτήριο αντιστοίχισης σε αυτόν τον επεξεργαστή.",
+    "Μη γράφετε γραμμή package ή import. Το PrimeScryer δημιουργεί και τις δύο και τις αφαιρεί ξανά όταν δίνει το κριτήριο αντιστοίχισης σε αυτόν τον επεξεργαστή.",
   "search.keepFor": "Διατήρηση για",
   "search.keepForForever": "Για πάντα",
   "search.keepForDays": "{{count}} ημέρες",
@@ -12497,7 +12501,7 @@ const el: LocaleDictionary = {
   "search.keepForCustom": "Αριθμός ημερών…",
   "search.keepForCustomLabel": "Ημέρες διατήρησης",
   "search.keepForHelp":
-    "Πόσο καιρό διατηρεί το Scryer αυτά τα πολυμέσα για εσάς. Όταν λήξει ο χρόνος, ένας κανόνας κύκλου ζωής μπορεί να τα αφαιρέσει· η διατήρηση για πάντα δεν λήγει ποτέ.",
+    "Πόσο καιρό διατηρεί το PrimeScryer αυτά τα πολυμέσα για εσάς. Όταν λήξει ο χρόνος, ένας κανόνας κύκλου ζωής μπορεί να τα αφαιρέσει· η διατήρηση για πάντα δεν λήγει ποτέ.",
   "requests.preflightAutoApprove": "Θα εγκριθεί αυτόματα",
   "requests.preflightManualReview": "Χρειάζεται έγκριση",
   "requests.preflightDeny": "Θα απορριπτόταν: {{reasons}}",
@@ -12534,7 +12538,7 @@ const el: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Συνδέσεις σειράς-ταινίας που εξυπηρετεί το αρχείο που αναφέρθηκε",
   "settings.refReqSectionReportFacts":
-    "— Τι γνωρίζει το Scryer για αυτόν που έκανε την αναφορά και για τα πολυμέσα",
+    "— Τι γνωρίζει το PrimeScryer για αυτόν που έκανε την αναφορά και για τα πολυμέσα",
   "settings.refReqSectionReportObservations":
     "— Αν κάθε στοιχείο της αναφοράς είναι γνωστό",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -12549,7 +12553,7 @@ const el: LocaleDictionary = {
     "Η υποβολή αυτού του δείγματος αναφοράς θα επισήμαινε το αρχείο ως προβληματικό. Μια διαγραφή και αναζήτηση που ζητήθηκε θα περίμενε ακόμα έναν διαχειριστή.",
   "requests.preflightReason": "Αιτία: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Το Scryer δεν μπόρεσε να διαβάσει όλα τα στοιχεία αυτού του τίτλου, οπότε θα αποφασίσει ένα πρόσωπο.",
+    "Το PrimeScryer δεν μπόρεσε να διαβάσει όλα τα στοιχεία αυτού του τίτλου, οπότε θα αποφασίσει ένα πρόσωπο.",
   "requests.leaseForever": "Διατηρείται για πάντα",
   "requests.leaseRequested": "Ζητήθηκαν {{count}} ημέρες",
   "requests.leaseRequested.one": "Ζητήθηκε {{count}} ημέρα",
@@ -12647,9 +12651,9 @@ const el: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "Πάροχοι διακομιστή πολυμέσων και ταυτότητας που έχει συνδέσει ο λογαριασμός",
   "settings.refReqRequesterCreatedAt":
-    "Πότε δημιουργήθηκε ο λογαριασμός· λείπει για λογαριασμό που δημιουργήθηκε πριν αρχίσει να το καταγράφει το Scryer",
+    "Πότε δημιουργήθηκε ο λογαριασμός· λείπει για λογαριασμό που δημιουργήθηκε πριν αρχίσει να το καταγράφει το PrimeScryer",
   "settings.refReqRequesterLastLoginAt":
-    "Πότε συνδέθηκε τελευταία φορά ο λογαριασμός· λείπει όταν το Scryer δεν έχει καταγραφή σύνδεσης",
+    "Πότε συνδέθηκε τελευταία φορά ο λογαριασμός· λείπει όταν το PrimeScryer δεν έχει καταγραφή σύνδεσης",
   "settings.refReqRequesterAccountAgeDays":
     "Ολόκληρες ημέρες από τη δημιουργία του λογαριασμού· λείπει όταν λείπει ο χρόνος δημιουργίας",
   "settings.refReqSectionLibrary": "— Η βιβλιοθήκη που στοχεύει το αίτημα",
@@ -12713,7 +12717,7 @@ const el: LocaleDictionary = {
   "settings.refReqExternalIdsTvdb":
     "Αναγνωριστικό TVDB, όταν το είχε ο πάροχος",
   "settings.refReqSectionFacts":
-    "— Τι γνωρίζει το Scryer για τα πολυμέσα και για το ιστορικό αυτού του αιτούντος. Ένα στοιχείο που το Scryer δεν μπόρεσε να παρατηρήσει λείπει, και η ανάγνωση στοιχείου που λείπει θέτει το αίτημα σε αναμονή για ένα πρόσωπο",
+    "— Τι γνωρίζει το PrimeScryer για τα πολυμέσα και για το ιστορικό αυτού του αιτούντος. Ένα στοιχείο που το PrimeScryer δεν μπόρεσε να παρατηρήσει λείπει, και η ανάγνωση στοιχείου που λείπει θέτει το αίτημα σε αναμονή για ένα πρόσωπο",
   "settings.refReqFactsAgeRating":
     "Ελάχιστη ηλικία που υποδηλώνει η πιστοποίηση",
   "settings.refReqFactsCertifications":
@@ -12726,7 +12730,7 @@ const el: LocaleDictionary = {
     "Αν το Common Sense Media συνιστά τον τίτλο για την ηλικιακή του ομάδα",
   "settings.refReqFactsGenres": "Ονόματα ειδών του τίτλου",
   "settings.refReqFactsCanonicalTagKeys":
-    "Τα κανονικά κλειδιά ετικετών του Scryer για τον τίτλο",
+    "Τα κανονικά κλειδιά ετικετών του PrimeScryer για τον τίτλο",
   "settings.refReqFactsThemes": "Ονόματα θεμάτων του τίτλου",
   "settings.refReqFactsIsAdult":
     "Αν τα μεταδεδομένα χαρακτηρίζουν τον τίτλο ως περιεχόμενο για ενηλίκους",
@@ -12824,7 +12828,7 @@ const el: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Τα ίδια στοιχεία ως πλήρη πλαίσια, για κανόνες που πρέπει να ξεχωρίζουν το absent από το unknown ή να διαβάζουν την αιτία. Η ανάγνωση ενός στοιχείου εδώ εξαιρεί αυτό το στοιχείο από την αυτόματη αναμονή: αναλαμβάνετε την ευθύνη για την τρίτιμη απάντηση.",
   "settings.refReqObsStatus":
-    "known, absent ή unknown. Το absent σημαίνει ότι η πηγή απάντησε και δεν υπάρχει τιμή· το unknown σημαίνει ότι το Scryer δεν μπόρεσε να το μάθει. Ελέγξτε το πριν διαβάσετε το value — ένα άγνωστο στοιχείο δεν μετατρέπεται ποτέ σε false, 0 ή κενή συμβολοσειρά.",
+    "known, absent ή unknown. Το absent σημαίνει ότι η πηγή απάντησε και δεν υπάρχει τιμή· το unknown σημαίνει ότι το PrimeScryer δεν μπόρεσε να το μάθει. Ελέγξτε το πριν διαβάσετε το value — ένα άγνωστο στοιχείο δεν μετατρέπεται ποτέ σε false, 0 ή κενή συμβολοσειρά.",
   "settings.refReqObsObservedAt":
     "Πότε παρατηρήθηκε η τιμή, αν η πηγή κατέγραψε χρόνο",
   "settings.refReqObsReason":
@@ -12838,7 +12842,7 @@ const el: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Η σήμανση πιστοποίησης ΗΠΑ· absent όταν τα μεταδεδομένα δεν περιέχουν πιστοποίηση ΗΠΑ",
   "settings.refReqFactsCertificationRankValue":
-    "Αυτή η σήμανση ως αριθμός, με τη χαμηλότερη πρώτη· absent όταν η σήμανση είναι από αυτές που το Scryer δεν κατατάσσει",
+    "Αυτή η σήμανση ως αριθμός, με τη χαμηλότερη πρώτη· absent όταν η σήμανση είναι από αυτές που το PrimeScryer δεν κατατάσσει",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "True όταν το Common Sense Media συνιστά τον τίτλο για την ηλικιακή του ομάδα",
   "settings.refReqFactsGenresValue":
@@ -12939,7 +12943,7 @@ const el: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Ολόκληρες ημέρες έως την πιο πρώιμη γνωστή ημερομηνία· absent με αιτία already_released μόλις κυκλοφορήσει, ή no_release_date όταν δεν είναι γνωστή καμία ημερομηνία",
   "settings.refReqFactsOtherRequesterCountValue":
-    "Αριθμός διαφορετικών άλλων αιτούντων· unknown με αιτία catalog_unavailable όταν το Scryer δεν μπόρεσε να διαβάσει τα αιτήματά του",
+    "Αριθμός διαφορετικών άλλων αιτούντων· unknown με αιτία catalog_unavailable όταν το PrimeScryer δεν μπόρεσε να διαβάσει τα αιτήματά του",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "True όταν το αίτημα άλλου μέλους περιμένει ακόμα απόφαση· unknown όπως στο other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -12953,7 +12957,7 @@ const el: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "Αναγνωριστικό του προεπιλεγμένου ριζικού φακέλου της βιβλιοθήκης ή του πρώτου της· unknown με αιτία storage_root_unavailable όταν η βιβλιοθήκη δεν έχει κανέναν",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Ελεύθερα byte κατά την τελευταία δειγματοληψία του ριζικού φακέλου από το Scryer, το πολύ δέκα λεπτά πριν· το observed_at λέει πότε. Unknown, ποτέ μηδέν, με αιτία storage_not_sampled, storage_sample_stale ή storage_capacity_unavailable",
+    "Ελεύθερα byte κατά την τελευταία δειγματοληψία του ριζικού φακέλου από το PrimeScryer, το πολύ δέκα λεπτά πριν· το observed_at λέει πότε. Unknown, ποτέ μηδέν, με αιτία storage_not_sampled, storage_sample_stale ή storage_capacity_unavailable",
   "settings.refReqFactsStorageTotalBytesValue":
     "Συνολικά byte από το ίδιο δείγμα· unknown όπως στο storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12979,9 +12983,9 @@ const el: LocaleDictionary = {
     "Αυτοί οι τίτλοι φεύγουν από την τρέχουσα βιβλιοθήκη τους και γίνονται μέρος της βιβλιοθήκης {{library}}.",
   "move.transferIntoLibrary": "Μεταφέρεται στη βιβλιοθήκη {{library}}.",
   "move.sameNameWarning":
-    "Η βιβλιοθήκη {{library}} έχει ήδη τίτλο με όνομα «{{title}}». Το Scryer δεν συγχωνεύει ποτέ με βάση το όνομα, οπότε αυτή η μεταφορά αφήνει δύο τίτλους με αυτό το όνομα.",
+    "Η βιβλιοθήκη {{library}} έχει ήδη τίτλο με όνομα «{{title}}». Το PrimeScryer δεν συγχωνεύει ποτέ με βάση το όνομα, οπότε αυτή η μεταφορά αφήνει δύο τίτλους με αυτό το όνομα.",
   "move.ambiguousDestinationHelp":
-    "Αρκετοί τίτλοι στη βιβλιοθήκη προορισμού μοιράζονται την ταυτότητα αυτού του τίτλου και το Scryer δεν θα μαντέψει ανάμεσά τους. Επιλύστε πρώτα την ταυτότητα στη βιβλιοθήκη προορισμού και μετά μετακινήστε ξανά αυτόν τον τίτλο.",
+    "Αρκετοί τίτλοι στη βιβλιοθήκη προορισμού μοιράζονται την ταυτότητα αυτού του τίτλου και το PrimeScryer δεν θα μαντέψει ανάμεσά τους. Επιλύστε πρώτα την ταυτότητα στη βιβλιοθήκη προορισμού και μετά μετακινήστε ξανά αυτόν τον τίτλο.",
   "move.ambiguousCandidateShared": "Κοινά: {{identities}}",
   "move.mergeStatement":
     "Συγχωνεύεται στον τίτλο «{{title}}». Οι δύο γίνονται ένας τίτλος: η ταυτότητα αυτού του τίτλου απορροφάται και υπερισχύουν οι ρυθμίσεις του τίτλου «{{title}}».",
@@ -13013,7 +13017,7 @@ const el: LocaleDictionary = {
     "Επιλέξτε ριζικό φάκελο προορισμού για να δείτε το σχέδιο.",
   "move.previewLoading": "Συλλογή όλων των πληροφοριών...",
   "move.gatheringInfo": "Συλλογή όλων των πληροφοριών...",
-  "move.methodManaged": "Το Scryer μετακινεί τα αρχεία",
+  "move.methodManaged": "Το PrimeScryer μετακινεί τα αρχεία",
   "move.methodManual": "Θα μετακινήσω εγώ τα αρχεία",
   "move.manualLoading": "Φόρτωση οδηγιών φακέλων...",
   "move.manualInstructions":
@@ -13022,7 +13026,7 @@ const el: LocaleDictionary = {
   "move.manualMappingChanged":
     "Οι θέσεις στον κατάλογο άλλαξαν. Ελέγξτε τους ενημερωμένους φακέλους πριν πατήσετε ξανά Επόμενο.",
   "move.manualStructure":
-    "Χρησιμοποιήστε τους φακέλους προορισμού παρακάτω, διατηρώντας τα ονόματα αρχείων και τους σχετικούς καταλόγους. Το Επόμενο ενημερώνει τον κατάλογο και θεωρεί ότι μετακινήσατε τα αρχεία· το Scryer δεν θα τα ελέγξει ούτε θα τα αλλάξει.",
+    "Χρησιμοποιήστε τους φακέλους προορισμού παρακάτω, διατηρώντας τα ονόματα αρχείων και τους σχετικούς καταλόγους. Το Επόμενο ενημερώνει τον κατάλογο και θεωρεί ότι μετακινήσατε τα αρχεία· το PrimeScryer δεν θα τα ελέγξει ούτε θα τα αλλάξει.",
   "move.manualSource": "Τρέχων φάκελος",
   "move.manualDestination": "Μετακίνηση στον φάκελο",
   "move.retryInstructions": "Επαναφόρτωση οδηγιών",
@@ -13520,7 +13524,7 @@ const el: LocaleDictionary = {
   "grabDialog.season": "Σεζόν",
   "grabDialog.episode": "Επεισόδιο",
   "grabDialog.episodic.help":
-    "Αφήστε και τα δύο κενά και το Scryer διαβάζει τη σεζόν και το επεισόδιο από το όνομα της κυκλοφορίας.",
+    "Αφήστε και τα δύο κενά και το PrimeScryer διαβάζει τη σεζόν και το επεισόδιο από το όνομα της κυκλοφορίας.",
   "grabDialog.episodic.incomplete":
     "Εισαγάγετε και σεζόν και επεισόδιο ή αφήστε και τα δύο κενά.",
   "grabDialog.assign.suggested": "Προτεινόμενοι τίτλοι",
@@ -13572,7 +13576,7 @@ const el: LocaleDictionary = {
     "Τίτλοι με την ετικέτα {{label}}: {{count}}. Η διαγραφή της την αφαιρεί από όλους αυτούς και από κάθε προφίλ καθυστέρησης που φιλτράρει με βάση αυτήν. Οι κανόνες που την αναφέρουν παύουν να ταιριάζουν.",
   "settings.titleTagLabelRequired": "Εισαγάγετε όνομα για την ετικέτα.",
   "settings.titleTagLabelReserved":
-    "Οι ετικέτες δεν μπορούν να ξεκινούν με scryer:, που είναι δεσμευμένο για ρυθμίσεις που γράφει το ίδιο το Scryer.",
+    "Οι ετικέτες δεν μπορούν να ξεκινούν με scryer:, που είναι δεσμευμένο για ρυθμίσεις που γράφει το ίδιο το PrimeScryer.",
   "settings.titleTagLabelTooLong":
     "Μια ετικέτα μπορεί να έχει έως 64 χαρακτήρες.",
   "settings.titleTagLabelInvalid":
@@ -13725,7 +13729,7 @@ const el: LocaleDictionary = {
     "Επικολλήστε τη διεύθυνση μιας λίστας από υποστηριζόμενο πάροχο.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Αυτή η διεύθυνση δεν είναι λίστα που μπορεί να παρακολουθήσει το Scryer. Δείτε τον κατάλογο παρόχων παρακάτω για τις υποστηριζόμενες λίστες.",
+    "Αυτή η διεύθυνση δεν είναι λίστα που μπορεί να παρακολουθήσει το PrimeScryer. Δείτε τον κατάλογο παρόχων παρακάτω για τις υποστηριζόμενες λίστες.",
   "lists.followed.heading": "Παρακολουθούμενες λίστες",
   "lists.followed.empty": "Δεν παρακολουθείται ακόμα καμία δημόσια λίστα.",
   "lists.followed.emptyManager":
@@ -13950,7 +13954,7 @@ const el: LocaleDictionary = {
   "settings.collectionPosters.on": "Ενεργή",
   "settings.collectionPosters.off": "Ανενεργή",
   "settings.collectionPosters.help":
-    "Το Scryer ανεβάζει ξανά μια αφίσα μόνο όταν αλλάζετε τον σχεδιασμό της εδώ· μια αφίσα που άλλαξε στο Plex μένει ως έχει μέχρι τότε.",
+    "Το PrimeScryer ανεβάζει ξανά μια αφίσα μόνο όταν αλλάζετε τον σχεδιασμό της εδώ· μια αφίσα που άλλαξε στο Plex μένει ως έχει μέχρι τότε.",
   "settings.collectionPosters.empty":
     "Δεν εμφανίζεται ακόμα καμία λίστα στο Plex ως συλλογή.",
   "settings.collectionPosters.enabled":
@@ -13975,7 +13979,7 @@ const el: LocaleDictionary = {
   "settings.collectionPosters.logoUploadFailed":
     "Δεν ήταν δυνατή η μεταφόρτωση της εικόνας.",
   "settings.collectionPosters.noLogo":
-    "Το Scryer δεν έχει λογότυπο για αυτόν τον πάροχο.",
+    "Το PrimeScryer δεν έχει λογότυπο για αυτόν τον πάροχο.",
   "settings.collectionPosters.resetColour": "Χρώμα παρόχου",
   "settings.collectionPosters.save": "Αποθήκευση αφίσας",
   "settings.collectionPosters.saved":
@@ -13988,7 +13992,7 @@ const el: LocaleDictionary = {
   "lists.detail.noCap": "Χωρίς όριο",
   "lists.detail.openAtProvider": "Άνοιγμα στον πάροχο",
   "lists.detail.pausedUntil":
-    "Ο πάροχος ζήτησε από το Scryer να επιβραδύνει. Ο συγχρονισμός συνεχίζεται μετά τις {{time}}.",
+    "Ο πάροχος ζήτησε από το PrimeScryer να επιβραδύνει. Ο συγχρονισμός συνεχίζεται μετά τις {{time}}.",
   "lists.detail.titles": "Τίτλοι ({{count}})",
   "lists.detail.title": "Τίτλος",
   "lists.detail.state": "Κατάσταση",
@@ -14004,7 +14008,7 @@ const el: LocaleDictionary = {
     "Στη λίστα: {{total}} · προστέθηκαν: {{added}} · σε αναμονή: {{held}}",
   "lists.unfollow.title": "Διακοπή παρακολούθησης της λίστας {{name}};",
   "lists.unfollow.description":
-    "Το Scryer σταματά να συγχρονίζει αυτή τη λίστα. Οι τίτλοι παραμένουν στη βιβλιοθήκη σας και τα εκκρεμή αιτήματα παραμένουν στα Αιτήματα.",
+    "Το PrimeScryer σταματά να συγχρονίζει αυτή τη λίστα. Οι τίτλοι παραμένουν στη βιβλιοθήκη σας και τα εκκρεμή αιτήματα παραμένουν στα Αιτήματα.",
   "lists.status.followed": "Παρακολουθείται: {{name}}.",
   "lists.status.updated": "Αποθηκεύτηκε: {{name}}.",
   "lists.status.unfollowed": "Διακόπηκε η παρακολούθηση: {{name}}.",
@@ -14014,7 +14018,7 @@ const el: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Επιλέξτε πάροχο και λίστα ή επικολλήστε έναν σύνδεσμο.",
   "lists.refusal.linkNotRecognized":
-    "Αυτός ο σύνδεσμος δεν είναι λίστα που μπορεί να παρακολουθήσει το Scryer.",
+    "Αυτός ο σύνδεσμος δεν είναι λίστα που μπορεί να παρακολουθήσει το PrimeScryer.",
   "lists.refusal.providerNotInstalled":
     "Αυτός ο πάροχος λιστών δεν είναι εγκατεστημένος.",
   "lists.refusal.providerUnavailable":
@@ -14033,7 +14037,7 @@ const el: LocaleDictionary = {
   "lists.refusal.routeLibraryNotFound":
     "Μια επιλεγμένη βιβλιοθήκη δεν υπάρχει πλέον.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Η γλώσσα ήχου μιας διαδρομής δεν είναι γλώσσα που αναγνωρίζει το Scryer.",
+    "Η γλώσσα ήχου μιας διαδρομής δεν είναι γλώσσα που αναγνωρίζει το PrimeScryer.",
   "lists.refusal.syncCapInvalid":
     "Ο μέγιστος αριθμός τίτλων ανά συγχρονισμό πρέπει να είναι τουλάχιστον 1.",
   "lists.refusal.disabled":
@@ -14075,11 +14079,11 @@ const el: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "Ο πάροχος δεν δέχτηκε την έγκριση. Ξεκινήστε ξανά τη σύνδεση.",
   "lists.refusal.accountAuthBusy":
-    "Το Scryer χειρίζεται πάρα πολλές συνδέσεις λογαριασμών αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
+    "Το PrimeScryer χειρίζεται πάρα πολλές συνδέσεις λογαριασμών αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Η υπηρεσία σύνδεσης του Scryer δεν μπόρεσε να επιβεβαιώσει αυτόν τον διακομιστή. Δοκιμάστε ξανά σε λίγα λεπτά. Αν συνεχίσει να συμβαίνει, ένας διαχειριστής πρέπει να ελέγξει ότι το ρολόι του διακομιστή είναι σωστό και ότι έχει πρόσβαση στο διαδίκτυο.",
+    "Η υπηρεσία σύνδεσης του PrimeScryer δεν μπόρεσε να επιβεβαιώσει αυτόν τον διακομιστή. Δοκιμάστε ξανά σε λίγα λεπτά. Αν συνεχίσει να συμβαίνει, ένας διαχειριστής πρέπει να ελέγξει ότι το ρολόι του διακομιστή είναι σωστό και ότι έχει πρόσβαση στο διαδίκτυο.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "Η δική εφαρμογή αυτού του διακομιστή για τον πάροχο έχει διεύθυνση επιστροφής κλήσης που δεν ταιριάζει με τη διεύθυνση στην οποία ανοίγει το Scryer. Ένας διαχειριστής πρέπει να τη διορθώσει στις ρυθμίσεις του παρόχου.",
+    "Η δική εφαρμογή αυτού του διακομιστή για τον πάροχο έχει διεύθυνση επιστροφής κλήσης που δεν ταιριάζει με τη διεύθυνση στην οποία ανοίγει το PrimeScryer. Ένας διαχειριστής πρέπει να τη διορθώσει στις ρυθμίσεις του παρόχου.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "Η απάντηση του παρόχου δεν ήταν αξιοποιήσιμη. Ξεκινήστε ξανά τη σύνδεση.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -14091,11 +14095,11 @@ const el: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Ο πάροχος δεν απαντά αυτή τη στιγμή. Δοκιμάστε ξανά αργότερα.",
   "lists.refusal.accountAuthRateLimited":
-    "Ο πάροχος ζήτησε από το Scryer να επιβραδύνει. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
+    "Ο πάροχος ζήτησε από το PrimeScryer να επιβραδύνει. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
   "lists.refusal.accountAuthReconnectRequired":
     "Ο πάροχος δεν δέχεται πλέον αυτή τη σύνδεση. Ξεκινήστε ξανά τη σύνδεση.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Η υπηρεσία σύνδεσης του Scryer δεν απαντά αυτή τη στιγμή. Δοκιμάστε ξανά αργότερα.",
+    "Η υπηρεσία σύνδεσης του PrimeScryer δεν απαντά αυτή τη στιγμή. Δοκιμάστε ξανά αργότερα.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Αυτός ο διακομιστής δεν μπόρεσε να φτάσει στον πάροχο. Ελέγξτε τη σύνδεσή του στο διαδίκτυο και δοκιμάστε ξανά.",
   "lists.refusal.accountAuthUnsupported":
@@ -14195,7 +14199,7 @@ const el: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Δεν ήταν δυνατός ο έλεγχος της έγκρισης αυτή τη στιγμή. Οι προσπάθειες συνεχίζονται μέχρι να λήξει η περίοδος σύνδεσης.",
   "lists.accounts.originNotAllowed":
-    "Η σύνδεση λογαριασμού δεν είναι διαθέσιμη από αυτή τη διεύθυνση. Αν η πρόσβαση στο Scryer γίνεται μέσω δημοσιευμένης θύρας κοντέινερ, reverse proxy ή ονόματος κεντρικού υπολογιστή, ζητήστε από έναν διαχειριστή να ορίσει το δημόσιο URL του Scryer· διαφορετικά ανοίξτε το Scryer στο localhost ή στη διεύθυνση ακρόασής του.",
+    "Η σύνδεση λογαριασμού δεν είναι διαθέσιμη από αυτή τη διεύθυνση. Αν η πρόσβαση στο PrimeScryer γίνεται μέσω δημοσιευμένης θύρας κοντέινερ, reverse proxy ή ονόματος κεντρικού υπολογιστή, ζητήστε από έναν διαχειριστή να ορίσει το δημόσιο URL του PrimeScryer· διαφορετικά ανοίξτε το PrimeScryer στο localhost ή στη διεύθυνση ακρόασής του.",
   "lists.accounts.linkExpired":
     "Αυτή η περίοδος σύνδεσης λογαριασμού έχει λήξει. Ξεκινήστε νέα σύνδεση από τις Λίστες.",
   "lists.accounts.popupBlocked":
@@ -14237,7 +14241,7 @@ const el: LocaleDictionary = {
     "Νέες εσοχές στο σενάριο με βάση την επιλεγμένη γλώσσα (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: προτάσεις · Tab: εσοχή · Shift+Alt+F: μορφοποίηση εσοχών",
-  "script.editor.injectedVariable": "Μεταβλητή περιβάλλοντος Scryer",
+  "script.editor.injectedVariable": "Μεταβλητή περιβάλλοντος PrimeScryer",
   "script.editor.snippet": "Απόσπασμα γλώσσας",
   "script.editor.env.SCRYER_METADATA":
     "Μεταδεδομένα JSON που περιγράφουν αυτή την εισαγωγή ή προγραμματισμένη εργασία. Διαβάστε τα από το περιβάλλον και αναλύστε τα ως JSON.",
@@ -14249,9 +14253,9 @@ const el: LocaleDictionary = {
     "Η κατηγορία πολυμέσων του εισαγόμενου τίτλου: movie, series ή anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Όνομα του εισαγόμενου τίτλου.",
   "script.editor.env.SCRYER_TITLE_ID":
-    "Αναγνωριστικό Scryer του εισαγόμενου τίτλου.",
+    "Αναγνωριστικό PrimeScryer του εισαγόμενου τίτλου.",
   "script.editor.env.SCRYER_JOB_ID":
-    "Αναγνωριστικό Scryer της προγραμματισμένης εργασίας.",
+    "Αναγνωριστικό PrimeScryer της προγραμματισμένης εργασίας.",
   "script.editor.env.SCRYER_JOB_NAME": "Όνομα της προγραμματισμένης εργασίας.",
   "script.editor.env.SCRYER_RUN_ID":
     "Αναγνωριστικό αυτής της εκτέλεσης της προγραμματισμένης εργασίας.",
@@ -14260,7 +14264,7 @@ const el: LocaleDictionary = {
   "script.editor.inlineHelp":
     "Το σενάριο εκτελείται με τη γλώσσα που επιλέχθηκε παραπάνω.",
   "script.editor.filePathHelp":
-    "Απόλυτη διαδρομή σε σενάριο στον κεντρικό υπολογιστή του Scryer.",
+    "Απόλυτη διαδρομή σε σενάριο στον κεντρικό υπολογιστή του PrimeScryer.",
   "script.editor.selectFile": "Επιλογή αρχείου σεναρίου",
   "script.editor.fileRequired":
     "Επιλέξτε αρχείο σεναρίου πριν από την αποθήκευση.",
@@ -14283,7 +14287,8 @@ const el: LocaleDictionary = {
   "script.schedule.kind.daily": "Καθημερινά",
   "script.schedule.kind.weekly": "Εβδομαδιαία",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Εκτέλεση και κατά την εκκίνηση του Scryer",
+  "script.schedule.runOnStartup":
+    "Εκτέλεση και κατά την εκκίνηση του PrimeScryer",
   "script.schedule.manualHelp":
     "Η εργασία εκτελείται μόνο όταν επιλέγετε Εκτέλεση τώρα.",
   "script.schedule.every": "Κάθε",
@@ -14318,13 +14323,13 @@ const el: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} στις {{time}}",
   "settings.scriptInterpreters.title": "Διερμηνείς σεναρίων",
   "settings.scriptInterpreters.description":
-    "Προγράμματα που χρησιμοποιεί το Scryer για να εκτελεί σενάρια γραμμένα σε κάθε γλώσσα. Αφήστε ένα πεδίο κενό για να χρησιμοποιηθεί το πρόγραμμα που βρίσκεται στο PATH.",
+    "Προγράμματα που χρησιμοποιεί το PrimeScryer για να εκτελεί σενάρια γραμμένα σε κάθε γλώσσα. Αφήστε ένα πεδίο κενό για να χρησιμοποιηθεί το πρόγραμμα που βρίσκεται στο PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Η εικόνα κοντέινερ του Scryer δεν περιλαμβάνει διερμηνείς. Εγκαταστήστε όσους χρειάζεστε και ορίστε αυτές τις διαδρομές ώστε να δείχνουν σε αυτούς.",
+    "Η εικόνα κοντέινερ του PrimeScryer δεν περιλαμβάνει διερμηνείς. Εγκαταστήστε όσους χρειάζεστε και ορίστε αυτές τις διαδρομές ώστε να δείχνουν σε αυτούς.",
   "settings.scriptInterpreters.powershellHelp":
     "Τα σενάρια PowerShell εκτελούνται με pwsh, δηλαδή PowerShell 7.",
   "settings.scriptInterpreters.statusAvailable": "Βρέθηκε στο {{path}}",
@@ -14335,16 +14340,16 @@ const el: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Προσθήκη της Python στο container",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Δημιουργήστε μια εικόνα πάνω στην εικόνα του Scryer που εγκαθιστά την Python και εκτελέστε την αντί για την προεπιλεγμένη:",
+    "Δημιουργήστε μια εικόνα πάνω στην εικόνα του PrimeScryer που εγκαθιστά την Python και εκτελέστε την αντί για την προεπιλεγμένη:",
   "settings.scriptInterpreters.containerPythonAfter":
     "Η Python εντοπίζεται τότε χωρίς να οριστεί διαδρομή εδώ. Τα πακέτα που εισάγουν τα σενάριά σας πρέπει να εγκατασταθούν στην ίδια εικόνα.",
   "settings.scriptInterpreters.saved": "Οι διαδρομές διερμηνέων αποθηκεύτηκαν",
   "episodeAssign.action": "Επανανάθεση",
   "episodeAssign.dialogTitle": "Ανάθεση σε επεισόδιο",
   "episodeAssign.dialogDescription":
-    "Επιλέξτε το επεισόδιο στο οποίο ανήκει: {{name}}. Το Scryer μετονομάζει το αρχείο για εκείνο το επεισόδιο και το μετακινεί στη θέση του.",
+    "Επιλέξτε το επεισόδιο στο οποίο ανήκει: {{name}}. Το PrimeScryer μετονομάζει το αρχείο για εκείνο το επεισόδιο και το μετακινεί στη θέση του.",
   "episodeAssign.pendingDescription":
-    "Το Scryer δεν μπόρεσε να καταλάβει σε ποιο επεισόδιο αντιστοιχεί: {{name}}. Επιλέξτε το επεισόδιο και το Scryer θα το εισαγάγει εκεί.",
+    "Το PrimeScryer δεν μπόρεσε να καταλάβει σε ποιο επεισόδιο αντιστοιχεί: {{name}}. Επιλέξτε το επεισόδιο και το PrimeScryer θα το εισαγάγει εκεί.",
   "episodeAssign.unnamed": "αυτό το αρχείο",
   "episodeAssign.targetLabel": "Επεισόδιο",
   "episodeAssign.loadingEpisodes": "Φόρτωση επεισοδίων…",
@@ -14378,7 +14383,7 @@ const el: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Ένα άλλο αρχείο έχει ήδη το όνομα που παράγει αυτό το επεισόδιο. Μετακινήστε ή αφαιρέστε το και δοκιμάστε ξανά.",
   "episodeAssign.refusal.renameRefused":
-    "Το Scryer δεν μπόρεσε να ονομάσει το αρχείο για αυτό το επεισόδιο. Ελέγξτε τον φάκελο βιβλιοθήκης και το πρότυπο ονοματοδοσίας του τίτλου.",
+    "Το PrimeScryer δεν μπόρεσε να ονομάσει το αρχείο για αυτό το επεισόδιο. Ελέγξτε τον φάκελο βιβλιοθήκης και το πρότυπο ονοματοδοσίας του τίτλου.",
   "episodeAssign.refusal.renameFailed":
     "Η μετακίνηση του αρχείου στο νέο του όνομα απέτυχε. Το αρχείο και τα επεισόδιά του έμειναν όπως ήταν.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -14416,7 +14421,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Σε αναμονή: ο τίτλος έχει αποστολή για λήψη, λήψη ή εισαγωγή σε εξέλιξη.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Σε αναμονή: το Scryer δεν μπόρεσε να διαπιστώσει αν ο τίτλος έχει αποστολή για λήψη, λήψη ή εισαγωγή σε εξέλιξη.",
+    "Σε αναμονή: το PrimeScryer δεν μπόρεσε να διαπιστώσει αν ο τίτλος έχει αποστολή για λήψη, λήψη ή εισαγωγή σε εξέλιξη.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Σε αναμονή: ένας καθαρισμός χώρου αποθήκευσης διαγράφει αρχεία. Η ενέργεια περιμένει να ολοκληρωθεί.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -14438,7 +14443,7 @@ const el: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "Η ενέργεια απέτυχε και δεν θα επιχειρηθεί ξανά. Το σφάλμα υπάρχει στο ιστορικό ενεργειών.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Η ενέργεια σταμάτησε πριν ολοκληρωθεί, για παράδειγμα όταν επανεκκινήθηκε το Scryer. Αποδεσμεύτηκε για να εκτελεστεί ξανά.",
+    "Η ενέργεια σταμάτησε πριν ολοκληρωθεί, για παράδειγμα όταν επανεκκινήθηκε το PrimeScryer. Αποδεσμεύτηκε για να εκτελεστεί ξανά.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Σε αναμονή: ορισμένα αρχεία δεν μπορούν να αντιστοιχιστούν στα επεισόδια αυτής της σεζόν ή αυτού του επεισοδίου, οπότε η διαγραφή τους δεν είναι ασφαλής.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -14496,9 +14501,9 @@ const el: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Αυτός ο κανόνας διαβάζει δεδομένα εκτός του δικού του πακέτου. Χρησιμοποιήστε το input.",
   "error.ruleWithTargetNotAllowed":
-    'Αυτός ο κανόνας δεν μπορεί να αντικαταστήσει το {{path}} με "with". Η απόφασή του πρέπει να βασίζεται σε ό,τι παρατήρησε το Scryer.',
+    'Αυτός ο κανόνας δεν μπορεί να αντικαταστήσει το {{path}} με "with". Η απόφασή του πρέπει να βασίζεται σε ό,τι παρατήρησε το PrimeScryer.',
   "error.ruleHeadDefinedAsFunction":
-    "Το {{path}} έχει νόημα για το Scryer και δεν μπορεί να είναι συνάρτηση. Γράψτε το ως κανόνα.",
+    "Το {{path}} έχει νόημα για το PrimeScryer και δεν μπορεί να είναι συνάρτηση. Γράψτε το ως κανόνα.",
   "error.ruleQualityProfileUnknown":
     "Κανένα προφίλ ποιότητας δεν έχει αυτό το όνομα, οπότε ο κανόνας δεν μπορεί να το εφαρμόσει.",
   "error.ruleQualityProfileAmbiguous":
@@ -14510,7 +14515,7 @@ const el: LocaleDictionary = {
   "error.ruleMonitorUnsupported":
     "Καμία βιβλιοθήκη στην οποία ισχύει αυτός ο κανόνας δεν δέχεται αυτόν τον τύπο παρακολούθησης.",
   "error.ruleAudioLanguageUnknown":
-    "Το Scryer δεν γνωρίζει αυτή τη γλώσσα ήχου.",
+    "Το PrimeScryer δεν γνωρίζει αυτή τη γλώσσα ήχου.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Ορίστε τίτλους ανά εκτέλεση. Το χρειάζονται αυτές οι ενέργειες του κανόνα: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -14534,11 +14539,11 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Αυτός ο κανόνας αποθηκεύτηκε πριν οι κανόνες δηλώνουν τις δικές τους ενέργειες, οπότε δεν εκτελείται ποτέ. Αντικαταστήστε τον πηγαίο κώδικά του για να εκτελεστεί ξανά.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Αν κάποιος με λογαριασμό σε συνδεδεμένο διακομιστή πολυμέσων έχει αναπαραγάγει το αντικείμενο, συνδεδεμένος με το Scryer ή όχι· δεν κατονομάζει κανέναν",
+    "Αν κάποιος με λογαριασμό σε συνδεδεμένο διακομιστή πολυμέσων έχει αναπαραγάγει το αντικείμενο, συνδεδεμένος με το PrimeScryer ή όχι· δεν κατονομάζει κανέναν",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Πότε κάποιος με λογαριασμό σε συνδεδεμένο διακομιστή πολυμέσων αναπαρήγαγε τελευταία το αντικείμενο",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "True όταν οποιοσδήποτε λογαριασμός σε ενεργοποιημένο διακομιστή πολυμέσων το έχει αναπαραγάγει, είτε ο λογαριασμός είναι συνδεδεμένος με χρήστη του Scryer είτε όχι· για σεζόν και σειρές μετρά οποιοδήποτε επεισόδιο έχει προβληθεί. Unknown με αιτία audience_not_read μέχρι ένας συγχρονισμός των τελευταίων 48 ωρών να έχει διαβάσει κάθε λογαριασμό σε κάθε ενεργοποιημένη σύνδεση, και με τις συνήθεις αιτίες των στοιχείων προβολής όποτε τα στοιχεία προβολής είναι άγνωστα.",
+    "True όταν οποιοσδήποτε λογαριασμός σε ενεργοποιημένο διακομιστή πολυμέσων το έχει αναπαραγάγει, είτε ο λογαριασμός είναι συνδεδεμένος με χρήστη του PrimeScryer είτε όχι· για σεζόν και σειρές μετρά οποιοδήποτε επεισόδιο έχει προβληθεί. Unknown με αιτία audience_not_read μέχρι ένας συγχρονισμός των τελευταίων 48 ωρών να έχει διαβάσει κάθε λογαριασμό σε κάθε ενεργοποιημένη σύνδεση, και με τις συνήθεις αιτίες των στοιχείων προβολής όποτε τα στοιχεία προβολής είναι άγνωστα.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Χρονοσφραγίδα RFC3339 της πιο πρόσφατης αναπαραγωγής από οποιονδήποτε λογαριασμό· απουσιάζει με αιτία never_watched όταν δεν το έχει αναπαραγάγει κανείς, και είναι unknown με αιτία play_time_missing (episode_play_time_missing για σεζόν και σειρές) όταν μια αναπαραγωγή δεν έχει καταγεγραμμένο χρόνο, ή audience_not_read όταν δεν έχουν διαβαστεί όλοι οι λογαριασμοί",
   "settings.lifecyclePreviewFacts": "Στοιχεία που διάβασε ο κανόνας",
@@ -14600,7 +14605,7 @@ const el: LocaleDictionary = {
     "Εκκρεμεί η εναρμόνιση του πελάτη OAuth του πρόσθετου Jellyfin",
   "uiText.retryClientList": "Επανάληψη λίστας πελατών",
   "uiText.managedApplications": "Διαχειριζόμενες εφαρμογές",
-  "uiText.managedByScryer": "Υπό τη διαχείριση του Scryer",
+  "uiText.managedByScryer": "Υπό τη διαχείριση του PrimeScryer",
   "uiText.customApplications": "Προσαρμοσμένες εφαρμογές",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Δεν έχουν καταχωριστεί προσαρμοσμένες εφαρμογές OAuth.",
@@ -14623,7 +14628,7 @@ const el: LocaleDictionary = {
   "uiText.aPIKeys": "Κλειδιά API",
   "uiText.copyThisKeyNow": "Αντιγράψτε αυτό το κλειδί τώρα",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "Για την ασφάλειά σας, το Scryer δεν θα το εμφανίσει ξανά.",
+    "Για την ασφάλειά σας, το PrimeScryer δεν θα το εμφανίσει ξανά.",
   "uiText.copyKey": "Αντιγραφή κλειδιού",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "Η δημιουργία κλειδιών API είναι απενεργοποιημένη από την τρέχουσα πολιτική ασφαλείας.",
@@ -14635,7 +14640,7 @@ const el: LocaleDictionary = {
     "Εμφάνιση του συνδέσμου χορηγίας στο υποσέλιδο της πλοήγησης.",
   "uiText.connectedApps": "Συνδεδεμένες εφαρμογές",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "Ενοποιήσεις OAuth εξουσιοδοτημένες να έχουν πρόσβαση στο Scryer ως εσείς.",
+    "Ενοποιήσεις OAuth εξουσιοδοτημένες να έχουν πρόσβαση στο PrimeScryer ως εσείς.",
   "uiText.noConnectedApps": "Δεν υπάρχουν συνδεδεμένες εφαρμογές.",
   "uiText.authorized": "Εξουσιοδοτήθηκε:",
   "uiText.lastUsed": "Τελευταία χρήση:",
@@ -14663,7 +14668,7 @@ const el: LocaleDictionary = {
   "uiText.migration": "Μετεγκατάσταση",
   "uiText.indexerStatsLast24h": "Στατιστικά indexer (τελευταίες 24 ώρες)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Οι μετρήσεις καλύπτουν τα αιτήματα που στέλνει το Scryer. Οι μετρήσεις των θυγατρικών του Prowlarr δεν περιλαμβάνουν αιτήματα που κάνει εσωτερικά το Prowlarr.",
+    "Οι μετρήσεις καλύπτουν τα αιτήματα που στέλνει το PrimeScryer. Οι μετρήσεις των θυγατρικών του Prowlarr δεν περιλαμβάνουν αιτήματα που κάνει εσωτερικά το Prowlarr.",
   "uiText.lastQuery": "Τελευταίο ερώτημα:",
   "uiText.observedCallsToday": "Κλήσεις που παρατηρήθηκαν σήμερα:",
   "uiText.since": "(από",
@@ -14820,7 +14825,7 @@ const el: LocaleDictionary = {
     "Κανένα στοιχείο της ουράς δεν ταιριάζει με αυτά τα φίλτρα.",
   "requests.myTitle": "Τα αιτήματά μου",
   "requests.myCopy":
-    "Παρακολουθήστε τους τίτλους που ζητήσατε από το Scryer. Θα ειδοποιηθείτε όταν είναι διαθέσιμοι.",
+    "Παρακολουθήστε τους τίτλους που ζητήσατε από το PrimeScryer. Θα ειδοποιηθείτε όταν είναι διαθέσιμοι.",
   "requests.facetFilter.label": "Τύποι μέσων",
   "requests.status.dismissed": "Απορρίφθηκε",
   "label.movie": "Ταινία",
@@ -14869,7 +14874,7 @@ const el: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Εισαγάγετε δημόσιο URL HTTPS για να προκύψει η ακριβής επιστροφή κλήσης.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Χρησιμοποιεί την ενσωματωμένη πολιτική εγγενούς επιστροφής κλήσης του Scryer.",
+    "Χρησιμοποιεί την ενσωματωμένη πολιτική εγγενούς επιστροφής κλήσης του PrimeScryer.",
   "oauth.ui.Register_an_application": "Καταχώριση εφαρμογής",
   "oauth.ui.Save_application": "Αποθήκευση εφαρμογής",
   "oauth.ui.Create_application": "Δημιουργία εφαρμογής",
@@ -15203,7 +15208,7 @@ const el: LocaleDictionary = {
   "mediaFile.bitDepthValue": "{{depth}}-bit",
   "qualityProfile.decisionOrder": "Σειρά απόφασης",
   "qualityProfile.decisionOrderInfo":
-    "Όταν δύο κυκλοφορίες περνούν και οι δύο αυτό το προφίλ, το Scryer ελέγχει αυτά τα βήματα από πάνω προς τα κάτω. Αποφασίζει το πρώτο βήμα που τις ξεχωρίζει. Η βαθμολογία αποφασίζει πάντα τελευταία.",
+    "Όταν δύο κυκλοφορίες περνούν και οι δύο αυτό το προφίλ, το PrimeScryer ελέγχει αυτά τα βήματα από πάνω προς τα κάτω. Αποφασίζει το πρώτο βήμα που τις ξεχωρίζει. Η βαθμολογία αποφασίζει πάντα τελευταία.",
   "qualityProfile.decisionGateQualityTier": "Βαθμίδα ποιότητας",
   "qualityProfile.decisionGateQualityTierDescription":
     "Κερδίζει η κυκλοφορία της βαθμίδας που κατατάσσεται υψηλότερα στην προτίμηση ποιότητας αυτού του προφίλ.",
@@ -15318,7 +15323,7 @@ const el: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Ένας κωδικός αιτίας ανά γραμμή",
   "settings.proxyReachThrough": "Πρόσβαση μέσω",
   "settings.proxyReachThroughHelp":
-    "Το Scryer στέλνει τα αιτήματά του σε αυτόν τον επιλυτή μέσω του επιλεγμένου proxy μεταφοράς ή tunnel. Η επιλογή Απευθείας φτάνει στον επιλυτή από το δίκτυο του ίδιου του Scryer.",
+    "Το PrimeScryer στέλνει τα αιτήματά του σε αυτόν τον επιλυτή μέσω του επιλεγμένου proxy μεταφοράς ή tunnel. Η επιλογή Απευθείας φτάνει στον επιλυτή από το δίκτυο του ίδιου του PrimeScryer.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Ένας επιλυτής πρόκλησης δεν μπορεί να προσεγγιστεί μέσω άλλου επιλυτή πρόκλησης.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -15331,9 +15336,9 @@ const el: LocaleDictionary = {
     "Μόνο ένας επιλυτής πρόκλησης μπορεί να προσεγγιστεί μέσω άλλου proxy.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Ένας ή περισσότεροι επιλυτές πρόκλησης προσεγγίζονται μέσω αυτού του proxy. Αλλάξτε τους πρώτα.",
-  "tours.onboarding.welcome.title": "Καλώς ορίσατε στο Scryer",
+  "tours.onboarding.welcome.title": "Καλώς ορίσατε στο PrimeScryer",
   "tours.onboarding.welcome.body":
-    "Το Scryer βρίσκει, κατεβάζει και οργανώνει τις ταινίες, τις σειρές και τα anime σας. Ακολουθεί μια σύντομη περιήγηση· μπορείτε να την παραλείψετε οποιαδήποτε στιγμή.",
+    "Το PrimeScryer βρίσκει, κατεβάζει και οργανώνει τις ταινίες, τις σειρές και τα anime σας. Ακολουθεί μια σύντομη περιήγηση· μπορείτε να την παραλείψετε οποιαδήποτε στιγμή.",
   "tours.onboarding.search.title": "Αναζήτηση παντού",
   "tours.onboarding.search.body":
     "Βρείτε έναν τίτλο, μια ρύθμιση ή μια ενέργεια από οπουδήποτε. Πατήστε ⌘K ή Ctrl+K για να ανοίξετε την αναζήτηση από το πληκτρολόγιο.",
@@ -15345,22 +15350,22 @@ const el: LocaleDictionary = {
     "Περιηγηθείτε σε προτάσεις βασισμένες στις βιβλιοθήκες σας, ζητήστε έναν τίτλο και παρακολουθήστε κάθε αίτημα στα Αιτήματα.",
   "tours.onboarding.lists.title": "Λίστες",
   "tours.onboarding.lists.body":
-    "Παρακολουθήστε λίστες από παρόχους όπως το Trakt ή τη λίστα παρακολούθησης του Plex. Το Scryer τις κρατά συγχρονισμένες και προσθέτει ή ζητά τους τίτλους τους για εσάς.",
+    "Παρακολουθήστε λίστες από παρόχους όπως το Trakt ή τη λίστα παρακολούθησης του Plex. Το PrimeScryer τις κρατά συγχρονισμένες και προσθέτει ή ζητά τους τίτλους τους για εσάς.",
   "tours.onboarding.activity.title": "Δραστηριότητα",
   "tours.onboarding.activity.body":
     "Λήψεις και εισαγωγές τη στιγμή που γίνονται, και ό,τι χρειάζεται απόφαση από εσάς.",
   "tours.onboarding.indexers.title": "Indexer και προγράμματα λήψης",
   "tours.onboarding.indexers.body":
-    "Το Scryer χρειάζεται τουλάχιστον έναν indexer για να βρίσκει κυκλοφορίες και ένα πρόγραμμα λήψης για να τις κατεβάζει. Τα προγράμματα λήψης είναι η επόμενη καταχώριση στο μενού.",
+    "Το PrimeScryer χρειάζεται τουλάχιστον έναν indexer για να βρίσκει κυκλοφορίες και ένα πρόγραμμα λήψης για να τις κατεβάζει. Τα προγράμματα λήψης είναι η επόμενη καταχώριση στο μενού.",
   "tours.onboarding.qualityProfiles.title": "Προφίλ ποιότητας",
   "tours.onboarding.qualityProfiles.body":
-    "Ένα προφίλ ποιότητας ορίζει ποιες ποιότητες μπορεί να έχει ένας τίτλος και πότε το Scryer συνεχίζει να ψάχνει για καλύτερη κυκλοφορία.",
+    "Ένα προφίλ ποιότητας ορίζει ποιες ποιότητες μπορεί να έχει ένας τίτλος και πότε το PrimeScryer συνεχίζει να ψάχνει για καλύτερη κυκλοφορία.",
   "tours.onboarding.rules.title": "Κανόνες",
   "tours.onboarding.rules.body":
-    "Οι κανόνες βαθμολογούν τις κυκλοφορίες, ώστε το Scryer να προτιμά αυτές που θέλετε και να παραλείπει αυτές που δεν θέλετε.",
+    "Οι κανόνες βαθμολογούν τις κυκλοφορίες, ώστε το PrimeScryer να προτιμά αυτές που θέλετε και να παραλείπει αυτές που δεν θέλετε.",
   "tours.onboarding.mediaServers.title": "Διακομιστές πολυμέσων",
   "tours.onboarding.mediaServers.body":
-    "Συνδέστε Jellyfin / Silo, Plex ή Emby, ώστε το Scryer να ξέρει τι έχετε δει. Για να ανανεώνεται ο διακομιστής σας όταν το Scryer εισάγει κάτι, εγκαταστήστε επίσης το πρόσθετο αυτού του διακομιστή από τα Πρόσθετα.",
+    "Συνδέστε Jellyfin / Silo, Plex ή Emby, ώστε το PrimeScryer να ξέρει τι έχετε δει. Για να ανανεώνεται ο διακομιστής σας όταν το PrimeScryer εισάγει κάτι, εγκαταστήστε επίσης το πρόσθετο αυτού του διακομιστή από τα Πρόσθετα.",
   "tours.onboarding.notifications.title": "Ειδοποιήσεις",
   "tours.onboarding.notifications.body":
     "Μαθαίνετε για λήψεις, εισαγωγές και ό,τι χρειάζεται προσοχή, όπου θέλετε. Προσθέστε ένα κανάλι για κάθε υπηρεσία και μετά μια συνδρομή για όσα πρέπει να μαθαίνει. Οι υπηρεσίες προέρχονται από το πλαίσιο Πρόσθετα δίπλα σε αυτή τη σελίδα. Εκεί είναι και τα Jellyfin / Silo, Plex και Emby: ο διακομιστής σας ανανεώνεται μετά από εισαγωγή μόνο όταν είναι εγκατεστημένο το πρόσθετό του, ακόμη κι αν είναι ήδη συνδεδεμένος στους Διακομιστές πολυμέσων.",
@@ -15379,7 +15384,7 @@ const el: LocaleDictionary = {
     "Φτιάξτε ένα φίλτρο από συνθήκες και αποθηκεύστε το. Τα αποθηκευμένα φίλτρα λειτουργούν στους καταλόγους σας, στην Ανακάλυψη, στα Ζητούμενα, στο Ημερολόγιο και στο Ιστορικό.",
   "tours.release0240.overlays.title": "Επικαλύψεις αφισών",
   "tours.release0240.overlays.body":
-    "Το Scryer μπορεί να σχεδιάζει σήματα ποιότητας στις αφίσες και στις κάρτες τίτλου επεισοδίων σας και να τις στέλνει στους διακομιστές πολυμέσων σας. Επιλέξτε εδώ βιβλιοθήκες και πρότυπα.",
+    "Το PrimeScryer μπορεί να σχεδιάζει σήματα ποιότητας στις αφίσες και στις κάρτες τίτλου επεισοδίων σας και να τις στέλνει στους διακομιστές πολυμέσων σας. Επιλέξτε εδώ βιβλιοθήκες και πρότυπα.",
   "tours.release0240.jobs.title": "Οι μεγάλες εργασίες στη Δραστηριότητα",
   "tours.release0240.jobs.body":
     "Σαρώσεις, μετακινήσεις, διακωδικοποιήσεις και άλλες μεγάλες εργασίες εμφανίζονται πάνω από τις λήψεις σας όσο εκτελούνται. Όποια αποτύχει μένει εκεί μέχρι να την απορρίψετε.",
@@ -15388,7 +15393,7 @@ const el: LocaleDictionary = {
     "Το κουδούνι κρατά τα μηνύματα που κλείσατε και δείχνει εργασίες που εκτελούνται ακόμη στο παρασκήνιο.",
   "tours.release0240.transcoding.title": "Διακωδικοποίηση, σε beta",
   "tours.release0240.transcoding.body":
-    "Αποθηκεύστε προφίλ διακωδικοποίησης και αναθέστε ένα σε ένα προφίλ ποιότητας, και το Scryer επανακωδικοποιεί τα αρχεία του σε εργάτες: αυτόν τον διακομιστή, μηχανήματα που εκτελούν εργάτη ή κεντρικούς υπολογιστές SSH. Προσθέστε εργάτες και επιλέξτε εδώ πότε εκτελούνται.",
+    "Αποθηκεύστε προφίλ διακωδικοποίησης και αναθέστε ένα σε ένα προφίλ ποιότητας, και το PrimeScryer επανακωδικοποιεί τα αρχεία του σε εργάτες: αυτόν τον διακομιστή, μηχανήματα που εκτελούν εργάτη ή κεντρικούς υπολογιστές SSH. Προσθέστε εργάτες και επιλέξτε εδώ πότε εκτελούνται.",
   "tours.release0240.appearance.title": "Νέα στυλ και παλέτες",
   "tours.release0240.appearance.body":
     "Επιλέξτε για τον λογαριασμό σας το στυλ Τυπικό, Τετράγωνο ή Γυαλί και διαλέξτε από νέες παλέτες, ανάμεσά τους Τερματικό, Υψηλή αντίθεση και παλέτες νέον φτιαγμένες για το Γυαλί.",
@@ -15487,7 +15492,7 @@ const el: LocaleDictionary = {
   "settings.overlays.showDeletionDates":
     "Εμφάνιση ημερομηνιών διαγραφής κύκλου ζωής",
   "settings.overlays.showDeletionDatesHelp":
-    "Οι τίτλοι, οι σεζόν και τα επεισόδια που πρόκειται να διαγράψει ένας κανόνας κύκλου ζωής εμφανίζουν σήμα «αποχωρεί σε N ημέρες» στους διακομιστές πολυμέσων με ενεργή αποστολή αφισών, καθώς και στο Scryer. Δεν απαιτεί ενεργοποιημένες επικαλύψεις στη βιβλιοθήκη.",
+    "Οι τίτλοι, οι σεζόν και τα επεισόδια που πρόκειται να διαγράψει ένας κανόνας κύκλου ζωής εμφανίζουν σήμα «αποχωρεί σε N ημέρες» στους διακομιστές πολυμέσων με ενεργή αποστολή αφισών, καθώς και στο PrimeScryer. Δεν απαιτεί ενεργοποιημένες επικαλύψεις στη βιβλιοθήκη.",
   "filterBuilder.matchAria": "Πώς συνδυάζονται οι συνθήκες βαθμολογίας",
   "filterBuilder.matchAll": "Όλες",
   "filterBuilder.matchAny": "Οποιαδήποτε",
@@ -15647,7 +15652,7 @@ const el: LocaleDictionary = {
     "Αυτή η λίστα είναι ελλιπής: εμφανίζονται μόνο οι πρώτες 2.000 τιμές.",
   "title.catalogFilters.unknownProfile": "Άγνωστο προφίλ",
   "savedFilters.unreadable":
-    "Αποθηκεύτηκε από νεότερη έκδοση του Scryer· δεν μπορεί να εφαρμοστεί εδώ.",
+    "Αποθηκεύτηκε από νεότερη έκδοση του PrimeScryer· δεν μπορεί να εφαρμοστεί εδώ.",
   "discovery.originalTitle": "Πρωτότυπος τίτλος",
   "savedFilters.openDiscoverWithThis":
     "Άνοιγμα της Ανακάλυψης με αυτά τα φίλτρα",
@@ -15710,9 +15715,9 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Ένα μέρος της ταινίας αυτού του δίσκου δεν μπορεί να κοπεί καθαρά από το κλιπ του. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "Η ταινία αυτού του δίσκου είναι μοιρασμένη σε περισσότερα κομμάτια από όσα μπορεί να διαβάσει το Scryer ως μία πηγή. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+    "Η ταινία αυτού του δίσκου είναι μοιρασμένη σε περισσότερα κομμάτια από όσα μπορεί να διαβάσει το PrimeScryer ως μία πηγή. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το Scryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
+    "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το PrimeScryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom ή HEVC 10 bit με x265, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15862,7 +15867,7 @@ const el: LocaleDictionary = {
   "notifications.clearAll": "Εκκαθάριση όλων",
   "transcoding.title": "Διακωδικοποίηση",
   "transcoding.disabledByEnvironment":
-    "Ο πάροχος φιλοξενίας αυτού του διακομιστή απενεργοποίησε τη διακωδικοποίηση με το {{variable}}. Δεν μπορεί να ενεργοποιηθεί από το Scryer.",
+    "Ο πάροχος φιλοξενίας αυτού του διακομιστή απενεργοποίησε τη διακωδικοποίηση με το {{variable}}. Δεν μπορεί να ενεργοποιηθεί από το PrimeScryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Η διακωδικοποίηση έχει απενεργοποιηθεί σε αυτόν τον διακομιστή από τον πάροχο φιλοξενίας του.",
   "transcoding.tab.settings": "Ρυθμίσεις",
@@ -15873,7 +15878,7 @@ const el: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "Θα ξεκινήσει ξανά στις {{time}}.",
   "transcoding.localWorker.exit.ended": "Σταμάτησε.",
   "transcoding.localWorker.exit.usage":
-    "Σταμάτησε: απέρριψε τα ορίσματα με τα οποία τον ξεκίνησε το Scryer.",
+    "Σταμάτησε: απέρριψε τα ορίσματα με τα οποία τον ξεκίνησε το PrimeScryer.",
   "transcoding.localWorker.exit.stateUnusable":
     "Σταμάτησε: ο φάκελος κατάστασής του δεν μπορούσε να χρησιμοποιηθεί.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15881,16 +15886,16 @@ const el: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Σταμάτησε: άλλη διεργασία εργάτη χρησιμοποιεί τον φάκελο εργασίας του.",
   "transcoding.localWorker.exit.failed":
-    "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+    "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του PrimeScryer.",
   "transcoding.localWorker.exit.killed":
-    "Τερματίστηκε απότομα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+    "Τερματίστηκε απότομα. Λεπτομέρειες στο αρχείο καταγραφής του PrimeScryer.",
   "transcoding.localWorker.exit.startFailed":
-    "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
-  "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",
+    "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του PrimeScryer.",
+  "transcoding.managedFfmpeg.title": "Το ffmpeg του PrimeScryer",
   "transcoding.managedFfmpeg.help":
-    "Το Scryer μπορεί να κατεβάσει τη δική του έκδοση ffmpeg για να εκτελεί διακωδικοποιήσεις σε αυτό το μηχάνημα. Εγκαθίστανται μόνο υπογεγραμμένες εκδόσεις ffmpeg του Scryer, και η καθεμία επαληθεύεται πριν χρησιμοποιηθεί.",
+    "Το PrimeScryer μπορεί να κατεβάσει τη δική του έκδοση ffmpeg για να εκτελεί διακωδικοποιήσεις σε αυτό το μηχάνημα. Εγκαθίστανται μόνο υπογεγραμμένες εκδόσεις ffmpeg του PrimeScryer, και η καθεμία επαληθεύεται πριν χρησιμοποιηθεί.",
   "transcoding.managedFfmpeg.unavailable":
-    "Δεν υπάρχει έκδοση του ffmpeg του Scryer για αυτή την πλατφόρμα.",
+    "Δεν υπάρχει έκδοση του ffmpeg του PrimeScryer για αυτή την πλατφόρμα.",
   "transcoding.managedFfmpeg.notInstalled": "Δεν είναι εγκατεστημένο.",
   "transcoding.managedFfmpeg.installed": "Εγκατεστημένο: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15901,9 +15906,9 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Εγκατάσταση ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Αναβάθμιση σε {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Εγκατάσταση του ffmpeg του Scryer στο παρασκήνιο.",
+    "Εγκατάσταση του ffmpeg του PrimeScryer στο παρασκήνιο.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Ενημέρωση του ffmpeg του Scryer στο παρασκήνιο.",
+    "Ενημέρωση του ffmpeg του PrimeScryer στο παρασκήνιο.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Επαλήθευση της έκδοσης {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15913,30 +15918,30 @@ const el: LocaleDictionary = {
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Εγκατάσταση νεότερων εκδόσεων του ffmpeg του Scryer όταν δημοσιεύονται. Η εγκατεστημένη έκδοση παραμένει σε χρήση μέχρι να επαληθευτεί η νέα.",
+    "Εγκατάσταση νεότερων εκδόσεων του ffmpeg του PrimeScryer όταν δημοσιεύονται. Η εγκατεστημένη έκδοση παραμένει σε χρήση μέχρι να επαληθευτεί η νέα.",
   "transcoding.managedFfmpeg.enabled": "Διακωδικοποίηση σε αυτό το μηχάνημα",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Απενεργοποιημένο από προεπιλογή.",
+    "Το ffmpeg του PrimeScryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Απενεργοποιημένο από προεπιλογή.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα μόλις εγκατασταθεί. Η εγκατάσταση δεν το ενεργοποιεί.",
+    "Το ffmpeg του PrimeScryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα μόλις εγκατασταθεί. Η εγκατάσταση δεν το ενεργοποιεί.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Αυτό το μηχάνημα είναι μικρός κεντρικός υπολογιστής, οπότε διακωδικοποιεί μόνο σε απομακρυσμένους εργάτες και κεντρικούς υπολογιστές SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Το ffmpeg του Scryer δεν είναι εγκατεστημένο.",
+    "Το ffmpeg του PrimeScryer δεν είναι εγκατεστημένο.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Δεν υπάρχει έκδοση του ffmpeg του Scryer για αυτή την πλατφόρμα.",
+    "Δεν υπάρχει έκδοση του ffmpeg του PrimeScryer για αυτή την πλατφόρμα.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Μια εγκατάσταση ή ενημέρωση του ffmpeg του Scryer εκτελείται ήδη.",
+    "Μια εγκατάσταση ή ενημέρωση του ffmpeg του PrimeScryer εκτελείται ήδη.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Το ffmpeg του Scryer είναι ήδη εγκατεστημένο. Χρησιμοποιήστε ενημέρωση για να το αλλάξετε.",
+    "Το ffmpeg του PrimeScryer είναι ήδη εγκατεστημένο. Χρησιμοποιήστε ενημέρωση για να το αλλάξετε.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Δεν είναι γνωστή νεότερη έκδοση του ffmpeg του Scryer.",
+    "Δεν είναι γνωστή νεότερη έκδοση του ffmpeg του PrimeScryer.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "Δεν ήταν δυνατή η λήψη της έκδοσης ffmpeg. Δοκιμάστε ξανά αργότερα.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "Δεν ήταν δυνατή η επαλήθευση της υπογραφής της έκδοσης ffmpeg, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Το manifest της έκδοσης ffmpeg δεν είναι αναγνώσιμο από το Scryer, οπότε δεν εγκαταστάθηκε τίποτα.",
+    "Το manifest της έκδοσης ffmpeg δεν είναι αναγνώσιμο από το PrimeScryer, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "Η αρχειοθήκη ffmpeg που λήφθηκε δεν ταιριάζει με την έκδοσή της, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -15944,24 +15949,24 @@ const el: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "Το ffmpeg της αρχειοθήκης δεν ταιριάζει με την έκδοσή του, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Δεν ήταν δυνατή η αποθήκευση του ffmpeg του Scryer σε αυτό το μηχάνημα.",
+    "Δεν ήταν δυνατή η αποθήκευση του ffmpeg του PrimeScryer σε αυτό το μηχάνημα.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Αυτή η έκδοση του Scryer δεν μπορεί να επαληθεύσει εκδόσεις ffmpeg, οπότε δεν εγκαθιστά καμία.",
+    "Αυτή η έκδοση του PrimeScryer δεν μπορεί να επαληθεύσει εκδόσεις ffmpeg, οπότε δεν εγκαθιστά καμία.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Το εκτελέσιμο αυτής της έκδοσης λείπει. Επανεγκαταστήστε την για να χρησιμοποιήσετε ξανά το ffmpeg του Scryer.",
+    "Το εκτελέσιμο αυτής της έκδοσης λείπει. Επανεγκαταστήστε την για να χρησιμοποιήσετε ξανά το ffmpeg του PrimeScryer.",
   "transcoding.managedFfmpeg.reinstall": "Επανεγκατάσταση {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Αυτή η έκδοση του ffmpeg του Scryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
+    "Αυτή η έκδοση του ffmpeg του PrimeScryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
+    "Το ffmpeg {{version}} του PrimeScryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
+    "Το ffmpeg {{version}} του PrimeScryer λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν εγκαταστάθηκε.",
+    "Το ffmpeg {{version}} του PrimeScryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το PrimeScryer, οπότε δεν εγκαταστάθηκε.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
+    "Το ffmpeg {{version}} του PrimeScryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το PrimeScryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
+    "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του PrimeScryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",
   "transcoding.settings.allowedAlways":
     "Η διακωδικοποίηση μπορεί να εκτελεστεί τώρα.",
@@ -16046,9 +16051,9 @@ const el: LocaleDictionary = {
   "transcoding.expert.commandLine": "Γραμμή εντολών",
   "transcoding.expert.test": "Δοκιμή",
   "transcoding.expert.testMachine": "Δοκιμή σε",
-  "transcoding.expert.scryerFfmpeg": "Το ffmpeg του Scryer",
+  "transcoding.expert.scryerFfmpeg": "Το ffmpeg του PrimeScryer",
   "transcoding.expert.noTestMachine":
-    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε το ffmpeg του Scryer, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
+    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε το ffmpeg του PrimeScryer, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
   "transcoding.expert.testPassed":
     "Επιτυχία στο {{machine}}: καρέ {{frames}} σε {{seconds}} δευτ.",
   "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
@@ -16129,12 +16134,13 @@ const el: LocaleDictionary = {
     "Μόλις η κωδικοποίησή του επαληθευτεί και μπει στη βιβλιοθήκη, το πρωτότυπο αρχείο αφαιρείται, στον Κάδο ανακύκλωσης όταν είναι ενεργός. Για δίσκο, ολόκληρη η λήψη διαγράφεται οριστικά, μαζί με τα πρόσθετα, όταν το «Αφαίρεση ολοκληρωμένων» είναι ενεργό για το πρόγραμμα λήψης της. Ένα torrent ολοκληρώνει πρώτα το seeding.",
   "transcoding.mediaInfo.sectionSource": "Κωδικοποιήθηκε από",
   "transcoding.mediaInfo.kind": "Δημιουργήθηκε από",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Διακωδικοποίηση Scryer",
-  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Κωδικοποίηση εκτός Scryer",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Διακωδικοποίηση PrimeScryer",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
+    "Κωδικοποίηση εκτός PrimeScryer",
   "transcoding.queue.action": "Διακωδικοποίηση",
   "transcoding.queue.title": "Διακωδικοποίηση αυτού του αρχείου",
   "transcoding.queue.description":
-    "Το Scryer κωδικοποιεί αυτό το αρχείο με το προφίλ που επιλέγετε και κρατά το πρωτότυπο δίπλα, εκτός αν επιλέξετε να το αντικαταστήσετε.",
+    "Το PrimeScryer κωδικοποιεί αυτό το αρχείο με το προφίλ που επιλέγετε και κρατά το πρωτότυπο δίπλα, εκτός αν επιλέξετε να το αντικαταστήσετε.",
   "transcoding.queue.pickProfile": "Επιλέξτε προφίλ",
   "transcoding.queue.replace": "Αντικατάσταση του πρωτοτύπου",
   "transcoding.queue.replaceHelp":
@@ -16152,7 +16158,7 @@ const el: LocaleDictionary = {
   "transcoding.record.button": "Πληροφορίες διακωδικοποίησης",
   "transcoding.record.title": "Πληροφορίες διακωδικοποίησης",
   "transcoding.record.description":
-    "Με τι δημιούργησε το Scryer αυτό το αρχείο.",
+    "Με τι δημιούργησε το PrimeScryer αυτό το αρχείο.",
   "transcoding.record.none":
     "Δεν διατηρείται εγγραφή διακωδικοποίησης για αυτό το αρχείο.",
   "transcoding.record.sectionProfile": "Ρυθμίσεις προφίλ",
@@ -16218,7 +16224,7 @@ const el: LocaleDictionary = {
     "Καμία: ο τύπος περιεχομένου του τίτλου δεν είναι γνωστός",
   "transcoding.record.tuningSkipped": "{{setting}} παραλείφθηκε: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "το ffmpeg του εκτελεστή δεν είναι η έκδοση του Scryer",
+    "το ffmpeg του εκτελεστή δεν είναι η έκδοση του PrimeScryer",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "ο εκτελεστής δεν διαβάζει αυτή τη ρύθμιση",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -16227,8 +16233,8 @@ const el: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "Ο εργάτης συντόμευσε αυτή την εντολή ώστε να χωρά στο όριο της αναφοράς.",
   "transcoding.record.argumentsCutByScryer":
-    "Το Scryer εκτέλεσε την πλήρη εντολή· αυτή η εγγραφή την κρατά συντομευμένη ώστε να χωρά στο όριό της.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Όπως τα εκτέλεσε το Scryer",
+    "Το PrimeScryer εκτέλεσε την πλήρη εντολή· αυτή η εγγραφή την κρατά συντομευμένη ώστε να χωρά στο όριό της.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Όπως τα εκτέλεσε το PrimeScryer",
   "transcoding.record.origin.AWAITING_REPORT":
     "Ο εργάτης δεν έχει αναφέρει ακόμα τα ορίσματα που εκτέλεσε",
   "transcoding.record.notReportedYet": "Δεν έχει αναφερθεί ακόμα",
@@ -16239,9 +16245,9 @@ const el: LocaleDictionary = {
   "transcoding.record.commandLine": "Γραμμή εντολών",
   "transcoding.record.noArguments": "Δεν έχουν καταγραφεί ακόμα ορίσματα.",
   "transcoding.record.refused":
-    "Το Scryer δεν μπόρεσε να δημιουργήσει τα ορίσματα ({{code}}).",
+    "Το PrimeScryer δεν μπόρεσε να δημιουργήσει τα ορίσματα ({{code}}).",
   "transcoding.record.executor": "Εκτελέστηκε σε",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Το ffmpeg του Scryer",
+  "transcoding.record.executor.SCRYER_FFMPEG": "Το ffmpeg του PrimeScryer",
   "transcoding.record.executor.SSH_HOST": "Κεντρικός υπολογιστής SSH",
   "transcoding.record.executor.REMOTE_WORKER": "Απομακρυσμένος εργάτης",
   "transcoding.record.encoderLibrary": "Βιβλιοθήκη κωδικοποιητή",
@@ -16249,7 +16255,7 @@ const el: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "Κυκλοφορία ffmpeg",
   "transcoding.record.distribution": "Διανομή ffmpeg",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg, υπό τη διαχείριση του Scryer",
+    "scryer-ffmpeg, υπό τη διαχείριση του PrimeScryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Κυκλοφορία scryer-ffmpeg",
   "transcoding.record.forkLevel": "Επίπεδο fork",
@@ -16272,20 +16278,20 @@ const el: LocaleDictionary = {
   "transcoding.help.effort":
     "Περισσότερη προσπάθεια δίνει μικρότερο αρχείο στην ίδια ποιότητα, αλλά διαρκεί περισσότερο.",
   "transcoding.help.byContent":
-    "Το Scryer ξεχωρίζει τα anime και τα κινούμενα σχέδια από τη ζωντανή δράση και προσθέτει τις ρυθμίσεις του κωδικοποιητή για αυτό το είδος εικόνας. Η ποιότητα, ο ρυθμός και η ταχύτητα μένουν όπως έχουν οριστεί.",
+    "Το PrimeScryer ξεχωρίζει τα anime και τα κινούμενα σχέδια από τη ζωντανή δράση και προσθέτει τις ρυθμίσεις του κωδικοποιητή για αυτό το είδος εικόνας. Η ποιότητα, ο ρυθμός και η ταχύτητα μένουν όπως έχουν οριστεί.",
   "transcoding.help.qualityScale":
     "Το 10 είναι η υψηλότερη ποιότητα και το μεγαλύτερο αρχείο.",
   "transcoding.help.resolution":
     "Η επιλογή «Ίδιο με την πηγή» διατηρεί το αρχικό μέγεθος καρέ.",
   "transcoding.help.simpleVideo":
-    "Στο Απλό, το Scryer επιλέγει βάθος bit και προσπάθεια.",
+    "Στο Απλό, το PrimeScryer επιλέγει βάθος bit και προσπάθεια.",
   "transcoding.help.hdr":
     "Η Μετατροπή σε SDR μετατρέπει μια πηγή HDR σε SDR και απορρίπτει το Dolby Vision της· μια πηγή SDR κωδικοποιείται όπως είναι. Το H.264 είναι πάντα SDR 8 bit.",
   "transcoding.level.SIMPLE": "Απλό",
   "transcoding.level.INTERMEDIATE": "Ενδιάμεσο",
   "transcoding.level.EXPERT": "Για ειδικούς",
   "transcoding.levelHelp.SIMPLE":
-    "Επιλέξτε μια προεπιλογή ποιότητας· το Scryer επιλέγει τα υπόλοιπα.",
+    "Επιλέξτε μια προεπιλογή ποιότητας· το PrimeScryer επιλέγει τα υπόλοιπα.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Ορίστε την ποιότητα από 1 έως 10 και επιλέξτε HDR, βάθος bit και προσπάθεια.",
   "transcoding.levelHelp.EXPERT": "Γράψτε μόνοι σας τα ορίσματα του ffmpeg.",
@@ -16371,13 +16377,13 @@ const el: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "Το όρισμα που αρχίζει με {{argument}} είναι πολύ μεγάλο. Συντομεύστε το.",
   "transcoding.refusal.expertWord":
-    "Αφαιρέστε την περιττή λέξη. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το Scryer γράφει μόνο του την έξοδο.",
+    "Αφαιρέστε την περιττή λέξη. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το PrimeScryer γράφει μόνο του την έξοδο.",
   "transcoding.refusal.expertWordNamed":
-    "Αφαιρέστε το {{argument}}. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το Scryer γράφει μόνο του την έξοδο.",
+    "Αφαιρέστε το {{argument}}. Κάθε λέξη πρέπει να είναι επιλογή ή τιμή της, γιατί το PrimeScryer γράφει μόνο του την έξοδο.",
   "transcoding.refusal.expertOption":
-    "Αφαιρέστε την επιλογή που ορίζει μόνο του το Scryer ή που ξεφεύγει από την κωδικοποίηση.",
+    "Αφαιρέστε την επιλογή που ορίζει μόνο του το PrimeScryer ή που ξεφεύγει από την κωδικοποίηση.",
   "transcoding.refusal.expertOptionNamed":
-    "Αφαιρέστε το {{argument}}. Το ορίζει μόνο του το Scryer ή ξεφεύγει από την κωδικοποίηση.",
+    "Αφαιρέστε το {{argument}}. Το ορίζει μόνο του το PrimeScryer ή ξεφεύγει από την κωδικοποίηση.",
   "transcoding.refusal.expertNoValue":
     "Μια επιλογή δεν έχει τιμή. Δώστε της μία ή αφαιρέστε την.",
   "transcoding.refusal.expertNoValueNamed":
@@ -16440,9 +16446,9 @@ const el: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "Μπορείτε να καταχωρίσετε έως {{max}} εργάτες.",
   "transcoding.refusal.workerNameReserved":
-    "Αυτό το όνομα κρατιέται για εργάτες που ξεκινά το ίδιο το Scryer. Επιλέξτε όνομα χωρίς άνω και κάτω τελεία, που να μην είναι local.",
+    "Αυτό το όνομα κρατιέται για εργάτες που ξεκινά το ίδιο το PrimeScryer. Επιλέξτε όνομα χωρίς άνω και κάτω τελεία, που να μην είναι local.",
   "transcoding.refusal.workerStartedByScryer":
-    "Το Scryer ξεκινά αυτόν τον εργάτη μόνο του. Αλλάξτε τον μέσω του κεντρικού υπολογιστή SSH του ή της ρύθμισης του τοπικού εργάτη.",
+    "Το PrimeScryer ξεκινά αυτόν τον εργάτη μόνο του. Αλλάξτε τον μέσω του κεντρικού υπολογιστή SSH του ή της ρύθμισης του τοπικού εργάτη.",
   "transcoding.refusal.workerNameTaken":
     "Υπάρχει ήδη εργάτης με αυτό το όνομα.",
   "transcoding.refusal.workerNotFound": "Αυτός ο εργάτης δεν υπάρχει πλέον.",
@@ -16452,31 +16458,31 @@ const el: LocaleDictionary = {
     "Ο προσωρινός φάκελος έχει λιγότερο ελεύθερο χώρο από όσο χρειάζεται ο εργάτης.",
   "transcoding.health.ffmpegMissing": "Δεν βρέθηκε το ffmpeg.",
   "transcoding.health.noUsableEncoder":
-    "Το ffmpeg του εργάτη δεν προσφέρει κανέναν κωδικοποιητή που μπορεί να χρησιμοποιήσει το Scryer.",
+    "Το ffmpeg του εργάτη δεν προσφέρει κανέναν κωδικοποιητή που μπορεί να χρησιμοποιήσει το PrimeScryer.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Ο εργάτης έχει ρυθμιστεί να χρησιμοποιεί μόνο υλικό, αλλά κανένας κωδικοποιητής υλικού δεν πέρασε τη δοκιμή του.",
   "transcoding.health.clockSkew":
-    "Το ρολόι του εργάτη διαφέρει από του Scryer περισσότερο από όσο επιτρέπει η σύνδεση.",
+    "Το ρολόι του εργάτη διαφέρει από του PrimeScryer περισσότερο από όσο επιτρέπει η σύνδεση.",
   "transcoding.health.sourceGuardUnavailable":
     "Ο εργάτης δεν μπόρεσε να ασφαλίσει τον τρόπο που το ffmpeg διαβάζει τα αρχεία πηγής, οπότε δεν αναλαμβάνει εργασίες.",
   "transcoding.health.ffmpegTooOld":
-    "Το ffmpeg {{release}} του εργάτη είναι παλαιότερο από το {{minimum}}, την παλαιότερη έκδοση που χρησιμοποιεί το Scryer, οπότε δεν του ανατίθενται εργασίες.",
+    "Το ffmpeg {{release}} του εργάτη είναι παλαιότερο από το {{minimum}}, την παλαιότερη έκδοση που χρησιμοποιεί το PrimeScryer, οπότε δεν του ανατίθενται εργασίες.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "Το ffmpeg του εργάτη δεν αναφέρει αριθμό έκδοσης. Το Scryer χρειάζεται ffmpeg {{minimum}} ή νεότερο, οπότε δεν του ανατίθενται εργασίες.",
+    "Το ffmpeg του εργάτη δεν αναφέρει αριθμό έκδοσης. Το PrimeScryer χρειάζεται ffmpeg {{minimum}} ή νεότερο, οπότε δεν του ανατίθενται εργασίες.",
   "transcoding.workers.title": "Εργάτες",
   "transcoding.workers.help":
-    "Ένας εργάτης είναι μηχάνημα που εκτελεί κωδικοποιήσεις ffmpeg για το Scryer. Καταχωρίστε έναν εδώ και, στη συνέχεια, δώστε του το διακριτικό του.",
+    "Ένας εργάτης είναι μηχάνημα που εκτελεί κωδικοποιήσεις ffmpeg για το PrimeScryer. Καταχωρίστε έναν εδώ και, στη συνέχεια, δώστε του το διακριτικό του.",
   "transcoding.workers.empty": "Δεν υπάρχουν καταχωρισμένοι εργάτες.",
   "transcoding.workers.register": "Καταχώριση εργάτη",
   "transcoding.workers.registerHelp":
-    "Ονομάστε τον εργάτη. Στη συνέχεια το Scryer εμφανίζει ένα διακριτικό σύνδεσης, μία φορά.",
+    "Ονομάστε τον εργάτη. Στη συνέχεια το PrimeScryer εμφανίζει ένα διακριτικό σύνδεσης, μία φορά.",
   "transcoding.workers.tokenTitle": "Διακριτικό για {{name}}",
   "transcoding.workers.tokenHelp":
     "Δώστε αυτό το διακριτικό στον εργάτη για να τον συνδέσετε. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
   "transcoding.workers.enrolmentHelp":
-    "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση σύνδεσης του Scryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
+    "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση σύνδεσης του PrimeScryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
   "transcoding.workers.linkNotListening":
-    "Η σύνδεση εργατών δεν βρίσκεται σε ακρόαση, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
+    "Η σύνδεση εργατών δεν βρίσκεται σε ακρόαση, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το PrimeScryer για να εκδίδονται συμβολοσειρές εγγραφής.",
   "transcoding.workers.disconnected": "Μη συνδεδεμένος",
   "transcoding.workers.holdsJob": "Κρατά μια εργασία",
   "transcoding.workers.tokenExpires": "Το διακριτικό λήγει {{time}}",
@@ -16525,14 +16531,14 @@ const el: LocaleDictionary = {
   "transcoding.workers.standing.refused":
     "Πολύ παλιός για σύνδεση· ενημερώστε τον",
   "transcoding.workers.standing.tooNew":
-    "Πολύ νέος για αυτό το Scryer· ενημερώστε το Scryer",
+    "Πολύ νέος για αυτό το PrimeScryer· ενημερώστε το PrimeScryer",
   "transcoding.workers.standing.latestUnknown": "Άγνωστη τελευταία έκδοση",
   "transcoding.refusal.tooManyParkedJobs":
     "Χωρίς ανάθεση εργασιών: αυτός ο εργάτης διατηρεί πάρα πολλές εργασίες σε στάθμευση. Αποδεσμεύστε τες ώστε να μπορεί να αναλαμβάνει ξανά εργασίες.",
   "transcoding.refusal.parkedAfterFailedPasses":
     "Χωρίς ανάθεση εργασιών: αυτός ο εργάτης απέτυχε σε αρκετούς διαδοχικούς κύκλους σε διαφορετικές εργασίες. Θα λάβει ξανά εργασίες μετά την επόμενη αναφορά του.",
   "transcoding.refusal.subtitleUnsupported":
-    "Αυτό το αρχείο έχει κομμάτι υποτίτλων που δεν μπορεί να μεταφέρει μια διακωδικοποίηση: TTML, teletext ή μορφή που δεν γνωρίζει το Scryer.",
+    "Αυτό το αρχείο έχει κομμάτι υποτίτλων που δεν μπορεί να μεταφέρει μια διακωδικοποίηση: TTML, teletext ή μορφή που δεν γνωρίζει το PrimeScryer.",
   "transcoding.notice.losesHdr10Plus":
     "Η κωδικοποίηση απορρίπτει τα δυναμικά μεταδεδομένα HDR10+ της πηγής και διατηρεί μόνο HDR10.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -16576,7 +16582,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "Ο εργάτης κατέρρευσε σε αυτήν ξανά και ξανά.",
   "transcoding.workers.parkedReason.unknown":
-    "Αιτία που δεν γνωρίζει αυτό το Scryer.",
+    "Αιτία που δεν γνωρίζει αυτό το PrimeScryer.",
   "transcoding.workers.capabilities": "Δυνατότητες",
   "transcoding.capabilities.title": "Δυνατότητες του εργάτη {{name}}",
   "transcoding.capabilities.help":
@@ -16594,7 +16600,7 @@ const el: LocaleDictionary = {
   "transcoding.capabilities.configuration": "Σημαίες configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Κωδικοποιητές βίντεο",
   "transcoding.capabilities.videoEncodersEmpty":
-    "Αυτό το ffmpeg δεν έχει κανέναν από τους κωδικοποιητές βίντεο που χρησιμοποιεί το Scryer.",
+    "Αυτό το ffmpeg δεν έχει κανέναν από τους κωδικοποιητές βίντεο που χρησιμοποιεί το PrimeScryer.",
   "transcoding.capabilities.hardware": "Υλικό",
   "transcoding.capabilities.software": "Λογισμικό",
   "transcoding.capabilities.bitDepths": "Βάθη bit",
@@ -16671,7 +16677,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Αντιστοίχιση {{row}}, {{side}}: αυτή δεν είναι διαδρομή που μπορεί να αντιστοιχιστεί.",
   "transcoding.refusal.mappingDuplicate":
-    "Η αντιστοίχιση {{row}} αντιστοιχίζει μια διαδρομή του Scryer που αντιστοιχίζει ήδη άλλη αντιστοίχιση.",
+    "Η αντιστοίχιση {{row}} αντιστοιχίζει μια διαδρομή του PrimeScryer που αντιστοιχίζει ήδη άλλη αντιστοίχιση.",
   "transcoding.refusal.sshHostNameTaken":
     "Υπάρχει ήδη κεντρικός υπολογιστής SSH με αυτό το όνομα.",
   "transcoding.refusal.sshHostNotFound":
@@ -16693,17 +16699,17 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Ο προσωρινός φάκελος πρέπει να είναι πλήρης διαδρομή στον κεντρικό υπολογιστή, έως {{max}} χαρακτήρες.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Η σύνδεση εργατών του Scryer δεν λειτουργεί, οπότε ο εργάτης που ξεκίνησε δεν μπορεί να συνδεθεί.",
+    "Η σύνδεση εργατών του PrimeScryer δεν λειτουργεί, οπότε ο εργάτης που ξεκίνησε δεν μπορεί να συνδεθεί.",
   "transcoding.refusal.startedWorkerRevoked":
     "Αυτός ο εργάτης ανακλήθηκε, οπότε δεν ξεκινά.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "Ο εργάτης παρουσίασε διαφορετικό κλειδί από αυτό που κρατά το Scryer γι' αυτόν.",
+    "Ο εργάτης παρουσίασε διαφορετικό κλειδί από αυτό που κρατά το PrimeScryer γι' αυτόν.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "Ο εργάτης χρησιμοποιεί έκδοση σύνδεσης που αυτό το Scryer δεν υποστηρίζει. Εγκαταστήστε το αντίστοιχο scryer-transcode-worker.",
+    "Ο εργάτης χρησιμοποιεί έκδοση σύνδεσης που αυτό το PrimeScryer δεν υποστηρίζει. Εγκαταστήστε το αντίστοιχο scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Η χειραψία σύνδεσης του εργάτη απέτυχε.",
   "transcoding.refusal.startedWorkerNotFound":
-    "Το Scryer δεν εκτελεί αυτόν τον εργάτη.",
+    "Το PrimeScryer δεν εκτελεί αυτόν τον εργάτη.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "Ο κεντρικός υπολογιστής ξεκίνησε τον εργάτη χωρίς να συνδέσει την είσοδο και την έξοδό του.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -16711,7 +16717,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Ο εργάτης σε αυτή τη διαδρομή δεν μπορεί να εκτελεστεί στον κεντρικό υπολογιστή: δεν βρέθηκε ή δεν είναι εκτελέσιμος, ή είναι φτιαγμένος για άλλη αρχιτεκτονική.",
   "transcoding.refusal.sshWorkerUsage":
-    "Ο εργάτης δεν δέχτηκε τη γραμμή εντολών του Scryer. Ίσως είναι πολύ παλιός για να τρέξει μέσω SSH.",
+    "Ο εργάτης δεν δέχτηκε τη γραμμή εντολών του PrimeScryer. Ίσως είναι πολύ παλιός για να τρέξει μέσω SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Ο εργάτης δεν μπόρεσε να χρησιμοποιήσει τον φάκελο κατάστασής του μέσα στον προσωρινό φάκελο.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16726,11 +16732,11 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "Η διαδρομή του εργάτη πρέπει να είναι πλήρης διαδρομή στον κεντρικό υπολογιστή, έως {{max}} χαρακτήρες.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "Στο proxy αυτού του κεντρικού υπολογιστή λείπει μια ρύθμιση που χρειάζεται το Scryer για να συνδεθεί. Ελέγξτε το proxy.",
+    "Στο proxy αυτού του κεντρικού υπολογιστή λείπει μια ρύθμιση που χρειάζεται το PrimeScryer για να συνδεθεί. Ελέγξτε το proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
     "Το κλειδί SSH του κεντρικού υπολογιστή δεν ταιριάζει με το κλειδί που είναι καρφιτσωμένο στο proxy του.",
   "transcoding.refusal.sshHostConnectFailed":
-    "Το Scryer δεν μπόρεσε να συνδεθεί στον κεντρικό υπολογιστή.",
+    "Το PrimeScryer δεν μπόρεσε να συνδεθεί στον κεντρικό υπολογιστή.",
   "transcoding.refusal.sshHostAuthFailed":
     "Ο κεντρικός υπολογιστής δεν αποδέχτηκε τον χρήστη και το κλειδί του proxy.",
   "transcoding.refusal.sshHostExecRefused":
@@ -16744,14 +16750,14 @@ const el: LocaleDictionary = {
   "transcoding.mappings.open": "Αντιστοιχίσεις αποθήκευσης",
   "transcoding.mappings.title": "Αντιστοιχίσεις αποθήκευσης για {{name}}",
   "transcoding.mappings.help":
-    "Όταν αυτό το μηχάνημα έχει προσαρτημένο τον χώρο αποθήκευσης πολυμέσων του Scryer, αντιστοιχίστε κάθε φάκελο όπως τον βλέπει το Scryer στον ίδιο φάκελο όπως τον βλέπει αυτό το μηχάνημα. Οι κωδικοποιήσεις διαβάζουν τότε το αρχείο από εκεί αντί να αποστέλλεται μέσω της σύνδεσης.",
+    "Όταν αυτό το μηχάνημα έχει προσαρτημένο τον χώρο αποθήκευσης πολυμέσων του PrimeScryer, αντιστοιχίστε κάθε φάκελο όπως τον βλέπει το PrimeScryer στον ίδιο φάκελο όπως τον βλέπει αυτό το μηχάνημα. Οι κωδικοποιήσεις διαβάζουν τότε το αρχείο από εκεί αντί να αποστέλλεται μέσω της σύνδεσης.",
   "transcoding.mappings.checkHelp":
-    "Πριν χρησιμοποιήσει ένα αντιστοιχισμένο αρχείο, το μηχάνημα ελέγχει ότι είναι το ίδιο αρχείο που έχει το Scryer. Αν διαφέρει ή δεν μπορεί να διαβαστεί, το αρχείο αποστέλλεται μέσω της σύνδεσης.",
+    "Πριν χρησιμοποιήσει ένα αντιστοιχισμένο αρχείο, το μηχάνημα ελέγχει ότι είναι το ίδιο αρχείο που έχει το PrimeScryer. Αν διαφέρει ή δεν μπορεί να διαβαστεί, το αρχείο αποστέλλεται μέσω της σύνδεσης.",
   "transcoding.mappings.empty":
     "Δεν υπάρχουν αντιστοιχίσεις αποθήκευσης. Τα αρχεία αποστέλλονται μέσω της σύνδεσης.",
   "transcoding.mappings.add": "Προσθήκη αντιστοίχισης",
   "transcoding.mappings.removeRow": "Αφαίρεση αντιστοίχισης {{row}}",
-  "transcoding.mappings.scryerPath": "Διαδρομή στο Scryer",
+  "transcoding.mappings.scryerPath": "Διαδρομή στο PrimeScryer",
   "transcoding.mappings.hostPath": "Διαδρομή σε αυτό το μηχάνημα",
   "transcoding.mappings.path": "Διαδρομή",
   "transcoding.threads.open": "Νήματα CPU",
@@ -16771,7 +16777,7 @@ const el: LocaleDictionary = {
     "Επιλέξτε αυτόματα ή εισαγάγετε ακέραιο αριθμό νημάτων.",
   "transcoding.sshHosts.title": "Κεντρικοί υπολογιστές SSH",
   "transcoding.sshHosts.help":
-    "Ένα μηχάνημα στο οποίο το Scryer έχει πρόσβαση μέσω proxy σήραγγας SSH για να εκτελεί ffmpeg. Κάθε κεντρικός υπολογιστής εκτελεί μία κωδικοποίηση τη φορά, όπως ένας εργάτης.",
+    "Ένα μηχάνημα στο οποίο το PrimeScryer έχει πρόσβαση μέσω proxy σήραγγας SSH για να εκτελεί ffmpeg. Κάθε κεντρικός υπολογιστής εκτελεί μία κωδικοποίηση τη φορά, όπως ένας εργάτης.",
   "transcoding.sshHosts.add": "Προσθήκη κεντρικού υπολογιστή SSH",
   "transcoding.sshHosts.edit": "Επεξεργασία κεντρικού υπολογιστή SSH",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16790,7 +16796,7 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "Το proxy αυτού του κεντρικού υπολογιστή είναι απενεργοποιημένο, οπότε ο κεντρικός υπολογιστής δεν χρησιμοποιείται.",
   "transcoding.sshHosts.dialogHelp":
-    "Το Scryer συνδέεται με τον χρήστη, το κλειδί και το καρφιτσωμένο κλειδί κεντρικού υπολογιστή του ίδιου του proxy.",
+    "Το PrimeScryer συνδέεται με τον χρήστη, το κλειδί και το καρφιτσωμένο κλειδί κεντρικού υπολογιστή του ίδιου του proxy.",
   "transcoding.sshHosts.proxy": "Proxy σήραγγας SSH",
   "transcoding.sshHosts.proxyPlaceholder": "Επιλέξτε proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (ανενεργό)",
@@ -16810,7 +16816,7 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "Επαναφορά του κλειδιού εργάτη για το {{name}};",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Το Scryer ξεχνά το κλειδί που παρουσίασε ο εργάτης αυτού του κεντρικού υπολογιστή και κρατά αυτό που θα παρουσιάσει στην επόμενη εκκίνησή του. Κάντε το όταν χάθηκε ο φάκελος κατάστασης του εργάτη ή όταν ο κεντρικός υπολογιστής στήθηκε ξανά. Η σύνδεσή του τερματίζεται και μια εργασία που εκτελείται επιστρέφει στην ουρά.",
+    "Το PrimeScryer ξεχνά το κλειδί που παρουσίασε ο εργάτης αυτού του κεντρικού υπολογιστή και κρατά αυτό που θα παρουσιάσει στην επόμενη εκκίνησή του. Κάντε το όταν χάθηκε ο φάκελος κατάστασης του εργάτη ή όταν ο κεντρικός υπολογιστής στήθηκε ξανά. Η σύνδεσή του τερματίζεται και μια εργασία που εκτελείται επιστρέφει στην ουρά.",
   "transcoding.sshHosts.resetWorkerKeyDone":
     "Έγινε επαναφορά του κλειδιού εργάτη.",
   "transcoding.sshHosts.removeTitle": "Αφαίρεση {{name}};",

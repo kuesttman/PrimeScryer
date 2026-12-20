@@ -165,11 +165,6 @@ const AUTH_ERROR_CLASS =
 
 /// Brand mark stacked over the wordmark at the top of the sign-in card.
 ///
-/// The mark is the 512px icon rather than `scryer-logo.svg`: the SVG carries an
-/// embedded raster and weighs 2.6MB, which is a lot to spend on the one page
-/// every unauthenticated visitor loads. At 256 CSS px the 512px source is still
-/// pixel-doubled on retina.
-///
 /// The wordmark letterforms are light ink for a dark
 /// background, so on the light theme it is darkened to stay legible. The theme
 /// is read after mount for the same reason the sidebar does it: `resolvedTheme`
@@ -184,7 +179,7 @@ function AuthBrand() {
     <div className="flex flex-col items-center gap-3">
       <img
         id="login-brand-logo"
-        src={publicAssetUrl("scryer-icon-512.png")}
+        src={publicAssetUrl("scryer-logo.svg")}
         alt=""
         width={256}
         height={256}
@@ -193,7 +188,7 @@ function AuthBrand() {
       <img
         id="login-brand-wordmark"
         src={publicAssetUrl("scryer-wordmark-simple.svg")}
-        alt="Scryer"
+        alt="PrimeScryer"
         className={cn(
           "h-auto w-56 max-w-full",
           lightTheme && "[filter:brightness(0.2)_saturate(1.15)]",

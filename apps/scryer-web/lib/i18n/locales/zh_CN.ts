@@ -463,9 +463,9 @@ const zh_CN: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "来源应用程序未提供预期的 API。请检查 URL 及其基础路径。",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "来源应用程序返回了 Scryer 无法读取的回应。",
+    "来源应用程序返回了 PrimeScryer 无法读取的回应。",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "来源应用程序返回的数据超过 Scryer 可接受的量。",
+    "来源应用程序返回的数据超过 PrimeScryer 可接受的量。",
   "error.reason.RULE_IMPORT_INVALID_REQUEST": "此规则导入请求无效。",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
     "此导入已使用不同的来源开始。请开始新的导入。",
@@ -474,7 +474,7 @@ const zh_CN: LocaleDictionary = {
     "执行中的规则导入过多。请等待其中一个完成。",
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED": "此来源需要 API 密钥。",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer 尚无法转换此来源的规则。",
+    "PrimeScryer 尚无法转换此来源的规则。",
   "error.reason.RULE_IMPORT_FETCH_FAILED": "无法从来源应用程序读取规则。",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
     "来源的规则数量超过单次导入可接受的量。",
@@ -486,15 +486,15 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "来源参照的已连接应用程序数量超过单次导入可读取的量。",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "此自订格式使用了 Scryer 无法转换的条件，因此未保存任何规则。",
+    "此自订格式使用了 PrimeScryer 无法转换的条件，因此未保存任何规则。",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "无法读取此自订格式，因此未保存任何规则。",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "各质量配置文件对此格式的评分不同，且 Scryer 无法将其中部分对应到单一 Scryer 质量配置文件。在您审查前，此规则评分为 0。",
+    "各质量配置文件对此格式的评分不同，且 PrimeScryer 无法将其中部分对应到单一 PrimeScryer 质量配置文件。在您审查前，此规则评分为 0。",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer 无法依自身设置准备导入。未保存任何规则。",
+    "PrimeScryer 无法依自身设置准备导入。未保存任何规则。",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "分数沿用同名的 Scryer 质量配置文件。",
+    "分数沿用同名的 PrimeScryer 质量配置文件。",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "所有质量配置文件对此格式的评分皆为 0，因此规则评分为 0。",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -613,7 +613,7 @@ const zh_CN: LocaleDictionary = {
     "认领时必须提供外部账号身分。",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND": "找不到外部账号。",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Jellyfin 账号必须是管理员才能创建 Scryer API 密钥。",
+    "Jellyfin 账号必须是管理员才能创建 PrimeScryer API 密钥。",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Jellyfin 管理员认证信息无效。",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -697,7 +697,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "正在解压缩下载的压缩包；导入会等待完成。",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "下载的解压缩文件夹中有非 Scryer 为其创建的内容；已保留原状。请清空该文件夹，然后重试导入。",
+    "下载的解压缩文件夹中有非 PrimeScryer 为其创建的内容；已保留原状。请清空该文件夹，然后重试导入。",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "先前解压缩下载的压缩包失败；尚未到下一次尝试的时间。",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -926,7 +926,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "无法访问手动导入来源根目录。",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "手动导入的作品与抓取此下载的 Scryer 提交不符。",
+    "手动导入的作品与抓取此下载的 PrimeScryer 提交不符。",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "手动选择的作品不是此下载当初提交时的作品。",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1156,7 +1156,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "手动导入选择无法使用；请重新开启导入对话框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "手动导入的作品与抓取此下载的 Scryer 提交不符。",
+    "手动导入的作品与抓取此下载的 PrimeScryer 提交不符。",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "某个已对应的下载客户端已不存在。",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -1590,7 +1590,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "目的地暂存路径被一个并非由此次移动写入的文件占用。两个文件皆已保留；请移动或移除该文件后再试一次。",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer 无权在目的地写入此文件。已保留来源；请检查文件夹权限后再试一次。",
+    "PrimeScryer 无权在目的地写入此文件。已保留来源；请检查文件夹权限后再试一次。",
   "error.reason.LOCATION_DESTINATION_REQUIRED": "请选择目的地媒体库或根目录。",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND": "找不到目的地作品。",
   "error.reason.LOCATION_EXISTING_PATH_NOT_REGULAR_FILE":
@@ -1833,11 +1833,11 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_COMPILE_FAILED": "生命周期规则编译失败。",
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND": "找不到生命周期规则集。",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "此规则随 Scryer 提供，无法编辑；可以检视并变更其状态。",
+    "此规则随 PrimeScryer 提供，无法编辑；可以检视并变更其状态。",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "此规则随 Scryer 提供，无法删除。请改为设为禁用。",
+    "此规则随 PrimeScryer 提供，无法删除。请改为设为禁用。",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "此规则随 Scryer 提供，无法重新命名。",
+    "此规则随 PrimeScryer 提供，无法重新命名。",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID": "生命周期规则源代码无效。",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
     "此规则的动作永远不会变更任何东西，因此只能以试执行方式执行。",
@@ -1903,7 +1903,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED": "无法检测图片格式。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "不支持的图片格式。",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "此渐进式 JPEG 使用了 Scryer 无法解码的色度子采样方式。",
+    "此渐进式 JPEG 使用了 PrimeScryer 无法解码的色度子采样方式。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "镜像中没有可辨识的光碟标题。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2272,7 +2272,7 @@ const zh_CN: LocaleDictionary = {
     "插件成品的下载被重新导向太多次。",
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED": "无法信任此插件成品。",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "此插件在此版本的 Scryer 上已被封锁，因此无法测试。",
+    "此插件在此版本的 PrimeScryer 上已被封锁，因此无法测试。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "此目标未编译插件 brotli 解压缩功能。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -2411,7 +2411,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "插件目录中没有此插件。",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "此插件已没有与此 Scryer 版本相容的发布。",
+    "此插件已没有与此 PrimeScryer 版本相容的发布。",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND": "此插件已不再安装。",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "官方 NZBgeek 插件无法用于从内置索引器迁移。",
@@ -2719,9 +2719,9 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "备份套件仍在创建中。",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "备份的数据表与此版本 Scryer 可还原的内容不符。",
+    "备份的数据表与此版本 PrimeScryer 可还原的内容不符。",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "此备份的项目数超过 Scryer 备份应有的数量，因此无法还原。",
+    "此备份的项目数超过 PrimeScryer 备份应有的数量，因此无法还原。",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "备份校验和列表不完整。",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH": "某个备份校验和不符。",
@@ -2792,7 +2792,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "此登录连接未设置外部登录。",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "无法为外部账号配置 Scryer 用户名。",
+    "无法为外部账号配置 PrimeScryer 用户名。",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "认证信息无效。",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE": "无法使用认证信息。",
   "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT": "当前的密码不正确。",
@@ -2832,7 +2832,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "不支持此加密备份版本。",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "外部管理的用户无法设置 Scryer 密码。",
+    "外部管理的用户无法设置 PrimeScryer 密码。",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED": "外部账号已禁用。",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
     "外部账号已禁用，必须由管理员修复。",
@@ -2871,7 +2871,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Jellyfin 邀请需要从选择器中选择 Jellyfin 用户。",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Jellyfin 邀请需要已保存的 Jellyfin API 密钥，Scryer 才能解析不可变的用户 ID。",
+    "Jellyfin 邀请需要已保存的 Jellyfin API 密钥，PrimeScryer 才能解析不可变的用户 ID。",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Jellyfin 链接授权已变更。",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID": "Jellyfin 用户 ID 无效。",
@@ -2964,7 +2964,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Plex 邀请需要从选择器中选择 Plex 用户。",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Plex 邀请需要已保存的 Plex 令牌，Scryer 才能解析不可变的用户 ID。",
+    "Plex 邀请需要已保存的 Plex 令牌，PrimeScryer 才能解析不可变的用户 ID。",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "使用 Plex 验证前必须先探索 Plex 服务器。",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -3114,7 +3114,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "某个冲突文件夹路径指向文件而非目录。",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer 没有权限读取某个冲突文件或文件夹。",
+    "PrimeScryer 没有权限读取某个冲突文件或文件夹。",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "无法读取某个冲突文件或文件夹。请检查保存空间访问并刷新预览。",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -3206,10 +3206,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "无法检查此作品的不良文件，因此导入将等待审查。",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "系统时钟偏差超过 5 分钟，Scryer 无法连接到元数据网关。请同步系统时钟并重启 Scryer。",
-  "initialAuth.title": "设置 Scryer 的访问方式",
+    "系统时钟偏差超过 5 分钟，PrimeScryer 无法连接到元数据网关。请同步系统时钟并重启 PrimeScryer。",
+  "initialAuth.title": "设置 PrimeScryer 的访问方式",
   "initialAuth.description": "继续之前，请选择此实例是否需要登录。",
-  "initialAuth.choose": "其他人应如何访问 Scryer？",
+  "initialAuth.choose": "其他人应如何访问 PrimeScryer？",
   "initialAuth.passwordMode": "需要管理员密码",
   "initialAuth.noAuthMode": "不验证直接继续",
   "initialAuth.environment": "您的启动环境限制了可用的验证模式。",
@@ -3219,28 +3219,28 @@ const zh_CN: LocaleDictionary = {
   "initialAuth.mismatch": "两次输入的密码不一致。",
   "initialAuth.acknowledge":
     "我了解任何能连到此未验证实例的人都可以以管理员身分操作。现有的网络限制仍然适用。",
-  "initialAuth.networkHeading": "谁可以连到 Scryer？",
+  "initialAuth.networkHeading": "谁可以连到 PrimeScryer？",
   "initialAuth.networkLocal": "只有这台电脑",
   "initialAuth.networkLocalBody": "可通过 localhost 连接。",
-  "initialAuth.networkOther": "其他电脑可以连接到 Scryer",
+  "initialAuth.networkOther": "其他电脑可以连接到 PrimeScryer",
   "initialAuth.networkOtherBody":
-    "您网络上的其他装置可以连到 Scryer。重新启动后生效。",
+    "您网络上的其他装置可以连到 PrimeScryer。重新启动后生效。",
   "initialAuth.networkContainer": "网络访问由您的容器所发布的端口决定。",
   "initialAuth.networkEnvironment":
-    "此安装以 SCRYER_BIND 固定了 Scryer 的地址。",
+    "此安装以 SCRYER_BIND 固定了 PrimeScryer 的地址。",
   "initialAuth.noAuthNetworkWarning":
-    "若不验证，您网络上任何能连到 Scryer 的人都会取得完整的管理员权限，而且从其他电脑进行未验证访问已不建议使用。若其他电脑需要使用 Scryer，请改选“需要管理员密码”。",
-  "initialAuth.restartTitle": "重新启动 Scryer",
+    "若不验证，您网络上任何能连到 PrimeScryer 的人都会取得完整的管理员权限，而且从其他电脑进行未验证访问已不建议使用。若其他电脑需要使用 PrimeScryer，请改选“需要管理员密码”。",
+  "initialAuth.restartTitle": "重新启动 PrimeScryer",
   "initialAuth.restartBody":
-    "设置已保存。Scryer 重新启动后，其他电脑即可连接。",
+    "设置已保存。PrimeScryer 重新启动后，其他电脑即可连接。",
   "initialAuth.restartNow": "立即重新启动",
   "initialAuth.restartLater": "稍后重新启动",
-  "initialAuth.restarting": "正在重新启动 Scryer…",
+  "initialAuth.restarting": "正在重新启动 PrimeScryer…",
   "initialAuth.restartUnreachable":
-    "Scryer 已 45 秒没有回应。请检查服务器输出，然后重新加载此页面。",
+    "PrimeScryer 已 45 秒没有回应。请检查服务器输出，然后重新加载此页面。",
   "initialAuth.code": "设置代码",
   "initialAuth.codeHelp":
-    "一次性代码可在服务器主控台或容器／服务输出中找到。桌面版请开启 Scryer 数据文件夹中的 logs/console.log。重新启动 Scryer 会更换代码。",
+    "一次性代码可在服务器主控台或容器／服务输出中找到。桌面版请开启 PrimeScryer 数据文件夹中的 logs/console.log。重新启动 PrimeScryer 会更换代码。",
   "initialAuth.continue": "保存密码并继续",
   "initialAuth.continueWithout": "确认不验证并继续",
   "initialAuth.saving": "正在保存…",
@@ -3251,7 +3251,7 @@ const zh_CN: LocaleDictionary = {
   "initialAuth.alreadyCompleted": "验证设置已完成。请刷新以继续。",
   "initialAuth.replaceRequired": "请以临时管理员密码登录并更换它。",
   "initialAuth.invalidCode":
-    "请输入服务器主控台中的设置代码；桌面版请查看 Scryer 数据文件夹中的 logs/console.log。",
+    "请输入服务器主控台中的设置代码；桌面版请查看 PrimeScryer 数据文件夹中的 logs/console.log。",
   "initialAuth.rateLimited": "错误的设置代码次数过多。请等待一分钟后再试一次。",
   "initialAuth.modeConflict": "此选择与启动环境或提供的密码冲突。",
   "initialAuth.acknowledgeRequired": "请确认您要在不验证的情况下继续。",
@@ -3266,13 +3266,13 @@ const zh_CN: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "请输入 IP 地址，例如 127.0.0.1 或 192.168.1.20，不含端口。",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "此安装以 SCRYER_BIND 设置 Scryer 的地址，因此无法在此变更。",
+    "此安装以 SCRYER_BIND 设置 PrimeScryer 的地址，因此无法在此变更。",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "请选择一个地址或默认值，不能两者都选。",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer 已在使用此网络设置，无须重新启动。",
+    "PrimeScryer 已在使用此网络设置，无须重新启动。",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer 无法在此自行重新启动。请以您启动它的方式重新启动。",
+    "PrimeScryer 无法在此自行重新启动。请以您启动它的方式重新启动。",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "延迟配置文件目录无效。",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -3291,7 +3291,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "WebSocket 连接不支持 API 密钥。",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "未验证的 WebSocket 访问需要 Scryer 网页客户端证明。",
+    "未验证的 WebSocket 访问需要 PrimeScryer 网页客户端证明。",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "某个允许的主机名无效。请输入最多 64 个主机名，不含协议、端口或路径。",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -3299,7 +3299,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "在仅信任来自受信任 Proxy 的转送地址之前，请先添加一个受信任 Proxy。",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "连到 Scryer 所用的主机名不在其允许的主机名列表中。",
+    "连到 PrimeScryer 所用的主机名不在其允许的主机名列表中。",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "成品 URL 解析到私人或其他被禁止的目的地。",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE": "无法解析成品主机。",
@@ -3508,12 +3508,12 @@ const zh_CN: LocaleDictionary = {
     "路由未允许任何已启用且相容的下载客户端。",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "NZBGet 任务 ID 无效。",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "NZBGet 的 KeepHistory 设置为 0，因此完成的下载会在 Scryer 导入前被移除。请在 NZBGet 中将 KeepHistory 设为至少 1。",
+    "NZBGet 的 KeepHistory 设置为 0，因此完成的下载会在 PrimeScryer 导入前被移除。请在 NZBGet 中将 KeepHistory 设为至少 1。",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet 不支持此请求格式。",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "NZBGet 队列 ID 无效。",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "此 NZBGet 版本过旧。Scryer 需要 NZBGet 12.0 或更新版本。",
+    "此 NZBGet 版本过旧。PrimeScryer 需要 NZBGet 12.0 或更新版本。",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "解析出的 NZB 成品超过大小上限。",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -3565,7 +3565,7 @@ const zh_CN: LocaleDictionary = {
     "无法根据此下载验证现有输出。已将其保留以供检查。",
   "palette.title": "色彩配置",
   "palette.description": "为您的账号选择在所有装置上的外观。",
-  "palette.scryerDefault": "Scryer 默认",
+  "palette.scryerDefault": "PrimeScryer 默认",
   "palette.slate": "石板",
   "palette.ocean": "海洋",
   "palette.forest": "森林",
@@ -3613,7 +3613,7 @@ const zh_CN: LocaleDictionary = {
     "回收站已关闭，因此未删除任何内容。请重新预览。",
   "settings.downloadClientHttpDownloadDir": "下载文件夹",
   "settings.downloadClientHttpDownloadDirHelp":
-    "完成的文件及其部分文件的写入位置（Scryer 看到的路径）。此下载器的队列保存在其中的 .scryer-http 文件夹里。",
+    "完成的文件及其部分文件的写入位置（PrimeScryer 看到的路径）。此下载器的队列保存在其中的 .scryer-http 文件夹里。",
   "settings.downloadClientHttpMaxConcurrentDownloads": "同时下载数",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "同时下载的发布数量（1 到 8）。",
@@ -3625,7 +3625,7 @@ const zh_CN: LocaleDictionary = {
     "限制下载到本机的速度，由此客户端的所有下载共享。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 令牌",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "从 InfiniDysk 的“设置 → 下载客户端”复制主机、端口和 API 密钥。Scryer 必须能以相同路径（或通过路径映射）看到 InfiniDysk 的完成文件夹及其挂载。从 InfiniDysk 移除任务绝不会删除挂载中的文件。",
+    "从 InfiniDysk 的“设置 → 下载客户端”复制主机、端口和 API 密钥。PrimeScryer 必须能以相同路径（或通过路径映射）看到 InfiniDysk 的完成文件夹及其挂载。从 InfiniDysk 移除任务绝不会删除挂载中的文件。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 账户的 API 令牌。",
   "settings.downloadClientTorboxCachedOnly": "仅限已缓存",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒绝 TorBox 尚未缓存的下载。",
@@ -3673,10 +3673,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 客户端没有该下载。",
   "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 客户端没有 API 令牌。",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "TorBox 账户中的项目多于 Scryer 检查新下载时读取的数量。请在 TorBox 中删除一些项目。",
+    "TorBox 账户中的项目多于 PrimeScryer 检查新下载时读取的数量。请在 TorBox 中删除一些项目。",
   "settings.publicUrlTitle": "公共 URL",
   "settings.publicUrlHelp":
-    "用户和服务访问 Scryer 所用的地址，例如 https://scryer.example.com。账户关联和 OAuth 会立即使用更改；通行密钥在 Scryer 重启后才使用。",
+    "用户和服务访问 PrimeScryer 所用的地址，例如 https://scryer.example.com。账户关联和 OAuth 会立即使用更改；通行密钥在 PrimeScryer 重启后才使用。",
   "settings.publicUrlLabel": "公共 URL",
   "settings.publicUrlEnvironmentLocked":
     "由 SCRYER_PUBLIC_URL 设置。请修改环境变量以更改它。",
@@ -3689,16 +3689,16 @@ const zh_CN: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "公共 URL 不能包含查询字符串或片段。",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer 在根路径提供服务，因此公共 URL 不能包含路径。",
+    "PrimeScryer 在根路径提供服务，因此公共 URL 不能包含路径。",
   "settings.publicUrlError.path_mismatch":
-    "公共 URL 的路径必须为空或与 Scryer 的基础路径一致。",
+    "公共 URL 的路径必须为空或与 PrimeScryer 的基础路径一致。",
   "settings.publicUrlError.environment_locked":
     "公共 URL 由 SCRYER_PUBLIC_URL 设置，无法在此更改。",
   "settings.publicUrlError.save_and_reset": "不能同时保存和清除公共 URL。",
   "settings.publicUrlError.passkey_acknowledgement_required":
     "此更改会使已注册的通行密钥失效。请确认后再保存。",
   "settings.publicUrlPasskeyRestart":
-    "通行密钥会在 Scryer 重启后采用更改后的公共 URL。",
+    "通行密钥会在 PrimeScryer 重启后采用更改后的公共 URL。",
   "settings.publicUrlClear": "清除公共 URL",
   "settings.publicUrlSaved": "公共 URL 已保存。",
   "settings.publicUrlLoadError": "无法加载公共 URL。",
@@ -3712,16 +3712,16 @@ const zh_CN: LocaleDictionary = {
   "settings.publicUrlBindAddress": "绑定地址",
   "settings.publicUrlBindPending": "重新启动后的监听地址",
   "settings.networkGroupTitle": "网络",
-  "settings.networkTitle": "谁可以连接到 Scryer",
+  "settings.networkTitle": "谁可以连接到 PrimeScryer",
   "settings.networkHelp":
-    "选择只有这台电脑，或网络上的其他电脑也能开启 Scryer。变更会在 Scryer 重新启动后生效。",
+    "选择只有这台电脑，或网络上的其他电脑也能开启 PrimeScryer。变更会在 PrimeScryer 重新启动后生效。",
   "settings.networkAdvanced": "进阶",
   "settings.networkCustom": "这台电脑上的特定地址",
   "settings.networkCustomLabel": "IP 地址",
   "settings.networkCustomHelp":
-    "输入属于这台电脑的 IP 地址，例如它在网络上的地址。Scryer 会保留当前的端口。",
+    "输入属于这台电脑的 IP 地址，例如它在网络上的地址。PrimeScryer 会保留当前的端口。",
   "settings.networkPinnedEnvironment":
-    "这些控制项已禁用，因为 Scryer 启动设置中的 SCRYER_BIND 覆写了此设置。以 cargo xtask serve 启动的开发执行会自动设置它。请在启动设置中变更地址并重新启动 Scryer，或移除覆写以在此管理。",
+    "这些控制项已禁用，因为 PrimeScryer 启动设置中的 SCRYER_BIND 覆写了此设置。以 cargo xtask serve 启动的开发执行会自动设置它。请在启动设置中变更地址并重新启动 PrimeScryer，或移除覆写以在此管理。",
   "settings.networkPinnedContainer":
     "网络访问由您的容器发布的端口决定，因此无法在此变更。",
   "settings.networkClear": "使用默认值",
@@ -3729,20 +3729,21 @@ const zh_CN: LocaleDictionary = {
   "settings.networkLoadError": "无法加载网络访问设置。",
   "settings.networkSaveError": "无法保存网络访问设置。",
   "settings.networkPendingSource": "重新启动后",
-  "settings.networkRestartPending": "Scryer 重新启动后将在 {{address}} 监听。",
+  "settings.networkRestartPending":
+    "PrimeScryer 重新启动后将在 {{address}} 监听。",
   "settings.networkRestartNow": "立即重新启动",
-  "settings.networkRestarting": "正在重新启动 Scryer…",
+  "settings.networkRestarting": "正在重新启动 PrimeScryer…",
   "settings.networkRestartUnreachable":
-    "Scryer 已 45 秒没有回应。若您变更了可连接的对象，请在新地址（{{address}}）开启它，或检查服务器输出。",
-  "settings.networkRestartFailed": "无法重新启动 Scryer。",
+    "PrimeScryer 已 45 秒没有回应。若您变更了可连接的对象，请在新地址（{{address}}）开启它，或检查服务器输出。",
+  "settings.networkRestartFailed": "无法重新启动 PrimeScryer。",
   "settings.networkFallbackTitle":
-    "Scryer 正在 {{address}} 监听，而非设置的地址。",
+    "PrimeScryer 正在 {{address}} 监听，而非设置的地址。",
   "settings.networkFallback.unbindable":
-    "Scryer 无法使用 {{address}}，因此维持只能从这台电脑连接。请确认该地址属于这台电脑，然后再选择一次。",
+    "PrimeScryer 无法使用 {{address}}，因此维持只能从这台电脑连接。请确认该地址属于这台电脑，然后再选择一次。",
   "settings.networkFallback.storedInvalid":
-    "已保存的网络地址无效，因此 Scryer 使用了默认值。请再选择一次以取代它。",
+    "已保存的网络地址无效，因此 PrimeScryer 使用了默认值。请再选择一次以取代它。",
   "settings.networkFallback.storedUnreadable":
-    "无法读取已保存的网络地址，因此 Scryer 使用了默认值。请再选择一次以取代它。",
+    "无法读取已保存的网络地址，因此 PrimeScryer 使用了默认值。请再选择一次以取代它。",
   "settings.publicUrlTrustedProxies": "受信任的代理",
   "settings.publicUrlPasskeyRpId": "通行密钥依赖方 ID",
   "settings.publicUrlPasskeyRpOrigin": "通行密钥来源",
@@ -3759,9 +3760,9 @@ const zh_CN: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "{{users}} 位用户拥有通行密钥。其中 {{passkeyOnly}} 位没有身份验证器应用作为第二因素，将被锁定：在其验证因素被重置之前完全无法登录。",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer 无法统计已注册的通行密钥；请假定部分用户会被锁定。",
+    "PrimeScryer 无法统计已注册的通行密钥；请假定部分用户会被锁定。",
   "settings.publicUrlPasskeyWarningRecovery":
-    "要恢复访问，仍能登录的管理员可以打开“{{users}}”，对每位被锁定的用户使用“{{reset}}”；或者恢复原来的公共 URL 并重启 Scryer；或者使用 SCRYER_RECOVERY_ADMIN_PASSWORD 启动 Scryer，以恢复管理员身份登录。",
+    "要恢复访问，仍能登录的管理员可以打开“{{users}}”，对每位被锁定的用户使用“{{reset}}”；或者恢复原来的公共 URL 并重启 PrimeScryer；或者使用 SCRYER_RECOVERY_ADMIN_PASSWORD 启动 PrimeScryer，以恢复管理员身份登录。",
   "settings.publicUrlPasskeyWarningConfirm": "仍然保存",
   "settings.pluginSettings": "插件设置",
   "settings.pluginSettingsLoadFailed": "无法加载插件设置。",
@@ -3911,14 +3912,14 @@ const zh_CN: LocaleDictionary = {
   "settings.arrImportStatePending": "待处理",
   "settings.arrImportStateFailed": "未导入",
   "settings.arrImportUnmatchedProfiles":
-    "没有同名 Scryer 配置文件的质量配置文件：{{names}}",
+    "没有同名 PrimeScryer 配置文件的质量配置文件：{{names}}",
   "settings.arrImportDuplicateProfiles":
     "来源中以不同分数重复出现的质量配置文件名称：{{names}}",
   "settings.arrImportDiagnosticAt": "{{message}}（{{location}}）",
   "settings.maintainerrImportAction": "从 Maintainerr 移转",
   "settings.maintainerrImportTitle": "从 Maintainerr 移转",
   "settings.maintainerrImportDescription":
-    "Scryer 会读取执行中 Maintainerr 的规则群组，并将每个群组保存为一条生命周期规则。",
+    "PrimeScryer 会读取执行中 Maintainerr 的规则群组，并将每个群组保存为一条生命周期规则。",
   "settings.maintainerrImportBaseUrl": "Maintainerr URL",
   "settings.maintainerrImportStart": "开始导入",
   "settings.maintainerrImportStartAnother": "再次导入",
@@ -3946,7 +3947,7 @@ const zh_CN: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "此群组的规则数超过一条生命周期规则可容纳的数量。",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "此群组的媒体类型不是 Scryer 会处理的类型。",
+    "此群组的媒体类型不是 PrimeScryer 会处理的类型。",
   "settings.maintainerrImportCode.ruleInvalid": "有一条规则格式错误。",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "有一条规则与另一个属性比较，但该属性不存在。",
@@ -3957,44 +3958,44 @@ const zh_CN: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "有一条规则读取 Maintainerr 未列出的属性。",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "有一条规则读取 Scryer 没有对应事实的属性。",
+    "有一条规则读取 PrimeScryer 没有对应事实的属性。",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "有一条规则读取媒体服务器的系列、播放列表或标签。",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "有一条规则读取 Scryer 只在另一种媒体类型上具有的属性。",
+    "有一条规则读取 PrimeScryer 只在另一种媒体类型上具有的属性。",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "有一条规则的比较无法在 Scryer 中精确表达。",
+    "有一条规则的比较无法在 PrimeScryer 中精确表达。",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "有一条规则比较日期是否相等，这取决于 Maintainerr 的时区。",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "有一条规则读取 Scryer 仅持有部分内容的列表，可能符合 Maintainerr 不会符合的作品。",
+    "有一条规则读取 PrimeScryer 仅持有部分内容的列表，可能符合 Maintainerr 不会符合的作品。",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "有一条规则符合值不存在的情况，而 Scryer 可能缺少 Maintainerr 具有的值。",
+    "有一条规则符合值不存在的情况，而 PrimeScryer 可能缺少 Maintainerr 具有的值。",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "有一条规则比较的日期，Scryer 的纪录可能与 Maintainerr 不同，且方向上可能符合 Maintainerr 不会符合的作品。",
+    "有一条规则比较的日期，PrimeScryer 的纪录可能与 Maintainerr 不同，且方向上可能符合 Maintainerr 不会符合的作品。",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "有一条规则指定的用户在 Scryer 中不存在，它会符合所有该用户未播放过的作品。",
+    "有一条规则指定的用户在 PrimeScryer 中不存在，它会符合所有该用户未播放过的作品。",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "在 Maintainerr 中此群组只套用于一个媒体服务器媒体库；导入的规则会套用于所有 Scryer 媒体库。",
+    "在 Maintainerr 中此群组只套用于一个媒体服务器媒体库；导入的规则会套用于所有 PrimeScryer 媒体库。",
   "settings.maintainerrImportCode.customValueInvalid":
     "有一条规则的值无法以 Maintainerr 的方式读取。",
   "settings.maintainerrImportCode.actionMissing": "此群组没有动作。",
   "settings.maintainerrImportCode.actionUnsupported":
-    "此群组的动作在其媒体类型上没有对应的 Scryer 动作。",
+    "此群组的动作在其媒体类型上没有对应的 PrimeScryer 动作。",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "此群组的质量配置文件不在 Sonarr 或 Radarr 的列表中。",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "没有 Scryer 质量配置文件与此群组的质量配置文件同名。",
+    "没有 PrimeScryer 质量配置文件与此群组的质量配置文件同名。",
   "settings.maintainerrImportCode.sourceTooLarge":
     "转换后的规则超过生命周期规则的大小上限。",
   "settings.maintainerrImportCode.sourceInvalid":
     "转换后的规则未通过生命周期规则验证。",
   "settings.maintainerrImportCode.usernameUnknown":
-    "有一条规则指定的用户在 Scryer 中不存在，因此对该用户不会符合任何作品。",
+    "有一条规则指定的用户在 PrimeScryer 中不存在，因此对该用户不会符合任何作品。",
   "settings.maintainerrImportCode.factApproximate":
-    "有一条规则读取的 Scryer 事实与 Maintainerr 的略有不同。",
+    "有一条规则读取的 PrimeScryer 事实与 Maintainerr 的略有不同。",
   "settings.maintainerrImportCode.actionApproximate":
-    "此群组的动作对应到与 Maintainerr 略有不同的 Scryer 动作。",
+    "此群组的动作对应到与 Maintainerr 略有不同的 PrimeScryer 动作。",
   "settings.arrImportDiagnosticAtCondition": "{{message}}（条件 {{number}}）",
   "settings.refTitle": "输入情境参考",
   "settings.refSubtitle": "点击以展开适用于您的 Rego 规则的所有字段完整参考。",
@@ -4018,7 +4019,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReleaseNormalizedTokens": "发布版本解析器产生的已排序规范化标记",
   "settings.refReleaseAudioChannels": "声道设置（例如 5.1、7.1、2.0）",
   "settings.refReleaseLangsAudio":
-    "ISO 639-3 音讯语言代码（例如 eng、jpn）。包含索引器列表报告、在抓取版本时冻结的语言，以及 Scryer 推断的语言：dual-audio 或 MULTi 标记会加入作品的原始语言（未指明语言时另加 eng），未标示语言的版本在配置文件要求音讯语言时会加入原始语言。在保留列表快照之前扫描、采用或导入的文件，只提供名称与文件本身显示的信息",
+    "ISO 639-3 音讯语言代码（例如 eng、jpn）。包含索引器列表报告、在抓取版本时冻结的语言，以及 PrimeScryer 推断的语言：dual-audio 或 MULTi 标记会加入作品的原始语言（未指明语言时另加 eng），未标示语言的版本在配置文件要求音讯语言时会加入原始语言。在保留列表快照之前扫描、采用或导入的文件，只提供名称与文件本身显示的信息",
   "settings.refReleaseIndexerLanguages":
     "索引器列表本身报告的 ISO 639-3 音讯语言代码，于抓取发布时冻结；从不由名称或作品推断，索引器未报告时为空",
   "settings.refReleaseLangsSub": "ISO 639-3 字幕语言代码",
@@ -4157,7 +4158,7 @@ const zh_CN: LocaleDictionary = {
     "涵盖成员的单一播放时间（分钟，若已知）",
   "settings.refCtxCoverageMemberCount": "涵盖成员的数量（若已知）",
   "settings.refSectionContext": "— 作品与搜索情境",
-  "settings.refCtxTitleId": "已知具体作品时的 Scryer 内部作品标识符",
+  "settings.refCtxTitleId": "已知具体作品时的 PrimeScryer 内部作品标识符",
   "settings.refCtxLibraryName":
     "当评估范围限定于特定媒体库时的解析后媒体库名称",
   "settings.refCtxMediaType":
@@ -4228,7 +4229,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refSubtitleStreamName": "个别字幕轨道标题（若可用）",
   "settings.refSubtitleStreamForced": "字幕串流标记为强制 (Forced) 时为 true",
   "settings.refSubtitleStreamDefault": "字幕串流标记为默认 (Default) 时为 true",
-  "settings.refSectionBuiltins": "自订 Scryer 函数",
+  "settings.refSectionBuiltins": "自订 PrimeScryer 函数",
   "settings.refBuiltinsIntro":
     "除了核心 Rego 内建函数、regex 与 time 之外，您的 Rego 规则亦可使用这些辅助函数。其他 OPA 内建函数群组，例如 encoding、glob、semver、net 与 http，则无法使用。",
   "label.ready": "就绪",
@@ -4269,9 +4270,10 @@ const zh_CN: LocaleDictionary = {
   "folderBrowser.selectPath": "选择路径",
   "folderBrowser.go": "前往",
   "folderBrowser.descriptionFileOrFolder":
-    "浏览 Scryer 主机上的路径并选择文件或文件夹。",
-  "folderBrowser.descriptionFile": "浏览 Scryer 主机上的路径并选择文件。",
-  "folderBrowser.descriptionFolder": "浏览 Scryer 主机上的路径并选择文件夹。",
+    "浏览 PrimeScryer 主机上的路径并选择文件或文件夹。",
+  "folderBrowser.descriptionFile": "浏览 PrimeScryer 主机上的路径并选择文件。",
+  "folderBrowser.descriptionFolder":
+    "浏览 PrimeScryer 主机上的路径并选择文件夹。",
   "folderBrowser.loading": "正在加载文件夹",
   "folderBrowser.emptyFilesAndFolders": "没有文件或子目录",
   "folderBrowser.emptyFolders": "没有子目录",
@@ -4301,9 +4303,9 @@ const zh_CN: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "此处已有同名的文件或文件夹。有些驱动器不区分大小写。",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer 无权在此创建文件夹。请检查运行 Scryer 的用户（Docker 中的 PUID 和 PGID）对该文件夹的权限。",
+    "PrimeScryer 无权在此创建文件夹。请检查运行 PrimeScryer 的用户（Docker 中的 PUID 和 PGID）对该文件夹的权限。",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "此驱动器为只读。如果 Scryer 在 Docker 中运行，请检查卷是否以只读方式（:ro）挂载。",
+    "此驱动器为只读。如果 PrimeScryer 在 Docker 中运行，请检查卷是否以只读方式（:ro）挂载。",
   "error.reason.FOLDER_CREATE_DISK_FULL": "驱动器已满，或存储配额已用完。",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
     "此文件夹中的子文件夹数量已达到驱动器允许的上限。",
@@ -4311,7 +4313,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "驱动器或网络共享没有响应。请检查它是否已连接并挂载。",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer 无法创建文件夹。详细信息请查看服务器日志。",
+    "PrimeScryer 无法创建文件夹。详细信息请查看服务器日志。",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK": "目录筛选项目不能是空白。",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
     "请选择 0 到 10 之间的最低评分。",
@@ -4562,8 +4564,8 @@ const zh_CN: LocaleDictionary = {
   "nav.auditLogs": "审计日志",
   "nav.users": "用户",
   "nav.securityAccess": "安全与访问",
-  "nav.mobileTitle": "Scryer 导航",
-  "nav.mobileDescription": "Scryer 主导航",
+  "nav.mobileTitle": "PrimeScryer 导航",
+  "nav.mobileDescription": "PrimeScryer 主导航",
   "nav.mobileTrigger": "打开导航",
   "nav.group.overview": "概览",
   "nav.group.catalogs": "目录",
@@ -4759,10 +4761,10 @@ const zh_CN: LocaleDictionary = {
   "settings.openMediaServers": "开启媒体服务器",
   "settings.securitySkipLocalIps": "本地 IP 跳过登录",
   "settings.securitySkipLocalIpsHelp":
-    "启用时，来自 10.0.0.0/8、172.16.0.0/12 或 192.168.0.0/16 的呼叫者无需登录即可访问 Scryer。",
+    "启用时，来自 10.0.0.0/8、172.16.0.0/12 或 192.168.0.0/16 的呼叫者无需登录即可访问 PrimeScryer。",
   "settings.securityMcpEnabled": "允许 MCP 服务器",
   "settings.securityMcpEnabledHelp":
-    "让程序设计代理程序通过 /mcp 以 API 密钥经由 MCP 使用 Scryer 的技能。关闭时，所有 MCP 请求都会被拒绝；API 密钥仍可用于 GraphQL API。",
+    "让程序设计代理程序通过 /mcp 以 API 密钥经由 MCP 使用 PrimeScryer 的技能。关闭时，所有 MCP 请求都会被拒绝；API 密钥仍可用于 GraphQL API。",
   "settings.securityMcpEnvOverride":
     "已设置 SCRYER_MCP_ENABLED，由它决定 MCP 服务器是否回应。移除该变量后才会套用已保存的选择。",
   "settings.securityLocalTrust": "本地网络信任",
@@ -4771,7 +4773,7 @@ const zh_CN: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "位于未转送客户端地址的反向 Proxy 后方时并不安全。此时每个请求都会来自 Proxy 的本地地址并跳过登录。",
   "settings.securityAuthlessProxyWarning":
-    "不登录时，Scryer 会接受任何来自本地地址的呼叫者。位于未转送客户端地址的反向 Proxy 后方时，每位访客都会来自 Proxy 的本地地址并取得完整访问权。",
+    "不登录时，PrimeScryer 会接受任何来自本地地址的呼叫者。位于未转送客户端地址的反向 Proxy 后方时，每位访客都会来自 Proxy 的本地地址并取得完整访问权。",
   "settings.securityRestrictLocalTrustToProxies":
     "只信任来自受信任 Proxy 的转送地址",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -4784,34 +4786,34 @@ const zh_CN: LocaleDictionary = {
     "启用后，变更系统与面向设置时需要最近通过 MFA 验证。",
   "settings.securityMfaPasswordLogin": "密码登录需要 MFA",
   "settings.securityMfaPasswordLoginHelp":
-    "启用后，使用 Scryer 用户名与密码登录时需要单次动态验证码。通行密钥登录不受影响。",
+    "启用后，使用 PrimeScryer 用户名与密码登录时需要单次动态验证码。通行密钥登录不受影响。",
   "settings.securityTotpJellyfinLogin": "Jellyfin 登录需要 MFA",
   "settings.securityTotpJellyfinLoginHelp":
-    "启用后，Jellyfin 密码穿透登录需要用户已注册的 Scryer 通行密钥或验证器要素。",
+    "启用后，Jellyfin 密码穿透登录需要用户已注册的 PrimeScryer 通行密钥或验证器要素。",
   "settings.securityTotpEmbyLoginHelp":
-    "启用后，通过本地 Emby 账户或 Emby Connect 登录 Emby 时，需要用户已注册的 Scryer 通行密钥或验证器要素。",
+    "启用后，通过本地 Emby 账户或 Emby Connect 登录 Emby 时，需要用户已注册的 PrimeScryer 通行密钥或验证器要素。",
   "settings.securitySavedPreference": "已保存的偏好设置",
   "settings.securityEffectiveMode": "实际执行模式",
   "settings.securityOverrideTitle": "部署覆写生效中",
   "settings.securityOverrideDescription":
-    "环境设置当前正在覆写已保存的偏好设置。若要使用不同的执行模式，请变更部署设置并重新启动 Scryer。",
+    "环境设置当前正在覆写已保存的偏好设置。若要使用不同的执行模式，请变更部署设置并重新启动 PrimeScryer。",
   "settings.securityOverrideReason": "覆写来源：{{override}}",
   "settings.securityModeEnabled": "已启用表单登录",
   "settings.securityModeDisabled": "开放管理模式",
   "settings.securityConfirmTitle": "要启用表单登录吗？",
   "settings.securityConfirmDescription":
-    "在 Scryer 开始要求登录前，请输入您的密码。",
+    "在 PrimeScryer 开始要求登录前，请输入您的密码。",
   "settings.securityConfirmPassword": "密码",
   "settings.securityConfirmAction": "启用",
   "settings.securitySetAdminPasswordTitle": "设置管理员密码",
   "settings.securitySetAdminPasswordDescription":
-    "您的账号尚未设置密码。立即选择一组密码，Scryer 将会以此密码启用登录功能。",
+    "您的账号尚未设置密码。立即选择一组密码，PrimeScryer 将会以此密码启用登录功能。",
   "settings.securitySetAdminPasswordAction": "设置密码并启用",
   "settings.securitySetAdminPasswordMinLength": "至少 {{count}} 个字符。",
   "settings.securityPasswordTooShort": "密码必须至少为 {{count}} 个字符。",
   "settings.securityDisableConfirmTitle": "要禁用表单登录吗？",
   "settings.securityDisableConfirmDescription":
-    "重新加载后，Scryer 将回到开放管理模式。",
+    "重新加载后，PrimeScryer 将回到开放管理模式。",
   "settings.securityDisableConfirmAction": "禁用",
   "settings.securityCredentialsInvalid": "密码无效。",
   "settings.securityCredentialsInsufficient": "该账号无法管理设置。",
@@ -4935,7 +4937,7 @@ const zh_CN: LocaleDictionary = {
   "settings.pluginInstallManually": "手动安装",
   "settings.pluginManualUploadTitle": "上传本地文件",
   "settings.pluginManualUploadHelp":
-    "上传本地插件组建以进行快速迭代。Scryer 接受原始 .wasm 文件与 .wasm.zst 套件。",
+    "上传本地插件组建以进行快速迭代。PrimeScryer 接受原始 .wasm 文件与 .wasm.zst 套件。",
   "settings.pluginManualUploadSelect": "选择插件文件",
   "settings.pluginManualUploadInstall": "审查并安装文件",
   "settings.pluginManualUploadNoFile": "未选择插件文件。",
@@ -4944,7 +4946,7 @@ const zh_CN: LocaleDictionary = {
     "手动插件上传必须为 .wasm 或 .wasm.zst 文件。",
   "settings.pluginManualUploadConfirmTitle": "安装本地插件文件？",
   "settings.pluginManualUploadConfirmDescription":
-    "您即将在 Scryer 内部执行未经验证的本地插件代码。请仅安装您自行建置或明确信任的文件。",
+    "您即将在 PrimeScryer 内部执行未经验证的本地插件代码。请仅安装您自行建置或明确信任的文件。",
   "settings.pluginManualUploadConfirmCheckbox":
     "我了解此插件将以其列表所宣告的权限执行自订代码。",
   "settings.pluginManualUploadConfirmAction": "安装本地插件",
@@ -4983,7 +4985,7 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyTestDescription":
     "通过已保存的 Proxy 抓取此 URL，并显示端点报告的公开 IP。",
   "settings.proxyTestSolverDescription":
-    "要求求解器抓取此 URL 并显示其传出 IP。此操作仅检查抓取功能，不会验证挑战求解或 Scryer 其他流量所使用的路由。",
+    "要求求解器抓取此 URL 并显示其传出 IP。此操作仅检查抓取功能，不会验证挑战求解或 PrimeScryer 其他流量所使用的路由。",
   "settings.proxyTestRunning": "正在测试对外连接…",
   "settings.proxyTestExitIp": "Proxy 出口 IP",
   "settings.proxyTestSolverIp": "求解器出口 IP",
@@ -5194,7 +5196,8 @@ const zh_CN: LocaleDictionary = {
   "settings.rootFolderConflict": "此根文件夹已被 {{libraries}} 使用。",
   "settings.rootFolderSetDefault": "设为默认",
   "settings.rootFolderInvalid": "无效",
-  "settings.rootFolderInvalidTooltip": "Scryer 无法从主机浏览此根目录文件夹。",
+  "settings.rootFolderInvalidTooltip":
+    "PrimeScryer 无法从主机浏览此根目录文件夹。",
   "settings.rootFolderValidationUnavailable":
     "根目录文件夹验证暂时无法使用。已保存的路径尚未标记为无效。",
   "settings.unsavedLibraryChangesTitle": "未保存的媒体库变更",
@@ -5281,7 +5284,7 @@ const zh_CN: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "{{blocked}} 个下载每次尝试都解压缩失败；请重试其导入以再试一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "媒体库根目录的 .scry-ex 文件夹中有 {{unmarked}} 个项目不是由 Scryer 创建，已保留原处",
+    "媒体库根目录的 .scry-ex 文件夹中有 {{unmarked}} 个项目不是由 PrimeScryer 创建，已保留原处",
   "jobs.triggerSource.manual": "手动",
   "jobs.triggerSource.scheduledStartup": "计划启动",
   "jobs.triggerSource.scheduledInterval": "计划间隔",
@@ -5311,7 +5314,7 @@ const zh_CN: LocaleDictionary = {
   "deletePreview.counting": "正在计算要删除的文件...",
   "deletePreview.error": "无法准备删除预览。",
   "deletePreview.folderUnknown":
-    "Scryer 无法确定哪个文件夹存放此作品的文件，因此不会从磁盘删除任何内容。",
+    "PrimeScryer 无法确定哪个文件夹存放此作品的文件，因此不会从磁盘删除任何内容。",
   "deletePreview.removeFromCatalogOnly": "仅从目录中移除",
   "deletePreview.files": "文件",
   "deletePreview.media": "媒体",
@@ -5417,7 +5420,7 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisitionSaved": "获取设置已保存。",
   "settings.acquisitionEnabled": "自动获取",
   "settings.acquisitionEnabledHelp":
-    "在索引器中搜索缺失和可升级的项目，跟踪 RSS 订阅源，并处理失败的下载。关闭后，Scryer 只在您要求时搜索。",
+    "在索引器中搜索缺失和可升级的项目，跟踪 RSS 订阅源，并处理失败的下载。关闭后，PrimeScryer 只在您要求时搜索。",
   "qualityProfile.minUpgradeScoreDelta": "同级最小分数差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一质量级别的资源必须比当前文件的分数至少高出此值。",
@@ -5431,10 +5434,10 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisitionConvergence": "搜索计划",
   "settings.acquisitionPollIntervalSeconds": "下载检查间隔",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "多久检查一次下载客户端中失败的下载。更改在 Scryer 重启后生效。",
+    "多久检查一次下载客户端中失败的下载。更改在 PrimeScryer 重启后生效。",
   "settings.acquisitionWalkIntervalSeconds": "媒体库搜索间隔",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Scryer 多久查看一次缺失和可升级的项目，并搜索其中一部分。添加作品或更改质量配置会立即开始搜索。",
+    "PrimeScryer 多久查看一次缺失和可升级的项目，并搜索其中一部分。添加作品或更改质量配置会立即开始搜索。",
   "settings.acquisitionWalkIntensity": "搜索强度",
   "settings.acquisitionWalkIntensityHelp":
     "媒体库搜索可以占用多少机器资源。当需要的项目超过 10,000 个时，一般会自动降为安静。积极永远不会降级。",
@@ -5546,7 +5549,7 @@ const zh_CN: LocaleDictionary = {
   "settings.seedingProfiles": "做种配置文件",
   "settings.seedingProfileExisting": "现有做种配置文件",
   "settings.seedingProfileNone":
-    "未设置做种配置文件。抓取 Torrent 时不设置 Scryer 做种目标，并遵循您下载客户端本身的限制。",
+    "未设置做种配置文件。抓取 Torrent 时不设置 PrimeScryer 做种目标，并遵循您下载客户端本身的限制。",
   "settings.seedingProfileCreate": "创建配置文件",
   "settings.seedingProfileCreateNew": "创建新的做种配置文件",
   "settings.seedingProfileEdit": "编辑配置文件",
@@ -5609,12 +5612,12 @@ const zh_CN: LocaleDictionary = {
     "若 Tracker 指定了分享率或做种时间下限，至少做种至达到该下限，即使此配置文件的目标较低。",
   "settings.seedingProfilePostImportTrackingLabel": "导入后追踪",
   "settings.seedingProfilePostImportTrackingHelp":
-    "当 Scryer 完成文件导入后如何处理下载项目的追踪。",
+    "当 PrimeScryer 完成文件导入后如何处理下载项目的追踪。",
   "settings.seedingProfilePostImportTrackingPark": "在下载客户端中暂停/保留",
   "settings.seedingProfilePostImportTrackingHandOff": "移交给下载客户端管理",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "已移交",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "导入完成后立即停止由 Scryer 监控此 Torrent，将剩余做种控制权交给下载客户端。",
+    "导入完成后立即停止由 PrimeScryer 监控此 Torrent，将剩余做种控制权交给下载客户端。",
   "settings.seedingProfileGoalMetActionLabel": "达成目标时的操作",
   "settings.seedingProfileGoalMetActionHelp": "当做种目标达成后所采取的动作。",
   "settings.seedingProfileGoalMetRemoveEntry": "从客户端移除任务（保留文件）",
@@ -5667,14 +5670,14 @@ const zh_CN: LocaleDictionary = {
   "settings.mediaServerAuthCapabilities": "验证功能",
   "settings.mediaServerAutoAddEnabled": "自动添加已启用",
   "settings.mediaServerRefreshOffer":
-    "当 Scryer 导入、重新命名、删除或移动媒体时，刷新此服务器的媒体库",
+    "当 PrimeScryer 导入、重新命名、删除或移动媒体时，刷新此服务器的媒体库",
   "settings.mediaServerRefreshOfferHelp":
     "在“通知”中为此连接订阅：{{events}}。你可以在那里变更或移除。",
   "settings.mediaServerRefreshPluginMissing":
     "导入后刷新媒体库需要此服务器的通知插件，但尚未安装。如要安装，请开启",
   "settings.mediaServerPathMappings": "路径对应",
   "settings.mediaServerPathMappingsHelp":
-    "若媒体服务器对媒体文件夹的检视路径与 Scryer 不同，请在此设置路径对应。",
+    "若媒体服务器对媒体文件夹的检视路径与 PrimeScryer 不同，请在此设置路径对应。",
   "settings.mediaServerValidation": "媒体服务器验证",
   "settings.noMediaServersFound": "找不到已设置的媒体服务器。",
   "settings.capabilities": "功能",
@@ -5708,7 +5711,7 @@ const zh_CN: LocaleDictionary = {
   "settings.watchSyncReason.requestRejected": "媒体服务器拒绝了请求。",
   "settings.watchSyncReason.requestFailed": "无法连接到媒体服务器。",
   "settings.watchSyncReason.responseUnreadable":
-    "媒体服务器返回了 Scryer 无法读取的回应。",
+    "媒体服务器返回了 PrimeScryer 无法读取的回应。",
   "settings.watchSyncReason.itemsUnreadable": "部分已观看项目无法读取。",
   "settings.watchSyncReason.pagingNotHonoured":
     "媒体服务器没有依要求分页返回观看纪录。",
@@ -5718,7 +5721,8 @@ const zh_CN: LocaleDictionary = {
     "部分已观看的电影无法对应到媒体库中的作品。",
   "settings.watchSyncReason.unplacedFavorites":
     "部分最爱无法对应到媒体库中的媒体，因此该账号的最爱不视为已知。",
-  "settings.watchSyncReason.storeFailed": "Scryer 无法保存读到的观看纪录。",
+  "settings.watchSyncReason.storeFailed":
+    "PrimeScryer 无法保存读到的观看纪录。",
   "settings.watchSyncReason.sourceUnavailable": "此版本无法读取观看纪录。",
   "settings.apiKeyConfigured": "API 密钥已设置",
   "settings.apiKeyMissing": "缺少 API 密钥",
@@ -5755,23 +5759,23 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "移除已完成",
   "settings.downloadClientRemoveFailed": "移除失败项",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "“移除失败项”适用于在客户端中失败的下载。Scryer 拒绝导入的种子始终按已导入的方式处理：做种到目标后由客户端移除。",
+    "“移除失败项”适用于在客户端中失败的下载。PrimeScryer 拒绝导入的种子始终按已导入的方式处理：做种到目标后由客户端移除。",
   "settings.downloadClientUseSslInfo": "连接此下载客户端时使用 SSL/TLS。",
   "settings.downloadClientRemotePathMappings": "远程路径映射",
   "settings.downloadClientRemotePathMappingsHelp":
-    "将下载客户端在其容器或主机内报告的路径映射到 Scryer 可读取的本地路径。每行输入一条规则，格式为 REMOTE => LOCAL。",
+    "将下载客户端在其容器或主机内报告的路径映射到 PrimeScryer 可读取的本地路径。每行输入一条规则，格式为 REMOTE => LOCAL。",
   "settings.downloadClientFilesystemPathMapping": "文件系统路径对应（进阶）",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "很少需要远程路径对应。只有在 Scryer 与此下载客户端以不同的文件系统路径看到同一个下载文件夹时才使用。",
+    "很少需要远程路径对应。只有在 PrimeScryer 与此下载客户端以不同的文件系统路径看到同一个下载文件夹时才使用。",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "远程路径",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "下载客户端报告的路径。",
   "settings.downloadClientRemotePathMappingsLocalLabel": "本地路径",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Scryer 在此机器上应使用的路径。",
+    "PrimeScryer 在此机器上应使用的路径。",
   "settings.downloadClientRemotePathMappingsAdd": "添加对应",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "尚未设置路径对应。只有在 Scryer 无法读取下载客户端报告的路径时才添加。",
+    "尚未设置路径对应。只有在 PrimeScryer 无法读取下载客户端报告的路径时才添加。",
   "settings.downloadClientRemotePathMappingsExampleLabel": "范例",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "有对应列时，远程路径为必填。",
@@ -5784,11 +5788,11 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd 支持 API 密钥或用户名／密码。若为 Decypharr，通常为主机 :8282、URL 基础路径 /sabnzbd、用户名 = 您的 Arr URL、密码 = 您的 Arr 令牌。",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "若为 NzbDav，请将 SAB 相容的已完成下载指向挂载的 completed-symlinks 路径，确认 Scryer 可在本地读取该挂载，若 NzbDav 报告不同的可见路径，请添加远程路径对应。",
+    "若为 NzbDav，请将 SAB 相容的已完成下载指向挂载的 completed-symlinks 路径，确认 PrimeScryer 可在本地读取该挂载，若 NzbDav 报告不同的可见路径，请添加远程路径对应。",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "For Decypharr-backed qBittorrent, use your Arr URL as the username and your Arr token as the password.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Completed-download import only works from paths Scryer can read locally. Mount Decypharr or NzbDav output paths into Scryer and add remote path mappings when the reported paths differ.",
+    "Completed-download import only works from paths PrimeScryer can read locally. Mount Decypharr or NzbDav output paths into PrimeScryer and add remote path mappings when the reported paths differ.",
   "settings.downloadClientNamePlaceholder": "我的下载客户端",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "例如 api",
@@ -5845,7 +5849,7 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTemplateLabel": "重命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要保存？",
   "settings.renameTemplateNoExtensionDescription":
-    "此重新命名模板没有 {ext} 标记。Scryer 会将每个文件的扩展名加到名称结尾。",
+    "此重新命名模板没有 {ext} 标记。PrimeScryer 会将每个文件的扩展名加到名称结尾。",
   "settings.renameTemplateNoExtensionConfirm": "仍要保存",
   "settings.renameTemplatePlaceholder": "占位符",
   "settings.renameTemplateRequired": "重命名模板为必填项。",
@@ -5950,7 +5954,7 @@ const zh_CN: LocaleDictionary = {
     "显示需重新命名的 {{renamable}} 个文件中的前 {{shown}} 个。",
   "settings.sectionTitle": "设置 • {{section}}",
   "settings.verificationDepthHelp":
-    "Scryer 在动源文件之前，对复制出的文件核对得有多严格。",
+    "PrimeScryer 在动源文件之前，对复制出的文件核对得有多严格。",
   "settings.verificationDepthLabel": "校验深度",
   "settings.verificationDepthFull": "完整回读",
   "settings.verificationDepthFullHelp":
@@ -5967,7 +5971,7 @@ const zh_CN: LocaleDictionary = {
   "settings.dateTimeFormatHelp": "选择界面中时间戳记与日期的显示格式。",
   "settings.historyRetentionTitle": "历史保留",
   "settings.historyRetentionHelp":
-    "这会保留 Scryer 面向用户的历史记录和审计轨迹。更改将在下一次清理运行时生效。",
+    "这会保留 PrimeScryer 面向用户的历史记录和审计轨迹。更改将在下一次清理运行时生效。",
   "settings.historyRetentionExternalHelp":
     "采集临时数据的运行级清理仍会继续执行，并且此设置不控制 SABnzbd、NZBGet 或 Weaver 保留的历史记录。",
   "settings.featuresHeader": "功能",
@@ -5996,10 +6000,10 @@ const zh_CN: LocaleDictionary = {
   "settings.disabledFacetsLastEnabled": "至少必须保持一种媒体类型开启。",
   "settings.thediscdbLookupLabel": "向 TheDiscDB 查询 Blu-ray 上哪个标题是正片",
   "settings.thediscdbLookupHelp":
-    "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给第三方服务 TheDiscDB，以确定哪个标题是正片。不会发送有关媒体库或光盘的其他任何信息。",
+    "当自动导入的是 Blu-ray 光盘文件夹时，PrimeScryer 会把根据光盘视频文件大小生成的指纹发送给第三方服务 TheDiscDB，以确定哪个标题是正片。不会发送有关媒体库或光盘的其他任何信息。",
   "settings.srrdbFilenameRecoveryLabel": "通过 srrdb.com 恢复混淆的文件名",
   "settings.srrdbFilenameRecoveryHelp":
-    "当来自 SABnzbd 或 NZBGet 的自动导入包含名称被混淆的视频文件时，Scryer 会将每个文件的 CRC-32 校验和与大小发送到第三方服务 srrdb.com，以查询原始文件名。不会发送有关你的媒体库或该文件的其他任何信息。磁盘上的文件永远不会被重命名。",
+    "当来自 SABnzbd 或 NZBGet 的自动导入包含名称被混淆的视频文件时，PrimeScryer 会将每个文件的 CRC-32 校验和与大小发送到第三方服务 srrdb.com，以查询原始文件名。不会发送有关你的媒体库或该文件的其他任何信息。磁盘上的文件永远不会被重命名。",
   "discovery.personalizedDisabled": "此实例已关闭个性化发现。",
   "discovery.browseBy.action": "动作",
   "discovery.browseBy.adventure": "冒险",
@@ -6283,17 +6287,17 @@ const zh_CN: LocaleDictionary = {
   "label.copied": "已复制",
   "label.dismiss": "关闭",
   "pwa.offline": "您处于离线状态。部分功能可能不可用。",
-  "pwa.installApp": "安装 Scryer",
+  "pwa.installApp": "安装 PrimeScryer",
   "pwa.iosInstallHint": "点击共享按钮并选择“添加到主屏幕”进行安装。",
-  "smgUpgrade.deprecatedTitle": "建议更新 Scryer",
+  "smgUpgrade.deprecatedTitle": "建议更新 PrimeScryer",
   "smgUpgrade.deprecatedBody":
-    "此 Scryer 版本即将停止支持。请尽速升级以继续使用 Scryer。",
-  "smgUpgrade.blockedTitle": "需要更新 Scryer",
+    "此 PrimeScryer 版本即将停止支持。请尽速升级以继续使用 PrimeScryer。",
+  "smgUpgrade.blockedTitle": "需要更新 PrimeScryer",
   "smgUpgrade.blockedBody":
-    "此 Scryer 版本已不再受支持。请立即升级以继续使用 Scryer。",
+    "此 PrimeScryer 版本已不再受支持。请立即升级以继续使用 PrimeScryer。",
   "smgUpgrade.minimumVersion": "最低支持版本：{{version}}",
   "smgUpgrade.deadline": "支持截止日期：{{date}}",
-  "smgUpdate.title": "有可用的 Scryer 更新",
+  "smgUpdate.title": "有可用的 PrimeScryer 更新",
   "smgUpdate.body": "您当前的版本为 {{current}}。最新版本为 {{latest}}。",
   "smgUpdate.releaseNotes": "版本说明",
   "title.addAndQueue": "添加标题并加入队列",
@@ -6515,7 +6519,8 @@ const zh_CN: LocaleDictionary = {
   "search.addConfigAudioRequireNone": "不要求任何语言",
   "search.addConfigInheritLibrary": "继承媒体库设置",
   "title.preferredAudioLanguages": "首选音频语言",
-  "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN": "Scryer 无法识别该音频语言。",
+  "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
+    "PrimeScryer 无法识别该音频语言。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "自动备份需要备份密钥。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -6763,7 +6768,7 @@ const zh_CN: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "为此项目指派纯字面值：带引号的字符串、set_lease_days 用整数，或标签与音讯语言项目用带引号字符串的列表。",
   "error.ruleActionValueInvalid":
-    "此项目的数值无效：名称不可为空，标签必须是有效标签，保留期为 0 至 3650 天，监控方式与语言必须是 Scryer 提供的选项。",
+    "此项目的数值无效：名称不可为空，标签必须是有效标签，保留期为 0 至 3650 天，监控方式与语言必须是 PrimeScryer 提供的选项。",
   "error.ruleActionUnknownQualityProfile":
     "没有质量配置文件使用此名称，因此规则无法套用。",
   "error.ruleActionUndefinedTag":
@@ -6771,7 +6776,7 @@ const zh_CN: LocaleDictionary = {
   "settings.regoSnippet.shapeRequest": "条件成立时设置批准写入的保留期。",
   "settings.regoSnippet.tagRequest": "条件成立时为请求的作品加上标签。",
   "error.ruleHostHelperRedefined":
-    "days_since 由 Scryer 提供，无法重新定义。请为您自己的辅助函数取其他名称。",
+    "days_since 由 PrimeScryer 提供，无法重新定义。请为您自己的辅助函数取其他名称。",
   "error.ruleUnreferencedRule":
     "此规则不是动作，源代码中也没有其他地方使用它。若它原本应为动作，请检查拼写。",
   "error.ruleMatchRequired": "请为此生命周期比对器定义布尔值 match 规则。",
@@ -6848,7 +6853,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTERFACE_BROWSE_PATH_NOT_ABSOLUTE": "请选择绝对目录路径。",
   "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "请选择一个目录。",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Scryer 无法识别某条路由的音频语言。",
+    "PrimeScryer 无法识别某条路由的音频语言。",
   "lists.refusal.syncCapInvalid": "每次同步最多作品数必须至少为 1。",
   "lists.refusal.disabled": "此列表已关闭。请开启后再同步。",
   "lists.refusal.exclusionIdsRequired": "排除项目至少需要一个 ID。",
@@ -6880,11 +6885,11 @@ const zh_CN: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "提供方不接受批准。请重新开始链接。",
   "lists.refusal.accountAuthBusy":
-    "Scryer 当前正在处理过多的账号链接。请稍后再试。",
+    "PrimeScryer 当前正在处理过多的账号链接。请稍后再试。",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Scryer 的登录服务无法确认此服务器。请几分钟后再试。若持续发生，管理员应检查服务器的时钟是否正确以及是否能连上互联网。",
+    "PrimeScryer 的登录服务无法确认此服务器。请几分钟后再试。若持续发生，管理员应检查服务器的时钟是否正确以及是否能连上互联网。",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "此服务器在提供方处的自有应用程序，其回调地址与开启 Scryer 的地址不符。需要管理员在提供方设置中修正。",
+    "此服务器在提供方处的自有应用程序，其回调地址与开启 PrimeScryer 的地址不符。需要管理员在提供方设置中修正。",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "提供方的回应无法使用。请重新开始链接。",
   "lists.refusal.accountAuthInvalidRequest":
@@ -6896,11 +6901,11 @@ const zh_CN: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "提供方当前没有回应。请稍后再试。",
   "lists.refusal.accountAuthRateLimited":
-    "提供方要求 Scryer 放慢速度。请等候一分钟后再试。",
+    "提供方要求 PrimeScryer 放慢速度。请等候一分钟后再试。",
   "lists.refusal.accountAuthReconnectRequired":
     "提供方已不再接受此登录。请重新开始链接。",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Scryer 的登录服务当前没有回应。请稍后再试。",
+    "PrimeScryer 的登录服务当前没有回应。请稍后再试。",
   "lists.refusal.accountAuthTransportUnavailable":
     "此服务器无法连上提供方。请检查其互联网连接后再试一次。",
   "lists.refusal.accountAuthUnsupported": "此提供方的账号无法以此方式链接。",
@@ -6956,7 +6961,7 @@ const zh_CN: LocaleDictionary = {
   "title.changeFolderAction": "更改文件夹",
   "title.changeFolderDialogTitle": "更改文件夹",
   "title.changeFolderDialogDescription":
-    "选择属于 {{name}} 的文件夹。Scryer 会重新分配归属并重新扫描该文件夹；不会移动任何文件。",
+    "选择属于 {{name}} 的文件夹。PrimeScryer 会重新分配归属并重新扫描该文件夹；不会移动任何文件。",
   "title.changeFolderLibrary": "库",
   "title.changeFolderCurrentFolder": "当前文件夹",
   "title.changeFolderCurrentFolderUnknown": "选择文件夹后显示",
@@ -7103,12 +7108,12 @@ const zh_CN: LocaleDictionary = {
   "activity.import": "导入",
   "activity.activity": "活动",
   "activity.history": "历史记录",
-  "activity.running.title": "正在 Scryer 中运行",
+  "activity.running.title": "正在 PrimeScryer 中运行",
   "activity.running.waiting": "等待中的转码：{{count}}",
   "activity.running.showAllFailures": "显示所有失败（{{count}}）",
   "activity.running.dismissAll": "全部关闭",
   "activity.running.openRun": "在任务中查看",
-  "activity.jobs.runsInScryer": "在 Scryer 中运行",
+  "activity.jobs.runsInScryer": "在 PrimeScryer 中运行",
   "activity.jobs.runsOnWorker": "在 {{worker}} 上运行",
   "activity.jobs.finishesAt": "预计完成 {{value}}",
   "activity.jobs.pause": "暂停",
@@ -7144,7 +7149,7 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.services.state.failing": "失败中",
   "activity.jobs.services.lastActivity": "上次活动 {{value}}",
   "activity.jobs.services.nextWake": "下次唤醒 {{value}}",
-  "activity.jobs.services.noActivity": "自 Scryer 启动以来没有活动",
+  "activity.jobs.services.noActivity": "自 PrimeScryer 启动以来没有活动",
   "activity.jobs.progress.items": "{{done}} / {{total}} 个项目",
   "activity.jobs.progress.files": "{{done}} / {{total}} 个文件",
   "activity.jobs.progress.titles": "{{done}} / {{total}} 个影片",
@@ -7186,7 +7191,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "编码多次失败：ffmpeg 长时间没有进展。",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "编码多次失败：工作节点无法将输出发送到 Scryer。",
+    "编码多次失败：工作节点无法将输出发送到 PrimeScryer。",
   "transcoding.job.reason.passEnd.workerError":
     "编码多次失败：工作节点无法启动或监视 ffmpeg。",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7205,7 +7210,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "任务加入队列后，源文件已被替换、移动或删除。",
   "transcoding.job.reason.assemblyUnavailable":
-    "所有分段均已就绪，但此 Scryer 暂时无法将其合并为一个文件。",
+    "所有分段均已就绪，但此 PrimeScryer 暂时无法将其合并为一个文件。",
   "transcoding.job.reason.assemblyFailed": "将分段合并为一个文件失败。",
   "transcoding.join.reason.inputUnreadable": "无法读取某个分段。",
   "transcoding.join.reason.outputUnwritable": "无法写入合并后的文件。",
@@ -7271,7 +7276,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "无法按读取的原样合并某个 Dolby Vision 层。",
   "transcoding.job.reason.waitingForScratchSpace":
-    "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
+    "正在等待 PrimeScryer 的转码临时文件夹腾出可用空间。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
   "transcoding.job.reason.sourceInterlaced":
@@ -7287,7 +7292,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "顶场优先",
   "transcoding.job.fieldOrder.bottomFirst": "底场优先",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "正在等待 Scryer 的转码临时文件夹腾出可用空间：可用 {{available}}，需要 {{required}}。",
+    "正在等待 PrimeScryer 的转码临时文件夹腾出可用空间：可用 {{available}}，需要 {{required}}。",
   "transcoding.job.reason.notFound": "该转码任务已不存在。",
   "transcoding.job.reason.mediaFileNotFound": "该媒体文件已不存在。",
   "transcoding.job.reason.profileNotFound": "该转码配置已不存在。",
@@ -7327,7 +7332,7 @@ const zh_CN: LocaleDictionary = {
     "该配置要求的设置转码暂时无法执行：{{setting}}。",
   "transcoding.job.reason.stateConflict": "该转码任务所处的状态不允许此操作。",
   "transcoding.job.reason.scratchPathOutside":
-    "记录的临时路径位于 Scryer 的转码临时文件夹之外，因此未删除。",
+    "记录的临时路径位于 PrimeScryer 的转码临时文件夹之外，因此未删除。",
   "transcoding.job.reason.retryUnsupportedSubject":
     "光盘导入的副本由其导入重新排队，而非在此处。",
   "transcoding.job.reason.destinationTakenAt":
@@ -7342,7 +7347,8 @@ const zh_CN: LocaleDictionary = {
     "转码结果已通过校验并保留，但媒体库所在卷暂时没有所需的 {{required}}。",
   "transcoding.job.reason.placementWaiting":
     "转码结果已通过校验并保留，但暂时无法放入媒体库。原文件保持不变。",
-  "transcoding.job.reason.placementRetryAt": "Scryer 最迟将于 {{time}} 重试。",
+  "transcoding.job.reason.placementRetryAt":
+    "PrimeScryer 最迟将于 {{time}} 重试。",
   "transcoding.job.reason.placementAttempts": "目前已尝试：{{attempts}} 次。",
   "transcoding.job.reason.pausedByOperator": "已被管理员暂停。",
   "transcoding.job.reason.pausedBySchedule": "因不在转码计划时段内而暂停。",
@@ -7402,7 +7408,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
   "transcoding.job.reason.diedWithScryer":
-    "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
+    "PrimeScryer 在自行执行此转码时停止，因此未再次启动该转码。",
   "transcoding.job.reason.waitingAfterLostRun":
     "其上一次运行因主机或连接而丢失，因此下一次运行会稍等一会。",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -7412,12 +7418,12 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "其运行因主机或连接连续丢失 {{count}} 次，且没有完成新的分段，因此转码已停止。",
   "transcoding.job.reason.workerAwayTooLong":
-    "其工作节点离开的时间超过 Scryer 的等待时间，因此转码已回到队列，交给其他工作节点。",
+    "其工作节点离开的时间超过 PrimeScryer 的等待时间，因此转码已回到队列，交给其他工作节点。",
   "transcoding.job.reason.workerAwayTooLongFor":
     "其工作节点离开超过 {{minutes}} 分钟，因此转码已回到队列，交给其他工作节点。",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Scryer 在其自行运行的这一步（{{phase}}）中停止了 {{count}} 次，因此未再启动转码。",
-  "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
+    "PrimeScryer 在其自行运行的这一步（{{phase}}）中停止了 {{count}} 次，因此未再启动转码。",
+  "transcoding.job.reason.runPanicked": "转码因 PrimeScryer 内部错误而停止。",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -7467,7 +7473,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "映射的文件在之前的处理中失败",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "Scryer 无法读取源文件以进行校验",
+    "PrimeScryer 无法读取源文件以进行校验",
   "transcoding.job.sourceFallback.proofMalformed":
     "源文件已存储的内容校验数据格式错误",
   "activity.importFilter.pending": "待处理",
@@ -7480,7 +7486,7 @@ const zh_CN: LocaleDictionary = {
   "activity.activityFilter.seeding": "做种中",
   "activity.activityFilter.warning": "警告",
   "activity.historyFilter.all": "全部",
-  "activity.scryerSubmitted": "由 Scryer 提交",
+  "activity.scryerSubmitted": "由 PrimeScryer 提交",
   "activity.selectAllImportItems": "选择所有导入项目",
   "activity.selectImportItem": "选择导入项目",
   "activity.selectedImportCount": "已选择 {{count}} 个",
@@ -7563,7 +7569,7 @@ const zh_CN: LocaleDictionary = {
   "queue.seeding.seedTime": "已做种 {{value}}",
   "queue.seeding.private": "私人 Tracker",
   "queue.seeding.privateTooltip":
-    "私人 Tracker。除非达成做种配置文件目标，否则 Scryer 不会主动从客户端移除此种子。",
+    "私人 Tracker。除非达成做种配置文件目标，否则 PrimeScryer 不会主动从客户端移除此种子。",
   "queue.errorCode": "错误代码",
   "queue.showDetails": "显示详情",
   "queue.hideDetails": "隐藏详情",
@@ -7571,7 +7577,7 @@ const zh_CN: LocaleDictionary = {
   "queue.reassignTitle": "更改标题",
   "queue.assignTitleTitle": "指定下载标题",
   "queue.assignTitleDescription":
-    "选择此被阻止的下载所属的库标题。 Scryer 将在分配后重新检查导入。",
+    "选择此被阻止的下载所属的库标题。 PrimeScryer 将在分配后重新检查导入。",
   "queue.assignTitlePlaceholder": "搜索标题…",
   "queue.assignTitleResults": "匹配的标题",
   "queue.assignTitleEmpty": "未找到匹配的标题。",
@@ -7591,7 +7597,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "只能关闭被封锁的导入，也只能恢复已关闭的导入。请刷新队列后再试一次。",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "此下载没有经过验证的 Scryer 抓取纪录。它未被加入黑名单或删除，也未要求替代搜索。",
+    "此下载没有经过验证的 PrimeScryer 抓取纪录。它未被加入黑名单或删除，也未要求替代搜索。",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "此客户端项目现在属于另一个下载。请刷新队列后再试一次。",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -7603,7 +7609,7 @@ const zh_CN: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "{{client}} 中的 {{download}} 已完成导入，但其源文件仍被保留。释放后将解除此下载所有导入的保留。临时解压文件夹仅在其中所有视频均已导入且没有其他用途时才会删除。",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} 设置为移除已完成的下载。Scryer 确认导入后，此下载及其文件将从下载器中移除。",
+    "{{client}} 设置为移除已完成的下载。PrimeScryer 确认导入后，此下载及其文件将从下载器中移除。",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} 设置为保留已完成的下载，因此此下载将保留在下载器中。",
   "queue.releaseHeldSourcesSuccess": "已释放保留的源文件。",
@@ -7615,12 +7621,12 @@ const zh_CN: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "此下载的压缩包解压失败，未解压的压缩包从未被导入。只有在证明每个预期文件都已导入时，释放才会将此下载标记为已导入，下载器才可能将其移除；从未导入的内容会一并被移除。",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer 没有记录这些源文件被保留的原因。只有在证明每个预期文件都已导入时，释放才会将此下载标记为已导入，下载器才可能将其移除；其中从未导入的内容会一并被移除。",
+    "PrimeScryer 没有记录这些源文件被保留的原因。只有在证明每个预期文件都已导入时，释放才会将此下载标记为已导入，下载器才可能将其移除；其中从未导入的内容会一并被移除。",
   "queue.releaseHeldSourcesTitles": "此次释放涉及：{{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} 会在满足做种要求后移除已完成的下载。Scryer 确认导入后，此下载及其文件将在做种结束时移除。",
+    "{{client}} 会在满足做种要求后移除已完成的下载。PrimeScryer 确认导入后，此下载及其文件将在做种结束时移除。",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer 无法确定释放后 {{client}} 将如何处理此下载。",
+    "PrimeScryer 无法确定释放后 {{client}} 将如何处理此下载。",
   "queue.releaseHeldSourcesAwaitingImport":
     "已释放保留的源文件。下载尚未完全导入，因此已返回导入流程，未移除任何内容。",
   "queue.releaseHeldSourcesNotSettled":
@@ -7679,7 +7685,7 @@ const zh_CN: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "此种子尚未达到做种目标。移除后会立即停止做种。",
   "queue.seedingWarning.unknown":
-    "Scryer 无法判断此种子是否已达到做种目标。移除后会立即停止做种。",
+    "PrimeScryer 无法判断此种子是否已达到做种目标。移除后会立即停止做种。",
   "queue.markFailedConfirmDescription":
     "该发布会被加入屏蔽列表，下载客户端会删除此下载及其文件。",
   "queue.manualUnavailableForResult": "此结果不支持手动入队。",
@@ -7752,7 +7758,7 @@ const zh_CN: LocaleDictionary = {
   "settings.indexerDisabledUntil": "退避 {{time}}",
   "settings.indexerCoolingDownUntil": "冷却中 · {{time}} 恢复",
   "settings.indexerCoolingDownHelp":
-    "索引器要求 Scryer 放慢速度。搜索将自动恢复。",
+    "索引器要求 PrimeScryer 放慢速度。搜索将自动恢复。",
   "settings.indexerLastError": "错误 {{time}}",
   "settings.indexerLastSearched": "搜索于 {{time}}",
   "settings.indexerNoActivity": "无活动",
@@ -7775,9 +7781,9 @@ const zh_CN: LocaleDictionary = {
   "settings.indexerLoginChallengeRefresh": "换一张",
   "settings.indexerLoginChallengeRefusal.malformed": "无法读取插件的登录图片。",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "此索引器要求一种 Scryer 无法显示的登录验证。",
+    "此索引器要求一种 PrimeScryer 无法显示的登录验证。",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "登录图片的格式 Scryer 不显示。",
+    "登录图片的格式 PrimeScryer 不显示。",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "登录图片太大，无法显示。",
   "settings.advancedConfig": "进阶设置",
@@ -7817,7 +7823,7 @@ const zh_CN: LocaleDictionary = {
     "确定要重设 {{name}} 的身分验证要素吗？所有使用中登录阶段与已注册的验证要素都将被撤销。他们将需要再次使用其主要证书。若登录政策要求 MFA，他们将需要注册新的通行密钥或验证器；否则下次密码登录将无需注册即可成功。",
   "settings.loginEnabled": "已启用登录",
   "settings.loginDisabled": "已禁用登录",
-  "settings.accountOrigin.scryer": "Scryer 账号",
+  "settings.accountOrigin.scryer": "PrimeScryer 账号",
   "settings.accountOrigin.mediaServerLogin": "由 {{provider}} 登录创建",
   "settings.accountOrigin.mediaServerLoginUnknown": "由媒体服务器登录创建",
   "settings.linkedMediaServer": "已链接 {{provider}}",
@@ -7906,7 +7912,7 @@ const zh_CN: LocaleDictionary = {
   "settings.subtitleProviderStatus": "状态",
   "settings.subtitleProviderFacets": "内容类型",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer 仅会针对所选的内容类型向此提供方搜索字幕。插件推荐会填入这些默认值，但不会限制您的选择。",
+    "PrimeScryer 仅会针对所选的内容类型向此提供方搜索字幕。插件推荐会填入这些默认值，但不会限制您的选择。",
   "settings.subtitleProviderEmpty": "尚未设置任何字幕提供方。",
   "settings.subtitleProviderCreate": "添加字幕提供方",
   "settings.subtitleProviderCreateNew": "创建新的字幕提供方",
@@ -7989,7 +7995,7 @@ const zh_CN: LocaleDictionary = {
     "未捕获输出。对此脚本启用调试模式以查看输出。",
   "settings.pp.envHeading": "环境变量",
   "settings.pp.envDescription":
-    "脚本会在 SCRYER_METADATA 中接收 JSON 负载，以及下方显示的便利变量。当 Scryer 没有这些数据时，值可能为 null。",
+    "脚本会在 SCRYER_METADATA 中接收 JSON 负载，以及下方显示的便利变量。当 PrimeScryer 没有这些数据时，值可能为 null。",
   "settings.pp.created": "脚本已创建。",
   "settings.pp.updated": "脚本已更新。",
   "settings.pp.deleted": "脚本已删除。",
@@ -8078,7 +8084,7 @@ const zh_CN: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "每月最多抓取次数",
   "form.indexerMonthlyLimitPlaceholder": "无限制",
   "form.indexerMonthlyLimitHelp":
-    "只计算此 Scryer 实例观察到的流量。抓取会在获取发布前预留，若结果不确定则仍计入。限制于每月 1 日 00:00 UTC 重设。",
+    "只计算此 PrimeScryer 实例观察到的流量。抓取会在获取发布前预留，若结果不确定则仍计入。限制于每月 1 日 00:00 UTC 重设。",
   "form.indexerMaxRequestsPerMonthInvalid":
     "每月最多请求次数必须是至少 1 的整数，留空表示无限制。",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -8086,7 +8092,7 @@ const zh_CN: LocaleDictionary = {
   "form.providerTypePlaceholder": "提供者类型",
   "form.subtitleProviderValidation": "名称与提供方类型为必填。",
   "form.subtitleProviderFacetsRequired":
-    "请至少选择一种内容类型。Scryer 不会搜索未设置任何类型的提供方。",
+    "请至少选择一种内容类型。PrimeScryer 不会搜索未设置任何类型的提供方。",
   "form.apiKeyInputPlaceholder": "API 密钥",
   "form.apiKeyStoredPlaceholder": "已存储（留空以保留）",
   "form.usernamePlaceholder": "用户名",
@@ -8109,7 +8115,7 @@ const zh_CN: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected": "已选择所有已知质量级别。",
   "qualityProfile.archivalQuality": "存档质量",
   "qualityProfile.archivalQualityInfo":
-    "用于长期保存的质量级别。Scryer 可能会在没有存档质量时先下载更高质量，然后在找到存档质量版本时替换。",
+    "用于长期保存的质量级别。PrimeScryer 可能会在没有存档质量时先下载更高质量，然后在找到存档质量版本时替换。",
   "qualityProfile.qualityTiers": "质量级别",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "允许 HDR",
@@ -8401,11 +8407,11 @@ const zh_CN: LocaleDictionary = {
   "mediaIssue.delete": "删除",
   "mediaIssue.deleteTitle": "要删除此文件并重新搜索吗？",
   "mediaIssue.deleteHint":
-    "文件会被标记为不良并删除，连同留在其下载文件夹中的任何副本。接着 Scryer 会搜索替代品。",
+    "文件会被标记为不良并删除，连同留在其下载文件夹中的任何副本。接着 PrimeScryer 会搜索替代品。",
   "mediaIssue.deleteRecycleHint":
-    "文件会被标记为不良并移至回收站，连同留在其下载文件夹中的任何副本。接着 Scryer 会搜索替代品。",
+    "文件会被标记为不良并移至回收站，连同留在其下载文件夹中的任何副本。接着 PrimeScryer 会搜索替代品。",
   "mediaIssue.deletePermanentHint":
-    "回收站已关闭。文件会被标记为不良并永久删除，连同留在其下载文件夹中的任何副本。接着 Scryer 会搜索替代品。",
+    "回收站已关闭。文件会被标记为不良并永久删除，连同留在其下载文件夹中的任何副本。接着 PrimeScryer 会搜索替代品。",
   "mediaIssue.deleteAndSearch": "删除并搜索",
   "mediaIssue.markBadKeepFile": "标记为不良，保留文件",
   "mediaIssue.markBadTitle": "要将此文件标记为不良吗？",
@@ -8492,7 +8498,7 @@ const zh_CN: LocaleDictionary = {
     "将分类为填充内容的电影包含在下载队列中",
   "settings.importModeLabel": "导入模式",
   "settings.importModeDescription":
-    "选择 Scryer 在完成验证的媒体库导入后，是保留下载端的文件还是将其移除。",
+    "选择 PrimeScryer 在完成验证的媒体库导入后，是保留下载端的文件还是将其移除。",
   "settings.importModeHardlinkCopy": "硬链接 / 复制",
   "settings.importModeMove": "移动",
   "settings.setPermissionsLinuxLabel": "设置 Unix 权限",
@@ -8516,7 +8522,7 @@ const zh_CN: LocaleDictionary = {
     "每晚读取此媒体库中的每个文件一次，记录其完整内容哈希。对于磁盘保持休眠的媒体库，请关闭此项；此后仅在移动、导入或检查需要时才读取文件哈希。",
   "settings.libraryFullHashBackfillDisableTitle": "关闭夜间哈希？",
   "settings.libraryFullHashBackfillDisableWarning":
-    "禁用此项会降低 Scryer 确保某些文件移动 100% 安全的能力。",
+    "禁用此项会降低 PrimeScryer 确保某些文件移动 100% 安全的能力。",
   "settings.libraryFullHashBackfillDisableConfirm": "关闭",
   "settings.libraryFullHashBackfillEnabledStatus": "已为此媒体库开启夜间哈希。",
   "settings.libraryFullHashBackfillDisabledStatus":
@@ -8618,14 +8624,16 @@ const zh_CN: LocaleDictionary = {
   "plugins.failure.invalidConfig": "插件无法使用这些设置。请检查后重试。",
   "plugins.failure.authFailed":
     "服务拒绝了登录信息。请检查 API 密钥、用户名或密码。",
-  "plugins.failure.rateLimited": "服务要求 Scryer 放慢请求速度。请稍后重试。",
+  "plugins.failure.rateLimited":
+    "服务要求 PrimeScryer 放慢请求速度。请稍后重试。",
   "plugins.failure.upstreamUnavailable":
     "无法连接到服务，或服务没有响应。请检查地址后重试。",
   "plugins.failure.unsupported": "插件不支持此操作。",
   "plugins.failure.temporary": "插件遇到临时问题。请稍后重试。",
   "plugins.failure.permanent":
     "插件无法完成此请求。在情况发生变化之前，重试也无济于事。",
-  "plugins.failure.hostFailure": "插件意外停止。详细信息请查看 Scryer 日志。",
+  "plugins.failure.hostFailure":
+    "插件意外停止。详细信息请查看 PrimeScryer 日志。",
   "plugins.failure.timedOut": "插件响应时间过长。",
   "plugins.failure.resourceLimit": "插件内存不足。",
   "plugins.failure.withDetail": "{{reason}} 详细信息：{{detail}}",
@@ -8711,7 +8719,7 @@ const zh_CN: LocaleDictionary = {
   "profile.facetVisibilityLastVisible": "至少必须保持一种媒体类型可见。",
   "profile.facetVisibilityDisabledByAdmin": "管理员已为所有人关闭此媒体类型。",
   "profile.facetVisibilitySaved": "已保存媒体类型偏好设置。",
-  "profile.appearanceDescription": "个人化您账号的 Scryer 外观样式。",
+  "profile.appearanceDescription": "个人化您账号的 PrimeScryer 外观样式。",
   "profile.highlightColor": "强调色彩",
   "profile.highlightColorHelp": "用于选择项目、当前导览、徽章及主要操作。",
   "profile.highlightColorCustom": "自订色彩",
@@ -8785,7 +8793,7 @@ const zh_CN: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}}（已链接）",
   "profile.linkAccountPassword": "密码",
   "profile.linkAccountPasswordlessHint":
-    "若此 Jellyfin 账号没有密码请留空。无密码账号可以关联，但无法用于登录 Scryer。",
+    "若此 Jellyfin 账号没有密码请留空。无密码账号可以关联，但无法用于登录 PrimeScryer。",
   "profile.linkAccountSubmit": "链接账号",
   "profile.linkAccountCancel": "取消",
   "profile.linkAccountNoConnections": "无合适的连接可用。",
@@ -8802,7 +8810,7 @@ const zh_CN: LocaleDictionary = {
   "auth.totpCode": "单次动态代码",
   "auth.signInFailedGeneric": "登录失败。请检查您的登录信息并重试。",
   "auth.signInRateLimited": "登录尝试次数过多。请稍候再试。",
-  "auth.signInWithScryerPassword": "使用 Scryer 密码登录",
+  "auth.signInWithScryerPassword": "使用 PrimeScryer 密码登录",
   "auth.signInWithJellyfin": "使用 Jellyfin / Silo 登录",
   "auth.jellyfinFailed": "Jellyfin 登录失败。",
   "auth.signInWithPlex": "使用 Plex 登录",
@@ -8811,10 +8819,10 @@ const zh_CN: LocaleDictionary = {
   "auth.passkeySigningIn": "正在使用通行密钥登录…",
   "auth.passkeyUnsupported": "此浏览器不支持通行密钥。",
   "auth.passkeyCancelled": "通行密钥请求已取消。",
-  "auth.totpCodeRequired": "输入您的 Scryer 单次动态代码以完成登录。",
-  "auth.mfaSetupTitle": "设置 Scryer 多要素验证",
+  "auth.totpCodeRequired": "输入您的 PrimeScryer 单次动态代码以完成登录。",
+  "auth.mfaSetupTitle": "设置 PrimeScryer 多要素验证",
   "auth.mfaSetupDescription":
-    "登录成功。立即设置 Scryer 动态验证码，以便未来登录时进行安全验证。",
+    "登录成功。立即设置 PrimeScryer 动态验证码，以便未来登录时进行安全验证。",
   "auth.mfaSetupStartFailed": "无法开始设置 MFA。",
   "auth.mfaSetupCompleteFailed": "无法完成设置 MFA。",
   "auth.mfaSetupCancel": "返回登录页",
@@ -9018,15 +9026,16 @@ const zh_CN: LocaleDictionary = {
   "pending.grabbed": "版本已抓取。",
   "pending.grabRejected": "抓取被拒绝 — 此发布版本已被封锁或无法使用。",
   "pending.dismissed": "版本已取消。",
-  "setup.welcomeTitle": "欢迎使用 Scryer",
+  "setup.welcomeTitle": "欢迎使用 PrimeScryer",
   "setup.welcomeDescription": "让我们配置基本设置以开始使用。",
   "setup.freshSetup": "从头开始设置",
   "setup.freshSetupDescription":
     "配置媒体路径，安装 qBittorrent 等提供者，逐步添加客户端和索引器。",
   "setup.importSetup": "从 Sonarr / Radarr 导入",
-  "setup.importSetupDescription": "将现有配置导入 Scryer。",
+  "setup.importSetupDescription": "将现有配置导入 PrimeScryer。",
   "setup.restoreSetup": "从备份还原",
-  "setup.restoreSetupDescription": "上传 Scryer 备份套件并还原此全新实例。",
+  "setup.restoreSetupDescription":
+    "上传 PrimeScryer 备份套件并还原此全新实例。",
   "setup.stepAppearance": "外观",
   "setup.appearanceTitle": "选择外观",
   "setup.appearanceDescription":
@@ -9034,18 +9043,18 @@ const zh_CN: LocaleDictionary = {
   "setup.stepPrivacy": "隐私",
   "setup.privacyTitle": "您的隐私",
   "setup.privacyDescription":
-    "您的媒体文件始终保留在您的服务器上。这些选项决定 Scryer 会向其他服务发送什么。三个选项之后都可以在设置中更改。",
+    "您的媒体文件始终保留在您的服务器上。这些选项决定 PrimeScryer 会向其他服务发送什么。三个选项之后都可以在设置中更改。",
   "setup.privacyPolicyLink": "阅读 Scryer 隐私政策",
   "setup.privacyDiscoveryIs":
     "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
   "setup.privacyDiscoveryIsNot":
     "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
   "setup.privacySrrdbIs":
-    "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
+    "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，PrimeScryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
   "setup.privacySrrdbIsNot":
     "不会发送文件名、路径或有关您媒体库的任何其他信息，也绝不会重命名您的文件。",
   "setup.privacyDiscdbIs":
-    "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
+    "当自动导入的是 Blu-ray 光盘文件夹时，PrimeScryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
   "setup.privacyDiscdbIsNot":
     "不会发送文件名、路径或有关媒体库或光盘的任何其他信息。",
   "setup.stepPersona": "人格",
@@ -9068,7 +9077,7 @@ const zh_CN: LocaleDictionary = {
   "setup.restoreChooseAnother": "选择其他套件",
   "setup.restoreSummaryTitle": "套件内容",
   "setup.restoreConfirmDescription":
-    "这将会取代全新安装的数据库、写入已还原的实例密钥，并将 Scryer 重新启动至已还原的实例。",
+    "这将会取代全新安装的数据库、写入已还原的实例密钥，并将 PrimeScryer 重新启动至已还原的实例。",
   "setup.restoreRefusal.deadlineExceeded":
     "还原超过一小时的时间上限，已安全停止。请再试一次。",
   "setup.restoreRefusal.maintenanceActive":
@@ -9081,7 +9090,7 @@ const zh_CN: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "还原请求必须单独发送。请重新加载页面后再试一次。",
   "setup.restoreRefusal.restartFailed":
-    "还原已准备好，但 Scryer 无法重新启动以套用它。“重试还原”会再次执行重新启动而不重复暂存备份，或重新启动 Scryer 以完成。",
+    "还原已准备好，但 PrimeScryer 无法重新启动以套用它。“重试还原”会再次执行重新启动而不重复暂存备份，或重新启动 PrimeScryer 以完成。",
   "setup.restoreCreatedAt": "创建时间",
   "setup.restoreSourceVersion": "来源版本",
   "setup.restoreSourceEngine": "来源引擎",
@@ -9104,7 +9113,7 @@ const zh_CN: LocaleDictionary = {
     "在所有设备上播放。H.264 优于 H.265，避免 Dolby Vision，广泛设备支持。",
   "setup.pluginsTitle": "安装您要使用的提供者",
   "setup.pluginsDescription":
-    "某些服务（如 qBittorrent）需要先作为插件添加，然后才能在 Scryer 中配置。",
+    "某些服务（如 qBittorrent）需要先作为插件添加，然后才能在 PrimeScryer 中配置。",
   "setup.pluginsBuiltInTitle": "已内置",
   "setup.pluginsBuiltInDescription": "NZBGet 和 SABnzbd 无需额外安装即可配置。",
   "setup.pluginsAvailableHint":
@@ -9112,23 +9121,23 @@ const zh_CN: LocaleDictionary = {
   "setup.pluginsNoneFound": "未找到插件。请刷新注册表或使用内置提供者继续。",
   "setup.recommendedHeading": "推荐",
   "setup.recommendedHint":
-    "多数环境所需的推荐插件。请安装符合您使用 Scryer 方式的项目。",
+    "多数环境所需的推荐插件。请安装符合您使用 PrimeScryer 方式的项目。",
   "setup.recommendedArchiveTitle": "封存解压缩",
   "setup.recommendedArchiveReason":
     "若您使用 Torrent 或下载字幕，请安装此项目。这两者通常封装在 RAR 或 ZIP 压缩包中。",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "字幕",
   "setup.recommendedSubtitlesReason":
-    "若 Scryer 管理您的字幕，请安装此插件。增强同步可让字幕与视频对齐，OpenSubtitles 涵盖电影与剧集，Jimaku 与 AnimeTosho 则涵盖动漫。",
+    "若 PrimeScryer 管理您的字幕，请安装此插件。增强同步可让字幕与视频对齐，OpenSubtitles 涵盖电影与剧集，Jimaku 与 AnimeTosho 则涵盖动漫。",
   "setup.recommendedAdvancedIndexersTitle": "进阶索引器",
   "setup.recommendedAdvancedIndexersReason":
     "若您使用 Prowlarr 较复杂的索引器（建置于 Cardigann 引擎上的索引器），请安装此项目。",
   "setup.recommendedMediaServerTitle": "媒体服务器",
   "setup.recommendedMediaServerReason":
-    "当 Scryer 导入内容时刷新您的媒体服务器。请选择您使用的服务器。",
+    "当 PrimeScryer 导入内容时刷新您的媒体服务器。请选择您使用的服务器。",
   "setup.rulePacksHeading": "规则包",
   "setup.rulePacksHint":
-    "社区评分规则可协助 Scryer 选择最佳发布版本。您稍后可在“设置 → 规则”中调整。",
+    "社区评分规则可协助 PrimeScryer 选择最佳发布版本。您稍后可在“设置 → 规则”中调整。",
   "setup.rulePackTrashTitle": "TRaSH 指南",
   "setup.rulePackTrashReason":
     "依据 TRaSH 指南针对发布小组、音讯、HDR、大小及不想要的版本之推荐进行发布版本评分。",
@@ -9138,7 +9147,7 @@ const zh_CN: LocaleDictionary = {
   "setup.rulePackUnavailable": "当前无法使用。请刷新注册表以重试。",
   "setup.otherPluginsHeading": "更多插件",
   "setup.mediaPathsTitle": "您的媒体存储在哪里？",
-  "setup.mediaPathsDescription": "设置 Scryer 整理电影和剧集的根文件夹。",
+  "setup.mediaPathsDescription": "设置 PrimeScryer 整理电影和剧集的根文件夹。",
   "setup.moviesPath": "电影路径",
   "setup.seriesPath": "剧集路径",
   "setup.animePath": "动漫路径",
@@ -9157,12 +9166,12 @@ const zh_CN: LocaleDictionary = {
     "无法验证这些路径。您可以继续，稍后在设置中更改。",
   "setup.downloadClientTitle": "添加下载客户端",
   "setup.downloadClientDescription":
-    "Scryer 将下载发送到您首选的客户端。上一步安装的插件将显示在此处。",
+    "PrimeScryer 将下载发送到您首选的客户端。上一步安装的插件将显示在此处。",
   "setup.weaverHook":
-    "还没听说过 Weaver？它是目前最好的 Usenet 和种子下载器，专为配合 Scryer 而打造。",
+    "还没听说过 Weaver？它是目前最好的 Usenet 和种子下载器，专为配合 PrimeScryer 而打造。",
   "setup.weaverHookLink": "去看看",
   "setup.indexerTitle": "添加索引器",
-  "setup.indexerDescription": "索引器提供 Scryer 搜索的版本数据库。",
+  "setup.indexerDescription": "索引器提供 PrimeScryer 搜索的版本数据库。",
   "setup.summaryTitle": "一切就绪",
   "setup.summaryDescription": "以下是您的配置。稍后可在设置中更改。",
   "setup.summaryPersona": "人格",
@@ -9191,7 +9200,7 @@ const zh_CN: LocaleDictionary = {
   "setup.summaryImportedIndexers": "已导入索引器",
   "setup.monitorWarmupTitle": "正在准备监控状态导入",
   "setup.monitorWarmupDescription":
-    "Scryer 正在背景提取监控状态，让最终导入步骤更快速。",
+    "PrimeScryer 正在背景提取监控状态，让最终导入步骤更快速。",
   "setup.monitorWarmupQueued": "正在等待进度详细信息…",
   "setup.monitorWarmupLoadingIndexers": "正在探索索引器",
   "setup.monitorWarmupLoadingMovies": "正在加载电影",
@@ -9200,10 +9209,10 @@ const zh_CN: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "正在创建快照",
   "setup.monitorWarmupReady": "就绪",
   "setup.monitorWarmupFailed":
-    "背景准备遇到错误。当您开始导入时，Scryer 将会重试。",
+    "背景准备遇到错误。当您开始导入时，PrimeScryer 将会重试。",
   "setup.monitorWarmupCanceled":
-    "已取消背景准备。如有需要，Scryer 将会重新启动。",
-  "setup.importFinalizeFailed": "Scryer 无法完成准备此导入的监控状态。",
+    "已取消背景准备。如有需要，PrimeScryer 将会重新启动。",
+  "setup.importFinalizeFailed": "PrimeScryer 无法完成准备此导入的监控状态。",
   "setup.apiKeyMasked":
     "Sonarr/Radarr 隐藏了此 API 密钥。请手动输入以继续导入：",
   "setup.stepLibraries": "媒体库",
@@ -9213,7 +9222,7 @@ const zh_CN: LocaleDictionary = {
   "setup.finishImport": "完成导入",
   "setup.connectMultiTitle": "连接至 Sonarr、Radarr 与 Prowlarr",
   "setup.connectMultiDescription":
-    "为 Scryer 应从中提取数据的每个实例添加 URL 与 API 密钥。可连接多个实例 — 至少需要一个。",
+    "为 PrimeScryer 应从中提取数据的每个实例添加 URL 与 API 密钥。可连接多个实例 — 至少需要一个。",
   "setup.librariesTitle": "媒体库与对应",
   "setup.librariesDescription":
     "为每种分类内容的方式创建媒体库，然后将每个来源根目录对应至其中。",
@@ -9223,7 +9232,8 @@ const zh_CN: LocaleDictionary = {
   "setup.sourcesTitle": "客户端与索引器",
   "setup.sourcesDescription": "选择要移转过来的下载客户端与索引器。",
   "setup.importReadyTitle": "准备导入",
-  "setup.importReadyDescription": "在 Scryer 提取数据之前，请先检查所有项目。",
+  "setup.importReadyDescription":
+    "在 PrimeScryer 提取数据之前，请先检查所有项目。",
   "setup.addInstance": "添加 {{product}}",
   "setup.instanceName": "实例名称",
   "setup.unnamedInstance": "未命名实例",
@@ -9264,18 +9274,18 @@ const zh_CN: LocaleDictionary = {
   "setup.noPathSet": "(未设置路径)",
   "setup.remapTitle": "重新对应路径",
   "setup.remapExplain":
-    "Scryer 会保留 {{instance}} 报告的路径作为来源记录，以便正确重新套用监控状态。若这些文件位于 Scryer 主机上的不同路径，请在下方设置。",
+    "PrimeScryer 会保留 {{instance}} 报告的路径作为来源记录，以便正确重新套用监控状态。若这些文件位于 PrimeScryer 主机上的不同路径，请在下方设置。",
   "setup.remapAsReported": "依来源所报告",
-  "setup.remapScryerHostPath": "Scryer 主机上的路径",
+  "setup.remapScryerHostPath": "PrimeScryer 主机上的路径",
   "setup.remapResetToSource": "重设为来源",
   "setup.remapSave": "保存重新对应",
   "setup.mappedPathValidationChecking":
-    "正在检查 Scryer 是否可访问每个已对应的来源路径…",
-  "setup.invalidMappedPathTitle": "Scryer 无法访问此已对应的来源路径",
+    "正在检查 PrimeScryer 是否可访问每个已对应的来源路径…",
+  "setup.invalidMappedPathTitle": "PrimeScryer 无法访问此已对应的来源路径",
   "setup.invalidMappedPathsTitle":
-    "Scryer 无法访问 {{count}} 个已对应的来源路径",
+    "PrimeScryer 无法访问 {{count}} 个已对应的来源路径",
   "setup.invalidMappedPathsHelp":
-    "这些根目录已指派，但其路径对 Scryer 不可见。在继续之前，请将每个根目录重新对应至 Scryer 主机上的相应文件夹。",
+    "这些根目录已指派，但其路径对 PrimeScryer 不可见。在继续之前，请将每个根目录重新对应至 PrimeScryer 主机上的相应文件夹。",
   "setup.remapInvalidRootAria": "重新对应来自 {{path}} 的 {{name}}",
   "setup.library": "媒体库",
   "setup.qualityProfile": "质量配置文件",
@@ -9296,7 +9306,7 @@ const zh_CN: LocaleDictionary = {
   "setup.passwordRequired": "必须填写密码。",
   "setup.indexerApiKeyHelpLink": "寻找您的索引器 API 密钥",
   "setup.provenanceSource": "来源",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "正在加载客户端与索引器…",
   "setup.duplicatesMerged": "已跨实例合并重复项目",
   "setup.summaryLibraries": "媒体库",
@@ -9305,7 +9315,7 @@ const zh_CN: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} 个 Sonarr · {{radarr}} 个 Radarr",
   "setup.summaryRootsMapped": "已对应来源根目录",
-  "setup.summaryRootsMappedDetail": "已导向至 Scryer 媒体库",
+  "setup.summaryRootsMappedDetail": "已导向至 PrimeScryer 媒体库",
   "setup.summaryPathsRemapped": "已重新对应路径",
   "setup.summaryPathsRemappedDetail": "已保留监控状态的来源出处",
   "setup.summaryClientsMerged": "跨实例已合并",
@@ -9605,7 +9615,7 @@ const zh_CN: LocaleDictionary = {
   "appUpgrade.confirmTitle": "要升级应用吗？",
   "appUpgrade.confirmDescription": "要升级到 {{version}} 吗？",
   "appUpgrade.confirmAction": "开始升级",
-  "appUpgrade.restartNotice": "此升级期间 Scryer 将重新启动。",
+  "appUpgrade.restartNotice": "此升级期间 PrimeScryer 将重新启动。",
   "appUpgrade.uacNotice": "Windows 将显示本地权限提升提示。",
   "appUpgrade.startFailed": "无法开始升级。",
   "appUpgrade.targetChanged": "可用的更新已更改。请检查后重试。",
@@ -9615,7 +9625,7 @@ const zh_CN: LocaleDictionary = {
   "appUpgrade.noUpdate": "没有可用升级",
   "appUpgrade.installationKind": "安装类型",
   "appUpgrade.managementOwner": "升级管理者",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "运维人员",
   "appUpgrade.eligibility": "升级资格",
   "appUpgrade.eligibility.eligible": "此安装可以在应用内升级。",
@@ -9627,11 +9637,11 @@ const zh_CN: LocaleDictionary = {
   "appUpgrade.eligibility.unsupported_layout": "不支持此安装布局。",
   "appUpgrade.eligibility.install_dir_not_writable": "安装目录不可写。",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS 正在从临时副本运行 Scryer。请将 Scryer 移动到应用程序文件夹后再打开。",
+    "macOS 正在从临时副本运行 PrimeScryer。请将 PrimeScryer 移动到应用程序文件夹后再打开。",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer 正在从只读卷运行。请将 Scryer 拖到应用程序文件夹后再打开。",
+    "PrimeScryer 正在从只读卷运行。请将 PrimeScryer 拖到应用程序文件夹后再打开。",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "此应用不是由 Scryer 应用启动的，因此升级后无法重新启动。",
+    "此应用不是由 PrimeScryer 应用启动的，因此升级后无法重新启动。",
   "appUpgrade.eligibility.unknown": "无法获取升级资格。",
   "appUpgrade.rebootRequired": "请重新启动 Windows 以完成此次升级。",
   "appUpgrade.activeRun": "正在升级",
@@ -9697,7 +9707,7 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleRuleView": "查看",
   "settings.lifecycleRuleViewTitle": "查看内置规则",
   "settings.lifecycleRuleSystemOwnedNote":
-    "此规则随 Scryer 提供，无法编辑。请在规则列表中更改其状态。",
+    "此规则随 PrimeScryer 提供，无法编辑。请在规则列表中更改其状态。",
   "settings.lifecycleSwitchEnabled": "生命周期",
   "settings.lifecycleSwitchEnabledHelp": "在此实例上评估规则并显示其候选项目。",
   "settings.lifecycleSwitchActionsPaused": "暂停所有动作",
@@ -9886,16 +9896,16 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleExcluded": "已将 {{title}} 从生命周期规则中排除。",
   "settings.refLifecycleTitle": "生命周期输入参考",
   "settings.refLifecycleIntro":
-    "每条生命周期规则每个主体会收到一个 input 对象：input.subject 识别正在评估的项目，input.library 指出其所属媒体库，input.facts 带有事实快照，而评估外层环境则位于 input 本身。事实是普通的值，若没有可报告的内容，该索引键就会直接缺失 — 因此请写 input.facts.monitored，而非状态检查。若规则读取了 Scryer 无法为该主体观察到的事实，Scryer 会为您暂缓该主体；您永远不需要自行编写该保护机制。",
+    "每条生命周期规则每个主体会收到一个 input 对象：input.subject 识别正在评估的项目，input.library 指出其所属媒体库，input.facts 带有事实快照，而评估外层环境则位于 input 本身。事实是普通的值，若没有可报告的内容，该索引键就会直接缺失 — 因此请写 input.facts.monitored，而非状态检查。若规则读取了 PrimeScryer 无法为该主体观察到的事实，PrimeScryer 会为您暂缓该主体；您永远不需要自行编写该保护机制。",
   "settings.refLifecycleOutputTitle": "规则输出",
   "settings.refLifecycleOutputIntro":
     "规则通过定义操作，以及选用的 unknown 与 reasons，说明要做什么。只要至少一项操作对某对象成立，该对象即为符合。若决策不完全符合此结构，将直接拒绝而非强制转换类型。",
   "settings.refLifecycleOutputUnknown":
-    "unknown — 布尔值。当规则本身信息不足无法决策时进行设置；unknown 永远优先于 match。Scryer 无法观察到的事实已为您自动处理，因此这仅用于您自己的判断。",
+    "unknown — 布尔值。当规则本身信息不足无法决策时进行设置；unknown 永远优先于 match。PrimeScryer 无法观察到的事实已为您自动处理，因此这仅用于您自己的判断。",
   "settings.refLifecycleOutputReasons":
     "reasons — 由最多 32 个简短机器代码组成的列表或集合，每个最多 120 个字符，用于说明决策。它们会保存在候选项目上并显示在预览中。",
   "settings.refLifecycleOutputNoPackage":
-    "请勿撰写 package 或 import 行。Scryer 在保存规则时会自动添加这两者，并在加载编辑器时将其去除。",
+    "请勿撰写 package 或 import 行。PrimeScryer 在保存规则时会自动添加这两者，并在加载编辑器时将其去除。",
   "settings.refLifecycleSectionInput": "— 评估外层封装",
   "settings.refLifecycleInputSchemaVersion":
     "此规则所依据撰写的生命周期输入文件版本",
@@ -9917,12 +9927,13 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleFileResults": "文件结果",
   "settings.lifecycleFileProgress":
     "已删除 {{completed}} 个 · 剩余 {{remaining}} 个",
-  "settings.refLifecycleSubjectId": "所选范围的 Scryer 作品、合集或单集标识符",
+  "settings.refLifecycleSubjectId":
+    "所选范围的 PrimeScryer 作品、合集或单集标识符",
   "settings.refLifecycleCollectionId":
     "季与单集主体所属的季度合集 ID（若已知）",
   "settings.refLifecycleSubjectKind":
     "评估中的细微程度：title（作品）、season（季）或 episode（单集）",
-  "settings.refLifecycleSubjectTitleId": "主体所属作品的 Scryer 标识符",
+  "settings.refLifecycleSubjectTitleId": "主体所属作品的 PrimeScryer 标识符",
   "settings.refLifecycleSubjectSeasonNumber":
     "季与单集主体的季度编号（若已知）",
   "settings.refLifecycleSubjectEpisodeId": "单集标识符；仅存在于单集主体",
@@ -10033,9 +10044,9 @@ const zh_CN: LocaleDictionary = {
     "这些标题将离开当前库，成为 {{library}} 的一部分。",
   "move.transferIntoLibrary": "将转移到 {{library}}。",
   "move.sameNameWarning":
-    "{{library}} 中已有名为“{{title}}”的标题。Scryer 从不按名称合并，因此本次转移后会保留两个同名标题。",
+    "{{library}} 中已有名为“{{title}}”的标题。PrimeScryer 从不按名称合并，因此本次转移后会保留两个同名标题。",
   "move.ambiguousDestinationHelp":
-    "目标库中有多个标题与此标题具有相同的标识，Scryer 不会替你猜测。请先在目标库中理清标识，然后再移动此标题。",
+    "目标库中有多个标题与此标题具有相同的标识，PrimeScryer 不会替你猜测。请先在目标库中理清标识，然后再移动此标题。",
   "move.ambiguousCandidateShared": "共享 {{identities}}",
   "move.mergeStatement":
     "将合并到“{{title}}”。两者合为一个标题：此标题的标识被并入，并以“{{title}}”的设置为准。",
@@ -10064,7 +10075,7 @@ const zh_CN: LocaleDictionary = {
   "move.selectDestinationPrompt": "选择一个目标根目录以查看计划。",
   "move.previewLoading": "正在生成计划…",
   "move.gatheringInfo": "正在收集所有信息…",
-  "move.methodManaged": "由 Scryer 移动文件",
+  "move.methodManaged": "由 PrimeScryer 移动文件",
   "move.methodManual": "我会自行移动文件",
   "move.manualLoading": "正在加载文件夹指引…",
   "move.manualInstructions": "移动文件后，请返回此处并按“下一步”。",
@@ -10072,7 +10083,7 @@ const zh_CN: LocaleDictionary = {
   "move.manualMappingChanged":
     "目录位置已变更。在再次按“下一步”之前，请先检查更新后的文件夹。",
   "move.manualStructure":
-    "请使用下方的目的地文件夹，保留文件名称与相对目录结构。“下一步”将更新目录并确认您已移动文件；Scryer 不会检查或变更这些文件。",
+    "请使用下方的目的地文件夹，保留文件名称与相对目录结构。“下一步”将更新目录并确认您已移动文件；PrimeScryer 不会检查或变更这些文件。",
   "move.manualSource": "当前文件夹",
   "move.manualDestination": "移至文件夹",
   "move.retryInstructions": "重新加载指引",
@@ -10509,7 +10520,8 @@ const zh_CN: LocaleDictionary = {
   "grabDialog.gap.wanted": "待获取",
   "grabDialog.season": "季",
   "grabDialog.episode": "集",
-  "grabDialog.episodic.help": "两项都留空，Scryer 会从发布名称中读取季和集。",
+  "grabDialog.episodic.help":
+    "两项都留空，PrimeScryer 会从发布名称中读取季和集。",
   "grabDialog.episodic.incomplete": "请同时填写季和集，或者两项都留空。",
   "grabDialog.assign.suggested": "建议作品",
   "grabDialog.routing.loading": "正在解析下载客户端…",
@@ -10624,7 +10636,7 @@ const zh_CN: LocaleDictionary = {
     "当成员个人列表请求的质量配置文件高于 1080p 时拒绝该请求。公开列表与手动请求不受影响。",
   "settings.refReqTitle": "请求输入参考",
   "settings.refReqIntro":
-    "请求规则读取一份说明该请求、发起请求者、目标媒体库以及 Scryer 对该媒体了解程度的文件。事实是纯值。Scryer 无法观察到的事实会直接缺失，而读取缺失事实的规则会将请求暂缓交由人员处理而非随意猜测 — 您永远不必自行撰写该防护代码。",
+    "请求规则读取一份说明该请求、发起请求者、目标媒体库以及 PrimeScryer 对该媒体了解程度的文件。事实是纯值。PrimeScryer 无法观察到的事实会直接缺失，而读取缺失事实的规则会将请求暂缓交由人员处理而非随意猜测 — 您永远不必自行撰写该防护代码。",
   "settings.refReqOutputTitle": "请求规则所定义的内容",
   "settings.refReqOutputIntro":
     "规则必须定义一个投票、一个调整批准内容的数值，或 add_tags；三者皆未定义的规则会在保存时被拒绝。带值的项目以 := 指派纯字面值。",
@@ -10653,14 +10665,14 @@ const zh_CN: LocaleDictionary = {
     "请求规则没有计划：每个请求与请求者的预检都会执行。",
   "settings.refReqOutputReasons": 'reasons 包含 "…" — 显示给请求者的稳定代码。',
   "settings.refReqOutputNoPackage":
-    "请勿撰写 package 或 import 行。Scryer 会产生这两者，并在将比对器交给此编辑器时将其去除。",
+    "请勿撰写 package 或 import 行。PrimeScryer 会产生这两者，并在将比对器交给此编辑器时将其去除。",
   "search.keepFor": "保留时长",
   "search.keepForForever": "永久",
   "search.keepForDays": "{{count}} 天",
   "search.keepForCustom": "指定天数…",
   "search.keepForCustomLabel": "保留天数",
   "search.keepForHelp":
-    "Scryer 为您保留此媒体的时长。到期后生命周期规则可能会将其删除；永久保留不会到期。",
+    "PrimeScryer 为您保留此媒体的时长。到期后生命周期规则可能会将其删除；永久保留不会到期。",
   "requests.preflightAutoApprove": "这将被自动批准",
   "requests.preflightManualReview": "这需要人工审核",
   "requests.preflightDeny": "这将被拒绝：{{reasons}}",
@@ -10691,7 +10703,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqReportAffectedEpisodeIds": "被报告文件所包含的集数",
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "被报告文件所服务的剧集与电影链接",
-  "settings.refReqSectionReportFacts": "— Scryer 对报告者与媒体所知的信息",
+  "settings.refReqSectionReportFacts": "— PrimeScryer 对报告者与媒体所知的信息",
   "settings.refReqSectionReportObservations": "— 每项报告事实是否已知",
   "settings.refReqReportFactsReporterRequestedMedia":
     "当报告者的一个已批准请求创建了此作品并涵盖被报告的媒体时为 true",
@@ -10702,7 +10714,7 @@ const zh_CN: LocaleDictionary = {
     "提交此范例报告会将文件标记为不良。要求的删除与搜索仍需等待管理员。",
   "requests.preflightReason": "原因：{{reason}}。",
   "requests.preflightMetadataPartial":
-    "Scryer 无法读取此作品的完整中继数据，因此将由人工决定。",
+    "PrimeScryer 无法读取此作品的完整中继数据，因此将由人工决定。",
   "requests.leaseForever": "永久保留",
   "requests.leaseRequested": "请求保留 {{count}} 天",
   "requests.leaseDormant": "首次导入起 {{count}} 天",
@@ -10782,9 +10794,9 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "该账号已关联的媒体服务器与身分识别提供方",
   "settings.refReqRequesterCreatedAt":
-    "账号创建时间；在 Scryer 开始记录之前创建的账号则缺失",
+    "账号创建时间；在 PrimeScryer 开始记录之前创建的账号则缺失",
   "settings.refReqRequesterLastLoginAt":
-    "账号最后一次登录的时间；若 Scryer 没有登录纪录则缺失",
+    "账号最后一次登录的时间；若 PrimeScryer 没有登录纪录则缺失",
   "settings.refReqRequesterAccountAgeDays":
     "账号创建至今的完整天数；若创建时间缺失则缺失",
   "settings.refReqSectionLibrary": "— 请求所针对的媒体库",
@@ -10839,7 +10851,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqExternalIdsImdb": "IMDb 标识符（若提供方有提供）",
   "settings.refReqExternalIdsTvdb": "TVDB 标识符（若提供方有提供）",
   "settings.refReqSectionFacts":
-    "— Scryer 对媒体及此请求者历史记录的了解。Scryer 无法观察到的事实将会缺失，读取缺失的事实会将请求暂缓交由人员处理",
+    "— PrimeScryer 对媒体及此请求者历史记录的了解。PrimeScryer 无法观察到的事实将会缺失，读取缺失的事实会将请求暂缓交由人员处理",
   "settings.refReqFactsAgeRating": "分级所隐含的最低年龄",
   "settings.refReqFactsCertifications":
     "中继数据所携带的每一项分级认证；请参阅下方的 input.facts.certifications[]",
@@ -10850,7 +10862,8 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqFactsCommonsenseRecommended":
     "Common Sense Media 是否推荐该作品适合其年龄层",
   "settings.refReqFactsGenres": "作品的类型名称",
-  "settings.refReqFactsCanonicalTagKeys": "Scryer 为该作品定义的规范标签键",
+  "settings.refReqFactsCanonicalTagKeys":
+    "PrimeScryer 为该作品定义的规范标签键",
   "settings.refReqFactsThemes": "作品的主题名称",
   "settings.refReqFactsIsAdult": "中继数据是否将该作品标记为成人内容",
   "settings.refReqFactsRating": "综合中继数据评分",
@@ -10920,7 +10933,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— 作为完整封装的相同事实，适用于需要区分 absent 与 unknown 或读取原因的规则。在此读取事实会使该事实退出自动暂缓：您必须为三值逻辑的结果承担责任。",
   "settings.refReqObsStatus":
-    "known、absent 或 unknown。absent 表示来源已回应且无值；unknown 表示 Scryer 无法查明。在读取 value 之前请先测试此项 — unknown 事实绝不会强制转型为 false、0 或空字符串。",
+    "known、absent 或 unknown。absent 表示来源已回应且无值；unknown 表示 PrimeScryer 无法查明。在读取 value 之前请先测试此项 — unknown 事实绝不会强制转型为 false、0 或空字符串。",
   "settings.refReqObsObservedAt": "观察到该值的时间（若来源有记录时间）",
   "settings.refReqObsReason":
     "稳定的机器代码，说明事实为何为 unknown，或为何 absent 事实没有值",
@@ -10933,7 +10946,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "美国分级标签；当中继数据不包含美国分级时为 absent",
   "settings.refReqFactsCertificationRankValue":
-    "该标签的数字表示（最低优先）；若该标签非 Scryer 排名的标签则为 absent",
+    "该标签的数字表示（最低优先）；若该标签非 PrimeScryer 排名的标签则为 absent",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Common Sense Media 推荐该作品适合其年龄层时为 true",
   "settings.refReqFactsGenresValue":
@@ -11021,7 +11034,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "距离最早已知日期的完整天数；已发布时为 absent，原因为 already_released；没有已知日期时原因为 no_release_date",
   "settings.refReqFactsOtherRequesterCountValue":
-    "不同的其他请求者人数；Scryer 无法读取请求时为 unknown，原因为 catalog_unavailable",
+    "不同的其他请求者人数；PrimeScryer 无法读取请求时为 unknown，原因为 catalog_unavailable",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "其他成员的请求仍在等待决定时为 true；unknown 的情况同 other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -11035,7 +11048,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "媒体库默认根目录或第一个根目录的标识符；媒体库没有根目录时为 unknown，原因为 storage_root_unavailable",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Scryer 最近一次量测根目录时的可用字节，最多十分钟前；observed_at 标示时间。无法得知时为 unknown，绝不为零，原因为 storage_not_sampled、storage_sample_stale 或 storage_capacity_unavailable",
+    "PrimeScryer 最近一次量测根目录时的可用字节，最多十分钟前；observed_at 标示时间。无法得知时为 unknown，绝不为零，原因为 storage_not_sampled、storage_sample_stale 或 storage_capacity_unavailable",
   "settings.refReqFactsStorageTotalBytesValue":
     "同一次量测的总字节；unknown 的情况同 storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -11064,7 +11077,7 @@ const zh_CN: LocaleDictionary = {
     "{{label}} 位于 {{count}} 个条目上。删除后会从这些条目以及以它筛选的延迟配置中移除。引用它的规则将不再匹配。",
   "settings.titleTagLabelRequired": "请输入标签名。",
   "settings.titleTagLabelReserved":
-    "标签名不能以 scryer: 开头，该前缀保留给 Scryer 自行写入的设置。",
+    "标签名不能以 scryer: 开头，该前缀保留给 PrimeScryer 自行写入的设置。",
   "settings.titleTagLabelTooLong": "标签名最多 64 个字符。",
   "settings.titleTagLabelInvalid": "标签名不能包含控制字符。",
   "settings.titleTagRenameSummary":
@@ -11206,7 +11219,7 @@ const zh_CN: LocaleDictionary = {
   "lists.url.help": "粘贴受支持提供方的列表地址。",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Scryer 无法关注此地址。请在下方的提供方目录中查看受支持的列表。",
+    "PrimeScryer 无法关注此地址。请在下方的提供方目录中查看受支持的列表。",
   "lists.followed.heading": "已关注的列表",
   "lists.followed.empty": "尚未关注任何公开列表。",
   "lists.followed.emptyManager":
@@ -11379,7 +11392,7 @@ const zh_CN: LocaleDictionary = {
   "lists.detail.noCap": "不限",
   "lists.detail.openAtProvider": "在提供方处打开",
   "lists.detail.pausedUntil":
-    "提供方要求 Scryer 降低请求频率。同步将在 {{time}} 之后恢复。",
+    "提供方要求 PrimeScryer 降低请求频率。同步将在 {{time}} 之后恢复。",
   "lists.detail.titles": "作品（{{count}}）",
   "lists.detail.title": "作品",
   "lists.detail.state": "状态",
@@ -11394,7 +11407,7 @@ const zh_CN: LocaleDictionary = {
   "lists.detail.runCounts": "列表 {{total}} · 添加 {{added}} · 保留 {{held}}",
   "lists.unfollow.title": "取消关注 {{name}}？",
   "lists.unfollow.description":
-    "Scryer 将停止同步此列表。作品会保留在媒体库中，待处理的请求也会保留在请求页中。",
+    "PrimeScryer 将停止同步此列表。作品会保留在媒体库中，待处理的请求也会保留在请求页中。",
   "lists.status.followed": "已关注 {{name}}。",
   "lists.status.updated": "已保存 {{name}}。",
   "lists.status.unfollowed": "已取消关注 {{name}}。",
@@ -11402,7 +11415,7 @@ const zh_CN: LocaleDictionary = {
   "lists.status.syncAllQueued": "正在同步所有列表。",
   "lists.refusal.alreadyFollowed": "此列表已在追踪中。",
   "lists.refusal.sourceRequired": "请选择提供方与列表，或粘贴链接。",
-  "lists.refusal.linkNotRecognized": "该链接不是 Scryer 可追踪的列表。",
+  "lists.refusal.linkNotRecognized": "该链接不是 PrimeScryer 可追踪的列表。",
   "lists.refusal.providerNotInstalled": "未安装该列表提供方。",
   "lists.refusal.providerUnavailable": "该列表提供方当前无法使用。",
   "lists.refusal.sourceNotOffered": "该提供方未提供此列表。",
@@ -11481,7 +11494,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsRequestOrigin": "创建此作品的请求来自何处",
   "settings.refLifecycleFactsRequestListName": "请求此作品的公开列表",
   "settings.refLifecycleObsStatus":
-    "known、absent 或 unknown。absent 表示来源已回应且无值；unknown 表示 Scryer 无法查明。在读取 value 之前请先测试此项 — unknown 事实绝不会强制转型为 false、0 或空字符串。",
+    "known、absent 或 unknown。absent 表示来源已回应且无值；unknown 表示 PrimeScryer 无法查明。在读取 value 之前请先测试此项 — unknown 事实绝不会强制转型为 false、0 或空字符串。",
   "settings.refLifecycleSectionObservations":
     "— 作为完整封装的相同事实，适用于需要区分 absent 与 unknown 或读取原因的规则。在此读取事实会使该事实退出自动暂缓：您必须为三值逻辑的结果承担责任。",
   "settings.refLifecycleSectionObsFiles":
@@ -11509,7 +11522,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "首次导入时的 RFC3339 时间戳记",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "一律为 unknown，原因为 not_yet_collected：Scryer 当前尚未记录升级，因此读取此值的规则会被暂缓",
+    "一律为 unknown，原因为 not_yet_collected：PrimeScryer 当前尚未记录升级，因此读取此值的规则会被暂缓",
   "settings.refLifecycleFactsHasFileValue": "硬盘上至少有一个文件时为 true",
   "settings.refLifecycleFactsFileCountValue": "硬盘上的文件数量",
   "settings.refLifecycleFactsTotalFileSizeBytesValue":
@@ -11529,7 +11542,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "一律为 unknown，原因为 not_yet_collected：当前尚未读取下载状态，因此读取此值的规则会被暂缓",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "播放过它的所有人的标识符，已排序并去重；空列表表示无人播放。对于季或剧集，一个人必须看过其中每一集已播出的单集（包括遗失的文件）才会被计入。未来单集已排除；缺少单集记录或未确定的播出日期为 unknown。在以下情况下，观看事实为 unknown：未连接媒体服务器 (no_media_server_connection)、连接从未干净同步 (signal_sync_never_succeeded)、上次干净同步已超过 48 小时 (signals_stale)、无人拥有经过验证的已关联媒体服务器账号 (no_linked_participants)、已有关联账号但尚未有同步读取它们 (participants_not_yet_swept)，以及播放无法归属于 Scryer 用户 (signal_identity_missing)。",
+    "播放过它的所有人的标识符，已排序并去重；空列表表示无人播放。对于季或剧集，一个人必须看过其中每一集已播出的单集（包括遗失的文件）才会被计入。未来单集已排除；缺少单集记录或未确定的播出日期为 unknown。在以下情况下，观看事实为 unknown：未连接媒体服务器 (no_media_server_connection)、连接从未干净同步 (signal_sync_never_succeeded)、上次干净同步已超过 48 小时 (signals_stale)、无人拥有经过验证的已关联媒体服务器账号 (no_linked_participants)、已有关联账号但尚未有同步读取它们 (participants_not_yet_swept)，以及播放无法归属于 PrimeScryer 用户 (signal_identity_missing)。",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "watched_by_user_ids 的用户名，顺序相同；只要这些 id 为 unknown 即为 unknown，若其中任何账号已不存在则为 unknown，原因为 user_not_found",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11630,7 +11643,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "作品的请求者中是否有人的待看列表中有此作品",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Scryer 首次在任何待看列表上看到此作品的时间",
+    "PrimeScryer 首次在任何待看列表上看到此作品的时间",
   "settings.refLifecycleFactsWatchlistOrigins":
     "当前待看列表中有此作品的提供方",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -11670,8 +11683,8 @@ const zh_CN: LocaleDictionary = {
     "— input.facts.watched_by_users 中每位观看者一笔项目",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— input.observations.watched_by_users.value 中每位观看者一笔项目",
-  "settings.refLifecycleWatcherUserId": "Scryer 用户的 ID。",
-  "settings.refLifecycleWatcherUsername": "Scryer 用户的用户名",
+  "settings.refLifecycleWatcherUserId": "PrimeScryer 用户的 ID。",
+  "settings.refLifecycleWatcherUsername": "PrimeScryer 用户的用户名",
   "settings.refLifecycleWatcherLastPlayedAt":
     "最近一次播放该对象的时间；若其某次播放没有时间则为 null",
   "settings.refLifecycleWatcherPlayCount": "播放该对象的次数，跨媒体服务器加总",
@@ -11692,8 +11705,8 @@ const zh_CN: LocaleDictionary = {
     "单一请求者已播放或正在播放的该季最高集数，不论播出日期；若没有则为 null",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "任何已链接用户播放过的该季已播出集数；若已播出数为 null 则为 null",
-  "settings.refLifecycleWatchProgressUserId": "Scryer 用户的 ID。",
-  "settings.refLifecycleWatchProgressUsername": "Scryer 用户的用户名",
+  "settings.refLifecycleWatchProgressUserId": "PrimeScryer 用户的 ID。",
+  "settings.refLifecycleWatchProgressUsername": "PrimeScryer 用户的用户名",
   "settings.refLifecycleWatchProgressIsRequester": "该用户是否请求了此作品",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
     "范围内该用户播放过的集数，不论是否已播出",
@@ -11710,7 +11723,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleRatingSource": "评分来源",
   "settings.refLifecycleRatingValue": "来源自身尺度上的评分（来源有提供时）",
   "settings.refLifecycleRatingNormalized":
-    "Scryer 共同尺度上的评分，可跨来源比较",
+    "PrimeScryer 共同尺度上的评分，可跨来源比较",
   "settings.refLifecycleRatingVotes": "评分背后的投票数（来源有提供时）",
   "settings.refLifecycleFactsRuntimeMinutesValue":
     "片长（分钟）；中继数据提供方未给出值时缺失",
@@ -11726,7 +11739,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "热门度分数；提供方未给出值时缺失",
   "settings.refLifecycleFactsReleaseDateValue":
-    "发布日期（YYYY-MM-DD）：Scryer 所知该电影最早的发布日期，不限种类与市场。节目或获取的发布日期中没有日期时为 absent；在电影没有日期且尚未获取其发布日期时为 unknown，原因为 not_yet_collected",
+    "发布日期（YYYY-MM-DD）：PrimeScryer 所知该电影最早的发布日期，不限种类与市场。节目或获取的发布日期中没有日期时为 absent；在电影没有日期且尚未获取其发布日期时为 unknown，原因为 not_yet_collected",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "主体加入后经过的完整天数，依评估时钟计算",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -11765,17 +11778,17 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "作品获得的所有奖项；请参阅下方的 input.facts.awards[]",
   "settings.refLifecycleFactsAgeRatingValue":
-    "已保存内容分级给出的最低年龄，以美国分级优先；若没有任何分级给出年龄则为 absent，原因为 no_age_rating；在作品的中继数据自 Scryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
+    "已保存内容分级给出的最低年龄，以美国分级优先；若没有任何分级给出年龄则为 absent，原因为 no_age_rating；在作品的中继数据自 PrimeScryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
   "settings.refLifecycleFactsCertificationsValue":
-    "每个分级一笔项目；没有分级时为 absent，原因为 no_certifications；在作品的中继数据自 Scryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
+    "每个分级一笔项目；没有分级时为 absent，原因为 no_certifications；在作品的中继数据自 PrimeScryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "美国分级标签；没有时为 absent，原因为 no_us_certification；在作品的中继数据自 Scryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
+    "美国分级标签；没有时为 absent，原因为 no_us_certification；在作品的中继数据自 PrimeScryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
   "settings.refLifecycleFactsCertificationRankValue":
-    "将该标签转为数字，最低者在前；没有美国标签时为 absent，原因为 no_us_certification，Scryer 未为其排序时原因为 unrankable_certification；在作品的中继数据自 Scryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
+    "将该标签转为数字，最低者在前；没有美国标签时为 absent，原因为 no_us_certification，PrimeScryer 未为其排序时原因为 unrankable_certification；在作品的中继数据自 PrimeScryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
   "settings.refLifecycleFactsAwardCountValue":
-    "获奖数量；未获奖时为已知的零；在作品的中继数据自 Scryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
+    "获奖数量；未获奖时为已知的零；在作品的中继数据自 PrimeScryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
   "settings.refLifecycleFactsAwardsValue":
-    "每个获得的奖项一笔项目；未获奖时为已知的空列表；在作品的中继数据自 Scryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
+    "每个获得的奖项一笔项目；未获奖时为已知的空列表；在作品的中继数据自 PrimeScryer 开始保存以来尚未保存，或重新比对之后再次如此时为 unknown，原因为 metadata_not_stored；无法读取存储时为 unknown，原因为 metadata_unreadable",
   "settings.refLifecycleSectionCertifications":
     "— input.facts.certifications 中每个分级一笔项目",
   "settings.refLifecycleSectionObsCertifications":
@@ -11795,7 +11808,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "作品获奖时为 work，有人为该作品获奖时为 person",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "所有已启用媒体服务器上所有账户（无论是否链接到 Scryer 用户）的播放次数总和。在所有账户最近被读取之前以原因 audience_not_read 视为未知；观看事实未知时，以一般原因视为未知。",
+    "所有已启用媒体服务器上所有账户（无论是否链接到 PrimeScryer 用户）的播放次数总和。在所有账户最近被读取之前以原因 audience_not_read 视为未知；观看事实未知时，以一般原因视为未知。",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "待看列表包含此作品的用户 ID。待看列表是用户自己已启用并登录的 Plex、Trakt、TMDb 或 MDBList 待看列表，Simkl 或 MyAnimeList 的 plan-to-watch 列表，或 AniList 的 planning 列表。任何列表从未同步、上次失败、已关闭、设为不同步或已失去其账号时为未知，原因为 watchlist_not_synced；任何列表近期未同步时为未知，原因为 watchlist_stale。",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -11805,15 +11818,15 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "请求者的待看列表中有此作品时为 true；没有人请求时以原因 title_not_requested 缺失，任何待看列表近期未同步时以原因 watchlist_not_synced 或 watchlist_stale 视为未知",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Scryer 首次在任何待看列表上看到此作品的 RFC3339 时间戳记；没有待看列表包含它时以原因 not_on_a_watchlist 缺失，任何待看列表近期未同步时以原因 watchlist_not_synced 或 watchlist_stale 视为未知",
+    "PrimeScryer 首次在任何待看列表上看到此作品的 RFC3339 时间戳记；没有待看列表包含它时以原因 not_on_a_watchlist 缺失，任何待看列表近期未同步时以原因 watchlist_not_synced 或 watchlist_stale 视为未知",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "当前待看列表中有此作品的提供方；任何待看列表近期未同步时以原因 watchlist_not_synced 或 watchlist_stale 视为未知",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "在已启用的 Jellyfin 或 Emby 服务器上将此主体标为最爱的用户 ID。作品计入其所有最爱；剧集或季的最爱计入该剧集的每一季与每一集；单集的最爱计入该集、其所属季与剧集。Scryer 无法读取 Plex 的最爱：所有已启用服务器皆为 Plex 时为未知，原因为 favorites_unsupported；已链接的用户只能通过 Plex 看到时，原因为 favorite_member_unobservable。已链接用户的最爱近期没有完整读取时为未知，原因为 favorites_member_not_read；无法读取已保存的最爱时，原因为 favorites_unreadable。升级后，最爱相关事实会维持未知，直到第一次同步读取最爱为止。",
+    "在已启用的 Jellyfin 或 Emby 服务器上将此主体标为最爱的用户 ID。作品计入其所有最爱；剧集或季的最爱计入该剧集的每一季与每一集；单集的最爱计入该集、其所属季与剧集。PrimeScryer 无法读取 Plex 的最爱：所有已启用服务器皆为 Plex 时为未知，原因为 favorites_unsupported；已链接的用户只能通过 Plex 看到时，原因为 favorite_member_unobservable。已链接用户的最爱近期没有完整读取时为未知，原因为 favorites_member_not_read；无法读取已保存的最爱时，原因为 favorites_unreadable。升级后，最爱相关事实会维持未知，直到第一次同步读取最爱为止。",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "将此主体标为最爱的用户名，计算方式同 favorited_by_user_ids；其中有人已不存在时为未知，原因为 user_not_found，其他未知原因同 favorited_by_user_ids。",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "从 Jellyfin 或 Emby 读到的最爱涵盖此主体时为真，计算方式同 favorited_by_user_ids，不论账号是否链接到 Scryer 用户。每个已启用的 Jellyfin 与 Emby 服务器上每个账号的最爱近期都已完整读取，且没有任何最爱涵盖此主体时为假。这类服务器上有账号近期没有完整读取时为未知，原因为 audience_favorites_not_read；启用了 Plex 服务器时原因为 audience_favorites_unsupported，因为 Plex 账号可能有 Scryer 无法读取的最爱；另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
+    "从 Jellyfin 或 Emby 读到的最爱涵盖此主体时为真，计算方式同 favorited_by_user_ids，不论账号是否链接到 PrimeScryer 用户。每个已启用的 Jellyfin 与 Emby 服务器上每个账号的最爱近期都已完整读取，且没有任何最爱涵盖此主体时为假。这类服务器上有账号近期没有完整读取时为未知，原因为 audience_favorites_not_read；启用了 Plex 服务器时原因为 audience_favorites_unsupported，因为 Plex 账号可能有 PrimeScryer 无法读取的最爱；另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "有请求者将此主体标为最爱时为真，计算方式同 favorited_by_user_ids；没有人请求此作品时不存在，原因为 title_not_requested；请求者没有已链接的媒体服务器账号时为未知，原因为 requester_not_linked；请求者的最爱近期没有完整读取时原因为 favorites_member_not_read，另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -11899,7 +11912,8 @@ const zh_CN: LocaleDictionary = {
     "已暂缓：有文件无法加入转码队列。文件保持原样，此步骤会重试。",
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "没有名称与此规则所给名称相同的转码配置。",
-  "settings.refLifecycleFileTranscoded": "当此文件由 Scryer 转码生成时为真",
+  "settings.refLifecycleFileTranscoded":
+    "当此文件由 PrimeScryer 转码生成时为真",
   "settings.refLifecycleFileTranscodeProfile":
     "生成此文件的转码配置名称；文件未经转码时不存在",
   "settings.refLifecycleFileSource":
@@ -11994,7 +12008,7 @@ const zh_CN: LocaleDictionary = {
     "其他任何规则名称都是您自己的辅助规则，只有在操作、unknown 或 reasons 使用它时才有作用。",
   "settings.refLifecycleActionsTitle": "操作",
   "settings.refLifecycleActionsOrder":
-    "无论源代码中的顺序为何，Scryer 都依此顺序套用对象的操作：{{order}}。",
+    "无论源代码中的顺序为何，PrimeScryer 都依此顺序套用对象的操作：{{order}}。",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) 回传 RFC3339 时间戳记与评估时间之间的完整天数，因此 days_since(input.facts.added_at) > 180 表示加入已超过 180 天。",
   "settings.refLifecycleActionsNotify":
@@ -12015,7 +12029,7 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "指定目标配置文件",
   "settings.lifecycleTemplateDeadWantedTitle": "失效的征求中项目",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "您仍在监控但从未取得任何文件的作品。事实是纯值，因此 Scryer 无法获知其监控或文件状态的作品将会暂缓而非符合条件。在 30 天宽限期过后，该范围会被取消监控，而硬盘上既有的任何内容将不受影响。",
+    "您仍在监控但从未取得任何文件的作品。事实是纯值，因此 PrimeScryer 无法获知其监控或文件状态的作品将会暂缓而非符合条件。在 30 天宽限期过后，该范围会被取消监控，而硬盘上既有的任何内容将不受影响。",
   "settings.lifecycleTemplateLibraryAgingTitle": "媒体库老化清理",
   "settings.lifecycleTemplateLibraryAgingDescription":
     '注意：此模板会删除作品及其文件。任何包含文件的项目都会老化淘汰，除非其带有 "keep" 标签。首先会执行 180 天的宽限期，且实例门槛以及此规则本身的授权必须一致同意，然后才会移除任何内容。',
@@ -12039,7 +12053,7 @@ const zh_CN: LocaleDictionary = {
     "由扫描发现而非由人员手动添加且包含文件的作品。在 60 天过后，该范围会被取消监控，文件则保留在原处。",
   "settings.lifecycleTemplateWatchedRequestedTitle": "所有发起请求者皆已观看",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "注意：此模板会删除作品及其文件。在 30 天宽限期过后，比对每位请求者皆已播放过的被请求电影。仅限电影：Scryer 针对每部电影与每一集单集记录播放次数，从不按整部剧集记录，因此剧集将暂缓而非符合条件。当请求者没有关联的媒体服务器账号，或上次信号同步超过 48 小时前时，它也会暂缓 — 不完整的观看状况不足以作为删除的依据。",
+    "注意：此模板会删除作品及其文件。在 30 天宽限期过后，比对每位请求者皆已播放过的被请求电影。仅限电影：PrimeScryer 针对每部电影与每一集单集记录播放次数，从不按整部剧集记录，因此剧集将暂缓而非符合条件。当请求者没有关联的媒体服务器账号，或上次信号同步超过 48 小时前时，它也会暂缓 — 不完整的观看状况不足以作为删除的依据。",
   "settings.lifecycleTemplateExpiredLeasesTitle": "已过期的请求租约",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "注意：此模板会删除作品及其文件。在 7 天宽限期过后，它会比对请求租约皆已到期的作品。尚未开始的租约（作品尚未导入）以及从未有租约的作品都将不受影响。",
@@ -12098,7 +12112,7 @@ const zh_CN: LocaleDictionary = {
   "script.editor.formatHelp": "使用所选语言重新缩排脚本（Shift+Alt+F）。",
   "script.editor.assistanceHint":
     "Ctrl+Space：建议 · Tab：缩排 · Shift+Alt+F：格式化缩排",
-  "script.editor.injectedVariable": "Scryer 环境变量",
+  "script.editor.injectedVariable": "PrimeScryer 环境变量",
   "script.editor.snippet": "语言代码片段",
   "script.editor.env.SCRYER_METADATA":
     "描述此导入或计划工作的 JSON 中继数据。请从环境中读取并以 JSON 解析。",
@@ -12108,14 +12122,14 @@ const zh_CN: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "导入作品的媒体类别：movie、series 或 anime。",
   "script.editor.env.SCRYER_TITLE_NAME": "导入作品的名称。",
-  "script.editor.env.SCRYER_TITLE_ID": "导入作品的 Scryer 标识符。",
-  "script.editor.env.SCRYER_JOB_ID": "计划工作的 Scryer 标识符。",
+  "script.editor.env.SCRYER_TITLE_ID": "导入作品的 PrimeScryer 标识符。",
+  "script.editor.env.SCRYER_JOB_ID": "计划工作的 PrimeScryer 标识符。",
   "script.editor.env.SCRYER_JOB_NAME": "计划工作的名称。",
   "script.editor.env.SCRYER_RUN_ID": "此次计划工作执行的标识符。",
   "script.editor.env.SCRYER_TRIGGER_SOURCE":
     "此次工作执行的启动方式，例如 manual、startup 或 schedule。",
   "script.editor.inlineHelp": "脚本会以上方选择的语言执行。",
-  "script.editor.filePathHelp": "Scryer 主机上脚本的绝对路径。",
+  "script.editor.filePathHelp": "PrimeScryer 主机上脚本的绝对路径。",
   "script.editor.selectFile": "选择脚本文件",
   "script.editor.fileRequired": "保存前请选择脚本文件。",
   "script.editor.required": "名称与脚本为必填。",
@@ -12137,7 +12151,7 @@ const zh_CN: LocaleDictionary = {
   "script.schedule.kind.daily": "每天",
   "script.schedule.kind.weekly": "每周",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Scryer 启动时也执行",
+  "script.schedule.runOnStartup": "PrimeScryer 启动时也执行",
   "script.schedule.manualHelp": "只有在您选择“立即执行”时才会执行工作。",
   "script.schedule.every": "每",
   "script.schedule.unit": "单位",
@@ -12170,13 +12184,13 @@ const zh_CN: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} {{time}}",
   "settings.scriptInterpreters.title": "脚本解释器",
   "settings.scriptInterpreters.description":
-    "Scryer 用来执行各语言脚本的程序。字段留空则使用 PATH 中找到的程序。",
+    "PrimeScryer 用来执行各语言脚本的程序。字段留空则使用 PATH 中找到的程序。",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Scryer 容器镜像未附带任何解释器。请安装您需要的解释器，并将这些路径指向它们。",
+    "PrimeScryer 容器镜像未附带任何解释器。请安装您需要的解释器，并将这些路径指向它们。",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 脚本以 pwsh（即 PowerShell 7）执行。",
   "settings.scriptInterpreters.statusAvailable": "位于 {{path}}",
@@ -12185,7 +12199,7 @@ const zh_CN: LocaleDictionary = {
   "settings.scriptInterpreters.statusUnsupported": "在此操作系统上不可用。",
   "settings.scriptInterpreters.containerPythonTitle": "向容器添加 Python",
   "settings.scriptInterpreters.containerPythonSteps":
-    "基于 Scryer 镜像构建一个安装了 Python 的镜像，并用它替代原始镜像运行：",
+    "基于 PrimeScryer 镜像构建一个安装了 Python 的镜像，并用它替代原始镜像运行：",
   "settings.scriptInterpreters.containerPythonAfter":
     "之后无需在此设置路径即可找到 Python。脚本导入的任何软件包都必须安装在同一镜像中。",
   "settings.scriptInterpreters.saved": "已保存解释器路径",
@@ -12220,7 +12234,7 @@ const zh_CN: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "暂时无法检查授权状态。将持续重试，直到会话过期。",
   "lists.accounts.originNotAllowed":
-    "无法从此地址连接账户。如果通过已发布的容器端口、反向代理或主机名访问 Scryer，请管理员设置 Scryer 的公开 URL；否则请通过 localhost 或 Scryer 监听的地址打开。",
+    "无法从此地址连接账户。如果通过已发布的容器端口、反向代理或主机名访问 PrimeScryer，请管理员设置 PrimeScryer 的公开 URL；否则请通过 localhost 或 PrimeScryer 监听的地址打开。",
   "lists.accounts.linkExpired": "此账户连接会话已过期。请从列表页面重新连接。",
   "lists.accounts.popupBlocked": "请允许弹出窗口以批准此账户，然后重新连接。",
   "lists.accounts.finishing": "正在完成账户连接…",
@@ -12246,9 +12260,9 @@ const zh_CN: LocaleDictionary = {
   "episodeAssign.action": "重新分配",
   "episodeAssign.dialogTitle": "分配到剧集",
   "episodeAssign.dialogDescription":
-    "选择 {{name}} 所属的剧集。Scryer 会按该剧集重命名文件，并将其移动到位。",
+    "选择 {{name}} 所属的剧集。PrimeScryer 会按该剧集重命名文件，并将其移动到位。",
   "episodeAssign.pendingDescription":
-    "Scryer 无法判断 {{name}} 是哪一集。选择剧集后，Scryer 会将其导入到该剧集。",
+    "PrimeScryer 无法判断 {{name}} 是哪一集。选择剧集后，PrimeScryer 会将其导入到该剧集。",
   "episodeAssign.unnamed": "此文件",
   "episodeAssign.targetLabel": "剧集",
   "episodeAssign.loadingEpisodes": "正在加载剧集…",
@@ -12278,7 +12292,7 @@ const zh_CN: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "此剧集生成的名称已被另一个文件占用。请移动或移除该文件后重试。",
   "episodeAssign.refusal.renameRefused":
-    "Scryer 无法为此剧集命名文件。请检查该作品的媒体库文件夹和命名模板。",
+    "PrimeScryer 无法为此剧集命名文件。请检查该作品的媒体库文件夹和命名模板。",
   "episodeAssign.refusal.renameFailed":
     "将文件移动到新名称失败。文件及其剧集保持原样。",
   "pendingImports.reason.anime_numbering_ambiguous": "剧集编号不明确",
@@ -12312,7 +12326,7 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "已暂缓：此作品正在抓取、下载或导入。",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "已暂缓：Scryer 无法确定此作品是否正在抓取、下载或导入。",
+    "已暂缓：PrimeScryer 无法确定此作品是否正在抓取、下载或导入。",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "已暂缓：保存空间清理正在删除文件。动作会等待其完成。",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -12333,7 +12347,7 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "动作失败且不会重试。错误记录在动作历史中。",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "动作在完成前中断，例如 Scryer 重新启动时。它已释出以便再次执行。",
+    "动作在完成前中断，例如 PrimeScryer 重新启动时。它已释出以便再次执行。",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "已暂缓：部分文件无法对应到此季或此集的集数，因此删除并不安全。",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -12388,9 +12402,9 @@ const zh_CN: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "此规则读取了自身套件以外的 data，请改用 input。",
   "error.ruleWithTargetNotAllowed":
-    '此规则不能以 "with" 取代 {{path}}。其决定必须基于 Scryer 实际观察到的内容。',
+    '此规则不能以 "with" 取代 {{path}}。其决定必须基于 PrimeScryer 实际观察到的内容。',
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} 对 Scryer 有特定意义，不能写成函数。请改写为规则。",
+    "{{path}} 对 PrimeScryer 有特定意义，不能写成函数。请改写为规则。",
   "error.ruleQualityProfileUnknown":
     "没有质量配置文件使用此名称，因此规则无法套用。",
   "error.ruleQualityProfileAmbiguous":
@@ -12400,7 +12414,7 @@ const zh_CN: LocaleDictionary = {
   "error.ruleAddedQualityProfileAmbiguous":
     "此规则适用的某个媒体库添加了多个使用此名称的质量配置文件。请重命名其中一个，使规则只指向一个配置文件。",
   "error.ruleMonitorUnsupported": "此规则适用的媒体库都不接受这种监看类型。",
-  "error.ruleAudioLanguageUnknown": "Scryer 不认得此音讯语言。",
+  "error.ruleAudioLanguageUnknown": "PrimeScryer 不认得此音讯语言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "请设置每次执行的作品数。此规则的以下动作需要它：{{actions}}。",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -12423,11 +12437,11 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "此规则保存于规则宣告自身动作之前，因此永远不会执行。请取代其源代码以再次执行。",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "已连接媒体服务器上的任何账户是否播放过该项目,无论是否关联 Scryer;不指明具体是谁",
+    "已连接媒体服务器上的任何账户是否播放过该项目,无论是否关联 PrimeScryer;不指明具体是谁",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "已连接媒体服务器上的任何账户最后一次播放该项目的时间",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "当已启用媒体服务器上的任何账户播放过它时为 true,无论该账户是否关联到 Scryer 用户;对于季和剧集,任何已播出的单集都算。在过去 48 小时内的同步读取每个已启用连接上的所有账户之前,以原因 audience_not_read 视为未知;观看事实未知时,以常规原因视为未知。",
+    "当已启用媒体服务器上的任何账户播放过它时为 true,无论该账户是否关联到 PrimeScryer 用户;对于季和剧集,任何已播出的单集都算。在过去 48 小时内的同步读取每个已启用连接上的所有账户之前,以原因 audience_not_read 视为未知;观看事实未知时,以常规原因视为未知。",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "任何账户最近一次播放的 RFC3339 时间戳;无人播放时以原因 never_watched 缺失,播放没有记录时间时以原因 play_time_missing(季和剧集为 episode_play_time_missing)未知,尚未读取所有账户时以 audience_not_read 未知",
   "settings.lifecyclePreviewFacts": "规则读取的事实",
@@ -12486,7 +12500,7 @@ const zh_CN: LocaleDictionary = {
     "Jellyfin 插件 OAuth 客户端核对待处理",
   "uiText.retryClientList": "重试客户端列表",
   "uiText.managedApplications": "受管理的应用程序",
-  "uiText.managedByScryer": "由 Scryer 管理",
+  "uiText.managedByScryer": "由 PrimeScryer 管理",
   "uiText.customApplications": "自订应用程序",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "未注册任何自订 OAuth 应用程序。",
@@ -12509,7 +12523,7 @@ const zh_CN: LocaleDictionary = {
   "uiText.aPIKeys": "API 密钥",
   "uiText.copyThisKeyNow": "请立即复制此密钥",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "为了您的安全，Scryer 不会再次显示它。",
+    "为了您的安全，PrimeScryer 不会再次显示它。",
   "uiText.copyKey": "复制密钥",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "当前的安全性政策已禁用 API 密钥创建。",
@@ -12520,7 +12534,7 @@ const zh_CN: LocaleDictionary = {
   "uiText.showTheSponsorLinkInTheNavigationFooter": "在导览页脚显示赞助链接。",
   "uiText.connectedApps": "已链接的应用程序",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "获授权以您的身分访问 Scryer 的 OAuth 集成。",
+    "获授权以您的身分访问 PrimeScryer 的 OAuth 集成。",
   "uiText.noConnectedApps": "没有已链接的应用程序。",
   "uiText.authorized": "授权时间：",
   "uiText.lastUsed": "上次使用：",
@@ -12547,7 +12561,7 @@ const zh_CN: LocaleDictionary = {
   "uiText.migration": "移转",
   "uiText.indexerStatsLast24h": "索引器统计（过去 24 小时）",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "计数涵盖 Scryer 发送的请求。Prowlarr 子项计数不包含 Prowlarr 内部发出的请求。",
+    "计数涵盖 PrimeScryer 发送的请求。Prowlarr 子项计数不包含 Prowlarr 内部发出的请求。",
   "uiText.lastQuery": "上次查询：",
   "uiText.observedCallsToday": "今日观察到的呼叫：",
   "uiText.since": "(自",
@@ -12690,7 +12704,7 @@ const zh_CN: LocaleDictionary = {
   "requests.loadOlderReports": "加载更早的报告",
   "requests.noMatchingQueueItems": "队列中没有符合这些筛选条件的项目。",
   "requests.myTitle": "我的请求",
-  "requests.myCopy": "跟踪你请求 Scryer 获取的影片。可用时你会收到通知。",
+  "requests.myCopy": "跟踪你请求 PrimeScryer 获取的影片。可用时你会收到通知。",
   "requests.facetFilter.label": "媒体类型",
   "requests.status.dismissed": "已驳回",
   "label.movie": "电影",
@@ -12736,7 +12750,7 @@ const zh_CN: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "请输入公开 HTTPS URL 以推导出完整的回调。",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "使用 Scryer 内建的原生回调政策。",
+    "使用 PrimeScryer 内建的原生回调政策。",
   "oauth.ui.Register_an_application": "注册应用程序",
   "oauth.ui.Save_application": "保存应用程序",
   "oauth.ui.Create_application": "创建应用程序",
@@ -13073,11 +13087,11 @@ const zh_CN: LocaleDictionary = {
   "setup.titlesFetched": "{{fetched}} / {{total}} 部作品",
   "setup.importWarmupFailedTitle": "监控状态同步失败",
   "setup.importWarmupFailedDetail":
-    "Scryer 无法完成从您的实例提取监控状态。请检查连接并重试。",
+    "PrimeScryer 无法完成从您的实例提取监控状态。请检查连接并重试。",
   "setup.importWarmupRetrying": "正在重新启动同步…",
   "setup.importWarmupSessionExpiredTitle": "导入准备已超时",
   "setup.importWarmupSessionExpired":
-    "您的导入准备已无法使用 — Scryer 可能已重新启动，或闲置时间过长。请重新连接至您的实例以开始新的导入。",
+    "您的导入准备已无法使用 — PrimeScryer 可能已重新启动，或闲置时间过长。请重新连接至您的实例以开始新的导入。",
   "setup.importReconnect": "重新连接",
   "setup.applyingImport": "正在套用导入…",
   "setup.applyingImportDetail":
@@ -13096,7 +13110,7 @@ const zh_CN: LocaleDictionary = {
     "部分检测到的来源文件夹仍需要媒体库。请返回“媒体库”步骤以在完成前对应它们。",
   "qualityProfile.decisionOrder": "判定顺序",
   "qualityProfile.decisionOrderInfo":
-    "当两个发布都符合此配置文件时，Scryer 会从上到下检查这些步骤。第一个能区分它们的步骤做出决定。评分始终最后决定。",
+    "当两个发布都符合此配置文件时，PrimeScryer 会从上到下检查这些步骤。第一个能区分它们的步骤做出决定。评分始终最后决定。",
   "qualityProfile.decisionGateQualityTier": "质量等级",
   "qualityProfile.decisionGateQualityTierDescription":
     "在此配置文件的质量偏好中排名更高的等级的发布胜出。",
@@ -13201,7 +13215,7 @@ const zh_CN: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "每行一个原因代码",
   "settings.proxyReachThrough": "经由",
   "settings.proxyReachThroughHelp":
-    "Scryer 通过所选的传输代理或隧道向此求解器发送请求。直连表示从 Scryer 自身的网络访问求解器。",
+    "PrimeScryer 通过所选的传输代理或隧道向此求解器发送请求。直连表示从 PrimeScryer 自身的网络访问求解器。",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "挑战求解器不能经由另一个挑战求解器访问。",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -13214,9 +13228,9 @@ const zh_CN: LocaleDictionary = {
     "只有挑战求解器可以经由其他代理访问。",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "有一个或多个挑战求解器经由此代理访问。请先修改它们。",
-  "tours.onboarding.welcome.title": "欢迎使用 Scryer",
+  "tours.onboarding.welcome.title": "欢迎使用 PrimeScryer",
   "tours.onboarding.welcome.body":
-    "Scryer 会查找、下载并整理你的电影、剧集和动画。下面带你快速了解一下，随时可以跳过。",
+    "PrimeScryer 会查找、下载并整理你的电影、剧集和动画。下面带你快速了解一下，随时可以跳过。",
   "tours.onboarding.search.title": "搜索一切",
   "tours.onboarding.search.body":
     "在任何地方查找影视、设置或操作。按 ⌘K 或 Ctrl+K 可用键盘打开搜索。",
@@ -13228,22 +13242,22 @@ const zh_CN: LocaleDictionary = {
     "浏览基于你媒体库的推荐，请求影视，并在“请求”中跟踪每个请求。",
   "tours.onboarding.lists.title": "列表",
   "tours.onboarding.lists.body":
-    "关注 Trakt 或你的 Plex 待看列表等来源的列表。Scryer 会保持同步，并为你添加或请求其中的影视。",
+    "关注 Trakt 或你的 Plex 待看列表等来源的列表。PrimeScryer 会保持同步，并为你添加或请求其中的影视。",
   "tours.onboarding.activity.title": "活动",
   "tours.onboarding.activity.body":
     "实时显示下载和导入，以及需要你决定的事项。",
   "tours.onboarding.indexers.title": "索引器和下载客户端",
   "tours.onboarding.indexers.body":
-    "Scryer 至少需要一个索引器来查找发布，还需要一个下载客户端来下载。下载客户端是菜单中的下一项。",
+    "PrimeScryer 至少需要一个索引器来查找发布，还需要一个下载客户端来下载。下载客户端是菜单中的下一项。",
   "tours.onboarding.qualityProfiles.title": "质量配置",
   "tours.onboarding.qualityProfiles.body":
-    "质量配置决定影视可以接受哪些质量，以及 Scryer 何时继续寻找更好的发布。",
+    "质量配置决定影视可以接受哪些质量，以及 PrimeScryer 何时继续寻找更好的发布。",
   "tours.onboarding.rules.title": "规则",
   "tours.onboarding.rules.body":
-    "规则为发布打分，让 Scryer 优先选择你想要的，跳过你不想要的。",
+    "规则为发布打分，让 PrimeScryer 优先选择你想要的，跳过你不想要的。",
   "tours.onboarding.mediaServers.title": "媒体服务器",
   "tours.onboarding.mediaServers.body":
-    "连接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
+    "连接 Jellyfin / Silo、Plex 或 Emby，PrimeScryer 就能知道你看过什么。若要在 PrimeScryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
     "随时随地了解抓取、导入以及任何需要关注的事。为每个服务添加一个渠道，再添加一个订阅，决定它接收哪些内容。服务来自本页旁边的插件面板。Jellyfin / Silo、Plex 和 Emby 也在那里：即使服务器已在媒体服务器中连接，也要先安装其插件，导入后服务器才会刷新。",
@@ -13261,7 +13275,7 @@ const zh_CN: LocaleDictionary = {
     "用条件组合出筛选并保存备用。已保存的筛选可用于媒体目录、探索、待寻、日历和历史记录。",
   "tours.release0240.overlays.title": "海报叠加层",
   "tours.release0240.overlays.body":
-    "Scryer 可以在海报和剧集标题卡上绘制质量徽章，并推送到您的媒体服务器。在此选择媒体库和模板。",
+    "PrimeScryer 可以在海报和剧集标题卡上绘制质量徽章，并推送到您的媒体服务器。在此选择媒体库和模板。",
   "tours.release0240.jobs.title": "长时间任务显示在活动中",
   "tours.release0240.jobs.body":
     "扫描、移动、转码等长时间任务运行时会显示在下载上方。失败的任务会一直保留，直到您将其关闭。",
@@ -13270,7 +13284,7 @@ const zh_CN: LocaleDictionary = {
     "铃铛会保留您关闭的消息，并显示仍在后台运行的任务。",
   "tours.release0240.transcoding.title": "转码（测试版）",
   "tours.release0240.transcoding.body":
-    "保存转码配置并将其指定给某个质量配置后，Scryer 会在工作节点上重新编码该质量配置的文件：可以是本服务器、运行工作节点的机器或 SSH 主机。在此添加工作节点并设置运行时间。",
+    "保存转码配置并将其指定给某个质量配置后，PrimeScryer 会在工作节点上重新编码该质量配置的文件：可以是本服务器、运行工作节点的机器或 SSH 主机。在此添加工作节点并设置运行时间。",
   "tours.release0240.appearance.title": "新的样式和色彩配置",
   "tours.release0240.appearance.body":
     "为您的账户选择标准、方正或玻璃样式，并从新的色彩配置中挑选，包括终端、高对比度以及为玻璃样式设计的霓虹色彩配置。",
@@ -13309,19 +13323,19 @@ const zh_CN: LocaleDictionary = {
     "此项目是已被标记为其作品不良文件的文件。确认后会还原并取消标记。",
   "settings.overlays.pushItemSeasons": "季海报：",
   "settings.overlays.pushItemEpisodes": "剧集标题卡：",
-  "settings.overlays.pushItemBadged": "显示 Scryer 图片：{{count}}",
+  "settings.overlays.pushItemBadged": "显示 PrimeScryer 图片：{{count}}",
   "settings.overlays.pushItemUnsupported": "服务器不支持：{{count}}",
   "settings.overlays.pushItemSkipped": "已跳过：{{count}}",
   "settings.overlays.showDeletionDates": "显示生命周期删除日期",
   "settings.overlays.showDeletionDatesHelp":
-    "生命周期规则即将删除的作品、季和集，会在已开启海报推送的媒体服务器上以及 Scryer 中显示“N 天后离开”徽章。无需开启媒体库的叠加层。",
+    "生命周期规则即将删除的作品、季和集，会在已开启海报推送的媒体服务器上以及 PrimeScryer 中显示“N 天后离开”徽章。无需开启媒体库的叠加层。",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Silo API 地址必须是不含凭据、查询参数和片段的 HTTP 或 HTTPS URL。",
   "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
     "Silo API 地址没有以 Silo 的身份响应。",
   "settings.mediaServerSiloApiUrl": "Silo API 地址",
   "settings.mediaServerSiloApiUrlHelp":
-    "用于由 Silo 提供的 Jellyfin 连接：Silo 自己的 API 地址，Scryer 用它完成 Jellyfin API 做不到的事，例如推送叠加层。Jellyfin 请留空。",
+    "用于由 Silo 提供的 Jellyfin 连接：Silo 自己的 API 地址，PrimeScryer 用它完成 Jellyfin API 做不到的事，例如推送叠加层。Jellyfin 请留空。",
   "settings.mediaServerSiloDetected": "已检测到 Silo",
   "settings.overlays.title": "叠加层",
   "settings.overlays.navTemplates": "媒体库模板",
@@ -13401,10 +13415,10 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.episodesFor": "{{library}} 的单集叠加层",
   "settings.overlays.enablePostersTitle": "开启海报叠加层？",
   "settings.overlays.enablePostersConfirm":
-    "Scryer 会在数据文件夹中为 {{library}} 的每个影视条目保存一张绘制好的海报。请确认有足够空间。",
+    "PrimeScryer 会在数据文件夹中为 {{library}} 的每个影视条目保存一张绘制好的海报。请确认有足够空间。",
   "settings.overlays.enableEpisodesTitle": "开启单集叠加层？",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer 会在数据文件夹中为 {{library}} 中每个有文件的单集保存一张自己的图片，这可能占用大量磁盘空间。Scryer 会用自己复制的原始单集剧照替换媒体服务器上的单集图片。之后关闭此项时，恢复的是普通剧照，而不是之前存在的自定义标题卡。",
+    "PrimeScryer 会在数据文件夹中为 {{library}} 中每个有文件的单集保存一张自己的图片，这可能占用大量磁盘空间。PrimeScryer 会用自己复制的原始单集剧照替换媒体服务器上的单集图片。之后关闭此项时，恢复的是普通剧照，而不是之前存在的自定义标题卡。",
   "settings.overlays.diskEstimatePosters":
     "预计磁盘空间：{{size}}（{{count}} 个影视条目）",
   "settings.overlays.diskEstimateEpisodes":
@@ -13584,7 +13598,7 @@ const zh_CN: LocaleDictionary = {
   "settings.collectionPosters.on": "开",
   "settings.collectionPosters.off": "关",
   "settings.collectionPosters.help":
-    "只有在此处更改设计时，Scryer 才会重新上传海报；在此之前，在 Plex 中改过的海报保持不动。",
+    "只有在此处更改设计时，PrimeScryer 才会重新上传海报；在此之前，在 Plex 中改过的海报保持不动。",
   "settings.collectionPosters.empty": "还没有列表在 Plex 中显示为合集。",
   "settings.collectionPosters.enabled": "绘制此合集的海报",
   "settings.collectionPosters.background": "背景",
@@ -13603,7 +13617,7 @@ const zh_CN: LocaleDictionary = {
   "settings.collectionPosters.logoTooLarge": "该图像超过 2 MB。",
   "settings.collectionPosters.logoUploaded": "图像已上传；保存海报即可使用。",
   "settings.collectionPosters.logoUploadFailed": "无法上传图像。",
-  "settings.collectionPosters.noLogo": "Scryer 没有此提供方的徽标。",
+  "settings.collectionPosters.noLogo": "PrimeScryer 没有此提供方的徽标。",
   "settings.collectionPosters.resetColour": "提供方颜色",
   "settings.collectionPosters.save": "保存海报",
   "settings.collectionPosters.saved":
@@ -13756,7 +13770,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_SAVED_FILTER_INVALID": "此筛选内容无效，无法保存。",
   "filterBuilder.listIncomplete": "此列表不完整：仅显示前 2,000 个值。",
   "title.catalogFilters.unknownProfile": "未知配置文件",
-  "savedFilters.unreadable": "由较新版本的 Scryer 保存，无法在此应用。",
+  "savedFilters.unreadable": "由较新版本的 PrimeScryer 保存，无法在此应用。",
   "discovery.originalTitle": "原始标题",
   "savedFilters.openDiscoverWithThis": "打开探索时使用这些筛选",
   "pageFilters.button": "过滤器",
@@ -13816,9 +13830,9 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "此光盘正片的某个部分无法从其片段中干净地切出。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "此光盘的正片分成的片段数量超过了 Scryer 能作为一个来源读取的上限。请在手动导入中检查。",
+    "此光盘的正片分成的片段数量超过了 PrimeScryer 能作为一个来源读取的上限。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "此光盘的正片带有杜比视界，但 Scryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
+    "此光盘的正片带有杜比视界，但 PrimeScryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "此光盘的正片带有杜比视界，而此标题的转码配置会导致其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1、或使用 x265 编码 10 位 HEVC 的转码配置，或只复制的转码配置，或在手动导入中检查。",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
@@ -13960,7 +13974,7 @@ const zh_CN: LocaleDictionary = {
   "notifications.clearAll": "全部清除",
   "transcoding.title": "转码",
   "transcoding.disabledByEnvironment":
-    "此服务器的托管方已通过 {{variable}} 关闭转码，无法在 Scryer 中开启。",
+    "此服务器的托管方已通过 {{variable}} 关闭转码，无法在 PrimeScryer 中开启。",
   "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
   "transcoding.tab.settings": "设置",
   "transcoding.tab.profiles": "配置",
@@ -13970,20 +13984,24 @@ const zh_CN: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "将于 {{time}} 重新启动。",
   "transcoding.localWorker.exit.ended": "已停止。",
   "transcoding.localWorker.exit.usage":
-    "已停止：它拒绝了 Scryer 启动它时使用的参数。",
+    "已停止：它拒绝了 PrimeScryer 启动它时使用的参数。",
   "transcoding.localWorker.exit.stateUnusable":
     "已停止：无法使用其状态文件夹。",
   "transcoding.localWorker.exit.scratchUnusable":
     "已停止：无法使用其临时文件夹。",
   "transcoding.localWorker.exit.scratchLocked":
     "已停止：另一个工作节点进程正在使用其临时文件夹。",
-  "transcoding.localWorker.exit.failed": "出错后已停止。详情见 Scryer 日志。",
-  "transcoding.localWorker.exit.killed": "被强行停止。详情见 Scryer 日志。",
-  "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
-  "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
+  "transcoding.localWorker.exit.failed":
+    "出错后已停止。详情见 PrimeScryer 日志。",
+  "transcoding.localWorker.exit.killed":
+    "被强行停止。详情见 PrimeScryer 日志。",
+  "transcoding.localWorker.exit.startFailed":
+    "无法启动。详情见 PrimeScryer 日志。",
+  "transcoding.managedFfmpeg.title": "PrimeScryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
-    "Scryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 Scryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",
-  "transcoding.managedFfmpeg.unavailable": "此平台没有 Scryer 的 ffmpeg 构建。",
+    "PrimeScryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 PrimeScryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",
+  "transcoding.managedFfmpeg.unavailable":
+    "此平台没有 PrimeScryer 的 ffmpeg 构建。",
   "transcoding.managedFfmpeg.notInstalled": "未安装。",
   "transcoding.managedFfmpeg.installed": "已安装：{{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可用。",
@@ -13992,8 +14010,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "检查更新",
   "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "升级到 {{version}}",
-  "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
-  "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.installStarted":
+    "正在后台安装 PrimeScryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.updateStarted":
+    "正在后台更新 PrimeScryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "正在下载 {{version}}：{{downloaded}} / {{total}}",
@@ -14002,29 +14022,30 @@ const zh_CN: LocaleDictionary = {
     "上次尝试失败（{{time}}）：{{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "自动更新",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
+    "PrimeScryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
   "transcoding.managedFfmpeg.enabled": "在这台机器上转码",
   "transcoding.managedFfmpeg.enabledHelp":
-    "让 Scryer 的 ffmpeg 在这台机器上承接转码任务。默认关闭。",
+    "让 PrimeScryer 的 ffmpeg 在这台机器上承接转码任务。默认关闭。",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "安装后，让 Scryer 的 ffmpeg 在这台机器上承接转码任务。安装本身不会开启此项。",
+    "安装后，让 PrimeScryer 的 ffmpeg 在这台机器上承接转码任务。安装本身不会开启此项。",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "这台机器是小型主机，因此只在远程工作节点和 SSH 主机上转码。",
-  "transcoding.refusal.managedFfmpegNotInstalled": "未安装 Scryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "未安装 PrimeScryer 的 ffmpeg。",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "此平台没有 Scryer 的 ffmpeg 构建。",
+    "此平台没有 PrimeScryer 的 ffmpeg 构建。",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Scryer 的 ffmpeg 正在安装或更新。",
+    "PrimeScryer 的 ffmpeg 正在安装或更新。",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryer 的 ffmpeg 已安装。请通过更新来更换。",
+    "PrimeScryer 的 ffmpeg 已安装。请通过更新来更换。",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "没有已知的更新版本的 Scryer ffmpeg。",
+    "没有已知的更新版本的 PrimeScryer ffmpeg。",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "无法下载 ffmpeg 版本。请稍后再试。",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "无法验证 ffmpeg 版本的签名，因此未安装任何内容。",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Scryer 无法读取 ffmpeg 版本的清单，因此未安装任何内容。",
+    "PrimeScryer 无法读取 ffmpeg 版本的清单，因此未安装任何内容。",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "下载的 ffmpeg 压缩包与其版本不符，因此未安装任何内容。",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -14032,24 +14053,24 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "压缩包中的 ffmpeg 与其版本不符，因此未安装任何内容。",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "无法在本机保存 Scryer 的 ffmpeg。",
+    "无法在本机保存 PrimeScryer 的 ffmpeg。",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "此 Scryer 构建无法验证 ffmpeg 版本，因此不会安装任何版本。",
+    "此 PrimeScryer 构建无法验证 ffmpeg 版本，因此不会安装任何版本。",
   "transcoding.managedFfmpeg.binaryMissing":
-    "此版本的二进制文件缺失。重新安装后即可再次使用 Scryer 的 ffmpeg。",
+    "此版本的二进制文件缺失。重新安装后即可再次使用 PrimeScryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.reinstall": "重新安装 {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "此 Scryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
+    "此 PrimeScryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未安装。",
+    "PrimeScryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未安装。",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未启用。继续使用 {{kept}}。",
+    "PrimeScryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未启用。继续使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未安装。",
+    "PrimeScryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 PrimeScryer 所需，因此未安装。",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
+    "PrimeScryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 PrimeScryer 所需，因此未启用。继续使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
+    "无法安装 PrimeScryer 的 ffmpeg。详细信息请查看服务器日志。",
   "transcoding.settings.addWindow": "添加时段",
   "transcoding.settings.allowedAlways": "现在可以运行转码。",
   "transcoding.settings.allowedUntil": "现在可以运行转码，直到 {{time}}。",
@@ -14122,9 +14143,9 @@ const zh_CN: LocaleDictionary = {
   "transcoding.expert.commandLine": "命令行",
   "transcoding.expert.test": "测试",
   "transcoding.expert.testMachine": "测试机器",
-  "transcoding.expert.scryerFfmpeg": "Scryer 的 ffmpeg",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryer 的 ffmpeg",
   "transcoding.expert.noTestMachine":
-    "没有可用于测试的机器。请开启 Scryer 的 ffmpeg、添加 SSH 主机或连接工作节点。",
+    "没有可用于测试的机器。请开启 PrimeScryer 的 ffmpeg、添加 SSH 主机或连接工作节点。",
   "transcoding.expert.testPassed":
     "在 {{machine}} 上通过：{{seconds}} 秒处理 {{frames}} 帧",
   "transcoding.expert.testFailed": "在 {{machine}} 上失败",
@@ -14191,12 +14212,12 @@ const zh_CN: LocaleDictionary = {
     "编码经过验证并进入媒体库后，原始文件会被移除；回收站开启时移入回收站。对于光盘，如果其下载客户端开启了“移除已完成”，整个下载（包括花絮）会被永久删除。种子会先完成做种。",
   "transcoding.mediaInfo.sectionSource": "编码来源",
   "transcoding.mediaInfo.kind": "生成方式",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 转码",
-  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 Scryer 之外完成的编码",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer 转码",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 PrimeScryer 之外完成的编码",
   "transcoding.queue.action": "转码",
   "transcoding.queue.title": "转码此文件",
   "transcoding.queue.description":
-    "Scryer 会用你选择的配置编码此文件，并在其旁保留原文件，除非你选择替换。",
+    "PrimeScryer 会用你选择的配置编码此文件，并在其旁保留原文件，除非你选择替换。",
   "transcoding.queue.pickProfile": "选择配置",
   "transcoding.queue.replace": "替换原文件",
   "transcoding.queue.replaceHelp":
@@ -14211,7 +14232,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "质量",
   "transcoding.record.button": "转码信息",
   "transcoding.record.title": "转码信息",
-  "transcoding.record.description": "Scryer 制作此文件时所用的内容。",
+  "transcoding.record.description": "PrimeScryer 制作此文件时所用的内容。",
   "transcoding.record.none": "此文件没有保存转码记录。",
   "transcoding.record.sectionProfile": "配置文件设置",
   "transcoding.record.sectionChoices": "自动选择",
@@ -14274,7 +14295,7 @@ const zh_CN: LocaleDictionary = {
     "无：该作品的内容类型未知",
   "transcoding.record.tuningSkipped": "已省略 {{setting}}：{{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "执行端的 ffmpeg 不是 Scryer 的构建",
+    "执行端的 ffmpeg 不是 PrimeScryer 的构建",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "执行端不读取此设置",
   "transcoding.record.tuningSetting.x265Tune": "x265 调校（tune）",
@@ -14283,8 +14304,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "工作节点缩短了此命令以符合报告的上限。",
   "transcoding.record.argumentsCutByScryer":
-    "Scryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Scryer 实际运行的参数",
+    "PrimeScryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
+  "transcoding.record.origin.RUN_BY_SCRYER": "PrimeScryer 实际运行的参数",
   "transcoding.record.origin.AWAITING_REPORT": "工作节点尚未报告其运行的参数",
   "transcoding.record.notReportedYet": "尚未报告",
   "transcoding.record.origin.NOT_REPORTED": "工作节点未报告此次运行的参数",
@@ -14292,9 +14313,9 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.origin.REPORTED_BY_WORKER": "工作节点实际运行的参数",
   "transcoding.record.commandLine": "命令行",
   "transcoding.record.noArguments": "尚未记录参数。",
-  "transcoding.record.refused": "Scryer 无法生成参数（{{code}}）。",
+  "transcoding.record.refused": "PrimeScryer 无法生成参数（{{code}}）。",
   "transcoding.record.executor": "运行于",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer 的 ffmpeg",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryer 的 ffmpeg",
   "transcoding.record.executor.SSH_HOST": "SSH 主机",
   "transcoding.record.executor.REMOTE_WORKER": "远程工作节点",
   "transcoding.record.encoderLibrary": "编码器库",
@@ -14302,7 +14323,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "ffmpeg 发行版本",
   "transcoding.record.distribution": "ffmpeg 构建",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "由 Scryer 管理的 scryer-ffmpeg",
+    "由 PrimeScryer 管理的 scryer-ffmpeg",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg 发行版本",
   "transcoding.record.forkLevel": "分支级别",
@@ -14323,16 +14344,17 @@ const zh_CN: LocaleDictionary = {
   "transcoding.field.resolution": "分辨率",
   "transcoding.help.effort": "强度越高，同等质量下文件越小，但耗时越长。",
   "transcoding.help.byContent":
-    "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
+    "PrimeScryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
   "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
   "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
-  "transcoding.help.simpleVideo": "在简单级别，位深和编码强度由 Scryer 选择。",
+  "transcoding.help.simpleVideo":
+    "在简单级别，位深和编码强度由 PrimeScryer 选择。",
   "transcoding.help.hdr":
     "转换为 SDR 会把 HDR 源转为 SDR，并丢弃其 Dolby Vision；SDR 源按原样编码。H.264 始终是 8 位 SDR。",
   "transcoding.level.SIMPLE": "简单",
   "transcoding.level.INTERMEDIATE": "中级",
   "transcoding.level.EXPERT": "专家",
-  "transcoding.levelHelp.SIMPLE": "选择一个质量预设，其余由 Scryer 决定。",
+  "transcoding.levelHelp.SIMPLE": "选择一个质量预设，其余由 PrimeScryer 决定。",
   "transcoding.levelHelp.INTERMEDIATE":
     "将质量设为 1 到 10，并选择 HDR、位深和编码强度。",
   "transcoding.levelHelp.EXPERT": "自行编写 ffmpeg 参数。",
@@ -14411,13 +14433,13 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "以 {{argument}} 开头的参数过长。请缩短。",
   "transcoding.refusal.expertWord":
-    "请删除多余的词。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+    "请删除多余的词。输出由 PrimeScryer 自行写入，因此每个词都必须是选项或选项的值。",
   "transcoding.refusal.expertWordNamed":
-    "请删除 {{argument}}。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+    "请删除 {{argument}}。输出由 PrimeScryer 自行写入，因此每个词都必须是选项或选项的值。",
   "transcoding.refusal.expertOption":
-    "请删除由 Scryer 自行设置或超出编码范围的选项。",
+    "请删除由 PrimeScryer 自行设置或超出编码范围的选项。",
   "transcoding.refusal.expertOptionNamed":
-    "请删除 {{argument}}。它由 Scryer 自行设置，或超出了编码范围。",
+    "请删除 {{argument}}。它由 PrimeScryer 自行设置，或超出了编码范围。",
   "transcoding.refusal.expertNoValue": "有选项缺少值。请为其指定值或将其删除。",
   "transcoding.refusal.expertNoValueNamed":
     "请为 {{argument}} 指定值，或将其删除。",
@@ -14466,9 +14488,9 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.workerAlreadyRevoked": "此工作节点已被吊销。",
   "transcoding.refusal.workerLimitReached": "最多可注册 {{max}} 个工作节点。",
   "transcoding.refusal.workerNameReserved":
-    "此名称保留给 Scryer 自行启动的工作节点。请选择不含冒号且不是 local 的名称。",
+    "此名称保留给 PrimeScryer 自行启动的工作节点。请选择不含冒号且不是 local 的名称。",
   "transcoding.refusal.workerStartedByScryer":
-    "此工作节点由 Scryer 自行启动。请通过其 SSH 主机或本地工作节点设置进行更改。",
+    "此工作节点由 PrimeScryer 自行启动。请通过其 SSH 主机或本地工作节点设置进行更改。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作节点。",
   "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
   "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
@@ -14476,31 +14498,31 @@ const zh_CN: LocaleDictionary = {
     "临时工作文件夹的可用空间低于工作节点所需。",
   "transcoding.health.ffmpegMissing": "未找到 ffmpeg。",
   "transcoding.health.noUsableEncoder":
-    "工作节点的 ffmpeg 没有 Scryer 可用的编码器。",
+    "工作节点的 ffmpeg 没有 PrimeScryer 可用的编码器。",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "工作节点设为仅使用硬件，但没有任何硬件编码器通过测试。",
   "transcoding.health.clockSkew":
-    "工作节点的时钟与 Scryer 的时钟相差超出连接允许的范围。",
+    "工作节点的时钟与 PrimeScryer 的时钟相差超出连接允许的范围。",
   "transcoding.health.sourceGuardUnavailable":
     "工作节点无法保护 ffmpeg 读取源文件的方式，因此不接受任务。",
   "transcoding.health.ffmpegTooOld":
-    "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
+    "工作节点的 ffmpeg {{release}} 早于 PrimeScryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
   "transcoding.health.ffmpegReleaseUnknown":
-    "工作节点的 ffmpeg 未报告版本号。Scryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
+    "工作节点的 ffmpeg 未报告版本号。PrimeScryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
   "transcoding.workers.title": "工作节点",
   "transcoding.workers.help":
-    "工作节点是为 Scryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
+    "工作节点是为 PrimeScryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
   "transcoding.workers.empty": "没有已注册的工作节点。",
   "transcoding.workers.register": "注册工作节点",
   "transcoding.workers.registerHelp":
-    "为工作节点命名。之后 Scryer 会显示一次用于连接它的令牌。",
+    "为工作节点命名。之后 PrimeScryer 会显示一次用于连接它的令牌。",
   "transcoding.workers.tokenTitle": "{{name}} 的令牌",
   "transcoding.workers.tokenHelp":
     "把此令牌交给工作节点以连接它。令牌只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.enrolmentHelp":
-    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
+    "把此注册字符串交给工作节点以连接它。其中包含 PrimeScryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
-    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
+    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 PrimeScryer 后即可签发注册字符串。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
@@ -14545,14 +14567,14 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.standing.behindUnknown": "有可用更新",
   "transcoding.workers.standing.refused": "版本过旧，无法连接；请更新",
   "transcoding.workers.standing.tooNew":
-    "版本过新，此 Scryer 不支持；请更新 Scryer",
+    "版本过新，此 PrimeScryer 不支持；请更新 PrimeScryer",
   "transcoding.workers.standing.latestUnknown": "最新版本未知",
   "transcoding.refusal.tooManyParkedJobs":
     "不分配任务：该工作节点搁置的任务过多。释放它们后即可重新接收任务。",
   "transcoding.refusal.parkedAfterFailedPasses":
     "不分配任务：该工作节点在不同任务上连续多次处理失败。下次签到后将重新接收任务。",
   "transcoding.refusal.subtitleUnsupported":
-    "此文件包含转码无法保留的字幕轨道：TTML、图文电视或 Scryer 无法识别的格式。",
+    "此文件包含转码无法保留的字幕轨道：TTML、图文电视或 PrimeScryer 无法识别的格式。",
   "transcoding.notice.losesHdr10Plus":
     "编码会丢弃源文件的 HDR10+ 动态元数据，仅保留 HDR10。",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -14590,7 +14612,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.parkedReason.panicLoop":
     "工作节点在此任务上反复发生 panic。",
   "transcoding.workers.parkedReason.crashLoop": "工作节点在此任务上反复崩溃。",
-  "transcoding.workers.parkedReason.unknown": "此 Scryer 不认识的原因。",
+  "transcoding.workers.parkedReason.unknown": "此 PrimeScryer 不认识的原因。",
   "transcoding.workers.capabilities": "能力",
   "transcoding.capabilities.title": "{{name}} 的能力",
   "transcoding.capabilities.help":
@@ -14607,7 +14629,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.capabilities.configuration": "configure 参数（{{count}}）",
   "transcoding.capabilities.videoEncoders": "视频编码器",
   "transcoding.capabilities.videoEncodersEmpty":
-    "此 ffmpeg 没有 Scryer 使用的任何视频编码器。",
+    "此 ffmpeg 没有 PrimeScryer 使用的任何视频编码器。",
   "transcoding.capabilities.hardware": "硬件",
   "transcoding.capabilities.software": "软件",
   "transcoding.capabilities.bitDepths": "位深",
@@ -14678,7 +14700,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "映射 {{row}}，{{side}}：此路径无法映射。",
   "transcoding.refusal.mappingDuplicate":
-    "映射 {{row}} 映射的 Scryer 路径已被另一个映射使用。",
+    "映射 {{row}} 映射的 PrimeScryer 路径已被另一个映射使用。",
   "transcoding.refusal.sshHostNameTaken": "已存在同名的 SSH 主机。",
   "transcoding.refusal.sshHostNotFound": "此 SSH 主机已不存在。",
   "transcoding.refusal.sshHostLimitReached":
@@ -14696,23 +14718,24 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "临时文件夹必须是主机上的完整路径，且不超过 {{max}} 个字符。",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Scryer 的工作节点连接未在运行，因此它启动的工作节点无法连接。",
+    "PrimeScryer 的工作节点连接未在运行，因此它启动的工作节点无法连接。",
   "transcoding.refusal.startedWorkerRevoked":
     "此工作节点已被撤销，因此不会启动。",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "工作节点出示的密钥与 Scryer 为其保存的密钥不同。",
+    "工作节点出示的密钥与 PrimeScryer 为其保存的密钥不同。",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "工作节点使用的连接版本此 Scryer 不支持。请安装匹配的 scryer-transcode-worker。",
+    "工作节点使用的连接版本此 PrimeScryer 不支持。请安装匹配的 scryer-transcode-worker。",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "与工作节点的连接握手失败。",
-  "transcoding.refusal.startedWorkerNotFound": "Scryer 没有在运行此工作节点。",
+  "transcoding.refusal.startedWorkerNotFound":
+    "PrimeScryer 没有在运行此工作节点。",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "主机启动了工作节点，但没有连接其输入和输出。",
   "transcoding.refusal.sshWorkerNotFound": "主机在该路径上找不到工作节点。",
   "transcoding.refusal.sshWorkerNotExecutable":
     "该路径上的工作节点无法在主机上运行：找不到它或它不可执行，或是为其他架构构建的。",
   "transcoding.refusal.sshWorkerUsage":
-    "工作节点不接受 Scryer 的命令行。它可能太旧，无法通过 SSH 运行。",
+    "工作节点不接受 PrimeScryer 的命令行。它可能太旧，无法通过 SSH 运行。",
   "transcoding.refusal.sshWorkerStateUnusable":
     "工作节点无法使用临时文件夹中的状态文件夹。",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -14727,10 +14750,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "工作节点路径必须是主机上的完整路径，且不超过 {{max}} 个字符。",
   "transcoding.refusal.sshHostProxyUnusable":
-    "此主机的代理缺少 Scryer 连接所需的设置。请检查代理。",
+    "此主机的代理缺少 PrimeScryer 连接所需的设置。请检查代理。",
   "transcoding.refusal.sshHostKeyMismatch":
     "主机的 SSH 密钥与其代理中固定的密钥不一致。",
-  "transcoding.refusal.sshHostConnectFailed": "Scryer 无法连接到主机。",
+  "transcoding.refusal.sshHostConnectFailed": "PrimeScryer 无法连接到主机。",
   "transcoding.refusal.sshHostAuthFailed": "主机未接受代理的用户和密钥。",
   "transcoding.refusal.sshHostExecRefused": "主机拒绝运行该命令。",
   "transcoding.refusal.sshHostChannelClosed": "命令尚未结束，主机就关闭了它。",
@@ -14740,13 +14763,13 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mappings.open": "存储映射",
   "transcoding.mappings.title": "{{name}} 的存储映射",
   "transcoding.mappings.help":
-    "如果这台机器挂载了 Scryer 的媒体存储，请把 Scryer 看到的每个文件夹映射到这台机器看到的同一文件夹。这样编码会直接在那里读取文件，而不是通过连接传输。",
+    "如果这台机器挂载了 PrimeScryer 的媒体存储，请把 PrimeScryer 看到的每个文件夹映射到这台机器看到的同一文件夹。这样编码会直接在那里读取文件，而不是通过连接传输。",
   "transcoding.mappings.checkHelp":
-    "使用映射的文件前，机器会检查它与 Scryer 拥有的文件是否相同。如果不同或无法读取，文件会改为通过连接传输。",
+    "使用映射的文件前，机器会检查它与 PrimeScryer 拥有的文件是否相同。如果不同或无法读取，文件会改为通过连接传输。",
   "transcoding.mappings.empty": "没有存储映射。文件通过连接传输。",
   "transcoding.mappings.add": "添加映射",
   "transcoding.mappings.removeRow": "移除映射 {{row}}",
-  "transcoding.mappings.scryerPath": "Scryer 中的路径",
+  "transcoding.mappings.scryerPath": "PrimeScryer 中的路径",
   "transcoding.mappings.hostPath": "这台机器上的路径",
   "transcoding.mappings.path": "路径",
   "transcoding.threads.open": "CPU 线程",
@@ -14764,7 +14787,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.threadsCountMismatch": "请选择自动，或输入整数线程数。",
   "transcoding.sshHosts.title": "SSH 主机",
   "transcoding.sshHosts.help":
-    "Scryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
+    "PrimeScryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
   "transcoding.sshHosts.add": "添加 SSH 主机",
   "transcoding.sshHosts.edit": "编辑 SSH 主机",
   "transcoding.sshHosts.confirmDiscardTitle": "放弃对此 SSH 主机的更改？",
@@ -14781,7 +14804,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "此主机的代理已关闭，因此不会使用此主机。",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer 使用该代理自身的用户、密钥和固定的主机密钥进行连接。",
+    "PrimeScryer 使用该代理自身的用户、密钥和固定的主机密钥进行连接。",
   "transcoding.sshHosts.proxy": "SSH 隧道代理",
   "transcoding.sshHosts.proxyPlaceholder": "选择代理",
   "transcoding.sshHosts.proxyOffOption": "{{name}}（已关闭）",
@@ -14800,7 +14823,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "要重置 {{name}} 的工作节点密钥吗？",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Scryer 会忘记此主机的工作节点出示的密钥，并保存它下次启动时出示的密钥。请在工作节点的状态文件夹丢失或主机重建后执行此操作。它的连接会结束，正在运行的任务会回到队列。",
+    "PrimeScryer 会忘记此主机的工作节点出示的密钥，并保存它下次启动时出示的密钥。请在工作节点的状态文件夹丢失或主机重建后执行此操作。它的连接会结束，正在运行的任务会回到队列。",
   "transcoding.sshHosts.resetWorkerKeyDone": "工作节点密钥已重置。",
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp":

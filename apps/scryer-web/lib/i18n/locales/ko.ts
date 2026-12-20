@@ -518,9 +518,9 @@ const ko: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "소스 애플리케이션이 예상한 API를 제공하지 않습니다. URL과 기본 경로를 확인하세요.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "소스 애플리케이션이 Scryer가 읽을 수 없는 응답을 반환했습니다.",
+    "소스 애플리케이션이 PrimeScryer가 읽을 수 없는 응답을 반환했습니다.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "소스 애플리케이션이 Scryer가 허용하는 것보다 많은 데이터를 반환했습니다.",
+    "소스 애플리케이션이 PrimeScryer가 허용하는 것보다 많은 데이터를 반환했습니다.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "이 규칙 가져오기 요청이 올바르지 않습니다.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -532,7 +532,7 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "이 소스에는 API 키가 필요합니다.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer는 아직 이 소스의 규칙을 변환할 수 없습니다.",
+    "PrimeScryer는 아직 이 소스의 규칙을 변환할 수 없습니다.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "소스 애플리케이션에서 규칙을 읽을 수 없습니다.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -547,15 +547,15 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "소스가 한 번의 가져오기에서 읽을 수 있는 것보다 많은 연결된 애플리케이션을 참조합니다.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "이 사용자 지정 형식은 Scryer가 변환할 수 없는 조건을 사용하므로 규칙을 저장하지 않았습니다.",
+    "이 사용자 지정 형식은 PrimeScryer가 변환할 수 없는 조건을 사용하므로 규칙을 저장하지 않았습니다.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "이 사용자 지정 형식을 읽을 수 없어 규칙을 저장하지 않았습니다.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "품질 프로필마다 이 형식의 점수가 다르며, Scryer가 그중 일부를 하나의 Scryer 품질 프로필에 대응시킬 수 없습니다. 검토하기 전까지 규칙 점수는 0입니다.",
+    "품질 프로필마다 이 형식의 점수가 다르며, PrimeScryer가 그중 일부를 하나의 PrimeScryer 품질 프로필에 대응시킬 수 없습니다. 검토하기 전까지 규칙 점수는 0입니다.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer가 자체 설정으로 가져오기를 준비할 수 없습니다. 저장된 규칙이 없습니다.",
+    "PrimeScryer가 자체 설정으로 가져오기를 준비할 수 없습니다. 저장된 규칙이 없습니다.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "점수는 같은 이름의 Scryer 품질 프로필을 따릅니다.",
+    "점수는 같은 이름의 PrimeScryer 품질 프로필을 따릅니다.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "모든 품질 프로필에서 이 형식의 점수가 0이므로 규칙 점수도 0입니다.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -690,7 +690,7 @@ const ko: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "외부 계정을 찾을 수 없습니다.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Scryer API 키를 만들려면 Jellyfin 계정이 관리자여야 합니다.",
+    "PrimeScryer API 키를 만들려면 Jellyfin 계정이 관리자여야 합니다.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Jellyfin 관리자 자격 증명이 올바르지 않습니다.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -785,7 +785,7 @@ const ko: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "다운로드의 압축 파일을 해제하는 중입니다. 가져오기가 완료를 기다립니다.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "다운로드의 압축 해제 폴더에 Scryer가 만들지 않은 항목이 있어 그대로 두었습니다. 폴더를 비운 뒤 가져오기를 다시 시도하세요.",
+    "다운로드의 압축 해제 폴더에 PrimeScryer가 만들지 않은 항목이 있어 그대로 두었습니다. 폴더를 비운 뒤 가져오기를 다시 시도하세요.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "이전에 다운로드의 압축 해제가 실패했습니다. 아직 다음 시도 시각이 되지 않았습니다.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1020,7 +1020,7 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "수동 가져오기 소스 루트에 접근할 수 없습니다.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "수동 가져오기 타이틀이 이 다운로드를 받은 Scryer 제출과 일치하지 않습니다.",
+    "수동 가져오기 타이틀이 이 다운로드를 받은 PrimeScryer 제출과 일치하지 않습니다.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "직접 선택한 타이틀이 이 다운로드가 제출된 타이틀이 아닙니다.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1267,7 +1267,7 @@ const ko: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "수동 가져오기 선택을 사용할 수 없습니다. 가져오기 대화 상자를 다시 여세요.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "수동 가져오기 타이틀이 이 다운로드를 받은 Scryer 제출과 일치하지 않습니다.",
+    "수동 가져오기 타이틀이 이 다운로드를 받은 PrimeScryer 제출과 일치하지 않습니다.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "매핑된 다운로드 클라이언트가 더 이상 존재하지 않습니다.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -1752,7 +1752,7 @@ const ko: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "대상 준비 경로에 이 이동이 쓰지 않은 파일이 있습니다. 두 파일 모두 보존되었습니다. 그 파일을 옮기거나 제거한 뒤 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer에 대상 위치에 이 파일을 쓸 권한이 없습니다. 소스는 보존되었습니다. 폴더 권한을 확인한 뒤 다시 시도하세요.",
+    "PrimeScryer에 대상 위치에 이 파일을 쓸 권한이 없습니다. 소스는 보존되었습니다. 폴더 권한을 확인한 뒤 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "대상 라이브러리 또는 루트를 선택하세요.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -2023,11 +2023,11 @@ const ko: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "수명 주기 규칙 세트를 찾을 수 없습니다.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "이 규칙은 Scryer에 기본 포함된 규칙이라 편집할 수 없습니다. 보기와 상태 변경만 가능합니다.",
+    "이 규칙은 PrimeScryer에 기본 포함된 규칙이라 편집할 수 없습니다. 보기와 상태 변경만 가능합니다.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "이 규칙은 Scryer에 기본 포함된 규칙이라 삭제할 수 없습니다. 대신 비활성으로 설정하세요.",
+    "이 규칙은 PrimeScryer에 기본 포함된 규칙이라 삭제할 수 없습니다. 대신 비활성으로 설정하세요.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "이 규칙은 Scryer에 기본 포함된 규칙이라 이름을 바꿀 수 없습니다.",
+    "이 규칙은 PrimeScryer에 기본 포함된 규칙이라 이름을 바꿀 수 없습니다.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "수명 주기 규칙 소스가 올바르지 않습니다.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -2112,7 +2112,7 @@ const ko: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "지원되지 않는 이미지 형식입니다.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "이 프로그레시브 JPEG는 Scryer가 디코딩할 수 없는 색상 서브샘플링 방식을 사용합니다.",
+    "이 프로그레시브 JPEG는 PrimeScryer가 디코딩할 수 없는 색상 서브샘플링 방식을 사용합니다.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "이미지에서 인식된 디스크 타이틀이 없습니다.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2538,7 +2538,7 @@ const ko: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "플러그인 아티팩트를 신뢰할 수 없습니다.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "이 플러그인은 이 Scryer 버전에서 차단되어 테스트할 수 없습니다.",
+    "이 플러그인은 이 PrimeScryer 버전에서 차단되어 테스트할 수 없습니다.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "이 대상에는 플러그인 brotli 압축 해제 기능이 컴파일되어 있지 않습니다.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -2687,7 +2687,7 @@ const ko: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "이 플러그인은 플러그인 카탈로그에 없습니다.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "이 Scryer 버전과 호환되는 플러그인 릴리스가 더 이상 없습니다.",
+    "이 PrimeScryer 버전과 호환되는 플러그인 릴리스가 더 이상 없습니다.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "이 플러그인은 더 이상 설치되어 있지 않습니다.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3041,9 +3041,9 @@ const ko: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "백업 번들을 아직 만드는 중입니다.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "백업의 테이블이 이 Scryer 버전에서 복원할 수 있는 테이블과 일치하지 않습니다.",
+    "백업의 테이블이 이 PrimeScryer 버전에서 복원할 수 있는 테이블과 일치하지 않습니다.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "이 백업에는 Scryer 백업보다 많은 항목이 있어 복원할 수 없습니다.",
+    "이 백업에는 PrimeScryer 백업보다 많은 항목이 있어 복원할 수 없습니다.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "백업 체크섬 매니페스트가 불완전합니다.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3124,7 +3124,7 @@ const ko: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "이 로그인 연결은 외부 로그인용으로 구성되어 있지 않습니다.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "외부 계정에 Scryer 사용자 이름을 할당할 수 없습니다.",
+    "외부 계정에 PrimeScryer 사용자 이름을 할당할 수 없습니다.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "자격 증명이 올바르지 않습니다.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "자격 증명을 사용할 수 없습니다.",
@@ -3168,7 +3168,7 @@ const ko: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "이 암호화된 백업 버전은 지원되지 않습니다.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "외부에서 관리되는 사용자는 Scryer 비밀번호를 설정할 수 없습니다.",
+    "외부에서 관리되는 사용자는 PrimeScryer 비밀번호를 설정할 수 없습니다.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "외부 계정이 비활성화되어 있습니다.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -3210,7 +3210,7 @@ const ko: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Jellyfin 초대에는 선택기에서 Jellyfin 사용자를 선택해야 합니다.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Scryer가 변경 불가능한 사용자 ID를 확인할 수 있도록 Jellyfin 초대에는 저장된 Jellyfin API 키가 필요합니다.",
+    "PrimeScryer가 변경 불가능한 사용자 ID를 확인할 수 있도록 Jellyfin 초대에는 저장된 Jellyfin API 키가 필요합니다.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Jellyfin 연결 인가가 변경되었습니다.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -3312,7 +3312,7 @@ const ko: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Plex 초대에는 선택기에서 Plex 사용자를 선택해야 합니다.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Scryer가 변경 불가능한 사용자 ID를 확인할 수 있도록 Plex 초대에는 저장된 Plex 토큰이 필요합니다.",
+    "PrimeScryer가 변경 불가능한 사용자 ID를 확인할 수 있도록 Plex 초대에는 저장된 Plex 토큰이 필요합니다.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "Plex로 인증하려면 먼저 Plex 서버를 검색해야 합니다.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -3474,7 +3474,7 @@ const ko: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "충돌 폴더 경로가 디렉터리가 아닌 파일을 가리킵니다.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer에 충돌 파일 또는 폴더를 읽을 권한이 없습니다.",
+    "PrimeScryer에 충돌 파일 또는 폴더를 읽을 권한이 없습니다.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "충돌 파일 또는 폴더를 읽을 수 없습니다. 스토리지 접근을 확인하고 미리보기를 새로고침하세요.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -3569,11 +3569,11 @@ const ko: LocaleDictionary = {
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "타이틀의 불량 파일을 확인할 수 없어 가져오기가 검토를 기다립니다.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "시스템 시계가 5분 이상 차이 나서 Scryer가 메타데이터 게이트웨이에 연결할 수 없습니다. 시스템 시계를 동기화한 후 Scryer를 다시 시작하세요.",
-  "initialAuth.title": "Scryer 접근 설정",
+    "시스템 시계가 5분 이상 차이 나서 PrimeScryer가 메타데이터 게이트웨이에 연결할 수 없습니다. 시스템 시계를 동기화한 후 PrimeScryer를 다시 시작하세요.",
+  "initialAuth.title": "PrimeScryer 접근 설정",
   "initialAuth.description":
     "계속하기 전에 이 인스턴스에 로그인이 필요한지 선택하세요.",
-  "initialAuth.choose": "사용자가 Scryer에 어떻게 접근해야 하나요?",
+  "initialAuth.choose": "사용자가 PrimeScryer에 어떻게 접근해야 하나요?",
   "initialAuth.passwordMode": "관리자 비밀번호 필요",
   "initialAuth.noAuthMode": "인증 없이 계속",
   "initialAuth.environment":
@@ -3585,29 +3585,29 @@ const ko: LocaleDictionary = {
   "initialAuth.mismatch": "비밀번호가 일치하지 않습니다.",
   "initialAuth.acknowledge":
     "인증되지 않은 이 인스턴스에 접근할 수 있는 사람은 누구나 관리자로 행동할 수 있음을 이해합니다. 기존 네트워크 제한은 계속 적용됩니다.",
-  "initialAuth.networkHeading": "누가 Scryer에 접근할 수 있나요?",
+  "initialAuth.networkHeading": "누가 PrimeScryer에 접근할 수 있나요?",
   "initialAuth.networkLocal": "이 컴퓨터만",
   "initialAuth.networkLocalBody": "localhost에서 접근할 수 있습니다.",
-  "initialAuth.networkOther": "다른 컴퓨터도 Scryer와 통신 가능",
+  "initialAuth.networkOther": "다른 컴퓨터도 PrimeScryer와 통신 가능",
   "initialAuth.networkOtherBody":
-    "네트워크의 다른 기기에서 Scryer에 접근할 수 있습니다. 다시 시작한 후 적용됩니다.",
+    "네트워크의 다른 기기에서 PrimeScryer에 접근할 수 있습니다. 다시 시작한 후 적용됩니다.",
   "initialAuth.networkContainer":
     "네트워크 접근은 컨테이너가 공개하는 포트로 결정됩니다.",
   "initialAuth.networkEnvironment":
-    "이 설치는 SCRYER_BIND로 Scryer의 주소를 고정합니다.",
+    "이 설치는 SCRYER_BIND로 PrimeScryer의 주소를 고정합니다.",
   "initialAuth.noAuthNetworkWarning":
-    "인증이 없으면 네트워크에서 Scryer에 접근할 수 있는 누구나 전체 관리자 권한을 얻으며, 다른 컴퓨터에서의 인증 없는 접근은 더 이상 권장되지 않습니다. 다른 컴퓨터에서 Scryer를 사용해야 한다면 대신 “관리자 비밀번호 필요”를 선택하세요.",
-  "initialAuth.restartTitle": "Scryer 다시 시작",
+    "인증이 없으면 네트워크에서 PrimeScryer에 접근할 수 있는 누구나 전체 관리자 권한을 얻으며, 다른 컴퓨터에서의 인증 없는 접근은 더 이상 권장되지 않습니다. 다른 컴퓨터에서 PrimeScryer를 사용해야 한다면 대신 “관리자 비밀번호 필요”를 선택하세요.",
+  "initialAuth.restartTitle": "PrimeScryer 다시 시작",
   "initialAuth.restartBody":
-    "설정이 저장되었습니다. 다시 시작하면 다른 컴퓨터에서 Scryer에 접근할 수 있습니다.",
+    "설정이 저장되었습니다. 다시 시작하면 다른 컴퓨터에서 PrimeScryer에 접근할 수 있습니다.",
   "initialAuth.restartNow": "지금 다시 시작",
   "initialAuth.restartLater": "나중에 다시 시작",
-  "initialAuth.restarting": "Scryer 다시 시작 중…",
+  "initialAuth.restarting": "PrimeScryer 다시 시작 중…",
   "initialAuth.restartUnreachable":
-    "Scryer가 45초 동안 응답하지 않았습니다. 서버 출력을 확인한 뒤 이 페이지를 다시 불러오세요.",
+    "PrimeScryer가 45초 동안 응답하지 않았습니다. 서버 출력을 확인한 뒤 이 페이지를 다시 불러오세요.",
   "initialAuth.code": "설정 코드",
   "initialAuth.codeHelp":
-    "일회용 코드는 서버 콘솔이나 컨테이너/서비스 출력에서 찾을 수 있습니다. 데스크톱에서는 Scryer 데이터 폴더의 logs/console.log를 여세요. Scryer를 다시 시작하면 코드가 바뀝니다.",
+    "일회용 코드는 서버 콘솔이나 컨테이너/서비스 출력에서 찾을 수 있습니다. 데스크톱에서는 PrimeScryer 데이터 폴더의 logs/console.log를 여세요. PrimeScryer를 다시 시작하면 코드가 바뀝니다.",
   "initialAuth.continue": "비밀번호 저장 후 계속",
   "initialAuth.continueWithout": "인증 없음 확인 후 계속",
   "initialAuth.saving": "저장 중…",
@@ -3621,7 +3621,7 @@ const ko: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "임시 관리자 비밀번호로 로그인한 뒤 비밀번호를 바꾸세요.",
   "initialAuth.invalidCode":
-    "서버 콘솔에 표시된 설정 코드를 입력하세요. 데스크톱에서는 Scryer 데이터 폴더의 logs/console.log에 있습니다.",
+    "서버 콘솔에 표시된 설정 코드를 입력하세요. 데스크톱에서는 PrimeScryer 데이터 폴더의 logs/console.log에 있습니다.",
   "initialAuth.rateLimited":
     "잘못된 설정 코드를 너무 많이 입력했습니다. 1분 후 다시 시도하세요.",
   "initialAuth.modeConflict":
@@ -3640,13 +3640,13 @@ const ko: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "포트 없이 127.0.0.1 또는 192.168.1.20 같은 IP 주소를 입력하세요.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "이 설치에서는 SCRYER_BIND가 Scryer의 주소를 설정하므로 여기서 변경할 수 없습니다.",
+    "이 설치에서는 SCRYER_BIND가 PrimeScryer의 주소를 설정하므로 여기서 변경할 수 없습니다.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "주소와 기본값 중 하나만 선택하세요.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer가 이미 이 네트워크 설정을 사용 중이므로 다시 시작할 필요가 없습니다.",
+    "PrimeScryer가 이미 이 네트워크 설정을 사용 중이므로 다시 시작할 필요가 없습니다.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "여기서는 Scryer가 스스로 다시 시작할 수 없습니다. 처음 시작한 방식대로 다시 시작하세요.",
+    "여기서는 PrimeScryer가 스스로 다시 시작할 수 없습니다. 처음 시작한 방식대로 다시 시작하세요.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "지연 프로필 카탈로그가 올바르지 않습니다.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -3666,7 +3666,7 @@ const ko: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "WebSocket 연결에는 API 키를 사용할 수 없습니다.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "인증 없는 WebSocket 접근에는 Scryer 웹 클라이언트 증명이 필요합니다.",
+    "인증 없는 WebSocket 접근에는 PrimeScryer 웹 클라이언트 증명이 필요합니다.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "허용된 호스트 이름이 올바르지 않습니다. 스킴, 포트, 경로 없이 최대 64개의 호스트 이름을 입력하세요.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -3674,7 +3674,7 @@ const ko: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "신뢰할 수 있는 프록시에서 온 전달 주소만 신뢰하려면 먼저 신뢰할 수 있는 프록시를 추가하세요.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "허용된 호스트 이름 목록에 없는 호스트 이름으로 Scryer에 접근했습니다.",
+    "허용된 호스트 이름 목록에 없는 호스트 이름으로 PrimeScryer에 접근했습니다.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "아티팩트 URL이 사설 주소 또는 그 밖의 금지된 대상으로 해석됩니다.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -3917,13 +3917,13 @@ const ko: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "NZBGet 작업 ID가 올바르지 않습니다.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "NZBGet의 KeepHistory 설정이 0이라 완료된 다운로드가 Scryer가 가져오기 전에 제거됩니다. NZBGet에서 KeepHistory를 1 이상으로 설정하세요.",
+    "NZBGet의 KeepHistory 설정이 0이라 완료된 다운로드가 PrimeScryer가 가져오기 전에 제거됩니다. NZBGet에서 KeepHistory를 1 이상으로 설정하세요.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet이 이 요청 시그니처를 지원하지 않습니다.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "NZBGet 대기열 ID가 올바르지 않습니다.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "이 NZBGet 버전은 너무 오래되었습니다. Scryer에는 NZBGet 12.0 이상이 필요합니다.",
+    "이 NZBGet 버전은 너무 오래되었습니다. PrimeScryer에는 NZBGet 12.0 이상이 필요합니다.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "해석된 NZB 아티팩트가 크기 제한을 초과합니다.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -3982,7 +3982,7 @@ const ko: LocaleDictionary = {
     "기존 출력이 이 다운로드와 일치하는지 확인할 수 없습니다. 검사할 수 있도록 보존했습니다.",
   "palette.title": "색상 팔레트",
   "palette.description": "모든 기기에서 사용할 계정의 테마를 선택하세요.",
-  "palette.scryerDefault": "Scryer 기본",
+  "palette.scryerDefault": "PrimeScryer 기본",
   "palette.slate": "슬레이트",
   "palette.ocean": "오션",
   "palette.forest": "포레스트",
@@ -4035,7 +4035,7 @@ const ko: LocaleDictionary = {
     "휴지통이 꺼져 있어 아무것도 삭제되지 않았습니다. 미리보기를 다시 확인하세요.",
   "settings.downloadClientHttpDownloadDir": "다운로드 폴더",
   "settings.downloadClientHttpDownloadDirHelp":
-    "완료된 파일과 부분 파일이 기록되는 위치입니다(Scryer 기준 경로). 이 다운로더의 대기열은 그 안의 .scryer-http 폴더에 저장됩니다.",
+    "완료된 파일과 부분 파일이 기록되는 위치입니다(PrimeScryer 기준 경로). 이 다운로더의 대기열은 그 안의 .scryer-http 폴더에 저장됩니다.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "동시 다운로드",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "동시에 다운로드할 릴리스 수(1~8).",
@@ -4047,7 +4047,7 @@ const ko: LocaleDictionary = {
     "이 컴퓨터로의 다운로드를 제한하며, 이 클라이언트의 모든 다운로드가 함께 사용합니다. 비워 두거나 0이면 제한이 없습니다.",
   "settings.downloadClientTorboxApiKey": "API 토큰",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "InfiniDysk의 설정 → 다운로드 클라이언트에서 호스트, 포트, API 키를 복사하세요. Scryer는 InfiniDysk의 완료 폴더와 마운트를 같은 경로로 보거나 경로 매핑을 통해 볼 수 있어야 합니다. InfiniDysk에서 작업을 제거해도 마운트의 파일은 삭제되지 않습니다.",
+    "InfiniDysk의 설정 → 다운로드 클라이언트에서 호스트, 포트, API 키를 복사하세요. PrimeScryer는 InfiniDysk의 완료 폴더와 마운트를 같은 경로로 보거나 경로 매핑을 통해 볼 수 있어야 합니다. InfiniDysk에서 작업을 제거해도 마운트의 파일은 삭제되지 않습니다.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 계정의 API 토큰입니다.",
   "settings.downloadClientTorboxCachedOnly": "캐시된 항목만",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -4112,10 +4112,10 @@ const ko: LocaleDictionary = {
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "TorBox 클라이언트에 API 토큰이 없습니다.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "TorBox 계정의 항목 수가 Scryer가 새 다운로드를 확인할 때 읽는 한도를 넘습니다. TorBox에서 항목을 일부 삭제하세요.",
+    "TorBox 계정의 항목 수가 PrimeScryer가 새 다운로드를 확인할 때 읽는 한도를 넘습니다. TorBox에서 항목을 일부 삭제하세요.",
   "settings.publicUrlTitle": "공개 URL",
   "settings.publicUrlHelp":
-    "사용자와 서비스가 Scryer에 접속할 때 쓰는 주소입니다(예: https://scryer.example.com). 계정 연결과 OAuth에는 변경 사항이 즉시 적용되고, 패스키에는 Scryer를 다시 시작한 후 적용됩니다.",
+    "사용자와 서비스가 PrimeScryer에 접속할 때 쓰는 주소입니다(예: https://scryer.example.com). 계정 연결과 OAuth에는 변경 사항이 즉시 적용되고, 패스키에는 PrimeScryer를 다시 시작한 후 적용됩니다.",
   "settings.publicUrlLabel": "공개 URL",
   "settings.publicUrlEnvironmentLocked":
     "SCRYER_PUBLIC_URL로 설정되었습니다. 변경하려면 환경 변수를 수정하세요.",
@@ -4130,9 +4130,9 @@ const ko: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "공개 URL에 쿼리 문자열이나 프래그먼트를 포함할 수 없습니다.",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer가 루트에서 제공되므로 공개 URL에 경로를 포함할 수 없습니다.",
+    "PrimeScryer가 루트에서 제공되므로 공개 URL에 경로를 포함할 수 없습니다.",
   "settings.publicUrlError.path_mismatch":
-    "공개 URL 경로는 비워 두거나 Scryer의 기본 경로와 같아야 합니다.",
+    "공개 URL 경로는 비워 두거나 PrimeScryer의 기본 경로와 같아야 합니다.",
   "settings.publicUrlError.environment_locked":
     "공개 URL은 SCRYER_PUBLIC_URL로 설정되어 있어 여기서 변경할 수 없습니다.",
   "settings.publicUrlError.save_and_reset":
@@ -4140,7 +4140,7 @@ const ko: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "이 변경으로 등록된 패스키가 더 이상 작동하지 않습니다. 저장하려면 확인하세요.",
   "settings.publicUrlPasskeyRestart":
-    "패스키는 Scryer를 다시 시작한 후 공개 URL 변경을 반영합니다.",
+    "패스키는 PrimeScryer를 다시 시작한 후 공개 URL 변경을 반영합니다.",
   "settings.publicUrlClear": "공개 URL 지우기",
   "settings.publicUrlSaved": "공개 URL을 저장했습니다.",
   "settings.publicUrlLoadError": "공개 URL을 불러올 수 없습니다.",
@@ -4154,16 +4154,16 @@ const ko: LocaleDictionary = {
   "settings.publicUrlBindAddress": "바인드 주소",
   "settings.publicUrlBindPending": "다시 시작한 후의 수신 주소",
   "settings.networkGroupTitle": "네트워크",
-  "settings.networkTitle": "Scryer에 접속할 수 있는 대상",
+  "settings.networkTitle": "PrimeScryer에 접속할 수 있는 대상",
   "settings.networkHelp":
-    "이 컴퓨터에서만 Scryer를 열 수 있게 할지, 네트워크의 다른 컴퓨터에서도 열 수 있게 할지 선택하세요. 변경 사항은 Scryer를 다시 시작한 후 적용됩니다.",
+    "이 컴퓨터에서만 PrimeScryer를 열 수 있게 할지, 네트워크의 다른 컴퓨터에서도 열 수 있게 할지 선택하세요. 변경 사항은 PrimeScryer를 다시 시작한 후 적용됩니다.",
   "settings.networkAdvanced": "고급",
   "settings.networkCustom": "이 컴퓨터의 특정 주소",
   "settings.networkCustomLabel": "IP 주소",
   "settings.networkCustomHelp":
-    "네트워크상의 주소처럼 이 컴퓨터에 속한 IP 주소를 입력하세요. Scryer는 현재 포트를 그대로 사용합니다.",
+    "네트워크상의 주소처럼 이 컴퓨터에 속한 IP 주소를 입력하세요. PrimeScryer는 현재 포트를 그대로 사용합니다.",
   "settings.networkPinnedEnvironment":
-    "Scryer 실행 구성의 SCRYER_BIND가 이 설정을 재정의하므로 이 컨트롤은 비활성화되어 있습니다. cargo xtask serve로 시작한 개발 실행에서는 자동으로 설정됩니다. 실행 구성에서 주소를 변경하고 Scryer를 다시 시작하거나, 재정의를 제거하여 여기서 관리하세요.",
+    "PrimeScryer 실행 구성의 SCRYER_BIND가 이 설정을 재정의하므로 이 컨트롤은 비활성화되어 있습니다. cargo xtask serve로 시작한 개발 실행에서는 자동으로 설정됩니다. 실행 구성에서 주소를 변경하고 PrimeScryer를 다시 시작하거나, 재정의를 제거하여 여기서 관리하세요.",
   "settings.networkPinnedContainer":
     "네트워크 접근은 컨테이너가 게시하는 포트로 결정되므로 여기서 변경할 수 없습니다.",
   "settings.networkClear": "기본값 사용",
@@ -4172,20 +4172,20 @@ const ko: LocaleDictionary = {
   "settings.networkSaveError": "네트워크 접근 설정을 저장할 수 없습니다.",
   "settings.networkPendingSource": "다시 시작 후",
   "settings.networkRestartPending":
-    "Scryer는 다시 시작한 후 {{address}}에서 수신합니다.",
+    "PrimeScryer는 다시 시작한 후 {{address}}에서 수신합니다.",
   "settings.networkRestartNow": "지금 다시 시작",
-  "settings.networkRestarting": "Scryer를 다시 시작하는 중…",
+  "settings.networkRestarting": "PrimeScryer를 다시 시작하는 중…",
   "settings.networkRestartUnreachable":
-    "Scryer가 45초 동안 응답하지 않았습니다. 접속 대상을 변경했다면 새 주소({{address}})에서 여세요. 아니면 서버 출력을 확인하세요.",
-  "settings.networkRestartFailed": "Scryer를 다시 시작할 수 없습니다.",
+    "PrimeScryer가 45초 동안 응답하지 않았습니다. 접속 대상을 변경했다면 새 주소({{address}})에서 여세요. 아니면 서버 출력을 확인하세요.",
+  "settings.networkRestartFailed": "PrimeScryer를 다시 시작할 수 없습니다.",
   "settings.networkFallbackTitle":
-    "Scryer가 구성된 주소 대신 {{address}}에서 수신하고 있습니다.",
+    "PrimeScryer가 구성된 주소 대신 {{address}}에서 수신하고 있습니다.",
   "settings.networkFallback.unbindable":
-    "Scryer가 {{address}}을(를) 사용할 수 없어 이 컴퓨터에서만 접속할 수 있는 상태로 유지했습니다. 주소가 이 컴퓨터에 속하는지 확인한 후 다시 선택하세요.",
+    "PrimeScryer가 {{address}}을(를) 사용할 수 없어 이 컴퓨터에서만 접속할 수 있는 상태로 유지했습니다. 주소가 이 컴퓨터에 속하는지 확인한 후 다시 선택하세요.",
   "settings.networkFallback.storedInvalid":
-    "저장된 네트워크 주소가 올바르지 않아 Scryer가 기본값을 사용했습니다. 다시 선택하여 바꾸세요.",
+    "저장된 네트워크 주소가 올바르지 않아 PrimeScryer가 기본값을 사용했습니다. 다시 선택하여 바꾸세요.",
   "settings.networkFallback.storedUnreadable":
-    "저장된 네트워크 주소를 읽을 수 없어 Scryer가 기본값을 사용했습니다. 다시 선택하여 바꾸세요.",
+    "저장된 네트워크 주소를 읽을 수 없어 PrimeScryer가 기본값을 사용했습니다. 다시 선택하여 바꾸세요.",
   "settings.publicUrlTrustedProxies": "신뢰할 수 있는 프록시",
   "settings.publicUrlPasskeyRpId": "패스키 신뢰 당사자 ID",
   "settings.publicUrlPasskeyRpOrigin": "패스키 출처",
@@ -4203,9 +4203,9 @@ const ko: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "{{users}}명의 사용자가 패스키를 보유하고 있습니다. 그중 {{passkeyOnly}}명은 두 번째 인증 수단으로 인증 앱이 없어 잠기게 되며, 인증 수단이 재설정될 때까지 전혀 로그인할 수 없습니다.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer가 등록된 패스키 수를 확인하지 못했습니다. 일부 사용자가 잠길 수 있다고 가정하세요.",
+    "PrimeScryer가 등록된 패스키 수를 확인하지 못했습니다. 일부 사용자가 잠길 수 있다고 가정하세요.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "접근을 복구하려면 아직 로그인할 수 있는 관리자가 {{users}}을(를) 열고 잠긴 각 사용자에 대해 {{reset}}을(를) 사용하거나, 공개 URL을 되돌리고 Scryer를 다시 시작하거나, SCRYER_RECOVERY_ADMIN_PASSWORD로 Scryer를 시작해 복구 관리자로 로그인하세요.",
+    "접근을 복구하려면 아직 로그인할 수 있는 관리자가 {{users}}을(를) 열고 잠긴 각 사용자에 대해 {{reset}}을(를) 사용하거나, 공개 URL을 되돌리고 PrimeScryer를 다시 시작하거나, SCRYER_RECOVERY_ADMIN_PASSWORD로 PrimeScryer를 시작해 복구 관리자로 로그인하세요.",
   "settings.publicUrlPasskeyWarningConfirm": "그래도 저장",
   "settings.pluginSettings": "플러그인 설정",
   "settings.pluginSettingsLoadFailed": "플러그인 설정을 불러오지 못했습니다.",
@@ -4379,11 +4379,11 @@ const ko: LocaleDictionary = {
   "folderBrowser.selectPath": "경로 선택",
   "folderBrowser.go": "이동",
   "folderBrowser.descriptionFileOrFolder":
-    "Scryer 호스트의 경로를 탐색하여 파일 또는 폴더를 선택하세요.",
+    "PrimeScryer 호스트의 경로를 탐색하여 파일 또는 폴더를 선택하세요.",
   "folderBrowser.descriptionFile":
-    "Scryer 호스트의 경로를 탐색하여 파일을 선택하세요.",
+    "PrimeScryer 호스트의 경로를 탐색하여 파일을 선택하세요.",
   "folderBrowser.descriptionFolder":
-    "Scryer 호스트의 경로를 탐색하여 폴더를 선택하세요.",
+    "PrimeScryer 호스트의 경로를 탐색하여 폴더를 선택하세요.",
   "folderBrowser.loading": "폴더 불러오는 중",
   "folderBrowser.emptyFilesAndFolders": "파일 또는 하위 디렉터리가 없습니다",
   "folderBrowser.emptyFolders": "하위 디렉터리가 없습니다",
@@ -4417,9 +4417,9 @@ const ko: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "같은 이름의 파일이나 폴더가 이미 있습니다. 일부 드라이브는 대소문자를 구분하지 않습니다.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer에 이 위치에 폴더를 만들 권한이 없습니다. Scryer를 실행하는 사용자(Docker에서는 PUID와 PGID)에 대한 폴더 권한을 확인하세요.",
+    "PrimeScryer에 이 위치에 폴더를 만들 권한이 없습니다. PrimeScryer를 실행하는 사용자(Docker에서는 PUID와 PGID)에 대한 폴더 권한을 확인하세요.",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "이 드라이브는 읽기 전용입니다. Scryer를 Docker에서 실행 중이라면 볼륨이 읽기 전용(:ro)으로 마운트되지 않았는지 확인하세요.",
+    "이 드라이브는 읽기 전용입니다. PrimeScryer를 Docker에서 실행 중이라면 볼륨이 읽기 전용(:ro)으로 마운트되지 않았는지 확인하세요.",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "드라이브가 가득 찼거나 저장 공간 할당량을 모두 사용했습니다.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -4429,7 +4429,7 @@ const ko: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "드라이브 또는 네트워크 공유가 응답하지 않습니다. 연결 및 마운트 상태를 확인하세요.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer가 폴더를 만들지 못했습니다. 자세한 내용은 서버 로그를 확인하세요.",
+    "PrimeScryer가 폴더를 만들지 못했습니다. 자세한 내용은 서버 로그를 확인하세요.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "카탈로그 필터 항목은 비워 둘 수 없습니다.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -4715,8 +4715,8 @@ const ko: LocaleDictionary = {
   "nav.auditLogs": "감사 로그",
   "nav.users": "사용자",
   "nav.securityAccess": "보안 및 접근",
-  "nav.mobileTitle": "Scryer 내비게이션",
-  "nav.mobileDescription": "기본 Scryer 내비게이션",
+  "nav.mobileTitle": "PrimeScryer 내비게이션",
+  "nav.mobileDescription": "기본 PrimeScryer 내비게이션",
   "nav.mobileTrigger": "내비게이션 열기",
   "nav.group.overview": "개요",
   "nav.group.catalogs": "카탈로그",
@@ -4924,10 +4924,10 @@ const ko: LocaleDictionary = {
   "settings.openMediaServers": "미디어 서버 열기",
   "settings.securitySkipLocalIps": "로컬 IP는 로그인 생략",
   "settings.securitySkipLocalIpsHelp":
-    "활성화하면 10.0.0.0/8, 172.16.0.0/12 또는 192.168.0.0/16에서 접속한 호출자는 로그인하지 않고 Scryer에 접근할 수 있습니다.",
+    "활성화하면 10.0.0.0/8, 172.16.0.0/12 또는 192.168.0.0/16에서 접속한 호출자는 로그인하지 않고 PrimeScryer에 접근할 수 있습니다.",
   "settings.securityMcpEnabled": "MCP 서버 허용",
   "settings.securityMcpEnabledHelp":
-    "코딩 에이전트가 API 키로 /mcp의 MCP를 통해 Scryer 스킬을 사용할 수 있게 합니다. 끄면 모든 MCP 요청이 거부되며, API 키는 GraphQL API에서 계속 작동합니다.",
+    "코딩 에이전트가 API 키로 /mcp의 MCP를 통해 PrimeScryer 스킬을 사용할 수 있게 합니다. 끄면 모든 MCP 요청이 거부되며, API 키는 GraphQL API에서 계속 작동합니다.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED가 설정되어 있어 MCP 서버의 응답 여부를 결정합니다. 저장된 선택은 이 변수를 제거한 후 적용됩니다.",
   "settings.securityLocalTrust": "로컬 네트워크 신뢰",
@@ -4936,7 +4936,7 @@ const ko: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "클라이언트 주소를 전달하지 않는 리버스 프록시 뒤에서는 안전하지 않습니다. 이 경우 모든 요청이 프록시의 로컬 주소에서 오는 것으로 보여 로그인을 건너뜁니다.",
   "settings.securityAuthlessProxyWarning":
-    "로그인이 없으면 Scryer는 로컬 주소에서 오는 모든 호출을 허용합니다. 클라이언트 주소를 전달하지 않는 리버스 프록시 뒤에서는 모든 방문자가 프록시의 로컬 주소에서 오는 것으로 보여 전체 접근 권한을 얻습니다.",
+    "로그인이 없으면 PrimeScryer는 로컬 주소에서 오는 모든 호출을 허용합니다. 클라이언트 주소를 전달하지 않는 리버스 프록시 뒤에서는 모든 방문자가 프록시의 로컬 주소에서 오는 것으로 보여 전체 접근 권한을 얻습니다.",
   "settings.securityRestrictLocalTrustToProxies":
     "신뢰할 수 있는 프록시가 전달한 주소만 신뢰",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -4949,35 +4949,35 @@ const ko: LocaleDictionary = {
     "사용하면 시스템 및 미디어 유형 구성을 변경할 때 최근 MFA 인증이 필요합니다.",
   "settings.securityMfaPasswordLogin": "비밀번호 로그인 시 MFA 요구",
   "settings.securityMfaPasswordLoginHelp":
-    "사용하면 Scryer 사용자 이름과 비밀번호로 로그인할 때 일회용 코드가 필요합니다. 패스키는 바뀌지 않습니다.",
+    "사용하면 PrimeScryer 사용자 이름과 비밀번호로 로그인할 때 일회용 코드가 필요합니다. 패스키는 바뀌지 않습니다.",
   "settings.securityTotpJellyfinLogin": "Jellyfin 로그인 시 MFA 요구",
   "settings.securityTotpJellyfinLoginHelp":
-    "사용하면 Jellyfin 비밀번호 전달 로그인에 사용자가 등록한 Scryer 패스키 또는 인증 앱 요소가 필요합니다.",
+    "사용하면 Jellyfin 비밀번호 전달 로그인에 사용자가 등록한 PrimeScryer 패스키 또는 인증 앱 요소가 필요합니다.",
   "settings.securityTotpEmbyLoginHelp":
-    "사용하면 로컬 Emby 계정이나 Emby Connect를 통한 Emby 로그인에 사용자가 등록한 Scryer 패스키 또는 인증 앱 요소가 필요합니다.",
+    "사용하면 로컬 Emby 계정이나 Emby Connect를 통한 Emby 로그인에 사용자가 등록한 PrimeScryer 패스키 또는 인증 앱 요소가 필요합니다.",
   "settings.securitySavedPreference": "저장된 기본 설정",
   "settings.securityEffectiveMode": "적용 중인 런타임 모드",
   "settings.securityOverrideTitle": "배포 재정의 활성",
   "settings.securityOverrideDescription":
-    "환경 구성이 현재 저장된 기본 설정을 재정의하고 있습니다. 다른 런타임 모드를 사용하려면 배포 구성을 변경하고 Scryer를 재시작하세요.",
+    "환경 구성이 현재 저장된 기본 설정을 재정의하고 있습니다. 다른 런타임 모드를 사용하려면 배포 구성을 변경하고 PrimeScryer를 재시작하세요.",
   "settings.securityOverrideReason": "재정의 출처: {{override}}",
   "settings.securityModeEnabled": "양식 로그인 사용",
   "settings.securityModeDisabled": "개방형 관리자 모드",
   "settings.securityConfirmTitle": "양식 로그인을 활성화할까요?",
   "settings.securityConfirmDescription":
-    "Scryer가 로그인을 요구하기 전에 비밀번호를 입력하세요.",
+    "PrimeScryer가 로그인을 요구하기 전에 비밀번호를 입력하세요.",
   "settings.securityConfirmPassword": "비밀번호",
   "settings.securityConfirmAction": "활성화",
   "settings.securitySetAdminPasswordTitle": "관리자 비밀번호 설정",
   "settings.securitySetAdminPasswordDescription":
-    "계정에 아직 비밀번호가 없습니다. 지금 비밀번호를 정하면 Scryer가 이 비밀번호로 로그인을 사용하도록 설정합니다.",
+    "계정에 아직 비밀번호가 없습니다. 지금 비밀번호를 정하면 PrimeScryer가 이 비밀번호로 로그인을 사용하도록 설정합니다.",
   "settings.securitySetAdminPasswordAction": "비밀번호 설정 및 사용",
   "settings.securitySetAdminPasswordMinLength": "{{count}}자 이상.",
   "settings.securityPasswordTooShort":
     "비밀번호는 {{count}}자 이상이어야 합니다.",
   "settings.securityDisableConfirmTitle": "양식 로그인을 비활성화할까요?",
   "settings.securityDisableConfirmDescription":
-    "다시 불러오면 Scryer가 개방형 관리자 모드로 돌아갑니다.",
+    "다시 불러오면 PrimeScryer가 개방형 관리자 모드로 돌아갑니다.",
   "settings.securityDisableConfirmAction": "비활성화",
   "settings.securityCredentialsInvalid": "비밀번호가 올바르지 않습니다.",
   "settings.securityCredentialsInsufficient":
@@ -5114,7 +5114,7 @@ const ko: LocaleDictionary = {
   "settings.pluginInstallManually": "수동 설치",
   "settings.pluginManualUploadTitle": "로컬 파일 업로드",
   "settings.pluginManualUploadHelp":
-    "빠른 반복 작업을 위해 로컬 플러그인 빌드를 업로드하세요. Scryer는 원시 .wasm 파일과 .wasm.zst 번들을 받습니다.",
+    "빠른 반복 작업을 위해 로컬 플러그인 빌드를 업로드하세요. PrimeScryer는 원시 .wasm 파일과 .wasm.zst 번들을 받습니다.",
   "settings.pluginManualUploadSelect": "플러그인 파일 선택",
   "settings.pluginManualUploadInstall": "파일 검토 및 설치",
   "settings.pluginManualUploadNoFile": "선택한 플러그인 파일이 없습니다.",
@@ -5123,7 +5123,7 @@ const ko: LocaleDictionary = {
     "수동 플러그인 업로드는 .wasm 또는 .wasm.zst 파일이어야 합니다.",
   "settings.pluginManualUploadConfirmTitle": "로컬 플러그인 파일을 설치할까요?",
   "settings.pluginManualUploadConfirmDescription":
-    "검증되지 않은 로컬 플러그인 코드를 Scryer 안에서 실행하려고 합니다. 직접 빌드했거나 명시적으로 신뢰하는 파일만 설치하세요.",
+    "검증되지 않은 로컬 플러그인 코드를 PrimeScryer 안에서 실행하려고 합니다. 직접 빌드했거나 명시적으로 신뢰하는 파일만 설치하세요.",
   "settings.pluginManualUploadConfirmCheckbox":
     "이 플러그인이 매니페스트에 선언된 권한으로 사용자 지정 코드를 실행한다는 것을 이해합니다.",
   "settings.pluginManualUploadConfirmAction": "로컬 플러그인 설치",
@@ -5162,7 +5162,7 @@ const ko: LocaleDictionary = {
   "settings.proxyTestDescription":
     "저장된 프록시를 통해 이 URL을 가져오고 엔드포인트가 보고한 공인 IP를 표시합니다.",
   "settings.proxyTestSolverDescription":
-    "솔버에게 이 URL을 가져오게 하고 나가는 IP를 표시합니다. 가져오기만 확인하며, 챌린지 해결이나 다른 Scryer 트래픽이 사용하는 경로는 확인하지 않습니다.",
+    "솔버에게 이 URL을 가져오게 하고 나가는 IP를 표시합니다. 가져오기만 확인하며, 챌린지 해결이나 다른 PrimeScryer 트래픽이 사용하는 경로는 확인하지 않습니다.",
   "settings.proxyTestRunning": "나가는 연결을 테스트하는 중…",
   "settings.proxyTestExitIp": "프록시 출구 IP",
   "settings.proxyTestSolverIp": "솔버 출구 IP",
@@ -5385,7 +5385,7 @@ const ko: LocaleDictionary = {
   "settings.rootFolderSetDefault": "기본값으로 설정",
   "settings.rootFolderInvalid": "올바르지 않음",
   "settings.rootFolderInvalidTooltip":
-    "Scryer가 호스트에서 이 루트 폴더를 탐색할 수 없습니다.",
+    "PrimeScryer가 호스트에서 이 루트 폴더를 탐색할 수 없습니다.",
   "settings.rootFolderValidationUnavailable":
     "루트 폴더 검증을 일시적으로 사용할 수 없습니다. 저장된 경로를 올바르지 않음으로 표시하지 않았습니다.",
   "settings.unsavedLibraryChangesTitle": "저장되지 않은 라이브러리 변경 사항",
@@ -5474,7 +5474,7 @@ const ko: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "다운로드 {{blocked}}개가 매번 압축 풀기에 실패했습니다. 다시 시도하려면 가져오기를 재시도하세요",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 Scryer가 만든 것이 아니므로 그대로 두었습니다",
+    "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 PrimeScryer가 만든 것이 아니므로 그대로 두었습니다",
   "jobs.triggerSource.manual": "수동",
   "jobs.triggerSource.scheduledStartup": "시작 시 예약",
   "jobs.triggerSource.scheduledInterval": "예약 간격",
@@ -5625,7 +5625,7 @@ const ko: LocaleDictionary = {
   "settings.acquisitionSaved": "수집 설정이 저장되었습니다.",
   "settings.acquisitionEnabled": "자동 수집",
   "settings.acquisitionEnabledHelp":
-    "인덱서에서 누락되었거나 업그레이드할 수 있는 항목을 검색하고, RSS 피드를 따라가며, 실패한 다운로드를 처리합니다. 끄면 Scryer는 요청할 때만 검색합니다.",
+    "인덱서에서 누락되었거나 업그레이드할 수 있는 항목을 검색하고, RSS 피드를 따라가며, 실패한 다운로드를 처리합니다. 끄면 PrimeScryer는 요청할 때만 검색합니다.",
   "qualityProfile.minUpgradeScoreDelta": "동일 티어 최소 점수 차",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "같은 품질 티어의 릴리스는 현재 파일의 점수를 최소 이 값만큼 넘어야 합니다.",
@@ -5640,10 +5640,10 @@ const ko: LocaleDictionary = {
   "settings.acquisitionConvergence": "검색 일정",
   "settings.acquisitionPollIntervalSeconds": "다운로드 확인 간격",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "실패한 다운로드가 있는지 다운로드 클라이언트를 확인하는 주기입니다. 변경 사항은 Scryer를 다시 시작한 뒤 적용됩니다.",
+    "실패한 다운로드가 있는지 다운로드 클라이언트를 확인하는 주기입니다. 변경 사항은 PrimeScryer를 다시 시작한 뒤 적용됩니다.",
   "settings.acquisitionWalkIntervalSeconds": "라이브러리 검색 간격",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Scryer가 누락되었거나 업그레이드할 수 있는 항목을 살펴보고 그중 일부를 검색하는 주기입니다. 타이틀을 추가하거나 품질 프로필을 바꾸면 바로 검색이 시작됩니다.",
+    "PrimeScryer가 누락되었거나 업그레이드할 수 있는 항목을 살펴보고 그중 일부를 검색하는 주기입니다. 타이틀을 추가하거나 품질 프로필을 바꾸면 바로 검색이 시작됩니다.",
   "settings.acquisitionWalkIntensity": "검색 강도",
   "settings.acquisitionWalkIntensityHelp":
     "라이브러리 검색이 기기를 얼마나 쓸 수 있는지입니다. 보통은 찾는 항목이 10,000개를 넘으면 조용히로 바뀝니다. 적극적은 바뀌지 않습니다.",
@@ -5761,7 +5761,7 @@ const ko: LocaleDictionary = {
   "settings.seedingProfiles": "시딩 프로필",
   "settings.seedingProfileExisting": "기존 시딩 프로필",
   "settings.seedingProfileNone":
-    "구성된 시딩 프로필이 없습니다. 토렌트는 Scryer 시딩 목표 없이 받아지며 다운로드 클라이언트 자체 제한을 따릅니다.",
+    "구성된 시딩 프로필이 없습니다. 토렌트는 PrimeScryer 시딩 목표 없이 받아지며 다운로드 클라이언트 자체 제한을 따릅니다.",
   "settings.seedingProfileCreate": "프로필 만들기",
   "settings.seedingProfileCreateNew": "새 시딩 프로필 만들기",
   "settings.seedingProfileEdit": "프로필 편집",
@@ -5829,14 +5829,14 @@ const ko: LocaleDictionary = {
     "릴리스가 명시한 최소 비율과 시딩 시간까지 목표를 높여, 비공개 트래커에 힛앤런으로 기록되지 않게 합니다.",
   "settings.seedingProfilePostImportTrackingLabel": "가져온 후",
   "settings.seedingProfilePostImportTrackingHelp":
-    "파일을 가져온 후에도 Scryer가 토렌트를 계속 관리할지 정합니다.",
+    "파일을 가져온 후에도 PrimeScryer가 토렌트를 계속 관리할지 정합니다.",
   "settings.seedingProfilePostImportTrackingPark":
     "목표를 달성할 때까지 계속 관리",
   "settings.seedingProfilePostImportTrackingHandOff":
     "다운로드 클라이언트에 넘기기",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "넘겨짐",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "가져온 후 Scryer는 이 토렌트 관리를 중단합니다. 항목은 클라이언트에 남고, 자동으로 제거되지 않으며, 대기열에서 빠집니다. 시딩 목표와 목표 달성 시 동작은 더 이상 적용되지 않고 클라이언트 자체 제한이 적용됩니다. 토렌트가 시딩 중인 동안에도 파일은 하드 링크나 복사로 가져옵니다.",
+    "가져온 후 PrimeScryer는 이 토렌트 관리를 중단합니다. 항목은 클라이언트에 남고, 자동으로 제거되지 않으며, 대기열에서 빠집니다. 시딩 목표와 목표 달성 시 동작은 더 이상 적용되지 않고 클라이언트 자체 제한이 적용됩니다. 토렌트가 시딩 중인 동안에도 파일은 하드 링크나 복사로 가져옵니다.",
   "settings.seedingProfileGoalMetActionLabel": "목표를 달성하면",
   "settings.seedingProfileGoalMetActionHelp":
     "시딩 목표에 도달한 후 토렌트를 어떻게 처리할지 정합니다.",
@@ -5894,14 +5894,14 @@ const ko: LocaleDictionary = {
   "settings.mediaServerAuthCapabilities": "권한",
   "settings.mediaServerAutoAddEnabled": "새로 확인된 사용자 자동 추가",
   "settings.mediaServerRefreshOffer":
-    "Scryer가 미디어를 가져오거나, 이름을 바꾸거나, 삭제하거나, 이동하면 이 서버의 라이브러리 새로 고침",
+    "PrimeScryer가 미디어를 가져오거나, 이름을 바꾸거나, 삭제하거나, 이동하면 이 서버의 라이브러리 새로 고침",
   "settings.mediaServerRefreshOfferHelp":
     "알림에서 이 연결을 다음 이벤트에 구독합니다: {{events}}. 알림에서 변경하거나 제거할 수 있습니다.",
   "settings.mediaServerRefreshPluginMissing":
     "가져온 후 라이브러리를 새로 고치려면 이 서버의 알림 플러그인이 필요하지만 설치되어 있지 않습니다. 설치하려면 다음을 여세요:",
   "settings.mediaServerPathMappings": "경로 매핑",
   "settings.mediaServerPathMappingsHelp":
-    "각 규칙은 서버 경로 => Scryer 경로 형식으로 저장됩니다.",
+    "각 규칙은 서버 경로 => PrimeScryer 경로 형식으로 저장됩니다.",
   "settings.mediaServerValidation": "이름과 기본 URL은 필수입니다.",
   "settings.noMediaServersFound": "미디어 서버 연결이 없습니다.",
   "settings.capabilities": "기능",
@@ -5937,7 +5937,7 @@ const ko: LocaleDictionary = {
     "미디어 서버가 요청을 거부했습니다.",
   "settings.watchSyncReason.requestFailed": "미디어 서버에 연결할 수 없습니다.",
   "settings.watchSyncReason.responseUnreadable":
-    "미디어 서버가 Scryer가 읽을 수 없는 응답을 보냈습니다.",
+    "미디어 서버가 PrimeScryer가 읽을 수 없는 응답을 보냈습니다.",
   "settings.watchSyncReason.itemsUnreadable":
     "일부 시청 항목을 읽을 수 없습니다.",
   "settings.watchSyncReason.pagingNotHonoured":
@@ -5949,7 +5949,7 @@ const ko: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "일부 즐겨찾기를 라이브러리 미디어와 일치시킬 수 없어 해당 계정의 즐겨찾기는 알려진 것으로 계산하지 않습니다.",
   "settings.watchSyncReason.storeFailed":
-    "Scryer가 읽은 시청 기록을 저장할 수 없습니다.",
+    "PrimeScryer가 읽은 시청 기록을 저장할 수 없습니다.",
   "settings.watchSyncReason.sourceUnavailable":
     "이 빌드에서는 시청 기록 읽기를 사용할 수 없습니다.",
   "settings.apiKeyConfigured": "API 키 저장됨",
@@ -5990,24 +5990,24 @@ const ko: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "완료 시 제거",
   "settings.downloadClientRemoveFailed": "실패 시 제거",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "'실패 시 제거'는 클라이언트에서 실패한 다운로드에 적용됩니다. Scryer가 가져오기를 거부한 토런트는 항상 가져온 토런트처럼 정리됩니다. 목표까지 시드한 뒤 클라이언트가 제거합니다.",
+    "'실패 시 제거'는 클라이언트에서 실패한 다운로드에 적용됩니다. PrimeScryer가 가져오기를 거부한 토런트는 항상 가져온 토런트처럼 정리됩니다. 목표까지 시드한 뒤 클라이언트가 제거합니다.",
   "settings.downloadClientUseSslInfo":
     "이 다운로드 클라이언트에 연결할 때 SSL/TLS를 사용합니다.",
   "settings.downloadClientRemotePathMappings": "원격 경로 매핑",
   "settings.downloadClientRemotePathMappingsHelp":
-    "Map download-client paths reported inside its container or host to local paths Scryer can read. Enter one rule per line as REMOTE => LOCAL.",
+    "Map download-client paths reported inside its container or host to local paths PrimeScryer can read. Enter one rule per line as REMOTE => LOCAL.",
   "settings.downloadClientFilesystemPathMapping": "파일 시스템 경로 매핑(고급)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "원격 경로 매핑은 거의 필요하지 않습니다. Scryer와 이 다운로드 클라이언트가 같은 다운로드 폴더를 서로 다른 파일 시스템 경로로 볼 때만 사용하세요.",
+    "원격 경로 매핑은 거의 필요하지 않습니다. PrimeScryer와 이 다운로드 클라이언트가 같은 다운로드 폴더를 서로 다른 파일 시스템 경로로 볼 때만 사용하세요.",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "원격 경로",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "다운로드 클라이언트가 보고한 경로입니다.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "로컬 경로",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "이 컴퓨터에서 Scryer가 사용할 경로입니다.",
+    "이 컴퓨터에서 PrimeScryer가 사용할 경로입니다.",
   "settings.downloadClientRemotePathMappingsAdd": "매핑 추가",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "아직 구성된 경로 매핑이 없습니다. Scryer가 다운로드 클라이언트가 보고한 경로를 읽을 수 없을 때만 추가하세요.",
+    "아직 구성된 경로 매핑이 없습니다. PrimeScryer가 다운로드 클라이언트가 보고한 경로를 읽을 수 없을 때만 추가하세요.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "예시",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "매핑 행이 있으면 원격 경로는 필수입니다.",
@@ -6020,11 +6020,11 @@ const ko: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd는 API 키 또는 사용자 이름/비밀번호를 지원합니다. Decypharr의 경우 보통 호스트 :8282, URL 기본 경로 /sabnzbd, 사용자 이름 = Arr URL, 비밀번호 = Arr 토큰입니다.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "NzbDav의 경우 SAB 호환 완료 다운로드를 마운트된 completed-symlinks 경로로 지정하고, Scryer가 해당 마운트를 로컬에서 읽을 수 있는지 확인하세요. NzbDav가 다른 경로를 보고하면 원격 경로 매핑을 추가하세요.",
+    "NzbDav의 경우 SAB 호환 완료 다운로드를 마운트된 completed-symlinks 경로로 지정하고, PrimeScryer가 해당 마운트를 로컬에서 읽을 수 있는지 확인하세요. NzbDav가 다른 경로를 보고하면 원격 경로 매핑을 추가하세요.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "For Decypharr-backed qBittorrent, use your Arr URL as the username and your Arr token as the password.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Completed-download import only works from paths Scryer can read locally. Mount Decypharr output paths into Scryer and add remote path mappings when the reported paths differ.",
+    "Completed-download import only works from paths PrimeScryer can read locally. Mount Decypharr output paths into PrimeScryer and add remote path mappings when the reported paths differ.",
   "settings.downloadClientNamePlaceholder": "내 다운로드 클라이언트",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "예: api",
@@ -6083,7 +6083,7 @@ const ko: LocaleDictionary = {
   "settings.renameTemplateLabel": "이름 변경 템플릿",
   "settings.renameTemplateNoExtensionTitle": "{ext} 없이 저장할까요?",
   "settings.renameTemplateNoExtensionDescription":
-    "이 이름 변경 템플릿에는 {ext} 토큰이 없습니다. Scryer가 각 파일의 확장자를 이름 끝에 추가합니다.",
+    "이 이름 변경 템플릿에는 {ext} 토큰이 없습니다. PrimeScryer가 각 파일의 확장자를 이름 끝에 추가합니다.",
   "settings.renameTemplateNoExtensionConfirm": "그래도 저장",
   "settings.renameTemplatePlaceholder": "자리 표시자",
   "settings.renameTemplateRequired": "이름 변경 템플릿은 필수입니다.",
@@ -6207,7 +6207,7 @@ const ko: LocaleDictionary = {
     "인터페이스에서 날짜와 시간을 표시하는 방식을 설정합니다.",
   "settings.historyRetentionTitle": "기록 보존",
   "settings.historyRetentionHelp":
-    "이 설정은 Scryer의 사용자 표시 기록과 감사 추적을 보존합니다. 변경 사항은 다음 하우스키핑 실행 시 적용됩니다.",
+    "이 설정은 PrimeScryer의 사용자 표시 기록과 감사 추적을 보존합니다. 변경 사항은 다음 하우스키핑 실행 시 적용됩니다.",
   "settings.historyRetentionExternalHelp":
     "수집 임시 데이터에 대한 운영 정리는 계속 실행되며, 이 설정은 SABnzbd, NZBGet, Weaver가 보존하는 기록에는 적용되지 않습니다.",
   "settings.featuresHeader": "기능",
@@ -6240,11 +6240,11 @@ const ko: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "Blu-ray의 어느 타이틀이 본편인지 TheDiscDB에 문의",
   "settings.thediscdbLookupHelp":
-    "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 제3자 서비스인 TheDiscDB에 보내 어느 타이틀이 본편인지 찾습니다. 라이브러리나 디스크에 관한 그 밖의 정보는 전송되지 않습니다.",
+    "자동 가져오기가 Blu-ray 디스크 폴더인 경우, PrimeScryer는 디스크 동영상 파일의 크기로 만든 지문을 제3자 서비스인 TheDiscDB에 보내 어느 타이틀이 본편인지 찾습니다. 라이브러리나 디스크에 관한 그 밖의 정보는 전송되지 않습니다.",
   "settings.srrdbFilenameRecoveryLabel":
     "srrdb.com에서 난독화된 파일 이름 복구",
   "settings.srrdbFilenameRecoveryHelp":
-    "SABnzbd 또는 NZBGet의 자동 가져오기에 난독화된 이름의 동영상 파일이 포함된 경우, Scryer는 각 파일의 CRC-32 체크섬과 크기를 제3자 서비스인 srrdb.com으로 보내 원래 파일 이름을 조회합니다. 라이브러리나 파일에 대한 다른 정보는 전송되지 않습니다. 디스크의 파일 이름은 절대 변경되지 않습니다.",
+    "SABnzbd 또는 NZBGet의 자동 가져오기에 난독화된 이름의 동영상 파일이 포함된 경우, PrimeScryer는 각 파일의 CRC-32 체크섬과 크기를 제3자 서비스인 srrdb.com으로 보내 원래 파일 이름을 조회합니다. 라이브러리나 파일에 대한 다른 정보는 전송되지 않습니다. 디스크의 파일 이름은 절대 변경되지 않습니다.",
   "discovery.personalizedDisabled":
     "이 인스턴스에서는 개인화된 발견이 꺼져 있습니다.",
   "discovery.browseBy.action": "액션",
@@ -6552,18 +6552,18 @@ const ko: LocaleDictionary = {
   "label.copied": "복사됨",
   "label.dismiss": "닫기",
   "pwa.offline": "오프라인 상태입니다. 일부 기능을 사용할 수 없습니다.",
-  "pwa.installApp": "Scryer 설치",
+  "pwa.installApp": "PrimeScryer 설치",
   "pwa.iosInstallHint":
     '공유 버튼을 누르고 "홈 화면에 추가"를 선택하여 설치하세요.',
-  "smgUpgrade.deprecatedTitle": "Scryer 업데이트 권장",
+  "smgUpgrade.deprecatedTitle": "PrimeScryer 업데이트 권장",
   "smgUpgrade.deprecatedBody":
-    "이 Scryer 버전은 곧 지원이 종료됩니다. 계속 사용하려면 빨리 업그레이드하세요.",
-  "smgUpgrade.blockedTitle": "Scryer 업데이트 필요",
+    "이 PrimeScryer 버전은 곧 지원이 종료됩니다. 계속 사용하려면 빨리 업그레이드하세요.",
+  "smgUpgrade.blockedTitle": "PrimeScryer 업데이트 필요",
   "smgUpgrade.blockedBody":
-    "이 Scryer 버전은 더 이상 지원되지 않습니다. 계속 사용하려면 지금 업그레이드하세요.",
+    "이 PrimeScryer 버전은 더 이상 지원되지 않습니다. 계속 사용하려면 지금 업그레이드하세요.",
   "smgUpgrade.minimumVersion": "지원되는 최소 버전: {{version}}",
   "smgUpgrade.deadline": "지원 종료일: {{date}}",
-  "smgUpdate.title": "Scryer 업데이트 사용 가능",
+  "smgUpdate.title": "PrimeScryer 업데이트 사용 가능",
   "smgUpdate.body":
     "현재 {{current}}을(를) 실행 중입니다. 최신 버전은 {{latest}}입니다.",
   "smgUpdate.releaseNotes": "릴리스 노트",
@@ -6798,7 +6798,7 @@ const ko: LocaleDictionary = {
   "search.addConfigInheritLibrary": "라이브러리 상속",
   "title.preferredAudioLanguages": "선호 오디오 언어",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Scryer가 인식하지 못하는 오디오 언어입니다.",
+    "PrimeScryer가 인식하지 못하는 오디오 언어입니다.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "자동 백업에는 백업 키가 필요합니다.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -7061,7 +7061,7 @@ const ko: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "이 헤드에는 일반 리터럴을 지정하세요. 따옴표로 묶은 문자열, set_lease_days에는 정수, 태그 및 오디오 언어 헤드에는 따옴표로 묶은 문자열 목록을 사용합니다.",
   "error.ruleActionValueInvalid":
-    "이 헤드의 값이 올바르지 않습니다. 이름은 비워 둘 수 없고, 태그는 올바른 태그 레이블이어야 하며, 임대 기간은 0~3650일이고, 모니터링과 언어 값은 Scryer가 제공하는 값이어야 합니다.",
+    "이 헤드의 값이 올바르지 않습니다. 이름은 비워 둘 수 없고, 태그는 올바른 태그 레이블이어야 하며, 임대 기간은 0~3650일이고, 모니터링과 언어 값은 PrimeScryer가 제공하는 값이어야 합니다.",
   "error.ruleActionUnknownQualityProfile":
     "이 이름의 품질 프로필이 없어 규칙이 적용할 수 없습니다.",
   "error.ruleActionUndefinedTag":
@@ -7071,7 +7071,7 @@ const ko: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "조건이 참일 때 요청된 타이틀에 태그를 지정합니다.",
   "error.ruleHostHelperRedefined":
-    "days_since는 Scryer가 제공하므로 다시 정의할 수 없습니다. 직접 만든 헬퍼에는 다른 이름을 지정하세요.",
+    "days_since는 PrimeScryer가 제공하므로 다시 정의할 수 없습니다. 직접 만든 헬퍼에는 다른 이름을 지정하세요.",
   "error.ruleUnreferencedRule":
     "이 규칙은 작업이 아니며 소스의 다른 곳에서도 사용하지 않습니다. 작업으로 의도했다면 철자를 확인하세요.",
   "error.ruleMatchRequired":
@@ -7158,7 +7158,7 @@ const ko: LocaleDictionary = {
     "절대 디렉터리 경로를 선택하세요.",
   "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "디렉터리를 선택하세요.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "경로의 오디오 언어를 Scryer가 인식하지 못합니다.",
+    "경로의 오디오 언어를 PrimeScryer가 인식하지 못합니다.",
   "lists.refusal.syncCapInvalid":
     "동기화당 최대 타이틀 수는 1 이상이어야 합니다.",
   "lists.refusal.disabled": "이 목록은 꺼져 있습니다. 동기화하려면 켜세요.",
@@ -7199,11 +7199,11 @@ const ko: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "제공자가 승인을 받아들이지 않았습니다. 연결을 다시 시작하세요.",
   "lists.refusal.accountAuthBusy":
-    "Scryer가 지금 너무 많은 계정 연결을 처리하고 있습니다. 잠시 후 다시 시도하세요.",
+    "PrimeScryer가 지금 너무 많은 계정 연결을 처리하고 있습니다. 잠시 후 다시 시도하세요.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Scryer 로그인 서비스가 이 서버를 확인할 수 없습니다. 몇 분 후 다시 시도하세요. 계속 발생하면 관리자가 서버 시계가 정확한지, 인터넷에 연결할 수 있는지 확인해야 합니다.",
+    "PrimeScryer 로그인 서비스가 이 서버를 확인할 수 없습니다. 몇 분 후 다시 시도하세요. 계속 발생하면 관리자가 서버 시계가 정확한지, 인터넷에 연결할 수 있는지 확인해야 합니다.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "이 서버 자체의 제공자 앱에 설정된 콜백 주소가 Scryer를 연 주소와 일치하지 않습니다. 관리자가 제공자 설정에서 수정해야 합니다.",
+    "이 서버 자체의 제공자 앱에 설정된 콜백 주소가 PrimeScryer를 연 주소와 일치하지 않습니다. 관리자가 제공자 설정에서 수정해야 합니다.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "제공자의 응답을 사용할 수 없습니다. 연결을 다시 시작하세요.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -7215,11 +7215,11 @@ const ko: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "제공자가 지금 응답하지 않습니다. 나중에 다시 시도하세요.",
   "lists.refusal.accountAuthRateLimited":
-    "제공자가 Scryer에 속도를 늦추도록 요청했습니다. 1분 기다린 다음 다시 시도하세요.",
+    "제공자가 PrimeScryer에 속도를 늦추도록 요청했습니다. 1분 기다린 다음 다시 시도하세요.",
   "lists.refusal.accountAuthReconnectRequired":
     "제공자가 더 이상 이 로그인을 받아들이지 않습니다. 연결을 다시 시작하세요.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Scryer 로그인 서비스가 지금 응답하지 않습니다. 나중에 다시 시도하세요.",
+    "PrimeScryer 로그인 서비스가 지금 응답하지 않습니다. 나중에 다시 시도하세요.",
   "lists.refusal.accountAuthTransportUnavailable":
     "이 서버가 제공자에 연결할 수 없습니다. 인터넷 연결을 확인한 다음 다시 시도하세요.",
   "lists.refusal.accountAuthUnsupported":
@@ -7278,7 +7278,7 @@ const ko: LocaleDictionary = {
   "title.changeFolderAction": "폴더 변경",
   "title.changeFolderDialogTitle": "폴더 변경",
   "title.changeFolderDialogDescription":
-    "{{name}}에 해당하는 폴더를 선택하세요. Scryer가 소유권을 다시 지정하고 폴더를 다시 검사합니다. 파일은 이동되지 않습니다.",
+    "{{name}}에 해당하는 폴더를 선택하세요. PrimeScryer가 소유권을 다시 지정하고 폴더를 다시 검사합니다. 파일은 이동되지 않습니다.",
   "title.changeFolderLibrary": "라이브러리",
   "title.changeFolderCurrentFolder": "현재 폴더",
   "title.changeFolderCurrentFolderUnknown": "폴더를 선택하면 표시됩니다",
@@ -7438,12 +7438,12 @@ const ko: LocaleDictionary = {
   "activity.import": "가져오기",
   "activity.activity": "활동",
   "activity.history": "기록",
-  "activity.running.title": "Scryer에서 실행 중",
+  "activity.running.title": "PrimeScryer에서 실행 중",
   "activity.running.waiting": "대기 중인 트랜스코드: {{count}}",
   "activity.running.showAllFailures": "모든 실패 보기 ({{count}})",
   "activity.running.dismissAll": "모두 닫기",
   "activity.running.openRun": "작업에서 보기",
-  "activity.jobs.runsInScryer": "Scryer에서 실행",
+  "activity.jobs.runsInScryer": "PrimeScryer에서 실행",
   "activity.jobs.runsOnWorker": "{{worker}}에서 실행",
   "activity.jobs.finishesAt": "완료 예상 {{value}}",
   "activity.jobs.pause": "일시 중지",
@@ -7479,7 +7479,7 @@ const ko: LocaleDictionary = {
   "activity.jobs.services.state.failing": "실패 중",
   "activity.jobs.services.lastActivity": "마지막 활동 {{value}}",
   "activity.jobs.services.nextWake": "다음 실행 {{value}}",
-  "activity.jobs.services.noActivity": "Scryer 시작 이후 활동 없음",
+  "activity.jobs.services.noActivity": "PrimeScryer 시작 이후 활동 없음",
   "activity.jobs.progress.items": "항목 {{done}}/{{total}}개",
   "activity.jobs.progress.files": "파일 {{done}}/{{total}}개",
   "activity.jobs.progress.titles": "타이틀 {{done}}/{{total}}개",
@@ -7521,7 +7521,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "인코딩이 계속 실패했습니다: ffmpeg가 너무 오랫동안 진행되지 않았습니다.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "인코딩이 계속 실패했습니다: 워커가 출력을 Scryer로 보내지 못했습니다.",
+    "인코딩이 계속 실패했습니다: 워커가 출력을 PrimeScryer로 보내지 못했습니다.",
   "transcoding.job.reason.passEnd.workerError":
     "인코딩이 계속 실패했습니다: 워커가 ffmpeg를 시작하거나 감시하지 못했습니다.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7540,7 +7540,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "작업을 대기열에 넣은 뒤 원본 파일이 교체되거나 이동되거나 삭제되었습니다.",
   "transcoding.job.reason.assemblyUnavailable":
-    "모든 부분이 준비되었지만 이 Scryer는 아직 하나의 파일로 합칠 수 없습니다.",
+    "모든 부분이 준비되었지만 이 PrimeScryer는 아직 하나의 파일로 합칠 수 없습니다.",
   "transcoding.job.reason.assemblyFailed":
     "부분을 하나의 파일로 합치지 못했습니다.",
   "transcoding.join.reason.inputUnreadable": "부분을 읽을 수 없었습니다.",
@@ -7613,7 +7613,7 @@ const ko: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Dolby Vision 레이어를 읽은 그대로 병합할 수 없었습니다.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
+    "PrimeScryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "인코딩이 계속 실패했습니다: 중지하라고 지시했지만 ffmpeg가 멈추지 않았습니다. 종료될 때까지 작업자는 다른 인코딩을 받지 않습니다.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7629,7 +7629,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "상위 필드 우선",
   "transcoding.job.fieldOrder.bottomFirst": "하위 필드 우선",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다: 여유 {{available}}, 필요 {{required}}.",
+    "PrimeScryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다: 여유 {{available}}, 필요 {{required}}.",
   "transcoding.job.reason.notFound": "트랜스코딩 작업이 더 이상 없습니다.",
   "transcoding.job.reason.mediaFileNotFound": "미디어 파일이 더 이상 없습니다.",
   "transcoding.job.reason.profileNotFound":
@@ -7673,7 +7673,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "트랜스코딩 작업이 이 요청을 허용하지 않는 상태입니다.",
   "transcoding.job.reason.scratchPathOutside":
-    "기록된 임시 경로가 Scryer의 트랜스코딩 임시 폴더 밖에 있어 삭제하지 않았습니다.",
+    "기록된 임시 경로가 PrimeScryer의 트랜스코딩 임시 폴더 밖에 있어 삭제하지 않았습니다.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "디스크 가져오기의 복사본은 여기가 아니라 해당 가져오기에서 다시 대기열에 넣습니다.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7689,7 +7689,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "트랜스코딩 결과는 검증되어 보관 중이지만 아직 라이브러리에 배치하지 못했습니다. 원본은 그대로입니다.",
   "transcoding.job.reason.placementRetryAt":
-    "Scryer가 늦어도 {{time}}까지 다시 시도합니다.",
+    "PrimeScryer가 늦어도 {{time}}까지 다시 시도합니다.",
   "transcoding.job.reason.placementAttempts":
     "지금까지 시도 횟수: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "관리자가 일시 중지했습니다.",
@@ -7757,7 +7757,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "파일이 더 이상 어떤 에피소드에도 연결되어 있지 않아 트랜스코드를 배치하지 않았고 원본은 그대로 두었습니다.",
   "transcoding.job.reason.diedWithScryer":
-    "Scryer가 이 트랜스코드를 직접 실행하던 중 중지되어 트랜스코드를 다시 시작하지 않았습니다.",
+    "PrimeScryer가 이 트랜스코드를 직접 실행하던 중 중지되어 트랜스코드를 다시 시작하지 않았습니다.",
   "transcoding.job.reason.waitingAfterLostRun":
     "마지막 실행이 호스트나 연결 문제로 끊어져 다음 실행은 잠시 기다립니다.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -7767,13 +7767,13 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "새 세그먼트를 완료하지 못한 채 실행이 호스트나 연결 문제로 {{count}}회 연속 끊어져 트랜스코딩을 중단했습니다.",
   "transcoding.job.reason.workerAwayTooLong":
-    "작업자가 Scryer가 기다리는 시간보다 오래 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
+    "작업자가 PrimeScryer가 기다리는 시간보다 오래 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "작업자가 {{minutes}}분 넘게 자리를 비워 트랜스코딩이 다른 작업자를 위해 대기열로 돌아갔습니다.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Scryer가 직접 실행하는 이 단계({{phase}}) 중에 {{count}}회 멈춰 트랜스코딩을 다시 시작하지 않았습니다.",
+    "PrimeScryer가 직접 실행하는 이 단계({{phase}}) 중에 {{count}}회 멈춰 트랜스코딩을 다시 시작하지 않았습니다.",
   "transcoding.job.reason.runPanicked":
-    "Scryer 내부 오류로 트랜스코드가 중지되었습니다.",
+    "PrimeScryer 내부 오류로 트랜스코드가 중지되었습니다.",
   "transcoding.job.reason.ffmpegCrashed":
     "인코딩 중 ffmpeg가 비정상 종료되어 트랜스코드를 다시 시도하지 않았고 원본은 그대로 두었습니다.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -7827,7 +7827,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "매핑된 파일이 이전 패스에서 실패했습니다",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "Scryer가 확인을 위해 소스를 읽을 수 없었습니다",
+    "PrimeScryer가 확인을 위해 소스를 읽을 수 없었습니다",
   "transcoding.job.sourceFallback.proofMalformed":
     "소스에 저장된 내용 증명이 잘못되었습니다",
   "activity.importFilter.pending": "대기 중",
@@ -7840,7 +7840,7 @@ const ko: LocaleDictionary = {
   "activity.activityFilter.seeding": "시딩 중",
   "activity.activityFilter.warning": "경고",
   "activity.historyFilter.all": "전체",
-  "activity.scryerSubmitted": "Scryer가 제출함",
+  "activity.scryerSubmitted": "PrimeScryer가 제출함",
   "activity.selectAllImportItems": "모든 가져오기 항목 선택",
   "activity.selectImportItem": "가져오기 항목 선택",
   "activity.selectedImportCount": "{{count}}개 선택됨",
@@ -7927,7 +7927,7 @@ const ko: LocaleDictionary = {
   "queue.seeding.seedTime": "시딩 {{value}}",
   "queue.seeding.private": "비공개 트래커",
   "queue.seeding.privateTooltip":
-    "비공개 트래커입니다. 시딩 프로필 목표를 달성하지 않는 한 Scryer는 이 토렌트를 클라이언트에서 직접 제거하지 않습니다.",
+    "비공개 트래커입니다. 시딩 프로필 목표를 달성하지 않는 한 PrimeScryer는 이 토렌트를 클라이언트에서 직접 제거하지 않습니다.",
   "queue.errorCode": "오류 코드",
   "queue.showDetails": "세부 정보 표시",
   "queue.hideDetails": "세부 정보 숨기기",
@@ -7935,7 +7935,7 @@ const ko: LocaleDictionary = {
   "queue.reassignTitle": "제목 변경",
   "queue.assignTitleTitle": "다운로드 제목 할당",
   "queue.assignTitleDescription":
-    "차단된 다운로드가 속한 라이브러리 제목을 선택하세요. Scryer는 할당 후 가져오기를 다시 확인합니다.",
+    "차단된 다운로드가 속한 라이브러리 제목을 선택하세요. PrimeScryer는 할당 후 가져오기를 다시 확인합니다.",
   "queue.assignTitlePlaceholder": "제목 검색…",
   "queue.assignTitleResults": "일치하는 제목",
   "queue.assignTitleEmpty": "일치하는 제목이 없습니다.",
@@ -7957,7 +7957,7 @@ const ko: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "차단된 가져오기만 무시할 수 있고, 무시한 가져오기만 재개할 수 있습니다. 대기열을 새로 고친 후 다시 시도하세요.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "이 다운로드에는 확인된 Scryer 받기 기록이 없습니다. 차단 목록에 추가하거나 삭제하지 않았으며, 대체 검색도 요청하지 않았습니다.",
+    "이 다운로드에는 확인된 PrimeScryer 받기 기록이 없습니다. 차단 목록에 추가하거나 삭제하지 않았으며, 대체 검색도 요청하지 않았습니다.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "이 클라이언트 항목은 이제 다른 다운로드에 속합니다. 대기열을 새로 고친 후 다시 시도하세요.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -7969,7 +7969,7 @@ const ko: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "{{client}}의 {{download}} 가져오기는 완료되었지만 소스는 아직 보류 중입니다. 해제하면 이 다운로드의 모든 가져오기에 대한 보류가 풀립니다. 임시 압축 해제 폴더는 그 안의 모든 동영상을 가져왔고 다른 곳에서 사용하지 않을 때만 삭제됩니다.",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}}은(는) 완료된 다운로드를 제거하도록 설정되어 있습니다. Scryer가 가져오기를 확인하면 이 다운로드와 파일이 다운로드 클라이언트에서 제거됩니다.",
+    "{{client}}은(는) 완료된 다운로드를 제거하도록 설정되어 있습니다. PrimeScryer가 가져오기를 확인하면 이 다운로드와 파일이 다운로드 클라이언트에서 제거됩니다.",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}}은(는) 완료된 다운로드를 유지하도록 설정되어 있으므로 이 다운로드는 다운로드 클라이언트에 남습니다.",
   "queue.releaseHeldSourcesSuccess": "보류된 소스를 해제했습니다.",
@@ -7984,7 +7984,7 @@ const ko: LocaleDictionary = {
     "이 소스가 보류된 이유에 대한 기록이 없습니다. 해제해도 예상된 모든 파일을 가져온 것이 증명된 경우에만 다운로드가 가져옴으로 표시되어 다운로드 클라이언트가 제거할 수 있습니다. 이 다운로드에서 가져온 적이 없는 항목은 다운로드와 함께 제거됩니다.",
   "queue.releaseHeldSourcesTitles": "이 해제에 포함된 항목: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}}은(는) 시딩 요건을 충족한 완료된 다운로드를 제거합니다. Scryer가 가져오기를 확인하면 시딩이 끝날 때 이 다운로드와 파일이 제거됩니다.",
+    "{{client}}은(는) 시딩 요건을 충족한 완료된 다운로드를 제거합니다. PrimeScryer가 가져오기를 확인하면 시딩이 끝날 때 이 다운로드와 파일이 제거됩니다.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
     "해제 후 {{client}}이(가) 이 다운로드를 어떻게 처리할지 확인할 수 없습니다.",
   "queue.releaseHeldSourcesAwaitingImport":
@@ -8057,7 +8057,7 @@ const ko: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "이 토렌트는 시드 목표를 달성하지 않았습니다. 제거하면 시드가 바로 중단됩니다.",
   "queue.seedingWarning.unknown":
-    "Scryer는 이 토렌트가 시드 목표를 달성했는지 알 수 없습니다. 제거하면 시드가 바로 중단됩니다.",
+    "PrimeScryer는 이 토렌트가 시드 목표를 달성했는지 알 수 없습니다. 제거하면 시드가 바로 중단됩니다.",
   "queue.markFailedConfirmDescription":
     "릴리스가 차단 목록에 추가되고 다운로드 클라이언트가 이 다운로드와 파일을 삭제합니다.",
   "queue.manualUnavailableForResult":
@@ -8132,7 +8132,7 @@ const ko: LocaleDictionary = {
   "settings.indexerDisabledUntil": "백오프 {{time}}",
   "settings.indexerCoolingDownUntil": "대기 중 · {{time}} 재개",
   "settings.indexerCoolingDownHelp":
-    "인덱서가 Scryer에 속도를 늦춰 달라고 요청했습니다. 검색은 자동으로 재개됩니다.",
+    "인덱서가 PrimeScryer에 속도를 늦춰 달라고 요청했습니다. 검색은 자동으로 재개됩니다.",
   "settings.indexerLastError": "오류 {{time}}",
   "settings.indexerLastSearched": "검색 {{time}}",
   "settings.indexerNoActivity": "활동 없음",
@@ -8159,9 +8159,9 @@ const ko: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "플러그인의 로그인 이미지를 읽을 수 없습니다.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "이 인덱서는 Scryer가 표시할 수 없는 종류의 로그인 확인을 요구합니다.",
+    "이 인덱서는 PrimeScryer가 표시할 수 없는 종류의 로그인 확인을 요구합니다.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "로그인 이미지가 Scryer가 표시하지 않는 형식입니다.",
+    "로그인 이미지가 PrimeScryer가 표시하지 않는 형식입니다.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "로그인 이미지가 너무 커서 표시할 수 없습니다.",
   "settings.advancedConfig": "고급",
@@ -8205,7 +8205,7 @@ const ko: LocaleDictionary = {
     "{{name}}의 인증 요소를 재설정할까요? 모든 활성 세션과 등록된 인증 요소가 폐기되며, 기본 자격 증명을 다시 입력해야 합니다. 로그인 정책에서 MFA를 요구하면 새 패스키나 인증 앱을 등록해야 하고, 그렇지 않으면 다음 비밀번호 로그인은 등록 없이 성공합니다.",
   "settings.loginEnabled": "로그인 사용",
   "settings.loginDisabled": "로그인 사용 안 함",
-  "settings.accountOrigin.scryer": "Scryer 계정",
+  "settings.accountOrigin.scryer": "PrimeScryer 계정",
   "settings.accountOrigin.mediaServerLogin": "{{provider}} 로그인으로 생성됨",
   "settings.accountOrigin.mediaServerLoginUnknown":
     "미디어 서버 로그인으로 생성됨",
@@ -8325,14 +8325,14 @@ const ko: LocaleDictionary = {
   "settings.arrImportStatePending": "대기 중",
   "settings.arrImportStateFailed": "가져오지 않음",
   "settings.arrImportUnmatchedProfiles":
-    "같은 이름의 Scryer 프로필이 없는 품질 프로필: {{names}}",
+    "같은 이름의 PrimeScryer 프로필이 없는 품질 프로필: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "소스에서 다른 점수로 반복되는 품질 프로필 이름: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}}({{location}})",
   "settings.maintainerrImportAction": "Maintainerr에서 마이그레이션",
   "settings.maintainerrImportTitle": "Maintainerr에서 마이그레이션",
   "settings.maintainerrImportDescription":
-    "Scryer가 실행 중인 Maintainerr의 규칙 그룹을 읽어 각각 수명 주기 규칙으로 저장합니다.",
+    "PrimeScryer가 실행 중인 Maintainerr의 규칙 그룹을 읽어 각각 수명 주기 규칙으로 저장합니다.",
   "settings.maintainerrImportBaseUrl": "Maintainerr URL",
   "settings.maintainerrImportStart": "가져오기 시작",
   "settings.maintainerrImportStartAnother": "다시 가져오기",
@@ -8363,7 +8363,7 @@ const ko: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "이 그룹의 규칙이 수명 주기 규칙 하나에 담을 수 있는 수보다 많습니다.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "이 그룹의 미디어 유형은 Scryer가 처리하는 유형이 아닙니다.",
+    "이 그룹의 미디어 유형은 PrimeScryer가 처리하는 유형이 아닙니다.",
   "settings.maintainerrImportCode.ruleInvalid":
     "형식이 잘못된 규칙이 있습니다.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
@@ -8375,44 +8375,44 @@ const ko: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "규칙이 Maintainerr 목록에 없는 속성을 읽습니다.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "규칙이 Scryer에 대응하는 사실이 없는 속성을 읽습니다.",
+    "규칙이 PrimeScryer에 대응하는 사실이 없는 속성을 읽습니다.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "규칙이 미디어 서버 컬렉션, 재생 목록 또는 레이블을 읽습니다.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "규칙이 Scryer에서는 다른 미디어 유형에만 있는 속성을 읽습니다.",
+    "규칙이 PrimeScryer에서는 다른 미디어 유형에만 있는 속성을 읽습니다.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "규칙의 비교를 Scryer에서 정확히 표현할 수 없습니다.",
+    "규칙의 비교를 PrimeScryer에서 정확히 표현할 수 없습니다.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "규칙이 날짜가 같은지 비교하는데, 이는 Maintainerr의 시간대에 따라 달라집니다.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "규칙이 Scryer가 일부만 보유한 목록을 읽는데, Maintainerr라면 일치하지 않을 타이틀이 일치할 수 있습니다.",
+    "규칙이 PrimeScryer가 일부만 보유한 목록을 읽는데, Maintainerr라면 일치하지 않을 타이틀이 일치할 수 있습니다.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "규칙이 값이 없는 경우에 일치하는데, Maintainerr에는 있는 값이 Scryer에는 없을 수 있습니다.",
+    "규칙이 값이 없는 경우에 일치하는데, Maintainerr에는 있는 값이 PrimeScryer에는 없을 수 있습니다.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "규칙이 Scryer와 Maintainerr가 다르게 기록할 수 있는 날짜를 비교하는데, Maintainerr라면 일치하지 않을 타이틀이 일치할 수 있는 방향입니다.",
+    "규칙이 PrimeScryer와 Maintainerr가 다르게 기록할 수 있는 날짜를 비교하는데, Maintainerr라면 일치하지 않을 타이틀이 일치할 수 있는 방향입니다.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "규칙이 어떤 Scryer 사용자와도 이름이 같지 않은 사용자를 지정하므로, 그 사용자의 재생 기록이 없는 모든 타이틀과 일치하게 됩니다.",
+    "규칙이 어떤 PrimeScryer 사용자와도 이름이 같지 않은 사용자를 지정하므로, 그 사용자의 재생 기록이 없는 모든 타이틀과 일치하게 됩니다.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Maintainerr에서는 이 그룹이 미디어 서버 라이브러리 하나에 적용되지만, 가져온 규칙은 모든 Scryer 라이브러리에 적용됩니다.",
+    "Maintainerr에서는 이 그룹이 미디어 서버 라이브러리 하나에 적용되지만, 가져온 규칙은 모든 PrimeScryer 라이브러리에 적용됩니다.",
   "settings.maintainerrImportCode.customValueInvalid":
     "규칙의 값을 Maintainerr와 같은 방식으로 읽을 수 없습니다.",
   "settings.maintainerrImportCode.actionMissing": "이 그룹에 작업이 없습니다.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "이 그룹의 작업은 해당 미디어 유형에 대응하는 Scryer 작업이 없습니다.",
+    "이 그룹의 작업은 해당 미디어 유형에 대응하는 PrimeScryer 작업이 없습니다.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "이 그룹의 품질 프로필은 Sonarr나 Radarr 목록에 있는 프로필이 아닙니다.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "이 그룹의 품질 프로필과 이름이 같은 Scryer 품질 프로필이 없습니다.",
+    "이 그룹의 품질 프로필과 이름이 같은 PrimeScryer 품질 프로필이 없습니다.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "변환된 규칙이 수명 주기 규칙의 최대 크기보다 큽니다.",
   "settings.maintainerrImportCode.sourceInvalid":
     "변환된 규칙이 수명 주기 규칙 검증을 통과하지 못했습니다.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "규칙이 어떤 Scryer 사용자와도 이름이 같지 않은 사용자를 지정하므로, 그 사용자에 대해서는 아무것도 일치하지 않습니다.",
+    "규칙이 어떤 PrimeScryer 사용자와도 이름이 같지 않은 사용자를 지정하므로, 그 사용자에 대해서는 아무것도 일치하지 않습니다.",
   "settings.maintainerrImportCode.factApproximate":
-    "규칙이 Maintainerr와 약간 다른 Scryer 사실을 읽습니다.",
+    "규칙이 Maintainerr와 약간 다른 PrimeScryer 사실을 읽습니다.",
   "settings.maintainerrImportCode.actionApproximate":
-    "이 그룹의 작업은 Maintainerr와 약간 다른 Scryer 작업에 대응합니다.",
+    "이 그룹의 작업은 Maintainerr와 약간 다른 PrimeScryer 작업에 대응합니다.",
   "settings.arrImportDiagnosticAtCondition": "{{message}}(조건 {{number}})",
   "settings.refTitle": "입력 컨텍스트 참조",
   "settings.refSubtitle":
@@ -8437,7 +8437,7 @@ const ko: LocaleDictionary = {
     "릴리스 파서가 생성한 정규화된 토큰(순서 유지)",
   "settings.refReleaseAudioChannels": "오디오 채널 구성(예: 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "ISO 639-3 오디오 언어 코드(예: eng, jpn). 릴리스를 받을 때 고정된 인덱서 목록의 보고 언어와 Scryer가 추론한 언어를 포함합니다. 듀얼 오디오 또는 MULTi 표시는 타이틀의 원어를 추가하고(언어가 명시되지 않았으면 eng도 추가), 프로필이 오디오 언어를 요구하면 표시가 없는 릴리스에 원어를 추가합니다. 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 이름과 파일에 나타난 정보만 반영합니다",
+    "ISO 639-3 오디오 언어 코드(예: eng, jpn). 릴리스를 받을 때 고정된 인덱서 목록의 보고 언어와 PrimeScryer가 추론한 언어를 포함합니다. 듀얼 오디오 또는 MULTi 표시는 타이틀의 원어를 추가하고(언어가 명시되지 않았으면 eng도 추가), 프로필이 오디오 언어를 요구하면 표시가 없는 릴리스에 원어를 추가합니다. 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 이름과 파일에 나타난 정보만 반영합니다",
   "settings.refReleaseIndexerLanguages":
     "릴리스를 받을 때 고정된, 인덱서 목록 자체가 보고한 ISO 639-3 오디오 언어 코드. 이름이나 타이틀에서 추론하지 않으며, 인덱서가 아무것도 보고하지 않았으면 비어 있습니다",
   "settings.refReleaseLangsSub": "ISO 639-3 자막 언어 코드",
@@ -8596,7 +8596,7 @@ const ko: LocaleDictionary = {
   "settings.refCtxCoverageMemberCount": "포함된 항목 수(알려진 경우)",
   "settings.refSectionContext": "— 타이틀 및 검색 컨텍스트",
   "settings.refCtxTitleId":
-    "구체적인 타이틀을 이미 알고 있을 때의 Scryer 내부 타이틀 ID",
+    "구체적인 타이틀을 이미 알고 있을 때의 PrimeScryer 내부 타이틀 ID",
   "settings.refCtxLibraryName":
     "평가가 특정 라이브러리로 한정될 때 확정된 라이브러리 이름",
   "settings.refCtxMediaType":
@@ -8674,7 +8674,7 @@ const ko: LocaleDictionary = {
     "자막 스트림이 강제로 표시되어 있으면 true",
   "settings.refSubtitleStreamDefault":
     "자막 스트림이 기본으로 표시되어 있으면 true",
-  "settings.refSectionBuiltins": "Scryer 사용자 지정 함수",
+  "settings.refSectionBuiltins": "PrimeScryer 사용자 지정 함수",
   "settings.refBuiltinsIntro":
     "이 헬퍼 함수는 핵심 Rego 기본 제공 함수, regex, time과 함께 Rego 규칙에서 사용할 수 있습니다. encoding, glob, semver, net, http 같은 다른 OPA 기본 제공 함수 그룹은 사용할 수 없습니다.",
   "settings.subtitles": "자막",
@@ -8685,7 +8685,7 @@ const ko: LocaleDictionary = {
   "settings.subtitleProviderStatus": "상태",
   "settings.subtitleProviderFacets": "콘텐츠 유형",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer는 선택한 콘텐츠 유형에 대해서만 이 제공자를 검색합니다. 플러그인 권장 사항이 기본값을 정하지만 선택을 제한하지는 않습니다.",
+    "PrimeScryer는 선택한 콘텐츠 유형에 대해서만 이 제공자를 검색합니다. 플러그인 권장 사항이 기본값을 정하지만 선택을 제한하지는 않습니다.",
   "settings.subtitleProviderEmpty": "아직 구성된 자막 제공자가 없습니다.",
   "settings.subtitleProviderCreate": "자막 제공자 추가",
   "settings.subtitleProviderCreateNew": "새 자막 제공자 만들기",
@@ -8775,7 +8775,7 @@ const ko: LocaleDictionary = {
     "출력이 캡처되지 않았습니다. 출력을 보려면 이 스크립트에서 디버그 모드를 활성화하세요.",
   "settings.pp.envHeading": "환경 변수",
   "settings.pp.envDescription":
-    "스크립트는 SCRYER_METADATA의 JSON 페이로드와 아래의 편의 변수를 받습니다. Scryer에 값이 없으면 null일 수 있습니다.",
+    "스크립트는 SCRYER_METADATA의 JSON 페이로드와 아래의 편의 변수를 받습니다. PrimeScryer에 값이 없으면 null일 수 있습니다.",
   "settings.pp.created": "스크립트가 생성되었습니다.",
   "settings.pp.updated": "스크립트가 업데이트되었습니다.",
   "settings.pp.deleted": "스크립트가 삭제되었습니다.",
@@ -8872,7 +8872,7 @@ const ko: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "월별 최대 받기 수",
   "form.indexerMonthlyLimitPlaceholder": "제한 없음",
   "form.indexerMonthlyLimitHelp":
-    "이 Scryer 인스턴스에서 관찰한 트래픽만 셉니다. 받기는 릴리스를 내려받기 전에 예약되며, 결과가 불확실하면 계속 집계됩니다. 제한은 매월 1일 00:00 UTC에 초기화됩니다.",
+    "이 PrimeScryer 인스턴스에서 관찰한 트래픽만 셉니다. 받기는 릴리스를 내려받기 전에 예약되며, 결과가 불확실하면 계속 집계됩니다. 제한은 매월 1일 00:00 UTC에 초기화됩니다.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "월별 최대 요청 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -8880,7 +8880,7 @@ const ko: LocaleDictionary = {
   "form.providerTypePlaceholder": "제공자 유형",
   "form.subtitleProviderValidation": "이름과 제공자 유형은 필수입니다.",
   "form.subtitleProviderFacetsRequired":
-    "콘텐츠 유형을 하나 이상 선택하세요. Scryer는 콘텐츠 유형이 없는 제공자는 검색하지 않습니다.",
+    "콘텐츠 유형을 하나 이상 선택하세요. PrimeScryer는 콘텐츠 유형이 없는 제공자는 검색하지 않습니다.",
   "form.apiKeyInputPlaceholder": "API 키",
   "form.apiKeyStoredPlaceholder": "저장됨 (유지하려면 비워두세요)",
   "form.usernamePlaceholder": "사용자명",
@@ -8904,7 +8904,7 @@ const ko: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected": "모든 품질 티어가 선택되었습니다.",
   "qualityProfile.archivalQuality": "보관 품질",
   "qualityProfile.archivalQualityInfo":
-    "장기 보존을 위한 품질 수준입니다. Scryer는 아직 보관 품질이 없으면 먼저 더 높은 품질을 다운로드한 다음, 보관 품질 릴리스가 발견되면 나중에 교체할 수 있습니다.",
+    "장기 보존을 위한 품질 수준입니다. PrimeScryer는 아직 보관 품질이 없으면 먼저 더 높은 품질을 다운로드한 다음, 보관 품질 릴리스가 발견되면 나중에 교체할 수 있습니다.",
   "qualityProfile.qualityTiers": "품질 티어",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR 허용",
@@ -9210,11 +9210,11 @@ const ko: LocaleDictionary = {
   "mediaIssue.delete": "삭제",
   "mediaIssue.deleteTitle": "이 파일을 삭제하고 다시 검색할까요?",
   "mediaIssue.deleteHint":
-    "파일을 불량으로 표시하고, 다운로드 폴더에 남은 사본과 함께 삭제합니다. 그런 다음 Scryer가 대체 파일을 검색합니다.",
+    "파일을 불량으로 표시하고, 다운로드 폴더에 남은 사본과 함께 삭제합니다. 그런 다음 PrimeScryer가 대체 파일을 검색합니다.",
   "mediaIssue.deleteRecycleHint":
-    "파일을 불량으로 표시하고, 다운로드 폴더에 남은 사본과 함께 휴지통으로 옮깁니다. 그런 다음 Scryer가 대체 파일을 검색합니다.",
+    "파일을 불량으로 표시하고, 다운로드 폴더에 남은 사본과 함께 휴지통으로 옮깁니다. 그런 다음 PrimeScryer가 대체 파일을 검색합니다.",
   "mediaIssue.deletePermanentHint":
-    "휴지통이 꺼져 있습니다. 파일을 불량으로 표시하고, 다운로드 폴더에 남은 사본과 함께 영구 삭제합니다. 그런 다음 Scryer가 대체 파일을 검색합니다.",
+    "휴지통이 꺼져 있습니다. 파일을 불량으로 표시하고, 다운로드 폴더에 남은 사본과 함께 영구 삭제합니다. 그런 다음 PrimeScryer가 대체 파일을 검색합니다.",
   "mediaIssue.deleteAndSearch": "삭제 후 검색",
   "mediaIssue.markBadKeepFile": "불량 표시, 파일 유지",
   "mediaIssue.markBadTitle": "이 파일을 불량으로 표시할까요?",
@@ -9314,7 +9314,7 @@ const ko: LocaleDictionary = {
     "다운로드 대기열에 필러로 분류된 영화 포함",
   "settings.importModeLabel": "가져오기 모드",
   "settings.importModeDescription":
-    "검증된 라이브러리 가져오기 후 Scryer가 다운로드 쪽 파일을 보존할지 제거할지 선택하세요.",
+    "검증된 라이브러리 가져오기 후 PrimeScryer가 다운로드 쪽 파일을 보존할지 제거할지 선택하세요.",
   "settings.importModeHardlinkCopy": "하드 링크 / 복사",
   "settings.importModeMove": "이동",
   "settings.setPermissionsLinuxLabel": "Unix 권한 설정",
@@ -9338,7 +9338,7 @@ const ko: LocaleDictionary = {
     "이 라이브러리의 모든 파일을 밤에 한 번 읽어 전체 콘텐츠 해시를 기록합니다. 스핀다운 상태로 두는 디스크의 라이브러리에서는 끄세요. 그러면 파일의 해시는 이동, 가져오기 또는 검사에 필요할 때만 읽습니다.",
   "settings.libraryFullHashBackfillDisableTitle": "야간 해시를 끄시겠습니까?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "이 기능을 끄면 특정 파일 이동이 100% 안전한지 Scryer가 보장하기 어려워집니다.",
+    "이 기능을 끄면 특정 파일 이동이 100% 안전한지 PrimeScryer가 보장하기 어려워집니다.",
   "settings.libraryFullHashBackfillDisableConfirm": "끄기",
   "settings.libraryFullHashBackfillEnabledStatus":
     "이 라이브러리의 야간 해시를 켰습니다.",
@@ -9456,7 +9456,7 @@ const ko: LocaleDictionary = {
   "plugins.failure.authFailed":
     "서비스가 로그인 정보를 거부했습니다. API 키, 사용자 이름 또는 비밀번호를 확인하세요.",
   "plugins.failure.rateLimited":
-    "서비스가 Scryer에 요청 속도를 줄여 달라고 했습니다. 잠시 후 다시 시도하세요.",
+    "서비스가 PrimeScryer에 요청 속도를 줄여 달라고 했습니다. 잠시 후 다시 시도하세요.",
   "plugins.failure.upstreamUnavailable":
     "서비스에 연결할 수 없거나 응답이 없습니다. 주소를 확인한 후 다시 시도하세요.",
   "plugins.failure.unsupported": "플러그인이 이 작업을 지원하지 않습니다.",
@@ -9465,7 +9465,7 @@ const ko: LocaleDictionary = {
   "plugins.failure.permanent":
     "플러그인이 이 요청을 완료하지 못했습니다. 상황이 바뀌기 전까지는 다시 시도해도 해결되지 않습니다.",
   "plugins.failure.hostFailure":
-    "플러그인이 예기치 않게 중지되었습니다. 자세한 내용은 Scryer 로그를 확인하세요.",
+    "플러그인이 예기치 않게 중지되었습니다. 자세한 내용은 PrimeScryer 로그를 확인하세요.",
   "plugins.failure.timedOut": "플러그인 응답 시간이 너무 오래 걸렸습니다.",
   "plugins.failure.resourceLimit": "플러그인의 메모리가 부족합니다.",
   "plugins.failure.withDetail": "{{reason}} 세부 정보: {{detail}}",
@@ -9567,7 +9567,7 @@ const ko: LocaleDictionary = {
     "관리자가 모든 사용자에게 이 미디어 유형을 껐습니다.",
   "profile.facetVisibilitySaved": "미디어 유형 기본 설정을 저장했습니다.",
   "profile.appearanceDescription":
-    "계정에 표시되는 Scryer의 모양을 원하는 대로 설정하세요.",
+    "계정에 표시되는 PrimeScryer의 모양을 원하는 대로 설정하세요.",
   "profile.highlightColor": "강조 색상",
   "profile.highlightColorHelp":
     "선택 항목, 활성 탐색, 배지, 주요 작업에 사용됩니다.",
@@ -9643,7 +9643,7 @@ const ko: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}}(이미 연결됨)",
   "profile.linkAccountPassword": "비밀번호",
   "profile.linkAccountPasswordlessHint":
-    "이 Jellyfin 계정에 비밀번호가 없으면 비워 두세요. 비밀번호 없는 계정은 연결할 수 있지만 Scryer 로그인에는 사용할 수 없습니다.",
+    "이 Jellyfin 계정에 비밀번호가 없으면 비워 두세요. 비밀번호 없는 계정은 연결할 수 있지만 PrimeScryer 로그인에는 사용할 수 없습니다.",
   "profile.linkAccountSubmit": "계정 연결",
   "profile.linkAccountCancel": "취소",
   "profile.linkAccountNoConnections": "사용할 수 있는 연결이 없습니다.",
@@ -9662,7 +9662,7 @@ const ko: LocaleDictionary = {
     "로그인에 실패했습니다. 로그인 정보를 확인하고 다시 시도하세요.",
   "auth.signInRateLimited":
     "로그인 시도가 너무 많습니다. 잠시 기다린 후 다시 시도하세요.",
-  "auth.signInWithScryerPassword": "Scryer 비밀번호로 로그인",
+  "auth.signInWithScryerPassword": "PrimeScryer 비밀번호로 로그인",
   "auth.signInWithJellyfin": "Jellyfin / Silo로 로그인",
   "auth.jellyfinFailed": "Jellyfin 로그인에 실패했습니다.",
   "auth.signInWithPlex": "Plex로 로그인",
@@ -9672,10 +9672,10 @@ const ko: LocaleDictionary = {
   "auth.passkeyUnsupported": "이 브라우저는 패스키를 지원하지 않습니다.",
   "auth.passkeyCancelled": "패스키 요청이 취소되었습니다.",
   "auth.totpCodeRequired":
-    "로그인을 완료하려면 Scryer 일회용 코드를 입력하세요.",
-  "auth.mfaSetupTitle": "Scryer MFA 설정",
+    "로그인을 완료하려면 PrimeScryer 일회용 코드를 입력하세요.",
+  "auth.mfaSetupTitle": "PrimeScryer MFA 설정",
   "auth.mfaSetupDescription":
-    "로그인에 성공했습니다. 이후 로그인을 확인할 수 있도록 지금 Scryer 일회용 코드를 설정하세요.",
+    "로그인에 성공했습니다. 이후 로그인을 확인할 수 있도록 지금 PrimeScryer 일회용 코드를 설정하세요.",
   "auth.mfaSetupStartFailed": "MFA 설정을 시작할 수 없습니다.",
   "auth.mfaSetupCompleteFailed": "MFA 설정을 완료할 수 없습니다.",
   "auth.mfaSetupCancel": "로그인으로 돌아가기",
@@ -9888,16 +9888,16 @@ const ko: LocaleDictionary = {
   "pending.grabRejected":
     "받기 거부됨 — 릴리스가 차단되었거나 사용할 수 없습니다.",
   "pending.dismissed": "릴리스가 해제되었습니다.",
-  "setup.welcomeTitle": "Scryer에 오신 것을 환영합니다",
+  "setup.welcomeTitle": "PrimeScryer에 오신 것을 환영합니다",
   "setup.welcomeDescription": "시작하기 위한 기본 설정을 구성하겠습니다.",
   "setup.freshSetup": "처음부터 설정",
   "setup.freshSetupDescription":
     "미디어 경로를 설정하고, qBittorrent 같은 제공자를 설치하고, 클라이언트와 인덱서를 단계별로 추가합니다.",
   "setup.importSetup": "Sonarr / Radarr에서 가져오기",
-  "setup.importSetupDescription": "기존 설정을 Scryer로 가져옵니다.",
+  "setup.importSetupDescription": "기존 설정을 PrimeScryer로 가져옵니다.",
   "setup.restoreSetup": "백업에서 복원",
   "setup.restoreSetupDescription":
-    "Scryer 백업 번들을 업로드하여 이 새 인스턴스를 복원합니다.",
+    "PrimeScryer 백업 번들을 업로드하여 이 새 인스턴스를 복원합니다.",
   "setup.stepAppearance": "모양",
   "setup.appearanceTitle": "모양 선택",
   "setup.appearanceDescription":
@@ -9905,18 +9905,18 @@ const ko: LocaleDictionary = {
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":
-    "미디어 파일은 서버에 그대로 남아 있습니다. 이 선택으로 Scryer가 다른 서비스에 보내는 내용이 정해집니다. 세 옵션 모두 나중에 설정에서 바꿀 수 있습니다.",
+    "미디어 파일은 서버에 그대로 남아 있습니다. 이 선택으로 PrimeScryer가 다른 서비스에 보내는 내용이 정해집니다. 세 옵션 모두 나중에 설정에서 바꿀 수 있습니다.",
   "setup.privacyPolicyLink": "Scryer 개인정보 처리방침 읽기",
   "setup.privacyDiscoveryIs":
     "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 Scryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
   "setup.privacyDiscoveryIsNot":
     "데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
   "setup.privacySrrdbIs":
-    "SABnzbd 또는 NZBGet 다운로드의 파일 이름이 난독화되어 있으면, Scryer는 각 동영상 파일의 체크섬과 크기를 srrdb.com으로 보내 원래 이름을 찾습니다.",
+    "SABnzbd 또는 NZBGet 다운로드의 파일 이름이 난독화되어 있으면, PrimeScryer는 각 동영상 파일의 체크섬과 크기를 srrdb.com으로 보내 원래 이름을 찾습니다.",
   "setup.privacySrrdbIsNot":
     "파일 이름, 경로 또는 라이브러리에 관한 다른 정보는 보내지 않으며, 파일 이름을 바꾸지도 않습니다.",
   "setup.privacyDiscdbIs":
-    "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 TheDiscDB에 보내 디스크의 어느 타이틀이 본편인지 찾습니다.",
+    "자동 가져오기가 Blu-ray 디스크 폴더인 경우, PrimeScryer는 디스크 동영상 파일의 크기로 만든 지문을 TheDiscDB에 보내 디스크의 어느 타이틀이 본편인지 찾습니다.",
   "setup.privacyDiscdbIsNot":
     "파일 이름, 경로 등 라이브러리나 디스크에 관한 다른 어떤 정보도 보내지 않습니다.",
   "setup.stepPersona": "페르소나",
@@ -9939,7 +9939,7 @@ const ko: LocaleDictionary = {
   "setup.restoreChooseAnother": "다른 번들 선택",
   "setup.restoreSummaryTitle": "번들 내용",
   "setup.restoreConfirmDescription":
-    "새로 설정한 데이터베이스를 교체하고, 복원된 인스턴스 비밀 값을 기록한 후, 복원된 인스턴스로 Scryer를 다시 시작합니다.",
+    "새로 설정한 데이터베이스를 교체하고, 복원된 인스턴스 비밀 값을 기록한 후, 복원된 인스턴스로 PrimeScryer를 다시 시작합니다.",
   "setup.restoreRefusal.deadlineExceeded":
     "복원이 1시간 제한을 넘어 안전하게 중지되었습니다. 다시 시도하세요.",
   "setup.restoreRefusal.maintenanceActive":
@@ -9953,7 +9953,7 @@ const ko: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "복원 요청은 단독으로 보내야 합니다. 페이지를 다시 불러온 후 다시 시도하세요.",
   "setup.restoreRefusal.restartFailed":
-    "복원은 준비되었지만 Scryer가 복원된 상태로 다시 시작하지 못했습니다. 복원 재시도는 백업을 다시 준비하지 않고 재시작만 다시 실행합니다. 또는 Scryer를 다시 시작하여 완료하세요.",
+    "복원은 준비되었지만 PrimeScryer가 복원된 상태로 다시 시작하지 못했습니다. 복원 재시도는 백업을 다시 준비하지 않고 재시작만 다시 실행합니다. 또는 PrimeScryer를 다시 시작하여 완료하세요.",
   "setup.restoreCreatedAt": "생성일",
   "setup.restoreSourceVersion": "소스 버전",
   "setup.restoreSourceEngine": "소스 엔진",
@@ -9977,7 +9977,7 @@ const ko: LocaleDictionary = {
     "모든 장치에서 재생. H.264를 H.265보다 선호하고, Dolby Vision을 회피하며, 폭넓은 호환성을 제공합니다.",
   "setup.pluginsTitle": "사용할 제공자를 설치하세요",
   "setup.pluginsDescription":
-    "qBittorrent 같은 서비스는 Scryer에서 설정하기 전에 플러그인으로 추가해야 합니다.",
+    "qBittorrent 같은 서비스는 PrimeScryer에서 설정하기 전에 플러그인으로 추가해야 합니다.",
   "setup.pluginsBuiltInTitle": "기본 포함",
   "setup.pluginsBuiltInDescription":
     "NZBGet과 SABnzbd는 추가 설치 없이 바로 설정할 수 있습니다.",
@@ -9987,23 +9987,23 @@ const ko: LocaleDictionary = {
     "플러그인을 찾을 수 없습니다. 레지스트리를 새로고침하거나 내장 제공자로 계속하세요.",
   "setup.recommendedHeading": "권장",
   "setup.recommendedHint":
-    "대부분의 설정에 필요한 플러그인입니다. Scryer 사용 방식에 맞는 것을 설치하세요.",
+    "대부분의 설정에 필요한 플러그인입니다. PrimeScryer 사용 방식에 맞는 것을 설치하세요.",
   "setup.recommendedArchiveTitle": "압축 해제",
   "setup.recommendedArchiveReason":
     "토렌트를 사용하거나 자막을 다운로드한다면 설치하세요. 둘 다 RAR이나 ZIP 압축 파일로 오는 경우가 많습니다.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "자막",
   "setup.recommendedSubtitlesReason":
-    "Scryer로 자막을 관리한다면 설치하세요. Enhanced Sync는 자막을 영상에 맞추고, OpenSubtitles는 영화와 TV를, Jimaku와 AnimeTosho는 애니메이션을 다룹니다.",
+    "PrimeScryer로 자막을 관리한다면 설치하세요. Enhanced Sync는 자막을 영상에 맞추고, OpenSubtitles는 영화와 TV를, Jimaku와 AnimeTosho는 애니메이션을 다룹니다.",
   "setup.recommendedAdvancedIndexersTitle": "고급 인덱서",
   "setup.recommendedAdvancedIndexersReason":
     "Prowlarr의 Cardigann 엔진 기반의 복잡한 인덱서를 사용한다면 설치하세요.",
   "setup.recommendedMediaServerTitle": "미디어 서버",
   "setup.recommendedMediaServerReason":
-    "Scryer가 무언가를 가져오면 미디어 서버를 새로 고칩니다. 사용하는 서버를 고르세요.",
+    "PrimeScryer가 무언가를 가져오면 미디어 서버를 새로 고칩니다. 사용하는 서버를 고르세요.",
   "setup.rulePacksHeading": "규칙 팩",
   "setup.rulePacksHint":
-    "Scryer가 가장 좋은 릴리스를 고르도록 돕는 커뮤니티 스코어링 규칙입니다. 나중에 설정 → 규칙에서 조정할 수 있습니다.",
+    "PrimeScryer가 가장 좋은 릴리스를 고르도록 돕는 커뮤니티 스코어링 규칙입니다. 나중에 설정 → 규칙에서 조정할 수 있습니다.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "릴리스 그룹, 오디오, HDR, 크기, 원치 않는 릴리스에 대한 TRaSH Guides 권장 사항에 따라 릴리스를 평가합니다.",
@@ -10015,7 +10015,7 @@ const ko: LocaleDictionary = {
   "setup.otherPluginsHeading": "추가 플러그인",
   "setup.mediaPathsTitle": "미디어는 어디에 저장되어 있나요?",
   "setup.mediaPathsDescription":
-    "Scryer가 영화와 시리즈를 정리할 루트 폴더를 설정하세요.",
+    "PrimeScryer가 영화와 시리즈를 정리할 루트 폴더를 설정하세요.",
   "setup.moviesPath": "영화 경로",
   "setup.seriesPath": "시리즈 경로",
   "setup.animePath": "애니메이션 경로",
@@ -10034,13 +10034,13 @@ const ko: LocaleDictionary = {
     "이 경로를 확인할 수 없습니다. 계속 진행하고 나중에 설정에서 변경할 수 있습니다.",
   "setup.downloadClientTitle": "다운로드 클라이언트 추가",
   "setup.downloadClientDescription":
-    "Scryer가 선호하는 클라이언트로 다운로드를 전송합니다. 이전 단계에서 설치한 플러그인이 여기에 표시됩니다.",
+    "PrimeScryer가 선호하는 클라이언트로 다운로드를 전송합니다. 이전 단계에서 설치한 플러그인이 여기에 표시됩니다.",
   "setup.weaverHook":
-    "Weaver를 처음 들어 보셨나요? Usenet과 토렌트를 위한 최고의 다운로더로, Scryer와 함께 쓰도록 만들어졌습니다.",
+    "Weaver를 처음 들어 보셨나요? Usenet과 토렌트를 위한 최고의 다운로더로, PrimeScryer와 함께 쓰도록 만들어졌습니다.",
   "setup.weaverHookLink": "살펴보기",
   "setup.indexerTitle": "인덱서 추가",
   "setup.indexerDescription":
-    "인덱서는 Scryer가 검색하는 릴리스 데이터베이스를 제공합니다.",
+    "인덱서는 PrimeScryer가 검색하는 릴리스 데이터베이스를 제공합니다.",
   "setup.summaryTitle": "모든 준비가 완료되었습니다",
   "setup.summaryDescription":
     "설정한 내용입니다. 나중에 설정에서 변경할 수 있습니다.",
@@ -10070,7 +10070,7 @@ const ko: LocaleDictionary = {
   "setup.summaryImportedIndexers": "인덱서 가져옴",
   "setup.monitorWarmupTitle": "모니터링 상태 가져오기 준비 중",
   "setup.monitorWarmupDescription":
-    "마지막 가져오기 단계가 빨라지도록 Scryer가 백그라운드에서 모니터링 상태를 가져오고 있습니다.",
+    "마지막 가져오기 단계가 빨라지도록 PrimeScryer가 백그라운드에서 모니터링 상태를 가져오고 있습니다.",
   "setup.monitorWarmupQueued": "진행 정보를 기다리는 중…",
   "setup.monitorWarmupLoadingIndexers": "인덱서 찾는 중",
   "setup.monitorWarmupLoadingMovies": "영화 불러오는 중",
@@ -10079,11 +10079,11 @@ const ko: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "스냅샷 만드는 중",
   "setup.monitorWarmupReady": "준비 완료",
   "setup.monitorWarmupFailed":
-    "백그라운드 준비 중 오류가 발생했습니다. 가져오기를 시작하면 Scryer가 다시 시도합니다.",
+    "백그라운드 준비 중 오류가 발생했습니다. 가져오기를 시작하면 PrimeScryer가 다시 시도합니다.",
   "setup.monitorWarmupCanceled":
-    "백그라운드 준비가 취소되었습니다. 필요하면 Scryer가 다시 시작합니다.",
+    "백그라운드 준비가 취소되었습니다. 필요하면 PrimeScryer가 다시 시작합니다.",
   "setup.importFinalizeFailed":
-    "Scryer가 이 가져오기의 모니터링 상태 준비를 끝내지 못했습니다.",
+    "PrimeScryer가 이 가져오기의 모니터링 상태 준비를 끝내지 못했습니다.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr가 이 API 키를 숨기고 있습니다. 이 클라이언트를 가져오려면 직접 입력하세요:",
   "setup.stepLibraries": "라이브러리",
@@ -10093,7 +10093,7 @@ const ko: LocaleDictionary = {
   "setup.finishImport": "가져오기 완료",
   "setup.connectMultiTitle": "Sonarr, Radarr, Prowlarr 연결",
   "setup.connectMultiDescription":
-    "Scryer가 가져올 모든 인스턴스의 URL과 API 키를 추가하세요. 종류별로 여러 개를 연결할 수 있으며, 하나 이상 필요합니다.",
+    "PrimeScryer가 가져올 모든 인스턴스의 URL과 API 키를 추가하세요. 종류별로 여러 개를 연결할 수 있으며, 하나 이상 필요합니다.",
   "setup.librariesTitle": "라이브러리 및 매핑",
   "setup.librariesDescription":
     "콘텐츠를 분류할 방식마다 라이브러리를 만들고, 모든 소스 루트를 라이브러리에 매핑하세요.",
@@ -10105,7 +10105,7 @@ const ko: LocaleDictionary = {
     "가져올 다운로드 클라이언트와 인덱서를 선택하세요.",
   "setup.importReadyTitle": "가져오기 준비 완료",
   "setup.importReadyDescription":
-    "Scryer가 가져오기 전에 모든 내용을 검토하세요.",
+    "PrimeScryer가 가져오기 전에 모든 내용을 검토하세요.",
   "setup.addInstance": "{{product}} 추가",
   "setup.instanceName": "인스턴스 이름",
   "setup.unnamedInstance": "이름 없는 인스턴스",
@@ -10147,19 +10147,19 @@ const ko: LocaleDictionary = {
   "setup.noPathSet": "(경로 없음)",
   "setup.remapTitle": "경로 다시 매핑",
   "setup.remapExplain":
-    "Scryer는 모니터링 상태를 올바르게 다시 적용할 수 있도록 {{instance}}이(가) 보고한 경로를 출처 정보로 보관합니다. Scryer 호스트에서 해당 파일이 다른 경로에 있다면 아래에 설정하세요.",
+    "PrimeScryer는 모니터링 상태를 올바르게 다시 적용할 수 있도록 {{instance}}이(가) 보고한 경로를 출처 정보로 보관합니다. PrimeScryer 호스트에서 해당 파일이 다른 경로에 있다면 아래에 설정하세요.",
   "setup.remapAsReported": "소스가 보고한 경로",
-  "setup.remapScryerHostPath": "Scryer 호스트의 경로",
+  "setup.remapScryerHostPath": "PrimeScryer 호스트의 경로",
   "setup.remapResetToSource": "소스 경로로 재설정",
   "setup.remapSave": "다시 매핑 저장",
   "setup.mappedPathValidationChecking":
-    "Scryer가 매핑된 모든 소스 경로에 접근할 수 있는지 확인하는 중…",
+    "PrimeScryer가 매핑된 모든 소스 경로에 접근할 수 있는지 확인하는 중…",
   "setup.invalidMappedPathTitle":
-    "Scryer가 이 매핑된 소스 경로에 접근할 수 없습니다",
+    "PrimeScryer가 이 매핑된 소스 경로에 접근할 수 없습니다",
   "setup.invalidMappedPathsTitle":
-    "Scryer가 매핑된 소스 경로 {{count}}개에 접근할 수 없습니다",
+    "PrimeScryer가 매핑된 소스 경로 {{count}}개에 접근할 수 없습니다",
   "setup.invalidMappedPathsHelp":
-    "이 루트들은 할당되었지만 경로가 Scryer에서 보이지 않습니다. 계속하기 전에 각각을 Scryer 호스트의 해당 폴더로 다시 매핑하세요.",
+    "이 루트들은 할당되었지만 경로가 PrimeScryer에서 보이지 않습니다. 계속하기 전에 각각을 PrimeScryer 호스트의 해당 폴더로 다시 매핑하세요.",
   "setup.remapInvalidRootAria": "{{path}}의 {{name}} 다시 매핑",
   "setup.library": "라이브러리",
   "setup.qualityProfile": "품질 프로필",
@@ -10181,7 +10181,7 @@ const ko: LocaleDictionary = {
   "setup.passwordRequired": "비밀번호가 필요합니다.",
   "setup.indexerApiKeyHelpLink": "인덱서 API 키 찾기",
   "setup.provenanceSource": "소스",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "클라이언트와 인덱서를 불러오는 중…",
   "setup.duplicatesMerged": "인스턴스 간 중복 항목 병합됨",
   "setup.summaryLibraries": "라이브러리",
@@ -10190,7 +10190,7 @@ const ko: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "Sonarr {{sonarr}}개 · Radarr {{radarr}}개",
   "setup.summaryRootsMapped": "매핑된 소스 루트",
-  "setup.summaryRootsMappedDetail": "Scryer 라이브러리로 연결됨",
+  "setup.summaryRootsMappedDetail": "PrimeScryer 라이브러리로 연결됨",
   "setup.summaryPathsRemapped": "다시 매핑된 경로",
   "setup.summaryPathsRemappedDetail": "모니터링 상태를 위해 출처 정보 보관",
   "setup.summaryClientsMerged": "인스턴스 간 병합됨",
@@ -10500,7 +10500,8 @@ const ko: LocaleDictionary = {
   "appUpgrade.confirmTitle": "애플리케이션을 업그레이드할까요?",
   "appUpgrade.confirmDescription": "{{version}}(으)로 업그레이드할까요?",
   "appUpgrade.confirmAction": "업그레이드 시작",
-  "appUpgrade.restartNotice": "이 업그레이드 중에 Scryer가 다시 시작됩니다.",
+  "appUpgrade.restartNotice":
+    "이 업그레이드 중에 PrimeScryer가 다시 시작됩니다.",
   "appUpgrade.uacNotice": "Windows에서 로컬 권한 상승 메시지를 표시합니다.",
   "appUpgrade.startFailed": "업그레이드를 시작할 수 없습니다.",
   "appUpgrade.targetChanged":
@@ -10511,7 +10512,7 @@ const ko: LocaleDictionary = {
   "appUpgrade.noUpdate": "사용 가능한 업데이트 없음",
   "appUpgrade.installationKind": "설치 유형",
   "appUpgrade.managementOwner": "업그레이드 관리자",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "운영자",
   "appUpgrade.eligibility": "업그레이드 가능 여부",
   "appUpgrade.eligibility.eligible":
@@ -10531,11 +10532,11 @@ const ko: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "설치 디렉터리에 쓸 수 없습니다.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS가 Scryer를 임시 사본에서 실행하고 있습니다. Scryer를 응용 프로그램 폴더로 옮긴 다음 실행하세요.",
+    "macOS가 PrimeScryer를 임시 사본에서 실행하고 있습니다. PrimeScryer를 응용 프로그램 폴더로 옮긴 다음 실행하세요.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer가 읽기 전용 볼륨에서 실행 중입니다. Scryer를 응용 프로그램 폴더로 끌어다 놓은 다음 실행하세요.",
+    "PrimeScryer가 읽기 전용 볼륨에서 실행 중입니다. PrimeScryer를 응용 프로그램 폴더로 끌어다 놓은 다음 실행하세요.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "이 앱은 Scryer 앱이 시작한 것이 아니므로 업그레이드 후 다시 시작할 수 없습니다.",
+    "이 앱은 PrimeScryer 앱이 시작한 것이 아니므로 업그레이드 후 다시 시작할 수 없습니다.",
   "appUpgrade.eligibility.unknown": "업그레이드 가능 여부를 알 수 없습니다.",
   "appUpgrade.rebootRequired":
     "이 업그레이드를 완료하려면 Windows를 다시 시작하세요.",
@@ -10605,7 +10606,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRuleView": "보기",
   "settings.lifecycleRuleViewTitle": "기본 제공 규칙 보기",
   "settings.lifecycleRuleSystemOwnedNote":
-    "이 규칙은 Scryer에 포함되어 있어 편집할 수 없습니다. 상태는 규칙 목록에서 변경하세요.",
+    "이 규칙은 PrimeScryer에 포함되어 있어 편집할 수 없습니다. 상태는 규칙 목록에서 변경하세요.",
   "settings.lifecycleSwitchEnabled": "수명 주기",
   "settings.lifecycleSwitchEnabledHelp":
     "이 인스턴스에서 규칙을 평가하고 후보를 표시합니다.",
@@ -10806,16 +10807,16 @@ const ko: LocaleDictionary = {
     "{{title}}을(를) 수명 주기 규칙에서 제외했습니다.",
   "settings.refLifecycleTitle": "수명 주기 입력 참조",
   "settings.refLifecycleIntro":
-    "모든 수명 주기 규칙은 대상마다 input 객체 하나를 받습니다. input.subject는 평가 대상을, input.library는 대상이 있는 위치를, input.facts는 사실 스냅샷을 담고, 평가 정보는 input 자체에 있습니다. 사실은 일반 값이며, 보고할 내용이 없으면 키 자체가 없습니다. 따라서 상태 검사 대신 input.facts.monitored처럼 작성하세요. 규칙이 Scryer가 해당 대상에 대해 관찰하지 못한 사실을 읽으면 Scryer가 대상을 보류하므로, 그런 확인 코드를 직접 작성할 필요가 없습니다.",
+    "모든 수명 주기 규칙은 대상마다 input 객체 하나를 받습니다. input.subject는 평가 대상을, input.library는 대상이 있는 위치를, input.facts는 사실 스냅샷을 담고, 평가 정보는 input 자체에 있습니다. 사실은 일반 값이며, 보고할 내용이 없으면 키 자체가 없습니다. 따라서 상태 검사 대신 input.facts.monitored처럼 작성하세요. 규칙이 PrimeScryer가 해당 대상에 대해 관찰하지 못한 사실을 읽으면 PrimeScryer가 대상을 보류하므로, 그런 확인 코드를 직접 작성할 필요가 없습니다.",
   "settings.refLifecycleOutputTitle": "규칙 출력",
   "settings.refLifecycleOutputIntro":
     "규칙은 actions와 선택 항목인 unknown, reasons를 정의하여 수행할 작업을 지정합니다. 대상에 대해 하나 이상의 작업이 참이면 대상이 일치합니다. 정확히 이 형태가 아닌 판정은 강제 변환하지 않고 거부합니다.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — 불리언. 규칙 자체가 판단할 정보가 부족할 때 설정합니다. unknown은 항상 일치보다 우선합니다. Scryer가 관찰하지 못한 사실은 이미 처리되므로 직접 판단할 때만 사용하세요.",
+    "unknown — 불리언. 규칙 자체가 판단할 정보가 부족할 때 설정합니다. unknown은 항상 일치보다 우선합니다. PrimeScryer가 관찰하지 못한 사실은 이미 처리되므로 직접 판단할 때만 사용하세요.",
   "settings.refLifecycleOutputReasons":
     "reasons — 판정을 설명하는 짧은 기계용 코드의 목록 또는 집합으로, 최대 32개이며 각각 120자 이하입니다. 후보에 저장되고 미리 보기에 표시됩니다.",
   "settings.refLifecycleOutputNoPackage":
-    "package나 import 줄을 쓰지 마세요. Scryer가 규칙을 저장할 때 둘 다 추가하고, 편집기에 표시할 때 다시 제거합니다.",
+    "package나 import 줄을 쓰지 마세요. PrimeScryer가 규칙을 저장할 때 둘 다 추가하고, 편집기에 표시할 때 다시 제거합니다.",
   "settings.refLifecycleSectionInput": "— 평가 정보",
   "settings.refLifecycleInputSchemaVersion":
     "이 규칙이 기준으로 작성된 수명 주기 입력 문서의 버전",
@@ -10839,11 +10840,12 @@ const ko: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "{{completed}}개 삭제됨 · {{remaining}}개 남음",
   "settings.refLifecycleSubjectId":
-    "선택한 범위의 Scryer 타이틀, 컬렉션 또는 에피소드 ID",
+    "선택한 범위의 PrimeScryer 타이틀, 컬렉션 또는 에피소드 ID",
   "settings.refLifecycleCollectionId":
     "시즌 및 에피소드 대상이 속한 시즌 컬렉션 ID(알려진 경우)",
   "settings.refLifecycleSubjectKind": "평가 단위: title, season 또는 episode",
-  "settings.refLifecycleSubjectTitleId": "대상이 속한 타이틀의 Scryer 식별자",
+  "settings.refLifecycleSubjectTitleId":
+    "대상이 속한 타이틀의 PrimeScryer 식별자",
   "settings.refLifecycleSubjectSeasonNumber":
     "시즌 및 에피소드 대상의 시즌 번호(알려진 경우)",
   "settings.refLifecycleSubjectEpisodeId":
@@ -10965,9 +10967,9 @@ const ko: LocaleDictionary = {
     "이 타이틀들은 현재 라이브러리를 떠나 {{library}}에 속하게 됩니다.",
   "move.transferIntoLibrary": "{{library}}(으)로 이관됩니다.",
   "move.sameNameWarning":
-    "{{library}}에는 이미 “{{title}}”이라는 타이틀이 있습니다. Scryer는 이름으로 병합하지 않으므로, 이 이관 후에는 같은 이름의 타이틀이 두 개 남습니다.",
+    "{{library}}에는 이미 “{{title}}”이라는 타이틀이 있습니다. PrimeScryer는 이름으로 병합하지 않으므로, 이 이관 후에는 같은 이름의 타이틀이 두 개 남습니다.",
   "move.ambiguousDestinationHelp":
-    "대상 라이브러리의 여러 타이틀이 이 타이틀과 같은 식별 정보를 공유하며, Scryer는 그중 하나를 임의로 고르지 않습니다. 먼저 대상 라이브러리에서 식별 정보를 정리한 뒤 이 타이틀을 다시 이동하세요.",
+    "대상 라이브러리의 여러 타이틀이 이 타이틀과 같은 식별 정보를 공유하며, PrimeScryer는 그중 하나를 임의로 고르지 않습니다. 먼저 대상 라이브러리에서 식별 정보를 정리한 뒤 이 타이틀을 다시 이동하세요.",
   "move.ambiguousCandidateShared": "{{identities}} 공유",
   "move.mergeStatement":
     "“{{title}}”(으)로 병합됩니다. 두 타이틀이 하나가 되어 이 타이틀의 식별 정보는 흡수되고 “{{title}}”의 설정이 우선합니다.",
@@ -10997,7 +10999,7 @@ const ko: LocaleDictionary = {
   "move.selectDestinationPrompt": "계획을 보려면 대상 루트를 선택하세요.",
   "move.previewLoading": "계획을 만드는 중…",
   "move.gatheringInfo": "모든 정보를 수집하는 중...",
-  "move.methodManaged": "Scryer가 파일 이동",
+  "move.methodManaged": "PrimeScryer가 파일 이동",
   "move.methodManual": "직접 파일 이동",
   "move.manualLoading": "폴더 안내를 불러오는 중...",
   "move.manualInstructions": "파일을 이동한 다음 돌아와서 다음을 클릭하세요.",
@@ -11005,7 +11007,7 @@ const ko: LocaleDictionary = {
   "move.manualMappingChanged":
     "카탈로그 위치가 변경되었습니다. 다음을 다시 클릭하기 전에 업데이트된 폴더를 검토하세요.",
   "move.manualStructure":
-    "파일 이름과 상대 디렉터리를 유지하면서 아래 대상 폴더를 사용하세요. 다음을 누르면 카탈로그가 업데이트되며, 파일을 이동했다고 간주합니다. Scryer는 파일을 확인하거나 변경하지 않습니다.",
+    "파일 이름과 상대 디렉터리를 유지하면서 아래 대상 폴더를 사용하세요. 다음을 누르면 카탈로그가 업데이트되며, 파일을 이동했다고 간주합니다. PrimeScryer는 파일을 확인하거나 변경하지 않습니다.",
   "move.manualSource": "현재 폴더",
   "move.manualDestination": "이동할 폴더",
   "move.retryInstructions": "안내 다시 불러오기",
@@ -11471,7 +11473,7 @@ const ko: LocaleDictionary = {
   "grabDialog.season": "시즌",
   "grabDialog.episode": "에피소드",
   "grabDialog.episodic.help":
-    "둘 다 비워 두면 Scryer가 릴리스 이름에서 시즌과 에피소드를 읽습니다.",
+    "둘 다 비워 두면 PrimeScryer가 릴리스 이름에서 시즌과 에피소드를 읽습니다.",
   "grabDialog.episodic.incomplete":
     "시즌과 에피소드를 함께 입력하거나 둘 다 비워 두세요.",
   "grabDialog.assign.suggested": "추천 타이틀",
@@ -11593,7 +11595,7 @@ const ko: LocaleDictionary = {
     "멤버의 개인 목록에서 온 요청의 품질 프로필이 1080p를 넘으면 거부합니다. 공개 목록과 수동 요청은 그대로 둡니다.",
   "settings.refReqTitle": "요청 입력 참조",
   "settings.refReqIntro":
-    "요청 규칙은 요청, 요청한 사람, 대상 라이브러리, Scryer가 미디어에 대해 아는 내용을 설명하는 문서 하나를 읽습니다. 사실은 일반 값입니다. Scryer가 관찰하지 못한 사실은 그냥 없으며, 없는 사실을 읽는 규칙은 추측하는 대신 요청을 사람에게 보류하므로 그런 확인 코드를 직접 작성할 필요가 없습니다.",
+    "요청 규칙은 요청, 요청한 사람, 대상 라이브러리, PrimeScryer가 미디어에 대해 아는 내용을 설명하는 문서 하나를 읽습니다. 사실은 일반 값입니다. PrimeScryer가 관찰하지 못한 사실은 그냥 없으며, 없는 사실을 읽는 규칙은 추측하는 대신 요청을 사람에게 보류하므로 그런 확인 코드를 직접 작성할 필요가 없습니다.",
   "settings.refReqOutputTitle": "요청 규칙이 정의하는 항목",
   "settings.refReqOutputIntro":
     "규칙은 투표, 승인 내용을 정하는 값, add_tags 중 하나는 정의해야 하며, 아무것도 정의하지 않으면 저장할 때 거부됩니다. 값이 있는 헤드는 :=로 일반 리터럴을 받습니다.",
@@ -11623,14 +11625,14 @@ const ko: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" — 요청자에게 표시되는 고정 코드입니다.',
   "settings.refReqOutputNoPackage":
-    "package나 import 줄을 쓰지 마세요. Scryer가 둘 다 생성하고, 매처를 이 편집기에 넘길 때 다시 제거합니다.",
+    "package나 import 줄을 쓰지 마세요. PrimeScryer가 둘 다 생성하고, 매처를 이 편집기에 넘길 때 다시 제거합니다.",
   "search.keepFor": "보관 기간",
   "search.keepForForever": "영구",
   "search.keepForDays": "{{count}}일",
   "search.keepForCustom": "일수 지정…",
   "search.keepForCustomLabel": "보관할 일수",
   "search.keepForHelp":
-    "Scryer가 이 미디어를 보관하는 기간입니다. 기간이 지나면 수명 주기 규칙이 삭제할 수 있습니다. 영구 보관은 만료되지 않습니다.",
+    "PrimeScryer가 이 미디어를 보관하는 기간입니다. 기간이 지나면 수명 주기 규칙이 삭제할 수 있습니다. 영구 보관은 만료되지 않습니다.",
   "requests.preflightAutoApprove": "자동으로 승인됩니다",
   "requests.preflightManualReview": "승인이 필요합니다",
   "requests.preflightDeny": "거부됩니다: {{reasons}}",
@@ -11663,7 +11665,7 @@ const ko: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "신고된 파일이 제공하는 시리즈-영화 연결",
   "settings.refReqSectionReportFacts":
-    "— Scryer가 신고자와 미디어에 대해 아는 내용",
+    "— PrimeScryer가 신고자와 미디어에 대해 아는 내용",
   "settings.refReqSectionReportObservations":
     "— 각 신고 사실을 알고 있는지 여부",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -11677,7 +11679,7 @@ const ko: LocaleDictionary = {
     "이 샘플 신고를 제출하면 파일이 불량으로 표시됩니다. 요청된 삭제 및 검색은 여전히 운영자를 기다립니다.",
   "requests.preflightReason": "이유: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Scryer가 이 타이틀의 정보를 모두 읽을 수 없어 사람이 결정합니다.",
+    "PrimeScryer가 이 타이틀의 정보를 모두 읽을 수 없어 사람이 결정합니다.",
   "requests.leaseForever": "영구 보관",
   "requests.leaseRequested": "{{count}}일 요청",
   "requests.leaseDormant": "첫 가져오기부터 {{count}}일",
@@ -11763,9 +11765,9 @@ const ko: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "계정에 연결된 미디어 서버 및 ID 제공자",
   "settings.refReqRequesterCreatedAt":
-    "계정이 생성된 시각. Scryer가 기록하기 전에 생성된 계정에는 없습니다",
+    "계정이 생성된 시각. PrimeScryer가 기록하기 전에 생성된 계정에는 없습니다",
   "settings.refReqRequesterLastLoginAt":
-    "계정이 마지막으로 로그인한 시각. Scryer에 로그인 기록이 없으면 없습니다",
+    "계정이 마지막으로 로그인한 시각. PrimeScryer에 로그인 기록이 없으면 없습니다",
   "settings.refReqRequesterAccountAgeDays":
     "계정이 생성된 후 지난 일수(정수). 생성 시각이 없으면 없습니다",
   "settings.refReqSectionLibrary": "— 요청 대상 라이브러리",
@@ -11824,7 +11826,7 @@ const ko: LocaleDictionary = {
   "settings.refReqExternalIdsImdb": "IMDb 식별자(제공자에게 있는 경우)",
   "settings.refReqExternalIdsTvdb": "TVDB 식별자(제공자에게 있는 경우)",
   "settings.refReqSectionFacts":
-    "— Scryer가 미디어와 이 요청자의 이력에 대해 아는 내용. Scryer가 관찰하지 못한 사실은 없으며, 없는 사실을 읽으면 요청이 사람에게 보류됩니다",
+    "— PrimeScryer가 미디어와 이 요청자의 이력에 대해 아는 내용. PrimeScryer가 관찰하지 못한 사실은 없으며, 없는 사실을 읽으면 요청이 사람에게 보류됩니다",
   "settings.refReqFactsAgeRating": "등급이 의미하는 최소 연령",
   "settings.refReqFactsCertifications":
     "메타데이터의 모든 등급 인증. 아래 input.facts.certifications[]를 참조하세요",
@@ -11835,7 +11837,7 @@ const ko: LocaleDictionary = {
   "settings.refReqFactsCommonsenseRecommended":
     "Common Sense Media가 해당 연령대에 타이틀을 추천하는지 여부",
   "settings.refReqFactsGenres": "타이틀의 장르 이름",
-  "settings.refReqFactsCanonicalTagKeys": "타이틀의 Scryer 표준 태그 키",
+  "settings.refReqFactsCanonicalTagKeys": "타이틀의 PrimeScryer 표준 태그 키",
   "settings.refReqFactsThemes": "타이틀의 테마 이름",
   "settings.refReqFactsIsAdult":
     "메타데이터에서 타이틀을 성인용으로 표시하는지 여부",
@@ -11917,7 +11919,7 @@ const ko: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— 같은 사실의 전체 정보로, absent와 unknown을 구분하거나 이유를 읽어야 하는 규칙용입니다. 여기서 사실을 읽으면 그 사실은 자동 보류에서 제외되므로, 세 가지 값의 답을 직접 책임져야 합니다.",
   "settings.refReqObsStatus":
-    "known, absent 또는 unknown. absent는 소스가 응답했지만 값이 없다는 뜻이고, unknown은 Scryer가 알아낼 수 없었다는 뜻입니다. value를 읽기 전에 확인하세요. unknown 사실은 false, 0, 빈 문자열로 강제 변환되지 않습니다.",
+    "known, absent 또는 unknown. absent는 소스가 응답했지만 값이 없다는 뜻이고, unknown은 PrimeScryer가 알아낼 수 없었다는 뜻입니다. value를 읽기 전에 확인하세요. unknown 사실은 false, 0, 빈 문자열로 강제 변환되지 않습니다.",
   "settings.refReqObsObservedAt": "소스가 시각을 기록한 경우 값이 관찰된 시각",
   "settings.refReqObsReason":
     "사실이 알 수 없음인 이유 또는 absent 사실에 값이 없는 이유를 설명하는 고정 기계용 코드",
@@ -11930,7 +11932,7 @@ const ko: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "미국 등급 레이블. 메타데이터에 미국 등급이 없으면 absent입니다",
   "settings.refReqFactsCertificationRankValue":
-    "해당 레이블을 낮은 순으로 매긴 숫자. Scryer가 순위를 매기지 않는 레이블이면 absent입니다",
+    "해당 레이블을 낮은 순으로 매긴 숫자. PrimeScryer가 순위를 매기지 않는 레이블이면 absent입니다",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Common Sense Media가 해당 연령대에 타이틀을 추천하면 true",
   "settings.refReqFactsGenresValue":
@@ -12022,7 +12024,7 @@ const ko: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "알려진 가장 이른 날짜까지 남은 일수(정수). 이미 공개되었으면 이유 already_released, 알려진 날짜가 없으면 no_release_date와 함께 absent입니다",
   "settings.refReqFactsOtherRequesterCountValue":
-    "서로 다른 다른 요청자 수. Scryer가 요청을 읽을 수 없으면 이유 catalog_unavailable과 함께 unknown입니다",
+    "서로 다른 다른 요청자 수. PrimeScryer가 요청을 읽을 수 없으면 이유 catalog_unavailable과 함께 unknown입니다",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "다른 멤버의 요청이 아직 결정을 기다리면 true. unknown은 other_requester_count와 같습니다",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -12036,7 +12038,7 @@ const ko: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "라이브러리의 기본 루트 또는 첫 번째 루트의 식별자. 라이브러리에 루트가 없으면 이유 storage_root_unavailable과 함께 unknown입니다",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Scryer가 최대 10분 전에 마지막으로 루트를 샘플링했을 때의 여유 바이트. 시점은 observed_at에 있습니다. 0이 아닌 unknown이며 이유는 storage_not_sampled, storage_sample_stale 또는 storage_capacity_unavailable입니다",
+    "PrimeScryer가 최대 10분 전에 마지막으로 루트를 샘플링했을 때의 여유 바이트. 시점은 observed_at에 있습니다. 0이 아닌 unknown이며 이유는 storage_not_sampled, storage_sample_stale 또는 storage_capacity_unavailable입니다",
   "settings.refReqFactsStorageTotalBytesValue":
     "같은 샘플의 전체 바이트. unknown은 storage_available_bytes와 같습니다",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12067,7 +12069,7 @@ const ko: LocaleDictionary = {
     "{{label}}은(는) {{count}}개 타이틀에 있습니다. 삭제하면 해당 타이틀 전부와 이 태그로 필터링하는 지연 프로필에서 제거됩니다. 이 태그를 지정한 규칙은 더 이상 일치하지 않습니다.",
   "settings.titleTagLabelRequired": "태그 라벨을 입력하세요.",
   "settings.titleTagLabelReserved":
-    "라벨은 scryer:로 시작할 수 없습니다. 이 접두사는 Scryer가 직접 기록하는 설정용으로 예약되어 있습니다.",
+    "라벨은 scryer:로 시작할 수 없습니다. 이 접두사는 PrimeScryer가 직접 기록하는 설정용으로 예약되어 있습니다.",
   "settings.titleTagLabelTooLong": "라벨은 최대 64자입니다.",
   "settings.titleTagLabelInvalid": "라벨에는 제어 문자를 포함할 수 없습니다.",
   "settings.titleTagRenameSummary":
@@ -12215,7 +12217,7 @@ const ko: LocaleDictionary = {
   "lists.url.help": "지원되는 제공자의 목록 주소를 붙여넣으세요.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Scryer가 팔로우할 수 없는 주소입니다. 지원되는 목록은 아래 제공자 카탈로그에서 확인하세요.",
+    "PrimeScryer가 팔로우할 수 없는 주소입니다. 지원되는 목록은 아래 제공자 카탈로그에서 확인하세요.",
   "lists.followed.heading": "팔로우 중인 목록",
   "lists.followed.empty": "아직 팔로우 중인 공개 목록이 없습니다.",
   "lists.followed.emptyManager":
@@ -12395,7 +12397,7 @@ const ko: LocaleDictionary = {
   "lists.detail.noCap": "제한 없음",
   "lists.detail.openAtProvider": "제공자에서 열기",
   "lists.detail.pausedUntil":
-    "제공자가 Scryer에 요청 속도를 줄이도록 요청했습니다. {{time}} 이후 동기화를 재개합니다.",
+    "제공자가 PrimeScryer에 요청 속도를 줄이도록 요청했습니다. {{time}} 이후 동기화를 재개합니다.",
   "lists.detail.titles": "작품 ({{count}})",
   "lists.detail.title": "작품",
   "lists.detail.state": "상태",
@@ -12410,7 +12412,7 @@ const ko: LocaleDictionary = {
   "lists.detail.runCounts": "목록 {{total}} · 추가 {{added}} · 보류 {{held}}",
   "lists.unfollow.title": "{{name}} 팔로우를 해제할까요?",
   "lists.unfollow.description":
-    "Scryer가 이 목록의 동기화를 중지합니다. 작품은 라이브러리에 남고, 대기 중인 요청은 요청 화면에 남습니다.",
+    "PrimeScryer가 이 목록의 동기화를 중지합니다. 작품은 라이브러리에 남고, 대기 중인 요청은 요청 화면에 남습니다.",
   "lists.status.followed": "{{name}}을(를) 팔로우합니다.",
   "lists.status.updated": "{{name}}을(를) 저장했습니다.",
   "lists.status.unfollowed": "{{name}} 팔로우를 해제했습니다.",
@@ -12420,7 +12422,7 @@ const ko: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "제공자와 목록을 선택하거나 링크를 붙여 넣으세요.",
   "lists.refusal.linkNotRecognized":
-    "Scryer가 팔로우할 수 있는 목록 링크가 아닙니다.",
+    "PrimeScryer가 팔로우할 수 있는 목록 링크가 아닙니다.",
   "lists.refusal.providerNotInstalled":
     "해당 목록 제공자가 설치되어 있지 않습니다.",
   "lists.refusal.providerUnavailable":
@@ -12509,7 +12511,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsRequestOrigin": "타이틀을 생성한 요청의 출처",
   "settings.refLifecycleFactsRequestListName": "타이틀을 요청한 공개 목록",
   "settings.refLifecycleObsStatus":
-    "known, absent 또는 unknown. absent는 소스가 응답했지만 값이 없다는 뜻이고, unknown은 Scryer가 알아낼 수 없었다는 뜻입니다. value를 읽기 전에 확인하세요. unknown 사실은 false, 0, 빈 문자열로 강제 변환되지 않습니다.",
+    "known, absent 또는 unknown. absent는 소스가 응답했지만 값이 없다는 뜻이고, unknown은 PrimeScryer가 알아낼 수 없었다는 뜻입니다. value를 읽기 전에 확인하세요. unknown 사실은 false, 0, 빈 문자열로 강제 변환되지 않습니다.",
   "settings.refLifecycleSectionObservations":
     "— 같은 사실의 전체 정보로, absent와 unknown을 구분하거나 이유를 읽어야 하는 규칙용입니다. 여기서 사실을 읽으면 그 사실은 자동 보류에서 제외되므로, 세 가지 값의 답을 직접 책임져야 합니다.",
   "settings.refLifecycleSectionObsFiles":
@@ -12539,7 +12541,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "첫 가져오기의 RFC3339 타임스탬프",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "항상 이유 not_yet_collected와 함께 unknown입니다. Scryer가 아직 업그레이드를 기록하지 않으므로 이 값을 읽는 규칙은 보류됩니다",
+    "항상 이유 not_yet_collected와 함께 unknown입니다. PrimeScryer가 아직 업그레이드를 기록하지 않으므로 이 값을 읽는 규칙은 보류됩니다",
   "settings.refLifecycleFactsHasFileValue":
     "디스크에 파일이 하나 이상 있으면 true",
   "settings.refLifecycleFactsFileCountValue": "디스크의 파일 수",
@@ -12561,7 +12563,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "항상 이유 not_yet_collected와 함께 unknown입니다. 다운로드 상태를 아직 읽지 않으므로 이 값을 읽는 규칙은 보류됩니다",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "재생한 모든 사람의 식별자(정렬 및 중복 제거). 빈 목록은 아무도 재생하지 않았다는 뜻입니다. 시즌이나 쇼는 파일이 없는 에피소드를 포함해 방영된 모든 에피소드를 시청해야 집계됩니다. 향후 에피소드는 제외되며, 에피소드 기록이 없거나 방영일이 확정되지 않으면 unknown입니다. 시청 사실은 연결된 미디어 서버가 없을 때(no_media_server_connection), 연결이 한 번도 정상 동기화되지 않았을 때(signal_sync_never_succeeded), 마지막 정상 동기화가 48시간보다 오래되었을 때(signals_stale), 확인된 미디어 서버 계정을 연결한 사람이 없을 때(no_linked_participants), 연결된 계정은 있지만 아직 동기화로 읽지 않았을 때(participants_not_yet_swept), 재생을 Scryer 사용자에게 귀속할 수 없을 때(signal_identity_missing) unknown입니다.",
+    "재생한 모든 사람의 식별자(정렬 및 중복 제거). 빈 목록은 아무도 재생하지 않았다는 뜻입니다. 시즌이나 쇼는 파일이 없는 에피소드를 포함해 방영된 모든 에피소드를 시청해야 집계됩니다. 향후 에피소드는 제외되며, 에피소드 기록이 없거나 방영일이 확정되지 않으면 unknown입니다. 시청 사실은 연결된 미디어 서버가 없을 때(no_media_server_connection), 연결이 한 번도 정상 동기화되지 않았을 때(signal_sync_never_succeeded), 마지막 정상 동기화가 48시간보다 오래되었을 때(signals_stale), 확인된 미디어 서버 계정을 연결한 사람이 없을 때(no_linked_participants), 연결된 계정은 있지만 아직 동기화로 읽지 않았을 때(participants_not_yet_swept), 재생을 PrimeScryer 사용자에게 귀속할 수 없을 때(signal_identity_missing) unknown입니다.",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "watched_by_user_ids의 사용자 이름(같은 순서). 해당 ID가 unknown이면 unknown이고, 그 계정 중 하나라도 없어졌으면 이유 user_not_found와 함께 unknown입니다",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -12664,7 +12666,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "타이틀 요청자 중 한 명의 시청 목록에 타이틀이 있는지 여부",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Scryer가 시청 목록에서 타이틀을 처음 본 시각",
+    "PrimeScryer가 시청 목록에서 타이틀을 처음 본 시각",
   "settings.refLifecycleFactsWatchlistOrigins":
     "현재 타이틀을 시청 목록에 담고 있는 제공자",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -12704,8 +12706,8 @@ const ko: LocaleDictionary = {
     "— input.facts.watched_by_users의 시청자마다 하나씩",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— input.observations.watched_by_users.value의 시청자마다 하나씩",
-  "settings.refLifecycleWatcherUserId": "Scryer 사용자의 ID입니다.",
-  "settings.refLifecycleWatcherUsername": "Scryer 사용자의 사용자 이름",
+  "settings.refLifecycleWatcherUserId": "PrimeScryer 사용자의 ID입니다.",
+  "settings.refLifecycleWatcherUsername": "PrimeScryer 사용자의 사용자 이름",
   "settings.refLifecycleWatcherLastPlayedAt":
     "대상을 마지막으로 재생한 시각. 재생 중 하나라도 시각이 없으면 null입니다",
   "settings.refLifecycleWatcherPlayCount":
@@ -12727,8 +12729,9 @@ const ko: LocaleDictionary = {
     "요청자 한 명이 재생했거나 지금 재생 중인 시즌의 가장 높은 에피소드(방영일 무관). 없으면 null입니다",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "연결된 사용자 누구든 재생한 시즌의 방영 에피소드 수. 방영 수가 null이면 null입니다",
-  "settings.refLifecycleWatchProgressUserId": "Scryer 사용자의 ID입니다.",
-  "settings.refLifecycleWatchProgressUsername": "Scryer 사용자의 사용자 이름",
+  "settings.refLifecycleWatchProgressUserId": "PrimeScryer 사용자의 ID입니다.",
+  "settings.refLifecycleWatchProgressUsername":
+    "PrimeScryer 사용자의 사용자 이름",
   "settings.refLifecycleWatchProgressIsRequester":
     "사용자가 타이틀을 요청했는지 여부",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -12747,7 +12750,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "출처 자체 척도의 평점(출처가 제공하는 경우)",
   "settings.refLifecycleRatingNormalized":
-    "출처 간 비교할 수 있는 Scryer 공통 척도의 평점",
+    "출처 간 비교할 수 있는 PrimeScryer 공통 척도의 평점",
   "settings.refLifecycleRatingVotes":
     "평점의 근거가 된 투표 수(출처가 제공하는 경우)",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -12767,7 +12770,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "인기도 점수. 제공자가 값을 주지 않으면 absent입니다",
   "settings.refLifecycleFactsReleaseDateValue":
-    "개봉일(YYYY-MM-DD): Scryer가 아는 영화의 가장 이른 개봉일로, 종류와 시장을 가리지 않습니다. 쇼이거나 가져온 개봉일에 날짜가 없으면 absent이고, 영화에 날짜가 없고 개봉일을 아직 가져오지 않았으면 이유 not_yet_collected와 함께 unknown입니다",
+    "개봉일(YYYY-MM-DD): PrimeScryer가 아는 영화의 가장 이른 개봉일로, 종류와 시장을 가리지 않습니다. 쇼이거나 가져온 개봉일에 날짜가 없으면 absent이고, 영화에 날짜가 없고 개봉일을 아직 가져오지 않았으면 이유 not_yet_collected와 함께 unknown입니다",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "평가 시각 기준으로 대상이 추가된 후 지난 일수(정수)",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -12807,17 +12810,17 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "타이틀이 받은 모든 상. 아래 input.facts.awards[]를 참조하세요",
   "settings.refLifecycleFactsAgeRatingValue":
-    "저장된 콘텐츠 등급이 제시하는 최소 연령(미국 등급 우선). 연령을 제시하는 등급이 없으면 이유 no_age_rating과 함께 absent이고, Scryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
+    "저장된 콘텐츠 등급이 제시하는 최소 연령(미국 등급 우선). 연령을 제시하는 등급이 없으면 이유 no_age_rating과 함께 absent이고, PrimeScryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
   "settings.refLifecycleFactsCertificationsValue":
-    "등급 인증마다 하나씩. 없으면 이유 no_certifications와 함께 absent이고, Scryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
+    "등급 인증마다 하나씩. 없으면 이유 no_certifications와 함께 absent이고, PrimeScryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "미국 등급 레이블. 없으면 이유 no_us_certification과 함께 absent이고, Scryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
+    "미국 등급 레이블. 없으면 이유 no_us_certification과 함께 absent이고, PrimeScryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
   "settings.refLifecycleFactsCertificationRankValue":
-    "해당 레이블을 낮은 순으로 매긴 숫자. 미국 레이블이 없으면 이유 no_us_certification, Scryer가 순위를 매기지 않는 레이블이면 unrankable_certification과 함께 absent이고, Scryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
+    "해당 레이블을 낮은 순으로 매긴 숫자. 미국 레이블이 없으면 이유 no_us_certification, PrimeScryer가 순위를 매기지 않는 레이블이면 unrankable_certification과 함께 absent이고, PrimeScryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
   "settings.refLifecycleFactsAwardCountValue":
-    "수상 횟수. 받은 상이 없으면 확인된 0이고, Scryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
+    "수상 횟수. 받은 상이 없으면 확인된 0이고, PrimeScryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
   "settings.refLifecycleFactsAwardsValue":
-    "받은 상마다 하나씩. 받은 상이 없으면 확인된 빈 목록이고, Scryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
+    "받은 상마다 하나씩. 받은 상이 없으면 확인된 빈 목록이고, PrimeScryer가 메타데이터 보관을 시작한 뒤 또는 재매칭 뒤에 타이틀의 메타데이터가 저장될 때까지는 이유 metadata_not_stored, 저장소를 읽을 수 없으면 이유 metadata_unreadable과 함께 unknown입니다",
   "settings.refLifecycleSectionCertifications":
     "— input.facts.certifications의 등급 인증마다 하나씩",
   "settings.refLifecycleSectionObsCertifications":
@@ -12838,7 +12841,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "타이틀이 받았으면 work, 인물이 타이틀로 받았으면 person",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Scryer 사용자와의 연결 여부와 관계없이, 활성화된 모든 미디어 서버의 모든 계정의 재생 횟수 합계. 모든 계정을 최근에 읽을 때까지 이유 audience_not_read와 함께 unknown이며, 시청 사실이 unknown일 때는 일반적인 시청 사실 이유와 함께 unknown입니다.",
+    "PrimeScryer 사용자와의 연결 여부와 관계없이, 활성화된 모든 미디어 서버의 모든 계정의 재생 횟수 합계. 모든 계정을 최근에 읽을 때까지 이유 audience_not_read와 함께 unknown이며, 시청 사실이 unknown일 때는 일반적인 시청 사실 이유와 함께 unknown입니다.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "시청 목록에 타이틀을 담은 사용자의 ID. 시청 목록은 사용자 본인의 활성화되고 로그인된 Plex, Trakt, TMDb 또는 MDBList 시청 목록, Simkl 또는 MyAnimeList 볼 예정 목록, AniList 계획 목록입니다. 한 번도 동기화되지 않았거나, 마지막 동기화가 실패했거나, 꺼져 있거나, 동기화하지 않도록 설정되었거나, 계정을 잃은 시청 목록이 있으면 이유 watchlist_not_synced, 최근에 동기화되지 않은 시청 목록이 있으면 이유 watchlist_stale과 함께 unknown입니다.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -12848,15 +12851,15 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "요청자의 시청 목록에 타이틀이 있으면 true. 아무도 요청하지 않았으면 이유 title_not_requested와 함께 absent이고, 최근에 동기화되지 않은 시청 목록이 있으면 이유 watchlist_not_synced 또는 watchlist_stale과 함께 unknown입니다",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Scryer가 시청 목록에서 타이틀을 처음 본 RFC3339 타임스탬프. 타이틀을 담은 시청 목록이 없으면 이유 not_on_a_watchlist와 함께 absent이고, 최근에 동기화되지 않은 시청 목록이 있으면 이유 watchlist_not_synced 또는 watchlist_stale과 함께 unknown입니다",
+    "PrimeScryer가 시청 목록에서 타이틀을 처음 본 RFC3339 타임스탬프. 타이틀을 담은 시청 목록이 없으면 이유 not_on_a_watchlist와 함께 absent이고, 최근에 동기화되지 않은 시청 목록이 있으면 이유 watchlist_not_synced 또는 watchlist_stale과 함께 unknown입니다",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "현재 타이틀을 시청 목록에 담고 있는 제공자. 최근에 동기화되지 않은 시청 목록이 있으면 이유 watchlist_not_synced 또는 watchlist_stale과 함께 unknown입니다",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "활성화된 Jellyfin 또는 Emby 서버에서 대상을 즐겨찾기로 표시한 사용자의 ID. 타이틀은 자신에 대한 모든 즐겨찾기를 셉니다. 시리즈나 시즌 즐겨찾기는 시리즈의 모든 시즌과 에피소드에 적용되고, 에피소드 즐겨찾기는 해당 에피소드와 그 시즌, 시리즈에 적용됩니다. Scryer는 Plex 즐겨찾기를 읽을 수 없습니다. 활성화된 서버가 모두 Plex이면 이유 favorites_unsupported, 연결된 사용자를 Plex로만 볼 수 있으면 이유 favorite_member_unobservable과 함께 unknown입니다. 연결된 사용자의 즐겨찾기를 최근에 완전히 읽지 않았으면 이유 favorites_member_not_read, 저장된 즐겨찾기를 읽을 수 없으면 이유 favorites_unreadable과 함께 unknown입니다. 업그레이드 후에는 첫 동기화가 즐겨찾기를 읽을 때까지 즐겨찾기 사실이 unknown으로 유지됩니다.",
+    "활성화된 Jellyfin 또는 Emby 서버에서 대상을 즐겨찾기로 표시한 사용자의 ID. 타이틀은 자신에 대한 모든 즐겨찾기를 셉니다. 시리즈나 시즌 즐겨찾기는 시리즈의 모든 시즌과 에피소드에 적용되고, 에피소드 즐겨찾기는 해당 에피소드와 그 시즌, 시리즈에 적용됩니다. PrimeScryer는 Plex 즐겨찾기를 읽을 수 없습니다. 활성화된 서버가 모두 Plex이면 이유 favorites_unsupported, 연결된 사용자를 Plex로만 볼 수 있으면 이유 favorite_member_unobservable과 함께 unknown입니다. 연결된 사용자의 즐겨찾기를 최근에 완전히 읽지 않았으면 이유 favorites_member_not_read, 저장된 즐겨찾기를 읽을 수 없으면 이유 favorites_unreadable과 함께 unknown입니다. 업그레이드 후에는 첫 동기화가 즐겨찾기를 읽을 때까지 즐겨찾기 사실이 unknown으로 유지됩니다.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "대상을 즐겨찾기로 표시한 사용자의 사용자 이름으로, favorited_by_user_ids와 같은 방식으로 셉니다. 그중 한 명이 더 이상 없으면 이유 user_not_found와 함께, 그 밖에는 favorited_by_user_ids와 같은 이유로 unknown입니다.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Jellyfin 또는 Emby에서 읽은 즐겨찾기가 대상에 적용되면 true이며, favorited_by_user_ids와 같은 방식으로 세고 계정이 Scryer 사용자와 연결되었는지는 따지지 않습니다. 활성화된 모든 Jellyfin 및 Emby 서버의 모든 계정 즐겨찾기를 최근에 완전히 읽었는데 대상에 적용되는 것이 없으면 false입니다. 해당 서버의 일부 계정을 최근에 완전히 읽지 않았으면 이유 audience_favorites_not_read, Plex 서버가 활성화되어 있으면 Plex 계정에 Scryer가 읽을 수 없는 즐겨찾기가 있을 수 있으므로 이유 audience_favorites_unsupported와 함께 unknown이며, favorited_by_user_ids와 마찬가지로 이유 favorites_unsupported, favorite_member_unobservable 또는 favorites_unreadable과 함께 unknown일 수 있습니다.",
+    "Jellyfin 또는 Emby에서 읽은 즐겨찾기가 대상에 적용되면 true이며, favorited_by_user_ids와 같은 방식으로 세고 계정이 PrimeScryer 사용자와 연결되었는지는 따지지 않습니다. 활성화된 모든 Jellyfin 및 Emby 서버의 모든 계정 즐겨찾기를 최근에 완전히 읽었는데 대상에 적용되는 것이 없으면 false입니다. 해당 서버의 일부 계정을 최근에 완전히 읽지 않았으면 이유 audience_favorites_not_read, Plex 서버가 활성화되어 있으면 Plex 계정에 PrimeScryer가 읽을 수 없는 즐겨찾기가 있을 수 있으므로 이유 audience_favorites_unsupported와 함께 unknown이며, favorited_by_user_ids와 마찬가지로 이유 favorites_unsupported, favorite_member_unobservable 또는 favorites_unreadable과 함께 unknown일 수 있습니다.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "요청자가 대상을 즐겨찾기로 표시했으면 true이며, favorited_by_user_ids와 같은 방식으로 셉니다. 아무도 요청하지 않았으면 이유 title_not_requested와 함께 absent이고, 요청자에게 연결된 미디어 서버 계정이 없으면 이유 requester_not_linked, 요청자의 즐겨찾기를 최근에 완전히 읽지 않았으면 이유 favorites_member_not_read와 함께 unknown이며, favorited_by_user_ids와 마찬가지로 이유 favorites_unsupported, favorite_member_unobservable 또는 favorites_unreadable과 함께 unknown일 수 있습니다.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -12949,7 +12952,7 @@ const ko: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "이 규칙이 지정한 이름의 트랜스코딩 프로필이 없습니다.",
   "settings.refLifecycleFileTranscoded":
-    "Scryer의 트랜스코딩으로 이 파일을 만들었으면 참",
+    "PrimeScryer의 트랜스코딩으로 이 파일을 만들었으면 참",
   "settings.refLifecycleFileTranscodeProfile":
     "이 파일을 만든 트랜스코딩 프로필 이름. 트랜스코딩되지 않은 파일에는 없음",
   "settings.refLifecycleFileSource":
@@ -13052,7 +13055,7 @@ const ko: LocaleDictionary = {
     "그 밖의 규칙 이름은 직접 만든 도우미입니다. 작업, unknown 또는 reasons가 사용할 때만 효과가 있습니다.",
   "settings.refLifecycleActionsTitle": "작업",
   "settings.refLifecycleActionsOrder":
-    "Scryer는 소스에 나열된 순서와 관계없이 대상의 작업을 다음 순서로 적용합니다: {{order}}.",
+    "PrimeScryer는 소스에 나열된 순서와 관계없이 대상의 작업을 다음 순서로 적용합니다: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp)는 RFC3339 타임스탬프와 평가 시각 사이의 일수(정수)를 반환하므로, days_since(input.facts.added_at) > 180은 180일보다 전에 추가되었다는 뜻입니다.",
   "settings.refLifecycleActionsNotify":
@@ -13073,7 +13076,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "대상 프로필 지정 필요",
   "settings.lifecycleTemplateDeadWantedTitle": "방치된 찾는 항목",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "모니터링 중이지만 파일이 한 번도 도착하지 않은 타이틀입니다. 사실은 일반 값이므로, Scryer가 모니터링 또는 파일 상태를 볼 수 없는 타이틀은 일치하는 대신 보류됩니다. 30일 유예 기간이 지나면 범위의 모니터링을 해제하고, 이미 디스크에 있는 파일은 그대로 둡니다.",
+    "모니터링 중이지만 파일이 한 번도 도착하지 않은 타이틀입니다. 사실은 일반 값이므로, PrimeScryer가 모니터링 또는 파일 상태를 볼 수 없는 타이틀은 일치하는 대신 보류됩니다. 30일 유예 기간이 지나면 범위의 모니터링을 해제하고, 이미 디스크에 있는 파일은 그대로 둡니다.",
   "settings.lifecycleTemplateLibraryAgingTitle": "라이브러리 노후화",
   "settings.lifecycleTemplateLibraryAgingDescription":
     '주의: 이 템플릿은 타이틀과 파일을 삭제합니다. 파일이 있는 항목은 "keep" 태그가 없으면 기간이 지나 정리됩니다. 먼저 180일 유예 기간이 적용되며, 무엇이든 제거하려면 인스턴스 게이트와 이 규칙 자체의 활성화가 모두 허용해야 합니다.',
@@ -13097,7 +13100,7 @@ const ko: LocaleDictionary = {
     "사람이 추가하지 않고 스캔으로 발견되었으며 파일이 있는 타이틀입니다. 60일이 지나면 범위의 모니터링을 해제하고 파일은 그대로 둡니다.",
   "settings.lifecycleTemplateWatchedRequestedTitle": "요청한 모두가 시청함",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "주의: 이 템플릿은 타이틀과 파일을 삭제합니다. 30일 유예 기간이 지난 뒤, 모든 요청자가 재생한 요청 영화와 일치합니다. 영화 전용입니다. Scryer는 재생을 영화와 에피소드 단위로만 기록하고 쇼 단위로는 기록하지 않으므로, 시리즈는 일치하지 않고 보류됩니다. 요청자에게 연결된 미디어 서버 계정이 없거나 마지막 신호 동기화가 48시간보다 오래된 경우에도 보류합니다. 시청 정보가 불완전하면 삭제 근거가 되지 않습니다.",
+    "주의: 이 템플릿은 타이틀과 파일을 삭제합니다. 30일 유예 기간이 지난 뒤, 모든 요청자가 재생한 요청 영화와 일치합니다. 영화 전용입니다. PrimeScryer는 재생을 영화와 에피소드 단위로만 기록하고 쇼 단위로는 기록하지 않으므로, 시리즈는 일치하지 않고 보류됩니다. 요청자에게 연결된 미디어 서버 계정이 없거나 마지막 신호 동기화가 48시간보다 오래된 경우에도 보류합니다. 시청 정보가 불완전하면 삭제 근거가 되지 않습니다.",
   "settings.lifecycleTemplateExpiredLeasesTitle": "만료된 요청 임대 기간",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "주의: 이 템플릿은 타이틀과 파일을 삭제합니다. 7일 유예 기간이 지난 뒤, 요청 임대 기간이 모두 끝난 타이틀과 일치합니다. 아직 시작되지 않은 임대(타이틀을 아직 가져오지 않음)와 임대가 한 번도 없었던 타이틀은 그대로 둡니다.",
@@ -13163,7 +13166,7 @@ const ko: LocaleDictionary = {
     "선택한 언어로 스크립트 들여쓰기를 다시 정리합니다(Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: 제안 · Tab: 들여쓰기 · Shift+Alt+F: 들여쓰기 정리",
-  "script.editor.injectedVariable": "Scryer 환경 변수",
+  "script.editor.injectedVariable": "PrimeScryer 환경 변수",
   "script.editor.snippet": "언어 스니펫",
   "script.editor.env.SCRYER_METADATA":
     "이 가져오기 또는 예약 작업을 설명하는 JSON 메타데이터입니다. 환경 변수에서 읽어 JSON으로 파싱하세요.",
@@ -13173,15 +13176,16 @@ const ko: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "가져온 타이틀의 미디어 유형: movie, series 또는 anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "가져온 타이틀의 이름입니다.",
-  "script.editor.env.SCRYER_TITLE_ID": "가져온 타이틀의 Scryer 식별자입니다.",
-  "script.editor.env.SCRYER_JOB_ID": "예약 작업의 Scryer 식별자입니다.",
+  "script.editor.env.SCRYER_TITLE_ID":
+    "가져온 타이틀의 PrimeScryer 식별자입니다.",
+  "script.editor.env.SCRYER_JOB_ID": "예약 작업의 PrimeScryer 식별자입니다.",
   "script.editor.env.SCRYER_JOB_NAME": "예약 작업의 이름입니다.",
   "script.editor.env.SCRYER_RUN_ID": "이 예약 작업 실행의 식별자입니다.",
   "script.editor.env.SCRYER_TRIGGER_SOURCE":
     "이 작업 실행이 시작된 방식(예: manual, startup, schedule)입니다.",
   "script.editor.inlineHelp": "스크립트는 위에서 선택한 언어로 실행됩니다.",
   "script.editor.filePathHelp":
-    "Scryer 호스트에 있는 스크립트의 절대 경로입니다.",
+    "PrimeScryer 호스트에 있는 스크립트의 절대 경로입니다.",
   "script.editor.selectFile": "스크립트 파일 선택",
   "script.editor.fileRequired": "저장하기 전에 스크립트 파일을 선택하세요.",
   "script.editor.required": "이름과 스크립트는 필수입니다.",
@@ -13203,7 +13207,7 @@ const ko: LocaleDictionary = {
   "script.schedule.kind.daily": "매일",
   "script.schedule.kind.weekly": "매주",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Scryer 시작 시에도 실행",
+  "script.schedule.runOnStartup": "PrimeScryer 시작 시에도 실행",
   "script.schedule.manualHelp": "지금 실행을 선택할 때만 작업이 실행됩니다.",
   "script.schedule.every": "간격",
   "script.schedule.unit": "단위",
@@ -13236,13 +13240,13 @@ const ko: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} {{time}}",
   "settings.scriptInterpreters.title": "스크립트 인터프리터",
   "settings.scriptInterpreters.description":
-    "Scryer가 각 언어로 작성된 스크립트를 실행할 때 사용하는 프로그램입니다. 비워 두면 PATH에서 찾은 프로그램을 사용합니다.",
+    "PrimeScryer가 각 언어로 작성된 스크립트를 실행할 때 사용하는 프로그램입니다. 비워 두면 PATH에서 찾은 프로그램을 사용합니다.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Scryer 컨테이너 이미지에는 인터프리터가 포함되어 있지 않습니다. 필요한 인터프리터를 설치하고 이 경로가 해당 인터프리터를 가리키도록 설정하세요.",
+    "PrimeScryer 컨테이너 이미지에는 인터프리터가 포함되어 있지 않습니다. 필요한 인터프리터를 설치하고 이 경로가 해당 인터프리터를 가리키도록 설정하세요.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 스크립트는 PowerShell 7인 pwsh로 실행됩니다.",
   "settings.scriptInterpreters.statusAvailable": "{{path}}에서 찾음",
@@ -13252,7 +13256,7 @@ const ko: LocaleDictionary = {
     "이 운영 체제에서는 사용할 수 없습니다.",
   "settings.scriptInterpreters.containerPythonTitle": "컨테이너에 Python 추가",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Scryer 이미지를 기반으로 Python을 설치하는 이미지를 빌드하고 기본 이미지 대신 실행하세요:",
+    "PrimeScryer 이미지를 기반으로 Python을 설치하는 이미지를 빌드하고 기본 이미지 대신 실행하세요:",
   "settings.scriptInterpreters.containerPythonAfter":
     "그러면 여기에서 경로를 설정하지 않아도 Python을 찾습니다. 스크립트가 가져오는 패키지는 같은 이미지에 설치해야 합니다.",
   "settings.scriptInterpreters.saved": "인터프리터 경로를 저장했습니다",
@@ -13291,7 +13295,7 @@ const ko: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "지금은 승인 여부를 확인하지 못했습니다. 세션이 만료될 때까지 계속 시도합니다.",
   "lists.accounts.originNotAllowed":
-    "이 주소에서는 계정을 연결할 수 없습니다. 게시된 컨테이너 포트, 리버스 프록시 또는 호스트 이름을 통해 Scryer에 접속한다면 관리자에게 Scryer의 공개 URL을 설정해 달라고 요청하세요. 그렇지 않다면 localhost 또는 Scryer가 수신 대기하는 주소로 여세요.",
+    "이 주소에서는 계정을 연결할 수 없습니다. 게시된 컨테이너 포트, 리버스 프록시 또는 호스트 이름을 통해 PrimeScryer에 접속한다면 관리자에게 PrimeScryer의 공개 URL을 설정해 달라고 요청하세요. 그렇지 않다면 localhost 또는 PrimeScryer가 수신 대기하는 주소로 여세요.",
   "lists.accounts.linkExpired":
     "계정 연결 세션이 만료되었습니다. 목록에서 새 연결을 시작하세요.",
   "lists.accounts.popupBlocked":
@@ -13319,9 +13323,9 @@ const ko: LocaleDictionary = {
   "episodeAssign.action": "에피소드에 할당",
   "episodeAssign.dialogTitle": "에피소드에 할당",
   "episodeAssign.dialogDescription":
-    "{{name}}이(가) 속한 에피소드를 선택하세요. Scryer가 해당 에피소드에 맞게 파일 이름을 바꾸어 제자리로 옮깁니다.",
+    "{{name}}이(가) 속한 에피소드를 선택하세요. PrimeScryer가 해당 에피소드에 맞게 파일 이름을 바꾸어 제자리로 옮깁니다.",
   "episodeAssign.pendingDescription":
-    "Scryer가 {{name}}이(가) 어떤 에피소드인지 판단하지 못했습니다. 에피소드를 선택하면 Scryer가 그곳으로 가져옵니다.",
+    "PrimeScryer가 {{name}}이(가) 어떤 에피소드인지 판단하지 못했습니다. 에피소드를 선택하면 PrimeScryer가 그곳으로 가져옵니다.",
   "episodeAssign.unnamed": "이 파일",
   "episodeAssign.targetLabel": "에피소드",
   "episodeAssign.loadingEpisodes": "에피소드 불러오는 중…",
@@ -13354,7 +13358,7 @@ const ko: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "이 에피소드가 만드는 이름을 이미 다른 파일이 사용하고 있습니다. 해당 파일을 옮기거나 제거한 뒤 다시 시도하세요.",
   "episodeAssign.refusal.renameRefused":
-    "Scryer가 이 에피소드의 파일 이름을 정하지 못했습니다. 타이틀의 라이브러리 폴더와 이름 지정 템플릿을 확인하세요.",
+    "PrimeScryer가 이 에피소드의 파일 이름을 정하지 못했습니다. 타이틀의 라이브러리 폴더와 이름 지정 템플릿을 확인하세요.",
   "episodeAssign.refusal.renameFailed":
     "파일을 새 이름으로 옮기지 못했습니다. 파일과 에피소드는 그대로 유지되었습니다.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -13390,7 +13394,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "보류됨: 타이틀의 받기, 다운로드 또는 가져오기가 진행 중입니다.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "보류됨: Scryer가 타이틀의 받기, 다운로드 또는 가져오기가 진행 중인지 알 수 없었습니다.",
+    "보류됨: PrimeScryer가 타이틀의 받기, 다운로드 또는 가져오기가 진행 중인지 알 수 없었습니다.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "보류됨: 저장 공간 정리가 파일을 삭제하는 중입니다. 끝날 때까지 작업이 기다립니다.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -13411,7 +13415,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "작업이 실패했으며 다시 시도하지 않습니다. 오류는 작업 기록에 있습니다.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Scryer가 재시작되는 등의 이유로 작업이 끝나기 전에 중지되었습니다. 다시 실행되도록 해제했습니다.",
+    "PrimeScryer가 재시작되는 등의 이유로 작업이 끝나기 전에 중지되었습니다. 다시 실행되도록 해제했습니다.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "보류됨: 일부 파일을 이 시즌 또는 에피소드의 에피소드에 대응시킬 수 없어 삭제가 안전하지 않습니다.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -13468,9 +13472,9 @@ const ko: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "이 규칙은 자체 패키지 밖의 데이터를 읽습니다. 대신 input을 사용하세요.",
   "error.ruleWithTargetNotAllowed":
-    '이 규칙은 "with"로 {{path}}을(를) 대체할 수 없습니다. 결정은 Scryer가 관찰한 내용에 기반해야 합니다.',
+    '이 규칙은 "with"로 {{path}}을(를) 대체할 수 없습니다. 결정은 PrimeScryer가 관찰한 내용에 기반해야 합니다.',
   "error.ruleHeadDefinedAsFunction":
-    "{{path}}은(는) Scryer에서 의미가 있으므로 함수일 수 없습니다. 대신 규칙으로 작성하세요.",
+    "{{path}}은(는) PrimeScryer에서 의미가 있으므로 함수일 수 없습니다. 대신 규칙으로 작성하세요.",
   "error.ruleQualityProfileUnknown":
     "이 이름의 품질 프로필이 없어 규칙이 적용할 수 없습니다.",
   "error.ruleQualityProfileAmbiguous":
@@ -13481,7 +13485,8 @@ const ko: LocaleDictionary = {
     "이 규칙이 적용되는 라이브러리에 이 이름의 품질 프로필이 둘 이상 추가되어 있습니다. 규칙이 하나의 프로필을 가리키도록 하나의 이름을 바꾸세요.",
   "error.ruleMonitorUnsupported":
     "이 규칙이 적용되는 라이브러리 중 이 모니터링 유형을 받는 라이브러리가 없습니다.",
-  "error.ruleAudioLanguageUnknown": "Scryer가 알지 못하는 오디오 언어입니다.",
+  "error.ruleAudioLanguageUnknown":
+    "PrimeScryer가 알지 못하는 오디오 언어입니다.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "실행당 타이틀을 설정하세요. 규칙의 다음 작업에 필요합니다: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -13505,11 +13510,11 @@ const ko: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "이 규칙은 규칙이 자체 작업을 선언하기 전에 저장되어 실행되지 않습니다. 다시 실행하려면 소스를 교체하세요.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "연결된 미디어 서버에 계정이 있는 누군가가 Scryer 연결 여부와 관계없이 재생했는지 여부. 누구인지는 밝히지 않습니다",
+    "연결된 미디어 서버에 계정이 있는 누군가가 PrimeScryer 연결 여부와 관계없이 재생했는지 여부. 누구인지는 밝히지 않습니다",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "연결된 미디어 서버에 계정이 있는 누군가가 마지막으로 재생한 시각",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "활성화된 미디어 서버의 어떤 계정이든 재생했으면 true이며, 계정이 Scryer 사용자에 연결되어 있는지는 상관없습니다. 시즌과 시리즈는 방영된 에피소드 중 하나라도 해당됩니다. 최근 48시간 안의 동기화가 모든 활성 연결의 모든 계정을 읽기 전까지는 audience_not_read 사유로 알 수 없으며, 시청 사실을 알 수 없을 때는 일반적인 사유로 알 수 없습니다.",
+    "활성화된 미디어 서버의 어떤 계정이든 재생했으면 true이며, 계정이 PrimeScryer 사용자에 연결되어 있는지는 상관없습니다. 시즌과 시리즈는 방영된 에피소드 중 하나라도 해당됩니다. 최근 48시간 안의 동기화가 모든 활성 연결의 모든 계정을 읽기 전까지는 audience_not_read 사유로 알 수 없으며, 시청 사실을 알 수 없을 때는 일반적인 사유로 알 수 없습니다.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "어떤 계정이든 가장 최근에 재생한 RFC3339 타임스탬프. 아무도 재생하지 않았으면 never_watched 사유로 값이 없고, 재생에 기록된 시각이 없으면 play_time_missing(시즌과 시리즈는 episode_play_time_missing), 모든 계정을 읽지 못했으면 audience_not_read 사유로 알 수 없습니다",
   "settings.lifecyclePreviewFacts": "규칙이 읽은 사실",
@@ -13570,7 +13575,7 @@ const ko: LocaleDictionary = {
     "Jellyfin 플러그인 OAuth 클라이언트 조정 대기 중",
   "uiText.retryClientList": "클라이언트 목록 재시도",
   "uiText.managedApplications": "관리형 애플리케이션",
-  "uiText.managedByScryer": "Scryer에서 관리",
+  "uiText.managedByScryer": "PrimeScryer에서 관리",
   "uiText.customApplications": "사용자 지정 애플리케이션",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "등록된 사용자 지정 OAuth 애플리케이션이 없습니다.",
@@ -13593,7 +13598,7 @@ const ko: LocaleDictionary = {
   "uiText.aPIKeys": "API 키",
   "uiText.copyThisKeyNow": "지금 이 키를 복사하세요",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "보안을 위해 Scryer는 이 키를 다시 표시하지 않습니다.",
+    "보안을 위해 PrimeScryer는 이 키를 다시 표시하지 않습니다.",
   "uiText.copyKey": "키 복사",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "현재 보안 정책에 따라 API 키 생성이 비활성화되어 있습니다.",
@@ -13605,7 +13610,7 @@ const ko: LocaleDictionary = {
     "탐색 바닥글에 후원 링크를 표시합니다.",
   "uiText.connectedApps": "연결된 앱",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "사용자 본인으로 Scryer에 접근하도록 승인된 OAuth 통합입니다.",
+    "사용자 본인으로 PrimeScryer에 접근하도록 승인된 OAuth 통합입니다.",
   "uiText.noConnectedApps": "연결된 앱이 없습니다.",
   "uiText.authorized": "승인:",
   "uiText.lastUsed": "마지막 사용:",
@@ -13632,7 +13637,7 @@ const ko: LocaleDictionary = {
   "uiText.migration": "마이그레이션",
   "uiText.indexerStatsLast24h": "인덱서 통계(최근 24시간)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "횟수는 Scryer가 보내는 요청을 기준으로 합니다. Prowlarr 하위 인덱서 횟수에는 Prowlarr가 내부적으로 보내는 요청이 포함되지 않습니다.",
+    "횟수는 PrimeScryer가 보내는 요청을 기준으로 합니다. Prowlarr 하위 인덱서 횟수에는 Prowlarr가 내부적으로 보내는 요청이 포함되지 않습니다.",
   "uiText.lastQuery": "마지막 쿼리:",
   "uiText.observedCallsToday": "오늘 관찰된 호출:",
   "uiText.since": "(시작:",
@@ -13780,7 +13785,7 @@ const ko: LocaleDictionary = {
   "requests.noMatchingQueueItems": "이 필터와 일치하는 대기열 항목이 없습니다.",
   "requests.myTitle": "내 요청",
   "requests.myCopy":
-    "Scryer에 요청한 타이틀을 확인하세요. 이용할 수 있게 되면 알림을 받습니다.",
+    "PrimeScryer에 요청한 타이틀을 확인하세요. 이용할 수 있게 되면 알림을 받습니다.",
   "requests.facetFilter.label": "미디어 유형",
   "requests.status.dismissed": "닫힘",
   "label.movie": "영화",
@@ -13827,7 +13832,7 @@ const ko: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "정확한 콜백을 생성하려면 공개 HTTPS URL을 입력하세요.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Scryer 기본 제공 네이티브 콜백 정책을 사용합니다.",
+    "PrimeScryer 기본 제공 네이티브 콜백 정책을 사용합니다.",
   "oauth.ui.Register_an_application": "애플리케이션 등록",
   "oauth.ui.Save_application": "애플리케이션 저장",
   "oauth.ui.Create_application": "애플리케이션 만들기",
@@ -14194,11 +14199,11 @@ const ko: LocaleDictionary = {
   "setup.titlesFetched": "타이틀 {{fetched}} / {{total}}",
   "setup.importWarmupFailedTitle": "모니터링 상태 동기화 실패",
   "setup.importWarmupFailedDetail":
-    "Scryer가 인스턴스에서 모니터링 상태를 끝까지 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    "PrimeScryer가 인스턴스에서 모니터링 상태를 끝까지 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
   "setup.importWarmupRetrying": "동기화를 다시 시작하는 중…",
   "setup.importWarmupSessionExpiredTitle": "가져오기 준비 만료됨",
   "setup.importWarmupSessionExpired":
-    "가져오기 준비를 더 이상 사용할 수 없습니다. Scryer가 다시 시작되었거나 너무 오래 유휴 상태였을 수 있습니다. 새 가져오기를 시작하려면 인스턴스에 다시 연결하세요.",
+    "가져오기 준비를 더 이상 사용할 수 없습니다. PrimeScryer가 다시 시작되었거나 너무 오래 유휴 상태였을 수 있습니다. 새 가져오기를 시작하려면 인스턴스에 다시 연결하세요.",
   "setup.importReconnect": "다시 연결",
   "setup.applyingImport": "가져오기를 적용하는 중…",
   "setup.applyingImportDetail":
@@ -14218,7 +14223,7 @@ const ko: LocaleDictionary = {
     "감지된 일부 소스 폴더에 아직 라이브러리가 필요합니다. 완료하기 전에 라이브러리 단계로 돌아가 매핑하세요.",
   "qualityProfile.decisionOrder": "판정 순서",
   "qualityProfile.decisionOrderInfo":
-    "두 릴리스가 모두 이 프로필을 통과하면 Scryer는 위에서부터 이 단계를 확인합니다. 둘을 처음으로 구분하는 단계가 결정합니다. 점수는 항상 마지막에 결정합니다.",
+    "두 릴리스가 모두 이 프로필을 통과하면 PrimeScryer는 위에서부터 이 단계를 확인합니다. 둘을 처음으로 구분하는 단계가 결정합니다. 점수는 항상 마지막에 결정합니다.",
   "qualityProfile.decisionGateQualityTier": "품질 티어",
   "qualityProfile.decisionGateQualityTierDescription":
     "이 프로필의 품질 선호 순서에서 더 위에 있는 티어의 릴리스가 이깁니다.",
@@ -14328,7 +14333,7 @@ const ko: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "한 줄에 이유 코드 하나",
   "settings.proxyReachThrough": "경유",
   "settings.proxyReachThroughHelp":
-    "Scryer는 선택한 전송 프록시 또는 터널을 통해 이 솔버로 요청을 보냅니다. 직접 연결은 Scryer 자체 네트워크에서 솔버에 연결합니다.",
+    "PrimeScryer는 선택한 전송 프록시 또는 터널을 통해 이 솔버로 요청을 보냅니다. 직접 연결은 PrimeScryer 자체 네트워크에서 솔버에 연결합니다.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "챌린지 솔버는 다른 챌린지 솔버를 경유할 수 없습니다.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -14341,9 +14346,9 @@ const ko: LocaleDictionary = {
     "다른 프록시를 경유할 수 있는 것은 챌린지 솔버뿐입니다.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "하나 이상의 챌린지 솔버가 이 프록시를 경유합니다. 먼저 변경하세요.",
-  "tours.onboarding.welcome.title": "Scryer에 오신 것을 환영합니다",
+  "tours.onboarding.welcome.title": "PrimeScryer에 오신 것을 환영합니다",
   "tours.onboarding.welcome.body":
-    "Scryer는 영화, 시리즈, 애니메이션을 찾아 다운로드하고 정리합니다. 간단히 둘러보겠습니다. 언제든지 건너뛸 수 있습니다.",
+    "PrimeScryer는 영화, 시리즈, 애니메이션을 찾아 다운로드하고 정리합니다. 간단히 둘러보겠습니다. 언제든지 건너뛸 수 있습니다.",
   "tours.onboarding.search.title": "무엇이든 검색",
   "tours.onboarding.search.body":
     "어디서든 타이틀, 설정, 작업을 찾을 수 있습니다. ⌘K 또는 Ctrl+K를 눌러 키보드로 검색을 여세요.",
@@ -14355,7 +14360,7 @@ const ko: LocaleDictionary = {
     "라이브러리를 바탕으로 한 추천을 둘러보고 타이틀을 요청한 뒤, 각 요청은 요청 메뉴에서 확인하세요.",
   "tours.onboarding.lists.title": "목록",
   "tours.onboarding.lists.body":
-    "Trakt나 Plex 관심 목록 같은 제공자의 목록을 팔로우하세요. Scryer가 동기화를 유지하고 해당 타이틀을 추가하거나 요청합니다.",
+    "Trakt나 Plex 관심 목록 같은 제공자의 목록을 팔로우하세요. PrimeScryer가 동기화를 유지하고 해당 타이틀을 추가하거나 요청합니다.",
   "tours.onboarding.activity.title": "활동",
   "tours.onboarding.activity.body":
     "진행 중인 다운로드와 가져오기, 그리고 결정이 필요한 항목을 보여 줍니다.",
@@ -14364,13 +14369,13 @@ const ko: LocaleDictionary = {
     "릴리스를 찾으려면 인덱서가 하나 이상, 받으려면 다운로드 클라이언트가 필요합니다. 다운로드 클라이언트는 메뉴의 다음 항목입니다.",
   "tours.onboarding.qualityProfiles.title": "품질 프로필",
   "tours.onboarding.qualityProfiles.body":
-    "품질 프로필은 타이틀에 허용할 품질과 Scryer가 더 나은 릴리스를 계속 찾을 조건을 정합니다.",
+    "품질 프로필은 타이틀에 허용할 품질과 PrimeScryer가 더 나은 릴리스를 계속 찾을 조건을 정합니다.",
   "tours.onboarding.rules.title": "규칙",
   "tours.onboarding.rules.body":
-    "규칙은 릴리스에 점수를 매겨 Scryer가 원하는 것은 우선하고 원하지 않는 것은 건너뛰게 합니다.",
+    "규칙은 릴리스에 점수를 매겨 PrimeScryer가 원하는 것은 우선하고 원하지 않는 것은 건너뛰게 합니다.",
   "tours.onboarding.mediaServers.title": "미디어 서버",
   "tours.onboarding.mediaServers.body":
-    "Jellyfin / Silo, Plex 또는 Emby를 연결하면 Scryer가 시청한 항목을 알 수 있습니다. Scryer가 가져올 때 서버가 새로 고쳐지게 하려면 플러그인에서 해당 서버의 플러그인도 설치하세요.",
+    "Jellyfin / Silo, Plex 또는 Emby를 연결하면 PrimeScryer가 시청한 항목을 알 수 있습니다. PrimeScryer가 가져올 때 서버가 새로 고쳐지게 하려면 플러그인에서 해당 서버의 플러그인도 설치하세요.",
   "tours.onboarding.notifications.title": "알림",
   "tours.onboarding.notifications.body":
     "그랩, 가져오기 등 주의가 필요한 모든 일을 원하는 곳에서 받아 보세요. 서비스마다 채널을 추가한 다음, 무엇을 알릴지 구독을 추가하세요. 서비스는 이 페이지 옆의 플러그인 패널에서 가져옵니다. Jellyfin / Silo, Plex, Emby도 그곳에 있습니다. 미디어 서버에 이미 연결되어 있어도, 가져오기 후 서버가 새로 고쳐지는 것은 해당 플러그인을 설치한 뒤부터입니다.",
@@ -14388,7 +14393,7 @@ const ko: LocaleDictionary = {
     "조건으로 필터를 만들어 저장해 두세요. 저장한 필터는 카탈로그, 추천, 찾는 항목, 캘린더, 기록에서 사용할 수 있습니다.",
   "tours.release0240.overlays.title": "포스터 오버레이",
   "tours.release0240.overlays.body":
-    "Scryer가 포스터와 에피소드 타이틀 카드에 품질 배지를 그려 미디어 서버로 보낼 수 있습니다. 라이브러리와 템플릿을 여기에서 선택하세요.",
+    "PrimeScryer가 포스터와 에피소드 타이틀 카드에 품질 배지를 그려 미디어 서버로 보낼 수 있습니다. 라이브러리와 템플릿을 여기에서 선택하세요.",
   "tours.release0240.jobs.title": "긴 작업은 활동에 표시됩니다",
   "tours.release0240.jobs.body":
     "스캔, 이동, 트랜스코드 같은 긴 작업은 실행되는 동안 다운로드 위에 표시됩니다. 실패한 작업은 닫을 때까지 그대로 남습니다.",
@@ -14397,7 +14402,7 @@ const ko: LocaleDictionary = {
     "종 아이콘은 닫은 메시지를 보관하고 백그라운드에서 아직 실행 중인 작업을 보여 줍니다.",
   "tours.release0240.transcoding.title": "트랜스코딩(베타)",
   "tours.release0240.transcoding.body":
-    "트랜스코딩 프로필을 저장하고 품질 프로필에 하나를 지정하면 Scryer가 해당 파일을 워커에서 다시 인코딩합니다. 워커로는 이 서버, 워커를 실행하는 컴퓨터, SSH 호스트를 쓸 수 있습니다. 워커를 추가하고 실행 시간을 여기에서 정하세요.",
+    "트랜스코딩 프로필을 저장하고 품질 프로필에 하나를 지정하면 PrimeScryer가 해당 파일을 워커에서 다시 인코딩합니다. 워커로는 이 서버, 워커를 실행하는 컴퓨터, SSH 호스트를 쓸 수 있습니다. 워커를 추가하고 실행 시간을 여기에서 정하세요.",
   "tours.release0240.appearance.title": "새 스타일과 팔레트",
   "tours.release0240.appearance.body":
     "계정 스타일을 표준, 사각형, 글래스 중에서 고르고, 터미널, 고대비, 글래스용 네온 팔레트 등 새 팔레트에서 선택하세요.",
@@ -14443,19 +14448,19 @@ const ko: LocaleDictionary = {
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
   "settings.overlays.pushItemSeasons": "시즌 포스터:",
   "settings.overlays.pushItemEpisodes": "에피소드 타이틀 카드:",
-  "settings.overlays.pushItemBadged": "Scryer 이미지 표시: {{count}}",
+  "settings.overlays.pushItemBadged": "PrimeScryer 이미지 표시: {{count}}",
   "settings.overlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
   "settings.overlays.pushItemSkipped": "건너뜀: {{count}}",
   "settings.overlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
   "settings.overlays.showDeletionDatesHelp":
-    "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 Scryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
+    "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 PrimeScryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Silo API 주소는 자격 증명, 쿼리, 프래그먼트가 없는 HTTP 또는 HTTPS URL이어야 합니다.",
   "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
     "Silo API 주소가 Silo로 응답하지 않았습니다.",
   "settings.mediaServerSiloApiUrl": "Silo API 주소",
   "settings.mediaServerSiloApiUrlHelp":
-    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 Scryer가 사용합니다. Jellyfin이면 비워 두세요.",
+    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 PrimeScryer가 사용합니다. Jellyfin이면 비워 두세요.",
   "settings.mediaServerSiloDetected": "Silo 감지됨",
   "settings.overlays.title": "오버레이",
   "settings.overlays.navTemplates": "라이브러리 템플릿",
@@ -14543,10 +14548,10 @@ const ko: LocaleDictionary = {
   "settings.overlays.episodesFor": "{{library}}의 에피소드 오버레이",
   "settings.overlays.enablePostersTitle": "포스터 오버레이를 켤까요?",
   "settings.overlays.enablePostersConfirm":
-    "Scryer는 {{library}}의 모든 타이틀에 대해 그린 포스터를 데이터 폴더에 저장합니다. 공간이 충분한지 확인하세요.",
+    "PrimeScryer는 {{library}}의 모든 타이틀에 대해 그린 포스터를 데이터 폴더에 저장합니다. 공간이 충분한지 확인하세요.",
   "settings.overlays.enableEpisodesTitle": "에피소드 오버레이를 켤까요?",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer는 {{library}}에서 파일이 있는 모든 에피소드에 대해 자체 이미지를 데이터 폴더에 저장하므로 디스크 공간을 많이 차지할 수 있습니다. Scryer는 미디어 서버의 에피소드 이미지를 원본 에피소드 스틸의 Scryer 사본으로 바꿉니다. 나중에 끄면 기본 스틸만 돌아오며, 이전에 있던 사용자 지정 타이틀 카드는 돌아오지 않습니다.",
+    "PrimeScryer는 {{library}}에서 파일이 있는 모든 에피소드에 대해 자체 이미지를 데이터 폴더에 저장하므로 디스크 공간을 많이 차지할 수 있습니다. PrimeScryer는 미디어 서버의 에피소드 이미지를 원본 에피소드 스틸의 PrimeScryer 사본으로 바꿉니다. 나중에 끄면 기본 스틸만 돌아오며, 이전에 있던 사용자 지정 타이틀 카드는 돌아오지 않습니다.",
   "settings.overlays.diskEstimatePosters":
     "예상 디스크 공간: {{size}} (타이틀 {{count}}개)",
   "settings.overlays.diskEstimateEpisodes":
@@ -14735,7 +14740,7 @@ const ko: LocaleDictionary = {
   "settings.collectionPosters.on": "켜짐",
   "settings.collectionPosters.off": "꺼짐",
   "settings.collectionPosters.help":
-    "Scryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
+    "PrimeScryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
   "settings.collectionPosters.empty":
     "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다.",
   "settings.collectionPosters.enabled": "이 컬렉션의 포스터 그리기",
@@ -14757,7 +14762,8 @@ const ko: LocaleDictionary = {
     "이미지를 업로드했습니다. 사용하려면 포스터를 저장하세요.",
   "settings.collectionPosters.logoUploadFailed":
     "이미지를 업로드할 수 없습니다.",
-  "settings.collectionPosters.noLogo": "Scryer에 이 제공자의 로고가 없습니다.",
+  "settings.collectionPosters.noLogo":
+    "PrimeScryer에 이 제공자의 로고가 없습니다.",
   "settings.collectionPosters.resetColour": "제공자 색상",
   "settings.collectionPosters.save": "포스터 저장",
   "settings.collectionPosters.saved":
@@ -14920,7 +14926,7 @@ const ko: LocaleDictionary = {
     "이 목록은 불완전합니다. 처음 2,000개의 값만 표시됩니다.",
   "title.catalogFilters.unknownProfile": "알 수 없는 프로필",
   "savedFilters.unreadable":
-    "최신 버전의 Scryer에서 저장되어 여기서는 적용할 수 없습니다.",
+    "최신 버전의 PrimeScryer에서 저장되어 여기서는 적용할 수 없습니다.",
   "discovery.originalTitle": "원제",
   "savedFilters.openDiscoverWithThis": "추천을 이 필터로 열기",
   "pageFilters.button": "필터",
@@ -14982,9 +14988,9 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "이 디스크 본편의 한 부분은 클립에서 깔끔하게 잘라 낼 수 없습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "이 디스크의 본편은 Scryer가 하나의 원본으로 읽을 수 있는 것보다 많은 조각으로 나뉘어 있습니다. 수동 가져오기에서 확인하세요.",
+    "이 디스크의 본편은 PrimeScryer가 하나의 원본으로 읽을 수 있는 것보다 많은 조각으로 나뉘어 있습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 Scryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
+    "이 디스크의 본편은 Dolby Vision이지만 어느 스트림에 담겨 있는지 PrimeScryer가 알 수 없어 디스크를 복사하지 않았습니다. 수동 가져오기에서 확인하세요.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "이 디스크의 본편에는 Dolby Vision이 있으며, 타이틀의 트랜스코딩 프로필로는 이를 잃게 됩니다. 오디오만 변환하거나 Dolby Vision을 옮길 수 없는 설정으로 영상을 인코딩하기 때문입니다. SVT-AV1 또는 libaom으로 10비트 AV1을, 또는 x265로 10비트 HEVC를 인코딩하는 트랜스코딩 프로필이나 복사만 하는 프로필을 선택하거나, 수동 가져오기에서 검토하세요.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
@@ -15131,7 +15137,7 @@ const ko: LocaleDictionary = {
   "notifications.clearAll": "모두 지우기",
   "transcoding.title": "트랜스코딩",
   "transcoding.disabledByEnvironment":
-    "이 서버의 호스트가 {{variable}}(으)로 트랜스코딩을 껐습니다. Scryer에서 켤 수 없습니다.",
+    "이 서버의 호스트가 {{variable}}(으)로 트랜스코딩을 껐습니다. PrimeScryer에서 켤 수 없습니다.",
   "transcoding.refusal.disabledByEnvironment":
     "이 서버의 호스트가 트랜스코딩을 껐습니다.",
   "transcoding.tab.settings": "설정",
@@ -15142,7 +15148,7 @@ const ko: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "{{time}}에 다시 시작합니다.",
   "transcoding.localWorker.exit.ended": "중지되었습니다.",
   "transcoding.localWorker.exit.usage":
-    "중지되었습니다: Scryer가 시작할 때 준 인수를 거부했습니다.",
+    "중지되었습니다: PrimeScryer가 시작할 때 준 인수를 거부했습니다.",
   "transcoding.localWorker.exit.stateUnusable":
     "중지되었습니다: 상태 폴더를 사용할 수 없습니다.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15150,16 +15156,16 @@ const ko: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "중지되었습니다: 다른 워커 프로세스가 작업 폴더를 사용 중입니다.",
   "transcoding.localWorker.exit.failed":
-    "오류 후 중지되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
+    "오류 후 중지되었습니다. 자세한 내용은 PrimeScryer 로그에 있습니다.",
   "transcoding.localWorker.exit.killed":
-    "갑자기 종료되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
+    "갑자기 종료되었습니다. 자세한 내용은 PrimeScryer 로그에 있습니다.",
   "transcoding.localWorker.exit.startFailed":
-    "시작할 수 없습니다. 자세한 내용은 Scryer 로그에 있습니다.",
-  "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
+    "시작할 수 없습니다. 자세한 내용은 PrimeScryer 로그에 있습니다.",
+  "transcoding.managedFfmpeg.title": "PrimeScryer ffmpeg",
   "transcoding.managedFfmpeg.help":
-    "Scryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 Scryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",
+    "PrimeScryer는 자체 ffmpeg 빌드를 내려받아 이 컴퓨터에서 트랜스코딩을 실행할 수 있습니다. 서명된 PrimeScryer ffmpeg 릴리스만 설치되며, 각 릴리스는 사용 전에 검증됩니다.",
   "transcoding.managedFfmpeg.unavailable":
-    "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+    "이 플랫폼용 PrimeScryer ffmpeg 빌드는 없습니다.",
   "transcoding.managedFfmpeg.notInstalled": "설치되지 않았습니다.",
   "transcoding.managedFfmpeg.installed": "설치됨: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15170,9 +15176,9 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} 설치",
   "transcoding.managedFfmpeg.update": "{{version}}(으)로 업그레이드",
   "transcoding.managedFfmpeg.installStarted":
-    "백그라운드에서 Scryer ffmpeg를 설치하는 중입니다.",
+    "백그라운드에서 PrimeScryer ffmpeg를 설치하는 중입니다.",
   "transcoding.managedFfmpeg.updateStarted":
-    "백그라운드에서 Scryer ffmpeg를 업데이트하는 중입니다.",
+    "백그라운드에서 PrimeScryer ffmpeg를 업데이트하는 중입니다.",
   "transcoding.managedFfmpeg.phase.verifying": "릴리스 {{version}} 검증 중…",
   "transcoding.managedFfmpeg.phase.downloading":
     "{{version}} 다운로드 중: {{total}} 중 {{downloaded}}",
@@ -15181,30 +15187,30 @@ const ko: LocaleDictionary = {
     "마지막 시도가 실패했습니다({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "자동 업데이트",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
+    "PrimeScryer ffmpeg의 새 릴리스가 게시되면 설치합니다. 새 빌드가 검증될 때까지 설치된 빌드를 계속 사용합니다.",
   "transcoding.managedFfmpeg.enabled": "이 컴퓨터에서 트랜스코딩",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 기본값은 꺼짐입니다.",
+    "PrimeScryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 기본값은 꺼짐입니다.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "설치되면 Scryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 설치해도 이 설정은 켜지지 않습니다.",
+    "설치되면 PrimeScryer ffmpeg가 이 컴퓨터에서 트랜스코딩 작업을 맡습니다. 설치해도 이 설정은 켜지지 않습니다.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "이 컴퓨터는 소형 호스트이므로 원격 워커와 SSH 호스트에서만 트랜스코딩합니다.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Scryer ffmpeg가 설치되어 있지 않습니다.",
+    "PrimeScryer ffmpeg가 설치되어 있지 않습니다.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "이 플랫폼용 Scryer ffmpeg 빌드는 없습니다.",
+    "이 플랫폼용 PrimeScryer ffmpeg 빌드는 없습니다.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Scryer ffmpeg 설치 또는 업데이트가 이미 진행 중입니다.",
+    "PrimeScryer ffmpeg 설치 또는 업데이트가 이미 진행 중입니다.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryer ffmpeg가 이미 설치되어 있습니다. 변경하려면 업데이트를 사용하세요.",
+    "PrimeScryer ffmpeg가 이미 설치되어 있습니다. 변경하려면 업데이트를 사용하세요.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "더 새로운 Scryer ffmpeg 릴리스가 알려져 있지 않습니다.",
+    "더 새로운 PrimeScryer ffmpeg 릴리스가 알려져 있지 않습니다.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "ffmpeg 릴리스를 내려받을 수 없습니다. 나중에 다시 시도하세요.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "ffmpeg 릴리스의 서명을 검증할 수 없어 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Scryer가 ffmpeg 릴리스의 매니페스트를 읽을 수 없어 아무것도 설치하지 않았습니다.",
+    "PrimeScryer가 ffmpeg 릴리스의 매니페스트를 읽을 수 없어 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "내려받은 ffmpeg 아카이브가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -15212,24 +15218,24 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "아카이브의 ffmpeg가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "이 컴퓨터에 Scryer ffmpeg를 저장할 수 없습니다.",
+    "이 컴퓨터에 PrimeScryer ffmpeg를 저장할 수 없습니다.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "이 Scryer 빌드는 ffmpeg 릴리스를 검증할 수 없으므로 아무것도 설치하지 않습니다.",
+    "이 PrimeScryer 빌드는 ffmpeg 릴리스를 검증할 수 없으므로 아무것도 설치하지 않습니다.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "이 릴리스의 바이너리가 없습니다. Scryer ffmpeg를 다시 사용하려면 다시 설치하세요.",
+    "이 릴리스의 바이너리가 없습니다. PrimeScryer ffmpeg를 다시 사용하려면 다시 설치하세요.",
   "transcoding.managedFfmpeg.reinstall": "{{version}} 다시 설치",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "이 Scryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
+    "이 PrimeScryer ffmpeg 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터의 glibc는 {{host}}이므로 아무것도 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
+    "PrimeScryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+    "PrimeScryer ffmpeg {{version}}을(를) 다운로드했지만 실행되지 않아 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 설치하지 않았습니다.",
+    "PrimeScryer ffmpeg {{version}}을(를) 다운로드했지만 PrimeScryer에 필요한 것보다 오래된 버전으로 보고되어 설치하지 않았습니다.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+    "PrimeScryer ffmpeg {{version}}을(를) 다운로드했지만 PrimeScryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+    "PrimeScryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
   "transcoding.settings.addWindow": "시간대 추가",
   "transcoding.settings.allowedAlways": "지금 트랜스코딩을 실행할 수 있습니다.",
   "transcoding.settings.allowedUntil":
@@ -15309,9 +15315,9 @@ const ko: LocaleDictionary = {
   "transcoding.expert.commandLine": "명령줄",
   "transcoding.expert.test": "테스트",
   "transcoding.expert.testMachine": "테스트 대상",
-  "transcoding.expert.scryerFfmpeg": "Scryer의 ffmpeg",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryer의 ffmpeg",
   "transcoding.expert.noTestMachine":
-    "테스트할 머신이 없습니다. Scryer의 ffmpeg을 켜거나, SSH 호스트를 추가하거나, 워커를 연결하세요.",
+    "테스트할 머신이 없습니다. PrimeScryer의 ffmpeg을 켜거나, SSH 호스트를 추가하거나, 워커를 연결하세요.",
   "transcoding.expert.testPassed":
     "{{machine}}에서 통과: {{seconds}}초 동안 {{frames}}프레임",
   "transcoding.expert.testFailed": "{{machine}}에서 실패",
@@ -15390,12 +15396,13 @@ const ko: LocaleDictionary = {
     "인코딩이 검증되어 라이브러리에 들어가면 원본 파일은 제거되며, 휴지통이 켜져 있으면 휴지통으로 이동합니다. 디스크의 경우 다운로드 클라이언트에서 ‘완료 시 제거’가 켜져 있으면 부가 영상을 포함한 다운로드 전체가 영구 삭제됩니다. 토렌트는 먼저 시딩을 마칩니다.",
   "transcoding.mediaInfo.sectionSource": "인코딩 원본",
   "transcoding.mediaInfo.kind": "생성 방식",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 트랜스코딩",
-  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Scryer 밖에서 만든 인코딩",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer 트랜스코딩",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
+    "PrimeScryer 밖에서 만든 인코딩",
   "transcoding.queue.action": "트랜스코딩",
   "transcoding.queue.title": "이 파일 트랜스코딩",
   "transcoding.queue.description":
-    "Scryer가 선택한 프로필로 이 파일을 인코딩하며, 바꾸기를 선택하지 않으면 원본을 옆에 그대로 둡니다.",
+    "PrimeScryer가 선택한 프로필로 이 파일을 인코딩하며, 바꾸기를 선택하지 않으면 원본을 옆에 그대로 둡니다.",
   "transcoding.queue.pickProfile": "프로필 선택",
   "transcoding.queue.replace": "원본 바꾸기",
   "transcoding.queue.replaceHelp":
@@ -15411,7 +15418,8 @@ const ko: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "품질",
   "transcoding.record.button": "트랜스코딩 정보",
   "transcoding.record.title": "트랜스코딩 정보",
-  "transcoding.record.description": "Scryer가 이 파일을 만드는 데 사용한 것.",
+  "transcoding.record.description":
+    "PrimeScryer가 이 파일을 만드는 데 사용한 것.",
   "transcoding.record.none":
     "이 파일에는 트랜스코딩 기록이 보관되어 있지 않습니다.",
   "transcoding.record.sectionProfile": "프로필 설정",
@@ -15476,7 +15484,7 @@ const ko: LocaleDictionary = {
     "없음: 타이틀의 콘텐츠 유형을 알 수 없습니다",
   "transcoding.record.tuningSkipped": "{{setting}} 제외됨: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "실행기의 ffmpeg가 Scryer 빌드가 아닙니다",
+    "실행기의 ffmpeg가 PrimeScryer 빌드가 아닙니다",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "실행기가 이 설정을 읽지 않습니다",
   "transcoding.record.tuningSetting.x265Tune": "x265 튜닝(tune)",
@@ -15485,8 +15493,8 @@ const ko: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "워커가 보고 한도에 맞추려고 이 명령을 줄였습니다.",
   "transcoding.record.argumentsCutByScryer":
-    "Scryer는 전체 명령을 실행했습니다. 이 기록은 한도에 맞추려고 줄여서 보관합니다.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Scryer가 실행한 그대로",
+    "PrimeScryer는 전체 명령을 실행했습니다. 이 기록은 한도에 맞추려고 줄여서 보관합니다.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "PrimeScryer가 실행한 그대로",
   "transcoding.record.origin.AWAITING_REPORT":
     "워커가 실행한 인수를 아직 보고하지 않았습니다",
   "transcoding.record.notReportedYet": "아직 보고되지 않음",
@@ -15496,9 +15504,10 @@ const ko: LocaleDictionary = {
   "transcoding.record.origin.REPORTED_BY_WORKER": "워커가 실행한 그대로",
   "transcoding.record.commandLine": "명령줄",
   "transcoding.record.noArguments": "아직 기록된 인수가 없습니다.",
-  "transcoding.record.refused": "Scryer가 인수를 만들지 못했습니다({{code}}).",
+  "transcoding.record.refused":
+    "PrimeScryer가 인수를 만들지 못했습니다({{code}}).",
   "transcoding.record.executor": "실행 위치",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer의 ffmpeg",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryer의 ffmpeg",
   "transcoding.record.executor.SSH_HOST": "SSH 호스트",
   "transcoding.record.executor.REMOTE_WORKER": "원격 워커",
   "transcoding.record.encoderLibrary": "인코더 라이브러리",
@@ -15506,7 +15515,7 @@ const ko: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "ffmpeg 릴리스",
   "transcoding.record.distribution": "ffmpeg 빌드",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "Scryer가 관리하는 scryer-ffmpeg",
+    "PrimeScryer가 관리하는 scryer-ffmpeg",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg 릴리스",
   "transcoding.record.forkLevel": "포크 수준",
@@ -15528,20 +15537,20 @@ const ko: LocaleDictionary = {
   "transcoding.help.effort":
     "강도를 높이면 같은 품질에서 파일이 작아지지만 시간이 더 걸립니다.",
   "transcoding.help.byContent":
-    "Scryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
+    "PrimeScryer는 애니메이션과 실사를 구분하고, 해당 영상 유형에 맞게 인코더가 제공하는 튜닝을 더합니다. 품질, 비트레이트, 속도는 설정한 그대로 유지됩니다.",
   "transcoding.help.qualityScale":
     "10이 가장 높은 품질이며 파일도 가장 큽니다.",
   "transcoding.help.resolution":
     "‘원본과 동일’은 원래 프레임 크기를 유지합니다.",
   "transcoding.help.simpleVideo":
-    "간단에서는 비트 심도와 처리 강도를 Scryer가 고릅니다.",
+    "간단에서는 비트 심도와 처리 강도를 PrimeScryer가 고릅니다.",
   "transcoding.help.hdr":
     "SDR로 변환은 HDR 소스를 SDR로 바꾸고 Dolby Vision을 버립니다. SDR 소스는 그대로 인코딩됩니다. H.264는 항상 8비트 SDR입니다.",
   "transcoding.level.SIMPLE": "간단",
   "transcoding.level.INTERMEDIATE": "중급",
   "transcoding.level.EXPERT": "전문가",
   "transcoding.levelHelp.SIMPLE":
-    "품질 사전 설정을 고르면 나머지는 Scryer가 정합니다.",
+    "품질 사전 설정을 고르면 나머지는 PrimeScryer가 정합니다.",
   "transcoding.levelHelp.INTERMEDIATE":
     "품질을 1~10으로 정하고 HDR, 비트 심도, 처리 강도를 선택합니다.",
   "transcoding.levelHelp.EXPERT": "ffmpeg 인수를 직접 작성합니다.",
@@ -15624,13 +15633,13 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "{{argument}}(으)로 시작하는 인수가 너무 깁니다. 줄이세요.",
   "transcoding.refusal.expertWord":
-    "불필요한 단어를 제거하세요. 출력은 Scryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
+    "불필요한 단어를 제거하세요. 출력은 PrimeScryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
   "transcoding.refusal.expertWordNamed":
-    "{{argument}}을(를) 제거하세요. 출력은 Scryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
+    "{{argument}}을(를) 제거하세요. 출력은 PrimeScryer가 직접 쓰므로 모든 단어는 옵션이나 그 값이어야 합니다.",
   "transcoding.refusal.expertOption":
-    "Scryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션을 제거하세요.",
+    "PrimeScryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션을 제거하세요.",
   "transcoding.refusal.expertOptionNamed":
-    "{{argument}}을(를) 제거하세요. Scryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션입니다.",
+    "{{argument}}을(를) 제거하세요. PrimeScryer가 직접 설정하거나 인코딩 범위를 벗어나는 옵션입니다.",
   "transcoding.refusal.expertNoValue":
     "값이 없는 옵션이 있습니다. 값을 지정하거나 옵션을 제거하세요.",
   "transcoding.refusal.expertNoValueNamed":
@@ -15689,9 +15698,9 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
   "transcoding.refusal.workerNameReserved":
-    "이 이름은 Scryer가 직접 시작하는 워커용으로 예약되어 있습니다. 콜론이 없고 local이 아닌 이름을 고르세요.",
+    "이 이름은 PrimeScryer가 직접 시작하는 워커용으로 예약되어 있습니다. 콜론이 없고 local이 아닌 이름을 고르세요.",
   "transcoding.refusal.workerStartedByScryer":
-    "이 워커는 Scryer가 직접 시작합니다. 해당 SSH 호스트나 로컬 워커 설정에서 변경하세요.",
+    "이 워커는 PrimeScryer가 직접 시작합니다. 해당 SSH 호스트나 로컬 워커 설정에서 변경하세요.",
   "transcoding.refusal.workerNameTaken": "이 이름의 워커가 이미 있습니다.",
   "transcoding.refusal.workerNotFound": "이 워커는 더 이상 존재하지 않습니다.",
   "transcoding.health.scratchNotWritable":
@@ -15700,31 +15709,31 @@ const ko: LocaleDictionary = {
     "작업 폴더의 여유 공간이 워커에 필요한 양보다 적습니다.",
   "transcoding.health.ffmpegMissing": "ffmpeg를 찾을 수 없습니다.",
   "transcoding.health.noUsableEncoder":
-    "워커의 ffmpeg에 Scryer가 사용할 수 있는 인코더가 없습니다.",
+    "워커의 ffmpeg에 PrimeScryer가 사용할 수 있는 인코더가 없습니다.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "워커가 하드웨어만 쓰도록 설정되어 있지만 테스트를 통과한 하드웨어 인코더가 없습니다.",
   "transcoding.health.clockSkew":
-    "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
+    "워커의 시계가 PrimeScryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
   "transcoding.health.sourceGuardUnavailable":
     "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegTooOld":
-    "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
+    "워커의 ffmpeg {{release}}은(는) PrimeScryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "워커의 ffmpeg가 버전 번호를 보고하지 않습니다. Scryer에는 ffmpeg {{minimum}} 이상이 필요하므로 작업을 받지 않습니다.",
+    "워커의 ffmpeg가 버전 번호를 보고하지 않습니다. PrimeScryer에는 ffmpeg {{minimum}} 이상이 필요하므로 작업을 받지 않습니다.",
   "transcoding.workers.title": "워커",
   "transcoding.workers.help":
-    "워커는 Scryer를 위해 ffmpeg 인코딩을 실행하는 컴퓨터입니다. 여기서 등록한 뒤 토큰을 전달하세요.",
+    "워커는 PrimeScryer를 위해 ffmpeg 인코딩을 실행하는 컴퓨터입니다. 여기서 등록한 뒤 토큰을 전달하세요.",
   "transcoding.workers.empty": "등록된 워커가 없습니다.",
   "transcoding.workers.register": "워커 등록",
   "transcoding.workers.registerHelp":
-    "워커 이름을 정하세요. 그러면 Scryer가 연결용 토큰을 한 번만 보여 줍니다.",
+    "워커 이름을 정하세요. 그러면 PrimeScryer가 연결용 토큰을 한 번만 보여 줍니다.",
   "transcoding.workers.tokenTitle": "{{name}}의 토큰",
   "transcoding.workers.tokenHelp":
     "이 토큰을 워커에 전달해 연결하세요. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.enrolmentHelp":
-    "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
+    "이 등록 문자열을 워커에 전달해 연결하세요. PrimeScryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.linkNotListening":
-    "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+    "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 PrimeScryer를 다시 시작하면 등록 문자열을 발급합니다.",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
@@ -15770,14 +15779,14 @@ const ko: LocaleDictionary = {
   "transcoding.workers.standing.refused":
     "너무 오래되어 연결할 수 없습니다. 업데이트하세요",
   "transcoding.workers.standing.tooNew":
-    "이 Scryer에는 너무 최신입니다. Scryer를 업데이트하세요",
+    "이 PrimeScryer에는 너무 최신입니다. PrimeScryer를 업데이트하세요",
   "transcoding.workers.standing.latestUnknown": "최신 버전 알 수 없음",
   "transcoding.refusal.tooManyParkedJobs":
     "작업을 받지 않음: 이 워커가 보류된 작업을 너무 많이 가지고 있습니다. 다시 작업을 받으려면 해제하세요.",
   "transcoding.refusal.parkedAfterFailedPasses":
     "작업을 받지 않음: 이 워커가 서로 다른 작업에서 패스를 연속으로 여러 번 실패했습니다. 다음 체크인 후 다시 작업을 받습니다.",
   "transcoding.refusal.subtitleUnsupported":
-    "이 파일에는 트랜스코딩으로 옮길 수 없는 자막 트랙이 있습니다: TTML, 텔레텍스트 또는 Scryer가 알지 못하는 형식입니다.",
+    "이 파일에는 트랜스코딩으로 옮길 수 없는 자막 트랙이 있습니다: TTML, 텔레텍스트 또는 PrimeScryer가 알지 못하는 형식입니다.",
   "transcoding.notice.losesHdr10Plus":
     "인코딩 시 소스의 HDR10+ 동적 메타데이터가 빠지고 HDR10만 남습니다.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -15819,7 +15828,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "워커가 이 작업에서 반복해서 비정상 종료했습니다.",
   "transcoding.workers.parkedReason.unknown":
-    "이 Scryer가 알지 못하는 이유입니다.",
+    "이 PrimeScryer가 알지 못하는 이유입니다.",
   "transcoding.workers.capabilities": "기능",
   "transcoding.capabilities.title": "{{name}}의 기능",
   "transcoding.capabilities.help":
@@ -15836,7 +15845,7 @@ const ko: LocaleDictionary = {
   "transcoding.capabilities.configuration": "configure 플래그 ({{count}})",
   "transcoding.capabilities.videoEncoders": "비디오 인코더",
   "transcoding.capabilities.videoEncodersEmpty":
-    "이 ffmpeg에는 Scryer가 사용하는 비디오 인코더가 없습니다.",
+    "이 ffmpeg에는 PrimeScryer가 사용하는 비디오 인코더가 없습니다.",
   "transcoding.capabilities.hardware": "하드웨어",
   "transcoding.capabilities.software": "소프트웨어",
   "transcoding.capabilities.bitDepths": "비트 심도",
@@ -15910,7 +15919,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "매핑 {{row}}, {{side}}: 이 경로는 매핑할 수 없습니다.",
   "transcoding.refusal.mappingDuplicate":
-    "매핑 {{row}}이(가) 다른 매핑이 이미 매핑한 Scryer 경로를 매핑합니다.",
+    "매핑 {{row}}이(가) 다른 매핑이 이미 매핑한 PrimeScryer 경로를 매핑합니다.",
   "transcoding.refusal.sshHostNameTaken":
     "이 이름의 SSH 호스트가 이미 있습니다.",
   "transcoding.refusal.sshHostNotFound":
@@ -15932,17 +15941,17 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "작업 폴더는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Scryer의 워커 연결이 실행 중이 아니어서 시작한 워커가 연결할 수 없습니다.",
+    "PrimeScryer의 워커 연결이 실행 중이 아니어서 시작한 워커가 연결할 수 없습니다.",
   "transcoding.refusal.startedWorkerRevoked":
     "이 워커는 취소되어 시작하지 않습니다.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "워커가 Scryer에 저장된 키와 다른 키를 제시했습니다.",
+    "워커가 PrimeScryer에 저장된 키와 다른 키를 제시했습니다.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "워커가 이 Scryer가 지원하지 않는 연결 버전을 사용합니다. 맞는 scryer-transcode-worker를 설치하세요.",
+    "워커가 이 PrimeScryer가 지원하지 않는 연결 버전을 사용합니다. 맞는 scryer-transcode-worker를 설치하세요.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "워커와의 연결 핸드셰이크에 실패했습니다.",
   "transcoding.refusal.startedWorkerNotFound":
-    "Scryer가 이 워커를 실행하고 있지 않습니다.",
+    "PrimeScryer가 이 워커를 실행하고 있지 않습니다.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "호스트가 입력과 출력을 연결하지 않은 채 워커를 시작했습니다.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -15950,7 +15959,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "해당 경로의 워커를 호스트에서 실행할 수 없습니다. 찾을 수 없거나 실행 파일이 아니거나, 다른 아키텍처용으로 빌드되었습니다.",
   "transcoding.refusal.sshWorkerUsage":
-    "워커가 Scryer의 명령줄을 받아들이지 않았습니다. SSH로 실행하기에는 너무 오래된 버전일 수 있습니다.",
+    "워커가 PrimeScryer의 명령줄을 받아들이지 않았습니다. SSH로 실행하기에는 너무 오래된 버전일 수 있습니다.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "워커가 작업 폴더 안의 상태 폴더를 사용할 수 없었습니다.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -15965,11 +15974,11 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "워커 경로는 호스트의 전체 경로여야 하며 최대 {{max}}자입니다.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "이 호스트의 프록시에 Scryer가 연결하는 데 필요한 설정이 없습니다. 프록시를 확인하세요.",
+    "이 호스트의 프록시에 PrimeScryer가 연결하는 데 필요한 설정이 없습니다. 프록시를 확인하세요.",
   "transcoding.refusal.sshHostKeyMismatch":
     "호스트의 SSH 키가 프록시에 고정된 키와 일치하지 않습니다.",
   "transcoding.refusal.sshHostConnectFailed":
-    "Scryer가 호스트에 연결하지 못했습니다.",
+    "PrimeScryer가 호스트에 연결하지 못했습니다.",
   "transcoding.refusal.sshHostAuthFailed":
     "호스트가 프록시의 사용자와 키를 받아들이지 않았습니다.",
   "transcoding.refusal.sshHostExecRefused":
@@ -15983,14 +15992,14 @@ const ko: LocaleDictionary = {
   "transcoding.mappings.open": "저장소 매핑",
   "transcoding.mappings.title": "{{name}}의 저장소 매핑",
   "transcoding.mappings.help":
-    "이 컴퓨터에 Scryer의 미디어 저장소가 마운트되어 있다면, Scryer에서 보는 각 폴더를 이 컴퓨터에서 보는 같은 폴더에 매핑하세요. 그러면 인코딩이 연결을 통해 받는 대신 그 위치에서 파일을 읽습니다.",
+    "이 컴퓨터에 PrimeScryer의 미디어 저장소가 마운트되어 있다면, PrimeScryer에서 보는 각 폴더를 이 컴퓨터에서 보는 같은 폴더에 매핑하세요. 그러면 인코딩이 연결을 통해 받는 대신 그 위치에서 파일을 읽습니다.",
   "transcoding.mappings.checkHelp":
-    "매핑된 파일을 사용하기 전에 컴퓨터가 Scryer에 있는 것과 같은 파일인지 확인합니다. 다르거나 읽을 수 없으면 파일을 연결을 통해 보냅니다.",
+    "매핑된 파일을 사용하기 전에 컴퓨터가 PrimeScryer에 있는 것과 같은 파일인지 확인합니다. 다르거나 읽을 수 없으면 파일을 연결을 통해 보냅니다.",
   "transcoding.mappings.empty":
     "저장소 매핑이 없습니다. 파일은 연결을 통해 보냅니다.",
   "transcoding.mappings.add": "매핑 추가",
   "transcoding.mappings.removeRow": "매핑 {{row}} 제거",
-  "transcoding.mappings.scryerPath": "Scryer의 경로",
+  "transcoding.mappings.scryerPath": "PrimeScryer의 경로",
   "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
   "transcoding.mappings.path": "경로",
   "transcoding.threads.open": "CPU 스레드",
@@ -16010,7 +16019,7 @@ const ko: LocaleDictionary = {
     "자동을 선택하거나 스레드 수를 정수로 입력하세요.",
   "transcoding.sshHosts.title": "SSH 호스트",
   "transcoding.sshHosts.help":
-    "Scryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
+    "PrimeScryer가 SSH 터널 프록시를 통해 연결해 ffmpeg를 실행하는 컴퓨터입니다. 각 호스트는 워커처럼 한 번에 인코딩 하나를 실행합니다.",
   "transcoding.sshHosts.add": "SSH 호스트 추가",
   "transcoding.sshHosts.edit": "SSH 호스트 편집",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16028,7 +16037,7 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "이 호스트의 프록시가 꺼져 있어 호스트를 사용하지 않습니다.",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer는 프록시의 사용자, 키, 고정된 호스트 키로 연결합니다.",
+    "PrimeScryer는 프록시의 사용자, 키, 고정된 호스트 키로 연결합니다.",
   "transcoding.sshHosts.proxy": "SSH 터널 프록시",
   "transcoding.sshHosts.proxyPlaceholder": "프록시 선택",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (꺼짐)",
@@ -16048,7 +16057,7 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "{{name}}의 워커 키를 재설정할까요?",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Scryer는 이 호스트의 워커가 제시한 키를 잊고, 다음 시작 때 제시하는 키를 저장합니다. 워커의 상태 폴더가 사라졌거나 호스트를 다시 구축한 경우에 사용하세요. 연결이 끊기고 실행 중인 작업은 대기열로 돌아갑니다.",
+    "PrimeScryer는 이 호스트의 워커가 제시한 키를 잊고, 다음 시작 때 제시하는 키를 저장합니다. 워커의 상태 폴더가 사라졌거나 호스트를 다시 구축한 경우에 사용하세요. 연결이 끊기고 실행 중인 작업은 대기열로 돌아갑니다.",
   "transcoding.sshHosts.resetWorkerKeyDone": "워커 키를 재설정했습니다.",
   "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
   "transcoding.sshHosts.removeHelp":

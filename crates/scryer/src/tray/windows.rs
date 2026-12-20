@@ -187,7 +187,7 @@ const FLYOUT_CLOSE_GRACE_MS: u32 = 250;
 
 /// What the flyout shows before the first fetch has answered — the same line
 /// the macOS popover shows in the same moment.
-const FLYOUT_PLACEHOLDER: &str = "Checking Scryer…";
+const FLYOUT_PLACEHOLDER: &str = "Checking PrimeScryer…";
 
 /// `NIN_KEYSELECT`, which windows-sys does not name: the notification the shell
 /// sends when the icon is chosen from the keyboard rather than the mouse. It is
@@ -669,7 +669,7 @@ impl TrayState {
             self.supervisor.start()
         } else {
             if let Err(error) = self.enable_startup() {
-                show_error("Scryer", &error);
+                show_error("PrimeScryer", &error);
             }
             self.open_scryer(window)
         };
@@ -678,9 +678,9 @@ impl TrayState {
         // leave them neither.
         if let Err(error) = started {
             show_error(
-                "Scryer",
+                "PrimeScryer",
                 &format!(
-                    "{error}\n\nScryer is still in the notification area: choose Open Scryer to try again, or Open Logs."
+                    "{error}\n\nPrimeScryer is still in the notification area: choose Open PrimeScryer to try again, or Open Logs."
                 ),
             );
         }
@@ -715,7 +715,7 @@ impl TrayState {
         // `NOTIFYICON_VERSION_4` it restores the plain textual tooltip, and the
         // whole point of the version is that the shell suppresses that tooltip
         // and sends `NIN_POPUPOPEN` so the application can draw a richer one.
-        write_wide_buffer(&mut data.szTip, "Scryer");
+        write_wide_buffer(&mut data.szTip, "PrimeScryer");
         // SAFETY: `data` is initialized and remains live through the system call.
         if unsafe { Shell_NotifyIconW(NIM_ADD, &data) } == 0 {
             return Err(format!(
@@ -810,7 +810,7 @@ impl TrayState {
                 )
             })?;
 
-        let window = create_app_window(APP_WINDOW_WIDTH, APP_WINDOW_HEIGHT, "Scryer")?;
+        let window = create_app_window(APP_WINDOW_WIDTH, APP_WINDOW_HEIGHT, "PrimeScryer")?;
         let url = shared::app_url(self.supervisor.port());
         let origin = shared::app_origin(self.supervisor.port());
         if let Err(error) = start_webview(tray_window, window, &user_data_folder, url, origin) {
@@ -865,7 +865,7 @@ impl TrayState {
             unsafe { DestroyWindow(window) };
         }
         if let Err(error) = self.open_in_browser() {
-            show_error("Scryer", &error);
+            show_error("PrimeScryer", &error);
         }
     }
 
@@ -1104,11 +1104,11 @@ impl TrayState {
         }
 
         let result = (|| {
-            append_menu(menu, MENU_OPEN, "Open Scryer", MF_STRING)?;
+            append_menu(menu, MENU_OPEN, "Open PrimeScryer", MF_STRING)?;
             append_menu(menu, MENU_OPEN_BROWSER, "Open in Browser", MF_STRING)?;
-            append_menu(menu, MENU_START, "Start Scryer", MF_STRING)?;
-            append_menu(menu, MENU_STOP, "Stop Scryer", MF_STRING)?;
-            append_menu(menu, MENU_RESTART, "Restart Scryer", MF_STRING)?;
+            append_menu(menu, MENU_START, "Start PrimeScryer", MF_STRING)?;
+            append_menu(menu, MENU_STOP, "Stop PrimeScryer", MF_STRING)?;
+            append_menu(menu, MENU_RESTART, "Restart PrimeScryer", MF_STRING)?;
             // SAFETY: A separator does not use its string argument.
             unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null()) };
             append_menu(menu, MENU_OPEN_LOGS, "Open Logs", MF_STRING)?;
@@ -1285,7 +1285,7 @@ unsafe extern "system" fn window_proc(
             }
         };
         if let Err(error) = result {
-            show_error("Scryer", &error);
+            show_error("PrimeScryer", &error);
         }
         return 0;
     }

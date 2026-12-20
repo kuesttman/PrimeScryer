@@ -228,11 +228,11 @@ export default function OAuthAuthorizePage() {
           if (token && isOAuthAuthenticationError(actorResult?.error)) {
             clearClientAuthSession();
             setActorValidationError(
-              "Your Scryer session expired. Sign in again to continue.",
+              "Your PrimeScryer session expired. Sign in again to continue.",
             );
           } else {
             setActorValidationError(
-              "Unable to verify the signed-in Scryer account for this OAuth request.",
+              "Unable to verify the signed-in PrimeScryer account for this OAuth request.",
             );
             setActorValidationRetryAvailable(!!token);
           }

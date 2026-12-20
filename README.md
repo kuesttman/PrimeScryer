@@ -13,8 +13,14 @@
 <hr/>
 
 <p align="center">
-  <img src="docs/img/scryer-introduction.webp" alt="Introducing Scryer" width="960" />
-  <img src="docs/img/scryer-overview.webp" alt="Introducing Scryer" width="960" href="https://www.scryer.media/scryer/" target="_blank"/>
+  <img src="docs/img/scryer-introduction.webp" alt="PrimeScryer" width="960" />
+</p>
+<p align="center">
+  PrimeScryer is a fork of <a href="https://github.com/scryer-media/scryer">Scryer</a>.
+</p>
+<p align="center">
+  <a href="https://www.scryer.media/scryer/" target="_blank"><img src="docs/img/scryer-overview.webp" alt="Library overview in upstream Scryer" width="960" /></a>
+  <br />Screenshot from upstream Scryer.
 </p>
 <p align="center">
   <a href="https://www.reddit.com/r/scryer_media/"><img alt="Join us on Reddit!" src="docs/img/Scryer_Reddit.webp" width="47.3%" /></a>
@@ -66,6 +72,8 @@ Scryer ships as a single Rust binary with:
 ## Architecture
 
 ![How Scryer fits into your media system](docs/img/scryer-architecture.webp)
+
+*Architecture diagram from upstream Scryer.*
 
 ## Sponsors
 

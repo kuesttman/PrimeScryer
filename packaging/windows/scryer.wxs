@@ -1,11 +1,11 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
-      Name="Scryer"
-      Manufacturer="Scryer Media"
+      Name="PrimeScryer"
+      Manufacturer="PrimeScryer"
       Version="$(var.ProductVersion)"
       UpgradeCode="$(var.UpgradeCode)"
       Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Scryer is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of PrimeScryer is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="ScryerCrabIcon" SourceFile="$(var.StageDir)\scryer.ico" />
 
@@ -23,12 +23,12 @@
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="ScryerStartMenuFolder" Name="Scryer">
+      <Directory Id="ScryerStartMenuFolder" Name="PrimeScryer">
         <Component Id="StartMenuShortcuts" Guid="$(var.StartMenuShortcutsComponentGuid)" Bitness="always64">
           <Shortcut
               Id="ScryerTrayShortcut"
-              Name="Scryer"
-              Description="Open Scryer"
+              Name="PrimeScryer"
+              Description="Open PrimeScryer"
               Target="[#ScryerTrayExe]"
               WorkingDirectory="INSTALLFOLDER"
               Icon="ScryerCrabIcon"
@@ -51,7 +51,7 @@
       </Directory>
     </StandardDirectory>
 
-    <Feature Id="MainFeature" Title="Scryer" Level="1">
+    <Feature Id="MainFeature" Title="PrimeScryer" Level="1">
       <ComponentRef Id="ApplicationFiles" />
       <ComponentRef Id="StartMenuShortcuts" />
     </Feature>

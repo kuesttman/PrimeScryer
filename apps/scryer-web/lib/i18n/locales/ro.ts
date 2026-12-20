@@ -37,7 +37,7 @@ const ro: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Calea unui folder din conflict indică un fișier, nu un director.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer nu are permisiunea de a citi un fișier sau folder din conflict.",
+    "PrimeScryer nu are permisiunea de a citi un fișier sau folder din conflict.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Un fișier sau folder din conflict nu a putut fi citit. Verificați accesul la stocare și reîmprospătați previzualizarea.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -155,11 +155,11 @@ const ro: LocaleDictionary = {
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Acest element este un fișier marcat ca defect pentru titlul său. Confirmați pentru a-l restaura și a-i elimina marcajul.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Scryer nu se poate conecta la gateway-ul de metadate, deoarece ceasul sistemului este decalat cu mai mult de 5 minute. Sincronizați ceasul sistemului și reporniți Scryer.",
-  "initialAuth.title": "Configurează accesul la Scryer",
+    "PrimeScryer nu se poate conecta la gateway-ul de metadate, deoarece ceasul sistemului este decalat cu mai mult de 5 minute. Sincronizați ceasul sistemului și reporniți PrimeScryer.",
+  "initialAuth.title": "Configurează accesul la PrimeScryer",
   "initialAuth.description":
     "Înainte de a continua, alegeți dacă această instanță necesită autentificare.",
-  "initialAuth.choose": "Cum ar trebui să acceseze oamenii Scryer?",
+  "initialAuth.choose": "Cum ar trebui să acceseze oamenii PrimeScryer?",
   "initialAuth.passwordMode": "Solicită o parolă de administrator",
   "initialAuth.noAuthMode": "Continuă fără autentificare",
   "initialAuth.environment":
@@ -171,29 +171,29 @@ const ro: LocaleDictionary = {
   "initialAuth.mismatch": "Parolele nu se potrivesc.",
   "initialAuth.acknowledge":
     "Înțeleg că oricine are voie să acceseze această instanță neautentificată poate acționa ca administrator. Restricțiile de rețea existente se aplică în continuare.",
-  "initialAuth.networkHeading": "Cine poate accesa Scryer?",
+  "initialAuth.networkHeading": "Cine poate accesa PrimeScryer?",
   "initialAuth.networkLocal": "Doar acest computer",
   "initialAuth.networkLocalBody": "Accesibil la localhost.",
-  "initialAuth.networkOther": "Alte computere pot comunica cu Scryer",
+  "initialAuth.networkOther": "Alte computere pot comunica cu PrimeScryer",
   "initialAuth.networkOtherBody":
-    "Alte dispozitive din rețeaua dvs. pot accesa Scryer. Intră în vigoare după o repornire.",
+    "Alte dispozitive din rețeaua dvs. pot accesa PrimeScryer. Intră în vigoare după o repornire.",
   "initialAuth.networkContainer":
     "Accesul la rețea este decis de porturile pe care le publică containerul.",
   "initialAuth.networkEnvironment":
-    "Această instalare fixează adresa lui Scryer cu SCRYER_BIND.",
+    "Această instalare fixează adresa lui PrimeScryer cu SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Fără autentificare, oricine din rețeaua dvs. care poate accesa Scryer primește acces complet de administrator, iar accesul neautentificat de pe alte computere este depreciat. Dacă alte computere trebuie să folosească Scryer, alegeți „Solicită o parolă de administrator”.",
-  "initialAuth.restartTitle": "Repornește Scryer",
+    "Fără autentificare, oricine din rețeaua dvs. care poate accesa PrimeScryer primește acces complet de administrator, iar accesul neautentificat de pe alte computere este depreciat. Dacă alte computere trebuie să folosească PrimeScryer, alegeți „Solicită o parolă de administrator”.",
+  "initialAuth.restartTitle": "Repornește PrimeScryer",
   "initialAuth.restartBody":
-    "Configurarea este salvată. Alte computere pot accesa Scryer după repornire.",
+    "Configurarea este salvată. Alte computere pot accesa PrimeScryer după repornire.",
   "initialAuth.restartNow": "Repornește acum",
   "initialAuth.restartLater": "Repornește mai târziu",
-  "initialAuth.restarting": "Se repornește Scryer…",
+  "initialAuth.restarting": "Se repornește PrimeScryer…",
   "initialAuth.restartUnreachable":
-    "Scryer nu a răspuns timp de 45 de secunde. Verificați ieșirea serverului, apoi reîncărcați această pagină.",
+    "PrimeScryer nu a răspuns timp de 45 de secunde. Verificați ieșirea serverului, apoi reîncărcați această pagină.",
   "initialAuth.code": "Cod de configurare",
   "initialAuth.codeHelp":
-    "Găsiți codul de unică folosință în consola serverului sau în ieșirea containerului/serviciului. Pe desktop, deschideți logs/console.log din folderul de date al lui Scryer. Repornirea lui Scryer înlocuiește codul.",
+    "Găsiți codul de unică folosință în consola serverului sau în ieșirea containerului/serviciului. Pe desktop, deschideți logs/console.log din folderul de date al lui PrimeScryer. Repornirea lui PrimeScryer înlocuiește codul.",
   "initialAuth.continue": "Salvează parola și continuă",
   "initialAuth.continueWithout": "Confirmă lipsa autentificării și continuă",
   "initialAuth.saving": "Se salvează…",
@@ -209,7 +209,7 @@ const ro: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Conectați-vă cu parola temporară de administrator și înlocuiți-o.",
   "initialAuth.invalidCode":
-    "Introduceți codul de configurare din consola serverului sau, pe desktop, din logs/console.log din folderul de date al lui Scryer.",
+    "Introduceți codul de configurare din consola serverului sau, pe desktop, din logs/console.log din folderul de date al lui PrimeScryer.",
   "initialAuth.rateLimited":
     "Prea multe coduri de configurare greșite. Așteptați un minut și încercați din nou.",
   "initialAuth.modeConflict":
@@ -229,13 +229,13 @@ const ro: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Introduceți o adresă IP, cum ar fi 127.0.0.1 sau 192.168.1.20, fără port.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "SCRYER_BIND setează adresa lui Scryer în această instalare, așa că nu poate fi schimbată aici.",
+    "SCRYER_BIND setează adresa lui PrimeScryer în această instalare, așa că nu poate fi schimbată aici.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Alegeți o adresă sau valoarea implicită, nu pe amândouă.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer folosește deja această setare de rețea, așa că nu este necesară o repornire.",
+    "PrimeScryer folosește deja această setare de rețea, așa că nu este necesară o repornire.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer nu se poate reporni singur aici. Reporniți-l în modul în care l-ați pornit.",
+    "PrimeScryer nu se poate reporni singur aici. Reporniți-l în modul în care l-ați pornit.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Catalogul profilurilor de întârziere nu este valid.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -255,7 +255,7 @@ const ro: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "Cheile API nu sunt acceptate pentru conexiunile WebSocket.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Pentru accesul WebSocket neautentificat este necesară dovada clientului web Scryer.",
+    "Pentru accesul WebSocket neautentificat este necesară dovada clientului web PrimeScryer.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Un nume de gazdă permis nu este valid. Introduceți până la 64 de nume de gazdă fără schemă, port sau cale.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -263,7 +263,7 @@ const ro: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Adăugați un proxy de încredere înainte de a avea încredere în adresele redirecționate doar de la proxy-uri de încredere.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "Scryer a fost accesat printr-un nume de gazdă care nu se află pe lista sa de nume de gazdă permise.",
+    "PrimeScryer a fost accesat printr-un nume de gazdă care nu se află pe lista sa de nume de gazdă permise.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "URL-ul artefactului se rezolvă la o destinație privată sau interzisă în alt mod.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -515,13 +515,13 @@ const ro: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "ID-ul sarcinii NZBGet nu este valid.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "Setarea KeepHistory din NZBGet este 0, așa că descărcările terminate sunt eliminate înainte ca Scryer să le poată importa. Setați KeepHistory la cel puțin 1 în NZBGet.",
+    "Setarea KeepHistory din NZBGet este 0, așa că descărcările terminate sunt eliminate înainte ca PrimeScryer să le poată importa. Setați KeepHistory la cel puțin 1 în NZBGet.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet nu acceptă această semnătură de cerere.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "ID-ul din coada NZBGet nu este valid.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Această versiune de NZBGet este prea veche. Scryer are nevoie de NZBGet 12.0 sau mai nou.",
+    "Această versiune de NZBGet este prea veche. PrimeScryer are nevoie de NZBGet 12.0 sau mai nou.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Artefactul NZB rezolvat depășește limita de dimensiune.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -1071,9 +1071,9 @@ const ro: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "Aplicația sursă nu oferă API-ul așteptat. Verificați URL-ul și calea de bază.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "Aplicația sursă a returnat un răspuns pe care Scryer nu l-a putut citi.",
+    "Aplicația sursă a returnat un răspuns pe care PrimeScryer nu l-a putut citi.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "Aplicația sursă a returnat mai multe date decât acceptă Scryer.",
+    "Aplicația sursă a returnat mai multe date decât acceptă PrimeScryer.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Această cerere de import de reguli nu este validă.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -1085,7 +1085,7 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Pentru această sursă este necesară o cheie API.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer nu poate converti încă reguli din această sursă.",
+    "PrimeScryer nu poate converti încă reguli din această sursă.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Regulile nu au putut fi citite din aplicația sursă.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -1101,15 +1101,15 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "Sursa face referire la mai multe aplicații conectate decât citește un import.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Acest format personalizat folosește condiții pe care Scryer nu le poate converti, așa că nu s-a salvat nicio regulă.",
+    "Acest format personalizat folosește condiții pe care PrimeScryer nu le poate converti, așa că nu s-a salvat nicio regulă.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Acest format personalizat nu a putut fi citit, așa că nu s-a salvat nicio regulă.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Profilurile de calitate punctează diferit acest format, iar Scryer nu le poate potrivi pe unele cu un singur profil de calitate Scryer. Regula are scorul 0 până când o revizuiți.",
+    "Profilurile de calitate punctează diferit acest format, iar PrimeScryer nu le poate potrivi pe unele cu un singur profil de calitate PrimeScryer. Regula are scorul 0 până când o revizuiți.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer nu a putut pregăti importul din propriile setări. Nu s-a salvat nicio regulă.",
+    "PrimeScryer nu a putut pregăti importul din propriile setări. Nu s-a salvat nicio regulă.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Scorul urmează profilul de calitate Scryer cu același nume.",
+    "Scorul urmează profilul de calitate PrimeScryer cu același nume.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Fiecare profil de calitate punctează acest format cu 0, așa că regula are scorul 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -1244,7 +1244,7 @@ const ro: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Contul extern nu a fost găsit.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Contul Jellyfin trebuie să fie administrator pentru a crea o cheie API Scryer.",
+    "Contul Jellyfin trebuie să fie administrator pentru a crea o cheie API PrimeScryer.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Date de autentificare de administrator Jellyfin nevalide.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1339,7 +1339,7 @@ const ro: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Arhivele descărcării sunt în curs de dezarhivare; importul le așteaptă.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Folderul de dezarhivare al descărcării conține ceva ce Scryer nu a creat pentru ea; este lăsat pe loc. Goliți-l, apoi reîncercați importul.",
+    "Folderul de dezarhivare al descărcării conține ceva ce PrimeScryer nu a creat pentru ea; este lăsat pe loc. Goliți-l, apoi reîncercați importul.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "O dezarhivare anterioară a arhivelor descărcării a eșuat; următoarea încercare nu a venit încă.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1577,7 +1577,7 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Rădăcina sursă a importului manual nu este accesibilă.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Titlul importului manual nu corespunde trimiterii Scryer care a preluat această descărcare.",
+    "Titlul importului manual nu corespunde trimiterii PrimeScryer care a preluat această descărcare.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Titlul ales manual nu este titlul pentru care a fost trimisă această descărcare.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1827,7 +1827,7 @@ const ro: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Selecția importului manual nu este disponibilă; redeschideți dialogul de import.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Titlul importului manual nu corespunde trimiterii Scryer care a preluat această descărcare.",
+    "Titlul importului manual nu corespunde trimiterii PrimeScryer care a preluat această descărcare.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Un client de descărcare mapat nu mai există.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -2318,7 +2318,7 @@ const ro: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "Calea de pregătire de la destinație este ocupată de un fișier pe care această mutare nu l-a scris. Ambele fișiere au fost păstrate; mutați sau eliminați acel fișier și încercați din nou.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer nu are voie să scrie acest fișier la destinație. Sursa a fost păstrată; verificați permisiunile folderului și încercați din nou.",
+    "PrimeScryer nu are voie să scrie acest fișier la destinație. Sursa a fost păstrată; verificați permisiunile folderului și încercați din nou.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Alegeți o bibliotecă sau o rădăcină de destinație.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -2590,11 +2590,11 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Setul de reguli ale ciclului de viață nu a fost găsit.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Această regulă vine cu Scryer și nu poate fi editată. Poate fi vizualizată, iar starea ei poate fi schimbată.",
+    "Această regulă vine cu PrimeScryer și nu poate fi editată. Poate fi vizualizată, iar starea ei poate fi schimbată.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Această regulă vine cu Scryer și nu poate fi ștearsă. Setați-o în schimb la Dezactivată.",
+    "Această regulă vine cu PrimeScryer și nu poate fi ștearsă. Setați-o în schimb la Dezactivată.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Această regulă vine cu Scryer și nu poate fi redenumită.",
+    "Această regulă vine cu PrimeScryer și nu poate fi redenumită.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Sursa regulii ciclului de viață nu este validă.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -2680,7 +2680,7 @@ const ro: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Format de imagine neacceptat.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "Acest JPEG progresiv folosește o schemă de subeșantionare a culorilor pe care Scryer nu o poate decodifica.",
+    "Acest JPEG progresiv folosește o schemă de subeșantionare a culorilor pe care PrimeScryer nu o poate decodifica.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Imaginea nu are titluri de disc recunoscute.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -3116,7 +3116,7 @@ const ro: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "Artefactul pluginului nu a putut fi considerat de încredere.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Acest plugin este blocat pe această versiune de Scryer, așa că nu poate fi testat.",
+    "Acest plugin este blocat pe această versiune de PrimeScryer, așa că nu poate fi testat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Decompresia brotli a pluginurilor nu este compilată pentru această țintă.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -3265,7 +3265,7 @@ const ro: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Acest plugin nu este disponibil în catalogul de pluginuri.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Pluginul nu mai are o lansare compatibilă cu această versiune de Scryer.",
+    "Pluginul nu mai are o lansare compatibilă cu această versiune de PrimeScryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Acest plugin nu mai este instalat.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3622,9 +3622,9 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Pachetul de backup este încă în curs de creare.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Tabelele backupului nu corespund celor pe care această versiune de Scryer le poate restaura.",
+    "Tabelele backupului nu corespund celor pe care această versiune de PrimeScryer le poate restaura.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Acest backup conține mai multe intrări decât are un backup Scryer, așa că nu poate fi restaurat.",
+    "Acest backup conține mai multe intrări decât are un backup PrimeScryer, așa că nu poate fi restaurat.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Manifestul sumelor de control ale backupului este incomplet.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3706,7 +3706,7 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Această conexiune de autentificare nu este configurată pentru autentificarea externă.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Nu s-a putut aloca un nume de utilizator Scryer pentru contul extern.",
+    "Nu s-a putut aloca un nume de utilizator PrimeScryer pentru contul extern.",
   "error.reason.SECURITY_CREDENTIALS_INVALID":
     "Date de autentificare nevalide.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
@@ -3751,7 +3751,7 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Această versiune de backup criptat nu este acceptată.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Utilizatorii administrați extern nu pot seta o parolă Scryer.",
+    "Utilizatorii administrați extern nu pot seta o parolă PrimeScryer.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Contul extern este dezactivat.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -3793,7 +3793,7 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Invitațiile Jellyfin necesită selectarea unui utilizator Jellyfin din selector.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Invitațiile Jellyfin necesită o cheie API Jellyfin salvată, astfel încât Scryer să poată stabili id-ul imuabil al utilizatorului.",
+    "Invitațiile Jellyfin necesită o cheie API Jellyfin salvată, astfel încât PrimeScryer să poată stabili id-ul imuabil al utilizatorului.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Autorizarea legăturii Jellyfin s-a schimbat.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -3895,7 +3895,7 @@ const ro: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Invitațiile Plex necesită selectarea unui utilizator Plex din selector.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Invitațiile Plex necesită un token Plex salvat, astfel încât Scryer să poată stabili id-ul imuabil al utilizatorului.",
+    "Invitațiile Plex necesită un token Plex salvat, astfel încât PrimeScryer să poată stabili id-ul imuabil al utilizatorului.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "Descoperirea serverului Plex este necesară înainte de a folosi Plex pentru autentificare.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -4004,7 +4004,7 @@ const ro: LocaleDictionary = {
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
     "Setările specifice anime necesită domeniul anime.",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Acea limbă audio nu este recunoscută de Scryer.",
+    "Acea limbă audio nu este recunoscută de PrimeScryer.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Backupurile automate necesită o cheie de backup.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -4271,7 +4271,7 @@ const ro: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Atribuiți acestui head un literal simplu: un șir între ghilimele, un număr întreg pentru set_lease_days sau o listă de șiruri între ghilimele pentru head-urile de etichete și de limbă audio.",
   "error.ruleActionValueInvalid":
-    "Valoarea acestui head nu este validă: un nume nu poate fi gol, etichetele trebuie să fie etichete valide, o rezervare are între 0 și 3650 de zile, iar valorile de monitorizare și de limbă trebuie să fie dintre cele oferite de Scryer.",
+    "Valoarea acestui head nu este validă: un nume nu poate fi gol, etichetele trebuie să fie etichete valide, o rezervare are între 0 și 3650 de zile, iar valorile de monitorizare și de limbă trebuie să fie dintre cele oferite de PrimeScryer.",
   "error.ruleActionUnknownQualityProfile":
     "Niciun profil de calitate nu are acest nume, așa că regula nu îl poate aplica.",
   "error.ruleActionUndefinedTag":
@@ -4281,7 +4281,7 @@ const ro: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Etichetează titlul solicitat când un fapt este adevărat.",
   "error.ruleHostHelperRedefined":
-    "days_since este furnizat de Scryer și nu poate fi redefinit. Dați alt nume propriei funcții ajutătoare.",
+    "days_since este furnizat de PrimeScryer și nu poate fi redefinit. Dați alt nume propriei funcții ajutătoare.",
   "error.ruleUnreferencedRule":
     "Această regulă nu este o acțiune și nimic altceva din sursă nu o folosește. Verificați ortografia dacă trebuia să fie o acțiune.",
   "error.ruleMatchRequired":
@@ -4389,9 +4389,9 @@ const ro: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Aici există deja un fișier sau un folder cu acest nume. Unele unități tratează la fel numele cu majuscule și cu minuscule.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer nu are voie să creeze foldere aici. Verificați permisiunile folderului pentru utilizatorul sub care rulează Scryer (PUID și PGID în Docker).",
+    "PrimeScryer nu are voie să creeze foldere aici. Verificați permisiunile folderului pentru utilizatorul sub care rulează PrimeScryer (PUID și PGID în Docker).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Această unitate este doar în citire. Dacă Scryer rulează în Docker, verificați că volumul nu este montat doar în citire (:ro).",
+    "Această unitate este doar în citire. Dacă PrimeScryer rulează în Docker, verificați că volumul nu este montat doar în citire (:ro).",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "Unitatea este plină sau cota ei de stocare a fost epuizată.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -4401,7 +4401,7 @@ const ro: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "Unitatea sau partajarea de rețea nu răspunde. Verificați că este conectată și montată.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer nu a putut crea folderul. Detaliile sunt în jurnalul serverului.",
+    "PrimeScryer nu a putut crea folderul. Detaliile sunt în jurnalul serverului.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "Intrările filtrului de catalog nu pot fi goale.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -4645,7 +4645,7 @@ const ro: LocaleDictionary = {
   "palette.title": "Paletă de culori",
   "palette.description":
     "Alegeți un aspect pentru contul dvs. pe toate dispozitivele.",
-  "palette.scryerDefault": "Scryer implicit",
+  "palette.scryerDefault": "PrimeScryer implicit",
   "palette.slate": "Ardezie",
   "palette.ocean": "Ocean",
   "palette.forest": "Pădure",
@@ -4700,7 +4700,7 @@ const ro: LocaleDictionary = {
     "Coșul de reciclare este dezactivat, deci nu s-a șters nimic. Previzualizați din nou.",
   "settings.downloadClientHttpDownloadDir": "Folder de descărcare",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Unde sunt scrise fișierele terminate și cele parțiale, așa cum le vede Scryer. Scryer păstrează coada acestui descărcător într-un folder .scryer-http din interiorul lui.",
+    "Unde sunt scrise fișierele terminate și cele parțiale, așa cum le vede PrimeScryer. PrimeScryer păstrează coada acestui descărcător într-un folder .scryer-http din interiorul lui.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "Descărcări simultane",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "Câte lansări se descarcă în același timp (de la 1 la 8).",
@@ -4713,7 +4713,7 @@ const ro: LocaleDictionary = {
     "Limitează descărcarea pe acest calculator, partajată de toate descărcările acestui client. Gol sau 0 înseamnă nelimitat.",
   "settings.downloadClientTorboxApiKey": "Token API",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "Copiați host-ul, portul și cheia API din Setări → Client de descărcare în InfiniDysk. Scryer trebuie să vadă folderul de descărcări finalizate al InfiniDysk și montarea sa la aceleași căi sau printr-o mapare de căi. Eliminarea unei sarcini din InfiniDysk nu îi șterge niciodată fișierele din montare.",
+    "Copiați host-ul, portul și cheia API din Setări → Client de descărcare în InfiniDysk. PrimeScryer trebuie să vadă folderul de descărcări finalizate al InfiniDysk și montarea sa la aceleași căi sau printr-o mapare de căi. Eliminarea unei sarcini din InfiniDysk nu îi șterge niciodată fișierele din montare.",
   "settings.downloadClientTorboxApiKeyHelp": "Tokenul API al contului TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Doar din cache",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -4778,10 +4778,10 @@ const ro: LocaleDictionary = {
     "Acest client TorBox nu are o astfel de descărcare.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "Clientul TorBox nu are un token API.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "Contul TorBox conține mai multe elemente decât cele cu care Scryer compară o descărcare nouă. Eliminați câteva elemente în TorBox.",
+    "Contul TorBox conține mai multe elemente decât cele cu care PrimeScryer compară o descărcare nouă. Eliminați câteva elemente în TorBox.",
   "settings.publicUrlTitle": "URL public",
   "settings.publicUrlHelp":
-    "Adresa pe care oamenii și serviciile o folosesc pentru a accesa Scryer, de exemplu https://scryer.example.com. Legarea conturilor și OAuth folosesc imediat o modificare; cheile de acces o folosesc după repornirea Scryer.",
+    "Adresa pe care oamenii și serviciile o folosesc pentru a accesa PrimeScryer, de exemplu https://scryer.example.com. Legarea conturilor și OAuth folosesc imediat o modificare; cheile de acces o folosesc după repornirea PrimeScryer.",
   "settings.publicUrlLabel": "URL public",
   "settings.publicUrlEnvironmentLocked":
     "Setat prin SCRYER_PUBLIC_URL. Modificați variabila de mediu pentru a-l edita.",
@@ -4796,9 +4796,9 @@ const ro: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "URL-ul public nu trebuie să includă un șir de interogare sau un fragment.",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer este servit la rădăcină, așa că URL-ul public nu trebuie să includă o cale.",
+    "PrimeScryer este servit la rădăcină, așa că URL-ul public nu trebuie să includă o cale.",
   "settings.publicUrlError.path_mismatch":
-    "Calea URL-ului public trebuie să fie goală sau să corespundă căii de bază sub care este servit Scryer.",
+    "Calea URL-ului public trebuie să fie goală sau să corespundă căii de bază sub care este servit PrimeScryer.",
   "settings.publicUrlError.environment_locked":
     "URL-ul public este setat prin SCRYER_PUBLIC_URL și nu poate fi schimbat aici.",
   "settings.publicUrlError.save_and_reset":
@@ -4806,7 +4806,7 @@ const ro: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Această modificare face ca cheile de acces înregistrate să nu mai funcționeze. Confirmați pentru a salva.",
   "settings.publicUrlPasskeyRestart":
-    "Cheile de acces preiau o modificare a URL-ului public după repornirea Scryer.",
+    "Cheile de acces preiau o modificare a URL-ului public după repornirea PrimeScryer.",
   "settings.publicUrlClear": "Șterge URL-ul public",
   "settings.publicUrlSaved": "URL-ul public a fost salvat.",
   "settings.publicUrlLoadError": "URL-ul public nu a putut fi încărcat.",
@@ -4820,16 +4820,16 @@ const ro: LocaleDictionary = {
   "settings.publicUrlBindAddress": "Adresă de ascultare",
   "settings.publicUrlBindPending": "Adresă de ascultare după repornire",
   "settings.networkGroupTitle": "Rețea",
-  "settings.networkTitle": "Cine poate accesa Scryer",
+  "settings.networkTitle": "Cine poate accesa PrimeScryer",
   "settings.networkHelp":
-    "Alegeți dacă Scryer poate fi deschis doar de pe acest calculator sau și de pe alte calculatoare din rețeaua dvs. Modificările intră în vigoare după repornirea Scryer.",
+    "Alegeți dacă PrimeScryer poate fi deschis doar de pe acest calculator sau și de pe alte calculatoare din rețeaua dvs. Modificările intră în vigoare după repornirea PrimeScryer.",
   "settings.networkAdvanced": "Avansat",
   "settings.networkCustom": "O anumită adresă a acestui calculator",
   "settings.networkCustomLabel": "Adresă IP",
   "settings.networkCustomHelp":
-    "Introduceți o adresă IP care aparține acestui calculator, de exemplu adresa lui din rețeaua dvs. Scryer își păstrează portul curent.",
+    "Introduceți o adresă IP care aparține acestui calculator, de exemplu adresa lui din rețeaua dvs. PrimeScryer își păstrează portul curent.",
   "settings.networkPinnedEnvironment":
-    "Aceste comenzi sunt dezactivate deoarece SCRYER_BIND din configurația de lansare a Scryer suprascrie această setare. Rulările de dezvoltare pornite cu cargo xtask serve o setează automat. Schimbați adresa în configurația de lansare și reporniți Scryer sau eliminați suprascrierea pentru a o administra aici.",
+    "Aceste comenzi sunt dezactivate deoarece SCRYER_BIND din configurația de lansare a PrimeScryer suprascrie această setare. Rulările de dezvoltare pornite cu cargo xtask serve o setează automat. Schimbați adresa în configurația de lansare și reporniți PrimeScryer sau eliminați suprascrierea pentru a o administra aici.",
   "settings.networkPinnedContainer":
     "Accesul din rețea este stabilit de porturile pe care le publică containerul dvs., așa că nu poate fi schimbat aici.",
   "settings.networkClear": "Folosește valoarea implicită",
@@ -4838,20 +4838,20 @@ const ro: LocaleDictionary = {
   "settings.networkSaveError": "Accesul din rețea nu a putut fi salvat.",
   "settings.networkPendingSource": "După repornire",
   "settings.networkRestartPending":
-    "Scryer va asculta pe {{address}} după repornire.",
+    "PrimeScryer va asculta pe {{address}} după repornire.",
   "settings.networkRestartNow": "Repornește acum",
-  "settings.networkRestarting": "Se repornește Scryer…",
+  "settings.networkRestarting": "Se repornește PrimeScryer…",
   "settings.networkRestartUnreachable":
-    "Scryer nu a răspuns de 45 de secunde. Dacă ați schimbat cine îl poate accesa, deschideți-l la noua adresă ({{address}}) sau verificați ieșirea serverului.",
-  "settings.networkRestartFailed": "Scryer nu a putut fi repornit.",
+    "PrimeScryer nu a răspuns de 45 de secunde. Dacă ați schimbat cine îl poate accesa, deschideți-l la noua adresă ({{address}}) sau verificați ieșirea serverului.",
+  "settings.networkRestartFailed": "PrimeScryer nu a putut fi repornit.",
   "settings.networkFallbackTitle":
-    "Scryer ascultă pe {{address}} în locul adresei configurate.",
+    "PrimeScryer ascultă pe {{address}} în locul adresei configurate.",
   "settings.networkFallback.unbindable":
-    "Scryer nu a putut folosi {{address}}, așa că a rămas accesibil doar de pe acest calculator. Verificați că adresa aparține acestui calculator, apoi alegeți din nou.",
+    "PrimeScryer nu a putut folosi {{address}}, așa că a rămas accesibil doar de pe acest calculator. Verificați că adresa aparține acestui calculator, apoi alegeți din nou.",
   "settings.networkFallback.storedInvalid":
-    "Adresa de rețea salvată nu este validă, așa că Scryer a folosit valoarea implicită. Alegeți din nou pentru a o înlocui.",
+    "Adresa de rețea salvată nu este validă, așa că PrimeScryer a folosit valoarea implicită. Alegeți din nou pentru a o înlocui.",
   "settings.networkFallback.storedUnreadable":
-    "Adresa de rețea salvată nu a putut fi citită, așa că Scryer a folosit valoarea implicită. Alegeți din nou pentru a o înlocui.",
+    "Adresa de rețea salvată nu a putut fi citită, așa că PrimeScryer a folosit valoarea implicită. Alegeți din nou pentru a o înlocui.",
   "settings.publicUrlTrustedProxies": "Proxy-uri de încredere",
   "settings.publicUrlPasskeyRpId":
     "ID-ul părții de încredere pentru cheile de acces",
@@ -4870,9 +4870,9 @@ const ro: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "Utilizatori cu chei de acces: {{users}}. Fără o aplicație de autentificare ca al doilea factor: {{passkeyOnly}}. Acești utilizatori vor fi blocați: nu se vor putea autentifica deloc până când factorii lor nu sunt resetați.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer nu a putut număra cheile de acces înregistrate; presupuneți că unii utilizatori vor fi blocați.",
+    "PrimeScryer nu a putut număra cheile de acces înregistrate; presupuneți că unii utilizatori vor fi blocați.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "Pentru a restabili accesul, un administrator care se mai poate autentifica poate deschide {{users}} și folosi {{reset}} pentru fiecare utilizator blocat; sau readuceți URL-ul public la valoarea anterioară și reporniți Scryer; sau porniți Scryer cu SCRYER_RECOVERY_ADMIN_PASSWORD pentru a vă autentifica drept administrator de recuperare.",
+    "Pentru a restabili accesul, un administrator care se mai poate autentifica poate deschide {{users}} și folosi {{reset}} pentru fiecare utilizator blocat; sau readuceți URL-ul public la valoarea anterioară și reporniți PrimeScryer; sau porniți PrimeScryer cu SCRYER_RECOVERY_ADMIN_PASSWORD pentru a vă autentifica drept administrator de recuperare.",
   "settings.publicUrlPasskeyWarningConfirm": "Salvează oricum",
   "settings.pluginSettings": "Setări plugin",
   "settings.pluginSettingsLoadFailed":
@@ -5021,11 +5021,11 @@ const ro: LocaleDictionary = {
   "folderBrowser.selectPath": "Selectează calea",
   "folderBrowser.go": "Mergi",
   "folderBrowser.descriptionFileOrFolder":
-    "Răsfoiți căile de pe gazda Scryer și selectați un fișier sau un folder.",
+    "Răsfoiți căile de pe gazda PrimeScryer și selectați un fișier sau un folder.",
   "folderBrowser.descriptionFile":
-    "Răsfoiți căile de pe gazda Scryer și selectați un fișier.",
+    "Răsfoiți căile de pe gazda PrimeScryer și selectați un fișier.",
   "folderBrowser.descriptionFolder":
-    "Răsfoiți căile de pe gazda Scryer și selectați un folder.",
+    "Răsfoiți căile de pe gazda PrimeScryer și selectați un folder.",
   "folderBrowser.loading": "Se încarcă folderele",
   "folderBrowser.emptyFilesAndFolders": "Niciun fișier sau subdirector",
   "folderBrowser.emptyFolders": "Niciun subdirector",
@@ -5093,8 +5093,8 @@ const ro: LocaleDictionary = {
   "nav.auditLogs": "Jurnale de audit",
   "nav.users": "Utilizatori",
   "nav.securityAccess": "Securitate și acces",
-  "nav.mobileTitle": "Navigare Scryer",
-  "nav.mobileDescription": "Navigarea principală Scryer",
+  "nav.mobileTitle": "Navigare PrimeScryer",
+  "nav.mobileDescription": "Navigarea principală PrimeScryer",
   "nav.mobileTrigger": "Deschide navigarea",
   "nav.group.overview": "Prezentare generală",
   "nav.group.catalogs": "Cataloage",
@@ -5328,10 +5328,10 @@ const ro: LocaleDictionary = {
   "settings.openMediaServers": "Deschide serverele media",
   "settings.securitySkipLocalIps": "Omite pentru IP-uri locale",
   "settings.securitySkipLocalIpsHelp":
-    "Când este activat, apelanții din 10.0.0.0/8, 172.16.0.0/12 sau 192.168.0.0/16 pot accesa Scryer fără autentificare.",
+    "Când este activat, apelanții din 10.0.0.0/8, 172.16.0.0/12 sau 192.168.0.0/16 pot accesa PrimeScryer fără autentificare.",
   "settings.securityMcpEnabled": "Permite serverul MCP",
   "settings.securityMcpEnabledHelp":
-    "Permite agenților de programare să folosească abilitățile Scryer prin MCP la /mcp cu o cheie API. Când este oprit, fiecare cerere MCP este refuzată; cheile API continuă să funcționeze cu API-ul GraphQL.",
+    "Permite agenților de programare să folosească abilitățile PrimeScryer prin MCP la /mcp cu o cheie API. Când este oprit, fiecare cerere MCP este refuzată; cheile API continuă să funcționeze cu API-ul GraphQL.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED este setat și decide dacă serverul MCP răspunde. Alegerea salvată se aplică după eliminarea variabilei.",
   "settings.securityLocalTrust": "Încrederea în rețeaua locală",
@@ -5340,7 +5340,7 @@ const ro: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "Nesigur în spatele unui proxy invers care nu transmite adresele clienților. Atunci fiecare cerere sosește de la adresa locală a proxy-ului și sare peste autentificare.",
   "settings.securityAuthlessProxyWarning":
-    "Fără autentificare, Scryer admite orice apelant de la o adresă locală. În spatele unui proxy invers care nu transmite adresele clienților, fiecare vizitator sosește de la adresa locală a proxy-ului și primește acces complet.",
+    "Fără autentificare, PrimeScryer admite orice apelant de la o adresă locală. În spatele unui proxy invers care nu transmite adresele clienților, fiecare vizitator sosește de la adresa locală a proxy-ului și primește acces complet.",
   "settings.securityRestrictLocalTrustToProxies":
     "Acceptă adresele transmise doar de la proxy-urile de încredere",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -5355,29 +5355,29 @@ const ro: LocaleDictionary = {
   "settings.securityMfaPasswordLogin":
     "Solicită MFA pentru autentificarea cu parolă",
   "settings.securityMfaPasswordLoginHelp":
-    "Când este activat, autentificarea Scryer cu nume de utilizator și parolă necesită un cod unic. Cheile de acces nu se schimbă.",
+    "Când este activat, autentificarea PrimeScryer cu nume de utilizator și parolă necesită un cod unic. Cheile de acces nu se schimbă.",
   "settings.securityTotpJellyfinLogin":
     "Solicită MFA pentru autentificarea Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
-    "Când este activat, autentificarea cu parola Jellyfin transmisă necesită cheia de acces Scryer înregistrată a utilizatorului sau factorul din aplicația de autentificare.",
+    "Când este activat, autentificarea cu parola Jellyfin transmisă necesită cheia de acces PrimeScryer înregistrată a utilizatorului sau factorul din aplicația de autentificare.",
   "settings.securityTotpEmbyLoginHelp":
-    "Când este activat, autentificarea prin Emby, cu un cont Emby local sau prin Emby Connect, necesită cheia de acces sau factorul de autentificare Scryer înregistrat al utilizatorului.",
+    "Când este activat, autentificarea prin Emby, cu un cont Emby local sau prin Emby Connect, necesită cheia de acces sau factorul de autentificare PrimeScryer înregistrat al utilizatorului.",
   "settings.securitySavedPreference": "Preferință salvată",
   "settings.securityEffectiveMode": "Modul efectiv la rulare",
   "settings.securityOverrideTitle": "Suprascriere activă din implementare",
   "settings.securityOverrideDescription":
-    "Configurația de mediu suprascrie în prezent preferința salvată. Schimbați configurația implementării și reporniți Scryer pentru un alt mod de rulare.",
+    "Configurația de mediu suprascrie în prezent preferința salvată. Schimbați configurația implementării și reporniți PrimeScryer pentru un alt mod de rulare.",
   "settings.securityOverrideReason": "Sursa suprascrierii: {{override}}",
   "settings.securityModeEnabled": "Autentificare prin formular activată",
   "settings.securityModeDisabled": "Mod administrator deschis",
   "settings.securityConfirmTitle": "Activați autentificarea prin formular?",
   "settings.securityConfirmDescription":
-    "Introduceți parola înainte ca Scryer să înceapă să ceară autentificare.",
+    "Introduceți parola înainte ca PrimeScryer să înceapă să ceară autentificare.",
   "settings.securityConfirmPassword": "Parolă",
   "settings.securityConfirmAction": "Activează",
   "settings.securitySetAdminPasswordTitle": "Setează parola de administrator",
   "settings.securitySetAdminPasswordDescription":
-    "Contul dvs. nu are încă o parolă. Alegeți una acum și Scryer va activa autentificarea cu ea.",
+    "Contul dvs. nu are încă o parolă. Alegeți una acum și PrimeScryer va activa autentificarea cu ea.",
   "settings.securitySetAdminPasswordAction": "Setează parola și activează",
   "settings.securitySetAdminPasswordMinLength":
     "Cel puțin {{count}} de caractere.",
@@ -5394,7 +5394,7 @@ const ro: LocaleDictionary = {
   "settings.securityDisableConfirmTitle":
     "Dezactivați autentificarea prin formular?",
   "settings.securityDisableConfirmDescription":
-    "Scryer va reveni la modul administrator deschis după reîncărcare.",
+    "PrimeScryer va reveni la modul administrator deschis după reîncărcare.",
   "settings.securityDisableConfirmAction": "Dezactivează",
   "settings.securityCredentialsInvalid": "Parolă nevalidă.",
   "settings.securityCredentialsInsufficient":
@@ -5564,7 +5564,7 @@ const ro: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Accesează acest URL prin proxy-ul salvat și afișează IP-ul public raportat de punctul final.",
   "settings.proxyTestSolverDescription":
-    "Cere serviciului de rezolvare a provocărilor să acceseze acest URL și afișează IP-ul lui de ieșire. Aceasta verifică accesarea, dar nu verifică rezolvarea provocărilor sau ruta folosită de restul traficului Scryer.",
+    "Cere serviciului de rezolvare a provocărilor să acceseze acest URL și afișează IP-ul lui de ieșire. Aceasta verifică accesarea, dar nu verifică rezolvarea provocărilor sau ruta folosită de restul traficului PrimeScryer.",
   "settings.proxyTestRunning": "Se testează conexiunea de ieșire…",
   "settings.proxyTestExitIp": "IP de ieșire al proxy-ului",
   "settings.proxyTestSolverIp": "IP de ieșire al serviciului de rezolvare",
@@ -5806,7 +5806,7 @@ const ro: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Setează ca implicit",
   "settings.rootFolderInvalid": "Nevalid",
   "settings.rootFolderInvalidTooltip":
-    "Scryer nu a putut răsfoi acest folder rădăcină de pe gazdă.",
+    "PrimeScryer nu a putut răsfoi acest folder rădăcină de pe gazdă.",
   "settings.rootFolderValidationUnavailable":
     "Validarea folderelor rădăcină nu este disponibilă temporar. Căile salvate nu au fost marcate ca nevalide.",
   "settings.unsavedLibraryChangesTitle": "Modificări nesalvate ale bibliotecii",
@@ -5901,7 +5901,7 @@ const ro: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+    "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de PrimeScryer și sunt lăsate pe loc: {{unmarked}}",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Programat la pornire",
   "jobs.triggerSource.scheduledInterval": "Programat la interval",
@@ -5933,7 +5933,7 @@ const ro: LocaleDictionary = {
   "deletePreview.counting": "Se numără fișierele de șters...",
   "deletePreview.error": "Previzualizarea ștergerii nu a putut fi pregătită.",
   "deletePreview.folderUnknown":
-    "Scryer nu poate stabili ce folder conține fișierele acestui titlu, așa că nu va șterge nimic de pe disc.",
+    "PrimeScryer nu poate stabili ce folder conține fișierele acestui titlu, așa că nu va șterge nimic de pe disc.",
   "deletePreview.removeFromCatalogOnly": "Elimină doar din catalog",
   "deletePreview.files": "Fișiere",
   "deletePreview.media": "Media",
@@ -5993,7 +5993,7 @@ const ro: LocaleDictionary = {
   "settings.acquisitionSaved": "Setările de obținere au fost salvate.",
   "settings.acquisitionEnabled": "Obținere automată",
   "settings.acquisitionEnabledHelp":
-    "Caută la indexatori elementele lipsă și cele care pot fi îmbunătățite, urmărește fluxurile RSS și se ocupă de descărcările eșuate. Când e oprită, Scryer caută doar când îi cereți.",
+    "Caută la indexatori elementele lipsă și cele care pot fi îmbunătățite, urmărește fluxurile RSS și se ocupă de descărcările eșuate. Când e oprită, PrimeScryer caută doar când îi cereți.",
   "qualityProfile.minUpgradeScoreDelta":
     "Diferența minimă de scor pe același nivel",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -6010,11 +6010,11 @@ const ro: LocaleDictionary = {
   "settings.acquisitionPollIntervalSeconds":
     "Interval de verificare a descărcărilor",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Cât de des sunt verificați clienții de descărcare pentru descărcări eșuate. O modificare se aplică după repornirea Scryer.",
+    "Cât de des sunt verificați clienții de descărcare pentru descărcări eșuate. O modificare se aplică după repornirea PrimeScryer.",
   "settings.acquisitionWalkIntervalSeconds":
     "Interval de căutare în bibliotecă",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Cât de des verifică Scryer elementele lipsă și cele care pot fi îmbunătățite și caută o parte din ele. Adăugarea unui titlu sau modificarea unui profil de calitate pornește imediat o căutare.",
+    "Cât de des verifică PrimeScryer elementele lipsă și cele care pot fi îmbunătățite și caută o parte din ele. Adăugarea unui titlu sau modificarea unui profil de calitate pornește imediat o căutare.",
   "settings.acquisitionWalkIntensity": "Intensitatea căutării",
   "settings.acquisitionWalkIntensityHelp":
     "Cât din mașină pot folosi căutările în bibliotecă. Normal trece la Discret când sunt căutate peste 10.000 de elemente. Intens nu trece niciodată.",
@@ -6136,7 +6136,7 @@ const ro: LocaleDictionary = {
   "settings.seedingProfiles": "Profiluri de partajare",
   "settings.seedingProfileExisting": "Profiluri de partajare existente",
   "settings.seedingProfileNone":
-    "Nu este configurat niciun profil de partajare. Torrentele sunt preluate fără obiective de partajare Scryer și urmează limitele proprii ale clientului de descărcare.",
+    "Nu este configurat niciun profil de partajare. Torrentele sunt preluate fără obiective de partajare PrimeScryer și urmează limitele proprii ale clientului de descărcare.",
   "settings.seedingProfileCreate": "Creează profilul",
   "settings.seedingProfileCreateNew": "Creează un profil de partajare nou",
   "settings.seedingProfileEdit": "Editează profilul",
@@ -6211,14 +6211,14 @@ const ro: LocaleDictionary = {
     "Ridică obiectivele stabilite la raportul și timpul de partajare minime declarate de o lansare, astfel încât trackerele private să nu înregistreze un hit and run.",
   "settings.seedingProfilePostImportTrackingLabel": "După import",
   "settings.seedingProfilePostImportTrackingHelp":
-    "Dacă Scryer continuă să administreze torrentul după ce fișierele au fost importate.",
+    "Dacă PrimeScryer continuă să administreze torrentul după ce fișierele au fost importate.",
   "settings.seedingProfilePostImportTrackingPark":
     "Continuă administrarea până la atingerea obiectivelor",
   "settings.seedingProfilePostImportTrackingHandOff":
     "Predă clientului de descărcare",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Predat",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "După import, Scryer nu mai administrează acest torrent: intrarea rămâne în client, nu este niciodată eliminată automat și iese din coadă. Obiectivele de partajare și acțiunea la atingerea obiectivului nu se mai aplică — preiau limitele proprii ale clientului. Fișierele sunt în continuare importate prin legătură fixă sau copiere cât timp torrentul este partajat.",
+    "După import, PrimeScryer nu mai administrează acest torrent: intrarea rămâne în client, nu este niciodată eliminată automat și iese din coadă. Obiectivele de partajare și acțiunea la atingerea obiectivului nu se mai aplică — preiau limitele proprii ale clientului. Fișierele sunt în continuare importate prin legătură fixă sau copiere cât timp torrentul este partajat.",
   "settings.seedingProfileGoalMetActionLabel": "Când obiectivul este atins",
   "settings.seedingProfileGoalMetActionHelp":
     "Ce se întâmplă cu torrentul după ce obiectivul de partajare este atins.",
@@ -6288,18 +6288,18 @@ const ro: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Adaugă automat utilizatorii noi verificați",
   "settings.mediaServerRefreshOffer":
-    "Reîmprospătează biblioteca acestui server când Scryer importă, redenumește, șterge sau mută fișiere media",
+    "Reîmprospătează biblioteca acestui server când PrimeScryer importă, redenumește, șterge sau mută fișiere media",
   "settings.mediaServerRefreshOfferHelp":
     "Abonează această conexiune în Notificări la: {{events}}. O puteți modifica sau elimina acolo.",
   "settings.mediaServerRefreshPluginMissing":
     "Reîmprospătarea bibliotecii după importuri necesită pluginul de notificare al acestui server, care nu este instalat. Pentru a-l instala, deschideți",
   "settings.mediaServerSiloApiUrl": "Adresa API Silo",
   "settings.mediaServerSiloApiUrlHelp":
-    "Pentru o conexiune Jellyfin servită de Silo: adresa API proprie a Silo, pe care Scryer o folosește pentru ce nu poate face API-ul Jellyfin, de exemplu trimiterea suprapunerilor. Lăsați gol pentru Jellyfin.",
+    "Pentru o conexiune Jellyfin servită de Silo: adresa API proprie a Silo, pe care PrimeScryer o folosește pentru ce nu poate face API-ul Jellyfin, de exemplu trimiterea suprapunerilor. Lăsați gol pentru Jellyfin.",
   "settings.mediaServerSiloDetected": "Silo detectat",
   "settings.mediaServerPathMappings": "Mapări de căi",
   "settings.mediaServerPathMappingsHelp":
-    "Fiecare regulă este salvată ca cale server => cale Scryer.",
+    "Fiecare regulă este salvată ca cale server => cale PrimeScryer.",
   "settings.mediaServerValidation":
     "Numele și URL-ul de bază sunt obligatorii.",
   "settings.noMediaServersFound":
@@ -6338,7 +6338,7 @@ const ro: LocaleDictionary = {
   "settings.watchSyncReason.requestFailed":
     "Serverul media nu a putut fi accesat.",
   "settings.watchSyncReason.responseUnreadable":
-    "Serverul media a trimis un răspuns pe care Scryer nu l-a putut citi.",
+    "Serverul media a trimis un răspuns pe care PrimeScryer nu l-a putut citi.",
   "settings.watchSyncReason.itemsUnreadable":
     "Unele elemente vizionate nu au putut fi citite.",
   "settings.watchSyncReason.pagingNotHonoured":
@@ -6350,7 +6350,7 @@ const ro: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "Unele favorite nu au putut fi potrivite cu fișiere media din bibliotecă, așa că favoritele acelui cont nu sunt considerate cunoscute.",
   "settings.watchSyncReason.storeFailed":
-    "Scryer nu a putut salva istoricul de vizionare citit.",
+    "PrimeScryer nu a putut salva istoricul de vizionare citit.",
   "settings.watchSyncReason.sourceUnavailable":
     "Citirea istoricului de vizionare nu este disponibilă în această versiune.",
   "settings.apiKeyConfigured": "Cheie API salvată",
@@ -6393,13 +6393,13 @@ const ro: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Elimină finalizatele",
   "settings.downloadClientRemoveFailed": "Elimină eșuatele",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "„Elimină eșuatele” acoperă descărcările care au eșuat în client. Un torrent al cărui import a fost refuzat de Scryer este întotdeauna curățat ca unul importat: este partajat până la obiectiv, apoi clientul îl elimină.",
+    "„Elimină eșuatele” acoperă descărcările care au eșuat în client. Un torrent al cărui import a fost refuzat de PrimeScryer este întotdeauna curățat ca unul importat: este partajat până la obiectiv, apoi clientul îl elimină.",
   "settings.downloadClientUseSslInfo":
     "Folosiți SSL/TLS la conectarea la acest client de descărcare.",
   "settings.downloadClientFilesystemPathMapping":
     "Maparea căilor din sistemul de fișiere (avansat)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Mapările de căi la distanță sunt rareori necesare. Folosiți-le doar când Scryer și acest client de descărcare văd același folder de descărcare la căi diferite în sistemul de fișiere.",
+    "Mapările de căi la distanță sunt rareori necesare. Folosiți-le doar când PrimeScryer și acest client de descărcare văd același folder de descărcare la căi diferite în sistemul de fișiere.",
   "settings.downloadClientRemotePathMappings": "Mapări de căi la distanță",
   "settings.downloadClientRemotePathMappingsHelp":
     "Fiecare regulă este salvată ca REMOTE => LOCAL.",
@@ -6408,10 +6408,10 @@ const ro: LocaleDictionary = {
     "Calea raportată de clientul de descărcare.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Cale locală",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Calea pe care Scryer trebuie să o folosească pe acest calculator.",
+    "Calea pe care PrimeScryer trebuie să o folosească pe acest calculator.",
   "settings.downloadClientRemotePathMappingsAdd": "Adaugă o mapare",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Încă nu este configurată nicio mapare de căi. Adăugați una doar dacă Scryer nu poate citi calea raportată de clientul de descărcare.",
+    "Încă nu este configurată nicio mapare de căi. Adăugați una doar dacă PrimeScryer nu poate citi calea raportată de clientul de descărcare.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Exemplu",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "Calea la distanță este obligatorie când există un rând de mapare.",
@@ -6424,11 +6424,11 @@ const ro: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd acceptă fie o cheie API, fie nume de utilizator/parolă. Pentru Decypharr, de obicei este host :8282, bază URL /sabnzbd, nume de utilizator = URL-ul Arr, parolă = tokenul Arr.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "Pentru NzbDav, îndreptați descărcările finalizate compatibile SAB către calea montată completed-symlinks, asigurați-vă că Scryer poate citi local acea montare și adăugați mapări de căi la distanță dacă NzbDav raportează o altă cale vizibilă.",
+    "Pentru NzbDav, îndreptați descărcările finalizate compatibile SAB către calea montată completed-symlinks, asigurați-vă că PrimeScryer poate citi local acea montare și adăugați mapări de căi la distanță dacă NzbDav raportează o altă cale vizibilă.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "Pentru qBittorrent cu Decypharr, folosiți URL-ul Arr ca nume de utilizator și tokenul Arr ca parolă. Setați numele Arr corespunzător, de exemplu radarr sau sonarr, în Rutarea clienților de descărcare pentru acel tip media.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Importul descărcărilor finalizate funcționează doar din căi pe care Scryer le poate citi local. Pentru Decypharr și NzbDav, Scryer importă din folderul de legături simbolice al descărcărilor finalizate raportat de client, așa că montați acea cale în Scryer și adăugați mapări de căi la distanță când căile raportate diferă.",
+    "Importul descărcărilor finalizate funcționează doar din căi pe care PrimeScryer le poate citi local. Pentru Decypharr și NzbDav, PrimeScryer importă din folderul de legături simbolice al descărcărilor finalizate raportat de client, așa că montați acea cale în PrimeScryer și adăugați mapări de căi la distanță când căile raportate diferă.",
   "settings.downloadClientNamePlaceholder": "Clientul meu de descărcare",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "ex. api",
@@ -6498,7 +6498,7 @@ const ro: LocaleDictionary = {
   "settings.renameTemplateLabel": "Șablon de redenumire",
   "settings.renameTemplateNoExtensionTitle": "Salvați fără {ext}?",
   "settings.renameTemplateNoExtensionDescription":
-    "Acest șablon de redenumire nu are tokenul {ext}. Scryer va adăuga extensia fiecărui fișier la sfârșitul numelui.",
+    "Acest șablon de redenumire nu are tokenul {ext}. PrimeScryer va adăuga extensia fiecărui fișier la sfârșitul numelui.",
   "settings.renameTemplateNoExtensionConfirm": "Salvează oricum",
   "settings.renameTemplatePlaceholder": "Substituent",
   "settings.renameTemplateRequired": "Șablonul de redenumire este obligatoriu.",
@@ -6620,7 +6620,7 @@ const ro: LocaleDictionary = {
     "Controlează cum sunt afișate datele și orele în interfață.",
   "settings.historyRetentionTitle": "Păstrarea istoricului",
   "settings.historyRetentionHelp":
-    "Aceasta păstrează istoricul vizibil utilizatorilor și jurnalul de audit Scryer. Modificările intră în vigoare la următoarea rulare de întreținere.",
+    "Aceasta păstrează istoricul vizibil utilizatorilor și jurnalul de audit PrimeScryer. Modificările intră în vigoare la următoarea rulare de întreținere.",
   "settings.historyRetentionExternalHelp":
     "Curățarea operațională a datelor temporare de obținere rulează în continuare, iar aceasta nu controlează istoricul păstrat de SABnzbd, NZBGet sau Weaver.",
   "settings.featuresHeader": "Funcții",
@@ -6653,11 +6653,11 @@ const ro: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "Întreabă TheDiscDB care titlu de pe un Blu-ray este filmul",
   "settings.thediscdbLookupHelp":
-    "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB, un serviciu terț, o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu este filmul. Nu se trimite nimic altceva despre biblioteca ta sau despre disc.",
+    "Când un import automat este un folder de disc Blu-ray, PrimeScryer trimite către TheDiscDB, un serviciu terț, o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu este filmul. Nu se trimite nimic altceva despre biblioteca ta sau despre disc.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recuperează numele de fișiere obfuscate de pe srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
-    "Când un import automat din SABnzbd sau NZBGet conține fișiere video cu nume obfuscate, Scryer trimite suma de control CRC-32 și dimensiunea fiecărui fișier la srrdb.com, un serviciu terț, pentru a căuta numele original. Nu se trimite nimic altceva despre biblioteca dvs. sau despre fișier. Fișierele de pe disc nu sunt niciodată redenumite.",
+    "Când un import automat din SABnzbd sau NZBGet conține fișiere video cu nume obfuscate, PrimeScryer trimite suma de control CRC-32 și dimensiunea fiecărui fișier la srrdb.com, un serviciu terț, pentru a căuta numele original. Nu se trimite nimic altceva despre biblioteca dvs. sau despre fișier. Fișierele de pe disc nu sunt niciodată redenumite.",
   "discovery.personalizedDisabled":
     "Descoperirea personalizată este oprită pentru această instanță.",
   "discovery.browseBy.action": "Acțiune",
@@ -6813,7 +6813,7 @@ const ro: LocaleDictionary = {
   "settings.securitySessionDurationSuffix": "zile",
   "settings.generalSaved": "Setările generale au fost salvate.",
   "settings.verificationDepthHelp":
-    "Cât de temeinic verifică Scryer un fișier copiat înainte de a atinge sursa.",
+    "Cât de temeinic verifică PrimeScryer un fișier copiat înainte de a atinge sursa.",
   "settings.verificationDepthLabel": "Nivelul verificării",
   "settings.verificationDepthFull": "Recitire completă",
   "settings.verificationDepthFullHelp":
@@ -7004,18 +7004,18 @@ const ro: LocaleDictionary = {
   "label.copy": "Copiază",
   "label.copied": "Copiat",
   "pwa.offline": "Sunteți offline. Unele funcții pot fi indisponibile.",
-  "pwa.installApp": "Instalează Scryer",
+  "pwa.installApp": "Instalează PrimeScryer",
   "pwa.iosInstallHint":
     "Atingeți butonul de partajare și selectați „Adaugă pe ecranul principal” pentru a instala.",
-  "smgUpgrade.deprecatedTitle": "Se recomandă actualizarea Scryer",
+  "smgUpgrade.deprecatedTitle": "Se recomandă actualizarea PrimeScryer",
   "smgUpgrade.deprecatedBody":
-    "Această versiune Scryer se apropie de sfârșitul suportului. Actualizați în curând pentru a continua să folosiți Scryer.",
-  "smgUpgrade.blockedTitle": "Este necesară actualizarea Scryer",
+    "Această versiune PrimeScryer se apropie de sfârșitul suportului. Actualizați în curând pentru a continua să folosiți PrimeScryer.",
+  "smgUpgrade.blockedTitle": "Este necesară actualizarea PrimeScryer",
   "smgUpgrade.blockedBody":
-    "Această versiune Scryer nu mai este suportată. Actualizați acum pentru a continua să folosiți Scryer.",
+    "Această versiune PrimeScryer nu mai este suportată. Actualizați acum pentru a continua să folosiți PrimeScryer.",
   "smgUpgrade.minimumVersion": "Versiunea minimă suportată: {{version}}",
   "smgUpgrade.deadline": "Sfârșitul suportului: {{date}}",
-  "smgUpdate.title": "Este disponibilă o actualizare Scryer",
+  "smgUpdate.title": "Este disponibilă o actualizare PrimeScryer",
   "smgUpdate.body": "Rulați {{current}}. Cea mai recentă este {{latest}}.",
   "smgUpdate.releaseNotes": "Note de lansare",
   "title.addAndQueue": "Adaugă titlul și pune în coadă",
@@ -7281,7 +7281,7 @@ const ro: LocaleDictionary = {
   "title.changeFolderAction": "Schimbă folderul",
   "title.changeFolderDialogTitle": "Schimbă folderul",
   "title.changeFolderDialogDescription":
-    "Alegeți folderul care aparține lui {{name}}. Scryer reatribuie proprietatea și rescanează folderul; niciun fișier nu este mutat.",
+    "Alegeți folderul care aparține lui {{name}}. PrimeScryer reatribuie proprietatea și rescanează folderul; niciun fișier nu este mutat.",
   "title.changeFolderLibrary": "Bibliotecă",
   "title.changeFolderCurrentFolder": "Folderul curent",
   "title.changeFolderCurrentFolderUnknown":
@@ -7446,12 +7446,12 @@ const ro: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Activitate",
   "activity.history": "Istoric",
-  "activity.running.title": "Rulează în Scryer",
+  "activity.running.title": "Rulează în PrimeScryer",
   "activity.running.waiting": "Transcodări în așteptare: {{count}}",
   "activity.running.showAllFailures": "Afișează toate eșecurile ({{count}})",
   "activity.running.dismissAll": "Respinge tot",
   "activity.running.openRun": "Vezi în Sarcini",
-  "activity.jobs.runsInScryer": "Rulează în Scryer",
+  "activity.jobs.runsInScryer": "Rulează în PrimeScryer",
   "activity.jobs.runsOnWorker": "Rulează pe {{worker}}",
   "activity.jobs.finishesAt": "Se estimează finalizarea {{value}}",
   "activity.jobs.pause": "Întrerupe",
@@ -7488,7 +7488,8 @@ const ro: LocaleDictionary = {
   "activity.jobs.services.state.failing": "Eșuează",
   "activity.jobs.services.lastActivity": "Ultima activitate {{value}}",
   "activity.jobs.services.nextWake": "Următoarea trezire {{value}}",
-  "activity.jobs.services.noActivity": "Nicio activitate de la pornirea Scryer",
+  "activity.jobs.services.noActivity":
+    "Nicio activitate de la pornirea PrimeScryer",
   "activity.jobs.progress.items": "Elemente: {{done}} din {{total}}",
   "activity.jobs.progress.files": "Fișiere: {{done}} din {{total}}",
   "activity.jobs.progress.titles": "Titluri: {{done}} din {{total}}",
@@ -7535,7 +7536,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Codificarea a eșuat în mod repetat: ffmpeg nu a mai progresat de prea mult timp.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Codificarea a eșuat în mod repetat: lucrătorul nu a putut trimite rezultatul către Scryer.",
+    "Codificarea a eșuat în mod repetat: lucrătorul nu a putut trimite rezultatul către PrimeScryer.",
   "transcoding.job.reason.passEnd.workerError":
     "Codificarea a eșuat în mod repetat: lucrătorul nu a putut porni sau supraveghea ffmpeg.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7556,7 +7557,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "Fișierul sursă a fost înlocuit, mutat sau șters după ce sarcina a fost pusă în coadă.",
   "transcoding.job.reason.assemblyUnavailable":
-    "Toate bucățile au sosit, dar acest Scryer nu le poate încă uni într-un singur fișier.",
+    "Toate bucățile au sosit, dar acest PrimeScryer nu le poate încă uni într-un singur fișier.",
   "transcoding.job.reason.assemblyFailed":
     "Unirea bucăților într-un singur fișier a eșuat.",
   "transcoding.join.reason.inputUnreadable": "O bucată nu a putut fi citită.",
@@ -7630,7 +7631,7 @@ const ro: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Un strat Dolby Vision nu a putut fi îmbinat așa cum a fost citit.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
+    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al PrimeScryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Codificarea a eșuat în mod repetat: ffmpeg nu s-a oprit când i s-a cerut. Lucrătorul nu preia altă codificare până nu se încheie.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7646,7 +7647,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "câmpul superior primul",
   "transcoding.job.fieldOrder.bottomFirst": "câmpul inferior primul",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer: {{available}} liberi, {{required}} necesari.",
+    "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al PrimeScryer: {{available}} liberi, {{required}} necesari.",
   "transcoding.job.reason.notFound": "Lucrarea de transcodare nu mai există.",
   "transcoding.job.reason.mediaFileNotFound": "Fișierul media nu mai există.",
   "transcoding.job.reason.profileNotFound":
@@ -7690,7 +7691,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Lucrarea de transcodare este într-o stare care nu permite asta.",
   "transcoding.job.reason.scratchPathOutside":
-    "O cale de lucru înregistrată se află în afara folderului de lucru pentru transcodare al Scryer, așa că nu a fost ștearsă.",
+    "O cale de lucru înregistrată se află în afara folderului de lucru pentru transcodare al PrimeScryer, așa că nu a fost ștearsă.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Copia unui import de disc este pusă din nou în coadă de importul ei, nu de aici.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7706,7 +7707,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "Transcodarea este verificată și păstrată, dar nu a putut fi plasată încă în bibliotecă. Originalul este neschimbat.",
   "transcoding.job.reason.placementRetryAt":
-    "Scryer încearcă din nou cel târziu la {{time}}.",
+    "PrimeScryer încearcă din nou cel târziu la {{time}}.",
   "transcoding.job.reason.placementAttempts":
     "Încercări până acum: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator": "Întreruptă de un administrator.",
@@ -7774,7 +7775,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "Fișierul nu mai este legat de niciun episod, așa că transcodarea lui nu a fost plasată și originalul a rămas neschimbat.",
   "transcoding.job.reason.diedWithScryer":
-    "Scryer s-a oprit în timp ce rula chiar el această transcodare, așa că transcodarea nu a fost pornită din nou.",
+    "PrimeScryer s-a oprit în timp ce rula chiar el această transcodare, așa că transcodarea nu a fost pornită din nou.",
   "transcoding.job.reason.waitingAfterLostRun":
     "Ultima ei rulare s-a pierdut din cauza gazdei sau a conexiunii, așa că următoarea rulare așteaptă puțin.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -7784,13 +7785,13 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "Rulările ei s-au pierdut din cauza gazdei sau a conexiunii de {{count}} ori la rând fără a termina segmente noi, așa că transcodarea s-a oprit.",
   "transcoding.job.reason.workerAwayTooLong":
-    "Lucrătorul ei a lipsit mai mult decât așteaptă Scryer, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
+    "Lucrătorul ei a lipsit mai mult decât așteaptă PrimeScryer, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "Lucrătorul ei a lipsit mai mult de {{minutes}} min, așa că transcodarea s-a întors în coadă pentru alt lucrător.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Scryer s-a oprit de {{count}} ori în timpul acestui pas pe care îl rulează singur ({{phase}}), așa că transcodarea nu a mai fost pornită.",
+    "PrimeScryer s-a oprit de {{count}} ori în timpul acestui pas pe care îl rulează singur ({{phase}}), așa că transcodarea nu a mai fost pornită.",
   "transcoding.job.reason.runPanicked":
-    "Transcodarea s-a oprit din cauza unei erori interne în Scryer.",
+    "Transcodarea s-a oprit din cauza unei erori interne în PrimeScryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg s-a blocat în timpul codificării, așa că transcodarea nu a mai fost încercată. Originalul a rămas neschimbat.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -7845,7 +7846,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "fișierul mapat a eșuat la o trecere anterioară",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "Scryer nu a putut citi sursa pentru a o dovedi",
+    "PrimeScryer nu a putut citi sursa pentru a o dovedi",
   "transcoding.job.sourceFallback.proofMalformed":
     "dovada de conținut stocată a sursei nu are un format valid",
   "activity.importFilter.pending": "În așteptare",
@@ -7858,7 +7859,7 @@ const ro: LocaleDictionary = {
   "activity.activityFilter.seeding": "Partajare",
   "activity.activityFilter.warning": "Avertisment",
   "activity.historyFilter.all": "Toate",
-  "activity.scryerSubmitted": "Trimis de Scryer",
+  "activity.scryerSubmitted": "Trimis de PrimeScryer",
   "activity.selectAllImportItems": "Selectează toate elementele de import",
   "activity.selectImportItem": "Selectează elementul de import",
   "activity.selectedImportCount": "Selectate: {{count}}",
@@ -7949,7 +7950,7 @@ const ro: LocaleDictionary = {
   "queue.seeding.seedTime": "Partajat {{value}}",
   "queue.seeding.private": "Tracker privat",
   "queue.seeding.privateTooltip":
-    "Tracker privat. Scryer nu elimină niciodată singur acest torrent din client decât dacă se atinge obiectivul unui profil de partajare.",
+    "Tracker privat. PrimeScryer nu elimină niciodată singur acest torrent din client decât dacă se atinge obiectivul unui profil de partajare.",
   "queue.errorCode": "Cod de eroare",
   "queue.showDetails": "Afișează detaliile",
   "queue.hideDetails": "Ascunde detaliile",
@@ -7957,7 +7958,7 @@ const ro: LocaleDictionary = {
   "queue.reassignTitle": "Schimbă titlul",
   "queue.assignTitleTitle": "Atribuie titlul descărcării",
   "queue.assignTitleDescription":
-    "Alegeți titlul din bibliotecă căruia îi aparține această descărcare blocată. Scryer va reverifica importul după atribuire.",
+    "Alegeți titlul din bibliotecă căruia îi aparține această descărcare blocată. PrimeScryer va reverifica importul după atribuire.",
   "queue.assignTitlePlaceholder": "Caută titluri...",
   "queue.assignTitleResults": "Titluri potrivite",
   "queue.assignTitleEmpty": "Nu au fost găsite titluri potrivite.",
@@ -7981,7 +7982,7 @@ const ro: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Doar un import blocat poate fi respins și doar un import respins poate fi reluat. Reîmprospătați coada și încercați din nou.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Această descărcare nu are un istoric de preluare Scryer verificat. Nu a fost adăugată în lista de blocare și nici ștearsă, iar nicio căutare de înlocuire nu a fost solicitată.",
+    "Această descărcare nu are un istoric de preluare PrimeScryer verificat. Nu a fost adăugată în lista de blocare și nici ștearsă, iar nicio căutare de înlocuire nu a fost solicitată.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Acest element din client aparține acum altei descărcări. Reîmprospătați coada și încercați din nou.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -7993,7 +7994,7 @@ const ro: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "Importul pentru {{download}} din {{client}} s-a încheiat, dar sursele sale sunt încă reținute. Eliberarea anulează reținerea pentru fiecare import al acestei descărcări. Folderele temporare de extragere sunt eliminate doar când fiecare video din ele a fost importat și nimic altceva nu le folosește.",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} este setat să elimine descărcările finalizate. După ce Scryer confirmă importul, această descărcare și fișierele ei vor fi eliminate din clientul de descărcare.",
+    "{{client}} este setat să elimine descărcările finalizate. După ce PrimeScryer confirmă importul, această descărcare și fișierele ei vor fi eliminate din clientul de descărcare.",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} este setat să păstreze descărcările finalizate, așa că această descărcare rămâne în clientul de descărcare.",
   "queue.releaseHeldSourcesSuccess": "Sursele reținute au fost eliberate.",
@@ -8005,12 +8006,12 @@ const ro: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "Extragerea arhivelor a eșuat pentru această descărcare, iar arhivele neextrase nu au fost niciodată importate. Eliberarea marchează descărcarea ca importată, ceea ce permite clientului de descărcare să o elimine, doar dacă fiecare fișier pe care ar trebui să-l conțină este dovedit importat; tot ce nu a fost importat este eliminat odată cu ea.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer nu are nicio evidență a motivului pentru care aceste surse sunt reținute. Eliberarea marchează descărcarea ca importată, ceea ce permite clientului de descărcare să o elimine, doar dacă fiecare fișier pe care ar trebui să-l conțină este dovedit importat; tot ce conține și nu a fost importat este eliminat odată cu ea.",
+    "PrimeScryer nu are nicio evidență a motivului pentru care aceste surse sunt reținute. Eliberarea marchează descărcarea ca importată, ceea ce permite clientului de descărcare să o elimine, doar dacă fiecare fișier pe care ar trebui să-l conțină este dovedit importat; tot ce conține și nu a fost importat este eliminat odată cu ea.",
   "queue.releaseHeldSourcesTitles": "Această lansare acoperă: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} elimină descărcările finalizate după ce cerințele lor de partajare sunt îndeplinite. După ce Scryer confirmă importul, această descărcare și fișierele ei vor fi eliminate la încheierea partajării.",
+    "{{client}} elimină descărcările finalizate după ce cerințele lor de partajare sunt îndeplinite. După ce PrimeScryer confirmă importul, această descărcare și fișierele ei vor fi eliminate la încheierea partajării.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer nu a putut stabili ce va face {{client}} cu această descărcare după eliberare.",
+    "PrimeScryer nu a putut stabili ce va face {{client}} cu această descărcare după eliberare.",
   "queue.releaseHeldSourcesAwaitingImport":
     "Sursele reținute au fost eliberate. Descărcarea nu este importată complet, așa că s-a întors la import și nu s-a eliminat nimic.",
   "queue.releaseHeldSourcesNotSettled":
@@ -8086,7 +8087,7 @@ const ro: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Acest torrent nu și-a atins obiectivul de partajare. Eliminarea lui oprește partajarea acum.",
   "queue.seedingWarning.unknown":
-    "Scryer nu poate stabili dacă acest torrent și-a atins obiectivul de partajare. Eliminarea lui oprește partajarea acum.",
+    "PrimeScryer nu poate stabili dacă acest torrent și-a atins obiectivul de partajare. Eliminarea lui oprește partajarea acum.",
   "queue.markFailedConfirmDescription":
     "Lansarea este adăugată în lista de blocare, iar clientul de descărcare șterge această descărcare și fișierele ei.",
   "queue.manualUnavailableForResult":
@@ -8164,7 +8165,7 @@ const ro: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Dezactivat până la {{time}}",
   "settings.indexerCoolingDownUntil": "În pauză · se reia {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Indexatorul i-a cerut lui Scryer să încetinească. Căutarea se reia automat.",
+    "Indexatorul i-a cerut lui PrimeScryer să încetinească. Căutarea se reia automat.",
   "settings.indexerLastError": "Eroare {{time}}",
   "settings.indexerLastSearched": "Căutat {{time}}",
   "settings.indexerNoActivity": "Nicio activitate",
@@ -8194,9 +8195,9 @@ const ro: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "Imaginea de autentificare a pluginului nu a putut fi citită.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Acest indexator cere un tip de verificare la autentificare pe care Scryer nu îl poate afișa.",
+    "Acest indexator cere un tip de verificare la autentificare pe care PrimeScryer nu îl poate afișa.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "Imaginea de autentificare are un format pe care Scryer nu îl afișează.",
+    "Imaginea de autentificare are un format pe care PrimeScryer nu îl afișează.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Imaginea de autentificare este prea mare pentru a fi afișată.",
   "settings.advancedConfig": "Avansat",
@@ -8240,7 +8241,7 @@ const ro: LocaleDictionary = {
     "Resetați factorii de autentificare pentru {{name}}? Toate sesiunile active și factorii de autentificare înregistrați vor fi revocați. Utilizatorul va avea nevoie din nou de credențialele principale. Dacă politica de autentificare cere MFA, va trebui să înregistreze o cheie de acces sau un autentificator nou; altfel, următoarea autentificare cu parolă va reuși fără înregistrare.",
   "settings.loginEnabled": "Autentificare activată",
   "settings.loginDisabled": "Autentificare dezactivată",
-  "settings.accountOrigin.scryer": "Cont Scryer",
+  "settings.accountOrigin.scryer": "Cont PrimeScryer",
   "settings.accountOrigin.mediaServerLogin":
     "Creat prin autentificarea {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8366,14 +8367,14 @@ const ro: LocaleDictionary = {
   "settings.arrImportStatePending": "În așteptare",
   "settings.arrImportStateFailed": "Neimportat",
   "settings.arrImportUnmatchedProfiles":
-    "Profiluri de calitate fără un profil Scryer cu același nume: {{names}}",
+    "Profiluri de calitate fără un profil PrimeScryer cu același nume: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Nume de profiluri de calitate pe care sursa le repetă cu punctaje diferite: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
   "settings.maintainerrImportAction": "Migrează din Maintainerr",
   "settings.maintainerrImportTitle": "Migrează din Maintainerr",
   "settings.maintainerrImportDescription":
-    "Scryer citește grupurile de reguli dintr-un Maintainerr care rulează și salvează fiecare grup ca regulă de ciclu de viață.",
+    "PrimeScryer citește grupurile de reguli dintr-un Maintainerr care rulează și salvează fiecare grup ca regulă de ciclu de viață.",
   "settings.maintainerrImportBaseUrl": "URL Maintainerr",
   "settings.maintainerrImportStart": "Pornește importul",
   "settings.maintainerrImportStartAnother": "Importă din nou",
@@ -8403,7 +8404,7 @@ const ro: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "Grupul are mai multe reguli decât încap într-o regulă de ciclu de viață.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Tipul media al grupului nu este unul asupra căruia acționează Scryer.",
+    "Tipul media al grupului nu este unul asupra căruia acționează PrimeScryer.",
   "settings.maintainerrImportCode.ruleInvalid":
     "O regulă nu are un format valid.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
@@ -8415,45 +8416,45 @@ const ro: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "O regulă citește o proprietate pe care Maintainerr nu o listează.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "O regulă citește o proprietate pentru care Scryer nu are un fapt corespunzător.",
+    "O regulă citește o proprietate pentru care PrimeScryer nu are un fapt corespunzător.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "O regulă citește colecții, liste de redare sau etichete ale serverului media.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "O regulă citește o proprietate pe care Scryer o are doar pentru alt tip media.",
+    "O regulă citește o proprietate pe care PrimeScryer o are doar pentru alt tip media.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Comparația unei reguli nu poate fi exprimată exact în Scryer.",
+    "Comparația unei reguli nu poate fi exprimată exact în PrimeScryer.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "O regulă compară date pentru egalitate, ceea ce depinde de fusul orar al Maintainerr.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "O regulă citește o listă pe care Scryer o deține doar parțial, într-un mod care ar putea potrivi titluri pe care Maintainerr nu le-ar potrivi.",
+    "O regulă citește o listă pe care PrimeScryer o deține doar parțial, într-un mod care ar putea potrivi titluri pe care Maintainerr nu le-ar potrivi.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "O regulă se potrivește cu absența unei valori, pe care Scryer s-ar putea să nu o aibă acolo unde Maintainerr o are.",
+    "O regulă se potrivește cu absența unei valori, pe care PrimeScryer s-ar putea să nu o aibă acolo unde Maintainerr o are.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "O regulă compară o dată pe care Scryer o poate înregistra diferit față de Maintainerr, într-o direcție care ar putea potrivi titluri pe care Maintainerr nu le-ar potrivi.",
+    "O regulă compară o dată pe care PrimeScryer o poate înregistra diferit față de Maintainerr, într-o direcție care ar putea potrivi titluri pe care Maintainerr nu le-ar potrivi.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "O regulă numește un utilizator care nu corespunde niciunui utilizator Scryer și s-ar potrivi cu orice titlu fără redări de la acesta.",
+    "O regulă numește un utilizator care nu corespunde niciunui utilizator PrimeScryer și s-ar potrivi cu orice titlu fără redări de la acesta.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Grupul se aplică unei singure biblioteci a serverului media în Maintainerr; regula importată se aplică tuturor bibliotecilor Scryer.",
+    "Grupul se aplică unei singure biblioteci a serverului media în Maintainerr; regula importată se aplică tuturor bibliotecilor PrimeScryer.",
   "settings.maintainerrImportCode.customValueInvalid":
     "Valoarea unei reguli nu poate fi citită așa cum o citește Maintainerr.",
   "settings.maintainerrImportCode.actionMissing":
     "Grupul nu are nicio acțiune.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "Acțiunea grupului nu are un echivalent Scryer pentru tipul său media.",
+    "Acțiunea grupului nu are un echivalent PrimeScryer pentru tipul său media.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Profilul de calitate al grupului nu este unul listat de Sonarr sau Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Niciun profil de calitate Scryer nu are numele profilului de calitate al grupului.",
+    "Niciun profil de calitate PrimeScryer nu are numele profilului de calitate al grupului.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "Regula tradusă este mai mare decât poate fi o regulă de ciclu de viață.",
   "settings.maintainerrImportCode.sourceInvalid":
     "Regula tradusă nu a trecut validarea regulilor de ciclu de viață.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "O regulă numește un utilizator care nu corespunde niciunui utilizator Scryer, așa că nu potrivește nimic pentru acel utilizator.",
+    "O regulă numește un utilizator care nu corespunde niciunui utilizator PrimeScryer, așa că nu potrivește nimic pentru acel utilizator.",
   "settings.maintainerrImportCode.factApproximate":
-    "O regulă citește un fapt Scryer care diferă ușor de cel din Maintainerr.",
+    "O regulă citește un fapt PrimeScryer care diferă ușor de cel din Maintainerr.",
   "settings.maintainerrImportCode.actionApproximate":
-    "Acțiunea grupului corespunde unor acțiuni Scryer care diferă ușor de cele din Maintainerr.",
+    "Acțiunea grupului corespunde unor acțiuni PrimeScryer care diferă ușor de cele din Maintainerr.",
   "settings.arrImportDiagnosticAtCondition":
     "{{message}} (condiția {{number}})",
   "settings.refTitle": "Referință pentru contextul de intrare",
@@ -8483,7 +8484,7 @@ const ro: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Configurația canalelor audio (ex. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "Coduri ISO 639-3 ale limbilor audio (ex. eng, jpn). Include limbile raportate de listarea indexatorului, fixate la preluarea lansării, și limbile deduse de Scryer: un marcaj dual-audio sau MULTi adaugă limba originală a titlului (și eng când nu este numită nicio limbă), iar o lansare fără etichetă adaugă limba originală când profilul cere limbi audio. Fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare contribuie doar cu ce arată numele și fișierul",
+    "Coduri ISO 639-3 ale limbilor audio (ex. eng, jpn). Include limbile raportate de listarea indexatorului, fixate la preluarea lansării, și limbile deduse de PrimeScryer: un marcaj dual-audio sau MULTi adaugă limba originală a titlului (și eng când nu este numită nicio limbă), iar o lansare fără etichetă adaugă limba originală când profilul cere limbi audio. Fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare contribuie doar cu ce arată numele și fișierul",
   "settings.refReleaseIndexerLanguages":
     "Coduri ISO 639-3 ale limbilor audio raportate chiar de listarea indexatorului, fixate la preluarea lansării. Niciodată deduse din nume sau titlu; goale când indexatorul nu a spus nimic",
   "settings.refReleaseLangsSub": "Coduri ISO 639-3 ale limbilor de subtitrare",
@@ -8660,7 +8661,7 @@ const ro: LocaleDictionary = {
     "Numărul de membri acoperiți, când este cunoscut",
   "settings.refSectionContext": "— Contextul titlului și al căutării",
   "settings.refCtxTitleId":
-    "Id-ul intern Scryer al titlului, când un titlu concret este deja cunoscut",
+    "Id-ul intern PrimeScryer al titlului, când un titlu concret este deja cunoscut",
   "settings.refCtxLibraryName":
     "Numele rezolvat al bibliotecii, când evaluarea este limitată la o anumită bibliotecă",
   "settings.refCtxMediaType":
@@ -8752,7 +8753,7 @@ const ro: LocaleDictionary = {
     "true când fluxul de subtitrare este marcat ca forțat",
   "settings.refSubtitleStreamDefault":
     "true când fluxul de subtitrare este marcat ca implicit",
-  "settings.refSectionBuiltins": "Funcții Scryer personalizate",
+  "settings.refSectionBuiltins": "Funcții PrimeScryer personalizate",
   "settings.refBuiltinsIntro":
     "Aceste funcții ajutătoare sunt disponibile în regulile Rego, pe lângă funcțiile integrate de bază ale Rego, regex și time. Alte grupuri de funcții integrate OPA, precum encoding, glob, semver, net și http, nu sunt disponibile.",
   "settings.refFnBlockScore":
@@ -8821,7 +8822,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.pushFailedCount": "Eșuate: {{count}}",
   "settings.overlays.pushItemSeasons": "Postere de sezon:",
   "settings.overlays.pushItemEpisodes": "Carduri de titlu ale episoadelor:",
-  "settings.overlays.pushItemBadged": "Cu imagini Scryer: {{count}}",
+  "settings.overlays.pushItemBadged": "Cu imagini PrimeScryer: {{count}}",
   "settings.overlays.pushItemUnsupported": "Nesuportate de server: {{count}}",
   "settings.overlays.pushItemSkipped": "Omise: {{count}}",
   "settings.overlays.pushUnavailable":
@@ -8881,10 +8882,10 @@ const ro: LocaleDictionary = {
   "settings.overlays.episodesFor": "Suprapuneri pe episoade pentru {{library}}",
   "settings.overlays.enablePostersTitle": "Porniți suprapunerile pe postere?",
   "settings.overlays.enablePostersConfirm":
-    "Scryer stochează un poster randat pentru fiecare titlu din {{library}} în folderul său de date. Asigurați-vă că există spațiu pentru el.",
+    "PrimeScryer stochează un poster randat pentru fiecare titlu din {{library}} în folderul său de date. Asigurați-vă că există spațiu pentru el.",
   "settings.overlays.enableEpisodesTitle": "Porniți suprapunerile pe episoade?",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer stochează propria imagine pentru fiecare episod cu fișier din {{library}} în folderul său de date, ceea ce poate ocupa mult spațiu pe disc. Scryer înlocuiește imaginile episoadelor de pe serverul media cu propria copie a cadrului episodului din sursă. Oprirea ulterioară pune la loc cadrul simplu, nu un card de titlu personalizat care exista înainte.",
+    "PrimeScryer stochează propria imagine pentru fiecare episod cu fișier din {{library}} în folderul său de date, ceea ce poate ocupa mult spațiu pe disc. PrimeScryer înlocuiește imaginile episoadelor de pe serverul media cu propria copie a cadrului episodului din sursă. Oprirea ulterioară pune la loc cadrul simplu, nu un card de titlu personalizat care exista înainte.",
   "settings.overlays.diskEstimatePosters":
     "Spațiu estimat pe disc: {{size}} (titluri: {{count}}).",
   "settings.overlays.diskEstimateEpisodes":
@@ -9063,7 +9064,7 @@ const ro: LocaleDictionary = {
   "settings.subtitleProviderStatus": "Stare",
   "settings.subtitleProviderFacets": "Tipuri de conținut",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer caută la acest furnizor doar pentru tipurile de conținut selectate. Recomandările pluginului stabilesc aceste valori implicite, dar nu vă restrâng opțiunile.",
+    "PrimeScryer caută la acest furnizor doar pentru tipurile de conținut selectate. Recomandările pluginului stabilesc aceste valori implicite, dar nu vă restrâng opțiunile.",
   "settings.subtitleProviderEmpty":
     "Încă nu este configurat niciun furnizor de subtitrări.",
   "settings.subtitleProviderCreate": "Adaugă un furnizor de subtitrări",
@@ -9160,7 +9161,7 @@ const ro: LocaleDictionary = {
     "Ieșirea nu a fost capturată. Activați modul de depanare pentru acest script pentru a vedea ieșirea.",
   "settings.pp.envHeading": "Variabile de mediu",
   "settings.pp.envDescription":
-    "Scripturile primesc un conținut JSON în SCRYER_METADATA, plus variabilele de conveniență de mai jos. Valorile pot fi null când Scryer nu le are.",
+    "Scripturile primesc un conținut JSON în SCRYER_METADATA, plus variabilele de conveniență de mai jos. Valorile pot fi null când PrimeScryer nu le are.",
   "settings.pp.created": "Scriptul a fost creat.",
   "settings.pp.updated": "Scriptul a fost actualizat.",
   "settings.pp.deleted": "Scriptul a fost șters.",
@@ -9234,7 +9235,7 @@ const ro: LocaleDictionary = {
   "settings.pluginInstallManually": "Instalează manual",
   "settings.pluginManualUploadTitle": "Încărcare fișier local",
   "settings.pluginManualUploadHelp":
-    "Încărcați o versiune locală a unui plugin pentru iterații rapide. Scryer acceptă fișiere .wasm brute și pachete .wasm.zst.",
+    "Încărcați o versiune locală a unui plugin pentru iterații rapide. PrimeScryer acceptă fișiere .wasm brute și pachete .wasm.zst.",
   "settings.pluginManualUploadSelect": "Alege fișierul pluginului",
   "settings.pluginManualUploadInstall": "Revizuiește și instalează fișierul",
   "settings.pluginManualUploadNoFile": "Niciun fișier de plugin selectat.",
@@ -9244,7 +9245,7 @@ const ro: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Instalați fișierul local de plugin?",
   "settings.pluginManualUploadConfirmDescription":
-    "Urmează să rulați cod de plugin local neverificat în Scryer. Instalați doar fișiere pe care le-ați construit dvs. sau în care aveți încredere explicit.",
+    "Urmează să rulați cod de plugin local neverificat în PrimeScryer. Instalați doar fișiere pe care le-ați construit dvs. sau în care aveți încredere explicit.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Înțeleg că acest plugin va rula cod personalizat cu permisiunile declarate în manifestul său.",
   "settings.pluginManualUploadConfirmAction": "Instalează pluginul local",
@@ -9288,7 +9289,7 @@ const ro: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Preluări maxime pe lună",
   "form.indexerMonthlyLimitPlaceholder": "Fără limită",
   "form.indexerMonthlyLimitHelp":
-    "Numără doar traficul observat de această instanță Scryer. O preluare este rezervată înainte de descărcarea lansării și rămâne numărată dacă rezultatul ei este incert. Limitele se resetează la 00:00 UTC în prima zi a fiecărei luni.",
+    "Numără doar traficul observat de această instanță PrimeScryer. O preluare este rezervată înainte de descărcarea lansării și rămâne numărată dacă rezultatul ei este incert. Limitele se resetează la 00:00 UTC în prima zi a fiecărei luni.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Cererile maxime pe lună trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9297,7 +9298,7 @@ const ro: LocaleDictionary = {
   "form.subtitleProviderValidation":
     "Numele și tipul furnizorului sunt obligatorii.",
   "form.subtitleProviderFacetsRequired":
-    "Selectați cel puțin un tip de conținut. Scryer nu caută niciodată la un furnizor care nu are niciunul.",
+    "Selectați cel puțin un tip de conținut. PrimeScryer nu caută niciodată la un furnizor care nu are niciunul.",
   "form.apiKeyInputPlaceholder": "cheie api",
   "form.apiKeyStoredPlaceholder": "stocată (lăsați gol pentru a păstra)",
   "form.usernamePlaceholder": "nume de utilizator",
@@ -9329,7 +9330,7 @@ const ro: LocaleDictionary = {
     "Toate nivelurile de calitate cunoscute sunt selectate.",
   "qualityProfile.archivalQuality": "Calitate de arhivă",
   "qualityProfile.archivalQualityInfo":
-    "Nivelul de calitate de păstrat pe termen lung. Scryer poate descărca mai întâi o calitate mai mare dacă nu există încă una de arhivă, apoi o înlocuiește mai târziu când găsește lansarea de calitate de arhivă.",
+    "Nivelul de calitate de păstrat pe termen lung. PrimeScryer poate descărca mai întâi o calitate mai mare dacă nu există încă una de arhivă, apoi o înlocuiește mai târziu când găsește lansarea de calitate de arhivă.",
   "qualityProfile.qualityTiers": "Niveluri de calitate",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR permis",
@@ -9653,11 +9654,11 @@ const ro: LocaleDictionary = {
   "mediaIssue.delete": "Șterge",
   "mediaIssue.deleteTitle": "Ștergeți acest fișier și căutați din nou?",
   "mediaIssue.deleteHint":
-    "Fișierul este marcat ca defect și șters, împreună cu orice copie rămasă în folderul său de descărcare. Apoi Scryer caută un înlocuitor.",
+    "Fișierul este marcat ca defect și șters, împreună cu orice copie rămasă în folderul său de descărcare. Apoi PrimeScryer caută un înlocuitor.",
   "mediaIssue.deleteRecycleHint":
-    "Fișierul este marcat ca defect și mutat în coșul de reciclare, împreună cu orice copie rămasă în folderul său de descărcare. Apoi Scryer caută un înlocuitor.",
+    "Fișierul este marcat ca defect și mutat în coșul de reciclare, împreună cu orice copie rămasă în folderul său de descărcare. Apoi PrimeScryer caută un înlocuitor.",
   "mediaIssue.deletePermanentHint":
-    "Coșul de reciclare este oprit. Fișierul este marcat ca defect și șters definitiv, împreună cu orice copie rămasă în folderul său de descărcare. Apoi Scryer caută un înlocuitor.",
+    "Coșul de reciclare este oprit. Fișierul este marcat ca defect și șters definitiv, împreună cu orice copie rămasă în folderul său de descărcare. Apoi PrimeScryer caută un înlocuitor.",
   "mediaIssue.deleteAndSearch": "Șterge și caută",
   "mediaIssue.markBadKeepFile": "Marchează ca defect, păstrează fișierul",
   "mediaIssue.markBadTitle": "Marcați acest fișier ca defect?",
@@ -9761,7 +9762,7 @@ const ro: LocaleDictionary = {
     "Include în coada de descărcare filmele clasificate ca filler",
   "settings.importModeLabel": "Mod de import",
   "settings.importModeDescription":
-    "Alegeți dacă Scryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",
+    "Alegeți dacă PrimeScryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",
   "settings.importModeHardlinkCopy": "Legătură fixă / Copiere",
   "settings.importModeMove": "Mutare",
   "settings.setPermissionsLinuxLabel": "Setează permisiunile Unix",
@@ -9788,7 +9789,7 @@ const ro: LocaleDictionary = {
     "Citește o dată, peste noapte, fiecare fișier din această bibliotecă pentru a-i înregistra hash-ul complet al conținutului. Opriți această opțiune pentru bibliotecile de pe discuri pe care le țineți oprite; hash-ul unui fișier este citit atunci doar când o mutare, un import sau o verificare are nevoie de el.",
   "settings.libraryFullHashBackfillDisableTitle": "Opriți hashing-ul nocturn?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Dezactivarea reduce capacitatea Scryer de a garanta că anumite mutări de fișiere sunt 100% sigure.",
+    "Dezactivarea reduce capacitatea PrimeScryer de a garanta că anumite mutări de fișiere sunt 100% sigure.",
   "settings.libraryFullHashBackfillDisableConfirm": "Oprește",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Hashing-ul nocturn a fost pornit pentru această bibliotecă.",
@@ -9911,7 +9912,7 @@ const ro: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Serviciul a respins datele de autentificare. Verificați cheia API, numele de utilizator sau parola.",
   "plugins.failure.rateLimited":
-    "Serviciul i-a cerut lui Scryer să încetinească. Încercați din nou peste puțin timp.",
+    "Serviciul i-a cerut lui PrimeScryer să încetinească. Încercați din nou peste puțin timp.",
   "plugins.failure.upstreamUnavailable":
     "Serviciul nu a putut fi contactat sau nu a răspuns. Verificați adresa și încercați din nou.",
   "plugins.failure.unsupported": "Pluginul nu acceptă acest lucru.",
@@ -9920,7 +9921,7 @@ const ro: LocaleDictionary = {
   "plugins.failure.permanent":
     "Cererea nu a putut fi finalizată. Reîncercarea nu va ajuta până nu se schimbă ceva.",
   "plugins.failure.hostFailure":
-    "Pluginul s-a oprit neașteptat. Jurnalul Scryer conține detaliile.",
+    "Pluginul s-a oprit neașteptat. Jurnalul PrimeScryer conține detaliile.",
   "plugins.failure.timedOut": "Pluginul a răspuns prea greu.",
   "plugins.failure.resourceLimit": "Pluginul a rămas fără memorie.",
   "plugins.failure.withDetail": "{{reason}} Detalii: {{detail}}",
@@ -10028,7 +10029,7 @@ const ro: LocaleDictionary = {
   "profile.facetVisibilitySaved":
     "Preferința pentru tipurile media a fost salvată.",
   "profile.appearanceDescription":
-    "Personalizați aspectul Scryer pentru contul dvs.",
+    "Personalizați aspectul PrimeScryer pentru contul dvs.",
   "profile.highlightColor": "Culoare de evidențiere",
   "profile.highlightColorHelp":
     "Folosită pentru selecție, navigarea activă, insigne și acțiunile principale.",
@@ -10111,7 +10112,7 @@ const ro: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (deja conectat)",
   "profile.linkAccountPassword": "Parolă",
   "profile.linkAccountPasswordlessHint":
-    "Lăsați gol dacă acest cont Jellyfin nu are parolă. Conturile fără parolă pot fi conectate, dar nu pot fi folosite pentru autentificarea în Scryer.",
+    "Lăsați gol dacă acest cont Jellyfin nu are parolă. Conturile fără parolă pot fi conectate, dar nu pot fi folosite pentru autentificarea în PrimeScryer.",
   "profile.linkAccountSubmit": "Conectează contul",
   "profile.linkAccountCancel": "Anulează",
   "profile.linkAccountNoConnections":
@@ -10131,7 +10132,7 @@ const ro: LocaleDictionary = {
     "Autentificarea a eșuat. Verificați datele de autentificare și încercați din nou.",
   "auth.signInRateLimited":
     "Prea multe încercări de autentificare. Așteptați puțin și încercați din nou.",
-  "auth.signInWithScryerPassword": "Autentificare cu parola Scryer",
+  "auth.signInWithScryerPassword": "Autentificare cu parola PrimeScryer",
   "auth.signInWithJellyfin": "Autentificare cu Jellyfin / Silo",
   "auth.jellyfinFailed": "Autentificarea Jellyfin a eșuat.",
   "auth.signInWithPlex": "Autentificare cu Plex",
@@ -10141,10 +10142,10 @@ const ro: LocaleDictionary = {
   "auth.passkeyUnsupported": "Acest browser nu acceptă chei de acces.",
   "auth.passkeyCancelled": "Cererea pentru cheia de acces a fost anulată.",
   "auth.totpCodeRequired":
-    "Introduceți codul unic Scryer pentru a finaliza autentificarea.",
-  "auth.mfaSetupTitle": "Configurează MFA pentru Scryer",
+    "Introduceți codul unic PrimeScryer pentru a finaliza autentificarea.",
+  "auth.mfaSetupTitle": "Configurează MFA pentru PrimeScryer",
   "auth.mfaSetupDescription":
-    "Autentificarea a reușit. Configurați acum codurile unice Scryer pentru ca autentificările viitoare să poată fi verificate.",
+    "Autentificarea a reușit. Configurați acum codurile unice PrimeScryer pentru ca autentificările viitoare să poată fi verificate.",
   "auth.mfaSetupStartFailed": "Configurarea MFA nu a putut porni.",
   "auth.mfaSetupCompleteFailed": "Configurarea MFA nu a putut fi finalizată.",
   "auth.mfaSetupCancel": "Înapoi la autentificare",
@@ -10432,17 +10433,18 @@ const ro: LocaleDictionary = {
   "pending.grabRejected":
     "Preluare respinsă — lansarea este blocată sau indisponibilă.",
   "pending.dismissed": "Lansarea a fost respinsă.",
-  "setup.welcomeTitle": "Bun venit în Scryer",
+  "setup.welcomeTitle": "Bun venit în PrimeScryer",
   "setup.welcomeDescription":
     "Să configurăm elementele esențiale pentru a începe.",
   "setup.freshSetup": "Configurare de la zero",
   "setup.freshSetupDescription":
     "Configurați căile media, instalați furnizori precum qBittorrent și adăugați clienți și indexatori pas cu pas.",
   "setup.importSetup": "Import din Sonarr / Radarr",
-  "setup.importSetupDescription": "Aduceți configurația existentă în Scryer.",
+  "setup.importSetupDescription":
+    "Aduceți configurația existentă în PrimeScryer.",
   "setup.restoreSetup": "Restaurare din copie de rezervă",
   "setup.restoreSetupDescription":
-    "Încărcați un pachet de copie de rezervă Scryer și restaurați această instanță nouă.",
+    "Încărcați un pachet de copie de rezervă PrimeScryer și restaurați această instanță nouă.",
   "setup.stepAppearance": "Aspect",
   "setup.appearanceTitle": "Alegeți aspectul",
   "setup.appearanceDescription":
@@ -10450,18 +10452,18 @@ const ro: LocaleDictionary = {
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
   "setup.privacyDescription":
-    "Fișierele dvs. media rămân pe serverul dvs. Aceste opțiuni stabilesc ce trimite Scryer către alte servicii. Toate trei pot fi modificate ulterior din Setări.",
+    "Fișierele dvs. media rămân pe serverul dvs. Aceste opțiuni stabilesc ce trimite PrimeScryer către alte servicii. Toate trei pot fi modificate ulterior din Setări.",
   "setup.privacyPolicyLink": "Citiți politica de confidențialitate Scryer",
   "setup.privacyDiscoveryIs":
     "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
   "setup.privacyDiscoveryIsNot":
     "Datele sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
   "setup.privacySrrdbIs":
-    "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, Scryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
+    "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, PrimeScryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
   "setup.privacySrrdbIsNot":
     "Nu trimite nume de fișiere, căi sau altceva despre biblioteca dvs. și nu vă redenumește niciodată fișierele.",
   "setup.privacyDiscdbIs":
-    "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
+    "Când un import automat este un folder de disc Blu-ray, PrimeScryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
   "setup.privacyDiscdbIsNot":
     "Nu trimite nume de fișiere, căi sau orice altceva despre biblioteca dvs. sau disc.",
   "setup.stepPersona": "Persona",
@@ -10488,7 +10490,7 @@ const ro: LocaleDictionary = {
   "setup.restoreChooseAnother": "Alege alt pachet",
   "setup.restoreSummaryTitle": "Conținutul pachetului",
   "setup.restoreConfirmDescription":
-    "Aceasta înlocuiește baza de date a configurării noi, scrie secretele instanței restaurate și repornește Scryer în instanța restaurată.",
+    "Aceasta înlocuiește baza de date a configurării noi, scrie secretele instanței restaurate și repornește PrimeScryer în instanța restaurată.",
   "setup.restoreRefusal.deadlineExceeded":
     "Restaurarea a depășit limita de o oră și a fost oprită în siguranță. Încercați din nou.",
   "setup.restoreRefusal.maintenanceActive":
@@ -10502,7 +10504,7 @@ const ro: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Cererile de restaurare trebuie trimise separat. Reîncărcați pagina și încercați din nou.",
   "setup.restoreRefusal.restartFailed":
-    "Restaurarea a fost pregătită, dar Scryer nu a putut reporni în ea. Reîncercarea restaurării rulează din nou repornirea fără a pregăti de două ori copia de rezervă, sau reporniți Scryer pentru a finaliza.",
+    "Restaurarea a fost pregătită, dar PrimeScryer nu a putut reporni în ea. Reîncercarea restaurării rulează din nou repornirea fără a pregăti de două ori copia de rezervă, sau reporniți PrimeScryer pentru a finaliza.",
   "setup.restoreCreatedAt": "Creat",
   "setup.restoreSourceVersion": "Versiunea sursei",
   "setup.restoreSourceEngine": "Motorul sursei",
@@ -10526,7 +10528,7 @@ const ro: LocaleDictionary = {
     "Rulează pe orice. H.264 în loc de H.265, evită Dolby Vision, suport larg pentru dispozitive.",
   "setup.pluginsTitle": "Instalați furnizorii pe care doriți să-i folosiți",
   "setup.pluginsDescription":
-    "Unele servicii, precum qBittorrent, se adaugă ca pluginuri înainte de a putea fi configurate în Scryer.",
+    "Unele servicii, precum qBittorrent, se adaugă ca pluginuri înainte de a putea fi configurate în PrimeScryer.",
   "setup.pluginsBuiltInTitle": "Deja incluse",
   "setup.pluginsBuiltInDescription":
     "NZBGet și SABnzbd sunt gata de configurat fără a instala nimic în plus.",
@@ -10536,23 +10538,23 @@ const ro: LocaleDictionary = {
     "Nu au fost găsite pluginuri. Reîmprospătați registrul sau continuați cu furnizorii integrați.",
   "setup.recommendedHeading": "Recomandate",
   "setup.recommendedHint":
-    "Pluginurile de care au nevoie majoritatea configurațiilor. Instalați-le pe cele care se potrivesc modului în care folosiți Scryer.",
+    "Pluginurile de care au nevoie majoritatea configurațiilor. Instalați-le pe cele care se potrivesc modului în care folosiți PrimeScryer.",
   "setup.recommendedArchiveTitle": "Extragerea arhivelor",
   "setup.recommendedArchiveReason":
     "Instalați dacă folosiți torrente sau descărcați subtitrări. Ambele sosesc adesea împachetate în arhive RAR sau ZIP.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Subtitrări",
   "setup.recommendedSubtitlesReason":
-    "Instalați dacă Scryer vă gestionează subtitrările. Enhanced Sync aliniază subtitrările cu videoclipul, OpenSubtitles acoperă filme și TV, iar Jimaku și AnimeTosho acoperă anime.",
+    "Instalați dacă PrimeScryer vă gestionează subtitrările. Enhanced Sync aliniază subtitrările cu videoclipul, OpenSubtitles acoperă filme și TV, iar Jimaku și AnimeTosho acoperă anime.",
   "setup.recommendedAdvancedIndexersTitle": "Indexatori avansați",
   "setup.recommendedAdvancedIndexersReason":
     "Instalați dacă folosiți indexatorii mai complecși din Prowlarr, cei construiți pe motorul său Cardigann.",
   "setup.recommendedMediaServerTitle": "Server media",
   "setup.recommendedMediaServerReason":
-    "Reîmprospătează serverul media când Scryer importă ceva. Alegeți-l pe cel pe care îl folosiți.",
+    "Reîmprospătează serverul media când PrimeScryer importă ceva. Alegeți-l pe cel pe care îl folosiți.",
   "setup.rulePacksHeading": "Pachete de reguli",
   "setup.rulePacksHint":
-    "Reguli de punctaj ale comunității care ajută Scryer să aleagă cea mai bună lansare. Le puteți ajusta ulterior în Setări → Reguli.",
+    "Reguli de punctaj ale comunității care ajută PrimeScryer să aleagă cea mai bună lansare. Le puteți ajusta ulterior în Setări → Reguli.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Punctează lansările după recomandările TRaSH Guides pentru grupuri de lansare, audio, HDR, dimensiune și lansări nedorite.",
@@ -10564,7 +10566,7 @@ const ro: LocaleDictionary = {
   "setup.otherPluginsHeading": "Mai multe pluginuri",
   "setup.mediaPathsTitle": "Unde sunt stocate fișierele media?",
   "setup.mediaPathsDescription":
-    "Setați folderele rădăcină în care Scryer va organiza filmele și serialele.",
+    "Setați folderele rădăcină în care PrimeScryer va organiza filmele și serialele.",
   "setup.moviesPath": "Calea filmelor",
   "setup.seriesPath": "Calea serialelor",
   "setup.animePath": "Calea anime",
@@ -10583,13 +10585,13 @@ const ro: LocaleDictionary = {
     "Aceste căi nu au putut fi verificate. Puteți continua și le puteți schimba ulterior în Setări.",
   "setup.downloadClientTitle": "Adaugă un client de descărcare",
   "setup.downloadClientDescription":
-    "Scryer trimite descărcările către clientul preferat. Pluginurile instalate la pasul anterior vor apărea aici.",
+    "PrimeScryer trimite descărcările către clientul preferat. Pluginurile instalate la pasul anterior vor apărea aici.",
   "setup.weaverHook":
     "N-ați auzit de Weaver? Este cel mai bun program de descărcare pentru Usenet și torrente și este făcut să lucreze cu Scryer.",
   "setup.weaverHookLink": "Aflați mai mult",
   "setup.indexerTitle": "Adaugă un indexator",
   "setup.indexerDescription":
-    "Indexatorii furnizează baza de date de lansări în care caută Scryer.",
+    "Indexatorii furnizează baza de date de lansări în care caută PrimeScryer.",
   "setup.summaryTitle": "Totul este gata",
   "setup.summaryDescription":
     "Iată ce ați configurat. Puteți schimba oricare dintre acestea ulterior în Setări.",
@@ -10619,7 +10621,7 @@ const ro: LocaleDictionary = {
   "setup.summaryImportedIndexers": "Indexatori importați",
   "setup.monitorWarmupTitle": "Se pregătește importul stării de monitorizare",
   "setup.monitorWarmupDescription":
-    "Scryer obține starea de monitorizare în fundal, astfel încât pasul final de import să fie mai rapid.",
+    "PrimeScryer obține starea de monitorizare în fundal, astfel încât pasul final de import să fie mai rapid.",
   "setup.monitorWarmupQueued": "Se așteaptă detaliile progresului…",
   "setup.monitorWarmupLoadingIndexers": "Se descoperă indexatorii",
   "setup.monitorWarmupLoadingMovies": "Se încarcă filmele",
@@ -10628,11 +10630,11 @@ const ro: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Se construiește instantaneul",
   "setup.monitorWarmupReady": "Gata",
   "setup.monitorWarmupFailed":
-    "Pregătirea în fundal a întâmpinat o eroare. Scryer va reîncerca atunci când porniți importul.",
+    "Pregătirea în fundal a întâmpinat o eroare. PrimeScryer va reîncerca atunci când porniți importul.",
   "setup.monitorWarmupCanceled":
-    "Pregătirea în fundal a fost anulată. Scryer o va reporni dacă este nevoie.",
+    "Pregătirea în fundal a fost anulată. PrimeScryer o va reporni dacă este nevoie.",
   "setup.importFinalizeFailed":
-    "Scryer nu a putut finaliza pregătirea stării de monitorizare pentru acest import.",
+    "PrimeScryer nu a putut finaliza pregătirea stării de monitorizare pentru acest import.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr ascunde această cheie API. Introduceți-o manual pentru a continua importul:",
   "setup.stepLibraries": "Biblioteci",
@@ -10642,7 +10644,7 @@ const ro: LocaleDictionary = {
   "setup.finishImport": "Finalizează importul",
   "setup.connectMultiTitle": "Conectare la Sonarr, Radarr și Prowlarr",
   "setup.connectMultiDescription":
-    "Adăugați URL-ul și cheia API pentru fiecare instanță din care trebuie să importe Scryer. Puteți conecta mai multe din fiecare — este necesară cel puțin una.",
+    "Adăugați URL-ul și cheia API pentru fiecare instanță din care trebuie să importe PrimeScryer. Puteți conecta mai multe din fiecare — este necesară cel puțin una.",
   "setup.librariesTitle": "Biblioteci și mapare",
   "setup.librariesDescription":
     "Creați câte o bibliotecă pentru fiecare mod în care doriți să sortați conținutul, apoi mapați fiecare rădăcină sursă în ea.",
@@ -10654,7 +10656,7 @@ const ro: LocaleDictionary = {
     "Alegeți ce clienți de descărcare și indexatori să fie aduși.",
   "setup.importReadyTitle": "Gata de import",
   "setup.importReadyDescription":
-    "Revizuiți totul înainte ca Scryer să importe datele.",
+    "Revizuiți totul înainte ca PrimeScryer să importe datele.",
   "setup.addInstance": "Adaugă {{product}}",
   "setup.instanceName": "Numele instanței",
   "setup.unnamedInstance": "Instanță fără nume",
@@ -10696,19 +10698,19 @@ const ro: LocaleDictionary = {
   "setup.noPathSet": "(nicio cale setată)",
   "setup.remapTitle": "Remapează calea",
   "setup.remapExplain":
-    "Scryer păstrează calea raportată de {{instance}} ca proveniență, pentru a putea reaplica corect starea de monitorizare. Dacă acele fișiere se află la altă cale pe gazda Scryer, setați-o mai jos.",
+    "PrimeScryer păstrează calea raportată de {{instance}} ca proveniență, pentru a putea reaplica corect starea de monitorizare. Dacă acele fișiere se află la altă cale pe gazda PrimeScryer, setați-o mai jos.",
   "setup.remapAsReported": "Așa cum este raportată de sursă",
-  "setup.remapScryerHostPath": "Calea pe gazda Scryer",
+  "setup.remapScryerHostPath": "Calea pe gazda PrimeScryer",
   "setup.remapResetToSource": "Resetează la sursă",
   "setup.remapSave": "Salvează remaparea",
   "setup.mappedPathValidationChecking":
-    "Se verifică dacă Scryer poate accesa fiecare cale sursă mapată…",
+    "Se verifică dacă PrimeScryer poate accesa fiecare cale sursă mapată…",
   "setup.invalidMappedPathTitle":
-    "Scryer nu poate accesa această cale sursă mapată",
+    "PrimeScryer nu poate accesa această cale sursă mapată",
   "setup.invalidMappedPathsTitle":
-    "Căi sursă mapate pe care Scryer nu le poate accesa: {{count}}",
+    "Căi sursă mapate pe care PrimeScryer nu le poate accesa: {{count}}",
   "setup.invalidMappedPathsHelp":
-    "Aceste rădăcini sunt atribuite, dar căile lor nu sunt vizibile pentru Scryer. Remapați-o pe fiecare la folderul echivalent de pe gazda Scryer înainte de a continua.",
+    "Aceste rădăcini sunt atribuite, dar căile lor nu sunt vizibile pentru PrimeScryer. Remapați-o pe fiecare la folderul echivalent de pe gazda PrimeScryer înainte de a continua.",
   "setup.remapInvalidRootAria": "Remapează {{name}} din {{path}}",
   "setup.library": "Bibliotecă",
   "setup.qualityProfile": "Profil de calitate",
@@ -10731,7 +10733,7 @@ const ro: LocaleDictionary = {
   "setup.passwordRequired": "Parola este obligatorie.",
   "setup.indexerApiKeyHelpLink": "Găsește cheia API a indexatorului",
   "setup.provenanceSource": "Sursă",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "Se încarcă clienții și indexatorii…",
   "setup.duplicatesMerged": "Duplicate combinate între instanțe",
   "setup.summaryLibraries": "Biblioteci",
@@ -10740,7 +10742,8 @@ const ro: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "Sonarr: {{sonarr}} · Radarr: {{radarr}}",
   "setup.summaryRootsMapped": "Rădăcini sursă mapate",
-  "setup.summaryRootsMappedDetail": "Direcționate către o bibliotecă Scryer",
+  "setup.summaryRootsMappedDetail":
+    "Direcționate către o bibliotecă PrimeScryer",
   "setup.summaryPathsRemapped": "Căi remapate",
   "setup.summaryPathsRemappedDetail":
     "Proveniența păstrată pentru starea de monitorizare",
@@ -10794,11 +10797,11 @@ const ro: LocaleDictionary = {
   "setup.importWarmupFailedTitle":
     "Sincronizarea stării de monitorizare a eșuat",
   "setup.importWarmupFailedDetail":
-    "Scryer nu a putut finaliza obținerea stării de monitorizare din instanțele dvs. Verificați conexiunile și încercați din nou.",
+    "PrimeScryer nu a putut finaliza obținerea stării de monitorizare din instanțele dvs. Verificați conexiunile și încercați din nou.",
   "setup.importWarmupRetrying": "Se repornește sincronizarea…",
   "setup.importWarmupSessionExpiredTitle": "Pregătirea importului a expirat",
   "setup.importWarmupSessionExpired":
-    "Pregătirea importului nu mai este disponibilă — este posibil ca Scryer să fi repornit sau să fi stat inactiv prea mult. Reconectați-vă la instanțe pentru a porni un import nou.",
+    "Pregătirea importului nu mai este disponibilă — este posibil ca PrimeScryer să fi repornit sau să fi stat inactiv prea mult. Reconectați-vă la instanțe pentru a porni un import nou.",
   "setup.importReconnect": "Reconectează",
   "setup.applyingImport": "Se aplică importul…",
   "setup.applyingImportDetail":
@@ -11144,7 +11147,7 @@ const ro: LocaleDictionary = {
   "appUpgrade.confirmDescription": "Actualizați la {{version}}?",
   "appUpgrade.confirmAction": "Pornește actualizarea",
   "appUpgrade.restartNotice":
-    "Scryer va reporni în timpul acestei actualizări.",
+    "PrimeScryer va reporni în timpul acestei actualizări.",
   "appUpgrade.uacNotice":
     "Windows va afișa o solicitare locală de elevare a privilegiilor.",
   "appUpgrade.startFailed": "Actualizarea nu a putut porni.",
@@ -11156,7 +11159,7 @@ const ro: LocaleDictionary = {
   "appUpgrade.noUpdate": "Nicio actualizare disponibilă",
   "appUpgrade.installationKind": "Tipul instalării",
   "appUpgrade.managementOwner": "Administratorul actualizărilor",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Operator",
   "appUpgrade.eligibility": "Eligibilitatea actualizării",
   "appUpgrade.eligibility.eligible":
@@ -11176,11 +11179,11 @@ const ro: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Directorul de instalare nu permite scrierea.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS rulează Scryer dintr-o copie temporară. Mutați Scryer în folderul Aplicații și deschideți-l de acolo.",
+    "macOS rulează PrimeScryer dintr-o copie temporară. Mutați PrimeScryer în folderul Aplicații și deschideți-l de acolo.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer rulează de pe un volum doar în citire. Trageți Scryer în folderul Aplicații și deschideți-l de acolo.",
+    "PrimeScryer rulează de pe un volum doar în citire. Trageți PrimeScryer în folderul Aplicații și deschideți-l de acolo.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Această aplicație nu a fost pornită de aplicația Scryer, așa că nu poate fi repornită după o actualizare.",
+    "Această aplicație nu a fost pornită de aplicația PrimeScryer, așa că nu poate fi repornită după o actualizare.",
   "appUpgrade.eligibility.unknown":
     "Eligibilitatea actualizării nu este disponibilă.",
   "appUpgrade.rebootRequired":
@@ -11336,7 +11339,7 @@ const ro: LocaleDictionary = {
   "settings.lifecycleRuleView": "Vezi",
   "settings.lifecycleRuleViewTitle": "Vezi regula integrată",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Această regulă vine cu Scryer și nu poate fi editată. Setați-i starea din lista de reguli.",
+    "Această regulă vine cu PrimeScryer și nu poate fi editată. Setați-i starea din lista de reguli.",
   "settings.lifecycleSwitchEnabled": "Ciclu de viață",
   "settings.lifecycleSwitchEnabledHelp":
     "Evaluează regulile și afișează candidații lor în această instanță.",
@@ -11474,16 +11477,16 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleTitle":
     "Referința datelor de intrare pentru ciclul de viață",
   "settings.refLifecycleIntro":
-    "Fiecare regulă de ciclu de viață primește câte un obiect de intrare per subiect: input.subject identifică ce se evaluează, input.library spune unde se află, input.facts conține instantaneul faptelor, iar învelișul evaluării se află direct pe input. Un fapt este o valoare simplă, iar cheia lipsește pur și simplu când nu există nimic de raportat — așa că scrieți input.facts.monitored, nu o verificare de stare. Dacă o regulă citește un fapt pe care Scryer nu l-a putut observa pentru acel subiect, Scryer reține subiectul în locul dvs.; nu trebuie să scrieți niciodată singur această protecție.",
+    "Fiecare regulă de ciclu de viață primește câte un obiect de intrare per subiect: input.subject identifică ce se evaluează, input.library spune unde se află, input.facts conține instantaneul faptelor, iar învelișul evaluării se află direct pe input. Un fapt este o valoare simplă, iar cheia lipsește pur și simplu când nu există nimic de raportat — așa că scrieți input.facts.monitored, nu o verificare de stare. Dacă o regulă citește un fapt pe care PrimeScryer nu l-a putut observa pentru acel subiect, PrimeScryer reține subiectul în locul dvs.; nu trebuie să scrieți niciodată singur această protecție.",
   "settings.refLifecycleOutputTitle": "Rezultatul regulii",
   "settings.refLifecycleOutputIntro":
     "O regulă spune ce trebuie făcut definind actions, plus opționalele unknown și reasons. Un subiect se potrivește când cel puțin o acțiune este valabilă pentru el. O decizie care nu are exact această formă este respinsă, nu convertită.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — boolean. Setați-l când regula însăși nu vede suficient pentru a decide; unknown are întotdeauna prioritate față de o potrivire. Faptele pe care Scryer nu le-a putut observa sunt deja tratate pentru dvs., așa că acesta este doar pentru propriile judecăți.",
+    "unknown — boolean. Setați-l când regula însăși nu vede suficient pentru a decide; unknown are întotdeauna prioritate față de o potrivire. Faptele pe care PrimeScryer nu le-a putut observa sunt deja tratate pentru dvs., așa că acesta este doar pentru propriile judecăți.",
   "settings.refLifecycleOutputReasons":
     "reasons — o listă sau o mulțime de cel mult 32 de coduri scurte de mașină, fiecare de cel mult 120 de caractere, care explică decizia. Sunt stocate pe candidat și afișate în previzualizare.",
   "settings.refLifecycleOutputNoPackage":
-    "Nu scrieți o linie package sau import. Scryer le adaugă pe amândouă când stochează regula și le elimină din nou pentru editor.",
+    "Nu scrieți o linie package sau import. PrimeScryer le adaugă pe amândouă când stochează regula și le elimină din nou pentru editor.",
   "settings.refLifecycleSectionInput": "— Învelișul evaluării",
   "settings.refLifecycleInputSchemaVersion":
     "Versiunea documentului de intrare pentru ciclul de viață pentru care este scrisă această regulă",
@@ -11507,13 +11510,13 @@ const ro: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "șterse {{completed}} · rămase {{remaining}}",
   "settings.refLifecycleSubjectId":
-    "ID-ul Scryer al titlului, colecției sau episodului pentru domeniul selectat",
+    "ID-ul PrimeScryer al titlului, colecției sau episodului pentru domeniul selectat",
   "settings.refLifecycleCollectionId":
     "ID-ul colecției de sezon căreia îi aparțin subiectele de tip sezon și episod, când este cunoscut",
   "settings.refLifecycleSubjectKind":
     "Granularitatea evaluată: title, season sau episode",
   "settings.refLifecycleSubjectTitleId":
-    "Identificatorul Scryer al titlului căruia îi aparține subiectul",
+    "Identificatorul PrimeScryer al titlului căruia îi aparține subiectul",
   "settings.refLifecycleSubjectSeasonNumber":
     "Numărul sezonului pentru subiectele de tip sezon și episod, când este cunoscut",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11665,7 +11668,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsRequestListName":
     "Lista publică care a cerut titlul",
   "settings.refLifecycleObsStatus":
-    "known, absent sau unknown. absent înseamnă că sursa a răspuns și nu există valoare; unknown înseamnă că Scryer nu a putut afla. Testați acest câmp înainte de a citi value — un fapt unknown nu este niciodată convertit la false, 0 sau un șir gol.",
+    "known, absent sau unknown. absent înseamnă că sursa a răspuns și nu există valoare; unknown înseamnă că PrimeScryer nu a putut afla. Testați acest câmp înainte de a citi value — un fapt unknown nu este niciodată convertit la false, 0 sau un șir gol.",
   "settings.refLifecycleSectionObservations":
     "— Aceleași fapte ca învelișuri complete, pentru regulile care trebuie să deosebească absent de unknown sau să citească motivul. Citirea unui fapt aici scoate acel fapt din reținerea automată: vă asumați răspunderea pentru răspunsul cu trei valori.",
   "settings.refLifecycleSectionObsFiles":
@@ -11697,7 +11700,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Marcaj de timp RFC3339 al primului import",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Întotdeauna unknown cu motivul not_yet_collected: Scryer încă nu înregistrează îmbunătățirile, așa că o regulă care îl citește este reținută",
+    "Întotdeauna unknown cu motivul not_yet_collected: PrimeScryer încă nu înregistrează îmbunătățirile, așa că o regulă care îl citește este reținută",
   "settings.refLifecycleFactsHasFileValue":
     "true când cel puțin un fișier este pe disc",
   "settings.refLifecycleFactsFileCountValue": "Numărul de fișiere de pe disc",
@@ -11720,7 +11723,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Întotdeauna unknown cu motivul not_yet_collected: starea descărcărilor încă nu este citită, așa că o regulă care îl citește este reținută",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Identificatorii tuturor celor care l-au redat, sortați și fără duplicate; o listă goală înseamnă că nimeni nu l-a redat. Pentru un sezon sau serial, o persoană contează doar după ce a vizionat fiecare episod difuzat din el, inclusiv fișierele lipsă. Episoadele viitoare sunt excluse; istoricul lipsă al episoadelor sau datele de difuzare nerezolvate sunt unknown. Faptele de vizionare sunt unknown când niciun server media nu este conectat (no_media_server_connection), când o conexiune nu s-a sincronizat niciodată fără erori (signal_sync_never_succeeded), când ultima sincronizare reușită este mai veche de 48 de ore (signals_stale), când nimeni nu are un cont de server media asociat verificat (no_linked_participants), când există conturi asociate, dar nicio sincronizare nu le-a citit încă (participants_not_yet_swept), și când o redare nu poate fi atribuită unui utilizator Scryer (signal_identity_missing).",
+    "Identificatorii tuturor celor care l-au redat, sortați și fără duplicate; o listă goală înseamnă că nimeni nu l-a redat. Pentru un sezon sau serial, o persoană contează doar după ce a vizionat fiecare episod difuzat din el, inclusiv fișierele lipsă. Episoadele viitoare sunt excluse; istoricul lipsă al episoadelor sau datele de difuzare nerezolvate sunt unknown. Faptele de vizionare sunt unknown când niciun server media nu este conectat (no_media_server_connection), când o conexiune nu s-a sincronizat niciodată fără erori (signal_sync_never_succeeded), când ultima sincronizare reușită este mai veche de 48 de ore (signals_stale), când nimeni nu are un cont de server media asociat verificat (no_linked_participants), când există conturi asociate, dar nicio sincronizare nu le-a citit încă (participants_not_yet_swept), și când o redare nu poate fi atribuită unui utilizator PrimeScryer (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Numele de utilizator pentru watched_by_user_ids, în aceeași ordine; unknown ori de câte ori acele id-uri sunt unknown, și unknown cu motivul user_not_found când oricare dintre acele conturi nu mai există",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11834,7 +11837,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Dacă lista de urmărit a unuia dintre solicitanții titlului îl conține",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Când a văzut Scryer prima dată titlul pe vreo listă de urmărit",
+    "Când a văzut PrimeScryer prima dată titlul pe vreo listă de urmărit",
   "settings.refLifecycleFactsWatchlistOrigins":
     "Furnizorii ale căror liste de urmărit conțin acum titlul",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -11875,8 +11878,8 @@ const ro: LocaleDictionary = {
     "— Câte o intrare per spectator în input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Câte o intrare per spectator în input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "ID-ul utilizatorului Scryer.",
-  "settings.refLifecycleWatcherUsername": "Numele de utilizator Scryer",
+  "settings.refLifecycleWatcherUserId": "ID-ul utilizatorului PrimeScryer.",
+  "settings.refLifecycleWatcherUsername": "Numele de utilizator PrimeScryer",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Când a redat ultima dată subiectul; null când una dintre redările sale nu are oră",
   "settings.refLifecycleWatcherPlayCount":
@@ -11898,8 +11901,10 @@ const ro: LocaleDictionary = {
     "Cel mai mare episod al sezonului pe care un solicitant l-a redat sau îl redă acum, indiferent de data difuzării; null când niciunul nu a făcut-o",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Episoadele difuzate ale sezonului pe care le-a redat orice utilizator asociat; null când numărul de episoade difuzate este null",
-  "settings.refLifecycleWatchProgressUserId": "ID-ul utilizatorului Scryer.",
-  "settings.refLifecycleWatchProgressUsername": "Numele de utilizator Scryer",
+  "settings.refLifecycleWatchProgressUserId":
+    "ID-ul utilizatorului PrimeScryer.",
+  "settings.refLifecycleWatchProgressUsername":
+    "Numele de utilizator PrimeScryer",
   "settings.refLifecycleWatchProgressIsRequester":
     "Dacă utilizatorul a cerut titlul",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -11918,7 +11923,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Evaluarea pe scala proprie a sursei, când sursa o oferă",
   "settings.refLifecycleRatingNormalized":
-    "Evaluarea pe scala comună a Scryer, comparabilă între surse",
+    "Evaluarea pe scala comună a PrimeScryer, comparabilă între surse",
   "settings.refLifecycleRatingVotes":
     "Numărul de voturi din spatele evaluării, când sursa îl oferă",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -11938,7 +11943,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Scorul de popularitate; absent când furnizorul nu a dat nicio valoare",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Data lansării (YYYY-MM-DD): cea mai timpurie dată de lansare pe care Scryer o cunoaște pentru film, de orice tip și din orice piață. absent pentru un serial sau când datele de lansare obținute nu conțin niciuna; unknown cu motivul not_yet_collected cât timp filmul nu are dată și datele sale de lansare nu au fost obținute",
+    "Data lansării (YYYY-MM-DD): cea mai timpurie dată de lansare pe care PrimeScryer o cunoaște pentru film, de orice tip și din orice piață. absent pentru un serial sau când datele de lansare obținute nu conțin niciuna; unknown cu motivul not_yet_collected cât timp filmul nu are dată și datele sale de lansare nu au fost obținute",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Zile întregi de la adăugarea subiectului, numărate față de ceasul evaluării",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -11978,17 +11983,17 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Fiecare premiu câștigat de titlu; vedeți input.facts.awards[] mai jos",
   "settings.refLifecycleFactsAgeRatingValue":
-    "Vârsta minimă dată de clasificările de conținut stocate, mai întâi clasificarea din SUA; absent cu motivul no_age_rating când niciuna nu dă una, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când Scryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
+    "Vârsta minimă dată de clasificările de conținut stocate, mai întâi clasificarea din SUA; absent cu motivul no_age_rating când niciuna nu dă una, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când PrimeScryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
   "settings.refLifecycleFactsCertificationsValue":
-    "Câte o intrare per certificare; absent cu motivul no_certifications când nu există niciuna, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când Scryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
+    "Câte o intrare per certificare; absent cu motivul no_certifications când nu există niciuna, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când PrimeScryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "Eticheta de certificare din SUA; absent cu motivul no_us_certification când nu există, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când Scryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
+    "Eticheta de certificare din SUA; absent cu motivul no_us_certification când nu există, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când PrimeScryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Acea etichetă ca număr, cea mai mică prima; absent cu motivul no_us_certification când nu există etichetă din SUA și unrankable_certification când Scryer nu o clasează, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când Scryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
+    "Acea etichetă ca număr, cea mai mică prima; absent cu motivul no_us_certification când nu există etichetă din SUA și unrankable_certification când PrimeScryer nu o clasează, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când PrimeScryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
   "settings.refLifecycleFactsAwardCountValue":
-    "Numărul de premii câștigate; un zero cunoscut când nu a câștigat niciunul, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când Scryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
+    "Numărul de premii câștigate; un zero cunoscut când nu a câștigat niciunul, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când PrimeScryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
   "settings.refLifecycleFactsAwardsValue":
-    "Câte o intrare per premiu câștigat; o listă goală cunoscută când nu a câștigat niciunul, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când Scryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
+    "Câte o intrare per premiu câștigat; o listă goală cunoscută când nu a câștigat niciunul, unknown cu motivul metadata_not_stored până când metadatele titlului au fost stocate de când PrimeScryer a început să le păstreze, sau din nou după o repotrivire, și cu motivul metadata_unreadable când depozitul nu a putut fi citit",
   "settings.refLifecycleSectionCertifications":
     "— Câte o intrare per certificare în input.facts.certifications",
   "settings.refLifecycleSectionObsCertifications":
@@ -12011,7 +12016,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work când titlul l-a câștigat, person când o persoană l-a câștigat pentru titlu",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Redările tuturor conturilor de pe fiecare server media activat, asociate sau nu unui utilizator Scryer, însumate. unknown cu motivul audience_not_read până când fiecare cont a fost citit recent și cu motivele obișnuite ale faptelor de vizionare ori de câte ori acestea sunt unknown.",
+    "Redările tuturor conturilor de pe fiecare server media activat, asociate sau nu unui utilizator PrimeScryer, însumate. unknown cu motivul audience_not_read până când fiecare cont a fost citit recent și cu motivele obișnuite ale faptelor de vizionare ori de câte ori acestea sunt unknown.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "ID-urile utilizatorilor ale căror liste de urmărit conțin titlul. O listă de urmărit este propria listă activată și autentificată a unui utilizator din Plex, Trakt, TMDb sau MDBList, lista plan-to-watch din Simkl sau MyAnimeList ori lista de planificare din AniList. unknown cu motivul watchlist_not_synced cât timp vreo listă nu s-a sincronizat niciodată, a eșuat ultima dată, este oprită, este setată să nu se sincronizeze sau și-a pierdut contul, și cu motivul watchlist_stale cât timp vreuna nu s-a sincronizat recent.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -12021,15 +12026,15 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "true când lista de urmărit a unui solicitant conține titlul; absent cu motivul title_not_requested când nimeni nu l-a cerut, unknown cu motivul watchlist_not_synced sau watchlist_stale cât timp vreo listă nu s-a sincronizat recent",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Marcaj de timp RFC3339 al momentului în care Scryer a văzut prima dată titlul pe vreo listă de urmărit; absent cu motivul not_on_a_watchlist când nicio listă nu îl conține, unknown cu motivul watchlist_not_synced sau watchlist_stale cât timp vreo listă nu s-a sincronizat recent",
+    "Marcaj de timp RFC3339 al momentului în care PrimeScryer a văzut prima dată titlul pe vreo listă de urmărit; absent cu motivul not_on_a_watchlist când nicio listă nu îl conține, unknown cu motivul watchlist_not_synced sau watchlist_stale cât timp vreo listă nu s-a sincronizat recent",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Furnizorii ale căror liste de urmărit conțin acum titlul; unknown cu motivul watchlist_not_synced sau watchlist_stale cât timp vreo listă nu s-a sincronizat recent",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "ID-urile utilizatorilor care au marcat subiectul ca favorit pe un server Jellyfin sau Emby activat. Un titlu numără fiecare favorit al său; un favorit de serial sau sezon contează pentru fiecare sezon și episod al serialului; un favorit de episod contează pentru acel episod, sezonul său și serial. Scryer nu poate citi favoritele Plex: unknown cu motivul favorites_unsupported când fiecare server activat este Plex și cu motivul favorite_member_unobservable cât timp un utilizator asociat poate fi văzut doar prin Plex. unknown cu motivul favorites_member_not_read cât timp favoritele unui utilizator asociat nu au o citire completă recentă și cu motivul favorites_unreadable când favoritele stocate nu au putut fi citite. După o actualizare, faptele despre favorite rămân unknown până când prima trecere a citit favoritele.",
+    "ID-urile utilizatorilor care au marcat subiectul ca favorit pe un server Jellyfin sau Emby activat. Un titlu numără fiecare favorit al său; un favorit de serial sau sezon contează pentru fiecare sezon și episod al serialului; un favorit de episod contează pentru acel episod, sezonul său și serial. PrimeScryer nu poate citi favoritele Plex: unknown cu motivul favorites_unsupported când fiecare server activat este Plex și cu motivul favorite_member_unobservable cât timp un utilizator asociat poate fi văzut doar prin Plex. unknown cu motivul favorites_member_not_read cât timp favoritele unui utilizator asociat nu au o citire completă recentă și cu motivul favorites_unreadable când favoritele stocate nu au putut fi citite. După o actualizare, faptele despre favorite rămân unknown până când prima trecere a citit favoritele.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Numele de utilizator ale celor care au marcat subiectul ca favorit, numărate ca pentru favorited_by_user_ids; unknown cu motivul user_not_found când unul dintre ei nu mai există și din aceleași motive ca favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "true când un favorit citit din Jellyfin sau Emby acoperă subiectul, numărat ca pentru favorited_by_user_ids, indiferent dacă acel cont este asociat sau nu unui utilizator Scryer. false după ce fiecare cont de pe fiecare server Jellyfin și Emby activat și-a avut favoritele citite complet recent și niciunul nu acoperă subiectul. unknown cu motivul audience_favorites_not_read cât timp un cont de pe un astfel de server nu are o citire completă recentă, cu motivul audience_favorites_unsupported cât timp un server Plex este activat, deoarece conturile Plex ar putea avea favorite pe care Scryer nu le poate citi, și cu motivul favorites_unsupported, favorite_member_unobservable sau favorites_unreadable ca pentru favorited_by_user_ids.",
+    "true când un favorit citit din Jellyfin sau Emby acoperă subiectul, numărat ca pentru favorited_by_user_ids, indiferent dacă acel cont este asociat sau nu unui utilizator PrimeScryer. false după ce fiecare cont de pe fiecare server Jellyfin și Emby activat și-a avut favoritele citite complet recent și niciunul nu acoperă subiectul. unknown cu motivul audience_favorites_not_read cât timp un cont de pe un astfel de server nu are o citire completă recentă, cu motivul audience_favorites_unsupported cât timp un server Plex este activat, deoarece conturile Plex ar putea avea favorite pe care PrimeScryer nu le poate citi, și cu motivul favorites_unsupported, favorite_member_unobservable sau favorites_unreadable ca pentru favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "true când un solicitant a marcat subiectul ca favorit, numărat ca pentru favorited_by_user_ids; absent cu motivul title_not_requested când nimeni nu l-a cerut, unknown cu motivul requester_not_linked când un solicitant nu are un cont de server media asociat, cu motivul favorites_member_not_read când favoritele unui solicitant nu au o citire completă recentă și cu motivul favorites_unsupported, favorite_member_unobservable sau favorites_unreadable ca pentru favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -12129,7 +12134,7 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Niciun profil de transcodare nu are numele dat de această regulă.",
   "settings.refLifecycleFileTranscoded":
-    "true când acest fișier a fost creat prin transcodarea Scryer",
+    "true când acest fișier a fost creat prin transcodarea PrimeScryer",
   "settings.refLifecycleFileTranscodeProfile":
     "Numele profilului de transcodare care a creat acest fișier; absent când fișierul nu a fost transcodat",
   "settings.refLifecycleFileSource":
@@ -12234,7 +12239,7 @@ const ro: LocaleDictionary = {
     "Orice alt nume de regulă este un ajutor propriu. Are efect doar când îl folosește o acțiune, unknown sau reasons.",
   "settings.refLifecycleActionsTitle": "Acțiuni",
   "settings.refLifecycleActionsOrder":
-    "Scryer aplică acțiunile unui subiect în această ordine, indiferent de ordinea în care le listează sursa: {{order}}.",
+    "PrimeScryer aplică acțiunile unui subiect în această ordine, indiferent de ordinea în care le listează sursa: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) returnează zilele întregi dintre un marcaj de timp RFC3339 și ora evaluării, deci days_since(input.facts.added_at) > 180 înseamnă adăugat acum mai mult de 180 de zile.",
   "settings.refLifecycleActionsNotify":
@@ -12255,7 +12260,7 @@ const ro: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Numește un profil țintă",
   "settings.lifecycleTemplateDeadWantedTitle": "Intrări dorite moarte",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Titluri pe care încă le monitorizați și pentru care nu a sosit niciodată vreun fișier. Faptele sunt valori simple, așa că un titlu a cărui stare de monitorizare sau de fișier Scryer nu o poate vedea este reținut în loc să se potrivească. După o perioadă de grație de 30 de zile domeniul este scos din monitorizare, iar ce este deja pe disc rămâne neatins.",
+    "Titluri pe care încă le monitorizați și pentru care nu a sosit niciodată vreun fișier. Faptele sunt valori simple, așa că un titlu a cărui stare de monitorizare sau de fișier PrimeScryer nu o poate vedea este reținut în loc să se potrivească. După o perioadă de grație de 30 de zile domeniul este scos din monitorizare, iar ce este deja pe disc rămâne neatins.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Îmbătrânirea bibliotecii",
   "settings.lifecycleTemplateLibraryAgingDescription":
     "Atenție: acest șablon șterge titlul și fișierele sale. Orice are un fișier expiră, cu excepția cazului în care poartă eticheta „keep”. Mai întâi rulează o perioadă de grație de 180 de zile, iar comutatoarele instanței și armarea proprie a acestei reguli trebuie totuși să fie de acord înainte de a elimina ceva.",
@@ -12282,7 +12287,7 @@ const ro: LocaleDictionary = {
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "Vizionate de toți cei care le-au cerut",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Atenție: acest șablon șterge titlul și fișierele sale. Potrivește filmele cerute pe care fiecare dintre solicitanții lor le-a redat acum, după o perioadă de grație de 30 de zile. Doar filme: Scryer înregistrează redările per film și per episod, niciodată per serial, așa că un serial este reținut în loc să se potrivească. Este reținut și ori de câte ori un solicitant nu are un cont de server media asociat sau ultima sincronizare a semnalelor este mai veche de 48 de ore — o imagine parțială a vizionărilor nu este o dovadă pe baza căreia să se șteargă.",
+    "Atenție: acest șablon șterge titlul și fișierele sale. Potrivește filmele cerute pe care fiecare dintre solicitanții lor le-a redat acum, după o perioadă de grație de 30 de zile. Doar filme: PrimeScryer înregistrează redările per film și per episod, niciodată per serial, așa că un serial este reținut în loc să se potrivească. Este reținut și ori de câte ori un solicitant nu are un cont de server media asociat sau ultima sincronizare a semnalelor este mai veche de 48 de ore — o imagine parțială a vizionărilor nu este o dovadă pe baza căreia să se șteargă.",
   "settings.lifecycleTemplateExpiredLeasesTitle":
     "Perioade de păstrare expirate",
   "settings.lifecycleTemplateExpiredLeasesDescription":
@@ -12422,7 +12427,7 @@ const ro: LocaleDictionary = {
     "Respinge o cerere din lista personală a unui membru când profilul său de calitate trece de 1080p. Listele publice și cererile manuale rămân neatinse.",
   "settings.refReqTitle": "Referință pentru intrarea cererilor",
   "settings.refReqIntro":
-    "O regulă pentru cereri citește un document care descrie cererea, persoana care a făcut-o, biblioteca vizată și ce știe Scryer despre media. Faptele sunt valori simple. Un fapt pe care Scryer nu l-a putut observa pur și simplu lipsește, iar o regulă care citește un fapt lipsă reține cererea pentru o persoană în loc să ghicească — nu scrieți niciodată singuri această protecție.",
+    "O regulă pentru cereri citește un document care descrie cererea, persoana care a făcut-o, biblioteca vizată și ce știe PrimeScryer despre media. Faptele sunt valori simple. Un fapt pe care PrimeScryer nu l-a putut observa pur și simplu lipsește, iar o regulă care citește un fapt lipsă reține cererea pentru o persoană în loc să ghicească — nu scrieți niciodată singuri această protecție.",
   "settings.refReqOutputTitle": "Ce definește o regulă pentru cereri",
   "settings.refReqOutputIntro":
     "O regulă trebuie să definească un vot, o valoare care modelează aprobarea sau add_tags; una care nu definește niciuna dintre acestea este refuzată la salvare. Capetele cu valoare primesc literali simpli cu :=.",
@@ -12452,7 +12457,7 @@ const ro: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" — coduri stabile afișate solicitantului.',
   "settings.refReqOutputNoPackage":
-    "Nu scrieți o linie package sau import. Scryer le generează pe amândouă și le elimină din nou când predă criteriul de potrivire acestui editor.",
+    "Nu scrieți o linie package sau import. PrimeScryer le generează pe amândouă și le elimină din nou când predă criteriul de potrivire acestui editor.",
   "search.keepFor": "Păstrare",
   "search.keepForForever": "Pentru totdeauna",
   "search.keepForDays": "{{count}} de zile",
@@ -12461,7 +12466,7 @@ const ro: LocaleDictionary = {
   "search.keepForCustom": "Un număr de zile…",
   "search.keepForCustomLabel": "Zile de păstrare",
   "search.keepForHelp":
-    "Cât timp păstrează Scryer această media pentru dvs. Când timpul expiră, o regulă de ciclu de viață o poate elimina; păstrarea pentru totdeauna nu expiră niciodată.",
+    "Cât timp păstrează PrimeScryer această media pentru dvs. Când timpul expiră, o regulă de ciclu de viață o poate elimina; păstrarea pentru totdeauna nu expiră niciodată.",
   "requests.preflightAutoApprove": "Aceasta va fi aprobată automat",
   "requests.preflightManualReview": "Aceasta necesită aprobare",
   "requests.preflightDeny": "Aceasta ar fi respinsă: {{reasons}}",
@@ -12497,7 +12502,7 @@ const ro: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Legăturile serial-film deservite de fișierul raportat",
   "settings.refReqSectionReportFacts":
-    "— Ce știe Scryer despre raportor și despre media",
+    "— Ce știe PrimeScryer despre raportor și despre media",
   "settings.refReqSectionReportObservations":
     "— Dacă fiecare fapt al raportării este cunoscut",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -12512,7 +12517,7 @@ const ro: LocaleDictionary = {
     "Trimiterea acestei raportări de probă ar marca fișierul ca defect. O ștergere și căutare cerută ar aștepta totuși un operator.",
   "requests.preflightReason": "Motiv: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Scryer nu a putut citi tot despre acest titlu, așa că va decide o persoană.",
+    "PrimeScryer nu a putut citi tot despre acest titlu, așa că va decide o persoană.",
   "requests.leaseForever": "Păstrat pentru totdeauna",
   "requests.leaseRequested": "Cerute: {{count}} de zile",
   "requests.leaseRequested.one": "Cerută: {{count}} zi",
@@ -12617,9 +12622,9 @@ const ro: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "Furnizorii de server media și de identitate asociați contului",
   "settings.refReqRequesterCreatedAt":
-    "Când a fost creat contul; absent pentru un cont creat înainte ca Scryer să înregistreze acest lucru",
+    "Când a fost creat contul; absent pentru un cont creat înainte ca PrimeScryer să înregistreze acest lucru",
   "settings.refReqRequesterLastLoginAt":
-    "Când s-a autentificat contul ultima dată; absent când Scryer nu are nicio înregistrare a unei autentificări",
+    "Când s-a autentificat contul ultima dată; absent când PrimeScryer nu are nicio înregistrare a unei autentificări",
   "settings.refReqRequesterAccountAgeDays":
     "Zile întregi de la crearea contului; absent când lipsește ora creării",
   "settings.refReqSectionLibrary": "— Biblioteca vizată de cerere",
@@ -12683,7 +12688,7 @@ const ro: LocaleDictionary = {
   "settings.refReqExternalIdsTvdb":
     "Identificatorul TVDB, când furnizorul avea unul",
   "settings.refReqSectionFacts":
-    "— Ce știe Scryer despre media și despre istoricul acestui solicitant. Un fapt pe care Scryer nu l-a putut observa lipsește, iar citirea unui fapt lipsă reține cererea pentru o persoană",
+    "— Ce știe PrimeScryer despre media și despre istoricul acestui solicitant. Un fapt pe care PrimeScryer nu l-a putut observa lipsește, iar citirea unui fapt lipsă reține cererea pentru o persoană",
   "settings.refReqFactsAgeRating": "Vârsta minimă implicată de certificare",
   "settings.refReqFactsCertifications":
     "Fiecare certificare din metadate; vedeți input.facts.certifications[] mai jos",
@@ -12695,7 +12700,7 @@ const ro: LocaleDictionary = {
     "Dacă Common Sense Media recomandă titlul pentru grupa sa de vârstă",
   "settings.refReqFactsGenres": "Numele genurilor titlului",
   "settings.refReqFactsCanonicalTagKeys":
-    "Cheile canonice de etichetă ale Scryer pentru titlu",
+    "Cheile canonice de etichetă ale PrimeScryer pentru titlu",
   "settings.refReqFactsThemes": "Numele temelor titlului",
   "settings.refReqFactsIsAdult":
     "Dacă metadatele marchează titlul ca fiind pentru adulți",
@@ -12794,7 +12799,7 @@ const ro: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Aceleași fapte ca învelișuri complete, pentru reguli care trebuie să deosebească absent de unknown sau să citească motivul. Citirea unui fapt aici scoate acel fapt de sub reținerea automată: vă asumați responsabilitatea pentru răspunsul cu trei valori.",
   "settings.refReqObsStatus":
-    "known, absent sau unknown. absent înseamnă că sursa a răspuns și nu există valoare; unknown înseamnă că Scryer nu a putut afla. Testați aceasta înainte de a citi value — un fapt unknown nu este niciodată convertit în false, 0 sau un șir gol.",
+    "known, absent sau unknown. absent înseamnă că sursa a răspuns și nu există valoare; unknown înseamnă că PrimeScryer nu a putut afla. Testați aceasta înainte de a citi value — un fapt unknown nu este niciodată convertit în false, 0 sau un șir gol.",
   "settings.refReqObsObservedAt":
     "Când a fost observată valoarea, dacă sursa a înregistrat o oră",
   "settings.refReqObsReason":
@@ -12808,7 +12813,7 @@ const ro: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Eticheta de certificare din SUA; absent când metadatele nu conțin nicio certificare din SUA",
   "settings.refReqFactsCertificationRankValue":
-    "Acea etichetă ca număr, cea mai mică prima; absent când eticheta este una pe care Scryer nu o clasează",
+    "Acea etichetă ca număr, cea mai mică prima; absent când eticheta este una pe care PrimeScryer nu o clasează",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "true când Common Sense Media recomandă titlul pentru grupa sa de vârstă",
   "settings.refReqFactsGenresValue":
@@ -12906,7 +12911,7 @@ const ro: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Zile întregi până la cea mai timpurie dată cunoscută; absent cu motivul already_released după apariție sau no_release_date când nu se cunoaște nicio dată",
   "settings.refReqFactsOtherRequesterCountValue":
-    "Numărul altor solicitanți distincți; unknown cu motivul catalog_unavailable când Scryer nu și-a putut citi cererile",
+    "Numărul altor solicitanți distincți; unknown cu motivul catalog_unavailable când PrimeScryer nu și-a putut citi cererile",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "true când cererea altui membru încă așteaptă o decizie; unknown ca pentru other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -12920,7 +12925,7 @@ const ro: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "Identificatorul rădăcinii implicite a bibliotecii sau al primei sale rădăcini; unknown cu motivul storage_root_unavailable când biblioteca nu are niciuna",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Octeții liberi la ultima eșantionare a rădăcinii de către Scryer, cu cel mult zece minute înainte; observed_at spune când. unknown, niciodată zero, cu motivul storage_not_sampled, storage_sample_stale sau storage_capacity_unavailable",
+    "Octeții liberi la ultima eșantionare a rădăcinii de către PrimeScryer, cu cel mult zece minute înainte; observed_at spune când. unknown, niciodată zero, cu motivul storage_not_sampled, storage_sample_stale sau storage_capacity_unavailable",
   "settings.refReqFactsStorageTotalBytesValue":
     "Totalul octeților din aceeași eșantionare; unknown ca pentru storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12946,9 +12951,9 @@ const ro: LocaleDictionary = {
     "Aceste titluri își părăsesc biblioteca actuală și devin parte din {{library}}.",
   "move.transferIntoLibrary": "Se transferă în {{library}}.",
   "move.sameNameWarning":
-    "{{library}} are deja un titlu numit „{{title}}”. Scryer nu combină niciodată după nume, așa că acest transfer lasă două titluri cu acest nume.",
+    "{{library}} are deja un titlu numit „{{title}}”. PrimeScryer nu combină niciodată după nume, așa că acest transfer lasă două titluri cu acest nume.",
   "move.ambiguousDestinationHelp":
-    "Mai multe titluri din biblioteca de destinație au aceeași identitate cu acest titlu, iar Scryer nu va ghici între ele. Rezolvați mai întâi identitatea în biblioteca de destinație, apoi mutați din nou acest titlu.",
+    "Mai multe titluri din biblioteca de destinație au aceeași identitate cu acest titlu, iar PrimeScryer nu va ghici între ele. Rezolvați mai întâi identitatea în biblioteca de destinație, apoi mutați din nou acest titlu.",
   "move.ambiguousCandidateShared": "Are în comun {{identities}}",
   "move.mergeStatement":
     "Se combină cu „{{title}}”. Cele două devin un singur titlu: identitatea acestui titlu este absorbită, iar setările lui „{{title}}” au prioritate.",
@@ -12980,7 +12985,7 @@ const ro: LocaleDictionary = {
     "Alegeți o rădăcină de destinație pentru a vedea planul.",
   "move.previewLoading": "Se adună toate informațiile...",
   "move.gatheringInfo": "Se adună toate informațiile...",
-  "move.methodManaged": "Scryer mută fișierele",
+  "move.methodManaged": "PrimeScryer mută fișierele",
   "move.methodManual": "Mut eu fișierele",
   "move.manualLoading": "Se încarcă instrucțiunile pentru foldere...",
   "move.manualInstructions":
@@ -12989,7 +12994,7 @@ const ro: LocaleDictionary = {
   "move.manualMappingChanged":
     "Locațiile din catalog s-au schimbat. Verificați folderele actualizate înainte de a apăsa din nou „Înainte”.",
   "move.manualStructure":
-    "Folosiți folderele de destinație de mai jos, păstrând numele fișierelor și directoarele relative. „Înainte” actualizează catalogul și are încredere că ați mutat fișierele; Scryer nu le va verifica și nu le va modifica.",
+    "Folosiți folderele de destinație de mai jos, păstrând numele fișierelor și directoarele relative. „Înainte” actualizează catalogul și are încredere că ați mutat fișierele; PrimeScryer nu le va verifica și nu le va modifica.",
   "move.manualSource": "Folderul actual",
   "move.manualDestination": "Mută în folderul",
   "move.retryInstructions": "Reîncarcă instrucțiunile",
@@ -13473,7 +13478,7 @@ const ro: LocaleDictionary = {
   "grabDialog.season": "Sezon",
   "grabDialog.episode": "Episod",
   "grabDialog.episodic.help":
-    "Lăsați ambele goale, iar Scryer citește sezonul și episodul din numele lansării.",
+    "Lăsați ambele goale, iar PrimeScryer citește sezonul și episodul din numele lansării.",
   "grabDialog.episodic.incomplete":
     "Introduceți atât un sezon, cât și un episod, sau lăsați-le pe amândouă goale.",
   "grabDialog.assign.suggested": "Titluri sugerate",
@@ -13533,7 +13538,7 @@ const ro: LocaleDictionary = {
     "{{label}} se află pe {{count}} titluri. Ștergerea ei o elimină de pe fiecare dintre ele și din orice profil de întârziere care filtrează după ea. Regulile care o numesc nu se mai potrivesc.",
   "settings.titleTagLabelRequired": "Introduceți o etichetă.",
   "settings.titleTagLabelReserved":
-    "Etichetele nu pot începe cu scryer:, care este rezervat pentru setările scrise de Scryer însuși.",
+    "Etichetele nu pot începe cu scryer:, care este rezervat pentru setările scrise de PrimeScryer însuși.",
   "settings.titleTagLabelTooLong":
     "O etichetă poate avea cel mult 64 de caractere.",
   "settings.titleTagLabelInvalid":
@@ -13704,7 +13709,7 @@ const ro: LocaleDictionary = {
   "lists.url.help": "Lipiți adresa unei liste de la un furnizor acceptat.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Această adresă nu este o listă pe care Scryer o poate urmări. Verificați catalogul de furnizori de mai jos pentru listele acceptate.",
+    "Această adresă nu este o listă pe care PrimeScryer o poate urmări. Verificați catalogul de furnizori de mai jos pentru listele acceptate.",
   "lists.followed.heading": "Liste urmărite",
   "lists.followed.empty": "Încă nu se urmărește nicio listă publică.",
   "lists.followed.emptyManager":
@@ -13925,7 +13930,7 @@ const ro: LocaleDictionary = {
   "settings.collectionPosters.on": "Pornit",
   "settings.collectionPosters.off": "Oprit",
   "settings.collectionPosters.help":
-    "Scryer încarcă din nou un poster doar când îi schimbați designul aici; un poster modificat în Plex rămâne neatins până atunci.",
+    "PrimeScryer încarcă din nou un poster doar când îi schimbați designul aici; un poster modificat în Plex rămâne neatins până atunci.",
   "settings.collectionPosters.empty":
     "Încă nu este afișată nicio listă în Plex ca o colecție.",
   "settings.collectionPosters.enabled": "Desenează posterul acestei colecții",
@@ -13949,7 +13954,7 @@ const ro: LocaleDictionary = {
   "settings.collectionPosters.logoUploadFailed":
     "Imaginea nu a putut fi încărcată.",
   "settings.collectionPosters.noLogo":
-    "Scryer nu are o siglă pentru acest furnizor.",
+    "PrimeScryer nu are o siglă pentru acest furnizor.",
   "settings.collectionPosters.resetColour": "Culoarea furnizorului",
   "settings.collectionPosters.save": "Salvează posterul",
   "settings.collectionPosters.saved":
@@ -13962,7 +13967,7 @@ const ro: LocaleDictionary = {
   "lists.detail.noCap": "Fără limită",
   "lists.detail.openAtProvider": "Deschide la furnizor",
   "lists.detail.pausedUntil":
-    "Furnizorul i-a cerut lui Scryer să încetinească. Sincronizarea se reia după {{time}}.",
+    "Furnizorul i-a cerut lui PrimeScryer să încetinească. Sincronizarea se reia după {{time}}.",
   "lists.detail.titles": "Titluri ({{count}})",
   "lists.detail.title": "Titlu",
   "lists.detail.state": "Stare",
@@ -13978,7 +13983,7 @@ const ro: LocaleDictionary = {
     "Pe listă: {{total}} · adăugate: {{added}} · reținute: {{held}}",
   "lists.unfollow.title": "Nu mai urmăriți {{name}}?",
   "lists.unfollow.description":
-    "Scryer nu mai sincronizează această listă. Titlurile rămân în biblioteca dvs., iar cererile în așteptare rămân în Cereri.",
+    "PrimeScryer nu mai sincronizează această listă. Titlurile rămân în biblioteca dvs., iar cererile în așteptare rămân în Cereri.",
   "lists.status.followed": "Se urmărește {{name}}.",
   "lists.status.updated": "S-a salvat {{name}}.",
   "lists.status.unfollowed": "Nu se mai urmărește {{name}}.",
@@ -13988,7 +13993,7 @@ const ro: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Alegeți un furnizor și o listă sau lipiți un link.",
   "lists.refusal.linkNotRecognized":
-    "Acel link nu este o listă pe care Scryer o poate urmări.",
+    "Acel link nu este o listă pe care PrimeScryer o poate urmări.",
   "lists.refusal.providerNotInstalled":
     "Acel furnizor de liste nu este instalat.",
   "lists.refusal.providerUnavailable":
@@ -14004,7 +14009,7 @@ const ro: LocaleDictionary = {
     "Alegeți o bibliotecă pentru fiecare tip de titlu.",
   "lists.refusal.routeLibraryNotFound": "O bibliotecă aleasă nu mai există.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Limba audio a unei rute nu este una pe care Scryer o recunoaște.",
+    "Limba audio a unei rute nu este una pe care PrimeScryer o recunoaște.",
   "lists.refusal.syncCapInvalid":
     "Maximul de titluri per sincronizare trebuie să fie cel puțin 1.",
   "lists.refusal.disabled":
@@ -14044,11 +14049,11 @@ const ro: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "Furnizorul nu a acceptat aprobarea. Începeți conectarea din nou.",
   "lists.refusal.accountAuthBusy":
-    "Scryer gestionează prea multe conectări de cont acum. Încercați din nou peste un moment.",
+    "PrimeScryer gestionează prea multe conectări de cont acum. Încercați din nou peste un moment.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Serviciul de autentificare al Scryer nu a putut confirma acest server. Încercați din nou peste câteva minute. Dacă se repetă, un administrator ar trebui să verifice că ceasul serverului este corect și că acesta poate accesa internetul.",
+    "Serviciul de autentificare al PrimeScryer nu a putut confirma acest server. Încercați din nou peste câteva minute. Dacă se repetă, un administrator ar trebui să verifice că ceasul serverului este corect și că acesta poate accesa internetul.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "Aplicația proprie a acestui server pentru furnizor are o adresă de callback care nu se potrivește cu adresa la care este deschis Scryer. Un administrator trebuie să o corecteze în setările furnizorului.",
+    "Aplicația proprie a acestui server pentru furnizor are o adresă de callback care nu se potrivește cu adresa la care este deschis PrimeScryer. Un administrator trebuie să o corecteze în setările furnizorului.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "Răspunsul furnizorului nu a fost utilizabil. Începeți conectarea din nou.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -14060,11 +14065,11 @@ const ro: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Furnizorul nu răspunde acum. Încercați din nou mai târziu.",
   "lists.refusal.accountAuthRateLimited":
-    "Furnizorul i-a cerut lui Scryer să încetinească. Așteptați un minut, apoi încercați din nou.",
+    "Furnizorul i-a cerut lui PrimeScryer să încetinească. Așteptați un minut, apoi încercați din nou.",
   "lists.refusal.accountAuthReconnectRequired":
     "Furnizorul nu mai acceptă această autentificare. Începeți conectarea din nou.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Serviciul de autentificare al Scryer nu răspunde acum. Încercați din nou mai târziu.",
+    "Serviciul de autentificare al PrimeScryer nu răspunde acum. Încercați din nou mai târziu.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Acest server nu a putut accesa furnizorul. Verificați conexiunea sa la internet, apoi încercați din nou.",
   "lists.refusal.accountAuthUnsupported":
@@ -14163,7 +14168,7 @@ const ro: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Aprobarea nu a putut fi verificată acum. Se încearcă în continuare până la expirarea sesiunii.",
   "lists.accounts.originNotAllowed":
-    "Asocierea contului nu este disponibilă de la această adresă. Dacă Scryer este accesat printr-un port de container publicat, un proxy invers sau un nume de gazdă, cereți unui administrator să seteze URL-ul public al Scryer; altfel deschideți Scryer la localhost sau la adresa pe care ascultă.",
+    "Asocierea contului nu este disponibilă de la această adresă. Dacă PrimeScryer este accesat printr-un port de container publicat, un proxy invers sau un nume de gazdă, cereți unui administrator să seteze URL-ul public al PrimeScryer; altfel deschideți PrimeScryer la localhost sau la adresa pe care ascultă.",
   "lists.accounts.linkExpired":
     "Această sesiune de asociere a contului a expirat. Începeți o conectare nouă din Liste.",
   "lists.accounts.popupBlocked":
@@ -14205,7 +14210,7 @@ const ro: LocaleDictionary = {
     "Reindentați scriptul folosind limbajul selectat (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: sugestii · Tab: indentare · Shift+Alt+F: formatarea indentării",
-  "script.editor.injectedVariable": "Variabilă de mediu Scryer",
+  "script.editor.injectedVariable": "Variabilă de mediu PrimeScryer",
   "script.editor.snippet": "Fragment de limbaj",
   "script.editor.env.SCRYER_METADATA":
     "Metadate JSON care descriu acest import sau această sarcină programată. Citiți-le din mediu și interpretați-le ca JSON.",
@@ -14217,9 +14222,9 @@ const ro: LocaleDictionary = {
     "Categoria media a titlului importat: movie, series sau anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Numele titlului importat.",
   "script.editor.env.SCRYER_TITLE_ID":
-    "Identificatorul Scryer al titlului importat.",
+    "Identificatorul PrimeScryer al titlului importat.",
   "script.editor.env.SCRYER_JOB_ID":
-    "Identificatorul Scryer al sarcinii programate.",
+    "Identificatorul PrimeScryer al sarcinii programate.",
   "script.editor.env.SCRYER_JOB_NAME": "Numele sarcinii programate.",
   "script.editor.env.SCRYER_RUN_ID":
     "Identificatorul acestei rulări a sarcinii programate.",
@@ -14227,7 +14232,7 @@ const ro: LocaleDictionary = {
     "Cum a fost pornită această rulare a sarcinii, de exemplu manual, startup sau schedule.",
   "script.editor.inlineHelp": "Scriptul rulează cu limbajul selectat mai sus.",
   "script.editor.filePathHelp":
-    "Calea absolută către un script de pe gazda Scryer.",
+    "Calea absolută către un script de pe gazda PrimeScryer.",
   "script.editor.selectFile": "Selectează fișierul script",
   "script.editor.fileRequired":
     "Selectați un fișier script înainte de a salva.",
@@ -14250,7 +14255,7 @@ const ro: LocaleDictionary = {
   "script.schedule.kind.daily": "Zilnic",
   "script.schedule.kind.weekly": "Săptămânal",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Rulează și la pornirea Scryer",
+  "script.schedule.runOnStartup": "Rulează și la pornirea PrimeScryer",
   "script.schedule.manualHelp":
     "Sarcina rulează doar când alegeți „Rulează acum”.",
   "script.schedule.every": "La fiecare",
@@ -14293,13 +14298,13 @@ const ro: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} la {{time}}",
   "settings.scriptInterpreters.title": "Interpretoare de scripturi",
   "settings.scriptInterpreters.description":
-    "Programele pe care Scryer le folosește pentru a rula scripturile scrise în fiecare limbaj. Lăsați un câmp gol pentru a folosi programul găsit în PATH.",
+    "Programele pe care PrimeScryer le folosește pentru a rula scripturile scrise în fiecare limbaj. Lăsați un câmp gol pentru a folosi programul găsit în PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Imaginea de container Scryer nu include niciun interpretor. Instalați-le pe cele de care aveți nevoie și îndreptați aceste căi spre ele.",
+    "Imaginea de container PrimeScryer nu include niciun interpretor. Instalați-le pe cele de care aveți nevoie și îndreptați aceste căi spre ele.",
   "settings.scriptInterpreters.powershellHelp":
     "Scripturile PowerShell rulează cu pwsh, adică PowerShell 7.",
   "settings.scriptInterpreters.statusAvailable": "Găsit la {{path}}",
@@ -14310,16 +14315,16 @@ const ro: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Adăugarea Python în container",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Construiește o imagine bazată pe cea Scryer care instalează Python și rulează-o în locul celei implicite:",
+    "Construiește o imagine bazată pe cea PrimeScryer care instalează Python și rulează-o în locul celei implicite:",
   "settings.scriptInterpreters.containerPythonAfter":
     "Python este apoi găsit fără a seta o cale aici. Pachetele importate de scripturile tale trebuie instalate în aceeași imagine.",
   "settings.scriptInterpreters.saved": "Căile interpretoarelor au fost salvate",
   "episodeAssign.action": "Reatribuie",
   "episodeAssign.dialogTitle": "Atribuie unui episod",
   "episodeAssign.dialogDescription":
-    "Alegeți episodul căruia îi aparține {{name}}. Scryer redenumește fișierul pentru acel episod și îl mută la locul său.",
+    "Alegeți episodul căruia îi aparține {{name}}. PrimeScryer redenumește fișierul pentru acel episod și îl mută la locul său.",
   "episodeAssign.pendingDescription":
-    "Scryer nu a putut stabili ce episod este {{name}}. Alegeți episodul, iar Scryer îl importă acolo.",
+    "PrimeScryer nu a putut stabili ce episod este {{name}}. Alegeți episodul, iar PrimeScryer îl importă acolo.",
   "episodeAssign.unnamed": "acest fișier",
   "episodeAssign.targetLabel": "Episod",
   "episodeAssign.loadingEpisodes": "Se încarcă episoadele…",
@@ -14351,7 +14356,7 @@ const ro: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Alt fișier are deja numele generat pentru acest episod. Mutați-l sau eliminați-l, apoi încercați din nou.",
   "episodeAssign.refusal.renameRefused":
-    "Scryer nu a putut denumi fișierul pentru acest episod. Verificați folderul bibliotecii titlului și șablonul de denumire.",
+    "PrimeScryer nu a putut denumi fișierul pentru acest episod. Verificați folderul bibliotecii titlului și șablonul de denumire.",
   "episodeAssign.refusal.renameFailed":
     "Mutarea fișierului la noul nume a eșuat. Fișierul și episoadele sale au rămas cum erau.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -14389,7 +14394,7 @@ const ro: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Reținut: titlul are o preluare, o descărcare sau un import în curs.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Reținut: Scryer nu a putut stabili dacă titlul are o preluare, o descărcare sau un import în curs.",
+    "Reținut: PrimeScryer nu a putut stabili dacă titlul are o preluare, o descărcare sau un import în curs.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Reținut: o curățare a spațiului de stocare șterge fișiere. Acțiunea așteaptă până se termină.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -14411,7 +14416,7 @@ const ro: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "Acțiunea a eșuat și nu se mai încearcă. Istoricul acțiunilor conține eroarea.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Acțiunea s-a oprit înainte de a se termina, de exemplu când Scryer a repornit. A fost eliberată pentru a rula din nou.",
+    "Acțiunea s-a oprit înainte de a se termina, de exemplu când PrimeScryer a repornit. A fost eliberată pentru a rula din nou.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Reținut: unele fișiere nu pot fi plasate pe episoadele acestui sezon sau episod, așa că ștergerea lor nu este sigură.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -14469,9 +14474,9 @@ const ro: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Această regulă citește date din afara propriului pachet. Folosiți input în schimb.",
   "error.ruleWithTargetNotAllowed":
-    "Această regulă nu poate înlocui {{path}} cu „with”. Decizia sa trebuie să se bazeze pe ce a observat Scryer.",
+    "Această regulă nu poate înlocui {{path}} cu „with”. Decizia sa trebuie să se bazeze pe ce a observat PrimeScryer.",
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} are o semnificație pentru Scryer și nu poate fi o funcție. Scrieți-o ca regulă.",
+    "{{path}} are o semnificație pentru PrimeScryer și nu poate fi o funcție. Scrieți-o ca regulă.",
   "error.ruleQualityProfileUnknown":
     "Niciun profil de calitate nu are acest nume, așa că regula nu îl poate aplica.",
   "error.ruleQualityProfileAmbiguous":
@@ -14482,7 +14487,8 @@ const ro: LocaleDictionary = {
     "O bibliotecă la care se aplică această regulă adaugă mai multe profiluri de calitate cu acest nume. Redenumiți unul pentru ca regula să numească un singur profil.",
   "error.ruleMonitorUnsupported":
     "Nicio bibliotecă la care se aplică această regulă nu acceptă acest tip de monitorizare.",
-  "error.ruleAudioLanguageUnknown": "Scryer nu cunoaște această limbă audio.",
+  "error.ruleAudioLanguageUnknown":
+    "PrimeScryer nu cunoaște această limbă audio.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Setați titlurile per rulare. Aceste acțiuni ale regulii au nevoie de ea: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -14506,11 +14512,11 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Această regulă a fost salvată înainte ca regulile să își declare propriile acțiuni, așa că nu rulează niciodată. Înlocuiți-i sursa pentru a o rula din nou.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Dacă cineva cu un cont pe un server media conectat a redat subiectul, asociat sau nu cu Scryer; nu numește pe nimeni",
+    "Dacă cineva cu un cont pe un server media conectat a redat subiectul, asociat sau nu cu PrimeScryer; nu numește pe nimeni",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Când a redat ultima dată subiectul cineva cu un cont pe un server media conectat",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "true când orice cont de pe un server media activat l-a redat, indiferent dacă acel cont este asociat sau nu unui utilizator Scryer; pentru sezoane și seriale contează orice episod difuzat. unknown cu motivul audience_not_read până când o sincronizare din ultimele 48 de ore a citit fiecare cont de pe fiecare conexiune activată și cu motivele obișnuite ale faptelor de vizionare ori de câte ori acestea sunt unknown.",
+    "true când orice cont de pe un server media activat l-a redat, indiferent dacă acel cont este asociat sau nu unui utilizator PrimeScryer; pentru sezoane și seriale contează orice episod difuzat. unknown cu motivul audience_not_read până când o sincronizare din ultimele 48 de ore a citit fiecare cont de pe fiecare conexiune activată și cu motivele obișnuite ale faptelor de vizionare ori de câte ori acestea sunt unknown.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Marcaj de timp RFC3339 al celei mai recente redări a oricărui cont; absent cu motivul never_watched când nimeni nu l-a redat și unknown cu motivul play_time_missing (episode_play_time_missing pentru sezoane și seriale) când o redare nu are oră înregistrată sau audience_not_read când nu au fost citite toate conturile",
   "settings.lifecyclePreviewFacts": "Fapte citite de regulă",
@@ -14575,7 +14581,7 @@ const ro: LocaleDictionary = {
     "Reconcilierea clientului OAuth al pluginului Jellyfin este în așteptare",
   "uiText.retryClientList": "Reîncearcă lista de clienți",
   "uiText.managedApplications": "Aplicații gestionate",
-  "uiText.managedByScryer": "Gestionat de Scryer",
+  "uiText.managedByScryer": "Gestionat de PrimeScryer",
   "uiText.customApplications": "Aplicații personalizate",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Nu este înregistrată nicio aplicație OAuth personalizată.",
@@ -14599,7 +14605,7 @@ const ro: LocaleDictionary = {
   "uiText.aPIKeys": "Chei API",
   "uiText.copyThisKeyNow": "Copiază această cheie acum",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "Pentru securitatea dvs., Scryer nu o va mai afișa.",
+    "Pentru securitatea dvs., PrimeScryer nu o va mai afișa.",
   "uiText.copyKey": "Copiază cheia",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "Crearea cheilor API este dezactivată de politica de securitate actuală.",
@@ -14611,7 +14617,7 @@ const ro: LocaleDictionary = {
     "Afișați linkul Sponsorizare în subsolul navigării.",
   "uiText.connectedApps": "Aplicații conectate",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "Integrări OAuth autorizate să acceseze Scryer în numele dvs.",
+    "Integrări OAuth autorizate să acceseze PrimeScryer în numele dvs.",
   "uiText.noConnectedApps": "Nicio aplicație conectată.",
   "uiText.authorized": "Autorizat:",
   "uiText.lastUsed": "Ultima utilizare:",
@@ -14638,7 +14644,7 @@ const ro: LocaleDictionary = {
   "uiText.migration": "Migrare",
   "uiText.indexerStatsLast24h": "Statistici indexatori (ultimele 24 h)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Numărătorile acoperă cererile trimise de Scryer. Numărătorile copiilor Prowlarr nu includ cererile pe care Prowlarr le face intern.",
+    "Numărătorile acoperă cererile trimise de PrimeScryer. Numărătorile copiilor Prowlarr nu includ cererile pe care Prowlarr le face intern.",
   "uiText.lastQuery": "Ultima interogare:",
   "uiText.observedCallsToday": "Apeluri observate azi:",
   "uiText.since": "(din",
@@ -14792,7 +14798,7 @@ const ro: LocaleDictionary = {
     "Niciun element din coadă nu corespunde acestor filtre.",
   "requests.myTitle": "Cererile mele",
   "requests.myCopy":
-    "Urmăriți titlurile pe care le-ați cerut lui Scryer. Veți fi anunțat când sunt disponibile.",
+    "Urmăriți titlurile pe care le-ați cerut lui PrimeScryer. Veți fi anunțat când sunt disponibile.",
   "requests.facetFilter.label": "Tipuri de media",
   "requests.status.dismissed": "Respinsă",
   "label.movie": "Film",
@@ -14840,7 +14846,7 @@ const ro: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Introduceți un URL HTTPS public pentru a deduce callback-ul exact.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Folosește politica nativă de callback integrată în Scryer.",
+    "Folosește politica nativă de callback integrată în PrimeScryer.",
   "oauth.ui.Register_an_application": "Înregistrează o aplicație",
   "oauth.ui.Save_application": "Salvează aplicația",
   "oauth.ui.Create_application": "Creează aplicația",
@@ -15178,7 +15184,7 @@ const ro: LocaleDictionary = {
   "mediaFile.bitDepthValue": "{{depth}} biți",
   "qualityProfile.decisionOrder": "Ordinea deciziei",
   "qualityProfile.decisionOrderInfo":
-    "Când două lansări trec amândouă de acest profil, Scryer verifică acești pași de sus în jos. Primul pas care le deosebește decide. Punctajul decide întotdeauna ultimul.",
+    "Când două lansări trec amândouă de acest profil, PrimeScryer verifică acești pași de sus în jos. Primul pas care le deosebește decide. Punctajul decide întotdeauna ultimul.",
   "qualityProfile.decisionGateQualityTier": "Nivel de calitate",
   "qualityProfile.decisionGateQualityTierDescription":
     "Câștigă lansarea din nivelul clasat mai sus în preferința de calitate a acestui profil.",
@@ -15288,7 +15294,7 @@ const ro: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Un cod de motiv pe linie",
   "settings.proxyReachThrough": "Acces prin",
   "settings.proxyReachThroughHelp":
-    "Scryer trimite cererile către acest serviciu de rezolvare a provocărilor prin proxy-ul de transport sau tunelul ales. „Direct” accesează serviciul din rețeaua proprie a Scryer.",
+    "PrimeScryer trimite cererile către acest serviciu de rezolvare a provocărilor prin proxy-ul de transport sau tunelul ales. „Direct” accesează serviciul din rețeaua proprie a PrimeScryer.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Un serviciu de rezolvare a provocărilor nu poate fi accesat prin alt astfel de serviciu.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -15301,9 +15307,9 @@ const ro: LocaleDictionary = {
     "Doar un serviciu de rezolvare a provocărilor poate fi accesat prin alt proxy.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Unul sau mai multe servicii de rezolvare a provocărilor sunt accesate prin acest proxy. Modificați-le mai întâi.",
-  "tours.onboarding.welcome.title": "Bun venit în Scryer",
+  "tours.onboarding.welcome.title": "Bun venit în PrimeScryer",
   "tours.onboarding.welcome.body":
-    "Scryer găsește, descarcă și organizează filmele, serialele și anime-urile dvs. Iată un scurt tur; îl puteți omite oricând.",
+    "PrimeScryer găsește, descarcă și organizează filmele, serialele și anime-urile dvs. Iată un scurt tur; îl puteți omite oricând.",
   "tours.onboarding.search.title": "Caută orice",
   "tours.onboarding.search.body":
     "Găsiți un titlu, o setare sau o acțiune de oriunde. Apăsați ⌘K sau Ctrl+K pentru a deschide căutarea de la tastatură.",
@@ -15315,22 +15321,22 @@ const ro: LocaleDictionary = {
     "Răsfoiți sugestii bazate pe bibliotecile dvs., cereți un titlu și urmăriți fiecare cerere în Cereri.",
   "tours.onboarding.lists.title": "Liste",
   "tours.onboarding.lists.body":
-    "Urmăriți liste de la furnizori precum Trakt sau lista de urmărit Plex. Scryer le ține sincronizate și le adaugă sau cere titlurile pentru dvs.",
+    "Urmăriți liste de la furnizori precum Trakt sau lista de urmărit Plex. PrimeScryer le ține sincronizate și le adaugă sau cere titlurile pentru dvs.",
   "tours.onboarding.activity.title": "Activitate",
   "tours.onboarding.activity.body":
     "Descărcările și importurile pe măsură ce au loc și tot ce necesită o decizie din partea dvs.",
   "tours.onboarding.indexers.title": "Indexatori și clienți de descărcare",
   "tours.onboarding.indexers.body":
-    "Scryer are nevoie de cel puțin un indexator pentru a găsi lansări și de un client de descărcare pentru a le descărca. Clienții de descărcare sunt următorul element din meniu.",
+    "PrimeScryer are nevoie de cel puțin un indexator pentru a găsi lansări și de un client de descărcare pentru a le descărca. Clienții de descărcare sunt următorul element din meniu.",
   "tours.onboarding.qualityProfiles.title": "Profiluri de calitate",
   "tours.onboarding.qualityProfiles.body":
-    "Un profil de calitate stabilește ce calități poate avea un titlu și când Scryer continuă să caute o lansare mai bună.",
+    "Un profil de calitate stabilește ce calități poate avea un titlu și când PrimeScryer continuă să caute o lansare mai bună.",
   "tours.onboarding.rules.title": "Reguli",
   "tours.onboarding.rules.body":
-    "Regulile punctează lansările, astfel încât Scryer să le prefere pe cele dorite și să le ocolească pe celelalte.",
+    "Regulile punctează lansările, astfel încât PrimeScryer să le prefere pe cele dorite și să le ocolească pe celelalte.",
   "tours.onboarding.mediaServers.title": "Servere media",
   "tours.onboarding.mediaServers.body":
-    "Conectați Jellyfin / Silo, Plex sau Emby pentru ca Scryer să știe ce ați vizionat. Pentru ca serverul să se reîmprospăteze când Scryer importă ceva, instalați și pluginul acelui server din Pluginuri.",
+    "Conectați Jellyfin / Silo, Plex sau Emby pentru ca PrimeScryer să știe ce ați vizionat. Pentru ca serverul să se reîmprospăteze când PrimeScryer importă ceva, instalați și pluginul acelui server din Pluginuri.",
   "tours.onboarding.notifications.title": "Notificări",
   "tours.onboarding.notifications.body":
     "Aflați despre descărcări preluate, importuri și orice necesită atenție, oriunde doriți. Adăugați un canal pentru fiecare serviciu, apoi un abonament pentru ce trebuie să afle. Serviciile vin din panoul Pluginuri de lângă această pagină. Jellyfin / Silo, Plex și Emby sunt și ele acolo: serverul dvs. se reîmprospătează după un import doar după ce pluginul lui este instalat, chiar dacă este deja conectat la Servere media.",
@@ -15349,7 +15355,7 @@ const ro: LocaleDictionary = {
     "Construiți un filtru din condiții și salvați-l pentru mai târziu. Filtrele salvate funcționează în cataloage, Descoperire, Dorite, Calendar și Istoric.",
   "tours.release0240.overlays.title": "Suprapuneri pe postere",
   "tours.release0240.overlays.body":
-    "Scryer poate desena insigne de calitate pe postere și pe cardurile de titlu ale episoadelor și le poate trimite către serverele media. Alegeți aici bibliotecile și șabloanele.",
+    "PrimeScryer poate desena insigne de calitate pe postere și pe cardurile de titlu ale episoadelor și le poate trimite către serverele media. Alegeți aici bibliotecile și șabloanele.",
   "tours.release0240.jobs.title": "Sarcinile lungi apar în Activitate",
   "tours.release0240.jobs.body":
     "Scanările, mutările, transcodările și alte sarcini lungi apar deasupra descărcărilor cât timp rulează. O sarcină eșuată rămâne acolo până când o respingeți.",
@@ -15358,7 +15364,7 @@ const ro: LocaleDictionary = {
     "Clopoțelul păstrează mesajele pe care le-ați închis și arată sarcinile care rulează încă în fundal.",
   "tours.release0240.transcoding.title": "Transcodare, în beta",
   "tours.release0240.transcoding.body":
-    "Salvați profiluri de transcodare și atribuiți unul unui profil de calitate, iar Scryer îi recodează fișierele pe lucrători: acest server, mașini care rulează un lucrător sau gazde SSH. Adăugați aici lucrători și alegeți când rulează.",
+    "Salvați profiluri de transcodare și atribuiți unul unui profil de calitate, iar PrimeScryer îi recodează fișierele pe lucrători: acest server, mașini care rulează un lucrător sau gazde SSH. Adăugați aici lucrători și alegeți când rulează.",
   "tours.release0240.appearance.title": "Stiluri și palete noi",
   "tours.release0240.appearance.body":
     "Alegeți pentru contul dvs. stilul Standard, Pătrat sau Sticlă și alegeți dintre paletele noi, printre care Terminal, Contrast ridicat și palete neon create pentru Sticlă.",
@@ -15460,7 +15466,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.showDeletionDates":
     "Afișează datele de ștergere din ciclul de viață",
   "settings.overlays.showDeletionDatesHelp":
-    "Titlurile, sezoanele și episoadele pe care o regulă de ciclu de viață urmează să le șteargă afișează o insignă „pleacă în N zile” pe serverele media cu trimiterea posterelor activată și în Scryer. Nu necesită activarea suprapunerilor unei biblioteci.",
+    "Titlurile, sezoanele și episoadele pe care o regulă de ciclu de viață urmează să le șteargă afișează o insignă „pleacă în N zile” pe serverele media cu trimiterea posterelor activată și în PrimeScryer. Nu necesită activarea suprapunerilor unei biblioteci.",
   "filterBuilder.matchAria": "Cum se combină condițiile de evaluare",
   "filterBuilder.matchAll": "Toate",
   "filterBuilder.matchAny": "Oricare",
@@ -15617,7 +15623,7 @@ const ro: LocaleDictionary = {
     "Această listă este incompletă: sunt afișate doar primele 2.000 de valori.",
   "title.catalogFilters.unknownProfile": "Profil necunoscut",
   "savedFilters.unreadable":
-    "Salvat de o versiune mai nouă a Scryer; nu poate fi aplicat aici.",
+    "Salvat de o versiune mai nouă a PrimeScryer; nu poate fi aplicat aici.",
   "discovery.originalTitle": "Titlu original",
   "savedFilters.openDiscoverWithThis": "Deschide Descoperire cu aceste filtre",
   "pageFilters.button": "Filtre",
@@ -15677,9 +15683,9 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "O parte a filmului de pe acest disc nu poate fi tăiată curat din clipul ei. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "Filmul de pe acest disc este împărțit în mai multe bucăți decât poate citi Scryer ca o singură sursă. Revizuiește-l în Import manual.",
+    "Filmul de pe acest disc este împărțit în mai multe bucăți decât poate citi PrimeScryer ca o singură sursă. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
+    "Filmul acestui disc are Dolby Vision, dar PrimeScryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmul de pe acest disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar sunetul sau codifică video-ul cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom ori HEVC pe 10 biți cu x265, ori unul care doar copiază, sau revizuiește-l în importul manual.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15830,7 +15836,7 @@ const ro: LocaleDictionary = {
   "notifications.clearAll": "Golește tot",
   "transcoding.title": "Transcodare",
   "transcoding.disabledByEnvironment":
-    "Gazda acestui server a dezactivat transcodarea cu {{variable}}. Nu poate fi activată din Scryer.",
+    "Gazda acestui server a dezactivat transcodarea cu {{variable}}. Nu poate fi activată din PrimeScryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Transcodarea a fost dezactivată pe acest server de gazda sa.",
   "transcoding.tab.settings": "Setări",
@@ -15841,7 +15847,7 @@ const ro: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "Pornește din nou la {{time}}.",
   "transcoding.localWorker.exit.ended": "S-a oprit.",
   "transcoding.localWorker.exit.usage":
-    "S-a oprit: a refuzat argumentele cu care l-a pornit Scryer.",
+    "S-a oprit: a refuzat argumentele cu care l-a pornit PrimeScryer.",
   "transcoding.localWorker.exit.stateUnusable":
     "S-a oprit: folderul său de stare nu a putut fi folosit.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15849,16 +15855,16 @@ const ro: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "S-a oprit: alt proces de lucrător folosește folderul său de lucru.",
   "transcoding.localWorker.exit.failed":
-    "S-a oprit după o eroare. Jurnalul Scryer conține detaliile.",
+    "S-a oprit după o eroare. Jurnalul PrimeScryer conține detaliile.",
   "transcoding.localWorker.exit.killed":
-    "A fost oprit brusc. Jurnalul Scryer conține detaliile.",
+    "A fost oprit brusc. Jurnalul PrimeScryer conține detaliile.",
   "transcoding.localWorker.exit.startFailed":
-    "Nu a putut fi pornit. Jurnalul Scryer conține detaliile.",
-  "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",
+    "Nu a putut fi pornit. Jurnalul PrimeScryer conține detaliile.",
+  "transcoding.managedFfmpeg.title": "ffmpeg-ul PrimeScryer",
   "transcoding.managedFfmpeg.help":
-    "Scryer își poate descărca propria versiune de ffmpeg pentru a rula transcodări pe această mașină. Se instalează doar versiunile ffmpeg semnate ale Scryer, iar fiecare este verificată înainte de a fi folosită.",
+    "PrimeScryer își poate descărca propria versiune de ffmpeg pentru a rula transcodări pe această mașină. Se instalează doar versiunile ffmpeg semnate ale PrimeScryer, iar fiecare este verificată înainte de a fi folosită.",
   "transcoding.managedFfmpeg.unavailable":
-    "Nu există o versiune a ffmpeg-ului Scryer pentru această platformă.",
+    "Nu există o versiune a ffmpeg-ului PrimeScryer pentru această platformă.",
   "transcoding.managedFfmpeg.notInstalled": "Neinstalat.",
   "transcoding.managedFfmpeg.installed": "Instalat: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15869,9 +15875,9 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Instalează ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Actualizează la {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Se instalează ffmpeg-ul Scryer în fundal.",
+    "Se instalează ffmpeg-ul PrimeScryer în fundal.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Se actualizează ffmpeg-ul Scryer în fundal.",
+    "Se actualizează ffmpeg-ul PrimeScryer în fundal.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Se verifică versiunea {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15881,30 +15887,30 @@ const ro: LocaleDictionary = {
     "Ultima încercare a eșuat ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Actualizare automată",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Instalează versiunile mai noi ale ffmpeg-ului Scryer când sunt publicate. Versiunea instalată rămâne în uz până când cea nouă este verificată.",
+    "Instalează versiunile mai noi ale ffmpeg-ului PrimeScryer când sunt publicate. Versiunea instalată rămâne în uz până când cea nouă este verificată.",
   "transcoding.managedFfmpeg.enabled": "Transcodare pe această mașină",
   "transcoding.managedFfmpeg.enabledHelp":
-    "ffmpeg-ul Scryer preia sarcini de transcodare pe această mașină. Dezactivat implicit.",
+    "ffmpeg-ul PrimeScryer preia sarcini de transcodare pe această mașină. Dezactivat implicit.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "ffmpeg-ul Scryer va prelua sarcini de transcodare pe această mașină după ce este instalat. Instalarea nu activează această opțiune.",
+    "ffmpeg-ul PrimeScryer va prelua sarcini de transcodare pe această mașină după ce este instalat. Instalarea nu activează această opțiune.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Această mașină este o gazdă mică, așa că transcodează doar pe lucrători la distanță și gazde SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "ffmpeg-ul Scryer nu este instalat.",
+    "ffmpeg-ul PrimeScryer nu este instalat.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Nu există o versiune a ffmpeg-ului Scryer pentru această platformă.",
+    "Nu există o versiune a ffmpeg-ului PrimeScryer pentru această platformă.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "O instalare sau actualizare a ffmpeg-ului Scryer rulează deja.",
+    "O instalare sau actualizare a ffmpeg-ului PrimeScryer rulează deja.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "ffmpeg-ul Scryer este deja instalat. Folosiți o actualizare pentru a-l schimba.",
+    "ffmpeg-ul PrimeScryer este deja instalat. Folosiți o actualizare pentru a-l schimba.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Nu se cunoaște nicio versiune mai nouă a ffmpeg-ului Scryer.",
+    "Nu se cunoaște nicio versiune mai nouă a ffmpeg-ului PrimeScryer.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "Versiunea ffmpeg nu a putut fi descărcată. Încercați din nou mai târziu.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "Semnătura versiunii ffmpeg nu a putut fi verificată, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Manifestul versiunii ffmpeg nu poate fi citit de Scryer, așa că nu s-a instalat nimic.",
+    "Manifestul versiunii ffmpeg nu poate fi citit de PrimeScryer, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "Arhiva ffmpeg descărcată nu corespunde versiunii sale, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -15912,24 +15918,24 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "ffmpeg-ul din arhivă nu corespunde versiunii sale, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "ffmpeg-ul Scryer nu a putut fi salvat pe această mașină.",
+    "ffmpeg-ul PrimeScryer nu a putut fi salvat pe această mașină.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Această versiune de Scryer nu poate verifica versiunile ffmpeg, așa că nu instalează niciuna.",
+    "Această versiune de PrimeScryer nu poate verifica versiunile ffmpeg, așa că nu instalează niciuna.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Executabilul acestei versiuni lipsește. Reinstalați-o pentru a folosi din nou ffmpeg-ul Scryer.",
+    "Executabilul acestei versiuni lipsește. Reinstalați-o pentru a folosi din nou ffmpeg-ul PrimeScryer.",
   "transcoding.managedFfmpeg.reinstall": "Reinstalează {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Această versiune a ffmpeg-ului Scryer necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, așa că nu s-a instalat nimic.",
+    "Această versiune a ffmpeg-ului PrimeScryer necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, așa că nu s-a instalat nimic.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar nu a pornit, așa că nu a fost instalat.",
+    "ffmpeg-ul PrimeScryer {{version}} a fost descărcat, dar nu a pornit, așa că nu a fost instalat.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar nu a pornit, așa că nu este folosit. {{kept}} rămâne în uz.",
+    "ffmpeg-ul PrimeScryer {{version}} a fost descărcat, dar nu a pornit, așa că nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu a fost instalat.",
+    "ffmpeg-ul PrimeScryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie PrimeScryer, așa că nu a fost instalat.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
+    "ffmpeg-ul PrimeScryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie PrimeScryer, așa că nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+    "ffmpeg-ul PrimeScryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
   "transcoding.settings.addWindow": "Adaugă un interval",
   "transcoding.settings.allowedAlways": "Transcodarea poate rula acum.",
   "transcoding.settings.allowedUntil":
@@ -16011,9 +16017,9 @@ const ro: LocaleDictionary = {
   "transcoding.expert.commandLine": "Linie de comandă",
   "transcoding.expert.test": "Testează",
   "transcoding.expert.testMachine": "Testează pe",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg-ul Scryer",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg-ul PrimeScryer",
   "transcoding.expert.noTestMachine":
-    "Nicio mașină pe care să testezi. Pornește ffmpeg-ul Scryer, adaugă o gazdă SSH sau conectează un lucrător.",
+    "Nicio mașină pe care să testezi. Pornește ffmpeg-ul PrimeScryer, adaugă o gazdă SSH sau conectează un lucrător.",
   "transcoding.expert.testPassed":
     "Reușit pe {{machine}}: cadre {{frames}}, în {{seconds}} s",
   "transcoding.expert.testFailed": "Eșuat pe {{machine}}",
@@ -16089,13 +16095,13 @@ const ro: LocaleDictionary = {
     "După ce codificarea sa este verificată și ajunge în bibliotecă, fișierul original este eliminat, în coșul de reciclare când acesta este activat. Pentru un disc, întreaga descărcare este ștearsă definitiv, inclusiv materialele bonus, când „Elimină finalizatele” este activat pentru clientul ei de descărcare. Un torrent termină mai întâi seedingul.",
   "transcoding.mediaInfo.sectionSource": "Codificat din",
   "transcoding.mediaInfo.kind": "Realizat de",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Transcodare Scryer",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Transcodare PrimeScryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
-    "Codificare realizată în afara Scryer",
+    "Codificare realizată în afara PrimeScryer",
   "transcoding.queue.action": "Transcodează",
   "transcoding.queue.title": "Transcodează acest fișier",
   "transcoding.queue.description":
-    "Scryer codifică acest fișier cu profilul ales și păstrează originalul alături, dacă nu alegeți să îl înlocuiți.",
+    "PrimeScryer codifică acest fișier cu profilul ales și păstrează originalul alături, dacă nu alegeți să îl înlocuiți.",
   "transcoding.queue.pickProfile": "Alegeți un profil",
   "transcoding.queue.replace": "Înlocuiește originalul",
   "transcoding.queue.replaceHelp":
@@ -16111,7 +16117,8 @@ const ro: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "Calitate",
   "transcoding.record.button": "Informații de transcodare",
   "transcoding.record.title": "Informații de transcodare",
-  "transcoding.record.description": "Cu ce a realizat Scryer acest fișier.",
+  "transcoding.record.description":
+    "Cu ce a realizat PrimeScryer acest fișier.",
   "transcoding.record.none":
     "Nu se păstrează nicio înregistrare de transcodare pentru acest fișier.",
   "transcoding.record.sectionProfile": "Setările profilului",
@@ -16177,7 +16184,7 @@ const ro: LocaleDictionary = {
     "Niciuna: tipul de conținut al titlului nu este cunoscut",
   "transcoding.record.tuningSkipped": "{{setting}} omis: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "ffmpeg-ul executorului nu este versiunea Scryer",
+    "ffmpeg-ul executorului nu este versiunea PrimeScryer",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "executorul nu citește această setare",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -16186,8 +16193,8 @@ const ro: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "Lucrătorul a scurtat această comandă pentru a se încadra în limita raportului.",
   "transcoding.record.argumentsCutByScryer":
-    "Scryer a rulat comanda completă; această înregistrare o păstrează scurtată pentru a se încadra în limita sa.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Așa cum le-a rulat Scryer",
+    "PrimeScryer a rulat comanda completă; această înregistrare o păstrează scurtată pentru a se încadra în limita sa.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Așa cum le-a rulat PrimeScryer",
   "transcoding.record.origin.AWAITING_REPORT":
     "Lucrătorul nu a raportat încă argumentele rulate",
   "transcoding.record.notReportedYet": "Încă neraportat",
@@ -16199,9 +16206,9 @@ const ro: LocaleDictionary = {
   "transcoding.record.commandLine": "Linie de comandă",
   "transcoding.record.noArguments": "Încă niciun argument înregistrat.",
   "transcoding.record.refused":
-    "Scryer nu a putut construi argumentele ({{code}}).",
+    "PrimeScryer nu a putut construi argumentele ({{code}}).",
   "transcoding.record.executor": "A rulat pe",
-  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg-ul Scryer",
+  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg-ul PrimeScryer",
   "transcoding.record.executor.SSH_HOST": "Gazdă SSH",
   "transcoding.record.executor.REMOTE_WORKER": "Lucrător la distanță",
   "transcoding.record.encoderLibrary": "Bibliotecă de codificare",
@@ -16209,7 +16216,7 @@ const ro: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "Versiune publicată ffmpeg",
   "transcoding.record.distribution": "Compilare ffmpeg",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg, gestionat de Scryer",
+    "scryer-ffmpeg, gestionat de PrimeScryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Versiune scryer-ffmpeg",
   "transcoding.record.forkLevel": "Nivelul fork-ului",
@@ -16232,20 +16239,20 @@ const ro: LocaleDictionary = {
   "transcoding.help.effort":
     "Mai mult efort produce un fișier mai mic la aceeași calitate și durează mai mult.",
   "transcoding.help.byContent":
-    "Scryer deosebește anime-ul și animația de filmările reale și adaugă reglajele proprii ale codificatorului pentru acel tip de imagine. Calitatea, rata și viteza rămân cum au fost setate.",
+    "PrimeScryer deosebește anime-ul și animația de filmările reale și adaugă reglajele proprii ale codificatorului pentru acel tip de imagine. Calitatea, rata și viteza rămân cum au fost setate.",
   "transcoding.help.qualityScale":
     "10 este cea mai înaltă calitate și cel mai mare fișier.",
   "transcoding.help.resolution":
     "„La fel ca sursa” păstrează dimensiunea originală a cadrului.",
   "transcoding.help.simpleVideo":
-    "La Simplu, Scryer alege adâncimea de biți și efortul.",
+    "La Simplu, PrimeScryer alege adâncimea de biți și efortul.",
   "transcoding.help.hdr":
     "Convertește în SDR transformă o sursă HDR în SDR și renunță la Dolby Vision; o sursă SDR este codată așa cum este. H.264 este întotdeauna SDR pe 8 biți.",
   "transcoding.level.SIMPLE": "Simplu",
   "transcoding.level.INTERMEDIATE": "Intermediar",
   "transcoding.level.EXPERT": "Expert",
   "transcoding.levelHelp.SIMPLE":
-    "Alegeți o presetare de calitate; Scryer alege restul.",
+    "Alegeți o presetare de calitate; PrimeScryer alege restul.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Setează calitatea de la 1 la 10 și alege HDR, adâncimea de biți și efortul.",
   "transcoding.levelHelp.EXPERT": "Scrie singur argumentele ffmpeg.",
@@ -16331,13 +16338,13 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "Argumentul care începe cu {{argument}} este prea lung. Scurtați-l.",
   "transcoding.refusal.expertWord":
-    "Eliminați cuvântul în plus. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece Scryer scrie singur ieșirea.",
+    "Eliminați cuvântul în plus. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece PrimeScryer scrie singur ieșirea.",
   "transcoding.refusal.expertWordNamed":
-    "Eliminați {{argument}}. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece Scryer scrie singur ieșirea.",
+    "Eliminați {{argument}}. Fiecare cuvânt trebuie să fie o opțiune sau valoarea ei, deoarece PrimeScryer scrie singur ieșirea.",
   "transcoding.refusal.expertOption":
-    "Eliminați opțiunea pe care Scryer o setează singur sau care trece dincolo de codare.",
+    "Eliminați opțiunea pe care PrimeScryer o setează singur sau care trece dincolo de codare.",
   "transcoding.refusal.expertOptionNamed":
-    "Eliminați {{argument}}. Scryer o setează singur, sau trece dincolo de codare.",
+    "Eliminați {{argument}}. PrimeScryer o setează singur, sau trece dincolo de codare.",
   "transcoding.refusal.expertNoValue":
     "O opțiune nu are valoare. Dați-i una sau eliminați-o.",
   "transcoding.refusal.expertNoValueNamed":
@@ -16398,9 +16405,9 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "Numărul maxim de lucrători înregistrați este {{max}}.",
   "transcoding.refusal.workerNameReserved":
-    "Acest nume este rezervat lucrătorilor pe care Scryer îi pornește singur. Alegeți un nume fără două puncte, diferit de local.",
+    "Acest nume este rezervat lucrătorilor pe care PrimeScryer îi pornește singur. Alegeți un nume fără două puncte, diferit de local.",
   "transcoding.refusal.workerStartedByScryer":
-    "Scryer pornește singur acest lucrător. Modificați-l prin gazda SSH a lui sau prin setarea lucrătorului local.",
+    "PrimeScryer pornește singur acest lucrător. Modificați-l prin gazda SSH a lui sau prin setarea lucrătorului local.",
   "transcoding.refusal.workerNameTaken":
     "Există deja un lucrător cu acest nume.",
   "transcoding.refusal.workerNotFound": "Acest lucrător nu mai există.",
@@ -16410,31 +16417,31 @@ const ro: LocaleDictionary = {
     "Folderul de lucru are mai puțin spațiu liber decât îi trebuie lucrătorului.",
   "transcoding.health.ffmpegMissing": "ffmpeg nu a fost găsit.",
   "transcoding.health.noUsableEncoder":
-    "ffmpeg-ul lucrătorului nu oferă niciun codificator pe care Scryer îl poate folosi.",
+    "ffmpeg-ul lucrătorului nu oferă niciun codificator pe care PrimeScryer îl poate folosi.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Lucrătorul este setat să folosească doar hardware, dar niciun codificator hardware nu a trecut testul.",
   "transcoding.health.clockSkew":
-    "Ceasul lucrătorului diferă de cel al Scryer mai mult decât permite conexiunea.",
+    "Ceasul lucrătorului diferă de cel al PrimeScryer mai mult decât permite conexiunea.",
   "transcoding.health.sourceGuardUnavailable":
     "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu acceptă sarcini.",
   "transcoding.health.ffmpegTooOld":
-    "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de Scryer, așa că nu primește sarcini.",
+    "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de PrimeScryer, așa că nu primește sarcini.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "ffmpeg-ul lucrătorului nu raportează un număr de versiune. Scryer necesită ffmpeg {{minimum}} sau mai nou, așa că nu primește sarcini.",
+    "ffmpeg-ul lucrătorului nu raportează un număr de versiune. PrimeScryer necesită ffmpeg {{minimum}} sau mai nou, așa că nu primește sarcini.",
   "transcoding.workers.title": "Lucrători",
   "transcoding.workers.help":
-    "Un lucrător este o mașină care rulează codificări ffmpeg pentru Scryer. Înregistrați-l aici, apoi dați-i tokenul.",
+    "Un lucrător este o mașină care rulează codificări ffmpeg pentru PrimeScryer. Înregistrați-l aici, apoi dați-i tokenul.",
   "transcoding.workers.empty": "Niciun lucrător înregistrat.",
   "transcoding.workers.register": "Înregistrează un lucrător",
   "transcoding.workers.registerHelp":
-    "Denumiți lucrătorul. Scryer afișează apoi, o singură dată, un token pentru conectarea lui.",
+    "Denumiți lucrătorul. PrimeScryer afișează apoi, o singură dată, un token pentru conectarea lui.",
   "transcoding.workers.tokenTitle": "Token pentru {{name}}",
   "transcoding.workers.tokenHelp":
     "Dați acest token lucrătorului pentru a-l conecta. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.enrolmentHelp":
-    "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
+    "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a PrimeScryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.linkNotListening":
-    "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
+    "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți PrimeScryer pentru a emite șiruri de înrolare.",
   "transcoding.workers.disconnected": "Neconectat",
   "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
@@ -16480,7 +16487,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.standing.refused":
     "Prea vechi pentru a se conecta; actualizați-l",
   "transcoding.workers.standing.tooNew":
-    "Prea nou pentru acest Scryer; actualizați Scryer",
+    "Prea nou pentru acest PrimeScryer; actualizați PrimeScryer",
   "transcoding.workers.standing.latestUnknown":
     "Cea mai recentă versiune este necunoscută",
   "transcoding.refusal.tooManyParkedJobs":
@@ -16488,7 +16495,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.parkedAfterFailedPasses":
     "Nu primește sarcini: acest lucrător a eșuat de mai multe ori la rând pe sarcini diferite. Primește din nou sarcini după următorul raport.",
   "transcoding.refusal.subtitleUnsupported":
-    "Acest fișier are o pistă de subtitrare pe care o transcodare nu o poate transporta: TTML, teletext sau un format necunoscut pentru Scryer.",
+    "Acest fișier are o pistă de subtitrare pe care o transcodare nu o poate transporta: TTML, teletext sau un format necunoscut pentru PrimeScryer.",
   "transcoding.notice.losesHdr10Plus":
     "Codificarea renunță la metadatele dinamice HDR10+ ale sursei și păstrează doar HDR10.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -16531,7 +16538,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "Lucrătorul s-a oprit brusc la această sarcină iar și iar.",
   "transcoding.workers.parkedReason.unknown":
-    "Un motiv necunoscut pentru acest Scryer.",
+    "Un motiv necunoscut pentru acest PrimeScryer.",
   "transcoding.workers.capabilities": "Capabilități",
   "transcoding.capabilities.title": "Capabilitățile lui {{name}}",
   "transcoding.capabilities.help":
@@ -16550,7 +16557,7 @@ const ro: LocaleDictionary = {
     "Opțiuni de configurare ({{count}})",
   "transcoding.capabilities.videoEncoders": "Codificatoare video",
   "transcoding.capabilities.videoEncodersEmpty":
-    "Acest ffmpeg nu are niciunul dintre codificatoarele video folosite de Scryer.",
+    "Acest ffmpeg nu are niciunul dintre codificatoarele video folosite de PrimeScryer.",
   "transcoding.capabilities.hardware": "Hardware",
   "transcoding.capabilities.software": "Software",
   "transcoding.capabilities.bitDepths": "Adâncimi de biți",
@@ -16630,7 +16637,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Maparea {{row}}, {{side}}: aceasta nu este o cale care poate fi mapată.",
   "transcoding.refusal.mappingDuplicate":
-    "Maparea {{row}} mapează o cale Scryer pe care o mapează deja altă mapare.",
+    "Maparea {{row}} mapează o cale PrimeScryer pe care o mapează deja altă mapare.",
   "transcoding.refusal.sshHostNameTaken":
     "Există deja o gazdă SSH cu acest nume.",
   "transcoding.refusal.sshHostNotFound": "Această gazdă SSH nu mai există.",
@@ -16650,17 +16657,17 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Folderul de lucru trebuie să fie o cale completă pe gazdă. Lungime maximă (caractere): {{max}}.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Legătura Scryer cu lucrătorii nu rulează, așa că lucrătorul pornit nu se poate conecta.",
+    "Legătura PrimeScryer cu lucrătorii nu rulează, așa că lucrătorul pornit nu se poate conecta.",
   "transcoding.refusal.startedWorkerRevoked":
     "Acest lucrător a fost revocat, așa că nu este pornit.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "Lucrătorul a prezentat o altă cheie decât cea pe care Scryer o păstrează pentru el.",
+    "Lucrătorul a prezentat o altă cheie decât cea pe care PrimeScryer o păstrează pentru el.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "Lucrătorul folosește o versiune de legătură pe care acest Scryer nu o acceptă. Instalați un scryer-transcode-worker potrivit.",
+    "Lucrătorul folosește o versiune de legătură pe care acest PrimeScryer nu o acceptă. Instalați un scryer-transcode-worker potrivit.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Stabilirea legăturii cu lucrătorul a eșuat.",
   "transcoding.refusal.startedWorkerNotFound":
-    "Scryer nu rulează acest lucrător.",
+    "PrimeScryer nu rulează acest lucrător.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "Gazda a pornit lucrătorul fără să-i conecteze intrarea și ieșirea.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -16668,7 +16675,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Lucrătorul de la acea cale nu poate rula pe gazdă: nu a fost găsit sau nu este executabil, ori este compilat pentru altă arhitectură.",
   "transcoding.refusal.sshWorkerUsage":
-    "Lucrătorul nu a acceptat linia de comandă a Scryer. Poate este prea vechi pentru a rula prin SSH.",
+    "Lucrătorul nu a acceptat linia de comandă a PrimeScryer. Poate este prea vechi pentru a rula prin SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Lucrătorul nu și-a putut folosi folderul de stare din folderul de lucru.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16683,11 +16690,11 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "Calea lucrătorului trebuie să fie o cale completă pe gazdă. Lungime maximă (caractere): {{max}}.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "Proxy-ului acestei gazde îi lipsește o setare de care Scryer are nevoie pentru conectare. Verificați proxy-ul.",
+    "Proxy-ului acestei gazde îi lipsește o setare de care PrimeScryer are nevoie pentru conectare. Verificați proxy-ul.",
   "transcoding.refusal.sshHostKeyMismatch":
     "Cheia SSH a gazdei nu corespunde cheii fixate pe proxy-ul său.",
   "transcoding.refusal.sshHostConnectFailed":
-    "Scryer nu s-a putut conecta la gazdă.",
+    "PrimeScryer nu s-a putut conecta la gazdă.",
   "transcoding.refusal.sshHostAuthFailed":
     "Gazda nu a acceptat utilizatorul și cheia proxy-ului.",
   "transcoding.refusal.sshHostExecRefused":
@@ -16701,14 +16708,14 @@ const ro: LocaleDictionary = {
   "transcoding.mappings.open": "Mapări de stocare",
   "transcoding.mappings.title": "Mapări de stocare pentru {{name}}",
   "transcoding.mappings.help":
-    "Când această mașină are montată stocarea media a Scryer, mapați fiecare folder așa cum îl vede Scryer la același folder așa cum îl vede această mașină. Codificările citesc apoi fișierul acolo în loc să-l trimită prin conexiune.",
+    "Când această mașină are montată stocarea media a PrimeScryer, mapați fiecare folder așa cum îl vede PrimeScryer la același folder așa cum îl vede această mașină. Codificările citesc apoi fișierul acolo în loc să-l trimită prin conexiune.",
   "transcoding.mappings.checkHelp":
-    "Înainte de a folosi un fișier mapat, mașina verifică dacă este același fișier pe care îl are Scryer. Dacă diferă sau nu poate fi citit, fișierul este trimis în schimb prin conexiune.",
+    "Înainte de a folosi un fișier mapat, mașina verifică dacă este același fișier pe care îl are PrimeScryer. Dacă diferă sau nu poate fi citit, fișierul este trimis în schimb prin conexiune.",
   "transcoding.mappings.empty":
     "Nicio mapare de stocare. Fișierele sunt trimise prin conexiune.",
   "transcoding.mappings.add": "Adaugă o mapare",
   "transcoding.mappings.removeRow": "Elimină maparea {{row}}",
-  "transcoding.mappings.scryerPath": "Cale în Scryer",
+  "transcoding.mappings.scryerPath": "Cale în PrimeScryer",
   "transcoding.mappings.hostPath": "Cale pe această mașină",
   "transcoding.mappings.path": "Cale",
   "transcoding.threads.open": "Fire CPU",
@@ -16728,7 +16735,7 @@ const ro: LocaleDictionary = {
     "Alegeți „Automat” sau introduceți un număr întreg de fire.",
   "transcoding.sshHosts.title": "Gazde SSH",
   "transcoding.sshHosts.help":
-    "O mașină pe care Scryer o accesează printr-un proxy de tunel SSH pentru a rula ffmpeg. Fiecare gazdă rulează câte o codificare odată, ca un lucrător.",
+    "O mașină pe care PrimeScryer o accesează printr-un proxy de tunel SSH pentru a rula ffmpeg. Fiecare gazdă rulează câte o codificare odată, ca un lucrător.",
   "transcoding.sshHosts.add": "Adaugă o gazdă SSH",
   "transcoding.sshHosts.edit": "Editează gazda SSH",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16746,7 +16753,7 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "Proxy-ul acestei gazde este dezactivat, așa că gazda nu este folosită.",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer se conectează cu utilizatorul, cheia și cheia de gazdă fixată ale proxy-ului.",
+    "PrimeScryer se conectează cu utilizatorul, cheia și cheia de gazdă fixată ale proxy-ului.",
   "transcoding.sshHosts.proxy": "Proxy de tunel SSH",
   "transcoding.sshHosts.proxyPlaceholder": "Alege un proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (dezactivat)",
@@ -16767,7 +16774,7 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "Resetați cheia lucrătorului pentru {{name}}?",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Scryer uită cheia prezentată de lucrătorul acestei gazde și o păstrează pe cea pe care o prezintă la următoarea pornire. Faceți asta când folderul de stare al lucrătorului s-a pierdut sau gazda a fost reconstruită. Conexiunea lui se încheie, iar o sarcină în desfășurare revine în coadă.",
+    "PrimeScryer uită cheia prezentată de lucrătorul acestei gazde și o păstrează pe cea pe care o prezintă la următoarea pornire. Faceți asta când folderul de stare al lucrătorului s-a pierdut sau gazda a fost reconstruită. Conexiunea lui se încheie, iar o sarcină în desfășurare revine în coadă.",
   "transcoding.sshHosts.resetWorkerKeyDone":
     "Cheia lucrătorului a fost resetată.",
   "transcoding.sshHosts.removeTitle": "Eliminați {{name}}?",

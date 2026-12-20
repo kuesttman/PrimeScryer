@@ -35,7 +35,7 @@ const tr: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Bir çakışma klasörü yolu dizin yerine bir dosyayı gösteriyor.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer'ın bir çakışma dosyasını veya klasörünü okuma izni yok.",
+    "PrimeScryer'ın bir çakışma dosyasını veya klasörünü okuma izni yok.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Bir çakışma dosyası veya klasörü okunamadı. Depolama erişimini denetleyin ve önizlemeyi yenileyin.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -149,11 +149,11 @@ const tr: LocaleDictionary = {
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Bu öğe, yapımı için kötü olarak işaretlenmiş bir dosya. Geri yükleyip işareti kaldırmak için onaylayın.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Sistem saatiniz 5 dakikadan fazla saptığı için Scryer üst veri ağ geçidine bağlanamıyor. Sistem saatinizi eşitleyin ve Scryer'ı yeniden başlatın.",
-  "initialAuth.title": "Scryer erişimini ayarlayın",
+    "Sistem saatiniz 5 dakikadan fazla saptığı için PrimeScryer üst veri ağ geçidine bağlanamıyor. Sistem saatinizi eşitleyin ve PrimeScryer'ı yeniden başlatın.",
+  "initialAuth.title": "PrimeScryer erişimini ayarlayın",
   "initialAuth.description":
     "Devam etmeden önce bu kurulumun oturum açma gerektirip gerektirmeyeceğini seçin.",
-  "initialAuth.choose": "Kullanıcılar Scryer'a nasıl erişmeli?",
+  "initialAuth.choose": "Kullanıcılar PrimeScryer'a nasıl erişmeli?",
   "initialAuth.passwordMode": "Yönetici parolası iste",
   "initialAuth.noAuthMode": "Kimlik doğrulama olmadan devam et",
   "initialAuth.environment":
@@ -165,29 +165,29 @@ const tr: LocaleDictionary = {
   "initialAuth.mismatch": "Parolalar eşleşmiyor.",
   "initialAuth.acknowledge":
     "Kimlik doğrulamasız bu kuruluma ulaşabilen herkesin yönetici olarak işlem yapabileceğini anlıyorum. Mevcut ağ kısıtlamaları yine de geçerlidir.",
-  "initialAuth.networkHeading": "Scryer'a kim ulaşabilir?",
+  "initialAuth.networkHeading": "PrimeScryer'a kim ulaşabilir?",
   "initialAuth.networkLocal": "Yalnızca bu bilgisayar",
   "initialAuth.networkLocalBody": "localhost üzerinden ulaşılabilir.",
-  "initialAuth.networkOther": "Diğer bilgisayarlar Scryer ile konuşabilir",
+  "initialAuth.networkOther": "Diğer bilgisayarlar PrimeScryer ile konuşabilir",
   "initialAuth.networkOtherBody":
-    "Ağınızdaki diğer aygıtlar Scryer'a ulaşabilir. Yeniden başlatmadan sonra geçerli olur.",
+    "Ağınızdaki diğer aygıtlar PrimeScryer'a ulaşabilir. Yeniden başlatmadan sonra geçerli olur.",
   "initialAuth.networkContainer":
     "Ağ erişimini konteynerinizin yayımladığı bağlantı noktaları belirler.",
   "initialAuth.networkEnvironment":
-    "Bu kurulum Scryer'ın adresini SCRYER_BIND ile sabitliyor.",
+    "Bu kurulum PrimeScryer'ın adresini SCRYER_BIND ile sabitliyor.",
   "initialAuth.noAuthNetworkWarning":
-    "Kimlik doğrulama olmadan, ağınızda Scryer'a ulaşabilen herkes tam yönetici erişimi alır ve diğer bilgisayarlardan kimlik doğrulamasız erişim kullanımdan kaldırılmaktadır. Diğer bilgisayarlar Scryer'ı kullanacaksa bunun yerine “Yönetici parolası iste” seçeneğini seçin.",
-  "initialAuth.restartTitle": "Scryer'ı yeniden başlat",
+    "Kimlik doğrulama olmadan, ağınızda PrimeScryer'a ulaşabilen herkes tam yönetici erişimi alır ve diğer bilgisayarlardan kimlik doğrulamasız erişim kullanımdan kaldırılmaktadır. Diğer bilgisayarlar PrimeScryer'ı kullanacaksa bunun yerine “Yönetici parolası iste” seçeneğini seçin.",
+  "initialAuth.restartTitle": "PrimeScryer'ı yeniden başlat",
   "initialAuth.restartBody":
-    "Kurulum kaydedildi. Diğer bilgisayarlar Scryer yeniden başladıktan sonra ona ulaşabilir.",
+    "Kurulum kaydedildi. Diğer bilgisayarlar PrimeScryer yeniden başladıktan sonra ona ulaşabilir.",
   "initialAuth.restartNow": "Şimdi yeniden başlat",
   "initialAuth.restartLater": "Daha sonra yeniden başlat",
-  "initialAuth.restarting": "Scryer yeniden başlatılıyor…",
+  "initialAuth.restarting": "PrimeScryer yeniden başlatılıyor…",
   "initialAuth.restartUnreachable":
-    "Scryer 45 saniyedir yanıt vermiyor. Sunucu çıktısını denetleyin, sonra bu sayfayı yeniden yükleyin.",
+    "PrimeScryer 45 saniyedir yanıt vermiyor. Sunucu çıktısını denetleyin, sonra bu sayfayı yeniden yükleyin.",
   "initialAuth.code": "Kurulum kodu",
   "initialAuth.codeHelp":
-    "Tek kullanımlık kodu sunucu konsolunda veya konteyner/hizmet çıktısında bulun. Masaüstünde Scryer'ın veri klasöründeki logs/console.log dosyasını açın. Scryer'ı yeniden başlatmak kodu değiştirir.",
+    "Tek kullanımlık kodu sunucu konsolunda veya konteyner/hizmet çıktısında bulun. Masaüstünde PrimeScryer'ın veri klasöründeki logs/console.log dosyasını açın. PrimeScryer'ı yeniden başlatmak kodu değiştirir.",
   "initialAuth.continue": "Parolayı kaydet ve devam et",
   "initialAuth.continueWithout": "Kimlik doğrulamasızlığı onayla ve devam et",
   "initialAuth.saving": "Kaydediliyor…",
@@ -202,7 +202,7 @@ const tr: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Geçici yönetici parolasıyla oturum açın ve onu değiştirin.",
   "initialAuth.invalidCode":
-    "Sunucu konsolundaki ya da masaüstünde Scryer'ın veri klasöründeki logs/console.log dosyasındaki kurulum kodunu girin.",
+    "Sunucu konsolundaki ya da masaüstünde PrimeScryer'ın veri klasöründeki logs/console.log dosyasındaki kurulum kodunu girin.",
   "initialAuth.rateLimited":
     "Çok fazla yanlış kurulum kodu. Bir dakika bekleyip yeniden deneyin.",
   "initialAuth.modeConflict":
@@ -221,13 +221,13 @@ const tr: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "127.0.0.1 veya 192.168.1.20 gibi, bağlantı noktası olmadan bir IP adresi girin.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "Bu kurulumda Scryer'ın adresini SCRYER_BIND ayarlıyor, bu yüzden burada değiştirilemez.",
+    "Bu kurulumda PrimeScryer'ın adresini SCRYER_BIND ayarlıyor, bu yüzden burada değiştirilemez.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Bir adres ya da varsayılanı seçin, ikisini birden değil.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer bu ağ ayarını zaten kullanıyor, bu yüzden yeniden başlatma gerekmiyor.",
+    "PrimeScryer bu ağ ayarını zaten kullanıyor, bu yüzden yeniden başlatma gerekmiyor.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer burada kendini yeniden başlatamıyor. Başlattığınız şekilde yeniden başlatın.",
+    "PrimeScryer burada kendini yeniden başlatamıyor. Başlattığınız şekilde yeniden başlatın.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Gecikme profili kataloğu geçersiz.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -247,7 +247,7 @@ const tr: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "WebSocket bağlantıları için API anahtarları desteklenmiyor.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Kimlik doğrulamasız WebSocket erişimi için Scryer web istemcisi kanıtı gerekir.",
+    "Kimlik doğrulamasız WebSocket erişimi için PrimeScryer web istemcisi kanıtı gerekir.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "İzin verilen bir ana makine adı geçersiz. Şema, bağlantı noktası veya yol olmadan en fazla 64 ana makine adı girin.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -255,7 +255,7 @@ const tr: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Yönlendirilen adreslere yalnızca güvenilir proksilerden güvenmeden önce bir güvenilir proksi ekleyin.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "Scryer'a izin verilen ana makine adları listesinde olmayan bir ana makine adıyla ulaşıldı.",
+    "PrimeScryer'a izin verilen ana makine adları listesinde olmayan bir ana makine adıyla ulaşıldı.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "Paket URL'si özel veya başka şekilde yasak bir hedefe çözümleniyor.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -498,13 +498,13 @@ const tr: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "NZBGet iş kimliği geçerli değil.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "NZBGet'in KeepHistory ayarı 0, bu yüzden biten indirmeler Scryer içe aktaramadan kaldırılıyor. NZBGet'te KeepHistory değerini en az 1 yapın.",
+    "NZBGet'in KeepHistory ayarı 0, bu yüzden biten indirmeler PrimeScryer içe aktaramadan kaldırılıyor. NZBGet'te KeepHistory değerini en az 1 yapın.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet bu istek imzasını desteklemiyor.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "NZBGet kuyruk kimliği geçerli değil.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Bu NZBGet sürümü çok eski. Scryer, NZBGet 12.0 veya daha yenisini gerektirir.",
+    "Bu NZBGet sürümü çok eski. PrimeScryer, NZBGet 12.0 veya daha yenisini gerektirir.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Çözümlenen NZB dosyası boyut sınırını aşıyor.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -1032,9 +1032,9 @@ const tr: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "Kaynak uygulama beklenen API'yi sunmuyor. URL'yi ve temel yolunu denetleyin.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "Kaynak uygulama Scryer'ın okuyamadığı bir yanıt döndürdü.",
+    "Kaynak uygulama PrimeScryer'ın okuyamadığı bir yanıt döndürdü.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "Kaynak uygulama Scryer'ın kabul ettiğinden fazla veri döndürdü.",
+    "Kaynak uygulama PrimeScryer'ın kabul ettiğinden fazla veri döndürdü.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Bu kural içe aktarma isteği geçerli değil.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -1046,7 +1046,7 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Bu kaynak için bir API anahtarı gerekli.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer bu kaynaktaki kuralları henüz dönüştüremiyor.",
+    "PrimeScryer bu kaynaktaki kuralları henüz dönüştüremiyor.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Kurallar kaynak uygulamadan okunamadı.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -1061,15 +1061,15 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "Kaynak, bir içe aktarmanın okuduğundan fazla bağlı uygulamaya başvuruyor.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Bu özel format Scryer'ın dönüştüremediği koşullar kullanıyor, bu yüzden kural kaydedilmedi.",
+    "Bu özel format PrimeScryer'ın dönüştüremediği koşullar kullanıyor, bu yüzden kural kaydedilmedi.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Bu özel format okunamadı, bu yüzden kural kaydedilmedi.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Kalite profilleri bu formatı farklı puanlıyor ve Scryer bunların bazılarını tek bir Scryer kalite profiliyle eşleştiremiyor. Siz inceleyene kadar kuralın puanı 0'dır.",
+    "Kalite profilleri bu formatı farklı puanlıyor ve PrimeScryer bunların bazılarını tek bir PrimeScryer kalite profiliyle eşleştiremiyor. Siz inceleyene kadar kuralın puanı 0'dır.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer içe aktarmayı kendi ayarlarından hazırlayamadı. Hiçbir kural kaydedilmedi.",
+    "PrimeScryer içe aktarmayı kendi ayarlarından hazırlayamadı. Hiçbir kural kaydedilmedi.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Puan, aynı adlı Scryer kalite profilini izler.",
+    "Puan, aynı adlı PrimeScryer kalite profilini izler.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Her kalite profili bu formata 0 puan veriyor, bu yüzden kuralın puanı 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -1198,7 +1198,7 @@ const tr: LocaleDictionary = {
     "Sahiplenirken dış hesap kimliği bulunmalıdır.",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND": "Dış hesap bulunamadı.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Scryer API anahtarı oluşturmak için Jellyfin hesabı yönetici olmalıdır.",
+    "PrimeScryer API anahtarı oluşturmak için Jellyfin hesabı yönetici olmalıdır.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Geçersiz Jellyfin yönetici kimlik bilgileri.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1291,7 +1291,7 @@ const tr: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "İndirmenin arşivleri çıkarılıyor; içe aktarma onları bekliyor.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "İndirmenin çıkarma klasöründe Scryer'ın onun için oluşturmadığı bir şey var; yerinde bırakıldı. Klasörü boşaltın, sonra içe aktarmayı yeniden deneyin.",
+    "İndirmenin çıkarma klasöründe PrimeScryer'ın onun için oluşturmadığı bir şey var; yerinde bırakıldı. Klasörü boşaltın, sonra içe aktarmayı yeniden deneyin.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "İndirmenin arşivlerinin önceki bir çıkarılması başarısız oldu; sonraki denemenin zamanı henüz gelmedi.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1526,7 +1526,7 @@ const tr: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Elle içe aktarma kaynak köküne erişilemiyor.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Elle içe aktarma yapımı bu indirmeyi alan Scryer gönderimiyle eşleşmiyor.",
+    "Elle içe aktarma yapımı bu indirmeyi alan PrimeScryer gönderimiyle eşleşmiyor.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Elle seçilen yapım, bu indirmenin gönderildiği yapım değil.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1773,7 +1773,7 @@ const tr: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Elle içe aktarma seçimi kullanılamıyor; içe aktarma iletişim kutusunu yeniden açın.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Elle içe aktarma yapımı bu indirmeyi alan Scryer gönderimiyle eşleşmiyor.",
+    "Elle içe aktarma yapımı bu indirmeyi alan PrimeScryer gönderimiyle eşleşmiyor.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Eşlenen bir indirme istemcisi artık yok.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -2253,7 +2253,7 @@ const tr: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "Hedef hazırlık yolunu bu taşımanın yazmadığı bir dosya kaplıyor. İki dosya da korundu; o dosyayı taşıyın veya kaldırın ve yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer'ın bu dosyayı hedefe yazma izni yok. Kaynak korundu; klasörün izinlerini denetleyip yeniden deneyin.",
+    "PrimeScryer'ın bu dosyayı hedefe yazma izni yok. Kaynak korundu; klasörün izinlerini denetleyip yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Bir hedef kitaplık veya kök seçin.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -2519,11 +2519,11 @@ const tr: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Yaşam döngüsü kural kümesi bulunamadı.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Bu kural Scryer ile birlikte gelir ve düzenlenemez. Görüntülenebilir ve durumu değiştirilebilir.",
+    "Bu kural PrimeScryer ile birlikte gelir ve düzenlenemez. Görüntülenebilir ve durumu değiştirilebilir.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Bu kural Scryer ile birlikte gelir ve silinemez. Bunun yerine Devre dışı olarak ayarlayın.",
+    "Bu kural PrimeScryer ile birlikte gelir ve silinemez. Bunun yerine Devre dışı olarak ayarlayın.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Bu kural Scryer ile birlikte gelir ve yeniden adlandırılamaz.",
+    "Bu kural PrimeScryer ile birlikte gelir ve yeniden adlandırılamaz.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Yaşam döngüsü kuralı kaynağı geçersiz.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -2608,7 +2608,7 @@ const tr: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Desteklenmeyen görüntü biçimi.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "Bu aşamalı JPEG, Scryer'ın çözemediği bir renk alt örnekleme düzeni kullanıyor.",
+    "Bu aşamalı JPEG, PrimeScryer'ın çözemediği bir renk alt örnekleme düzeni kullanıyor.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Görüntüde tanınan disk başlığı yok.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -3025,7 +3025,7 @@ const tr: LocaleDictionary = {
     "Eklenti paketi indirmesi çok fazla kez yönlendirildi.",
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED": "Eklenti paketine güvenilemedi.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Bu eklenti Scryer'ın bu sürümünde engellendiği için test edilemez.",
+    "Bu eklenti PrimeScryer'ın bu sürümünde engellendiği için test edilemez.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Eklenti brotli açma desteği bu hedefe derlenmemiş.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -3169,7 +3169,7 @@ const tr: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Bu eklenti eklenti kataloğunda bulunmuyor.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Eklentinin artık bu Scryer sürümüyle uyumlu bir sürümü yok.",
+    "Eklentinin artık bu PrimeScryer sürümüyle uyumlu bir sürümü yok.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Bu eklenti artık kurulu değil.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3513,9 +3513,9 @@ const tr: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Yedek paketi hâlâ oluşturuluyor.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Yedeğin tabloları Scryer'ın bu sürümünün geri yükleyebildikleriyle eşleşmiyor.",
+    "Yedeğin tabloları PrimeScryer'ın bu sürümünün geri yükleyebildikleriyle eşleşmiyor.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Bu yedek bir Scryer yedeğinde olandan fazla girdi içerdiği için geri yüklenemez.",
+    "Bu yedek bir PrimeScryer yedeğinde olandan fazla girdi içerdiği için geri yüklenemez.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Yedek sağlama toplamı bildirimi eksik.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3593,7 +3593,7 @@ const tr: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Bu oturum açma bağlantısı dış oturum açma için yapılandırılmamış.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Dış hesap için bir Scryer kullanıcı adı ayrılamadı.",
+    "Dış hesap için bir PrimeScryer kullanıcı adı ayrılamadı.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Geçersiz kimlik bilgileri.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Kimlik bilgileri kullanılamıyor.",
@@ -3635,7 +3635,7 @@ const tr: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Bu şifreli yedek sürümü desteklenmiyor.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Dışarıdan yönetilen kullanıcılar Scryer parolası ayarlayamaz.",
+    "Dışarıdan yönetilen kullanıcılar PrimeScryer parolası ayarlayamaz.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED": "Dış hesap devre dışı.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
     "Dış hesap devre dışı ve bir yönetici tarafından onarılmalı.",
@@ -3675,7 +3675,7 @@ const tr: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Jellyfin davetleri seçiciden bir Jellyfin kullanıcısı seçilmesini gerektirir.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Scryer'ın değişmez kullanıcı kimliğini çözümleyebilmesi için Jellyfin davetleri kayıtlı bir Jellyfin API anahtarı gerektirir.",
+    "PrimeScryer'ın değişmez kullanıcı kimliğini çözümleyebilmesi için Jellyfin davetleri kayıtlı bir Jellyfin API anahtarı gerektirir.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Jellyfin bağlantı yetkisi değişti.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -3777,7 +3777,7 @@ const tr: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Plex davetleri seçiciden bir Plex kullanıcısı seçilmesini gerektirir.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Scryer'ın değişmez kullanıcı kimliğini çözümleyebilmesi için Plex davetleri kayıtlı bir Plex belirteci gerektirir.",
+    "PrimeScryer'ın değişmez kullanıcı kimliğini çözümleyebilmesi için Plex davetleri kayıtlı bir Plex belirteci gerektirir.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "Plex'i kimlik doğrulama için kullanmadan önce Plex sunucu keşfi gerekli.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -3883,7 +3883,7 @@ const tr: LocaleDictionary = {
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
     "Animeye özgü ayarlar anime kapsamı gerektirir.",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Bu ses dili Scryer'ın tanıdığı bir dil değil.",
+    "Bu ses dili PrimeScryer'ın tanıdığı bir dil değil.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Otomatik yedekler bir yedek anahtarı gerektirir.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -4140,7 +4140,7 @@ const tr: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Bu başlığa düz bir sabit değer atayın: tırnak içinde bir dize, set_lease_days için bir tam sayı ya da etiket ve ses dili başlıkları için tırnak içindeki dizelerden oluşan bir liste.",
   "error.ruleActionValueInvalid":
-    "Bu başlığın değeri geçerli değil: ad boş olamaz, etiketler geçerli etiket adları olmalıdır, kira süresi 0 ile 3650 gün arasındadır, takip ve dil değerleri de Scryer'ın sunduklarından olmalıdır.",
+    "Bu başlığın değeri geçerli değil: ad boş olamaz, etiketler geçerli etiket adları olmalıdır, kira süresi 0 ile 3650 gün arasındadır, takip ve dil değerleri de PrimeScryer'ın sunduklarından olmalıdır.",
   "error.ruleActionUnknownQualityProfile":
     "Bu ada sahip bir kalite profili yok, bu yüzden kural onu uygulayamaz.",
   "error.ruleActionUndefinedTag":
@@ -4150,7 +4150,7 @@ const tr: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Bir koşul sağlandığında istenen yapımı etiketleyin.",
   "error.ruleHostHelperRedefined":
-    "days_since Scryer tarafından sağlanır ve yeniden tanımlanamaz. Kendi yardımcınıza başka bir ad verin.",
+    "days_since PrimeScryer tarafından sağlanır ve yeniden tanımlanamaz. Kendi yardımcınıza başka bir ad verin.",
   "error.ruleUnreferencedRule":
     "Bu kural bir eylem değil ve kaynaktaki başka hiçbir şey onu kullanmıyor. Bir eylem olması amaçlandıysa yazılışını denetleyin.",
   "error.ruleMatchRequired":
@@ -4255,9 +4255,9 @@ const tr: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Burada bu ada sahip bir dosya veya klasör zaten var. Bazı sürücüler büyük ve küçük harfli adları aynı sayar.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer'ın burada klasör oluşturma izni yok. Klasörün izinlerini Scryer'ın çalıştığı kullanıcı için denetleyin (Docker'da PUID ve PGID).",
+    "PrimeScryer'ın burada klasör oluşturma izni yok. Klasörün izinlerini PrimeScryer'ın çalıştığı kullanıcı için denetleyin (Docker'da PUID ve PGID).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Bu sürücü salt okunur. Scryer Docker'da çalışıyorsa birimin salt okunur (:ro) bağlanmadığını denetleyin.",
+    "Bu sürücü salt okunur. PrimeScryer Docker'da çalışıyorsa birimin salt okunur (:ro) bağlanmadığını denetleyin.",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "Sürücü dolu ya da depolama kotası tükenmiş.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -4267,7 +4267,7 @@ const tr: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "Sürücü veya ağ paylaşımı yanıt vermiyor. Bağlı ve takılı olduğunu denetleyin.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer klasörü oluşturamadı. Ayrıntılar sunucu günlüğünde.",
+    "PrimeScryer klasörü oluşturamadı. Ayrıntılar sunucu günlüğünde.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "Katalog filtresi girdileri boş olamaz.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -4506,7 +4506,7 @@ const tr: LocaleDictionary = {
   "palette.title": "Renk paleti",
   "palette.description":
     "Hesabınız için her cihazda geçerli bir görünüm seçin.",
-  "palette.scryerDefault": "Scryer Varsayılanı",
+  "palette.scryerDefault": "PrimeScryer Varsayılanı",
   "palette.slate": "Arduvaz",
   "palette.ocean": "Okyanus",
   "palette.forest": "Orman",
@@ -4559,7 +4559,7 @@ const tr: LocaleDictionary = {
     "Geri dönüşüm kutusu kapalı, bu yüzden hiçbir şey silinmedi. Yeniden önizleyin.",
   "settings.downloadClientHttpDownloadDir": "İndirme klasörü",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Biten dosyaların ve kısmi dosyalarının yazıldığı yer, Scryer'ın gördüğü biçimiyle. Scryer bu indiricinin kuyruğunu bunun içindeki bir .scryer-http klasöründe tutar.",
+    "Biten dosyaların ve kısmi dosyalarının yazıldığı yer, PrimeScryer'ın gördüğü biçimiyle. PrimeScryer bu indiricinin kuyruğunu bunun içindeki bir .scryer-http klasöründe tutar.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "Eş zamanlı indirmeler",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "Aynı anda kaç sürümün indirileceği (1 ile 8 arası).",
@@ -4572,7 +4572,7 @@ const tr: LocaleDictionary = {
     "Bu makineye indirmeyi sınırlar; bu istemcinin tüm indirmeleri tarafından paylaşılır. Boş veya 0 sınırsız demektir.",
   "settings.downloadClientTorboxApiKey": "API belirteci",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "Ana makineyi, bağlantı noktasını ve API anahtarını InfiniDysk'teki Ayarlar → İndirme istemcisi bölümünden kopyalayın. Scryer, InfiniDysk'in tamamlanan indirmeler klasörünü ve bağlama noktasını aynı yollarda ya da bir yol eşlemesiyle görmelidir. InfiniDysk'ten bir işi kaldırmak, dosyalarını bağlama noktasından asla silmez.",
+    "Ana makineyi, bağlantı noktasını ve API anahtarını InfiniDysk'teki Ayarlar → İndirme istemcisi bölümünden kopyalayın. PrimeScryer, InfiniDysk'in tamamlanan indirmeler klasörünü ve bağlama noktasını aynı yollarda ya da bir yol eşlemesiyle görmelidir. InfiniDysk'ten bir işi kaldırmak, dosyalarını bağlama noktasından asla silmez.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox hesabının API belirteci.",
   "settings.downloadClientTorboxCachedOnly": "Yalnızca önbellektekiler",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -4633,10 +4633,10 @@ const tr: LocaleDictionary = {
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "TorBox istemcisinin API belirteci yok.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "TorBox hesabı, Scryer'ın yeni bir indirmeyi karşılaştırdığından fazla öğe içeriyor. TorBox'ta bazı öğeleri kaldırın.",
+    "TorBox hesabı, PrimeScryer'ın yeni bir indirmeyi karşılaştırdığından fazla öğe içeriyor. TorBox'ta bazı öğeleri kaldırın.",
   "settings.publicUrlTitle": "Genel URL",
   "settings.publicUrlHelp":
-    "İnsanların ve hizmetlerin Scryer'a ulaşmak için kullandığı adres, örneğin https://scryer.example.com. Hesap bağlama ve OAuth bir değişikliği hemen kullanır; geçiş anahtarları ise Scryer yeniden başladıktan sonra kullanır.",
+    "İnsanların ve hizmetlerin PrimeScryer'a ulaşmak için kullandığı adres, örneğin https://scryer.example.com. Hesap bağlama ve OAuth bir değişikliği hemen kullanır; geçiş anahtarları ise PrimeScryer yeniden başladıktan sonra kullanır.",
   "settings.publicUrlLabel": "Genel URL",
   "settings.publicUrlEnvironmentLocked":
     "SCRYER_PUBLIC_URL tarafından ayarlanmış. Düzenlemek için ortam değişkenini değiştirin.",
@@ -4651,9 +4651,9 @@ const tr: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "Genel URL sorgu dizesi veya parça içermemelidir.",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer kökte sunulduğu için genel URL bir yol içermemelidir.",
+    "PrimeScryer kökte sunulduğu için genel URL bir yol içermemelidir.",
   "settings.publicUrlError.path_mismatch":
-    "Genel URL yolu boş olmalı ya da Scryer'ın sunulduğu temel yolla eşleşmelidir.",
+    "Genel URL yolu boş olmalı ya da PrimeScryer'ın sunulduğu temel yolla eşleşmelidir.",
   "settings.publicUrlError.environment_locked":
     "Genel URL SCRYER_PUBLIC_URL tarafından ayarlanmış ve burada değiştirilemez.",
   "settings.publicUrlError.save_and_reset":
@@ -4661,7 +4661,7 @@ const tr: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Bu değişiklik kayıtlı geçiş anahtarlarının çalışmasını durdurur. Kaydetmek için onaylayın.",
   "settings.publicUrlPasskeyRestart":
-    "Geçiş anahtarları genel URL değişikliğini Scryer yeniden başladıktan sonra alır.",
+    "Geçiş anahtarları genel URL değişikliğini PrimeScryer yeniden başladıktan sonra alır.",
   "settings.publicUrlClear": "Genel URL'yi temizle",
   "settings.publicUrlSaved": "Genel URL kaydedildi.",
   "settings.publicUrlLoadError": "Genel URL yüklenemedi.",
@@ -4675,16 +4675,16 @@ const tr: LocaleDictionary = {
   "settings.publicUrlBindAddress": "Dinleme adresi",
   "settings.publicUrlBindPending": "Yeniden başlatmadan sonraki dinleme adresi",
   "settings.networkGroupTitle": "Ağ",
-  "settings.networkTitle": "Scryer'a kimler ulaşabilir",
+  "settings.networkTitle": "PrimeScryer'a kimler ulaşabilir",
   "settings.networkHelp":
-    "Scryer'ı yalnızca bu bilgisayarın mı yoksa ağınızdaki diğer bilgisayarların da mı açabileceğini seçin. Değişiklikler Scryer yeniden başladıktan sonra geçerli olur.",
+    "PrimeScryer'ı yalnızca bu bilgisayarın mı yoksa ağınızdaki diğer bilgisayarların da mı açabileceğini seçin. Değişiklikler PrimeScryer yeniden başladıktan sonra geçerli olur.",
   "settings.networkAdvanced": "Gelişmiş",
   "settings.networkCustom": "Bu bilgisayardaki belirli bir adres",
   "settings.networkCustomLabel": "IP adresi",
   "settings.networkCustomHelp":
-    "Bu bilgisayara ait bir IP adresi girin, örneğin ağınızdaki adresi. Scryer mevcut bağlantı noktasını korur.",
+    "Bu bilgisayara ait bir IP adresi girin, örneğin ağınızdaki adresi. PrimeScryer mevcut bağlantı noktasını korur.",
   "settings.networkPinnedEnvironment":
-    "Scryer'ın başlatma yapılandırmasındaki SCRYER_BIND bu ayarı geçersiz kıldığı için bu denetimler devre dışı. cargo xtask serve ile başlatılan geliştirme çalıştırmaları bunu otomatik olarak ayarlar. Adresi başlatma yapılandırmanızda değiştirip Scryer'ı yeniden başlatın ya da burada yönetmek için geçersiz kılmayı kaldırın.",
+    "PrimeScryer'ın başlatma yapılandırmasındaki SCRYER_BIND bu ayarı geçersiz kıldığı için bu denetimler devre dışı. cargo xtask serve ile başlatılan geliştirme çalıştırmaları bunu otomatik olarak ayarlar. Adresi başlatma yapılandırmanızda değiştirip PrimeScryer'ı yeniden başlatın ya da burada yönetmek için geçersiz kılmayı kaldırın.",
   "settings.networkPinnedContainer":
     "Ağ erişimi kapsayıcınızın yayımladığı bağlantı noktalarına göre belirlenir, bu yüzden burada değiştirilemez.",
   "settings.networkClear": "Varsayılanı kullan",
@@ -4693,20 +4693,20 @@ const tr: LocaleDictionary = {
   "settings.networkSaveError": "Ağ erişimi kaydedilemedi.",
   "settings.networkPendingSource": "Yeniden başlatmadan sonra",
   "settings.networkRestartPending":
-    "Scryer yeniden başladıktan sonra şu adreste dinleyecek: {{address}}.",
+    "PrimeScryer yeniden başladıktan sonra şu adreste dinleyecek: {{address}}.",
   "settings.networkRestartNow": "Şimdi yeniden başlat",
-  "settings.networkRestarting": "Scryer yeniden başlatılıyor…",
+  "settings.networkRestarting": "PrimeScryer yeniden başlatılıyor…",
   "settings.networkRestartUnreachable":
-    "Scryer 45 saniyedir yanıt vermedi. Ona kimlerin ulaşabileceğini değiştirdiyseniz yeni adresinden açın ({{address}}) ya da sunucu çıktısını denetleyin.",
-  "settings.networkRestartFailed": "Scryer yeniden başlatılamadı.",
+    "PrimeScryer 45 saniyedir yanıt vermedi. Ona kimlerin ulaşabileceğini değiştirdiyseniz yeni adresinden açın ({{address}}) ya da sunucu çıktısını denetleyin.",
+  "settings.networkRestartFailed": "PrimeScryer yeniden başlatılamadı.",
   "settings.networkFallbackTitle":
-    "Scryer yapılandırılmış adres yerine şu adreste dinliyor: {{address}}.",
+    "PrimeScryer yapılandırılmış adres yerine şu adreste dinliyor: {{address}}.",
   "settings.networkFallback.unbindable":
-    "Scryer şu adresi kullanamadı: {{address}}. Bu yüzden yalnızca bu bilgisayardan erişilebilir kaldı. Adresin bu bilgisayara ait olduğunu denetleyip yeniden seçin.",
+    "PrimeScryer şu adresi kullanamadı: {{address}}. Bu yüzden yalnızca bu bilgisayardan erişilebilir kaldı. Adresin bu bilgisayara ait olduğunu denetleyip yeniden seçin.",
   "settings.networkFallback.storedInvalid":
-    "Kayıtlı ağ adresi geçerli değil, bu yüzden Scryer varsayılanını kullandı. Değiştirmek için yeniden seçin.",
+    "Kayıtlı ağ adresi geçerli değil, bu yüzden PrimeScryer varsayılanını kullandı. Değiştirmek için yeniden seçin.",
   "settings.networkFallback.storedUnreadable":
-    "Kayıtlı ağ adresi okunamadı, bu yüzden Scryer varsayılanını kullandı. Değiştirmek için yeniden seçin.",
+    "Kayıtlı ağ adresi okunamadı, bu yüzden PrimeScryer varsayılanını kullandı. Değiştirmek için yeniden seçin.",
   "settings.publicUrlTrustedProxies": "Güvenilen proksiler",
   "settings.publicUrlPasskeyRpId": "Geçiş anahtarı bağlı taraf kimliği",
   "settings.publicUrlPasskeyRpOrigin": "Geçiş anahtarı kaynağı",
@@ -4724,9 +4724,9 @@ const tr: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "Geçiş anahtarı olan kullanıcılar: {{users}}. İkinci faktör olarak kimlik doğrulayıcı uygulaması olmayanlar: {{passkeyOnly}}. Bu kullanıcılar kilitlenecek: faktörleri sıfırlanana kadar hiç oturum açamazlar.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer kayıtlı geçiş anahtarlarını sayamadı; bazı kullanıcıların kilitleneceğini varsayın.",
+    "PrimeScryer kayıtlı geçiş anahtarlarını sayamadı; bazı kullanıcıların kilitleneceğini varsayın.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "Erişimi geri getirmek için hâlâ oturum açabilen bir yönetici “{{users}}” sayfasını açıp kilitlenen her kullanıcı için “{{reset}}” seçeneğini kullanabilir; ya da genel URL'yi geri alıp Scryer'ı yeniden başlatın; ya da kurtarma yöneticisi olarak oturum açmak için Scryer'ı SCRYER_RECOVERY_ADMIN_PASSWORD ile başlatın.",
+    "Erişimi geri getirmek için hâlâ oturum açabilen bir yönetici “{{users}}” sayfasını açıp kilitlenen her kullanıcı için “{{reset}}” seçeneğini kullanabilir; ya da genel URL'yi geri alıp PrimeScryer'ı yeniden başlatın; ya da kurtarma yöneticisi olarak oturum açmak için PrimeScryer'ı SCRYER_RECOVERY_ADMIN_PASSWORD ile başlatın.",
   "settings.publicUrlPasskeyWarningConfirm": "Yine de kaydet",
   "settings.pluginSettings": "Eklenti ayarları",
   "settings.pluginSettingsLoadFailed": "Eklenti ayarları yüklenemedi.",
@@ -4870,11 +4870,11 @@ const tr: LocaleDictionary = {
   "folderBrowser.selectPath": "Yol seç",
   "folderBrowser.go": "Git",
   "folderBrowser.descriptionFileOrFolder":
-    "Scryer ana makinesindeki yollara göz atın ve bir dosya veya klasör seçin.",
+    "PrimeScryer ana makinesindeki yollara göz atın ve bir dosya veya klasör seçin.",
   "folderBrowser.descriptionFile":
-    "Scryer ana makinesindeki yollara göz atın ve bir dosya seçin.",
+    "PrimeScryer ana makinesindeki yollara göz atın ve bir dosya seçin.",
   "folderBrowser.descriptionFolder":
-    "Scryer ana makinesindeki yollara göz atın ve bir klasör seçin.",
+    "PrimeScryer ana makinesindeki yollara göz atın ve bir klasör seçin.",
   "folderBrowser.loading": "Klasörler yükleniyor",
   "folderBrowser.emptyFilesAndFolders": "Dosya veya alt dizin yok",
   "folderBrowser.emptyFolders": "Alt dizin yok",
@@ -4942,8 +4942,8 @@ const tr: LocaleDictionary = {
   "nav.auditLogs": "Denetim günlükleri",
   "nav.users": "Kullanıcılar",
   "nav.securityAccess": "Güvenlik ve erişim",
-  "nav.mobileTitle": "Scryer gezinmesi",
-  "nav.mobileDescription": "Ana Scryer gezinmesi",
+  "nav.mobileTitle": "PrimeScryer gezinmesi",
+  "nav.mobileDescription": "Ana PrimeScryer gezinmesi",
   "nav.mobileTrigger": "Gezinmeyi aç",
   "nav.group.overview": "Genel bakış",
   "nav.group.catalogs": "Kataloglar",
@@ -5167,10 +5167,10 @@ const tr: LocaleDictionary = {
   "settings.openMediaServers": "Medya sunucularını aç",
   "settings.securitySkipLocalIps": "Yerel IP'ler için atla",
   "settings.securitySkipLocalIpsHelp":
-    "Etkinleştirildiğinde 10.0.0.0/8, 172.16.0.0/12 veya 192.168.0.0/16 adreslerinden gelenler oturum açmadan Scryer'a erişebilir.",
+    "Etkinleştirildiğinde 10.0.0.0/8, 172.16.0.0/12 veya 192.168.0.0/16 adreslerinden gelenler oturum açmadan PrimeScryer'a erişebilir.",
   "settings.securityMcpEnabled": "MCP sunucusuna izin ver",
   "settings.securityMcpEnabledHelp":
-    "Kodlama ajanlarının Scryer'ın becerilerini bir API anahtarıyla /mcp adresinde MCP üzerinden kullanmasına izin verir. Kapalıyken her MCP isteği reddedilir; API anahtarları GraphQL API'siyle çalışmaya devam eder.",
+    "Kodlama ajanlarının PrimeScryer'ın becerilerini bir API anahtarıyla /mcp adresinde MCP üzerinden kullanmasına izin verir. Kapalıyken her MCP isteği reddedilir; API anahtarları GraphQL API'siyle çalışmaya devam eder.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED ayarlanmış ve MCP sunucusunun yanıt verip vermeyeceğine o karar veriyor. Kayıtlı seçim, değişken kaldırıldıktan sonra uygulanır.",
   "settings.securityLocalTrust": "Yerel ağ güveni",
@@ -5179,7 +5179,7 @@ const tr: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "İstemci adreslerini iletmeyen bir ters proksinin arkasında güvenli değildir. O durumda her istek proksinin yerel adresinden gelir ve oturum açmayı atlar.",
   "settings.securityAuthlessProxyWarning":
-    "Oturum açma olmadan Scryer yerel bir adresten gelen herkesi kabul eder. İstemci adreslerini iletmeyen bir ters proksinin arkasında her ziyaretçi proksinin yerel adresinden gelir ve tam erişim elde eder.",
+    "Oturum açma olmadan PrimeScryer yerel bir adresten gelen herkesi kabul eder. İstemci adreslerini iletmeyen bir ters proksinin arkasında her ziyaretçi proksinin yerel adresinden gelir ve tam erişim elde eder.",
   "settings.securityRestrictLocalTrustToProxies":
     "İletilen adreslere yalnızca güvenilen proksilerden güven",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -5193,28 +5193,28 @@ const tr: LocaleDictionary = {
     "Etkinleştirildiğinde sistem ve medya türü yapılandırma değişiklikleri yakın zamanda yapılmış bir MFA doğrulaması gerektirir.",
   "settings.securityMfaPasswordLogin": "Parolayla oturum açmada MFA iste",
   "settings.securityMfaPasswordLoginHelp":
-    "Etkinleştirildiğinde Scryer kullanıcı adı ve parolasıyla oturum açma tek kullanımlık bir kod gerektirir. Geçiş anahtarları değişmez.",
+    "Etkinleştirildiğinde PrimeScryer kullanıcı adı ve parolasıyla oturum açma tek kullanımlık bir kod gerektirir. Geçiş anahtarları değişmez.",
   "settings.securityTotpJellyfinLogin": "Jellyfin ile oturum açmada MFA iste",
   "settings.securityTotpJellyfinLoginHelp":
-    "Etkinleştirildiğinde Jellyfin parolasının aktarıldığı oturum açma, kullanıcının kayıtlı Scryer geçiş anahtarını veya kimlik doğrulayıcı faktörünü gerektirir.",
+    "Etkinleştirildiğinde Jellyfin parolasının aktarıldığı oturum açma, kullanıcının kayıtlı PrimeScryer geçiş anahtarını veya kimlik doğrulayıcı faktörünü gerektirir.",
   "settings.securityTotpEmbyLoginHelp":
-    "Etkinleştirildiğinde, yerel bir Emby hesabıyla veya Emby Connect ile yapılan Emby oturum açma işlemi, kullanıcının Scryer'a kayıtlı geçiş anahtarını veya kimlik doğrulama faktörünü gerektirir.",
+    "Etkinleştirildiğinde, yerel bir Emby hesabıyla veya Emby Connect ile yapılan Emby oturum açma işlemi, kullanıcının PrimeScryer'a kayıtlı geçiş anahtarını veya kimlik doğrulama faktörünü gerektirir.",
   "settings.securitySavedPreference": "Kayıtlı tercih",
   "settings.securityEffectiveMode": "Geçerli çalışma modu",
   "settings.securityOverrideTitle": "Dağıtım geçersiz kılması etkin",
   "settings.securityOverrideDescription":
-    "Ortam yapılandırması şu anda kayıtlı tercihi geçersiz kılıyor. Farklı bir çalışma modu için dağıtım yapılandırmasını değiştirip Scryer'ı yeniden başlatın.",
+    "Ortam yapılandırması şu anda kayıtlı tercihi geçersiz kılıyor. Farklı bir çalışma modu için dağıtım yapılandırmasını değiştirip PrimeScryer'ı yeniden başlatın.",
   "settings.securityOverrideReason": "Geçersiz kılma kaynağı: {{override}}",
   "settings.securityModeEnabled": "Form ile oturum açma etkin",
   "settings.securityModeDisabled": "Açık yönetici modu",
   "settings.securityConfirmTitle": "Form ile oturum açma etkinleştirilsin mi?",
   "settings.securityConfirmDescription":
-    "Scryer oturum açmayı zorunlu tutmaya başlamadan önce parolanızı girin.",
+    "PrimeScryer oturum açmayı zorunlu tutmaya başlamadan önce parolanızı girin.",
   "settings.securityConfirmPassword": "Parola",
   "settings.securityConfirmAction": "Etkinleştir",
   "settings.securitySetAdminPasswordTitle": "Yönetici parolasını ayarla",
   "settings.securitySetAdminPasswordDescription":
-    "Hesabınızın henüz parolası yok. Şimdi bir parola seçin, Scryer oturum açmayı onunla etkinleştirecek.",
+    "Hesabınızın henüz parolası yok. Şimdi bir parola seçin, PrimeScryer oturum açmayı onunla etkinleştirecek.",
   "settings.securitySetAdminPasswordAction": "Parolayı ayarla ve etkinleştir",
   "settings.securitySetAdminPasswordMinLength": "En az {{count}} karakter.",
   "settings.securityPasswordTooShort":
@@ -5222,7 +5222,7 @@ const tr: LocaleDictionary = {
   "settings.securityDisableConfirmTitle":
     "Form ile oturum açma devre dışı bırakılsın mı?",
   "settings.securityDisableConfirmDescription":
-    "Scryer yeniden yüklendikten sonra açık yönetici moduna dönecek.",
+    "PrimeScryer yeniden yüklendikten sonra açık yönetici moduna dönecek.",
   "settings.securityDisableConfirmAction": "Devre dışı bırak",
   "settings.securityCredentialsInvalid": "Geçersiz parola.",
   "settings.securityCredentialsInsufficient": "Bu hesap ayarları yönetemez.",
@@ -5381,7 +5381,7 @@ const tr: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Bu URL'yi kayıtlı proksi üzerinden alın ve uç noktanın bildirdiği genel IP'yi gösterin.",
   "settings.proxyTestSolverDescription":
-    "Çözücüden bu URL'yi almasını isteyin ve giden IP'sini gösterin. Bu, almayı denetler ama sınama çözmeyi veya diğer Scryer trafiğinin kullandığı yolu doğrulamaz.",
+    "Çözücüden bu URL'yi almasını isteyin ve giden IP'sini gösterin. Bu, almayı denetler ama sınama çözmeyi veya diğer PrimeScryer trafiğinin kullandığı yolu doğrulamaz.",
   "settings.proxyTestRunning": "Giden bağlantı test ediliyor…",
   "settings.proxyTestExitIp": "Proksi çıkış IP'si",
   "settings.proxyTestSolverIp": "Çözücü çıkış IP'si",
@@ -5615,7 +5615,7 @@ const tr: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Varsayılan yap",
   "settings.rootFolderInvalid": "Geçersiz",
   "settings.rootFolderInvalidTooltip":
-    "Scryer bu kök klasöre ana makineden göz atamadı.",
+    "PrimeScryer bu kök klasöre ana makineden göz atamadı.",
   "settings.rootFolderValidationUnavailable":
     "Kök klasör doğrulaması geçici olarak kullanılamıyor. Kayıtlı yollar geçersiz olarak işaretlenmedi.",
   "settings.unsavedLibraryChangesTitle":
@@ -5706,7 +5706,7 @@ const tr: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+    "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe PrimeScryer tarafından oluşturulmadı ve yerinde bırakıldı",
   "jobs.triggerSource.manual": "Elle",
   "jobs.triggerSource.scheduledStartup": "Zamanlanmış başlangıç",
   "jobs.triggerSource.scheduledInterval": "Zamanlanmış aralık",
@@ -5738,7 +5738,7 @@ const tr: LocaleDictionary = {
   "deletePreview.counting": "Silinecek dosyalar sayılıyor...",
   "deletePreview.error": "Silme önizlemesi hazırlanamadı.",
   "deletePreview.folderUnknown":
-    "Scryer bu yapımın dosyalarını hangi klasörün tuttuğunu belirleyemiyor, bu yüzden diskten hiçbir şey silmeyecek.",
+    "PrimeScryer bu yapımın dosyalarını hangi klasörün tuttuğunu belirleyemiyor, bu yüzden diskten hiçbir şey silmeyecek.",
   "deletePreview.removeFromCatalogOnly": "Yalnızca katalogdan kaldır",
   "deletePreview.files": "Dosyalar",
   "deletePreview.media": "Medya",
@@ -5795,7 +5795,7 @@ const tr: LocaleDictionary = {
   "settings.acquisitionSaved": "Edinim ayarları kaydedildi.",
   "settings.acquisitionEnabled": "Otomatik edinim",
   "settings.acquisitionEnabledHelp":
-    "Eksik ve iyileştirilebilir öğeleri indeksleyicilerde arar, RSS akışlarını izler ve başarısız indirmeleri ele alır. Kapalıyken Scryer yalnızca siz istediğinizde arama yapar.",
+    "Eksik ve iyileştirilebilir öğeleri indeksleyicilerde arar, RSS akışlarını izler ve başarısız indirmeleri ele alır. Kapalıyken PrimeScryer yalnızca siz istediğinizde arama yapar.",
   "qualityProfile.minUpgradeScoreDelta": "Aynı düzeyde en küçük puan farkı",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Aynı kalite düzeyindeki bir sürüm, mevcut dosyanın puanını en az bu kadar geçmelidir.",
@@ -5809,10 +5809,10 @@ const tr: LocaleDictionary = {
   "settings.acquisitionConvergence": "Arama zamanlaması",
   "settings.acquisitionPollIntervalSeconds": "İndirme kontrol aralığı",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "İndirme istemcilerinin başarısız indirmeler için ne sıklıkla kontrol edildiği. Değişiklik, Scryer yeniden başlatıldıktan sonra geçerli olur.",
+    "İndirme istemcilerinin başarısız indirmeler için ne sıklıkla kontrol edildiği. Değişiklik, PrimeScryer yeniden başlatıldıktan sonra geçerli olur.",
   "settings.acquisitionWalkIntervalSeconds": "Kitaplık arama aralığı",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Scryer'ın eksik ve iyileştirilebilir öğelere ne sıklıkla bakıp bir kısmını aradığı. Bir yapım eklemek veya bir kalite profilini değiştirmek hemen bir arama başlatır.",
+    "PrimeScryer'ın eksik ve iyileştirilebilir öğelere ne sıklıkla bakıp bir kısmını aradığı. Bir yapım eklemek veya bir kalite profilini değiştirmek hemen bir arama başlatır.",
   "settings.acquisitionWalkIntensity": "Arama yoğunluğu",
   "settings.acquisitionWalkIntensityHelp":
     "Kitaplık aramalarının makinenin ne kadarını kullanabileceği. Normal, aranan öğe sayısı 10.000'i geçince Sessiz'e geçer. İstekli hiçbir zaman geçmez.",
@@ -5930,7 +5930,7 @@ const tr: LocaleDictionary = {
   "settings.seedingProfiles": "Gönderim profilleri",
   "settings.seedingProfileExisting": "Mevcut gönderim profilleri",
   "settings.seedingProfileNone":
-    "Yapılandırılmış gönderim profili yok. Torrentler Scryer gönderim hedefleri olmadan alınır ve indirme istemcinizin kendi sınırlarına uyar.",
+    "Yapılandırılmış gönderim profili yok. Torrentler PrimeScryer gönderim hedefleri olmadan alınır ve indirme istemcinizin kendi sınırlarına uyar.",
   "settings.seedingProfileCreate": "Profil oluştur",
   "settings.seedingProfileCreateNew": "Yeni gönderim profili oluştur",
   "settings.seedingProfileEdit": "Profili düzenle",
@@ -6002,14 +6002,14 @@ const tr: LocaleDictionary = {
     "Özel izleyicilerin bir hit and run kaydetmemesi için, çözümlenen hedefleri sürümün bildirdiği en düşük orana ve gönderim süresine yükseltin.",
   "settings.seedingProfilePostImportTrackingLabel": "İçe aktarmadan sonra",
   "settings.seedingProfilePostImportTrackingHelp":
-    "Dosyalar içe aktarıldıktan sonra Scryer'ın torrenti yönetmeye devam edip etmeyeceği.",
+    "Dosyalar içe aktarıldıktan sonra PrimeScryer'ın torrenti yönetmeye devam edip etmeyeceği.",
   "settings.seedingProfilePostImportTrackingPark":
     "Hedefler karşılanana kadar yönetmeye devam et",
   "settings.seedingProfilePostImportTrackingHandOff":
     "İndirme istemcisine devret",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Devredildi",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "İçe aktarmadan sonra Scryer bu torrenti yönetmeyi bırakır: girdi istemcide kalır, hiçbir zaman otomatik kaldırılmaz ve kuyruktan çıkar. Gönderim hedefleri ve hedef karşılandığındaki eylem artık uygulanmaz; istemcinizin kendi sınırları devreye girer. Torrent gönderilirken dosyalar yine sabit bağlantı veya kopyalama ile içe aktarılır.",
+    "İçe aktarmadan sonra PrimeScryer bu torrenti yönetmeyi bırakır: girdi istemcide kalır, hiçbir zaman otomatik kaldırılmaz ve kuyruktan çıkar. Gönderim hedefleri ve hedef karşılandığındaki eylem artık uygulanmaz; istemcinizin kendi sınırları devreye girer. Torrent gönderilirken dosyalar yine sabit bağlantı veya kopyalama ile içe aktarılır.",
   "settings.seedingProfileGoalMetActionLabel": "Hedef karşılandığında",
   "settings.seedingProfileGoalMetActionHelp":
     "Gönderim hedefine ulaşıldığında torrente ne olacağı.",
@@ -6069,18 +6069,18 @@ const tr: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Doğrulanmış yeni kullanıcıları otomatik ekle",
   "settings.mediaServerRefreshOffer":
-    "Scryer medyayı içe aktardığında, yeniden adlandırdığında, sildiğinde veya taşıdığında bu sunucunun kitaplığını yenile",
+    "PrimeScryer medyayı içe aktardığında, yeniden adlandırdığında, sildiğinde veya taşıdığında bu sunucunun kitaplığını yenile",
   "settings.mediaServerRefreshOfferHelp":
     "Bu bağlantıyı Bildirimler altında şu olaylara abone eder: {{events}}. Orada değiştirebilir veya kaldırabilirsiniz.",
   "settings.mediaServerRefreshPluginMissing":
     "İçe aktarmalardan sonra kitaplık yenileme, bu sunucunun yüklü olmayan bildirim eklentisini gerektirir. Yüklemek için şurayı açın:",
   "settings.mediaServerSiloApiUrl": "Silo API adresi",
   "settings.mediaServerSiloApiUrlHelp":
-    "Silo üzerinden sunulan bir Jellyfin bağlantısı için: Silo'nun kendi API adresi. Scryer bunu, kaplama göndermek gibi Jellyfin API'sinin yapamadığı işler için kullanır. Jellyfin için boş bırakın.",
+    "Silo üzerinden sunulan bir Jellyfin bağlantısı için: Silo'nun kendi API adresi. PrimeScryer bunu, kaplama göndermek gibi Jellyfin API'sinin yapamadığı işler için kullanır. Jellyfin için boş bırakın.",
   "settings.mediaServerSiloDetected": "Silo algılandı",
   "settings.mediaServerPathMappings": "Yol eşlemeleri",
   "settings.mediaServerPathMappingsHelp":
-    "Her kural sunucu yolu => Scryer yolu olarak kaydedilir.",
+    "Her kural sunucu yolu => PrimeScryer yolu olarak kaydedilir.",
   "settings.mediaServerValidation": "Ad ve temel URL gerekli.",
   "settings.noMediaServersFound": "Medya sunucusu bağlantısı bulunamadı.",
   "settings.capabilities": "Yetenekler",
@@ -6115,7 +6115,7 @@ const tr: LocaleDictionary = {
   "settings.watchSyncReason.requestRejected": "Medya sunucusu isteği reddetti.",
   "settings.watchSyncReason.requestFailed": "Medya sunucusuna ulaşılamadı.",
   "settings.watchSyncReason.responseUnreadable":
-    "Medya sunucusu Scryer'ın okuyamadığı bir yanıt gönderdi.",
+    "Medya sunucusu PrimeScryer'ın okuyamadığı bir yanıt gönderdi.",
   "settings.watchSyncReason.itemsUnreadable": "Bazı izlenmiş öğeler okunamadı.",
   "settings.watchSyncReason.pagingNotHonoured":
     "Medya sunucusu izleme geçmişini istendiği gibi sayfa sayfa döndürmedi.",
@@ -6126,7 +6126,7 @@ const tr: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "Bazı favoriler kitaplık medyasıyla eşleştirilemedi, bu yüzden o hesabın favorileri bilinen olarak sayılmıyor.",
   "settings.watchSyncReason.storeFailed":
-    "Scryer okuduğu izleme geçmişini kaydedemedi.",
+    "PrimeScryer okuduğu izleme geçmişini kaydedemedi.",
   "settings.watchSyncReason.sourceUnavailable":
     "İzleme geçmişi okuma bu derlemede kullanılamıyor.",
   "settings.apiKeyConfigured": "API anahtarı kaydedildi",
@@ -6167,13 +6167,13 @@ const tr: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Tamamlananları kaldır",
   "settings.downloadClientRemoveFailed": "Başarısız olanları kaldır",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "Başarısız olanları kaldır, istemcide başarısız olan indirmeleri kapsar. İçe aktarılması Scryer tarafından reddedilen bir torrent her zaman içe aktarılmış gibi temizlenir: hedefine kadar gönderilir, ardından istemci onu kaldırır.",
+    "Başarısız olanları kaldır, istemcide başarısız olan indirmeleri kapsar. İçe aktarılması PrimeScryer tarafından reddedilen bir torrent her zaman içe aktarılmış gibi temizlenir: hedefine kadar gönderilir, ardından istemci onu kaldırır.",
   "settings.downloadClientUseSslInfo":
     "Bu indirme istemcisine bağlanırken SSL/TLS kullanın.",
   "settings.downloadClientFilesystemPathMapping":
     "Dosya sistemi yol eşlemesi (Gelişmiş)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Uzak yol eşlemelerine nadiren gerek duyulur. Bunları yalnızca Scryer ve bu indirme istemcisi aynı indirme klasörünü farklı dosya sistemi yollarında görüyorsa kullanın.",
+    "Uzak yol eşlemelerine nadiren gerek duyulur. Bunları yalnızca PrimeScryer ve bu indirme istemcisi aynı indirme klasörünü farklı dosya sistemi yollarında görüyorsa kullanın.",
   "settings.downloadClientRemotePathMappings": "Uzak yol eşlemeleri",
   "settings.downloadClientRemotePathMappingsHelp":
     "Her kural UZAK => YEREL olarak kaydedilir.",
@@ -6182,10 +6182,10 @@ const tr: LocaleDictionary = {
     "İndirme istemcisinin bildirdiği yol.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Yerel yol",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Scryer'ın bu makinede kullanması gereken yol.",
+    "PrimeScryer'ın bu makinede kullanması gereken yol.",
   "settings.downloadClientRemotePathMappingsAdd": "Eşleme ekle",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Henüz yapılandırılmış yol eşlemesi yok. Yalnızca Scryer indirme istemcisinin bildirdiği yolu okuyamıyorsa bir tane ekleyin.",
+    "Henüz yapılandırılmış yol eşlemesi yok. Yalnızca PrimeScryer indirme istemcisinin bildirdiği yolu okuyamıyorsa bir tane ekleyin.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Örnek",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "Bir eşleme satırı varsa Uzak yol gereklidir.",
@@ -6198,11 +6198,11 @@ const tr: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd bir API anahtarını ya da kullanıcı adı/parolayı destekler. Decypharr için bu genellikle ana makine :8282, URL tabanı /sabnzbd, kullanıcı adı = Arr URL'niz, parola = Arr belirteciniz şeklindedir.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "NzbDav için SAB uyumlu tamamlanan indirmeleri takılı completed-symlinks yoluna yönlendirin, Scryer'ın bu bağlama noktasını yerel olarak okuyabildiğinden emin olun ve NzbDav farklı bir görünür yol bildiriyorsa uzak yol eşlemeleri ekleyin.",
+    "NzbDav için SAB uyumlu tamamlanan indirmeleri takılı completed-symlinks yoluna yönlendirin, PrimeScryer'ın bu bağlama noktasını yerel olarak okuyabildiğinden emin olun ve NzbDav farklı bir görünür yol bildiriyorsa uzak yol eşlemeleri ekleyin.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "Decypharr destekli qBittorrent için kullanıcı adı olarak Arr URL'nizi, parola olarak Arr belirtecinizi kullanın. Eşleşen Arr adını (radarr veya sonarr gibi) o medya türü için İndirme istemcisi yönlendirmesi bölümünde ayarlayın.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Tamamlanan indirmelerin içe aktarılması yalnızca Scryer'ın yerel olarak okuyabildiği yollardan çalışır. Decypharr ve NzbDav için Scryer, istemcinin bildirdiği tamamlanmış sembolik bağlantı klasöründen içe aktarır; bu yüzden o yolu Scryer'a bağlayın ve bildirilen yollar farklıysa uzak yol eşlemeleri ekleyin.",
+    "Tamamlanan indirmelerin içe aktarılması yalnızca PrimeScryer'ın yerel olarak okuyabildiği yollardan çalışır. Decypharr ve NzbDav için PrimeScryer, istemcinin bildirdiği tamamlanmış sembolik bağlantı klasöründen içe aktarır; bu yüzden o yolu PrimeScryer'a bağlayın ve bildirilen yollar farklıysa uzak yol eşlemeleri ekleyin.",
   "settings.downloadClientNamePlaceholder": "İndirme istemcim",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "örn. api",
@@ -6270,7 +6270,7 @@ const tr: LocaleDictionary = {
   "settings.renameTemplateLabel": "Yeniden adlandırma şablonu",
   "settings.renameTemplateNoExtensionTitle": "{ext} olmadan kaydedilsin mi?",
   "settings.renameTemplateNoExtensionDescription":
-    "Bu yeniden adlandırma şablonunda {ext} belirteci yok. Scryer her dosyanın uzantısını adın sonuna ekleyecek.",
+    "Bu yeniden adlandırma şablonunda {ext} belirteci yok. PrimeScryer her dosyanın uzantısını adın sonuna ekleyecek.",
   "settings.renameTemplateNoExtensionConfirm": "Yine de kaydet",
   "settings.renameTemplatePlaceholder": "Yer tutucu",
   "settings.renameTemplateRequired": "Yeniden adlandırma şablonu gerekli.",
@@ -6382,7 +6382,7 @@ const tr: LocaleDictionary = {
     "Tarih ve saatlerin arayüzde nasıl gösterileceğini belirler.",
   "settings.historyRetentionTitle": "Geçmiş saklama",
   "settings.historyRetentionHelp":
-    "Bu, Scryer'ın kullanıcıya gösterilen geçmişini ve denetim kaydını korur. Değişiklikler sonraki bakım çalıştırmasında geçerli olur.",
+    "Bu, PrimeScryer'ın kullanıcıya gösterilen geçmişini ve denetim kaydını korur. Değişiklikler sonraki bakım çalıştırmasında geçerli olur.",
   "settings.historyRetentionExternalHelp":
     "Edinim geçici verilerinin işletimsel temizliği yine çalışır ve bu ayar SABnzbd, NZBGet veya Weaver'ın tuttuğu geçmişi denetlemez.",
   "settings.featuresHeader": "Özellikler",
@@ -6414,11 +6414,11 @@ const tr: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "Bir Blu-ray'deki hangi başlığın film olduğunu TheDiscDB'ye sor",
   "settings.thediscdbLookupHelp":
-    "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini üçüncü taraf bir hizmet olan TheDiscDB'ye gönderir. Kitaplığınız veya disk hakkında başka hiçbir şey gönderilmez.",
+    "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda PrimeScryer, hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini üçüncü taraf bir hizmet olan TheDiscDB'ye gönderir. Kitaplığınız veya disk hakkında başka hiçbir şey gönderilmez.",
   "settings.srrdbFilenameRecoveryLabel":
     "Gizlenmiş dosya adlarını srrdb.com'dan kurtar",
   "settings.srrdbFilenameRecoveryHelp":
-    "SABnzbd veya NZBGet'ten otomatik bir içe aktarma gizlenmiş adlı video dosyaları içerdiğinde, Scryer özgün dosya adını bulmak için her dosyanın CRC-32 sağlama toplamını ve boyutunu üçüncü taraf bir hizmet olan srrdb.com'a gönderir. Kitaplığınız veya dosya hakkında başka hiçbir şey gönderilmez. Diskteki dosyalar hiçbir zaman yeniden adlandırılmaz.",
+    "SABnzbd veya NZBGet'ten otomatik bir içe aktarma gizlenmiş adlı video dosyaları içerdiğinde, PrimeScryer özgün dosya adını bulmak için her dosyanın CRC-32 sağlama toplamını ve boyutunu üçüncü taraf bir hizmet olan srrdb.com'a gönderir. Kitaplığınız veya dosya hakkında başka hiçbir şey gönderilmez. Diskteki dosyalar hiçbir zaman yeniden adlandırılmaz.",
   "discovery.personalizedDisabled":
     "Kişiselleştirilmiş keşif bu kurulumda kapalı.",
   "discovery.browseBy.action": "Aksiyon",
@@ -6563,7 +6563,7 @@ const tr: LocaleDictionary = {
   "settings.securitySessionDurationSuffix": "gün",
   "settings.generalSaved": "Genel ayarlar kaydedildi.",
   "settings.verificationDepthHelp":
-    "Scryer'ın kopyalanan bir dosyayı kaynağa dokunmadan önce ne kadar ayrıntılı doğrulayacağı.",
+    "PrimeScryer'ın kopyalanan bir dosyayı kaynağa dokunmadan önce ne kadar ayrıntılı doğrulayacağı.",
   "settings.verificationDepthLabel": "Doğrulama derinliği",
   "settings.verificationDepthFull": "Tam geri okuma",
   "settings.verificationDepthFullHelp":
@@ -6743,18 +6743,18 @@ const tr: LocaleDictionary = {
   "label.copy": "Kopyala",
   "label.copied": "Kopyalandı",
   "pwa.offline": "Çevrimdışısınız. Bazı özellikler kullanılamayabilir.",
-  "pwa.installApp": "Scryer'ı yükle",
+  "pwa.installApp": "PrimeScryer'ı yükle",
   "pwa.iosInstallHint":
     "Yüklemek için paylaş düğmesine dokunup “Ana Ekrana Ekle” seçeneğini seçin.",
-  "smgUpgrade.deprecatedTitle": "Scryer güncellemesi önerilir",
+  "smgUpgrade.deprecatedTitle": "PrimeScryer güncellemesi önerilir",
   "smgUpgrade.deprecatedBody":
-    "Bu Scryer sürümünün desteği sona ermek üzere. Scryer'ı kullanmaya devam etmek için yakında yükseltin.",
-  "smgUpgrade.blockedTitle": "Scryer güncellemesi gerekli",
+    "Bu PrimeScryer sürümünün desteği sona ermek üzere. PrimeScryer'ı kullanmaya devam etmek için yakında yükseltin.",
+  "smgUpgrade.blockedTitle": "PrimeScryer güncellemesi gerekli",
   "smgUpgrade.blockedBody":
-    "Bu Scryer sürümü artık desteklenmiyor. Scryer'ı kullanmaya devam etmek için şimdi yükseltin.",
+    "Bu PrimeScryer sürümü artık desteklenmiyor. PrimeScryer'ı kullanmaya devam etmek için şimdi yükseltin.",
   "smgUpgrade.minimumVersion": "Desteklenen en düşük sürüm: {{version}}",
   "smgUpgrade.deadline": "Desteğin bitişi: {{date}}",
-  "smgUpdate.title": "Scryer güncellemesi var",
+  "smgUpdate.title": "PrimeScryer güncellemesi var",
   "smgUpdate.body": "Çalışan sürüm: {{current}}. En son sürüm: {{latest}}.",
   "smgUpdate.releaseNotes": "Sürüm notları",
   "title.addAndQueue": "Yapımı ekle ve kuyruğa al",
@@ -7015,7 +7015,7 @@ const tr: LocaleDictionary = {
   "title.changeFolderAction": "Klasörü değiştir",
   "title.changeFolderDialogTitle": "Klasörü değiştir",
   "title.changeFolderDialogDescription":
-    "Şu yapıma ait klasörü seçin: {{name}}. Scryer sahipliği yeniden atar ve klasörü yeniden tarar; hiçbir dosya taşınmaz.",
+    "Şu yapıma ait klasörü seçin: {{name}}. PrimeScryer sahipliği yeniden atar ve klasörü yeniden tarar; hiçbir dosya taşınmaz.",
   "title.changeFolderLibrary": "Kitaplık",
   "title.changeFolderCurrentFolder": "Geçerli klasör",
   "title.changeFolderCurrentFolderUnknown":
@@ -7174,12 +7174,12 @@ const tr: LocaleDictionary = {
   "activity.import": "İçe aktar",
   "activity.activity": "Etkinlik",
   "activity.history": "Geçmiş",
-  "activity.running.title": "Scryer'da çalışıyor",
+  "activity.running.title": "PrimeScryer'da çalışıyor",
   "activity.running.waiting": "Bekleyen dönüştürme: {{count}}",
   "activity.running.showAllFailures": "Tüm hataları göster ({{count}})",
   "activity.running.dismissAll": "Tümünü kapat",
   "activity.running.openRun": "İşler'de görüntüle",
-  "activity.jobs.runsInScryer": "Scryer içinde çalışır",
+  "activity.jobs.runsInScryer": "PrimeScryer içinde çalışır",
   "activity.jobs.runsOnWorker": "Çalıştığı yer: {{worker}}",
   "activity.jobs.finishesAt": "Tahmini bitiş: {{value}}",
   "activity.jobs.pause": "Duraklat",
@@ -7216,7 +7216,8 @@ const tr: LocaleDictionary = {
   "activity.jobs.services.state.failing": "Hata veriyor",
   "activity.jobs.services.lastActivity": "Son etkinlik: {{value}}",
   "activity.jobs.services.nextWake": "Sonraki uyanma: {{value}}",
-  "activity.jobs.services.noActivity": "Scryer başladığından beri etkinlik yok",
+  "activity.jobs.services.noActivity":
+    "PrimeScryer başladığından beri etkinlik yok",
   "activity.jobs.progress.items": "{{done}} / {{total}} öğe",
   "activity.jobs.progress.files": "{{done}} / {{total}} dosya",
   "activity.jobs.progress.titles": "{{done}} / {{total}} yapım",
@@ -7258,7 +7259,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Kodlama sürekli başarısız oldu: ffmpeg çok uzun süre ilerleme kaydetmedi.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Kodlama sürekli başarısız oldu: çalışan çıktısını Scryer'a gönderemedi.",
+    "Kodlama sürekli başarısız oldu: çalışan çıktısını PrimeScryer'a gönderemedi.",
   "transcoding.job.reason.passEnd.workerError":
     "Kodlama sürekli başarısız oldu: çalışan ffmpeg'i başlatamadı veya izleyemedi.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7278,7 +7279,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "Kaynak dosya iş kuyruğa eklendikten sonra değiştirildi, taşındı veya silindi.",
   "transcoding.job.reason.assemblyUnavailable":
-    "Tüm parçalar geldi, ancak bu Scryer onları henüz tek bir dosyada birleştiremiyor.",
+    "Tüm parçalar geldi, ancak bu PrimeScryer onları henüz tek bir dosyada birleştiremiyor.",
   "transcoding.job.reason.assemblyFailed":
     "Parçalar tek bir dosyada birleştirilemedi.",
   "transcoding.join.reason.inputUnreadable": "Bir bölüm okunamadı.",
@@ -7351,7 +7352,7 @@ const tr: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Bir Dolby Vision katmanı okunduğu hâliyle birleştirilemedi.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor.",
+    "PrimeScryer'ın dönüştürme geçici klasöründe boş alan bekleniyor.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodlama sürekli başarısız oldu: ffmpeg durması istendiğinde durmadı. Çalışan, o bitene kadar başka bir kodlama almaz.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7367,7 +7368,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "önce üst alan",
   "transcoding.job.fieldOrder.bottomFirst": "önce alt alan",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor: {{available}} boş, {{required}} gerekli.",
+    "PrimeScryer'ın dönüştürme geçici klasöründe boş alan bekleniyor: {{available}} boş, {{required}} gerekli.",
   "transcoding.job.reason.notFound": "Dönüştürme işi artık yok.",
   "transcoding.job.reason.mediaFileNotFound": "Medya dosyası artık yok.",
   "transcoding.job.reason.profileNotFound": "Dönüştürme profili artık yok.",
@@ -7410,7 +7411,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Dönüştürme işi buna izin vermeyen bir durumda.",
   "transcoding.job.reason.scratchPathOutside":
-    "Kayıtlı bir geçici yol Scryer'ın dönüştürme geçici klasörünün dışında, bu yüzden silinmedi.",
+    "Kayıtlı bir geçici yol PrimeScryer'ın dönüştürme geçici klasörünün dışında, bu yüzden silinmedi.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Bir disk içe aktarmasının kopyasını burası değil, kendi içe aktarması yeniden kuyruğa alır.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7426,7 +7427,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "Dönüştürülen dosya doğrulandı ve saklanıyor, ancak henüz kitaplığa yerleştirilemedi. Özgün dosya değişmedi.",
   "transcoding.job.reason.placementRetryAt":
-    "Scryer en geç {{time}} itibarıyla yeniden dener.",
+    "PrimeScryer en geç {{time}} itibarıyla yeniden dener.",
   "transcoding.job.reason.placementAttempts":
     "Şu ana kadarki denemeler: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
@@ -7495,7 +7496,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "Dosya artık hiçbir bölüme bağlı değil, bu yüzden dönüştürülen dosya yerleştirilmedi ve özgün dosya olduğu gibi bırakıldı.",
   "transcoding.job.reason.diedWithScryer":
-    "Scryer bu dönüştürmeyi kendisi çalıştırırken durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
+    "PrimeScryer bu dönüştürmeyi kendisi çalıştırırken durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
   "transcoding.job.reason.waitingAfterLostRun":
     "Son çalıştırması ana bilgisayar veya bağlantı yüzünden kaybedildi, bu yüzden sonraki çalıştırma bir süre bekler.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -7505,13 +7506,13 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "Çalıştırmaları yeni parça bitirmeden ana bilgisayar veya bağlantı yüzünden art arda {{count}} kez kaybedildi, bu yüzden dönüştürme durdu.",
   "transcoding.job.reason.workerAwayTooLong":
-    "Çalışanı Scryer'ın beklediğinden uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
+    "Çalışanı PrimeScryer'ın beklediğinden uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "Çalışanı {{minutes}} dakikadan uzun süre uzakta kaldı, bu yüzden dönüştürme başka bir çalışan için kuyruğa döndü.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Scryer kendi çalıştırdığı bu adım ({{phase}}) sırasında {{count}} kez durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
+    "PrimeScryer kendi çalıştırdığı bu adım ({{phase}}) sırasında {{count}} kez durdu, bu yüzden dönüştürme yeniden başlatılmadı.",
   "transcoding.job.reason.runPanicked":
-    "Dönüştürme Scryer'daki bir iç hata nedeniyle durdu.",
+    "Dönüştürme PrimeScryer'daki bir iç hata nedeniyle durdu.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg kodlama sırasında çöktü, bu yüzden dönüştürme yeniden denenmedi. Özgün dosya olduğu gibi bırakıldı.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -7566,7 +7567,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "eşlenen dosya önceki bir geçişte başarısız oldu",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "Scryer kaynağı doğrulamak için okuyamadı",
+    "PrimeScryer kaynağı doğrulamak için okuyamadı",
   "transcoding.job.sourceFallback.proofMalformed":
     "kaynağın kayıtlı içerik kanıtı bozuk",
   "activity.importFilter.pending": "Bekleyen",
@@ -7579,7 +7580,7 @@ const tr: LocaleDictionary = {
   "activity.activityFilter.seeding": "Gönderiliyor",
   "activity.activityFilter.warning": "Uyarı",
   "activity.historyFilter.all": "Tümü",
-  "activity.scryerSubmitted": "Scryer gönderdi",
+  "activity.scryerSubmitted": "PrimeScryer gönderdi",
   "activity.selectAllImportItems": "Tüm içe aktarma öğelerini seç",
   "activity.selectImportItem": "İçe aktarma öğesini seç",
   "activity.selectedImportCount": "{{count}} seçili",
@@ -7668,7 +7669,7 @@ const tr: LocaleDictionary = {
   "queue.seeding.seedTime": "Gönderim süresi: {{value}}",
   "queue.seeding.private": "Özel izleyici",
   "queue.seeding.privateTooltip":
-    "Özel izleyici. Bir gönderim profili hedefi karşılanmadıkça Scryer bu torrenti istemciden kendiliğinden hiçbir zaman kaldırmaz.",
+    "Özel izleyici. Bir gönderim profili hedefi karşılanmadıkça PrimeScryer bu torrenti istemciden kendiliğinden hiçbir zaman kaldırmaz.",
   "queue.errorCode": "Hata kodu",
   "queue.showDetails": "Ayrıntıları göster",
   "queue.hideDetails": "Ayrıntıları gizle",
@@ -7676,7 +7677,7 @@ const tr: LocaleDictionary = {
   "queue.reassignTitle": "Yapımı değiştir",
   "queue.assignTitleTitle": "İndirmeye yapım ata",
   "queue.assignTitleDescription":
-    "Bu engellenen indirmenin ait olduğu kitaplık yapımını seçin. Scryer atamadan sonra içe aktarmayı yeniden denetleyecek.",
+    "Bu engellenen indirmenin ait olduğu kitaplık yapımını seçin. PrimeScryer atamadan sonra içe aktarmayı yeniden denetleyecek.",
   "queue.assignTitlePlaceholder": "Yapım ara...",
   "queue.assignTitleResults": "Eşleşen yapımlar",
   "queue.assignTitleEmpty": "Eşleşen yapım bulunamadı.",
@@ -7699,7 +7700,7 @@ const tr: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Yalnızca engellenmiş bir içe aktarma kapatılabilir ve yalnızca kapatılmış bir içe aktarma sürdürülebilir. Kuyruğu yenileyip yeniden deneyin.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Bu indirmenin doğrulanmış bir Scryer alma geçmişi yok. Engellenenler listesine eklenmedi veya silinmedi ve yerine geçecek bir arama istenmedi.",
+    "Bu indirmenin doğrulanmış bir PrimeScryer alma geçmişi yok. Engellenenler listesine eklenmedi veya silinmedi ve yerine geçecek bir arama istenmedi.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Bu istemci öğesi artık farklı bir indirmeye ait. Kuyruğu yenileyip yeniden deneyin.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -7712,7 +7713,7 @@ const tr: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "“{{download}}” (istemci: {{client}}) içe aktarmayı bitirdi, ancak kaynakları hâlâ tutuluyor. Serbest bırakmak, bu indirmenin her içe aktarmasındaki tutmayı kaldırır. Geçici çıkarma klasörleri yalnızca içlerindeki her video içe aktarıldıysa ve onları başka hiçbir şey kullanmıyorsa kaldırılır.",
   "queue.releaseHeldSourcesClientRemoves":
-    "“{{client}}” tamamlanan indirmeleri kaldıracak şekilde ayarlı. Scryer içe aktarmayı onayladığında bu indirme ve dosyaları indirme istemcisinden kaldırılacak.",
+    "“{{client}}” tamamlanan indirmeleri kaldıracak şekilde ayarlı. PrimeScryer içe aktarmayı onayladığında bu indirme ve dosyaları indirme istemcisinden kaldırılacak.",
   "queue.releaseHeldSourcesClientKeeps":
     "“{{client}}” tamamlanan indirmeleri tutacak şekilde ayarlı, bu yüzden bu indirme indirme istemcisinde kalır.",
   "queue.releaseHeldSourcesSuccess": "Tutulan kaynaklar serbest bırakıldı.",
@@ -7724,12 +7725,12 @@ const tr: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "Bu indirme için arşiv çıkarma başarısız oldu ve çıkarılmamış arşivleri hiç içe aktarılmadı. Serbest bırakmak, indirmeyi içe aktarılmış olarak işaretler ve indirme istemcisinin onu kaldırmasına izin verir; ancak bunu yalnızca içermesi gereken her dosyanın içe aktarıldığı kanıtlanırsa yapar. Hiç içe aktarılmamış her şey onunla birlikte kaldırılır.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer bu kaynakların neden tutulduğuna dair bir kayda sahip değil. Serbest bırakmak, indirmeyi içe aktarılmış olarak işaretler ve indirme istemcisinin onu kaldırmasına izin verir; ancak bunu yalnızca içermesi gereken her dosyanın içe aktarıldığı kanıtlanırsa yapar. İçinde hiç içe aktarılmamış her şey onunla birlikte kaldırılır.",
+    "PrimeScryer bu kaynakların neden tutulduğuna dair bir kayda sahip değil. Serbest bırakmak, indirmeyi içe aktarılmış olarak işaretler ve indirme istemcisinin onu kaldırmasına izin verir; ancak bunu yalnızca içermesi gereken her dosyanın içe aktarıldığı kanıtlanırsa yapar. İçinde hiç içe aktarılmamış her şey onunla birlikte kaldırılır.",
   "queue.releaseHeldSourcesTitles": "Bu sürümün kapsadıkları: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "“{{client}}” tamamlanan indirmeleri gönderim gereksinimleri karşılandığında kaldırır. Scryer içe aktarmayı onayladığında bu indirme ve dosyaları gönderim bittiğinde kaldırılacak.",
+    "“{{client}}” tamamlanan indirmeleri gönderim gereksinimleri karşılandığında kaldırır. PrimeScryer içe aktarmayı onayladığında bu indirme ve dosyaları gönderim bittiğinde kaldırılacak.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer, serbest bırakmadan sonra bu indirmeye ne yapılacağını belirleyemedi. İstemci: {{client}}.",
+    "PrimeScryer, serbest bırakmadan sonra bu indirmeye ne yapılacağını belirleyemedi. İstemci: {{client}}.",
   "queue.releaseHeldSourcesAwaitingImport":
     "Tutulan kaynaklar serbest bırakıldı. İndirme tamamen içe aktarılmadığı için içe aktarmaya geri döndü ve hiçbir şey kaldırılmadı.",
   "queue.releaseHeldSourcesNotSettled":
@@ -7802,7 +7803,7 @@ const tr: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Bu torrent gönderim hedefini karşılamadı. Kaldırmak gönderimi hemen durdurur.",
   "queue.seedingWarning.unknown":
-    "Scryer bu torrentin gönderim hedefini karşılayıp karşılamadığını belirleyemiyor. Kaldırmak gönderimi hemen durdurur.",
+    "PrimeScryer bu torrentin gönderim hedefini karşılayıp karşılamadığını belirleyemiyor. Kaldırmak gönderimi hemen durdurur.",
   "queue.markFailedConfirmDescription":
     "Sürüm engellenenler listesine eklenir ve indirme istemcisi bu indirmeyi ve dosyalarını siler.",
   "queue.manualUnavailableForResult":
@@ -7878,7 +7879,7 @@ const tr: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Şu zamana kadar devre dışı: {{time}}",
   "settings.indexerCoolingDownUntil": "Bekleme süresinde · sürdürme: {{time}}",
   "settings.indexerCoolingDownHelp":
-    "İndeksleyici Scryer'dan yavaşlamasını istedi. Arama otomatik olarak sürdürülür.",
+    "İndeksleyici PrimeScryer'dan yavaşlamasını istedi. Arama otomatik olarak sürdürülür.",
   "settings.indexerLastError": "Hata: {{time}}",
   "settings.indexerLastSearched": "Son arama: {{time}}",
   "settings.indexerNoActivity": "Etkinlik yok",
@@ -7906,9 +7907,9 @@ const tr: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "Eklentinin oturum açma görseli okunamadı.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Bu indeksleyici, Scryer'ın gösteremediği türde bir oturum açma denetimi istiyor.",
+    "Bu indeksleyici, PrimeScryer'ın gösteremediği türde bir oturum açma denetimi istiyor.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "Oturum açma görseli Scryer'ın göstermediği bir biçimde.",
+    "Oturum açma görseli PrimeScryer'ın göstermediği bir biçimde.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Oturum açma görseli gösterilemeyecek kadar büyük.",
   "settings.advancedConfig": "Gelişmiş",
@@ -7952,7 +7953,7 @@ const tr: LocaleDictionary = {
     "Kimlik doğrulama faktörleri sıfırlansın mı: {{name}}? Tüm etkin oturumlar ve kayıtlı kimlik doğrulama faktörleri iptal edilecek. Kullanıcının birincil kimlik bilgilerine yeniden ihtiyacı olacak. Oturum açma ilkesi MFA gerektiriyorsa yeni bir geçiş anahtarı veya kimlik doğrulayıcı kaydetmesi gerekecek; aksi halde sonraki parolayla oturum açması kayıt olmadan başarılı olur.",
   "settings.loginEnabled": "Oturum açma etkin",
   "settings.loginDisabled": "Oturum açma devre dışı",
-  "settings.accountOrigin.scryer": "Scryer hesabı",
+  "settings.accountOrigin.scryer": "PrimeScryer hesabı",
   "settings.accountOrigin.mediaServerLogin":
     "Oturum açmayla oluşturuldu: {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8073,14 +8074,14 @@ const tr: LocaleDictionary = {
   "settings.arrImportStatePending": "Bekliyor",
   "settings.arrImportStateFailed": "İçe aktarılmadı",
   "settings.arrImportUnmatchedProfiles":
-    "Aynı adda Scryer profili olmayan kalite profilleri: {{names}}",
+    "Aynı adda PrimeScryer profili olmayan kalite profilleri: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Kaynağın farklı puanlarla tekrarladığı kalite profili adları: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
   "settings.maintainerrImportAction": "Maintainerr'dan taşı",
   "settings.maintainerrImportTitle": "Maintainerr'dan taşı",
   "settings.maintainerrImportDescription":
-    "Scryer çalışan bir Maintainerr'ın kural gruplarını okur ve her birini bir yaşam döngüsü kuralı olarak kaydeder.",
+    "PrimeScryer çalışan bir Maintainerr'ın kural gruplarını okur ve her birini bir yaşam döngüsü kuralı olarak kaydeder.",
   "settings.maintainerrImportBaseUrl": "Maintainerr URL'si",
   "settings.maintainerrImportStart": "İçe aktarmayı başlat",
   "settings.maintainerrImportStartAnother": "Yeniden içe aktar",
@@ -8110,7 +8111,7 @@ const tr: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "Grubun kuralları bir yaşam döngüsü kuralının alabileceğinden fazla.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Grubun medya türü Scryer'ın işlem yaptığı türlerden değil.",
+    "Grubun medya türü PrimeScryer'ın işlem yaptığı türlerden değil.",
   "settings.maintainerrImportCode.ruleInvalid": "Bir kural bozuk.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "Bir kural eksik olan başka bir özellikle karşılaştırma yapıyor.",
@@ -8121,44 +8122,44 @@ const tr: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Bir kural, Maintainerr'ın listelemediği bir özelliği okuyor.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Bir kural, Scryer'da karşılığı olan bir bilgi bulunmayan bir özelliği okuyor.",
+    "Bir kural, PrimeScryer'da karşılığı olan bir bilgi bulunmayan bir özelliği okuyor.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Bir kural medya sunucusu koleksiyonlarını, oynatma listelerini veya etiketlerini okuyor.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Bir kural, Scryer'da yalnızca başka bir medya türü için bulunan bir özelliği okuyor.",
+    "Bir kural, PrimeScryer'da yalnızca başka bir medya türü için bulunan bir özelliği okuyor.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Bir kuralın karşılaştırması Scryer'da tam olarak ifade edilemiyor.",
+    "Bir kuralın karşılaştırması PrimeScryer'da tam olarak ifade edilemiyor.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Bir kural tarihlerin eşitliğini karşılaştırıyor; bu Maintainerr'ın saat dilimine bağlıdır.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Bir kural, Scryer'ın yalnızca bir kısmını tuttuğu bir listeyi, Maintainerr'ın eşleştirmeyeceği yapımları eşleştirebilecek şekilde okuyor.",
+    "Bir kural, PrimeScryer'ın yalnızca bir kısmını tuttuğu bir listeyi, Maintainerr'ın eşleştirmeyeceği yapımları eşleştirebilecek şekilde okuyor.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "Bir kural bir değerin yokluğunu eşleştiriyor; Maintainerr'da bulunan bu değer Scryer'da eksik olabilir.",
+    "Bir kural bir değerin yokluğunu eşleştiriyor; Maintainerr'da bulunan bu değer PrimeScryer'da eksik olabilir.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "Bir kural, Scryer'ın Maintainerr'dan farklı kaydedebileceği bir tarihi, Maintainerr'ın eşleştirmeyeceği yapımları eşleştirebilecek yönde karşılaştırıyor.",
+    "Bir kural, PrimeScryer'ın Maintainerr'dan farklı kaydedebileceği bir tarihi, Maintainerr'ın eşleştirmeyeceği yapımları eşleştirebilecek yönde karşılaştırıyor.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Bir kural, hiçbir Scryer kullanıcısının adı olmayan bir kullanıcıyı belirtiyor ve o kullanıcının hiç oynatmadığı her yapımı eşleştirir.",
+    "Bir kural, hiçbir PrimeScryer kullanıcısının adı olmayan bir kullanıcıyı belirtiyor ve o kullanıcının hiç oynatmadığı her yapımı eşleştirir.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Grup Maintainerr'da tek bir medya sunucusu kitaplığına uygulanıyor; içe aktarılan kural her Scryer kitaplığına uygulanır.",
+    "Grup Maintainerr'da tek bir medya sunucusu kitaplığına uygulanıyor; içe aktarılan kural her PrimeScryer kitaplığına uygulanır.",
   "settings.maintainerrImportCode.customValueInvalid":
     "Bir kuralın değeri Maintainerr'ın okuduğu şekilde okunamıyor.",
   "settings.maintainerrImportCode.actionMissing": "Grubun eylemi yok.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "Grubun eyleminin medya türü için Scryer'da karşılığı yok.",
+    "Grubun eyleminin medya türü için PrimeScryer'da karşılığı yok.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Grubun kalite profili Sonarr veya Radarr'ın listelediği profillerden değil.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Hiçbir Scryer kalite profili grubun kalite profiliyle aynı adı taşımıyor.",
+    "Hiçbir PrimeScryer kalite profili grubun kalite profiliyle aynı adı taşımıyor.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "Çevrilen kural bir yaşam döngüsü kuralının olabileceğinden büyük.",
   "settings.maintainerrImportCode.sourceInvalid":
     "Çevrilen kural yaşam döngüsü kuralı doğrulamasını geçemedi.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Bir kural, hiçbir Scryer kullanıcısının adı olmayan bir kullanıcıyı belirtiyor, bu yüzden o kullanıcı için hiçbir şeyle eşleşmez.",
+    "Bir kural, hiçbir PrimeScryer kullanıcısının adı olmayan bir kullanıcıyı belirtiyor, bu yüzden o kullanıcı için hiçbir şeyle eşleşmez.",
   "settings.maintainerrImportCode.factApproximate":
-    "Bir kural, Maintainerr'dakinden biraz farklı olan bir Scryer bilgisini okuyor.",
+    "Bir kural, Maintainerr'dakinden biraz farklı olan bir PrimeScryer bilgisini okuyor.",
   "settings.maintainerrImportCode.actionApproximate":
-    "Grubun eylemi, Maintainerr'dakilerden biraz farklı olan Scryer eylemlerine karşılık geliyor.",
+    "Grubun eylemi, Maintainerr'dakilerden biraz farklı olan PrimeScryer eylemlerine karşılık geliyor.",
   "settings.arrImportDiagnosticAtCondition": "{{message}} (koşul {{number}})",
   "settings.refTitle": "Girdi bağlamı başvurusu",
   "settings.refSubtitle":
@@ -8186,7 +8187,7 @@ const tr: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Ses kanalı yapılandırması (ör. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "ISO 639-3 ses dili kodları (ör. eng, jpn). İndeksleyici listesinin bildirdiği, sürüm alındığında sabitlenen diller ile Scryer'ın çıkardığı dilleri içerir: dual-audio veya MULTi işareti yapımın özgün dilini ekler (hiçbir dil belirtilmemişse eng'yi de), etiketsiz bir sürüm ise profil ses dilleri gerektirdiğinde özgün dili ekler. Liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar yalnızca adın ve dosyanın gösterdiğini katar",
+    "ISO 639-3 ses dili kodları (ör. eng, jpn). İndeksleyici listesinin bildirdiği, sürüm alındığında sabitlenen diller ile PrimeScryer'ın çıkardığı dilleri içerir: dual-audio veya MULTi işareti yapımın özgün dilini ekler (hiçbir dil belirtilmemişse eng'yi de), etiketsiz bir sürüm ise profil ses dilleri gerektirdiğinde özgün dili ekler. Liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar yalnızca adın ve dosyanın gösterdiğini katar",
   "settings.refReleaseIndexerLanguages":
     "İndeksleyici listesinin kendisinin bildirdiği, sürüm alındığında sabitlenen ISO 639-3 ses dili kodları. Asla addan veya yapımdan çıkarılmaz; indeksleyici bir şey söylemediyse boştur",
   "settings.refReleaseLangsSub": "ISO 639-3 altyazı dili kodları",
@@ -8357,7 +8358,7 @@ const tr: LocaleDictionary = {
   "settings.refCtxCoverageMemberCount": "Biliniyorsa, kapsanan öğe sayısı",
   "settings.refSectionContext": "— Yapım ve arama bağlamı",
   "settings.refCtxTitleId":
-    "Somut bir yapım zaten biliniyorsa, Scryer'ın iç yapım kimliği",
+    "Somut bir yapım zaten biliniyorsa, PrimeScryer'ın iç yapım kimliği",
   "settings.refCtxLibraryName":
     "Değerlendirme belirli bir kitaplıkla sınırlıysa, çözümlenen kitaplık adı",
   "settings.refCtxMediaType":
@@ -8445,7 +8446,7 @@ const tr: LocaleDictionary = {
     "Altyazı akışı zorunlu olarak işaretlenmişse true",
   "settings.refSubtitleStreamDefault":
     "Altyazı akışı varsayılan olarak işaretlenmişse true",
-  "settings.refSectionBuiltins": "Özel Scryer işlevleri",
+  "settings.refSectionBuiltins": "Özel PrimeScryer işlevleri",
   "settings.refBuiltinsIntro":
     "Bu yardımcı işlevler, temel Rego yerleşikleri, regex ve time'a ek olarak Rego kurallarınızda kullanılabilir. encoding, glob, semver, net ve http gibi diğer OPA yerleşik grupları kullanılamaz.",
   "settings.refFnBlockScore":
@@ -8513,7 +8514,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.pushItemSeasons": "Sezon afişleri:",
   "settings.overlays.pushItemEpisodes": "Bölüm başlık kartları:",
   "settings.overlays.pushItemBadged":
-    "{{count}} tanesi Scryer görseli gösteriyor",
+    "{{count}} tanesi PrimeScryer görseli gösteriyor",
   "settings.overlays.pushItemUnsupported":
     "{{count}} tanesi sunucu tarafından desteklenmiyor",
   "settings.overlays.pushItemSkipped": "{{count}} atlandı",
@@ -8572,10 +8573,10 @@ const tr: LocaleDictionary = {
   "settings.overlays.episodesFor": "Bölüm kaplamaları: {{library}}",
   "settings.overlays.enablePostersTitle": "Afiş kaplamaları açılsın mı?",
   "settings.overlays.enablePostersConfirm":
-    "Scryer, şu kitaplıktaki her yapım için oluşturulmuş bir afişi veri klasöründe saklar: {{library}}. Bunun için yer olduğundan emin olun.",
+    "PrimeScryer, şu kitaplıktaki her yapım için oluşturulmuş bir afişi veri klasöründe saklar: {{library}}. Bunun için yer olduğundan emin olun.",
   "settings.overlays.enableEpisodesTitle": "Bölüm kaplamaları açılsın mı?",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer, şu kitaplıkta dosyası olan her bölüm için kendi görselini veri klasöründe saklar ve bu çok disk alanı kaplayabilir: {{library}}. Scryer, medya sunucusunun bölüm görsellerini kaynaktaki bölüm karesinin kendi kopyasıyla değiştirir. Bunu sonradan kapatmak, daha önce orada olan özel bir başlık kartını değil, düz kareyi geri getirir.",
+    "PrimeScryer, şu kitaplıkta dosyası olan her bölüm için kendi görselini veri klasöründe saklar ve bu çok disk alanı kaplayabilir: {{library}}. PrimeScryer, medya sunucusunun bölüm görsellerini kaynaktaki bölüm karesinin kendi kopyasıyla değiştirir. Bunu sonradan kapatmak, daha önce orada olan özel bir başlık kartını değil, düz kareyi geri getirir.",
   "settings.overlays.diskEstimatePosters":
     "Tahmini disk alanı: {{count}} yapım için {{size}}.",
   "settings.overlays.diskEstimateEpisodes":
@@ -8740,7 +8741,7 @@ const tr: LocaleDictionary = {
   "settings.subtitleProviderStatus": "Durum",
   "settings.subtitleProviderFacets": "İçerik türleri",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer bu sağlayıcıda yalnızca seçili içerik türleri için arama yapar. Eklenti önerileri bu varsayılanları belirler, ancak seçimlerinizi kısıtlamaz.",
+    "PrimeScryer bu sağlayıcıda yalnızca seçili içerik türleri için arama yapar. Eklenti önerileri bu varsayılanları belirler, ancak seçimlerinizi kısıtlamaz.",
   "settings.subtitleProviderEmpty":
     "Henüz yapılandırılmış altyazı sağlayıcısı yok.",
   "settings.subtitleProviderCreate": "Altyazı sağlayıcısı ekle",
@@ -8833,7 +8834,7 @@ const tr: LocaleDictionary = {
     "Çıktı yakalanmadı. Çıktıyı görmek için bu betikte hata ayıklama modunu etkinleştirin.",
   "settings.pp.envHeading": "Ortam değişkenleri",
   "settings.pp.envDescription":
-    "Betikler SCRYER_METADATA içinde bir JSON yükü ve aşağıda gösterilen kolaylık değişkenlerini alır. Scryer'da olmayan değerler null olabilir.",
+    "Betikler SCRYER_METADATA içinde bir JSON yükü ve aşağıda gösterilen kolaylık değişkenlerini alır. PrimeScryer'da olmayan değerler null olabilir.",
   "settings.pp.created": "Betik oluşturuldu.",
   "settings.pp.updated": "Betik güncellendi.",
   "settings.pp.deleted": "Betik silindi.",
@@ -8906,7 +8907,7 @@ const tr: LocaleDictionary = {
   "settings.pluginInstallManually": "Elle yükle",
   "settings.pluginManualUploadTitle": "Yerel dosya yükleme",
   "settings.pluginManualUploadHelp":
-    "Hızlı deneme için yerel bir eklenti derlemesi yükleyin. Scryer ham .wasm dosyalarını ve .wasm.zst paketlerini kabul eder.",
+    "Hızlı deneme için yerel bir eklenti derlemesi yükleyin. PrimeScryer ham .wasm dosyalarını ve .wasm.zst paketlerini kabul eder.",
   "settings.pluginManualUploadSelect": "Eklenti dosyası seç",
   "settings.pluginManualUploadInstall": "Dosyayı incele ve yükle",
   "settings.pluginManualUploadNoFile": "Eklenti dosyası seçilmedi.",
@@ -8917,7 +8918,7 @@ const tr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Yerel eklenti dosyası yüklensin mi?",
   "settings.pluginManualUploadConfirmDescription":
-    "Scryer içinde doğrulanmamış yerel eklenti kodu çalıştırmak üzeresiniz. Yalnızca kendiniz derlediğiniz veya açıkça güvendiğiniz dosyaları yükleyin.",
+    "PrimeScryer içinde doğrulanmamış yerel eklenti kodu çalıştırmak üzeresiniz. Yalnızca kendiniz derlediğiniz veya açıkça güvendiğiniz dosyaları yükleyin.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Bu eklentinin, bildiriminde belirtilen izinlerle özel kod çalıştıracağını anlıyorum.",
   "settings.pluginManualUploadConfirmAction": "Yerel eklentiyi yükle",
@@ -8961,7 +8962,7 @@ const tr: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Ay başına en fazla alma",
   "form.indexerMonthlyLimitPlaceholder": "Sınır yok",
   "form.indexerMonthlyLimitHelp":
-    "Yalnızca bu Scryer kurulumunun gördüğü trafiği sayar. Bir alma, sürüm getirilmeden önce ayrılır ve sonucu belirsizse sayılmış kalır. Sınırlar her ayın ilk günü 00:00 UTC'de sıfırlanır.",
+    "Yalnızca bu PrimeScryer kurulumunun gördüğü trafiği sayar. Bir alma, sürüm getirilmeden önce ayrılır ve sonucu belirsizse sayılmış kalır. Sınırlar her ayın ilk günü 00:00 UTC'de sıfırlanır.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Ay başına en fazla istek en az 1 olan bir tam sayı olmalı ya da sınır olmaması için boş bırakılmalıdır.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -8969,7 +8970,7 @@ const tr: LocaleDictionary = {
   "form.providerTypePlaceholder": "Sağlayıcı türü",
   "form.subtitleProviderValidation": "Ad ve sağlayıcı türü gerekli.",
   "form.subtitleProviderFacetsRequired":
-    "En az bir içerik türü seçin. Scryer hiç içerik türü olmayan bir sağlayıcıda asla arama yapmaz.",
+    "En az bir içerik türü seçin. PrimeScryer hiç içerik türü olmayan bir sağlayıcıda asla arama yapmaz.",
   "form.apiKeyInputPlaceholder": "api anahtarı",
   "form.apiKeyStoredPlaceholder": "kayıtlı (korumak için boş bırakın)",
   "form.usernamePlaceholder": "kullanıcı adı",
@@ -9001,7 +9002,7 @@ const tr: LocaleDictionary = {
     "Bilinen tüm kalite düzeyleri seçildi.",
   "qualityProfile.archivalQuality": "Arşiv kalitesi",
   "qualityProfile.archivalQualityInfo":
-    "Uzun süreli saklama için tutulacak kalite düzeyi. Henüz arşiv kalitesinde bir sürüm yoksa Scryer önce daha yüksek bir kaliteyi indirebilir, ardından arşiv kalitesindeki sürüm bulunduğunda onu değiştirir.",
+    "Uzun süreli saklama için tutulacak kalite düzeyi. Henüz arşiv kalitesinde bir sürüm yoksa PrimeScryer önce daha yüksek bir kaliteyi indirebilir, ardından arşiv kalitesindeki sürüm bulunduğunda onu değiştirir.",
   "qualityProfile.qualityTiers": "Kalite düzeyleri",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR'ye izin verilir",
@@ -9312,11 +9313,11 @@ const tr: LocaleDictionary = {
   "mediaIssue.delete": "Sil",
   "mediaIssue.deleteTitle": "Bu dosya silinip yeniden aransın mı?",
   "mediaIssue.deleteHint":
-    "Dosya kötü olarak işaretlenir ve indirme klasöründe kalan kopyalarla birlikte silinir. Ardından Scryer yerine geçecek birini arar.",
+    "Dosya kötü olarak işaretlenir ve indirme klasöründe kalan kopyalarla birlikte silinir. Ardından PrimeScryer yerine geçecek birini arar.",
   "mediaIssue.deleteRecycleHint":
-    "Dosya kötü olarak işaretlenir ve indirme klasöründe kalan kopyalarla birlikte geri dönüşüm kutusuna taşınır. Ardından Scryer yerine geçecek birini arar.",
+    "Dosya kötü olarak işaretlenir ve indirme klasöründe kalan kopyalarla birlikte geri dönüşüm kutusuna taşınır. Ardından PrimeScryer yerine geçecek birini arar.",
   "mediaIssue.deletePermanentHint":
-    "Geri dönüşüm kutusu kapalı. Dosya kötü olarak işaretlenir ve indirme klasöründe kalan kopyalarla birlikte kalıcı olarak silinir. Ardından Scryer yerine geçecek birini arar.",
+    "Geri dönüşüm kutusu kapalı. Dosya kötü olarak işaretlenir ve indirme klasöründe kalan kopyalarla birlikte kalıcı olarak silinir. Ardından PrimeScryer yerine geçecek birini arar.",
   "mediaIssue.deleteAndSearch": "Sil ve ara",
   "mediaIssue.markBadKeepFile": "Kötü olarak işaretle, dosyayı tut",
   "mediaIssue.markBadTitle": "Bu dosya kötü olarak işaretlensin mi?",
@@ -9416,7 +9417,7 @@ const tr: LocaleDictionary = {
     "Dolgu olarak sınıflandırılan filmleri indirme kuyruğuna dahil et",
   "settings.importModeLabel": "İçe aktarma modu",
   "settings.importModeDescription":
-    "Scryer'ın doğrulanmış bir kitaplık içe aktarmasından sonra indirme tarafındaki dosyayı koruyup korumayacağını veya kaldırıp kaldırmayacağını seçin.",
+    "PrimeScryer'ın doğrulanmış bir kitaplık içe aktarmasından sonra indirme tarafındaki dosyayı koruyup korumayacağını veya kaldırıp kaldırmayacağını seçin.",
   "settings.importModeHardlinkCopy": "Sabit bağlantı / Kopyala",
   "settings.importModeMove": "Taşı",
   "settings.setPermissionsLinuxLabel": "Unix izinlerini ayarla",
@@ -9443,7 +9444,7 @@ const tr: LocaleDictionary = {
   "settings.libraryFullHashBackfillDisableTitle":
     "Gece sağlama hesaplama kapatılsın mı?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Bunu devre dışı bırakmak, Scryer'ın belirli dosya taşımalarının %100 güvenli olduğundan emin olma yeteneğini azaltır.",
+    "Bunu devre dışı bırakmak, PrimeScryer'ın belirli dosya taşımalarının %100 güvenli olduğundan emin olma yeteneğini azaltır.",
   "settings.libraryFullHashBackfillDisableConfirm": "Kapat",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Bu kitaplık için gece sağlama hesaplama açıldı.",
@@ -9560,7 +9561,7 @@ const tr: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Hizmet oturum açma bilgilerini reddetti. API anahtarını, kullanıcı adını veya parolayı denetleyin.",
   "plugins.failure.rateLimited":
-    "Hizmet Scryer'dan yavaşlamasını istedi. Biraz sonra yeniden deneyin.",
+    "Hizmet PrimeScryer'dan yavaşlamasını istedi. Biraz sonra yeniden deneyin.",
   "plugins.failure.upstreamUnavailable":
     "Hizmete ulaşılamadı veya yanıt vermedi. Adresi denetleyip yeniden deneyin.",
   "plugins.failure.unsupported": "Eklenti bunu desteklemiyor.",
@@ -9569,7 +9570,7 @@ const tr: LocaleDictionary = {
   "plugins.failure.permanent":
     "İstek tamamlanamadı. Bir şey değişene kadar yeniden denemek işe yaramaz.",
   "plugins.failure.hostFailure":
-    "Eklenti beklenmedik şekilde durdu. Ayrıntılar Scryer günlüğünde.",
+    "Eklenti beklenmedik şekilde durdu. Ayrıntılar PrimeScryer günlüğünde.",
   "plugins.failure.timedOut": "Eklentinin yanıt vermesi çok uzun sürdü.",
   "plugins.failure.resourceLimit": "Eklentinin belleği tükendi.",
   "plugins.failure.withDetail": "{{reason}} Ayrıntılar: {{detail}}",
@@ -9672,7 +9673,7 @@ const tr: LocaleDictionary = {
     "Bir yönetici bu medya türünü herkes için kapattı.",
   "profile.facetVisibilitySaved": "Medya türü tercihi kaydedildi.",
   "profile.appearanceDescription":
-    "Scryer'ın hesabınızda nasıl görüneceğini kişiselleştirin.",
+    "PrimeScryer'ın hesabınızda nasıl görüneceğini kişiselleştirin.",
   "profile.highlightColor": "Vurgu rengi",
   "profile.highlightColorHelp":
     "Seçimde, etkin gezinmede, rozetlerde ve birincil eylemlerde kullanılır.",
@@ -9752,7 +9753,7 @@ const tr: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (zaten bağlı)",
   "profile.linkAccountPassword": "Parola",
   "profile.linkAccountPasswordlessHint":
-    "Bu Jellyfin hesabının parolası yoksa boş bırakın. Parolasız hesaplar bağlanabilir, ancak Scryer'da oturum açmak için kullanılamaz.",
+    "Bu Jellyfin hesabının parolası yoksa boş bırakın. Parolasız hesaplar bağlanabilir, ancak PrimeScryer'da oturum açmak için kullanılamaz.",
   "profile.linkAccountSubmit": "Hesabı bağla",
   "profile.linkAccountCancel": "İptal",
   "profile.linkAccountNoConnections": "Uygun bağlantı yok.",
@@ -9771,7 +9772,7 @@ const tr: LocaleDictionary = {
     "Oturum açılamadı. Oturum açma bilgilerinizi denetleyip yeniden deneyin.",
   "auth.signInRateLimited":
     "Çok fazla oturum açma denemesi. Lütfen biraz bekleyip yeniden deneyin.",
-  "auth.signInWithScryerPassword": "Scryer parolasıyla oturum aç",
+  "auth.signInWithScryerPassword": "PrimeScryer parolasıyla oturum aç",
   "auth.signInWithJellyfin": "Jellyfin / Silo ile oturum aç",
   "auth.jellyfinFailed": "Jellyfin ile oturum açılamadı.",
   "auth.signInWithPlex": "Plex ile oturum aç",
@@ -9781,10 +9782,10 @@ const tr: LocaleDictionary = {
   "auth.passkeyUnsupported": "Bu tarayıcı geçiş anahtarlarını desteklemiyor.",
   "auth.passkeyCancelled": "Geçiş anahtarı isteği iptal edildi.",
   "auth.totpCodeRequired":
-    "Oturum açmayı bitirmek için Scryer tek kullanımlık kodunuzu girin.",
-  "auth.mfaSetupTitle": "Scryer MFA'yı kur",
+    "Oturum açmayı bitirmek için PrimeScryer tek kullanımlık kodunuzu girin.",
+  "auth.mfaSetupTitle": "PrimeScryer MFA'yı kur",
   "auth.mfaSetupDescription":
-    "Oturum açma başarılı. Gelecekteki oturum açmaların doğrulanabilmesi için Scryer tek kullanımlık kodlarını şimdi kurun.",
+    "Oturum açma başarılı. Gelecekteki oturum açmaların doğrulanabilmesi için PrimeScryer tek kullanımlık kodlarını şimdi kurun.",
   "auth.mfaSetupStartFailed": "MFA kurulumu başlatılamadı.",
   "auth.mfaSetupCompleteFailed": "MFA kurulumu tamamlanamadı.",
   "auth.mfaSetupCancel": "Oturum açmaya dön",
@@ -10063,16 +10064,17 @@ const tr: LocaleDictionary = {
   "pending.grabRejected":
     "Alma reddedildi: sürüm engellenmiş veya kullanılamıyor.",
   "pending.dismissed": "Sürüm kapatıldı.",
-  "setup.welcomeTitle": "Scryer'a hoş geldiniz",
+  "setup.welcomeTitle": "PrimeScryer'a hoş geldiniz",
   "setup.welcomeDescription": "Başlamanız için temel ayarları yapılandıralım.",
   "setup.freshSetup": "Sıfırdan kur",
   "setup.freshSetupDescription":
     "Medya yollarını yapılandırın, qBittorrent gibi sağlayıcıları yükleyin, istemcileri ve indeksleyicileri adım adım ekleyin.",
   "setup.importSetup": "Sonarr / Radarr'dan içe aktar",
-  "setup.importSetupDescription": "Mevcut yapılandırmanızı Scryer'a getirin.",
+  "setup.importSetupDescription":
+    "Mevcut yapılandırmanızı PrimeScryer'a getirin.",
   "setup.restoreSetup": "Yedekten geri yükle",
   "setup.restoreSetupDescription":
-    "Bir Scryer yedek paketi yükleyin ve bu yeni kurulumu geri yükleyin.",
+    "Bir PrimeScryer yedek paketi yükleyin ve bu yeni kurulumu geri yükleyin.",
   "setup.stepAppearance": "Görünüm",
   "setup.appearanceTitle": "Görünümünüzü seçin",
   "setup.appearanceDescription":
@@ -10080,18 +10082,18 @@ const tr: LocaleDictionary = {
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
   "setup.privacyDescription":
-    "Medya dosyalarınız sunucunuzda kalır. Bu seçimler, Scryer'ın diğer hizmetlere ne gönderdiğini belirler. Üç seçeneğin tamamı daha sonra Ayarlar'dan değiştirilebilir.",
+    "Medya dosyalarınız sunucunuzda kalır. Bu seçimler, PrimeScryer'ın diğer hizmetlere ne gönderdiğini belirler. Üç seçeneğin tamamı daha sonra Ayarlar'dan değiştirilebilir.",
   "setup.privacyPolicyLink": "Scryer gizlilik politikasını okuyun",
   "setup.privacyDiscoveryIs":
     "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için Scryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
   "setup.privacyDiscoveryIsNot":
     "Veriler anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
   "setup.privacySrrdbIs":
-    "SABnzbd veya NZBGet'ten gelen bir indirmenin dosya adları gizlenmişse Scryer, gerçek adını bulmak için her video dosyasının sağlama toplamını ve boyutunu srrdb.com'a gönderir.",
+    "SABnzbd veya NZBGet'ten gelen bir indirmenin dosya adları gizlenmişse PrimeScryer, gerçek adını bulmak için her video dosyasının sağlama toplamını ve boyutunu srrdb.com'a gönderir.",
   "setup.privacySrrdbIsNot":
     "Dosya adlarını, yolları veya kitaplığınızla ilgili başka hiçbir şeyi göndermez ve dosyalarınızı asla yeniden adlandırmaz.",
   "setup.privacyDiscdbIs":
-    "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, diskteki hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini TheDiscDB'ye gönderir.",
+    "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda PrimeScryer, diskteki hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini TheDiscDB'ye gönderir.",
   "setup.privacyDiscdbIsNot":
     "Dosya adlarını, yolları veya kitaplığınız ya da disk hakkında başka hiçbir şeyi göndermez.",
   "setup.stepPersona": "Kişilik",
@@ -10116,7 +10118,7 @@ const tr: LocaleDictionary = {
   "setup.restoreChooseAnother": "Başka bir paket seç",
   "setup.restoreSummaryTitle": "Paket içeriği",
   "setup.restoreConfirmDescription":
-    "Bu işlem yeni kurulum veritabanını değiştirir, geri yüklenen kurulum gizli anahtarlarını yazar ve Scryer'ı geri yüklenen kurulumla yeniden başlatır.",
+    "Bu işlem yeni kurulum veritabanını değiştirir, geri yüklenen kurulum gizli anahtarlarını yazar ve PrimeScryer'ı geri yüklenen kurulumla yeniden başlatır.",
   "setup.restoreRefusal.deadlineExceeded":
     "Geri yükleme bir saatlik sınırını aştı ve güvenli şekilde durduruldu. Yeniden deneyin.",
   "setup.restoreRefusal.maintenanceActive":
@@ -10130,7 +10132,7 @@ const tr: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Geri yükleme istekleri tek başına gönderilmelidir. Sayfayı yeniden yükleyip yeniden deneyin.",
   "setup.restoreRefusal.restartFailed":
-    "Geri yükleme hazırlandı, ancak Scryer onunla yeniden başlatılamadı. Geri yüklemeyi yeniden denemek, yedeği ikinci kez hazırlamadan yeniden başlatmayı tekrar çalıştırır; bitirmek için Scryer'ı yeniden de başlatabilirsiniz.",
+    "Geri yükleme hazırlandı, ancak PrimeScryer onunla yeniden başlatılamadı. Geri yüklemeyi yeniden denemek, yedeği ikinci kez hazırlamadan yeniden başlatmayı tekrar çalıştırır; bitirmek için PrimeScryer'ı yeniden de başlatabilirsiniz.",
   "setup.restoreCreatedAt": "Oluşturulma",
   "setup.restoreSourceVersion": "Kaynak sürüm",
   "setup.restoreSourceEngine": "Kaynak motor",
@@ -10154,7 +10156,7 @@ const tr: LocaleDictionary = {
     "Her şeyde oynatılır. H.265 yerine H.264, Dolby Vision'dan kaçınır, geniş cihaz desteği.",
   "setup.pluginsTitle": "Kullanmak istediğiniz sağlayıcıları yükleyin",
   "setup.pluginsDescription":
-    "qBittorrent gibi bazı hizmetler, Scryer'da yapılandırılmadan önce eklenti olarak eklenir.",
+    "qBittorrent gibi bazı hizmetler, PrimeScryer'da yapılandırılmadan önce eklenti olarak eklenir.",
   "setup.pluginsBuiltInTitle": "Zaten dahil",
   "setup.pluginsBuiltInDescription":
     "NZBGet ve SABnzbd ek bir şey yüklemeden yapılandırılmaya hazır.",
@@ -10164,23 +10166,23 @@ const tr: LocaleDictionary = {
     "Eklenti bulunamadı. Kayıt defterini yenileyin veya yerleşik sağlayıcılarla devam edin.",
   "setup.recommendedHeading": "Önerilen",
   "setup.recommendedHint":
-    "Çoğu kurulumun ihtiyaç duyduğu eklentiler. Scryer'ı kullanma şeklinize uyanları yükleyin.",
+    "Çoğu kurulumun ihtiyaç duyduğu eklentiler. PrimeScryer'ı kullanma şeklinize uyanları yükleyin.",
   "setup.recommendedArchiveTitle": "Arşiv çıkarma",
   "setup.recommendedArchiveReason":
     "Torrent kullanıyor veya altyazı indiriyorsanız yükleyin. İkisi de çoğu zaman RAR veya ZIP arşivlerinde paketlenmiş gelir.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Altyazılar",
   "setup.recommendedSubtitlesReason":
-    "Altyazılarınızı Scryer yönetiyorsa yükleyin. Enhanced Sync altyazıları videonuzla hizalar, OpenSubtitles filmleri ve dizileri, Jimaku ile AnimeTosho ise animeleri kapsar.",
+    "Altyazılarınızı PrimeScryer yönetiyorsa yükleyin. Enhanced Sync altyazıları videonuzla hizalar, OpenSubtitles filmleri ve dizileri, Jimaku ile AnimeTosho ise animeleri kapsar.",
   "setup.recommendedAdvancedIndexersTitle": "Gelişmiş indeksleyiciler",
   "setup.recommendedAdvancedIndexersReason":
     "Prowlarr'ın Cardigann motoru üzerine kurulu daha karmaşık indeksleyicilerini kullanıyorsanız yükleyin.",
   "setup.recommendedMediaServerTitle": "Medya sunucusu",
   "setup.recommendedMediaServerReason":
-    "Scryer bir şey içe aktardığında medya sunucunuzu yeniler. Kullandığınızı seçin.",
+    "PrimeScryer bir şey içe aktardığında medya sunucunuzu yeniler. Kullandığınızı seçin.",
   "setup.rulePacksHeading": "Kural paketleri",
   "setup.rulePacksHint":
-    "Scryer'ın en iyi sürümü seçmesine yardımcı olan topluluk puanlama kuralları. Bunları daha sonra Ayarlar → Kurallar'dan ayarlayabilirsiniz.",
+    "PrimeScryer'ın en iyi sürümü seçmesine yardımcı olan topluluk puanlama kuralları. Bunları daha sonra Ayarlar → Kurallar'dan ayarlayabilirsiniz.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Sürümleri, TRaSH Guides'ın sürüm grupları, ses, HDR, boyut ve istenmeyen sürümler için önerilerine göre puanlar.",
@@ -10192,7 +10194,7 @@ const tr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Diğer eklentiler",
   "setup.mediaPathsTitle": "Medyanız nerede depolanıyor?",
   "setup.mediaPathsDescription":
-    "Scryer'ın filmlerinizi ve dizilerinizi düzenleyeceği kök klasörleri ayarlayın.",
+    "PrimeScryer'ın filmlerinizi ve dizilerinizi düzenleyeceği kök klasörleri ayarlayın.",
   "setup.moviesPath": "Filmler yolu",
   "setup.seriesPath": "Diziler yolu",
   "setup.animePath": "Anime yolu",
@@ -10211,13 +10213,13 @@ const tr: LocaleDictionary = {
     "Bu yollar doğrulanamadı. Devam edebilir ve onları daha sonra Ayarlar'dan değiştirebilirsiniz.",
   "setup.downloadClientTitle": "İndirme istemcisi ekle",
   "setup.downloadClientDescription":
-    "Scryer indirmeleri tercih ettiğiniz istemciye gönderir. Önceki adımda yüklenen eklentiler burada görünür.",
+    "PrimeScryer indirmeleri tercih ettiğiniz istemciye gönderir. Önceki adımda yüklenen eklentiler burada görünür.",
   "setup.weaverHook":
-    "Weaver'ı hiç duymadınız mı? Usenet ve torrent için mevcut en iyi indiricidir ve Scryer ile çalışmak için yapılmıştır.",
+    "Weaver'ı hiç duymadınız mı? Usenet ve torrent için mevcut en iyi indiricidir ve PrimeScryer ile çalışmak için yapılmıştır.",
   "setup.weaverHookLink": "Göz atın",
   "setup.indexerTitle": "İndeksleyici ekle",
   "setup.indexerDescription":
-    "İndeksleyiciler, Scryer'ın aradığı sürüm veritabanını sağlar.",
+    "İndeksleyiciler, PrimeScryer'ın aradığı sürüm veritabanını sağlar.",
   "setup.summaryTitle": "Her şey hazır",
   "setup.summaryDescription":
     "Yapılandırdıklarınız burada. Bunlardan herhangi birini daha sonra Ayarlar'dan değiştirebilirsiniz.",
@@ -10247,7 +10249,7 @@ const tr: LocaleDictionary = {
   "setup.summaryImportedIndexers": "İçe aktarılan indeksleyiciler",
   "setup.monitorWarmupTitle": "Takip durumu içe aktarması hazırlanıyor",
   "setup.monitorWarmupDescription":
-    "Scryer, son içe aktarma adımı daha hızlı olsun diye takip durumunu arka planda çekiyor.",
+    "PrimeScryer, son içe aktarma adımı daha hızlı olsun diye takip durumunu arka planda çekiyor.",
   "setup.monitorWarmupQueued": "İlerleme ayrıntıları bekleniyor…",
   "setup.monitorWarmupLoadingIndexers": "İndeksleyiciler keşfediliyor",
   "setup.monitorWarmupLoadingMovies": "Filmler yükleniyor",
@@ -10256,11 +10258,11 @@ const tr: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Anlık görüntü oluşturuluyor",
   "setup.monitorWarmupReady": "Hazır",
   "setup.monitorWarmupFailed":
-    "Arka plan hazırlığı bir hatayla karşılaştı. İçe aktarmayı başlattığınızda Scryer yeniden deneyecek.",
+    "Arka plan hazırlığı bir hatayla karşılaştı. İçe aktarmayı başlattığınızda PrimeScryer yeniden deneyecek.",
   "setup.monitorWarmupCanceled":
-    "Arka plan hazırlığı iptal edildi. Gerekirse Scryer onu yeniden başlatacak.",
+    "Arka plan hazırlığı iptal edildi. Gerekirse PrimeScryer onu yeniden başlatacak.",
   "setup.importFinalizeFailed":
-    "Scryer bu içe aktarma için takip durumunu hazırlamayı bitiremedi.",
+    "PrimeScryer bu içe aktarma için takip durumunu hazırlamayı bitiremedi.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr bu API anahtarını gizliyor. İçe aktarmaya devam etmek için onu elle girin:",
   "setup.stepLibraries": "Kitaplıklar",
@@ -10270,7 +10272,7 @@ const tr: LocaleDictionary = {
   "setup.finishImport": "İçe aktarmayı bitir",
   "setup.connectMultiTitle": "Sonarr, Radarr ve Prowlarr'a bağlan",
   "setup.connectMultiDescription":
-    "Scryer'ın veri çekmesi gereken her kurulum için URL'yi ve API anahtarını ekleyin. Her birinden birden fazla bağlayabilirsiniz; en az bir tane gereklidir.",
+    "PrimeScryer'ın veri çekmesi gereken her kurulum için URL'yi ve API anahtarını ekleyin. Her birinden birden fazla bağlayabilirsiniz; en az bir tane gereklidir.",
   "setup.librariesTitle": "Kitaplıklar ve eşleme",
   "setup.librariesDescription":
     "İçeriği sıralamak istediğiniz her yol için bir kitaplık oluşturun, ardından her kaynak kökü ona eşleyin.",
@@ -10282,7 +10284,7 @@ const tr: LocaleDictionary = {
     "Hangi indirme istemcilerinin ve indeksleyicilerin aktarılacağını seçin.",
   "setup.importReadyTitle": "İçe aktarmaya hazır",
   "setup.importReadyDescription":
-    "Scryer içeri almadan önce her şeyi gözden geçirin.",
+    "PrimeScryer içeri almadan önce her şeyi gözden geçirin.",
   "setup.addInstance": "Ekle: {{product}}",
   "setup.instanceName": "Kurulum adı",
   "setup.unnamedInstance": "Adsız kurulum",
@@ -10324,18 +10326,19 @@ const tr: LocaleDictionary = {
   "setup.noPathSet": "(yol ayarlanmadı)",
   "setup.remapTitle": "Yolu yeniden eşle",
   "setup.remapExplain":
-    "Scryer, takip durumunu doğru şekilde yeniden uygulayabilmek için {{instance}} tarafından bildirilen yolu köken bilgisi olarak tutar. Bu dosyalar Scryer ana makinesinde farklı bir yoldaysa aşağıda ayarlayın.",
+    "PrimeScryer, takip durumunu doğru şekilde yeniden uygulayabilmek için {{instance}} tarafından bildirilen yolu köken bilgisi olarak tutar. Bu dosyalar PrimeScryer ana makinesinde farklı bir yoldaysa aşağıda ayarlayın.",
   "setup.remapAsReported": "Kaynağın bildirdiği şekliyle",
-  "setup.remapScryerHostPath": "Scryer ana makinesindeki yol",
+  "setup.remapScryerHostPath": "PrimeScryer ana makinesindeki yol",
   "setup.remapResetToSource": "Kaynağa sıfırla",
   "setup.remapSave": "Yeniden eşlemeyi kaydet",
   "setup.mappedPathValidationChecking":
-    "Scryer'ın eşlenen her kaynak yola erişebildiği denetleniyor…",
-  "setup.invalidMappedPathTitle": "Scryer bu eşlenen kaynak yola erişemiyor",
+    "PrimeScryer'ın eşlenen her kaynak yola erişebildiği denetleniyor…",
+  "setup.invalidMappedPathTitle":
+    "PrimeScryer bu eşlenen kaynak yola erişemiyor",
   "setup.invalidMappedPathsTitle":
-    "Scryer eşlenen {{count}} kaynak yola erişemiyor",
+    "PrimeScryer eşlenen {{count}} kaynak yola erişemiyor",
   "setup.invalidMappedPathsHelp":
-    "Bu kökler atanmış, ancak yolları Scryer tarafından görülemiyor. Devam etmeden önce her birini Scryer ana makinesindeki eşdeğer klasöre yeniden eşleyin.",
+    "Bu kökler atanmış, ancak yolları PrimeScryer tarafından görülemiyor. Devam etmeden önce her birini PrimeScryer ana makinesindeki eşdeğer klasöre yeniden eşleyin.",
   "setup.remapInvalidRootAria": "Yeniden eşle: {{name}} ({{path}})",
   "setup.library": "Kitaplık",
   "setup.qualityProfile": "Kalite profili",
@@ -10357,7 +10360,7 @@ const tr: LocaleDictionary = {
   "setup.passwordRequired": "Parola gerekli.",
   "setup.indexerApiKeyHelpLink": "İndeksleyicinizin API anahtarını bulun",
   "setup.provenanceSource": "Kaynak",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "İstemciler ve indeksleyiciler yükleniyor…",
   "setup.duplicatesMerged": "Kurulumlar arasındaki yinelenenler birleştirildi",
   "setup.summaryLibraries": "Kitaplıklar",
@@ -10366,7 +10369,7 @@ const tr: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} Sonarr · {{radarr}} Radarr",
   "setup.summaryRootsMapped": "Eşlenen kaynak kökler",
-  "setup.summaryRootsMappedDetail": "Bir Scryer kitaplığına yönlendirildi",
+  "setup.summaryRootsMappedDetail": "Bir PrimeScryer kitaplığına yönlendirildi",
   "setup.summaryPathsRemapped": "Yeniden eşlenen yollar",
   "setup.summaryPathsRemappedDetail": "Takip durumu için köken bilgisi korundu",
   "setup.summaryClientsMerged": "Kurulumlar arasında birleştirildi",
@@ -10418,12 +10421,12 @@ const tr: LocaleDictionary = {
   "setup.titlesFetched": "{{fetched}} / {{total}} yapım",
   "setup.importWarmupFailedTitle": "Takip durumu eşitlemesi başarısız oldu",
   "setup.importWarmupFailedDetail":
-    "Scryer takip durumunu kurulumlarınızdan çekmeyi bitiremedi. Bağlantıları denetleyip yeniden deneyin.",
+    "PrimeScryer takip durumunu kurulumlarınızdan çekmeyi bitiremedi. Bağlantıları denetleyip yeniden deneyin.",
   "setup.importWarmupRetrying": "Eşitleme yeniden başlatılıyor…",
   "setup.importWarmupSessionExpiredTitle":
     "İçe aktarma hazırlığının süresi doldu",
   "setup.importWarmupSessionExpired":
-    "İçe aktarma hazırlığınız artık kullanılamıyor; Scryer yeniden başlamış veya çok uzun süre boşta kalmış olabilir. Yeni bir içe aktarma başlatmak için kurulumlarınıza yeniden bağlanın.",
+    "İçe aktarma hazırlığınız artık kullanılamıyor; PrimeScryer yeniden başlamış veya çok uzun süre boşta kalmış olabilir. Yeni bir içe aktarma başlatmak için kurulumlarınıza yeniden bağlanın.",
   "setup.importReconnect": "Yeniden bağlan",
   "setup.applyingImport": "İçe aktarma uygulanıyor…",
   "setup.applyingImportDetail":
@@ -10756,7 +10759,7 @@ const tr: LocaleDictionary = {
     "Yükseltilecek sürüm: {{version}}. Devam edilsin mi?",
   "appUpgrade.confirmAction": "Yükseltmeyi başlat",
   "appUpgrade.restartNotice":
-    "Scryer bu yükseltme sırasında yeniden başlayacak.",
+    "PrimeScryer bu yükseltme sırasında yeniden başlayacak.",
   "appUpgrade.uacNotice":
     "Windows yerel bir yetki yükseltme istemi gösterecek.",
   "appUpgrade.startFailed": "Yükseltme başlatılamıyor.",
@@ -10768,7 +10771,7 @@ const tr: LocaleDictionary = {
   "appUpgrade.noUpdate": "Güncelleme yok",
   "appUpgrade.installationKind": "Kurulum türü",
   "appUpgrade.managementOwner": "Yükseltmeyi yöneten",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Yönetici",
   "appUpgrade.eligibility": "Yükseltme uygunluğu",
   "appUpgrade.eligibility.eligible":
@@ -10788,11 +10791,11 @@ const tr: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Kurulum dizini yazılabilir değil.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS, Scryer'ı geçici bir kopyadan çalıştırıyor. Scryer'ı Uygulamalar klasörünüze taşıyıp oradan açın.",
+    "macOS, PrimeScryer'ı geçici bir kopyadan çalıştırıyor. PrimeScryer'ı Uygulamalar klasörünüze taşıyıp oradan açın.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer salt okunur bir birimden çalışıyor. Scryer'ı Uygulamalar klasörünüze sürükleyip oradan açın.",
+    "PrimeScryer salt okunur bir birimden çalışıyor. PrimeScryer'ı Uygulamalar klasörünüze sürükleyip oradan açın.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Bu uygulama Scryer uygulaması tarafından başlatılmadı, bu yüzden yükseltmeden sonra yeniden başlatılamaz.",
+    "Bu uygulama PrimeScryer uygulaması tarafından başlatılmadı, bu yüzden yükseltmeden sonra yeniden başlatılamaz.",
   "appUpgrade.eligibility.unknown": "Yükseltme uygunluğu bilinmiyor.",
   "appUpgrade.rebootRequired":
     "Bu yükseltmeyi bitirmek için Windows'u yeniden başlatın.",
@@ -10944,7 +10947,7 @@ const tr: LocaleDictionary = {
   "settings.lifecycleRuleView": "Görüntüle",
   "settings.lifecycleRuleViewTitle": "Yerleşik kuralı görüntüle",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Bu kural Scryer ile birlikte gelir ve düzenlenemez. Durumunu kural listesinden ayarlayın.",
+    "Bu kural PrimeScryer ile birlikte gelir ve düzenlenemez. Durumunu kural listesinden ayarlayın.",
   "settings.lifecycleSwitchEnabled": "Yaşam döngüsü",
   "settings.lifecycleSwitchEnabledHelp":
     "Bu kurulumda kuralları değerlendir ve adaylarını göster.",
@@ -11070,16 +11073,16 @@ const tr: LocaleDictionary = {
     "Yaşam döngüsü kurallarından hariç tutuldu: {{title}}.",
   "settings.refLifecycleTitle": "Yaşam döngüsü girdisi başvurusu",
   "settings.refLifecycleIntro":
-    "Her yaşam döngüsü kuralı, öğe başına bir girdi nesnesi alır: input.subject neyin değerlendirildiğini belirtir, input.library nerede bulunduğunu söyler, input.facts olgu anlık görüntüsünü taşır ve değerlendirme zarfı doğrudan input üzerindedir. Bir olgu düz bir değerdir ve bildirilecek bir şey olmadığında anahtar hiç bulunmaz; bu yüzden bir durum denetimi değil, input.facts.monitored yazın. Bir kural, Scryer'ın o öğe için gözlemleyemediği bir olguyu okursa Scryer öğeyi sizin için bekletir; bu korumayı hiçbir zaman kendiniz yazmanız gerekmez.",
+    "Her yaşam döngüsü kuralı, öğe başına bir girdi nesnesi alır: input.subject neyin değerlendirildiğini belirtir, input.library nerede bulunduğunu söyler, input.facts olgu anlık görüntüsünü taşır ve değerlendirme zarfı doğrudan input üzerindedir. Bir olgu düz bir değerdir ve bildirilecek bir şey olmadığında anahtar hiç bulunmaz; bu yüzden bir durum denetimi değil, input.facts.monitored yazın. Bir kural, PrimeScryer'ın o öğe için gözlemleyemediği bir olguyu okursa PrimeScryer öğeyi sizin için bekletir; bu korumayı hiçbir zaman kendiniz yazmanız gerekmez.",
   "settings.refLifecycleOutputTitle": "Kural çıktısı",
   "settings.refLifecycleOutputIntro":
     "Bir kural ne yapılacağını actions tanımlayarak, isteğe bağlı olarak da unknown ve reasons ile belirtir. En az bir eylem bir öğe için geçerliyse o öğe eşleşir. Tam olarak bu biçimde olmayan bir karar zorla dönüştürülmez, reddedilir.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — boolean. Kuralın kendisi karar vermek için yeterince göremediğinde ayarlayın; unknown her zaman eşleşmeye üstün gelir. Scryer'ın gözlemleyemediği olgular sizin için zaten ele alınır, bu yüzden bu yalnızca kendi yargılarınız içindir.",
+    "unknown — boolean. Kuralın kendisi karar vermek için yeterince göremediğinde ayarlayın; unknown her zaman eşleşmeye üstün gelir. PrimeScryer'ın gözlemleyemediği olgular sizin için zaten ele alınır, bu yüzden bu yalnızca kendi yargılarınız içindir.",
   "settings.refLifecycleOutputReasons":
     "reasons — kararı açıklayan, her biri en fazla 120 karakterlik, en fazla 32 kısa makine kodundan oluşan bir liste veya küme. Adayda saklanır ve önizlemede gösterilir.",
   "settings.refLifecycleOutputNoPackage":
-    "package veya import satırı yazmayın. Scryer kuralı saklarken ikisini de ekler ve düzenleyici için geri çıkarır.",
+    "package veya import satırı yazmayın. PrimeScryer kuralı saklarken ikisini de ekler ve düzenleyici için geri çıkarır.",
   "settings.refLifecycleSectionInput": "— Değerlendirme zarfı",
   "settings.refLifecycleInputSchemaVersion":
     "Bu kuralın yazıldığı yaşam döngüsü girdi belgesinin sürümü",
@@ -11103,13 +11106,13 @@ const tr: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "{{completed}} silindi · {{remaining}} kaldı",
   "settings.refLifecycleSubjectId":
-    "Seçili kapsam için Scryer yapım, koleksiyon veya bölüm kimliği",
+    "Seçili kapsam için PrimeScryer yapım, koleksiyon veya bölüm kimliği",
   "settings.refLifecycleCollectionId":
     "Sezon ve bölüm öğeleri için, biliniyorsa, sahip sezon koleksiyonunun kimliği",
   "settings.refLifecycleSubjectKind":
     "Değerlendirilen ayrıntı düzeyi: title, season veya episode",
   "settings.refLifecycleSubjectTitleId":
-    "Öğenin ait olduğu yapımın Scryer tanımlayıcısı",
+    "Öğenin ait olduğu yapımın PrimeScryer tanımlayıcısı",
   "settings.refLifecycleSubjectSeasonNumber":
     "Sezon ve bölüm öğeleri için, biliniyorsa, sezon numarası",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11253,7 +11256,7 @@ const tr: LocaleDictionary = {
     "Yapımı oluşturan isteğin nereden geldiği",
   "settings.refLifecycleFactsRequestListName": "Yapımı isteyen ortak liste",
   "settings.refLifecycleObsStatus":
-    "known, absent veya unknown. absent, kaynağın yanıt verdiği ve değerin olmadığı anlamına gelir; unknown, Scryer'ın öğrenemediği anlamına gelir. value okumadan önce bunu sınayın; unknown bir olgu hiçbir zaman false, 0 veya boş dizeye dönüştürülmez.",
+    "known, absent veya unknown. absent, kaynağın yanıt verdiği ve değerin olmadığı anlamına gelir; unknown, PrimeScryer'ın öğrenemediği anlamına gelir. value okumadan önce bunu sınayın; unknown bir olgu hiçbir zaman false, 0 veya boş dizeye dönüştürülmez.",
   "settings.refLifecycleSectionObservations":
     "— Aynı olgular, absent ile unknown arasını ayırması veya nedeni okuması gereken kurallar için tam zarflar olarak. Bir olguyu buradan okumak o olguyu otomatik bekletmenin dışına çıkarır: üç değerli yanıtın sorumluluğunu siz üstlenirsiniz.",
   "settings.refLifecycleSectionObsFiles":
@@ -11284,7 +11287,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "İlk içe aktarmanın RFC3339 zaman damgası",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Her zaman not_yet_collected nedeniyle unknown: Scryer henüz yükseltmeleri kaydetmiyor, bu yüzden bunu okuyan bir kural bekletilir",
+    "Her zaman not_yet_collected nedeniyle unknown: PrimeScryer henüz yükseltmeleri kaydetmiyor, bu yüzden bunu okuyan bir kural bekletilir",
   "settings.refLifecycleFactsHasFileValue": "Diskte en az bir dosya varsa true",
   "settings.refLifecycleFactsFileCountValue": "Diskteki dosya sayısı",
   "settings.refLifecycleFactsTotalFileSizeBytesValue":
@@ -11305,7 +11308,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Her zaman not_yet_collected nedeniyle unknown: indirme durumu henüz okunmuyor, bu yüzden bunu okuyan bir kural bekletilir",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Onu oynatan herkesin sıralanmış ve yinelenenleri çıkarılmış tanımlayıcıları; boş liste kimsenin oynatmadığı anlamına gelir. Bir sezon veya dizi için bir kişi, eksik dosyalar dahil, içindeki yayınlanmış her bölümü izledikten sonra sayılır. Gelecekteki bölümler hariçtir; eksik bölüm geçmişi veya çözülmemiş yayın tarihleri unknown olur. İzleme olguları şu durumlarda unknown olur: bağlı medya sunucusu yoksa (no_media_server_connection), bir bağlantı hiç temiz eşitlenmediyse (signal_sync_never_succeeded), son temiz eşitleme 48 saatten eskiyse (signals_stale), kimsenin doğrulanmış bağlı medya sunucusu hesabı yoksa (no_linked_participants), bağlı hesaplar olduğu halde henüz hiçbir eşitleme onları okumadıysa (participants_not_yet_swept) ve bir oynatma bir Scryer kullanıcısına atfedilemiyorsa (signal_identity_missing).",
+    "Onu oynatan herkesin sıralanmış ve yinelenenleri çıkarılmış tanımlayıcıları; boş liste kimsenin oynatmadığı anlamına gelir. Bir sezon veya dizi için bir kişi, eksik dosyalar dahil, içindeki yayınlanmış her bölümü izledikten sonra sayılır. Gelecekteki bölümler hariçtir; eksik bölüm geçmişi veya çözülmemiş yayın tarihleri unknown olur. İzleme olguları şu durumlarda unknown olur: bağlı medya sunucusu yoksa (no_media_server_connection), bir bağlantı hiç temiz eşitlenmediyse (signal_sync_never_succeeded), son temiz eşitleme 48 saatten eskiyse (signals_stale), kimsenin doğrulanmış bağlı medya sunucusu hesabı yoksa (no_linked_participants), bağlı hesaplar olduğu halde henüz hiçbir eşitleme onları okumadıysa (participants_not_yet_swept) ve bir oynatma bir PrimeScryer kullanıcısına atfedilemiyorsa (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "watched_by_user_ids kullanıcı adları, aynı sırada; o kimlikler unknown olduğunda unknown, bu hesaplardan herhangi biri artık yoksa user_not_found nedeniyle unknown",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11419,7 +11422,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Yapımı isteyenlerden birinin izleme listesinde yapımın bulunup bulunmadığı",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Scryer'ın yapımı herhangi bir izleme listesinde ilk gördüğü zaman",
+    "PrimeScryer'ın yapımı herhangi bir izleme listesinde ilk gördüğü zaman",
   "settings.refLifecycleFactsWatchlistOrigins":
     "İzleme listelerinde yapım şu anda bulunan sağlayıcılar",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -11459,8 +11462,9 @@ const tr: LocaleDictionary = {
     "— input.facts.watched_by_users içindeki her izleyen için bir girdi",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— input.observations.watched_by_users.value içindeki her izleyen için bir girdi",
-  "settings.refLifecycleWatcherUserId": "Scryer kullanıcısının kimliği.",
-  "settings.refLifecycleWatcherUsername": "Scryer kullanıcısının kullanıcı adı",
+  "settings.refLifecycleWatcherUserId": "PrimeScryer kullanıcısının kimliği.",
+  "settings.refLifecycleWatcherUsername":
+    "PrimeScryer kullanıcısının kullanıcı adı",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Öğeyi en son oynattığı zaman; oynatmalarından birinin zamanı yoksa null",
   "settings.refLifecycleWatcherPlayCount":
@@ -11482,9 +11486,10 @@ const tr: LocaleDictionary = {
     "Bir isteyenin oynattığı veya şu anda oynattığı, yayın tarihi ne olursa olsun sezonun en yüksek bölümü; hiçbiri oynatmadıysa null",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Herhangi bir bağlı kullanıcının oynattığı, sezonun yayınlanmış bölümleri; yayınlanan sayı null ise null",
-  "settings.refLifecycleWatchProgressUserId": "Scryer kullanıcısının kimliği.",
+  "settings.refLifecycleWatchProgressUserId":
+    "PrimeScryer kullanıcısının kimliği.",
   "settings.refLifecycleWatchProgressUsername":
-    "Scryer kullanıcısının kullanıcı adı",
+    "PrimeScryer kullanıcısının kullanıcı adı",
   "settings.refLifecycleWatchProgressIsRequester":
     "Kullanıcının yapımı isteyip istemediği",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -11503,7 +11508,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Kaynak veriyorsa, kaynağın kendi ölçeğindeki değerlendirme",
   "settings.refLifecycleRatingNormalized":
-    "Scryer'ın ortak ölçeğindeki, kaynaklar arasında karşılaştırılabilir değerlendirme",
+    "PrimeScryer'ın ortak ölçeğindeki, kaynaklar arasında karşılaştırılabilir değerlendirme",
   "settings.refLifecycleRatingVotes":
     "Kaynak veriyorsa, değerlendirmenin arkasındaki oy sayısı",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -11523,7 +11528,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Popülerlik puanı; sağlayıcı değer vermediyse absent",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Çıkış tarihi (YYYY-MM-DD): Scryer'ın film için bildiği, herhangi bir türden ve herhangi bir pazardan en erken çıkış tarihi. Dizi için veya getirilen çıkış tarihlerinde hiç yoksa absent; filmin tarihi yokken ve çıkış tarihleri getirilmemişken not_yet_collected nedeniyle unknown",
+    "Çıkış tarihi (YYYY-MM-DD): PrimeScryer'ın film için bildiği, herhangi bir türden ve herhangi bir pazardan en erken çıkış tarihi. Dizi için veya getirilen çıkış tarihlerinde hiç yoksa absent; filmin tarihi yokken ve çıkış tarihleri getirilmemişken not_yet_collected nedeniyle unknown",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Öğe eklendiğinden bu yana, değerlendirme saatine göre sayılan tam gün",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -11563,17 +11568,17 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Yapımın kazandığı her ödül; aşağıdaki input.facts.awards[] bölümüne bakın",
   "settings.refLifecycleFactsAgeRatingValue":
-    "Kayıtlı içerik derecelendirmelerinin verdiği en düşük yaş, önce ABD derecelendirmesi; hiçbiri vermiyorsa no_age_rating nedeniyle absent; yapımın üst verisi, Scryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
+    "Kayıtlı içerik derecelendirmelerinin verdiği en düşük yaş, önce ABD derecelendirmesi; hiçbiri vermiyorsa no_age_rating nedeniyle absent; yapımın üst verisi, PrimeScryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
   "settings.refLifecycleFactsCertificationsValue":
-    "Her sertifika için bir girdi; hiç yoksa no_certifications nedeniyle absent; yapımın üst verisi, Scryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
+    "Her sertifika için bir girdi; hiç yoksa no_certifications nedeniyle absent; yapımın üst verisi, PrimeScryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "ABD sertifika etiketi; yoksa no_us_certification nedeniyle absent; yapımın üst verisi, Scryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
+    "ABD sertifika etiketi; yoksa no_us_certification nedeniyle absent; yapımın üst verisi, PrimeScryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
   "settings.refLifecycleFactsCertificationRankValue":
-    "O etiketin en düşükten başlayan sayı karşılığı; ABD etiketi yoksa no_us_certification, Scryer onu sıralamıyorsa unrankable_certification nedeniyle absent; yapımın üst verisi, Scryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
+    "O etiketin en düşükten başlayan sayı karşılığı; ABD etiketi yoksa no_us_certification, PrimeScryer onu sıralamıyorsa unrankable_certification nedeniyle absent; yapımın üst verisi, PrimeScryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
   "settings.refLifecycleFactsAwardCountValue":
-    "Kazanılan ödül sayısı; hiç kazanmadıysa bilinen sıfır; yapımın üst verisi, Scryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
+    "Kazanılan ödül sayısı; hiç kazanmadıysa bilinen sıfır; yapımın üst verisi, PrimeScryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
   "settings.refLifecycleFactsAwardsValue":
-    "Kazanılan her ödül için bir girdi; hiç kazanmadıysa bilinen boş liste; yapımın üst verisi, Scryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
+    "Kazanılan her ödül için bir girdi; hiç kazanmadıysa bilinen boş liste; yapımın üst verisi, PrimeScryer onu tutmaya başladığından beri veya yeniden eşleştirmeden sonra kaydedilene kadar metadata_not_stored, depo okunamadıysa metadata_unreadable nedeniyle unknown",
   "settings.refLifecycleSectionCertifications":
     "— input.facts.certifications içindeki her sertifika için bir girdi",
   "settings.refLifecycleSectionObsCertifications":
@@ -11594,7 +11599,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "Yapım kazandıysa work, yapım için bir kişi kazandıysa person",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Etkin her medya sunucusundaki, bir Scryer kullanıcısına bağlı olsun olmasın, her hesabın oynatmalarının toplamı. Her hesap yakın zamanda okunana kadar audience_not_read nedeniyle, izleme olguları unknown olduğunda da olağan izleme olgusu nedenleriyle unknown.",
+    "Etkin her medya sunucusundaki, bir PrimeScryer kullanıcısına bağlı olsun olmasın, her hesabın oynatmalarının toplamı. Her hesap yakın zamanda okunana kadar audience_not_read nedeniyle, izleme olguları unknown olduğunda da olağan izleme olgusu nedenleriyle unknown.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "İzleme listelerinde yapım bulunan kullanıcıların kimlikleri. İzleme listesi, bir kullanıcının kendi etkin ve oturum açılmış Plex, Trakt, TMDb veya MDBList izleme listesi, Simkl veya MyAnimeList izlenecekler listesi ya da AniList planlama listesidir. Herhangi bir izleme listesi hiç eşitlenmediyse, son eşitlemesi başarısız olduysa, kapatıldıysa, eşitlenmeyecek şekilde ayarlandıysa veya hesabını kaybettiyse watchlist_not_synced, herhangi biri yakın zamanda eşitlenmediyse watchlist_stale nedeniyle unknown.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -11604,15 +11609,15 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "Bir isteyenin izleme listesinde yapım varsa true; kimse istemediyse title_not_requested nedeniyle absent, herhangi bir izleme listesi yakın zamanda eşitlenmediyse watchlist_not_synced veya watchlist_stale nedeniyle unknown",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Scryer'ın yapımı herhangi bir izleme listesinde ilk gördüğü zamanın RFC3339 zaman damgası; hiçbir izleme listesinde yoksa not_on_a_watchlist nedeniyle absent, herhangi bir izleme listesi yakın zamanda eşitlenmediyse watchlist_not_synced veya watchlist_stale nedeniyle unknown",
+    "PrimeScryer'ın yapımı herhangi bir izleme listesinde ilk gördüğü zamanın RFC3339 zaman damgası; hiçbir izleme listesinde yoksa not_on_a_watchlist nedeniyle absent, herhangi bir izleme listesi yakın zamanda eşitlenmediyse watchlist_not_synced veya watchlist_stale nedeniyle unknown",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "İzleme listelerinde yapım şu anda bulunan sağlayıcılar; herhangi bir izleme listesi yakın zamanda eşitlenmediyse watchlist_not_synced veya watchlist_stale nedeniyle unknown",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "Öğeyi etkin bir Jellyfin veya Emby sunucusunda favori olarak işaretleyen kullanıcıların kimlikleri. Bir yapım, kendisinin her favorisini sayar; bir dizi veya sezon favorisi dizinin her sezonu ve bölümü için sayılır; bir bölüm favorisi o bölüm, sezonu ve dizi için sayılır. Scryer Plex favorilerini okuyamaz: etkin her sunucu Plex ise favorites_unsupported, bağlı bir kullanıcı yalnızca Plex üzerinden görülebiliyorsa favorite_member_unobservable nedeniyle unknown. Bağlı bir kullanıcının favorilerinin yakın zamanda tam okunması yoksa favorites_member_not_read, kayıtlı favoriler okunamadıysa favorites_unreadable nedeniyle unknown. Bir yükseltmeden sonra favori olguları, ilk tarama favorileri okuyana kadar unknown kalır.",
+    "Öğeyi etkin bir Jellyfin veya Emby sunucusunda favori olarak işaretleyen kullanıcıların kimlikleri. Bir yapım, kendisinin her favorisini sayar; bir dizi veya sezon favorisi dizinin her sezonu ve bölümü için sayılır; bir bölüm favorisi o bölüm, sezonu ve dizi için sayılır. PrimeScryer Plex favorilerini okuyamaz: etkin her sunucu Plex ise favorites_unsupported, bağlı bir kullanıcı yalnızca Plex üzerinden görülebiliyorsa favorite_member_unobservable nedeniyle unknown. Bağlı bir kullanıcının favorilerinin yakın zamanda tam okunması yoksa favorites_member_not_read, kayıtlı favoriler okunamadıysa favorites_unreadable nedeniyle unknown. Bir yükseltmeden sonra favori olguları, ilk tarama favorileri okuyana kadar unknown kalır.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Öğeyi favori olarak işaretleyen kullanıcıların kullanıcı adları, favorited_by_user_ids gibi sayılır; biri artık yoksa user_not_found nedeniyle ve favorited_by_user_ids ile aynı nedenlerle unknown.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Jellyfin veya Emby'den okunan bir favori öğeyi kapsıyorsa, hesap bir Scryer kullanıcısına bağlı olsun olmasın, favorited_by_user_ids gibi sayılarak true. Etkin her Jellyfin ve Emby sunucusundaki her hesabın favorileri yakın zamanda tam okunduğunda ve hiçbiri öğeyi kapsamıyorsa false. Böyle bir sunucudaki bir hesabın yakın zamanda tam okunması yoksa audience_favorites_not_read, bir Plex sunucusu etkinse, Plex hesaplarının Scryer'ın okuyamadığı favorileri olabileceğinden audience_favorites_unsupported, favorited_by_user_ids'deki gibi favorites_unsupported, favorite_member_unobservable veya favorites_unreadable nedeniyle unknown.",
+    "Jellyfin veya Emby'den okunan bir favori öğeyi kapsıyorsa, hesap bir PrimeScryer kullanıcısına bağlı olsun olmasın, favorited_by_user_ids gibi sayılarak true. Etkin her Jellyfin ve Emby sunucusundaki her hesabın favorileri yakın zamanda tam okunduğunda ve hiçbiri öğeyi kapsamıyorsa false. Böyle bir sunucudaki bir hesabın yakın zamanda tam okunması yoksa audience_favorites_not_read, bir Plex sunucusu etkinse, Plex hesaplarının PrimeScryer'ın okuyamadığı favorileri olabileceğinden audience_favorites_unsupported, favorited_by_user_ids'deki gibi favorites_unsupported, favorite_member_unobservable veya favorites_unreadable nedeniyle unknown.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Bir isteyen öğeyi favori olarak işaretlediyse, favorited_by_user_ids gibi sayılarak true; kimse istemediyse title_not_requested nedeniyle absent; bir isteyenin bağlı medya sunucusu hesabı yoksa requester_not_linked, bir isteyenin favorilerinin yakın zamanda tam okunması yoksa favorites_member_not_read, favorited_by_user_ids'deki gibi favorites_unsupported, favorite_member_unobservable veya favorites_unreadable nedeniyle unknown.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -11709,7 +11714,7 @@ const tr: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Bu kuralın verdiği adda bir dönüştürme profili yok.",
   "settings.refLifecycleFileTranscoded":
-    "Bu dosyayı Scryer'ın dönüştürme işlemi oluşturduysa true",
+    "Bu dosyayı PrimeScryer'ın dönüştürme işlemi oluşturduysa true",
   "settings.refLifecycleFileTranscodeProfile":
     "Bu dosyayı oluşturan dönüştürme profilinin adı; dosya dönüştürülmediyse absent",
   "settings.refLifecycleFileSource":
@@ -11812,7 +11817,7 @@ const tr: LocaleDictionary = {
     "Diğer her kural adı sizin kendi yardımcınızdır. Yalnızca bir eylem, unknown veya reasons onu kullandığında etkisi olur.",
   "settings.refLifecycleActionsTitle": "Eylemler",
   "settings.refLifecycleActionsOrder":
-    "Scryer bir öğenin eylemlerini, kaynak onları hangi sırayla listelerse listelesin, şu sırayla uygular: {{order}}.",
+    "PrimeScryer bir öğenin eylemlerini, kaynak onları hangi sırayla listelerse listelesin, şu sırayla uygular: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp), bir RFC3339 zaman damgası ile değerlendirme zamanı arasındaki tam gün sayısını döndürür; yani days_since(input.facts.added_at) > 180, 180 günden daha önce eklendi demektir.",
   "settings.refLifecycleActionsNotify":
@@ -11833,7 +11838,7 @@ const tr: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Bir hedef profil adlandırın",
   "settings.lifecycleTemplateDeadWantedTitle": "Ölü aranan girdileri",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Hâlâ takip ettiğiniz, ancak hiç dosyası gelmemiş yapımlar. Olgular düz değerlerdir, bu yüzden Scryer'ın takip veya dosya durumunu göremediği bir yapım eşleşmek yerine bekletilir. 30 günlük ek süreden sonra kapsamın takibi bırakılır ve diskte zaten olanlara dokunulmaz.",
+    "Hâlâ takip ettiğiniz, ancak hiç dosyası gelmemiş yapımlar. Olgular düz değerlerdir, bu yüzden PrimeScryer'ın takip veya dosya durumunu göremediği bir yapım eşleşmek yerine bekletilir. 30 günlük ek süreden sonra kapsamın takibi bırakılır ve diskte zaten olanlara dokunulmaz.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Kitaplık yaşlanması",
   "settings.lifecycleTemplateLibraryAgingDescription":
     'Dikkat: bu şablon yapımı ve dosyalarını siler. Dosyası olan her şey, "keep" etiketini taşımadıkça süresi dolunca gider. Önce 180 günlük bir ek süre işler; bir şey kaldırılmadan önce kurulum geçitleri ve bu kuralın kendi etkinleştirmesi de onay vermelidir.',
@@ -11860,7 +11865,7 @@ const tr: LocaleDictionary = {
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "İsteyen herkes tarafından izlendi",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Dikkat: bu şablon yapımı ve dosyalarını siler. 30 günlük ek süreden sonra, isteyenlerin her birinin artık oynattığı istenmiş filmlerle eşleşir. Yalnızca filmler: Scryer oynatmaları film ve bölüm başına kaydeder, asla dizi başına değil, bu yüzden bir dizi eşleşmek yerine bekletilir. Ayrıca bir isteyenin bağlı medya sunucusu hesabı yoksa veya son sinyal eşitlemesi 48 saatten eskiyse de bekletilir; kısmi bir izleme tablosu silme için kanıt değildir.",
+    "Dikkat: bu şablon yapımı ve dosyalarını siler. 30 günlük ek süreden sonra, isteyenlerin her birinin artık oynattığı istenmiş filmlerle eşleşir. Yalnızca filmler: PrimeScryer oynatmaları film ve bölüm başına kaydeder, asla dizi başına değil, bu yüzden bir dizi eşleşmek yerine bekletilir. Ayrıca bir isteyenin bağlı medya sunucusu hesabı yoksa veya son sinyal eşitlemesi 48 saatten eskiyse de bekletilir; kısmi bir izleme tablosu silme için kanıt değildir.",
   "settings.lifecycleTemplateExpiredLeasesTitle":
     "Süresi dolmuş istek kiraları",
   "settings.lifecycleTemplateExpiredLeasesDescription":
@@ -11998,7 +12003,7 @@ const tr: LocaleDictionary = {
     "Bir üyenin kişisel listesinden gelen isteği, kalite profili 1080p'nin üzerine çıkıyorsa reddeder. Ortak listelere ve elle yapılan isteklere dokunulmaz.",
   "settings.refReqTitle": "İstek girdisi başvurusu",
   "settings.refReqIntro":
-    "Bir istek kuralı; isteği, onu yapan kişiyi, hedeflediği kitaplığı ve Scryer'ın medya hakkında bildiklerini tanımlayan tek bir belge okur. Olgular düz değerlerdir. Scryer'ın gözlemleyemediği bir olgu basitçe bulunmaz ve eksik bir olguyu okuyan kural, tahmin yürütmek yerine isteği bir kişi için bekletir; bu korumayı hiçbir zaman kendiniz yazmazsınız.",
+    "Bir istek kuralı; isteği, onu yapan kişiyi, hedeflediği kitaplığı ve PrimeScryer'ın medya hakkında bildiklerini tanımlayan tek bir belge okur. Olgular düz değerlerdir. PrimeScryer'ın gözlemleyemediği bir olgu basitçe bulunmaz ve eksik bir olguyu okuyan kural, tahmin yürütmek yerine isteği bir kişi için bekletir; bu korumayı hiçbir zaman kendiniz yazmazsınız.",
   "settings.refReqOutputTitle": "Bir istek kuralının tanımladıkları",
   "settings.refReqOutputIntro":
     "Bir kural bir oy, onaya biçim veren bir değer veya add_tags tanımlamalıdır; bunların hiçbirini tanımlamayan kural kaydedilirken reddedilir. Değerli kural başları := ile düz değişmezler alır.",
@@ -12028,14 +12033,14 @@ const tr: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" — isteyene gösterilen kalıcı kodlar.',
   "settings.refReqOutputNoPackage":
-    "package veya import satırı yazmayın. Scryer ikisini de üretir ve eşleştiriciyi bu düzenleyiciye verirken geri çıkarır.",
+    "package veya import satırı yazmayın. PrimeScryer ikisini de üretir ve eşleştiriciyi bu düzenleyiciye verirken geri çıkarır.",
   "search.keepFor": "Tutma süresi",
   "search.keepForForever": "Sonsuza kadar",
   "search.keepForDays": "{{count}} gün",
   "search.keepForCustom": "Gün sayısı…",
   "search.keepForCustomLabel": "Tutulacak gün",
   "search.keepForHelp":
-    "Scryer'ın bu medyayı sizin için ne kadar süre tuttuğu. Süre dolduğunda bir yaşam döngüsü kuralı onu kaldırabilir; sonsuza kadar tutmanın süresi hiç dolmaz.",
+    "PrimeScryer'ın bu medyayı sizin için ne kadar süre tuttuğu. Süre dolduğunda bir yaşam döngüsü kuralı onu kaldırabilir; sonsuza kadar tutmanın süresi hiç dolmaz.",
   "requests.preflightAutoApprove": "Bu otomatik olarak onaylanacak",
   "requests.preflightManualReview": "Bu onay gerektiriyor",
   "requests.preflightDeny": "Bu reddedilecek: {{reasons}}",
@@ -12069,7 +12074,7 @@ const tr: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Bildirilen dosyanın hizmet ettiği diziden filme bağlantılar",
   "settings.refReqSectionReportFacts":
-    "— Scryer'ın bildiren ve medya hakkında bildikleri",
+    "— PrimeScryer'ın bildiren ve medya hakkında bildikleri",
   "settings.refReqSectionReportObservations":
     "— Her bildirim olgusunun bilinip bilinmediği",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -12084,7 +12089,7 @@ const tr: LocaleDictionary = {
     "Bu örnek bildirimi göndermek dosyayı kötü olarak işaretler. İstenen silme ve arama yine bir yöneticiyi bekler.",
   "requests.preflightReason": "Neden: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Scryer bu yapım hakkındaki her şeyi okuyamadı, bu yüzden bir kişi karar verecek.",
+    "PrimeScryer bu yapım hakkındaki her şeyi okuyamadı, bu yüzden bir kişi karar verecek.",
   "requests.leaseForever": "Sonsuza kadar tutulur",
   "requests.leaseRequested": "İstenen: {{count}} gün",
   "requests.leaseDormant": "İlk içe aktarmadan itibaren {{count}} gün",
@@ -12175,9 +12180,9 @@ const tr: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "Hesabın bağladığı medya sunucusu ve kimlik sağlayıcıları",
   "settings.refReqRequesterCreatedAt":
-    "Hesabın oluşturulduğu zaman; Scryer bunu kaydetmeden önce oluşturulan hesap için absent",
+    "Hesabın oluşturulduğu zaman; PrimeScryer bunu kaydetmeden önce oluşturulan hesap için absent",
   "settings.refReqRequesterLastLoginAt":
-    "Hesabın en son oturum açtığı zaman; Scryer'da oturum açma kaydı yoksa absent",
+    "Hesabın en son oturum açtığı zaman; PrimeScryer'da oturum açma kaydı yoksa absent",
   "settings.refReqRequesterAccountAgeDays":
     "Hesap oluşturulduğundan bu yana geçen tam gün; oluşturulma zamanı absent ise absent",
   "settings.refReqSectionLibrary": "— İsteğin hedeflediği kitaplık",
@@ -12237,7 +12242,7 @@ const tr: LocaleDictionary = {
   "settings.refReqExternalIdsImdb": "Sağlayıcıda varsa IMDb tanımlayıcısı",
   "settings.refReqExternalIdsTvdb": "Sağlayıcıda varsa TVDB tanımlayıcısı",
   "settings.refReqSectionFacts":
-    "— Scryer'ın medya ve bu isteyenin geçmişi hakkında bildikleri. Scryer'ın gözlemleyemediği bir olgu bulunmaz ve eksik bir olguyu okumak isteği bir kişi için bekletir",
+    "— PrimeScryer'ın medya ve bu isteyenin geçmişi hakkında bildikleri. PrimeScryer'ın gözlemleyemediği bir olgu bulunmaz ve eksik bir olguyu okumak isteği bir kişi için bekletir",
   "settings.refReqFactsAgeRating": "Sertifikanın gerektirdiği en düşük yaş",
   "settings.refReqFactsCertifications":
     "Üst verinin taşıdığı her sertifika; aşağıdaki input.facts.certifications[] bölümüne bakın",
@@ -12249,7 +12254,7 @@ const tr: LocaleDictionary = {
     "Common Sense Media'nın yapımı yaş grubu için önerip önermediği",
   "settings.refReqFactsGenres": "Yapımdaki tür adları",
   "settings.refReqFactsCanonicalTagKeys":
-    "Yapım için Scryer'ın standart etiket anahtarları",
+    "Yapım için PrimeScryer'ın standart etiket anahtarları",
   "settings.refReqFactsThemes": "Yapımdaki tema adları",
   "settings.refReqFactsIsAdult":
     "Üst verinin yapımı yetişkin olarak işaretleyip işaretlemediği",
@@ -12341,7 +12346,7 @@ const tr: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Aynı olgular, absent ile unknown arasını ayırması veya nedeni okuması gereken kurallar için tam zarflar olarak. Bir olguyu buradan okumak o olguyu otomatik bekletmenin dışına çıkarır: üç değerli yanıtın sorumluluğunu siz üstlenirsiniz.",
   "settings.refReqObsStatus":
-    "known, absent veya unknown. absent, kaynağın yanıt verdiği ve değerin olmadığı anlamına gelir; unknown, Scryer'ın öğrenemediği anlamına gelir. value okumadan önce bunu sınayın; unknown bir olgu hiçbir zaman false, 0 veya boş dizeye dönüştürülmez.",
+    "known, absent veya unknown. absent, kaynağın yanıt verdiği ve değerin olmadığı anlamına gelir; unknown, PrimeScryer'ın öğrenemediği anlamına gelir. value okumadan önce bunu sınayın; unknown bir olgu hiçbir zaman false, 0 veya boş dizeye dönüştürülmez.",
   "settings.refReqObsObservedAt":
     "Kaynak bir zaman kaydettiyse değerin gözlemlendiği zaman",
   "settings.refReqObsReason":
@@ -12355,7 +12360,7 @@ const tr: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "ABD sertifika etiketi; üst veri ABD sertifikası taşımıyorsa absent",
   "settings.refReqFactsCertificationRankValue":
-    "O etiketin en düşükten başlayan sayı karşılığı; etiket Scryer'ın sıralamadığı bir etiketse absent",
+    "O etiketin en düşükten başlayan sayı karşılığı; etiket PrimeScryer'ın sıralamadığı bir etiketse absent",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Common Sense Media yapımı yaş grubu için öneriyorsa true",
   "settings.refReqFactsGenresValue":
@@ -12451,7 +12456,7 @@ const tr: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Bilinen en erken tarihe kalan tam gün; çıktıktan sonra already_released, tarih bilinmiyorsa no_release_date nedeniyle absent",
   "settings.refReqFactsOtherRequesterCountValue":
-    "Farklı diğer isteyenlerin sayısı; Scryer isteklerini okuyamadıysa catalog_unavailable nedeniyle unknown",
+    "Farklı diğer isteyenlerin sayısı; PrimeScryer isteklerini okuyamadıysa catalog_unavailable nedeniyle unknown",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "Başka bir üyenin isteği hâlâ karar bekliyorsa true; unknown, other_requester_count'taki gibi",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -12465,7 +12470,7 @@ const tr: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "Kitaplığın varsayılan kökünün veya ilk kökünün tanımlayıcısı; kitaplığın hiç kökü yoksa storage_root_unavailable nedeniyle unknown",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Scryer'ın kökü en son örneklediği andaki boş bayt, en fazla on dakika önce; ne zaman olduğunu observed_at söyler. storage_not_sampled, storage_sample_stale veya storage_capacity_unavailable nedeniyle unknown, asla sıfır değil",
+    "PrimeScryer'ın kökü en son örneklediği andaki boş bayt, en fazla on dakika önce; ne zaman olduğunu observed_at söyler. storage_not_sampled, storage_sample_stale veya storage_capacity_unavailable nedeniyle unknown, asla sıfır değil",
   "settings.refReqFactsStorageTotalBytesValue":
     "Aynı örnekten toplam bayt; unknown, storage_available_bytes'taki gibi",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12491,9 +12496,9 @@ const tr: LocaleDictionary = {
     "Bu yapımlar geçerli kitaplıklarından ayrılır ve şu kitaplığın parçası olur: {{library}}.",
   "move.transferIntoLibrary": "Aktarılacağı kitaplık: {{library}}.",
   "move.sameNameWarning":
-    "“{{library}}” kitaplığında “{{title}}” adlı bir yapım zaten var. Scryer asla ada göre birleştirmez, bu yüzden bu aktarım o adda iki yapım bırakır.",
+    "“{{library}}” kitaplığında “{{title}}” adlı bir yapım zaten var. PrimeScryer asla ada göre birleştirmez, bu yüzden bu aktarım o adda iki yapım bırakır.",
   "move.ambiguousDestinationHelp":
-    "Hedef kitaplıktaki birden fazla yapım bu yapımın kimliğini paylaşıyor ve Scryer aralarında tahmin yürütmez. Önce kimliği hedef kitaplıkta çözün, ardından bu yapımı yeniden taşıyın.",
+    "Hedef kitaplıktaki birden fazla yapım bu yapımın kimliğini paylaşıyor ve PrimeScryer aralarında tahmin yürütmez. Önce kimliği hedef kitaplıkta çözün, ardından bu yapımı yeniden taşıyın.",
   "move.ambiguousCandidateShared": "Paylaşılan: {{identities}}",
   "move.mergeStatement":
     "“{{title}}” ile birleşir. İkisi tek bir yapım olur: bu yapımın kimliği emilir ve “{{title}}” yapımının ayarları geçerli olur.",
@@ -12523,7 +12528,7 @@ const tr: LocaleDictionary = {
   "move.selectDestinationPrompt": "Planı görmek için bir hedef kök seçin.",
   "move.previewLoading": "Tüm bilgiler toplanıyor...",
   "move.gatheringInfo": "Tüm bilgiler toplanıyor...",
-  "move.methodManaged": "Dosyaları Scryer taşısın",
+  "move.methodManaged": "Dosyaları PrimeScryer taşısın",
   "move.methodManual": "Dosyaları ben taşıyacağım",
   "move.manualLoading": "Klasör talimatları yükleniyor...",
   "move.manualInstructions":
@@ -12532,7 +12537,7 @@ const tr: LocaleDictionary = {
   "move.manualMappingChanged":
     "Katalog konumları değişti. İleri'ye yeniden tıklamadan önce güncellenen klasörleri gözden geçirin.",
   "move.manualStructure":
-    "Dosya adlarını ve göreli dizinleri koruyarak aşağıdaki hedef klasörleri kullanın. İleri kataloğu günceller ve dosyaları taşıdığınıza güvenir; Scryer onları denetlemez veya değiştirmez.",
+    "Dosya adlarını ve göreli dizinleri koruyarak aşağıdaki hedef klasörleri kullanın. İleri kataloğu günceller ve dosyaları taşıdığınıza güvenir; PrimeScryer onları denetlemez veya değiştirmez.",
   "move.manualSource": "Geçerli klasör",
   "move.manualDestination": "Taşınacak klasör",
   "move.retryInstructions": "Talimatları yeniden yükle",
@@ -13008,7 +13013,7 @@ const tr: LocaleDictionary = {
   "grabDialog.season": "Sezon",
   "grabDialog.episode": "Bölüm",
   "grabDialog.episodic.help":
-    "İkisini de boş bırakırsanız Scryer sezonu ve bölümü sürüm adından okur.",
+    "İkisini de boş bırakırsanız PrimeScryer sezonu ve bölümü sürüm adından okur.",
   "grabDialog.episodic.incomplete":
     "Hem sezon hem bölüm girin veya ikisini de boş bırakın.",
   "grabDialog.assign.suggested": "Önerilen yapımlar",
@@ -13057,7 +13062,7 @@ const tr: LocaleDictionary = {
     "“{{label}}” etiketi {{count}} yapımda var. Silmek onu bunların her birinden ve ona göre filtreleyen gecikme profillerinden kaldırır. Onu adlandıran kurallar eşleşmeyi bırakır.",
   "settings.titleTagLabelRequired": "Etiket için bir ad girin.",
   "settings.titleTagLabelReserved":
-    "Etiket adları scryer: ile başlayamaz; bu önek Scryer'ın kendi yazdığı ayarlar için ayrılmıştır.",
+    "Etiket adları scryer: ile başlayamaz; bu önek PrimeScryer'ın kendi yazdığı ayarlar için ayrılmıştır.",
   "settings.titleTagLabelTooLong": "Etiket adı en fazla 64 karakter olabilir.",
   "settings.titleTagLabelInvalid": "Etiket adı denetim karakterleri içeremez.",
   "settings.titleTagRenameSummary":
@@ -13206,7 +13211,7 @@ const tr: LocaleDictionary = {
     "Desteklenen bir sağlayıcıdan bir listenin adresini yapıştırın.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Bu adres Scryer'ın takip edebileceği bir liste değil. Desteklenen listeler için aşağıdaki sağlayıcı kataloğuna bakın.",
+    "Bu adres PrimeScryer'ın takip edebileceği bir liste değil. Desteklenen listeler için aşağıdaki sağlayıcı kataloğuna bakın.",
   "lists.followed.heading": "Takip edilen listeler",
   "lists.followed.empty": "Henüz takip edilen ortak liste yok.",
   "lists.followed.emptyManager":
@@ -13411,7 +13416,7 @@ const tr: LocaleDictionary = {
   "settings.collectionPosters.on": "Açık",
   "settings.collectionPosters.off": "Kapalı",
   "settings.collectionPosters.help":
-    "Scryer bir afişi yalnızca tasarımını burada değiştirdiğinizde yeniden yükler; Plex'te değiştirilen bir afişe o zamana kadar dokunulmaz.",
+    "PrimeScryer bir afişi yalnızca tasarımını burada değiştirdiğinizde yeniden yükler; Plex'te değiştirilen bir afişe o zamana kadar dokunulmaz.",
   "settings.collectionPosters.empty":
     "Henüz Plex'te koleksiyon olarak gösterilen liste yok.",
   "settings.collectionPosters.enabled": "Bu koleksiyonun afişini çiz",
@@ -13434,7 +13439,7 @@ const tr: LocaleDictionary = {
     "Görsel yüklendi; kullanmak için afişi kaydedin.",
   "settings.collectionPosters.logoUploadFailed": "Görsel yüklenemedi.",
   "settings.collectionPosters.noLogo":
-    "Scryer'ın bu sağlayıcı için logosu yok.",
+    "PrimeScryer'ın bu sağlayıcı için logosu yok.",
   "settings.collectionPosters.resetColour": "Sağlayıcı rengi",
   "settings.collectionPosters.save": "Afişi kaydet",
   "settings.collectionPosters.saved":
@@ -13446,7 +13451,7 @@ const tr: LocaleDictionary = {
   "lists.detail.noCap": "Sınır yok",
   "lists.detail.openAtProvider": "Sağlayıcıda aç",
   "lists.detail.pausedUntil":
-    "Sağlayıcı Scryer'dan yavaşlamasını istedi. Eşitleme şu zamandan sonra sürer: {{time}}.",
+    "Sağlayıcı PrimeScryer'dan yavaşlamasını istedi. Eşitleme şu zamandan sonra sürer: {{time}}.",
   "lists.detail.titles": "Yapımlar ({{count}})",
   "lists.detail.title": "Yapım",
   "lists.detail.state": "Durum",
@@ -13462,7 +13467,7 @@ const tr: LocaleDictionary = {
     "Listede {{total}} · {{added}} eklendi · {{held}} bekletiliyor",
   "lists.unfollow.title": "Takip bırakılsın mı: {{name}}?",
   "lists.unfollow.description":
-    "Scryer bu listeyi eşitlemeyi bırakır. Yapımlar kitaplığınızda kalır ve bekleyen istekler İstekler bölümünde kalır.",
+    "PrimeScryer bu listeyi eşitlemeyi bırakır. Yapımlar kitaplığınızda kalır ve bekleyen istekler İstekler bölümünde kalır.",
   "lists.status.followed": "Takip ediliyor: {{name}}.",
   "lists.status.updated": "Kaydedildi: {{name}}.",
   "lists.status.unfollowed": "Takip bırakıldı: {{name}}.",
@@ -13472,7 +13477,7 @@ const tr: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Bir sağlayıcı ve liste seçin veya bir bağlantı yapıştırın.",
   "lists.refusal.linkNotRecognized":
-    "Bu bağlantı Scryer'ın takip edebileceği bir liste değil.",
+    "Bu bağlantı PrimeScryer'ın takip edebileceği bir liste değil.",
   "lists.refusal.providerNotInstalled": "Bu liste sağlayıcısı kurulu değil.",
   "lists.refusal.providerUnavailable":
     "Bu liste sağlayıcısı şu anda kullanılamıyor.",
@@ -13486,7 +13491,7 @@ const tr: LocaleDictionary = {
     "Her yapım türü için bir kitaplık seçin.",
   "lists.refusal.routeLibraryNotFound": "Seçilen bir kitaplık artık yok.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Bir yönlendirmenin ses dili Scryer'ın tanıdığı bir dil değil.",
+    "Bir yönlendirmenin ses dili PrimeScryer'ın tanıdığı bir dil değil.",
   "lists.refusal.syncCapInvalid":
     "Eşitleme başına en fazla yapım en az 1 olmalıdır.",
   "lists.refusal.disabled": "Bu liste kapalı. Eşitlemek için açın.",
@@ -13528,11 +13533,11 @@ const tr: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "Sağlayıcı onayı kabul etmedi. Bağlantıyı yeniden başlatın.",
   "lists.refusal.accountAuthBusy":
-    "Scryer şu anda çok fazla hesap bağlantısıyla uğraşıyor. Biraz sonra yeniden deneyin.",
+    "PrimeScryer şu anda çok fazla hesap bağlantısıyla uğraşıyor. Biraz sonra yeniden deneyin.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Scryer'ın oturum açma hizmeti bu sunucuyu doğrulayamadı. Birkaç dakika sonra yeniden deneyin. Sürerse bir yönetici sunucunun saatinin doğru olduğunu ve internete erişebildiğini denetlemelidir.",
+    "PrimeScryer'ın oturum açma hizmeti bu sunucuyu doğrulayamadı. Birkaç dakika sonra yeniden deneyin. Sürerse bir yönetici sunucunun saatinin doğru olduğunu ve internete erişebildiğini denetlemelidir.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "Bu sunucunun sağlayıcıdaki kendi uygulamasının geri çağırma adresi, Scryer'ın açıldığı adresle eşleşmiyor. Bir yöneticinin bunu sağlayıcının ayarlarında düzeltmesi gerekiyor.",
+    "Bu sunucunun sağlayıcıdaki kendi uygulamasının geri çağırma adresi, PrimeScryer'ın açıldığı adresle eşleşmiyor. Bir yöneticinin bunu sağlayıcının ayarlarında düzeltmesi gerekiyor.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "Sağlayıcının yanıtı kullanılamadı. Bağlantıyı yeniden başlatın.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -13544,11 +13549,11 @@ const tr: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Sağlayıcı şu anda yanıt vermiyor. Daha sonra yeniden deneyin.",
   "lists.refusal.accountAuthRateLimited":
-    "Sağlayıcı Scryer'dan yavaşlamasını istedi. Bir dakika bekleyin, ardından yeniden deneyin.",
+    "Sağlayıcı PrimeScryer'dan yavaşlamasını istedi. Bir dakika bekleyin, ardından yeniden deneyin.",
   "lists.refusal.accountAuthReconnectRequired":
     "Sağlayıcı bu oturum açmayı artık kabul etmiyor. Bağlantıyı yeniden başlatın.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Scryer'ın oturum açma hizmeti şu anda yanıt vermiyor. Daha sonra yeniden deneyin.",
+    "PrimeScryer'ın oturum açma hizmeti şu anda yanıt vermiyor. Daha sonra yeniden deneyin.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Bu sunucu sağlayıcıya ulaşamadı. İnternet bağlantısını denetleyin, ardından yeniden deneyin.",
   "lists.refusal.accountAuthUnsupported":
@@ -13647,7 +13652,7 @@ const tr: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Onay şu anda denetlenemedi. Oturumun süresi dolana kadar denemeye devam ediliyor.",
   "lists.accounts.originNotAllowed":
-    "Hesap bağlama bu adresten kullanılamıyor. Scryer'a yayımlanmış bir kapsayıcı bağlantı noktası, ters proksi veya bir ana makine adı üzerinden ulaşılıyorsa bir yöneticiden Scryer'ın genel URL'sini ayarlamasını isteyin; aksi halde Scryer'ı localhost üzerinden veya dinlediği adresten açın.",
+    "Hesap bağlama bu adresten kullanılamıyor. PrimeScryer'a yayımlanmış bir kapsayıcı bağlantı noktası, ters proksi veya bir ana makine adı üzerinden ulaşılıyorsa bir yöneticiden PrimeScryer'ın genel URL'sini ayarlamasını isteyin; aksi halde PrimeScryer'ı localhost üzerinden veya dinlediği adresten açın.",
   "lists.accounts.linkExpired":
     "Bu hesap bağlama oturumunun süresi doldu. Listeler'den yeni bir bağlantı başlatın.",
   "lists.accounts.popupBlocked":
@@ -13689,7 +13694,7 @@ const tr: LocaleDictionary = {
     "Betiği seçili dile göre yeniden girintile (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: öneriler · Tab: girinti · Shift+Alt+F: girintiyi biçimlendir",
-  "script.editor.injectedVariable": "Scryer ortam değişkeni",
+  "script.editor.injectedVariable": "PrimeScryer ortam değişkeni",
   "script.editor.snippet": "Dil parçacığı",
   "script.editor.env.SCRYER_METADATA":
     "Bu içe aktarmayı veya zamanlanmış işi tanımlayan JSON üst verisi. Ortamdan okuyun ve JSON olarak ayrıştırın.",
@@ -13701,8 +13706,9 @@ const tr: LocaleDictionary = {
     "İçe aktarılan yapımın medya kategorisi: movie, series veya anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "İçe aktarılan yapımın adı.",
   "script.editor.env.SCRYER_TITLE_ID":
-    "İçe aktarılan yapımın Scryer tanımlayıcısı.",
-  "script.editor.env.SCRYER_JOB_ID": "Zamanlanmış işin Scryer tanımlayıcısı.",
+    "İçe aktarılan yapımın PrimeScryer tanımlayıcısı.",
+  "script.editor.env.SCRYER_JOB_ID":
+    "Zamanlanmış işin PrimeScryer tanımlayıcısı.",
   "script.editor.env.SCRYER_JOB_NAME": "Zamanlanmış işin adı.",
   "script.editor.env.SCRYER_RUN_ID":
     "Bu zamanlanmış iş çalıştırmasının tanımlayıcısı.",
@@ -13710,7 +13716,7 @@ const tr: LocaleDictionary = {
     "Bu iş çalıştırmasının nasıl başlatıldığı; ör. manual, startup veya schedule.",
   "script.editor.inlineHelp": "Betik yukarıda seçilen dille çalışır.",
   "script.editor.filePathHelp":
-    "Scryer ana makinesindeki bir betiğin mutlak yolu.",
+    "PrimeScryer ana makinesindeki bir betiğin mutlak yolu.",
   "script.editor.selectFile": "Betik dosyası seç",
   "script.editor.fileRequired": "Kaydetmeden önce bir betik dosyası seçin.",
   "script.editor.required": "Ad ve betik gereklidir.",
@@ -13732,7 +13738,7 @@ const tr: LocaleDictionary = {
   "script.schedule.kind.daily": "Günlük",
   "script.schedule.kind.weekly": "Haftalık",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Scryer başladığında da çalıştır",
+  "script.schedule.runOnStartup": "PrimeScryer başladığında da çalıştır",
   "script.schedule.manualHelp":
     "İş yalnızca Şimdi çalıştır'ı seçtiğinizde çalışır.",
   "script.schedule.every": "Her",
@@ -13767,13 +13773,13 @@ const tr: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}}, saat {{time}}",
   "settings.scriptInterpreters.title": "Betik yorumlayıcıları",
   "settings.scriptInterpreters.description":
-    "Scryer'ın her dilde yazılmış betikleri çalıştırmak için kullandığı programlar. PATH üzerinde bulunan programı kullanmak için bir alanı boş bırakın.",
+    "PrimeScryer'ın her dilde yazılmış betikleri çalıştırmak için kullandığı programlar. PATH üzerinde bulunan programı kullanmak için bir alanı boş bırakın.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Scryer kapsayıcı görüntüsü yorumlayıcı içermez. İhtiyacınız olanları kurun ve bu yolları onlara yönlendirin.",
+    "PrimeScryer kapsayıcı görüntüsü yorumlayıcı içermez. İhtiyacınız olanları kurun ve bu yolları onlara yönlendirin.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell betikleri PowerShell 7 olan pwsh ile çalışır.",
   "settings.scriptInterpreters.statusAvailable": "{{path}} konumunda bulundu",
@@ -13784,16 +13790,16 @@ const tr: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Kapsayıcıya Python ekleme",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Scryer imajının üzerine Python kuran bir imaj oluşturun ve varsayılan imaj yerine onu çalıştırın:",
+    "PrimeScryer imajının üzerine Python kuran bir imaj oluşturun ve varsayılan imaj yerine onu çalıştırın:",
   "settings.scriptInterpreters.containerPythonAfter":
     "Python bundan sonra burada bir yol ayarlamadan bulunur. Betiklerinizin içe aktardığı paketler aynı imaja kurulmalıdır.",
   "settings.scriptInterpreters.saved": "Yorumlayıcı yolları kaydedildi",
   "episodeAssign.action": "Yeniden ata",
   "episodeAssign.dialogTitle": "Bölüme ata",
   "episodeAssign.dialogDescription":
-    "Şu dosyanın ait olduğu bölümü seçin: {{name}}. Scryer dosyayı o bölüm için yeniden adlandırır ve yerine taşır.",
+    "Şu dosyanın ait olduğu bölümü seçin: {{name}}. PrimeScryer dosyayı o bölüm için yeniden adlandırır ve yerine taşır.",
   "episodeAssign.pendingDescription":
-    "Scryer şu dosyanın hangi bölüm olduğunu anlayamadı: {{name}}. Bölümü seçin, Scryer onu oraya içe aktarsın.",
+    "PrimeScryer şu dosyanın hangi bölüm olduğunu anlayamadı: {{name}}. Bölümü seçin, PrimeScryer onu oraya içe aktarsın.",
   "episodeAssign.unnamed": "bu dosya",
   "episodeAssign.targetLabel": "Bölüm",
   "episodeAssign.loadingEpisodes": "Bölümler yükleniyor…",
@@ -13825,7 +13831,7 @@ const tr: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Bu bölümün oluşturduğu ad zaten başka bir dosyada. Onu taşıyın veya kaldırın, ardından yeniden deneyin.",
   "episodeAssign.refusal.renameRefused":
-    "Scryer dosyayı bu bölüm için adlandıramadı. Yapımın kitaplık klasörünü ve adlandırma şablonunu denetleyin.",
+    "PrimeScryer dosyayı bu bölüm için adlandıramadı. Yapımın kitaplık klasörünü ve adlandırma şablonunu denetleyin.",
   "episodeAssign.refusal.renameFailed":
     "Dosya yeni adına taşınamadı. Dosya ve bölümleri olduğu gibi bırakıldı.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -13862,7 +13868,7 @@ const tr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Bekletildi: yapımın süren bir alma, indirme veya içe aktarma işlemi var.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Bekletildi: Scryer yapımın süren bir alma, indirme veya içe aktarma işlemi olup olmadığını anlayamadı.",
+    "Bekletildi: PrimeScryer yapımın süren bir alma, indirme veya içe aktarma işlemi olup olmadığını anlayamadı.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Bekletildi: bir depolama alanı temizliği dosya siliyor. Eylem bitmesini bekler.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -13883,7 +13889,7 @@ const tr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "Eylem başarısız oldu ve yeniden denenmeyecek. Hata, eylem geçmişinde.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Eylem bitmeden durdu; ör. Scryer yeniden başladığında. Yeniden çalışması için serbest bırakıldı.",
+    "Eylem bitmeden durdu; ör. PrimeScryer yeniden başladığında. Yeniden çalışması için serbest bırakıldı.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Bekletildi: bazı dosyalar bu sezonun veya bölümün bölümlerine yerleştirilemiyor, bu yüzden onları silmek güvenli değil.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -13941,9 +13947,9 @@ const tr: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Bu kural kendi paketi dışındaki verileri okuyor. Bunun yerine input kullanın.",
   "error.ruleWithTargetNotAllowed":
-    'Bu kural {{path}} değerini "with" ile değiştiremez. Kararı Scryer\'ın gözlemlediklerine dayanmalıdır.',
+    'Bu kural {{path}} değerini "with" ile değiştiremez. Kararı PrimeScryer\'ın gözlemlediklerine dayanmalıdır.',
   "error.ruleHeadDefinedAsFunction":
-    "Scryer için anlamı olduğundan şu öğe fonksiyon olamaz: {{path}}. Bunun yerine kural olarak yazın.",
+    "PrimeScryer için anlamı olduğundan şu öğe fonksiyon olamaz: {{path}}. Bunun yerine kural olarak yazın.",
   "error.ruleQualityProfileUnknown":
     "Bu adda bir kalite profili yok, bu yüzden kural onu uygulayamaz.",
   "error.ruleQualityProfileAmbiguous":
@@ -13954,7 +13960,7 @@ const tr: LocaleDictionary = {
     "Bu kuralın uygulandığı bir kitaplık bu adda birden fazla kalite profili ekliyor. Kuralın tek bir profili adlandırması için birini yeniden adlandırın.",
   "error.ruleMonitorUnsupported":
     "Bu kuralın uygulandığı hiçbir kitaplık bu takip türünü kabul etmiyor.",
-  "error.ruleAudioLanguageUnknown": "Scryer bu ses dilini tanımıyor.",
+  "error.ruleAudioLanguageUnknown": "PrimeScryer bu ses dilini tanımıyor.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Çalıştırma başına yapım sayısını ayarlayın. Kuralın şu eylemleri bunu gerektirir: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -13978,11 +13984,11 @@ const tr: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Bu kural, kurallar kendi eylemlerini bildirmeden önce kaydedildi, bu yüzden hiç çalışmaz. Yeniden çalıştırmak için kaynağını değiştirin.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Bağlı bir medya sunucusunda hesabı olan herhangi birinin, Scryer'a bağlı olsun olmasın, öğeyi oynatıp oynatmadığı; kimseyi adlandırmaz",
+    "Bağlı bir medya sunucusunda hesabı olan herhangi birinin, PrimeScryer'a bağlı olsun olmasın, öğeyi oynatıp oynatmadığı; kimseyi adlandırmaz",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Bağlı bir medya sunucusunda hesabı olan herhangi birinin öğeyi en son ne zaman oynattığı",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "Etkin bir medya sunucusundaki herhangi bir hesap onu oynattıysa, hesap bir Scryer kullanıcısına bağlı olsun olmasın true; sezonlar ve diziler için yayınlanmış herhangi bir bölüm sayılır. Son 48 saatteki bir eşitleme her etkin bağlantıdaki her hesabı okuyana kadar audience_not_read nedeniyle unknown; izleme olguları bilinmediğinde de olağan izleme olgusu nedenleriyle unknown.",
+    "Etkin bir medya sunucusundaki herhangi bir hesap onu oynattıysa, hesap bir PrimeScryer kullanıcısına bağlı olsun olmasın true; sezonlar ve diziler için yayınlanmış herhangi bir bölüm sayılır. Son 48 saatteki bir eşitleme her etkin bağlantıdaki her hesabı okuyana kadar audience_not_read nedeniyle unknown; izleme olguları bilinmediğinde de olağan izleme olgusu nedenleriyle unknown.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Herhangi bir hesabın en son oynatmasının RFC3339 zaman damgası; kimse oynatmadıysa never_watched nedeniyle absent; bir oynatmanın kayıtlı zamanı yoksa play_time_missing (sezonlar ve diziler için episode_play_time_missing), hesapların tümü okunmadıysa audience_not_read nedeniyle unknown",
   "settings.lifecyclePreviewFacts": "Kuralın okuduğu olgular",
@@ -14044,7 +14050,7 @@ const tr: LocaleDictionary = {
     "Jellyfin eklentisi OAuth istemcisi uzlaştırması bekliyor",
   "uiText.retryClientList": "İstemci listesini yeniden dene",
   "uiText.managedApplications": "Yönetilen uygulamalar",
-  "uiText.managedByScryer": "Scryer tarafından yönetiliyor",
+  "uiText.managedByScryer": "PrimeScryer tarafından yönetiliyor",
   "uiText.customApplications": "Özel uygulamalar",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Kayıtlı özel OAuth uygulaması yok.",
@@ -14068,7 +14074,7 @@ const tr: LocaleDictionary = {
   "uiText.aPIKeys": "API anahtarları",
   "uiText.copyThisKeyNow": "Bu anahtarı şimdi kopyalayın",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "Güvenliğiniz için Scryer onu bir daha göstermez.",
+    "Güvenliğiniz için PrimeScryer onu bir daha göstermez.",
   "uiText.copyKey": "Anahtarı kopyala",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "API anahtarı oluşturma geçerli güvenlik ilkesiyle devre dışı bırakıldı.",
@@ -14080,7 +14086,7 @@ const tr: LocaleDictionary = {
     "Gezinme alt bilgisinde Sponsor bağlantısını göster.",
   "uiText.connectedApps": "Bağlı uygulamalar",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "Scryer'a sizin adınıza erişme yetkisi verilen OAuth entegrasyonları.",
+    "PrimeScryer'a sizin adınıza erişme yetkisi verilen OAuth entegrasyonları.",
   "uiText.noConnectedApps": "Bağlı uygulama yok.",
   "uiText.authorized": "Yetki verilme:",
   "uiText.lastUsed": "Son kullanım:",
@@ -14107,7 +14113,7 @@ const tr: LocaleDictionary = {
   "uiText.migration": "Geçiş",
   "uiText.indexerStatsLast24h": "İndeksleyici istatistikleri (son 24 sa)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Sayılar Scryer'ın gönderdiği istekleri kapsar. Prowlarr alt sayıları Prowlarr'ın kendi içinde yaptığı istekleri içermez.",
+    "Sayılar PrimeScryer'ın gönderdiği istekleri kapsar. Prowlarr alt sayıları Prowlarr'ın kendi içinde yaptığı istekleri içermez.",
   "uiText.lastQuery": "Son sorgu:",
   "uiText.observedCallsToday": "Bugün gözlemlenen çağrılar:",
   "uiText.since": "(başlangıç:",
@@ -14257,7 +14263,7 @@ const tr: LocaleDictionary = {
   "requests.noMatchingQueueItems": "Bu filtrelerle eşleşen kuyruk öğesi yok.",
   "requests.myTitle": "İsteklerim",
   "requests.myCopy":
-    "Scryer'dan istediğiniz başlıkları takip edin. Kullanılabilir olduklarında bildirim alırsınız.",
+    "PrimeScryer'dan istediğiniz başlıkları takip edin. Kullanılabilir olduklarında bildirim alırsınız.",
   "requests.facetFilter.label": "Medya türleri",
   "requests.status.dismissed": "Kapatıldı",
   "label.movie": "Film",
@@ -14305,7 +14311,7 @@ const tr: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Tam geri çağırmayı türetmek için genel bir HTTPS URL'si girin.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Scryer'ın yerleşik yerel geri çağırma ilkesini kullanır.",
+    "PrimeScryer'ın yerleşik yerel geri çağırma ilkesini kullanır.",
   "oauth.ui.Register_an_application": "Bir uygulama kaydet",
   "oauth.ui.Save_application": "Uygulamayı kaydet",
   "oauth.ui.Create_application": "Uygulama oluştur",
@@ -14635,7 +14641,7 @@ const tr: LocaleDictionary = {
   "mediaFile.bitDepthValue": "{{depth}} bit",
   "qualityProfile.decisionOrder": "Karar sırası",
   "qualityProfile.decisionOrderInfo":
-    "İki sürüm de bu profili geçtiğinde Scryer bu adımları yukarıdan başlayarak denetler. Onları ayıran ilk adım karar verir. Puan her zaman en son karar verir.",
+    "İki sürüm de bu profili geçtiğinde PrimeScryer bu adımları yukarıdan başlayarak denetler. Onları ayıran ilk adım karar verir. Puan her zaman en son karar verir.",
   "qualityProfile.decisionGateQualityTier": "Kalite düzeyi",
   "qualityProfile.decisionGateQualityTierDescription":
     "Bu profilin kalite tercihinde daha üst sırada olan düzeydeki sürüm kazanır.",
@@ -14741,7 +14747,7 @@ const tr: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Her satıra bir neden kodu",
   "settings.proxyReachThrough": "Erişim yolu",
   "settings.proxyReachThroughHelp":
-    "Scryer bu çözücüye isteklerini seçilen aktarım proksisi veya tüneli üzerinden gönderir. Doğrudan seçeneği çözücüye Scryer'ın kendi ağından ulaşır.",
+    "PrimeScryer bu çözücüye isteklerini seçilen aktarım proksisi veya tüneli üzerinden gönderir. Doğrudan seçeneği çözücüye PrimeScryer'ın kendi ağından ulaşır.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Bir sınama çözücüsüne başka bir sınama çözücüsü üzerinden ulaşılamaz.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -14754,9 +14760,9 @@ const tr: LocaleDictionary = {
     "Başka bir proksi üzerinden yalnızca bir sınama çözücüsüne ulaşılabilir.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Bir veya daha fazla sınama çözücüsüne bu proksi üzerinden ulaşılıyor. Önce onları değiştirin.",
-  "tours.onboarding.welcome.title": "Scryer'a hoş geldiniz",
+  "tours.onboarding.welcome.title": "PrimeScryer'a hoş geldiniz",
   "tours.onboarding.welcome.body":
-    "Scryer filmlerinizi, dizilerinizi ve animelerinizi bulur, indirir ve düzenler. İşte kısa bir tur; istediğiniz zaman atlayabilirsiniz.",
+    "PrimeScryer filmlerinizi, dizilerinizi ve animelerinizi bulur, indirir ve düzenler. İşte kısa bir tur; istediğiniz zaman atlayabilirsiniz.",
   "tours.onboarding.search.title": "Her şeyde arayın",
   "tours.onboarding.search.body":
     "Her yerden bir yapım, ayar veya eylem bulun. Aramayı klavyeden açmak için ⌘K veya Ctrl+K tuşlarına basın.",
@@ -14768,22 +14774,22 @@ const tr: LocaleDictionary = {
     "Kitaplıklarınızdan çıkarılan önerilere göz atın, bir yapım isteyin ve her isteği İstekler'den takip edin.",
   "tours.onboarding.lists.title": "Listeler",
   "tours.onboarding.lists.body":
-    "Trakt gibi sağlayıcılardan veya Plex izleme listenizden listeleri takip edin. Scryer onları eşitli tutar ve yapımlarını sizin için ekler veya ister.",
+    "Trakt gibi sağlayıcılardan veya Plex izleme listenizden listeleri takip edin. PrimeScryer onları eşitli tutar ve yapımlarını sizin için ekler veya ister.",
   "tours.onboarding.activity.title": "Etkinlik",
   "tours.onboarding.activity.body":
     "Gerçekleştikleri anda indirmeler ve içe aktarmalar, ayrıca sizden karar bekleyen her şey.",
   "tours.onboarding.indexers.title": "İndeksleyiciler ve indirme istemcileri",
   "tours.onboarding.indexers.body":
-    "Scryer'ın sürüm bulmak için en az bir indeksleyiciye ve onları çekmek için bir indirme istemcisine ihtiyacı var. İndirme istemcileri menüdeki bir sonraki öğedir.",
+    "PrimeScryer'ın sürüm bulmak için en az bir indeksleyiciye ve onları çekmek için bir indirme istemcisine ihtiyacı var. İndirme istemcileri menüdeki bir sonraki öğedir.",
   "tours.onboarding.qualityProfiles.title": "Kalite profilleri",
   "tours.onboarding.qualityProfiles.body":
-    "Kalite profili bir yapımın hangi kalitelerde olabileceğini ve Scryer'ın daha iyi bir sürüm aramayı ne zamana kadar sürdüreceğini belirler.",
+    "Kalite profili bir yapımın hangi kalitelerde olabileceğini ve PrimeScryer'ın daha iyi bir sürüm aramayı ne zamana kadar sürdüreceğini belirler.",
   "tours.onboarding.rules.title": "Kurallar",
   "tours.onboarding.rules.body":
-    "Kurallar sürümleri puanlar; böylece Scryer istediklerinizi tercih eder ve istemediklerinizi geçer.",
+    "Kurallar sürümleri puanlar; böylece PrimeScryer istediklerinizi tercih eder ve istemediklerinizi geçer.",
   "tours.onboarding.mediaServers.title": "Medya sunucuları",
   "tours.onboarding.mediaServers.body":
-    "Scryer neleri izlediğinizi bilsin diye Jellyfin / Silo, Plex veya Emby'yi bağlayın. Scryer bir şey içe aktardığında sunucunuzun yenilenmesi için o sunucunun eklentisini Eklentiler'den de kurun.",
+    "PrimeScryer neleri izlediğinizi bilsin diye Jellyfin / Silo, Plex veya Emby'yi bağlayın. PrimeScryer bir şey içe aktardığında sunucunuzun yenilenmesi için o sunucunun eklentisini Eklentiler'den de kurun.",
   "tours.onboarding.notifications.title": "Bildirimler",
   "tours.onboarding.notifications.body":
     "Yakalamalardan, içe aktarmalardan ve ilgi gerektiren her şeyden istediğiniz yerde haberdar olun. Her hizmet için bir kanal, ardından neyden haberdar olacağı için bir abonelik ekleyin. Hizmetler bu sayfanın yanındaki Eklentiler panelinden gelir. Jellyfin / Silo, Plex ve Emby de oradadır: sunucunuz bir içe aktarmadan sonra, Medya sunucuları altında zaten bağlı olsa bile, ancak eklentisi yüklendiğinde yenilenir.",
@@ -14802,7 +14808,7 @@ const tr: LocaleDictionary = {
     "Koşullardan bir filtre oluşturup sonrası için kaydedin. Kayıtlı filtreler kataloglarınızda, Keşfet, Aranan, Takvim ve Geçmiş sayfalarında çalışır.",
   "tours.release0240.overlays.title": "Afiş kaplamaları",
   "tours.release0240.overlays.body":
-    "Scryer afişlerinize ve bölüm başlık kartlarınıza kalite rozetleri çizebilir ve bunları medya sunucularınıza gönderebilir. Kitaplıkları ve şablonları buradan seçin.",
+    "PrimeScryer afişlerinize ve bölüm başlık kartlarınıza kalite rozetleri çizebilir ve bunları medya sunucularınıza gönderebilir. Kitaplıkları ve şablonları buradan seçin.",
   "tours.release0240.jobs.title": "Uzun işler Etkinlik'te",
   "tours.release0240.jobs.body":
     "Taramalar, taşımalar, dönüştürmeler ve diğer uzun işler çalışırken indirmelerinizin üzerinde görünür. Başarısız olan iş, siz kapatana kadar orada kalır.",
@@ -14811,7 +14817,7 @@ const tr: LocaleDictionary = {
     "Zil, kapattığınız mesajları saklar ve arka planda hâlâ çalışan görevleri gösterir.",
   "tours.release0240.transcoding.title": "Dönüştürme (beta)",
   "tours.release0240.transcoding.body":
-    "Dönüştürme profillerini kaydedip birini bir kalite profiline atayın; Scryer o profilin dosyalarını çalışanlarda yeniden kodlar: bu sunucuda, çalışan çalıştıran makinelerde veya SSH ana makinelerinde. Çalışanları buradan ekleyin ve ne zaman çalışacaklarını seçin.",
+    "Dönüştürme profillerini kaydedip birini bir kalite profiline atayın; PrimeScryer o profilin dosyalarını çalışanlarda yeniden kodlar: bu sunucuda, çalışan çalıştıran makinelerde veya SSH ana makinelerinde. Çalışanları buradan ekleyin ve ne zaman çalışacaklarını seçin.",
   "tours.release0240.appearance.title": "Yeni stiller ve paletler",
   "tours.release0240.appearance.body":
     "Hesabınız için Standart, Köşeli veya Cam stilini seçin ve Terminal, Yüksek kontrast ve Cam için hazırlanmış neon paletler gibi yeni paletlerden birini belirleyin.",
@@ -14903,7 +14909,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.showDeletionDates":
     "Yaşam döngüsü silme tarihlerini göster",
   "settings.overlays.showDeletionDatesHelp":
-    'Bir yaşam döngüsü kuralının silmek üzere olduğu yapımlar, sezonlar ve bölümler, afiş gönderimi açık medya sunucularında ve Scryer\'da "N gün içinde ayrılıyor" rozeti gösterir. Bir kitaplığın kaplamalarının açık olmasını gerektirmez.',
+    'Bir yaşam döngüsü kuralının silmek üzere olduğu yapımlar, sezonlar ve bölümler, afiş gönderimi açık medya sunucularında ve PrimeScryer\'da "N gün içinde ayrılıyor" rozeti gösterir. Bir kitaplığın kaplamalarının açık olmasını gerektirmez.',
   "filterBuilder.matchAria": "Değerlendirme koşullarının nasıl birleştiği",
   "filterBuilder.matchAll": "Tümü",
   "filterBuilder.matchAny": "Herhangi biri",
@@ -15062,7 +15068,7 @@ const tr: LocaleDictionary = {
     "Bu liste eksik: yalnızca ilk 2.000 değer gösteriliyor.",
   "title.catalogFilters.unknownProfile": "Bilinmeyen profil",
   "savedFilters.unreadable":
-    "Scryer'ın daha yeni bir sürümüyle kaydedilmiş; burada uygulanamaz.",
+    "PrimeScryer'ın daha yeni bir sürümüyle kaydedilmiş; burada uygulanamaz.",
   "discovery.originalTitle": "Özgün başlık",
   "savedFilters.openDiscoverWithThis": "Keşfet'i bu filtrelerle aç",
   "pageFilters.button": "Filtreler",
@@ -15122,9 +15128,9 @@ const tr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Bu diskteki filmin bir kısmı klibinden temiz biçimde kesilemiyor. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "Bu diskteki film, Scryer'ın tek bir kaynak olarak okuyabileceğinden daha fazla parçaya bölünmüş. Elle içe aktarmada inceleyin.",
+    "Bu diskteki film, PrimeScryer'ın tek bir kaynak olarak okuyabileceğinden daha fazla parçaya bölünmüş. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "Bu diskin filminde Dolby Vision var, ancak Scryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
+    "Bu diskin filminde Dolby Vision var, ancak PrimeScryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Bu diskteki filmde Dolby Vision var ve başlığın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision'ı taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 ya da x265 ile 10 bit HEVC kodlayan bir dönüştürme profili, yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15271,7 +15277,7 @@ const tr: LocaleDictionary = {
   "notifications.clearAll": "Tümünü temizle",
   "transcoding.title": "Dönüştürme",
   "transcoding.disabledByEnvironment":
-    "Bu sunucunun barındırıcısı dönüştürmeyi {{variable}} ile kapattı. Scryer içinden açılamaz.",
+    "Bu sunucunun barındırıcısı dönüştürmeyi {{variable}} ile kapattı. PrimeScryer içinden açılamaz.",
   "transcoding.refusal.disabledByEnvironment":
     "Dönüştürme, bu sunucuda barındırıcısı tarafından kapatıldı.",
   "transcoding.tab.settings": "Ayarlar",
@@ -15283,7 +15289,7 @@ const tr: LocaleDictionary = {
     "{{time}} itibarıyla yeniden başlayacak.",
   "transcoding.localWorker.exit.ended": "Durdu.",
   "transcoding.localWorker.exit.usage":
-    "Durdu: Scryer'ın onu başlattığı bağımsız değişkenleri reddetti.",
+    "Durdu: PrimeScryer'ın onu başlattığı bağımsız değişkenleri reddetti.",
   "transcoding.localWorker.exit.stateUnusable":
     "Durdu: durum klasörü kullanılamadı.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15291,16 +15297,16 @@ const tr: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Durdu: başka bir çalışan işlemi çalışma klasörünü kullanıyor.",
   "transcoding.localWorker.exit.failed":
-    "Bir hatadan sonra durdu. Ayrıntılar Scryer günlüğünde.",
+    "Bir hatadan sonra durdu. Ayrıntılar PrimeScryer günlüğünde.",
   "transcoding.localWorker.exit.killed":
-    "Aniden durduruldu. Ayrıntılar Scryer günlüğünde.",
+    "Aniden durduruldu. Ayrıntılar PrimeScryer günlüğünde.",
   "transcoding.localWorker.exit.startFailed":
-    "Başlatılamadı. Ayrıntılar Scryer günlüğünde.",
-  "transcoding.managedFfmpeg.title": "Scryer'ın ffmpeg'i",
+    "Başlatılamadı. Ayrıntılar PrimeScryer günlüğünde.",
+  "transcoding.managedFfmpeg.title": "PrimeScryer'ın ffmpeg'i",
   "transcoding.managedFfmpeg.help":
-    "Scryer, bu makinede dönüştürme çalıştırmak için kendi ffmpeg derlemesini indirebilir. Yalnızca Scryer'ın imzalı ffmpeg sürümleri kurulur ve her biri kullanılmadan önce doğrulanır.",
+    "PrimeScryer, bu makinede dönüştürme çalıştırmak için kendi ffmpeg derlemesini indirebilir. Yalnızca PrimeScryer'ın imzalı ffmpeg sürümleri kurulur ve her biri kullanılmadan önce doğrulanır.",
   "transcoding.managedFfmpeg.unavailable":
-    "Bu platform için Scryer'ın ffmpeg derlemesi yapılmıyor.",
+    "Bu platform için PrimeScryer'ın ffmpeg derlemesi yapılmıyor.",
   "transcoding.managedFfmpeg.notInstalled": "Kurulu değil.",
   "transcoding.managedFfmpeg.installed": "Kurulu: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15311,9 +15317,9 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} kur",
   "transcoding.managedFfmpeg.update": "Şu sürüme yükselt: {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Scryer'ın ffmpeg'i arka planda kuruluyor.",
+    "PrimeScryer'ın ffmpeg'i arka planda kuruluyor.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Scryer'ın ffmpeg'i arka planda güncelleniyor.",
+    "PrimeScryer'ın ffmpeg'i arka planda güncelleniyor.",
   "transcoding.managedFfmpeg.phase.verifying":
     "{{version}} sürümü doğrulanıyor…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15323,30 +15329,30 @@ const tr: LocaleDictionary = {
     "Son deneme başarısız oldu ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Otomatik güncelle",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Scryer'ın ffmpeg'inin daha yeni sürümleri yayımlandığında onları kur. Kurulu derleme, yenisi doğrulanana kadar kullanımda kalır.",
+    "PrimeScryer'ın ffmpeg'inin daha yeni sürümleri yayımlandığında onları kur. Kurulu derleme, yenisi doğrulanana kadar kullanımda kalır.",
   "transcoding.managedFfmpeg.enabled": "Bu makinede dönüştür",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer'ın ffmpeg'i bu makinede dönüştürme işlerini üstlenir. Varsayılan olarak kapalı.",
+    "PrimeScryer'ın ffmpeg'i bu makinede dönüştürme işlerini üstlenir. Varsayılan olarak kapalı.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryer'ın ffmpeg'i kurulduğunda bu makinede dönüştürme işlerini üstlenir. Kurulum bunu açmaz.",
+    "PrimeScryer'ın ffmpeg'i kurulduğunda bu makinede dönüştürme işlerini üstlenir. Kurulum bunu açmaz.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Bu makine küçük bir ana makine, bu yüzden yalnızca uzak çalışanlarda ve SSH ana makinelerinde dönüştürme yapar.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Scryer'ın ffmpeg'i kurulu değil.",
+    "PrimeScryer'ın ffmpeg'i kurulu değil.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Bu platform için Scryer'ın ffmpeg derlemesi yapılmıyor.",
+    "Bu platform için PrimeScryer'ın ffmpeg derlemesi yapılmıyor.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Scryer'ın ffmpeg'i için bir kurulum veya güncelleme zaten çalışıyor.",
+    "PrimeScryer'ın ffmpeg'i için bir kurulum veya güncelleme zaten çalışıyor.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryer'ın ffmpeg'i zaten kurulu. Değiştirmek için güncellemeyi kullanın.",
+    "PrimeScryer'ın ffmpeg'i zaten kurulu. Değiştirmek için güncellemeyi kullanın.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Scryer'ın ffmpeg'inin bilinen daha yeni bir sürümü yok.",
+    "PrimeScryer'ın ffmpeg'inin bilinen daha yeni bir sürümü yok.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "ffmpeg sürümü indirilemedi. Daha sonra yeniden deneyin.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "ffmpeg sürümünün imzası doğrulanamadı, bu yüzden hiçbir şey kurulmadı.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "ffmpeg sürümünün bildirim dosyası Scryer'ın okuyabileceği bir dosya değil, bu yüzden hiçbir şey kurulmadı.",
+    "ffmpeg sürümünün bildirim dosyası PrimeScryer'ın okuyabileceği bir dosya değil, bu yüzden hiçbir şey kurulmadı.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "İndirilen ffmpeg arşivi sürümüyle eşleşmiyor, bu yüzden hiçbir şey kurulmadı.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -15354,24 +15360,24 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "Arşivdeki ffmpeg sürümüyle eşleşmiyor, bu yüzden hiçbir şey kurulmadı.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Scryer'ın ffmpeg'i bu makineye kaydedilemedi.",
+    "PrimeScryer'ın ffmpeg'i bu makineye kaydedilemedi.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Scryer'ın bu derlemesi ffmpeg sürümlerini doğrulayamıyor, bu yüzden hiçbirini kurmaz.",
+    "PrimeScryer'ın bu derlemesi ffmpeg sürümlerini doğrulayamıyor, bu yüzden hiçbirini kurmaz.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Bu sürümün ikili dosyası eksik. Scryer'ın ffmpeg'ini yeniden kullanmak için onu yeniden kurun.",
+    "Bu sürümün ikili dosyası eksik. PrimeScryer'ın ffmpeg'ini yeniden kullanmak için onu yeniden kurun.",
   "transcoding.managedFfmpeg.reinstall": "Yeniden kur: {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Scryer'ın ffmpeg'inin bu derlemesi glibc {{required}} veya daha yenisini gerektirir; bu makinede glibc {{host}} var, bu yüzden hiçbir şey kurulmadı.",
+    "PrimeScryer'ın ffmpeg'inin bu derlemesi glibc {{required}} veya daha yenisini gerektirir; bu makinede glibc {{host}} var, bu yüzden hiçbir şey kurulmadı.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak çalışmadı, bu yüzden kurulmadı.",
+    "PrimeScryer'ın ffmpeg {{version}} sürümü indirildi ancak çalışmadı, bu yüzden kurulmadı.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak çalışmadı, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
+    "PrimeScryer'ın ffmpeg {{version}} sürümü indirildi ancak çalışmadı, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kurulmadı.",
+    "PrimeScryer'ın ffmpeg {{version}} sürümü indirildi ancak PrimeScryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kurulmadı.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
+    "PrimeScryer'ın ffmpeg {{version}} sürümü indirildi ancak PrimeScryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
+    "PrimeScryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
   "transcoding.settings.addWindow": "Pencere ekle",
   "transcoding.settings.allowedAlways": "Dönüştürme şu anda çalışabilir.",
   "transcoding.settings.allowedUntil":
@@ -15453,9 +15459,9 @@ const tr: LocaleDictionary = {
   "transcoding.expert.commandLine": "Komut satırı",
   "transcoding.expert.test": "Test et",
   "transcoding.expert.testMachine": "Şurada test et",
-  "transcoding.expert.scryerFfmpeg": "Scryer'ın ffmpeg'i",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryer'ın ffmpeg'i",
   "transcoding.expert.noTestMachine":
-    "Test edilecek makine yok. Scryer'ın ffmpeg'ini açın, bir SSH ana makinesi ekleyin ya da bir çalışan bağlayın.",
+    "Test edilecek makine yok. PrimeScryer'ın ffmpeg'ini açın, bir SSH ana makinesi ekleyin ya da bir çalışan bağlayın.",
   "transcoding.expert.testPassed":
     "{{machine}} üzerinde başarılı: {{seconds}} saniyede {{frames}} kare",
   "transcoding.expert.testFailed": "{{machine}} üzerinde başarısız",
@@ -15529,13 +15535,13 @@ const tr: LocaleDictionary = {
     "Kodlanmış hâli doğrulanıp kitaplığa girdiğinde özgün dosya kaldırılır; açıksa geri dönüşüm kutusuna gider. Bir disk söz konusuysa, indirme istemcisinde “Tamamlananları kaldır” açıkken ekstralar dahil tüm indirme kalıcı olarak silinir. Torrent önce seed etmeyi tamamlar.",
   "transcoding.mediaInfo.sectionSource": "Kodlandığı kaynak",
   "transcoding.mediaInfo.kind": "Yapan",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer dönüştürmesi",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer dönüştürmesi",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
-    "Scryer dışında yapılan kodlama",
+    "PrimeScryer dışında yapılan kodlama",
   "transcoding.queue.action": "Dönüştür",
   "transcoding.queue.title": "Bu dosyayı dönüştür",
   "transcoding.queue.description":
-    "Scryer bu dosyayı seçtiğiniz profille kodlar ve değiştirmeyi seçmediğiniz sürece özgün dosyayı yanında tutar.",
+    "PrimeScryer bu dosyayı seçtiğiniz profille kodlar ve değiştirmeyi seçmediğiniz sürece özgün dosyayı yanında tutar.",
   "transcoding.queue.pickProfile": "Bir profil seçin",
   "transcoding.queue.replace": "Özgün dosyayı değiştir",
   "transcoding.queue.replaceHelp":
@@ -15551,7 +15557,7 @@ const tr: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "Kalite",
   "transcoding.record.button": "Dönüştürme bilgisi",
   "transcoding.record.title": "Dönüştürme bilgisi",
-  "transcoding.record.description": "Scryer'ın bu dosyayı neyle yaptığı.",
+  "transcoding.record.description": "PrimeScryer'ın bu dosyayı neyle yaptığı.",
   "transcoding.record.none": "Bu dosya için dönüştürme kaydı tutulmuyor.",
   "transcoding.record.sectionProfile": "Profil ayarları",
   "transcoding.record.sectionChoices": "Otomatik seçimler",
@@ -15617,7 +15623,7 @@ const tr: LocaleDictionary = {
   "transcoding.record.tuningSkipped":
     "{{setting}} dışarıda bırakıldı: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "yürütücünün ffmpeg'i Scryer'ın derlemesi değil",
+    "yürütücünün ffmpeg'i PrimeScryer'ın derlemesi değil",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "yürütücü bu ayarı okumuyor",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -15626,8 +15632,9 @@ const tr: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "Çalışan bu komutu raporun sınırına sığdırmak için kısalttı.",
   "transcoding.record.argumentsCutByScryer":
-    "Scryer komutun tamamını çalıştırdı; bu kayıt onu sınırına sığdırmak için kısaltılmış olarak tutuyor.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Scryer'ın çalıştırdığı şekliyle",
+    "PrimeScryer komutun tamamını çalıştırdı; bu kayıt onu sınırına sığdırmak için kısaltılmış olarak tutuyor.",
+  "transcoding.record.origin.RUN_BY_SCRYER":
+    "PrimeScryer'ın çalıştırdığı şekliyle",
   "transcoding.record.origin.AWAITING_REPORT":
     "Çalışan çalıştırdığı argümanları henüz bildirmedi",
   "transcoding.record.notReportedYet": "Henüz bildirilmedi",
@@ -15638,9 +15645,10 @@ const tr: LocaleDictionary = {
     "Çalışanın çalıştırdığı şekliyle",
   "transcoding.record.commandLine": "Komut satırı",
   "transcoding.record.noArguments": "Henüz kaydedilmiş argüman yok.",
-  "transcoding.record.refused": "Scryer argümanları oluşturamadı ({{code}}).",
+  "transcoding.record.refused":
+    "PrimeScryer argümanları oluşturamadı ({{code}}).",
   "transcoding.record.executor": "Çalıştığı yer",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer'ın ffmpeg'i",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryer'ın ffmpeg'i",
   "transcoding.record.executor.SSH_HOST": "SSH ana makinesi",
   "transcoding.record.executor.REMOTE_WORKER": "Uzak çalışan",
   "transcoding.record.encoderLibrary": "Kodlayıcı kitaplığı",
@@ -15648,7 +15656,7 @@ const tr: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "ffmpeg yayını",
   "transcoding.record.distribution": "ffmpeg derlemesi",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg, Scryer tarafından yönetilen",
+    "scryer-ffmpeg, PrimeScryer tarafından yönetilen",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg yayını",
   "transcoding.record.forkLevel": "Çatal düzeyi",
@@ -15670,19 +15678,19 @@ const tr: LocaleDictionary = {
   "transcoding.help.effort":
     "Daha fazla efor aynı kalitede daha küçük bir dosya oluşturur ve daha uzun sürer.",
   "transcoding.help.byContent":
-    "Scryer anime ve animasyonu canlı çekimden ayırır ve o tür görüntü için kodlayıcının kendi ince ayarını ekler. Kalite, hız denetimi ve kodlama hızı ayarlandığı gibi kalır.",
+    "PrimeScryer anime ve animasyonu canlı çekimden ayırır ve o tür görüntü için kodlayıcının kendi ince ayarını ekler. Kalite, hız denetimi ve kodlama hızı ayarlandığı gibi kalır.",
   "transcoding.help.qualityScale": "10 en yüksek kalite ve en büyük dosyadır.",
   "transcoding.help.resolution":
     "Kaynakla aynı seçeneği özgün kare boyutunu korur.",
   "transcoding.help.simpleVideo":
-    "Basit düzeyde bit derinliğini ve eforu Scryer seçer.",
+    "Basit düzeyde bit derinliğini ve eforu PrimeScryer seçer.",
   "transcoding.help.hdr":
     "SDR'ye dönüştür, HDR kaynağı SDR'ye çevirir ve Dolby Vision'ını atar; SDR kaynak olduğu gibi kodlanır. H.264 her zaman 8 bit SDR'dir.",
   "transcoding.level.SIMPLE": "Basit",
   "transcoding.level.INTERMEDIATE": "Orta",
   "transcoding.level.EXPERT": "Uzman",
   "transcoding.levelHelp.SIMPLE":
-    "Bir kalite ön ayarı seçin; gerisini Scryer seçer.",
+    "Bir kalite ön ayarı seçin; gerisini PrimeScryer seçer.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Kaliteyi 1 ile 10 arasında ayarlayın; HDR, bit derinliği ve eforu seçin.",
   "transcoding.levelHelp.EXPERT": "ffmpeg argümanlarını kendiniz yazın.",
@@ -15766,13 +15774,13 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "{{argument}} ile başlayan bağımsız değişken çok uzun. Kısaltın.",
   "transcoding.refusal.expertWord":
-    "Fazla sözcüğü kaldırın. Çıktıyı Scryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
+    "Fazla sözcüğü kaldırın. Çıktıyı PrimeScryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
   "transcoding.refusal.expertWordNamed":
-    "{{argument}} öğesini kaldırın. Çıktıyı Scryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
+    "{{argument}} öğesini kaldırın. Çıktıyı PrimeScryer kendisi yazdığı için her sözcük bir seçenek ya da onun değeri olmalıdır.",
   "transcoding.refusal.expertOption":
-    "Scryer'ın kendisinin ayarladığı ya da kodlamanın dışına uzanan seçeneği kaldırın.",
+    "PrimeScryer'ın kendisinin ayarladığı ya da kodlamanın dışına uzanan seçeneği kaldırın.",
   "transcoding.refusal.expertOptionNamed":
-    "{{argument}} öğesini kaldırın. Bunu Scryer kendisi ayarlar ya da kodlamanın dışına uzanır.",
+    "{{argument}} öğesini kaldırın. Bunu PrimeScryer kendisi ayarlar ya da kodlamanın dışına uzanır.",
   "transcoding.refusal.expertNoValue":
     "Bir seçeneğin değeri yok. Bir değer verin ya da seçeneği kaldırın.",
   "transcoding.refusal.expertNoValueNamed":
@@ -15829,9 +15837,9 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "En fazla {{max}} çalışan kaydedebilirsiniz.",
   "transcoding.refusal.workerNameReserved":
-    "Bu ad, Scryer'ın kendi başlattığı çalışanlara ayrılmıştır. İki nokta içermeyen ve local olmayan bir ad seçin.",
+    "Bu ad, PrimeScryer'ın kendi başlattığı çalışanlara ayrılmıştır. İki nokta içermeyen ve local olmayan bir ad seçin.",
   "transcoding.refusal.workerStartedByScryer":
-    "Bu çalışanı Scryer kendisi başlatır. Onu SSH ana bilgisayarı veya yerel çalışan ayarı üzerinden değiştirin.",
+    "Bu çalışanı PrimeScryer kendisi başlatır. Onu SSH ana bilgisayarı veya yerel çalışan ayarı üzerinden değiştirin.",
   "transcoding.refusal.workerNameTaken": "Bu adda bir çalışan zaten var.",
   "transcoding.refusal.workerNotFound": "Bu çalışan artık yok.",
   "transcoding.health.scratchNotWritable":
@@ -15840,31 +15848,31 @@ const tr: LocaleDictionary = {
     "Geçici klasörde çalışanın ihtiyacından daha az boş alan var.",
   "transcoding.health.ffmpegMissing": "ffmpeg bulunamadı.",
   "transcoding.health.noUsableEncoder":
-    "Çalışanın ffmpeg'i Scryer'ın kullanabileceği hiçbir kodlayıcı sunmuyor.",
+    "Çalışanın ffmpeg'i PrimeScryer'ın kullanabileceği hiçbir kodlayıcı sunmuyor.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Çalışan yalnızca donanım kullanacak şekilde ayarlı, ancak hiçbir donanım kodlayıcısı testini geçmedi.",
   "transcoding.health.clockSkew":
-    "Çalışanın saati Scryer'ınkinden bağlantının izin verdiğinden fazla farklı.",
+    "Çalışanın saati PrimeScryer'ınkinden bağlantının izin verdiğinden fazla farklı.",
   "transcoding.health.sourceGuardUnavailable":
     "Çalışan ffmpeg'in kaynak dosyaları okuma biçimini güvenceye alamadı, bu yüzden iş almıyor.",
   "transcoding.health.ffmpegTooOld":
-    "Çalışanın ffmpeg'i ({{release}}), Scryer'ın kullandığı en eski sürüm olan {{minimum}} sürümünden eski, bu yüzden ona iş verilmiyor.",
+    "Çalışanın ffmpeg'i ({{release}}), PrimeScryer'ın kullandığı en eski sürüm olan {{minimum}} sürümünden eski, bu yüzden ona iş verilmiyor.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "Çalışanın ffmpeg'i sürüm numarası bildirmiyor. Scryer ffmpeg {{minimum}} veya daha yenisini gerektirir, bu yüzden ona iş verilmiyor.",
+    "Çalışanın ffmpeg'i sürüm numarası bildirmiyor. PrimeScryer ffmpeg {{minimum}} veya daha yenisini gerektirir, bu yüzden ona iş verilmiyor.",
   "transcoding.workers.title": "Çalışanlar",
   "transcoding.workers.help":
-    "Çalışan, Scryer için ffmpeg kodlamaları çalıştıran bir makinedir. Burada bir tane kaydedin, ardından ona belirtecini verin.",
+    "Çalışan, PrimeScryer için ffmpeg kodlamaları çalıştıran bir makinedir. Burada bir tane kaydedin, ardından ona belirtecini verin.",
   "transcoding.workers.empty": "Kayıtlı çalışan yok.",
   "transcoding.workers.register": "Çalışan kaydet",
   "transcoding.workers.registerHelp":
-    "Çalışana bir ad verin. Scryer ardından onu bağlamak için bir belirteci bir kez gösterir.",
+    "Çalışana bir ad verin. PrimeScryer ardından onu bağlamak için bir belirteci bir kez gösterir.",
   "transcoding.workers.tokenTitle": "Belirteç: {{name}}",
   "transcoding.workers.tokenHelp":
     "Bağlamak için bu belirteci çalışana verin. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.enrolmentHelp":
-    "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
+    "Bağlamak için bu kayıt dizesini çalışana verin. PrimeScryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.linkNotListening":
-    "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
+    "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp PrimeScryer'ı yeniden başlatın.",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
@@ -15911,14 +15919,14 @@ const tr: LocaleDictionary = {
   "transcoding.workers.standing.refused":
     "Bağlanmak için çok eski; güncelleyin",
   "transcoding.workers.standing.tooNew":
-    "Bu Scryer için çok yeni; Scryer'ı güncelleyin",
+    "Bu PrimeScryer için çok yeni; PrimeScryer'ı güncelleyin",
   "transcoding.workers.standing.latestUnknown": "En son sürüm bilinmiyor",
   "transcoding.refusal.tooManyParkedJobs":
     "İş verilmiyor: bu çalışan çok fazla park edilmiş iş tutuyor. Yeniden iş alabilmesi için onları serbest bırakın.",
   "transcoding.refusal.parkedAfterFailedPasses":
     "İş verilmiyor: bu çalışan farklı işlerde art arda birkaç geçişte başarısız oldu. Bir sonraki bildiriminden sonra yeniden iş alır.",
   "transcoding.refusal.subtitleUnsupported":
-    "Bu dosyada dönüştürmenin taşıyamayacağı bir altyazı parçası var: TTML, teletext veya Scryer'ın tanımadığı bir biçim.",
+    "Bu dosyada dönüştürmenin taşıyamayacağı bir altyazı parçası var: TTML, teletext veya PrimeScryer'ın tanımadığı bir biçim.",
   "transcoding.notice.losesHdr10Plus":
     "Kodlama kaynağın HDR10+ dinamik üst verisini atar ve yalnızca HDR10'u korur.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -15960,7 +15968,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "Çalışan bu işte tekrar tekrar çöktü.",
   "transcoding.workers.parkedReason.unknown":
-    "Bu Scryer'ın tanımadığı bir neden.",
+    "Bu PrimeScryer'ın tanımadığı bir neden.",
   "transcoding.workers.capabilities": "Yetenekler",
   "transcoding.capabilities.title": "Yetenekler: {{name}}",
   "transcoding.capabilities.help":
@@ -15977,7 +15985,7 @@ const tr: LocaleDictionary = {
   "transcoding.capabilities.configuration": "Configure bayrakları ({{count}})",
   "transcoding.capabilities.videoEncoders": "Video kodlayıcıları",
   "transcoding.capabilities.videoEncodersEmpty":
-    "Bu ffmpeg'de Scryer'ın kullandığı video kodlayıcılarından hiçbiri yok.",
+    "Bu ffmpeg'de PrimeScryer'ın kullandığı video kodlayıcılarından hiçbiri yok.",
   "transcoding.capabilities.hardware": "Donanım",
   "transcoding.capabilities.software": "Yazılım",
   "transcoding.capabilities.bitDepths": "Bit derinlikleri",
@@ -16052,7 +16060,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Eşleme {{row}}, {{side}}: bu eşlenebilecek bir yol değil.",
   "transcoding.refusal.mappingDuplicate":
-    "Eşleme {{row}}, başka bir eşlemenin zaten eşlediği bir Scryer yolunu eşliyor.",
+    "Eşleme {{row}}, başka bir eşlemenin zaten eşlediği bir PrimeScryer yolunu eşliyor.",
   "transcoding.refusal.sshHostNameTaken":
     "Bu adda bir SSH ana makinesi zaten var.",
   "transcoding.refusal.sshHostNotFound": "Bu SSH ana makinesi artık yok.",
@@ -16072,17 +16080,17 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Geçici klasör ana makinede en fazla {{max}} karakterlik tam bir yol olmalıdır.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Scryer'ın çalışan bağlantısı çalışmıyor, bu yüzden başlattığı çalışan bağlanamıyor.",
+    "PrimeScryer'ın çalışan bağlantısı çalışmıyor, bu yüzden başlattığı çalışan bağlanamıyor.",
   "transcoding.refusal.startedWorkerRevoked":
     "Bu çalışan iptal edildi, bu yüzden başlatılmıyor.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "Çalışan, Scryer'ın onun için sakladığı anahtardan farklı bir anahtar sundu.",
+    "Çalışan, PrimeScryer'ın onun için sakladığı anahtardan farklı bir anahtar sundu.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "Çalışan, bu Scryer'ın desteklemediği bir bağlantı sürümü kullanıyor. Uyumlu bir scryer-transcode-worker kurun.",
+    "Çalışan, bu PrimeScryer'ın desteklemediği bir bağlantı sürümü kullanıyor. Uyumlu bir scryer-transcode-worker kurun.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Çalışanla bağlantı el sıkışması başarısız oldu.",
   "transcoding.refusal.startedWorkerNotFound":
-    "Scryer bu çalışanı çalıştırmıyor.",
+    "PrimeScryer bu çalışanı çalıştırmıyor.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "Ana makine çalışanı, girişini ve çıkışını bağlamadan başlattı.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -16090,7 +16098,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "O yoldaki çalışan ana makinede çalışamıyor: bulunamadı ya da yürütülebilir değil veya başka bir mimari için derlenmiş.",
   "transcoding.refusal.sshWorkerUsage":
-    "Çalışan, Scryer'ın komut satırını kabul etmedi. SSH üzerinden çalışmak için fazla eski olabilir.",
+    "Çalışan, PrimeScryer'ın komut satırını kabul etmedi. SSH üzerinden çalışmak için fazla eski olabilir.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Çalışan, geçici klasördeki durum klasörünü kullanamadı.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16105,11 +16113,11 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "Çalışan yolu, ana makinede en fazla {{max}} karakterlik tam bir yol olmalıdır.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "Bu ana makinenin proksisinde Scryer'ın bağlanmak için ihtiyaç duyduğu bir ayar eksik. Proksiyi denetleyin.",
+    "Bu ana makinenin proksisinde PrimeScryer'ın bağlanmak için ihtiyaç duyduğu bir ayar eksik. Proksiyi denetleyin.",
   "transcoding.refusal.sshHostKeyMismatch":
     "Ana makinenin SSH anahtarı, proksisinde sabitlenen anahtarla eşleşmiyor.",
   "transcoding.refusal.sshHostConnectFailed":
-    "Scryer ana makineye bağlanamadı.",
+    "PrimeScryer ana makineye bağlanamadı.",
   "transcoding.refusal.sshHostAuthFailed":
     "Ana makine proksinin kullanıcısını ve anahtarını kabul etmedi.",
   "transcoding.refusal.sshHostExecRefused":
@@ -16122,14 +16130,14 @@ const tr: LocaleDictionary = {
   "transcoding.mappings.open": "Depolama eşlemeleri",
   "transcoding.mappings.title": "Depolama eşlemeleri: {{name}}",
   "transcoding.mappings.help":
-    "Bu makinede Scryer'ın medya depolaması bağlıysa, her klasörü Scryer'ın gördüğü şekliyle bu makinenin gördüğü aynı klasöre eşleyin. Kodlamalar dosyayı bağlantı üzerinden göndermek yerine oradan okur.",
+    "Bu makinede PrimeScryer'ın medya depolaması bağlıysa, her klasörü PrimeScryer'ın gördüğü şekliyle bu makinenin gördüğü aynı klasöre eşleyin. Kodlamalar dosyayı bağlantı üzerinden göndermek yerine oradan okur.",
   "transcoding.mappings.checkHelp":
-    "Eşlenmiş bir dosyayı kullanmadan önce makine onun Scryer'daki dosyayla aynı olduğunu denetler. Farklıysa veya okunamıyorsa dosya bunun yerine bağlantı üzerinden gönderilir.",
+    "Eşlenmiş bir dosyayı kullanmadan önce makine onun PrimeScryer'daki dosyayla aynı olduğunu denetler. Farklıysa veya okunamıyorsa dosya bunun yerine bağlantı üzerinden gönderilir.",
   "transcoding.mappings.empty":
     "Depolama eşlemesi yok. Dosyalar bağlantı üzerinden gönderilir.",
   "transcoding.mappings.add": "Eşleme ekle",
   "transcoding.mappings.removeRow": "Eşlemeyi kaldır: {{row}}",
-  "transcoding.mappings.scryerPath": "Scryer'daki yol",
+  "transcoding.mappings.scryerPath": "PrimeScryer'daki yol",
   "transcoding.mappings.hostPath": "Bu makinedeki yol",
   "transcoding.mappings.path": "Yol",
   "transcoding.threads.open": "CPU iş parçacıkları",
@@ -16149,7 +16157,7 @@ const tr: LocaleDictionary = {
     "Otomatik'i seçin veya tam sayı olarak bir iş parçacığı sayısı girin.",
   "transcoding.sshHosts.title": "SSH ana makineleri",
   "transcoding.sshHosts.help":
-    "Scryer'ın ffmpeg çalıştırmak için bir SSH tüneli proksisi üzerinden eriştiği makine. Her ana makine, bir çalışan gibi, aynı anda bir kodlama çalıştırır.",
+    "PrimeScryer'ın ffmpeg çalıştırmak için bir SSH tüneli proksisi üzerinden eriştiği makine. Her ana makine, bir çalışan gibi, aynı anda bir kodlama çalıştırır.",
   "transcoding.sshHosts.add": "SSH ana makinesi ekle",
   "transcoding.sshHosts.edit": "SSH ana makinesini düzenle",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16167,7 +16175,7 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "Bu ana makinenin proksisi kapalı, bu yüzden ana makine kullanılmıyor.",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer, proksinin kendi kullanıcısı, anahtarı ve sabitlenmiş ana makine anahtarıyla bağlanır.",
+    "PrimeScryer, proksinin kendi kullanıcısı, anahtarı ve sabitlenmiş ana makine anahtarıyla bağlanır.",
   "transcoding.sshHosts.proxy": "SSH tüneli proksisi",
   "transcoding.sshHosts.proxyPlaceholder": "Bir proksi seçin",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (kapalı)",
@@ -16189,7 +16197,7 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "{{name}} için çalışan anahtarı sıfırlansın mı?",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Scryer, bu ana bilgisayarın çalışanının sunduğu anahtarı unutur ve bir sonraki başlangıçta sunduğu anahtarı saklar. Bunu çalışanın durum klasörü kaybolduğunda veya ana bilgisayar yeniden kurulduğunda yapın. Bağlantısı sona erer ve çalışan bir iş kuyruğa geri döner.",
+    "PrimeScryer, bu ana bilgisayarın çalışanının sunduğu anahtarı unutur ve bir sonraki başlangıçta sunduğu anahtarı saklar. Bunu çalışanın durum klasörü kaybolduğunda veya ana bilgisayar yeniden kurulduğunda yapın. Bağlantısı sona erer ve çalışan bir iş kuyruğa geri döner.",
   "transcoding.sshHosts.resetWorkerKeyDone": "Çalışan anahtarı sıfırlandı.",
   "transcoding.sshHosts.removeTitle": "Kaldırılsın mı: {{name}}?",
   "transcoding.sshHosts.removeHelp":

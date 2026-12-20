@@ -234,7 +234,7 @@ test("a storage mapping path refusal names its row and side from the facts", () 
   });
   assert.equal(
     transcodeErrorMessage(tooLong, t, "Save failed"),
-    "Mapping 1, Path in Scryer: the path is longer than 4096 characters.",
+    "Mapping 1, Path in PrimeScryer: the path is longer than 4096 characters.",
   );
 });
 
@@ -451,7 +451,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       t,
       at,
     ),
-    "Waiting for free space in Scryer's transcode scratch folder: 1.0 GiB free, 6.0 GiB needed.",
+    "Waiting for free space in PrimeScryer's transcode scratch folder: 1.0 GiB free, 6.0 GiB needed.",
   );
   assert.equal(
     transcodeJobReasonMessage(
@@ -469,7 +469,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
     [
       "The transcode is verified and kept, but the library's volume has 1.0 GiB free and it needs 2.0 GiB.",
       en["error.reason.IMPORT_DISK_FULL" as keyof typeof en],
-      "Scryer tries again by <2026-12-15T20:00:00Z>.",
+      "PrimeScryer tries again by <2026-12-15T20:00:00Z>.",
       "Attempts so far: 3.",
     ].join(" "),
   );
@@ -485,7 +485,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       t,
       at,
     ),
-    `${en["transcoding.job.reason.placementWaiting"]} Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 1.`,
+    `${en["transcoding.job.reason.placementWaiting"]} PrimeScryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 1.`,
   );
   assert.equal(
     transcodeJobReasonMessage("TRANSCODE_JOB_SOMETHING_NEW", [], t, at),
@@ -819,14 +819,14 @@ test("an Expert refusal names the argument at fault when the server sends it", (
     [
       "GUARD_EXPERT_WORD",
       "out.mkv",
-      "Remove out.mkv. Every word must be an option or its value, because Scryer writes the output itself.",
-      "Remove the stray word. Every word must be an option or its value, because Scryer writes the output itself.",
+      "Remove out.mkv. Every word must be an option or its value, because PrimeScryer writes the output itself.",
+      "Remove the stray word. Every word must be an option or its value, because PrimeScryer writes the output itself.",
     ],
     [
       "GUARD_EXPERT_OPTION",
       "--",
-      "Remove --. Scryer sets it itself, or it reaches outside the encode.",
-      "Remove the option that Scryer sets itself or that reaches outside the encode.",
+      "Remove --. PrimeScryer sets it itself, or it reaches outside the encode.",
+      "Remove the option that PrimeScryer sets itself or that reaches outside the encode.",
     ],
     [
       "GUARD_EXPERT_NO_VALUE",
@@ -934,7 +934,7 @@ test("an Expert refusal kept as a job reason reads from its facts", () => {
   );
   assert.equal(
     transcodeJobReasonMessage("GUARD_EXPERT_OPTION", [], t, (value) => value),
-    "Remove the option that Scryer sets itself or that reaches outside the encode.",
+    "Remove the option that PrimeScryer sets itself or that reaches outside the encode.",
   );
 });
 

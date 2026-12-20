@@ -14,7 +14,7 @@ export default function ScryerLogo({ className = "" }: ScryerLogoProps) {
     >
       <img
         src={logoUrl}
-        alt="Scryer Logo"
+        alt="PrimeScryer"
         data-slot="scryer-logo-image"
         className="h-full w-full object-contain"
       />

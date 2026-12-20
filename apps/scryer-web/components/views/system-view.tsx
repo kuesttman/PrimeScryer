@@ -859,7 +859,7 @@ export function SystemView({
       <ApplicationUpgradeSection />
       <Panel
         title={t("uiText.serviceHealth")}
-        description={scryerVersion ? `Scryer v${scryerVersion}` : "\u00a0"}
+        description={scryerVersion ? `PrimeScryer v${scryerVersion}` : "\u00a0"}
       >
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

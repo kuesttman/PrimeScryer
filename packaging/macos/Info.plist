@@ -6,9 +6,9 @@
     <key>CFBundleIdentifier</key>
     <string>media.scryer.app</string>
     <key>CFBundleName</key>
-    <string>Scryer</string>
+    <string>PrimeScryer</string>
     <key>CFBundleDisplayName</key>
-    <string>Scryer</string>
+    <string>PrimeScryer</string>
     <key>CFBundleExecutable</key>
     <string>scryer-tray</string>
     <key>CFBundleIconFile</key>

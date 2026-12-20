@@ -25,14 +25,14 @@ test("manual blocklist refusal preserves a localized explanation", async () => {
   const error = coded("INTEGRATION_DOWNLOAD_NOT_GRABBED");
   assert.equal(
     userFacingGraphQlErrorMessage(error, "Failed"),
-    "This download has no verified Scryer grab history. It was not blocklisted or deleted, and no replacement search was requested.",
+    "This download has no verified PrimeScryer grab history. It was not blocklisted or deleted, and no replacement search was requested.",
   );
   await loadLocaleDictionary("rus");
   assert.equal(
     userFacingGraphQlErrorMessage(error, "Failed", (key, values) =>
       t(key, "rus", values),
     ),
-    "У загрузки нет подтверждённой истории добавления Scryer. Релиз не заблокирован, данные не удалены, повторный поиск не запрошен.",
+    "У загрузки нет подтверждённой истории добавления PrimeScryer. Релиз не заблокирован, данные не удалены, повторный поиск не запрошен.",
   );
 });
 
@@ -40,7 +40,7 @@ test("metadata gateway clock skew uses its translated reason, not server text", 
   const error = coded("METADATA_GATEWAY_CLOCK_SKEW");
   assert.equal(
     userFacingGraphQlErrorMessage(error, "Failed"),
-    "Scryer cannot connect to the metadata gateway because your system clock is off by more than 5 minutes. Synchronize your system clock and restart Scryer.",
+    "PrimeScryer cannot connect to the metadata gateway because your system clock is off by more than 5 minutes. Synchronize your system clock and restart PrimeScryer.",
   );
   for (const language of [
     "fra",
@@ -104,7 +104,7 @@ test("initial authentication refusals use localized codes rather than server wor
       "Failed",
       (key, values) => t(key, "fr", values),
     ),
-    "Saisissez le code de configuration affiché dans la console du serveur ou, sur l’application de bureau, dans logs/console.log du dossier de données de Scryer.",
+    "Saisissez le code de configuration affiché dans la console du serveur ou, sur l’application de bureau, dans logs/console.log du dossier de données de PrimeScryer.",
   );
   assert.equal(
     userFacingGraphQlErrorMessage(

@@ -838,8 +838,8 @@ function RootSidebarContent({
   };
   const brandLogoUrl =
     themeMounted && resolvedTheme === "light"
-      ? publicAssetUrl("scryer-lockup-dark.webp")
-      : publicAssetUrl("scryer-lockup-light.webp");
+      ? publicAssetUrl("primescryer-lockup-light.svg")
+      : publicAssetUrl("primescryer-lockup-dark.svg");
   const { activeTourId } = useTours();
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
@@ -1326,7 +1326,7 @@ function RootSidebarContent({
           <div className="flex w-full items-center justify-center">
             <img
               src={brandLogoUrl}
-              alt="Scryer"
+              alt="PrimeScryer"
               className="h-auto w-[220px] object-contain"
             />
           </div>
