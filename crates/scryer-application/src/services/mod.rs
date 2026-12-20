@@ -27,6 +27,8 @@ use app_use_case::{
 use builder::AppServicesBuildConfiguration;
 use runtime::normalize_supported_plugin_required_features;
 
+#[cfg(test)]
+pub(crate) use runtime::TestPluginSignatureVerifier;
 pub(crate) use runtime::{
     CachedCutoffUnmetItems, CachedWantedProjection, CompletedDownloadAdmission,
     DownloadQueueReadModel, ReleaseCandidateListingTicket, ReleaseCandidateListingTickets,

@@ -6111,6 +6111,133 @@ fn a_distribution_without_the_upstream_catalog_never_fetches_it() {
     });
 }
 
+const MANUAL_REPO_URL: &str = "https://github.com/example/manual-plugins";
+const MANUAL_PLUGIN_ID: &str = "manual-idx";
+
+/// Accepts only the signer an operator-added repository must carry: the
+/// repository itself, with no workflow pinned.
+fn accept_the_manual_repo_signer(signer: &RequiredSigner) -> AppResult<()> {
+    if signer.github_repository == "example/manual-plugins" && signer.github_workflow.is_none() {
+        Ok(())
+    } else {
+        Err(AppError::Validation(format!(
+            "unexpected signer {}",
+            signer.github_repository
+        )))
+    }
+}
+
+/// An operator-added plugin repository served by `server`, publishing one
+/// plugin at version 1.0.0.
+struct ManualRepoFixture {
+    catalog_url: String,
+    catalog_json: String,
+    compressed_wasm: Vec<u8>,
+}
+
+async fn serve_manual_repo(
+    server: &wiremock::MockServer,
+    h: &TestHarness,
+    catalog_fetches: u64,
+    artifact_fetches: u64,
+) -> ManualRepoFixture {
+    let wasm = b"manual-plugin-wasm".to_vec();
+    let mut descriptor =
+        make_runtime_plugin_load(MANUAL_PLUGIN_ID, "indexer", MANUAL_PLUGIN_ID).descriptor;
+    descriptor.version = "1.0.0".to_string();
+    h.plugin_descriptor_loader.register(&wasm, descriptor);
+    let compressed_wasm = compress_zstd(wasm.clone(), 3).await.unwrap();
+    let base = format!("{}/manual", server.uri());
+    let artifact_url = format!("{base}/plugin.wasm.zst");
+    let catalog_json = make_raw_catalog_v3_json(&[serde_json::json!({
+        "id": MANUAL_PLUGIN_ID,
+        "name": "Manual Plugin",
+        "description": "A plugin from an operator-added repository",
+        "plugin_type": "indexer",
+        "provider_type": MANUAL_PLUGIN_ID,
+        "publisher": "example",
+        "support_tier": "official",
+        "status": "active",
+        "docs_url": MANUAL_REPO_URL,
+        "source_repo": MANUAL_REPO_URL,
+        "required_signer": { "github_repository": "example/manual-plugins" },
+        "releases": [{
+            "version": "1.0.0",
+            "sdk_constraint": scryer_plugin_sdk::current_sdk_constraint(),
+            "artifacts": [{
+                "runtime": "wasm32-wasip2",
+                "required_features": [],
+                "url": artifact_url,
+                "mirror_urls": [],
+                "signature_url": format!("{artifact_url}.bundle.json"),
+                "signature_mirror_urls": [],
+                "digests": [blake3_digest(&compressed_wasm)],
+                "wasm_digests": [blake3_digest(&wasm)],
+                "bytes": wasm.len(),
+            }],
+        }],
+    })]);
+    let catalog_bundle = compress_zstd(b"{}".to_vec(), 3).await.unwrap();
+    for (route, body, fetches) in [
+        (
+            "/manual/catalog-v3.json",
+            catalog_json.clone().into_bytes(),
+            catalog_fetches,
+        ),
+        (
+            "/manual/catalog-v3.json.bundle.zst",
+            catalog_bundle,
+            catalog_fetches,
+        ),
+        (
+            "/manual/plugin.wasm.zst",
+            compressed_wasm.clone(),
+            artifact_fetches,
+        ),
+        (
+            "/manual/plugin.wasm.zst.bundle.json",
+            b"{}".to_vec(),
+            artifact_fetches,
+        ),
+    ] {
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(wiremock::matchers::path(route))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))
+            .expect(fetches)
+            .mount(server)
+            .await;
+    }
+    allow_test_plugin_origin(&server.uri());
+    h.app
+        .set_test_plugin_signature_verifier(accept_the_manual_repo_signer);
+    ManualRepoFixture {
+        catalog_url: format!("{base}/catalog-v3.json"),
+        catalog_json,
+        compressed_wasm,
+    }
+}
+
+async fn seed_manual_repo_source(h: &TestHarness, catalog_url: &str) -> String {
+    let repo = GitHubRepo::parse(MANUAL_REPO_URL).unwrap();
+    let source_key = manual_catalog_source_key(&repo);
+    h.plugin_repo
+        .catalog_sources
+        .lock()
+        .await
+        .push(scryer_domain::PluginCatalogSource {
+            source_key: source_key.clone(),
+            source_kind: "manual".to_string(),
+            source_url: catalog_url.to_string(),
+            github_repo: Some(repo.slug()),
+            support_tier: PluginSupportTier::Unverified,
+            catalog_json: None,
+            last_success_at: None,
+            last_error: None,
+            updated_at: Utc::now(),
+        });
+    source_key
+}
+
 #[test]
 fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositories() {
     let _lock = super::tests::ENV_LOCK.lock().expect("lock catalog url env");
@@ -6127,10 +6254,6 @@ fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositor
             .expect(0)
             .mount(&server)
             .await;
-        wiremock::Mock::given(wiremock::matchers::path("/manual/catalog.json"))
-            .respond_with(wiremock::ResponseTemplate::new(404))
-            .mount(&server)
-            .await;
         // SAFETY: ENV_LOCK serializes access to the process environment.
         unsafe {
             std::env::set_var(
@@ -6142,23 +6265,9 @@ fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositor
         let h = bootstrap_plugins(Some(MockPluginProvider::new()));
         h.app
             .set_distribution_policy(policy_without_upstream_catalog());
-        let repo = GitHubRepo::parse("https://github.com/example/manual-plugins").unwrap();
-        let manual_key = manual_catalog_source_key(&repo);
-        h.plugin_repo
-            .catalog_sources
-            .lock()
-            .await
-            .push(scryer_domain::PluginCatalogSource {
-                source_key: manual_key.clone(),
-                source_kind: "manual".to_string(),
-                source_url: format!("{}/manual/catalog.json", server.uri()),
-                github_repo: Some(repo.slug()),
-                support_tier: PluginSupportTier::Unverified,
-                catalog_json: None,
-                last_success_at: None,
-                last_error: None,
-                updated_at: Utc::now(),
-            });
+        // The manual catalog is fetched exactly once; no artifact is.
+        let fixture = serve_manual_repo(&server, &h, 1, 0).await;
+        let manual_key = seed_manual_repo_source(&h, &fixture.catalog_url).await;
 
         h.app
             .refresh_plugin_catalog(&config_admin())
@@ -6171,10 +6280,13 @@ fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositor
             .iter()
             .find(|source| source.source_key == manual_key)
             .expect("manual source");
-        assert!(
-            manual.last_error.is_some(),
-            "the manual repository was refreshed and its failure recorded on it"
+        assert_eq!(
+            manual.catalog_json.as_deref(),
+            Some(fixture.catalog_json.as_str()),
+            "the refreshed manual catalog is stored"
         );
+        assert!(manual.last_success_at.is_some());
+        assert_eq!(manual.last_error, None);
         assert!(
             sources
                 .iter()
@@ -6182,6 +6294,97 @@ fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositor
         );
         assert!(h.plugin_repo.catalog_status.lock().await.is_none());
     });
+}
+
+#[tokio::test]
+async fn a_mixed_restore_without_the_upstream_catalog_recovers_the_manual_plugin_end_to_end() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+    let server = wiremock::MockServer::start().await;
+    let fixture = serve_manual_repo(&server, &h, 1, 1).await;
+    seed_manual_repo_source(&h, &fixture.catalog_url).await;
+
+    let mut official = make_installation("official", "0.1.0", false, true);
+    official.name = "Official".to_string();
+    let mut manual = make_installation(MANUAL_PLUGIN_ID, "1.0.0", false, true);
+    manual.source_kind = PluginSourceKind::Manual;
+    manual.source_repo = Some(MANUAL_REPO_URL.to_string());
+    manual.support_tier = PluginSupportTier::Unverified;
+    let mut local = make_installation("local-upload", "0.1.0", false, true);
+    local.name = "Local Upload".to_string();
+    local.source_kind = PluginSourceKind::Manual;
+    local.source_repo = None;
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .extend([official.clone(), manual, local]);
+    h.indexer_config_repo.store.lock().await.extend([
+        make_indexer_config("official"),
+        make_indexer_config("local-upload"),
+    ]);
+
+    h.app
+        .recover_restored_plugins_after_backup_restore()
+        .await
+        .expect("the mixed restore completes");
+
+    server.verify().await;
+    // The manual plugin was downloaded again and its artifact persisted.
+    let payload = h
+        .plugin_repo
+        .payloads
+        .lock()
+        .await
+        .get(MANUAL_PLUGIN_ID)
+        .cloned()
+        .expect("the manual plugin's artifact is persisted");
+    assert_eq!(payload.bytes, fixture.compressed_wasm);
+    let installations = h.plugin_repo.installations.lock().await.clone();
+    // The official plugin is left exactly as the backup restored it.
+    assert_eq!(
+        installations
+            .iter()
+            .find(|installation| installation.plugin_id == "official"),
+        Some(&official)
+    );
+    let recovered = installations
+        .iter()
+        .find(|installation| installation.plugin_id == MANUAL_PLUGIN_ID)
+        .expect("the manual plugin stays installed");
+    assert_eq!(recovered.source_kind, PluginSourceKind::Manual);
+    assert_eq!(recovered.version, "1.0.0");
+    // Unchanged contract from develop: the local upload's installation is
+    // removed, and its saved configuration is not.
+    assert!(
+        installations
+            .iter()
+            .all(|installation| installation.plugin_id != "local-upload")
+    );
+    let configs = h.indexer_config_repo.store.lock().await;
+    for provider in ["official", "local-upload"] {
+        assert!(
+            configs
+                .iter()
+                .any(|config| config.provider_type == provider),
+            "{provider} configuration is preserved"
+        );
+    }
+    drop(configs);
+
+    let stored = stored_plugin_catalog_status(&h).await;
+    let payload: serde_json::Value = serde_json::from_str(&stored.status_json).unwrap();
+    let warnings = payload["restoreWarnings"].as_array().expect("warnings");
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings[0].as_str().unwrap().contains("'Local Upload'"),
+        "{warnings:?}"
+    );
+    assert_eq!(
+        warnings[1].as_str().unwrap(),
+        "Plugin 'Official' was not re-downloaded after the restore because this distribution does not use the upstream plugin catalog. Its installation and saved configuration were left as the backup restored them."
+    );
 }
 
 #[tokio::test]

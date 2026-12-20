@@ -224,7 +224,7 @@ impl AppUseCase {
         )
         .await?;
         reporter.verifying().await;
-        verify_signed_blob(
+        self.verify_plugin_signature(
             fetched_blob.raw.clone(),
             fetched_blob.signature_bundle,
             signer,

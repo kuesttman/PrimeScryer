@@ -2765,7 +2765,18 @@ pub struct AppRuntimePluginState {
     /// opens it again at once, a success clears it. In memory on purpose; a
     /// restart simply gives every provider a fresh start.
     pub(crate) subtitle_providers_on_probation: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Tests only: stands in for the signature check of operator-added plugin
+    /// repositories, so a local server can serve one. Never built into a
+    /// shipped binary.
+    #[cfg(test)]
+    pub(crate) test_plugin_signature_verifier:
+        Arc<std::sync::RwLock<Option<TestPluginSignatureVerifier>>>,
 }
+
+/// Decides a signature check in tests from the signer it names.
+#[cfg(test)]
+pub(crate) type TestPluginSignatureVerifier =
+    fn(&crate::plugins::catalog::RequiredSigner) -> crate::AppResult<()>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RuntimePerformanceClass {
@@ -3174,6 +3185,8 @@ impl AppRuntimeState {
                 compatibility_blockers: Arc::new(tokio::sync::RwLock::new(HashMap::new())),
                 dynamic_config_fields_cache: Arc::default(),
                 subtitle_providers_on_probation: Arc::default(),
+                #[cfg(test)]
+                test_plugin_signature_verifier: Arc::default(),
             },
             integrations: AppRuntimeIntegrationState {
                 routing_settings_write_lock: Default::default(),

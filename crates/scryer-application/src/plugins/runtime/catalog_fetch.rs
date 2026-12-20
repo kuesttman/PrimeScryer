@@ -1241,13 +1241,47 @@ impl AppUseCase {
         let fetched =
             fetch_signed_blob_from_locations(data_urls, signature_urls, label, data_max_bytes)
                 .await?;
-        verify_signed_blob(
+        self.verify_plugin_signature(
             fetched.raw.clone(),
             fetched.signature_bundle,
             signer.clone(),
         )
         .await?;
         Ok((fetched.raw, fetched.actual_url))
+    }
+
+    /// Verify a plugin catalog or artifact against the signer it must carry.
+    async fn verify_plugin_signature(
+        &self,
+        raw: Vec<u8>,
+        signature_bundle: Vec<u8>,
+        signer: RequiredSigner,
+    ) -> AppResult<()> {
+        #[cfg(test)]
+        if let Some(verify) = *self
+            .runtime
+            .plugins
+            .test_plugin_signature_verifier
+            .read()
+            .expect("test plugin signature verifier lock")
+        {
+            return verify(&signer);
+        }
+        verify_signed_blob(raw, signature_bundle, signer).await
+    }
+
+    /// Tests only: decide signature checks with `verify` from now on.
+    #[cfg(all(test, feature = "runtime-plugin-trust"))]
+    pub(crate) fn set_test_plugin_signature_verifier(
+        &self,
+        verify: crate::services::TestPluginSignatureVerifier,
+    ) {
+        *self
+            .runtime
+            .plugins
+            .test_plugin_signature_verifier
+            .write()
+            .expect("test plugin signature verifier lock") = Some(verify);
     }
 }
 impl AppUseCase {
