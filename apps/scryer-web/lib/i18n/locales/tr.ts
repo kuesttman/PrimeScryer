@@ -667,6 +667,10 @@ const tr: LocaleDictionary = {
     "Uygulama yükseltmesi için yeterli boş alan yok.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Bir uygulama yükseltme işi zaten çalışıyor.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Bu dağıtım resmi Scryer eklenti kataloğunu kullanmaz. Kurulu eklentiler çalışmaya devam eder.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Bu dağıtım resmi Scryer sürümlerini sunmaz. Güncellemek için bu dağıtımın daha yeni bir sürümünü kurun.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Uygulama yükseltme günlüğü desteklenmeyen bir aşama kaydediyor.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

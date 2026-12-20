@@ -675,6 +675,10 @@ const sr: LocaleDictionary = {
     "Нема довољно слободног простора за надоградњу апликације.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Посао надоградње апликације је већ у току.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Ова дистрибуција не користи званични каталог додатака за Scryer. Инсталирани додаци и даље раде.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Ова дистрибуција не нуди званична издања Scryer-а. За ажурирање инсталирајте новију верзију ове дистрибуције.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Дневник надоградње апликације бележи неподржану фазу.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

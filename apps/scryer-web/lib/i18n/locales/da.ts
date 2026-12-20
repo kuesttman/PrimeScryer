@@ -678,6 +678,10 @@ const da: LocaleDictionary = {
     "Der er ikke nok ledig plads til opgraderingen af applikationen.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Et opgraderingsjob for applikationen kører allerede.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Denne distribution bruger ikke Scryers officielle pluginkatalog. Installerede plugins virker fortsat.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Denne distribution tilbyder ikke officielle Scryer-udgivelser. Installer en nyere build af denne distribution for at opdatere.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Opgraderingsjournalen for applikationen angiver en fase, der ikke understøttes.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

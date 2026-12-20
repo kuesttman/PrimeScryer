@@ -143,6 +143,10 @@ const ko: LocaleDictionary = {
     "애플리케이션 업그레이드에 필요한 여유 공간이 부족합니다.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "애플리케이션 업그레이드 작업이 이미 실행 중입니다.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "이 배포판은 Scryer 공식 플러그인 카탈로그를 사용하지 않습니다. 설치된 플러그인은 계속 작동합니다.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "이 배포판은 Scryer 공식 릴리스를 제공하지 않습니다. 업데이트하려면 이 배포판의 최신 빌드를 설치하세요.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "애플리케이션 업그레이드 저널에 지원되지 않는 단계가 기록되어 있습니다.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

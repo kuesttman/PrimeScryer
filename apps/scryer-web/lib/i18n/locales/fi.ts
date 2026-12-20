@@ -672,6 +672,10 @@ const fi: LocaleDictionary = {
     "Vapaata tilaa ei ole riittävästi sovelluksen päivitykseen.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Sovelluksen päivitystehtävä on jo käynnissä.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Tämä jakelu ei käytä Scryerin virallista liitännäisluetteloa. Asennetut liitännäiset toimivat edelleen.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Tämä jakelu ei tarjoa Scryerin virallisia julkaisuja. Päivitä asentamalla tämän jakelun uudempi koontiversio.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Sovelluksen päivityslokiin on kirjattu vaihe, jota ei tueta.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

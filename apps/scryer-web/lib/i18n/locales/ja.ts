@@ -145,6 +145,10 @@ const ja: LocaleDictionary = {
     "アプリケーションのアップグレードに必要な空き容量が不足しています。",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "アプリケーションのアップグレードジョブはすでに実行中です。",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "このディストリビューションは Scryer の公式プラグインカタログを使用しません。インストール済みのプラグインは引き続き動作します。",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "このディストリビューションは Scryer の公式リリースを提供しません。アップグレードするには、このディストリビューションの新しいビルドをインストールしてください。",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "アプリケーションのアップグレードジャーナルに、サポートされていないフェーズが記録されています。",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

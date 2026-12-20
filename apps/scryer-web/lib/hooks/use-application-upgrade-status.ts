@@ -70,6 +70,7 @@ function normalizeUpgradeStatus(
     eligible: value.eligible === true,
     eligibilityReason:
       nullableText(value.eligibilityReason) ?? "unsupported_layout",
+    distributionReason: nullableText(value.distributionReason),
     activeRun: normalizeJobRun(value.activeRun),
     latestRun: normalizeJobRun(value.latestRun),
   };

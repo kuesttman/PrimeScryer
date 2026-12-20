@@ -145,6 +145,10 @@ const de: LocaleDictionary = {
     "Für das Anwendungsupdate ist nicht genug freier Speicher vorhanden.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Ein Anwendungsupdate läuft bereits.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Diese Distribution verwendet nicht den offiziellen Plugin-Katalog von Scryer. Installierte Plugins funktionieren weiterhin.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Diese Distribution bietet keine offiziellen Scryer-Versionen an. Installieren Sie zum Aktualisieren einen neueren Build dieser Distribution.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Das Journal des Anwendungsupdates enthält eine nicht unterstützte Phase.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

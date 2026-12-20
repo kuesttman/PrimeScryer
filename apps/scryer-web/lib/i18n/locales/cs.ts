@@ -141,6 +141,10 @@ const cs: LocaleDictionary = {
     "Pro upgrade aplikace není dost volného místa.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Úloha upgradu aplikace už běží.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Tato distribuce nepoužívá oficiální katalog pluginů Scryeru. Nainstalované pluginy dál fungují.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Tato distribuce nenabízí oficiální vydání Scryeru. Pro aktualizaci nainstalujte novější sestavení této distribuce.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Žurnál upgradu aplikace zaznamenává nepodporovanou fázi.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

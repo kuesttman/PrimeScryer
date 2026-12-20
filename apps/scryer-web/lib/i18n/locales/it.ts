@@ -146,6 +146,10 @@ const it: LocaleDictionary = {
     "Lo spazio libero non è sufficiente per l'aggiornamento dell'applicazione.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "È già in corso un job di aggiornamento dell'applicazione.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Questa distribuzione non usa il catalogo ufficiale dei plugin di Scryer. I plugin installati continuano a funzionare.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Questa distribuzione non offre le versioni ufficiali di Scryer. Per aggiornare, installa una build più recente di questa distribuzione.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Il journal dell'aggiornamento dell'applicazione registra una fase non supportata.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

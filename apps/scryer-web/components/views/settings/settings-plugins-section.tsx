@@ -39,6 +39,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { formatByteCount } from "@/lib/utils/byte-size";
+import { distributionReasonMessage } from "@/lib/utils/distribution-reason";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
   PANEL_BODY_CLASS,
@@ -99,6 +100,7 @@ export type PluginCatalogStatusRecord = {
   blockedActions: string[];
   restoreWarnings: string[];
   lastError?: string | null;
+  distributionReason?: string | null;
 };
 
 export type ManualPluginPreviewRecord = {
@@ -915,6 +917,12 @@ export function SettingsPluginsSection({
   return (
     <div className="space-y-4 text-sm">
       {headerActionsTarget ? createPortal(toolbar, headerActionsTarget) : null}
+
+      {catalogStatus?.distributionReason ? (
+        <div className={`${PANEL_INSET_CLASS} p-3 text-[var(--scry-muted3)]`}>
+          {distributionReasonMessage(catalogStatus.distributionReason, t)}
+        </div>
+      ) : null}
 
       {catalogStatus?.outageMessage && (
         <div className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm text-[var(--scry-warning-text)]">

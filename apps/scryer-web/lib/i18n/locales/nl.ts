@@ -144,6 +144,10 @@ const nl: LocaleDictionary = {
     "Er is niet genoeg vrije ruimte voor de applicatie-upgrade.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Er loopt al een upgradetaak voor de applicatie.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Deze distributie gebruikt de officiële plugincatalogus van Scryer niet. Geïnstalleerde plugins blijven werken.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Deze distributie biedt geen officiële Scryer-releases aan. Installeer een nieuwere build van deze distributie om bij te werken.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Het upgradejournaal van de applicatie vermeldt een niet-ondersteunde fase.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

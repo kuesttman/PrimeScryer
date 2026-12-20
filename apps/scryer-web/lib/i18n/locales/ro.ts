@@ -690,6 +690,10 @@ const ro: LocaleDictionary = {
     "Nu există suficient spațiu liber pentru actualizarea aplicației.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "O sarcină de actualizare a aplicației rulează deja.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Această distribuție nu folosește catalogul oficial de pluginuri Scryer. Pluginurile instalate continuă să funcționeze.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Această distribuție nu oferă versiunile oficiale Scryer. Pentru actualizare, instalați o versiune mai nouă a acestei distribuții.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Jurnalul actualizării aplicației înregistrează o fază neacceptată.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

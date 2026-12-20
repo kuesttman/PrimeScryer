@@ -677,6 +677,10 @@ const nb: LocaleDictionary = {
     "Det er ikke nok ledig plass til programoppgraderingen.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "En jobb for programoppgradering kjører allerede.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Denne distribusjonen bruker ikke Scryers offisielle katalog over programtillegg. Installerte programtillegg fungerer fortsatt.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Denne distribusjonen tilbyr ikke offisielle Scryer-utgivelser. Installer en nyere versjon av denne distribusjonen for å oppdatere.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Journalen for programoppgraderingen registrerer en fase som ikke støttes.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

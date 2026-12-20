@@ -686,6 +686,10 @@ const sv: LocaleDictionary = {
     "Det finns inte tillräckligt med ledigt utrymme för programuppgraderingen.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Ett uppgraderingsjobb för programmet körs redan.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Den här distributionen använder inte Scryers officiella pluginkatalog. Installerade plugins fortsätter att fungera.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Den här distributionen erbjuder inte officiella Scryer-versioner. Installera en nyare version av den här distributionen för att uppdatera.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Uppgraderingsjournalen anger en fas som inte stöds.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

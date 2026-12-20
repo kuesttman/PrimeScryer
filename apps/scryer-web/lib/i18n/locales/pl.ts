@@ -690,6 +690,10 @@ const pl: LocaleDictionary = {
     "Za mało wolnego miejsca na aktualizację aplikacji.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Zadanie aktualizacji aplikacji już trwa.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Ta dystrybucja nie korzysta z oficjalnego katalogu wtyczek Scryera. Zainstalowane wtyczki nadal działają.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Ta dystrybucja nie oferuje oficjalnych wydań Scryera. Aby zaktualizować, zainstaluj nowszą kompilację tej dystrybucji.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Dziennik aktualizacji aplikacji zawiera nieobsługiwaną fazę.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

@@ -4306,6 +4306,7 @@ export const applicationUpgradeStatusQuery = `query ApplicationUpgradeStatus {
     managementOwner
     eligible
     eligibilityReason
+    distributionReason
     activeRun {
 ${JOB_RUN_FIELDS}
     }
@@ -4465,6 +4466,7 @@ export const pluginsQuery = `query Plugins {
     blockedActions
     restoreWarnings
     lastError
+    distributionReason
   }
 }`;
 

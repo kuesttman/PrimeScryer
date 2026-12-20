@@ -148,6 +148,10 @@ const es: LocaleDictionary = {
     "No hay suficiente espacio libre para la actualización de la aplicación.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Ya hay una tarea de actualización de la aplicación en curso.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Esta distribución no usa el catálogo oficial de plugins de Scryer. Los plugins instalados siguen funcionando.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Esta distribución no ofrece versiones oficiales de Scryer. Para actualizar, instala una compilación más reciente de esta distribución.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "El diario de actualización de la aplicación registra una fase no compatible.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

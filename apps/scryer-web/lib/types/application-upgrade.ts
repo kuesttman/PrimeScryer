@@ -35,6 +35,8 @@ export type ApplicationUpgradeStatus = {
   managementOwner: ApplicationUpgradeManagementOwner;
   eligible: boolean;
   eligibilityReason: ApplicationUpgradeEligibilityReason | string;
+  /** Stable reason code when this distribution does not offer upstream updates. */
+  distributionReason: string | null;
   activeRun: JobRun | null;
   latestRun: JobRun | null;
 };
