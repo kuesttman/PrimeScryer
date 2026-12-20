@@ -368,6 +368,12 @@ WINGET, WINDOWS_SUPERVISED, DISABLED, UNSUPPORTED. `managementOwner`: IN_APP
 - app_bundle_not_tray_supervised: macOS app not started by its tray
   supervisor
 
+`distributionReason`: null when the build offers official Scryer releases.
+`DISTRIBUTION_UPSTREAM_UPDATES_DISABLED`: the build comes from a distribution
+that ships its own binary; `updateAvailable` stays false and
+`startApplicationUpgrade` is refused with this reason. Upgrade by installing a
+newer build of that distribution.
+
 ## Rule import (`EXTERNAL_RULE_IMPORT`)
 
 Sonarr or Radarr custom-format import runs as job key `EXTERNAL_RULE_IMPORT`.

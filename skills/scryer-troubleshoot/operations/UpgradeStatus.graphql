@@ -8,6 +8,7 @@ query UpgradeStatus {
     managementOwner
     eligible
     eligibilityReason
+    distributionReason
     latestRun {
       status
       startedAt
