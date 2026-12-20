@@ -1,20 +1,25 @@
 # Builds the fork's container image on a hosted runner and smoke-tests it.
 #
-# Nothing is published: no registry login, no push, no secrets. The image is
-# loaded into the runner's Docker engine only and discarded with the runner.
-# The binary is built without the official SMG registration secret, which the
+# A push to img/** only builds and tests: no registry login, no push. The
+# binary is built without the official SMG registration secret, which the
 # fork does not have, so the smoke test reports how the metadata gateway
 # answers such a build. That answer is a reported result, not a pass/fail gate.
+#
+# Publishing to GHCR is a manual decision of the owner: run this workflow by
+# hand (workflow_dispatch) on develop, main or release/* with a new tag. The
+# image job builds the image and runs the same smoke test; the publish job,
+# the only one with packages: write, loads exactly that tested image and
+# pushes it as ghcr.io/<owner>/primescryer:sha-<commit> and then :<tag>.
+# Existing tags are never overwritten; deploy by the digest the run prints.
 name: primescryer-image
 
 on:
   workflow_dispatch:
     inputs:
-      profile:
-        description: Cargo profile for the scryer binary (rc, the upstream PR image profile)
-        type: choice
-        options: [rc]
-        default: rc
+      tag:
+        description: "New image tag to publish, e.g. 0.24.0-prime.1 (not latest, not sha-*)"
+        required: true
+        type: string
   # img/** does not overlap the ci/** pushes that primescryer-ci validates.
   push:
     branches:
@@ -25,18 +30,89 @@ permissions:
 
 concurrency:
   group: primescryer-image-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a publication run: it may be pushing.
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 env:
   IMAGE_TAG: primescryer-local:ci-${{ github.sha }}
   RUST_TARGET: x86_64-unknown-linux-musl
-  SCRYER_CARGO_PROFILE: ${{ inputs.profile || 'rc' }}
+  SCRYER_CARGO_PROFILE: rc
 
 jobs:
+  # Rejects a bad ref or tag before the long build starts. The publish job
+  # checks the tags again right before it pushes; that check is the one that
+  # decides.
+  check:
+    name: check
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: read
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+      tags: ${{ steps.tag.outputs.tags }}
+    steps:
+      - name: Check ref and tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/heads/develop | refs/heads/main | refs/heads/release/*) ;;
+            *)
+              echo "::error::publish only from develop, main or release/*"
+              exit 1
+              ;;
+          esac
+          # Docker's tag grammar: [A-Za-z0-9_][A-Za-z0-9_.-]{0,127}.
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || [ "$TAG" = "latest" ]; then
+            echo "::error::invalid image tag (letters, digits, '_', '.', '-'; not latest)"
+            exit 1
+          fi
+          if [[ "$TAG" == sha-* ]]; then
+            echo "::error::the sha- prefix is reserved for the tag the workflow adds"
+            exit 1
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/primescryer"
+          {
+            echo "image=${image}"
+            # The sha- tag goes first and the manual tag last, so a run that
+            # fails halfway never leaves the manual tag on a partial release.
+            echo "tags=${image}:sha-${GITHUB_SHA::12} ${image}:${TAG}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check tags are new (early)
+        env:
+          TAGS: ${{ steps.tag.outputs.tags }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for ref in $TAGS; do
+            if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
+              echo "::error::$ref already exists; tags are never overwritten"
+              exit 1
+            fi
+            if ! grep -qi "not found" <<<"$out"; then
+              echo "::warning::cannot tell yet whether $ref exists; the publish job checks again before pushing"
+            fi
+          done
+
   image:
     name: image
+    needs: check
+    # On a push, check is skipped and the image is still built and tested.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      image_id: ${{ steps.saved.outputs.image_id }}
+      artifact: ${{ steps.saved.outputs.artifact }}
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
@@ -170,8 +246,10 @@ jobs:
       # The runner's built-in "default" builder uses the docker driver, which
       # runs BuildKit inside dockerd. No docker-container builder is created,
       # so no privileged BuildKit container runs. The image lands straight in
-      # the local engine; nothing is pushed.
+      # the local engine; this job never pushes.
       - name: Build image (default docker builder, load only)
+        env:
+          IMAGE_VERSION: ${{ inputs.tag || 'ci' }}
         run: |
           set -euo pipefail
           docker buildx inspect default
@@ -179,6 +257,9 @@ jobs:
             --platform linux/amd64 \
             --file docker/scryer.Dockerfile \
             --tag "$IMAGE_TAG" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${IMAGE_VERSION}" \
             --load \
             "$DOCKER_CTX"
 
@@ -467,6 +548,31 @@ jobs:
           rm -f "$work/container.log"
           exit "$failed"
 
+      # Only a publication run keeps the image: the exact image that passed
+      # the smoke tests above goes to the publish job as a short-lived
+      # artifact, identified by its image ID.
+      - name: Save the tested image
+        id: saved
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          id=$(docker image inspect --format '{{.Id}}' "$IMAGE_TAG")
+          docker save --output "$RUNNER_TEMP/primescryer-image.tar" "$IMAGE_TAG"
+          ls -l "$RUNNER_TEMP/primescryer-image.tar"
+          {
+            echo "image_id=$id"
+            echo "artifact=primescryer-image-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the tested image
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.saved.outputs.artifact }}
+          path: ${{ runner.temp }}/primescryer-image.tar
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Gateway client log lines
         if: always()
         run: |
@@ -486,11 +592,16 @@ jobs:
           fmt_bytes() { numfmt --to=iec-i --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-?}"; }
           summary="$RUNNER_TEMP/summary.md"
           {
-            echo "## PrimeScryer image (not published)"
+            echo "## PrimeScryer image build and smoke test"
             echo
             echo "| Item | Value |"
             echo "|---|---|"
             echo "| Commit | \`${GITHUB_SHA}\` |"
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "| Publication | handed to the publish job |"
+            else
+              echo "| Publication | none (build and test only) |"
+            fi
             echo "| Runner | ubuntu-latest, linux/amd64 |"
             echo "| Cargo profile (scryer) | \`${SCRYER_CARGO_PROFILE}\` |"
             echo "| Web build | ${T_WEB:-?} s |"
@@ -549,3 +660,95 @@ jobs:
         if: always()
         run: docker rm -f primescryer-smoke primescryer-smoke-key >/dev/null 2>&1 || true
 
+  publish:
+    name: publish
+    needs: [check, image]
+    if: github.event_name == 'workflow_dispatch'
+    # One publication at a time across every ref: the tags live in one GHCR
+    # package, so a run must finish its check and pushes before another
+    # starts. Never cancel a run that may be pushing.
+    concurrency:
+      group: primescryer-image-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ needs.image.outputs.artifact }}
+          path: ${{ runner.temp }}/image
+
+      # The image pushed is the one the image job tested: same image ID.
+      - name: Load the tested image
+        env:
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/image/primescryer-image.tar"
+          rm -f "$RUNNER_TEMP/image/primescryer-image.tar"
+          id=$(docker image inspect --format '{{.Id}}' "$IMAGE_TAG")
+          if [ -z "$EXPECTED_ID" ] || [ "$id" != "$EXPECTED_ID" ]; then
+            echo "::error::loaded image $id is not the tested image ${EXPECTED_ID:-<none>}"
+            exit 1
+          fi
+          echo "tested image: $id"
+
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # Tags are never moved: a tag that already exists stops the run before
+      # anything is pushed.
+      - name: Check tags are new
+        env:
+          TAGS: ${{ needs.check.outputs.tags }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAGS" ]; then
+            echo "::error::no tags from the check job"
+            exit 1
+          fi
+          for ref in $TAGS; do
+            if out=$(docker buildx imagetools inspect "$ref" 2>&1); then
+              echo "::error::$ref already exists; tags are never overwritten"
+              exit 1
+            fi
+            if ! grep -qi "not found" <<<"$out"; then
+              echo "::error::cannot tell whether $ref exists"
+              echo "$out"
+              exit 1
+            fi
+          done
+
+      - name: Push the tested image
+        env:
+          IMAGE: ${{ needs.check.outputs.image }}
+          TAGS: ${{ needs.check.outputs.tags }}
+        run: |
+          set -euo pipefail
+          for ref in $TAGS; do
+            docker tag "$IMAGE_TAG" "$ref"
+            docker push "$ref"
+          done
+          digests=()
+          for ref in $TAGS; do
+            digests+=("$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)")
+          done
+          if [[ "${digests[0]}" != sha256:* || "${digests[0]}" != "${digests[1]}" ]]; then
+            echo "::error::the published tags do not resolve to one digest: ${digests[*]}"
+            exit 1
+          fi
+          {
+            echo "## PrimeScryer image published"
+            echo
+            echo "Published: ${TAGS}"
+            echo
+            echo "Deploy by digest: \`${IMAGE}@${digests[0]}\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io >/dev/null 2>&1 || true
