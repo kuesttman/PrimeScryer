@@ -210,8 +210,13 @@ impl MetadataGatewayClient {
             return Err(oversized());
         }
         let mut packed = Vec::new();
+        // The file URL is built from the gateway's redirect, which may carry
+        // userinfo; the error names the failure, never the URL.
         while let Some(chunk) = response.chunk().await.map_err(|error| {
-            AppError::Repository(format!("reference bundle read failed: {error}"))
+            AppError::Repository(format!(
+                "reference bundle read failed: {}",
+                error.without_url()
+            ))
         })? {
             if chunk.len() > REFERENCE_BUNDLE_MAX_PACKED_BYTES.saturating_sub(packed.len()) {
                 return Err(oversized());

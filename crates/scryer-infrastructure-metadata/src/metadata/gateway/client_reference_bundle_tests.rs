@@ -43,8 +43,12 @@ impl SettingsRepository for NoSettings {
 }
 
 async fn signed_client(server: &MockServer) -> MetadataGatewayClient {
+    signed_client_at(&server.uri()).await
+}
+
+async fn signed_client_at(base: &str) -> MetadataGatewayClient {
     let client = MetadataGatewayClient::new_with_enrollment_store(
-        format!("{}/graphql", server.uri()),
+        format!("{base}/graphql"),
         Arc::new(NoSettings),
         SmgEnrollmentConfig {
             registration_secret: Some("fixture-secret".into()),
@@ -246,6 +250,80 @@ async fn a_redirect_that_is_not_a_bundle_url_is_not_followed() {
             "requested {location}"
         );
     }
+}
+
+/// A gateway that redirects the check to a bundle URL carrying userinfo,
+/// then answers the download with a body cut short of its length. Each
+/// request line is recorded; every connection closes after its answer.
+async fn cut_body_server() -> (
+    String,
+    Arc<std::sync::Mutex<Vec<String>>>,
+    tokio::task::JoinHandle<()>,
+) {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let request_lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = request_lines.clone();
+    let location = format!(
+        "http://fixture-user:{FIXTURE_PASSWORD}@{address}{}",
+        file_path(&hash_of(DOCUMENT))
+    );
+    let task = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut head = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                match stream.read(&mut chunk).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(read) => head.extend_from_slice(&chunk[..read]),
+                }
+            }
+            let head = String::from_utf8_lossy(&head);
+            let request_line = head.lines().next().unwrap_or_default().to_string();
+            recorded.lock().unwrap().push(request_line.clone());
+            let answer = if request_line.starts_with(&format!("GET {REFERENCE_BUNDLE_PATH} ")) {
+                format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {location}\r\n\
+                     Content-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+            } else {
+                "HTTP/1.1 200 OK\r\nContent-Length: 4096\r\nConnection: close\r\n\r\npartial"
+                    .to_string()
+            };
+            let _ = stream.write_all(answer.as_bytes()).await;
+            let _ = stream.shutdown().await;
+        }
+    });
+    (format!("http://{address}"), request_lines, task)
+}
+
+const FIXTURE_PASSWORD: &str = "fixture-bundle-pass-5c1e";
+
+#[tokio::test]
+async fn a_cut_download_keeps_the_bundle_url_out_of_the_error() {
+    let (base, request_lines, server) = cut_body_server().await;
+
+    let error = signed_client_at(&base)
+        .await
+        .fetch_reference_bundle(None)
+        .await
+        .expect_err("a body cut short of its length must fail")
+        .to_string();
+    server.abort();
+
+    // The download was requested, so the error comes from reading its body.
+    let request_lines = request_lines.lock().unwrap().clone();
+    assert_eq!(request_lines.len(), 2, "{request_lines:?}");
+    assert!(
+        request_lines[1].starts_with(&format!("GET {} ", file_path(&hash_of(DOCUMENT)))),
+        "{request_lines:?}"
+    );
+    assert!(error.contains("reference bundle read failed"), "{error}");
+    assert!(!error.contains(FIXTURE_PASSWORD), "{error}");
+    assert!(!error.contains("fixture-user"), "{error}");
+    assert!(!error.contains("for url"), "{error}");
 }
 
 #[test]
