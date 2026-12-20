@@ -474,13 +474,15 @@ jobs:
 
           # The same two operations as the gateway probe above. Each must get
           # HTTP 200 and a GraphQL envelope from the local Scryer, and must
-          # send at least one request to /graphql on the fake gateway, every
-          # one of them with exactly one key parameter holding the configured
-          # value. The local request is synchronous, so the gateway requests
-          # an operation made are the log lines written after its watermark.
+          # send its own gateway operation (SearchTitles, ResolveTitles) to
+          # /graphql on the fake gateway in a request with exactly one key
+          # parameter holding the configured value; every request to /graphql
+          # must carry it. The local request is synchronous, so the gateway
+          # requests an operation made are the log lines written after its
+          # watermark.
           : > "$work/ops.md"
           request() {
-            local name=$1 payload=$2 http before total graphql keyed ops
+            local name=$1 gateway_op=$2 payload=$3 http before total graphql keyed matched ops
             before=$(wc -l < "$work/requests.jsonl")
             if ! http=$(curl -sS -o "$work/$name.out" -D "$work/$name.hdr" -w '%{http_code}' --max-time 90 \
               -H 'content-type: application/json' -H @"$work/auth.hdr" \
@@ -501,10 +503,13 @@ jobs:
             total=$(jq -s 'length' "$work/$name.requests")
             graphql=$(jq -s '[.[] | select(.path == "/graphql")] | length' "$work/$name.requests")
             keyed=$(jq -s '[.[] | select(.path == "/graphql" and .key_ok == true)] | length' "$work/$name.requests")
+            matched=$(jq -s --arg op "$gateway_op" \
+              '[.[] | select(.path == "/graphql" and .key_ok == true and (.operations | any(. == $op)))] | length' \
+              "$work/$name.requests")
             ops=$(jq -rs '[.[].operations[]] | unique | join(", ")' "$work/$name.requests")
-            echo "| \`$name\` | $total | $graphql | $keyed | ${ops:--} |" >> "$work/ops.md"
-            if [ "$keyed" -lt 1 ]; then
-              echo "::error::$name: no request to /graphql with the configured key reached the fake gateway"
+            echo "| \`$name\` | $gateway_op | $total | $graphql | $keyed | $matched | ${ops:--} |" >> "$work/ops.md"
+            if [ "$matched" -lt 1 ]; then
+              echo "::error::$name: no $gateway_op request to /graphql with the configured key reached the fake gateway"
               exit 1
             fi
             if [ "$keyed" != "$graphql" ]; then
@@ -512,11 +517,20 @@ jobs:
               exit 1
             fi
           }
-          request searchMetadata \
+          request searchMetadata SearchTitles \
             '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}'
-          request metadataMovie \
+          request metadataMovie ResolveTitles \
             '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}'
           rm -f "$work/auth.hdr"
+
+          # A stable copy of /config taken while Scryer still runs, after the
+          # probes: SQLite may checkpoint and delete its WAL on shutdown, so
+          # a key held only in an old WAL page would be gone by the time the
+          # container stops. It is searched below together with /config after
+          # the stop, which catches what Scryer writes while shutting down.
+          live="$work/config-live"
+          mkdir -p "$live"
+          sudo cp -a "$cfg/." "$live/"
 
           # Stop first so Scryer flushes its log files and database.
           docker stop --time 30 primescryer-smoke-key >/dev/null
@@ -538,7 +552,7 @@ jobs:
             case "$rc" in
               0)
                 echo "::error::the gateway key appears in $label"
-                echo "| $label | found $(paste -sd, - < "$work/leak.out" | sed "s|$cfg|/config|g") |" >> "$work/leaks.md"
+                echo "| $label | found $(paste -sd, - < "$work/leak.out" | sed -e "s|$live|/config|g" -e "s|$cfg|/config|g") |" >> "$work/leaks.md"
                 failed=1
                 ;;
               1)
@@ -546,14 +560,17 @@ jobs:
                 ;;
               *)
                 echo "::error::could not search $label (grep exit status $rc)"
-                sed "s|$cfg|/config|g" "$work/leak.err" | head -n 5
+                sed -e "s|$live|/config|g" -e "s|$cfg|/config|g" "$work/leak.err" | head -n 5
                 echo "| $label | search failed (exit $rc) |" >> "$work/leaks.md"
                 failed=1
                 ;;
             esac
           }
           leak_check "container output" grep -qF -f "$work/key.pattern" "$work/container.log"
-          leak_check "files under /config (database and WAL included)" sudo grep -rlF -f "$work/key.pattern" "$cfg"
+          leak_check "files under /config while running, after the probes (database and WAL included)" \
+            sudo grep -rlF -f "$work/key.pattern" "$live"
+          leak_check "files under /config after the stop (database and WAL included)" \
+            sudo grep -rlF -f "$work/key.pattern" "$cfg"
           leak_check "GraphQL answers to the client (headers and bodies)" \
             grep -lF -f "$work/key.pattern" \
             "$work/searchMetadata.hdr" "$work/searchMetadata.out" \
@@ -564,8 +581,8 @@ jobs:
             echo
             echo "Container with \`SCRYER_METADATA_GATEWAY_GRAPHQL_URL\` pointing at a fake gateway on the runner, with a synthetic \`?key=\`, \`RUST_LOG=debug,rmcp=warn\`. The fake gateway echoes the request URI in its errors."
             echo
-            echo "| Operation | Gateway requests | To /graphql | With the configured key | Gateway operations |"
-            echo "|---|---|---|---|---|"
+            echo "| Operation | Expected gateway operation | Gateway requests | To /graphql | With the configured key | Expected operation with the key | Gateway operations |"
+            echo "|---|---|---|---|---|---|---|"
             cat "$work/ops.md"
             echo
             echo "| Key searched in | Result |"
