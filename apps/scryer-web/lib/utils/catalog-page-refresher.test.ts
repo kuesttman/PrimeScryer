@@ -333,6 +333,56 @@ test("a tab shown again reads the history once, though the poll and the return s
   assert.equal(page.reads.length, 2);
 });
 
+test("a history read queued before the tab was hidden joins the read of its return", async () => {
+  // The page and the history refresher that starts the history query, as the
+  // screen wires them: a refresh cycle holds the history refresher itself.
+  const page = harness();
+  const history = harness();
+  page.refresher.restart();
+  page.reads[0].finish();
+  await settle();
+  // A history read runs, and a live event queues one more behind it.
+  history.refresher.restart();
+  history.refresher.request();
+  assert.equal(history.reads.length, 1);
+
+  // The tab is hidden and shown again before the running read ends.
+  page.state.hidden = true;
+  history.state.hidden = true;
+  page.state.hidden = false;
+  history.state.hidden = false;
+  const { probe, answer } = controlledProbe();
+  const shown = runCatalogRefreshCycle({
+    page: page.refresher,
+    history: history.refresher,
+    probe,
+    everything: true,
+  });
+
+  // The running read ends while the return still probes the syncs.
+  history.reads[0].finish();
+  await settle();
+  assert.equal(
+    history.reads.length,
+    1,
+    "the queued read waits for the probe instead of starting now",
+  );
+
+  answer({ read: false, historyTouched: false });
+  await shown;
+  await settle();
+  assert.equal(history.reads.length, 2);
+  history.reads[1].finish();
+  page.reads[1]?.finish();
+  await settle();
+  assert.equal(
+    history.reads.length,
+    2,
+    "one read covers the queued ask and the return",
+  );
+  assert.equal(page.reads.length, 2, "and the page reads once");
+});
+
 test("a sync answer that arrives after leaving the screen follows nothing and queries nothing", async () => {
   const page = harness();
   const history = harness();
