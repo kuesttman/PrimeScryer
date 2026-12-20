@@ -5100,6 +5100,99 @@ async fn recover_restored_plugins_skips_local_uploads_and_persists_warning() {
     assert!(warning.contains("still enabled"), "{warning}");
 }
 
+fn mixed_backup_installations() -> Vec<PluginInstallation> {
+    let official = make_installation("official", "0.1.0", false, true);
+    let mut community = make_installation("community", "0.1.0", false, true);
+    community.source_kind = PluginSourceKind::Community;
+    let mut manual = make_installation("manual", "0.1.0", false, true);
+    manual.source_kind = PluginSourceKind::Manual;
+    manual.source_repo = Some("example/manual-plugins".to_string());
+    let mut local = make_installation("local-upload", "0.1.0", false, true);
+    local.source_kind = PluginSourceKind::Manual;
+    local.source_repo = None;
+    vec![official, community, manual, local]
+}
+
+fn plugin_ids(installations: &[PluginInstallation]) -> Vec<&str> {
+    installations
+        .iter()
+        .map(|installation| installation.plugin_id.as_str())
+        .collect()
+}
+
+#[test]
+fn a_mixed_backup_recovers_manual_plugins_and_leaves_upstream_ones_without_the_upstream_catalog() {
+    let plan = plan_restored_plugin_recovery(mixed_backup_installations(), false);
+    assert_eq!(
+        plan.recoverable
+            .iter()
+            .map(|target| target.installation.plugin_id.as_str())
+            .collect::<Vec<_>>(),
+        ["manual"]
+    );
+    assert_eq!(
+        plan.recoverable[0].source_repo.as_deref(),
+        Some("example/manual-plugins")
+    );
+    assert_eq!(
+        plugin_ids(&plan.skipped_upstream_catalog),
+        ["official", "community"]
+    );
+    assert_eq!(plugin_ids(&plan.skipped_local_uploads), ["local-upload"]);
+
+    let plan = plan_restored_plugin_recovery(mixed_backup_installations(), true);
+    assert_eq!(
+        plan.recoverable
+            .iter()
+            .map(|target| target.installation.plugin_id.as_str())
+            .collect::<Vec<_>>(),
+        ["official", "community", "manual"]
+    );
+    assert!(plan.skipped_upstream_catalog.is_empty());
+    assert_eq!(plugin_ids(&plan.skipped_local_uploads), ["local-upload"]);
+}
+
+#[tokio::test]
+async fn restore_without_the_upstream_catalog_keeps_upstream_plugins_and_warns_for_each() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let mut official = make_installation("official", "0.1.0", false, true);
+    official.name = "Official".to_string();
+    let mut local = make_installation("local-upload", "0.1.0", false, true);
+    local.name = "Local Upload".to_string();
+    local.source_kind = PluginSourceKind::Manual;
+    local.source_repo = None;
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .extend([official.clone(), local]);
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+
+    h.app
+        .recover_restored_plugins_after_backup_restore()
+        .await
+        .expect("an upstream plugin no longer fails the restore");
+
+    // The upstream plugin is left exactly as the backup restored it; only the
+    // local upload is handled as before.
+    assert_eq!(*h.plugin_repo.installations.lock().await, vec![official]);
+    // Nothing was fetched or recorded for a catalog.
+    assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+    let stored = stored_plugin_catalog_status(&h).await;
+    let payload: serde_json::Value = serde_json::from_str(&stored.status_json).unwrap();
+    let warnings = payload["restoreWarnings"].as_array().expect("warnings");
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings[0].as_str().unwrap().contains("'Local Upload'"),
+        "{warnings:?}"
+    );
+    assert_eq!(
+        warnings[1].as_str().unwrap(),
+        "Plugin 'Official' was not re-downloaded after the restore because this distribution does not use the upstream plugin catalog. Its installation and saved configuration were left as the backup restored them."
+    );
+}
+
 #[test]
 fn a_restored_plugin_whose_version_moved_is_reported_once() {
     let mut installation = make_installation("alpha", "0.3.0", false, true);
