@@ -503,13 +503,22 @@ async fn wait_for_image_processor_starts(
     processor: &ChunkGatedTitleImageProcessor,
     expected: usize,
 ) {
-    timeout(TEST_WAIT_DEADLINE, async {
-        while processor.started.load(Ordering::SeqCst) < expected {
-            tokio::task::yield_now().await;
+    // The hang guard reads the real clock. This loop keeps the runtime busy,
+    // so under a paused tokio clock time never advances and a tokio timeout
+    // would never fire: a missed count would hang the test instead of
+    // failing it.
+    let deadline = std::time::Instant::now() + TEST_WAIT_DEADLINE;
+    loop {
+        let started = processor.started.load(Ordering::SeqCst);
+        if started >= expected {
+            return;
         }
-    })
-    .await
-    .expect("image processing should reach expected count");
+        assert!(
+            std::time::Instant::now() < deadline,
+            "image processing should reach {expected} starts, reached {started}"
+        );
+        tokio::task::yield_now().await;
+    }
 }
 
 #[tokio::test]
