@@ -6006,15 +6006,12 @@ async fn a_distribution_without_the_upstream_catalog_hides_the_cached_one_and_sa
         Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
     );
 
-    let refused = h
+    let refreshed = h
         .app
         .refresh_plugin_catalog(&config_admin())
         .await
-        .expect_err("a manual refresh of the upstream catalog is refused");
-    assert_eq!(
-        refused.validation_reason(),
-        Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
-    );
+        .expect("a manual refresh skips the upstream catalog");
+    assert!(refreshed.iter().all(|plugin| plugin.id != "alpha"));
 }
 
 #[tokio::test]
@@ -6110,6 +6107,79 @@ fn a_distribution_without_the_upstream_catalog_never_fetches_it() {
         server.verify().await;
         // Nothing to do, so nothing is written.
         assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+        assert!(h.plugin_repo.catalog_status.lock().await.is_none());
+    });
+}
+
+#[test]
+fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositories() {
+    let _lock = super::tests::ENV_LOCK.lock().expect("lock catalog url env");
+    let _guard = super::tests::EnvGuard::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("build test runtime");
+    runtime.block_on(async {
+        let server = wiremock::MockServer::start().await;
+        // The upstream catalog is never fetched.
+        wiremock::Mock::given(wiremock::matchers::path("/catalog-v3.modern.redirect.json"))
+            .respond_with(wiremock::ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&server)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::path("/manual/catalog.json"))
+            .respond_with(wiremock::ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+        // SAFETY: ENV_LOCK serializes access to the process environment.
+        unsafe {
+            std::env::set_var(
+                CATALOG_URL_ENV,
+                format!("{}/catalog-v3.modern.redirect.json", server.uri()),
+            )
+        };
+
+        let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+        h.app
+            .set_distribution_policy(policy_without_upstream_catalog());
+        let repo = GitHubRepo::parse("https://github.com/example/manual-plugins").unwrap();
+        let manual_key = manual_catalog_source_key(&repo);
+        h.plugin_repo
+            .catalog_sources
+            .lock()
+            .await
+            .push(scryer_domain::PluginCatalogSource {
+                source_key: manual_key.clone(),
+                source_kind: "manual".to_string(),
+                source_url: format!("{}/manual/catalog.json", server.uri()),
+                github_repo: Some(repo.slug()),
+                support_tier: PluginSupportTier::Unverified,
+                catalog_json: None,
+                last_success_at: None,
+                last_error: None,
+                updated_at: Utc::now(),
+            });
+
+        h.app
+            .refresh_plugin_catalog(&config_admin())
+            .await
+            .expect("a manual refresh covers the manual repositories");
+
+        server.verify().await;
+        let sources = h.plugin_repo.catalog_sources.lock().await;
+        let manual = sources
+            .iter()
+            .find(|source| source.source_key == manual_key)
+            .expect("manual source");
+        assert!(
+            manual.last_error.is_some(),
+            "the manual repository was refreshed and its failure recorded on it"
+        );
+        assert!(
+            sources
+                .iter()
+                .all(|source| source.source_key != CENTRAL_CATALOG_SOURCE_KEY)
+        );
         assert!(h.plugin_repo.catalog_status.lock().await.is_none());
     });
 }

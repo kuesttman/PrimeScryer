@@ -955,7 +955,8 @@ impl AppUseCase {
     pub async fn refresh_plugin_catalog(&self, actor: &User) -> AppResult<Vec<RegistryPlugin>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
-        self.ensure_upstream_plugin_catalog_enabled()?;
+        // Without the upstream catalog this refreshes the operator's own
+        // plugin repositories only.
         self.refresh_plugin_catalog_internal().await?;
         self.list_available_plugins(actor).await
     }
