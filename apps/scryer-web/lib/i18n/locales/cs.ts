@@ -16567,6 +16567,8 @@ const cs: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Skryto na této stránce, protože jste skryli jejich typ média: {{count}}",
   "catalogComparison.planLoadError": "Plán se nepodařilo načíst.",
+  "catalogComparison.candidatesHidden":
+    "Kandidáti ve skrytých typech médií, zde nenabízení: {{count}}",
 };
 
 export default cs;

@@ -17006,6 +17006,8 @@ const it: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Nascoste in questa pagina perché hai nascosto il loro tipo di media: {{count}}",
   "catalogComparison.planLoadError": "Impossibile caricare il piano.",
+  "catalogComparison.candidatesHidden":
+    "Candidati in tipi di media nascosti, non proposti qui: {{count}}",
 };
 
 export default it;

@@ -17105,6 +17105,8 @@ const ro: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Ascunse pe această pagină pentru că ai ascuns tipul lor media: {{count}}",
   "catalogComparison.planLoadError": "Nu s-a putut încărca planul.",
+  "catalogComparison.candidatesHidden":
+    "Candidați în tipuri media ascunse, neoferiți aici: {{count}}",
 };
 
 export default ro;

@@ -16739,6 +16739,8 @@ const fi: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Piilotettu tällä sivulla, koska piilotit niiden mediatyypin: {{count}}",
   "catalogComparison.planLoadError": "Suunnitelmaa ei voitu ladata.",
+  "catalogComparison.candidatesHidden":
+    "Ehdokkaat piilotetuissa mediatyypeissä, ei tarjota tässä: {{count}}",
 };
 
 export default fi;

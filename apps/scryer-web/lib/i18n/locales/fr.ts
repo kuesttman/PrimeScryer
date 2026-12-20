@@ -17133,6 +17133,8 @@ const fr: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Masquées sur cette page parce que vous avez masqué leur type de média : {{count}}",
   "catalogComparison.planLoadError": "Impossible de charger le plan.",
+  "catalogComparison.candidatesHidden":
+    "Candidats dans des types de média masqués, non proposés ici : {{count}}",
 };
 
 export default fr;

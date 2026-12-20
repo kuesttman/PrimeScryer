@@ -17159,6 +17159,8 @@ const el: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Κρυμμένα σε αυτή τη σελίδα επειδή κρύψατε τον τύπο πολυμέσων τους: {{count}}",
   "catalogComparison.planLoadError": "Δεν ήταν δυνατή η φόρτωση του πλάνου.",
+  "catalogComparison.candidatesHidden":
+    "Υποψήφιοι σε κρυφούς τύπους πολυμέσων, δεν προσφέρονται εδώ: {{count}}",
 };
 
 export default el;

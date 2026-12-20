@@ -16913,6 +16913,8 @@ const pl: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Ukryte na tej stronie, bo ich typ mediów jest ukryty: {{count}}",
   "catalogComparison.planLoadError": "Nie udało się wczytać planu.",
+  "catalogComparison.candidatesHidden":
+    "Kandydaci w ukrytych typach multimediów, niedostępni tutaj: {{count}}",
 };
 
 export default pl;

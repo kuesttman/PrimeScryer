@@ -16856,6 +16856,8 @@ const nl: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Verborgen op deze pagina omdat je hun mediatype hebt verborgen: {{count}}",
   "catalogComparison.planLoadError": "Kan het plan niet laden.",
+  "catalogComparison.candidatesHidden":
+    "Kandidaten in verborgen mediatypen, hier niet aangeboden: {{count}}",
 };
 
 export default nl;

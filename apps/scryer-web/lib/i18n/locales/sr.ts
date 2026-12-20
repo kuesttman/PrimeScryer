@@ -16792,6 +16792,8 @@ const sr: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Скривено на овој страници јер сте сакрили њихову врсту медија: {{count}}",
   "catalogComparison.planLoadError": "Није могуће учитати план.",
+  "catalogComparison.candidatesHidden":
+    "Кандидати у скривеним типовима медија, овде се не нуде: {{count}}",
 };
 
 export default sr;

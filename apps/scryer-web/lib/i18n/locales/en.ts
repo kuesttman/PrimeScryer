@@ -16465,6 +16465,8 @@ const en: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Hidden on this page because you hid their media type: {{count}}",
   "catalogComparison.planLoadError": "Could not load the plan.",
+  "catalogComparison.candidatesHidden":
+    "Candidates in hidden media types, not offered here: {{count}}",
 };
 
 export default en;

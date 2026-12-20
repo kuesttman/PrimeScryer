@@ -15144,6 +15144,8 @@ const zh_TW: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "因為你隱藏了其媒體類型而在此頁隱藏的項目：{{count}}",
   "catalogComparison.planLoadError": "無法載入計畫。",
+  "catalogComparison.candidatesHidden":
+    "隱藏媒體類型中的候選（此處不提供）：{{count}}",
 };
 
 export default zh_TW;

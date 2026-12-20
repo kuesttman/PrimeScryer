@@ -65,6 +65,7 @@ import {
   type CatalogPlanRow,
   type CatalogReviewRow,
   type CatalogTitleName,
+  catalogAcceptableCandidates,
   catalogComparisonEventFor,
   catalogComparisonView,
   catalogDecisionRequest,
@@ -487,6 +488,7 @@ function useDecide(
 function ReviewPanel({ source, lock }: DecidingPanelProps) {
   const client = useClient();
   const t = useTranslate();
+  const facets = useFacets();
   const read = React.useCallback(
     (cursor: string | null) =>
       readPageWithTitles<CatalogReviewRow, RawComparisonPage<CatalogReviewRow>>(
@@ -563,6 +565,11 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
           <TableBody>
             {(page?.items ?? []).map((row) => {
               const busy = isPending(row.offerKey);
+              const { offered, hiddenCount } = catalogAcceptableCandidates(
+                row.candidates,
+                titles,
+                facets.isVisible,
+              );
               return (
                 <TableRow
                   key={row.offerId}
@@ -588,33 +595,42 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
                       <div>{t("catalogComparison.staleRow")}</div>
                     ) : null}
                   </TableCell>
-                  <TableCell>
-                    <CatalogCandidateList
-                      candidates={row.candidates}
-                      titles={titles}
-                      renderAction={(candidate) => (
-                        <Button
-                          id={selectorId(
-                            "settings-catalog-review-accept",
-                            row.offerId,
-                            candidate.titleId,
-                          )}
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() =>
-                            void decide(row.offerKey, row.title, {
-                              kind: "accept",
-                              titleId: candidate.titleId,
-                            })
-                          }
-                        >
-                          <Check className="h-4 w-4" />
-                          {t("catalogComparison.accept")}
-                        </Button>
-                      )}
-                    />
+                  <TableCell className="space-y-2">
+                    {offered.length > 0 || hiddenCount === 0 ? (
+                      <CatalogCandidateList
+                        candidates={offered}
+                        titles={titles}
+                        renderAction={(candidate) => (
+                          <Button
+                            id={selectorId(
+                              "settings-catalog-review-accept",
+                              row.offerId,
+                              candidate.titleId,
+                            )}
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void decide(row.offerKey, row.title, {
+                                kind: "accept",
+                                titleId: candidate.titleId,
+                              })
+                            }
+                          >
+                            <Check className="h-4 w-4" />
+                            {t("catalogComparison.accept")}
+                          </Button>
+                        )}
+                      />
+                    ) : null}
+                    {hiddenCount > 0 ? (
+                      <p className={`text-[12.5px] ${MUTED_TEXT_CLASS}`}>
+                        {t("catalogComparison.candidatesHidden", {
+                          count: hiddenCount,
+                        })}
+                      </p>
+                    ) : null}
                   </TableCell>
                   <TableActionsCell className="w-32">
                     <div className="flex flex-col items-stretch gap-1">

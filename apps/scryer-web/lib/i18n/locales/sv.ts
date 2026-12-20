@@ -16827,6 +16827,8 @@ const sv: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Dolda på den här sidan eftersom du har dolt deras medietyp: {{count}}",
   "catalogComparison.planLoadError": "Det gick inte att läsa in planen.",
+  "catalogComparison.candidatesHidden":
+    "Kandidater i dolda medietyper, erbjuds inte här: {{count}}",
 };
 
 export default sv;

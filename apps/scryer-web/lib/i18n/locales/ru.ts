@@ -16944,6 +16944,8 @@ const ru: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Скрыто на этой странице, потому что вы скрыли их тип медиа: {{count}}",
   "catalogComparison.planLoadError": "Не удалось загрузить план.",
+  "catalogComparison.candidatesHidden":
+    "Кандидаты в скрытых типах медиа, здесь не предлагаются: {{count}}",
 };
 
 export default ru;

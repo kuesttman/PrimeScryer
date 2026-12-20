@@ -16815,6 +16815,8 @@ const hu: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Ezen az oldalon elrejtve, mert elrejtette a médiatípusukat: {{count}}",
   "catalogComparison.planLoadError": "Nem sikerült betölteni a tervet.",
+  "catalogComparison.candidatesHidden":
+    "Rejtett médiatípusú jelöltek, itt nem választhatók: {{count}}",
 };
 
 export default hu;

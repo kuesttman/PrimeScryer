@@ -16807,6 +16807,8 @@ const nb: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Skjult på denne siden fordi du har skjult medietypen deres: {{count}}",
   "catalogComparison.planLoadError": "Kunne ikke laste inn planen.",
+  "catalogComparison.candidatesHidden":
+    "Kandidater i skjulte medietyper, ikke tilbudt her: {{count}}",
 };
 
 export default nb;

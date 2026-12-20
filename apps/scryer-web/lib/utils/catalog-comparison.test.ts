@@ -12,6 +12,7 @@ import {
   type CatalogComparisonPage,
   type CatalogComparisonRow,
   type CatalogComparisonState,
+  catalogAcceptableCandidates,
   catalogComparisonEventFor,
   catalogComparisonView,
   catalogDecisionRequest,
@@ -323,4 +324,34 @@ test("only a round pending or running is watched for an end without an event", (
   assert.equal(watched("FAILED"), false);
   assert.equal(watched(null), false);
   assert.ok(CATALOG_COMPARISON_WATCH.delaysMs.length > 0);
+});
+
+test("a review row offers to accept only candidates in visible facets, and counts the rest", () => {
+  const candidates = [
+    { titleId: "movie", reason: "CATALOG_SOURCE_EVIDENCE_IMDB", score: 99 },
+    { titleId: "anime", reason: "CATALOG_SOURCE_EVIDENCE_IMDB", score: 98 },
+    { titleId: "unread", reason: "CATALOG_SOURCE_EVIDENCE_IMDB", score: 97 },
+  ];
+  const titles = catalogTitleNameMap([
+    { id: "movie", name: "Harbor Lights", year: 2011, facet: "MOVIE" },
+    { id: "anime", name: "Paper Comets", year: 2019, facet: "ANIME" },
+  ]);
+  // Anime hidden by the viewer or turned off for the instance.
+  const isVisible = (facet: string | null | undefined) => facet !== "ANIME";
+
+  const { offered, hiddenCount } = catalogAcceptableCandidates(
+    candidates,
+    titles,
+    isVisible,
+  );
+  assert.deepEqual(
+    offered.map((candidate) => candidate.titleId),
+    ["movie", "unread"],
+  );
+  assert.equal(hiddenCount, 1);
+
+  assert.deepEqual(
+    catalogAcceptableCandidates(candidates, titles, () => true),
+    { offered: candidates, hiddenCount: 0 },
+  );
 });
