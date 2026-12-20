@@ -75,6 +75,10 @@ import {
   catalogVerdictCount,
 } from "@/lib/utils/catalog-comparison";
 import {
+  type CatalogDecisionLock,
+  createCatalogDecisionLock,
+} from "@/lib/utils/catalog-decision-lock";
+import {
   catalogCompareReasonText,
   catalogSourceErrorMessage,
 } from "@/lib/utils/catalog-source-error-message";
@@ -235,6 +239,11 @@ function pagerShown(
 }
 
 type PanelProps = { source: CatalogSource };
+
+type DecidingPanelProps = PanelProps & {
+  /** The keys with a decision in flight, shared by every tab of the dialog. */
+  lock: CatalogDecisionLock;
+};
 
 /** The offers of one verdict, with the evidence of each match. */
 function ComparisonPanel({ source }: PanelProps) {
@@ -449,18 +458,31 @@ function ComparisonPanel({ source }: PanelProps) {
 
 /**
  * Runs a decision of the operator and reads the list again once it went
- * through; live events that arrive meanwhile wait for it.
+ * through; live events that arrive meanwhile wait for it. A key with a
+ * decision in flight takes no other until that one answers, on any tab of
+ * the dialog: `isPending` says which keys to offer no action on.
  */
 function useDecide(
   source: CatalogSource,
-  list: {
-    hold: () => (options?: { read?: boolean }) => void;
-  },
+  lock: CatalogDecisionLock,
+  hold: () => (options?: { read?: boolean }) => void,
 ) {
   const client = useClient();
   const t = useTranslate();
   const showStatus = useGlobalStatus();
-  const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const pending = React.useSyncExternalStore(
+    lock.subscribe,
+    lock.pending,
+    lock.pending,
+  );
+  const lockKey = React.useCallback(
+    (offerKey: string) => `${source.id}\u0000${offerKey}`,
+    [source.id],
+  );
+  const isPending = React.useCallback(
+    (offerKey: string) => pending.has(lockKey(offerKey)),
+    [lockKey, pending],
+  );
   const decide = React.useCallback(
     async (offerKey: string, title: string, action: CatalogDecisionAction) => {
       const request = catalogDecisionRequest(source.id, offerKey, action);
@@ -468,52 +490,52 @@ function useDecide(
         action.kind === "clear"
           ? t("catalogComparison.clearError")
           : t("catalogComparison.decisionError");
-      setBusyKey(offerKey);
-      const release = list.hold();
-      let changed = false;
-      try {
-        const result = await client
-          .mutation<{
-            decideCatalogOffer?: { offerKey: string } | null;
-            clearCatalogOfferDecision?: string | null;
-          }>(request.document, request.variables)
-          .toPromise();
-        const answered =
-          action.kind === "clear"
-            ? result.data?.clearCatalogOfferDecision
-            : result.data?.decideCatalogOffer;
-        if (result.error || !answered) {
-          showStatus(catalogSourceErrorMessage(result.error, t, failure), {
-            level: "ERROR",
-          });
-          return;
+      await lock.run(lockKey(offerKey), async () => {
+        const release = hold();
+        let changed = false;
+        try {
+          const result = await client
+            .mutation<{
+              decideCatalogOffer?: { offerKey: string } | null;
+              clearCatalogOfferDecision?: string | null;
+            }>(request.document, request.variables)
+            .toPromise();
+          const answered =
+            action.kind === "clear"
+              ? result.data?.clearCatalogOfferDecision
+              : result.data?.decideCatalogOffer;
+          if (result.error || !answered) {
+            showStatus(catalogSourceErrorMessage(result.error, t, failure), {
+              level: "ERROR",
+            });
+            return;
+          }
+          changed = true;
+          if (action.kind !== "clear") {
+            showStatus(t("catalogComparison.decided", { title }), {
+              level: "SUCCESS",
+            });
+          } else if (answered === "CLEARED") {
+            showStatus(t("catalogComparison.cleared", { title }), {
+              level: "SUCCESS",
+            });
+          } else {
+            showStatus(t("catalogComparison.nothingToClear", { title }));
+          }
+        } catch {
+          showStatus(failure, { level: "ERROR" });
+        } finally {
+          release({ read: changed });
         }
-        changed = true;
-        if (action.kind !== "clear") {
-          showStatus(t("catalogComparison.decided", { title }), {
-            level: "SUCCESS",
-          });
-        } else if (answered === "CLEARED") {
-          showStatus(t("catalogComparison.cleared", { title }), {
-            level: "SUCCESS",
-          });
-        } else {
-          showStatus(t("catalogComparison.nothingToClear", { title }));
-        }
-      } catch {
-        showStatus(failure, { level: "ERROR" });
-      } finally {
-        release({ read: changed });
-        setBusyKey(null);
-      }
+      });
     },
-    [client, list, showStatus, source.id, t],
+    [client, hold, lock, lockKey, showStatus, source.id, t],
   );
-  return { busyKey, decide };
+  return { isPending, decide };
 }
 
 /** Offers the comparison could not settle, with the decisions they take. */
-function ReviewPanel({ source }: PanelProps) {
+function ReviewPanel({ source, lock }: DecidingPanelProps) {
   const client = useClient();
   const t = useTranslate();
   const read = React.useCallback(
@@ -540,7 +562,7 @@ function ReviewPanel({ source }: PanelProps) {
     list.request,
   );
   const { recomputing, recompute } = useRecompute(source, list.request);
-  const { busyKey, decide } = useDecide(source, list);
+  const { isPending, decide } = useDecide(source, lock, list.hold);
 
   const view = catalogComparisonView(list.load);
   const page = list.load.page;
@@ -589,7 +611,7 @@ function ReviewPanel({ source }: PanelProps) {
           </TableHeader>
           <TableBody>
             {(page?.items ?? []).map((row) => {
-              const busy = busyKey === row.offerKey;
+              const busy = isPending(row.offerKey);
               return (
                 <TableRow
                   key={row.offerId}
@@ -708,7 +730,7 @@ type DecisionPage = CatalogPage<CatalogDecisionRecord> & {
 };
 
 /** The decisions on the source's offers, newest first, each undoable. */
-function DecisionsPanel({ source }: PanelProps) {
+function DecisionsPanel({ source, lock }: DecidingPanelProps) {
   const client = useClient();
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -734,7 +756,7 @@ function DecisionsPanel({ source }: PanelProps) {
     source.id,
     list.request,
   );
-  const { busyKey, decide } = useDecide(source, list);
+  const { isPending, decide } = useDecide(source, lock, list.hold);
 
   const view = catalogListView(list.load);
   const page = list.load.page;
@@ -809,7 +831,7 @@ function DecisionsPanel({ source }: PanelProps) {
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={busyKey === record.offerKey}
+                    disabled={isPending(record.offerKey)}
                     onClick={() =>
                       void decide(record.offerKey, record.offerTitle, {
                         kind: "clear",
@@ -992,6 +1014,9 @@ export function CatalogComparisonDialog({
 }: CatalogComparisonDialogProps) {
   const t = useTranslate();
   const [tab, setTab] = React.useState<ComparisonTab>("comparison");
+  // Outlives the tabs, so a decision still in flight on one tab keeps its
+  // key locked on the other.
+  const [lock] = React.useState(createCatalogDecisionLock);
   const [shownSourceId, setShownSourceId] = React.useState(source?.id ?? null);
   // Another source opens on the comparison tab.
   if (shownSourceId !== (source?.id ?? null)) {
@@ -1051,10 +1076,10 @@ export function CatalogComparisonDialog({
               <ComparisonPanel source={source} />
             </TabsContent>
             <TabsContent value="review">
-              <ReviewPanel source={source} />
+              <ReviewPanel source={source} lock={lock} />
             </TabsContent>
             <TabsContent value="decisions">
-              <DecisionsPanel source={source} />
+              <DecisionsPanel source={source} lock={lock} />
             </TabsContent>
             <TabsContent value="plan">
               <PlanPanel source={source} />
