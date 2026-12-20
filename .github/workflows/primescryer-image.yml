@@ -1,20 +1,33 @@
 # Builds the fork's container image on a hosted runner and smoke-tests it.
 #
-# Nothing is published: no registry login, no push, no secrets. The image is
-# loaded into the runner's Docker engine only and discarded with the runner.
-# The binary is built without the official SMG registration secret, which the
+# A push to img/** only builds and tests: no registry login, no push. The
+# binary is built without the official SMG registration secret, which the
 # fork does not have, so the smoke test reports how the metadata gateway
 # answers such a build. That answer is a reported result, not a pass/fail gate.
+#
+# Publishing to GHCR is a manual decision of the owner: run this workflow by
+# hand (workflow_dispatch) on develop, main or release/* with a new tag. The
+# image job builds the image and runs the same smoke test; the publish job,
+# the only one with packages: write, loads exactly that tested image and
+# pushes it as ghcr.io/<owner>/primescryer:sha-<commit> and then :<tag>.
+# Runs of this workflow never overwrite an existing tag: the publish job is
+# serialized and checks the tags before it writes. That guarantee covers this
+# serialized publisher only; GHCR has no conditional write, so it does not
+# cover pushes made outside this workflow. Only a single-platform image
+# manifest is published. The only way to resume a publication that stopped
+# halfway is to re-run the publish job of the same run while its image
+# artifact is retained (one day); a sha- tag that already holds the tested
+# image is then kept. A new manual tag needs a new dispatch, which builds and
+# tests the image again. Deploy by the digest the run prints.
 name: primescryer-image
 
 on:
   workflow_dispatch:
     inputs:
-      profile:
-        description: Cargo profile for the scryer binary (rc, the upstream PR image profile)
-        type: choice
-        options: [rc]
-        default: rc
+      tag:
+        description: "New image tag to publish, e.g. 0.24.0-prime.1 (not latest, not sha-*)"
+        required: true
+        type: string
   # img/** does not overlap the ci/** pushes that primescryer-ci validates.
   push:
     branches:
@@ -25,18 +38,102 @@ permissions:
 
 concurrency:
   group: primescryer-image-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a publication run: it may be pushing.
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 env:
   IMAGE_TAG: primescryer-local:ci-${{ github.sha }}
   RUST_TARGET: x86_64-unknown-linux-musl
-  SCRYER_CARGO_PROFILE: ${{ inputs.profile || 'rc' }}
+  SCRYER_CARGO_PROFILE: rc
 
 jobs:
+  # Rejects a bad ref or tag before the long build starts. The publish job
+  # checks the tags again right before it pushes; that check is the one that
+  # decides.
+  check:
+    name: check
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+      repo: ${{ steps.tag.outputs.repo }}
+      sha_tag: ${{ steps.tag.outputs.sha_tag }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check ref and tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/heads/develop | refs/heads/main | refs/heads/release/*) ;;
+            *)
+              echo "::error::publish only from develop, main or release/*"
+              exit 1
+              ;;
+          esac
+          # Docker's tag grammar: [A-Za-z0-9_][A-Za-z0-9_.-]{0,127}.
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || [ "$TAG" = "latest" ]; then
+            echo "::error::invalid image tag (letters, digits, '_', '.', '-'; not latest)"
+            exit 1
+          fi
+          if [[ "$TAG" == sha-* ]]; then
+            echo "::error::the sha- prefix is reserved for the tag the workflow adds"
+            exit 1
+          fi
+          repo="${GITHUB_REPOSITORY_OWNER,,}/primescryer"
+          {
+            echo "repo=${repo}"
+            echo "image=ghcr.io/${repo}"
+            echo "sha_tag=sha-${GITHUB_SHA::12}"
+            echo "tag=${TAG}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      # Decided by the HTTP status of the authenticated manifest GET: 404 is
+      # free, 200 is taken, anything else fails. An existing sha- tag is not
+      # refused here: only the publish job, holding the tested image, can tell
+      # whether it is that image, as it is when a stopped publish job of the
+      # same run is re-run.
+      - name: Check tags are new (early)
+        env:
+          REPO: ${{ steps.tag.outputs.repo }}
+          SHA_TAG: ${{ steps.tag.outputs.sha_tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ghcr=.github/scripts/primescryer-ghcr.sh
+          state=$(bash "$ghcr" state "$REPO" "$TAG")
+          if [ "$state" != absent ]; then
+            echo "::error::ghcr.io/$REPO:$TAG already exists; tags are never overwritten"
+            exit 1
+          fi
+          state=$(bash "$ghcr" state "$REPO" "$SHA_TAG")
+          echo "ghcr.io/$REPO:$TAG is free; ghcr.io/$REPO:$SHA_TAG is $state"
+
   image:
     name: image
+    needs: check
+    # On a push, check is skipped and the image is still built and tested.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      image_id: ${{ steps.saved.outputs.image_id }}
+      artifact: ${{ steps.saved.outputs.artifact }}
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
@@ -99,7 +196,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           targets: x86_64-unknown-linux-musl
 
       - name: Build scryer-launcher
@@ -170,8 +267,14 @@ jobs:
       # The runner's built-in "default" builder uses the docker driver, which
       # runs BuildKit inside dockerd. No docker-container builder is created,
       # so no privileged BuildKit container runs. The image lands straight in
-      # the local engine; nothing is pushed.
+      # the local engine; this job never pushes. The runner's engine uses the
+      # containerd image store, where BuildKit would wrap the image and a
+      # provenance attestation in a manifest list; without attestations the
+      # image is one single-platform manifest, the only form the publish job
+      # accepts.
       - name: Build image (default docker builder, load only)
+        env:
+          IMAGE_VERSION: ${{ inputs.tag || 'ci' }}
         run: |
           set -euo pipefail
           docker buildx inspect default
@@ -179,6 +282,11 @@ jobs:
             --platform linux/amd64 \
             --file docker/scryer.Dockerfile \
             --tag "$IMAGE_TAG" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${IMAGE_VERSION}" \
+            --provenance=false \
+            --sbom=false \
             --load \
             "$DOCKER_CTX"
 
@@ -223,101 +331,53 @@ jobs:
           exit 1
 
       # Everything that touches the setup code, the password or the session
-      # token stays inside this one step; none of them is written to the
-      # environment, an output or the log.
+      # token stays inside this step and the first-access script; none of them
+      # is written to the environment, an output or the log.
       - name: First access and metadata gateway probe
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/smoke"
-          mkdir -p "$work"
-          chmod 700 "$work"
           url=http://127.0.0.1:18080/graphql
-
-          setup_code=""
-          for attempt in $(seq 1 30); do
-            setup_code=$(docker logs primescryer-smoke 2>&1 \
-              | sed -nE 's/.*Scryer one-time setup code: ([A-Z0-9]{3}-[A-Z0-9]{3}).*/\1/p' | tail -n 1)
-            [ -n "$setup_code" ] && break
-            sleep 1
-          done
-          if [ -z "$setup_code" ]; then
-            echo "::error::setup code not found in the container output"
-            exit 1
-          fi
-          echo "::add-mask::$setup_code"
-
-          password=$(openssl rand -base64 48 | tr -d '\n/+=')
-          echo "::add-mask::$password"
-
-          jq -n --arg code "$setup_code" --arg pw "$password" '{
-            query: "mutation PrimeScryerSmokeSetup($input: CompleteInitialAuthenticationInput!) { completeInitialAuthentication(input: $input) { completed login { token } } }",
-            variables: { input: { mode: "PASSWORD", password: $pw, acknowledgeNoAuthentication: false, setupCode: $code } }
-          }' > "$work/setup.json"
-          setup_http=$(curl -s -o "$work/setup.out" -w '%{http_code}' --max-time 60 \
-            -H 'content-type: application/json' --data @"$work/setup.json" "$url" || true)
-          token=$(jq -r '.data.completeInitialAuthentication.login.token // empty' "$work/setup.out" 2>/dev/null || true)
-          completed=$(jq -r '.data.completeInitialAuthentication.completed // false' "$work/setup.out" 2>/dev/null || echo false)
-          setup_codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-")/\(.extensions.reason // "-")"] | join(", ")' "$work/setup.out" 2>/dev/null || echo "unparsed")
-          [ -n "$token" ] && echo "::add-mask::$token"
-          rm -f "$work/setup.json" "$work/setup.out"
-          {
-            echo "SETUP_HTTP=$setup_http"
-            echo "SETUP_COMPLETED=$completed"
-            echo "SETUP_ERRORS=${setup_codes:--}"
-          } >> "$GITHUB_ENV"
-          if [ "$completed" != true ] || [ -z "$token" ]; then
-            echo "::error::first access did not complete (HTTP $setup_http, codes: ${setup_codes:--})"
-            exit 1
-          fi
-
-          printf 'authorization: Bearer %s\n' "$token" > "$work/auth.hdr"
           trap 'rm -f "$work/auth.hdr"' EXIT
-          chmod 600 "$work/auth.hdr"
+
+          status=0
+          bash .github/scripts/primescryer-smoke-first-access.sh primescryer-smoke "$url" "$work" || status=$?
+          if [ -f "$work/setup.env" ]; then
+            cat "$work/setup.env" >> "$GITHUB_ENV"
+          fi
+          [ "$status" = 0 ] || exit "$status"
 
           # One search by name and one read by external id, the same
           # operations the add-title screen uses. Public, well-known title.
-          # Each probe must reach the local Scryer, get HTTP 200 and a GraphQL
-          # envelope back (data, or errors from the operation); anything else
-          # fails the job. What the gateway answered is a recorded fact, read
-          # from structured server log fields, not a gate.
+          # This probe talks to the real SMG, an external service, so it is
+          # reported and never gates the job: an SMG outage must not block a
+          # build or a publication. The next step gates the same operations
+          # against a fake gateway on the runner.
           probe() {
             local name=$1 opname=$2 payload=$3 path=$4
-            local http
+            local http envelope found codes smg
             if ! http=$(curl -sS -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
               -H 'content-type: application/json' -H @"$work/auth.hdr" \
               --data "$payload" "$url"); then
-              echo "::error::$name: request to the local Scryer did not complete"
-              exit 1
+              http="no answer"
             fi
-            if [ "$http" != 200 ]; then
-              echo "::error::$name: local Scryer answered HTTP $http"
-              exit 1
-            fi
-            if ! jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
+            if jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
               "$work/$name.out" >/dev/null 2>&1; then
-              echo "::error::$name: response is not a GraphQL envelope"
-              exit 1
+              envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
+              found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
+              codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
+            else
+              envelope="not GraphQL"
+              found="-"
+              codes="-"
             fi
-            local envelope found codes smg
-            envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
-            found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
-            codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
             smg=$(docker logs primescryer-smoke 2>&1 \
               | jq -Rr --arg op "$opname" 'fromjson? | select(type == "object")
                   | select(.target == "scryer_infrastructure_metadata::metadata::gateway::client")
                   | select(.context.request.operation_name == $op)
                   | .fields.status // empty' \
-              | sort -u | paste -sd, -)
+              | sort -u | paste -sd, - || true)
             echo "| \`$name\` | $http | $envelope | $found | $codes | ${smg:-none logged} |" >> "$work/table.md"
-            # A probe has measured the gateway only if the operation's data
-            # came back (a successful gateway answer) or the gateway client
-            # logged a status for it (a rejection such as today's 401). An
-            # error raised by the local Scryer alone, like a query the schema
-            # refuses or a rejected bearer, leaves neither and fails the job.
-            if [ "$(jq -r "($path) != null" "$work/$name.out")" != true ] && [ -z "$smg" ]; then
-              echo "::error::$name: no data and no gateway status logged; the probe did not reach the gateway"
-              exit 1
-            fi
           }
 
           : > "$work/table.md"
@@ -331,7 +391,7 @@ jobs:
           {
             echo "### Metadata gateway probe"
             echo
-            echo "Build without the SMG registration secret. The local columns gate the job; the SMG column is reported, not a gate."
+            echo "Build without the SMG registration secret, against the real SMG. Reported, not a gate."
             echo
             echo "| Operation | Scryer HTTP | Envelope | Result | Scryer extensions.code / reason | SMG status (server log) |"
             echo "|---|---|---|---|---|---|"
@@ -347,6 +407,254 @@ jobs:
             echo "</details>"
           } > "$work/gateway-summary.md"
           rm -f "$work/auth.hdr"
+
+      # PSC-59: the gateway endpoint may carry its key in the query. A second
+      # container points SCRYER_METADATA_GATEWAY_GRAPHQL_URL at a fake gateway
+      # on the runner, with a synthetic ?key= and debug logging. The fake
+      # gateway echoes the request URI back in its errors, the way a reflecting
+      # gateway or proxy would. The job fails unless the key reaches the fake
+      # gateway and appears nowhere in the container output, its log files or
+      # the answers Scryer returns. Nothing in this step prints the key or the
+      # container's free-text output.
+      - name: Metadata gateway URL with a query key
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/smoke-key"
+          cfg="$RUNNER_TEMP/scryer-config-key"
+          mkdir -p "$work" "$cfg"
+          chmod 700 "$work"
+          url=http://127.0.0.1:18081/graphql
+
+          # Hex only, so its raw, percent-encoded and form-encoded forms are
+          # the same string and one fixed-string search covers them all. The
+          # searches read it from a file, never from the command line.
+          key="psc68$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+          (umask 077 && printf '%s\n' "$key" > "$work/key.pattern")
+
+          # Bound to the Docker bridge address: reachable from the container,
+          # not from outside the runner. The fake gateway gets the expected
+          # key from its environment and logs only whether it matched.
+          bridge=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          port=18090
+          : > "$work/requests.jsonl"
+          MOCK_GATEWAY_KEY="$key" python3 -I .github/scripts/primescryer-mock-gateway.py \
+            "$bridge" "$port" "$work/requests.jsonl" &
+          mock_pid=$!
+          paused=false
+          trap 'if [ "$paused" = true ]; then docker unpause primescryer-smoke-key >/dev/null 2>&1 || true; fi; kill "$mock_pid" 2>/dev/null || true; rm -f "$work/auth.hdr" "$work/key.pattern"' EXIT
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -s -o /dev/null --max-time 2 "http://$bridge:$port/ready"; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            echo "::error::the fake gateway did not start"
+            exit 1
+          fi
+
+          SCRYER_METADATA_GATEWAY_GRAPHQL_URL="http://$bridge:$port/graphql?key=$key" \
+          docker run -d --name primescryer-smoke-key \
+            -p 127.0.0.1:18081:8080 \
+            -v "$cfg:/config" \
+            -e PUID="$(id -u)" -e PGID="$(id -g)" \
+            -e RUST_LOG=debug,rmcp=warn \
+            -e SCRYER_METADATA_GATEWAY_GRAPHQL_URL \
+            "$IMAGE_TAG" >/dev/null
+
+          healthy=false
+          for attempt in $(seq 1 120); do
+            if [ "$(docker inspect -f '{{.State.Running}}' primescryer-smoke-key)" != true ]; then
+              echo "::error::the container with the keyed gateway URL exited before /health answered"
+              exit 1
+            fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18081/health || true)
+            if [ "$code" = 200 ]; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" != true ]; then
+            echo "::error::/health did not answer 200 within the bound (keyed gateway URL)"
+            exit 1
+          fi
+
+          bash .github/scripts/primescryer-smoke-first-access.sh primescryer-smoke-key "$url" "$work"
+
+          # The same two operations as the gateway probe above. Each must get
+          # HTTP 200 and a GraphQL envelope from the local Scryer, and must
+          # send its own gateway operation (SearchTitles, ResolveTitles) to
+          # /graphql on the fake gateway in a request with exactly one key
+          # parameter holding the configured value; every request to /graphql
+          # must carry it. The local request is synchronous, so the gateway
+          # requests an operation made are the log lines written after its
+          # watermark.
+          : > "$work/ops.md"
+          request() {
+            local name=$1 gateway_op=$2 payload=$3 http before total graphql keyed matched ops
+            before=$(wc -l < "$work/requests.jsonl")
+            if ! http=$(curl -sS -o "$work/$name.out" -D "$work/$name.hdr" -w '%{http_code}' --max-time 90 \
+              -H 'content-type: application/json' -H @"$work/auth.hdr" \
+              --data "$payload" "$url"); then
+              echo "::error::$name (keyed gateway URL): request to the local Scryer did not complete"
+              exit 1
+            fi
+            if [ "$http" != 200 ]; then
+              echo "::error::$name (keyed gateway URL): local Scryer answered HTTP $http"
+              exit 1
+            fi
+            if ! jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
+              "$work/$name.out" >/dev/null 2>&1; then
+              echo "::error::$name (keyed gateway URL): response is not a GraphQL envelope"
+              exit 1
+            fi
+            tail -n +"$((before + 1))" "$work/requests.jsonl" > "$work/$name.requests"
+            total=$(jq -s 'length' "$work/$name.requests")
+            graphql=$(jq -s '[.[] | select(.path == "/graphql")] | length' "$work/$name.requests")
+            keyed=$(jq -s '[.[] | select(.path == "/graphql" and .key_ok == true)] | length' "$work/$name.requests")
+            matched=$(jq -s --arg op "$gateway_op" \
+              '[.[] | select(.path == "/graphql" and .key_ok == true and (.operations | any(. == $op)))] | length' \
+              "$work/$name.requests")
+            ops=$(jq -rs '[.[].operations[]] | unique | join(", ")' "$work/$name.requests")
+            echo "| \`$name\` | $gateway_op | $total | $graphql | $keyed | $matched | ${ops:--} |" >> "$work/ops.md"
+            if [ "$matched" -lt 1 ]; then
+              echo "::error::$name: no $gateway_op request to /graphql with the configured key reached the fake gateway"
+              exit 1
+            fi
+            if [ "$keyed" != "$graphql" ]; then
+              echo "::error::$name: $((graphql - keyed)) request(s) to /graphql lacked the configured key"
+              exit 1
+            fi
+          }
+          request searchMetadata SearchTitles \
+            '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}'
+          request metadataMovie ResolveTitles \
+            '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}'
+          rm -f "$work/auth.hdr"
+
+          # A copy of the raw files under /config, database and WAL included,
+          # taken right after the probes: SQLite may checkpoint and delete its
+          # WAL on shutdown, so a key held only in an old WAL page would be
+          # gone by the time the container stops. The container is paused
+          # during the copy, so no file changes or disappears halfway, and is
+          # unpaused whether or not the copy succeeds (the EXIT trap covers an
+          # interrupted step). The copy is searched below together with
+          # /config after the normal stop, which catches what Scryer writes
+          # while shutting down.
+          live="$work/config-live"
+          mkdir -p "$live"
+          docker pause primescryer-smoke-key >/dev/null
+          paused=true
+          copy_status=0
+          sudo cp -a "$cfg/." "$live/" || copy_status=$?
+          unpause_status=0
+          docker unpause primescryer-smoke-key >/dev/null || unpause_status=$?
+          if [ "$unpause_status" = 0 ]; then
+            paused=false
+          fi
+          if [ "$copy_status" != 0 ]; then
+            echo "::error::copying /config from the paused container failed (cp exit status $copy_status)"
+            exit 1
+          fi
+          if [ "$unpause_status" != 0 ]; then
+            echo "::error::the container could not be unpaused after the copy"
+            exit 1
+          fi
+
+          # Stop first so Scryer flushes its log files and database.
+          docker stop --time 30 primescryer-smoke-key >/dev/null
+          docker logs primescryer-smoke-key > "$work/container.log" 2>&1
+          kill "$mock_pid" 2>/dev/null || true
+
+          gateway_records=$(grep -cF 'scryer_infrastructure_metadata::metadata::gateway' "$work/container.log" || true)
+
+          # A match fails the job, and so does a search that could not read
+          # its input (grep exit status above 1): an unreadable file is not
+          # proof that the key is absent. /config is searched as root, the
+          # database, its WAL and every other scryer.db* file included.
+          failed=0
+          : > "$work/leaks.md"
+          leak_check() {
+            local label=$1 rc=0
+            shift
+            "$@" > "$work/leak.out" 2> "$work/leak.err" || rc=$?
+            case "$rc" in
+              0)
+                echo "::error::the gateway key appears in $label"
+                echo "| $label | found $(paste -sd, - < "$work/leak.out" | sed -e "s|$live|/config|g" -e "s|$cfg|/config|g") |" >> "$work/leaks.md"
+                failed=1
+                ;;
+              1)
+                echo "| $label | none |" >> "$work/leaks.md"
+                ;;
+              *)
+                echo "::error::could not search $label (grep exit status $rc)"
+                sed -e "s|$live|/config|g" -e "s|$cfg|/config|g" "$work/leak.err" | head -n 5
+                echo "| $label | search failed (exit $rc) |" >> "$work/leaks.md"
+                failed=1
+                ;;
+            esac
+          }
+          leak_check "container output" grep -qF -f "$work/key.pattern" "$work/container.log"
+          leak_check "files under /config while running, after the probes (database and WAL included)" \
+            sudo grep -rlF -f "$work/key.pattern" "$live"
+          leak_check "files under /config after the stop (database and WAL included)" \
+            sudo grep -rlF -f "$work/key.pattern" "$cfg"
+          leak_check "GraphQL answers to the client (headers and bodies)" \
+            grep -lF -f "$work/key.pattern" \
+            "$work/searchMetadata.hdr" "$work/searchMetadata.out" \
+            "$work/metadataMovie.hdr" "$work/metadataMovie.out"
+
+          {
+            echo "### Metadata gateway URL with a query key (PSC-59)"
+            echo
+            echo "Container with \`SCRYER_METADATA_GATEWAY_GRAPHQL_URL\` pointing at a fake gateway on the runner, with a synthetic \`?key=\`, \`RUST_LOG=debug,rmcp=warn\`. The fake gateway echoes the request URI in its errors."
+            echo
+            echo "| Operation | Expected gateway operation | Gateway requests | To /graphql | With the configured key | Expected operation with the key | Gateway operations |"
+            echo "|---|---|---|---|---|---|---|"
+            cat "$work/ops.md"
+            echo
+            echo "| Key searched in | Result |"
+            echo "|---|---|"
+            cat "$work/leaks.md"
+            echo "| Gateway client log records | ${gateway_records} |"
+          } > "$work/key-summary.md"
+
+          if [ "${gateway_records:-0}" -lt 1 ]; then
+            echo "::error::no gateway client log record; the log check observed nothing"
+            failed=1
+          fi
+          rm -f "$work/container.log" "$work/key.pattern" "$work/leak.out" "$work/leak.err"
+          exit "$failed"
+
+      # Only a publication run keeps the image: the exact image that passed
+      # the smoke tests above goes to the publish job as a short-lived
+      # artifact, identified by its image ID.
+      - name: Save the tested image
+        id: saved
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          id=$(docker image inspect --format '{{.Id}}' "$IMAGE_TAG")
+          docker save --output "$RUNNER_TEMP/primescryer-image.tar" "$IMAGE_TAG"
+          ls -l "$RUNNER_TEMP/primescryer-image.tar"
+          {
+            echo "image_id=$id"
+            echo "artifact=primescryer-image-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the tested image
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.saved.outputs.artifact }}
+          path: ${{ runner.temp }}/primescryer-image.tar
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Gateway client log lines
         if: always()
@@ -367,11 +675,16 @@ jobs:
           fmt_bytes() { numfmt --to=iec-i --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-?}"; }
           summary="$RUNNER_TEMP/summary.md"
           {
-            echo "## PrimeScryer image (not published)"
+            echo "## PrimeScryer image build and smoke test"
             echo
             echo "| Item | Value |"
             echo "|---|---|"
             echo "| Commit | \`${GITHUB_SHA}\` |"
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "| Publication | handed to the publish job |"
+            else
+              echo "| Publication | none (build and test only) |"
+            fi
             echo "| Runner | ubuntu-latest, linux/amd64 |"
             echo "| Cargo profile (scryer) | \`${SCRYER_CARGO_PROFILE}\` |"
             echo "| Web build | ${T_WEB:-?} s |"
@@ -388,6 +701,10 @@ jobs:
             echo
             if [ -f "$RUNNER_TEMP/smoke/gateway-summary.md" ]; then
               cat "$RUNNER_TEMP/smoke/gateway-summary.md"
+              echo
+            fi
+            if [ -f "$RUNNER_TEMP/smoke-key/key-summary.md" ]; then
+              cat "$RUNNER_TEMP/smoke-key/key-summary.md"
               echo
             fi
             if [ -s "$RUNNER_TEMP/smoke-warn.log" ]; then
@@ -424,4 +741,134 @@ jobs:
 
       - name: Stop container
         if: always()
-        run: docker rm -f primescryer-smoke >/dev/null 2>&1 || true
+        run: docker rm -f primescryer-smoke primescryer-smoke-key >/dev/null 2>&1 || true
+
+  publish:
+    name: publish
+    needs: [check, image]
+    if: github.event_name == 'workflow_dispatch'
+    # One publication at a time across every ref: the tags live in one GHCR
+    # package, so a run must finish its checks and pushes before another
+    # starts. Never cancel a run that may be pushing. The no-overwrite
+    # guarantee holds among runs of this serialized publisher only; it does
+    # not cover pushes made outside this workflow.
+    concurrency:
+      group: primescryer-image-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ needs.image.outputs.artifact }}
+          path: ${{ runner.temp }}/image
+
+      # The image pushed is the one the image job tested: same image ID.
+      - name: Load the tested image
+        env:
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/image/primescryer-image.tar"
+          rm -f "$RUNNER_TEMP/image/primescryer-image.tar"
+          id=$(docker image inspect --format '{{.Id}}' "$IMAGE_TAG")
+          if [ -z "$EXPECTED_ID" ] || [ "$id" != "$EXPECTED_ID" ]; then
+            echo "::error::loaded image $id is not the tested image ${EXPECTED_ID:-<none>}"
+            exit 1
+          fi
+          echo "tested image: $id"
+
+      # Decided by the HTTP status of the authenticated manifest GET: 404 is
+      # free, 200 is taken, anything else fails. The manual tag must be
+      # free. The sha- tag may already exist only as this same tested image,
+      # left by an earlier attempt of this run's publish job that stopped
+      # before the manual tag (a re-run of the job, within the artifact's
+      # retention); it is then kept and not pushed again. A sha- tag holding
+      # any other image, or an index, stops the run.
+      - name: Check tags
+        id: tags
+        env:
+          REPO: ${{ needs.check.outputs.repo }}
+          SHA_TAG: ${{ needs.check.outputs.sha_tag }}
+          TAG: ${{ needs.check.outputs.tag }}
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$REPO" ] || [ -z "$SHA_TAG" ] || [ -z "$TAG" ]; then
+            echo "::error::no repository or tags from the check job"
+            exit 1
+          fi
+          ghcr=.github/scripts/primescryer-ghcr.sh
+          state=$(bash "$ghcr" state "$REPO" "$TAG")
+          if [ "$state" != absent ]; then
+            echo "::error::ghcr.io/$REPO:$TAG already exists; tags are never overwritten"
+            exit 1
+          fi
+          state=$(bash "$ghcr" state "$REPO" "$SHA_TAG" "$EXPECTED_ID")
+          case "$state" in
+            absent) echo "push_sha=true" >> "$GITHUB_OUTPUT" ;;
+            same)
+              echo "ghcr.io/$REPO:$SHA_TAG already holds the tested image; it is kept"
+              echo "push_sha=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::ghcr.io/$REPO:$SHA_TAG exists with another image; tags are never overwritten"
+              exit 1
+              ;;
+          esac
+
+      - name: Log in to GHCR
+        if: steps.tags.outputs.push_sha == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # The sha- tag goes first and the manual tag last, so a run that fails
+      # halfway never leaves the manual tag on a partial release. The manual
+      # tag receives the exact bytes of the sha- tag's manifest from the one
+      # response checked against the tested image, only if it still answers
+      # 404 right before the write, and must then resolve to that approved
+      # digest.
+      - name: Push the tested image
+        env:
+          IMAGE: ${{ needs.check.outputs.image }}
+          REPO: ${{ needs.check.outputs.repo }}
+          SHA_TAG: ${{ needs.check.outputs.sha_tag }}
+          TAG: ${{ needs.check.outputs.tag }}
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+          PUSH_SHA: ${{ steps.tags.outputs.push_sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ghcr=.github/scripts/primescryer-ghcr.sh
+          if [ "$PUSH_SHA" = true ]; then
+            docker tag "$IMAGE_TAG" "$IMAGE:$SHA_TAG"
+            docker push "$IMAGE:$SHA_TAG"
+          fi
+          digest=$(bash "$ghcr" promote "$REPO" "$SHA_TAG" "$TAG" "$EXPECTED_ID")
+          {
+            echo "## PrimeScryer image published"
+            echo
+            if [ "$PUSH_SHA" = true ]; then
+              echo "Published: \`$IMAGE:$SHA_TAG\`, \`$IMAGE:$TAG\`"
+            else
+              echo "Published: \`$IMAGE:$TAG\` (\`$IMAGE:$SHA_TAG\` already held the tested image)"
+            fi
+            echo
+            echo "Deploy by digest: \`${IMAGE}@${digest}\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io >/dev/null 2>&1 || true
