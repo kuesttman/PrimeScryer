@@ -329,13 +329,19 @@ export function SettingsCatalogSourcesContainer() {
 
   // One probe runs at a time and a second caller shares it; a probe that
   // never answers stops holding the reads at its deadline.
-  const runProbeRef = React.useRef(runProbe);
+  // Each probe calls the latest `runProbe` the screen rendered with.
+  const [{ latestProbe, probeSyncs }] = React.useState(() => {
+    const latestProbe: { run: typeof runProbe } = { run: runProbe };
+    return {
+      latestProbe,
+      probeSyncs: createSharedCatalogProbe((isCurrent) =>
+        latestProbe.run(isCurrent),
+      ),
+    };
+  });
   React.useEffect(() => {
-    runProbeRef.current = runProbe;
-  }, [runProbe]);
-  const [probeSyncs] = React.useState(() =>
-    createSharedCatalogProbe((isCurrent) => runProbeRef.current(isCurrent)),
-  );
+    latestProbe.run = runProbe;
+  }, [latestProbe, runProbe]);
 
   /**
    * The backstop poll: reads the page and the open history once when a probe
