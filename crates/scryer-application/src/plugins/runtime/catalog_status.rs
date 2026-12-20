@@ -48,6 +48,9 @@ impl AppUseCase {
             blocked_actions: stored_status.blocked_actions,
             restore_warnings: stored_status.restore_warnings,
             last_error,
+            distribution_reason: self
+                .distribution_policy()
+                .upstream_plugin_catalog_disabled_reason(),
         })
     }
 }

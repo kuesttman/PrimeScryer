@@ -7,6 +7,9 @@ pub struct PluginCatalogStatus {
     pub blocked_actions: Vec<String>,
     pub restore_warnings: Vec<String>,
     pub last_error: Option<String>,
+    /// Why this distribution does not use the upstream plugin catalog, or
+    /// `None` when it does.
+    pub distribution_reason: Option<&'static str>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

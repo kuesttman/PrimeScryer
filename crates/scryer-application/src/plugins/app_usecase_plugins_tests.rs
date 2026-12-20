@@ -5842,3 +5842,153 @@ async fn plugin_auto_update_rollback_leaves_a_disabled_plugin_out_of_the_runtime
     assert_eq!(indexer.upsert_count.load(Ordering::Relaxed), 0);
     assert_eq!(indexer.remove_count.load(Ordering::Relaxed), 0);
 }
+
+// ── Distribution policy: the upstream plugin catalog ────────────────────────
+
+fn policy_without_upstream_catalog() -> crate::distribution::DistributionPolicy {
+    crate::distribution::DistributionPolicy {
+        upstream_plugin_catalog: false,
+        ..crate::distribution::DistributionPolicy::BUILD
+    }
+}
+
+async fn seed_cached_central_catalog_with_alpha(h: &TestHarness) {
+    let json = make_raw_catalog_v3_json(&[catalog_entry_with_releases(
+        "alpha",
+        vec![catalog_v3_release(
+            "1.5.0",
+            "https://example.com/alpha-v1_5.wasm.zst",
+            None,
+        )],
+    )]);
+    h.plugin_repo
+        .store_raw_catalog_source(CENTRAL_CATALOG_SOURCE_KEY, "central", Some(json))
+        .await;
+}
+
+#[tokio::test]
+async fn the_fork_build_keeps_the_upstream_plugin_catalog() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    assert!(h.app.distribution_policy().upstream_plugin_catalog);
+    seed_cached_central_catalog_with_alpha(&h).await;
+
+    let offered = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert_eq!(
+        offered
+            .iter()
+            .map(|plugin| plugin.id.as_str())
+            .collect::<Vec<_>>(),
+        ["alpha"]
+    );
+    let status = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+    assert_eq!(status.distribution_reason, None);
+}
+
+#[tokio::test]
+async fn a_distribution_without_the_upstream_catalog_hides_the_cached_one_and_says_why() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    seed_cached_central_catalog_with_alpha(&h).await;
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+
+    let offered = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert!(
+        offered.iter().all(|plugin| plugin.id != "alpha"),
+        "a cached upstream catalog must not be offered: {:?}",
+        offered.iter().map(|plugin| &plugin.id).collect::<Vec<_>>()
+    );
+    // The cached catalog is kept, only not offered.
+    assert!(
+        h.plugin_repo
+            .catalog_sources
+            .lock()
+            .await
+            .iter()
+            .any(|source| source.source_key == CENTRAL_CATALOG_SOURCE_KEY)
+    );
+
+    let status = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+    assert_eq!(
+        status.distribution_reason,
+        Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
+    );
+
+    let refused = h
+        .app
+        .refresh_plugin_catalog(&config_admin())
+        .await
+        .expect_err("a manual refresh of the upstream catalog is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
+    );
+}
+
+#[test]
+fn a_distribution_without_the_upstream_catalog_never_fetches_it() {
+    let _lock = super::tests::ENV_LOCK.lock().expect("lock catalog url env");
+    let _guard = super::tests::EnvGuard::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("build test runtime");
+    runtime.block_on(async {
+        // Any request reaching the catalog URL fails the test.
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&server)
+            .await;
+        // SAFETY: ENV_LOCK serializes access to the process environment.
+        unsafe {
+            std::env::set_var(
+                CATALOG_URL_ENV,
+                format!("{}/catalog-v3.modern.redirect.json", server.uri()),
+            )
+        };
+
+        let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+        h.app
+            .set_distribution_policy(policy_without_upstream_catalog());
+
+        h.app
+            .refresh_plugin_catalog_internal()
+            .await
+            .expect("the background refresh skips the upstream catalog quietly");
+
+        server.verify().await;
+        // Nothing to do, so nothing is written.
+        assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+        assert!(h.plugin_repo.catalog_status.lock().await.is_none());
+    });
+}
+
+#[tokio::test]
+async fn installed_plugins_keep_loading_without_the_upstream_catalog() {
+    let h = bootstrap_plugins_with_settings(
+        Some(MockPluginProvider::new()),
+        MockSettingsStore::with_plugin_auto_update(false),
+    );
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+    let mut installation = official_catalog_installation("synthetic-installed", "0.1.0");
+    let mut descriptor =
+        make_runtime_plugin_load("synthetic-installed", "indexer", "synthetic-installed")
+            .descriptor;
+    descriptor.version = "0.1.0".into();
+    installation.descriptor_json = Some(serde_json::to_string(&descriptor).unwrap());
+    seed_auto_update_installation(&h, installation).await;
+
+    let report = h.app.load_runtime_plugins_at_boot().await.unwrap();
+
+    assert!(
+        report
+            .loaded
+            .iter()
+            .any(|plugin| plugin.descriptor.id == "synthetic-installed"),
+        "an installed plugin loads whatever the catalog policy"
+    );
+    assert!(report.failed.is_empty());
+    assert!(report.sdk_incompatible.is_empty());
+}

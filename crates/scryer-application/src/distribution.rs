@@ -118,6 +118,20 @@ impl crate::AppUseCase {
             )),
         }
     }
+
+    /// Refuse when the upstream plugin catalog is off.
+    pub fn ensure_upstream_plugin_catalog_enabled(&self) -> crate::AppResult<()> {
+        match self
+            .distribution_policy()
+            .upstream_plugin_catalog_disabled_reason()
+        {
+            None => Ok(()),
+            Some(reason) => Err(crate::AppError::validation_refused(
+                reason,
+                "this distribution does not use the upstream plugin catalog".to_string(),
+            )),
+        }
+    }
 }
 
 #[cfg(test)]

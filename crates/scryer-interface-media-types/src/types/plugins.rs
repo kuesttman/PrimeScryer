@@ -265,6 +265,8 @@ pub struct PluginCatalogStatusPayload {
     pub restore_warnings: Vec<String>,
     /// Last catalog error, or null when none is recorded.
     pub last_error: Option<String>,
+    /// Stable reason code when this distribution does not use the upstream plugin catalog; null when it does.
+    pub distribution_reason: Option<String>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

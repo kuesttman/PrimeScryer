@@ -804,6 +804,11 @@ fn validate_community_catalog_v3_delegate(
 }
 impl AppUseCase {
     async fn cached_central_catalog(&self) -> AppResult<Option<CatalogV3>> {
+        // A catalog cached before the distribution turned it off stays in
+        // place, but is not offered.
+        if !self.distribution_policy().upstream_plugin_catalog {
+            return Ok(None);
+        }
         let Some(source) = self
             .services
             .customization
@@ -865,14 +870,17 @@ mod tests {
         assert_eq!(memoized_rule_pack_manifest("blake3:ashgrove"), None);
     }
 
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    /// Serializes every test that changes the catalog URL environment
+    /// variable, including the distribution tests next door.
+    pub(super) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    struct EnvGuard {
+    /// Restores the catalog URL environment variable when dropped.
+    pub(super) struct EnvGuard {
         original: Option<std::ffi::OsString>,
     }
 
     impl EnvGuard {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             Self {
                 original: std::env::var_os(CATALOG_URL_ENV),
             }
@@ -932,6 +940,7 @@ mod tests {
 }
 impl AppUseCase {
     async fn load_rule_pack_catalog(&self) -> AppResult<CatalogV3> {
+        self.ensure_upstream_plugin_catalog_enabled()?;
         if let Some(catalog) = self.cached_central_catalog().await? {
             return Ok(catalog);
         }
@@ -946,6 +955,7 @@ impl AppUseCase {
     pub async fn refresh_plugin_catalog(&self, actor: &User) -> AppResult<Vec<RegistryPlugin>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
+        self.ensure_upstream_plugin_catalog_enabled()?;
         self.refresh_plugin_catalog_internal().await?;
         self.list_available_plugins(actor).await
     }
@@ -1001,6 +1011,9 @@ impl AppUseCase {
     }
 
     pub async fn refresh_plugin_catalog_internal(&self) -> AppResult<()> {
+        if !self.distribution_policy().upstream_plugin_catalog {
+            return self.refresh_operator_plugin_catalogs_only().await;
+        }
         let (central, redirect_url, _) = match self.fetch_verified_catalog_v3().await {
             Ok(fetched) => fetched,
             Err(error) => {
@@ -1124,6 +1137,37 @@ impl AppUseCase {
             }
         }
 
+        self.refresh_manual_plugin_catalog_sources(sources).await?;
+
+        self.publish_provider_catalog_changed(ProviderCatalogFamily::all().into_iter().collect());
+        Ok(())
+    }
+
+    /// The refresh while this distribution does not use the upstream plugin
+    /// catalog: no upstream fetch and no write for it. Repositories the
+    /// operator added still refresh, since trusting them is the operator's
+    /// own choice. With none, nothing is written and nothing is announced.
+    async fn refresh_operator_plugin_catalogs_only(&self) -> AppResult<()> {
+        let sources = self
+            .services
+            .customization
+            .plugin_installations
+            .list_plugin_catalog_sources()
+            .await?;
+        if !sources.iter().any(|source| source.source_kind == "manual") {
+            return Ok(());
+        }
+        self.refresh_manual_plugin_catalog_sources(sources).await?;
+        self.publish_provider_catalog_changed(ProviderCatalogFamily::all().into_iter().collect());
+        Ok(())
+    }
+
+    /// Refetch every operator-added plugin repository among `sources`,
+    /// recording a failure on its own source without failing the others.
+    async fn refresh_manual_plugin_catalog_sources(
+        &self,
+        sources: Vec<scryer_domain::PluginCatalogSource>,
+    ) -> AppResult<()> {
         for source in sources
             .into_iter()
             .filter(|source| source.source_kind == "manual")
@@ -1181,8 +1225,6 @@ impl AppUseCase {
                 }
             }
         }
-
-        self.publish_provider_catalog_changed(ProviderCatalogFamily::all().into_iter().collect());
         Ok(())
     }
 }
@@ -1339,8 +1381,12 @@ impl AppUseCase {
     ) -> AppResult<CatalogPluginSourceResolution> {
         let supported_plugin_features = self.runtime_supported_plugin_required_features();
         let cpu_class = self.runtime_performance().await.cpu_class;
+        // Catalogs cached before the distribution turned the upstream catalog
+        // off stay in place, but are not offered.
+        let upstream_catalog = self.distribution_policy().upstream_plugin_catalog;
         let central = sources
             .iter()
+            .filter(|_| upstream_catalog)
             .find(|source| source.source_key == CENTRAL_CATALOG_SOURCE_KEY)
             .and_then(|source| source.catalog_json.as_deref())
             .and_then(|json| parse_and_validate_catalog_v3_memoized(json.as_bytes()).ok());
@@ -1373,7 +1419,7 @@ impl AppUseCase {
             .collect::<std::collections::HashSet<_>>();
         for source in sources
             .iter()
-            .filter(|source| source.source_kind == "community")
+            .filter(|source| upstream_catalog && source.source_kind == "community")
         {
             let Some(catalog_json) = source.catalog_json.as_deref() else {
                 continue;
