@@ -31,7 +31,6 @@ import {
   createCatalogPageRefresher,
   createSharedCatalogProbe,
   documentHidden,
-  runCatalogRefreshCycle,
 } from "@/lib/utils/catalog-page-refresher";
 import {
   catalogSourceErrorMessage,
@@ -66,6 +65,7 @@ import {
   nextCatalogPage,
   previousCatalogPage,
 } from "@/lib/utils/catalog-sources";
+import { createCatalogSourcesRefresh } from "@/lib/utils/catalog-sources-refresh";
 
 type SyncStartedPayload = { snapshotId: string };
 
@@ -229,11 +229,6 @@ export function SettingsCatalogSourcesContainer() {
     historySourceIdRef.current = historySource?.id ?? null;
   }, [historySource]);
 
-  /** Asks the open history for one more read. */
-  const refreshHistory = React.useCallback(() => {
-    historyReads.request();
-  }, [historyReads]);
-
   const setSyncWatch = React.useCallback((next: CatalogSyncWatch) => {
     watchRef.current = next;
     setWatch(next);
@@ -346,40 +341,28 @@ export function SettingsCatalogSourcesContainer() {
     latestProbe.run = runProbe;
   }, [latestProbe, runProbe]);
 
+  // The page, the open history and the refresh cycles, wired so that every
+  // cycle holds the refresher that runs each query.
+  const [sourcesRefresh] = React.useState(() =>
+    createCatalogSourcesRefresh({
+      page: refresher,
+      history: historyReads,
+      probe: probeSyncs,
+      isHidden: documentHidden,
+    }),
+  );
+  const { refreshAll, refreshHistory } = sourcesRefresh;
+
   /**
    * The backstop poll: reads the page and the open history once when a probe
    * saw a sync end. A screen that is gone runs nothing and stops polling.
    */
   const pollSyncs = React.useCallback(async (): Promise<boolean> => {
-    const ran = await runCatalogRefreshCycle({
-      page: refresher,
-      history: historyReads,
-      probe: probeSyncs,
-      everything: false,
-    });
+    const ran = await sourcesRefresh.poll();
     return ran && watchRef.current.bySource.size > 0;
-  }, [historyReads, probeSyncs, refresher]);
+  }, [sourcesRefresh]);
 
   const syncPoller = useBackoffPoller(SYNC_BACKSTOP_DELAYS_MS, pollSyncs);
-
-  /**
-   * Brings the page, the waiting syncs and the open history up to date, the
-   * page and the history read once each when the probe closes: for a feed
-   * that lost track of what changed, and for a tab shown again. Nothing is
-   * read while the tab is hidden; the return reads once.
-   */
-  const refreshAll = React.useCallback(async () => {
-    if (documentHidden()) {
-      refresher.request();
-      return;
-    }
-    await runCatalogRefreshCycle({
-      page: refresher,
-      history: historyReads,
-      probe: probeSyncs,
-      everything: true,
-    });
-  }, [historyReads, probeSyncs, refresher]);
 
   const refreshAllRef = React.useRef(refreshAll);
   React.useEffect(() => {
