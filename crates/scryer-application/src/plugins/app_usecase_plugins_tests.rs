@@ -5924,6 +5924,63 @@ async fn a_distribution_without_the_upstream_catalog_hides_the_cached_one_and_sa
     );
 }
 
+#[tokio::test]
+async fn a_stored_upstream_outage_blocks_nothing_without_the_upstream_catalog() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let checked_at = Utc::now() - chrono::Duration::minutes(10);
+    let cached_payload = serde_json::json!({
+        "githubAvailable": false,
+        "blockedActions": ["install", "install_manual", "upgrade", "manual_repo_inspection"],
+        "message": "cached outage",
+        "restoreWarnings": ["cached restore warning"],
+        "lastError": "cached probe failure",
+    });
+    seed_plugin_catalog_status(&h, &cached_payload.to_string(), checked_at).await;
+    h.plugin_repo
+        .store_raw_catalog_source(CENTRAL_CATALOG_SOURCE_KEY, "central", None)
+        .await;
+    {
+        let mut sources = h.plugin_repo.catalog_sources.lock().await;
+        let central = sources
+            .iter_mut()
+            .find(|source| source.source_key == CENTRAL_CATALOG_SOURCE_KEY)
+            .expect("central source");
+        central.last_error = Some("central fetch failure".into());
+    }
+
+    let upstream = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+    assert_eq!(upstream.refresh_state, "degraded");
+    assert!(!upstream.blocked_actions.is_empty());
+
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+    let status = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+
+    assert_eq!(status.refresh_state, "ready");
+    assert!(
+        status.blocked_actions.is_empty(),
+        "{:?}",
+        status.blocked_actions
+    );
+    assert_eq!(status.outage_message, None);
+    assert_eq!(status.last_error, None);
+    assert_eq!(
+        status.restore_warnings,
+        vec!["cached restore warning".to_string()]
+    );
+    assert_eq!(
+        status.distribution_reason,
+        Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
+    );
+    // The stored record is kept as it was.
+    let stored = stored_plugin_catalog_status(&h).await;
+    assert_eq!(stored.checked_at, checked_at);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&stored.status_json).unwrap(),
+        cached_payload
+    );
+}
+
 #[test]
 fn a_distribution_without_the_upstream_catalog_never_fetches_it() {
     let _lock = super::tests::ENV_LOCK.lock().expect("lock catalog url env");
