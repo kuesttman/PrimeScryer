@@ -17074,6 +17074,94 @@ const el: LocaleDictionary = {
   "catalogComparison.evidence.seriesEpisode": "Σειρά με αυτό το επεισόδιο",
   "catalogComparison.evidence.seriesWithoutEpisode":
     "Σειρά χωρίς αυτό το επεισόδιο",
+  "catalogComparison.open": "Σύγκριση και έλεγχος",
+  "catalogComparison.title": "Σύγκριση: {{name}}",
+  "catalogComparison.help":
+    "Πώς συγκρίνεται η ενεργή λίστα αυτής της πηγής με τη βιβλιοθήκη. Τίποτα εδώ δεν κάνει αναζήτηση ή λήψη.",
+  "catalogComparison.tabComparison": "Σύγκριση",
+  "catalogComparison.tabReview": "Έλεγχος",
+  "catalogComparison.tabDecisions": "Αποφάσεις",
+  "catalogComparison.tabPlan": "Πλάνο (δοκιμαστική εκτέλεση)",
+  "catalogComparison.statusPending": "Σύγκριση σε αναμονή",
+  "catalogComparison.statusRunning": "Σύγκριση σε εξέλιξη",
+  "catalogComparison.statusComplete": "Η σύγκριση ολοκληρώθηκε",
+  "catalogComparison.statusFailed": "Η σύγκριση απέτυχε",
+  "catalogComparison.roundCompleted": "Γύρος {{run}}, ολοκληρώθηκε {{date}}",
+  "catalogComparison.roundNotCompleted":
+    "Γύρος {{run}}, δεν έχει ολοκληρωθεί ακόμη",
+  "catalogComparison.partial":
+    "Ορισμένες γραμμές προέρχονται από προηγούμενο γύρο και θα αλλάξουν όταν ολοκληρωθεί ο τρέχων γύρος.",
+  "catalogComparison.recompute": "Νέα σύγκριση",
+  "catalogComparison.recomputeRequested":
+    "Μια νέα σύγκριση του {{name}} μπήκε στην ουρά.",
+  "catalogComparison.recomputeNoSnapshot":
+    "Το {{name}} δεν έχει ενεργή λίστα για σύγκριση.",
+  "catalogComparison.recomputeError":
+    "Δεν ήταν δυνατή η προσθήκη νέας σύγκρισης στην ουρά.",
+  "catalogComparison.noSnapshot":
+    "Αυτή η πηγή δεν έχει ακόμη ενεργή λίστα. Συγχρονίστε την πρώτα.",
+  "catalogComparison.loadError": "Δεν ήταν δυνατή η φόρτωση της σύγκρισης.",
+  "catalogComparison.emptyPage":
+    "Αυτή η σελίδα δεν έχει γραμμές. Επιστρέψτε στην προηγούμενη σελίδα.",
+  "catalogComparison.verdictOwned": "Στη βιβλιοθήκη",
+  "catalogComparison.verdictMissing": "Λείπει",
+  "catalogComparison.verdictVersionDiffers": "Καλύτερη έκδοση",
+  "catalogComparison.verdictNotInCatalog": "Εκτός βιβλιοθήκης",
+  "catalogComparison.verdictUncertain": "Αβέβαιο",
+  "catalogComparison.filterVerdict": "Αποτέλεσμα",
+  "catalogComparison.filterFacet": "Τύπος πολυμέσων",
+  "catalogComparison.facetFilteredEmpty":
+    "Καμία γραμμή αυτής της σελίδας δεν είναι αυτού του τύπου πολυμέσων.",
+  "catalogComparison.verdictEmpty":
+    "Καμία προσφορά δεν έχει αυτό το αποτέλεσμα.",
+  "catalogComparison.columnOffer": "Προσφορά",
+  "catalogComparison.columnLocalTitle": "Τοπικός τίτλος",
+  "catalogComparison.columnResult": "Αποτέλεσμα",
+  "catalogComparison.columnEvidence": "Υποψήφιοι και τεκμήρια",
+  "catalogComparison.columnDecision": "Απόφαση",
+  "catalogComparison.columnDecidedAt": "Ημερομηνία απόφασης",
+  "catalogComparison.confidence": "Βεβαιότητα {{value}}%",
+  "catalogComparison.kindMovie": "Ταινία",
+  "catalogComparison.kindEpisode": "Επεισόδιο",
+  "catalogComparison.kindUnknown": "Άγνωστος τύπος",
+  "catalogComparison.noLocalTitle": "Χωρίς τοπικό τίτλο",
+  "catalogComparison.unknownTitle": "Ο τίτλος δεν είναι διαθέσιμος ({{id}})",
+  "catalogComparison.candidateScore": "Βαθμολογία {{score}}",
+  "catalogComparison.noCandidates": "Χωρίς υποψηφίους",
+  "catalogComparison.decisionAccept": "Αποδεκτή",
+  "catalogComparison.decisionReject": "Απορρίφθηκε",
+  "catalogComparison.decisionIgnore": "Αγνοήθηκε",
+  "catalogComparison.staleRow": "Από προηγούμενο γύρο",
+  "catalogComparison.reviewHelp":
+    "Προσφορές που η σύγκριση δεν μπόρεσε να κρίνει. Αποδεχτείτε έναν υποψήφιο, απορρίψτε την προσφορά ή αγνοήστε την. Μια απόφαση ισχύει για κάθε προσφορά με το ίδιο κλειδί και εφαρμόζεται στον επόμενο γύρο σύγκρισης.",
+  "catalogComparison.reviewEmpty": "Τίποτα για έλεγχο.",
+  "catalogComparison.accept": "Αποδοχή",
+  "catalogComparison.reject": "Απόρριψη",
+  "catalogComparison.ignore": "Παράβλεψη",
+  "catalogComparison.decided":
+    "Η απόφαση για το {{title}} αποθηκεύτηκε. Εφαρμόζεται στον επόμενο γύρο σύγκρισης.",
+  "catalogComparison.decisionError":
+    "Δεν ήταν δυνατή η αποθήκευση της απόφασης.",
+  "catalogComparison.decisionsHelp":
+    "Αποφάσεις για τις προσφορές αυτής της πηγής, οι νεότερες πρώτες. Η αναίρεση μιας απόφασης επιστρέφει την προσφορά στη σύγκριση στον επόμενο γύρο.",
+  "catalogComparison.decisionsEmpty": "Δεν υπάρχουν ακόμη αποφάσεις.",
+  "catalogComparison.decisionsLoadError":
+    "Δεν ήταν δυνατή η φόρτωση των αποφάσεων.",
+  "catalogComparison.undo": "Αναίρεση",
+  "catalogComparison.cleared": "Η απόφαση για το {{title}} αναιρέθηκε.",
+  "catalogComparison.nothingToClear":
+    "Το {{title}} δεν είχε απόφαση για αναίρεση.",
+  "catalogComparison.clearError": "Δεν ήταν δυνατή η αναίρεση της απόφασης.",
+  "catalogComparison.planDryRun":
+    "Δοκιμαστική εκτέλεση: μόνο προσομοίωση. Τίποτα δεν αναζητείται ούτε λαμβάνεται.",
+  "catalogComparison.planHelp":
+    "Προσφορές που λείπουν και καλύτερες εκδόσεις όσων έχει η βιβλιοθήκη, ανά τίτλο.",
+  "catalogComparison.planIncomplete":
+    "Το πλάνο εμφανίζει στοιχεία μόνο όταν ολοκληρωθεί η σύγκριση.",
+  "catalogComparison.planEmpty": "Τίποτα για απόκτηση.",
+  "catalogComparison.planHiddenByFacets":
+    "Κρυμμένα σε αυτή τη σελίδα επειδή κρύψατε τον τύπο πολυμέσων τους: {{count}}",
+  "catalogComparison.planLoadError": "Δεν ήταν δυνατή η φόρτωση του πλάνου.",
 };
 
 export default el;

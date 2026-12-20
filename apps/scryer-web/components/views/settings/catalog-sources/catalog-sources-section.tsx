@@ -2,6 +2,7 @@ import {
   Archive,
   ArchiveRestore,
   Edit,
+  GitCompare,
   History,
   Plus,
   RefreshCw,
@@ -58,6 +59,7 @@ type CatalogSourcesSectionProps = {
   onSync: (source: CatalogSource) => void;
   onUpload: (source: CatalogSource) => void;
   onShowHistory: (source: CatalogSource) => void;
+  onShowComparison: (source: CatalogSource) => void;
 };
 
 export function CatalogSourcesSection({
@@ -76,6 +78,7 @@ export function CatalogSourcesSection({
   onSync,
   onUpload,
   onShowHistory,
+  onShowComparison,
 }: CatalogSourcesSectionProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -152,7 +155,7 @@ export function CatalogSourcesSection({
                 <TableHead className={`font-semibold ${MUTED_TEXT_CLASS}`}>
                   {t("catalogSources.columnLastSync")}
                 </TableHead>
-                <TableActionsHead className="w-44">
+                <TableActionsHead className="w-52">
                   {t("label.actions")}
                 </TableActionsHead>
               </TableRow>
@@ -267,7 +270,7 @@ export function CatalogSourcesSection({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableActionsCell className="w-44">
+                    <TableActionsCell className="w-52">
                       <div className="flex items-center justify-center gap-1">
                         {archived ? null : source.origin === "URL" ? (
                           <IconButton
@@ -307,6 +310,19 @@ export function CatalogSourcesSection({
                         >
                           <History className="h-4 w-4" />
                         </IconButton>
+                        {archived ? null : (
+                          <IconButton
+                            id={selectorId(
+                              "settings-catalog-source-comparison",
+                              source.id,
+                            )}
+                            label={t("catalogComparison.open")}
+                            tone="neutral"
+                            onClick={() => onShowComparison(source)}
+                          >
+                            <GitCompare className="h-4 w-4" />
+                          </IconButton>
+                        )}
                         {archived ? null : (
                           <IconButton
                             id={selectorId(

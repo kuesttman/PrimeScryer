@@ -16659,6 +16659,89 @@ const fi: LocaleDictionary = {
   "catalogComparison.evidence.titleYearAdjacent": "Sama nimi, vuoden ero",
   "catalogComparison.evidence.seriesEpisode": "Sarja, jossa on tämä jakso",
   "catalogComparison.evidence.seriesWithoutEpisode": "Sarja ilman tätä jaksoa",
+  "catalogComparison.open": "Vertailu ja tarkistus",
+  "catalogComparison.title": "Vertailu: {{name}}",
+  "catalogComparison.help":
+    "Miten tämän lähteen aktiivinen luettelo vertautuu kirjastoon. Mikään täällä ei hae eikä lataa mitään.",
+  "catalogComparison.tabComparison": "Vertailu",
+  "catalogComparison.tabReview": "Tarkistus",
+  "catalogComparison.tabDecisions": "Päätökset",
+  "catalogComparison.tabPlan": "Suunnitelma (koeajo)",
+  "catalogComparison.statusPending": "Vertailu odottaa",
+  "catalogComparison.statusRunning": "Vertaillaan",
+  "catalogComparison.statusComplete": "Vertailu valmis",
+  "catalogComparison.statusFailed": "Vertailu epäonnistui",
+  "catalogComparison.roundCompleted": "Kierros {{run}}, valmistui {{date}}",
+  "catalogComparison.roundNotCompleted": "Kierros {{run}}, ei vielä valmis",
+  "catalogComparison.partial":
+    "Osa riveistä on aiemmalta kierrokselta ja muuttuu, kun nykyinen kierros valmistuu.",
+  "catalogComparison.recompute": "Vertaa uudelleen",
+  "catalogComparison.recomputeRequested":
+    "Uusi lähteen {{name}} vertailu on jonossa.",
+  "catalogComparison.recomputeNoSnapshot":
+    "Lähteellä {{name}} ei ole aktiivista luetteloa vertailtavaksi.",
+  "catalogComparison.recomputeError": "Uutta vertailua ei voitu lisätä jonoon.",
+  "catalogComparison.noSnapshot":
+    "Tällä lähteellä ei ole vielä aktiivista luetteloa. Synkronoi se ensin.",
+  "catalogComparison.loadError": "Vertailua ei voitu ladata.",
+  "catalogComparison.emptyPage":
+    "Tällä sivulla ei ole rivejä. Palaa edelliselle sivulle.",
+  "catalogComparison.verdictOwned": "Kirjastossa",
+  "catalogComparison.verdictMissing": "Puuttuu",
+  "catalogComparison.verdictVersionDiffers": "Parempi versio",
+  "catalogComparison.verdictNotInCatalog": "Ei kirjastossa",
+  "catalogComparison.verdictUncertain": "Epävarma",
+  "catalogComparison.filterVerdict": "Tulos",
+  "catalogComparison.filterFacet": "Mediatyyppi",
+  "catalogComparison.facetFilteredEmpty":
+    "Millään tämän sivun rivillä ei ole tätä mediatyyppiä.",
+  "catalogComparison.verdictEmpty": "Millään tarjouksella ei ole tätä tulosta.",
+  "catalogComparison.columnOffer": "Tarjous",
+  "catalogComparison.columnLocalTitle": "Paikallinen nimike",
+  "catalogComparison.columnResult": "Tulos",
+  "catalogComparison.columnEvidence": "Ehdokkaat ja näyttö",
+  "catalogComparison.columnDecision": "Päätös",
+  "catalogComparison.columnDecidedAt": "Päätetty",
+  "catalogComparison.confidence": "Varmuus {{value}} %",
+  "catalogComparison.kindMovie": "Elokuva",
+  "catalogComparison.kindEpisode": "Jakso",
+  "catalogComparison.kindUnknown": "Tuntematon tyyppi",
+  "catalogComparison.noLocalTitle": "Ei paikallista nimikettä",
+  "catalogComparison.unknownTitle": "Nimike ei ole saatavilla ({{id}})",
+  "catalogComparison.candidateScore": "Pisteet {{score}}",
+  "catalogComparison.noCandidates": "Ei ehdokkaita",
+  "catalogComparison.decisionAccept": "Hyväksytty",
+  "catalogComparison.decisionReject": "Hylätty",
+  "catalogComparison.decisionIgnore": "Ohitettu",
+  "catalogComparison.staleRow": "Aiemmalta kierrokselta",
+  "catalogComparison.reviewHelp":
+    "Tarjoukset, joita vertailu ei pystynyt ratkaisemaan. Hyväksy ehdokas, hylkää tarjous tai ohita se. Päätös koskee kaikkia saman avaimen tarjouksia ja tulee voimaan seuraavalla vertailukierroksella.",
+  "catalogComparison.reviewEmpty": "Ei tarkistettavaa.",
+  "catalogComparison.accept": "Hyväksy",
+  "catalogComparison.reject": "Hylkää",
+  "catalogComparison.ignore": "Ohita",
+  "catalogComparison.decided":
+    "Päätös nimikkeestä {{title}} tallennettu. Se tulee voimaan seuraavalla vertailukierroksella.",
+  "catalogComparison.decisionError": "Päätöstä ei voitu tallentaa.",
+  "catalogComparison.decisionsHelp":
+    "Tämän lähteen tarjouksia koskevat päätökset uusimmasta alkaen. Kun perut päätöksen, tarjous palaa vertailuun seuraavalla kierroksella.",
+  "catalogComparison.decisionsEmpty": "Ei vielä päätöksiä.",
+  "catalogComparison.decisionsLoadError": "Päätöksiä ei voitu ladata.",
+  "catalogComparison.undo": "Peru",
+  "catalogComparison.cleared": "Päätös nimikkeestä {{title}} peruttu.",
+  "catalogComparison.nothingToClear":
+    "Nimikkeellä {{title}} ei ollut peruttavaa päätöstä.",
+  "catalogComparison.clearError": "Päätöstä ei voitu perua.",
+  "catalogComparison.planDryRun":
+    "Koeajo: pelkkä simulaatio. Mitään ei haeta eikä ladata.",
+  "catalogComparison.planHelp":
+    "Puuttuvat tarjoukset ja paremmat versiot siitä, mitä kirjastossa on, nimikkeittäin.",
+  "catalogComparison.planIncomplete":
+    "Suunnitelma näyttää kohteita vasta, kun vertailu on valmis.",
+  "catalogComparison.planEmpty": "Ei hankittavaa.",
+  "catalogComparison.planHiddenByFacets":
+    "Piilotettu tällä sivulla, koska piilotit niiden mediatyypin: {{count}}",
+  "catalogComparison.planLoadError": "Suunnitelmaa ei voitu ladata.",
 };
 
 export default fi;

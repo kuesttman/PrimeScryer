@@ -17051,6 +17051,91 @@ const fr: LocaleDictionary = {
   "catalogComparison.evidence.titleYearAdjacent": "Même nom, un an d’écart",
   "catalogComparison.evidence.seriesEpisode": "Série avec cet épisode",
   "catalogComparison.evidence.seriesWithoutEpisode": "Série sans cet épisode",
+  "catalogComparison.open": "Comparaison et révision",
+  "catalogComparison.title": "Comparaison : {{name}}",
+  "catalogComparison.help":
+    "Comment la liste active de cette source se compare à la bibliothèque. Rien ici ne lance de recherche ni de téléchargement.",
+  "catalogComparison.tabComparison": "Comparaison",
+  "catalogComparison.tabReview": "Révision",
+  "catalogComparison.tabDecisions": "Décisions",
+  "catalogComparison.tabPlan": "Plan (simulation)",
+  "catalogComparison.statusPending": "Comparaison en attente",
+  "catalogComparison.statusRunning": "Comparaison en cours",
+  "catalogComparison.statusComplete": "Comparaison terminée",
+  "catalogComparison.statusFailed": "Échec de la comparaison",
+  "catalogComparison.roundCompleted": "Passe {{run}}, terminée le {{date}}",
+  "catalogComparison.roundNotCompleted": "Passe {{run}}, pas encore terminée",
+  "catalogComparison.partial":
+    "Certaines lignes viennent d’une passe précédente et changeront à la fin de la passe en cours.",
+  "catalogComparison.recompute": "Comparer à nouveau",
+  "catalogComparison.recomputeRequested":
+    "Une nouvelle comparaison de {{name}} est en file d’attente.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} n’a pas de liste active à comparer.",
+  "catalogComparison.recomputeError":
+    "Impossible de mettre une nouvelle comparaison en file d’attente.",
+  "catalogComparison.noSnapshot":
+    "Cette source n’a pas encore de liste active. Synchronisez-la d’abord.",
+  "catalogComparison.loadError": "Impossible de charger la comparaison.",
+  "catalogComparison.emptyPage":
+    "Cette page n’a aucune ligne. Revenez à la page précédente.",
+  "catalogComparison.verdictOwned": "Dans la bibliothèque",
+  "catalogComparison.verdictMissing": "Manquant",
+  "catalogComparison.verdictVersionDiffers": "Meilleure version",
+  "catalogComparison.verdictNotInCatalog": "Absent de la bibliothèque",
+  "catalogComparison.verdictUncertain": "Incertain",
+  "catalogComparison.filterVerdict": "Résultat",
+  "catalogComparison.filterFacet": "Type de média",
+  "catalogComparison.facetFilteredEmpty":
+    "Aucune ligne de cette page n’est de ce type de média.",
+  "catalogComparison.verdictEmpty": "Aucune offre n’a ce résultat.",
+  "catalogComparison.columnOffer": "Offre",
+  "catalogComparison.columnLocalTitle": "Titre local",
+  "catalogComparison.columnResult": "Résultat",
+  "catalogComparison.columnEvidence": "Candidats et indices",
+  "catalogComparison.columnDecision": "Décision",
+  "catalogComparison.columnDecidedAt": "Décidé le",
+  "catalogComparison.confidence": "Confiance {{value}} %",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Épisode",
+  "catalogComparison.kindUnknown": "Type inconnu",
+  "catalogComparison.noLocalTitle": "Aucun titre local",
+  "catalogComparison.unknownTitle": "Titre indisponible ({{id}})",
+  "catalogComparison.candidateScore": "Score {{score}}",
+  "catalogComparison.noCandidates": "Aucun candidat",
+  "catalogComparison.decisionAccept": "Acceptée",
+  "catalogComparison.decisionReject": "Rejetée",
+  "catalogComparison.decisionIgnore": "Ignorée",
+  "catalogComparison.staleRow": "D’une passe précédente",
+  "catalogComparison.reviewHelp":
+    "Offres que la comparaison n’a pas pu trancher. Acceptez un candidat, rejetez l’offre ou ignorez-la. Une décision vaut pour toutes les offres de même clé et s’applique à la prochaine passe de comparaison.",
+  "catalogComparison.reviewEmpty": "Rien à réviser.",
+  "catalogComparison.accept": "Accepter",
+  "catalogComparison.reject": "Rejeter",
+  "catalogComparison.ignore": "Ignorer",
+  "catalogComparison.decided":
+    "Décision sur {{title}} enregistrée. Elle s’applique à la prochaine passe de comparaison.",
+  "catalogComparison.decisionError": "Impossible d’enregistrer la décision.",
+  "catalogComparison.decisionsHelp":
+    "Décisions sur les offres de cette source, des plus récentes aux plus anciennes. En annuler une renvoie l’offre à la comparaison lors de la prochaine passe.",
+  "catalogComparison.decisionsEmpty": "Aucune décision pour l’instant.",
+  "catalogComparison.decisionsLoadError":
+    "Impossible de charger les décisions.",
+  "catalogComparison.undo": "Annuler",
+  "catalogComparison.cleared": "Décision sur {{title}} annulée.",
+  "catalogComparison.nothingToClear":
+    "{{title}} n’avait aucune décision à annuler.",
+  "catalogComparison.clearError": "Impossible d’annuler la décision.",
+  "catalogComparison.planDryRun":
+    "Simulation : rien n’est recherché ni téléchargé.",
+  "catalogComparison.planHelp":
+    "Offres manquantes et meilleures versions de ce que la bibliothèque possède, par titre.",
+  "catalogComparison.planIncomplete":
+    "Le plan ne liste des éléments qu’une fois la comparaison terminée.",
+  "catalogComparison.planEmpty": "Rien à acquérir.",
+  "catalogComparison.planHiddenByFacets":
+    "Masquées sur cette page parce que vous avez masqué leur type de média : {{count}}",
+  "catalogComparison.planLoadError": "Impossible de charger le plan.",
 };
 
 export default fr;

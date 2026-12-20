@@ -16434,6 +16434,89 @@ const tr: LocaleDictionary = {
   "catalogComparison.evidence.titleYearAdjacent": "Aynı ad, bir yıl fark",
   "catalogComparison.evidence.seriesEpisode": "Bu bölümü olan dizi",
   "catalogComparison.evidence.seriesWithoutEpisode": "Bu bölümü olmayan dizi",
+  "catalogComparison.open": "Karşılaştırma ve inceleme",
+  "catalogComparison.title": "Karşılaştırma: {{name}}",
+  "catalogComparison.help":
+    "Bu kaynağın etkin listesinin kitaplıkla karşılaştırması. Burada hiçbir şey aranmaz veya indirilmez.",
+  "catalogComparison.tabComparison": "Karşılaştırma",
+  "catalogComparison.tabReview": "İnceleme",
+  "catalogComparison.tabDecisions": "Kararlar",
+  "catalogComparison.tabPlan": "Plan (deneme çalıştırması)",
+  "catalogComparison.statusPending": "Karşılaştırma bekliyor",
+  "catalogComparison.statusRunning": "Karşılaştırılıyor",
+  "catalogComparison.statusComplete": "Karşılaştırma tamamlandı",
+  "catalogComparison.statusFailed": "Karşılaştırma başarısız oldu",
+  "catalogComparison.roundCompleted":
+    "{{run}}. tur, {{date}} tarihinde tamamlandı",
+  "catalogComparison.roundNotCompleted": "{{run}}. tur, henüz tamamlanmadı",
+  "catalogComparison.partial":
+    "Bazı satırlar önceki bir turdan geliyor ve geçerli tur tamamlandığında değişecek.",
+  "catalogComparison.recompute": "Yeniden karşılaştır",
+  "catalogComparison.recomputeRequested":
+    "{{name}} için yeni bir karşılaştırma sıraya alındı.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} için karşılaştırılacak etkin liste yok.",
+  "catalogComparison.recomputeError": "Yeni karşılaştırma sıraya alınamadı.",
+  "catalogComparison.noSnapshot":
+    "Bu kaynağın henüz etkin listesi yok. Önce eşitleyin.",
+  "catalogComparison.loadError": "Karşılaştırma yüklenemedi.",
+  "catalogComparison.emptyPage": "Bu sayfada satır yok. Önceki sayfaya dönün.",
+  "catalogComparison.verdictOwned": "Kitaplıkta",
+  "catalogComparison.verdictMissing": "Eksik",
+  "catalogComparison.verdictVersionDiffers": "Daha iyi sürüm",
+  "catalogComparison.verdictNotInCatalog": "Kitaplıkta yok",
+  "catalogComparison.verdictUncertain": "Belirsiz",
+  "catalogComparison.filterVerdict": "Sonuç",
+  "catalogComparison.filterFacet": "Medya türü",
+  "catalogComparison.facetFilteredEmpty":
+    "Bu sayfada bu medya türünde satır yok.",
+  "catalogComparison.verdictEmpty": "Bu sonuca sahip teklif yok.",
+  "catalogComparison.columnOffer": "Teklif",
+  "catalogComparison.columnLocalTitle": "Yerel başlık",
+  "catalogComparison.columnResult": "Sonuç",
+  "catalogComparison.columnEvidence": "Adaylar ve kanıtlar",
+  "catalogComparison.columnDecision": "Karar",
+  "catalogComparison.columnDecidedAt": "Karar tarihi",
+  "catalogComparison.confidence": "Güven %{{value}}",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Bölüm",
+  "catalogComparison.kindUnknown": "Tür bilinmiyor",
+  "catalogComparison.noLocalTitle": "Yerel başlık yok",
+  "catalogComparison.unknownTitle": "Başlık kullanılamıyor ({{id}})",
+  "catalogComparison.candidateScore": "Puan {{score}}",
+  "catalogComparison.noCandidates": "Aday yok",
+  "catalogComparison.decisionAccept": "Kabul edildi",
+  "catalogComparison.decisionReject": "Reddedildi",
+  "catalogComparison.decisionIgnore": "Yok sayıldı",
+  "catalogComparison.staleRow": "Önceki bir turdan",
+  "catalogComparison.reviewHelp":
+    "Karşılaştırmanın karara bağlayamadığı teklifler. Bir adayı kabul edin, teklifi reddedin veya yok sayın. Karar aynı anahtara sahip tüm teklifler için geçerlidir ve bir sonraki karşılaştırma turunda uygulanır.",
+  "catalogComparison.reviewEmpty": "İncelenecek bir şey yok.",
+  "catalogComparison.accept": "Kabul et",
+  "catalogComparison.reject": "Reddet",
+  "catalogComparison.ignore": "Yok say",
+  "catalogComparison.decided":
+    "{{title}} için karar kaydedildi. Bir sonraki karşılaştırma turunda uygulanır.",
+  "catalogComparison.decisionError": "Karar kaydedilemedi.",
+  "catalogComparison.decisionsHelp":
+    "Bu kaynağın teklifleriyle ilgili kararlar, en yeniden başlayarak. Bir kararı geri aldığınızda teklif bir sonraki turda karşılaştırmaya döner.",
+  "catalogComparison.decisionsEmpty": "Henüz karar yok.",
+  "catalogComparison.decisionsLoadError": "Kararlar yüklenemedi.",
+  "catalogComparison.undo": "Geri al",
+  "catalogComparison.cleared": "{{title}} için karar geri alındı.",
+  "catalogComparison.nothingToClear":
+    "{{title}} için geri alınacak karar yoktu.",
+  "catalogComparison.clearError": "Karar geri alınamadı.",
+  "catalogComparison.planDryRun":
+    "Deneme çalıştırması: yalnızca bir simülasyon. Hiçbir şey aranmaz veya indirilmez.",
+  "catalogComparison.planHelp":
+    "Eksik teklifler ve kitaplıkta olanların daha iyi sürümleri, başlığa göre.",
+  "catalogComparison.planIncomplete":
+    "Plan, öğeleri yalnızca karşılaştırma tamamlandıktan sonra listeler.",
+  "catalogComparison.planEmpty": "Edinilecek bir şey yok.",
+  "catalogComparison.planHiddenByFacets":
+    "Medya türlerini gizlediğiniz için bu sayfada gizlenenler: {{count}}",
+  "catalogComparison.planLoadError": "Plan yüklenemedi.",
 };
 
 export default tr;

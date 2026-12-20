@@ -16733,6 +16733,91 @@ const hu: LocaleDictionary = {
   "catalogComparison.evidence.seriesEpisode": "Sorozat ezzel az epizóddal",
   "catalogComparison.evidence.seriesWithoutEpisode":
     "Sorozat ezen epizód nélkül",
+  "catalogComparison.open": "Összevetés és ellenőrzés",
+  "catalogComparison.title": "Összevetés: {{name}}",
+  "catalogComparison.help":
+    "Hogyan viszonyul ennek a forrásnak az aktív listája a könyvtárhoz. Itt semmi nem keres és nem tölt le.",
+  "catalogComparison.tabComparison": "Összevetés",
+  "catalogComparison.tabReview": "Ellenőrzés",
+  "catalogComparison.tabDecisions": "Döntések",
+  "catalogComparison.tabPlan": "Terv (próbafuttatás)",
+  "catalogComparison.statusPending": "Összevetés függőben",
+  "catalogComparison.statusRunning": "Összevetés folyamatban",
+  "catalogComparison.statusComplete": "Összevetés kész",
+  "catalogComparison.statusFailed": "Az összevetés sikertelen",
+  "catalogComparison.roundCompleted": "{{run}}. kör, befejezve: {{date}}",
+  "catalogComparison.roundNotCompleted": "{{run}}. kör, még nem fejeződött be",
+  "catalogComparison.partial":
+    "Néhány sor egy korábbi körből származik, és megváltozik, amikor az aktuális kör befejeződik.",
+  "catalogComparison.recompute": "Újbóli összevetés",
+  "catalogComparison.recomputeRequested":
+    "A(z) {{name}} új összevetése sorba került.",
+  "catalogComparison.recomputeNoSnapshot":
+    "A(z) {{name}} forrásnak nincs összevethető aktív listája.",
+  "catalogComparison.recomputeError":
+    "Nem sikerült új összevetést sorba állítani.",
+  "catalogComparison.noSnapshot":
+    "Ennek a forrásnak még nincs aktív listája. Először szinkronizálja.",
+  "catalogComparison.loadError": "Nem sikerült betölteni az összevetést.",
+  "catalogComparison.emptyPage":
+    "Ezen az oldalon nincsenek sorok. Lépjen vissza az előző oldalra.",
+  "catalogComparison.verdictOwned": "A könyvtárban",
+  "catalogComparison.verdictMissing": "Hiányzik",
+  "catalogComparison.verdictVersionDiffers": "Jobb verzió",
+  "catalogComparison.verdictNotInCatalog": "Nincs a könyvtárban",
+  "catalogComparison.verdictUncertain": "Bizonytalan",
+  "catalogComparison.filterVerdict": "Eredmény",
+  "catalogComparison.filterFacet": "Médiatípus",
+  "catalogComparison.facetFilteredEmpty":
+    "Ezen az oldalon egyik sor sem ilyen médiatípusú.",
+  "catalogComparison.verdictEmpty": "Egyik ajánlatnak sincs ilyen eredménye.",
+  "catalogComparison.columnOffer": "Ajánlat",
+  "catalogComparison.columnLocalTitle": "Helyi cím",
+  "catalogComparison.columnResult": "Eredmény",
+  "catalogComparison.columnEvidence": "Jelöltek és bizonyítékok",
+  "catalogComparison.columnDecision": "Döntés",
+  "catalogComparison.columnDecidedAt": "Döntés ideje",
+  "catalogComparison.confidence": "Megbízhatóság: {{value}}%",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Epizód",
+  "catalogComparison.kindUnknown": "Ismeretlen típus",
+  "catalogComparison.noLocalTitle": "Nincs helyi cím",
+  "catalogComparison.unknownTitle": "A cím nem érhető el ({{id}})",
+  "catalogComparison.candidateScore": "Pontszám: {{score}}",
+  "catalogComparison.noCandidates": "Nincsenek jelöltek",
+  "catalogComparison.decisionAccept": "Elfogadva",
+  "catalogComparison.decisionReject": "Elutasítva",
+  "catalogComparison.decisionIgnore": "Figyelmen kívül hagyva",
+  "catalogComparison.staleRow": "Egy korábbi körből",
+  "catalogComparison.reviewHelp":
+    "Ajánlatok, amelyeket az összevetés nem tudott eldönteni. Fogadjon el egy jelöltet, utasítsa el az ajánlatot, vagy hagyja figyelmen kívül. A döntés minden azonos kulcsú ajánlatra érvényes, és a következő összevetési körben lép életbe.",
+  "catalogComparison.reviewEmpty": "Nincs mit ellenőrizni.",
+  "catalogComparison.accept": "Elfogadás",
+  "catalogComparison.reject": "Elutasítás",
+  "catalogComparison.ignore": "Figyelmen kívül hagyás",
+  "catalogComparison.decided":
+    "A(z) {{title}} döntése mentve. A következő összevetési körben lép életbe.",
+  "catalogComparison.decisionError": "Nem sikerült menteni a döntést.",
+  "catalogComparison.decisionsHelp":
+    "A forrás ajánlataira vonatkozó döntések, a legújabbal kezdve. Egy döntés visszavonásakor az ajánlat a következő körben visszakerül az összevetésbe.",
+  "catalogComparison.decisionsEmpty": "Még nincsenek döntések.",
+  "catalogComparison.decisionsLoadError":
+    "Nem sikerült betölteni a döntéseket.",
+  "catalogComparison.undo": "Visszavonás",
+  "catalogComparison.cleared": "A(z) {{title}} döntése visszavonva.",
+  "catalogComparison.nothingToClear":
+    "A(z) {{title}} esetében nem volt visszavonható döntés.",
+  "catalogComparison.clearError": "Nem sikerült visszavonni a döntést.",
+  "catalogComparison.planDryRun":
+    "Próbafuttatás: csak szimuláció. Semmi nem kerül keresésre vagy letöltésre.",
+  "catalogComparison.planHelp":
+    "Hiányzó ajánlatok és jobb verziók abból, ami a könyvtárban megvan, címenként.",
+  "catalogComparison.planIncomplete":
+    "A terv csak az összevetés befejeződése után listáz elemeket.",
+  "catalogComparison.planEmpty": "Nincs mit beszerezni.",
+  "catalogComparison.planHiddenByFacets":
+    "Ezen az oldalon elrejtve, mert elrejtette a médiatípusukat: {{count}}",
+  "catalogComparison.planLoadError": "Nem sikerült betölteni a tervet.",
 };
 
 export default hu;

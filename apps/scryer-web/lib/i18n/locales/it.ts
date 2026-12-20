@@ -16925,6 +16925,90 @@ const it: LocaleDictionary = {
   "catalogComparison.evidence.seriesEpisode": "Serie con questo episodio",
   "catalogComparison.evidence.seriesWithoutEpisode":
     "Serie senza questo episodio",
+  "catalogComparison.open": "Confronto e revisione",
+  "catalogComparison.title": "Confronto: {{name}}",
+  "catalogComparison.help":
+    "Come la lista attiva di questa fonte si confronta con la libreria. Qui nulla avvia ricerche o download.",
+  "catalogComparison.tabComparison": "Confronto",
+  "catalogComparison.tabReview": "Revisione",
+  "catalogComparison.tabDecisions": "Decisioni",
+  "catalogComparison.tabPlan": "Piano (simulazione)",
+  "catalogComparison.statusPending": "Confronto in attesa",
+  "catalogComparison.statusRunning": "Confronto in corso",
+  "catalogComparison.statusComplete": "Confronto completato",
+  "catalogComparison.statusFailed": "Confronto non riuscito",
+  "catalogComparison.roundCompleted": "Turno {{run}}, completato il {{date}}",
+  "catalogComparison.roundNotCompleted": "Turno {{run}}, non ancora completato",
+  "catalogComparison.partial":
+    "Alcune righe provengono da un turno precedente e cambieranno quando il turno attuale sarà completato.",
+  "catalogComparison.recompute": "Confronta di nuovo",
+  "catalogComparison.recomputeRequested":
+    "Un nuovo confronto di {{name}} è in coda.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} non ha una lista attiva da confrontare.",
+  "catalogComparison.recomputeError":
+    "Impossibile mettere in coda un nuovo confronto.",
+  "catalogComparison.noSnapshot":
+    "Questa fonte non ha ancora una lista attiva. Sincronizzala prima.",
+  "catalogComparison.loadError": "Impossibile caricare il confronto.",
+  "catalogComparison.emptyPage":
+    "Questa pagina non ha righe. Torna alla pagina precedente.",
+  "catalogComparison.verdictOwned": "Nella libreria",
+  "catalogComparison.verdictMissing": "Mancante",
+  "catalogComparison.verdictVersionDiffers": "Versione migliore",
+  "catalogComparison.verdictNotInCatalog": "Non nella libreria",
+  "catalogComparison.verdictUncertain": "Incerto",
+  "catalogComparison.filterVerdict": "Risultato",
+  "catalogComparison.filterFacet": "Tipo di media",
+  "catalogComparison.facetFilteredEmpty":
+    "Nessuna riga di questa pagina è di questo tipo di media.",
+  "catalogComparison.verdictEmpty": "Nessuna offerta ha questo risultato.",
+  "catalogComparison.columnOffer": "Offerta",
+  "catalogComparison.columnLocalTitle": "Titolo locale",
+  "catalogComparison.columnResult": "Risultato",
+  "catalogComparison.columnEvidence": "Candidati e prove",
+  "catalogComparison.columnDecision": "Decisione",
+  "catalogComparison.columnDecidedAt": "Deciso il",
+  "catalogComparison.confidence": "Affidabilità {{value}}%",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Episodio",
+  "catalogComparison.kindUnknown": "Tipo sconosciuto",
+  "catalogComparison.noLocalTitle": "Nessun titolo locale",
+  "catalogComparison.unknownTitle": "Titolo non disponibile ({{id}})",
+  "catalogComparison.candidateScore": "Punteggio {{score}}",
+  "catalogComparison.noCandidates": "Nessun candidato",
+  "catalogComparison.decisionAccept": "Accettata",
+  "catalogComparison.decisionReject": "Rifiutata",
+  "catalogComparison.decisionIgnore": "Ignorata",
+  "catalogComparison.staleRow": "Da un turno precedente",
+  "catalogComparison.reviewHelp":
+    "Offerte che il confronto non ha potuto risolvere. Accetta un candidato, rifiuta l'offerta o ignorala. Una decisione vale per ogni offerta con la stessa chiave e si applica al turno di confronto successivo.",
+  "catalogComparison.reviewEmpty": "Niente da rivedere.",
+  "catalogComparison.accept": "Accetta",
+  "catalogComparison.reject": "Rifiuta",
+  "catalogComparison.ignore": "Ignora",
+  "catalogComparison.decided":
+    "Decisione su {{title}} salvata. Si applica al turno di confronto successivo.",
+  "catalogComparison.decisionError": "Impossibile salvare la decisione.",
+  "catalogComparison.decisionsHelp":
+    "Decisioni sulle offerte di questa fonte, dalla più recente. Annullarne una riporta l'offerta nel confronto al turno successivo.",
+  "catalogComparison.decisionsEmpty": "Ancora nessuna decisione.",
+  "catalogComparison.decisionsLoadError": "Impossibile caricare le decisioni.",
+  "catalogComparison.undo": "Annulla",
+  "catalogComparison.cleared": "Decisione su {{title}} annullata.",
+  "catalogComparison.nothingToClear":
+    "{{title}} non aveva alcuna decisione da annullare.",
+  "catalogComparison.clearError": "Impossibile annullare la decisione.",
+  "catalogComparison.planDryRun":
+    "Simulazione: non viene cercato né scaricato nulla.",
+  "catalogComparison.planHelp":
+    "Offerte mancanti e versioni migliori di ciò che la libreria ha già, per titolo.",
+  "catalogComparison.planIncomplete":
+    "Il piano elenca elementi solo quando il confronto è completato.",
+  "catalogComparison.planEmpty": "Niente da acquisire.",
+  "catalogComparison.planHiddenByFacets":
+    "Nascoste in questa pagina perché hai nascosto il loro tipo di media: {{count}}",
+  "catalogComparison.planLoadError": "Impossibile caricare il piano.",
 };
 
 export default it;

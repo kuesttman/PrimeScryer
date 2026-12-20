@@ -16726,6 +16726,90 @@ const nb: LocaleDictionary = {
   "catalogComparison.evidence.seriesEpisode": "Serie med denne episoden",
   "catalogComparison.evidence.seriesWithoutEpisode":
     "Serie uten denne episoden",
+  "catalogComparison.open": "Sammenligning og gjennomgang",
+  "catalogComparison.title": "Sammenligning: {{name}}",
+  "catalogComparison.help":
+    "Hvordan den aktive listen til denne kilden sammenlignes med biblioteket. Ingenting her søker eller laster ned.",
+  "catalogComparison.tabComparison": "Sammenligning",
+  "catalogComparison.tabReview": "Gjennomgang",
+  "catalogComparison.tabDecisions": "Beslutninger",
+  "catalogComparison.tabPlan": "Plan (prøvekjøring)",
+  "catalogComparison.statusPending": "Sammenligning venter",
+  "catalogComparison.statusRunning": "Sammenligner",
+  "catalogComparison.statusComplete": "Sammenligning fullført",
+  "catalogComparison.statusFailed": "Sammenligning mislyktes",
+  "catalogComparison.roundCompleted": "Runde {{run}}, fullført {{date}}",
+  "catalogComparison.roundNotCompleted": "Runde {{run}}, ikke fullført ennå",
+  "catalogComparison.partial":
+    "Noen rader er fra en tidligere runde og endres når den gjeldende runden er fullført.",
+  "catalogComparison.recompute": "Sammenlign igjen",
+  "catalogComparison.recomputeRequested":
+    "En ny sammenligning av {{name}} er satt i kø.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} har ingen aktiv liste å sammenligne.",
+  "catalogComparison.recomputeError":
+    "Kunne ikke sette en ny sammenligning i kø.",
+  "catalogComparison.noSnapshot":
+    "Denne kilden har ingen aktiv liste ennå. Synkroniser den først.",
+  "catalogComparison.loadError": "Kunne ikke laste inn sammenligningen.",
+  "catalogComparison.emptyPage":
+    "Denne siden har ingen rader. Gå tilbake til forrige side.",
+  "catalogComparison.verdictOwned": "I biblioteket",
+  "catalogComparison.verdictMissing": "Mangler",
+  "catalogComparison.verdictVersionDiffers": "Bedre versjon",
+  "catalogComparison.verdictNotInCatalog": "Ikke i biblioteket",
+  "catalogComparison.verdictUncertain": "Usikker",
+  "catalogComparison.filterVerdict": "Resultat",
+  "catalogComparison.filterFacet": "Medietype",
+  "catalogComparison.facetFilteredEmpty":
+    "Ingen rader på denne siden har denne medietypen.",
+  "catalogComparison.verdictEmpty": "Ingen tilbud har dette resultatet.",
+  "catalogComparison.columnOffer": "Tilbud",
+  "catalogComparison.columnLocalTitle": "Lokal tittel",
+  "catalogComparison.columnResult": "Resultat",
+  "catalogComparison.columnEvidence": "Kandidater og bevis",
+  "catalogComparison.columnDecision": "Beslutning",
+  "catalogComparison.columnDecidedAt": "Besluttet",
+  "catalogComparison.confidence": "Sikkerhet {{value}} %",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Episode",
+  "catalogComparison.kindUnknown": "Ukjent type",
+  "catalogComparison.noLocalTitle": "Ingen lokal tittel",
+  "catalogComparison.unknownTitle": "Tittel ikke tilgjengelig ({{id}})",
+  "catalogComparison.candidateScore": "Poengsum {{score}}",
+  "catalogComparison.noCandidates": "Ingen kandidater",
+  "catalogComparison.decisionAccept": "Godtatt",
+  "catalogComparison.decisionReject": "Avvist",
+  "catalogComparison.decisionIgnore": "Ignorert",
+  "catalogComparison.staleRow": "Fra en tidligere runde",
+  "catalogComparison.reviewHelp":
+    "Tilbud som sammenligningen ikke kunne avgjøre. Godta en kandidat, avvis tilbudet eller ignorer det. En beslutning gjelder for alle tilbud med samme nøkkel og tas i bruk i neste sammenligningsrunde.",
+  "catalogComparison.reviewEmpty": "Ingenting å gjennomgå.",
+  "catalogComparison.accept": "Godta",
+  "catalogComparison.reject": "Avvis",
+  "catalogComparison.ignore": "Ignorer",
+  "catalogComparison.decided":
+    "Beslutning om {{title}} lagret. Den tas i bruk i neste sammenligningsrunde.",
+  "catalogComparison.decisionError": "Kunne ikke lagre beslutningen.",
+  "catalogComparison.decisionsHelp":
+    "Beslutninger om tilbudene fra denne kilden, nyeste først. Angrer du en, går tilbudet tilbake til sammenligningen i neste runde.",
+  "catalogComparison.decisionsEmpty": "Ingen beslutninger ennå.",
+  "catalogComparison.decisionsLoadError": "Kunne ikke laste inn beslutningene.",
+  "catalogComparison.undo": "Angre",
+  "catalogComparison.cleared": "Beslutning om {{title}} angret.",
+  "catalogComparison.nothingToClear":
+    "{{title}} hadde ingen beslutning å angre.",
+  "catalogComparison.clearError": "Kunne ikke angre beslutningen.",
+  "catalogComparison.planDryRun":
+    "Prøvekjøring: bare en simulering. Ingenting søkes etter eller lastes ned.",
+  "catalogComparison.planHelp":
+    "Manglende tilbud og bedre versjoner av det biblioteket har, etter tittel.",
+  "catalogComparison.planIncomplete":
+    "Planen viser elementer først når sammenligningen er fullført.",
+  "catalogComparison.planEmpty": "Ingenting å skaffe.",
+  "catalogComparison.planHiddenByFacets":
+    "Skjult på denne siden fordi du har skjult medietypen deres: {{count}}",
+  "catalogComparison.planLoadError": "Kunne ikke laste inn planen.",
 };
 
 export default nb;

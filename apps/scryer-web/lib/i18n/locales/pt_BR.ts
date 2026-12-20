@@ -16874,6 +16874,90 @@ const pt_BR: LocaleDictionary = {
     "Mesmo nome, anos com um de diferença",
   "catalogComparison.evidence.seriesEpisode": "Série com este episódio",
   "catalogComparison.evidence.seriesWithoutEpisode": "Série sem este episódio",
+  "catalogComparison.open": "Comparação e revisão",
+  "catalogComparison.title": "Comparação: {{name}}",
+  "catalogComparison.help":
+    "Como a lista ativa desta fonte se compara com a biblioteca. Nada aqui busca ou baixa.",
+  "catalogComparison.tabComparison": "Comparação",
+  "catalogComparison.tabReview": "Revisão",
+  "catalogComparison.tabDecisions": "Decisões",
+  "catalogComparison.tabPlan": "Plano (simulação)",
+  "catalogComparison.statusPending": "Comparação pendente",
+  "catalogComparison.statusRunning": "Comparando",
+  "catalogComparison.statusComplete": "Comparação concluída",
+  "catalogComparison.statusFailed": "Comparação falhou",
+  "catalogComparison.roundCompleted": "Rodada {{run}}, concluída em {{date}}",
+  "catalogComparison.roundNotCompleted": "Rodada {{run}}, ainda não concluída",
+  "catalogComparison.partial":
+    "Algumas linhas vêm de uma rodada anterior e mudam quando a rodada atual terminar.",
+  "catalogComparison.recompute": "Comparar de novo",
+  "catalogComparison.recomputeRequested":
+    "Uma nova comparação de {{name}} entrou na fila.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} não tem lista ativa para comparar.",
+  "catalogComparison.recomputeError":
+    "Não foi possível pôr uma nova comparação na fila.",
+  "catalogComparison.noSnapshot":
+    "Esta fonte ainda não tem lista ativa. Sincronize-a primeiro.",
+  "catalogComparison.loadError": "Não foi possível carregar a comparação.",
+  "catalogComparison.emptyPage":
+    "Esta página não tem linhas. Volte para a página anterior.",
+  "catalogComparison.verdictOwned": "Na biblioteca",
+  "catalogComparison.verdictMissing": "Ausente",
+  "catalogComparison.verdictVersionDiffers": "Versão melhor",
+  "catalogComparison.verdictNotInCatalog": "Fora da biblioteca",
+  "catalogComparison.verdictUncertain": "Incerto",
+  "catalogComparison.filterVerdict": "Resultado",
+  "catalogComparison.filterFacet": "Tipo de mídia",
+  "catalogComparison.facetFilteredEmpty":
+    "Nenhuma linha desta página é deste tipo de mídia.",
+  "catalogComparison.verdictEmpty": "Nenhuma oferta tem este resultado.",
+  "catalogComparison.columnOffer": "Oferta",
+  "catalogComparison.columnLocalTitle": "Título local",
+  "catalogComparison.columnResult": "Resultado",
+  "catalogComparison.columnEvidence": "Candidatos e evidências",
+  "catalogComparison.columnDecision": "Decisão",
+  "catalogComparison.columnDecidedAt": "Decidido em",
+  "catalogComparison.confidence": "Confiança {{value}}%",
+  "catalogComparison.kindMovie": "Filme",
+  "catalogComparison.kindEpisode": "Episódio",
+  "catalogComparison.kindUnknown": "Tipo desconhecido",
+  "catalogComparison.noLocalTitle": "Sem título local",
+  "catalogComparison.unknownTitle": "Título indisponível ({{id}})",
+  "catalogComparison.candidateScore": "Nota {{score}}",
+  "catalogComparison.noCandidates": "Sem candidatos",
+  "catalogComparison.decisionAccept": "Aceita",
+  "catalogComparison.decisionReject": "Rejeitada",
+  "catalogComparison.decisionIgnore": "Ignorada",
+  "catalogComparison.staleRow": "De uma rodada anterior",
+  "catalogComparison.reviewHelp":
+    "Ofertas que a comparação não conseguiu resolver. Aceite um candidato, rejeite a oferta ou ignore-a. A decisão vale para toda oferta com a mesma chave e é aplicada na próxima rodada da comparação.",
+  "catalogComparison.reviewEmpty": "Nada para revisar.",
+  "catalogComparison.accept": "Aceitar",
+  "catalogComparison.reject": "Rejeitar",
+  "catalogComparison.ignore": "Ignorar",
+  "catalogComparison.decided":
+    "Decisão sobre {{title}} salva. Ela é aplicada na próxima rodada da comparação.",
+  "catalogComparison.decisionError": "Não foi possível salvar a decisão.",
+  "catalogComparison.decisionsHelp":
+    "Decisões sobre as ofertas desta fonte, das mais recentes para as mais antigas. Desfazer uma devolve a oferta à comparação na próxima rodada.",
+  "catalogComparison.decisionsEmpty": "Nenhuma decisão ainda.",
+  "catalogComparison.decisionsLoadError":
+    "Não foi possível carregar as decisões.",
+  "catalogComparison.undo": "Desfazer",
+  "catalogComparison.cleared": "Decisão sobre {{title}} desfeita.",
+  "catalogComparison.nothingToClear":
+    "{{title}} não tinha decisão para desfazer.",
+  "catalogComparison.clearError": "Não foi possível desfazer a decisão.",
+  "catalogComparison.planDryRun": "Simulação: nada é buscado nem baixado.",
+  "catalogComparison.planHelp":
+    "Ofertas ausentes e versões melhores do que a biblioteca já tem, por título.",
+  "catalogComparison.planIncomplete":
+    "O plano só lista itens depois que a comparação termina.",
+  "catalogComparison.planEmpty": "Nada para adquirir.",
+  "catalogComparison.planHiddenByFacets":
+    "Ocultos nesta página porque você ocultou o tipo de mídia deles: {{count}}",
+  "catalogComparison.planLoadError": "Não foi possível carregar o plano.",
 };
 
 export default pt_BR;

@@ -16711,6 +16711,90 @@ const sr: LocaleDictionary = {
   "catalogComparison.evidence.titleYearAdjacent": "Исти назив, година разлике",
   "catalogComparison.evidence.seriesEpisode": "Серија са овом епизодом",
   "catalogComparison.evidence.seriesWithoutEpisode": "Серија без ове епизоде",
+  "catalogComparison.open": "Поређење и преглед",
+  "catalogComparison.title": "Поређење: {{name}}",
+  "catalogComparison.help":
+    "Како се активна листа овог извора пореди са библиотеком. Овде се ништа не претражује нити преузима.",
+  "catalogComparison.tabComparison": "Поређење",
+  "catalogComparison.tabReview": "Преглед",
+  "catalogComparison.tabDecisions": "Одлуке",
+  "catalogComparison.tabPlan": "План (пробно покретање)",
+  "catalogComparison.statusPending": "Поређење чека",
+  "catalogComparison.statusRunning": "Поређење у току",
+  "catalogComparison.statusComplete": "Поређење је завршено",
+  "catalogComparison.statusFailed": "Поређење није успело",
+  "catalogComparison.roundCompleted": "Круг {{run}}, завршен {{date}}",
+  "catalogComparison.roundNotCompleted": "Круг {{run}}, још није завршен",
+  "catalogComparison.partial":
+    "Неки редови потичу из ранијег круга и промениће се када се тренутни круг заврши.",
+  "catalogComparison.recompute": "Упореди поново",
+  "catalogComparison.recomputeRequested":
+    "Ново поређење за {{name}} је стављено у ред.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} нема активну листу за поређење.",
+  "catalogComparison.recomputeError":
+    "Није могуће ставити ново поређење у ред.",
+  "catalogComparison.noSnapshot":
+    "Овај извор још нема активну листу. Прво га синхронизујте.",
+  "catalogComparison.loadError": "Није могуће учитати поређење.",
+  "catalogComparison.emptyPage":
+    "Ова страница нема редова. Вратите се на претходну страницу.",
+  "catalogComparison.verdictOwned": "У библиотеци",
+  "catalogComparison.verdictMissing": "Недостаје",
+  "catalogComparison.verdictVersionDiffers": "Боља верзија",
+  "catalogComparison.verdictNotInCatalog": "Није у библиотеци",
+  "catalogComparison.verdictUncertain": "Неизвесно",
+  "catalogComparison.filterVerdict": "Резултат",
+  "catalogComparison.filterFacet": "Врста медија",
+  "catalogComparison.facetFilteredEmpty":
+    "Ниједан ред на овој страници није ове врсте медија.",
+  "catalogComparison.verdictEmpty": "Ниједна понуда нема овај резултат.",
+  "catalogComparison.columnOffer": "Понуда",
+  "catalogComparison.columnLocalTitle": "Локални наслов",
+  "catalogComparison.columnResult": "Резултат",
+  "catalogComparison.columnEvidence": "Кандидати и докази",
+  "catalogComparison.columnDecision": "Одлука",
+  "catalogComparison.columnDecidedAt": "Датум одлуке",
+  "catalogComparison.confidence": "Поузданост {{value}}%",
+  "catalogComparison.kindMovie": "Филм",
+  "catalogComparison.kindEpisode": "Епизода",
+  "catalogComparison.kindUnknown": "Непозната врста",
+  "catalogComparison.noLocalTitle": "Нема локалног наслова",
+  "catalogComparison.unknownTitle": "Наслов није доступан ({{id}})",
+  "catalogComparison.candidateScore": "Оцена {{score}}",
+  "catalogComparison.noCandidates": "Нема кандидата",
+  "catalogComparison.decisionAccept": "Прихваћено",
+  "catalogComparison.decisionReject": "Одбијено",
+  "catalogComparison.decisionIgnore": "Занемарено",
+  "catalogComparison.staleRow": "Из ранијег круга",
+  "catalogComparison.reviewHelp":
+    "Понуде које поређење није могло да реши. Прихватите кандидата, одбијте понуду или је занемарите. Одлука важи за сваку понуду са истим кључем и примењује се у следећем кругу поређења.",
+  "catalogComparison.reviewEmpty": "Нема ничег за преглед.",
+  "catalogComparison.accept": "Прихвати",
+  "catalogComparison.reject": "Одбиј",
+  "catalogComparison.ignore": "Занемари",
+  "catalogComparison.decided":
+    "Одлука за {{title}} је сачувана. Примениће се у следећем кругу поређења.",
+  "catalogComparison.decisionError": "Није могуће сачувати одлуку.",
+  "catalogComparison.decisionsHelp":
+    "Одлуке о понудама овог извора, од најновијих. Поништавањем одлуке понуда се у следећем кругу враћа у поређење.",
+  "catalogComparison.decisionsEmpty": "Још нема одлука.",
+  "catalogComparison.decisionsLoadError": "Није могуће учитати одлуке.",
+  "catalogComparison.undo": "Поништи",
+  "catalogComparison.cleared": "Одлука за {{title}} је поништена.",
+  "catalogComparison.nothingToClear":
+    "{{title}} није имао одлуку за поништавање.",
+  "catalogComparison.clearError": "Није могуће поништити одлуку.",
+  "catalogComparison.planDryRun":
+    "Пробно покретање: само симулација. Ништа се не претражује нити преузима.",
+  "catalogComparison.planHelp":
+    "Понуде које недостају и боље верзије онога што библиотека има, по наслову.",
+  "catalogComparison.planIncomplete":
+    "План приказује ставке тек када се поређење заврши.",
+  "catalogComparison.planEmpty": "Нема ничег за набавку.",
+  "catalogComparison.planHiddenByFacets":
+    "Скривено на овој страници јер сте сакрили њихову врсту медија: {{count}}",
+  "catalogComparison.planLoadError": "Није могуће учитати план.",
 };
 
 export default sr;

@@ -16832,6 +16832,90 @@ const pl: LocaleDictionary = {
   "catalogComparison.evidence.titleYearAdjacent": "Ta sama nazwa, rok różnicy",
   "catalogComparison.evidence.seriesEpisode": "Serial z tym odcinkiem",
   "catalogComparison.evidence.seriesWithoutEpisode": "Serial bez tego odcinka",
+  "catalogComparison.open": "Porównanie i przegląd",
+  "catalogComparison.title": "Porównanie: {{name}}",
+  "catalogComparison.help":
+    "Jak aktywna lista tego źródła wypada na tle biblioteki. Nic tutaj nie wyszukuje ani nie pobiera.",
+  "catalogComparison.tabComparison": "Porównanie",
+  "catalogComparison.tabReview": "Przegląd",
+  "catalogComparison.tabDecisions": "Decyzje",
+  "catalogComparison.tabPlan": "Plan (tryb próbny)",
+  "catalogComparison.statusPending": "Porównanie oczekuje",
+  "catalogComparison.statusRunning": "Trwa porównywanie",
+  "catalogComparison.statusComplete": "Porównanie zakończone",
+  "catalogComparison.statusFailed": "Porównanie nie powiodło się",
+  "catalogComparison.roundCompleted": "Runda {{run}}, zakończona {{date}}",
+  "catalogComparison.roundNotCompleted": "Runda {{run}}, jeszcze niezakończona",
+  "catalogComparison.partial":
+    "Niektóre wiersze pochodzą z wcześniejszej rundy i zmienią się po zakończeniu bieżącej rundy.",
+  "catalogComparison.recompute": "Porównaj ponownie",
+  "catalogComparison.recomputeRequested":
+    "Nowe porównanie źródła {{name}} jest w kolejce.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} nie ma aktywnej listy do porównania.",
+  "catalogComparison.recomputeError":
+    "Nie udało się dodać nowego porównania do kolejki.",
+  "catalogComparison.noSnapshot":
+    "To źródło nie ma jeszcze aktywnej listy. Najpierw je zsynchronizuj.",
+  "catalogComparison.loadError": "Nie udało się wczytać porównania.",
+  "catalogComparison.emptyPage":
+    "Ta strona nie ma wierszy. Wróć do poprzedniej strony.",
+  "catalogComparison.verdictOwned": "W bibliotece",
+  "catalogComparison.verdictMissing": "Brak",
+  "catalogComparison.verdictVersionDiffers": "Lepsza wersja",
+  "catalogComparison.verdictNotInCatalog": "Poza biblioteką",
+  "catalogComparison.verdictUncertain": "Niepewne",
+  "catalogComparison.filterVerdict": "Wynik",
+  "catalogComparison.filterFacet": "Typ mediów",
+  "catalogComparison.facetFilteredEmpty":
+    "Żaden wiersz na tej stronie nie ma tego typu mediów.",
+  "catalogComparison.verdictEmpty": "Żadna oferta nie ma tego wyniku.",
+  "catalogComparison.columnOffer": "Oferta",
+  "catalogComparison.columnLocalTitle": "Lokalny tytuł",
+  "catalogComparison.columnResult": "Wynik",
+  "catalogComparison.columnEvidence": "Kandydaci i dowody",
+  "catalogComparison.columnDecision": "Decyzja",
+  "catalogComparison.columnDecidedAt": "Data decyzji",
+  "catalogComparison.confidence": "Pewność {{value}}%",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Odcinek",
+  "catalogComparison.kindUnknown": "Nieznany typ",
+  "catalogComparison.noLocalTitle": "Brak lokalnego tytułu",
+  "catalogComparison.unknownTitle": "Tytuł niedostępny ({{id}})",
+  "catalogComparison.candidateScore": "Punkty {{score}}",
+  "catalogComparison.noCandidates": "Brak kandydatów",
+  "catalogComparison.decisionAccept": "Zaakceptowano",
+  "catalogComparison.decisionReject": "Odrzucono",
+  "catalogComparison.decisionIgnore": "Zignorowano",
+  "catalogComparison.staleRow": "Z wcześniejszej rundy",
+  "catalogComparison.reviewHelp":
+    "Oferty, których porównanie nie rozstrzygnęło. Zaakceptuj kandydata, odrzuć ofertę lub ją zignoruj. Decyzja dotyczy każdej oferty z tym samym kluczem i obowiązuje od następnej rundy porównania.",
+  "catalogComparison.reviewEmpty": "Nie ma nic do przejrzenia.",
+  "catalogComparison.accept": "Akceptuj",
+  "catalogComparison.reject": "Odrzuć",
+  "catalogComparison.ignore": "Ignoruj",
+  "catalogComparison.decided":
+    "Zapisano decyzję dotyczącą {{title}}. Obowiązuje od następnej rundy porównania.",
+  "catalogComparison.decisionError": "Nie udało się zapisać decyzji.",
+  "catalogComparison.decisionsHelp":
+    "Decyzje dotyczące ofert tego źródła, od najnowszych. Cofnięcie decyzji przywraca ofertę do porównania w następnej rundzie.",
+  "catalogComparison.decisionsEmpty": "Brak decyzji.",
+  "catalogComparison.decisionsLoadError": "Nie udało się wczytać decyzji.",
+  "catalogComparison.undo": "Cofnij",
+  "catalogComparison.cleared": "Cofnięto decyzję dotyczącą {{title}}.",
+  "catalogComparison.nothingToClear":
+    "{{title}} nie miało decyzji do cofnięcia.",
+  "catalogComparison.clearError": "Nie udało się cofnąć decyzji.",
+  "catalogComparison.planDryRun":
+    "Tryb próbny: tylko symulacja. Nic nie jest wyszukiwane ani pobierane.",
+  "catalogComparison.planHelp":
+    "Brakujące oferty i lepsze wersje tego, co jest w bibliotece, według tytułu.",
+  "catalogComparison.planIncomplete":
+    "Plan pokazuje pozycje dopiero po zakończeniu porównania.",
+  "catalogComparison.planEmpty": "Nie ma nic do pozyskania.",
+  "catalogComparison.planHiddenByFacets":
+    "Ukryte na tej stronie, bo ich typ mediów jest ukryty: {{count}}",
+  "catalogComparison.planLoadError": "Nie udało się wczytać planu.",
 };
 
 export default pl;

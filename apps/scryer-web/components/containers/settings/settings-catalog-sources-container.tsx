@@ -2,6 +2,7 @@ import * as React from "react";
 import { useClient } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { CatalogComparisonDialog } from "@/components/containers/settings/catalog-comparison-container";
 import { CatalogSourceEditorDialog } from "@/components/views/settings/catalog-sources/catalog-source-editor-dialog";
 import { CatalogSourceSnapshotsDialog } from "@/components/views/settings/catalog-sources/catalog-source-snapshots-dialog";
 import { CatalogSourcesSection } from "@/components/views/settings/catalog-sources/catalog-sources-section";
@@ -118,6 +119,8 @@ export function SettingsCatalogSourcesContainer() {
     React.useState<CatalogSource | null>(null);
   const [archiving, setArchiving] = React.useState(false);
   const [historySource, setHistorySource] =
+    React.useState<CatalogSource | null>(null);
+  const [comparisonSource, setComparisonSource] =
     React.useState<CatalogSource | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   // The ref is what callbacks read; the state mirrors it for rendering.
@@ -748,6 +751,7 @@ export function SettingsCatalogSourcesContainer() {
         onSync={(source) => void handleSync(source)}
         onUpload={handleUploadRequest}
         onShowHistory={setHistorySource}
+        onShowComparison={setComparisonSource}
       />
       <input
         ref={uploadInputRef}
@@ -770,6 +774,10 @@ export function SettingsCatalogSourcesContainer() {
         source={historySource}
         snapshots={history}
         onClose={() => setHistorySource(null)}
+      />
+      <CatalogComparisonDialog
+        source={comparisonSource}
+        onClose={() => setComparisonSource(null)}
       />
       <ConfirmDialog
         open={archiveTarget !== null}

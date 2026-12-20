@@ -16486,6 +16486,90 @@ const cs: LocaleDictionary = {
     "Stejný název, roky se liší o jeden",
   "catalogComparison.evidence.seriesEpisode": "Seriál s touto epizodou",
   "catalogComparison.evidence.seriesWithoutEpisode": "Seriál bez této epizody",
+  "catalogComparison.open": "Porovnání a kontrola",
+  "catalogComparison.title": "Porovnání: {{name}}",
+  "catalogComparison.help":
+    "Jak si aktivní seznam tohoto zdroje stojí v porovnání s knihovnou. Zde se nic nevyhledává ani nestahuje.",
+  "catalogComparison.tabComparison": "Porovnání",
+  "catalogComparison.tabReview": "Kontrola",
+  "catalogComparison.tabDecisions": "Rozhodnutí",
+  "catalogComparison.tabPlan": "Plán (zkušební běh)",
+  "catalogComparison.statusPending": "Porovnání čeká",
+  "catalogComparison.statusRunning": "Probíhá porovnání",
+  "catalogComparison.statusComplete": "Porovnání dokončeno",
+  "catalogComparison.statusFailed": "Porovnání selhalo",
+  "catalogComparison.roundCompleted": "Kolo {{run}}, dokončeno {{date}}",
+  "catalogComparison.roundNotCompleted": "Kolo {{run}}, zatím nedokončeno",
+  "catalogComparison.partial":
+    "Některé řádky pocházejí z dřívějšího kola a změní se po dokončení aktuálního kola.",
+  "catalogComparison.recompute": "Porovnat znovu",
+  "catalogComparison.recomputeRequested":
+    "Nové porovnání zdroje {{name}} je ve frontě.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} nemá aktivní seznam k porovnání.",
+  "catalogComparison.recomputeError":
+    "Nové porovnání se nepodařilo zařadit do fronty.",
+  "catalogComparison.noSnapshot":
+    "Tento zdroj zatím nemá aktivní seznam. Nejprve jej synchronizujte.",
+  "catalogComparison.loadError": "Porovnání se nepodařilo načíst.",
+  "catalogComparison.emptyPage":
+    "Tato stránka nemá žádné řádky. Vraťte se na předchozí stránku.",
+  "catalogComparison.verdictOwned": "V knihovně",
+  "catalogComparison.verdictMissing": "Chybí",
+  "catalogComparison.verdictVersionDiffers": "Lepší verze",
+  "catalogComparison.verdictNotInCatalog": "Mimo knihovnu",
+  "catalogComparison.verdictUncertain": "Nejisté",
+  "catalogComparison.filterVerdict": "Výsledek",
+  "catalogComparison.filterFacet": "Typ média",
+  "catalogComparison.facetFilteredEmpty":
+    "Žádný řádek na této stránce nemá tento typ média.",
+  "catalogComparison.verdictEmpty": "Žádná nabídka nemá tento výsledek.",
+  "catalogComparison.columnOffer": "Nabídka",
+  "catalogComparison.columnLocalTitle": "Místní titul",
+  "catalogComparison.columnResult": "Výsledek",
+  "catalogComparison.columnEvidence": "Kandidáti a důkazy",
+  "catalogComparison.columnDecision": "Rozhodnutí",
+  "catalogComparison.columnDecidedAt": "Rozhodnuto",
+  "catalogComparison.confidence": "Spolehlivost {{value}} %",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Epizoda",
+  "catalogComparison.kindUnknown": "Neznámý typ",
+  "catalogComparison.noLocalTitle": "Žádný místní titul",
+  "catalogComparison.unknownTitle": "Titul není k dispozici ({{id}})",
+  "catalogComparison.candidateScore": "Skóre {{score}}",
+  "catalogComparison.noCandidates": "Žádní kandidáti",
+  "catalogComparison.decisionAccept": "Přijato",
+  "catalogComparison.decisionReject": "Odmítnuto",
+  "catalogComparison.decisionIgnore": "Ignorováno",
+  "catalogComparison.staleRow": "Z dřívějšího kola",
+  "catalogComparison.reviewHelp":
+    "Nabídky, které porovnání nedokázalo rozhodnout. Přijměte kandidáta, nabídku odmítněte nebo ji ignorujte. Rozhodnutí platí pro každou nabídku se stejným klíčem a uplatní se v dalším kole porovnání.",
+  "catalogComparison.reviewEmpty": "Není co kontrolovat.",
+  "catalogComparison.accept": "Přijmout",
+  "catalogComparison.reject": "Odmítnout",
+  "catalogComparison.ignore": "Ignorovat",
+  "catalogComparison.decided":
+    "Rozhodnutí o {{title}} uloženo. Uplatní se v dalším kole porovnání.",
+  "catalogComparison.decisionError": "Rozhodnutí se nepodařilo uložit.",
+  "catalogComparison.decisionsHelp":
+    "Rozhodnutí o nabídkách tohoto zdroje, od nejnovějších. Zrušením rozhodnutí se nabídka v dalším kole vrátí do porovnání.",
+  "catalogComparison.decisionsEmpty": "Zatím žádná rozhodnutí.",
+  "catalogComparison.decisionsLoadError": "Rozhodnutí se nepodařilo načíst.",
+  "catalogComparison.undo": "Vrátit zpět",
+  "catalogComparison.cleared": "Rozhodnutí o {{title}} bylo vráceno zpět.",
+  "catalogComparison.nothingToClear":
+    "{{title}} nemělo žádné rozhodnutí k vrácení.",
+  "catalogComparison.clearError": "Rozhodnutí se nepodařilo vrátit zpět.",
+  "catalogComparison.planDryRun":
+    "Zkušební běh: jen simulace. Nic se nevyhledává ani nestahuje.",
+  "catalogComparison.planHelp":
+    "Chybějící nabídky a lepší verze toho, co knihovna má, podle titulu.",
+  "catalogComparison.planIncomplete":
+    "Plán zobrazí položky až po dokončení porovnání.",
+  "catalogComparison.planEmpty": "Není co získat.",
+  "catalogComparison.planHiddenByFacets":
+    "Skryto na této stránce, protože jste skryli jejich typ média: {{count}}",
+  "catalogComparison.planLoadError": "Plán se nepodařilo načíst.",
 };
 
 export default cs;

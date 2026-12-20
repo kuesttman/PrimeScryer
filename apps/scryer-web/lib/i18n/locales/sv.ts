@@ -16748,6 +16748,88 @@ const sv: LocaleDictionary = {
   "catalogComparison.evidence.seriesEpisode": "Serie med det här avsnittet",
   "catalogComparison.evidence.seriesWithoutEpisode":
     "Serie utan det här avsnittet",
+  "catalogComparison.open": "Jämförelse och granskning",
+  "catalogComparison.title": "Jämförelse: {{name}}",
+  "catalogComparison.help":
+    "Hur den här källans aktiva lista står sig mot biblioteket. Inget här söker eller laddar ned.",
+  "catalogComparison.tabComparison": "Jämförelse",
+  "catalogComparison.tabReview": "Granskning",
+  "catalogComparison.tabDecisions": "Beslut",
+  "catalogComparison.tabPlan": "Plan (testkörning)",
+  "catalogComparison.statusPending": "Jämförelse väntar",
+  "catalogComparison.statusRunning": "Jämför",
+  "catalogComparison.statusComplete": "Jämförelse klar",
+  "catalogComparison.statusFailed": "Jämförelsen misslyckades",
+  "catalogComparison.roundCompleted": "Omgång {{run}}, klar {{date}}",
+  "catalogComparison.roundNotCompleted": "Omgång {{run}}, inte klar än",
+  "catalogComparison.partial":
+    "Vissa rader kommer från en tidigare omgång och ändras när den aktuella omgången är klar.",
+  "catalogComparison.recompute": "Jämför igen",
+  "catalogComparison.recomputeRequested":
+    "En ny jämförelse av {{name}} har köats.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} har ingen aktiv lista att jämföra.",
+  "catalogComparison.recomputeError": "Det gick inte att köa en ny jämförelse.",
+  "catalogComparison.noSnapshot":
+    "Den här källan har ingen aktiv lista än. Synkronisera den först.",
+  "catalogComparison.loadError": "Det gick inte att läsa in jämförelsen.",
+  "catalogComparison.emptyPage":
+    "Den här sidan har inga rader. Gå tillbaka till föregående sida.",
+  "catalogComparison.verdictOwned": "I biblioteket",
+  "catalogComparison.verdictMissing": "Saknas",
+  "catalogComparison.verdictVersionDiffers": "Bättre version",
+  "catalogComparison.verdictNotInCatalog": "Inte i biblioteket",
+  "catalogComparison.verdictUncertain": "Osäker",
+  "catalogComparison.filterVerdict": "Resultat",
+  "catalogComparison.filterFacet": "Medietyp",
+  "catalogComparison.facetFilteredEmpty":
+    "Inga rader på den här sidan har den här medietypen.",
+  "catalogComparison.verdictEmpty": "Inga erbjudanden har det här resultatet.",
+  "catalogComparison.columnOffer": "Erbjudande",
+  "catalogComparison.columnLocalTitle": "Lokal titel",
+  "catalogComparison.columnResult": "Resultat",
+  "catalogComparison.columnEvidence": "Kandidater och belägg",
+  "catalogComparison.columnDecision": "Beslut",
+  "catalogComparison.columnDecidedAt": "Beslutat",
+  "catalogComparison.confidence": "Säkerhet {{value}} %",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Avsnitt",
+  "catalogComparison.kindUnknown": "Okänd typ",
+  "catalogComparison.noLocalTitle": "Ingen lokal titel",
+  "catalogComparison.unknownTitle": "Titeln är inte tillgänglig ({{id}})",
+  "catalogComparison.candidateScore": "Poäng {{score}}",
+  "catalogComparison.noCandidates": "Inga kandidater",
+  "catalogComparison.decisionAccept": "Godkänt",
+  "catalogComparison.decisionReject": "Avvisat",
+  "catalogComparison.decisionIgnore": "Ignorerat",
+  "catalogComparison.staleRow": "Från en tidigare omgång",
+  "catalogComparison.reviewHelp":
+    "Erbjudanden som jämförelsen inte kunde avgöra. Godkänn en kandidat, avvisa erbjudandet eller ignorera det. Ett beslut gäller alla erbjudanden med samma nyckel och tillämpas i nästa jämförelseomgång.",
+  "catalogComparison.reviewEmpty": "Inget att granska.",
+  "catalogComparison.accept": "Godkänn",
+  "catalogComparison.reject": "Avvisa",
+  "catalogComparison.ignore": "Ignorera",
+  "catalogComparison.decided":
+    "Beslutet om {{title}} har sparats. Det tillämpas i nästa jämförelseomgång.",
+  "catalogComparison.decisionError": "Det gick inte att spara beslutet.",
+  "catalogComparison.decisionsHelp":
+    "Beslut om den här källans erbjudanden, nyaste först. Ångrar du ett beslut går erbjudandet tillbaka till jämförelsen i nästa omgång.",
+  "catalogComparison.decisionsEmpty": "Inga beslut än.",
+  "catalogComparison.decisionsLoadError": "Det gick inte att läsa in besluten.",
+  "catalogComparison.undo": "Ångra",
+  "catalogComparison.cleared": "Beslutet om {{title}} har ångrats.",
+  "catalogComparison.nothingToClear": "{{title}} hade inget beslut att ångra.",
+  "catalogComparison.clearError": "Det gick inte att ångra beslutet.",
+  "catalogComparison.planDryRun":
+    "Testkörning: endast en simulering. Inget söks eller laddas ned.",
+  "catalogComparison.planHelp":
+    "Saknade erbjudanden och bättre versioner av det biblioteket har, per titel.",
+  "catalogComparison.planIncomplete":
+    "Planen listar objekt först när jämförelsen är klar.",
+  "catalogComparison.planEmpty": "Inget att skaffa.",
+  "catalogComparison.planHiddenByFacets":
+    "Dolda på den här sidan eftersom du har dolt deras medietyp: {{count}}",
+  "catalogComparison.planLoadError": "Det gick inte att läsa in planen.",
 };
 
 export default sv;
