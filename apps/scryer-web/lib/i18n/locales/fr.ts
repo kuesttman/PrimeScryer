@@ -147,6 +147,10 @@ const fr: LocaleDictionary = {
     "L'espace libre est insuffisant pour la mise à niveau de l'application.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Une tâche de mise à niveau de l'application est déjà en cours.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Cette distribution n’utilise pas le catalogue officiel de plugins de Scryer. Les plugins installés continuent de fonctionner.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Cette distribution ne propose pas les versions officielles de Scryer. Pour mettre à niveau, installez une version plus récente de cette distribution.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Le journal de mise à niveau de l'application enregistre une phase non prise en charge.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

@@ -891,6 +891,10 @@ type ApplicationUpgradeStatusPayload {
 	"""
 	eligibilityReason: String!
 	"""
+	Stable reason code when this distribution does not offer upstream updates; null when it does.
+	"""
+	distributionReason: String
+	"""
 	In-memory application-upgrade job still running in this process, if any.
 	"""
 	activeRun: JobRunPayload
@@ -28693,6 +28697,10 @@ type PluginCatalogStatusPayload {
 	Last catalog error, or null when none is recorded.
 	"""
 	lastError: String
+	"""
+	Stable reason code when this distribution does not use the upstream plugin catalog; null when it does.
+	"""
+	distributionReason: String
 }
 
 """

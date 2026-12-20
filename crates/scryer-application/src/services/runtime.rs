@@ -2720,6 +2720,9 @@ pub struct AppRuntimeJobState {
     #[cfg(not(windows))]
     pub application_upgrade_bundle_signature_check:
         Arc<std::sync::RwLock<Option<application_updater::macos_bundle::BundleSignatureCheck>>>,
+    /// The upstream channels this application uses. Starts as the build's
+    /// policy; only tests replace it.
+    pub(crate) distribution: Arc<std::sync::RwLock<crate::distribution::DistributionPolicy>>,
     /// Single-flight guard for the interactive acquisition-search job — mirrors `title_deletion_lock`.
     pub acquisition_search_lock: Arc<tokio::sync::Mutex<()>>,
     /// Serializes the same-item check and run start of single-item
@@ -2762,7 +2765,18 @@ pub struct AppRuntimePluginState {
     /// opens it again at once, a success clears it. In memory on purpose; a
     /// restart simply gives every provider a fresh start.
     pub(crate) subtitle_providers_on_probation: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Tests only: stands in for the signature check of operator-added plugin
+    /// repositories, so a local server can serve one. Never built into a
+    /// shipped binary.
+    #[cfg(test)]
+    pub(crate) test_plugin_signature_verifier:
+        Arc<std::sync::RwLock<Option<TestPluginSignatureVerifier>>>,
 }
+
+/// Decides a signature check in tests from the signer it names.
+#[cfg(test)]
+pub(crate) type TestPluginSignatureVerifier =
+    fn(&crate::plugins::catalog::RequiredSigner) -> crate::AppResult<()>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RuntimePerformanceClass {
@@ -3148,6 +3162,9 @@ impl AppRuntimeState {
                 application_upgrade_restart: Arc::new(std::sync::RwLock::new(None)),
                 #[cfg(not(windows))]
                 application_upgrade_bundle_signature_check: Arc::new(std::sync::RwLock::new(None)),
+                distribution: Arc::new(std::sync::RwLock::new(
+                    crate::distribution::DistributionPolicy::BUILD,
+                )),
                 acquisition_search_lock: Arc::new(tokio::sync::Mutex::new(())),
                 acquisition_search_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 score_refresh: Arc::new(crate::quality::evaluations::ScoreRefreshRuntime::default()),
@@ -3168,6 +3185,8 @@ impl AppRuntimeState {
                 compatibility_blockers: Arc::new(tokio::sync::RwLock::new(HashMap::new())),
                 dynamic_config_fields_cache: Arc::default(),
                 subtitle_providers_on_probation: Arc::default(),
+                #[cfg(test)]
+                test_plugin_signature_verifier: Arc::default(),
             },
             integrations: AppRuntimeIntegrationState {
                 routing_settings_write_lock: Default::default(),

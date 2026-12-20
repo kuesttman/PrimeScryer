@@ -121,6 +121,10 @@ const zh_CN: LocaleDictionary = {
     "可用空间不足以进行应用程序升级。",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "已有应用程序升级工作正在执行。",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "此发行版不使用 Scryer 官方插件目录。已安装的插件仍可正常工作。",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "此发行版不提供 Scryer 官方版本。如需升级，请安装此发行版的较新版本。",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "应用程序升级日志记录了不支持的阶段。",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

@@ -1098,13 +1098,20 @@ async fn graphql_smg_scryer_update_notice_reads_persisted_notice() {
         )
         .await
         .expect("update notice should persist");
+    let query = r#"{ smgScryerUpdateNotice { available currentVersion latestVersion latestTag releaseUrl publishedAt checkedAt } }"#;
 
-    let body = gql(
-        &ctx,
-        r#"{ smgScryerUpdateNotice { available currentVersion latestVersion latestTag releaseUrl publishedAt checkedAt } }"#,
-        json!({}),
-    )
-    .await;
+    // The fork build does not offer an upstream release: the stored notice
+    // is kept but not returned.
+    let hidden = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&hidden);
+    assert!(
+        hidden["data"]["smgScryerUpdateNotice"].is_null(),
+        "the fork build must not offer an upstream release: {hidden}"
+    );
+
+    ctx.app
+        .set_distribution_policy(scryer_application::distribution::DistributionPolicy::UPSTREAM);
+    let body = gql(&ctx, query, json!({})).await;
 
     assert_no_errors(&body);
     assert_eq!(body["data"]["smgScryerUpdateNotice"]["available"], true);
@@ -1176,6 +1183,7 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
             managementOwner
             eligible
             eligibilityReason
+            distributionReason
             activeRun { id status }
             latestRun { id status }
           }
@@ -1185,7 +1193,7 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
     let denied = schema_exec(&ctx, query, Some(denied_actor)).await;
     assert_graphql_field_denied(&denied, "applicationUpgradeStatus");
 
-    let allowed = schema_exec(&ctx, query, Some(system_actor)).await;
+    let allowed = schema_exec(&ctx, query, Some(system_actor.clone())).await;
     assert_no_errors(&allowed);
     let status = &allowed["data"]["applicationUpgradeStatus"];
     assert!(
@@ -1218,6 +1226,22 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
     assert!(status["eligible"].is_boolean());
     assert!(status["activeRun"].is_null());
     assert!(status["latestRun"].is_null());
+    // The fork build does not offer upstream updates and says why.
+    assert_eq!(
+        status["distributionReason"], "DISTRIBUTION_UPSTREAM_UPDATES_DISABLED",
+        "unexpected status: {status}"
+    );
+    assert_eq!(status["updateAvailable"], false);
+    assert!(status["updateVersion"].is_null());
+
+    ctx.app
+        .set_distribution_policy(scryer_application::distribution::DistributionPolicy::UPSTREAM);
+    let upstream = schema_exec(&ctx, query, Some(system_actor)).await;
+    assert_no_errors(&upstream);
+    assert!(
+        upstream["data"]["applicationUpgradeStatus"]["distributionReason"].is_null(),
+        "the upstream build names no distribution reason: {upstream}"
+    );
     assert_matches!(
         status["eligibilityReason"].as_str(),
         Some(
@@ -1278,6 +1302,16 @@ async fn graphql_start_application_upgrade_requires_config_permission_and_reject
     let denied = schema_exec(&ctx, mutation, Some(denied_actor)).await;
     assert_graphql_field_denied(&denied, "startApplicationUpgrade");
 
+    // The fork build refuses before looking at the installation.
+    let refused = schema_exec(&ctx, mutation, Some(system_actor.clone())).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"], "DISTRIBUTION_UPSTREAM_UPDATES_DISABLED",
+        "unexpected refusal: {refused}"
+    );
+    assert!(refused["data"]["startApplicationUpgrade"].is_null());
+
+    ctx.app
+        .set_distribution_policy(scryer_application::distribution::DistributionPolicy::UPSTREAM);
     let ineligible = schema_exec(&ctx, mutation, Some(system_actor)).await;
     assert!(
         ineligible.get("errors").is_some(),

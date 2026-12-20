@@ -697,6 +697,10 @@ const el: LocaleDictionary = {
     "Δεν υπάρχει αρκετός ελεύθερος χώρος για την αναβάθμιση της εφαρμογής.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Εκτελείται ήδη μια εργασία αναβάθμισης εφαρμογής.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Αυτή η διανομή δεν χρησιμοποιεί τον επίσημο κατάλογο πρόσθετων του Scryer. Τα εγκατεστημένα πρόσθετα συνεχίζουν να λειτουργούν.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Αυτή η διανομή δεν προσφέρει επίσημες εκδόσεις του Scryer. Για ενημέρωση, εγκαταστήστε μια νεότερη έκδοση αυτής της διανομής.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Το ημερολόγιο αναβάθμισης εφαρμογής καταγράφει μη υποστηριζόμενη φάση.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

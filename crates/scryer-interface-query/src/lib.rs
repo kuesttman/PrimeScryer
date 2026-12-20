@@ -4334,10 +4334,13 @@ impl SystemQueries {
             .await
             .map_err(to_gql_error)?;
 
+        let distribution_reason = app.distribution_policy().upstream_updates_disabled_reason();
+
         Ok(from_application_upgrade_status(
             assessment,
             scryer_application::SCRYER_VERSION.to_string(),
             update_notice,
+            distribution_reason,
             active_run,
             latest_run,
         ))

@@ -113,6 +113,7 @@ function upgradeStatus(tag: string, version: string) {
     managementOwner: "IN_APP",
     eligible: true,
     eligibilityReason: "eligible",
+    distributionReason: null,
     activeRun: null,
     latestRun: null,
   };

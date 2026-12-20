@@ -619,6 +619,41 @@ async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
 }
 
 #[tokio::test]
+async fn scheduled_rule_pack_auto_update_writes_nothing_without_the_upstream_catalog() {
+    let (app, repo, initial) = tracked_app().await;
+    let actor = User::system_execution_actor();
+    app.set_tracked_rule_pack_settings(&actor, &initial.pack_id, &["a".into()], &[], &[], true, 1)
+        .await
+        .unwrap();
+    let before = repo
+        .get_rule_pack_installation(&initial.pack_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(before.auto_update);
+    app.set_distribution_policy(crate::distribution::DistributionPolicy {
+        upstream_plugin_catalog: false,
+        ..crate::distribution::DistributionPolicy::BUILD
+    });
+
+    let report = app.run_scheduled_rule_pack_auto_update().await;
+
+    assert!(report.updated.is_empty());
+    assert!(report.failed.is_empty());
+    let after = repo
+        .get_rule_pack_installation(&initial.pack_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after.revision, before.revision);
+    assert_eq!(after.last_error, before.last_error);
+    assert_eq!(after.version, before.version);
+    assert_eq!(after.digest, before.digest);
+    assert_eq!(after.last_updated, before.last_updated);
+    assert_eq!(tracked_score(&app), 200);
+}
+
+#[tokio::test]
 async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_restart() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();

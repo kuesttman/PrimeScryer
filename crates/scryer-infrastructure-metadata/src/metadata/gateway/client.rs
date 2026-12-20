@@ -299,16 +299,21 @@ const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_mi
 const METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH: &str = "/api/version-compatibility";
 const SCRYER_RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// `U` is how the release offer in `update` is read: the full payload when
+/// the build offers upstream releases, [`serde::de::IgnoredAny`] when it does
+/// not, so an offer of any shape never fails the compatibility decision.
 #[derive(Deserialize)]
-struct VersionCompatibilitySuccessResponse {
+#[serde(bound(deserialize = "U: Deserialize<'de>"))]
+struct VersionCompatibilitySuccessResponse<U> {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
-    update: Option<VersionCompatibilityUpdatePayload>,
+    update: Option<U>,
 }
 
 #[derive(Deserialize)]
-struct VersionCompatibilityErrorResponse {
+#[serde(bound(deserialize = "U: Deserialize<'de>"))]
+struct VersionCompatibilityErrorResponse<U> {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
-    update: Option<VersionCompatibilityUpdatePayload>,
+    update: Option<U>,
     #[serde(default)]
     status: Option<String>,
     #[serde(default)]
@@ -370,6 +375,24 @@ struct VersionCompatibilityUpdatePayload {
     checked_at: String,
 }
 
+/// How the release offer SMG sends with the compatibility check is read.
+trait VersionCompatibilityReleaseOffer: serde::de::DeserializeOwned {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice>;
+}
+
+impl VersionCompatibilityReleaseOffer for VersionCompatibilityUpdatePayload {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice> {
+        self.into_notice()
+    }
+}
+
+/// A build without upstream releases skips the offer unread.
+impl VersionCompatibilityReleaseOffer for serde::de::IgnoredAny {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice> {
+        None
+    }
+}
+
 impl VersionCompatibilityUpdatePayload {
     fn into_notice(self) -> Option<SmgScryerUpdateNotice> {
         if !self.available || self.latest_version.trim().is_empty() {
@@ -394,8 +417,21 @@ struct VersionCompatibilityCheckResult {
     update_notice: Option<SmgScryerUpdateNotice>,
 }
 
-fn parse_version_compatibility_success(body: &[u8]) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilitySuccessResponse =
+fn parse_version_compatibility_success(
+    body: &[u8],
+    offer_upstream_updates: bool,
+) -> AppResult<VersionCompatibilityCheckResult> {
+    if offer_upstream_updates {
+        parse_version_compatibility_success_as::<VersionCompatibilityUpdatePayload>(body)
+    } else {
+        parse_version_compatibility_success_as::<serde::de::IgnoredAny>(body)
+    }
+}
+
+fn parse_version_compatibility_success_as<U: VersionCompatibilityReleaseOffer>(
+    body: &[u8],
+) -> AppResult<VersionCompatibilityCheckResult> {
+    let parsed: VersionCompatibilitySuccessResponse<U> =
         serde_json::from_slice(body).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility response: {error}"
@@ -405,16 +441,25 @@ fn parse_version_compatibility_success(body: &[u8]) -> AppResult<VersionCompatib
         compatibility_notice: parsed
             .compatibility
             .and_then(VersionCompatibilityDecisionPayload::into_notice),
-        update_notice: parsed
-            .update
-            .and_then(VersionCompatibilityUpdatePayload::into_notice),
+        update_notice: parsed.update.and_then(U::into_offer),
     })
 }
 
 fn parse_version_compatibility_incompatible(
     body: &[u8],
+    offer_upstream_updates: bool,
 ) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilityErrorResponse =
+    if offer_upstream_updates {
+        parse_version_compatibility_incompatible_as::<VersionCompatibilityUpdatePayload>(body)
+    } else {
+        parse_version_compatibility_incompatible_as::<serde::de::IgnoredAny>(body)
+    }
+}
+
+fn parse_version_compatibility_incompatible_as<U: VersionCompatibilityReleaseOffer>(
+    body: &[u8],
+) -> AppResult<VersionCompatibilityCheckResult> {
+    let parsed: VersionCompatibilityErrorResponse<U> =
         serde_json::from_slice(body).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility error response: {error}"
@@ -438,9 +483,7 @@ fn parse_version_compatibility_incompatible(
 
     Ok(VersionCompatibilityCheckResult {
         compatibility_notice: Some(compatibility_notice),
-        update_notice: parsed
-            .update
-            .and_then(VersionCompatibilityUpdatePayload::into_notice),
+        update_notice: parsed.update.and_then(U::into_offer),
     })
 }
 
@@ -512,6 +555,10 @@ pub struct MetadataGatewayClient {
     compatibility_refresh: tokio::sync::Mutex<()>,
     clock_skew_notice: tokio::sync::Mutex<Option<bool>>,
     version_incompatible: tokio::sync::Mutex<Option<smg_enrollment::VersionIncompatible>>,
+    /// Whether this build offers upstream Scryer releases. When it does not,
+    /// the release offer SMG sends with the compatibility check is neither
+    /// read nor stored; the compatibility decision is kept as before.
+    offer_upstream_updates: std::sync::atomic::AtomicBool,
     search_hash: String,
     search_rich_hash: String,
     search_multi_hash: String,
@@ -605,6 +652,9 @@ impl MetadataGatewayClient {
             compatibility_refresh: tokio::sync::Mutex::new(()),
             clock_skew_notice: tokio::sync::Mutex::new(None),
             version_incompatible: tokio::sync::Mutex::new(None),
+            offer_upstream_updates: std::sync::atomic::AtomicBool::new(
+                scryer_application::distribution::DistributionPolicy::BUILD.upstream_updates,
+            ),
             enrollment_store: Some(enrollment_store),
             mtls_state: tokio::sync::RwLock::new(MtlsState::NotAttempted),
             search_hash,
@@ -683,6 +733,9 @@ impl MetadataGatewayClient {
             compatibility_refresh: tokio::sync::Mutex::new(()),
             clock_skew_notice: tokio::sync::Mutex::new(None),
             version_incompatible: tokio::sync::Mutex::new(None),
+            offer_upstream_updates: std::sync::atomic::AtomicBool::new(
+                scryer_application::distribution::DistributionPolicy::BUILD.upstream_updates,
+            ),
             enrollment_store: None,
             mtls_state: tokio::sync::RwLock::new(MtlsState::NotAttempted),
             search_hash,
@@ -874,9 +927,13 @@ impl MetadataGatewayClient {
         smg_enrollment::persist_version_compatibility_notice(&**db, notice.as_ref())
             .await
             .map_err(AppError::Repository)?;
-        smg_enrollment::persist_scryer_update_notice(&**db, update_notice.as_ref())
-            .await
-            .map_err(AppError::Repository)?;
+        // A build that does not offer upstream releases never stores SMG's
+        // offer of one. A notice stored earlier stays, and is not offered.
+        if self.offers_upstream_updates() {
+            smg_enrollment::persist_scryer_update_notice(&**db, update_notice.as_ref())
+                .await
+                .map_err(AppError::Repository)?;
+        }
         *self.version_incompatible.lock().await = notice;
         Ok(())
     }
@@ -911,6 +968,18 @@ impl MetadataGatewayClient {
             warn!(error = %error, "SMG version compatibility warmup failed");
         }
         self.version_incompatible.lock().await.clone()
+    }
+
+    fn offers_upstream_updates(&self) -> bool {
+        self.offer_upstream_updates
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Replace the build's update policy. Only tests call this.
+    #[cfg(test)]
+    fn set_offer_upstream_updates(&self, offer: bool) {
+        self.offer_upstream_updates
+            .store(offer, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn compatibility_polling_enabled(&self) -> bool {
@@ -1041,7 +1110,8 @@ impl MetadataGatewayClient {
                         error.without_url()
                     ))
                 })?;
-                let check = parse_version_compatibility_success(&body)?;
+                let check =
+                    parse_version_compatibility_success(&body, self.offers_upstream_updates())?;
                 self.store_version_compatibility_state(
                     check.compatibility_notice.clone(),
                     check.update_notice,
@@ -1071,7 +1141,10 @@ impl MetadataGatewayClient {
                         "SMG version compatibility check failed (HTTP {status})"
                     )));
                 }
-                let check = parse_version_compatibility_incompatible(preview.text.as_bytes())?;
+                let check = parse_version_compatibility_incompatible(
+                    preview.text.as_bytes(),
+                    self.offers_upstream_updates(),
+                )?;
                 self.store_version_compatibility_state(
                     check.compatibility_notice.clone(),
                     check.update_notice,
@@ -2652,6 +2725,10 @@ fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language:
 #[cfg(test)]
 #[path = "client_clock_skew_tests.rs"]
 mod clock_skew_tests;
+
+#[cfg(test)]
+#[path = "client_update_offer_tests.rs"]
+mod update_offer_tests;
 
 #[cfg(test)]
 mod artwork_listing_tests {
@@ -5146,7 +5223,8 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse supported response");
+        let check =
+            parse_version_compatibility_success(body, true).expect("parse supported response");
 
         assert!(check.compatibility_notice.is_none());
         assert!(check.update_notice.is_none());
@@ -5164,7 +5242,8 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse deprecated response");
+        let check =
+            parse_version_compatibility_success(body, true).expect("parse deprecated response");
         let notice = check.compatibility_notice.expect("deprecated notice");
 
         assert_eq!(notice.status, "deprecated");
@@ -5195,7 +5274,7 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse update response");
+        let check = parse_version_compatibility_success(body, true).expect("parse update response");
         let update = check.update_notice.expect("update notice");
 
         assert!(check.compatibility_notice.is_none());
@@ -5227,7 +5306,7 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse update response");
+        let check = parse_version_compatibility_success(body, true).expect("parse update response");
 
         assert!(check.compatibility_notice.is_none());
         assert!(check.update_notice.is_none());
@@ -5251,8 +5330,8 @@ mod tests {
             }
         }"#;
 
-        let check =
-            parse_version_compatibility_incompatible(body).expect("parse incompatible response");
+        let check = parse_version_compatibility_incompatible(body, true)
+            .expect("parse incompatible response");
         let notice = check.compatibility_notice.expect("compatibility notice");
         let update = check.update_notice.expect("update notice");
 

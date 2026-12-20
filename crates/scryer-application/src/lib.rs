@@ -19,6 +19,7 @@ pub mod diagnostics;
 pub use mediaprobe::probe as probe_media_file;
 mod discovery;
 pub mod disk;
+pub mod distribution;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,

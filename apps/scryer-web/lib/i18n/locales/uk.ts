@@ -685,6 +685,10 @@ const uk: LocaleDictionary = {
     "Недостатньо вільного місця для оновлення застосунку.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Завдання оновлення застосунку вже виконується.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Цей дистрибутив не використовує офіційний каталог плагінів Scryer. Встановлені плагіни й надалі працюють.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Цей дистрибутив не пропонує офіційні випуски Scryer. Щоб оновитися, встановіть новішу збірку цього дистрибутива.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Журнал оновлення застосунку містить непідтримуваний етап.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

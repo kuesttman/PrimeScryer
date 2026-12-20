@@ -667,6 +667,10 @@ const en: LocaleDictionary = {
     "There is not enough free space for the application upgrade.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "An application upgrade job is already running.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "This distribution does not use the official Scryer plugin catalog. Installed plugins keep working.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "This distribution does not offer official Scryer releases. Install a newer build of this distribution to update.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "The application upgrade journal records an unsupported phase.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

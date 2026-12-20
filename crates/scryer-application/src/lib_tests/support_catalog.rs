@@ -131,6 +131,11 @@ impl RecordingJobRunRepo {
     pub(crate) async fn seed(&self, run: JobRunRecord) {
         self.runs.lock().await.push(run);
     }
+
+    /// Every run the repository holds, in write order.
+    pub(crate) async fn recorded_runs(&self) -> Vec<JobRunRecord> {
+        self.runs.lock().await.clone()
+    }
 }
 
 #[async_trait]

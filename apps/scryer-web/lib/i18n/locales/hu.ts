@@ -685,6 +685,10 @@ const hu: LocaleDictionary = {
     "Nincs elég szabad hely az alkalmazásfrissítéshez.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Már fut egy alkalmazásfrissítési feladat.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Ez a disztribúció nem használja a Scryer hivatalos bővítménykatalógusát. A telepített bővítmények továbbra is működnek.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Ez a disztribúció nem kínálja a Scryer hivatalos kiadásait. A frissítéshez telepítse ennek a disztribúciónak egy újabb kiadását.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Az alkalmazásfrissítési napló nem támogatott fázist rögzít.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

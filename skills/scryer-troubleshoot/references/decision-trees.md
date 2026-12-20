@@ -185,6 +185,8 @@ not run them.
 
 1. `UpgradeStatus.graphql`. `managementOwner: OPERATOR` = Scryer will not
    upgrade itself; `eligibilityReason` names who does (list in `codes.md`).
+   `distributionReason` set = this build never offers official Scryer
+   releases (`codes.md`).
 2. `latestRun.status` FAILED: `JobRuns.graphql` with
    `{"jobKey": "APPLICATION_UPGRADE", "limit": 3}`, read `errorText`.
 3. `jq '.smg_compatibility_notice' $B/environment.json`: `present` true with

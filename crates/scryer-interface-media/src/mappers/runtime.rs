@@ -90,6 +90,7 @@ pub fn from_application_upgrade_status(
     assessment: scryer_application::application_upgrade::InstallationAssessment,
     current_version: String,
     update_notice: Option<scryer_application::SmgScryerUpdateNotice>,
+    distribution_reason: Option<&str>,
     active_run: Option<scryer_application::JobRun>,
     latest_run: Option<scryer_application::JobRun>,
 ) -> ApplicationUpgradeStatusPayload {
@@ -146,6 +147,7 @@ pub fn from_application_upgrade_status(
         },
         eligible: assessment.eligible,
         eligibility_reason: assessment.reason.as_str().to_string(),
+        distribution_reason: distribution_reason.map(str::to_string),
         active_run: active_run.map(from_job_run),
         latest_run: latest_run.map(from_job_run),
     }
@@ -459,6 +461,7 @@ pub fn from_plugin_catalog_status(status: PluginCatalogStatus) -> PluginCatalogS
         blocked_actions: status.blocked_actions,
         restore_warnings: status.restore_warnings,
         last_error: status.last_error,
+        distribution_reason: status.distribution_reason.map(str::to_string),
     }
 }
 

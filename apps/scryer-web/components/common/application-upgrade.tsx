@@ -20,6 +20,7 @@ import type {
 } from "@/lib/types";
 import { formatByteCount } from "@/lib/utils/activity-utils";
 import { normalizeApplicationUpgradeProgress } from "@/lib/utils/application-upgrade-progress";
+import { distributionReasonMessage } from "@/lib/utils/distribution-reason";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
@@ -76,6 +77,7 @@ function operatorGuidanceKey(kind: ApplicationInstallationKind): string {
 
 function canStartUpgrade(status: ApplicationUpgradeStatus): boolean {
   return (
+    !status.distributionReason &&
     status.eligible &&
     status.updateAvailable &&
     !status.activeRun &&
@@ -269,7 +271,7 @@ export function ApplicationUpgradeSection() {
       title={t("appUpgrade.title")}
       description={t("appUpgrade.subtitle")}
       actions={
-        status?.eligible ? (
+        status?.eligible && !status.distributionReason ? (
           <ApplicationUpgradeAction
             status={status}
             className="w-full sm:w-auto"
@@ -313,6 +315,14 @@ export function ApplicationUpgradeSection() {
               </dd>
             </div>
           </dl>
+
+          {status.distributionReason ? (
+            <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
+              <p className="text-[var(--scry-muted3)]">
+                {distributionReasonMessage(status.distributionReason, t)}
+              </p>
+            </div>
+          ) : null}
 
           {rebootRequired ? (
             <div className="rounded-[12px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm text-[var(--scry-warning-text)]">

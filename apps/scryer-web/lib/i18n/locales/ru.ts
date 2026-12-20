@@ -7786,6 +7786,10 @@ const ru: LocaleDictionary = {
     "Недостаточно свободного места для обновления приложения.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Задание обновления приложения уже выполняется.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Этот дистрибутив не использует официальный каталог плагинов Scryer. Установленные плагины продолжают работать.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Этот дистрибутив не предлагает официальные выпуски Scryer. Чтобы обновиться, установите более новую сборку этого дистрибутива.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "В журнале обновления приложения записан неподдерживаемый этап.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":

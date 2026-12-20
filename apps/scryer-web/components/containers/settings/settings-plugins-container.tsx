@@ -47,6 +47,7 @@ type PluginCatalogStatusRecord = {
   blockedActions: string[];
   restoreWarnings: string[];
   lastError?: string | null;
+  distributionReason?: string | null;
 };
 
 type ManualPluginPreviewRecord = {

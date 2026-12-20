@@ -168,6 +168,8 @@ pub struct ApplicationUpgradeStatusPayload {
     pub eligible: bool,
     /// Stable snake_case code explaining eligibility.
     pub eligibility_reason: String,
+    /// Stable reason code when this distribution does not offer upstream updates; null when it does.
+    pub distribution_reason: Option<String>,
     /// In-memory application-upgrade job still running in this process, if any.
     pub active_run: Option<JobRunPayload>,
     /// Most recent persisted application-upgrade job, if any.
