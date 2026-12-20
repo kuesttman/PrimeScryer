@@ -261,7 +261,11 @@ jobs:
       # The runner's built-in "default" builder uses the docker driver, which
       # runs BuildKit inside dockerd. No docker-container builder is created,
       # so no privileged BuildKit container runs. The image lands straight in
-      # the local engine; this job never pushes.
+      # the local engine; this job never pushes. The runner's engine uses the
+      # containerd image store, where BuildKit would wrap the image and a
+      # provenance attestation in a manifest list; without attestations the
+      # image is one single-platform manifest, the only form the publish job
+      # accepts.
       - name: Build image (default docker builder, load only)
         env:
           IMAGE_VERSION: ${{ inputs.tag || 'ci' }}
@@ -275,6 +279,8 @@ jobs:
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --label "org.opencontainers.image.version=${IMAGE_VERSION}" \
+            --provenance=false \
+            --sbom=false \
             --load \
             "$DOCKER_CTX"
 
