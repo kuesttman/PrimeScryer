@@ -2106,8 +2106,7 @@ mod tests {
     fn every_page_the_server_answers_the_root_with_counts_as_ready() {
         for body in [
             "<!doctype html><html><head><title>PrimeScryer</title></head><body></body></html>",
-            // The bootstrap splash and its failure page, whose titles the
-            // server's own tests pin in lower case.
+            // The bootstrap splash and its failure page also identify PrimeScryer.
             "<!doctype html><html><head>\n<title>PrimeScryer — starting</title>\n</head></html>",
             "<html><head><TITLE>PrimeScryer — error</TITLE></head></html>",
         ] {
