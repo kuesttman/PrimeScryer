@@ -996,8 +996,8 @@ jobs:
 
   gate:
     name: gate
-    if: always() && needs.changes.outputs.psc30_bench != 'true'
-    needs: [changes, fmt, builtins, web, rust-check, nextest-focused, nextest-matrix, nextest-full, clippy]
+    if: always()
+    needs: [changes, fmt, builtins, web, rust-check, nextest-focused, nextest-matrix, nextest-full, clippy, psc30-bench]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -1017,6 +1017,7 @@ jobs:
           R_NEXTEST_MATRIX: ${{ needs.nextest-matrix.result }}
           R_NEXTEST_FULL: ${{ needs.nextest-full.result }}
           R_CLIPPY: ${{ needs.clippy.result }}
+          R_PSC30_BENCH: ${{ needs.psc30-bench.result }}
           P_RUST: ${{ needs.changes.outputs.rust }}
           P_CHECK: ${{ needs.changes.outputs.check }}
           P_TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
@@ -1028,6 +1029,7 @@ jobs:
           P_RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
           P_CHECK_PACKAGES: ${{ needs.changes.outputs.check_packages }}
           P_PG_IGNORED_EXPECTED: ${{ needs.changes.outputs.pg_ignored_expected }}
+          P_PSC30_BENCH: ${{ needs.changes.outputs.psc30_bench }}
         run: |
           set -euo pipefail
           errors=0
@@ -1035,7 +1037,7 @@ jobs:
           [ "$R_CHANGES" = success ] || problem "changes: $R_CHANGES (required)"
           [ "$R_FMT" = success ] || problem "fmt: $R_FMT (required)"
           if [ "$R_CHANGES" != success ]; then exit 1; fi
-          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE P_RUST_CHANGED; do
+          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE P_RUST_CHANGED P_PSC30_BENCH; do
             case "${!flag}" in true|false) ;; *) problem "plan $flag='${!flag}' is not true or false" ;; esac
           done
           case "$P_CHECK" in none|packages|workspace) ;; *) problem "plan check='$P_CHECK' is out of domain" ;; esac
@@ -1082,14 +1084,17 @@ jobs:
               [ "$2" = skipped ] || problem "$1: $2 (the plan waived it; expected skipped)"
             fi
           }
-          expect builtins "$R_BUILTINS" "$rust"
+          builtins="$rust"
+          if [ "$P_PSC30_BENCH" = true ]; then builtins=true; fi
+          expect builtins "$R_BUILTINS" "$builtins"
           expect web "$R_WEB" "$P_WEB"
           expect rust-check "$R_RUST_CHECK" "$check"
           expect nextest-focused "$R_NEXTEST_FOCUSED" "$focused"
           expect nextest-matrix "$R_NEXTEST_MATRIX" "$matrix"
           expect nextest-full "$R_NEXTEST_FULL" "$P_FULL"
           expect clippy "$R_CLIPPY" "$P_CLIPPY"
-          echo "plan: rust=$P_RUST rust_changed=$P_RUST_CHANGED check=$P_CHECK focused=$focused web=$P_WEB full=$P_FULL clippy=$P_CLIPPY smoke=$P_SMOKE pg_ignored_expected=$P_PG_IGNORED_EXPECTED"
-          echo "results: changes=$R_CHANGES fmt=$R_FMT builtins=$R_BUILTINS web=$R_WEB rust-check=$R_RUST_CHECK nextest-focused=$R_NEXTEST_FOCUSED nextest-matrix=$R_NEXTEST_MATRIX nextest-full=$R_NEXTEST_FULL clippy=$R_CLIPPY"
+          expect psc30-bench "$R_PSC30_BENCH" "$P_PSC30_BENCH"
+          echo "plan: rust=$P_RUST rust_changed=$P_RUST_CHANGED check=$P_CHECK focused=$focused web=$P_WEB full=$P_FULL clippy=$P_CLIPPY smoke=$P_SMOKE pg_ignored_expected=$P_PG_IGNORED_EXPECTED psc30-bench=$P_PSC30_BENCH"
+          echo "results: changes=$R_CHANGES fmt=$R_FMT builtins=$R_BUILTINS web=$R_WEB rust-check=$R_RUST_CHECK nextest-focused=$R_NEXTEST_FOCUSED nextest-matrix=$R_NEXTEST_MATRIX nextest-full=$R_NEXTEST_FULL clippy=$R_CLIPPY psc30-bench=$R_PSC30_BENCH"
           if [ "$errors" -ne 0 ]; then exit 1; fi
           echo "gate: every job matches the plan"
