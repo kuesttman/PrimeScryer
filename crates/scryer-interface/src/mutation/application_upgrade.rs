@@ -24,6 +24,11 @@ impl ApplicationUpgradeMutations {
         input: StartApplicationUpgradeInput,
     ) -> GqlResult<ApplicationUpgradeStartPayload> {
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        // A distribution that does not offer upstream updates says so before
+        // anything about the installation.
+        app_from_ctx(ctx)?
+            .ensure_upstream_updates_enabled()
+            .map_err(to_gql_error)?;
         let assessment = application_upgrade_assessment_from_ctx(ctx);
         if !assessment.eligible
             || !matches!(

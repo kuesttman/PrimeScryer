@@ -7206,6 +7206,7 @@ mod tests {
             ("DISCOVERY_", discovery::ALL),
             ("LIBRARY_GRAPH_", library_graph::ALL),
             ("APPLICATION_UPGRADE_", application_upgrade::ALL),
+            ("DISTRIBUTION_", crate::distribution::refusal::ALL),
             ("SUBTITLES_", subtitles::ALL),
             ("JOB_", jobs::ALL),
             ("IMAGE_JOB_", image_jobs::ALL),

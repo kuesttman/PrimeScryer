@@ -2720,6 +2720,9 @@ pub struct AppRuntimeJobState {
     #[cfg(not(windows))]
     pub application_upgrade_bundle_signature_check:
         Arc<std::sync::RwLock<Option<application_updater::macos_bundle::BundleSignatureCheck>>>,
+    /// The upstream channels this application uses. Starts as the build's
+    /// policy; only tests replace it.
+    pub(crate) distribution: Arc<std::sync::RwLock<crate::distribution::DistributionPolicy>>,
     /// Single-flight guard for the interactive acquisition-search job — mirrors `title_deletion_lock`.
     pub acquisition_search_lock: Arc<tokio::sync::Mutex<()>>,
     /// Serializes the same-item check and run start of single-item
@@ -3148,6 +3151,9 @@ impl AppRuntimeState {
                 application_upgrade_restart: Arc::new(std::sync::RwLock::new(None)),
                 #[cfg(not(windows))]
                 application_upgrade_bundle_signature_check: Arc::new(std::sync::RwLock::new(None)),
+                distribution: Arc::new(std::sync::RwLock::new(
+                    crate::distribution::DistributionPolicy::BUILD,
+                )),
                 acquisition_search_lock: Arc::new(tokio::sync::Mutex::new(())),
                 acquisition_search_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 score_refresh: Arc::new(crate::quality::evaluations::ScoreRefreshRuntime::default()),

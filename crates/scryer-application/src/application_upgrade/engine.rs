@@ -108,6 +108,9 @@ impl AppUseCase {
         actor: &User,
         request: ApplicationUpgradeJobRequest,
     ) -> AppResult<ApplicationUpgradeJobAccepted> {
+        // Before anything else, and before any network: a distribution that
+        // ships its own binary never applies an upstream release.
+        self.ensure_upstream_updates_enabled()?;
         if request.expected_tag.trim().is_empty() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::application_upgrade::EXPECTEDTAG_REQUIRED,
@@ -267,6 +270,9 @@ impl AppUseCase {
             ApplicationUpgradeProgress::checking(request),
         )
         .await?;
+        // The start already refused; this keeps any other path that reaches
+        // the pipeline from fetching an upstream manifest.
+        self.ensure_upstream_updates_enabled()?;
         let client = application_upgrade_http_client()?;
         // v2 first, v1 only when the v2 asset is absent for this tag. Any other
         // v2 failure is fatal — see `fetch_upgrade_manifest`.
@@ -3197,6 +3203,7 @@ mod tests {
         let temp = tempfile::tempdir().expect("tempdir");
         let (app, actor, job_runs) =
             crate::lib_tests::bootstrap_application_upgrade(temp.path().join("data"));
+        app.set_distribution_policy(crate::distribution::DistributionPolicy::UPSTREAM);
         let executable_path = std::env::current_exe().expect("current executable");
         let request = test_request(executable_path.clone());
         let run = test_run(&request);
@@ -3277,6 +3284,84 @@ mod tests {
         assert!(
             error.to_string().contains("already running"),
             "unexpected error: {error}"
+        );
+    }
+
+    #[cfg(unix)]
+    async fn seed_update_notice(app: &AppUseCase, request: &ApplicationUpgradeJobRequest) {
+        app.upsert_system_setting_json(
+            "smg.scryer_update_notice",
+            &crate::SmgScryerUpdateNotice {
+                available: true,
+                current_version: SCRYER_VERSION.to_string(),
+                latest_version: request.expected_version.clone(),
+                latest_tag: request.expected_tag.clone(),
+                release_url: None,
+                published_at: None,
+                checked_at: Utc::now().to_rfc3339(),
+            },
+            None,
+        )
+        .await
+        .expect("seed update notice");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_fork_distribution_hides_a_stored_upstream_update_notice() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (app, _actor, _job_runs) =
+            crate::lib_tests::bootstrap_application_upgrade(temp.path().join("data"));
+        let request = test_request(temp.path().join("bin/scryer"));
+        seed_update_notice(&app, &request).await;
+
+        assert_eq!(
+            app.distribution_policy(),
+            crate::distribution::DistributionPolicy::BUILD
+        );
+        assert!(
+            app.smg_scryer_update_notice()
+                .await
+                .expect("read notice")
+                .is_none(),
+            "the fork build must not offer an upstream release"
+        );
+
+        // The stored notice is untouched, only not offered.
+        app.set_distribution_policy(crate::distribution::DistributionPolicy::UPSTREAM);
+        let notice = app
+            .smg_scryer_update_notice()
+            .await
+            .expect("read notice")
+            .expect("the upstream build offers the stored notice");
+        assert_eq!(notice.latest_tag, request.expected_tag);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_fork_distribution_refuses_an_upgrade_before_any_network_or_job() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (app, actor, _job_runs) =
+            crate::lib_tests::bootstrap_application_upgrade(temp.path().join("data"));
+        let request = test_request(temp.path().join("bin/scryer"));
+        seed_update_notice(&app, &request).await;
+
+        let error = app
+            .start_application_upgrade_job(&actor, request)
+            .await
+            .expect_err("the fork build must refuse an upstream upgrade");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::distribution::refusal::UPSTREAM_UPDATES_DISABLED)
+        );
+        // Refused before a run exists, so nothing was spawned that could
+        // reach the upstream release channel.
+        assert!(
+            !app.runtime
+                .jobs
+                .job_run_tracker
+                .has_active_job(JobKey::ApplicationUpgrade)
+                .await
         );
     }
 
