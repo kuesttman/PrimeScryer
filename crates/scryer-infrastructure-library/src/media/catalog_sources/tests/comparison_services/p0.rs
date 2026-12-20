@@ -166,6 +166,58 @@ async fn upstream_counts(harness: &Harness) -> Vec<i64> {
     counts
 }
 
+async fn catalog_contents(harness: &Harness) -> Vec<Vec<String>> {
+    // Compare before and after within each engine. These tables contain only
+    // the small seeded catalog, so snapshot the fixture rows in key order.
+    let json_array = if harness.postgres_engine() {
+        "json_build_array"
+    } else {
+        "json_array"
+    };
+    let mut tables = Vec::new();
+    for (table, key, fields) in [
+        (
+            "titles",
+            "id",
+            "id, name, facet, folder_path, library_id, root_folder_id, monitored,
+             year, overview, imdb_id, metadata_language, metadata_fetched_at, tags, aliases",
+        ),
+        (
+            "episodes",
+            "id",
+            "id, title_id, season_number, episode_number, episode_type, title,
+             overview, monitored, air_date, duration_seconds",
+        ),
+        (
+            "media_files",
+            "id",
+            "id, title_id, file_path, original_file_path, size_bytes, scan_status, role,
+             video_width, video_height, video_codec, audio_codec, resolution",
+        ),
+        (
+            "file_episode_map",
+            "file_id, episode_id",
+            "file_id, episode_id, is_filler, role",
+        ),
+        (
+            "title_external_ids",
+            "id",
+            "id, title_id, source, external_id",
+        ),
+    ] {
+        let sql = format!(
+            "SELECT CAST({json_array}({fields}) AS TEXT) AS contents FROM {table} ORDER BY {key}"
+        );
+        let rows = harness.rows(&sql, &[]).await;
+        tables.push(
+            rows.iter()
+                .map(|row| row.text("contents").expect("fixture row contents"))
+                .collect(),
+        );
+    }
+    tables
+}
+
 async fn tick(runtime: &CatalogSourcesRuntime, offers: u64, activated: u64) {
     let report = runtime.job.tick().await.expect("catalog source tick runs");
     assert!(!report.has_failures(), "{report:?}");
@@ -200,6 +252,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     add_episode(harness, "ep-anime-1", "anime-celeste", "1", "1").await;
     add_episode(harness, "ep-anime-2", "anime-celeste", "1", "2").await;
     let before = upstream_counts(harness).await;
+    let catalog_before = catalog_contents(harness).await;
     assert_eq!(&before[4..], &[0, 0, 0]);
 
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -375,6 +428,11 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         before,
         upstream_counts(harness).await,
         "catalog and acquisition tables held their counts"
+    );
+    assert_eq!(
+        catalog_before,
+        catalog_contents(harness).await,
+        "catalog row contents stayed unchanged"
     );
 
     if !capture {
