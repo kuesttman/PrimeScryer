@@ -494,11 +494,16 @@ async fn matches_backend_p0_between_sqlite_and_postgres() {
         let sqlite = Harness::sqlite_with_catalog().await;
         let expected = scenario(&sqlite, 2_000, true).await;
         sqlite.finish().await;
-        if let Some(postgres) = Harness::postgres_with_catalog("backend_p0_parity").await {
-            let actual = scenario(&postgres, 2_000, true).await;
-            postgres.finish().await;
-            assert_eq!(actual, expected);
-        }
+        let Some(postgres) = Harness::postgres_with_catalog("backend_p0_parity").await else {
+            assert!(
+                std::env::var_os("GITHUB_ACTIONS").is_none(),
+                "P0 parity requires SCRYER_TEST_POSTGRES_URL in GitHub Actions"
+            );
+            return;
+        };
+        let actual = scenario(&postgres, 2_000, true).await;
+        postgres.finish().await;
+        assert_eq!(actual, expected);
     })
     .await
     .expect("P0 parity scenario completes");
