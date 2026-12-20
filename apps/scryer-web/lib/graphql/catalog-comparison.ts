@@ -1,30 +1,23 @@
 // Operations for the comparison of a catalog source's active list with the
 // local catalog: the rows per verdict, the review queue, the decisions and
-// the dry-run acquisition plan. Each view selects only what it shows, and
-// offers carry their text fields only, never a stream URL.
+// the dry-run acquisition plan. Each view selects only what its tab shows,
+// and offers carry their text fields only, never a stream URL.
 
-const COMPARISON_STATE_FIELDS = `
-    comparison {
-      snapshotId
+/** The comparison state every view shows above its rows. */
+const COMPARISON_STATE = `
       status
       run
       completedAt
-      failureReason
-      counts {
-        owned
-        missing
-        versionDiffers
-        notInCatalog
-        uncertain
-      }
-    }
+      failureReason`;
+
+/** The page fields every view reads besides its rows. */
+const PAGE_FIELDS = `
     nextCursor
     partial
-    warning
-`;
+    warning`;
 
-/** The offer as a row of each view shows it. */
-const OFFER_FIELDS = `
+/** The offer as every row names it: its text fields, never a stream URL. */
+const OFFER_TEXT = `
       offerId
       kind
       title
@@ -32,47 +25,67 @@ const OFFER_FIELDS = `
       seasonNumber
       episodeNumber
       resolution
-      videoCodec
-      targetTitleId
-      targetFacet
-      comparisonRun
-`;
+      videoCodec`;
 
-export const catalogComparisonPageQuery = `query CatalogComparisonPage($sourceId: ID!, $verdict: CatalogMatchVerdict!, $limit: Int, $cursor: String) {
-  catalogComparisonPage(sourceId: $sourceId, verdict: $verdict, limit: $limit, cursor: $cursor) {${COMPARISON_STATE_FIELDS}
-    items {${OFFER_FIELDS}
-      reasonCode
-      confidence
+/** The candidates a row lists, with the evidence and score of each. */
+const CANDIDATES = `
       candidates {
         titleId
         reason
         score
+      }`;
+
+/**
+ * The comparison by verdict: the only view with the counts per verdict,
+ * which its verdict filter shows.
+ */
+export const catalogComparisonPageQuery = `query CatalogComparisonPage($sourceId: ID!, $verdict: CatalogMatchVerdict!, $limit: Int, $cursor: String) {
+  catalogComparisonPage(sourceId: $sourceId, verdict: $verdict, limit: $limit, cursor: $cursor) {
+    comparison {${COMPARISON_STATE}
+      counts {
+        owned
+        missing
+        versionDiffers
+        notInCatalog
+        uncertain
       }
+    }${PAGE_FIELDS}
+    items {${OFFER_TEXT}
+      targetTitleId
+      targetFacet
+      comparisonRun
+      reasonCode
+      confidence${CANDIDATES}
       appliedDecision
     }
   }
 }`;
 
-/** The review queue: uncertain offers with no decision on their key. */
+/**
+ * The review queue: uncertain offers with no decision on their key. A row
+ * names its candidates, not a target.
+ */
 export const catalogReviewQueueQuery = `query CatalogReviewQueue($sourceId: ID!, $limit: Int, $cursor: String) {
-  catalogReviewQueue(sourceId: $sourceId, limit: $limit, cursor: $cursor) {${COMPARISON_STATE_FIELDS}
-    items {${OFFER_FIELDS}
+  catalogReviewQueue(sourceId: $sourceId, limit: $limit, cursor: $cursor) {
+    comparison {${COMPARISON_STATE}
+    }${PAGE_FIELDS}
+    items {${OFFER_TEXT}
       offerKey
+      comparisonRun
       reasonCode
-      confidence
-      candidates {
-        titleId
-        reason
-        score
-      }
+      confidence${CANDIDATES}
     }
   }
 }`;
 
 /** The dry-run plan: missing offers and better versions. Nothing downloads. */
 export const catalogAcquisitionPlanQuery = `query CatalogAcquisitionPlan($sourceId: ID!, $limit: Int, $cursor: String) {
-  catalogAcquisitionPlan(sourceId: $sourceId, limit: $limit, cursor: $cursor) {${COMPARISON_STATE_FIELDS}
-    items {${OFFER_FIELDS}
+  catalogAcquisitionPlan(sourceId: $sourceId, limit: $limit, cursor: $cursor) {
+    comparison {${COMPARISON_STATE}
+    }${PAGE_FIELDS}
+    items {${OFFER_TEXT}
+      targetTitleId
+      targetFacet
       verdict
     }
   }

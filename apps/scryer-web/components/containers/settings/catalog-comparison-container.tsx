@@ -118,19 +118,15 @@ async function readTitleNames(
 
 /**
  * Reads one page of a list of the comparison and then the names of the
- * local titles it names, so a page costs two queries whatever its size.
+ * local titles `titleIds` picks from its rows, so a page costs two queries
+ * whatever its size.
  */
-async function readPageWithTitles<
-  TItem extends {
-    targetTitleId: string | null;
-    candidates?: ReadonlyArray<{ titleId: string }>;
-  },
-  TRaw extends CatalogPage<TItem>,
->(
+async function readPageWithTitles<TItem, TRaw extends CatalogPage<TItem>>(
   client: Client,
   document: string,
   field: string,
   variables: Record<string, unknown>,
+  titleIds: (items: TItem[]) => string[],
 ): Promise<
   CatalogCursorRead<TRaw & { titles: ReadonlyMap<string, CatalogTitleName> }>
 > {
@@ -141,7 +137,7 @@ async function readPageWithTitles<
     .toPromise();
   const page = result.data?.[field];
   if (result.error || !page) return { page: null, error: result.error };
-  const titles = await readTitleNames(client, catalogPageTitleIds(page.items));
+  const titles = await readTitleNames(client, titleIds(page.items));
   return { page: { ...page, titles }, error: null };
 }
 
@@ -245,12 +241,18 @@ function ComparisonPanel({ source }: PanelProps) {
       readPageWithTitles<
         CatalogComparisonRow,
         RawComparisonPage<CatalogComparisonRow>
-      >(client, catalogComparisonPageQuery, "catalogComparisonPage", {
-        sourceId: source.id,
-        verdict,
-        limit: CATALOG_COMPARISON_PAGE_SIZE,
-        cursor,
-      }),
+      >(
+        client,
+        catalogComparisonPageQuery,
+        "catalogComparisonPage",
+        {
+          sourceId: source.id,
+          verdict,
+          limit: CATALOG_COMPARISON_PAGE_SIZE,
+          cursor,
+        },
+        catalogPageTitleIds,
+      ),
     [client, source.id, verdict],
   );
   const list = useCatalogCursorList<
@@ -534,6 +536,7 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
         catalogReviewQueueQuery,
         "catalogReviewQueue",
         { sourceId: source.id, limit: CATALOG_COMPARISON_PAGE_SIZE, cursor },
+        catalogPageTitleIds,
       ),
     [client, source.id],
   );
@@ -729,11 +732,17 @@ function DecisionsPanel({ source, lock }: DecidingPanelProps) {
       readPageWithTitles<
         CatalogDecisionRecord,
         CatalogPage<CatalogDecisionRecord>
-      >(client, catalogOfferDecisionsQuery, "catalogOfferDecisions", {
-        sourceId: source.id,
-        limit: CATALOG_DECISION_PAGE_SIZE,
-        cursor,
-      }),
+      >(
+        client,
+        catalogOfferDecisionsQuery,
+        "catalogOfferDecisions",
+        {
+          sourceId: source.id,
+          limit: CATALOG_DECISION_PAGE_SIZE,
+          cursor,
+        },
+        catalogPageTitleIds,
+      ),
     [client, source.id],
   );
   const list = useCatalogCursorList<CatalogDecisionRecord, DecisionPage>({
@@ -859,6 +868,7 @@ function PlanPanel({ source }: PanelProps) {
   const client = useClient();
   const t = useTranslate();
   const facets = useFacets();
+  const { filter: visibleOnly } = facets;
   const read = React.useCallback(
     (cursor: string | null) =>
       readPageWithTitles<CatalogPlanRow, RawComparisonPage<CatalogPlanRow>>(
@@ -866,14 +876,19 @@ function PlanPanel({ source }: PanelProps) {
         catalogAcquisitionPlanQuery,
         "catalogAcquisitionPlan",
         { sourceId: source.id, limit: CATALOG_COMPARISON_PAGE_SIZE, cursor },
+        // Only the rows shown name a title worth reading.
+        (items) =>
+          catalogPageTitleIds(visibleOnly(items, (row) => row.targetFacet)),
       ),
-    [client, source.id],
+    [client, source.id, visibleOnly],
   );
   const list = useCatalogCursorList<
     CatalogPlanRow,
     CatalogComparisonPage<CatalogPlanRow>
   >({
-    listKey: source.id,
+    // Facets shown again need their names read, so a change of the hidden
+    // facets reads the plan from its start.
+    listKey: `${source.id}:${facets.ids.join(",")}`,
     read,
     errorKey: "catalogComparison.planLoadError",
     watch: CATALOG_COMPARISON_WATCH,

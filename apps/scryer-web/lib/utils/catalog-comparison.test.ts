@@ -24,7 +24,6 @@ import {
 } from "./catalog-comparison.ts";
 
 const completeState: CatalogComparisonState = {
-  snapshotId: "snap-1",
   status: "COMPLETE",
   run: 3,
   completedAt: "2026-01-02T03:04:05Z",
@@ -134,7 +133,7 @@ test("an empty plan of an unfinished comparison says why it is empty", () => {
 test("verdict counts come from the server, only while the comparison is complete", () => {
   assert.deepEqual(
     CATALOG_MATCH_VERDICTS.map((verdict) =>
-      catalogVerdictCount(completeState.counts, verdict),
+      catalogVerdictCount(completeState.counts ?? null, verdict),
     ),
     [7, 2, 1, 4, 3],
   );
@@ -176,6 +175,11 @@ test("a page names each local title once, targets and candidates alike", () => {
     catalogPageTitleIds([{ targetTitleId: "title-d" }]),
     ["title-d"],
     "decisions name only their target",
+  );
+  assert.deepEqual(
+    catalogPageTitleIds([{ candidates: [{ titleId: "title-e" }] }]),
+    ["title-e"],
+    "review rows name only their candidates",
   );
 });
 
