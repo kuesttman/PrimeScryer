@@ -17109,9 +17109,6 @@ const el: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Εκτός βιβλιοθήκης",
   "catalogComparison.verdictUncertain": "Αβέβαιο",
   "catalogComparison.filterVerdict": "Αποτέλεσμα",
-  "catalogComparison.filterFacet": "Τύπος πολυμέσων",
-  "catalogComparison.facetFilteredEmpty":
-    "Καμία γραμμή αυτής της σελίδας δεν είναι αυτού του τύπου πολυμέσων.",
   "catalogComparison.verdictEmpty":
     "Καμία προσφορά δεν έχει αυτό το αποτέλεσμα.",
   "catalogComparison.columnOffer": "Προσφορά",

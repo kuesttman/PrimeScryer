@@ -16745,9 +16745,6 @@ const sr: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Није у библиотеци",
   "catalogComparison.verdictUncertain": "Неизвесно",
   "catalogComparison.filterVerdict": "Резултат",
-  "catalogComparison.filterFacet": "Врста медија",
-  "catalogComparison.facetFilteredEmpty":
-    "Ниједан ред на овој страници није ове врсте медија.",
   "catalogComparison.verdictEmpty": "Ниједна понуда нема овај резултат.",
   "catalogComparison.columnOffer": "Понуда",
   "catalogComparison.columnLocalTitle": "Локални наслов",

@@ -15100,8 +15100,6 @@ const zh_TW: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "不在媒體庫",
   "catalogComparison.verdictUncertain": "不確定",
   "catalogComparison.filterVerdict": "結果",
-  "catalogComparison.filterFacet": "媒體類型",
-  "catalogComparison.facetFilteredEmpty": "此頁沒有這個媒體類型的列。",
   "catalogComparison.verdictEmpty": "沒有此結果的項目。",
   "catalogComparison.columnOffer": "項目",
   "catalogComparison.columnLocalTitle": "本地作品",

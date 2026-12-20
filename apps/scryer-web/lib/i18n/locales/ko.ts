@@ -16331,9 +16331,6 @@ const ko: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "라이브러리에 없음",
   "catalogComparison.verdictUncertain": "불확실",
   "catalogComparison.filterVerdict": "결과",
-  "catalogComparison.filterFacet": "미디어 유형",
-  "catalogComparison.facetFilteredEmpty":
-    "이 페이지에 이 미디어 유형의 행이 없습니다.",
   "catalogComparison.verdictEmpty": "이 결과인 제공 항목이 없습니다.",
   "catalogComparison.columnOffer": "제공 항목",
   "catalogComparison.columnLocalTitle": "로컬 타이틀",

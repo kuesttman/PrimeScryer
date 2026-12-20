@@ -17017,9 +17017,6 @@ const es: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Fuera de la biblioteca",
   "catalogComparison.verdictUncertain": "Incierto",
   "catalogComparison.filterVerdict": "Resultado",
-  "catalogComparison.filterFacet": "Tipo de medio",
-  "catalogComparison.facetFilteredEmpty":
-    "Ninguna fila de esta página es de este tipo de medio.",
   "catalogComparison.verdictEmpty": "Ninguna oferta tiene este resultado.",
   "catalogComparison.columnOffer": "Oferta",
   "catalogComparison.columnLocalTitle": "Título local",

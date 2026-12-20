@@ -17058,9 +17058,6 @@ const ro: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Nu este în bibliotecă",
   "catalogComparison.verdictUncertain": "Incert",
   "catalogComparison.filterVerdict": "Rezultat",
-  "catalogComparison.filterFacet": "Tip media",
-  "catalogComparison.facetFilteredEmpty":
-    "Niciun rând de pe această pagină nu are acest tip media.",
   "catalogComparison.verdictEmpty": "Nicio ofertă nu are acest rezultat.",
   "catalogComparison.columnOffer": "Ofertă",
   "catalogComparison.columnLocalTitle": "Titlu local",

@@ -18,7 +18,6 @@ import {
   catalogEpisodeCode,
   catalogPageTitleIds,
   catalogRowFromEarlierRound,
-  catalogRowsOfFacet,
   catalogTitleNameMap,
   catalogVerdictCount,
 } from "./catalog-comparison.ts";
@@ -203,22 +202,6 @@ test("a row from an earlier round is told apart from the current round", () => {
   assert.equal(
     catalogRowFromEarlierRound(row({ comparisonRun: 1 }), null),
     false,
-  );
-});
-
-test("the facet filter narrows the page shown and keeps every row without one", () => {
-  const rows = [
-    row({ offerId: "m", targetFacet: "MOVIE" }),
-    row({ offerId: "s", targetFacet: "SERIES" }),
-    row({ offerId: "n", targetFacet: null }),
-  ];
-  assert.deepEqual(
-    catalogRowsOfFacet(rows, "SERIES").map((item) => item.offerId),
-    ["s"],
-  );
-  assert.deepEqual(
-    catalogRowsOfFacet(rows, null).map((item) => item.offerId),
-    ["m", "s", "n"],
   );
 });
 

@@ -70,7 +70,6 @@ import {
   catalogDecisionRequest,
   catalogPageTitleIds,
   catalogRowFromEarlierRound,
-  catalogRowsOfFacet,
   catalogTitleNameMap,
   catalogVerdictCount,
 } from "@/lib/utils/catalog-comparison";
@@ -233,9 +232,7 @@ type DecidingPanelProps = PanelProps & {
 function ComparisonPanel({ source }: PanelProps) {
   const client = useClient();
   const t = useTranslate();
-  const facets = useFacets();
   const [verdict, setVerdict] = React.useState<CatalogMatchVerdict>("OWNED");
-  const [facetFilter, setFacetFilter] = React.useState<string | null>(null);
   const read = React.useCallback(
     (cursor: string | null) =>
       readPageWithTitles<
@@ -274,10 +271,7 @@ function ComparisonPanel({ source }: PanelProps) {
   const view = catalogComparisonView(list.load);
   const page = list.load.page;
   const state = page?.comparison ?? null;
-  // A facet hidden since it was chosen no longer narrows the page.
-  const shownFacet =
-    facetFilter !== null && facets.isVisible(facetFilter) ? facetFilter : null;
-  const rows = catalogRowsOfFacet(page?.items ?? [], shownFacet);
+  const rows = page?.items ?? [];
 
   return (
     <div className="space-y-3">
@@ -318,38 +312,6 @@ function ComparisonPanel({ source }: PanelProps) {
             );
           })}
         </div>
-        <div
-          role="group"
-          aria-label={t("catalogComparison.filterFacet")}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className={`text-[12.5px] ${MUTED_TEXT_CLASS}`}>
-            {t("catalogComparison.filterFacet")}
-          </span>
-          <Button
-            id="settings-catalog-comparison-facet-all"
-            type="button"
-            size="sm"
-            variant={shownFacet === null ? "primary" : "secondary"}
-            aria-pressed={shownFacet === null}
-            onClick={() => setFacetFilter(null)}
-          >
-            {t("label.all")}
-          </Button>
-          {facets.facets.map((facet) => (
-            <Button
-              key={facet.id}
-              id={selectorId("settings-catalog-comparison-facet", facet.id)}
-              type="button"
-              size="sm"
-              variant={shownFacet === facet.id ? "primary" : "secondary"}
-              aria-pressed={shownFacet === facet.id}
-              onClick={() => setFacetFilter(facet.id)}
-            >
-              {t(facet.navLabelKey)}
-            </Button>
-          ))}
-        </div>
       </div>
 
       {view !== "rows" ? (
@@ -361,10 +323,6 @@ function ComparisonPanel({ source }: PanelProps) {
           idPrefix="settings-catalog-comparison"
           onRetry={list.restart}
         />
-      ) : rows.length === 0 ? (
-        <p className={`text-sm ${MUTED_TEXT_CLASS}`}>
-          {t("catalogComparison.facetFilteredEmpty")}
-        </p>
       ) : (
         <Table overflow="clip" layout="fixed" density="dense">
           <TableHeader>

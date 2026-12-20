@@ -16692,9 +16692,6 @@ const fi: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Ei kirjastossa",
   "catalogComparison.verdictUncertain": "Epävarma",
   "catalogComparison.filterVerdict": "Tulos",
-  "catalogComparison.filterFacet": "Mediatyyppi",
-  "catalogComparison.facetFilteredEmpty":
-    "Millään tämän sivun rivillä ei ole tätä mediatyyppiä.",
   "catalogComparison.verdictEmpty": "Millään tarjouksella ei ole tätä tulosta.",
   "catalogComparison.columnOffer": "Tarjous",
   "catalogComparison.columnLocalTitle": "Paikallinen nimike",

@@ -16467,9 +16467,6 @@ const tr: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Kitaplıkta yok",
   "catalogComparison.verdictUncertain": "Belirsiz",
   "catalogComparison.filterVerdict": "Sonuç",
-  "catalogComparison.filterFacet": "Medya türü",
-  "catalogComparison.facetFilteredEmpty":
-    "Bu sayfada bu medya türünde satır yok.",
   "catalogComparison.verdictEmpty": "Bu sonuca sahip teklif yok.",
   "catalogComparison.columnOffer": "Teklif",
   "catalogComparison.columnLocalTitle": "Yerel başlık",

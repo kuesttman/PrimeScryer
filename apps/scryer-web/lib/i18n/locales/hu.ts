@@ -16767,9 +16767,6 @@ const hu: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Nincs a könyvtárban",
   "catalogComparison.verdictUncertain": "Bizonytalan",
   "catalogComparison.filterVerdict": "Eredmény",
-  "catalogComparison.filterFacet": "Médiatípus",
-  "catalogComparison.facetFilteredEmpty":
-    "Ezen az oldalon egyik sor sem ilyen médiatípusú.",
   "catalogComparison.verdictEmpty": "Egyik ajánlatnak sincs ilyen eredménye.",
   "catalogComparison.columnOffer": "Ajánlat",
   "catalogComparison.columnLocalTitle": "Helyi cím",

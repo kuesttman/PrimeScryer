@@ -16898,9 +16898,6 @@ const ru: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Нет в библиотеке",
   "catalogComparison.verdictUncertain": "Неясно",
   "catalogComparison.filterVerdict": "Результат",
-  "catalogComparison.filterFacet": "Тип медиа",
-  "catalogComparison.facetFilteredEmpty":
-    "На этой странице нет строк с этим типом медиа.",
   "catalogComparison.verdictEmpty": "Нет предложений с этим результатом.",
   "catalogComparison.columnOffer": "Предложение",
   "catalogComparison.columnLocalTitle": "Локальный тайтл",

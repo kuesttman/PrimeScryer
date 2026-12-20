@@ -16520,9 +16520,6 @@ const cs: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Mimo knihovnu",
   "catalogComparison.verdictUncertain": "Nejisté",
   "catalogComparison.filterVerdict": "Výsledek",
-  "catalogComparison.filterFacet": "Typ média",
-  "catalogComparison.facetFilteredEmpty":
-    "Žádný řádek na této stránce nemá tento typ média.",
   "catalogComparison.verdictEmpty": "Žádná nabídka nemá tento výsledek.",
   "catalogComparison.columnOffer": "Nabídka",
   "catalogComparison.columnLocalTitle": "Místní titul",

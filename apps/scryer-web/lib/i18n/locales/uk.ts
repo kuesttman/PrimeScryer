@@ -16768,9 +16768,6 @@ const uk: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Немає в бібліотеці",
   "catalogComparison.verdictUncertain": "Неясно",
   "catalogComparison.filterVerdict": "Результат",
-  "catalogComparison.filterFacet": "Тип медіа",
-  "catalogComparison.facetFilteredEmpty":
-    "На цій сторінці немає рядків із цим типом медіа.",
   "catalogComparison.verdictEmpty": "Немає пропозицій із цим результатом.",
   "catalogComparison.columnOffer": "Пропозиція",
   "catalogComparison.columnLocalTitle": "Локальний тайтл",

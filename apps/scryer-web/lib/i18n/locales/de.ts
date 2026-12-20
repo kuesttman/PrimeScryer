@@ -16968,9 +16968,6 @@ const de: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Nicht in der Bibliothek",
   "catalogComparison.verdictUncertain": "Unsicher",
   "catalogComparison.filterVerdict": "Ergebnis",
-  "catalogComparison.filterFacet": "Medientyp",
-  "catalogComparison.facetFilteredEmpty":
-    "Keine Zeile dieser Seite hat diesen Medientyp.",
   "catalogComparison.verdictEmpty": "Kein Angebot hat dieses Ergebnis.",
   "catalogComparison.columnOffer": "Angebot",
   "catalogComparison.columnLocalTitle": "Lokaler Titel",

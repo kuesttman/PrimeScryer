@@ -16809,9 +16809,6 @@ const nl: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Niet in bibliotheek",
   "catalogComparison.verdictUncertain": "Onzeker",
   "catalogComparison.filterVerdict": "Resultaat",
-  "catalogComparison.filterFacet": "Mediatype",
-  "catalogComparison.facetFilteredEmpty":
-    "Geen rij op deze pagina heeft dit mediatype.",
   "catalogComparison.verdictEmpty": "Geen aanbod heeft dit resultaat.",
   "catalogComparison.columnOffer": "Aanbod",
   "catalogComparison.columnLocalTitle": "Lokale titel",

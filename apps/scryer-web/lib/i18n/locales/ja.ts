@@ -16733,9 +16733,6 @@ const ja: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "ライブラリになし",
   "catalogComparison.verdictUncertain": "不確定",
   "catalogComparison.filterVerdict": "結果",
-  "catalogComparison.filterFacet": "メディアタイプ",
-  "catalogComparison.facetFilteredEmpty":
-    "このページにこのメディアタイプの行はありません。",
   "catalogComparison.verdictEmpty": "この結果のオファーはありません。",
   "catalogComparison.columnOffer": "オファー",
   "catalogComparison.columnLocalTitle": "ローカルのタイトル",

@@ -16760,9 +16760,6 @@ const nb: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Ikke i biblioteket",
   "catalogComparison.verdictUncertain": "Usikker",
   "catalogComparison.filterVerdict": "Resultat",
-  "catalogComparison.filterFacet": "Medietype",
-  "catalogComparison.facetFilteredEmpty":
-    "Ingen rader på denne siden har denne medietypen.",
   "catalogComparison.verdictEmpty": "Ingen tilbud har dette resultatet.",
   "catalogComparison.columnOffer": "Tilbud",
   "catalogComparison.columnLocalTitle": "Lokal tittel",

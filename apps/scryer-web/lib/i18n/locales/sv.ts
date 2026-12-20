@@ -16781,9 +16781,6 @@ const sv: LocaleDictionary = {
   "catalogComparison.verdictNotInCatalog": "Inte i biblioteket",
   "catalogComparison.verdictUncertain": "Osäker",
   "catalogComparison.filterVerdict": "Resultat",
-  "catalogComparison.filterFacet": "Medietyp",
-  "catalogComparison.facetFilteredEmpty":
-    "Inga rader på den här sidan har den här medietypen.",
   "catalogComparison.verdictEmpty": "Inga erbjudanden har det här resultatet.",
   "catalogComparison.columnOffer": "Erbjudande",
   "catalogComparison.columnLocalTitle": "Lokal titel",

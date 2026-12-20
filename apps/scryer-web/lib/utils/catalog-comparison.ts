@@ -258,19 +258,6 @@ export function catalogRowFromEarlierRound(
   return state !== null && row.comparisonRun < state.run;
 }
 
-/**
- * The rows of a page whose target is in `facet`; every row when `facet` is
- * null. The server lists a verdict across facets, so this narrows the page
- * shown and never the pages read.
- */
-export function catalogRowsOfFacet<T extends { targetFacet: string | null }>(
-  rows: readonly T[],
-  facet: string | null,
-): T[] {
-  if (facet === null) return [...rows];
-  return rows.filter((row) => row.targetFacet === facet);
-}
-
 /** `S01E02` for an episode offer, or null. */
 export function catalogEpisodeCode(offer: {
   seasonNumber: number | null;
