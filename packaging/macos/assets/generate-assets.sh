@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Regenerate the committed PrimeScryer macOS assets from the repository SVGs.
 # Requires ImageMagick, sips, iconutil and tiffutil on macOS.
+#
+# Naming trap: the suffix describes the menu bar appearance. A white glyph
+# goes in menubar-dark{,@2x}.png, and a black glyph in menubar-light{,@2x}.png.
 set -euo pipefail
 
 usage() {
