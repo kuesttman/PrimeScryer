@@ -119,7 +119,11 @@ struct PageRows {
     logical_order: Vec<ComparisonRow>,
 }
 
-async fn pages<F, Fut>(mut read: F, capture: bool) -> PageRows
+async fn pages<F, Fut>(
+    mut read: F,
+    capture: bool,
+    mut inspect: impl FnMut(&ComparisonRow),
+) -> PageRows
 where
     F: FnMut(Option<ComparisonCursor>) -> Fut,
     Fut: std::future::Future<Output = scryer_application::AppResult<ComparisonPage>>,
@@ -130,6 +134,7 @@ where
     loop {
         let page = read(cursor).await.expect("read comparison page");
         for mut row in page.rows {
+            inspect(&row);
             let key = (row.sort_key.clone(), row.offer_id.clone());
             assert!(previous.as_ref().is_none_or(|last| last < &key));
             previous = Some(key);
@@ -336,6 +341,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     let before_review = pages(
         |cursor| comparison.review_queue(&source, cursor, limit, fields),
         false,
+        |_| {},
     )
     .await;
     assert_eq!(before_review.count, 1 + groups);
@@ -366,6 +372,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     let pending_queue = pages(
         |cursor| comparison.review_queue(&source, cursor, limit, fields),
         false,
+        |_| {},
     )
     .await;
     let pending_queue_time = queue_start.elapsed();
@@ -397,6 +404,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         let rows = pages(
             |cursor| comparison.verdict_page(&source, verdict, cursor, limit, fields),
             capture,
+            |_| {},
         )
         .await;
         assert_eq!(rows.count, expected, "{verdict:?}");
@@ -406,19 +414,32 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     let queue = pages(
         |cursor| comparison.review_queue(&source, cursor, limit, fields),
         capture,
+        |_| {},
     )
     .await;
     assert_eq!(queue.count, groups - 50);
+    let mut accepted_in_plan = false;
     let plan = pages(
         |cursor| comparison.acquisition_plan(&source, cursor, limit, fields, &[]),
         capture,
+        |row| {
+            let key = row.offer_key.as_str();
+            assert_ne!(key, missing_key, "rejected offer in plan");
+            assert_ne!(key, upgrade_key, "ignored offer in plan");
+            if key == twin_key {
+                assert_eq!(row.target_title_id.as_deref(), Some("movie-twin-a"));
+                accepted_in_plan = true;
+            }
+        },
     )
     .await;
     assert_eq!(plan.count, 4 + 2 * groups);
+    assert!(accepted_in_plan, "accepted offer missing from plan");
     let filter_start = Instant::now();
     let filtered_plan = pages(
         |cursor| comparison.acquisition_plan(&source, cursor, limit, fields, &[MediaFacet::Anime]),
         capture,
+        |row| assert_ne!(row.target_facet, Some(MediaFacet::Anime)),
     )
     .await;
     let filtered_plan_time = filter_start.elapsed();
