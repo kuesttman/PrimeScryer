@@ -146,7 +146,7 @@ impl AppUseCase {
         tokio::spawn(async move {
             // The artwork pool has one worker per image the tier encodes at
             // once, so the run admits that many.
-            let tier = crate::host_tier::host_tier();
+            let tier = app.artwork_host_tier();
             let workers = tier.artwork_workers();
             info!(
                 host_tier = tier.as_str(),
@@ -380,6 +380,22 @@ impl AppUseCase {
         .await?;
         info!(processed = summary.processed, failed = summary.failed, workers, reason = %summary.reason, "artwork run settled");
         Ok(summary)
+    }
+
+    /// The tier that sizes an artwork run: the machine's, or the one a test
+    /// set.
+    fn artwork_host_tier(&self) -> crate::host_tier::HostTier {
+        #[cfg(test)]
+        if let Some(tier) = *self
+            .runtime
+            .catalog
+            .artwork_host_tier
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        {
+            return tier;
+        }
+        crate::host_tier::host_tier()
     }
 
     /// Why a run stopped on its token: the artwork shutdown, or a cancel of

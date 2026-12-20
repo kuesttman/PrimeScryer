@@ -81,6 +81,10 @@ pub struct AppRuntimeCatalogState {
     /// mirroring `scryer_title_metadata_hydration_scan_owned_yields_total`.
     #[cfg(test)]
     pub(crate) title_hydration_scan_yields: Arc<std::sync::atomic::AtomicUsize>,
+    /// Test seam: the host tier an artwork run sizes itself by, in place of
+    /// the machine's, so a test admits the same number of images on any host.
+    #[cfg(test)]
+    pub(crate) artwork_host_tier: Arc<std::sync::Mutex<Option<crate::host_tier::HostTier>>>,
 }
 
 pub const DOWNLOAD_QUEUE_SNAPSHOT_STALE_AFTER: chrono::Duration = chrono::Duration::seconds(30);
@@ -3049,6 +3053,8 @@ impl AppRuntimeState {
                 )),
                 #[cfg(test)]
                 title_hydration_scan_yields: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+                #[cfg(test)]
+                artwork_host_tier: Arc::default(),
             },
             acquisition: AppRuntimeAcquisitionState {
                 titles_in_deletion: Arc::default(),

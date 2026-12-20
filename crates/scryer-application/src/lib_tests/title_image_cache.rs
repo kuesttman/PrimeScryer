@@ -487,6 +487,18 @@ impl TitleImageProcessor for ChunkGatedTitleImageProcessor {
     }
 }
 
+/// Sizes artwork runs as a standard host does, whatever machine runs the
+/// test: these tests expect more than one image admitted at once, and a small
+/// host (few cores or little memory, as on a CI runner) admits one.
+fn size_artwork_runs_as_standard_host(app: &AppUseCase) {
+    *app.runtime
+        .catalog
+        .artwork_host_tier
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) =
+        Some(crate::host_tier::HostTier::Standard);
+}
+
 async fn wait_for_image_processor_starts(
     processor: &ChunkGatedTitleImageProcessor,
     expected: usize,
@@ -590,6 +602,7 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
             .with_title_image_processor(processor.clone())
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
+    size_artwork_runs_as_standard_host(&app);
     let running = app.clone();
     let run_token = app.runtime.catalog.artwork_shutdown.child_token();
     let caller = tokio::spawn(async move {
@@ -730,6 +743,7 @@ async fn artwork_manual_and_scheduled_triggers_share_one_run_even_at_noon() {
             .with_title_image_processor(processor.clone())
             .with_job_runs(jobs.clone())
     });
+    size_artwork_runs_as_standard_host(&app);
     app.runtime
         .environment
         .set_fixed_now_for_tests(Some(artwork_local_time(12, 0)));
@@ -814,6 +828,7 @@ async fn artwork_scheduler_retries_transient_errors_without_bypassing_cutoff() {
                 .with_title_image_processor(processor.clone())
                 .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
         });
+        size_artwork_runs_as_standard_host(&app);
         app.runtime
             .environment
             .set_fixed_now_for_tests(Some(artwork_local_time(8, 59)));
@@ -994,6 +1009,7 @@ async fn artwork_scheduler_starts_inside_window_and_after_a_sleep_or_clock_jump(
                 .with_title_image_processor(processor.clone())
                 .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
         });
+        size_artwork_runs_as_standard_host(&app);
         app.runtime
             .environment
             .set_fixed_now_for_tests(Some(artwork_local_time(
@@ -1043,6 +1059,7 @@ async fn artwork_shutdown_drains_in_flight_images_and_closes_future_admission() 
             .with_title_image_processor(processor.clone())
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
+    size_artwork_runs_as_standard_host(&app);
     app.trigger_job(&admin, JobKey::ArtworkEncoding)
         .await
         .unwrap();
@@ -1307,6 +1324,7 @@ async fn cancelling_an_artwork_run_stops_that_run_at_its_next_group() {
             .with_title_image_processor(processor.clone())
             .with_job_runs(jobs.clone())
     });
+    size_artwork_runs_as_standard_host(&app);
     let run = app
         .trigger_job(&admin, JobKey::ArtworkEncoding)
         .await
