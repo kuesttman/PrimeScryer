@@ -17,7 +17,7 @@
 #                      changes a crate, and when a root file changes)
 #   [ci:web]           force the frontend job
 #   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
-#   [ci:psc30-bench]   measure the P0 catalog flow on the infrastructure-library full lane
+#   [ci:psc30-bench]   measure the P0 catalog flow in a dedicated job (standalone, ci/** only)
 #
 # On a push to ci/** only, [ci:pkgs=a,b] instead narrows the whole run to
 # those packages: cargo check of the packages and their reverse dependencies,
@@ -113,6 +113,7 @@ jobs:
       web: ${{ steps.classify.outputs.web }}
       full: ${{ steps.classify.outputs.full }}
       clippy: ${{ steps.classify.outputs.clippy }}
+      psc30_bench: ${{ steps.classify.outputs.psc30_bench }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -339,6 +340,7 @@ jobs:
           implicit = not narrowed
           selector = (bool(explicit) or directive_full or directive_clippy or directive_web
                       or any(os.environ.get(k) == "true" for k in ("INPUT_FULL", "INPUT_CLIPPY", "INPUT_WEB")))
+          psc30_bench = ci_push and not selector and "[ci:psc30-bench]" in message
           # A dispatch on develop sits on its own merge base, so the diff is
           # empty; without a selector it validates the integration branch
           # with the full suite.
@@ -417,7 +419,13 @@ jobs:
               "clippy": str(clippy).lower(),
               "smoke": str(smoke).lower(),
               "rust_changed": str(rust_changed).lower(),
+              "psc30_bench": str(psc30_bench).lower(),
           }
+          if psc30_bench:
+              outputs.update(rust="false", check="none", check_packages="", test_packages="",
+                             pg_ignored_packages="", pg_ignored_expected="0", pg_expected="false",
+                             web="false", full="false", clippy="false", smoke="false",
+                             rust_changed="false")
           with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
               for key, value in outputs.items():
                   handle.write(f"{key}={value}\n")
@@ -457,7 +465,7 @@ jobs:
   builtins:
     name: builtins
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.psc30_bench == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -843,8 +851,74 @@ jobs:
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE"
+      # Report only: not every lane holds parity tests.
+      - name: PostgreSQL activity after lane
+        if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
+            "select 'postgres after lane: xact_commit=' || xact_commit || ' tup_inserted=' || tup_inserted from pg_stat_database where datname = current_database()"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: nextest-results-${{ matrix.id }}
+          path: nextest-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Disk after
+        if: always()
+        run: |
+          df -h /
+          du -sh target ~/.cargo 2>/dev/null || true
+
+  psc30-bench:
+    name: PSC-30 catalog benchmark
+    needs: [changes, builtins]
+    if: needs.changes.outputs.psc30_bench == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: scryer
+          POSTGRES_PASSWORD: scryer
+          POSTGRES_DB: scryer
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scryer -d scryer"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@localhost:5432/scryer?sslmode=disable
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/download-builtins
+        with:
+          run-id: ${{ github.run_id }}
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: test
+          save-if: "false"
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
+      - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
+        with:
+          tool: nextest
       - name: Measure the P0 catalog flow
-        if: matrix.id == 'infrastructure-library' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/') && contains(github.event.head_commit.message, '[ci:psc30-bench]')
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/psc30-bench.log"
@@ -866,26 +940,6 @@ jobs:
                   !seen["postgresql/20000"] || !seen["postgresql/50000"]) exit 1
             }' "$log"
           } >> "$GITHUB_STEP_SUMMARY"
-      # Report only: not every lane holds parity tests.
-      - name: PostgreSQL activity after lane
-        if: always()
-        env:
-          PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          docker exec "$PG_CONTAINER" psql -U scryer -d scryer -At -c \
-            "select 'postgres after lane: xact_commit=' || xact_commit || ' tup_inserted=' || tup_inserted from pg_stat_database where datname = current_database()"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: always()
-        with:
-          name: nextest-results-${{ matrix.id }}
-          path: nextest-results/
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Disk after
-        if: always()
-        run: |
-          df -h /
-          du -sh target ~/.cargo 2>/dev/null || true
 
   clippy:
     name: clippy
@@ -941,7 +995,7 @@ jobs:
 
   gate:
     name: gate
-    if: always()
+    if: always() && needs.changes.outputs.psc30_bench != 'true'
     needs: [changes, fmt, builtins, web, rust-check, nextest-focused, nextest-matrix, nextest-full, clippy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
