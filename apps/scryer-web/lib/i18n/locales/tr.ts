@@ -16414,6 +16414,26 @@ const tr: LocaleDictionary = {
   "catalogSources.showUrl": "URL’yi göster",
   "catalogSources.historyEmptyPage":
     "Bu sayfada anlık görüntü yok. Önceki sayfaya dönün.",
+  "catalogComparison.reason.ambiguous":
+    "Birden fazla yerel başlık aynı derecede uyuyor.",
+  "catalogComparison.reason.lowConfidence":
+    "Otomatik eşleştirme için yeterince uyan yerel başlık yok.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Bu adı taşıyan çok fazla yerel başlık var.",
+  "catalogComparison.reason.episodeUnknown":
+    "Dizi kitaplıkta var, ancak bu bölüm yok.",
+  "catalogComparison.reason.kindUnknown":
+    "Liste bunun bir film mi yoksa bölüm mü olduğunu belirtmiyor.",
+  "catalogComparison.reason.targetRemoved":
+    "Kabul edilen yerel başlık artık yok.",
+  "catalogComparison.reason.possessionUnknown":
+    "Kitaplıkta bunun için bir dosya olup olmadığı doğrulanamadı.",
+  "catalogComparison.evidence.imdb": "Aynı IMDb kimliği",
+  "catalogComparison.evidence.titleYear": "Aynı ad ve yıl",
+  "catalogComparison.evidence.titleYearMissing": "Aynı ad, bir tarafta yıl yok",
+  "catalogComparison.evidence.titleYearAdjacent": "Aynı ad, bir yıl fark",
+  "catalogComparison.evidence.seriesEpisode": "Bu bölümü olan dizi",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Bu bölümü olmayan dizi",
 };
 
 export default tr;

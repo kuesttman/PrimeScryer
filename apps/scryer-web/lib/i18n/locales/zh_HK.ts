@@ -15036,6 +15036,22 @@ const zh_HK: LocaleDictionary = {
   "catalogSources.hideUrl": "隱藏網址",
   "catalogSources.showUrl": "顯示網址",
   "catalogSources.historyEmptyPage": "此頁沒有快照。請返回上一頁。",
+  "catalogComparison.reason.ambiguous": "有多個本地作品同樣吻合。",
+  "catalogComparison.reason.lowConfidence":
+    "沒有足夠接近的本地作品可自動配對。",
+  "catalogComparison.reason.tooManyCandidates": "同名的本地作品太多。",
+  "catalogComparison.reason.episodeUnknown":
+    "媒體庫中有這套劇集，但沒有這一集。",
+  "catalogComparison.reason.kindUnknown": "清單未說明這是電影還是劇集。",
+  "catalogComparison.reason.targetRemoved": "已接受的本地作品已不存在。",
+  "catalogComparison.reason.possessionUnknown":
+    "無法確認媒體庫中是否有它的檔案。",
+  "catalogComparison.evidence.imdb": "IMDb ID 相同",
+  "catalogComparison.evidence.titleYear": "名稱和年份相同",
+  "catalogComparison.evidence.titleYearMissing": "名稱相同，其中一方缺少年份",
+  "catalogComparison.evidence.titleYearAdjacent": "名稱相同，年份相差一年",
+  "catalogComparison.evidence.seriesEpisode": "有這一集的劇集",
+  "catalogComparison.evidence.seriesWithoutEpisode": "沒有這一集的劇集",
 };
 
 export default zh_HK;

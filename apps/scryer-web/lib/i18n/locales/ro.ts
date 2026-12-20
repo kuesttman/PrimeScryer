@@ -17002,6 +17002,28 @@ const ro: LocaleDictionary = {
   "catalogSources.showUrl": "Afișează adresa URL",
   "catalogSources.historyEmptyPage":
     "Nu există instantanee pe această pagină. Revino la pagina anterioară.",
+  "catalogComparison.reason.ambiguous":
+    "Mai multe titluri locale se potrivesc la fel de bine.",
+  "catalogComparison.reason.lowConfidence":
+    "Niciun titlu local nu se potrivește suficient pentru o asociere automată.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Prea multe titluri locale au acest nume.",
+  "catalogComparison.reason.episodeUnknown":
+    "Serialul este în bibliotecă, dar acest episod nu.",
+  "catalogComparison.reason.kindUnknown":
+    "Lista nu spune dacă este un film sau un episod.",
+  "catalogComparison.reason.targetRemoved":
+    "Titlul local acceptat nu mai există.",
+  "catalogComparison.reason.possessionUnknown":
+    "Nu s-a putut confirma dacă biblioteca are un fișier pentru el.",
+  "catalogComparison.evidence.imdb": "Același ID IMDb",
+  "catalogComparison.evidence.titleYear": "Același nume și an",
+  "catalogComparison.evidence.titleYearMissing":
+    "Același nume, anul lipsește pe o parte",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Același nume, un an diferență",
+  "catalogComparison.evidence.seriesEpisode": "Serial cu acest episod",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Serial fără acest episod",
 };
 
 export default ro;

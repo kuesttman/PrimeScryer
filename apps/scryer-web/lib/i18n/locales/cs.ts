@@ -16464,6 +16464,28 @@ const cs: LocaleDictionary = {
   "catalogSources.showUrl": "Zobrazit URL",
   "catalogSources.historyEmptyPage":
     "Na této stránce nejsou žádné snímky. Vraťte se na předchozí stránku.",
+  "catalogComparison.reason.ambiguous":
+    "Stejně dobře odpovídá více místních titulů.",
+  "catalogComparison.reason.lowConfidence":
+    "Žádný místní titul neodpovídá dost přesně pro automatické přiřazení.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Tento název sdílí příliš mnoho místních titulů.",
+  "catalogComparison.reason.episodeUnknown":
+    "Seriál je v knihovně, ale tato epizoda ne.",
+  "catalogComparison.reason.kindUnknown":
+    "Seznam neuvádí, zda jde o film, nebo epizodu.",
+  "catalogComparison.reason.targetRemoved":
+    "Přijatý místní titul už neexistuje.",
+  "catalogComparison.reason.possessionUnknown":
+    "Nepodařilo se ověřit, zda knihovna má k němu soubor.",
+  "catalogComparison.evidence.imdb": "Stejné ID IMDb",
+  "catalogComparison.evidence.titleYear": "Stejný název a rok",
+  "catalogComparison.evidence.titleYearMissing":
+    "Stejný název, na jedné straně chybí rok",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Stejný název, roky se liší o jeden",
+  "catalogComparison.evidence.seriesEpisode": "Seriál s touto epizodou",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Seriál bez této epizody",
 };
 
 export default cs;

@@ -16725,6 +16725,29 @@ const sv: LocaleDictionary = {
   "catalogSources.showUrl": "Visa URL",
   "catalogSources.historyEmptyPage":
     "Den här sidan saknar ögonblicksbilder. Gå tillbaka till föregående sida.",
+  "catalogComparison.reason.ambiguous":
+    "Mer än en lokal titel passar lika bra.",
+  "catalogComparison.reason.lowConfidence":
+    "Ingen lokal titel passar tillräckligt bra för automatisk matchning.",
+  "catalogComparison.reason.tooManyCandidates":
+    "För många lokala titlar delar det här namnet.",
+  "catalogComparison.reason.episodeUnknown":
+    "Serien finns i biblioteket, men inte det här avsnittet.",
+  "catalogComparison.reason.kindUnknown":
+    "Listan anger inte om det är en film eller ett avsnitt.",
+  "catalogComparison.reason.targetRemoved":
+    "Den godkända lokala titeln finns inte längre.",
+  "catalogComparison.reason.possessionUnknown":
+    "Det gick inte att bekräfta om biblioteket har en fil för den.",
+  "catalogComparison.evidence.imdb": "Samma IMDb-id",
+  "catalogComparison.evidence.titleYear": "Samma namn och år",
+  "catalogComparison.evidence.titleYearMissing":
+    "Samma namn, år saknas på ena sidan",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Samma namn, ett års skillnad",
+  "catalogComparison.evidence.seriesEpisode": "Serie med det här avsnittet",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Serie utan det här avsnittet",
 };
 
 export default sv;

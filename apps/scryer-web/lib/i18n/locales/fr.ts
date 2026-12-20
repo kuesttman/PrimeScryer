@@ -17030,6 +17030,27 @@ const fr: LocaleDictionary = {
   "catalogSources.showUrl": "Afficher l’URL",
   "catalogSources.historyEmptyPage":
     "Cette page ne contient aucun instantané. Revenez à la page précédente.",
+  "catalogComparison.reason.ambiguous":
+    "Plusieurs titres locaux correspondent aussi bien.",
+  "catalogComparison.reason.lowConfidence":
+    "Aucun titre local ne correspond assez pour une association automatique.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Trop de titres locaux partagent ce nom.",
+  "catalogComparison.reason.episodeUnknown":
+    "La série est dans la bibliothèque, mais pas cet épisode.",
+  "catalogComparison.reason.kindUnknown":
+    "La liste n’indique pas s’il s’agit d’un film ou d’un épisode.",
+  "catalogComparison.reason.targetRemoved":
+    "Le titre local accepté n’existe plus.",
+  "catalogComparison.reason.possessionUnknown":
+    "Impossible de confirmer si la bibliothèque a un fichier pour cette offre.",
+  "catalogComparison.evidence.imdb": "Même identifiant IMDb",
+  "catalogComparison.evidence.titleYear": "Même nom et même année",
+  "catalogComparison.evidence.titleYearMissing":
+    "Même nom, année absente d’un côté",
+  "catalogComparison.evidence.titleYearAdjacent": "Même nom, un an d’écart",
+  "catalogComparison.evidence.seriesEpisode": "Série avec cet épisode",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Série sans cet épisode",
 };
 
 export default fr;

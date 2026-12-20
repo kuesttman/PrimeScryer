@@ -16678,6 +16678,27 @@ const ja: LocaleDictionary = {
   "catalogSources.showUrl": "URL を表示",
   "catalogSources.historyEmptyPage":
     "このページにはスナップショットがありません。前のページに戻ってください。",
+  "catalogComparison.reason.ambiguous":
+    "同じ程度に一致するローカルのタイトルが複数あります。",
+  "catalogComparison.reason.lowConfidence":
+    "自動で一致させられるほど近いローカルのタイトルがありません。",
+  "catalogComparison.reason.tooManyCandidates":
+    "この名前のローカルのタイトルが多すぎます。",
+  "catalogComparison.reason.episodeUnknown":
+    "シリーズはライブラリにありますが、このエピソードはありません。",
+  "catalogComparison.reason.kindUnknown":
+    "リストに映画かエピソードかの記載がありません。",
+  "catalogComparison.reason.targetRemoved":
+    "承認したローカルのタイトルはもう存在しません。",
+  "catalogComparison.reason.possessionUnknown":
+    "ライブラリにファイルがあるか確認できませんでした。",
+  "catalogComparison.evidence.imdb": "IMDb ID が一致",
+  "catalogComparison.evidence.titleYear": "名前と年が一致",
+  "catalogComparison.evidence.titleYearMissing": "名前が一致、片方に年なし",
+  "catalogComparison.evidence.titleYearAdjacent": "名前が一致、年が 1 年違い",
+  "catalogComparison.evidence.seriesEpisode": "このエピソードがあるシリーズ",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "このエピソードがないシリーズ",
 };
 
 export default ja;

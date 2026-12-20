@@ -16690,6 +16690,27 @@ const sr: LocaleDictionary = {
   "catalogSources.showUrl": "Прикажи URL",
   "catalogSources.historyEmptyPage":
     "На овој страници нема снимака стања. Вратите се на претходну страницу.",
+  "catalogComparison.reason.ambiguous":
+    "Више локалних наслова одговара подједнако добро.",
+  "catalogComparison.reason.lowConfidence":
+    "Ниједан локални наслов не одговара довољно за аутоматско упаривање.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Превише локалних наслова има овај назив.",
+  "catalogComparison.reason.episodeUnknown":
+    "Серија је у библиотеци, али ова епизода није.",
+  "catalogComparison.reason.kindUnknown":
+    "Листа не наводи да ли је ово филм или епизода.",
+  "catalogComparison.reason.targetRemoved":
+    "Прихваћени локални наслов више не постоји.",
+  "catalogComparison.reason.possessionUnknown":
+    "Није могуће потврдити да ли библиотека има датотеку за њега.",
+  "catalogComparison.evidence.imdb": "Исти IMDb ID",
+  "catalogComparison.evidence.titleYear": "Исти назив и година",
+  "catalogComparison.evidence.titleYearMissing":
+    "Исти назив, година недостаје на једној страни",
+  "catalogComparison.evidence.titleYearAdjacent": "Исти назив, година разлике",
+  "catalogComparison.evidence.seriesEpisode": "Серија са овом епизодом",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Серија без ове епизоде",
 };
 
 export default sr;

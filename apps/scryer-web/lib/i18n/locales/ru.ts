@@ -16842,6 +16842,28 @@ const ru: LocaleDictionary = {
   "catalogSources.showUrl": "Показать URL",
   "catalogSources.historyEmptyPage":
     "На этой странице нет снимков. Вернитесь на предыдущую страницу.",
+  "catalogComparison.reason.ambiguous":
+    "Несколько локальных тайтлов подходят одинаково хорошо.",
+  "catalogComparison.reason.lowConfidence":
+    "Ни один локальный тайтл не подходит достаточно точно для автоматического сопоставления.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Это название носит слишком много локальных тайтлов.",
+  "catalogComparison.reason.episodeUnknown":
+    "Сериал есть в библиотеке, а этого эпизода нет.",
+  "catalogComparison.reason.kindUnknown":
+    "В списке не указано, фильм это или эпизод.",
+  "catalogComparison.reason.targetRemoved":
+    "Принятого локального тайтла больше нет.",
+  "catalogComparison.reason.possessionUnknown":
+    "Не удалось подтвердить, есть ли для него файл в библиотеке.",
+  "catalogComparison.evidence.imdb": "Тот же IMDb ID",
+  "catalogComparison.evidence.titleYear": "То же название и год",
+  "catalogComparison.evidence.titleYearMissing":
+    "То же название, год не указан с одной стороны",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "То же название, разница в один год",
+  "catalogComparison.evidence.seriesEpisode": "Сериал с этим эпизодом",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Сериал без этого эпизода",
 };
 
 export default ru;

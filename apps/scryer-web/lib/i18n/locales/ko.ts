@@ -16277,6 +16277,27 @@ const ko: LocaleDictionary = {
   "catalogSources.showUrl": "URL 표시",
   "catalogSources.historyEmptyPage":
     "이 페이지에는 스냅샷이 없습니다. 이전 페이지로 돌아가세요.",
+  "catalogComparison.reason.ambiguous":
+    "똑같이 잘 맞는 로컬 타이틀이 여러 개 있습니다.",
+  "catalogComparison.reason.lowConfidence":
+    "자동으로 연결할 만큼 잘 맞는 로컬 타이틀이 없습니다.",
+  "catalogComparison.reason.tooManyCandidates":
+    "이 이름을 가진 로컬 타이틀이 너무 많습니다.",
+  "catalogComparison.reason.episodeUnknown":
+    "시리즈는 라이브러리에 있지만 이 에피소드는 없습니다.",
+  "catalogComparison.reason.kindUnknown":
+    "목록에 영화인지 에피소드인지 나와 있지 않습니다.",
+  "catalogComparison.reason.targetRemoved":
+    "수락한 로컬 타이틀이 더 이상 존재하지 않습니다.",
+  "catalogComparison.reason.possessionUnknown":
+    "라이브러리에 파일이 있는지 확인할 수 없습니다.",
+  "catalogComparison.evidence.imdb": "IMDb ID 일치",
+  "catalogComparison.evidence.titleYear": "이름과 연도 일치",
+  "catalogComparison.evidence.titleYearMissing": "이름 일치, 한쪽에 연도 없음",
+  "catalogComparison.evidence.titleYearAdjacent": "이름 일치, 연도 1년 차이",
+  "catalogComparison.evidence.seriesEpisode": "이 에피소드가 있는 시리즈",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "이 에피소드가 없는 시리즈",
 };
 
 export default ko;

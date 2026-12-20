@@ -16712,6 +16712,28 @@ const uk: LocaleDictionary = {
   "catalogSources.showUrl": "Показати URL-адресу",
   "catalogSources.historyEmptyPage":
     "На цій сторінці немає знімків. Поверніться на попередню сторінку.",
+  "catalogComparison.reason.ambiguous":
+    "Кілька локальних тайтлів підходять однаково добре.",
+  "catalogComparison.reason.lowConfidence":
+    "Жоден локальний тайтл не підходить достатньо точно для автоматичного зіставлення.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Цю назву мають забагато локальних тайтлів.",
+  "catalogComparison.reason.episodeUnknown":
+    "Серіал є в бібліотеці, а цього епізоду немає.",
+  "catalogComparison.reason.kindUnknown":
+    "У списку не вказано, фільм це чи епізод.",
+  "catalogComparison.reason.targetRemoved":
+    "Прийнятого локального тайтла більше не існує.",
+  "catalogComparison.reason.possessionUnknown":
+    "Не вдалося підтвердити, чи є для нього файл у бібліотеці.",
+  "catalogComparison.evidence.imdb": "Той самий IMDb ID",
+  "catalogComparison.evidence.titleYear": "Та сама назва й рік",
+  "catalogComparison.evidence.titleYearMissing":
+    "Та сама назва, рік не вказано з одного боку",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Та сама назва, різниця в один рік",
+  "catalogComparison.evidence.seriesEpisode": "Серіал із цим епізодом",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Серіал без цього епізоду",
 };
 
 export default uk;

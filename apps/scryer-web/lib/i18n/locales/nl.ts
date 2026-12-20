@@ -16752,6 +16752,29 @@ const nl: LocaleDictionary = {
   "catalogSources.showUrl": "URL tonen",
   "catalogSources.historyEmptyPage":
     "Deze pagina bevat geen momentopnamen. Ga terug naar de vorige pagina.",
+  "catalogComparison.reason.ambiguous":
+    "Meer dan één lokale titel past even goed.",
+  "catalogComparison.reason.lowConfidence":
+    "Geen lokale titel past goed genoeg voor een automatische koppeling.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Te veel lokale titels hebben deze naam.",
+  "catalogComparison.reason.episodeUnknown":
+    "De serie staat in de bibliotheek, maar deze aflevering niet.",
+  "catalogComparison.reason.kindUnknown":
+    "De lijst zegt niet of dit een film of een aflevering is.",
+  "catalogComparison.reason.targetRemoved":
+    "De geaccepteerde lokale titel bestaat niet meer.",
+  "catalogComparison.reason.possessionUnknown":
+    "Of de bibliotheek er een bestand voor heeft, kon niet worden bevestigd.",
+  "catalogComparison.evidence.imdb": "Zelfde IMDb-ID",
+  "catalogComparison.evidence.titleYear": "Zelfde naam en jaar",
+  "catalogComparison.evidence.titleYearMissing":
+    "Zelfde naam, jaar ontbreekt aan één kant",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Zelfde naam, één jaar verschil",
+  "catalogComparison.evidence.seriesEpisode": "Serie met deze aflevering",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Serie zonder deze aflevering",
 };
 
 export default nl;

@@ -16703,6 +16703,29 @@ const nb: LocaleDictionary = {
   "catalogSources.showUrl": "Vis URL",
   "catalogSources.historyEmptyPage":
     "Denne siden har ingen øyeblikksbilder. Gå tilbake til forrige side.",
+  "catalogComparison.reason.ambiguous":
+    "Mer enn én lokal tittel passer like godt.",
+  "catalogComparison.reason.lowConfidence":
+    "Ingen lokal tittel passer godt nok til automatisk kobling.",
+  "catalogComparison.reason.tooManyCandidates":
+    "For mange lokale titler har dette navnet.",
+  "catalogComparison.reason.episodeUnknown":
+    "Serien er i biblioteket, men ikke denne episoden.",
+  "catalogComparison.reason.kindUnknown":
+    "Listen sier ikke om dette er en film eller en episode.",
+  "catalogComparison.reason.targetRemoved":
+    "Den godtatte lokale tittelen finnes ikke lenger.",
+  "catalogComparison.reason.possessionUnknown":
+    "Det kunne ikke bekreftes om biblioteket har en fil for den.",
+  "catalogComparison.evidence.imdb": "Samme IMDb-ID",
+  "catalogComparison.evidence.titleYear": "Samme navn og år",
+  "catalogComparison.evidence.titleYearMissing":
+    "Samme navn, år mangler på den ene siden",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Samme navn, ett års forskjell",
+  "catalogComparison.evidence.seriesEpisode": "Serie med denne episoden",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Serie uten denne episoden",
 };
 
 export default nb;

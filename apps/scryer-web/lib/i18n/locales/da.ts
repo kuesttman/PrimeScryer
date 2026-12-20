@@ -16670,6 +16670,27 @@ const da: LocaleDictionary = {
   "catalogSources.showUrl": "Vis URL",
   "catalogSources.historyEmptyPage":
     "Der er ingen snapshots på denne side. Gå tilbage til forrige side.",
+  "catalogComparison.reason.ambiguous":
+    "Mere end én lokal titel passer lige godt.",
+  "catalogComparison.reason.lowConfidence":
+    "Ingen lokal titel passer godt nok til automatisk match.",
+  "catalogComparison.reason.tooManyCandidates":
+    "For mange lokale titler deler dette navn.",
+  "catalogComparison.reason.episodeUnknown":
+    "Serien er i biblioteket, men det er dette afsnit ikke.",
+  "catalogComparison.reason.kindUnknown":
+    "Listen angiver ikke, om det er en film eller et afsnit.",
+  "catalogComparison.reason.targetRemoved":
+    "Den accepterede lokale titel findes ikke længere.",
+  "catalogComparison.reason.possessionUnknown":
+    "Det kunne ikke bekræftes, om biblioteket har en fil til den.",
+  "catalogComparison.evidence.imdb": "Samme IMDb-id",
+  "catalogComparison.evidence.titleYear": "Samme navn og år",
+  "catalogComparison.evidence.titleYearMissing":
+    "Samme navn, år mangler på den ene side",
+  "catalogComparison.evidence.titleYearAdjacent": "Samme navn, ét års forskel",
+  "catalogComparison.evidence.seriesEpisode": "Serie med dette afsnit",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Serie uden dette afsnit",
 };
 
 export default da;

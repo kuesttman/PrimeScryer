@@ -15017,6 +15017,21 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.hideUrl": "隐藏网址",
   "catalogSources.showUrl": "显示网址",
   "catalogSources.historyEmptyPage": "此页没有快照。请返回上一页。",
+  "catalogComparison.reason.ambiguous": "有多个本地作品同样匹配。",
+  "catalogComparison.reason.lowConfidence":
+    "没有足够接近的本地作品可自动匹配。",
+  "catalogComparison.reason.tooManyCandidates": "同名的本地作品过多。",
+  "catalogComparison.reason.episodeUnknown": "媒体库中有该剧集，但没有这一集。",
+  "catalogComparison.reason.kindUnknown": "列表未说明这是电影还是剧集。",
+  "catalogComparison.reason.targetRemoved": "已接受的本地作品已不存在。",
+  "catalogComparison.reason.possessionUnknown":
+    "无法确认媒体库中是否有它的文件。",
+  "catalogComparison.evidence.imdb": "IMDb ID 相同",
+  "catalogComparison.evidence.titleYear": "名称和年份相同",
+  "catalogComparison.evidence.titleYearMissing": "名称相同，一方缺少年份",
+  "catalogComparison.evidence.titleYearAdjacent": "名称相同，年份相差一年",
+  "catalogComparison.evidence.seriesEpisode": "有这一集的剧集",
+  "catalogComparison.evidence.seriesWithoutEpisode": "没有这一集的剧集",
 };
 
 export default zh_CN;

@@ -16711,6 +16711,28 @@ const hu: LocaleDictionary = {
   "catalogSources.showUrl": "URL-cím megjelenítése",
   "catalogSources.historyEmptyPage":
     "Ezen az oldalon nincsenek pillanatképek. Lépjen vissza az előző oldalra.",
+  "catalogComparison.reason.ambiguous":
+    "Több helyi cím is ugyanolyan jól illeszkedik.",
+  "catalogComparison.reason.lowConfidence":
+    "Egyik helyi cím sem illeszkedik elég jól az automatikus párosításhoz.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Túl sok helyi cím viseli ezt a nevet.",
+  "catalogComparison.reason.episodeUnknown":
+    "A sorozat megvan a könyvtárban, de ez az epizód nincs.",
+  "catalogComparison.reason.kindUnknown":
+    "A lista nem jelzi, hogy filmről vagy epizódról van-e szó.",
+  "catalogComparison.reason.targetRemoved":
+    "Az elfogadott helyi cím már nem létezik.",
+  "catalogComparison.reason.possessionUnknown":
+    "Nem sikerült megerősíteni, hogy a könyvtárban van-e hozzá fájl.",
+  "catalogComparison.evidence.imdb": "Azonos IMDb-azonosító",
+  "catalogComparison.evidence.titleYear": "Azonos név és év",
+  "catalogComparison.evidence.titleYearMissing":
+    "Azonos név, az egyik oldalon hiányzik az év",
+  "catalogComparison.evidence.titleYearAdjacent": "Azonos név, egy év eltérés",
+  "catalogComparison.evidence.seriesEpisode": "Sorozat ezzel az epizóddal",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Sorozat ezen epizód nélkül",
 };
 
 export default hu;

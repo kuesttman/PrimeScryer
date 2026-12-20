@@ -16364,6 +16364,28 @@ const en: LocaleDictionary = {
   "catalogSources.showUrl": "Show URL",
   "catalogSources.historyEmptyPage":
     "This page has no snapshots. Go back to the previous page.",
+  "catalogComparison.reason.ambiguous":
+    "More than one local title fits equally well.",
+  "catalogComparison.reason.lowConfidence":
+    "No local title fits closely enough to match automatically.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Too many local titles share this name.",
+  "catalogComparison.reason.episodeUnknown":
+    "The series is in the library, but this episode is not.",
+  "catalogComparison.reason.kindUnknown":
+    "The list does not say whether this is a film or an episode.",
+  "catalogComparison.reason.targetRemoved":
+    "The accepted local title no longer exists.",
+  "catalogComparison.reason.possessionUnknown":
+    "Whether the library has a file for it could not be confirmed.",
+  "catalogComparison.evidence.imdb": "Same IMDb ID",
+  "catalogComparison.evidence.titleYear": "Same name and year",
+  "catalogComparison.evidence.titleYearMissing":
+    "Same name, year missing on one side",
+  "catalogComparison.evidence.titleYearAdjacent": "Same name, years one apart",
+  "catalogComparison.evidence.seriesEpisode": "Series with this episode",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Series without this episode",
 };
 
 export default en;

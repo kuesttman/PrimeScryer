@@ -17051,6 +17051,29 @@ const el: LocaleDictionary = {
   "catalogSources.showUrl": "Εμφάνιση URL",
   "catalogSources.historyEmptyPage":
     "Δεν υπάρχουν στιγμιότυπα σε αυτή τη σελίδα. Επιστρέψτε στην προηγούμενη σελίδα.",
+  "catalogComparison.reason.ambiguous":
+    "Περισσότεροι από ένας τοπικοί τίτλοι ταιριάζουν εξίσου καλά.",
+  "catalogComparison.reason.lowConfidence":
+    "Κανένας τοπικός τίτλος δεν ταιριάζει αρκετά για αυτόματη αντιστοίχιση.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Πάρα πολλοί τοπικοί τίτλοι έχουν αυτό το όνομα.",
+  "catalogComparison.reason.episodeUnknown":
+    "Η σειρά υπάρχει στη βιβλιοθήκη, αλλά αυτό το επεισόδιο όχι.",
+  "catalogComparison.reason.kindUnknown":
+    "Η λίστα δεν αναφέρει αν πρόκειται για ταινία ή επεισόδιο.",
+  "catalogComparison.reason.targetRemoved":
+    "Ο αποδεκτός τοπικός τίτλος δεν υπάρχει πλέον.",
+  "catalogComparison.reason.possessionUnknown":
+    "Δεν ήταν δυνατό να επιβεβαιωθεί αν η βιβλιοθήκη έχει αρχείο γι’ αυτό.",
+  "catalogComparison.evidence.imdb": "Ίδιο αναγνωριστικό IMDb",
+  "catalogComparison.evidence.titleYear": "Ίδιο όνομα και έτος",
+  "catalogComparison.evidence.titleYearMissing":
+    "Ίδιο όνομα, λείπει το έτος από τη μία πλευρά",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Ίδιο όνομα, διαφορά ενός έτους",
+  "catalogComparison.evidence.seriesEpisode": "Σειρά με αυτό το επεισόδιο",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Σειρά χωρίς αυτό το επεισόδιο",
 };
 
 export default el;

@@ -16638,6 +16638,27 @@ const fi: LocaleDictionary = {
   "catalogSources.showUrl": "Näytä URL-osoite",
   "catalogSources.historyEmptyPage":
     "Tällä sivulla ei ole tilannevedoksia. Palaa edelliselle sivulle.",
+  "catalogComparison.reason.ambiguous":
+    "Useampi paikallinen nimike sopii yhtä hyvin.",
+  "catalogComparison.reason.lowConfidence":
+    "Mikään paikallinen nimike ei sovi tarpeeksi hyvin automaattiseen yhdistämiseen.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Liian moni paikallinen nimike jakaa tämän nimen.",
+  "catalogComparison.reason.episodeUnknown":
+    "Sarja on kirjastossa, mutta tämä jakso ei.",
+  "catalogComparison.reason.kindUnknown":
+    "Luettelo ei kerro, onko kyseessä elokuva vai jakso.",
+  "catalogComparison.reason.targetRemoved":
+    "Hyväksyttyä paikallista nimikettä ei enää ole.",
+  "catalogComparison.reason.possessionUnknown":
+    "Ei voitu varmistaa, onko kirjastossa sille tiedostoa.",
+  "catalogComparison.evidence.imdb": "Sama IMDb-tunnus",
+  "catalogComparison.evidence.titleYear": "Sama nimi ja vuosi",
+  "catalogComparison.evidence.titleYearMissing":
+    "Sama nimi, vuosi puuttuu toiselta puolelta",
+  "catalogComparison.evidence.titleYearAdjacent": "Sama nimi, vuoden ero",
+  "catalogComparison.evidence.seriesEpisode": "Sarja, jossa on tämä jakso",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Sarja ilman tätä jaksoa",
 };
 
 export default fi;
