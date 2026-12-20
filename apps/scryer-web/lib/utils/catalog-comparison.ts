@@ -2,6 +2,8 @@ import {
   clearCatalogOfferDecisionMutation,
   decideCatalogOfferMutation,
 } from "../graphql/catalog-comparison.ts";
+import type { DomainEvent } from "../reactive/domain-event-feed.ts";
+import type { CatalogCursorWatch } from "./catalog-cursor-list.ts";
 import type { CatalogListLoad, CatalogPage } from "./catalog-sources.ts";
 
 /**
@@ -120,12 +122,59 @@ export type CatalogComparisonPage<T> = CatalogPage<T> & {
 export const CATALOG_COMPARISON_PAGE_SIZE = 50;
 export const CATALOG_DECISION_PAGE_SIZE = 50;
 
-/** The live events after which the comparison of a source reads differently. */
+/**
+ * The live events after which the comparison of a source reads differently.
+ * A change of the source itself counts: archiving it withdraws its active
+ * list.
+ */
 export const CATALOG_COMPARISON_EVENT_TYPES = [
+  "CATALOG_SOURCE_CHANGED",
   "CATALOG_SOURCE_SNAPSHOT_ACTIVATED",
   "CATALOG_SOURCE_COMPARISON_COMPLETED",
   "CATALOG_SOURCE_DECISION_CHANGED",
 ] as const;
+
+const COMPARISON_EVENTS: ReadonlySet<string> = new Set(
+  CATALOG_COMPARISON_EVENT_TYPES,
+);
+
+/** The source a catalog source event is about, if it names one. */
+export function catalogEventSourceId(event: DomainEvent): string | null {
+  const payload = event.payloadJson as
+    { data?: { source_id?: unknown } } | null | undefined;
+  const sourceId = payload?.data?.source_id;
+  return typeof sourceId === "string" ? sourceId : null;
+}
+
+/** Whether a live event changes what the comparison of `sourceId` reads. */
+export function catalogComparisonEventFor(
+  event: DomainEvent,
+  sourceId: string,
+): boolean {
+  return (
+    event.eventType !== null &&
+    COMPARISON_EVENTS.has(event.eventType) &&
+    catalogEventSourceId(event) === sourceId
+  );
+}
+
+/**
+ * While a page shows a comparison round pending or running, the list reads
+ * it again after each of these delays. A round that fails publishes no
+ * event, so without these reads the screen would show it running forever;
+ * a round that completes is also read from its event. About twelve minutes
+ * in all, then only events and the operator read the list.
+ */
+export const CATALOG_COMPARISON_WATCH: CatalogCursorWatch<{
+  comparison: { status: CatalogComparisonStatus } | null;
+}> = {
+  active: (page) =>
+    page.comparison?.status === "PENDING" ||
+    page.comparison?.status === "RUNNING",
+  delaysMs: [
+    5_000, 10_000, 20_000, 30_000, 60_000, 60_000, 120_000, 120_000, 300_000,
+  ],
+};
 
 export type CatalogComparisonView =
   "loading" | "error" | "noSnapshot" | "incomplete" | "empty" | "rows";

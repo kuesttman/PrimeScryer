@@ -5,11 +5,14 @@ import {
   clearCatalogOfferDecisionMutation,
   decideCatalogOfferMutation,
 } from "../graphql/catalog-comparison.ts";
+import type { DomainEvent } from "../reactive/domain-event-feed.ts";
 import {
+  CATALOG_COMPARISON_WATCH,
   CATALOG_MATCH_VERDICTS,
   type CatalogComparisonPage,
   type CatalogComparisonRow,
   type CatalogComparisonState,
+  catalogComparisonEventFor,
   catalogComparisonView,
   catalogDecisionRequest,
   catalogEpisodeCode,
@@ -272,4 +275,65 @@ test("undoing a decision clears it on the key", () => {
       variables: { sourceId: "source-1", offerKey: "key-1" },
     },
   );
+});
+
+function sourceEvent(eventType: string, sourceId: string): DomainEvent {
+  return {
+    sequence: 1,
+    eventId: "event-1",
+    eventType,
+    titleId: null,
+    facet: null,
+    streamKind: null,
+    streamId: null,
+    payloadJson: { data: { source_id: sourceId, change: "archived" } },
+  };
+}
+
+test("a change of the open source is read again, as archiving withdraws its list", () => {
+  assert.equal(
+    catalogComparisonEventFor(
+      sourceEvent("CATALOG_SOURCE_CHANGED", "source-1"),
+      "source-1",
+    ),
+    true,
+  );
+  assert.equal(
+    catalogComparisonEventFor(
+      sourceEvent("CATALOG_SOURCE_CHANGED", "source-2"),
+      "source-1",
+    ),
+    false,
+  );
+  for (const eventType of [
+    "CATALOG_SOURCE_SNAPSHOT_ACTIVATED",
+    "CATALOG_SOURCE_COMPARISON_COMPLETED",
+    "CATALOG_SOURCE_DECISION_CHANGED",
+  ]) {
+    assert.equal(
+      catalogComparisonEventFor(sourceEvent(eventType, "source-1"), "source-1"),
+      true,
+      eventType,
+    );
+  }
+  assert.equal(
+    catalogComparisonEventFor(
+      sourceEvent("CATALOG_SOURCE_SYNC_STARTED", "source-1"),
+      "source-1",
+    ),
+    false,
+  );
+});
+
+test("only a round pending or running is watched for an end without an event", () => {
+  const watched = (status: CatalogComparisonState["status"] | null) =>
+    CATALOG_COMPARISON_WATCH.active({
+      comparison: status === null ? null : { status },
+    });
+  assert.equal(watched("PENDING"), true);
+  assert.equal(watched("RUNNING"), true);
+  assert.equal(watched("COMPLETE"), false);
+  assert.equal(watched("FAILED"), false);
+  assert.equal(watched(null), false);
+  assert.ok(CATALOG_COMPARISON_WATCH.delaysMs.length > 0);
 });

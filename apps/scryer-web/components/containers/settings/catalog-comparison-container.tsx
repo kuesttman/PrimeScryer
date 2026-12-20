@@ -51,10 +51,9 @@ import {
   type CatalogCursorRead,
   useCatalogCursorList,
 } from "@/lib/hooks/use-catalog-cursor-list";
-import type { DomainEvent } from "@/lib/reactive/domain-event-feed";
 import {
-  CATALOG_COMPARISON_EVENT_TYPES,
   CATALOG_COMPARISON_PAGE_SIZE,
+  CATALOG_COMPARISON_WATCH,
   CATALOG_DECISION_PAGE_SIZE,
   CATALOG_MATCH_VERDICTS,
   type CatalogComparisonPage,
@@ -66,6 +65,7 @@ import {
   type CatalogPlanRow,
   type CatalogReviewRow,
   type CatalogTitleName,
+  catalogComparisonEventFor,
   catalogComparisonView,
   catalogDecisionRequest,
   catalogPageTitleIds,
@@ -145,19 +145,10 @@ async function readPageWithTitles<
   return { page: { ...page, titles }, error: null };
 }
 
-/** The source a catalog source event is about, if it names one. */
-function eventSourceId(event: DomainEvent): string | null {
-  const payload = event.payloadJson as
-    { data?: { source_id?: unknown } } | null | undefined;
-  const sourceId = payload?.data?.source_id;
-  return typeof sourceId === "string" ? sourceId : null;
-}
-
-const COMPARISON_EVENTS = new Set<string>(CATALOG_COMPARISON_EVENT_TYPES);
-
 /**
  * Asks the list shown for one more read after a live event about the
- * source's comparison: a new list, a completed round or a decision.
+ * source's comparison: a change of the source, a new list, a completed round
+ * or a decision.
  */
 function useComparisonEvents(
   aliasKey: string,
@@ -173,10 +164,7 @@ function useComparisonEvents(
     () =>
       registerReactiveRefresh({
         aliasKey,
-        predicate: (event) =>
-          event.eventType !== null &&
-          COMPARISON_EVENTS.has(event.eventType) &&
-          eventSourceId(event) === sourceId,
+        predicate: (event) => catalogComparisonEventFor(event, sourceId),
         run: () => requestRef.current(),
       }),
     [aliasKey, registerReactiveRefresh, sourceId],
@@ -272,6 +260,7 @@ function ComparisonPanel({ source }: PanelProps) {
     listKey: `${source.id}:${verdict}`,
     read,
     errorKey: "catalogComparison.loadError",
+    watch: CATALOG_COMPARISON_WATCH,
   });
   useComparisonEvents(
     "settings:catalog-comparison:rows",
@@ -555,6 +544,7 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
     listKey: source.id,
     read,
     errorKey: "catalogComparison.loadError",
+    watch: CATALOG_COMPARISON_WATCH,
   });
   useComparisonEvents(
     "settings:catalog-comparison:review",
@@ -886,6 +876,7 @@ function PlanPanel({ source }: PanelProps) {
     listKey: source.id,
     read,
     errorKey: "catalogComparison.planLoadError",
+    watch: CATALOG_COMPARISON_WATCH,
   });
   useComparisonEvents(
     "settings:catalog-comparison:plan",

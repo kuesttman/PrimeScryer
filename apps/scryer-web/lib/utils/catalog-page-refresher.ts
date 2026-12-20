@@ -189,7 +189,7 @@ export type CatalogProbeClock = {
   clearTimeout: (handle: unknown) => void;
 };
 
-const defaultProbeClock: CatalogProbeClock = {
+export const defaultProbeClock: CatalogProbeClock = {
   setTimeout: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
   clearTimeout: (handle) =>
     globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
