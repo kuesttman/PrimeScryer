@@ -137,6 +137,66 @@ async fn drain(mut body: Box<dyn CatalogListBody>) -> Result<Vec<u8>, CatalogRef
 const LIST: &str =
     "#EXTM3U\n#EXTINF:-1,Fixture Film (2001)\nhttp://example.invalid/movie/a/b/1.mkv\n";
 
+#[tokio::test]
+async fn a_connection_uses_the_checked_dns_answer_without_resolving_again() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct ChangingResolver {
+        fixture: SocketAddr,
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl HostResolver for ChangingResolver {
+        async fn resolve(&self, _: &str, port: u16) -> std::io::Result<Vec<SocketAddr>> {
+            assert_eq!(port, self.fixture.port());
+            let address = if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                self.fixture
+            } else {
+                SocketAddr::from(([127, 0, 0, 2], port))
+            };
+            Ok(vec![address])
+        }
+    }
+
+    struct OnlyFixture(SocketAddr);
+
+    impl AddressPolicy for OnlyFixture {
+        fn allows(&self, address: SocketAddr) -> bool {
+            address == self.0 || PublicAddresses.allows(address)
+        }
+    }
+
+    let server = MockServer::start().await;
+    let fixture = *server.address();
+    Mock::given(method("GET"))
+        .and(path("/list.m3u"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(LIST))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let resolver = Arc::new(ChangingResolver {
+        fixture,
+        calls: AtomicUsize::new(0),
+    });
+    let fetcher = HttpCatalogListFetcher::with_parts(
+        FetchLimits::default(),
+        resolver.clone(),
+        Arc::new(OnlyFixture(fixture)),
+    );
+    let target = format!("http://pinned.example.invalid:{}/list.m3u", fixture.port());
+    let result = drain(opened(&fetcher, &target).await).await.expect("body");
+    assert_eq!(result, LIST.as_bytes());
+    assert_eq!(resolver.calls.load(Ordering::SeqCst), 1);
+
+    // A new fetch checks the current answer instead of reusing the first.
+    assert_eq!(
+        open_refusal(&fetcher, &target).await.reason(),
+        refusal::DESTINATION_PRIVATE
+    );
+    assert_eq!(resolver.calls.load(Ordering::SeqCst), 2);
+}
+
 /// Literal destinations that are not globally routable unicast.
 const NOT_PUBLIC: &[&str] = &[
     "http://127.0.0.1:9/list.m3u",
