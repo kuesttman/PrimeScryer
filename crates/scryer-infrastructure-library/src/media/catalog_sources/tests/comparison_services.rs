@@ -35,6 +35,8 @@ use crate::media::catalog_local_facts::CatalogLocalFactsStore;
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRow};
 
+mod p0;
+
 on_both_engines_with_catalog!(
     a_tick_compares_the_active_snapshot_end_to_end,
     decisions_end_a_running_round_and_apply_in_the_next,
