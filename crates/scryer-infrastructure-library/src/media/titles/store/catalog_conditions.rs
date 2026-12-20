@@ -1078,9 +1078,12 @@ pub(super) fn value_options_sql(
     scope_sql: &str,
     limit: usize,
 ) -> String {
-    // Case variants are one option, spelled as their byte-wise least form.
-    // The comparison is pinned to bytes on both engines so the spelling, and
-    // the option order, do not follow a PostgreSQL database's collation.
+    // Case variants are one option, spelled as their byte-wise least form:
+    // MIN compares bytes on both engines, so the spelling does not follow a
+    // PostgreSQL database's collation. The options sort by their case-blind
+    // key, the grouping expression, under the column's collation: sorting the
+    // byte-wise spelling would put an accented capital (`Éclair`) before
+    // `à la`, and change which options the limit keeps.
     let collation = match dialect {
         TitleCatalogSqlDialect::Sqlite => "BINARY",
         TitleCatalogSqlDialect::Postgres => "\"C\"",
@@ -1091,7 +1094,7 @@ pub(super) fn value_options_sql(
                FROM (SELECT {value} AS value FROM {from}) catalog_option \
               WHERE catalog_option.value <> '' \
               GROUP BY LOWER(catalog_option.value) \
-              ORDER BY LOWER(MIN(catalog_option.value COLLATE {collation})) \
+              ORDER BY LOWER(catalog_option.value) \
               LIMIT {limit}"
         )
     };

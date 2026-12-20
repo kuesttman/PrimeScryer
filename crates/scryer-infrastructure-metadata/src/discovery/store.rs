@@ -9061,6 +9061,44 @@ mod tests {
             );
             assert_eq!(options(age).await?, ["PG-13", "R"], "{malformed}");
         }
+
+        // On PostgreSQL, accented spellings group under the column's collation
+        // and keep the byte-wise least spelling, while the options sort by
+        // their case-blind key in that collation, and the limit keeps the
+        // first of that order.
+        if matches!(store.datastore, StoreDatastore::Postgres { .. }) {
+            for (key, spelling) in [
+                ("tmdb:movie:901", "Éclair"),
+                ("tmdb:movie:902", "éclair"),
+                ("tmdb:movie:903", "à la"),
+            ] {
+                SqlRuntime::execute_write(
+                    &store.datastore,
+                    "test_accented_language",
+                    "UPDATE discovery_titles SET original_language = {} WHERE target_key = {}",
+                    vec![
+                        SqlArg::Text(spelling.to_string()),
+                        SqlArg::Text(key.to_string()),
+                    ],
+                )
+                .await?;
+            }
+            assert_eq!(options(language).await?, ["à la", "Éclair"]);
+            assert_eq!(
+                store
+                    .list_discovery_value_options(
+                        None,
+                        Some(run_id),
+                        &[library_id.to_string()],
+                        &["movie".to_string()],
+                        true,
+                        language,
+                        1,
+                    )
+                    .await?,
+                ["à la"]
+            );
+        }
         Ok(())
     }
 

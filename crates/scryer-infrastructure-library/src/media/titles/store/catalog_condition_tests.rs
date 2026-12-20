@@ -1406,12 +1406,58 @@ async fn postgres_catalog_conditions_select_the_expected_titles() {
     scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(&pool, None)
         .await
         .unwrap();
-    assert_conditions(StoreDatastore::Postgres { pool: pool.clone() }).await;
+    let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    assert_conditions(datastore.clone()).await;
+    accented_options_sort_by_their_case_blind_key(&datastore).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
         .execute(&admin)
         .await
         .unwrap();
+}
+
+/// On PostgreSQL, accented spellings group as one option under the column's
+/// collation and keep the byte-wise least spelling, while the options sort by
+/// their case-blind key in that collation, and the limit keeps the first of
+/// that order. Run after [`assert_conditions`], on the titles it seeded.
+async fn accented_options_sort_by_their_case_blind_key(datastore: &StoreDatastore) {
+    for (id, studio) in [(ALPHA, "éclair studio"), (BRAVO, "à la Carte Films")] {
+        run(
+            datastore,
+            "UPDATE titles SET studio = {} WHERE id = {}",
+            vec![text(studio), text(id)],
+        )
+        .await;
+    }
+    let store = TitleStore::new(datastore.clone());
+    assert_eq!(
+        store
+            .title_catalog_value_options(
+                None,
+                &[LIBRARY_ID.to_string()],
+                &[],
+                TitleCatalogValueField::Studio,
+            )
+            .await
+            .expect("studio options should load"),
+        ["à la Carte Films", "Éclair Studio"]
+    );
+    let first = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &catalog_conditions::value_options_sql(
+            TitleCatalogValueField::Studio,
+            TitleCatalogSqlDialect::Postgres,
+            "TRUE",
+            1,
+        ),
+        &[],
+    )
+    .await
+    .expect("limited studio options should load")
+    .iter()
+    .map(|row| row.text("value").expect("option value"))
+    .collect::<Vec<_>>();
+    assert_eq!(first, ["à la Carte Films"]);
 }
 
 /// Without conditions the WHERE clause is the one the catalog built before
