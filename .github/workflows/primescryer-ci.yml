@@ -525,6 +525,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          submodules: true
       # Removes preinstalled SDKs of the disposable runner VM, only when the
       # root filesystem has less than 25 GB free.
       - name: Disk before
@@ -545,6 +546,11 @@ jobs:
         with:
           shared-key: check
           save-if: ${{ env.PSC_SAVE_CACHE }}
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm
       - name: cargo check
         env:
           CHECK_SCOPE: ${{ needs.changes.outputs.check }}
@@ -593,6 +599,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          submodules: true
       # Removes preinstalled SDKs of the disposable runner VM, only when the
       # root filesystem has less than 25 GB free.
       - name: Disk before
@@ -784,6 +791,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          submodules: true
       # Removes preinstalled SDKs of the disposable runner VM, only when the
       # root filesystem has less than 25 GB free.
       - name: Disk before
@@ -867,6 +875,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          submodules: true
       # Removes preinstalled SDKs of the disposable runner VM, only when the
       # root filesystem has less than 25 GB free.
       - name: Disk before

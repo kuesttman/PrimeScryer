@@ -503,6 +503,8 @@ pub enum MonitorTypeValue {
     Pilot,
     /// Monitor the first episode of every season.
     AllSeasonPilots,
+    /// Monitor every episode of season 1 only.
+    FirstSeason,
     /// Explicitly select no episodes; exposed as `NONE` in GraphQL.
     #[graphql(name = "NONE")]
     NoneSelected,
@@ -519,6 +521,7 @@ impl MonitorTypeValue {
             Self::Advanced => "advanced",
             Self::Pilot => "pilot",
             Self::AllSeasonPilots => "allseasonpilots",
+            Self::FirstSeason => "firstseason",
             Self::NoneSelected => "none",
         }
     }
@@ -535,6 +538,7 @@ impl MonitorTypeValue {
             "advanced" => Some(Self::Advanced),
             "pilot" => Some(Self::Pilot),
             "allseasonpilots" | "allSeasonPilots" => Some(Self::AllSeasonPilots),
+            "firstseason" | "firstSeason" => Some(Self::FirstSeason),
             "none" => Some(Self::NoneSelected),
             _ => None,
         }
@@ -934,6 +938,11 @@ pub enum DomainEventTypeValue {
     CatalogSourceComparisonCompleted,
     /// A review decision on a catalog offer was made or cleared.
     CatalogSourceDecisionChanged,
+    /// The dates lifecycle rules will delete titles, seasons or episodes on
+    /// may have moved, for posters that show them.
+    LifecycleDeletionDatesChanged,
+    /// The poster or background Scryer presents for a title changed.
+    TitleArtworkChanged,
 }
 
 impl DomainEventTypeValue {
@@ -1017,6 +1026,8 @@ impl DomainEventTypeValue {
                 Self::CatalogSourceComparisonCompleted
             }
             DomainEventType::CatalogSourceDecisionChanged => Self::CatalogSourceDecisionChanged,
+            DomainEventType::LifecycleDeletionDatesChanged => Self::LifecycleDeletionDatesChanged,
+            DomainEventType::TitleArtworkChanged => Self::TitleArtworkChanged,
         }
     }
 
@@ -1100,6 +1111,8 @@ impl DomainEventTypeValue {
                 DomainEventType::CatalogSourceComparisonCompleted
             }
             Self::CatalogSourceDecisionChanged => DomainEventType::CatalogSourceDecisionChanged,
+            Self::LifecycleDeletionDatesChanged => DomainEventType::LifecycleDeletionDatesChanged,
+            Self::TitleArtworkChanged => DomainEventType::TitleArtworkChanged,
         }
     }
 }
@@ -2003,7 +2016,7 @@ pub enum RecencyLaneValue {
     Cold,
 }
 
-/// Derived acquisition-target set represented by a wanted view.
+/// Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum WantedKindValue {
@@ -2012,6 +2025,9 @@ pub enum WantedKindValue {
     Missing,
     /// Scope has a file below the effective profile cutoff.
     CutoffUpgrade,
+    /// Monitored movie with no file whose availability gate has not opened.
+    /// It is not searched until it becomes Missing.
+    AwaitingAvailability,
 }
 
 impl WantedKindValue {
@@ -2019,6 +2035,7 @@ impl WantedKindValue {
         match self {
             Self::Missing => "missing",
             Self::CutoffUpgrade => "cutoff_upgrade",
+            Self::AwaitingAvailability => "awaiting_availability",
         }
     }
 }

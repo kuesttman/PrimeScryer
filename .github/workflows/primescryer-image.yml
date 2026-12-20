@@ -48,6 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          submodules: true
 
       # Removes preinstalled SDKs of the disposable runner VM, only when the
       # root filesystem has less than 25 GB free.

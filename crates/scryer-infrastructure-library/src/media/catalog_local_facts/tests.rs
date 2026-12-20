@@ -152,6 +152,7 @@ on_both_engines!(
     forms_are_counted_over_the_three_facets,
     forms_follow_the_upstream_year_rule,
     form_counts_stop_at_the_cap_whatever_was_read,
+    derived_names_do_not_name_a_title,
     imdb_keys_follow_the_shared_identity_rule,
     legacy_imdb_ids_are_found_and_related,
     imdb_counts_stop_at_the_cap,
@@ -276,6 +277,38 @@ async fn add_title(
     year: Option<i32>,
 ) {
     add_title_with_ids(datastore, id, name, facet, year, Vec::new()).await;
+}
+
+/// A title written through the repository with its own aliases.
+async fn add_title_with_aliases(
+    datastore: &StoreDatastore,
+    id: &str,
+    name: &str,
+    facet: MediaFacet,
+    aliases: &[&str],
+) {
+    let mut title = fixture_title(id, name, facet, None);
+    title.root_folder_id = root_for(datastore, &title.library_id).await;
+    title.aliases = aliases.iter().map(|alias| (*alias).to_owned()).collect();
+    TitleRepository::create(&TitleStore::new(datastore.clone()), title)
+        .await
+        .expect("fixture title should be created");
+}
+
+/// The titles whose projection holds `name` as a derived alias.
+async fn derived_holders(datastore: &StoreDatastore, name: &str) -> Vec<String> {
+    SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT title_id FROM title_search_terms \
+         WHERE match_term = {} AND term_kind = 'alias' AND CAST(derived AS INTEGER) = 1 \
+         ORDER BY title_id",
+        &[SqlArg::Text(form(name))],
+    )
+    .await
+    .expect("derived aliases should read")
+    .iter()
+    .map(|row| row.text("title_id").expect("title id"))
+    .collect()
 }
 
 /// An external id row written as stored, without the repository's
@@ -573,6 +606,117 @@ async fn forms_are_counted_over_the_three_facets(datastore: StoreDatastore) {
     // A word of a longer name is not a name.
     assert_eq!(facts[2].titles_under_form(), 0);
     assert!(facts[2].titles().is_empty());
+}
+
+/// The projection derives names a title does not hold: the name without its
+/// trailing aside, and scene names from the reference bundle, some of them
+/// naming one season. None of them names the title for an offer; the title's
+/// own aliases still do.
+async fn derived_names_do_not_name_a_title(datastore: StoreDatastore) {
+    // One title derives "Quarry Office"; two derive "Foo", which neither holds.
+    add_title(
+        &datastore,
+        "series-quarry",
+        "Quarry Office (US)",
+        MediaFacet::Series,
+        None,
+    )
+    .await;
+    add_title(
+        &datastore,
+        "series-foo-us",
+        "Foo (US)",
+        MediaFacet::Series,
+        None,
+    )
+    .await;
+    add_title(
+        &datastore,
+        "series-foo-uk",
+        "Foo (UK)",
+        MediaFacet::Series,
+        None,
+    )
+    .await;
+    // A scene name the series gives only for its second season.
+    run(
+        &datastore,
+        "INSERT INTO scene_numbering_names (tvdb_id, ordinal, name, scene_season) \
+         VALUES ({}, {}, {}, {})",
+        vec![
+            SqlArg::I64(990_001),
+            SqlArg::I32(0),
+            SqlArg::Text("Harbor Lights Reborn".to_owned()),
+            SqlArg::OptI32(Some(2)),
+        ],
+    )
+    .await;
+    add_title_with_ids(
+        &datastore,
+        "series-harbor",
+        "Harbor Lights",
+        MediaFacet::Series,
+        None,
+        vec![ExternalId {
+            source: "tvdb".into(),
+            kind: None,
+            value: "990001".into(),
+        }],
+    )
+    .await;
+    add_episode(&datastore, "harbor-s01e01", "series-harbor", "1", "1").await;
+    add_title_with_aliases(
+        &datastore,
+        "series-cove",
+        "Silver Cove",
+        MediaFacet::Series,
+        &["Cove of Silver"],
+    )
+    .await;
+    // The projection did derive them.
+    assert_eq!(
+        derived_holders(&datastore, "Quarry Office").await,
+        ["series-quarry"]
+    );
+    assert_eq!(
+        derived_holders(&datastore, "Foo").await,
+        ["series-foo-uk", "series-foo-us"]
+    );
+    assert_eq!(
+        derived_holders(&datastore, "Harbor Lights Reborn").await,
+        ["series-harbor"]
+    );
+    let quarry = form("Quarry Office");
+    let foo = form("Foo");
+    let reborn = form("Harbor Lights Reborn");
+    let cove = form("Cove of Silver");
+
+    let facts = collect(
+        &datastore,
+        &[
+            plain(episode(&quarry, 1, 1, None)),
+            plain(episode(&foo, 1, 1, None)),
+            plain(episode(&reborn, 1, 1, None)),
+            plain(episode(&cove, 1, 1, None)),
+        ],
+    )
+    .await;
+
+    for (index, derived) in ["Quarry Office", "Foo", "Harbor Lights Reborn"]
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(
+            facts[index].titles_under_form(),
+            0,
+            "the derived name {derived} names no title: {:#?}",
+            facts[index]
+        );
+        assert!(facts[index].titles().is_empty(), "{derived}");
+    }
+    // The title's own alias still names it.
+    assert_eq!(facts[3].titles_under_form(), 1);
+    assert_eq!(ids(&facts[3]), ["series-cove"]);
 }
 
 async fn forms_follow_the_upstream_year_rule(datastore: StoreDatastore) {
@@ -2095,7 +2239,7 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
     assert_plan(
         ds,
         "lookup keys",
-        &form_sql(2),
+        &form_sql(2, matches!(datastore, StoreDatastore::Postgres { .. })),
         &[
             "amber road",
             "NULL",
