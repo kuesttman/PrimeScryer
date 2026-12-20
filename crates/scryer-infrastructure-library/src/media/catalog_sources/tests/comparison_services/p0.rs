@@ -18,12 +18,14 @@ use crate::media::catalog_sources::KeyedSourceUrlCipher;
 const SEED: u64 = 0x0003_0e2e;
 const BOUND: Duration = Duration::from_secs(240);
 const ANIME: &str = "Estação Celeste";
+// The 50,000-offer benchmark crosses a tick boundary in both rounds.
+const BENCHMARK_OFFER_BUDGET: u64 = 25_000;
 
 /// Each group adds one version difference, one owned episode, one missing
 /// anime episode, one unmatched movie and one ambiguous episode range.
 /// The first ten offers give the review actions fixed, identifiable targets.
 fn playlist_chunks(seed: u64, offers: usize) -> impl Iterator<Item = String> {
-    assert!(offers >= 10 && (offers - 10).is_multiple_of(5));
+    assert!(offers >= 10);
     let mut list = String::from("#EXTM3U x-tvg-url=\"https://fixture.invalid/guide.xml\"\r\n");
     for (ordinal, (group, title)) in [
         ("Movies", "Quiet Harbor (2001) 1080p"),
@@ -77,11 +79,22 @@ fn playlist_chunks(seed: u64, offers: usize) -> impl Iterator<Item = String> {
         }
         chunk
     });
-    let invalid = "#EXTINF:-1,\r\nhttps://fixture.invalid/vod/no-title.mkv\r\n\
-                   #EXTINF:-1,Live fixture\r\nhttps://fixture.invalid/vod/live.m3u8\r\n";
+    let mut tail = String::new();
+    for ordinal in (10 + groups * 5)..offers {
+        writeln!(
+            tail,
+            "#EXTINF:-1 group-title=\"Movies\",Remainder Reel {ordinal} (2010)\r\n\
+             https://fixture.invalid/vod/remainder-{ordinal}.mkv\r"
+        )
+        .unwrap();
+    }
+    tail.push_str(
+        "#EXTINF:-1,\r\nhttps://fixture.invalid/vod/no-title.mkv\r\n\
+         #EXTINF:-1,Live fixture\r\nhttps://fixture.invalid/vod/live.m3u8\r\n",
+    );
     std::iter::once(list)
         .chain(batches)
-        .chain(std::iter::once(invalid.to_owned()))
+        .chain(std::iter::once(tail))
 }
 
 async fn serve_playlist(listener: TcpListener, offers: usize) -> i64 {
@@ -223,12 +236,30 @@ async fn catalog_contents(harness: &Harness) -> Vec<Vec<String>> {
     tables
 }
 
-async fn tick(runtime: &CatalogSourcesRuntime, offers: u64, activated: u64) {
-    let report = runtime.job.tick().await.expect("catalog source tick runs");
-    assert!(!report.has_failures(), "{report:?}");
-    assert_eq!(report.activated, activated, "{report:?}");
-    assert_eq!(report.comparisons_completed, 1, "{report:?}");
-    assert_eq!(report.offers_compared, offers, "{report:?}");
+async fn run_round(job: &CatalogSourceJob, offers: u64, activated: u64, benchmark: bool) -> u64 {
+    let mut compared = 0;
+    let mut tick = 0;
+    loop {
+        tick += 1;
+        let report = job.tick().await.expect("catalog source tick runs");
+        assert!(!report.has_failures(), "{report:?}");
+        assert_eq!(report.activated, if tick == 1 { activated } else { 0 });
+        compared += report.offers_compared;
+        assert!(compared <= offers, "{report:?}");
+        if report.comparisons_completed > 0 {
+            assert_eq!(report.comparisons_completed, 1, "{report:?}");
+            assert_eq!(compared, offers, "{report:?}");
+            if benchmark && offers > BENCHMARK_OFFER_BUDGET {
+                assert!(tick > 1, "the benchmark round must resume on another tick");
+            }
+            return tick;
+        }
+        assert!(benchmark, "the regular comparison must finish in one tick");
+        assert!(
+            report.offers_compared > 0,
+            "the round must advance on each tick"
+        );
+    }
 }
 
 fn assert_incomplete_plan(plan: ComparisonPage) {
@@ -265,8 +296,12 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         .expect("bind HTTP fixture");
     let address = listener.local_addr().expect("fixture address");
     let server = tokio::spawn(serve_playlist(listener, offers));
-    let runtime = CatalogSourcesRuntime::new(
-        Arc::new(harness.store.clone()),
+    let store = Arc::new(harness.store.clone());
+    let events = Arc::new(NullCatalogSourceEvents);
+    let clock = Arc::new(FixedClock(Mutex::new(now())));
+    let collector = Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone()));
+    let mut runtime = CatalogSourcesRuntime::new(
+        store.clone(),
         Arc::new(KeyedSourceUrlCipher::new(Arc::new(std::sync::RwLock::new(
             Some(EncryptionKey::generate()),
         )))),
@@ -274,10 +309,20 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
             FetchLimits::default(),
             &[address.port()],
         )),
-        Arc::new(NullCatalogSourceEvents),
-        Arc::new(FixedClock(Mutex::new(now()))),
-        Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone())),
+        events.clone(),
+        clock.clone(),
+        collector.clone(),
     );
+    if !capture {
+        let phase = CatalogComparisonPhase::new(ComparisonPhasePorts {
+            comparisons: store,
+            collector,
+            events,
+            clock,
+        })
+        .with_budget(BENCHMARK_OFFER_BUDGET);
+        runtime.job = runtime.job.with_comparison(phase);
+    }
     let source = runtime
         .sources
         .create(
@@ -296,8 +341,9 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     let limit = Some(97);
     let fields = ComparisonFields::ALL;
     let groups = ((offers - 10) / 5) as i64;
+    let unmatched = groups + ((offers - 10) % 5) as i64;
     let elapsed = Instant::now();
-    tick(&runtime, offers as u64, 1).await;
+    let initial_ticks = run_round(&runtime.job, offers as u64, 1, !capture).await;
     let bytes = server.await.expect("HTTP fixture served the playlist");
     let snapshots = runtime
         .sources
@@ -315,9 +361,18 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     assert_eq!(snapshot.rejections.get(refusal::ENTRY_TITLE_MISSING), 1);
     assert_eq!(snapshot.rejections.get(refusal::ENTRY_LIVE_CHANNEL), 1);
     assert_eq!(snapshot.bytes_read, bytes);
+    assert_eq!(snapshot.comparison_status, ComparisonStatus::Complete);
+    assert_eq!(snapshot.comparison_run, 1);
+    assert_eq!(snapshot.comparison_cursor, offers as i64);
     assert_eq!(
         comparison_of(harness, &snapshot.id).await.counts,
-        [3 + groups, 4 + groups, 1 + groups, 1 + groups, 1 + groups]
+        [
+            3 + groups,
+            4 + groups,
+            1 + groups,
+            1 + unmatched,
+            1 + groups
+        ]
     );
 
     let twin_key = key_at(harness, &snapshot.id, 4).await;
@@ -382,10 +437,14 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         "decided rows leave the queue before recomparison"
     );
 
-    tick(&runtime, offers as u64, 0).await;
+    let review_ticks = run_round(&runtime.job, offers as u64, 0, !capture).await;
+    let final_round = comparison_of(harness, &snapshot.id).await;
+    assert_eq!(final_round.status, "complete");
+    assert_eq!(final_round.run, 2);
+    assert_eq!(final_round.cursor, offers as i64);
     assert_eq!(
-        comparison_of(harness, &snapshot.id).await.counts,
-        [3 + groups, 4 + groups, 1 + groups, 2 + groups, groups]
+        final_round.counts,
+        [3 + groups, 4 + groups, 1 + groups, 2 + unmatched, groups]
     );
     let accepted = match_of(harness, &snapshot.id, &twin_key).await;
     assert_eq!(accepted.target_title_id.as_deref(), Some("movie-twin-a"));
@@ -396,7 +455,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         (MatchVerdict::Owned, 3 + groups),
         (MatchVerdict::Missing, 4 + groups),
         (MatchVerdict::VersionDiffers, 1 + groups),
-        (MatchVerdict::NotInCatalog, 2 + groups),
+        (MatchVerdict::NotInCatalog, 2 + unmatched),
         (MatchVerdict::Uncertain, groups),
     ];
     let mut pages_by_verdict = Vec::new();
@@ -469,7 +528,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
             .and_then(|line| line.split_whitespace().next())
             .expect("peak resident memory in KiB");
         println!(
-            "PSC30_BENCH {engine} {offers} {} {peak_kib} {} {}",
+            "PSC30_BENCH {engine} {offers} {} {peak_kib} {} {} {initial_ticks} {review_ticks}",
             duration.as_millis(),
             pending_queue_time.as_millis(),
             filtered_plan_time.as_millis(),

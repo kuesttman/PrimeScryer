@@ -927,13 +927,14 @@ jobs:
             -E 'test(/::p0::measure_p0_/)' 2>&1 | tee "$log"
           {
             echo '### P0 catalog flow'
-            echo '| Engine | Offers | Flow (ms) | Process peak RSS (KiB) | Pending review (ms) | Filtered plan (ms) |'
-            echo '| --- | ---: | ---: | ---: | ---: | ---: |'
+            echo '| Engine | Offers | Flow (ms) | Process peak RSS (KiB) | Pending review (ms) | Filtered plan (ms) | Initial ticks | Review ticks |'
+            echo '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'
             awk '$1 == "PSC30_BENCH" {
               key = $2 "/" $3
-              if (NF != 7 || $4 !~ /^[0-9]+$/ || $5 !~ /^[1-9][0-9]*$/ ||
-                  $6 !~ /^[0-9]+$/ || $7 !~ /^[0-9]+$/ || seen[key]++) exit 1
-              printf "| %s | %s | %s | %s | %s | %s |\n", $2, $3, $4, $5, $6, $7
+              if (NF != 9 || $4 !~ /^[0-9]+$/ || $5 !~ /^[1-9][0-9]*$/ ||
+                  $6 !~ /^[0-9]+$/ || $7 !~ /^[0-9]+$/ ||
+                  $8 !~ /^[1-9][0-9]*$/ || $9 !~ /^[1-9][0-9]*$/ || seen[key]++) exit 1
+              printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", $2, $3, $4, $5, $6, $7, $8, $9
               count++
             } END {
               if (count != 4 || !seen["sqlite/20000"] || !seen["sqlite/50000"] ||
