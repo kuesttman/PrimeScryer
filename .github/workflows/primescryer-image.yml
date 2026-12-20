@@ -441,7 +441,8 @@ jobs:
           MOCK_GATEWAY_KEY="$key" python3 -I .github/scripts/primescryer-mock-gateway.py \
             "$bridge" "$port" "$work/requests.jsonl" &
           mock_pid=$!
-          trap 'kill "$mock_pid" 2>/dev/null || true; rm -f "$work/auth.hdr" "$work/key.pattern"' EXIT
+          paused=false
+          trap 'if [ "$paused" = true ]; then docker unpause primescryer-smoke-key >/dev/null 2>&1 || true; fi; kill "$mock_pid" 2>/dev/null || true; rm -f "$work/auth.hdr" "$work/key.pattern"' EXIT
           ready=false
           for attempt in $(seq 1 30); do
             if curl -s -o /dev/null --max-time 2 "http://$bridge:$port/ready"; then
@@ -535,14 +536,34 @@ jobs:
             '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}'
           rm -f "$work/auth.hdr"
 
-          # A stable copy of /config taken while Scryer still runs, after the
-          # probes: SQLite may checkpoint and delete its WAL on shutdown, so
-          # a key held only in an old WAL page would be gone by the time the
-          # container stops. It is searched below together with /config after
-          # the stop, which catches what Scryer writes while shutting down.
+          # A copy of the raw files under /config, database and WAL included,
+          # taken right after the probes: SQLite may checkpoint and delete its
+          # WAL on shutdown, so a key held only in an old WAL page would be
+          # gone by the time the container stops. The container is paused
+          # during the copy, so no file changes or disappears halfway, and is
+          # unpaused whether or not the copy succeeds (the EXIT trap covers an
+          # interrupted step). The copy is searched below together with
+          # /config after the normal stop, which catches what Scryer writes
+          # while shutting down.
           live="$work/config-live"
           mkdir -p "$live"
-          sudo cp -a "$cfg/." "$live/"
+          docker pause primescryer-smoke-key >/dev/null
+          paused=true
+          copy_status=0
+          sudo cp -a "$cfg/." "$live/" || copy_status=$?
+          unpause_status=0
+          docker unpause primescryer-smoke-key >/dev/null || unpause_status=$?
+          if [ "$unpause_status" = 0 ]; then
+            paused=false
+          fi
+          if [ "$copy_status" != 0 ]; then
+            echo "::error::copying /config from the paused container failed (cp exit status $copy_status)"
+            exit 1
+          fi
+          if [ "$unpause_status" != 0 ]; then
+            echo "::error::the container could not be unpaused after the copy"
+            exit 1
+          fi
 
           # Stop first so Scryer flushes its log files and database.
           docker stop --time 30 primescryer-smoke-key >/dev/null
