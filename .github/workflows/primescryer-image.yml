@@ -10,10 +10,15 @@
 # image job builds the image and runs the same smoke test; the publish job,
 # the only one with packages: write, loads exactly that tested image and
 # pushes it as ghcr.io/<owner>/primescryer:sha-<commit> and then :<tag>.
-# Existing tags are never overwritten. A sha- tag that already holds this
-# same tested image is kept, so a run that stopped halfway can be repeated
-# and a commit can receive a second manual tag. Deploy by the digest the run
-# prints.
+# Runs of this workflow never overwrite an existing tag: the publish job is
+# serialized and checks the tags before it writes. That guarantee covers this
+# serialized publisher only; GHCR has no conditional write, so it does not
+# cover pushes made outside this workflow. Only a single-platform image
+# manifest is published. The only way to resume a publication that stopped
+# halfway is to re-run the publish job of the same run while its image
+# artifact is retained (one day); a sha- tag that already holds the tested
+# image is then kept. A new manual tag needs a new dispatch, which builds and
+# tests the image again. Deploy by the digest the run prints.
 name: primescryer-image
 
 on:
@@ -95,9 +100,10 @@ jobs:
           sparse-checkout: .github/scripts
 
       # Decided by the HTTP status of the authenticated manifest GET: 404 is
-      # free, 200 is taken, anything else fails. An existing sha- tag may be
-      # the same tested image from an earlier, partial run; only the publish
-      # job can compare it with the image, so it is not refused here.
+      # free, 200 is taken, anything else fails. An existing sha- tag is not
+      # refused here: only the publish job, holding the tested image, can tell
+      # whether it is that image, as it is when a stopped publish job of the
+      # same run is re-run.
       - name: Check tags are new (early)
         env:
           REPO: ${{ steps.tag.outputs.repo }}
@@ -723,8 +729,8 @@ jobs:
     # One publication at a time across every ref: the tags live in one GHCR
     # package, so a run must finish its checks and pushes before another
     # starts. Never cancel a run that may be pushing. The no-overwrite
-    # guarantee holds among runs of this serialized publisher; it does not
-    # cover pushes made outside this workflow.
+    # guarantee holds among runs of this serialized publisher only; it does
+    # not cover pushes made outside this workflow.
     concurrency:
       group: primescryer-image-publish
       cancel-in-progress: false
@@ -762,9 +768,10 @@ jobs:
       # Decided by the HTTP status of the authenticated manifest GET: 404 is
       # free, 200 is taken, anything else fails. The manual tag must be
       # free. The sha- tag may already exist only as this same tested image,
-      # left by an earlier run that stopped before the manual tag or that
-      # published another manual tag for this commit; it is then kept and
-      # not pushed again. A sha- tag holding any other image stops the run.
+      # left by an earlier attempt of this run's publish job that stopped
+      # before the manual tag (a re-run of the job, within the artifact's
+      # retention); it is then kept and not pushed again. A sha- tag holding
+      # any other image, or an index, stops the run.
       - name: Check tags
         id: tags
         env:
@@ -807,8 +814,10 @@ jobs:
 
       # The sha- tag goes first and the manual tag last, so a run that fails
       # halfway never leaves the manual tag on a partial release. The manual
-      # tag receives the exact manifest of the sha- tag, so both resolve to
-      # one digest.
+      # tag receives the exact bytes of the sha- tag's manifest from the one
+      # response checked against the tested image, only if it still answers
+      # 404 right before the write, and must then resolve to that approved
+      # digest.
       - name: Push the tested image
         env:
           IMAGE: ${{ needs.check.outputs.image }}
@@ -826,18 +835,7 @@ jobs:
             docker tag "$IMAGE_TAG" "$IMAGE:$SHA_TAG"
             docker push "$IMAGE:$SHA_TAG"
           fi
-          state=$(bash "$ghcr" state "$REPO" "$SHA_TAG" "$EXPECTED_ID")
-          if [ "$state" != same ]; then
-            echo "::error::$IMAGE:$SHA_TAG is not the tested image after the push ($state)"
-            exit 1
-          fi
-          bash "$ghcr" alias "$REPO" "$SHA_TAG" "$TAG"
-          sha_digest=$(bash "$ghcr" digest "$REPO" "$SHA_TAG")
-          tag_digest=$(bash "$ghcr" digest "$REPO" "$TAG")
-          if [ "$sha_digest" != "$tag_digest" ]; then
-            echo "::error::the published tags do not resolve to one digest: $sha_digest $tag_digest"
-            exit 1
-          fi
+          digest=$(bash "$ghcr" promote "$REPO" "$SHA_TAG" "$TAG" "$EXPECTED_ID")
           {
             echo "## PrimeScryer image published"
             echo
@@ -847,7 +845,7 @@ jobs:
               echo "Published: \`$IMAGE:$TAG\` (\`$IMAGE:$SHA_TAG\` already held the tested image)"
             fi
             echo
-            echo "Deploy by digest: \`${IMAGE}@${sha_digest}\`"
+            echo "Deploy by digest: \`${IMAGE}@${digest}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Log out of GHCR
