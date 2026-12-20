@@ -1,5 +1,7 @@
 <p align="center">
   <a href="https://github.com/scryer-media/scryer/releases"><img src="https://img.shields.io/github/v/release/scryer-media/scryer" alt="Release" /></a>
+  <a href="https://github.com/scryer-media/scryer/pkgs/container/scryer"><img src="https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fgithub.com%2Fscryer-media%2Fscryer%2Fpkgs%2Fcontainer%2Fscryer&search=Total%20downloads%3C%2Fspan%3E%5Cs*%3Ch3%20title%3D%22%5Cd%2B%22%3E(%5B%5E%3C%5D%2B)%3C&replace=%241&label=pulls&logo=docker&logoColor=white" alt="Docker pulls" /></a>
+  <a href="https://github.com/scryer-media/scryer/releases"><img src="https://img.shields.io/github/downloads/scryer-media/scryer/total?label=downloads&logo=github" alt="Release downloads" /></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/scryer-media/scryer"><img src="https://api.scorecard.dev/projects/github.com/scryer-media/scryer/badge" alt="OpenSSF Scorecard" /></a>
   <a href="https://www.bestpractices.dev/projects/14165"><img src="https://www.bestpractices.dev/projects/14165/badge"></a>
 </p>
@@ -11,8 +13,14 @@
 <hr/>
 
 <p align="center">
-  <img src="docs/img/scryer-introduction.webp" alt="Introducing Scryer" width="960" />
-  <img src="docs/img/scryer-overview.webp" alt="Introducing Scryer" width="960" href="https://www.scryer.media/scryer/" target="_blank"/>
+  <img src="docs/img/scryer-introduction.webp" alt="PrimeScryer" width="960" />
+</p>
+<p align="center">
+  PrimeScryer is a fork of <a href="https://github.com/scryer-media/scryer">Scryer</a>.
+</p>
+<p align="center">
+  <a href="https://www.scryer.media/scryer/" target="_blank"><img src="docs/img/scryer-overview.webp" alt="Library overview in upstream Scryer" width="960" /></a>
+  <br />Screenshot from upstream Scryer.
 </p>
 <p align="center">
   <a href="https://www.reddit.com/r/scryer_media/"><img alt="Join us on Reddit!" src="docs/img/Scryer_Reddit.webp" width="47.3%" /></a>
@@ -64,6 +72,8 @@ Scryer ships as a single Rust binary with:
 ## Architecture
 
 ![How Scryer fits into your media system](docs/img/scryer-architecture.webp)
+
+*Architecture diagram from upstream Scryer.*
 
 ## Sponsors
 

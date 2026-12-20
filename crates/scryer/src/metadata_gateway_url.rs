@@ -42,9 +42,22 @@ impl Source {
 }
 
 /// The single metadata gateway endpoint this process uses.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub(crate) struct MetadataGatewayUrl {
     value: String,
+}
+
+/// The endpoint may carry a key in its query, so `Debug` shows only the
+/// redacted form.
+impl std::fmt::Debug for MetadataGatewayUrl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MetadataGatewayUrl")
+            .field(
+                "value",
+                &scryer_application::url_redaction::redact_endpoint_url(&self.value),
+            )
+            .finish()
+    }
 }
 
 impl MetadataGatewayUrl {
@@ -174,6 +187,16 @@ mod tests {
         for resolved in cases {
             assert!(!resolved.as_str().contains("127.0.0.1"), "{resolved:?}");
         }
+    }
+
+    #[test]
+    fn debug_output_redacts_the_endpoint_key() {
+        let keyed = "https://smg.example.test/graphql?key=fixture-debug-key";
+        let resolved = MetadataGatewayUrl::resolve(Some(keyed), None);
+        assert_eq!(resolved.as_str(), keyed);
+        let debug = format!("{resolved:?}");
+        assert!(!debug.contains("fixture-debug-key"), "{debug}");
+        assert!(debug.contains("key=REDACTED"), "{debug}");
     }
 
     #[test]

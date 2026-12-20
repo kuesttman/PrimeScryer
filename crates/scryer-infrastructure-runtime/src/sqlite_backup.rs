@@ -7,9 +7,9 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
-    BackupBundleExportRequest, BackupBundleStaging, BackupRestorePreparedBundle,
-    BackupStagingTablesDir, BackupTableClassification, EXPORT_BATCH_SIZE, LogicalBackupExporter,
-    backup_table_part_filename, prepare_backup_restore_payload,
+    BackupBundleExportRequest, BackupBundleStaging, BackupCatalog, BackupRestorePreparedBundle,
+    BackupStagingTablesDir, BackupTableCatalogEntry, BackupTableClassification, EXPORT_BATCH_SIZE,
+    LogicalBackupExporter, backup_table_part_filename, prepare_backup_restore_payload,
 };
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
@@ -17,7 +17,7 @@ use sqlx::{Column, Row, TypeInfo, ValueRef};
 
 use crate::backup_import_normalization::{
     ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    strip_nonportable_backup_fields, validate_restore_manifest_table_set,
+    strip_nonportable_backup_fields, validate_restore_manifest_table_set_in,
 };
 
 #[derive(Clone, Debug)]
@@ -80,8 +80,16 @@ async fn export_backup_tables_from_pool(
     pool: &sqlx::SqlitePool,
     staging: &mut BackupBundleStaging,
 ) -> AppResult<()> {
-    validate_backup_catalog(pool).await?;
-    let export_tables = ordered_export_tables(pool).await?;
+    export_backup_tables_from_pool_in(pool, staging, BACKUP_TABLE_CATALOG).await
+}
+
+async fn export_backup_tables_from_pool_in(
+    pool: &sqlx::SqlitePool,
+    staging: &mut BackupBundleStaging,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<()> {
+    validate_backup_catalog(pool, catalog).await?;
+    let export_tables = ordered_export_tables(pool, catalog).await?;
     let tables_dir = staging.shared_tables_dir();
 
     let mut conn = pool.acquire().await.map_err(|error| {
@@ -129,14 +137,45 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
     passphrase: Option<&str>,
 ) -> AppResult<BackupRestorePreparedBundle> {
     let payload = prepare_backup_restore_payload(bundle_path, passphrase)?;
-    validate_backup_catalog(pool).await?;
-    let export_tables = ordered_export_tables(pool).await?;
-    let restore_tables = ordered_restore_tables(pool).await?;
-    validate_restore_manifest_table_set(
+    restore_bundle_parts_into_sqlite_pool(
+        pool,
         &payload.manifest().row_counts,
-        &export_tables,
         payload.manifest().source_migration_key.as_deref(),
+        &payload.tables_dir(),
+        BackupCatalog::CURRENT,
+    )
+    .await?;
+
+    Ok(
+        BackupRestorePreparedBundle::from_summary_and_instance_secrets_env(
+            payload.summary(),
+            payload.instance_secrets_env()?,
+        ),
+    )
+}
+
+async fn restore_bundle_parts_into_sqlite_pool(
+    pool: &sqlx::SqlitePool,
+    row_counts: &BTreeMap<String, u64>,
+    source_migration_key: Option<&str>,
+    tables_dir: &Path,
+    catalog: BackupCatalog<'_>,
+) -> AppResult<()> {
+    validate_backup_catalog(pool, catalog.tables).await?;
+    let export_tables = ordered_export_tables(pool, catalog.tables).await?;
+    let restore_tables = ordered_restore_tables(pool, catalog.tables).await?;
+    let table_set = validate_restore_manifest_table_set_in(
+        row_counts,
+        &export_tables,
+        source_migration_key,
+        catalog,
     )?;
+    // PrimeScryer: a fork table the bundle does not carry is neither cleared
+    // nor imported, so its rows stay as they are.
+    let restore_tables = restore_tables
+        .into_iter()
+        .filter(|table| !table_set.preserves(table))
+        .collect::<Vec<_>>();
 
     let mut conn = pool.acquire().await.map_err(|error| {
         AppError::Repository(format!("failed to acquire restore connection: {error}"))
@@ -148,7 +187,6 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
         )));
     }
 
-    let tables_dir = payload.tables_dir();
     let restore_work = async {
         sqlx::query("PRAGMA defer_foreign_keys = ON")
             .execute(&mut *conn)
@@ -172,9 +210,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
         let progress = scryer_application::current_restore_deadline();
         if let Some(progress) = &progress {
             progress.begin_import(
-                payload
-                    .manifest()
-                    .row_counts
+                row_counts
                     .values()
                     .copied()
                     .fold(0_u64, u64::saturating_add),
@@ -182,12 +218,13 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
         }
         for table in export_tables
             .iter()
-            .filter(|table| payload.manifest().row_counts.contains_key(*table))
+            .filter(|table| row_counts.contains_key(*table))
         {
             import_table_part(
                 &mut conn,
                 table,
                 &tables_dir.join(backup_table_part_filename(table)),
+                catalog.primescryer_instants(table),
             )
             .await?;
         }
@@ -208,9 +245,9 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
 
         for table in export_tables
             .iter()
-            .filter(|table| payload.manifest().row_counts.contains_key(*table))
+            .filter(|table| row_counts.contains_key(*table))
         {
-            let expected_rows = payload.manifest().row_counts.get(table).ok_or_else(|| {
+            let expected_rows = row_counts.get(table).ok_or_else(|| {
                 AppError::validation_refused(crate::error_reasons::DATASTORE_BACKUP_TABLE_SET_MISMATCH, format!(
                     "backup bundle table set does not match the current restore catalog: missing [{}], unexpected []",
                     table
@@ -245,7 +282,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
         None => restore_work.await,
     };
 
-    let transaction_result = match restore_result {
+    match restore_result {
         Ok(()) => match sqlx::query("COMMIT").execute(&mut *conn).await {
             Ok(_) => Ok(()),
             Err(commit_error) => {
@@ -269,16 +306,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
                 ))),
             }
         }
-    };
-
-    transaction_result?;
-
-    Ok(
-        BackupRestorePreparedBundle::from_summary_and_instance_secrets_env(
-            payload.summary(),
-            payload.instance_secrets_env()?,
-        ),
-    )
+    }
 }
 
 fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
@@ -287,10 +315,13 @@ fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
     })
 }
 
-async fn validate_backup_catalog(pool: &sqlx::SqlitePool) -> AppResult<()> {
+async fn validate_backup_catalog(
+    pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<()> {
     let actual_tables = application_tables(pool).await?;
     let mut classified = BTreeSet::new();
-    for entry in BACKUP_TABLE_CATALOG {
+    for entry in catalog {
         classified.insert(entry.table.to_string());
     }
 
@@ -336,13 +367,20 @@ fn is_engine_internal_table(table: &str) -> bool {
     table.starts_with("sqlite_")
 }
 
-async fn ordered_export_tables(pool: &sqlx::SqlitePool) -> AppResult<Vec<String>> {
-    ordered_catalog_tables(pool, &[BackupTableClassification::Export]).await
+async fn ordered_export_tables(
+    pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<Vec<String>> {
+    ordered_catalog_tables(pool, catalog, &[BackupTableClassification::Export]).await
 }
 
-async fn ordered_restore_tables(pool: &sqlx::SqlitePool) -> AppResult<Vec<String>> {
+async fn ordered_restore_tables(
+    pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
+) -> AppResult<Vec<String>> {
     ordered_catalog_tables(
         pool,
+        catalog,
         &[
             BackupTableClassification::Export,
             BackupTableClassification::ResetOnRestore,
@@ -353,9 +391,10 @@ async fn ordered_restore_tables(pool: &sqlx::SqlitePool) -> AppResult<Vec<String
 
 async fn ordered_catalog_tables(
     pool: &sqlx::SqlitePool,
+    catalog: &[BackupTableCatalogEntry],
     classifications: &[BackupTableClassification],
 ) -> AppResult<Vec<String>> {
-    let catalog_tables = BACKUP_TABLE_CATALOG
+    let catalog_tables = catalog
         .iter()
         .filter(|entry| classifications.contains(&entry.classification))
         .map(|entry| entry.table.to_string())
@@ -893,9 +932,11 @@ async fn import_table_part(
     conn: &mut sqlx::pool::PoolConnection<sqlx::Sqlite>,
     table: &str,
     part_path: &Path,
+    instants: &'static [&'static str],
 ) -> AppResult<()> {
     let target_columns = table_columns(conn, table).await?;
-    let mut rows = RestoreRowReader::open(table, part_path, target_columns.clone()).await?;
+    let mut rows =
+        RestoreRowReader::open(table, part_path, target_columns.clone(), instants).await?;
     let progress = scryer_application::current_restore_deadline();
     let mut statements = InsertStatements::new();
     let mut present = Vec::with_capacity(target_columns.len());
@@ -1238,6 +1279,7 @@ mod tests {
                 &mut connection,
                 "restore_fixture",
                 &part,
+                &[],
             ))
             .await
             .unwrap();
@@ -1329,7 +1371,7 @@ mod tests {
             .join(scryer_application::backup_table_part_filename(
                 "restore_round_trip",
             ));
-        super::import_table_part(&mut target_connection, "restore_round_trip", &part)
+        super::import_table_part(&mut target_connection, "restore_round_trip", &part, &[])
             .await
             .unwrap();
         assert_eq!(round_trip_rows(&mut target_connection).await, expected);
@@ -1358,7 +1400,7 @@ mod tests {
         std::fs::write(&part, lines.join("\n")).unwrap();
         let pool = round_trip_pool().await;
         let mut connection = pool.acquire().await.unwrap();
-        let error = super::import_table_part(&mut connection, "restore_round_trip", &part)
+        let error = super::import_table_part(&mut connection, "restore_round_trip", &part, &[])
             .await
             .unwrap_err();
         assert_eq!(
@@ -1422,7 +1464,7 @@ mod tests {
     async fn backup_catalog_classifies_every_migrated_table() {
         let (pool, _temp) = migrated_sqlite_pool().await;
 
-        if let Err(error) = validate_backup_catalog(&pool).await {
+        if let Err(error) = validate_backup_catalog(&pool, BACKUP_TABLE_CATALOG).await {
             panic!(
                 "migrated schema has tables with no BACKUP_TABLE_CATALOG entry, so every backup \
                  would fail at runtime: {error}"
@@ -1857,3 +1899,11 @@ mod tests {
         }
     }
 }
+
+// PrimeScryer: restore and ordering tests with fixture fork tables. The
+// PostgreSQL tests reuse its fixtures and SQLite helpers for the restores
+// that cross engines.
+#[cfg(test)]
+// disk-guard: test, example and build-script code may call the filesystem directly.
+#[allow(clippy::disallowed_methods)]
+pub(crate) mod primescryer_tests;

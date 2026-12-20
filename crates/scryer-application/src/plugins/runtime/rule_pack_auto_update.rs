@@ -7,6 +7,11 @@ pub(crate) struct RulePackAutoUpdateReport {
 impl AppUseCase {
     pub(crate) async fn run_scheduled_rule_pack_auto_update(&self) -> RulePackAutoUpdateReport {
         let mut report = RulePackAutoUpdateReport::default();
+        // Every tracked pack updates from the upstream catalog. A build
+        // without it has nothing to check, so the pass writes nothing.
+        if !self.distribution_policy().upstream_plugin_catalog {
+            return report;
+        }
         let actor = User::system_execution_actor();
         let installations = match self
             .services

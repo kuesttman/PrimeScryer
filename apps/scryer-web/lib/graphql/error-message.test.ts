@@ -25,14 +25,14 @@ test("manual blocklist refusal preserves a localized explanation", async () => {
   const error = coded("INTEGRATION_DOWNLOAD_NOT_GRABBED");
   assert.equal(
     userFacingGraphQlErrorMessage(error, "Failed"),
-    "This download has no verified Scryer grab history. It was not blocklisted or deleted, and no replacement search was requested.",
+    "This download has no verified PrimeScryer grab history. It was not blocklisted or deleted, and no replacement search was requested.",
   );
   await loadLocaleDictionary("rus");
   assert.equal(
     userFacingGraphQlErrorMessage(error, "Failed", (key, values) =>
       t(key, "rus", values),
     ),
-    "У загрузки нет подтверждённой истории добавления Scryer. Релиз не заблокирован, данные не удалены, повторный поиск не запрошен.",
+    "У загрузки нет подтверждённой истории добавления PrimeScryer. Релиз не заблокирован, данные не удалены, повторный поиск не запрошен.",
   );
 });
 
@@ -40,7 +40,7 @@ test("metadata gateway clock skew uses its translated reason, not server text", 
   const error = coded("METADATA_GATEWAY_CLOCK_SKEW");
   assert.equal(
     userFacingGraphQlErrorMessage(error, "Failed"),
-    "Scryer cannot connect to the metadata gateway because your system clock is off by more than 5 minutes. Synchronize your system clock and restart Scryer.",
+    "PrimeScryer cannot connect to the metadata gateway because your system clock is off by more than 5 minutes. Synchronize your system clock and restart PrimeScryer.",
   );
   for (const language of [
     "fra",
@@ -56,6 +56,17 @@ test("metadata gateway clock skew uses its translated reason, not server text", 
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     const translated = userFacingGraphQlErrorMessage(
@@ -93,7 +104,7 @@ test("initial authentication refusals use localized codes rather than server wor
       "Failed",
       (key, values) => t(key, "fr", values),
     ),
-    "Saisissez le code de configuration affiché dans la console du serveur ou, sur l’application de bureau, dans logs/console.log du dossier de données de Scryer.",
+    "Saisissez le code de configuration affiché dans la console du serveur ou, sur l’application de bureau, dans logs/console.log du dossier de données de PrimeScryer.",
   );
   assert.equal(
     userFacingGraphQlErrorMessage(
@@ -577,6 +588,27 @@ test("folder conflict refusals use stable reasons when server sentences change",
   }
 });
 
+test("a refused disc pick shows the disc's own reason, not the server sentence", async () => {
+  for (const reason of [
+    "IMPORT_DISC_TITLE_ALREADY_PLACED",
+    "IMPORT_DISC_OTHER_TITLE_QUEUED",
+  ]) {
+    const expected = t(`error.reason.${reason}`, "eng");
+    assert.notEqual(expected, `error.reason.${reason}`);
+    assert.equal(
+      userFacingGraphQlErrorMessage(coded(reason), "Failed"),
+      expected,
+    );
+    await loadLocaleDictionary("deu");
+    assert.equal(
+      userFacingGraphQlErrorMessage(coded(reason), "Failed", (key) =>
+        t(key, "deu"),
+      ),
+      t(`error.reason.${reason}`, "deu"),
+    );
+  }
+});
+
 test("media review conditions translate in every supported language without parsing prose", async () => {
   const reasons = [
     "MEDIA_UNVERIFIED_REPLACEMENT",
@@ -600,6 +632,17 @@ test("media review conditions translate in every supported language without pars
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     for (const reason of reasons) {
@@ -649,4 +692,32 @@ test("a missing per-run maximum names the delete actions that need it", () => {
       "Set titles per run: this rule can delete.",
     );
   }
+});
+
+test("a proxy an SSH transcode host uses names the host from the facts", () => {
+  const error = {
+    graphQLErrors: [
+      {
+        message:
+          "validation: proxy config is how 2 SSH transcode host(s) are reached",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS",
+          hostName: "Render box",
+          hostCount: "2",
+        },
+      },
+    ],
+  };
+  assert.equal(
+    userFacingGraphQlErrorMessage(error, "Failed"),
+    "The SSH transcode host Render box is reached through this proxy. Pick another proxy for it, or remove it, first.",
+  );
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      coded("INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS"),
+      "Failed",
+    ),
+    "Enabled SSH transcode hosts are reached through this proxy.",
+  );
 });

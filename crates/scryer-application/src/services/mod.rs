@@ -27,6 +27,8 @@ use app_use_case::{
 use builder::AppServicesBuildConfiguration;
 use runtime::normalize_supported_plugin_required_features;
 
+#[cfg(test)]
+pub(crate) use runtime::TestPluginSignatureVerifier;
 pub(crate) use runtime::{
     CachedCutoffUnmetItems, CachedWantedProjection, CompletedDownloadAdmission,
     DownloadQueueReadModel, ReleaseCandidateListingTicket, ReleaseCandidateListingTickets,
@@ -44,6 +46,7 @@ mod tests {
     };
     use async_trait::async_trait;
     use scryer_domain::IndexerConfig;
+    use std::assert_matches;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tempfile::tempdir;
 
@@ -235,10 +238,10 @@ mod tests {
         let temp = tempdir().expect("tempdir");
         let missing = temp.path().join("missing");
         let (class, elapsed_ms) = probe_config_io_performance(&missing);
-        assert!(matches!(
+        assert_matches!(
             class,
             RuntimePerformanceClass::Slow | RuntimePerformanceClass::Fast
-        ));
+        );
         assert!(missing.is_dir());
         assert!(elapsed_ms.is_some());
     }

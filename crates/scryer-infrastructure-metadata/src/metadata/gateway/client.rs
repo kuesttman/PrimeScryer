@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 use async_trait::async_trait;
 use aws_lc_rs::digest;
 use reqwest::Client;
+use scryer_application::url_redaction::{EndpointSecrets, redact_endpoint_url};
 use scryer_application::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkArtworkUrlResult,
     BulkMetadataResult, ContentCertification, ContentRating, DiscoveryCollectionCompletionInput,
@@ -81,6 +82,9 @@ mod lists;
 
 #[path = "client_list_accounts.rs"]
 mod list_accounts;
+
+#[path = "client_reference_bundle.rs"]
+mod reference_bundle;
 pub use list_accounts::HttpListAccountAuthGateway;
 
 /// SHA-256 of a GraphQL query document, for Automatic Persisted Queries.
@@ -273,7 +277,7 @@ fn canonical_request_path_and_query(url: &reqwest::Url) -> String {
 }
 
 /// Minimum interval between cert-rejection re-enrollment attempts.
-const REENROLLMENT_COOLDOWN: Duration = Duration::from_secs(60);
+const REENROLLMENT_COOLDOWN: Duration = Duration::from_mins(1);
 const METADATA_GATEWAY_MAX_RETRIES: u32 = 3;
 const METADATA_GATEWAY_RATE_LIMIT_BASE_DELAY: Duration = Duration::from_secs(2);
 const METADATA_GATEWAY_RATE_LIMIT_MAX_DELAY: Duration = Duration::from_secs(30);
@@ -290,21 +294,26 @@ const METADATA_GATEWAY_MAX_TITLE_BULK_BATCH: usize = METADATA_GATEWAY_MAX_METADA
 /// per request. Scryer's own search contract accepts 1..=100, so requests above
 /// this cap are served at the cap instead of failing.
 const METADATA_GATEWAY_MAX_TITLE_SEARCH_LIMIT: i32 = 25;
-const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_secs(30 * 60);
+const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_hours(6);
+const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_mins(30);
 const METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH: &str = "/api/version-compatibility";
 const SCRYER_RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// `U` is how the release offer in `update` is read: the full payload when
+/// the build offers upstream releases, [`serde::de::IgnoredAny`] when it does
+/// not, so an offer of any shape never fails the compatibility decision.
 #[derive(Deserialize)]
-struct VersionCompatibilitySuccessResponse {
+#[serde(bound(deserialize = "U: Deserialize<'de>"))]
+struct VersionCompatibilitySuccessResponse<U> {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
-    update: Option<VersionCompatibilityUpdatePayload>,
+    update: Option<U>,
 }
 
 #[derive(Deserialize)]
-struct VersionCompatibilityErrorResponse {
+#[serde(bound(deserialize = "U: Deserialize<'de>"))]
+struct VersionCompatibilityErrorResponse<U> {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
-    update: Option<VersionCompatibilityUpdatePayload>,
+    update: Option<U>,
     #[serde(default)]
     status: Option<String>,
     #[serde(default)]
@@ -366,6 +375,24 @@ struct VersionCompatibilityUpdatePayload {
     checked_at: String,
 }
 
+/// How the release offer SMG sends with the compatibility check is read.
+trait VersionCompatibilityReleaseOffer: serde::de::DeserializeOwned {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice>;
+}
+
+impl VersionCompatibilityReleaseOffer for VersionCompatibilityUpdatePayload {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice> {
+        self.into_notice()
+    }
+}
+
+/// A build without upstream releases skips the offer unread.
+impl VersionCompatibilityReleaseOffer for serde::de::IgnoredAny {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice> {
+        None
+    }
+}
+
 impl VersionCompatibilityUpdatePayload {
     fn into_notice(self) -> Option<SmgScryerUpdateNotice> {
         if !self.available || self.latest_version.trim().is_empty() {
@@ -390,8 +417,21 @@ struct VersionCompatibilityCheckResult {
     update_notice: Option<SmgScryerUpdateNotice>,
 }
 
-fn parse_version_compatibility_success(body: &[u8]) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilitySuccessResponse =
+fn parse_version_compatibility_success(
+    body: &[u8],
+    offer_upstream_updates: bool,
+) -> AppResult<VersionCompatibilityCheckResult> {
+    if offer_upstream_updates {
+        parse_version_compatibility_success_as::<VersionCompatibilityUpdatePayload>(body)
+    } else {
+        parse_version_compatibility_success_as::<serde::de::IgnoredAny>(body)
+    }
+}
+
+fn parse_version_compatibility_success_as<U: VersionCompatibilityReleaseOffer>(
+    body: &[u8],
+) -> AppResult<VersionCompatibilityCheckResult> {
+    let parsed: VersionCompatibilitySuccessResponse<U> =
         serde_json::from_slice(body).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility response: {error}"
@@ -401,16 +441,25 @@ fn parse_version_compatibility_success(body: &[u8]) -> AppResult<VersionCompatib
         compatibility_notice: parsed
             .compatibility
             .and_then(VersionCompatibilityDecisionPayload::into_notice),
-        update_notice: parsed
-            .update
-            .and_then(VersionCompatibilityUpdatePayload::into_notice),
+        update_notice: parsed.update.and_then(U::into_offer),
     })
 }
 
 fn parse_version_compatibility_incompatible(
     body: &[u8],
+    offer_upstream_updates: bool,
 ) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilityErrorResponse =
+    if offer_upstream_updates {
+        parse_version_compatibility_incompatible_as::<VersionCompatibilityUpdatePayload>(body)
+    } else {
+        parse_version_compatibility_incompatible_as::<serde::de::IgnoredAny>(body)
+    }
+}
+
+fn parse_version_compatibility_incompatible_as<U: VersionCompatibilityReleaseOffer>(
+    body: &[u8],
+) -> AppResult<VersionCompatibilityCheckResult> {
+    let parsed: VersionCompatibilityErrorResponse<U> =
         serde_json::from_slice(body).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility error response: {error}"
@@ -434,9 +483,7 @@ fn parse_version_compatibility_incompatible(
 
     Ok(VersionCompatibilityCheckResult {
         compatibility_notice: Some(compatibility_notice),
-        update_notice: parsed
-            .update
-            .and_then(VersionCompatibilityUpdatePayload::into_notice),
+        update_notice: parsed.update.and_then(U::into_offer),
     })
 }
 
@@ -493,6 +540,12 @@ pub struct MetadataGatewayClient {
     http: Client,
     outbound_http: OutboundHttpClient,
     endpoint: String,
+    /// `endpoint` with its userinfo and query values redacted, for logs. The
+    /// requests themselves always use `endpoint`.
+    endpoint_for_display: String,
+    /// Secrets of `endpoint`, removed from remote text (error bodies,
+    /// GraphQL error messages) before it is logged or returned.
+    endpoint_secrets: EndpointSecrets,
     registration_url: String,
     enrollment_config: SmgEnrollmentConfig,
     enrollment_store: Option<Arc<dyn SettingsRepository>>,
@@ -502,6 +555,10 @@ pub struct MetadataGatewayClient {
     compatibility_refresh: tokio::sync::Mutex<()>,
     clock_skew_notice: tokio::sync::Mutex<Option<bool>>,
     version_incompatible: tokio::sync::Mutex<Option<smg_enrollment::VersionIncompatible>>,
+    /// Whether this build offers upstream Scryer releases. When it does not,
+    /// the release offer SMG sends with the compatibility check is neither
+    /// read nor stored; the compatibility decision is kept as before.
+    offer_upstream_updates: std::sync::atomic::AtomicBool,
     search_hash: String,
     search_rich_hash: String,
     search_multi_hash: String,
@@ -561,8 +618,9 @@ impl MetadataGatewayClient {
             format!("{}/api/register", endpoint.trim_end_matches('/'))
         };
 
+        let endpoint_for_display = redact_endpoint_url(&endpoint);
         debug!(
-            endpoint = %endpoint,
+            endpoint = %endpoint_for_display,
             has_registration_secret = enrollment_config.registration_secret.is_some(),
             %search_hash,
             %search_rich_hash,
@@ -584,6 +642,8 @@ impl MetadataGatewayClient {
         Self {
             outbound_http: smg_outbound_http_client(),
             http,
+            endpoint_for_display,
+            endpoint_secrets: EndpointSecrets::from_endpoint(&endpoint),
             endpoint,
             registration_url,
             enrollment_config,
@@ -592,6 +652,9 @@ impl MetadataGatewayClient {
             compatibility_refresh: tokio::sync::Mutex::new(()),
             clock_skew_notice: tokio::sync::Mutex::new(None),
             version_incompatible: tokio::sync::Mutex::new(None),
+            offer_upstream_updates: std::sync::atomic::AtomicBool::new(
+                scryer_application::distribution::DistributionPolicy::BUILD.upstream_updates,
+            ),
             enrollment_store: Some(enrollment_store),
             mtls_state: tokio::sync::RwLock::new(MtlsState::NotAttempted),
             search_hash,
@@ -660,6 +723,8 @@ impl MetadataGatewayClient {
         Self {
             outbound_http: smg_outbound_http_client(),
             http,
+            endpoint_for_display: redact_endpoint_url(&endpoint),
+            endpoint_secrets: EndpointSecrets::from_endpoint(&endpoint),
             endpoint,
             registration_url,
             enrollment_config,
@@ -668,6 +733,9 @@ impl MetadataGatewayClient {
             compatibility_refresh: tokio::sync::Mutex::new(()),
             clock_skew_notice: tokio::sync::Mutex::new(None),
             version_incompatible: tokio::sync::Mutex::new(None),
+            offer_upstream_updates: std::sync::atomic::AtomicBool::new(
+                scryer_application::distribution::DistributionPolicy::BUILD.upstream_updates,
+            ),
             enrollment_store: None,
             mtls_state: tokio::sync::RwLock::new(MtlsState::NotAttempted),
             search_hash,
@@ -859,9 +927,13 @@ impl MetadataGatewayClient {
         smg_enrollment::persist_version_compatibility_notice(&**db, notice.as_ref())
             .await
             .map_err(AppError::Repository)?;
-        smg_enrollment::persist_scryer_update_notice(&**db, update_notice.as_ref())
-            .await
-            .map_err(AppError::Repository)?;
+        // A build that does not offer upstream releases never stores SMG's
+        // offer of one. A notice stored earlier stays, and is not offered.
+        if self.offers_upstream_updates() {
+            smg_enrollment::persist_scryer_update_notice(&**db, update_notice.as_ref())
+                .await
+                .map_err(AppError::Repository)?;
+        }
         *self.version_incompatible.lock().await = notice;
         Ok(())
     }
@@ -896,6 +968,18 @@ impl MetadataGatewayClient {
             warn!(error = %error, "SMG version compatibility warmup failed");
         }
         self.version_incompatible.lock().await.clone()
+    }
+
+    fn offers_upstream_updates(&self) -> bool {
+        self.offer_upstream_updates
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Replace the build's update policy. Only tests call this.
+    #[cfg(test)]
+    fn set_offer_upstream_updates(&self, offer: bool) {
+        self.offer_upstream_updates
+            .store(offer, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn compatibility_polling_enabled(&self) -> bool {
@@ -998,7 +1082,8 @@ impl MetadataGatewayClient {
                     response,
                     "SMG version compatibility response read failed",
                 )
-                .await?;
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
                 retried_after_reenrollment = true;
                 if !self.invalidate_enrollment().await {
                     warn!(
@@ -1021,10 +1106,12 @@ impl MetadataGatewayClient {
             if status.is_success() {
                 let body = response.bytes().await.map_err(|error| {
                     AppError::Repository(format!(
-                        "SMG version compatibility response read failed: {error}"
+                        "SMG version compatibility response read failed: {}",
+                        error.without_url()
                     ))
                 })?;
-                let check = parse_version_compatibility_success(&body)?;
+                let check =
+                    parse_version_compatibility_success(&body, self.offers_upstream_updates())?;
                 self.store_version_compatibility_state(
                     check.compatibility_notice.clone(),
                     check.update_notice,
@@ -1038,7 +1125,8 @@ impl MetadataGatewayClient {
                     response,
                     "SMG version compatibility response read failed",
                 )
-                .await?;
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
                 if preview.truncated || !is_version_incompatible_response(preview.text.as_bytes()) {
                     warn!(
                         status = %status,
@@ -1053,7 +1141,10 @@ impl MetadataGatewayClient {
                         "SMG version compatibility check failed (HTTP {status})"
                     )));
                 }
-                let check = parse_version_compatibility_incompatible(preview.text.as_bytes())?;
+                let check = parse_version_compatibility_incompatible(
+                    preview.text.as_bytes(),
+                    self.offers_upstream_updates(),
+                )?;
                 self.store_version_compatibility_state(
                     check.compatibility_notice.clone(),
                     check.update_notice,
@@ -1121,7 +1212,7 @@ impl MetadataGatewayClient {
             .get(&cache_key)
             .map(|e| e.etag.clone());
 
-        debug!(endpoint = %self.endpoint, operation_name, hash, has_etag = cached_etag.is_some(), "APQ GET request");
+        debug!(endpoint = %self.endpoint_for_display, operation_name, hash, has_etag = cached_etag.is_some(), "APQ GET request");
 
         let (client, auth) = self.get_http_client().await?;
 
@@ -1183,8 +1274,12 @@ impl MetadataGatewayClient {
                     .map(|e| e.body.clone())
                     .ok_or_else(|| AppError::Repository("APQ 304 but no cached body".into()))?;
                 debug!(hash, "APQ 304 — serving from ETag cache");
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&body)
-                    .map_err(|e| AppError::Repository(format!("APQ cache: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> = serde_json::from_str(&body).map_err(|e| {
+                    AppError::Repository(format!(
+                        "APQ cache: invalid JSON: {}",
+                        json_error_summary(&e)
+                    ))
+                })?;
                 parsed
                     .data
                     .ok_or_else(|| AppError::Repository("APQ cache: empty data".into()))
@@ -1200,10 +1295,14 @@ impl MetadataGatewayClient {
                 let raw = resp
                     .text()
                     .await
-                    .map_err(|e| AppError::Repository(e.to_string()))?;
+                    .map_err(|e| AppError::Repository(e.without_url().to_string()))?;
 
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw)
-                    .map_err(|e| AppError::Repository(format!("APQ GET: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw).map_err(|e| {
+                    AppError::Repository(format!(
+                        "APQ GET: invalid JSON: {}",
+                        json_error_summary(&e)
+                    ))
+                })?;
 
                 // Check for PersistedQueryNotFound before caching
                 if let Some(ref errors) = parsed.errors {
@@ -1229,7 +1328,7 @@ impl MetadataGatewayClient {
                         .first()
                         .map(|e| e.message.as_str())
                         .unwrap_or("metadata gateway returned errors");
-                    return Err(AppError::Repository(msg.to_string()));
+                    return Err(AppError::Repository(self.endpoint_secrets.redact(msg)));
                 }
 
                 // Store ETag + body for future conditional requests (evicts oldest beyond 1000)
@@ -1252,8 +1351,9 @@ impl MetadataGatewayClient {
                     .await
             }
             Ok(resp) if resp.status() == reqwest::StatusCode::METHOD_NOT_ALLOWED => {
-                let preview =
-                    read_response_body_preview(resp, "APQ GET response read failed").await?;
+                let preview = read_response_body_preview(resp, "APQ GET response read failed")
+                    .await?
+                    .with_display_redaction(&self.endpoint_secrets);
                 debug!(
                     hash,
                     body_preview = %preview.escaped_text(),
@@ -1264,8 +1364,9 @@ impl MetadataGatewayClient {
             }
             Ok(resp) => {
                 let status = resp.status();
-                let preview =
-                    read_response_body_preview(resp, "APQ GET response read failed").await?;
+                let preview = read_response_body_preview(resp, "APQ GET response read failed")
+                    .await?
+                    .with_display_redaction(&self.endpoint_secrets);
                 warn!(
                     status = %status,
                     hash,
@@ -1354,7 +1455,7 @@ impl MetadataGatewayClient {
         payload: serde_json::Value,
         response_limit: Option<usize>,
     ) -> AppResult<T> {
-        debug!(endpoint = %self.endpoint, "sending metadata gateway request");
+        debug!(endpoint = %self.endpoint_for_display, "sending metadata gateway request");
         let response = self.send_with_retry(&payload).await?;
 
         let status = response.status();
@@ -1367,7 +1468,8 @@ impl MetadataGatewayClient {
                 response,
                 "metadata gateway auth rejection response read failed",
             )
-            .await?;
+            .await?
+            .with_display_redaction(&self.endpoint_secrets);
             if !self.invalidate_enrollment().await {
                 warn!(
                     status = %status,
@@ -1390,7 +1492,8 @@ impl MetadataGatewayClient {
                     retry_resp,
                     "metadata gateway retry response read failed",
                 )
-                .await?;
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
                 warn!(
                     status = %retry_status,
                     body_preview = %preview.escaped_text(),
@@ -1412,7 +1515,8 @@ impl MetadataGatewayClient {
         if !status.is_success() {
             let preview =
                 read_response_body_preview(response, "metadata gateway response read failed")
-                    .await?;
+                    .await?
+                    .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 status = %status,
                 body_preview = %preview.escaped_text(),
@@ -1443,7 +1547,7 @@ impl MetadataGatewayClient {
             return response
                 .text()
                 .await
-                .map_err(|err| AppError::Repository(err.to_string()));
+                .map_err(|err| AppError::Repository(err.without_url().to_string()));
         };
         let oversized =
             || AppError::Repository("metadata gateway response exceeds size limit".into());
@@ -1457,7 +1561,7 @@ impl MetadataGatewayClient {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|err| AppError::Repository(err.to_string()))?
+            .map_err(|err| AppError::Repository(err.without_url().to_string()))?
         {
             if chunk.len() > limit.saturating_sub(bytes.len()) {
                 return Err(oversized());
@@ -1725,20 +1829,29 @@ impl MetadataGatewayClient {
         raw_text: &str,
     ) -> AppResult<T> {
         let parsed: GraphqlResponse<T> = serde_json::from_str(raw_text).map_err(|err| {
-            let preview = ResponseBodyPreview::from_text(raw_text);
+            let preview = ResponseBodyPreview::from_text(raw_text)
+                .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 body_preview = %preview.escaped_text(),
                 body_preview_bytes = preview.preview_bytes,
                 content_length = ?preview.content_length,
                 content_type = ?preview.content_type,
                 body_truncated = preview.truncated,
-                error = %err,
+                error = %json_error_summary(&err),
                 "metadata gateway returned invalid JSON"
             );
-            AppError::Repository(format!("metadata gateway returned invalid JSON: {err}"))
+            AppError::Repository(format!(
+                "metadata gateway returned invalid JSON: {}",
+                json_error_summary(&err)
+            ))
         })?;
 
-        if let Some(errors) = parsed.errors {
+        if let Some(mut errors) = parsed.errors {
+            // Messages are remote text and may echo the request URI. Codes and
+            // extensions, which decide the outcome, stay as received.
+            for error in &mut errors {
+                error.message = self.endpoint_secrets.redact(&error.message);
+            }
             if let Some(error) = errors.iter().find_map(classify_graphql_error) {
                 warn!(error = %error, "metadata gateway refused the request");
                 return Err(error);
@@ -1752,7 +1865,8 @@ impl MetadataGatewayClient {
         }
 
         if parsed.data.is_none() {
-            let preview = ResponseBodyPreview::from_text(raw_text);
+            let preview = ResponseBodyPreview::from_text(raw_text)
+                .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 body_preview = %preview.escaped_text(),
                 body_preview_bytes = preview.preview_bytes,
@@ -2041,7 +2155,8 @@ impl MetadataGatewayClient {
                 resp,
                 "bulk metadata auth rejection response read failed",
             )
-            .await?;
+            .await?
+            .with_display_redaction(&self.endpoint_secrets);
             if !self.invalidate_enrollment().await {
                 warn!(
                     request = request_label,
@@ -2093,7 +2208,8 @@ impl MetadataGatewayClient {
             if !status2.is_success() {
                 let preview =
                     read_response_body_preview(resp2, "bulk metadata retry response read failed")
-                        .await?;
+                        .await?
+                        .with_display_redaction(&self.endpoint_secrets);
                 warn!(
                     request = request_label,
                     status = %status2,
@@ -2109,16 +2225,16 @@ impl MetadataGatewayClient {
                     preview.escaped_text()
                 )));
             }
-            let body2 = resp2
-                .text()
-                .await
-                .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+            let body2 = resp2.text().await.map_err(|e| {
+                AppError::Repository(format!("bulk metadata read body: {}", e.without_url()))
+            })?;
             return self.parse_partial_response(&body2);
         }
 
         if !status.is_success() {
-            let preview =
-                read_response_body_preview(resp, "bulk metadata response read failed").await?;
+            let preview = read_response_body_preview(resp, "bulk metadata response read failed")
+                .await?
+                .with_display_redaction(&self.endpoint_secrets);
             warn!(
                 request = request_label,
                 status = %status,
@@ -2135,16 +2251,19 @@ impl MetadataGatewayClient {
             )));
         }
 
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+        let body = resp.text().await.map_err(|e| {
+            AppError::Repository(format!("bulk metadata read body: {}", e.without_url()))
+        })?;
         self.parse_partial_response(&body)
     }
 
     fn parse_partial_response(&self, body: &str) -> AppResult<serde_json::Value> {
-        let parsed: serde_json::Value = serde_json::from_str(body)
-            .map_err(|e| AppError::Repository(format!("bulk metadata invalid JSON: {e}")))?;
+        let parsed: serde_json::Value = serde_json::from_str(body).map_err(|e| {
+            AppError::Repository(format!(
+                "bulk metadata invalid JSON: {}",
+                json_error_summary(&e)
+            ))
+        })?;
 
         if let Some(errors) = parsed.get("errors")
             && let Some(arr) = errors.as_array()
@@ -2155,13 +2274,14 @@ impl MetadataGatewayClient {
                     .and_then(|err| err.get("message"))
                     .and_then(|v| v.as_str())
                     .unwrap_or("bulk metadata returned errors without data");
-                return Err(AppError::Repository(msg.to_string()));
+                return Err(AppError::Repository(self.endpoint_secrets.redact(msg)));
             }
             for err in arr {
                 let msg = err
                     .get("message")
                     .and_then(|v| v.as_str())
                     .unwrap_or("unknown");
+                let msg = self.endpoint_secrets.redact(msg);
                 debug!("bulk metadata partial error: {msg}");
             }
         }
@@ -2415,6 +2535,7 @@ fn movie_metadata_from_item_for_release_market(
         overview: m.overview,
         poster_url: normalize_artwork_url(&m.poster_url),
         background_url: pick_artwork_url(&m.artworks, "background"),
+        artworks: artwork_listings(&m.artworks),
         language: m.language,
         original_language: m.original_language,
         runtime_minutes: m.runtime_minutes,
@@ -2466,6 +2587,7 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
         runtime_minutes: s.runtime_minutes,
         poster_url: normalize_artwork_url(&s.poster_url),
         background_url: pick_artwork_url(&s.artworks, "background"),
+        artworks: artwork_listings(&s.artworks),
         original_language: s.original_language,
         country: s.country,
         canonical_tags: canonical_tags_from_gateway(s.canonical_tags),
@@ -2587,13 +2709,13 @@ fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language:
     for (i, &id) in movie_ids.iter().enumerate() {
         let _ = writeln!(
             q,
-            "  m{i}: movie(tvdbId: {id}, language: \"{language}\") {{ movie {{ tvdb_id poster_url artworks {{ kind url }} }} }}"
+            "  m{i}: movie(tvdbId: {id}, language: \"{language}\") {{ movie {{ tvdb_id poster_url artworks {{ kind url rank }} }} }}"
         );
     }
     for (i, &id) in series_ids.iter().enumerate() {
         let _ = writeln!(
             q,
-            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: \"{language}\") {{ series {{ tvdb_id poster_url artworks {{ kind url }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
+            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: \"{language}\") {{ series {{ tvdb_id poster_url artworks {{ kind url rank }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
         );
     }
     q.push_str("}\n");
@@ -2603,6 +2725,89 @@ fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language:
 #[cfg(test)]
 #[path = "client_clock_skew_tests.rs"]
 mod clock_skew_tests;
+
+#[cfg(test)]
+#[path = "client_update_offer_tests.rs"]
+mod update_offer_tests;
+
+#[cfg(test)]
+mod artwork_listing_tests {
+    use super::{ArtworkItem, artwork_listings};
+    use scryer_application::TitleImageKind;
+
+    /// The rank is SMG's field, not the list position: SMG does not send
+    /// the list in rank order.
+    #[test]
+    fn posters_and_backgrounds_carry_the_gateways_rank_not_their_position() {
+        let artworks: Vec<ArtworkItem> = serde_json::from_value(serde_json::json!([
+            {"kind": "poster", "url": "https://artworks.example.invalid/c.jpg",
+             "source": null, "rank": 2},
+            {"kind": "banner", "url": "https://artworks.example.invalid/banner.jpg", "rank": 0},
+            {"kind": "background", "url": "https://artworks.example.invalid/b.jpg", "rank": 0},
+            {"kind": "poster", "url": "https://artworks.example.invalid/a.jpg",
+             "source": "tvdb", "thumbnail_url": "https://artworks.example.invalid/a_t.jpg",
+             "language": "eng", "width": 680, "height": 1000, "rank": 0},
+            {"kind": "poster", "url": "   ", "rank": 3},
+            {"kind": "poster", "url": "https://artworks.example.invalid/d.jpg", "rank": 1}
+        ]))
+        .expect("artworks");
+        let listed = artwork_listings(&artworks);
+        let summary = listed
+            .iter()
+            .map(|artwork| (artwork.kind, artwork.url.as_str(), artwork.rank))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            summary,
+            [
+                (
+                    TitleImageKind::Poster,
+                    "https://artworks.example.invalid/c.jpg",
+                    2
+                ),
+                (
+                    TitleImageKind::Fanart,
+                    "https://artworks.example.invalid/b.jpg",
+                    0
+                ),
+                (
+                    TitleImageKind::Poster,
+                    "https://artworks.example.invalid/a.jpg",
+                    0
+                ),
+                (
+                    TitleImageKind::Poster,
+                    "https://artworks.example.invalid/d.jpg",
+                    1
+                ),
+            ]
+        );
+        let first_pick = &listed[2];
+        assert_eq!(first_pick.source, "tvdb");
+        assert_eq!(first_pick.language.as_deref(), Some("eng"));
+        assert_eq!(
+            first_pick.thumbnail_url.as_deref(),
+            Some("https://artworks.example.invalid/a_t.jpg")
+        );
+        assert_eq!(
+            (first_pick.width, first_pick.height),
+            (Some(680), Some(1000))
+        );
+        assert_eq!(listed[0].source, "unknown");
+    }
+
+    /// SMG always sends a rank; an artwork without one is not SMG's shape.
+    #[test]
+    fn an_artwork_without_a_rank_is_refused() {
+        let missing = serde_json::from_value::<ArtworkItem>(serde_json::json!(
+            {"kind": "poster", "url": "https://artworks.example.invalid/a.jpg"}
+        ));
+        assert!(missing.is_err());
+    }
+}
+
+#[cfg(test)]
+#[path = "client_redaction_tests.rs"]
+mod redaction_tests;
 
 #[cfg(test)]
 mod tests {
@@ -2628,6 +2833,7 @@ mod tests {
         DiscoverySubjectInput, MetadataGateway, TitleCredit,
     };
     use serde_json::json;
+    use std::assert_matches;
 
     #[test]
     fn gateway_external_ids_carry_the_entity_kind() {
@@ -3836,11 +4042,11 @@ mod tests {
                 let movie_count = variables
                     .get("movieTvdbIds")
                     .and_then(|value| value.as_array())
-                    .map_or(0, Vec::len);
+                    .map_or_default(Vec::len);
                 let series_count = variables
                     .get("seriesTvdbIds")
                     .and_then(|value| value.as_array())
-                    .map_or(0, Vec::len);
+                    .map_or_default(Vec::len);
                 request_sizes_for_mock
                     .lock()
                     .expect("request sizes lock")
@@ -3995,12 +4201,12 @@ mod tests {
     #[tokio::test]
     async fn apq_oversized_encoded_variables_use_post_without_losing_refs() {
         let server = MockServer::start().await;
-        let variables = json!({"refs": (0..43).map(|id| json!({
+        let variables = json!({"refs": Vec::from_fn(43, |id| json!({
             "id": id,
             "externalIds": (0..21).map(|external| json!({
                 "source":"mal", "kind":"anime", "id":format!("{id}-{external}")
             })).collect::<Vec<_>>()
-        })).collect::<Vec<_>>(), "kind":"anime", "createMissing":true});
+        })), "kind":"anime", "createMissing":true});
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
         let payload = json!({"operationName": "ResolveTitles", "query":"query ResolveTitles { fixture }",
             "variables":variables, "extensions":{"persistedQuery":{"version":1,"sha256Hash":"fixture-hash"}}});
@@ -4185,11 +4391,11 @@ mod tests {
             })
             .await
             .expect_err("an auth rejection must not fall back to an anonymous request");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. }
                 if message == "SMG instance auth enrollment failed: SMG enrollment persistence is not implemented for this datastore engine"
-        ));
+        );
 
         let requests = server
             .received_requests()
@@ -4224,11 +4430,11 @@ mod tests {
             })
             .await
             .expect_err("public discovery must require configured instance auth");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. }
                 if message == "metadata gateway discovery requests require configured instance auth enrollment"
-        ));
+        );
         assert!(
             server
                 .received_requests()
@@ -4771,7 +4977,7 @@ mod tests {
 
         assert!(query.contains("movie(tvdbId: 11"));
         assert!(query.contains("series(id: \"22\""));
-        assert!(query.contains("tvdb_id poster_url artworks { kind url }"));
+        assert!(query.contains("tvdb_id poster_url artworks { kind url rank }"));
         assert!(query.contains("episodes { tvdb_id season_number episode_number image_url }"));
         assert!(!query.contains("...MovieFields"));
         assert!(!query.contains("...SeriesFields"));
@@ -4934,10 +5140,12 @@ mod tests {
             ArtworkItem {
                 kind: "background".to_string(),
                 url: "   ".to_string(),
+                ..Default::default()
             },
             ArtworkItem {
                 kind: "background".to_string(),
                 url: "https://artworks.thetvdb.com/banners/backgrounds//usable.jpg".to_string(),
+                ..Default::default()
             },
         ];
 
@@ -4970,7 +5178,7 @@ mod tests {
             1,
         );
 
-        assert_eq!(delay, Duration::from_secs(60));
+        assert_eq!(delay, Duration::from_mins(1));
     }
 
     #[test]
@@ -4980,17 +5188,16 @@ mod tests {
         let different = compatibility_poll_phase("instance-b");
 
         assert_eq!(first, second);
-        assert!(first < Duration::from_secs(6 * 60 * 60));
-        assert!(different < Duration::from_secs(6 * 60 * 60));
+        assert!(first < Duration::from_hours(6));
+        assert!(different < Duration::from_hours(6));
     }
 
     #[test]
     fn next_version_compatibility_poll_delay_skips_slots_inside_startup_guard() {
         let now = std::time::UNIX_EPOCH + Duration::from_secs(6 * 60 * 60 + 5 * 60);
-        let phase = Duration::from_secs(10 * 60);
+        let phase = Duration::from_mins(10);
 
-        let delay =
-            next_version_compatibility_poll_delay_at(now, phase, Duration::from_secs(30 * 60));
+        let delay = next_version_compatibility_poll_delay_at(now, phase, Duration::from_mins(30));
 
         assert_eq!(delay, Duration::from_secs(6 * 60 * 60 + 5 * 60));
     }
@@ -4998,11 +5205,11 @@ mod tests {
     #[test]
     fn next_version_compatibility_poll_delay_uses_next_ring_slot_without_guard() {
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(6 * 60 * 60 + 5 * 60);
-        let phase = Duration::from_secs(10 * 60);
+        let phase = Duration::from_mins(10);
 
         let delay = next_version_compatibility_poll_delay_at(now, phase, Duration::from_secs(0));
 
-        assert_eq!(delay, Duration::from_secs(5 * 60));
+        assert_eq!(delay, Duration::from_mins(5));
     }
 
     #[test]
@@ -5016,7 +5223,8 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse supported response");
+        let check =
+            parse_version_compatibility_success(body, true).expect("parse supported response");
 
         assert!(check.compatibility_notice.is_none());
         assert!(check.update_notice.is_none());
@@ -5034,7 +5242,8 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse deprecated response");
+        let check =
+            parse_version_compatibility_success(body, true).expect("parse deprecated response");
         let notice = check.compatibility_notice.expect("deprecated notice");
 
         assert_eq!(notice.status, "deprecated");
@@ -5065,7 +5274,7 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse update response");
+        let check = parse_version_compatibility_success(body, true).expect("parse update response");
         let update = check.update_notice.expect("update notice");
 
         assert!(check.compatibility_notice.is_none());
@@ -5097,7 +5306,7 @@ mod tests {
             }
         }"#;
 
-        let check = parse_version_compatibility_success(body).expect("parse update response");
+        let check = parse_version_compatibility_success(body, true).expect("parse update response");
 
         assert!(check.compatibility_notice.is_none());
         assert!(check.update_notice.is_none());
@@ -5121,8 +5330,8 @@ mod tests {
             }
         }"#;
 
-        let check =
-            parse_version_compatibility_incompatible(body).expect("parse incompatible response");
+        let check = parse_version_compatibility_incompatible(body, true)
+            .expect("parse incompatible response");
         let notice = check.compatibility_notice.expect("compatibility notice");
         let update = check.update_notice.expect("update notice");
 
@@ -5237,8 +5446,7 @@ mod tests {
                         serde_json::from_str::<serde_json::Value>(&value)
                             .expect("variables JSON")["ids"]
                             .as_array()
-                            .map(Vec::len)
-                            .unwrap_or_default()
+                            .map_or_default(Vec::len)
                     })
                 })
                 .expect("titles request carries variables");
@@ -6239,7 +6447,7 @@ struct TitleSearchItem {
 
 fn rich_metadata_from_title_search_item(item: TitleSearchItem) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
-        tvdb_id: item.tvdb_id.map_or_else(String::new, |id| id.to_string()),
+        tvdb_id: item.tvdb_id.map_or_default(|id| id.to_string()),
         smg_id: Some(item.title_id),
         primary_source: Some(item.primary_source),
         external_ids: external_ids_from_gateway(item.external_ids),
@@ -6920,10 +7128,55 @@ fn canonical_tags_from_gateway(items: Vec<CanonicalTagItem>) -> Vec<CanonicalMed
 
 // --- Artwork helper ---
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct ArtworkItem {
     kind: String,
     url: String,
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    thumbnail_url: Option<String>,
+    #[serde(default)]
+    language: Option<String>,
+    #[serde(default)]
+    width: Option<i32>,
+    #[serde(default)]
+    height: Option<i32>,
+    /// SMG's rank among the title's artworks of the same kind, best first
+    /// from 0 (SMG's pick). The list itself is not in rank order.
+    rank: i32,
+}
+
+/// SMG's posters and backgrounds with SMG's rank of each. Other kinds
+/// (banners, logos, clear art) are not title artwork Scryer presents.
+fn artwork_listings(artworks: &[ArtworkItem]) -> Vec<scryer_application::TitleArtworkListing> {
+    artworks
+        .iter()
+        .filter_map(|artwork| {
+            let kind = match artwork.kind.as_str() {
+                "poster" => scryer_application::TitleImageKind::Poster,
+                "background" => scryer_application::TitleImageKind::Fanart,
+                _ => return None,
+            };
+            let url = normalize_optional_artwork_url(Some(artwork.url.clone()))?;
+            Some(scryer_application::TitleArtworkListing {
+                kind,
+                url,
+                thumbnail_url: normalize_optional_artwork_url(artwork.thumbnail_url.clone()),
+                source: artwork
+                    .source
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|source| !source.is_empty())
+                    .unwrap_or("unknown")
+                    .to_string(),
+                language: artwork.language.clone(),
+                width: artwork.width,
+                height: artwork.height,
+                rank: artwork.rank,
+            })
+        })
+        .collect()
 }
 
 #[derive(Debug, Deserialize)]
@@ -6962,7 +7215,7 @@ fn enrollment_retry_delay(error: &smg_enrollment::EnrollmentError, attempt: u32)
         return retry_after;
     }
 
-    bounded_exponential_backoff(attempt, Duration::from_secs(30), Duration::from_secs(300))
+    bounded_exponential_backoff(attempt, Duration::from_secs(30), Duration::from_mins(5))
 }
 
 fn metadata_gateway_transient_delay(attempt: u32) -> Duration {
@@ -6970,6 +7223,23 @@ fn metadata_gateway_transient_delay(attempt: u32) -> Duration {
         attempt,
         METADATA_GATEWAY_TRANSIENT_BASE_DELAY,
         METADATA_GATEWAY_TRANSIENT_MAX_DELAY,
+    )
+}
+
+/// A gateway body that failed to decode, described by category and position
+/// only. serde's own message can quote a string from the body, and a gateway
+/// or proxy that echoes the request URI would put the endpoint key there.
+fn json_error_summary(error: &serde_json::Error) -> String {
+    let category = match error.classify() {
+        serde_json::error::Category::Io => "io",
+        serde_json::error::Category::Syntax => "syntax",
+        serde_json::error::Category::Data => "data",
+        serde_json::error::Category::Eof => "eof",
+    };
+    format!(
+        "{category} error at line {} column {}",
+        error.line(),
+        error.column()
     )
 }
 
@@ -6995,7 +7265,7 @@ fn map_metadata_gateway_outbound_error(request_label: &str, error: OutboundHttpE
         }
         OutboundHttpError::Transport { source, .. } => AppError::Repository(format!(
             "{request_label} failed: {}",
-            outbound_transport_error_message(&source)
+            outbound_transport_error_message(&source.without_url())
         )),
     }
 }
@@ -7791,6 +8061,13 @@ impl MetadataGateway for MetadataGatewayClient {
             .await
     }
 
+    async fn reference_bundle(
+        &self,
+        known_blake3: Option<&str>,
+    ) -> AppResult<scryer_application::reference_bundle::ReferenceBundleFetch> {
+        self.fetch_reference_bundle(known_blake3).await
+    }
+
     async fn canonical_tag_vocabulary(
         &self,
         known_version: Option<&str>,
@@ -7960,7 +8237,7 @@ impl MetadataGateway for MetadataGatewayClient {
                     .results
                     .into_iter()
                     .map(|entry| MetadataSearchItem {
-                        tvdb_id: entry.tvdb_id.map_or_else(String::new, |id| id.to_string()),
+                        tvdb_id: entry.tvdb_id.map_or_default(|id| id.to_string()),
                         smg_id: Some(entry.title_id),
                         primary_source: Some(entry.primary_source),
                         external_ids: external_ids_from_gateway(entry.external_ids),

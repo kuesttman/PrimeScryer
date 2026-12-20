@@ -6,12 +6,22 @@ impl AppUseCase {
 
         let stored_status_record = self.load_stored_plugin_catalog_status().await?;
         let (mut stored_status, stored_checked_at) = stored_status_record
-            .map(|(payload, checked_at)| (payload, Some(checked_at)))
-            .unwrap_or_default();
+            .map_or_default(|(payload, checked_at)| (payload, Some(checked_at)));
         // Older versions persisted a refresh block on failure, preventing retries.
         stored_status
             .blocked_actions
             .retain(|action| action != "catalog_refresh");
+        let distribution_reason = self
+            .distribution_policy()
+            .upstream_plugin_catalog_disabled_reason();
+        let upstream_catalog = distribution_reason.is_none();
+        // A stored outage is about the upstream catalog. A build without that
+        // catalog neither reports it nor blocks on it; the record is kept.
+        if !upstream_catalog {
+            stored_status.blocked_actions.clear();
+            stored_status.message = None;
+            stored_status.last_error = None;
+        }
         let central_source = self
             .services
             .customization
@@ -29,6 +39,7 @@ impl AppUseCase {
         let last_error = stored_status.last_error.clone().or_else(|| {
             central_source
                 .as_ref()
+                .filter(|_| upstream_catalog)
                 .and_then(|source| source.last_error.clone())
         });
         let degraded = !stored_status.blocked_actions.is_empty()
@@ -49,6 +60,7 @@ impl AppUseCase {
             blocked_actions: stored_status.blocked_actions,
             restore_warnings: stored_status.restore_warnings,
             last_error,
+            distribution_reason,
         })
     }
 }
@@ -127,8 +139,7 @@ impl AppUseCase {
         Ok(self
             .load_stored_plugin_catalog_status()
             .await?
-            .map(|(payload, _)| payload)
-            .unwrap_or_default())
+            .map_or_default(|(payload, _)| payload))
     }
 }
 impl AppUseCase {

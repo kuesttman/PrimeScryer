@@ -1,0 +1,1961 @@
+//! Catalog sources through GraphQL: management, syncs by URL and by upload,
+//! the comparison with the local catalog, review decisions and the dry-run
+//! plan, coded refusals, permissions, events, and the source URL and stream
+//! credentials staying secret.
+
+use super::*;
+use async_graphql::{Request, UploadValue, Variables};
+use scryer_application::catalog_sources::{
+    CatalogSourcesRuntime, DomainCatalogSourceEvents, FetchLimits, HttpCatalogListFetcher,
+    SyncLimits, SystemCatalogClock,
+};
+use scryer_application::testing::AppUseCaseTestExt;
+use scryer_application::{TotpCredentialRecord, TotpRepository, UserRepository};
+use scryer_domain::{
+    AppPermission, AppPermissionMask, DomainEvent, DomainEventFilter, DomainEventPayload,
+    DomainEventType, MediaFacet, Title, User,
+};
+use scryer_infrastructure_identity::users::totp_store::TotpStore;
+use scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore;
+use scryer_infrastructure_library::catalog_sources::{CatalogSourceStore, KeyedSourceUrlCipher};
+use scryer_interface::context::{InteractiveSession, MfaVerification};
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex};
+use tracing_subscriber::layer::SubscriberExt;
+
+const USER: &str = "synthuser";
+const PASS: &str = "synthpass";
+
+const UPLOAD: &str = "mutation($id: ID!, $file: CatalogListUpload!) { \
+    uploadCatalogSource(id: $id, file: $file) { sourceId snapshotId generation status } }";
+
+const SOURCE_FIELDS: &str = "id name origin hasUrl enabled syncIntervalSeconds nextSyncAt \
+    lastSyncAt lastSyncOutcome lastSyncReason lastSyncGeneration lastSyncEntriesAccepted \
+    lastSyncEntriesRejected archivedAt createdAt updatedAt";
+const SNAPSHOT_FIELDS: &str = "id sourceId generation status trigger failureReason entriesRead \
+    entriesAccepted entriesRejected duplicateEntries bytesRead rejections { code count } \
+    startedAt completedAt activatedAt supersededAt";
+
+/// A synthetic list of `count` films whose stream URLs carry the source's
+/// credentials in their path.
+fn films(count: usize) -> String {
+    let mut list = String::from("#EXTM3U\n");
+    for n in 1..=count {
+        let _ = write!(
+            list,
+            "#EXTINF:-1 group-title=\"Movies\",Fixture Film {n} (2001)\n\
+             http://example.invalid/movie/{USER}/{PASS}/{n}.mkv\n"
+        );
+    }
+    list
+}
+
+/// Records the fields of every event and span the application crates emit.
+#[derive(Clone, Default)]
+struct CapturedLogs(Arc<Mutex<String>>);
+
+struct FieldWriter<'a>(&'a mut String);
+
+impl tracing::field::Visit for FieldWriter<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        let _ = write!(self.0, "{}={value:?} ", field.name());
+    }
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for CapturedLogs {
+    fn on_new_span(
+        &self,
+        attrs: &tracing::span::Attributes<'_>,
+        _id: &tracing::span::Id,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if attrs.metadata().target().starts_with("scryer") {
+            attrs.record(&mut FieldWriter(&mut self.0.lock().unwrap()));
+        }
+    }
+
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if event.metadata().target().starts_with("scryer") {
+            event.record(&mut FieldWriter(&mut self.0.lock().unwrap()));
+        }
+    }
+}
+
+struct Harness {
+    ctx: TestContext,
+    app: scryer_application::AppUseCase,
+    /// The catalog source runtime the app was built over, to tick its job.
+    runtime: Arc<CatalogSourcesRuntime>,
+    schema: scryer_interface::context::ApiSchema,
+    actor: User,
+    list_server: crate::common::GatedHttpServer,
+    /// Every response the schema gave, as JSON, for the secrecy checks.
+    transcript: Mutex<String>,
+}
+
+impl Harness {
+    /// A test app whose catalog source runtime may fetch only from its list
+    /// server, which serves `list` once its gate is open.
+    async fn new(list: String, open: bool) -> Self {
+        Self::with_limits(list, open, SyncLimits::default()).await
+    }
+
+    /// As [`Harness::new`], with the sync limits given.
+    async fn with_limits(list: String, open: bool, limits: SyncLimits) -> Self {
+        let ctx = TestContext::new().await;
+        let list_server = crate::common::GatedHttpServer::start(list, open).await;
+        let port = list_server
+            .uri()
+            .rsplit(':')
+            .next()
+            .and_then(|port| port.parse::<u16>().ok())
+            .expect("list server port");
+        let events = Arc::new(DomainCatalogSourceEvents::new());
+        let runtime = Arc::new(
+            CatalogSourcesRuntime::with_sync_limits(
+                Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
+                Arc::new(KeyedSourceUrlCipher::new(ctx.db.encryption_key_state())),
+                Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                    FetchLimits::default(),
+                    &[port],
+                )),
+                events.clone(),
+                Arc::new(SystemCatalogClock),
+                Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
+                limits,
+            )
+            .with_domain_events(events),
+        );
+        let app = ctx
+            .app
+            .with_test_overrides(|builder| builder.with_catalog_sources(runtime.clone()));
+        app.recover_catalog_sources()
+            .await
+            .expect("catalog source recovery");
+        let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+        let mut actor = User::new_admin("catalog-operator");
+        actor.authorization.app = AppPermissionMask::ALL;
+        actor.authorization.loaded = true;
+        ctx.users.create(actor.clone()).await.unwrap();
+        Self {
+            ctx,
+            app,
+            runtime,
+            schema,
+            actor,
+            list_server,
+            transcript: Mutex::new(String::new()),
+        }
+    }
+
+    fn source_url(&self) -> String {
+        format!(
+            "{}/get.php?username={USER}&password={PASS}&type=m3u_plus",
+            self.list_server.uri()
+        )
+    }
+
+    async fn execute(&self, request: Request) -> async_graphql::Response {
+        let response = self.schema.execute(request).await;
+        self.transcript
+            .lock()
+            .unwrap()
+            .push_str(&serde_json::to_string(&response).unwrap());
+        response
+    }
+
+    fn request(&self, query: &str, variables: Value) -> Request {
+        Request::new(query)
+            .variables(Variables::from_json(variables))
+            .data(self.actor.clone())
+            .data(InteractiveSession)
+            .data(MfaVerification {
+                step_up_verified_until: Some(i64::MAX),
+                ..Default::default()
+            })
+    }
+
+    /// The data of a query that must succeed, as JSON.
+    async fn data(&self, query: &str, variables: Value) -> Value {
+        let response = self.execute(self.request(query, variables)).await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        response.data.into_json().unwrap()
+    }
+
+    /// The extensions of the only error of a query that must fail.
+    async fn refusal(&self, query: &str, variables: Value) -> Value {
+        refusal_of(self.execute(self.request(query, variables)).await)
+    }
+
+    async fn create(&self, input: Value) -> Value {
+        self.data(
+            &format!(
+                "mutation($input: CreateCatalogSourceInput!) {{ \
+                 createCatalogSource(input: $input) {{ {SOURCE_FIELDS} }} }}"
+            ),
+            json!({ "input": input }),
+        )
+        .await["createCatalogSource"]
+            .clone()
+    }
+
+    async fn upload(&self, source_id: &str, list: &str) -> async_graphql::Response {
+        let mut request = self.request(UPLOAD, json!({ "id": source_id, "file": null }));
+        request.set_upload(
+            "variables.file",
+            UploadValue {
+                filename: "list.m3u".to_owned(),
+                content_type: Some("audio/x-mpegurl".to_owned()),
+                content: list.as_bytes().to_vec().into(),
+            },
+        );
+        self.execute(request).await
+    }
+
+    /// Uploads `list` once the source's previous sync let go of it. A sync
+    /// holds the source until its task ends, a little after its snapshot is
+    /// final; the refusal of the upload is the signal that it still does.
+    async fn upload_when_free(&self, source_id: &str, list: &str) -> Value {
+        let accepted = Arc::new(Mutex::new(Value::Null));
+        crate::common::wait_until(&format!("source {source_id} free to upload"), || {
+            let accepted = accepted.clone();
+            async move {
+                let response = self.upload(source_id, list).await;
+                if response.errors.is_empty() {
+                    *accepted.lock().unwrap() =
+                        response.data.into_json().unwrap()["uploadCatalogSource"].clone();
+                    return true;
+                }
+                let refused = refusal_of(response);
+                assert_eq!(refused["reason"], "CATALOG_SOURCE_SYNC_IN_PROGRESS");
+                false
+            }
+        })
+        .await;
+        accepted.lock().unwrap().clone()
+    }
+
+    /// Posts an upload of `list` as a GraphQL multipart request to the HTTP
+    /// endpoint, and returns its JSON response.
+    async fn upload_over_http(&self, source_id: &str, list: &[u8]) -> Value {
+        const BOUNDARY: &str = "catalog-list-boundary";
+        let operations = json!({
+            "query": UPLOAD,
+            "variables": { "id": source_id, "file": null },
+        });
+        let mut body = Vec::new();
+        for (name, value) in [
+            ("operations", operations.to_string()),
+            ("map", json!({ "0": ["variables.file"] }).to_string()),
+        ] {
+            body.extend_from_slice(
+                format!(
+                    "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n\
+                     {value}\r\n"
+                )
+                .as_bytes(),
+            );
+        }
+        body.extend_from_slice(
+            format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"0\"; \
+                 filename=\"list.m3u\"\r\nContent-Type: audio/x-mpegurl\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(list);
+        body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+        let router = crate::common::graphql_router(
+            self.app.clone(),
+            self.schema.clone(),
+            self.ctx.auth_runtime.clone(),
+        );
+        let request = axum::http::Request::builder()
+            .method("POST")
+            .uri("/graphql")
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(axum::body::Body::from(body))
+            .unwrap();
+        let response = tower::ServiceExt::oneshot(router, request).await.unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    async fn snapshots(&self, source_id: &str, limit: i64, cursor: Option<&str>) -> Value {
+        self.data(
+            &format!(
+                "query($id: ID!, $limit: Int, $cursor: String) {{ catalogSourceSnapshots(\
+                 sourceId: $id, limit: $limit, cursor: $cursor) {{ items {{ {SNAPSHOT_FIELDS} }} \
+                 nextCursor }} }}"
+            ),
+            json!({ "id": source_id, "limit": limit, "cursor": cursor }),
+        )
+        .await["catalogSourceSnapshots"]
+            .clone()
+    }
+
+    /// Waits until the snapshot `snapshot_id` reaches `status`.
+    async fn wait_for_snapshot(&self, source_id: &str, snapshot_id: &str, status: &str) -> Value {
+        let found = Arc::new(Mutex::new(Value::Null));
+        crate::common::wait_until(&format!("snapshot {snapshot_id} {status}"), || {
+            let found = found.clone();
+            async move {
+                let page = self.snapshots(source_id, 100, None).await;
+                let snapshot = page["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|item| item["id"] == snapshot_id)
+                    .cloned();
+                match snapshot {
+                    Some(snapshot) if snapshot["status"] == status => {
+                        *found.lock().unwrap() = snapshot;
+                        true
+                    }
+                    _ => false,
+                }
+            }
+        })
+        .await;
+        found.lock().unwrap().clone()
+    }
+
+    async fn catalog_events(&self) -> Vec<DomainEventPayload> {
+        self.app
+            .list_domain_events(
+                &self.actor,
+                &DomainEventFilter {
+                    event_types: Some(vec![
+                        DomainEventType::CatalogSourceChanged,
+                        DomainEventType::CatalogSourceSnapshotActivated,
+                        DomainEventType::CatalogSourceSyncFailed,
+                    ]),
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("catalog source events")
+            .into_iter()
+            .map(|event| event.payload)
+            .collect()
+    }
+}
+
+fn refusal_of(response: async_graphql::Response) -> Value {
+    assert_eq!(response.errors.len(), 1, "{response:?}");
+    serde_json::to_value(&response.errors[0]).unwrap()["extensions"].clone()
+}
+
+fn started(response: async_graphql::Response, field: &str) -> Value {
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    response.data.into_json().unwrap()[field].clone()
+}
+
+#[tokio::test]
+async fn catalog_sources_are_managed_synced_and_listed_through_graphql() {
+    let logs = CapturedLogs::default();
+    let _logs = tracing::subscriber::set_default(tracing_subscriber::registry().with(logs.clone()));
+    let harness = Harness::new(films(2), true).await;
+    let mut seen = String::new();
+
+    let url_source = harness
+        .create(json!({ "name": "Fixture source", "origin": "URL", "url": harness.source_url() }))
+        .await;
+    seen.push_str(&url_source.to_string());
+    assert_eq!(url_source["origin"], "URL");
+    assert_eq!(url_source["hasUrl"], true);
+    assert_eq!(url_source["enabled"], true);
+    assert_eq!(url_source["syncIntervalSeconds"], 86_400);
+    let url_id = url_source["id"].as_str().unwrap().to_owned();
+
+    let upload_source = harness
+        .create(json!({ "name": "Upload source", "origin": "UPLOAD", "enabled": true }))
+        .await;
+    assert_eq!(upload_source["hasUrl"], false);
+    assert_eq!(upload_source["enabled"], false);
+    assert_eq!(upload_source["nextSyncAt"], Value::Null);
+    let upload_id = upload_source["id"].as_str().unwrap().to_owned();
+
+    // Coded refusals reach the client as codes.
+    let create = format!(
+        "mutation($input: CreateCatalogSourceInput!) {{ createCatalogSource(input: $input) \
+         {{ {SOURCE_FIELDS} }} }}"
+    );
+    let taken = harness
+        .refusal(
+            &create,
+            json!({ "input": { "name": "Fixture source", "origin": "UPLOAD" } }),
+        )
+        .await;
+    assert_eq!(taken["code"], "VALIDATION_ERROR");
+    assert_eq!(taken["reason"], "CATALOG_SOURCE_NAME_TAKEN");
+    let invalid = harness
+        .refusal(
+            &create,
+            json!({ "input": { "name": "Broken source", "origin": "URL", "url": "not a url" } }),
+        )
+        .await;
+    assert_eq!(invalid["reason"], "CATALOG_SOURCE_URL_INVALID");
+    let upload_with_url = harness
+        .refusal(
+            &create,
+            json!({ "input": {
+                "name": "Upload with url",
+                "origin": "UPLOAD",
+                "url": harness.source_url(),
+            } }),
+        )
+        .await;
+    assert_eq!(
+        upload_with_url["reason"],
+        "CATALOG_SOURCE_UPLOAD_HAS_NO_URL"
+    );
+    seen.push_str(&upload_with_url.to_string());
+
+    // An edit without a URL keeps the stored one.
+    let edited = harness
+        .data(
+            &format!(
+                "mutation($input: UpdateCatalogSourceInput!) {{ \
+                 updateCatalogSource(input: $input) {{ {SOURCE_FIELDS} }} }}"
+            ),
+            json!({ "input": {
+                "id": url_id,
+                "name": "Renamed source",
+                "syncIntervalSeconds": 7_200,
+                "enabled": true,
+            } }),
+        )
+        .await["updateCatalogSource"]
+        .clone();
+    seen.push_str(&edited.to_string());
+    assert_eq!(edited["name"], "Renamed source");
+    assert_eq!(edited["syncIntervalSeconds"], 7_200);
+    assert_eq!(edited["hasUrl"], true);
+
+    // Pages by name, archived sources only when asked for.
+    let list = format!(
+        "query($limit: Int, $cursor: String, $all: Boolean) {{ catalogSources(limit: $limit, \
+         cursor: $cursor, includeArchived: $all) {{ items {{ {SOURCE_FIELDS} }} nextCursor }} }}"
+    );
+    let first = harness.data(&list, json!({ "limit": 1 })).await["catalogSources"].clone();
+    assert_eq!(first["items"][0]["name"], "Renamed source");
+    assert_eq!(first["nextCursor"], "Renamed source");
+    let second = harness
+        .data(&list, json!({ "limit": 1, "cursor": "Renamed source" }))
+        .await["catalogSources"]
+        .clone();
+    assert_eq!(second["items"][0]["name"], "Upload source");
+    let last = harness
+        .data(&list, json!({ "limit": 1, "cursor": "Upload source" }))
+        .await["catalogSources"]
+        .clone();
+    assert_eq!(last["items"], json!([]));
+    assert_eq!(last["nextCursor"], Value::Null);
+    let limit = harness.refusal(&list, json!({ "limit": 0 })).await;
+    assert_eq!(limit["reason"], "CATALOG_SOURCE_PAGE_LIMIT_INVALID");
+
+    let archive =
+        format!("mutation($id: ID!) {{ archiveCatalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}");
+    let archived =
+        harness.data(&archive, json!({ "id": upload_id })).await["archiveCatalogSource"].clone();
+    assert!(archived["archivedAt"].is_string());
+    let active_only = harness.data(&list, json!({})).await["catalogSources"].clone();
+    assert_eq!(active_only["items"].as_array().unwrap().len(), 1);
+    let everything = harness.data(&list, json!({ "all": true })).await["catalogSources"].clone();
+    assert_eq!(everything["items"].as_array().unwrap().len(), 2);
+    let refused = refusal_of(harness.upload(&upload_id, &films(1)).await);
+    assert_eq!(refused["reason"], "CATALOG_SOURCE_ARCHIVED");
+    let unarchived = harness
+        .data(
+            &format!(
+                "mutation($id: ID!) {{ unarchiveCatalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"
+            ),
+            json!({ "id": upload_id }),
+        )
+        .await["unarchiveCatalogSource"]
+        .clone();
+    assert_eq!(unarchived["archivedAt"], Value::Null);
+
+    let missing = harness
+        .refusal(
+            &format!("query($id: ID!) {{ catalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"),
+            json!({ "id": "00000000-0000-4000-8000-000000000000" }),
+        )
+        .await;
+    assert_eq!(missing["code"], "NOT_FOUND");
+    assert_eq!(missing["reason"], "CATALOG_SOURCE_NOT_FOUND");
+
+    // An upload answers once the sync started; the snapshot then activates.
+    let first_upload = started(
+        harness.upload(&upload_id, &films(3)).await,
+        "uploadCatalogSource",
+    );
+    assert_eq!(first_upload["sourceId"], upload_id);
+    assert_eq!(first_upload["generation"], 1);
+    assert_eq!(first_upload["status"], "BUILDING");
+    let first_snapshot_id = first_upload["snapshotId"].as_str().unwrap().to_owned();
+    let snapshot = harness
+        .wait_for_snapshot(&upload_id, &first_snapshot_id, "ACTIVE")
+        .await;
+    seen.push_str(&snapshot.to_string());
+    assert_eq!(snapshot["trigger"], "UPLOAD");
+    assert_eq!(snapshot["entriesAccepted"], 3);
+    assert_eq!(snapshot["failureReason"], Value::Null);
+    let second_upload = harness.upload_when_free(&upload_id, &films(3)).await;
+    let second_snapshot_id = second_upload["snapshotId"].as_str().unwrap().to_owned();
+    harness
+        .wait_for_snapshot(&upload_id, &second_snapshot_id, "ACTIVE")
+        .await;
+    let newest = harness.snapshots(&upload_id, 1, None).await;
+    assert_eq!(newest["items"][0]["generation"], 2);
+    assert_eq!(newest["nextCursor"], "2");
+    let older = harness.snapshots(&upload_id, 1, Some("2")).await;
+    assert_eq!(older["items"][0]["generation"], 1);
+    assert_eq!(older["items"][0]["status"], "SUPERSEDED");
+    let cursor = harness
+        .refusal(
+            "query($id: ID!) { catalogSourceSnapshots(sourceId: $id, cursor: \"x\") \
+             { nextCursor } }",
+            json!({ "id": upload_id }),
+        )
+        .await;
+    assert_eq!(cursor["reason"], "CATALOG_SOURCE_PAGE_CURSOR_INVALID");
+
+    // A URL sync reads the list server.
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) \
+             { sourceId snapshotId generation status } }",
+            json!({ "id": url_id }),
+        )
+        .await["syncCatalogSource"]
+        .clone();
+    let url_snapshot_id = sync["snapshotId"].as_str().unwrap().to_owned();
+    let url_snapshot = harness
+        .wait_for_snapshot(&url_id, &url_snapshot_id, "ACTIVE")
+        .await;
+    seen.push_str(&url_snapshot.to_string());
+    assert_eq!(url_snapshot["trigger"], "MANUAL");
+    assert_eq!(url_snapshot["entriesAccepted"], 2);
+    let source = harness
+        .data(
+            &format!("query($id: ID!) {{ catalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"),
+            json!({ "id": url_id }),
+        )
+        .await["catalogSource"]
+        .clone();
+    seen.push_str(&source.to_string());
+    assert_eq!(source["lastSyncOutcome"], "ACTIVATED");
+    assert_eq!(source["lastSyncGeneration"], 1);
+    assert_eq!(source["lastSyncEntriesAccepted"], 2);
+
+    // The events carry ids, generations and counts.
+    crate::common::wait_until("the URL snapshot activation event", || async {
+        harness.catalog_events().await.iter().any(|event| {
+            matches!(event, DomainEventPayload::CatalogSourceSnapshotActivated(data)
+                if data.snapshot_id == url_snapshot_id)
+        })
+    })
+    .await;
+    let events = harness.catalog_events().await;
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceChanged(data)
+            if data.source_id == url_id && data.change == "created"
+    )));
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceChanged(data)
+            if data.source_id == upload_id && data.change == "archived"
+    )));
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceSnapshotActivated(data)
+            if data.source_id == upload_id
+                && data.snapshot_id == first_snapshot_id
+                && data.generation == 1
+                && data.entries_accepted == 3
+                && data.entries_rejected == 0
+    )));
+    seen.push_str(&serde_json::to_string(&events).unwrap());
+
+    // The URL and its credentials never come back, in any response (data
+    // and every error with its message) or log.
+    seen.push_str(&harness.transcript.lock().unwrap());
+    let logs = logs.0.lock().unwrap().clone();
+    for secret in [USER, PASS, "get.php"] {
+        assert!(
+            !seen.contains(secret),
+            "{secret} reached a response or event"
+        );
+        assert!(!logs.contains(secret), "{secret} reached a log");
+    }
+}
+
+#[tokio::test]
+async fn catalog_source_operations_need_catalog_permission_and_settings_need_step_up() {
+    let harness = Harness::new(films(1), true).await;
+    let mut restricted = harness.actor.clone();
+    restricted.authorization.app = AppPermissionMask::NONE;
+    let as_restricted = |query: &str, variables: Value| {
+        Request::new(query)
+            .variables(Variables::from_json(variables))
+            .data(restricted.clone())
+            .data(MfaVerification {
+                step_up_verified_until: Some(i64::MAX),
+                ..Default::default()
+            })
+    };
+    let id = json!({ "id": "source-1" });
+    let operations = [
+        ("{ catalogSources { nextCursor } }", json!({})),
+        (
+            "query($id: ID!) { catalogSource(id: $id) { id } }",
+            id.clone(),
+        ),
+        (
+            "query($id: ID!) { catalogSourceSnapshots(sourceId: $id) { nextCursor } }",
+            id.clone(),
+        ),
+        (
+            "mutation { createCatalogSource(input: {name: \"Denied\", origin: UPLOAD}) { id } }",
+            json!({}),
+        ),
+        (
+            "mutation($id: ID!) { updateCatalogSource(input: {id: $id, name: \"Denied\", \
+             syncIntervalSeconds: 7200, enabled: true}) { id } }",
+            id.clone(),
+        ),
+        (
+            "mutation($id: ID!) { archiveCatalogSource(id: $id) { id } }",
+            id.clone(),
+        ),
+        (
+            "mutation($id: ID!) { unarchiveCatalogSource(id: $id) { id } }",
+            id.clone(),
+        ),
+        (
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            id.clone(),
+        ),
+        (UPLOAD, json!({ "id": "source-1", "file": "list.m3u" })),
+        (QUEUE, id.clone()),
+        (
+            "query($id: ID!) { catalogComparisonPage(sourceId: $id, verdict: MISSING) \
+             { nextCursor } }",
+            id.clone(),
+        ),
+        (
+            "query($id: ID!) { catalogAcquisitionPlan(sourceId: $id) { nextCursor } }",
+            id.clone(),
+        ),
+        (
+            "query($id: ID!) { catalogOfferDecisions(sourceId: $id) { nextCursor } }",
+            id.clone(),
+        ),
+        (
+            DECIDE,
+            json!({ "id": "source-1", "key": "a".repeat(64), "decision": "REJECT" }),
+        ),
+        (CLEAR, json!({ "id": "source-1", "key": "a".repeat(64) })),
+        (RECOMPUTE, id.clone()),
+    ];
+    for (query, variables) in operations {
+        let refused = refusal_of(harness.execute(as_restricted(query, variables)).await);
+        assert_eq!(
+            refused["reason"], "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+            "{query}"
+        );
+    }
+
+    // With form login on and a factor enrolled, settings changes need a
+    // recent step-up; syncs do not.
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness
+        .ctx
+        .settings_store
+        .upsert_setting_value(
+            "system",
+            "auth.mfa.require_config_step_up",
+            None,
+            "true",
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    harness
+        .ctx
+        .auth_runtime
+        .apply_saved_security_settings(true, true);
+    let now = chrono::Utc::now();
+    TotpStore::new(
+        harness.ctx.db.datastore(),
+        harness.ctx.db.encryption_key_state(),
+    )
+    .upsert_credential(TotpCredentialRecord {
+        id: "catalog-factor".into(),
+        user_id: harness.actor.id.clone(),
+        secret_base32: "JBSWY3DPEHPK3PXP".into(),
+        algorithm: "SHA1".into(),
+        digits: 6,
+        period_seconds: 30,
+        last_accepted_step: None,
+        created_at: now.to_rfc3339(),
+        updated_at: now.to_rfc3339(),
+        last_used_at: None,
+    })
+    .await
+    .unwrap();
+    let without_step_up = |query: &str, variables: Value| {
+        Request::new(query)
+            .variables(Variables::from_json(variables))
+            .data(harness.actor.clone())
+            .data(InteractiveSession)
+            .data(MfaVerification {
+                step_up_verified_until: None,
+                ..Default::default()
+            })
+    };
+    let create =
+        "mutation { createCatalogSource(input: {name: \"Stepped\", origin: UPLOAD}) { id } }";
+    let refused = refusal_of(harness.execute(without_step_up(create, json!({}))).await);
+    assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED");
+    let created = harness.data(create, json!({})).await;
+    let id = json!({
+        "id": created["createCatalogSource"]["id"].as_str().unwrap(),
+    });
+    for query in [
+        "mutation($id: ID!) { updateCatalogSource(input: {id: $id, name: \"Stepped again\", \
+         syncIntervalSeconds: 7200, enabled: false}) { id } }",
+        "mutation($id: ID!) { archiveCatalogSource(id: $id) { id } }",
+        "mutation($id: ID!) { unarchiveCatalogSource(id: $id) { id } }",
+    ] {
+        let refused = refusal_of(harness.execute(without_step_up(query, id.clone())).await);
+        assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED", "{query}");
+    }
+    // Syncs need no step-up: both get past authorization to the source's own
+    // refusal. An uploaded source has no URL to sync from, and this upload
+    // names no uploaded file.
+    let sync = refusal_of(
+        harness
+            .execute(without_step_up(
+                "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+                id.clone(),
+            ))
+            .await,
+    );
+    assert_eq!(sync["reason"], "CATALOG_SOURCE_URL_REQUIRED");
+    let upload = refusal_of(
+        harness
+            .execute(without_step_up(
+                UPLOAD,
+                json!({ "id": id["id"], "file": "list.m3u" }),
+            ))
+            .await,
+    );
+    assert_eq!(upload["reason"], "CATALOG_SOURCE_UPLOAD_INVALID");
+    // Nor do decisions and recomputes: each reaches the service, which
+    // answers for a source with no snapshot.
+    let key = "a".repeat(64);
+    let decide = refusal_of(
+        harness
+            .execute(without_step_up(
+                DECIDE,
+                json!({ "id": id["id"], "key": key, "decision": "REJECT" }),
+            ))
+            .await,
+    );
+    assert_eq!(decide["reason"], "CATALOG_SOURCE_DECISION_OFFER_NOT_ACTIVE");
+    for (query, variables, field, result) in [
+        (
+            CLEAR,
+            json!({ "id": id["id"], "key": key }),
+            "clearCatalogOfferDecision",
+            "NO_DECISION",
+        ),
+        (
+            RECOMPUTE,
+            id.clone(),
+            "recomputeCatalogComparison",
+            "NO_ACTIVE_SNAPSHOT",
+        ),
+    ] {
+        let response = harness.execute(without_step_up(query, variables)).await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        assert_eq!(response.data.into_json().unwrap()[field], result);
+    }
+}
+
+#[tokio::test]
+async fn a_list_that_is_not_m3u_fails_its_snapshot_with_a_code_and_an_event() {
+    let harness = Harness::new(films(1), true).await;
+    let source = harness
+        .create(json!({ "name": "Wrong list", "origin": "UPLOAD" }))
+        .await;
+    let source_id = source["id"].as_str().unwrap().to_owned();
+    let accepted = started(
+        harness.upload(&source_id, "this is not a playlist\n").await,
+        "uploadCatalogSource",
+    );
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    let snapshot = harness
+        .wait_for_snapshot(&source_id, &snapshot_id, "FAILED")
+        .await;
+    assert_eq!(snapshot["failureReason"], "CATALOG_SOURCE_NOT_M3U");
+    assert_eq!(snapshot["entriesAccepted"], 0);
+    assert_eq!(snapshot["activatedAt"], Value::Null);
+    crate::common::wait_until("the sync failure event", || async {
+        harness.catalog_events().await.iter().any(|event| {
+            matches!(event, DomainEventPayload::CatalogSourceSyncFailed(data)
+                if data.snapshot_id == snapshot_id)
+        })
+    })
+    .await;
+    let events = harness.catalog_events().await;
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceSyncFailed(data)
+            if data.source_id == source_id
+                && data.snapshot_id == snapshot_id
+                && data.generation == 1
+                && data.reason == "CATALOG_SOURCE_NOT_M3U"
+    )));
+    let source = harness
+        .data(
+            &format!("query($id: ID!) {{ catalogSource(id: $id) {{ {SOURCE_FIELDS} }} }}"),
+            json!({ "id": source_id }),
+        )
+        .await["catalogSource"]
+        .clone();
+    assert_eq!(source["lastSyncReason"], "CATALOG_SOURCE_NOT_M3U");
+}
+
+#[tokio::test]
+async fn uploads_over_http_are_refused_above_the_cap_and_for_url_sources() {
+    // A list of one film fits; one of five does not.
+    let cap = 256;
+    assert!(films(1).len() as u64 <= cap && films(5).len() as u64 > cap);
+    let harness = Harness::with_limits(
+        films(1),
+        true,
+        SyncLimits {
+            max_upload_bytes: cap,
+            ..SyncLimits::default()
+        },
+    )
+    .await;
+    let source = harness
+        .create(json!({ "name": "Capped source", "origin": "UPLOAD" }))
+        .await;
+    let source_id = source["id"].as_str().unwrap().to_owned();
+
+    let too_large = harness
+        .upload_over_http(&source_id, films(5).as_bytes())
+        .await;
+    assert_eq!(
+        too_large["errors"][0]["extensions"]["reason"], "CATALOG_SOURCE_BODY_TOO_LARGE",
+        "{too_large}"
+    );
+    // Refused before a snapshot was claimed.
+    assert_eq!(
+        harness.snapshots(&source_id, 10, None).await["items"],
+        json!([])
+    );
+
+    let fits = harness
+        .upload_over_http(&source_id, films(1).as_bytes())
+        .await;
+    assert!(fits["errors"].is_null(), "{fits}");
+    let snapshot_id = fits["data"]["uploadCatalogSource"]["snapshotId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let snapshot = harness
+        .wait_for_snapshot(&source_id, &snapshot_id, "ACTIVE")
+        .await;
+    assert_eq!(snapshot["generation"], 1);
+    assert_eq!(snapshot["entriesAccepted"], 1);
+
+    let url_source = harness
+        .create(json!({
+            "name": "URL source",
+            "origin": "URL",
+            "url": harness.source_url(),
+            "enabled": false,
+        }))
+        .await;
+    let url_id = url_source["id"].as_str().unwrap().to_owned();
+    let refused = harness.upload_over_http(&url_id, films(1).as_bytes()).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"], "CATALOG_SOURCE_UPLOAD_ORIGIN_URL",
+        "{refused}"
+    );
+    assert_eq!(
+        harness.snapshots(&url_id, 10, None).await["items"],
+        json!([])
+    );
+    assert_eq!(harness.list_server.received(), 0);
+}
+
+#[tokio::test]
+async fn a_second_sync_of_a_syncing_source_is_refused() {
+    let harness = Harness::new(films(1), false).await;
+    let source = harness
+        .create(json!({ "name": "Held source", "origin": "URL", "url": harness.source_url() }))
+        .await;
+    let id = source["id"].as_str().unwrap().to_owned();
+    let sync = "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId status } }";
+    let first = harness.data(sync, json!({ "id": id })).await["syncCatalogSource"].clone();
+    assert_eq!(first["status"], "BUILDING");
+    let snapshot_id = first["snapshotId"].as_str().unwrap().to_owned();
+    crate::common::wait_until("the held list request", || async {
+        harness.list_server.received() > 0
+    })
+    .await;
+    let second = harness.refusal(sync, json!({ "id": id })).await;
+    assert_eq!(second["reason"], "CATALOG_SOURCE_SYNC_IN_PROGRESS");
+    harness.list_server.set_open(true);
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+}
+
+#[tokio::test]
+async fn catalog_source_events_need_the_catalog_permission_in_feed_history_and_audit() {
+    let harness = Harness::new(films(1), true).await;
+    let source = harness
+        .create(json!({ "name": "Visible source", "origin": "UPLOAD" }))
+        .await;
+    let source_id = source["id"].as_str().unwrap().to_owned();
+    let with = |permissions: &[AppPermission]| {
+        let mut actor = harness.actor.clone();
+        actor.authorization.app = AppPermissionMask::from_permissions(permissions.iter().copied());
+        actor
+    };
+    let catalog_only = with(&[AppPermission::ManageCatalogSettings]);
+    let system_only = with(&[AppPermission::ManageSystemSettings]);
+    let both = with(&[
+        AppPermission::ManageCatalogSettings,
+        AppPermission::ManageSystemSettings,
+    ]);
+    let created = |events: &[DomainEvent]| {
+        events.iter().any(|event| {
+            matches!(&event.payload, DomainEventPayload::CatalogSourceChanged(data)
+                if data.source_id == source_id && data.change == "created")
+        })
+    };
+    let history = DomainEventFilter {
+        limit: 100,
+        ..Default::default()
+    };
+    let live = DomainEventFilter {
+        after_sequence: Some(0),
+        limit: 100,
+        ..Default::default()
+    };
+    let app = &harness.app;
+
+    assert!(created(
+        &app.list_domain_events(&catalog_only, &history)
+            .await
+            .unwrap()
+    ));
+    assert!(!created(
+        &app.list_domain_events(&system_only, &history)
+            .await
+            .unwrap()
+    ));
+    let catalog_feed = app
+        .list_domain_events_within_budget(&catalog_only, &live)
+        .await
+        .unwrap();
+    assert!(created(&catalog_feed.events));
+    let system_feed = app
+        .list_domain_events_within_budget(&system_only, &live)
+        .await
+        .unwrap();
+    assert!(!created(&system_feed.events));
+    assert!(!created(
+        &app.audit_log(&system_only, &history).await.unwrap()
+    ));
+    assert!(created(&app.audit_log(&both, &history).await.unwrap()));
+    let denied = app
+        .audit_log(&catalog_only, &history)
+        .await
+        .expect_err("the audit log needs system settings");
+    assert_eq!(
+        denied.reason(),
+        Some("AUTHORIZATION_ACTION_PERMISSION_DENIED")
+    );
+}
+
+// --- comparison, review decisions and the plan ------------------------------
+
+const STATE_FIELDS: &str = "snapshotId status run completedAt failureReason \
+    counts { owned missing versionDiffers notInCatalog uncertain total }";
+const ITEM_FIELDS: &str = "offerId offerKey kind title year seasonNumber episodeNumber \
+    resolution videoCodec verdict reasonCode confidence targetTitleId targetEpisodeId \
+    targetFacet candidates { titleId reason score } appliedDecision comparisonRun";
+const DECISION_FIELDS: &str = "sourceId offerKey decision targetTitleId targetEpisodeId \
+    offerTitle decidedByUserId decidedAt";
+const DECIDE: &str = "mutation($id: ID!, $key: String!, $decision: CatalogOfferDecision!, \
+    $title: ID, $episode: ID) { decideCatalogOffer(sourceId: $id, offerKey: $key, \
+    decision: $decision, targetTitleId: $title, targetEpisodeId: $episode) \
+    { sourceId offerKey decision targetTitleId targetEpisodeId offerTitle decidedByUserId \
+    decidedAt } }";
+const CLEAR: &str = "mutation($id: ID!, $key: String!) { \
+    clearCatalogOfferDecision(sourceId: $id, offerKey: $key) }";
+const RECOMPUTE: &str = "mutation($id: ID!) { recomputeCatalogComparison(sourceId: $id) }";
+const QUEUE: &str = "query($id: ID!, $limit: Int, $cursor: String) { \
+    catalogReviewQueue(sourceId: $id, limit: $limit, cursor: $cursor) { nextCursor } }";
+const UNKNOWN_SOURCE: &str = "00000000-0000-4000-8000-000000000000";
+
+fn page_fields() -> String {
+    format!("comparison {{ {STATE_FIELDS} }} items {{ {ITEM_FIELDS} }} nextCursor partial warning")
+}
+
+/// The synthetic list compared with [`Harness::seed_local_catalog`]: seven
+/// films whose stream URLs carry credentials in their path, some repeating
+/// them in `tvg-name` and `group-title` (blanked by the sanitizer), and an
+/// eighth entry whose title repeats one (left out).
+fn comparison_list() -> String {
+    let titles = [
+        "Quiet Harbor (2001) 1080p",
+        "Amber Coast (2002) 1080p",
+        "Silent Field (2003)",
+        "Twin Lanterns (2004)",
+        "Nowhere Story (2005)",
+        "Spare Reel (2006)",
+        "Mirror Lake (2008)",
+    ];
+    let mut list = String::from("#EXTM3U\n");
+    for (n, title) in titles.iter().enumerate() {
+        let metadata = if n % 2 == 0 {
+            format!("tvg-name=\"{title} {USER}\" group-title=\"Movies {PASS}\"")
+        } else {
+            "group-title=\"Movies\"".to_owned()
+        };
+        let _ = write!(
+            list,
+            "#EXTINF:-1 {metadata},{title}\n\
+             http://example.invalid/movie/{USER}/{PASS}/{n}.mkv\n"
+        );
+    }
+    let _ = write!(
+        list,
+        "#EXTINF:-1 group-title=\"Movies\",Leaked {PASS} Film (2009)\n\
+         http://example.invalid/movie/{USER}/{PASS}/99.mkv\n"
+    );
+    list
+}
+
+/// Every `nextCursor` of `transcript`, decoded from base64 URL-safe, one a
+/// line.
+fn decoded_cursors(transcript: &str) -> String {
+    const MARK: &str = "\"nextCursor\":\"";
+    let mut decoded = String::new();
+    for (start, _) in transcript.match_indices(MARK) {
+        let rest = &transcript[start + MARK.len()..];
+        let cursor = &rest[..rest.find('"').expect("a closed cursor")];
+        let mut bits = 0u32;
+        let mut held = 0u32;
+        let mut bytes = Vec::new();
+        for c in cursor.bytes() {
+            let value = match c {
+                b'A'..=b'Z' => c - b'A',
+                b'a'..=b'z' => c - b'a' + 26,
+                b'0'..=b'9' => c - b'0' + 52,
+                b'-' => 62,
+                b'_' => 63,
+                _ => panic!("not base64 URL-safe: {cursor}"),
+            };
+            bits = (bits << 6) | u32::from(value);
+            held += 6;
+            if held >= 8 {
+                held -= 8;
+                bytes.push(u8::try_from(bits >> held).expect("one byte"));
+                bits &= (1 << held) - 1;
+            }
+        }
+        decoded.push_str(&String::from_utf8(bytes).expect("a UTF-8 cursor"));
+        decoded.push('\n');
+    }
+    decoded
+}
+
+/// The titles of the items of a page, in order.
+fn item_titles(page: &Value) -> Vec<String> {
+    page["items"]
+        .as_array()
+        .expect("page items")
+        .iter()
+        .map(|item| item["title"].as_str().expect("an item title").to_owned())
+        .collect()
+}
+
+/// The item of a page whose title starts with `name`.
+fn item_named<'a>(page: &'a Value, name: &str) -> &'a Value {
+    page["items"]
+        .as_array()
+        .expect("page items")
+        .iter()
+        .find(|item| {
+            item["title"]
+                .as_str()
+                .is_some_and(|title| title.starts_with(name))
+        })
+        .unwrap_or_else(|| panic!("no item {name} in {page}"))
+}
+
+impl Harness {
+    async fn add_movie(&self, id: &str, name: &str, year: i32) {
+        self.add_title(id, name, year, MediaFacet::Movie).await;
+    }
+
+    async fn add_title(&self, id: &str, name: &str, year: i32, facet: MediaFacet) {
+        let root_folder_id = default_library_root_id(&self.ctx, &facet).await;
+        self.ctx
+            .titles
+            .create(Title {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                library_id: scryer_domain::default_library_id_for_facet(&facet),
+                facet,
+                monitored: true,
+                tags: vec![],
+                canonical_tags: vec![],
+                external_ids: vec![],
+                root_folder_id,
+                created_by: None,
+                created_at: chrono::Utc::now(),
+                year: Some(year),
+                overview: None,
+                poster_url: None,
+                poster_source_url: None,
+                background_url: None,
+                background_source_url: None,
+                sort_title: None,
+                catalog_sort_key: String::new(),
+                slug: None,
+                imdb_id: None,
+                runtime_minutes: None,
+                popularity: None,
+                content_status: None,
+                language: None,
+                first_aired: None,
+                network: None,
+                studio: None,
+                country: None,
+                aliases: vec![],
+                tagged_aliases: vec![],
+                metadata_language: Some("eng".to_owned()),
+                metadata_fetched_at: None,
+                min_availability: None,
+                digital_release_date: None,
+                movie_release_dates: None,
+                folder_path: None,
+            })
+            .await
+            .expect("a synthetic local title");
+    }
+
+    async fn add_episode(&self, id: &str, title_id: &str) {
+        sqlx::query(
+            "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                                   created_at, monitored)
+             VALUES (?, ?, 'standard', '1', '1', '2026-01-01T00:00:00Z', 1)",
+        )
+        .bind(id)
+        .bind(title_id)
+        .execute(self.ctx.db.pool())
+        .await
+        .expect("a synthetic episode");
+    }
+
+    async fn add_file(&self, id: &str, title_id: &str, width: i64, height: i64) {
+        sqlx::query(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status,
+                                      created_at, video_width, video_height)
+             VALUES (?, ?, ?, 100, 'scanned', '2026-01-01T00:00:00Z', ?, ?)",
+        )
+        .bind(id)
+        .bind(title_id)
+        .bind(format!("/synthetic/{id}.mkv"))
+        .bind(width)
+        .bind(height)
+        .execute(self.ctx.db.pool())
+        .await
+        .expect("a synthetic media file");
+    }
+
+    /// A local catalog with one case of each verdict for
+    /// [`comparison_list`]: an owned film, one owned at a lower resolution,
+    /// two films with no file, and two pairs of films under one name.
+    async fn seed_local_catalog(&self) {
+        self.add_movie("movie-owned", "Quiet Harbor", 2001).await;
+        self.add_file("file-owned", "movie-owned", 1920, 1080).await;
+        self.add_movie("movie-differs", "Amber Coast", 2002).await;
+        self.add_file("file-differs", "movie-differs", 1280, 720)
+            .await;
+        self.add_movie("movie-missing", "Silent Field", 2003).await;
+        self.add_movie("movie-spare", "Spare Reel", 2006).await;
+        self.add_movie("movie-twin-a", "Twin Lanterns", 2004).await;
+        self.add_movie("movie-twin-b", "Twin Lanterns", 2004).await;
+        self.add_movie("movie-lake-a", "Mirror Lake", 2008).await;
+        self.add_movie("movie-lake-b", "Mirror Lake", 2008).await;
+    }
+
+    async fn comparison_page(
+        &self,
+        field: &str,
+        source_id: &str,
+        extra: &str,
+        limit: Option<i64>,
+        cursor: Option<&str>,
+    ) -> Value {
+        let fields = page_fields();
+        self.data(
+            &format!(
+                "query($id: ID!, $limit: Int, $cursor: String) {{ {field}(sourceId: $id{extra}, \
+                 limit: $limit, cursor: $cursor) {{ {fields} }} }}"
+            ),
+            json!({ "id": source_id, "limit": limit, "cursor": cursor }),
+        )
+        .await[field]
+            .clone()
+    }
+
+    async fn queue(&self, source_id: &str, limit: Option<i64>, cursor: Option<&str>) -> Value {
+        self.comparison_page("catalogReviewQueue", source_id, "", limit, cursor)
+            .await
+    }
+
+    async fn verdict(
+        &self,
+        source_id: &str,
+        verdict: &str,
+        limit: Option<i64>,
+        cursor: Option<&str>,
+    ) -> Value {
+        self.comparison_page(
+            "catalogComparisonPage",
+            source_id,
+            &format!(", verdict: {verdict}"),
+            limit,
+            cursor,
+        )
+        .await
+    }
+
+    async fn plan(&self, source_id: &str, limit: Option<i64>, cursor: Option<&str>) -> Value {
+        self.comparison_page("catalogAcquisitionPlan", source_id, "", limit, cursor)
+            .await
+    }
+
+    async fn decisions(&self, source_id: &str, limit: Option<i64>, cursor: Option<&str>) -> Value {
+        self.data(
+            &format!(
+                "query($id: ID!, $limit: Int, $cursor: String) {{ catalogOfferDecisions(\
+                 sourceId: $id, limit: $limit, cursor: $cursor) {{ items {{ {DECISION_FIELDS} }} \
+                 nextCursor }} }}"
+            ),
+            json!({ "id": source_id, "limit": limit, "cursor": cursor }),
+        )
+        .await["catalogOfferDecisions"]
+            .clone()
+    }
+
+    async fn decide(
+        &self,
+        source_id: &str,
+        key: &str,
+        decision: &str,
+        title: Option<&str>,
+    ) -> Value {
+        self.data(
+            DECIDE,
+            json!({ "id": source_id, "key": key, "decision": decision, "title": title }),
+        )
+        .await["decideCatalogOffer"]
+            .clone()
+    }
+
+    /// Ticks the catalog source job until the source's comparison is
+    /// complete at round `run`, and returns the review queue's first page
+    /// read then.
+    async fn compared(&self, source_id: &str, run: i64) -> Value {
+        let found = Arc::new(Mutex::new(Value::Null));
+        crate::common::wait_until(&format!("comparison {run} of {source_id}"), || {
+            let found = found.clone();
+            async move {
+                self.runtime
+                    .job
+                    .tick()
+                    .await
+                    .expect("a catalog source job tick");
+                let page = self.queue(source_id, None, None).await;
+                let done =
+                    page["comparison"]["status"] == "COMPLETE" && page["comparison"]["run"] == run;
+                if done {
+                    *found.lock().unwrap() = page;
+                }
+                done
+            }
+        })
+        .await;
+        found.lock().unwrap().clone()
+    }
+
+    async fn comparison_events(&self) -> Vec<DomainEventPayload> {
+        self.app
+            .list_domain_events(
+                &self.actor,
+                &DomainEventFilter {
+                    event_types: Some(vec![
+                        DomainEventType::CatalogSourceComparisonCompleted,
+                        DomainEventType::CatalogSourceDecisionChanged,
+                    ]),
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("catalog comparison events")
+            .into_iter()
+            .map(|event| event.payload)
+            .collect()
+    }
+
+    async fn set_disabled_facets(&self, facets: &str) {
+        self.ctx
+            .settings_store
+            .upsert_setting_value(
+                "system",
+                "ui.disabled_facets",
+                None,
+                facets.to_owned(),
+                "test",
+                None,
+            )
+            .await
+            .expect("the disabled facets");
+    }
+}
+
+#[tokio::test]
+async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() {
+    let logs = CapturedLogs::default();
+    let _logs = tracing::subscriber::set_default(tracing_subscriber::registry().with(logs.clone()));
+    let harness = Harness::new(films(1), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness.seed_local_catalog().await;
+    let source = harness
+        .create(json!({ "name": "Compared source", "origin": "UPLOAD" }))
+        .await;
+    let id = source["id"].as_str().unwrap().to_owned();
+
+    // Before any snapshot: no state, and the plan says why it is empty.
+    let empty = harness.plan(&id, None, None).await;
+    assert_eq!(empty["comparison"], Value::Null);
+    assert_eq!(empty["items"], json!([]));
+    assert_eq!(empty["warning"], "COMPARISON_INCOMPLETE");
+    let no_snapshot = harness.data(RECOMPUTE, json!({ "id": id })).await;
+    assert_eq!(
+        no_snapshot["recomputeCatalogComparison"],
+        "NO_ACTIVE_SNAPSHOT"
+    );
+
+    let accepted = started(
+        harness.upload(&id, &comparison_list()).await,
+        "uploadCatalogSource",
+    );
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+
+    // Activated, not yet compared: the job has not ticked, so the state is
+    // pending, without counts, and the plan stays empty.
+    let pending = harness.queue(&id, None, None).await;
+    assert_eq!(pending["comparison"]["snapshotId"], snapshot_id);
+    assert_eq!(pending["comparison"]["status"], "PENDING");
+    assert_eq!(pending["comparison"]["run"], 0);
+    assert_eq!(pending["comparison"]["counts"], Value::Null);
+    assert_eq!(pending["comparison"]["failureReason"], Value::Null);
+    assert_eq!(pending["items"], json!([]));
+    let waiting = harness.plan(&id, None, None).await;
+    assert_eq!(waiting["comparison"]["status"], "PENDING");
+    assert_eq!(waiting["items"], json!([]));
+    assert_eq!(waiting["warning"], "COMPARISON_INCOMPLETE");
+
+    // The first round completes with one case of each verdict.
+    let first = harness.compared(&id, 1).await;
+    let state = &first["comparison"];
+    assert!(state["completedAt"].is_string());
+    assert_eq!(
+        state["counts"],
+        json!({
+            "owned": 1, "missing": 2, "versionDiffers": 1, "notInCatalog": 1,
+            "uncertain": 2, "total": 7,
+        })
+    );
+    assert_eq!(first["partial"], false);
+    assert_eq!(first["warning"], Value::Null);
+
+    // The queue pages the two uncertain films by title.
+    let queue_first = harness.queue(&id, Some(1), None).await;
+    assert_eq!(queue_first["items"].as_array().unwrap().len(), 1);
+    let lake = item_named(&queue_first, "Mirror Lake").clone();
+    assert_eq!(lake["verdict"], "UNCERTAIN");
+    assert_eq!(lake["kind"], "MOVIE");
+    assert_eq!(lake["year"], 2008);
+    assert_eq!(lake["reasonCode"], "CATALOG_SOURCE_COMPARE_AMBIGUOUS");
+    assert_eq!(lake["targetTitleId"], Value::Null);
+    assert_eq!(lake["appliedDecision"], Value::Null);
+    assert_eq!(lake["comparisonRun"], 1);
+    let mut candidates: Vec<&str> = lake["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|candidate| {
+            assert_eq!(candidate["reason"], "CATALOG_SOURCE_EVIDENCE_TITLE_YEAR");
+            assert_eq!(candidate["score"], 95);
+            candidate["titleId"].as_str().unwrap()
+        })
+        .collect();
+    candidates.sort_unstable();
+    assert_eq!(candidates, ["movie-lake-a", "movie-lake-b"]);
+    let round_one_cursor = queue_first["nextCursor"].as_str().unwrap().to_owned();
+    let queue_second = harness.queue(&id, Some(1), Some(&round_one_cursor)).await;
+    let twin = item_named(&queue_second, "Twin Lanterns").clone();
+    assert_eq!(queue_second["nextCursor"], Value::Null);
+
+    // The verdict page pages one verdict by title.
+    let missing_first = harness.verdict(&id, "MISSING", Some(1), None).await;
+    let silent = item_named(&missing_first, "Silent Field").clone();
+    assert_eq!(silent["targetTitleId"], "movie-missing");
+    assert_eq!(silent["targetFacet"], "MOVIE");
+    assert_eq!(silent["confidence"], 95);
+    let missing_second = harness
+        .verdict(
+            &id,
+            "MISSING",
+            Some(1),
+            missing_first["nextCursor"].as_str(),
+        )
+        .await;
+    item_named(&missing_second, "Spare Reel");
+    assert_eq!(missing_second["nextCursor"], Value::Null);
+    let owned = harness.verdict(&id, "OWNED", None, None).await;
+    assert_eq!(
+        item_named(&owned, "Quiet Harbor")["targetTitleId"],
+        "movie-owned"
+    );
+    assert_eq!(item_named(&owned, "Quiet Harbor")["resolution"], "1080p");
+    let differs = harness.verdict(&id, "VERSION_DIFFERS", None, None).await;
+    assert_eq!(item_titles(&differs).len(), 1);
+    let nowhere = harness.verdict(&id, "NOT_IN_CATALOG", None, None).await;
+    let nowhere_key = item_named(&nowhere, "Nowhere Story")["offerKey"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // The plan lists the missing and better offers.
+    let plan = harness.plan(&id, None, None).await;
+    assert_eq!(plan["warning"], Value::Null);
+    assert_eq!(plan["comparison"]["status"], "COMPLETE");
+    let plan_titles = item_titles(&plan);
+    assert_eq!(plan_titles.len(), 3, "{plan}");
+    for (title, name) in plan_titles
+        .iter()
+        .zip(["Amber Coast", "Silent Field", "Spare Reel"])
+    {
+        assert!(title.starts_with(name), "{plan_titles:?}");
+    }
+
+    // Facets turned off for the instance leave the plan, a choice of what to
+    // acquire, and stay in the queue and the verdict pages, facts about the
+    // list (amendment 3.11).
+    harness.set_disabled_facets(r#"["movie"]"#).await;
+    let hidden_plan = harness.plan(&id, None, None).await;
+    assert_eq!(hidden_plan["items"], json!([]));
+    assert_eq!(hidden_plan["warning"], Value::Null);
+    assert_eq!(hidden_plan["comparison"]["status"], "COMPLETE");
+    assert_eq!(
+        item_titles(&harness.verdict(&id, "MISSING", None, None).await).len(),
+        2
+    );
+    assert_eq!(item_titles(&harness.queue(&id, None, None).await).len(), 2);
+    harness.set_disabled_facets("[]").await;
+    assert_eq!(item_titles(&harness.plan(&id, None, None).await).len(), 3);
+
+    // Decisions: accept a twin, reject a lake, ignore a missing film.
+    let twin_key = twin["offerKey"].as_str().unwrap().to_owned();
+    let lake_key = lake["offerKey"].as_str().unwrap().to_owned();
+    let silent_key = silent["offerKey"].as_str().unwrap().to_owned();
+    let accepted = harness
+        .decide(&id, &twin_key, "ACCEPT", Some("movie-twin-a"))
+        .await;
+    assert_eq!(accepted["sourceId"], id);
+    assert_eq!(accepted["offerKey"], twin_key);
+    assert_eq!(accepted["decision"], "ACCEPT");
+    assert_eq!(accepted["targetTitleId"], "movie-twin-a");
+    assert_eq!(accepted["decidedByUserId"], harness.actor.id);
+    assert!(accepted["decidedAt"].is_string());
+    let rejected = harness.decide(&id, &lake_key, "REJECT", None).await;
+    assert_eq!(rejected["targetTitleId"], Value::Null);
+    harness.decide(&id, &silent_key, "IGNORE", None).await;
+
+    // The queue reflects the decisions at once; the comparison is pending
+    // again, without counts, and the plan waits for the next round.
+    let decided = harness.queue(&id, None, None).await;
+    assert_eq!(decided["items"], json!([]));
+    assert_eq!(decided["comparison"]["status"], "PENDING");
+    assert_eq!(decided["comparison"]["counts"], Value::Null);
+    let waiting = harness.plan(&id, None, None).await;
+    assert_eq!(waiting["items"], json!([]));
+    assert_eq!(waiting["warning"], "COMPARISON_INCOMPLETE");
+
+    // The decisions page newest first; together the pages hold each one once.
+    let decisions_first = harness.decisions(&id, Some(2), None).await;
+    assert_eq!(decisions_first["items"].as_array().unwrap().len(), 2);
+    let decisions_second = harness
+        .decisions(&id, Some(2), decisions_first["nextCursor"].as_str())
+        .await;
+    assert_eq!(decisions_second["nextCursor"], Value::Null);
+    let mut decided_keys: Vec<String> = decisions_first["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(decisions_second["items"].as_array().unwrap())
+        .map(|item| item["offerKey"].as_str().unwrap().to_owned())
+        .collect();
+    decided_keys.sort_unstable();
+    let mut expected_keys = vec![twin_key.clone(), lake_key.clone(), silent_key.clone()];
+    expected_keys.sort_unstable();
+    assert_eq!(decided_keys, expected_keys);
+
+    // The next round applies them.
+    let second = harness.compared(&id, 2).await;
+    assert_eq!(second["items"], json!([]));
+    assert_eq!(
+        second["comparison"]["counts"],
+        json!({
+            "owned": 1, "missing": 3, "versionDiffers": 1, "notInCatalog": 2,
+            "uncertain": 0, "total": 7,
+        })
+    );
+    let plan = harness.plan(&id, None, None).await;
+    let plan_titles = item_titles(&plan);
+    assert_eq!(plan_titles.len(), 3, "{plan}");
+    for (title, name) in plan_titles
+        .iter()
+        .zip(["Amber Coast", "Spare Reel", "Twin Lanterns"])
+    {
+        assert!(title.starts_with(name), "{plan_titles:?}");
+    }
+    let twin = item_named(&plan, "Twin Lanterns");
+    assert_eq!(twin["verdict"], "MISSING");
+    assert_eq!(twin["targetTitleId"], "movie-twin-a");
+    assert_eq!(twin["confidence"], 100);
+    assert_eq!(twin["appliedDecision"], "ACCEPT");
+    assert_eq!(twin["comparisonRun"], 2);
+    let ignored = harness.verdict(&id, "MISSING", None, None).await;
+    assert_eq!(
+        item_named(&ignored, "Silent Field")["appliedDecision"],
+        "IGNORE"
+    );
+    let not_in_catalog = harness.verdict(&id, "NOT_IN_CATALOG", None, None).await;
+    assert_eq!(
+        item_named(&not_in_catalog, "Mirror Lake")["appliedDecision"],
+        "REJECT"
+    );
+
+    // A cursor of the first round is stale now.
+    let stale = harness
+        .refusal(
+            QUEUE,
+            json!({ "id": id, "limit": 1, "cursor": round_one_cursor }),
+        )
+        .await;
+    assert_eq!(stale["reason"], "CATALOG_COMPARISON_CURSOR_STALE");
+
+    // Clearing a decision and recomputing bring the lake back to the queue.
+    let cleared = harness
+        .data(CLEAR, json!({ "id": id, "key": lake_key }))
+        .await;
+    assert_eq!(cleared["clearCatalogOfferDecision"], "CLEARED");
+    let again = harness
+        .data(CLEAR, json!({ "id": id, "key": lake_key }))
+        .await;
+    assert_eq!(again["clearCatalogOfferDecision"], "NO_DECISION");
+    let recompute = harness.data(RECOMPUTE, json!({ "id": id })).await;
+    assert_eq!(recompute["recomputeCatalogComparison"], "REQUESTED");
+    let third = harness.compared(&id, 3).await;
+    assert_eq!(item_titles(&third).len(), 1);
+    item_named(&third, "Mirror Lake");
+    assert_eq!(third["comparison"]["counts"]["uncertain"], 1);
+
+    // An accept may name an episode of its title, never one of another.
+    harness
+        .add_title("series-harbor", "Harbor Tales", 2010, MediaFacet::Series)
+        .await;
+    harness.add_episode("episode-harbor", "series-harbor").await;
+    harness
+        .add_title("series-coast", "Coast Tales", 2011, MediaFacet::Series)
+        .await;
+    harness.add_episode("episode-coast", "series-coast").await;
+    let episode = |key: &str, episode: &str| {
+        json!({ "id": id, "key": key, "decision": "ACCEPT", "title": "series-harbor",
+                "episode": episode })
+    };
+    let refused = harness
+        .refusal(DECIDE, episode(&nowhere_key, "episode-coast"))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_SOURCE_DECISION_TARGET_INVALID");
+    let with_episode = harness
+        .data(DECIDE, episode(&nowhere_key, "episode-harbor"))
+        .await["decideCatalogOffer"]
+        .clone();
+    assert_eq!(with_episode["targetTitleId"], "series-harbor");
+    assert_eq!(with_episode["targetEpisodeId"], "episode-harbor");
+    let listed = harness.decisions(&id, None, None).await;
+    let listed_nowhere = listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["offerKey"] == nowhere_key.as_str())
+        .unwrap_or_else(|| panic!("no decision on {nowhere_key} in {listed}"));
+    assert_eq!(listed_nowhere["targetEpisodeId"], "episode-harbor");
+
+    // Coded refusals.
+    let decide = |key: &str, decision: &str, title: Option<&str>| json!({ "id": id, "key": key, "decision": decision, "title": title });
+    for (variables, reason) in [
+        (
+            decide(&nowhere_key, "ACCEPT", None),
+            "CATALOG_SOURCE_DECISION_TARGET_INVALID",
+        ),
+        (
+            decide(&nowhere_key, "ACCEPT", Some(UNKNOWN_SOURCE)),
+            "CATALOG_SOURCE_DECISION_TARGET_INVALID",
+        ),
+        (
+            decide(&nowhere_key, "REJECT", Some("movie-spare")),
+            "CATALOG_SOURCE_DECISION_TARGET_INVALID",
+        ),
+        (
+            decide(&"a".repeat(64), "REJECT", None),
+            "CATALOG_SOURCE_DECISION_OFFER_NOT_ACTIVE",
+        ),
+        (
+            decide("not-a-key", "REJECT", None),
+            "CATALOG_SOURCE_OFFER_KEY_INVALID",
+        ),
+        (
+            json!({ "id": "bad id", "key": nowhere_key, "decision": "REJECT" }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        (
+            json!({ "id": UNKNOWN_SOURCE, "key": nowhere_key, "decision": "REJECT" }),
+            "CATALOG_SOURCE_NOT_FOUND",
+        ),
+    ] {
+        let refused = harness.refusal(DECIDE, variables.clone()).await;
+        assert_eq!(refused["reason"], reason, "{variables}");
+    }
+    for (query, variables, reason) in [
+        (
+            QUEUE,
+            json!({ "id": id, "limit": 0 }),
+            "CATALOG_SOURCE_PAGE_LIMIT_INVALID",
+        ),
+        (
+            QUEUE,
+            json!({ "id": id, "limit": 201 }),
+            "CATALOG_SOURCE_PAGE_LIMIT_INVALID",
+        ),
+        (
+            QUEUE,
+            json!({ "id": id, "cursor": "!!" }),
+            "CATALOG_SOURCE_PAGE_CURSOR_INVALID",
+        ),
+        (
+            QUEUE,
+            json!({ "id": "bad id" }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        // A malformed id is refused as such, before its cursor is read.
+        (
+            QUEUE,
+            json!({ "id": "bad id", "cursor": "!!" }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        (
+            "query($id: ID!, $cursor: String) { catalogAcquisitionPlan(sourceId: $id, \
+             cursor: $cursor) { nextCursor } }",
+            json!({ "id": "bad id", "cursor": "!!" }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        (
+            "query($id: ID!, $cursor: String) { catalogOfferDecisions(sourceId: $id, \
+             cursor: $cursor) { nextCursor } }",
+            json!({ "id": "bad id", "cursor": decisions_first["nextCursor"] }),
+            "CATALOG_SOURCE_ID_INVALID",
+        ),
+        (
+            "query($id: ID!, $limit: Int) { catalogOfferDecisions(sourceId: $id, \
+             limit: $limit) { nextCursor } }",
+            json!({ "id": id, "limit": 101 }),
+            "CATALOG_SOURCE_PAGE_LIMIT_INVALID",
+        ),
+        (
+            "query($id: ID!, $cursor: String) { catalogOfferDecisions(sourceId: $id, \
+             cursor: $cursor) { nextCursor } }",
+            json!({ "id": id, "cursor": "bm90LWEtY3Vyc29y" }),
+            "CATALOG_SOURCE_PAGE_CURSOR_INVALID",
+        ),
+        (
+            "query($id: ID!) { catalogAcquisitionPlan(sourceId: $id, limit: 500) \
+             { nextCursor } }",
+            json!({ "id": id }),
+            "CATALOG_SOURCE_PAGE_LIMIT_INVALID",
+        ),
+        (
+            RECOMPUTE,
+            json!({ "id": UNKNOWN_SOURCE }),
+            "CATALOG_SOURCE_NOT_FOUND",
+        ),
+    ] {
+        let refused = harness.refusal(query, variables.clone()).await;
+        assert_eq!(refused["reason"], reason, "{query} {variables}");
+    }
+    harness
+        .data(
+            "mutation($id: ID!) { archiveCatalogSource(id: $id) { id } }",
+            json!({ "id": id }),
+        )
+        .await;
+    for (query, variables) in [
+        (DECIDE, decide(&nowhere_key, "REJECT", None)),
+        (CLEAR, json!({ "id": id, "key": twin_key })),
+        (RECOMPUTE, json!({ "id": id })),
+    ] {
+        let refused = harness.refusal(query, variables).await;
+        assert_eq!(refused["reason"], "CATALOG_SOURCE_ARCHIVED", "{query}");
+    }
+
+    // Every decision and clear through the API went out as an event, and
+    // each completed round with its counts.
+    let events = harness.comparison_events().await;
+    for (key, decision) in [
+        (&twin_key, Some("accept")),
+        (&lake_key, Some("reject")),
+        (&silent_key, Some("ignore")),
+        (&lake_key, None),
+        (&nowhere_key, Some("accept")),
+    ] {
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                DomainEventPayload::CatalogSourceDecisionChanged(data)
+                    if data.source_id == id
+                        && &data.offer_key == key
+                        && data.decision.as_deref() == decision
+            )),
+            "no decision event for {key} {decision:?}"
+        );
+    }
+    let changes = events
+        .iter()
+        .filter(|event| matches!(event, DomainEventPayload::CatalogSourceDecisionChanged(_)))
+        .count();
+    assert_eq!(
+        changes, 5,
+        "the second clear and the refused decisions changed nothing"
+    );
+    for run in 1..=3 {
+        assert!(events.iter().any(|event| matches!(
+            event,
+            DomainEventPayload::CatalogSourceComparisonCompleted(data)
+                if data.source_id == id && data.snapshot_id == snapshot_id && data.run == run
+        )));
+    }
+    assert!(events.iter().any(|event| matches!(
+        event,
+        DomainEventPayload::CatalogSourceComparisonCompleted(data)
+            if data.run == 1 && data.owned == 1 && data.missing == 2 && data.uncertain == 2
+    )));
+
+    // The same events as a client reads them, through the audit log.
+    let audit = harness
+        .data(
+            "{ auditLog(eventTypes: [CATALOG_SOURCE_DECISION_CHANGED, \
+             CATALOG_SOURCE_COMPARISON_COMPLETED]) { eventType payloadJson } }",
+            json!({}),
+        )
+        .await;
+    let audit = audit["auditLog"].as_array().expect("audit events");
+    let audited = |kind: &str| {
+        audit
+            .iter()
+            .filter(|event| event["eventType"] == kind)
+            .count()
+    };
+    assert_eq!(audited("CATALOG_SOURCE_DECISION_CHANGED"), 5);
+    assert_eq!(audited("CATALOG_SOURCE_COMPARISON_COMPLETED"), 3);
+
+    // No stream URL or credential reached a response, an error, a cursor,
+    // an event or a log.
+    let mut seen = harness.transcript.lock().unwrap().clone();
+    let cursors = decoded_cursors(&seen);
+    assert!(cursors.lines().count() >= 3, "{cursors}");
+    seen.push_str(&cursors);
+    seen.push_str(&serde_json::to_string(&events).unwrap());
+    let logs = logs.0.lock().unwrap().clone();
+    for secret in [USER, PASS, "example.invalid"] {
+        assert!(
+            !seen.contains(secret),
+            "{secret} reached a response or event"
+        );
+        assert!(!logs.contains(secret), "{secret} reached a log");
+    }
+}
+
+const NOT_IN_CATALOG_PAGE: &str = "query($id: ID!, $limit: Int, $cursor: String) { \
+    catalogComparisonPage(sourceId: $id, verdict: NOT_IN_CATALOG, limit: $limit, \
+    cursor: $cursor) { nextCursor } }";
+const DECISION_PAGE: &str = "query($id: ID!, $limit: Int, $cursor: String) { \
+    catalogOfferDecisions(sourceId: $id, limit: $limit, cursor: $cursor) { nextCursor } }";
+
+#[tokio::test]
+async fn a_complete_comparison_recomputes_and_cursors_of_other_snapshots_or_sources_are_refused() {
+    let harness = Harness::new(films(1), true).await;
+    let mut ids = Vec::new();
+    for name in ["Recomputed source", "Other source"] {
+        let source = harness
+            .create(json!({ "name": name, "origin": "UPLOAD" }))
+            .await;
+        let id = source["id"].as_str().unwrap().to_owned();
+        let accepted = started(
+            harness.upload(&id, &comparison_list()).await,
+            "uploadCatalogSource",
+        );
+        let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+        harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+        ids.push(id);
+    }
+    let (id, other) = (ids[0].clone(), ids[1].clone());
+    // No local catalog: every film is not in it.
+    let every_film = json!({
+        "owned": 0, "missing": 0, "versionDiffers": 0, "notInCatalog": 7,
+        "uncertain": 0, "total": 7,
+    });
+    let first = harness.compared(&id, 1).await;
+    assert_eq!(first["comparison"]["counts"], every_film);
+    harness.compared(&other, 1).await;
+
+    // Recomputing a complete comparison sets it pending, without counts,
+    // and the next tick runs a new round.
+    let requested = harness.data(RECOMPUTE, json!({ "id": id })).await;
+    assert_eq!(requested["recomputeCatalogComparison"], "REQUESTED");
+    let pending = harness.queue(&id, None, None).await;
+    assert_eq!(pending["comparison"]["status"], "PENDING");
+    assert_eq!(pending["comparison"]["counts"], Value::Null);
+    let second = harness.compared(&id, 2).await;
+    assert_eq!(second["comparison"]["counts"], every_film);
+    assert!(second["comparison"]["completedAt"].is_string());
+
+    // A cursor of another source is stale here, and so is one of a snapshot
+    // a later sync superseded.
+    let page =
+        |source: &str, cursor: Option<&str>| json!({ "id": source, "limit": 1, "cursor": cursor });
+    let other_cursor = harness.data(NOT_IN_CATALOG_PAGE, page(&other, None)).await
+        ["catalogComparisonPage"]["nextCursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let refused = harness
+        .refusal(NOT_IN_CATALOG_PAGE, page(&id, Some(&other_cursor)))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_COMPARISON_CURSOR_STALE");
+    let own_cursor = harness.data(NOT_IN_CATALOG_PAGE, page(&id, None)).await
+        ["catalogComparisonPage"]["nextCursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    harness
+        .data(NOT_IN_CATALOG_PAGE, page(&id, Some(&own_cursor)))
+        .await;
+    let accepted = harness.upload_when_free(&id, &comparison_list()).await;
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+    let refused = harness
+        .refusal(NOT_IN_CATALOG_PAGE, page(&id, Some(&own_cursor)))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_COMPARISON_CURSOR_STALE");
+
+    // A decision cursor belongs to its source too.
+    let offers = harness
+        .verdict(&other, "NOT_IN_CATALOG", Some(2), None)
+        .await;
+    for item in offers["items"].as_array().unwrap() {
+        harness
+            .decide(&other, item["offerKey"].as_str().unwrap(), "REJECT", None)
+            .await;
+    }
+    let decision_cursor = harness.data(DECISION_PAGE, page(&other, None)).await
+        ["catalogOfferDecisions"]["nextCursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let last = harness
+        .data(DECISION_PAGE, page(&other, Some(&decision_cursor)))
+        .await;
+    assert_eq!(last["catalogOfferDecisions"]["nextCursor"], Value::Null);
+    let refused = harness
+        .refusal(DECISION_PAGE, page(&id, Some(&decision_cursor)))
+        .await;
+    assert_eq!(refused["reason"], "CATALOG_SOURCE_PAGE_CURSOR_INVALID");
+}
+
+#[tokio::test]
+async fn a_credential_spelled_like_a_technical_value_reaches_no_api_field() {
+    // The stream credentials are canonical values (`hevc`, `1080p`). A
+    // `tvg-name` or `group-title` that repeats one is blanked, and no
+    // resolution or codec is read from it.
+    let list = "#EXTM3U\n\
+        #EXTINF:-1 tvg-name=\"Quiet Harbor 1080p\" group-title=\"Filmes hevc\",Quiet Harbor (2001)\n\
+        http://example.invalid/movie/hevc/1080p/1.mkv\n\
+        #EXTINF:-1 tvg-name=\"Amber Coast hevc\" group-title=\"Filmes 1080p\",Amber Coast (2002) 720p\n\
+        http://example.invalid/movie/hevc/1080p/2.mkv\n";
+    let harness = Harness::new(films(1), true).await;
+    let source = harness
+        .create(json!({ "name": "Spelled source", "origin": "UPLOAD" }))
+        .await;
+    let id = source["id"].as_str().unwrap().to_owned();
+    let accepted = started(harness.upload(&id, list).await, "uploadCatalogSource");
+    let snapshot_id = accepted["snapshotId"].as_str().unwrap().to_owned();
+    harness.wait_for_snapshot(&id, &snapshot_id, "ACTIVE").await;
+    harness.compared(&id, 1).await;
+
+    let page = harness.verdict(&id, "NOT_IN_CATALOG", None, None).await;
+    let quiet = item_named(&page, "Quiet Harbor");
+    assert_eq!(quiet["resolution"], Value::Null);
+    assert_eq!(quiet["videoCodec"], Value::Null);
+    let amber = item_named(&page, "Amber Coast");
+    assert_eq!(amber["resolution"], "720p");
+    assert_eq!(amber["videoCodec"], Value::Null);
+    let seen = harness.transcript.lock().unwrap().to_lowercase();
+    for secret in ["1080p", "hevc"] {
+        assert!(!seen.contains(secret), "{secret} reached a response");
+    }
+}

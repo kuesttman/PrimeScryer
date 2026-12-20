@@ -7,6 +7,9 @@ pub struct PluginCatalogStatus {
     pub blocked_actions: Vec<String>,
     pub restore_warnings: Vec<String>,
     pub last_error: Option<String>,
+    /// Why this distribution does not use the upstream plugin catalog, or
+    /// `None` when it does.
+    pub distribution_reason: Option<&'static str>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +61,66 @@ fn restore_version_change_warning(
     })
 }
 
+/// The warning for a restored plugin from the upstream catalog that a build
+/// without that catalog leaves as the backup restored it.
+fn restore_upstream_catalog_warning(installation: &PluginInstallation) -> String {
+    format!(
+        "Plugin '{}' was not re-downloaded after the restore because this distribution does not use the upstream plugin catalog. Its installation and saved configuration were left as the backup restored them.",
+        restore_warning_label(installation)
+    )
+}
+
+/// What a backup restore does with each restored plugin installation.
+#[derive(Default)]
+struct RestoredPluginPlan {
+    /// Re-downloaded from the catalog source they came from.
+    recoverable: Vec<RestoredPluginRecoveryTarget>,
+    /// Uploaded locally, so there is nothing to download again.
+    skipped_local_uploads: Vec<PluginInstallation>,
+    /// From the upstream catalog, which this build does not use. Left as the
+    /// backup restored them.
+    skipped_upstream_catalog: Vec<PluginInstallation>,
+}
+
+fn plan_restored_plugin_recovery(
+    installations: Vec<PluginInstallation>,
+    upstream_catalog: bool,
+) -> RestoredPluginPlan {
+    let mut plan = RestoredPluginPlan::default();
+    for installation in installations {
+        match installation.source_kind {
+            PluginSourceKind::Downloaded | PluginSourceKind::Community => {
+                if upstream_catalog {
+                    plan.recoverable.push(RestoredPluginRecoveryTarget {
+                        installation,
+                        source_repo: None,
+                    });
+                } else {
+                    plan.skipped_upstream_catalog.push(installation);
+                }
+            }
+            PluginSourceKind::Manual => {
+                let source_repo = installation
+                    .source_repo
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string);
+                if source_repo.is_some() {
+                    plan.recoverable.push(RestoredPluginRecoveryTarget {
+                        installation,
+                        source_repo,
+                    });
+                } else {
+                    plan.skipped_local_uploads.push(installation);
+                }
+            }
+            PluginSourceKind::Bundled => {}
+        }
+    }
+    plan
+}
+
 impl AppUseCase {
     pub async fn recover_restored_plugins_after_backup_restore(&self) -> AppResult<()> {
         let installations = self
@@ -67,35 +130,14 @@ impl AppUseCase {
             .list_plugin_installations()
             .await?;
 
-        let mut recoverable = Vec::new();
-        let mut skipped_local_uploads = Vec::new();
-        for installation in installations {
-            match installation.source_kind {
-                PluginSourceKind::Downloaded | PluginSourceKind::Community => {
-                    recoverable.push(RestoredPluginRecoveryTarget {
-                        installation,
-                        source_repo: None,
-                    });
-                }
-                PluginSourceKind::Manual => {
-                    let source_repo = installation
-                        .source_repo
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|value| !value.is_empty())
-                        .map(str::to_string);
-                    if source_repo.is_some() {
-                        recoverable.push(RestoredPluginRecoveryTarget {
-                            installation,
-                            source_repo,
-                        });
-                    } else {
-                        skipped_local_uploads.push(installation);
-                    }
-                }
-                PluginSourceKind::Bundled => {}
-            }
-        }
+        let RestoredPluginPlan {
+            recoverable,
+            skipped_local_uploads,
+            skipped_upstream_catalog,
+        } = plan_restored_plugin_recovery(
+            installations,
+            self.distribution_policy().upstream_plugin_catalog,
+        );
 
         // Captured before the recovery tasks consume `recoverable`, so the
         // version the bundle carried can be compared with what the catalog
@@ -123,6 +165,11 @@ impl AppUseCase {
                 )
             })
             .collect::<Vec<_>>();
+        restore_warnings.extend(
+            skipped_upstream_catalog
+                .iter()
+                .map(restore_upstream_catalog_warning),
+        );
 
         let prepared_updates = if recoverable.is_empty() {
             Vec::new()

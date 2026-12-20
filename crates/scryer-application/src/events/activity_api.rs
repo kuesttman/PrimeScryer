@@ -10,7 +10,7 @@ use crate::event_views::{
 use crate::events::retention::user_facing_domain_event_types;
 use scryer_domain::{
     AcquisitionCandidateRejectedEventData, AppPermission, ConfigurationChangeAction,
-    ConfigurationChangedEventData, DomainEventPayload, DownloadQueueCommandAction,
+    ConfigurationChangedEventData, DomainEventPayload, DomainEventType, DownloadQueueCommandAction,
     DownloadQueueItemCommandIssuedEventData, ImportRequestKind, ImportRequestedEventData,
     LibraryPermission, MediaFacet, MetadataHydrationState, MetadataHydrationUpdatedEventData,
     PostProcessingCompletedEventData, PostProcessingResult, SubtitleDownloadedEventData,
@@ -293,6 +293,7 @@ fn title_event_is_catalog_level(payload: &DomainEventPayload) -> bool {
             | DomainEventPayload::TitleRematched(_)
             | DomainEventPayload::TitleDeleted(_)
             | DomainEventPayload::MetadataHydrationUpdated(_)
+            | DomainEventPayload::TitleArtworkChanged(_)
             | DomainEventPayload::MediaRequestSubmitted(_)
             | DomainEventPayload::MediaRequestUpdated(_)
             | DomainEventPayload::MediaRequestReopened(_)
@@ -331,6 +332,7 @@ fn catalog_refresh_signal(activity: ActivityEvent) -> ActivityEvent {
         actor_kind: scryer_domain::DomainEventActorKind::System,
         actor_user_id: None,
         actor_display_name: "System".to_string(),
+        release_name: None,
         message: String::new(),
         ..activity
     }
@@ -360,6 +362,7 @@ struct EventVisibility {
     imports: HashSet<String>,
     titleless_operational: bool,
     manage_lists: bool,
+    manage_catalog: bool,
 }
 
 impl EventVisibility {
@@ -383,8 +386,28 @@ impl EventVisibility {
             titleless_operational: authorization
                 .has_app_permission(AppPermission::ManageSystemSettings),
             manage_lists: authorization.has_app_permission(AppPermission::ManageLists),
+            manage_catalog: authorization.has_app_permission(AppPermission::ManageCatalogSettings),
         })
     }
+}
+
+/// Whether `event_type` is one of the catalog source events, which only
+/// users who manage catalog settings may read, in every feed and in the audit
+/// log.
+fn is_catalog_source_event_type(event_type: DomainEventType) -> bool {
+    matches!(
+        event_type,
+        DomainEventType::CatalogSourceChanged
+            | DomainEventType::CatalogSourceSnapshotActivated
+            | DomainEventType::CatalogSourceSyncFailed
+            | DomainEventType::CatalogSourceComparisonCompleted
+            | DomainEventType::CatalogSourceDecisionChanged
+    )
+}
+
+/// Whether `payload` is one of the catalog source events.
+fn is_catalog_source_event(payload: &DomainEventPayload) -> bool {
+    is_catalog_source_event_type(payload.event_type())
 }
 
 async fn event_allowed(
@@ -429,6 +452,9 @@ async fn event_allowed(
         // say only that one changed or finished a sync.
         DomainEventPayload::ListSyncFinished(_)
         | DomainEventPayload::ListSubscriptionChanged(_) => Ok(true),
+        // Catalog sources are read by those who manage catalog settings,
+        // the permission every catalog source query asks for.
+        payload if is_catalog_source_event(payload) => Ok(visibility.manage_catalog),
         DomainEventPayload::ConfigurationChanged(data)
             if data
                 .resource_type
@@ -436,6 +462,12 @@ async fn event_allowed(
         {
             Ok(visibility.manage_lists || visibility.titleless_operational)
         }
+        // Titles are named only to those who can see their library. A rule's
+        // own change names no title and says only that dates may have moved.
+        DomainEventPayload::LifecycleDeletionDatesChanged(data) => Ok(data
+            .library_id
+            .as_ref()
+            .is_none_or(|library_id| allowed_library_ids.contains(library_id))),
         DomainEventPayload::MediaRequestSubmitted(data) => {
             Ok(allowed_library_ids.contains(&data.library_id))
         }
@@ -497,6 +529,7 @@ pub const SUPPORTED_TITLE_HISTORY_EVENT_TYPES: &[TitleHistoryEventType] = &[
     TitleHistoryEventType::SubtitleFailed,
     TitleHistoryEventType::SubtitleDeleted,
     TitleHistoryEventType::SubtitleBlocklisted,
+    TitleHistoryEventType::MarkedBad,
 ];
 
 const TITLE_HISTORY_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
@@ -522,6 +555,7 @@ const TITLE_HISTORY_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::SubtitleSearchFailed,
     DomainEventType::SubtitleDeleted,
     DomainEventType::SubtitleBlocklisted,
+    DomainEventType::MediaIssueApproved,
 ];
 
 pub fn supported_title_history_event_types() -> &'static [TitleHistoryEventType] {
@@ -532,11 +566,25 @@ pub fn is_supported_title_history_event_type(event_type: TitleHistoryEventType) 
     SUPPORTED_TITLE_HISTORY_EVENT_TYPES.contains(&event_type)
 }
 
-fn title_history_record_matches(record: &TitleHistoryRecord, filter: &TitleHistoryFilter) -> bool {
-    filter
-        .event_types
-        .as_ref()
-        .is_none_or(|event_types| event_types.contains(&record.event_type))
+/// The store-facing conditions of `filter`, read against the application
+/// clock, in the viewer's days.
+fn title_history_conditions(
+    app: &AppUseCase,
+    filter: &TitleHistoryFilter,
+) -> TitleHistoryConditions {
+    TitleHistoryConditions::from_filter(filter, app.runtime.environment.now())
+}
+
+fn title_history_record_matches(
+    record: &TitleHistoryRecord,
+    filter: &TitleHistoryFilter,
+    conditions: &TitleHistoryConditions,
+) -> bool {
+    conditions.matches(&record.occurred_at, record.actor_kind)
+        && filter
+            .event_types
+            .as_ref()
+            .is_none_or(|event_types| event_types.contains(&record.event_type))
         && filter.title_ids.as_ref().is_none_or(|title_ids| {
             // A record with no catalog title behind it (an unlinked grab)
             // can never satisfy a title-scoped filter.
@@ -758,6 +806,7 @@ async fn project_title_history_page(
         .iter()
         .map(String::as_str)
         .collect::<HashSet<_>>();
+    let conditions = title_history_conditions(app, filter);
     let mut matched = 0usize;
     let mut records = Vec::new();
 
@@ -790,7 +839,7 @@ async fn project_title_history_page(
             {
                 continue;
             }
-            if !title_history_record_matches(&record, filter)
+            if !title_history_record_matches(&record, filter, &conditions)
                 || !title_history_collection_matches(
                     &record,
                     filter.collection_id.as_deref(),
@@ -852,6 +901,7 @@ async fn project_grouped_title_history_page(
     // The store serves at most the cap; holding the limit to it here keeps the
     // page the same size whichever store answers.
     let limit = filter.limit.clamp(1, TITLE_HISTORY_GROUPED_PAGE_CAP);
+    let conditions = title_history_conditions(app, filter);
     let domain_events = &app.services.events.domain_events;
     let (page_events, has_more) = if limit < TITLE_HISTORY_GROUPED_PAGE_CAP {
         let mut page_events = domain_events
@@ -860,6 +910,7 @@ async fn project_grouped_title_history_page(
                 title_scope,
                 include_titleless,
                 filter.download_id.as_deref(),
+                &conditions,
                 limit + 1,
                 filter.offset,
             )
@@ -876,6 +927,7 @@ async fn project_grouped_title_history_page(
                 title_scope,
                 include_titleless,
                 filter.download_id.as_deref(),
+                &conditions,
                 limit,
                 filter.offset,
             )
@@ -887,6 +939,7 @@ async fn project_grouped_title_history_page(
                     title_scope,
                     include_titleless,
                     filter.download_id.as_deref(),
+                    &conditions,
                     1,
                     filter.offset.saturating_add(page_events.len()),
                 )
@@ -1830,7 +1883,26 @@ impl AppUseCase {
         } else {
             filter.limit.min(500)
         };
-        // Audit permissions do not grant access to another member's facts.
+        // Audit permissions do not grant access to another member's facts,
+        // nor to catalog source events without the catalog permission.
+        let manage_catalog = self
+            .authorization_for_actor(actor)
+            .await?
+            .has_app_permission(scryer_domain::AppPermission::ManageCatalogSettings);
+        // Asked-for types the actor may not read leave the database filter,
+        // so the read pages only over events it may see; when none is left
+        // there is nothing to read. An empty list means every type to the
+        // store, so it never reaches it. Without a type filter the catalog
+        // events are skipped as they are read, like other members' events.
+        if !manage_catalog
+            && let Some(event_types) = filter.event_types.as_mut()
+            && !event_types.is_empty()
+        {
+            event_types.retain(|event_type| !is_catalog_source_event_type(*event_type));
+            if event_types.is_empty() {
+                return Ok(Vec::new());
+            }
+        }
         let target_len = filter.limit;
         let forward = filter.after_sequence.is_some() && filter.before_sequence.is_none();
         let mut visible = Vec::new();
@@ -1841,6 +1913,7 @@ impl AppUseCase {
             let batch_len = events.len();
             for event in events {
                 if matches!(&event.stream, scryer_domain::DomainEventStream::User { user_id } if user_id != &actor.id)
+                    || (!manage_catalog && is_catalog_source_event(&event.payload))
                 {
                     continue;
                 }
@@ -2411,6 +2484,30 @@ impl AppUseCase {
             }
             None => library_ids,
         });
+        if filter.title != crate::TitleCatalogFilter::default() {
+            let title_filter = std::mem::take(&mut scoped_filter.title);
+            match self
+                .title_history_title_match(&scoped_filter, title_filter, library_scope_in_query)
+                .await?
+            {
+                crate::TitleCatalogMatch::Ids(title_ids) => {
+                    scoped_filter.title_ids = Some(title_ids);
+                }
+                // Two titles or more match, so request history follows the
+                // event-type filter alone, as it does for a library scope,
+                // and the page is the grouped read the predicate was asked
+                // for. An event with no catalog title never matches.
+                crate::TitleCatalogMatch::Predicate(predicate) => {
+                    return project_grouped_title_history_page(
+                        self,
+                        &scoped_filter,
+                        Some(TitleHistoryTitleScope::Matching(&predicate)),
+                        false,
+                    )
+                    .await;
+                }
+            }
+        }
         // The library scope above is authorization, not a filter the user
         // chose: with "All Libraries" selected the page still arrives here as
         // an explicit list of every library the actor holds privileged access
@@ -2431,6 +2528,62 @@ impl AppUseCase {
             library_scope_in_query,
         )
         .await
+    }
+
+    /// The titles in `filter`'s library scope that pass `title_filter`, kept
+    /// to its chosen titles when it names any. When the page is the grouped
+    /// read over the whole scope, the title store answers with its predicate
+    /// once two titles match, and the history statement tests titles itself;
+    /// otherwise the matches are listed.
+    async fn title_history_title_match(
+        &self,
+        filter: &TitleHistoryFilter,
+        mut title_filter: crate::TitleCatalogFilter,
+        library_scope_in_query: bool,
+    ) -> AppResult<crate::TitleCatalogMatch> {
+        let mut library_ids = filter.library_ids.clone().unwrap_or_default();
+        if library_ids.is_empty() {
+            return Ok(crate::TitleCatalogMatch::Ids(Vec::new()));
+        }
+        library_ids.sort_unstable();
+        library_ids.dedup();
+        self.prepare_title_catalog_filter(&mut title_filter, &library_ids)
+            .await?;
+        let titles = &self.services.catalog.titles;
+        if let Some(chosen) = filter.title_ids.as_ref() {
+            // No chosen titles would read as no id narrowing at all.
+            if chosen.is_empty() {
+                return Ok(crate::TitleCatalogMatch::Ids(Vec::new()));
+            }
+            title_filter.title_ids = chosen.clone();
+        }
+        let requested = filter
+            .event_types
+            .as_ref()
+            .is_some_and(|event_types| event_types.contains(&TitleHistoryEventType::Requested));
+        let in_query = library_scope_in_query
+            && filter.title_ids.is_none()
+            && filter.title_search.is_none()
+            && title_history_reads_grouped_page(filter, requested);
+        let found = if in_query {
+            titles
+                .title_catalog_match(&library_ids, title_filter)
+                .await?
+        } else {
+            crate::TitleCatalogMatch::Ids(
+                titles
+                    .list_title_ids_matching_catalog_filter(None, &library_ids, title_filter)
+                    .await?,
+            )
+        };
+        Ok(match found {
+            crate::TitleCatalogMatch::Ids(mut matching) => {
+                matching.sort_unstable();
+                matching.dedup();
+                crate::TitleCatalogMatch::Ids(matching)
+            }
+            predicate => predicate,
+        })
     }
 
     /// Count dashboard activity events over a trailing window and the window
@@ -2506,6 +2659,10 @@ impl AppUseCase {
                 episode_id: None,
                 collection_id: None,
                 group_by_event: false,
+                occurred: None,
+                actor_kinds: Vec::new(),
+                exclude_actor_kinds: Vec::new(),
+                title: crate::TitleCatalogFilter::default(),
                 limit,
                 offset,
             },
@@ -2591,6 +2748,129 @@ mod title_history_request_filter_tests {
             event_types,
             ..Default::default()
         }
+    }
+
+    fn day(text: &str) -> chrono::NaiveDate {
+        chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
+    }
+
+    fn instant(text: &str) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339(text)
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    }
+
+    fn occurred(range: crate::TitleCatalogDateRange, negate: bool) -> TitleHistoryFilter {
+        local_occurred(range, negate, 0)
+    }
+
+    fn local_occurred(
+        range: crate::TitleCatalogDateRange,
+        negate: bool,
+        utc_offset_minutes: i32,
+    ) -> TitleHistoryFilter {
+        TitleHistoryFilter {
+            occurred: Some(crate::TitleHistoryOccurred {
+                range,
+                negate,
+                utc_offset_minutes,
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn history_day_ranges_resolve_to_whole_utc_days_from_today() {
+        use crate::TitleCatalogDateRange::*;
+        let today = instant("2031-04-10T12:00:00Z");
+        let conditions =
+            |range| TitleHistoryConditions::from_filter(&occurred(range, false), today);
+        let last = conditions(Last(1));
+        assert_eq!(last.occurred_from, Some(instant("2031-04-09T00:00:00Z")));
+        assert_eq!(last.occurred_until, Some(instant("2031-04-11T00:00:00Z")));
+        let before = conditions(Before(day("2031-04-10")));
+        assert_eq!(before.occurred_from, None);
+        assert_eq!(before.occurred_until, Some(instant("2031-04-10T00:00:00Z")));
+        let after = conditions(After(day("2031-04-10")));
+        assert_eq!(after.occurred_from, Some(instant("2031-04-11T00:00:00Z")));
+        assert_eq!(after.occurred_until, None);
+        let between = conditions(Between(day("2031-04-01"), day("2031-04-01")));
+        assert_eq!(between.occurred_from, Some(instant("2031-04-01T00:00:00Z")));
+        assert_eq!(
+            between.occurred_until,
+            Some(instant("2031-04-02T00:00:00Z"))
+        );
+        assert_eq!(
+            TitleHistoryConditions::from_filter(&TitleHistoryFilter::default(), today),
+            TitleHistoryConditions::default()
+        );
+    }
+
+    /// Days follow the viewer's clock: a viewer seven hours behind UTC has
+    /// not reached the 11th at 03:00 UTC, and their days start at 07:00 UTC.
+    #[test]
+    fn history_day_ranges_follow_the_viewers_days() {
+        use crate::TitleCatalogDateRange::*;
+        let now = instant("2031-04-11T03:00:00Z");
+        let behind = |range| {
+            TitleHistoryConditions::from_filter(&local_occurred(range, false, -7 * 60), now)
+        };
+        let last = behind(Last(0));
+        assert_eq!(last.occurred_from, Some(instant("2031-04-10T07:00:00Z")));
+        assert_eq!(last.occurred_until, Some(instant("2031-04-11T07:00:00Z")));
+        let between = behind(Between(day("2031-04-01"), day("2031-04-02")));
+        assert_eq!(between.occurred_from, Some(instant("2031-04-01T07:00:00Z")));
+        assert_eq!(
+            between.occurred_until,
+            Some(instant("2031-04-03T07:00:00Z"))
+        );
+
+        // Ahead of UTC, the 11th has begun and starts the evening before.
+        let ahead = TitleHistoryConditions::from_filter(
+            &local_occurred(Last(0), false, 9 * 60),
+            instant("2031-04-10T20:00:00Z"),
+        );
+        assert_eq!(ahead.occurred_from, Some(instant("2031-04-10T15:00:00Z")));
+        assert_eq!(ahead.occurred_until, Some(instant("2031-04-11T15:00:00Z")));
+    }
+
+    #[test]
+    fn history_conditions_match_boundaries_negation_and_unread_times() {
+        use scryer_domain::DomainEventActorKind::*;
+        let today = instant("2031-04-10T12:00:00Z");
+        let range = crate::TitleCatalogDateRange::Between(day("2031-04-01"), day("2031-04-01"));
+        let inside = TitleHistoryConditions::from_filter(&occurred(range.clone(), false), today);
+        let outside = TitleHistoryConditions::from_filter(&occurred(range, true), today);
+        for (at, expected) in [
+            ("2031-03-31T23:59:59.999999+00:00", false),
+            ("2031-04-01T00:00:00+00:00", true),
+            ("2031-04-01T23:59:59.999999+00:00", true),
+            ("2031-04-02T00:00:00+00:00", false),
+            // Another offset is read as its UTC instant.
+            ("2031-04-01T20:00:00-05:00", false),
+        ] {
+            assert_eq!(inside.matches(at, Some(User)), expected, "{at}");
+            assert_eq!(outside.matches(at, Some(User)), !expected, "{at}");
+        }
+        // A time that cannot be read passes no range and every negated one.
+        assert!(!inside.matches("not a time", Some(User)));
+        assert!(outside.matches("not a time", Some(User)));
+
+        let users = TitleHistoryConditions {
+            actor_kinds: vec![User],
+            ..Default::default()
+        };
+        assert!(users.matches("not a time", Some(User)));
+        assert!(!users.matches("not a time", Some(Anonymous)));
+        // A record with no recorded actor counts as the system.
+        assert!(!users.matches("not a time", None));
+        let not_system = TitleHistoryConditions {
+            exclude_actor_kinds: vec![System],
+            ..Default::default()
+        };
+        assert!(!not_system.matches("not a time", None));
+        assert!(not_system.matches("not a time", Some(Anonymous)));
+        assert!(TitleHistoryConditions::default().matches("not a time", None));
     }
 
     #[test]

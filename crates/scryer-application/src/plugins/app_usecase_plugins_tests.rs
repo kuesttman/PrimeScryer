@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use crate::plugins::catalog::{RulePackCatalogEntry, parse_digest_string};
 use async_trait::async_trait;
 use scryer_domain::{
@@ -1364,7 +1365,7 @@ fn alpha_baseline_and_simd_catalog_json() -> String {
 }
 
 fn assert_not_available_from_catalog(err: AppError, plugin_id: &str) {
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
     match err {
         AppError::NotFound(msg) | AppError::NotFoundReason { message: msg, .. } => {
             assert!(msg.contains(plugin_id));
@@ -3306,7 +3307,7 @@ async fn list_uses_application_builtin_provider_types_over_catalog_flags() {
 async fn list_auth_rejects_viewer() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let err = h.app.list_available_plugins(&viewer()).await.unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 // ── toggle_plugin ────────────────────────────────────────────────────────────
@@ -3440,7 +3441,7 @@ async fn toggle_not_found() {
         .toggle_plugin(&admin(), "nonexistent", true)
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3451,7 +3452,7 @@ async fn toggle_auth_rejects_viewer() {
         .toggle_plugin(&viewer(), "alpha", true)
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 #[test]
@@ -3601,7 +3602,7 @@ async fn uninstall_not_found() {
         .uninstall_plugin(&admin(), "nonexistent")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3618,7 +3619,7 @@ async fn uninstall_builtin_rejected() {
         .uninstall_plugin(&admin(), "nzbgeek")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }));
+    assert_matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. });
     match err {
         AppError::Validation(msg) | AppError::ValidationRefused { message: msg, .. } | AppError::ValidationRefusedWithCount { message: msg, .. } => {
             assert!(msg.contains("disable"), "expected 'disable' hint: {msg}")
@@ -3635,7 +3636,7 @@ async fn uninstall_auth_rejects_viewer() {
         .uninstall_plugin(&viewer(), "alpha")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 // ── install_plugin error paths ───────────────────────────────────────────────
@@ -3694,7 +3695,7 @@ async fn catalog_descriptor_mismatch_fails_before_installation_is_created() {
         Err(err) => err,
     };
 
-    assert!(matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }));
+    assert_matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. });
     assert_eq!(h.plugin_descriptor_loader.load_count(), 1);
     assert!(h.plugin_repo.installations.lock().await.is_empty());
 }
@@ -3714,7 +3715,7 @@ async fn install_not_in_catalog() {
         .unwrap();
 
     let err = h.app.install_plugin(&admin(), "alpha").await.unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3866,7 +3867,7 @@ async fn install_rejects_incompatible_sdk_line() {
 async fn install_auth_rejects_viewer() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let err = h.app.install_plugin(&viewer(), "alpha").await.unwrap_err();
-    assert!(matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }));
+    assert_matches!(err, AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. });
 }
 
 // ── upgrade_plugin error paths ───────────────────────────────────────────────
@@ -3879,7 +3880,7 @@ async fn upgrade_not_found() {
         .upgrade_plugin(&admin(), "nonexistent")
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3923,7 +3924,7 @@ async fn upgrade_not_in_catalog() {
         .unwrap();
 
     let err = h.app.upgrade_plugin(&admin(), "alpha").await.unwrap_err();
-    assert!(matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. }));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -3946,8 +3947,8 @@ async fn upgrade_already_at_latest() {
         .unwrap();
 
     let err = h.app.upgrade_plugin(&admin(), "alpha").await.unwrap_err();
-    assert!(
-        matches!(err, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("already at version 0.2.0"))
+    assert_matches!(
+        err, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("already at version 0.2.0")
     );
 }
 
@@ -4415,7 +4416,7 @@ async fn install_uploaded_plugin_requires_risk_acknowledgement() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. }));
+    assert_matches!(err, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. });
     assert!(err.to_string().contains("risk acknowledgement"));
 }
 
@@ -5099,6 +5100,99 @@ async fn recover_restored_plugins_skips_local_uploads_and_persists_warning() {
     assert!(warning.contains("still enabled"), "{warning}");
 }
 
+fn mixed_backup_installations() -> Vec<PluginInstallation> {
+    let official = make_installation("official", "0.1.0", false, true);
+    let mut community = make_installation("community", "0.1.0", false, true);
+    community.source_kind = PluginSourceKind::Community;
+    let mut manual = make_installation("manual", "0.1.0", false, true);
+    manual.source_kind = PluginSourceKind::Manual;
+    manual.source_repo = Some("example/manual-plugins".to_string());
+    let mut local = make_installation("local-upload", "0.1.0", false, true);
+    local.source_kind = PluginSourceKind::Manual;
+    local.source_repo = None;
+    vec![official, community, manual, local]
+}
+
+fn plugin_ids(installations: &[PluginInstallation]) -> Vec<&str> {
+    installations
+        .iter()
+        .map(|installation| installation.plugin_id.as_str())
+        .collect()
+}
+
+#[test]
+fn a_mixed_backup_recovers_manual_plugins_and_leaves_upstream_ones_without_the_upstream_catalog() {
+    let plan = plan_restored_plugin_recovery(mixed_backup_installations(), false);
+    assert_eq!(
+        plan.recoverable
+            .iter()
+            .map(|target| target.installation.plugin_id.as_str())
+            .collect::<Vec<_>>(),
+        ["manual"]
+    );
+    assert_eq!(
+        plan.recoverable[0].source_repo.as_deref(),
+        Some("example/manual-plugins")
+    );
+    assert_eq!(
+        plugin_ids(&plan.skipped_upstream_catalog),
+        ["official", "community"]
+    );
+    assert_eq!(plugin_ids(&plan.skipped_local_uploads), ["local-upload"]);
+
+    let plan = plan_restored_plugin_recovery(mixed_backup_installations(), true);
+    assert_eq!(
+        plan.recoverable
+            .iter()
+            .map(|target| target.installation.plugin_id.as_str())
+            .collect::<Vec<_>>(),
+        ["official", "community", "manual"]
+    );
+    assert!(plan.skipped_upstream_catalog.is_empty());
+    assert_eq!(plugin_ids(&plan.skipped_local_uploads), ["local-upload"]);
+}
+
+#[tokio::test]
+async fn restore_without_the_upstream_catalog_keeps_upstream_plugins_and_warns_for_each() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let mut official = make_installation("official", "0.1.0", false, true);
+    official.name = "Official".to_string();
+    let mut local = make_installation("local-upload", "0.1.0", false, true);
+    local.name = "Local Upload".to_string();
+    local.source_kind = PluginSourceKind::Manual;
+    local.source_repo = None;
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .extend([official.clone(), local]);
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+
+    h.app
+        .recover_restored_plugins_after_backup_restore()
+        .await
+        .expect("an upstream plugin no longer fails the restore");
+
+    // The upstream plugin is left exactly as the backup restored it; only the
+    // local upload is handled as before.
+    assert_eq!(*h.plugin_repo.installations.lock().await, vec![official]);
+    // Nothing was fetched or recorded for a catalog.
+    assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+    let stored = stored_plugin_catalog_status(&h).await;
+    let payload: serde_json::Value = serde_json::from_str(&stored.status_json).unwrap();
+    let warnings = payload["restoreWarnings"].as_array().expect("warnings");
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings[0].as_str().unwrap().contains("'Local Upload'"),
+        "{warnings:?}"
+    );
+    assert_eq!(
+        warnings[1].as_str().unwrap(),
+        "Plugin 'Official' was not re-downloaded after the restore because this distribution does not use the upstream plugin catalog. Its installation and saved configuration were left as the backup restored them."
+    );
+}
+
 #[test]
 fn a_restored_plugin_whose_version_moved_is_reported_once() {
     let mut installation = make_installation("alpha", "0.3.0", false, true);
@@ -5366,10 +5460,10 @@ async fn dismissing_restore_warnings_rejects_viewer() {
         .await
         .unwrap_err();
 
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
     let stored = stored_plugin_catalog_status(&h).await;
     assert_eq!(stored.status_json, cached_payload.to_string());
     assert_eq!(stored.checked_at, checked_at);
@@ -5840,4 +5934,484 @@ async fn plugin_auto_update_rollback_leaves_a_disabled_plugin_out_of_the_runtime
     let indexer = h.plugin_provider.as_ref().expect("indexer provider");
     assert_eq!(indexer.upsert_count.load(Ordering::Relaxed), 0);
     assert_eq!(indexer.remove_count.load(Ordering::Relaxed), 0);
+}
+
+// ── Distribution policy: the upstream plugin catalog ────────────────────────
+
+fn policy_without_upstream_catalog() -> crate::distribution::DistributionPolicy {
+    crate::distribution::DistributionPolicy {
+        upstream_plugin_catalog: false,
+        ..crate::distribution::DistributionPolicy::BUILD
+    }
+}
+
+async fn seed_cached_central_catalog_with_alpha(h: &TestHarness) {
+    let json = make_raw_catalog_v3_json(&[catalog_entry_with_releases(
+        "alpha",
+        vec![catalog_v3_release(
+            "1.5.0",
+            "https://example.com/alpha-v1_5.wasm.zst",
+            None,
+        )],
+    )]);
+    h.plugin_repo
+        .store_raw_catalog_source(CENTRAL_CATALOG_SOURCE_KEY, "central", Some(json))
+        .await;
+}
+
+#[tokio::test]
+async fn the_fork_build_keeps_the_upstream_plugin_catalog() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    assert!(h.app.distribution_policy().upstream_plugin_catalog);
+    seed_cached_central_catalog_with_alpha(&h).await;
+
+    let offered = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert_eq!(
+        offered
+            .iter()
+            .map(|plugin| plugin.id.as_str())
+            .collect::<Vec<_>>(),
+        ["alpha"]
+    );
+    let status = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+    assert_eq!(status.distribution_reason, None);
+}
+
+#[tokio::test]
+async fn a_distribution_without_the_upstream_catalog_hides_the_cached_one_and_says_why() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    seed_cached_central_catalog_with_alpha(&h).await;
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+
+    let offered = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert!(
+        offered.iter().all(|plugin| plugin.id != "alpha"),
+        "a cached upstream catalog must not be offered: {:?}",
+        offered.iter().map(|plugin| &plugin.id).collect::<Vec<_>>()
+    );
+    // The cached catalog is kept, only not offered.
+    assert!(
+        h.plugin_repo
+            .catalog_sources
+            .lock()
+            .await
+            .iter()
+            .any(|source| source.source_key == CENTRAL_CATALOG_SOURCE_KEY)
+    );
+
+    let status = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+    assert_eq!(
+        status.distribution_reason,
+        Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
+    );
+
+    let refreshed = h
+        .app
+        .refresh_plugin_catalog(&config_admin())
+        .await
+        .expect("a manual refresh skips the upstream catalog");
+    assert!(refreshed.iter().all(|plugin| plugin.id != "alpha"));
+}
+
+#[tokio::test]
+async fn a_stored_upstream_outage_blocks_nothing_without_the_upstream_catalog() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let checked_at = Utc::now() - chrono::Duration::minutes(10);
+    let cached_payload = serde_json::json!({
+        "githubAvailable": false,
+        "blockedActions": ["install", "install_manual", "upgrade", "manual_repo_inspection"],
+        "message": "cached outage",
+        "restoreWarnings": ["cached restore warning"],
+        "lastError": "cached probe failure",
+    });
+    seed_plugin_catalog_status(&h, &cached_payload.to_string(), checked_at).await;
+    h.plugin_repo
+        .store_raw_catalog_source(CENTRAL_CATALOG_SOURCE_KEY, "central", None)
+        .await;
+    {
+        let mut sources = h.plugin_repo.catalog_sources.lock().await;
+        let central = sources
+            .iter_mut()
+            .find(|source| source.source_key == CENTRAL_CATALOG_SOURCE_KEY)
+            .expect("central source");
+        central.last_error = Some("central fetch failure".into());
+    }
+
+    let upstream = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+    assert_eq!(upstream.refresh_state, "degraded");
+    assert!(!upstream.blocked_actions.is_empty());
+
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+    let status = h.app.plugin_catalog_status(&config_admin()).await.unwrap();
+
+    assert_eq!(status.refresh_state, "ready");
+    assert!(
+        status.blocked_actions.is_empty(),
+        "{:?}",
+        status.blocked_actions
+    );
+    assert_eq!(status.outage_message, None);
+    assert_eq!(status.last_error, None);
+    assert_eq!(
+        status.restore_warnings,
+        vec!["cached restore warning".to_string()]
+    );
+    assert_eq!(
+        status.distribution_reason,
+        Some(crate::distribution::refusal::UPSTREAM_PLUGIN_CATALOG_DISABLED)
+    );
+    // The stored record is kept as it was.
+    let stored = stored_plugin_catalog_status(&h).await;
+    assert_eq!(stored.checked_at, checked_at);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&stored.status_json).unwrap(),
+        cached_payload
+    );
+}
+
+#[test]
+fn a_distribution_without_the_upstream_catalog_never_fetches_it() {
+    let _lock = super::tests::ENV_LOCK.lock().expect("lock catalog url env");
+    let _guard = super::tests::EnvGuard::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("build test runtime");
+    runtime.block_on(async {
+        // Any request reaching the catalog URL fails the test.
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&server)
+            .await;
+        // SAFETY: ENV_LOCK serializes access to the process environment.
+        unsafe {
+            std::env::set_var(
+                CATALOG_URL_ENV,
+                format!("{}/catalog-v3.modern.redirect.json", server.uri()),
+            )
+        };
+
+        let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+        h.app
+            .set_distribution_policy(policy_without_upstream_catalog());
+
+        h.app
+            .refresh_plugin_catalog_internal()
+            .await
+            .expect("the background refresh skips the upstream catalog quietly");
+
+        server.verify().await;
+        // Nothing to do, so nothing is written.
+        assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+        assert!(h.plugin_repo.catalog_status.lock().await.is_none());
+    });
+}
+
+const MANUAL_REPO_URL: &str = "https://github.com/example/manual-plugins";
+const MANUAL_PLUGIN_ID: &str = "manual-idx";
+
+/// Accepts only the signer an operator-added repository must carry: the
+/// repository itself, with no workflow pinned.
+fn accept_the_manual_repo_signer(signer: &RequiredSigner) -> AppResult<()> {
+    if signer.github_repository == "example/manual-plugins" && signer.github_workflow.is_none() {
+        Ok(())
+    } else {
+        Err(AppError::Validation(format!(
+            "unexpected signer {}",
+            signer.github_repository
+        )))
+    }
+}
+
+/// An operator-added plugin repository served by `server`, publishing one
+/// plugin at version 1.0.0.
+struct ManualRepoFixture {
+    catalog_url: String,
+    catalog_json: String,
+    compressed_wasm: Vec<u8>,
+}
+
+async fn serve_manual_repo(
+    server: &wiremock::MockServer,
+    h: &TestHarness,
+    catalog_fetches: u64,
+    artifact_fetches: u64,
+) -> ManualRepoFixture {
+    let wasm = b"manual-plugin-wasm".to_vec();
+    let mut descriptor =
+        make_runtime_plugin_load(MANUAL_PLUGIN_ID, "indexer", MANUAL_PLUGIN_ID).descriptor;
+    descriptor.version = "1.0.0".to_string();
+    h.plugin_descriptor_loader.register(&wasm, descriptor);
+    let compressed_wasm = compress_zstd(wasm.clone(), 3).await.unwrap();
+    let base = format!("{}/manual", server.uri());
+    let artifact_url = format!("{base}/plugin.wasm.zst");
+    let catalog_json = make_raw_catalog_v3_json(&[serde_json::json!({
+        "id": MANUAL_PLUGIN_ID,
+        "name": "Manual Plugin",
+        "description": "A plugin from an operator-added repository",
+        "plugin_type": "indexer",
+        "provider_type": MANUAL_PLUGIN_ID,
+        "publisher": "example",
+        "support_tier": "official",
+        "status": "active",
+        "docs_url": MANUAL_REPO_URL,
+        "source_repo": MANUAL_REPO_URL,
+        "required_signer": { "github_repository": "example/manual-plugins" },
+        "releases": [{
+            "version": "1.0.0",
+            "sdk_constraint": scryer_plugin_sdk::current_sdk_constraint(),
+            "artifacts": [{
+                "runtime": "wasm32-wasip2",
+                "required_features": [],
+                "url": artifact_url,
+                "mirror_urls": [],
+                "signature_url": format!("{artifact_url}.bundle.json"),
+                "signature_mirror_urls": [],
+                "digests": [blake3_digest(&compressed_wasm)],
+                "wasm_digests": [blake3_digest(&wasm)],
+                "bytes": wasm.len(),
+            }],
+        }],
+    })]);
+    let catalog_bundle = compress_zstd(b"{}".to_vec(), 3).await.unwrap();
+    for (route, body, fetches) in [
+        (
+            "/manual/catalog-v3.json",
+            catalog_json.clone().into_bytes(),
+            catalog_fetches,
+        ),
+        (
+            "/manual/catalog-v3.json.bundle.zst",
+            catalog_bundle,
+            catalog_fetches,
+        ),
+        (
+            "/manual/plugin.wasm.zst",
+            compressed_wasm.clone(),
+            artifact_fetches,
+        ),
+        (
+            "/manual/plugin.wasm.zst.bundle.json",
+            b"{}".to_vec(),
+            artifact_fetches,
+        ),
+    ] {
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(wiremock::matchers::path(route))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))
+            .expect(fetches)
+            .mount(server)
+            .await;
+    }
+    allow_test_plugin_origin(&server.uri());
+    h.app
+        .set_test_plugin_signature_verifier(accept_the_manual_repo_signer);
+    ManualRepoFixture {
+        catalog_url: format!("{base}/catalog-v3.json"),
+        catalog_json,
+        compressed_wasm,
+    }
+}
+
+async fn seed_manual_repo_source(h: &TestHarness, catalog_url: &str) -> String {
+    let repo = GitHubRepo::parse(MANUAL_REPO_URL).unwrap();
+    let source_key = manual_catalog_source_key(&repo);
+    h.plugin_repo
+        .catalog_sources
+        .lock()
+        .await
+        .push(scryer_domain::PluginCatalogSource {
+            source_key: source_key.clone(),
+            source_kind: "manual".to_string(),
+            source_url: catalog_url.to_string(),
+            github_repo: Some(repo.slug()),
+            support_tier: PluginSupportTier::Unverified,
+            catalog_json: None,
+            last_success_at: None,
+            last_error: None,
+            updated_at: Utc::now(),
+        });
+    source_key
+}
+
+#[test]
+fn a_manual_refresh_without_the_upstream_catalog_refreshes_only_manual_repositories() {
+    let _lock = super::tests::ENV_LOCK.lock().expect("lock catalog url env");
+    let _guard = super::tests::EnvGuard::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("build test runtime");
+    runtime.block_on(async {
+        let server = wiremock::MockServer::start().await;
+        // The upstream catalog is never fetched.
+        wiremock::Mock::given(wiremock::matchers::path("/catalog-v3.modern.redirect.json"))
+            .respond_with(wiremock::ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&server)
+            .await;
+        // SAFETY: ENV_LOCK serializes access to the process environment.
+        unsafe {
+            std::env::set_var(
+                CATALOG_URL_ENV,
+                format!("{}/catalog-v3.modern.redirect.json", server.uri()),
+            )
+        };
+
+        let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+        h.app
+            .set_distribution_policy(policy_without_upstream_catalog());
+        // The manual catalog is fetched exactly once; no artifact is.
+        let fixture = serve_manual_repo(&server, &h, 1, 0).await;
+        let manual_key = seed_manual_repo_source(&h, &fixture.catalog_url).await;
+
+        h.app
+            .refresh_plugin_catalog(&config_admin())
+            .await
+            .expect("a manual refresh covers the manual repositories");
+
+        server.verify().await;
+        let sources = h.plugin_repo.catalog_sources.lock().await;
+        let manual = sources
+            .iter()
+            .find(|source| source.source_key == manual_key)
+            .expect("manual source");
+        assert_eq!(
+            manual.catalog_json.as_deref(),
+            Some(fixture.catalog_json.as_str()),
+            "the refreshed manual catalog is stored"
+        );
+        assert!(manual.last_success_at.is_some());
+        assert_eq!(manual.last_error, None);
+        assert!(
+            sources
+                .iter()
+                .all(|source| source.source_key != CENTRAL_CATALOG_SOURCE_KEY)
+        );
+        assert!(h.plugin_repo.catalog_status.lock().await.is_none());
+    });
+}
+
+#[tokio::test]
+async fn a_mixed_restore_without_the_upstream_catalog_recovers_the_manual_plugin_end_to_end() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+    let server = wiremock::MockServer::start().await;
+    let fixture = serve_manual_repo(&server, &h, 1, 1).await;
+    seed_manual_repo_source(&h, &fixture.catalog_url).await;
+
+    let mut official = make_installation("official", "0.1.0", false, true);
+    official.name = "Official".to_string();
+    let mut manual = make_installation(MANUAL_PLUGIN_ID, "1.0.0", false, true);
+    manual.source_kind = PluginSourceKind::Manual;
+    manual.source_repo = Some(MANUAL_REPO_URL.to_string());
+    manual.support_tier = PluginSupportTier::Unverified;
+    let mut local = make_installation("local-upload", "0.1.0", false, true);
+    local.name = "Local Upload".to_string();
+    local.source_kind = PluginSourceKind::Manual;
+    local.source_repo = None;
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .extend([official.clone(), manual, local]);
+    h.indexer_config_repo.store.lock().await.extend([
+        make_indexer_config("official"),
+        make_indexer_config("local-upload"),
+    ]);
+
+    h.app
+        .recover_restored_plugins_after_backup_restore()
+        .await
+        .expect("the mixed restore completes");
+
+    server.verify().await;
+    // The manual plugin was downloaded again and its artifact persisted.
+    let payload = h
+        .plugin_repo
+        .payloads
+        .lock()
+        .await
+        .get(MANUAL_PLUGIN_ID)
+        .cloned()
+        .expect("the manual plugin's artifact is persisted");
+    assert_eq!(payload.bytes, fixture.compressed_wasm);
+    let installations = h.plugin_repo.installations.lock().await.clone();
+    // The official plugin is left exactly as the backup restored it.
+    assert_eq!(
+        installations
+            .iter()
+            .find(|installation| installation.plugin_id == "official"),
+        Some(&official)
+    );
+    let recovered = installations
+        .iter()
+        .find(|installation| installation.plugin_id == MANUAL_PLUGIN_ID)
+        .expect("the manual plugin stays installed");
+    assert_eq!(recovered.source_kind, PluginSourceKind::Manual);
+    assert_eq!(recovered.version, "1.0.0");
+    // Unchanged contract from develop: the local upload's installation is
+    // removed, and its saved configuration is not.
+    assert!(
+        installations
+            .iter()
+            .all(|installation| installation.plugin_id != "local-upload")
+    );
+    let configs = h.indexer_config_repo.store.lock().await;
+    for provider in ["official", "local-upload"] {
+        assert!(
+            configs
+                .iter()
+                .any(|config| config.provider_type == provider),
+            "{provider} configuration is preserved"
+        );
+    }
+    drop(configs);
+
+    let stored = stored_plugin_catalog_status(&h).await;
+    let payload: serde_json::Value = serde_json::from_str(&stored.status_json).unwrap();
+    let warnings = payload["restoreWarnings"].as_array().expect("warnings");
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings[0].as_str().unwrap().contains("'Local Upload'"),
+        "{warnings:?}"
+    );
+    assert_eq!(
+        warnings[1].as_str().unwrap(),
+        "Plugin 'Official' was not re-downloaded after the restore because this distribution does not use the upstream plugin catalog. Its installation and saved configuration were left as the backup restored them."
+    );
+}
+
+#[tokio::test]
+async fn installed_plugins_keep_loading_without_the_upstream_catalog() {
+    let h = bootstrap_plugins_with_settings(
+        Some(MockPluginProvider::new()),
+        MockSettingsStore::with_plugin_auto_update(false),
+    );
+    h.app
+        .set_distribution_policy(policy_without_upstream_catalog());
+    let mut installation = official_catalog_installation("synthetic-installed", "0.1.0");
+    let mut descriptor =
+        make_runtime_plugin_load("synthetic-installed", "indexer", "synthetic-installed")
+            .descriptor;
+    descriptor.version = "0.1.0".into();
+    installation.descriptor_json = Some(serde_json::to_string(&descriptor).unwrap());
+    seed_auto_update_installation(&h, installation).await;
+
+    let report = h.app.load_runtime_plugins_at_boot().await.unwrap();
+
+    assert!(
+        report
+            .loaded
+            .iter()
+            .any(|plugin| plugin.descriptor.id == "synthetic-installed"),
+        "an installed plugin loads whatever the catalog policy"
+    );
+    assert!(report.failed.is_empty());
+    assert!(report.sdk_incompatible.is_empty());
 }

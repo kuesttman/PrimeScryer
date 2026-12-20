@@ -35,6 +35,8 @@ const cs: LocaleDictionary = {
     "Přeložená data NZB jsou neplatná.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Klienta pro stahování určeného směrováním se nepodařilo najít.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vyžaduje klíč API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -139,6 +141,10 @@ const cs: LocaleDictionary = {
     "Pro upgrade aplikace není dost volného místa.",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "Úloha upgradu aplikace už běží.",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "Tato distribuce nepoužívá oficiální katalog pluginů Scryeru. Nainstalované pluginy dál fungují.",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "Tato distribuce nenabízí oficiální vydání Scryeru. Pro aktualizaci nainstalujte novější sestavení této distribuce.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "Žurnál upgradu aplikace zaznamenává nepodporovanou fázi.",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":
@@ -398,9 +404,9 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Soukromý klíč SSH se nepodařilo přečíst.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Tunely SSH nepřijímají hesla; použijte soukromý klíč Ed25519.",
+    "Tunely SSH nepřijímají hesla; použijte soukromý klíč Ed25519 nebo ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Tunely SSH vyžadují soukromý klíč Ed25519.",
+    "Tunely SSH vyžadují soukromý klíč Ed25519 nebo ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Tunely SSH vyžadují uživatelské jméno.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -415,6 +421,8 @@ const cs: LocaleDictionary = {
     "Sledované stahování nebylo nalezeno.",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "Ignorovat lze jen stahování, jehož import je zablokovaný nebo selhal.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "Nyní lze opakovat pouze import, který čeká na další pokus.",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
     "MTU tunelu je mimo povolený rozsah.",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
@@ -466,6 +474,12 @@ const cs: LocaleDictionary = {
     "Úlohy mazání knihovny je nutné spouštět smazáním knihovny.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Operace s umístěním je nutné spouštět mutací operace s umístěním.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Importy začínají po dokončení stahování nebo po zařazení ručního importu do fronty.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Tento průchod se spouští, když ho spustí jeho služba na pozadí.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Tato úloha se spouští ze své vlastní obrazovky, ne ze seznamu úloh.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Úlohy mazání souborů médií je nutné spouštět mutací mazání souboru médií.",
   "error.reason.JOB_NO_LIBRARIES":
@@ -565,8 +579,18 @@ const cs: LocaleDictionary = {
     "Konflikty vlastnictví složek nelze přiřadit ani převzít.",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "Propojená složka vyžaduje před skenováním výslovné vyřešení vlastnictví.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "Propojená složka odkazuje do složky knihovny, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "Propojená složka odkazuje do složky jiného titulu, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "Cíl propojené složky nelze přečíst, proto nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "Úložiště této knihovny nepodporuje odkazy, proto propojená složka nebyla převedena.",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "Propojenou složku se nepodařilo převést na složku odkazů.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Toto stahování nemá ověřenou historii stažení ze Scryeru. Nebylo přidáno na seznam blokovaných ani smazáno a nebylo požádáno o vyhledání náhrady.",
+    "Toto stahování nemá ověřenou historii stažení ze PrimeScryeru. Nebylo přidáno na seznam blokovaných ani smazáno a nebylo požádáno o vyhledání náhrady.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Tato položka klienta teď patří jinému stahování. Obnovte frontu a zkuste to znovu.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -602,6 +626,10 @@ const cs: LocaleDictionary = {
     "Tento balík zálohy je šifrovaný a vyžaduje heslo.",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "Tato záloha obsahuje něco jiného než soubory a složky, takže ji nelze obnovit.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "Záloha obsahuje jen část skupiny propojených tabulek PrimeScryer, takže by obnovení porušilo vazby mezi nimi.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "Tabulka PrimeScryer v záloze obsahuje neplatné časové razítko, takže zálohu nelze obnovit.",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Balík zálohy je neplatný.",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
     "Balík zálohy nebyl nalezen.",
@@ -610,9 +638,9 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Balík zálohy se stále vytváří.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Tabulky zálohy neodpovídají tomu, co tato verze Scryeru umí obnovit.",
+    "Tabulky zálohy neodpovídají tomu, co tato verze PrimeScryeru umí obnovit.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Tato záloha obsahuje více položek, než má záloha Scryeru, takže ji nelze obnovit.",
+    "Tato záloha obsahuje více položek, než má záloha PrimeScryeru, takže ji nelze obnovit.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Manifest kontrolních součtů zálohy je neúplný.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -693,7 +721,7 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Toto připojení není nastaveno pro externí přihlášení.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Pro externí účet se nepodařilo přidělit uživatelské jméno Scryeru.",
+    "Pro externí účet se nepodařilo přidělit uživatelské jméno PrimeScryeru.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Neplatné přihlašovací údaje.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Přihlašovací údaje nejsou dostupné.",
@@ -736,7 +764,7 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Tato verze šifrované zálohy není podporována.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Externě spravovaní uživatelé si nemohou nastavit heslo Scryeru.",
+    "Externě spravovaní uživatelé si nemohou nastavit heslo PrimeScryeru.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED": "Externí účet je vypnutý.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
     "Externí účet je vypnutý a musí ho opravit správce.",
@@ -777,7 +805,7 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Pozvánky Jellyfin vyžadují výběr uživatele Jellyfin ze seznamu.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Pozvánky Jellyfin vyžadují uložený klíč API Jellyfin, aby Scryer mohl zjistit neměnné ID uživatele.",
+    "Pozvánky Jellyfin vyžadují uložený klíč API Jellyfin, aby PrimeScryer mohl zjistit neměnné ID uživatele.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Autorizace propojení Jellyfin se změnila.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -879,7 +907,7 @@ const cs: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Pozvánky Plex vyžadují výběr uživatele Plex ze seznamu.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Pozvánky Plex vyžadují uložený token Plex, aby Scryer mohl zjistit neměnné ID uživatele.",
+    "Pozvánky Plex vyžadují uložený token Plex, aby PrimeScryer mohl zjistit neměnné ID uživatele.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "Před použitím Plexu k ověřování je nutné vyhledat server Plex.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -1007,7 +1035,7 @@ const cs: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Cesta ke složce konfliktu ukazuje na soubor, ne na adresář.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer nemá oprávnění číst soubor nebo složku konfliktu.",
+    "PrimeScryer nemá oprávnění číst soubor nebo složku konfliktu.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Soubor nebo složku konfliktu se nepodařilo přečíst. Zkontrolujte přístup k úložišti a obnovte náhled.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -1085,17 +1113,28 @@ const cs: LocaleDictionary = {
     "Struktura média je poškozená. Před importem zkontrolujte zdrojový soubor.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Médium je zašifrované a nelze je ověřit.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "Soubor je kratší, než udává jeho kontejner, takže jeho část chybí. Import čeká na kontrolu.",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "Kontejner ({{structure}}) udává {{declaredEnd}}, ale soubor má {{fileLength}}, takže chybí {{missingBytes}}. Import čeká na kontrolu.",
+  "media.extentStructure.matroskaSegment": "segment Matroska",
+  "media.extentStructure.matroskaSeekEntry": "položka SeekHead Matroska",
+  "media.extentStructure.mp4TopLevelBox": "box MP4 nejvyšší úrovně",
+  "media.extentStructure.mp4SampleTable": "tabulka vzorků MP4",
+  "media.extentStructure.riffSize": "velikost v hlavičce RIFF",
+  "media.extentStructure.aviMovi": "seznam movi AVI",
+  "media.extentStructure.aviIndex": "index AVI",
+  "media.extentStructure.unknown": "neznámá struktura",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "Tento soubor je pro titul označen jako vadný, proto nebyl importován.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "Vadné soubory titulu se nepodařilo zkontrolovat, proto import čeká na kontrolu.",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Scryer se nemůže připojit k bráně metadat, protože se systémové hodiny liší o více než 5 minut. Synchronizujte systémové hodiny a restartujte Scryer.",
-  "initialAuth.title": "Nastavení přístupu ke Scryeru",
+    "PrimeScryer se nemůže připojit k bráně metadat, protože se systémové hodiny liší o více než 5 minut. Synchronizujte systémové hodiny a restartujte PrimeScryer.",
+  "initialAuth.title": "Nastavení přístupu ke PrimeScryeru",
   "initialAuth.description":
     "Než budete pokračovat, zvolte, zda tato instance vyžaduje přihlášení.",
-  "initialAuth.choose": "Jak mají lidé přistupovat ke Scryeru?",
+  "initialAuth.choose": "Jak mají lidé přistupovat ke PrimeScryeru?",
   "initialAuth.passwordMode": "Vyžadovat heslo správce",
   "initialAuth.noAuthMode": "Pokračovat bez ověřování",
   "initialAuth.environment":
@@ -1107,29 +1146,30 @@ const cs: LocaleDictionary = {
   "initialAuth.mismatch": "Hesla se neshodují.",
   "initialAuth.acknowledge":
     "Beru na vědomí, že kdokoli, kdo se k této instanci bez ověřování dostane, může jednat jako správce. Stávající síťová omezení nadále platí.",
-  "initialAuth.networkHeading": "Kdo se může ke Scryeru připojit?",
+  "initialAuth.networkHeading": "Kdo se může ke PrimeScryeru připojit?",
   "initialAuth.networkLocal": "Jen tento počítač",
   "initialAuth.networkLocalBody": "Dostupné na adrese localhost.",
-  "initialAuth.networkOther": "Ke Scryeru se mohou připojit i jiné počítače",
+  "initialAuth.networkOther":
+    "Ke PrimeScryeru se mohou připojit i jiné počítače",
   "initialAuth.networkOtherBody":
-    "Ke Scryeru se mohou připojit další zařízení ve vaší síti. Projeví se po restartu.",
+    "Ke PrimeScryeru se mohou připojit další zařízení ve vaší síti. Projeví se po restartu.",
   "initialAuth.networkContainer":
     "Síťový přístup určují porty, které váš kontejner zveřejňuje.",
   "initialAuth.networkEnvironment":
-    "Tato instalace pevně nastavuje adresu Scryeru pomocí SCRYER_BIND.",
+    "Tato instalace pevně nastavuje adresu PrimeScryeru pomocí SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Bez ověřování získá každý ve vaší síti, kdo se ke Scryeru připojí, plný přístup správce, a přístup bez ověřování z jiných počítačů je zastaralý. Pokud mají Scryer používat i jiné počítače, zvolte místo toho „Vyžadovat heslo správce“.",
-  "initialAuth.restartTitle": "Restartovat Scryer",
+    "Bez ověřování získá každý ve vaší síti, kdo se ke PrimeScryeru připojí, plný přístup správce, a přístup bez ověřování z jiných počítačů je zastaralý. Pokud mají PrimeScryer používat i jiné počítače, zvolte místo toho „Vyžadovat heslo správce“.",
+  "initialAuth.restartTitle": "Restartovat PrimeScryer",
   "initialAuth.restartBody":
-    "Nastavení je uloženo. Jiné počítače se ke Scryeru připojí po jeho restartu.",
+    "Nastavení je uloženo. Jiné počítače se ke PrimeScryeru připojí po jeho restartu.",
   "initialAuth.restartNow": "Restartovat nyní",
   "initialAuth.restartLater": "Restartovat později",
-  "initialAuth.restarting": "Restartování Scryeru…",
+  "initialAuth.restarting": "Restartování PrimeScryeru…",
   "initialAuth.restartUnreachable":
-    "Scryer neodpovídá už 45 sekund. Zkontrolujte výstup serveru a pak tuto stránku znovu načtěte.",
+    "PrimeScryer neodpovídá už 45 sekund. Zkontrolujte výstup serveru a pak tuto stránku znovu načtěte.",
   "initialAuth.code": "Instalační kód",
   "initialAuth.codeHelp":
-    "Jednorázový kód najdete v konzoli serveru nebo ve výstupu kontejneru či služby. Na desktopu otevřete logs/console.log v datové složce Scryeru. Restart Scryeru kód nahradí.",
+    "Jednorázový kód najdete v konzoli serveru nebo ve výstupu kontejneru či služby. Na desktopu otevřete logs/console.log v datové složce PrimeScryeru. Restart PrimeScryeru kód nahradí.",
   "initialAuth.continue": "Uložit heslo a pokračovat",
   "initialAuth.continueWithout": "Potvrdit bez ověřování a pokračovat",
   "initialAuth.saving": "Ukládání…",
@@ -1143,7 +1183,7 @@ const cs: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Přihlaste se dočasným heslem správce a nahraďte ho.",
   "initialAuth.invalidCode":
-    "Zadejte instalační kód z konzole serveru, nebo na desktopu ze souboru logs/console.log v datové složce Scryeru.",
+    "Zadejte instalační kód z konzole serveru, nebo na desktopu ze souboru logs/console.log v datové složce PrimeScryeru.",
   "initialAuth.rateLimited":
     "Příliš mnoho nesprávných instalačních kódů. Počkejte minutu a zkuste to znovu.",
   "initialAuth.modeConflict":
@@ -1163,19 +1203,25 @@ const cs: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Zadejte IP adresu, například 127.0.0.1 nebo 192.168.1.20, bez portu.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "Adresu Scryeru v této instalaci nastavuje SCRYER_BIND, takže ji zde nelze změnit.",
+    "Adresu PrimeScryeru v této instalaci nastavuje SCRYER_BIND, takže ji zde nelze změnit.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Zvolte adresu, nebo výchozí hodnotu, ne obojí.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer už toto síťové nastavení používá, restart tedy není potřeba.",
+    "PrimeScryer už toto síťové nastavení používá, restart tedy není potřeba.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer se zde nemůže restartovat sám. Restartujte ho stejným způsobem, jakým jste ho spustili.",
+    "PrimeScryer se zde nemůže restartovat sám. Restartujte ho stejným způsobem, jakým jste ho spustili.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Katalog profilů zpoždění je neplatný.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "Zásady důvěryhodných proxy jsou neplatné.",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
     "Profil seedování je neplatný.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "Tento klient pro stahování neumí smazat soubory stažení.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "Soubory tohoto stažení stále používá import. Odeberte ho bez nich, nebo to zkuste později.",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "Soubory tohoto stažení jsou nebo mohou být soubory knihovny, proto je s ním nelze smazat.",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "Deskriptor pluginu není kompatibilní s tímto SDK.",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -1183,7 +1229,7 @@ const cs: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "Klíče API nejsou pro připojení WebSocket podporovány.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Pro přístup k WebSocketu bez ověřování je vyžadován důkaz webového klienta Scryer.",
+    "Pro přístup k WebSocketu bez ověřování je vyžadován důkaz webového klienta PrimeScryer.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Povolený název hostitele je neplatný. Zadejte až 64 názvů hostitelů bez schématu, portu nebo cesty.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -1191,7 +1237,7 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Než začnete důvěřovat přeposlaným adresám jen od důvěryhodných proxy, přidejte důvěryhodnou proxy.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "Scryer byl otevřen přes název hostitele, který není na seznamu povolených názvů hostitelů.",
+    "PrimeScryer byl otevřen přes název hostitele, který není na seznamu povolených názvů hostitelů.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "URL artefaktu se překládá na soukromý nebo jinak zakázaný cíl.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -1449,7 +1495,7 @@ const cs: LocaleDictionary = {
     "Existující výstup se nepodařilo ověřit vůči tomuto stahování. Byl zachován ke kontrole.",
   "palette.title": "Barevná paleta",
   "palette.description": "Zvolte vzhled pro svůj účet na všech zařízeních.",
-  "palette.scryerDefault": "Výchozí Scryer",
+  "palette.scryerDefault": "Výchozí PrimeScryer",
   "palette.slate": "Břidlice",
   "palette.ocean": "Oceán",
   "palette.forest": "Les",
@@ -1457,6 +1503,22 @@ const cs: LocaleDictionary = {
   "palette.ember": "Žhavé uhlíky",
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
+  "palette.terminal": "Terminál",
+  "palette.arctic": "Arktida",
+  "palette.highContrast": "Vysoký kontrast",
+  "palette.dune": "Duna",
+  "palette.sequoia": "Sekvoje",
+  "palette.dusk": "Soumrak",
+  "palette.lagoon": "Laguna",
+  "palette.psychosis": "Psychóza",
+  "palette.neon": "Neon",
+  "palette.reactor": "Reaktor",
+  "palette.acid": "Kyselina",
+  "palette.synthwave": "Synthwave",
+  "palette.style": "Styl",
+  "palette.styleStandard": "Standardní",
+  "palette.styleSquare": "Hranatý",
+  "palette.styleGlass": "Sklo",
   "palette.choose": "Zvolit barevnou paletu",
   "palette.saveFailed":
     "Vzhled se nepodařilo uložit. Byl obnoven předchozí výběr.",
@@ -1480,9 +1542,13 @@ const cs: LocaleDictionary = {
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
     "Vyčištění katalogu selhalo. Před dalším pokusem vytvořte nový náhled.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Koš byl zapnut nebo vypnut. Znovu zobrazte náhled a potvrďte.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Koš je vypnutý, proto nebylo nic smazáno. Znovu zobrazte náhled.",
   "settings.downloadClientHttpDownloadDir": "Složka pro stahování",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Kam se zapisují dokončené soubory a jejich rozpracované části, jak je vidí Scryer. Scryer si frontu tohoto downloaderu ukládá ve složce .scryer-http uvnitř této složky.",
+    "Kam se zapisují dokončené soubory a jejich rozpracované části, jak je vidí PrimeScryer. PrimeScryer si frontu tohoto downloaderu ukládá ve složce .scryer-http uvnitř této složky.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "Souběžná stahování",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "Kolik vydání se stahuje najednou (1 až 8).",
@@ -1494,6 +1560,8 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Hostitele, port a klíč API zkopírujte v InfiniDysk z Nastavení → Klient pro stahování. PrimeScryer musí vidět složku dokončených stahování a připojení InfiniDysk na stejných cestách, nebo přes mapování cest. Odebrání úlohy z InfiniDysk nikdy nesmaže její soubory z připojení.",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -1554,10 +1622,10 @@ const cs: LocaleDictionary = {
     "Tento klient TorBox takové stahování nemá.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "Klient TorBox nemá API token.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "Účet TorBox obsahuje více položek, než Scryer u nového stahování kontroluje. Odstraňte některé položky v TorBoxu.",
+    "Účet TorBox obsahuje více položek, než PrimeScryer u nového stahování kontroluje. Odstraňte některé položky v TorBoxu.",
   "settings.publicUrlTitle": "Veřejná URL",
   "settings.publicUrlHelp":
-    "Adresa, na které lidé a služby dosáhnou Scryeru, například https://scryer.example.com. Propojování účtů a OAuth používají změnu okamžitě, přístupové klíče (passkey) ji použijí až po restartu Scryeru.",
+    "Adresa, na které lidé a služby dosáhnou PrimeScryeru, například https://scryer.example.com. Propojování účtů a OAuth používají změnu okamžitě, přístupové klíče (passkey) ji použijí až po restartu PrimeScryeru.",
   "settings.publicUrlLabel": "Veřejná URL",
   "settings.publicUrlEnvironmentLocked":
     "Nastaveno proměnnou SCRYER_PUBLIC_URL. Pro úpravu změňte proměnnou prostředí.",
@@ -1572,9 +1640,9 @@ const cs: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "Veřejná URL nesmí obsahovat parametry dotazu ani fragment.",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer je obsluhován z kořene, takže veřejná URL nesmí obsahovat cestu.",
+    "PrimeScryer je obsluhován z kořene, takže veřejná URL nesmí obsahovat cestu.",
   "settings.publicUrlError.path_mismatch":
-    "Cesta ve veřejné URL musí být prázdná nebo odpovídat základní cestě, pod kterou je Scryer obsluhován.",
+    "Cesta ve veřejné URL musí být prázdná nebo odpovídat základní cestě, pod kterou je PrimeScryer obsluhován.",
   "settings.publicUrlError.environment_locked":
     "Veřejná URL je nastavena proměnnou SCRYER_PUBLIC_URL a nelze ji změnit zde.",
   "settings.publicUrlError.save_and_reset":
@@ -1582,7 +1650,7 @@ const cs: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Tato změna přestane fungovat se zaregistrovanými přístupovými klíči. Pro uložení to potvrďte.",
   "settings.publicUrlPasskeyRestart":
-    "Přístupové klíče (passkey) se přizpůsobí změně veřejné URL po restartu Scryeru.",
+    "Přístupové klíče (passkey) se přizpůsobí změně veřejné URL po restartu PrimeScryeru.",
   "settings.publicUrlClear": "Vymazat veřejnou URL",
   "settings.publicUrlSaved": "Veřejná URL uložena.",
   "settings.publicUrlLoadError": "Veřejnou URL se nepodařilo načíst.",
@@ -1596,16 +1664,16 @@ const cs: LocaleDictionary = {
   "settings.publicUrlBindAddress": "Vázaná adresa",
   "settings.publicUrlBindPending": "Adresa naslouchání po restartu",
   "settings.networkGroupTitle": "Síť",
-  "settings.networkTitle": "Kdo se ke Scryeru dostane",
+  "settings.networkTitle": "Kdo se ke PrimeScryeru dostane",
   "settings.networkHelp":
-    "Zvolte, zda Scryer může otevřít jen tento počítač, nebo i jiné počítače ve vaší síti. Změny se projeví po restartu Scryeru.",
+    "Zvolte, zda PrimeScryer může otevřít jen tento počítač, nebo i jiné počítače ve vaší síti. Změny se projeví po restartu PrimeScryeru.",
   "settings.networkAdvanced": "Pokročilé",
   "settings.networkCustom": "Konkrétní adresa tohoto počítače",
   "settings.networkCustomLabel": "IP adresa",
   "settings.networkCustomHelp":
-    "Zadejte IP adresu, která patří tomuto počítači, například jeho adresu ve vaší síti. Scryer ponechá svůj aktuální port.",
+    "Zadejte IP adresu, která patří tomuto počítači, například jeho adresu ve vaší síti. PrimeScryer ponechá svůj aktuální port.",
   "settings.networkPinnedEnvironment":
-    "Tyto ovládací prvky jsou vypnuté, protože SCRYER_BIND v konfiguraci spouštění Scryeru toto nastavení přepisuje. Vývojová spuštění přes cargo xtask serve ho nastavují automaticky. Změňte adresu v konfiguraci spouštění a restartujte Scryer, nebo přepsání odeberte a spravujte ho zde.",
+    "Tyto ovládací prvky jsou vypnuté, protože SCRYER_BIND v konfiguraci spouštění PrimeScryeru toto nastavení přepisuje. Vývojová spuštění přes cargo xtask serve ho nastavují automaticky. Změňte adresu v konfiguraci spouštění a restartujte PrimeScryer, nebo přepsání odeberte a spravujte ho zde.",
   "settings.networkPinnedContainer":
     "O síťovém přístupu rozhodují porty, které váš kontejner publikuje, takže ho zde nelze změnit.",
   "settings.networkClear": "Použít výchozí",
@@ -1614,20 +1682,20 @@ const cs: LocaleDictionary = {
   "settings.networkSaveError": "Síťový přístup se nepodařilo uložit.",
   "settings.networkPendingSource": "Po restartu",
   "settings.networkRestartPending":
-    "Po restartu bude Scryer naslouchat na {{address}}.",
+    "Po restartu bude PrimeScryer naslouchat na {{address}}.",
   "settings.networkRestartNow": "Restartovat nyní",
-  "settings.networkRestarting": "Restartování Scryeru…",
+  "settings.networkRestarting": "Restartování PrimeScryeru…",
   "settings.networkRestartUnreachable":
-    "Scryer neodpověděl 45 sekund. Pokud jste změnili, kdo se k němu dostane, otevřete ho na nové adrese ({{address}}) nebo zkontrolujte výstup serveru.",
-  "settings.networkRestartFailed": "Scryer se nepodařilo restartovat.",
+    "PrimeScryer neodpověděl 45 sekund. Pokud jste změnili, kdo se k němu dostane, otevřete ho na nové adrese ({{address}}) nebo zkontrolujte výstup serveru.",
+  "settings.networkRestartFailed": "PrimeScryer se nepodařilo restartovat.",
   "settings.networkFallbackTitle":
-    "Scryer naslouchá na {{address}} místo na nastavené adrese.",
+    "PrimeScryer naslouchá na {{address}} místo na nastavené adrese.",
   "settings.networkFallback.unbindable":
-    "Scryer nemohl použít {{address}}, takže zůstal dostupný jen z tohoto počítače. Ověřte, že adresa patří tomuto počítači, a zvolte znovu.",
+    "PrimeScryer nemohl použít {{address}}, takže zůstal dostupný jen z tohoto počítače. Ověřte, že adresa patří tomuto počítači, a zvolte znovu.",
   "settings.networkFallback.storedInvalid":
-    "Uložená síťová adresa není platná, takže Scryer použil výchozí. Zvolte znovu a nahraďte ji.",
+    "Uložená síťová adresa není platná, takže PrimeScryer použil výchozí. Zvolte znovu a nahraďte ji.",
   "settings.networkFallback.storedUnreadable":
-    "Uloženou síťovou adresu se nepodařilo přečíst, takže Scryer použil výchozí. Zvolte znovu a nahraďte ji.",
+    "Uloženou síťovou adresu se nepodařilo přečíst, takže PrimeScryer použil výchozí. Zvolte znovu a nahraďte ji.",
   "settings.publicUrlTrustedProxies": "Důvěryhodné proxy servery",
   "settings.publicUrlPasskeyRpId": "ID relying party pro přístupový klíč",
   "settings.publicUrlPasskeyRpOrigin": "Origin přístupového klíče",
@@ -1645,9 +1713,9 @@ const cs: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "Uživatelé s přístupovými klíči: {{users}}. Bez aplikace autentikátoru jako druhého faktoru: {{passkeyOnly}}. Tito uživatelé budou uzamčeni: nebudou se moci přihlásit, dokud se jejich faktory nenastaví znovu.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryeru se nepodařilo spočítat zaregistrované přístupové klíče; počítejte s tím, že se někteří uživatelé uzamknou.",
+    "PrimeScryeru se nepodařilo spočítat zaregistrované přístupové klíče; počítejte s tím, že se někteří uživatelé uzamknou.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "Pro obnovení přístupu může administrátor, který se stále dokáže přihlásit, otevřít {{users}} a pro každého uzamčeného uživatele použít {{reset}}; nebo vrátit veřejnou URL zpět a restartovat Scryer; nebo spustit Scryer s SCRYER_RECOVERY_ADMIN_PASSWORD a přihlásit se jako záchranný administrátor.",
+    "Pro obnovení přístupu může administrátor, který se stále dokáže přihlásit, otevřít {{users}} a pro každého uzamčeného uživatele použít {{reset}}; nebo vrátit veřejnou URL zpět a restartovat PrimeScryer; nebo spustit PrimeScryer s SCRYER_RECOVERY_ADMIN_PASSWORD a přihlásit se jako záchranný administrátor.",
   "settings.publicUrlPasskeyWarningConfirm": "Přesto uložit",
   "settings.pluginSettings": "Nastavení pluginu",
   "settings.pluginSettingsLoadFailed":
@@ -1727,6 +1795,28 @@ const cs: LocaleDictionary = {
   "mediaInfo.discImportMovie": "Importovat film",
   "mediaInfo.discSkip": "Přeskočit (nepřiřazeno)",
   "mediaInfo.discAutomaticChoice": "Automaticky nejdelší titul",
+  "mediaInfo.discFolderImport":
+    "Vyberte, který titul této složky Blu-ray je film. Importuje se jen tento titul.",
+  "mediaInfo.discFolderTranscodingOff":
+    "Překódování na tomto serveru není dostupné, proto zde nelze vybrat titul disku.",
+  "mediaInfo.discFolderHeld":
+    "Automatický import tento disk pozdržel: {{reason}}",
+  "mediaInfo.discFolderAutomatic": "Automatická volba",
+  "mediaInfo.discFolderMoreTitles":
+    "{{shown}} z {{count}} titulů disku je dost dlouhých na to, aby byly filmem; ostatní nejsou uvedeny.",
+  "mediaInfo.discFolderTitleFacts":
+    "Kapitoly {{chapters}} · Klipy {{clips}} · Úhly {{angles}}",
+  "mediaInfo.discFolderAudio": "Zvuk: {{tracks}}",
+  "mediaInfo.discFolderSubtitles": "Titulky: {{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "Přehrává stejné klipy jako {{titles}}",
+  "mediaInfo.discFolderFullestStreams":
+    "Nejúplnější seznam stop, kopíruje ho automatický import",
+  "mediaInfo.discAudioOtherCodec": "Jiný kodek",
+  "mediaInfo.discAudioLayout.MONO": "Mono",
+  "mediaInfo.discAudioLayout.STEREO": "Stereo",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Vícekanálový",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "Stereo + vícekanálový",
   "mediaInfo.discNoTitles":
     "Nebyly nalezeny žádné podporované tituly disku. Zdroj zůstane beze změny.",
   "scoring.mandatoryRejection": "Povinný požadavek selhal",
@@ -1749,6 +1839,7 @@ const cs: LocaleDictionary = {
   "help.seasonInteractiveSearchTooltip":
     "Nyní vyhledat celou tuto řadu a vybrat, které vydání zařadit do fronty.",
   "label.refresh": "Obnovit",
+  "label.loadMore": "Načíst další",
   "label.refreshing": "Obnovování…",
   "label.retry": "Zkusit znovu",
   "label.save": "Uložit",
@@ -1770,11 +1861,11 @@ const cs: LocaleDictionary = {
   "folderBrowser.selectPath": "Vybrat cestu",
   "folderBrowser.go": "Přejít",
   "folderBrowser.descriptionFileOrFolder":
-    "Procházejte cesty na hostiteli Scryeru a vyberte soubor nebo složku.",
+    "Procházejte cesty na hostiteli PrimeScryeru a vyberte soubor nebo složku.",
   "folderBrowser.descriptionFile":
-    "Procházejte cesty na hostiteli Scryeru a vyberte soubor.",
+    "Procházejte cesty na hostiteli PrimeScryeru a vyberte soubor.",
   "folderBrowser.descriptionFolder":
-    "Procházejte cesty na hostiteli Scryeru a vyberte složku.",
+    "Procházejte cesty na hostiteli PrimeScryeru a vyberte složku.",
   "folderBrowser.loading": "Načítání složek",
   "folderBrowser.emptyFilesAndFolders": "Žádné soubory ani podsložky",
   "folderBrowser.emptyFolders": "Žádné podsložky",
@@ -1800,6 +1891,7 @@ const cs: LocaleDictionary = {
   "label.createEnabled": "Vytvořit zapnuté",
   "label.createDisabled": "Vytvořit vypnuté",
   "unit.seconds": "sekund",
+  "unit.days": "dní",
   "label.enable": "Zapnout",
   "label.disable": "Vypnout",
   "label.version": "Verze",
@@ -1840,8 +1932,8 @@ const cs: LocaleDictionary = {
   "nav.auditLogs": "Auditní protokoly",
   "nav.users": "Uživatelé",
   "nav.securityAccess": "Zabezpečení a přístup",
-  "nav.mobileTitle": "Navigace Scryer",
-  "nav.mobileDescription": "Hlavní navigace Scryer",
+  "nav.mobileTitle": "Navigace PrimeScryer",
+  "nav.mobileDescription": "Hlavní navigace PrimeScryer",
   "nav.mobileTrigger": "Otevřít navigaci",
   "nav.group.overview": "Přehled",
   "nav.group.catalogs": "Katalogy",
@@ -1914,11 +2006,14 @@ const cs: LocaleDictionary = {
   "dashboard.rootCount": "Kořenových složek: {{count}}",
   "dashboard.rootCountOne": "1 kořenová složka",
   "dashboard.storageFree": "volno {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop u této složky hlásí hlavní disk Macu. Skutečné volné místo se může lišit.",
   "dashboard.storageUnavailable": "Využití nedostupné",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",
-  "dashboard.storageLibraryUsageHint":
-    "Knihovna zabírá {{library}} TB; na svazku je obsazeno {{used}} TB",
+  "dashboard.storageRootSize": "zde {{size}}",
+  "dashboard.storageRingHint":
+    "Tato složka zabírá {{folder}} % disku. Disk je zaplněn z {{disk}} %.",
   "dashboard.tagLow": "NÍZKÉ",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "Aktivních: {{count}}",
@@ -2028,7 +2123,6 @@ const cs: LocaleDictionary = {
     "Kanály objevování se zobrazí, jakmile budou mít data ze synchronizace.",
   "discovery.clearAll": "Vymazat vše",
   "discovery.releaseYear": "Rok vydání",
-  "discovery.minimumRating": "Minimální hodnocení",
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nově ve streamingu",
   "discovery.section.newOnPhysical": "Nově na Blu-ray",
@@ -2065,10 +2159,10 @@ const cs: LocaleDictionary = {
   "settings.openMediaServers": "Otevřít mediální servery",
   "settings.securitySkipLocalIps": "Přeskočit pro místní IP adresy",
   "settings.securitySkipLocalIpsHelp":
-    "Je-li zapnuto, volající z 10.0.0.0/8, 172.16.0.0/12 nebo 192.168.0.0/16 mohou přistupovat ke Scryeru bez přihlášení.",
+    "Je-li zapnuto, volající z 10.0.0.0/8, 172.16.0.0/12 nebo 192.168.0.0/16 mohou přistupovat ke PrimeScryeru bez přihlášení.",
   "settings.securityMcpEnabled": "Povolit server MCP",
   "settings.securityMcpEnabledHelp":
-    "Umožní agentům pro programování používat dovednosti Scryeru přes MCP na /mcp s klíčem API. Je-li vypnuto, každý požadavek MCP je odmítnut; klíče API dál fungují s GraphQL API.",
+    "Umožní agentům pro programování používat dovednosti PrimeScryeru přes MCP na /mcp s klíčem API. Je-li vypnuto, každý požadavek MCP je odmítnut; klíče API dál fungují s GraphQL API.",
   "settings.securityMcpEnvOverride":
     "Je nastavena proměnná SCRYER_MCP_ENABLED, která rozhoduje, zda server MCP odpovídá. Uložená volba platí až po odebrání proměnné.",
   "settings.securityLocalTrust": "Důvěra v místní síť",
@@ -2077,7 +2171,7 @@ const cs: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "Nebezpečné za reverzní proxy, která nepředává adresy klientů. Každý požadavek pak přichází z místní adresy proxy a přeskočí přihlášení.",
   "settings.securityAuthlessProxyWarning":
-    "Bez přihlášení Scryer pustí každého volajícího z místní adresy. Za reverzní proxy, která nepředává adresy klientů, přichází každý návštěvník z místní adresy proxy a získá plný přístup.",
+    "Bez přihlášení PrimeScryer pustí každého volajícího z místní adresy. Za reverzní proxy, která nepředává adresy klientů, přichází každý návštěvník z místní adresy proxy a získá plný přístup.",
   "settings.securityRestrictLocalTrustToProxies":
     "Důvěřovat předaným adresám jen od důvěryhodných proxy",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -2092,27 +2186,29 @@ const cs: LocaleDictionary = {
   "settings.securityMfaPasswordLogin":
     "Vyžadovat vícefaktorové ověření pro přihlášení heslem",
   "settings.securityMfaPasswordLoginHelp":
-    "Je-li zapnuto, přihlášení jménem a heslem Scryer vyžaduje jednorázový kód. Přístupové klíče (passkey) se tím nemění.",
+    "Je-li zapnuto, přihlášení jménem a heslem PrimeScryer vyžaduje jednorázový kód. Přístupové klíče (passkey) se tím nemění.",
   "settings.securityTotpJellyfinLogin":
     "Vyžadovat vícefaktorové ověření pro přihlášení přes Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
-    "Je-li zapnuto, přihlášení přes přeposlané heslo Jellyfin vyžaduje uživatelův zaregistrovaný přístupový klíč Scryer nebo faktor autentikátoru.",
+    "Je-li zapnuto, přihlášení přes přeposlané heslo Jellyfin vyžaduje uživatelův zaregistrovaný přístupový klíč PrimeScryer nebo faktor autentikátoru.",
+  "settings.securityTotpEmbyLoginHelp":
+    "Je-li zapnuto, přihlášení přes Emby, místním účtem Emby nebo přes Emby Connect, vyžaduje registrovaný klíč passkey nebo ověřovací faktor uživatele ve PrimeScryeru.",
   "settings.securitySavedPreference": "Uložená volba",
   "settings.securityEffectiveMode": "Aktuálně platný režim",
   "settings.securityOverrideTitle": "Je aktivní přepsání nasazením",
   "settings.securityOverrideDescription":
-    "Konfigurace prostředí momentálně přepisuje uloženou volbu. Pro jiný platný režim změňte konfiguraci nasazení a restartujte Scryer.",
+    "Konfigurace prostředí momentálně přepisuje uloženou volbu. Pro jiný platný režim změňte konfiguraci nasazení a restartujte PrimeScryer.",
   "settings.securityOverrideReason": "Zdroj přepsání: {{override}}",
   "settings.securityModeEnabled": "Přihlašování formulářem zapnuto",
   "settings.securityModeDisabled": "Otevřený administrátorský režim",
   "settings.securityConfirmTitle": "Zapnout přihlašování formulářem?",
   "settings.securityConfirmDescription":
-    "Než Scryer začne vyžadovat přihlášení, zadejte své heslo.",
+    "Než PrimeScryer začne vyžadovat přihlášení, zadejte své heslo.",
   "settings.securityConfirmPassword": "Heslo",
   "settings.securityConfirmAction": "Zapnout",
   "settings.securitySetAdminPasswordTitle": "Nastavte administrátorské heslo",
   "settings.securitySetAdminPasswordDescription":
-    "Váš účet zatím nemá heslo. Zvolte ho nyní a Scryer s ním zapne přihlašování.",
+    "Váš účet zatím nemá heslo. Zvolte ho nyní a PrimeScryer s ním zapne přihlašování.",
   "settings.securitySetAdminPasswordAction": "Nastavit heslo a zapnout",
   "settings.securitySetAdminPasswordMinLength":
     "Minimální počet znaků: {{count}}.",
@@ -2120,7 +2216,7 @@ const cs: LocaleDictionary = {
     "Heslo je příliš krátké. Minimální počet znaků: {{count}}.",
   "settings.securityDisableConfirmTitle": "Vypnout přihlašování formulářem?",
   "settings.securityDisableConfirmDescription":
-    "Scryer se po načtení vrátí do otevřeného administrátorského režimu.",
+    "PrimeScryer se po načtení vrátí do otevřeného administrátorského režimu.",
   "settings.securityDisableConfirmAction": "Vypnout",
   "settings.securityCredentialsInvalid": "Neplatné heslo.",
   "settings.securityCredentialsInsufficient":
@@ -2281,7 +2377,7 @@ const cs: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Načte tuto URL přes uložený proxy server a zobrazí veřejnou IP adresu nahlášenou koncovým bodem.",
   "settings.proxyTestSolverDescription":
-    "Požádá solver, aby načetl tuto URL, a zobrazí jeho odchozí IP adresu. Tím se ověří pouze načítání, nikoli řešení výzev ani trasa použitá ostatním provozem Scryeru.",
+    "Požádá solver, aby načetl tuto URL, a zobrazí jeho odchozí IP adresu. Tím se ověří pouze načítání, nikoli řešení výzev ani trasa použitá ostatním provozem PrimeScryeru.",
   "settings.proxyTestRunning": "Testuje se odchozí připojení…",
   "settings.proxyTestExitIp": "Výstupní IP proxy",
   "settings.proxyTestSolverIp": "Výstupní IP solveru",
@@ -2303,10 +2399,10 @@ const cs: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(vypnuto)",
   "settings.proxyClearPassword": "Vymazat uložené heslo",
   "settings.proxyTunnelAuthHelp":
-    "SSH vyžaduje uživatelské jméno a soukromý klíč Ed25519. Ověření heslem není podporováno.",
+    "SSH vyžaduje uživatelské jméno a soukromý klíč Ed25519 nebo ML-DSA. Ověření heslem není podporováno.",
   "settings.proxyPrivateKey": "Soukromý klíč",
   "settings.proxyPrivateKeyHelp":
-    "podporovány jsou pouze soukromé klíče Ed25519; vygenerujte jeden příkazem `ssh-keygen -t ed25519` a vložte soukromý klíč ve formátu OpenSSH",
+    "podporovány jsou soukromé klíče Ed25519 a ML-DSA (ssh-mldsa44-ed25519); vygenerujte jeden příkazem `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 nebo novější) nebo `ssh-keygen -t ed25519` a vložte soukromý klíč ve formátu OpenSSH",
   "settings.proxyPrivateKeyStored": "Soukromý klíč nastaven",
   "settings.proxyPrivateKeyUnchanged":
     "Soukromý klíč je uložen. Vložte nový, chcete-li jej nahradit.",
@@ -2324,7 +2420,7 @@ const cs: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Tunel potřebuje uživatelské jméno.",
   "settings.proxyValidationTunnelAuth":
-    "SSH tunel potřebuje soukromý klíč Ed25519.",
+    "SSH tunel potřebuje soukromý klíč Ed25519 nebo ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Lze přiřadit libovolný druh proxy. Solver výzev nemá vliv na nativního klienta, jehož požadavky nevytváří plugin guest.",
   "status.proxyCreated": "Proxy vytvořena.",
@@ -2513,7 +2609,7 @@ const cs: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Nastavit jako výchozí",
   "settings.rootFolderInvalid": "Neplatná",
   "settings.rootFolderInvalidTooltip":
-    "Scryeru se nepodařilo tuto kořenovou složku prohledat z hostitele.",
+    "PrimeScryeru se nepodařilo tuto kořenovou složku prohledat z hostitele.",
   "settings.rootFolderValidationUnavailable":
     "Ověření kořenové složky je dočasně nedostupné. Uložené cesty nebyly označeny jako neplatné.",
   "settings.unsavedLibraryChangesTitle": "Neuložené změny knihovny",
@@ -2572,6 +2668,7 @@ const cs: LocaleDictionary = {
   "jobs.nextRunPrefix": "Příští běh: {{value}}",
   "jobs.nothingToDo": "Nic k provedení, zkontrolováno {{value}}",
   "jobs.startedAt": "Spuštěno {{value}}",
+  "activity.jobs.queuedAt": "Ve frontě od {{value}}",
   "jobs.completedAt": "Dokončeno {{value}}",
   "jobs.failedToTrigger": "Spuštění úlohy se nezdařilo",
   "jobs.column.name": "Název",
@@ -2597,17 +2694,22 @@ const cs: LocaleDictionary = {
   "jobs.status.completed": "Dokončeno",
   "jobs.status.warning": "Varování",
   "jobs.status.failed": "Selhalo",
+  "jobs.status.paused": "Pozastaveno",
+  "jobs.status.cancelling": "Ruší se",
+  "jobs.status.cancelled": "Zrušeno",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "Pracovní prostory stahování ({{workspaces}}) obsahují {{bytes}} bajtů rozbalených archivů",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "Stažení, která se nepodařilo rozbalit při žádném pokusu: {{blocked}}; zopakujte jejich import a zkuste to znovu",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
+    "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil PrimeScryer, a proto zůstávají na místě: {{unmarked}}",
   "jobs.triggerSource.manual": "Ručně",
   "jobs.triggerSource.scheduledStartup": "Naplánováno při spuštění",
   "jobs.triggerSource.scheduledInterval": "Naplánovaný interval",
   "jobs.triggerSource.scheduledDaily": "Naplánováno denně",
   "jobs.triggerSource.systemInternal": "Interní systémová akce",
+  "jobs.triggerSource.rule": "Pravidlo",
+  "jobs.triggerSource.qualityProfile": "Profil kvality",
   "jobs.builtin.title": "Plán úloh",
   "jobs.custom.title": "Vaše úlohy",
   "jobs.custom.description":
@@ -2632,7 +2734,7 @@ const cs: LocaleDictionary = {
   "deletePreview.counting": "Počítání souborů ke smazání...",
   "deletePreview.error": "Náhled mazání se nepodařilo připravit.",
   "deletePreview.folderUnknown":
-    "Scryer nepozná, ve které složce jsou soubory tohoto titulu, takže z disku nic nesmaže.",
+    "PrimeScryer nepozná, ve které složce jsou soubory tohoto titulu, takže z disku nic nesmaže.",
   "deletePreview.removeFromCatalogOnly": "Odebrat pouze z katalogu",
   "deletePreview.files": "Soubory",
   "deletePreview.media": "Média",
@@ -2657,6 +2759,8 @@ const cs: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Zvolte dědit pro návrat ke globálnímu výchozímu nastavení této kategorie obsahu.",
   "settings.qualityProfileInheritLabel": "Zdědit z globálního nastavení",
+  "settings.qualityProfileInheritNamed":
+    "Zdědit z globálního nastavení ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Katalog profilů kvality není platný JSON.",
   "settings.qualityProfileUnknown": "Neznámé ID profilu kvality „{{id}}“.",
@@ -2685,11 +2789,9 @@ const cs: LocaleDictionary = {
   "settings.delayProfiles": "Profily zpoždění",
   "settings.acquisition": "Získávání",
   "settings.acquisitionSaved": "Nastavení získávání uloženo.",
-  "settings.acquisitionIntro":
-    "RSS je ustálená cesta získávání: každá požadovaná položka je aktivně vyhledána jednou na indexer a pak sledována přes RSS. Aktivní dohledávání je rozvrženo a konečné.",
-  "settings.acquisitionEnabled": "Zapnout automatické získávání",
+  "settings.acquisitionEnabled": "Automatické získávání",
   "settings.acquisitionEnabledHelp":
-    "Spouští smyčku získávání na pozadí: konvergenční vyhledávací průchody a párování přes RSS.",
+    "Hledá u indexerů chybějící a vylepšitelné položky, sleduje RSS kanály a řeší neúspěšná stahování. Když je vypnuté, PrimeScryer hledá jen na vaši žádost.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimální rozdíl skóre ve stejné úrovni",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -2702,30 +2804,28 @@ const cs: LocaleDictionary = {
     "Minimum chybějících epizod pro vícesezónní balík (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Vícesezónní balík se zvažuje jen tehdy, když chybí více než toto procento epizod seriálu. Výchozí 30. Při 0 stačí jakákoli chybějící epizoda; při 100 se vícesezónní balíky nikdy neberou.",
-  "settings.acquisitionConvergence": "Konvergence a tempo",
-  "settings.acquisitionPollIntervalSeconds": "Interval kontroly (sekundy)",
+  "settings.acquisitionConvergence": "Plán hledání",
+  "settings.acquisitionPollIntervalSeconds": "Interval kontroly stahování",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Jak často se u klientů pro stahování kontrolují neúspěšná stahování.",
-  "settings.acquisitionWalkIntervalSeconds":
-    "Interval vyhledávacího průchodu (sekundy)",
+    "Jak často se u klientů pro stahování kontrolují neúspěšná stahování. Změna se projeví po restartu PrimeScryeru.",
+  "settings.acquisitionWalkIntervalSeconds": "Interval hledání v knihovně",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Jak často se knihovna kontroluje na chybějící a vylepšitelná média a vyhledá se dávka titulů. Přidání titulu, úprava profilu kvality a podobné změny spustí průchod okamžitě. Průchod nikdy neběží častěji než interval kontroly.",
-  "settings.acquisitionWalkIntensity": "Intenzita procházení hledání",
+    "Jak často PrimeScryer prochází chybějící a vylepšitelné položky a některé z nich hledá. Přidání titulu nebo změna profilu kvality spustí hledání hned.",
+  "settings.acquisitionWalkIntensity": "Intenzita hledání",
   "settings.acquisitionWalkIntensityHelp":
-    "Kolik výkonu počítače smí procházení hledání použít. Normální se samo přepne na Tiché, jakmile chybí nebo je pod cutoffem více než 10 000 položek, takže velká knihovna zůstane na pozadí. Horlivé se nepřepíná nikdy.",
+    "Kolik výkonu stroje smí hledání v knihovně využít. Normální přejde na Tiché, jakmile se hledá více než 10 000 položek. Horlivé nepřechází nikdy.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Tiché: asi desetina času, jeden titul najednou",
   "settings.acquisitionWalkIntensity.NORMAL":
     "Normální: asi pětina času, dva tituly najednou",
   "settings.acquisitionWalkIntensity.EAGER":
     "Horlivé: asi polovina času, čtyři tituly najednou",
-  "settings.acquisitionMaxScopesPerCycle":
-    "Max. počet položek vyhodnocených za cyklus",
+  "settings.acquisitionMaxScopesPerCycle": "Položek na jedno hledání",
   "settings.acquisitionMaxScopesPerCycleHelp":
-    "Horní hranice vyhodnocení pro jeden cyklus dohledávání. Skutečnou rychlost požadavků určují limity indexeru — ne tento počet.",
-  "settings.acquisitionReconvergeDays": "Znovu konvergovat po (dnech)",
+    "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
+  "settings.acquisitionReconvergeDays": "Hledat znovu po",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 to vypíná (doporučeno): konvergované položky jsou sledovány přes RSS. Zapněte pouze jako záložní opakovanou kontrolu, když se ukáže, že je feed neúplný.",
+    "Jakmile byla položka hledána u všech indexerů, hlídají nová vydání RSS kanály. Nastavte počet dní, po kterém se má přesto hledat znovu, pro případ, že kanál něco vynechá. 0 tuto funkci vypne.",
   "settings.movieAvailability": "Dostupnost filmu",
   "settings.libraryMovieAvailabilityDescription":
     "Přepsat nastavení dostupnosti oblasti Filmy pro tuto knihovnu. Každý film si může stále nastavit vlastní minimální dostupnost.",
@@ -2829,7 +2929,7 @@ const cs: LocaleDictionary = {
   "settings.seedingProfiles": "Profily seedování",
   "settings.seedingProfileExisting": "Existující profily seedování",
   "settings.seedingProfileNone":
-    "Nejsou nastaveny žádné profily seedování. Torrenty se stahují bez cílů seedování Scryeru a řídí se vlastními limity vašeho klienta pro stahování.",
+    "Nejsou nastaveny žádné profily seedování. Torrenty se stahují bez cílů seedování PrimeScryeru a řídí se vlastními limity vašeho klienta pro stahování.",
   "settings.seedingProfileCreate": "Vytvořit profil",
   "settings.seedingProfileCreateNew": "Vytvořit nový profil seedování",
   "settings.seedingProfileEdit": "Upravit profil",
@@ -2901,14 +3001,14 @@ const cs: LocaleDictionary = {
     "Zvýší výsledné cíle na minimální poměr a čas seedování, které vydání deklaruje, aby soukromé trackery nezaznamenaly hit and run.",
   "settings.seedingProfilePostImportTrackingLabel": "Po importu",
   "settings.seedingProfilePostImportTrackingHelp":
-    "Zda Scryer po naimportování souborů dál spravuje torrent.",
+    "Zda PrimeScryer po naimportování souborů dál spravuje torrent.",
   "settings.seedingProfilePostImportTrackingPark":
     "Pokračovat ve správě, dokud nejsou splněny cíle",
   "settings.seedingProfilePostImportTrackingHandOff":
     "Předat klientovi pro stahování",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Předáno",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "Po importu Scryer přestane tento torrent spravovat: položka zůstává v klientovi, nikdy se automaticky neodebere a opustí frontu. Cíle seedování ani akce po splnění cíle se už neuplatní — převezmou to vlastní limity vašeho klienta. Soubory jsou stále importovány přes hardlink nebo kopii, zatímco torrent seeduje.",
+    "Po importu PrimeScryer přestane tento torrent spravovat: položka zůstává v klientovi, nikdy se automaticky neodebere a opustí frontu. Cíle seedování ani akce po splnění cíle se už neuplatní — převezmou to vlastní limity vašeho klienta. Soubory jsou stále importovány přes hardlink nebo kopii, zatímco torrent seeduje.",
   "settings.seedingProfileGoalMetActionLabel": "Po splnění cíle",
   "settings.seedingProfileGoalMetActionHelp":
     "Co se stane s torrentem po dosažení jeho cíle seedování.",
@@ -2968,14 +3068,14 @@ const cs: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Automaticky přidávat nové ověřené uživatele",
   "settings.mediaServerRefreshOffer":
-    "Obnovit knihovnu tohoto serveru, když Scryer importuje, přejmenuje, smaže nebo přesune média",
+    "Obnovit knihovnu tohoto serveru, když PrimeScryer importuje, přejmenuje, smaže nebo přesune média",
   "settings.mediaServerRefreshOfferHelp":
     "Přihlásí toto připojení v Oznámeních k: {{events}}. Tam to můžete změnit nebo odebrat.",
   "settings.mediaServerRefreshPluginMissing":
     "Obnovení knihovny po importech vyžaduje oznamovací plugin tohoto serveru, který není nainstalován. Pro instalaci otevřete",
   "settings.mediaServerPathMappings": "Mapování cest",
   "settings.mediaServerPathMappingsHelp":
-    "Každé pravidlo se ukládá jako cesta na serveru => cesta ve Scryeru.",
+    "Každé pravidlo se ukládá jako cesta na serveru => cesta ve PrimeScryeru.",
   "settings.mediaServerValidation": "Název a základní URL adresa jsou povinné.",
   "settings.noMediaServersFound":
     "Nebyla nalezena žádná připojení mediálních serverů.",
@@ -3012,7 +3112,7 @@ const cs: LocaleDictionary = {
     "Mediální server požadavek odmítl.",
   "settings.watchSyncReason.requestFailed": "Mediální server nebyl dostupný.",
   "settings.watchSyncReason.responseUnreadable":
-    "Mediální server poslal odpověď, kterou Scryer nedokázal přečíst.",
+    "Mediální server poslal odpověď, kterou PrimeScryer nedokázal přečíst.",
   "settings.watchSyncReason.itemsUnreadable":
     "Některé zhlédnuté položky nešlo přečíst.",
   "settings.watchSyncReason.pagingNotHonoured":
@@ -3024,7 +3124,7 @@ const cs: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "Některá oblíbení nešlo přiřadit k médiím v knihovně, takže oblíbené tohoto účtu se nepočítají jako známé.",
   "settings.watchSyncReason.storeFailed":
-    "Scryer nedokázal uložit načtenou historii sledování.",
+    "PrimeScryer nedokázal uložit načtenou historii sledování.",
   "settings.watchSyncReason.sourceUnavailable":
     "Čtení historie sledování není v tomto sestavení dostupné.",
   "settings.apiKeyConfigured": "Klíč API uložen",
@@ -3064,13 +3164,13 @@ const cs: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Odebrat dokončené",
   "settings.downloadClientRemoveFailed": "Odebrat neúspěšné",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "„Odebrat neúspěšné“ platí pro stahování, která selhala v klientovi. Torrent, jehož import Scryer odmítl, se vždy uklidí jako importovaný: seeduje do svého cíle a pak ho klient odebere.",
+    "„Odebrat neúspěšné“ platí pro stahování, která selhala v klientovi. Torrent, jehož import PrimeScryer odmítl, se vždy uklidí jako importovaný: seeduje do svého cíle a pak ho klient odebere.",
   "settings.downloadClientUseSslInfo":
     "Při připojování k tomuto klientovi pro stahování použít SSL/TLS.",
   "settings.downloadClientFilesystemPathMapping":
     "Mapování cesty v souborovém systému (pokročilé)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Mapování vzdálených cest je potřeba jen zřídka. Použijte je pouze pokud Scryer a tento klient pro stahování vidí stejnou složku stahování na různých cestách v souborovém systému.",
+    "Mapování vzdálených cest je potřeba jen zřídka. Použijte je pouze pokud PrimeScryer a tento klient pro stahování vidí stejnou složku stahování na různých cestách v souborovém systému.",
   "settings.downloadClientRemotePathMappings": "Mapování vzdálených cest",
   "settings.downloadClientRemotePathMappingsHelp":
     "Každé pravidlo se ukládá jako VZDÁLENÁ => LOKÁLNÍ.",
@@ -3079,10 +3179,10 @@ const cs: LocaleDictionary = {
     "Cesta hlášená klientem pro stahování.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Lokální cesta",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Cesta, kterou by měl Scryer na tomto počítači používat.",
+    "Cesta, kterou by měl PrimeScryer na tomto počítači používat.",
   "settings.downloadClientRemotePathMappingsAdd": "Přidat mapování",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Zatím nejsou nastavena žádná mapování cest. Přidejte jedno pouze pokud Scryer nedokáže přečíst cestu hlášenou klientem pro stahování.",
+    "Zatím nejsou nastavena žádná mapování cest. Přidejte jedno pouze pokud PrimeScryer nedokáže přečíst cestu hlášenou klientem pro stahování.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Příklad",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "Pokud je řádek mapování přítomen, je vzdálená cesta povinná.",
@@ -3095,11 +3195,11 @@ const cs: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd podporuje buď klíč API, nebo uživatelské jméno a heslo. U Decypharru to obvykle je host :8282, základní URL /sabnzbd, uživatelské jméno = vaše URL Arr, heslo = váš token Arr.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "U NzbDav nasměrujte dokončená stahování kompatibilní se SAB na připojenou cestu completed-symlinks, ujistěte se, že Scryer dokáže toto připojení číst lokálně, a pokud NzbDav hlásí jinou viditelnou cestu, přidejte mapování vzdálených cest.",
+    "U NzbDav nasměrujte dokončená stahování kompatibilní se SAB na připojenou cestu completed-symlinks, ujistěte se, že PrimeScryer dokáže toto připojení číst lokálně, a pokud NzbDav hlásí jinou viditelnou cestu, přidejte mapování vzdálených cest.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "U qBittorrentu s Decypharrem použijte jako uživatelské jméno svou URL Arr a jako heslo svůj token Arr. Ve Směrování klientů pro stahování pro danou oblast nastavte odpovídající název Arr, například radarr nebo sonarr.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Import dokončených stahování funguje jen z cest, které dokáže Scryer číst lokálně. U Decypharru a NzbDav Scryer importuje ze složky dokončených symlinků hlášené klientem, takže tuto cestu připojte do Scryeru a pokud se hlášené cesty liší, přidejte mapování vzdálených cest.",
+    "Import dokončených stahování funguje jen z cest, které dokáže PrimeScryer číst lokálně. U Decypharru a NzbDav PrimeScryer importuje ze složky dokončených symlinků hlášené klientem, takže tuto cestu připojte do PrimeScryeru a pokud se hlášené cesty liší, přidejte mapování vzdálených cest.",
   "settings.downloadClientNamePlaceholder": "Můj klient pro stahování",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "např. api",
@@ -3168,7 +3268,7 @@ const cs: LocaleDictionary = {
   "settings.renameTemplateLabel": "Šablona přejmenování",
   "settings.renameTemplateNoExtensionTitle": "Uložit bez {ext}?",
   "settings.renameTemplateNoExtensionDescription":
-    "Tato šablona přejmenování neobsahuje token {ext}. Scryer přidá příponu každého souboru na konec názvu.",
+    "Tato šablona přejmenování neobsahuje token {ext}. PrimeScryer přidá příponu každého souboru na konec názvu.",
   "settings.renameTemplateNoExtensionConfirm": "Přesto uložit",
   "settings.renameTemplatePlaceholder": "Zástupný symbol",
   "settings.renameTemplateRequired": "Šablona přejmenování je povinná.",
@@ -3184,8 +3284,8 @@ const cs: LocaleDictionary = {
   "settings.renameReferenceTitle": "Reference",
   "settings.renameReferenceTokens": "Tokeny",
   "settings.renameReferenceFunctions": "Funkce",
-  "settings.renameReferenceFiles": "Soubory",
-  "settings.renameReferenceFolders": "Složky",
+  "settings.renameReferenceFiles": "Přidat do šablony souborů",
+  "settings.renameReferenceFolders": "Přidat do šablony složek",
   "settings.renameLiteralBracesLabel": "Doslovné složené závorky",
   "settings.renameFunctionTruncateTitle": "Délka",
   "settings.renameFunctionOptionalGroupTitle": "Volitelná skupina",
@@ -3233,6 +3333,8 @@ const cs: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video kodek (např. x265)",
   "settings.renameTokenAudioCodec": "Zvukový kodek (např. DTS)",
   "settings.renameTokenAudioChannels": "Zvukové kanály (např. 5.1)",
+  "settings.renameTokenAudioLanguages": "Jazyky zvukových stop (např. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Bitová hloubka videa (např. 10)",
   "settings.renameTokenSeason": "Číslo řady",
   "settings.renameTokenSeasonOrder": "Pořadí řady (narativní pozice)",
   "settings.renameTokenSeasonName": "Název řady podle komunitního číslování",
@@ -3268,7 +3370,6 @@ const cs: LocaleDictionary = {
   "rename.sampleNote":
     "Zobrazeno prvních {{shown}} z {{renamable}} souborů k přejmenování.",
   "settings.sectionTitle": "Nastavení • {{section}}",
-  "settings.generalText": "Obecná nastavení aplikace.",
   "settings.generalPlaceholder": "Nastavte jazyk a další globální předvolby.",
   "settings.dateTimeFormatLabel": "Formát data a času",
   "settings.dateTimeFormatLocale": "Výchozí dle oblasti",
@@ -3277,10 +3378,11 @@ const cs: LocaleDictionary = {
     "Určuje, jak jsou v rozhraní zobrazována data a časy.",
   "settings.historyRetentionTitle": "Uchovávání historie",
   "settings.historyRetentionHelp":
-    "Toto zachovává uživatelsky viditelnou historii a auditní stopu Scryeru. Změny se projeví při příštím běhu údržby.",
+    "Toto zachovává uživatelsky viditelnou historii a auditní stopu PrimeScryeru. Změny se projeví při příštím běhu údržby.",
   "settings.historyRetentionExternalHelp":
     "Provozní úklid dočasných dat získávání stále probíhá a toto nijak neovlivňuje historii uchovávanou SABnzbdem, NZBGetem nebo Weaverem.",
   "settings.featuresHeader": "Funkce",
+  "settings.languageAndFormatTitle": "Jazyk a formát",
   "settings.apiExplorerLabel": "Zapnout API Explorer",
   "settings.apiExplorerHelp":
     "Přidá GraphiQL do navigační položky API uživatelům s oprávněním Správa systémových nastavení. Požadavky se spouští s oprávněními klíče API nebo knihovny OAuth.",
@@ -3306,10 +3408,14 @@ const cs: LocaleDictionary = {
     "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
   "settings.disabledFacetsLastEnabled":
     "Alespoň jeden typ média musí zůstat zapnutý.",
+  "settings.thediscdbLookupLabel":
+    "Zeptat se TheDiscDB, který titul na Blu-ray je film",
+  "settings.thediscdbLookupHelp":
+    "Když je automatický import složka disku Blu-ray, PrimeScryer odešle otisk vytvořený z velikostí videosouborů disku službě třetí strany TheDiscDB, aby zjistil, který titul je film. Nic dalšího o vaší knihovně ani o disku se neodesílá.",
   "settings.srrdbFilenameRecoveryLabel":
     "Obnovit zamaskované názvy souborů ze srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
-    "Když automatický import ze SABnzbd nebo NZBGet obsahuje video soubory se zamaskovanými názvy, Scryer odešle kontrolní součet CRC-32 a velikost každého souboru na srrdb.com, službu třetí strany, aby vyhledala původní název souboru. Nic jiného o vaší knihovně ani o souboru se neodesílá. Soubory na disku se nikdy nepřejmenovávají.",
+    "Když automatický import ze SABnzbd nebo NZBGet obsahuje video soubory se zamaskovanými názvy, PrimeScryer odešle kontrolní součet CRC-32 a velikost každého souboru na srrdb.com, službu třetí strany, aby vyhledala původní název souboru. Nic jiného o vaší knihovně ani o souboru se neodesílá. Soubory na disku se nikdy nepřejmenovávají.",
   "discovery.personalizedDisabled":
     "Personalizované objevování je pro tuto instanci vypnuto.",
   "discovery.browseBy.action": "Akční",
@@ -3453,7 +3559,7 @@ const cs: LocaleDictionary = {
   "settings.securitySessionDurationSuffix": "dní",
   "settings.generalSaved": "Obecná nastavení uložena.",
   "settings.verificationDepthHelp":
-    "Jak důkladně Scryer ověří zkopírovaný soubor, než se dotkne zdroje.",
+    "Jak důkladně PrimeScryer ověří zkopírovaný soubor, než se dotkne zdroje.",
   "settings.verificationDepthLabel": "Hloubka ověření",
   "settings.verificationDepthFull": "Plné zpětné čtení",
   "settings.verificationDepthFullHelp":
@@ -3504,6 +3610,9 @@ const cs: LocaleDictionary = {
   "settings.languageChangeConfirm": "Změnit jazyk",
   "settings.metadataRehydrationStarted":
     "Obnovení metadat zahájeno. Tituly se budou aktualizovat na pozadí.",
+  "settings.metadataLanguageMismatch":
+    "Názvy a popisy se stahují v jazyce: {{current}}.",
+  "settings.metadataLanguageApply": "Použít pro metadata: {{language}}",
   "theme.label": "Motiv",
   "theme.light": "Světlý",
   "theme.dark": "Tmavý",
@@ -3588,6 +3697,7 @@ const cs: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Budoucí epizody",
   "search.monitorType.missingAndFutureEpisodes": "Chybějící a budoucí epizody",
   "search.monitorType.allEpisodes": "Všechny epizody",
+  "search.monitorType.firstSeason": "První řada",
   "search.monitorType.pilot": "Pilotní epizoda",
   "search.monitorType.allSeasonPilots": "První epizoda každé řady",
   "search.monitorType.none": "Žádné",
@@ -3621,24 +3731,25 @@ const cs: LocaleDictionary = {
   "toast.releaseGrabbed": "Vydání zařazeno ke stažení",
   "toast.titleImported": "Titul importován",
   "toast.viewInCatalog": "Zobrazit v katalogu",
+  "toast.viewInActivity": "Zobrazit v aktivitě",
   "label.back": "Zpět",
   "label.close": "Zavřít",
   "label.copy": "Kopírovat",
   "label.copied": "Zkopírováno",
   "label.dismiss": "Zavřít",
   "pwa.offline": "Jste offline. Některé funkce nemusí být dostupné.",
-  "pwa.installApp": "Nainstalovat Scryer",
+  "pwa.installApp": "Nainstalovat PrimeScryer",
   "pwa.iosInstallHint":
     "Klepněte na tlačítko sdílení a vyberte „Přidat na plochu“ pro instalaci.",
-  "smgUpgrade.deprecatedTitle": "Doporučujeme aktualizovat Scryer",
+  "smgUpgrade.deprecatedTitle": "Doporučujeme aktualizovat PrimeScryer",
   "smgUpgrade.deprecatedBody":
-    "Podpora této verze Scryeru se blíží konci. Pro další používání Scryeru brzy aktualizujte.",
-  "smgUpgrade.blockedTitle": "Je vyžadována aktualizace Scryeru",
+    "Podpora této verze PrimeScryeru se blíží konci. Pro další používání PrimeScryeru brzy aktualizujte.",
+  "smgUpgrade.blockedTitle": "Je vyžadována aktualizace PrimeScryeru",
   "smgUpgrade.blockedBody":
-    "Tato verze Scryeru již není podporována. Pro další používání Scryeru aktualizujte nyní.",
+    "Tato verze PrimeScryeru již není podporována. Pro další používání PrimeScryeru aktualizujte nyní.",
   "smgUpgrade.minimumVersion": "Minimální podporovaná verze: {{version}}",
   "smgUpgrade.deadline": "Konec podpory: {{date}}",
-  "smgUpdate.title": "Je k dispozici aktualizace Scryeru",
+  "smgUpdate.title": "Je k dispozici aktualizace PrimeScryeru",
   "smgUpdate.body": "Používáte {{current}}. Nejnovější verze je {{latest}}.",
   "smgUpdate.releaseNotes": "Poznámky k vydání",
   "title.addAndQueue": "Přidat titul a zařadit do fronty",
@@ -3862,6 +3973,7 @@ const cs: LocaleDictionary = {
   "title.catalogFilters.retry": "Zkusit znovu načíst možnosti filtru",
   "title.defaultRootFolder": "Výchozí ({{path}})",
   "title.inheritDefault": "Zdědit výchozí",
+  "title.inheritQualityProfile": "Zdědit ({{name}})",
   "title.monitoredSection": "Sledované: {{facet}}",
   "title.searchReleasesAction": "Hledat vydání",
   "title.queueLatest": "Zařadit nejnovější do fronty",
@@ -3871,7 +3983,7 @@ const cs: LocaleDictionary = {
   "search.addConfigAudioRequireNone": "Nevyžadovat žádný",
   "title.preferredAudioLanguages": "Preferované jazyky zvuku",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Tento jazyk zvuku Scryer nezná.",
+    "Tento jazyk zvuku PrimeScryer nezná.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Automatické zálohy vyžadují klíč zálohy.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -3984,6 +4096,8 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
     "Profil kvality nebyl nalezen.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "Profil kvality je neznámý.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Práh volného místa koše je mimo povolený rozsah.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Cesta ke koši není bezpečná nebo se překrývá se spravovanými médii.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -4128,7 +4242,7 @@ const cs: LocaleDictionary = {
   "error.ruleInputImportUnsupported":
     "Na vstup pravidla odkazujte přímo, místo abyste ho importovali pod jiným názvem.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Jazyk zvuku u trasy Scryer nezná.",
+    "Jazyk zvuku u trasy PrimeScryer nezná.",
   "requests.requestedAudioLanguages": "Požadované jazyky zvuku",
   "requests.requestedRequiredAudio": "Vyžadováno: {{languages}}",
   "requests.requestedPreferredAudio": "Preferováno: {{languages}}",
@@ -4163,7 +4277,7 @@ const cs: LocaleDictionary = {
   "title.changeFolderAction": "Změnit složku",
   "title.changeFolderDialogTitle": "Změnit složku",
   "title.changeFolderDialogDescription":
-    "Vyberte složku, která patří k {{name}}. Scryer přiřadí vlastnictví a znovu zkontroluje složku; žádné soubory se nepřesouvají.",
+    "Vyberte složku, která patří k {{name}}. PrimeScryer přiřadí vlastnictví a znovu zkontroluje složku; žádné soubory se nepřesouvají.",
   "title.changeFolderLibrary": "Knihovna",
   "title.changeFolderCurrentFolder": "Aktuální složka",
   "title.changeFolderCurrentFolderUnknown": "Zobrazí se po výběru složky",
@@ -4320,6 +4434,397 @@ const cs: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Aktivita",
   "activity.history": "Historie",
+  "activity.running.title": "Probíhá ve PrimeScryeru",
+  "activity.running.waiting": "Čekající překódování: {{count}}",
+  "activity.running.showAllFailures": "Zobrazit všechna selhání ({{count}})",
+  "activity.running.dismissAll": "Zavřít vše",
+  "activity.running.openRun": "Zobrazit v Úlohách",
+  "activity.jobs.runsInScryer": "Běží ve PrimeScryeru",
+  "activity.jobs.runsOnWorker": "Běží na {{worker}}",
+  "activity.jobs.finishesAt": "Očekávané dokončení {{value}}",
+  "activity.jobs.pause": "Pozastavit",
+  "activity.jobs.resume": "Pokračovat",
+  "activity.jobs.cancel": "Zrušit",
+  "activity.jobs.controlFailed": "Úlohu se nepodařilo změnit.",
+  "activity.jobs.retryFailed": "Úlohu se nepodařilo zopakovat.",
+  "activity.jobs.services.title": "Služby na pozadí",
+  "activity.jobs.services.wantedWalk": "Procházení požadovaných",
+  "activity.jobs.services.titleHydration": "Metadata titulů",
+  "activity.jobs.services.posterOverlays": "Překryvy plakátů",
+  "activity.jobs.services.mediaServerPlayback": "Párování s mediálními servery",
+  "activity.jobs.services.downloadQueue": "Fronta stahování",
+  "activity.jobs.services.weaverBridge": "Most k Weaveru",
+  "activity.jobs.services.jobScheduler": "Plánovač úloh",
+  "activity.jobs.services.libraryRefresh": "Obnova knihovny",
+  "activity.jobs.services.artworkSchedule": "Kódování obrázků",
+  "activity.jobs.services.fullHashBackfill": "Doplnění úplných hashů",
+  "activity.jobs.services.subtitleSchedule": "Hledání titulků",
+  "activity.jobs.services.autoBackupSchedule": "Automatická záloha",
+  "activity.jobs.services.customJobSchedule": "Plánované skripty",
+  "activity.jobs.services.manualImports": "Ruční importy",
+  "activity.jobs.services.downloadDeletes": "Odebírání stažených",
+  "activity.jobs.services.notifications": "Oznámení",
+  "activity.jobs.services.navigationBadges": "Odznaky navigace",
+  "activity.jobs.services.storageCapacity": "Úložný prostor",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Sledování přehrávání pro životní cyklus",
+  "activity.jobs.services.runtimeHealth": "Stav běhového prostředí",
+  "activity.jobs.services.imageCache": "Mezipaměť obrázků",
+  "activity.jobs.services.state.idle": "Nečinná",
+  "activity.jobs.services.state.working": "Pracuje",
+  "activity.jobs.services.state.waiting": "Čeká",
+  "activity.jobs.services.state.failing": "Selhává",
+  "activity.jobs.services.lastActivity": "Naposledy aktivní {{value}}",
+  "activity.jobs.services.nextWake": "Další spuštění {{value}}",
+  "activity.jobs.services.noActivity": "Od spuštění PrimeScryeru bez aktivity",
+  "activity.jobs.progress.items": "{{done}} z {{total}} položek",
+  "activity.jobs.progress.files": "{{done}} z {{total}} souborů",
+  "activity.jobs.progress.titles": "{{done}} z {{total}} titulů",
+  "activity.jobs.progress.bytes": "{{done}} z {{total}}",
+  "activity.jobs.progress.frames": "{{done}} z {{total}} snímků",
+  "activity.jobs.progress.seconds": "Zakódováno {{done}} z {{total}}",
+  "activity.jobs.progressDone.items": "Položky: {{done}}",
+  "activity.jobs.progressDone.files": "Soubory: {{done}}",
+  "activity.jobs.progressDone.titles": "Tituly: {{done}}",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "Snímky: {{done}}",
+  "activity.jobs.progressDone.seconds": "Zakódováno {{done}}",
+  "activity.jobs.refusal.notActive": "Tato úloha už skončila.",
+  "activity.jobs.refusal.notCancellable": "Tuto úlohu nelze zrušit.",
+  "activity.jobs.refusal.notPausable": "Tuto úlohu nelze pozastavit.",
+  "activity.jobs.refusal.notPaused": "Tato úloha není pozastavená.",
+  "activity.jobs.refusal.cancelRequested": "Tato úloha se už ruší.",
+  "activity.jobs.refusal.controlDenied":
+    "Tuto úlohu může změnit jen ten, kdo ji spustil, nebo správce.",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "Tato úloha běží pro všechny uživatele, proto ji může zrušit jen správce.",
+  "activity.jobs.outcome.cancelled": "Zrušeno",
+  "activity.jobs.outcome.abandoned": "Skončilo bez ohlášení výsledku",
+  "activity.jobs.imagePhase.waitingForScans": "Čekání na prohledání knihovny",
+  "activity.jobs.imagePhase.encoding": "Kódování obrázků",
+  "activity.jobs.imagePhase.refreshingUrls": "Obnovování odkazů na obrázky",
+  "activity.jobs.imagePhase.clearingCache": "Mazání mezipaměti obrázků",
+  "activity.jobs.imagePhase.rendering": "Vykreslování plakátů",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "Zastaveno po skončení nočního okna; zbytek počká na další okno",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "Některé obrázky selhaly; zkusí se znovu při některém dalším běhu",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "Plakáty byly aktualizovány, ale synchronizace kolekcí s mediálními servery selhala",
+  "activity.jobs.queuePosition": "#{{position}} ve frontě · {{reason}}",
+  "transcoding.job.reason.passFailed": "Kódování opakovaně selhávalo.",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "Kódování opakovaně selhávalo: ffmpeg skončil s chybou.",
+  "transcoding.job.reason.passEnd.stalled":
+    "Kódování opakovaně selhávalo: ffmpeg příliš dlouho nepostoupil.",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "Kódování opakovaně selhávalo: worker nemohl odeslat svůj výstup do PrimeScryeru.",
+  "transcoding.job.reason.passEnd.workerError":
+    "Kódování opakovaně selhávalo: worker nemohl spustit ani sledovat ffmpeg.",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "Kódování opakovaně selhávalo: během kódování selhalo čtení zdroje.",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "Kódování opakovaně selhávalo: workeru docházelo místo v pracovní složce.",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "Kódování opakovaně selhávalo: během něj selhal samotný worker.",
+  "transcoding.job.reason.passRefused": "Worker odmítl kódování spustit.",
+  "transcoding.job.reason.workerRefused": "Worker úlohu nepřijal.",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "Zdrojový soubor je větší nebo menší, než worker přijímá.",
+  "transcoding.job.reason.sourceUnreadable": "Zdrojový soubor nelze přečíst.",
+  "transcoding.job.reason.sourceChanged":
+    "Zdrojový soubor po zařazení úlohy změnil velikost.",
+  "transcoding.job.reason.sourceMoved":
+    "Zdrojový soubor byl po zařazení úlohy nahrazen, přesunut nebo smazán.",
+  "transcoding.job.reason.assemblyUnavailable":
+    "Všechny části jsou hotové, ale tento PrimeScryer je zatím neumí spojit do jednoho souboru.",
+  "transcoding.job.reason.assemblyFailed":
+    "Spojení částí do jednoho souboru selhalo.",
+  "transcoding.join.reason.inputUnreadable": "Část nebylo možné přečíst.",
+  "transcoding.join.reason.outputUnwritable":
+    "Spojený soubor nebylo možné zapsat.",
+  "transcoding.join.reason.notMatroska": "Část není soubor Matroska.",
+  "transcoding.join.reason.malformed": "Část obsahuje poškozená data.",
+  "transcoding.join.reason.truncated": "Část končí příliš brzy.",
+  "transcoding.join.reason.elementTooLarge":
+    "Část obsahuje prvek větší, než spojení dovoluje.",
+  "transcoding.join.reason.jobOutOfBounds":
+    "Úloha má více částí nebo stop, než spojení dovoluje, nebo žádné.",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "Části nesdílejí jedno měřítko časových značek.",
+  "transcoding.join.reason.timestampOutOfRange":
+    "Časová značka se do spojeného souboru nevejde.",
+  "transcoding.join.reason.unknownTrack":
+    "Část obsahuje pakety stopy, kterou neohlašuje.",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "Zakódovaný úsek videa neobsahuje právě jednu video stopu.",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "Stopa zakódovaného úseku videa se liší od stopy prvního úseku.",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "Zakódovaný úsek videa uvádí jiné otočení obrazu než zdroj.",
+  "transcoding.join.reason.segmentEmpty":
+    "Zakódovaný úsek videa nemá žádné snímky.",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "Zakódovaný úsek videa nezačíná klíčovým snímkem.",
+  "transcoding.join.reason.segmentOverlap":
+    "Zakódovaný úsek videa se překrývá s předchozím.",
+  "transcoding.join.reason.segmentGap":
+    "Mezi dvěma zakódovanými úseky videa je mezera.",
+  "transcoding.join.reason.segmentTooLong":
+    "Zakódovaný úsek videa má více snímků, než spojení dovoluje.",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "Část zvuku a titulků má jiné stopy než první část.",
+  "transcoding.join.reason.ledgerMismatch":
+    "Záznam části zvuku a titulků neuvádí každou její stopu právě jednou.",
+  "transcoding.join.reason.sideResumeMismatch":
+    "Část zvuku a titulků nenavazuje na paket, který uvádí její záznam.",
+  "transcoding.join.reason.sideResumeNotKey":
+    "Část zvuku a titulků navazuje ve stopě na paket, který není klíčový.",
+  "transcoding.join.reason.sideOverlap":
+    "Část zvuku a titulků se překrývá s předchozí.",
+  "transcoding.join.reason.sidePieceShort":
+    "Část zvuku a titulků končí před pakety, které má podle záznamu zachovat.",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "V části, která je má nést, chybí přílohy zdroje, například písma.",
+  "transcoding.join.reason.appendPlanInvalid":
+    "Plán spojení částí filmu není platný.",
+  "transcoding.join.reason.appendTrackMismatch":
+    "Části filmu chybí stopa, nebo místo ní nese jiný datový proud.",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "V místě, kde se setkávají dvě části filmu, má stopa mezeru nebo překryv nad limit.",
+  "transcoding.join.reason.appendDurationMismatch":
+    "Délka stopy neodpovídá délce filmu.",
+  "transcoding.join.reason.appendFramesMissing":
+    "Video nebo zvukové stopě chybí v části filmu snímky.",
+  "transcoding.join.reason.appendNotMonotonic":
+    "Časové značky zvukové stopy jdou pozpátku.",
+  "transcoding.join.reason.appendRecordMismatch":
+    "Záznam o průběhu kopírování patří jinému kopírování nebo ho nelze přečíst.",
+  "transcoding.join.reason.appendRecordIo":
+    "Záznam o průběhu kopírování nebylo možné přečíst ani zapsat.",
+  "transcoding.join.reason.appendOutputShort":
+    "Soubor filmu je kratší, než uvádí záznam o průběhu.",
+  "transcoding.join.reason.appendIncomplete":
+    "Kopírování skončilo dřív, než byly přidány všechny části filmu.",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "V části filmu se základní a rozšiřující vrstva Dolby Vision nepárují.",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "Vrstvu Dolby Vision nebylo možné sloučit tak, jak byla přečtena.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Čeká se na volné místo v pracovní složce PrimeScryeru pro překódování.",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "Kódování opakovaně selhávalo: ffmpeg se po pokynu nezastavil. Pracovní uzel nepřevezme jiné kódování, dokud neskončí.",
+  "transcoding.job.reason.sourceInterlaced":
+    "Zdrojové video je prokládané a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "Zdrojové video je prokládané ({{order}}) a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "Zdrojové video je prokládané: {{interlaced}} z {{pictures}} přečtených snímků je prokládaných. Překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+  "transcoding.job.reason.sourceScanUnknown":
+    "Analýza nepřečetla snímky zdrojového videa, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "Analýza nepřečetla snímky zdrojového videa {{codec}}, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
+  "transcoding.job.fieldOrder.topFirst": "horní půlsnímek první",
+  "transcoding.job.fieldOrder.bottomFirst": "dolní půlsnímek první",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "Čeká se na volné místo v pracovní složce PrimeScryeru pro překódování: volno {{available}}, potřeba {{required}}.",
+  "transcoding.job.reason.notFound": "Úloha překódování už neexistuje.",
+  "transcoding.job.reason.mediaFileNotFound": "Mediální soubor už neexistuje.",
+  "transcoding.job.reason.profileNotFound": "Profil překódování už neexistuje.",
+  "transcoding.job.reason.alreadyQueued":
+    "Tento soubor už má překódování, které ještě neskončilo.",
+  "transcoding.job.reason.queueFull":
+    "Fronta překódování je plná. Počkejte, až úlohy ve frontě skončí.",
+  "transcoding.job.reason.queueFullMax":
+    "Fronta překódování je plná: pojme nejvýše {{max}} neukončených úloh.",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "Soubor zatím nebyl analyzován, takže jeho stopy nejsou známé. Nejprve ho analyzujte.",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "Překódování nedokáže číst kontejner tohoto souboru.",
+  "transcoding.job.reason.nothingToChange":
+    "Toto je profil Remux, který kopíruje pouze disky Blu-ray. Soubor médií ponechá beze změny.",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "Expertní argumenty videa neuvádějí žádný kodér, který překódování spouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "Expertní argumenty videa uvádějí {{encoder}}, který překódování nespouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
+  "transcoding.job.reason.expertDurationUnknown":
+    "Expertní kódování videa potřebuje délku souboru a analýza ji neuvedla. Analyzujte soubor znovu.",
+  "transcoding.job.reason.expertOutputFormat":
+    "Expertní kódování nevytvořilo video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "Dosud vytvořené části použily jiný průchod, jiný ffmpeg nebo jiný zdroj, a tak tento běh začal od začátku.",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "Zdrojový zvuk nedává kodéru Opus žádné místo, odkud navázat, a tak byla tato stopa vytvořena znovu od začátku.",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "Zdroj nemá index pro přetáčení (Cues), a tak byla jeho stopa Opus vytvořena znovu od začátku.",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "Žádné místo poblíž bodu, kde běh pokračoval, neodpovídá zdrojovému zvuku, a tak byla jeho stopa Opus vytvořena znovu od začátku.",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "Expertní kódování vytvořilo {{codec}} v {{container}}, nikoli video AV1 nebo HEVC v kontejneru Matroska, proto nebylo přidáno do knihovny. Originál zůstal zachován.",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "Soubor má přílohy a překódování je z tohoto kontejneru nedokáže přenést.",
+  "transcoding.job.reason.settingUnsupported":
+    "Profil požaduje nastavení, které překódování zatím neumí provést.",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "Profil požaduje nastavení, které překódování zatím neumí provést: {{setting}}.",
+  "transcoding.job.reason.stateConflict":
+    "Úloha překódování je ve stavu, který to neumožňuje.",
+  "transcoding.job.reason.scratchPathOutside":
+    "Zaznamenaná pracovní cesta leží mimo pracovní složku PrimeScryeru pro překódování, proto nebyla smazána.",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "Kopii z importu disku zařadí znovu jeho import, ne tato akce.",
+  "transcoding.job.reason.destinationTakenAt":
+    "Na {{destination}}, kam by měl překódovaný soubor přijít, už je jiný soubor. Nic nebylo přepsáno.",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "Pracovní uzel by úlohu mohl spustit, ale jeho ffmpeg je starší než vydání, které úloha potřebuje. Aktualizujte ffmpeg na pracovním uzlu.",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny pro něj zatím nemá místo.",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny má volno {{available}} a soubor potřebuje {{required}}.",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "Překódovaný soubor je ověřený a zachovaný, ale svazek knihovny zatím nemá potřebných {{required}}.",
+  "transcoding.job.reason.placementWaiting":
+    "Překódovaný soubor je ověřený a zachovaný, ale zatím se ho nepodařilo umístit do knihovny. Originál zůstal beze změny.",
+  "transcoding.job.reason.placementRetryAt":
+    "PrimeScryer to zkusí znovu nejpozději {{time}}.",
+  "transcoding.job.reason.placementAttempts": "Dosavadní pokusy: {{attempts}}.",
+  "transcoding.job.reason.pausedByOperator": "Pozastaveno administrátorem.",
+  "transcoding.job.reason.pausedBySchedule":
+    "Pozastaveno mimo plán překódování.",
+  "transcoding.job.reason.pausedByPauseSwitch":
+    "Pozastaveno, protože překódování je pozastavené.",
+  "transcoding.job.reason.waitingForSchedule":
+    "Čeká, až to plán překódování dovolí.",
+  "transcoding.job.reason.waitingForPauseSwitch":
+    "Čeká na obnovení překódování.",
+  "transcoding.job.reason.waitingForWorker": "Čeká na připojení workeru.",
+  "transcoding.job.reason.waitingForFreeWorker": "Čeká na volný worker.",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "Čeká na worker s kodérem profilu.",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "Čeká se na worker, jehož kodér zapisuje 10bitové video.",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "Čeká se na worker, jehož ffmpeg zapisuje Dolby Vision kodérem profilu.",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "Čeká se na worker dost nový na to, aby tuto úlohu spustil.",
+  "transcoding.job.reason.attachmentsLost":
+    "Zakódovanému souboru chybí přílohy, které má zdroj.",
+  "transcoding.job.reason.guardBitDepth":
+    "Kodér nedokáže pro tento zdroj zapsat bitovou hloubku z profilu.",
+  "transcoding.job.reason.guardFilter":
+    "FFmpeg na workeru nemá filtr, který kódování potřebuje.",
+  "transcoding.job.reason.guardSubtitle":
+    "FFmpeg pracovního uzlu nedokáže převést stopu titulků, kterou kódování potřebuje.",
+  "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "Čeká na opětovné připojení svého workeru.",
+  "transcoding.job.reason.notWorthEncoding":
+    "Překódovaný soubor není menší než originál, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.outputRejected":
+    "Překódovaný soubor neprošel ověřením, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.outputTrackMismatch":
+    "Hotový soubor neprošel kontrolou proti zdroji, proto nebyl přidán do knihovny. Originál zůstal zachován.",
+  "transcoding.job.outputCheck.tracks":
+    "Hotový soubor má {{output}} stop, ale zdroj jich má {{source}}.",
+  "transcoding.job.outputCheck.start":
+    "Zdrojový datový proud {{stream}} začíná v hotovém souboru v {{output}} ms, ale ve zdroji v {{source}} ms.",
+  "transcoding.job.outputCheck.end":
+    "Zdrojový datový proud {{stream}} končí v hotovém souboru v {{output}} ms, ale ve zdroji v {{source}} ms.",
+  "transcoding.job.outputCheck.packets":
+    "Video zdrojového datového proudu {{stream}} nemá v hotovém souboru žádné snímky.",
+  "transcoding.job.outputCheck.segments":
+    "V hotovém souboru chybí zakódovaný úsek videa {{source}}; spojeno bylo {{output}} úseků.",
+  "transcoding.job.outputCheck.content":
+    "Zdrojový datový proud {{stream}} byl zkopírován, ale jeho pakety od {{source}} ms ve zdroji se liší od paketů v {{output}} ms v hotovém souboru.",
+  "transcoding.job.outputCheck.contentMissing":
+    "Zdrojový datový proud {{stream}} byl zkopírován, ale jeho pakety od {{source}} ms ve zdroji v hotovém souboru chybí.",
+  "transcoding.job.outputCheck.turn":
+    "Obraz zdroje je otočený o {{source}}°, ale video hotového souboru je otočené o {{output}}°.",
+  "transcoding.job.outputCheck.turnLost":
+    "Obraz zdroje je otočený o {{source}}°, ale video hotového souboru toto otočení ztratilo.",
+  "transcoding.job.reason.placementFailed":
+    "Překódovaný soubor se nepodařilo umístit do knihovny. Originál zůstal beze změny.",
+  "transcoding.job.reason.destinationTaken":
+    "Na místě překódovaného souboru už je jiný soubor. Nic nebylo přepsáno.",
+  "transcoding.job.reason.originalNotChosen":
+    "Profil kvality nemá pro originál zvolené ponechání ani smazání, proto originál zůstal beze změny.",
+  "transcoding.job.reason.episodeUnlinked":
+    "Soubor už není propojen s žádnou epizodou, proto překódování nebylo umístěno a originál zůstal beze změny.",
+  "transcoding.job.reason.diedWithScryer":
+    "PrimeScryer se zastavil, zatímco toto překódování sám prováděl, proto nebylo spuštěno znovu.",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "Jeho poslední běh se ztratil kvůli hostiteli nebo spojení, takže další běh chvíli počká.",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "Jeho poslední běh se ztratil kvůli hostiteli nebo spojení ({{count}} za sebou), takže další běh chvíli počká.",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "Jeho běhy se opakovaně ztrácely kvůli hostiteli nebo spojení, aniž by dokončily nové segmenty, takže překódování skončilo.",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "Jeho běhy se {{count}}× za sebou ztratily kvůli hostiteli nebo spojení, aniž by dokončily nové segmenty, takže překódování skončilo.",
+  "transcoding.job.reason.workerAwayTooLong":
+    "Jeho pracovní uzel byl pryč déle, než PrimeScryer čeká, takže se překódování vrátilo do fronty pro jiný uzel.",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "Jeho pracovní uzel byl pryč déle než {{minutes}} min, takže se překódování vrátilo do fronty pro jiný uzel.",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "PrimeScryer se {{count}}× zastavil během kroku, který provádí sám ({{phase}}), takže překódování nebylo znovu spuštěno.",
+  "transcoding.job.reason.runPanicked":
+    "Překódování se zastavilo kvůli vnitřní chybě PrimeScryeru.",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg během kódování spadl, proto se překódování nezkoušelo znovu. Originál zůstal beze změny.",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "Dvě části filmu z disku se nespojily čistě, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
+  "transcoding.job.reason.discTrackMismatch":
+    "Jedna část filmu z disku nemá stejné stopy jako zbytek, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
+  "transcoding.job.reason.discSourceChanged":
+    "Videosoubory disku se po zařazení úlohy změnily, proto nevznikl žádný soubor filmu. Import čeká na kontrolu.",
+  "transcoding.job.reason.discAppendFailed":
+    "Přidání části filmu z disku do souboru filmu selhalo. Disk zůstal beze změny.",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "Film z disku má Dolby Vision, které nebylo možné přenést do souboru filmu: jeho vrstvy nešlo spojit, nebo profil překódování převádí jen zvuk. Soubor filmu nevznikl. Disk zůstal beze změny.",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "Dolby Vision tohoto souboru nelze přenést do tohoto kódování. Profily Dolby Vision 7 a 8 v HEVC lze přenést do AV1 i HEVC, profil 5 jen do HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "Tento soubor má Dolby Vision, které přenese jen 10bitové softwarové kódování (SVT-AV1 nebo libaom pro AV1, x265 pro HEVC), a nastavení profilu překódování to vylučuje.",
+  "transcoding.job.reason.dolbyVisionLost":
+    "Překódovaný soubor přišel o Dolby Vision zdroje, proto nebyl přidán do knihovny.",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "Zdroj je Dolby Vision profil 5, který nemá obraz HDR10, jejž by šlo převést na SDR.",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "Zdroj je HDR, ale jeho analýza neuvádí, zda jde o PQ, nebo HLG, takže jej nelze převést na SDR.",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 zapíše Dolby Vision tohoto souboru jen s údaji o masteringovém displeji HDR10, a zdroj je nemá. Originál zůstal zachován. Vyberte pro tento titul profil překódování, který zachová HDR a Dolby Vision vynechá, nebo profil, který kóduje AV1.",
+  "transcoding.job.reason.guardDolbyVision":
+    "Kodér neumí zapsat Dolby Vision: zapisují ho jen SVT-AV1, libaom a x265, a to v 10 bitech.",
+  "transcoding.job.phase.encoding": "Kódování",
+  "transcoding.job.phase.assembling": "Spojování částí",
+  "transcoding.job.phase.placing": "Ověřování a umísťování",
+  "transcoding.job.phase.appending": "Přidávání částí disku",
+  "transcoding.job.source.mapped":
+    "Čte zdroj z úložiště namapovaného na hostiteli workeru.",
+  "transcoding.job.source.link": "Čte zdroj přes spojení.",
+  "transcoding.job.source.linkFallback": "Čte zdroj přes spojení: {{reason}}",
+  "transcoding.job.sourceFallback.invalid": "namapovaná cesta není použitelná",
+  "transcoding.job.sourceFallback.inScratch":
+    "namapovaná cesta leží v pracovní složce workeru",
+  "transcoding.job.sourceFallback.notFound": "namapovaný soubor nebyl nalezen",
+  "transcoding.job.sourceFallback.notAFile": "namapovaná cesta není soubor",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "worker nesmí namapovaný soubor číst",
+  "transcoding.job.sourceFallback.sizeDiffers":
+    "velikost namapovaného souboru se liší",
+  "transcoding.job.sourceFallback.sampleDiffers":
+    "obsah namapovaného souboru se liší",
+  "transcoding.job.sourceFallback.ioError":
+    "čtení namapovaného souboru selhalo",
+  "transcoding.job.sourceFallback.timedOut":
+    "čtení namapovaného souboru trvalo příliš dlouho",
+  "transcoding.job.sourceFallback.readFailed":
+    "čtení namapovaného souboru selhalo během průchodu",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "namapovaný soubor selhal v dřívějším průchodu",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "PrimeScryer nemohl zdroj přečíst, aby ho ověřil",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "uložený důkaz obsahu zdroje je poškozený",
   "activity.importFilter.pending": "Čeká",
   "activity.importFilter.blocked": "Blokováno",
   "activity.importFilter.failed": "Selhalo",
@@ -4330,7 +4835,7 @@ const cs: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seeduje se",
   "activity.activityFilter.warning": "Varování",
   "activity.historyFilter.all": "Vše",
-  "activity.scryerSubmitted": "Odesláno do Scryeru",
+  "activity.scryerSubmitted": "Odesláno do PrimeScryeru",
   "activity.selectAllImportItems": "Vybrat všechny položky importu",
   "activity.selectImportItem": "Vybrat položku importu",
   "activity.selectedImportCount": "Vybráno: {{count}}",
@@ -4373,6 +4878,9 @@ const cs: LocaleDictionary = {
   "queue.state.failed": "Selhalo",
   "queue.state.ignored": "Ignorováno",
   "queue.state.unknown": "Neznámý",
+  "queue.retryImportNow": "Opakovat import nyní",
+  "queue.retryImportNowSuccess": "Import se brzy spustí.",
+  "queue.retryImportNowFailed": "Opakování importu se nezdařilo.",
   "queue.manualImport": "Ruční import",
   "queue.manualImporting": "Zařazování do fronty…",
   "queue.transfer.copying": "Kopírování",
@@ -4417,7 +4925,7 @@ const cs: LocaleDictionary = {
   "queue.seeding.seedTime": "Seedováno {{value}}",
   "queue.seeding.private": "Soukromý tracker",
   "queue.seeding.privateTooltip":
-    "Soukromý tracker. Scryer tento torrent sám od sebe z klienta neodebere, pokud není splněn cíl profilu seedování.",
+    "Soukromý tracker. PrimeScryer tento torrent sám od sebe z klienta neodebere, pokud není splněn cíl profilu seedování.",
   "queue.errorCode": "Chybový kód",
   "queue.showDetails": "Zobrazit podrobnosti",
   "queue.hideDetails": "Skrýt podrobnosti",
@@ -4425,7 +4933,7 @@ const cs: LocaleDictionary = {
   "queue.reassignTitle": "Změnit titul",
   "queue.assignTitleTitle": "Přiřadit titul ke stažení",
   "queue.assignTitleDescription":
-    "Zvolte titul v knihovně, ke kterému toto blokované stažení patří. Scryer po přiřazení znovu zkontroluje import.",
+    "Zvolte titul v knihovně, ke kterému toto blokované stažení patří. PrimeScryer po přiřazení znovu zkontroluje import.",
   "queue.assignTitlePlaceholder": "Hledat tituly...",
   "queue.assignTitleResults": "Odpovídající tituly",
   "queue.assignTitleEmpty": "Nebyly nalezeny žádné odpovídající tituly.",
@@ -4453,7 +4961,7 @@ const cs: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "{{download}} v klientovi {{client}} dokončil import, ale jeho zdroje jsou stále zadržené. Uvolnění zruší zadržení u každého importu tohoto stažení. Dočasné extrakční složky se odstraní pouze tehdy, pokud byl importován každý videosoubor v nich a nic jiného je nepoužívá.",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} je nastaven na odebírání dokončených stažení. Jakmile Scryer potvrdí import, toto stažení a jeho soubory budou z klienta pro stahování odebrány.",
+    "{{client}} je nastaven na odebírání dokončených stažení. Jakmile PrimeScryer potvrdí import, toto stažení a jeho soubory budou z klienta pro stahování odebrány.",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} je nastaven na ponechání dokončených stažení, takže toto stažení zůstane v klientovi pro stahování.",
   "queue.releaseHeldSourcesSuccess": "Zadržené zdroje byly uvolněny.",
@@ -4465,12 +4973,12 @@ const cs: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "Rozbalení archivu u tohoto stažení selhalo a jeho nerozbalené archivy nikdy nebyly importovány. Uvolnění označí stažení jako importované, což klientovi pro stahování umožní ho odebrat, ale pouze pokud je prokázáno, že byl importován každý soubor, který mělo obsahovat; vše, co nebylo nikdy importováno, bude odstraněno spolu s ním.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer nemá záznam o důvodu zadržení těchto zdrojů. Uvolnění označí stažení jako importované, což klientovi pro stahování umožní ho odebrat, ale pouze pokud je prokázáno, že byl importován každý soubor, který mělo obsahovat; vše v něm, co nebylo nikdy importováno, bude odstraněno spolu s ním.",
+    "PrimeScryer nemá záznam o důvodu zadržení těchto zdrojů. Uvolnění označí stažení jako importované, což klientovi pro stahování umožní ho odebrat, ale pouze pokud je prokázáno, že byl importován každý soubor, který mělo obsahovat; vše v něm, co nebylo nikdy importováno, bude odstraněno spolu s ním.",
   "queue.releaseHeldSourcesTitles": "Toto vydání zahrnuje: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} odebírá dokončená stažení, jakmile jsou splněny jejich požadavky na seedování. Jakmile Scryer potvrdí import, toto stažení a jeho soubory budou odebrány po dokončení seedování.",
+    "{{client}} odebírá dokončená stažení, jakmile jsou splněny jejich požadavky na seedování. Jakmile PrimeScryer potvrdí import, toto stažení a jeho soubory budou odebrány po dokončení seedování.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer nedokázal určit, co {{client}} udělá s tímto stažením po uvolnění.",
+    "PrimeScryer nedokázal určit, co {{client}} udělá s tímto stažením po uvolnění.",
   "queue.releaseHeldSourcesAwaitingImport":
     "Zadržené zdroje byly uvolněny. Stažení není plně importováno, takže se vrátilo k importu a nic nebylo odstraněno.",
   "queue.releaseHeldSourcesNotSettled":
@@ -4533,7 +5041,18 @@ const cs: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Smazání vybraných stažení se nezdařilo.",
   "queue.bulkDeleteConfirmTitle": "Odebrat vybraná z klienta pro stahování",
   "queue.bulkDeleteConfirmDescription":
-    "Odebrat vybraná stažení z klienta pro stahování: {{count}}? Po úspěšném odebrání budou ignorována.",
+    "Odebrat vybraná stažení z klienta pro stahování: {{count}}? Jejich soubory zůstanou na disku. Po úspěšném odebrání budou ignorována.",
+  "queue.removeDialog.deleteFiles": "Smazat stažené soubory",
+  "queue.removeDialog.filesDeleted":
+    "Klient pro stahování smaže spolu se stažením i jeho soubory.",
+  "queue.removeDialog.filesKept":
+    "Soubory stažení zůstanou na disku. Odebere se jen záznam v klientovi pro stahování.",
+  "queue.seedingWarning.unmet":
+    "Tento torrent nesplnil cíl seedování. Jeho odebráním se seedování hned ukončí.",
+  "queue.seedingWarning.unknown":
+    "PrimeScryer nedokáže zjistit, zda tento torrent splnil cíl seedování. Jeho odebráním se seedování hned ukončí.",
+  "queue.markFailedConfirmDescription":
+    "Vydání se přidá na blocklist a klient pro stahování smaže toto stažení i jeho soubory.",
   "queue.manualUnavailableForResult":
     "Ruční fronta pro tento výsledek není dostupná.",
   "queue.belowMinimumSeeders":
@@ -4609,7 +5128,7 @@ const cs: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Vypnuto do {{time}}",
   "settings.indexerCoolingDownUntil": "Zpomaleno · obnoví se {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Indexer požádal Scryer o zpomalení. Vyhledávání se obnoví automaticky.",
+    "Indexer požádal PrimeScryer o zpomalení. Vyhledávání se obnoví automaticky.",
   "settings.indexerLastError": "Chyba {{time}}",
   "settings.indexerLastSearched": "Hledáno {{time}}",
   "settings.indexerNoActivity": "Žádná aktivita",
@@ -4636,9 +5155,9 @@ const cs: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "Přihlašovací obrázek z pluginu se nepodařilo přečíst.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Tento indexer vyžaduje typ přihlašovací kontroly, který Scryer neumí zobrazit.",
+    "Tento indexer vyžaduje typ přihlašovací kontroly, který PrimeScryer neumí zobrazit.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "Přihlašovací obrázek je ve formátu, který Scryer nezobrazuje.",
+    "Přihlašovací obrázek je ve formátu, který PrimeScryer nezobrazuje.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "Přihlašovací obrázek je příliš velký na zobrazení.",
   "settings.advancedConfig": "Pokročilé",
@@ -4682,7 +5201,7 @@ const cs: LocaleDictionary = {
     "Obnovit ověřovací faktory pro {{name}}? Všechny aktivní relace a registrované ověřovací faktory budou zrušeny. Uživatel bude muset znovu zadat primární přihlašovací údaje. Pokud zásady přihlašování vyžadují MFA, bude muset zaregistrovat nový přístupový klíč nebo autentikátor; jinak se jeho příští přihlášení heslem podaří i bez registrace.",
   "settings.loginEnabled": "Přihlašování zapnuto",
   "settings.loginDisabled": "Přihlašování vypnuto",
-  "settings.accountOrigin.scryer": "Účet Scryer",
+  "settings.accountOrigin.scryer": "Účet PrimeScryer",
   "settings.accountOrigin.mediaServerLogin":
     "Vytvořeno přihlášením přes {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -4727,6 +5246,8 @@ const cs: LocaleDictionary = {
   "settings.rulePackAuthor": "Autor",
   "settings.rulePackInstall": "Instalovat",
   "settings.rulePackInstalling": "Instalace…",
+  "settings.rulePackTagFilter": "Filtr podle štítků",
+  "settings.rulePackTagFilterAll": "Všechny tituly",
   "settings.ruleLibraryCommunityEmpty":
     "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
   "settings.arrImportAction": "Importovat z Arr",
@@ -4803,14 +5324,14 @@ const cs: LocaleDictionary = {
   "settings.arrImportStatePending": "Čeká",
   "settings.arrImportStateFailed": "Neimportováno",
   "settings.arrImportUnmatchedProfiles":
-    "Profily kvality bez stejnojmenného profilu ve Scryeru: {{names}}",
+    "Profily kvality bez stejnojmenného profilu ve PrimeScryeru: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Názvy profilů kvality, které zdroj opakuje s různými skóre: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
   "settings.maintainerrImportAction": "Migrovat z Maintainerru",
   "settings.maintainerrImportTitle": "Migrovat z Maintainerru",
   "settings.maintainerrImportDescription":
-    "Scryer přečte skupiny pravidel běžícího Maintainerru a každou uloží jako pravidlo životního cyklu.",
+    "PrimeScryer přečte skupiny pravidel běžícího Maintainerru a každou uloží jako pravidlo životního cyklu.",
   "settings.maintainerrImportBaseUrl": "URL Maintainerru",
   "settings.maintainerrImportStart": "Spustit import",
   "settings.maintainerrImportStartAnother": "Importovat znovu",
@@ -4841,7 +5362,7 @@ const cs: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "Skupina má více pravidel, než pojme jedno pravidlo životního cyklu.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Typ média skupiny není takový, se kterým Scryer pracuje.",
+    "Typ média skupiny není takový, se kterým PrimeScryer pracuje.",
   "settings.maintainerrImportCode.ruleInvalid": "Pravidlo má chybný formát.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "Pravidlo porovnává s jinou vlastností, která chybí.",
@@ -4852,44 +5373,44 @@ const cs: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Pravidlo čte vlastnost, kterou Maintainerr neuvádí.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Pravidlo čte vlastnost, pro kterou Scryer nemá odpovídající údaj.",
+    "Pravidlo čte vlastnost, pro kterou PrimeScryer nemá odpovídající údaj.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Pravidlo čte kolekce, playlisty nebo štítky mediálního serveru.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Pravidlo čte vlastnost, kterou Scryer má jen pro jiný typ média.",
+    "Pravidlo čte vlastnost, kterou PrimeScryer má jen pro jiný typ média.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Porovnání v pravidle nelze ve Scryeru vyjádřit přesně.",
+    "Porovnání v pravidle nelze ve PrimeScryeru vyjádřit přesně.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Pravidlo porovnává data na rovnost, což závisí na časovém pásmu Maintainerru.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Pravidlo čte seznam, který Scryer má jen zčásti, způsobem, který by mohl vyhovět titulům, kterým by Maintainerr nevyhověl.",
+    "Pravidlo čte seznam, který PrimeScryer má jen zčásti, způsobem, který by mohl vyhovět titulům, kterým by Maintainerr nevyhověl.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "Pravidlo vyhovuje chybějící hodnotě, která může ve Scryeru chybět tam, kde ji Maintainerr má.",
+    "Pravidlo vyhovuje chybějící hodnotě, která může ve PrimeScryeru chybět tam, kde ji Maintainerr má.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "Pravidlo porovnává datum, které Scryer může zaznamenat jinak než Maintainerr, a to směrem, který by mohl vyhovět titulům, kterým by Maintainerr nevyhověl.",
+    "Pravidlo porovnává datum, které PrimeScryer může zaznamenat jinak než Maintainerr, a to směrem, který by mohl vyhovět titulům, kterým by Maintainerr nevyhověl.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Pravidlo uvádí uživatele, který ve Scryeru neexistuje, a vyhovělo by každému titulu, který tento uživatel nepřehrál.",
+    "Pravidlo uvádí uživatele, který ve PrimeScryeru neexistuje, a vyhovělo by každému titulu, který tento uživatel nepřehrál.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Skupina v Maintainerru platí pro jednu knihovnu mediálního serveru; importované pravidlo platí pro každou knihovnu Scryeru.",
+    "Skupina v Maintainerru platí pro jednu knihovnu mediálního serveru; importované pravidlo platí pro každou knihovnu PrimeScryeru.",
   "settings.maintainerrImportCode.customValueInvalid":
     "Hodnotu pravidla nelze přečíst tak, jak ji čte Maintainerr.",
   "settings.maintainerrImportCode.actionMissing": "Skupina nemá žádnou akci.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "Akce skupiny nemá pro svůj typ média ve Scryeru obdobu.",
+    "Akce skupiny nemá pro svůj typ média ve PrimeScryeru obdobu.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Profil kvality skupiny není mezi profily, které uvádí Sonarr nebo Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Žádný profil kvality ve Scryeru nemá název profilu kvality skupiny.",
+    "Žádný profil kvality ve PrimeScryeru nemá název profilu kvality skupiny.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "Převedené pravidlo je větší, než smí být pravidlo životního cyklu.",
   "settings.maintainerrImportCode.sourceInvalid":
     "Převedené pravidlo neprošlo ověřením pravidel životního cyklu.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Pravidlo uvádí uživatele, který ve Scryeru neexistuje, takže pro tohoto uživatele nevyhoví ničemu.",
+    "Pravidlo uvádí uživatele, který ve PrimeScryeru neexistuje, takže pro tohoto uživatele nevyhoví ničemu.",
   "settings.maintainerrImportCode.factApproximate":
-    "Pravidlo čte údaj Scryeru, který se mírně liší od údaje Maintainerru.",
+    "Pravidlo čte údaj PrimeScryeru, který se mírně liší od údaje Maintainerru.",
   "settings.maintainerrImportCode.actionApproximate":
-    "Akce skupiny odpovídá akcím Scryeru, které se mírně liší od akcí Maintainerru.",
+    "Akce skupiny odpovídá akcím PrimeScryeru, které se mírně liší od akcí Maintainerru.",
   "settings.arrImportDiagnosticAtCondition":
     "{{message}} (podmínka {{number}})",
   "settings.refTitle": "Referenční přehled vstupního kontextu",
@@ -4918,7 +5439,7 @@ const cs: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Konfigurace zvukových kanálů (např. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "Kódy jazyků zvuku ISO 639-3 (např. eng, jpn). Zahrnuje jazyky, které uvedl záznam indexeru, zmrazené v okamžiku stažení vydání, a jazyky, které Scryer odvodí: značka dual-audio nebo MULTi přidá původní jazyk titulu (a eng, pokud žádný jazyk není uveden) a vydání bez označení přidá původní jazyk, pokud profil vyžaduje jazyky zvuku. Soubory naskenované, přejaté nebo importované před zachováním snímků záznamů přispívají jen tím, co je vidět z názvu a souboru",
+    "Kódy jazyků zvuku ISO 639-3 (např. eng, jpn). Zahrnuje jazyky, které uvedl záznam indexeru, zmrazené v okamžiku stažení vydání, a jazyky, které PrimeScryer odvodí: značka dual-audio nebo MULTi přidá původní jazyk titulu (a eng, pokud žádný jazyk není uveden) a vydání bez označení přidá původní jazyk, pokud profil vyžaduje jazyky zvuku. Soubory naskenované, přejaté nebo importované před zachováním snímků záznamů přispívají jen tím, co je vidět z názvu a souboru",
   "settings.refReleaseIndexerLanguages":
     "Kódy jazyků zvuku ISO 639-3, které sám uvedl záznam indexeru, zmrazené v okamžiku stažení vydání. Nikdy neodvozeno z názvu; prázdné, pokud indexer nic neuvedl",
   "settings.refReleaseLangsSub": "Kódy jazyků titulků ISO 639-3",
@@ -5041,6 +5562,8 @@ const cs: LocaleDictionary = {
   "settings.refSectionProfile": "— Konfigurace aktivního profilu kvality",
   "settings.refProfileId": "Unikátní identifikátor profilu",
   "settings.refProfileName": "Zobrazovaný název profilu",
+  "settings.refProfileMain":
+    "Zda jde o hlavní profil kvality titulu; false u přidaného profilu kvality",
   "settings.refProfileQualityTiers":
     "Seřazený seznam přijatelných úrovní kvality",
   "settings.refProfileArchivalQuality":
@@ -5087,7 +5610,7 @@ const cs: LocaleDictionary = {
   "settings.refCtxCoverageMemberCount": "Počet pokrytých položek, je-li znám",
   "settings.refSectionContext": "— Kontext titulu a vyhledávání",
   "settings.refCtxTitleId":
-    "Interní id titulu Scryer, pokud je již znám konkrétní titul",
+    "Interní id titulu PrimeScryer, pokud je již znám konkrétní titul",
   "settings.refCtxLibraryName":
     "Název výsledné knihovny, pokud je vyhodnocení omezeno na konkrétní knihovnu",
   "settings.refCtxMediaType":
@@ -5177,7 +5700,7 @@ const cs: LocaleDictionary = {
     "True, pokud je stopa titulků označena jako vynucená",
   "settings.refSubtitleStreamDefault":
     "True, pokud je stopa titulků označena jako výchozí",
-  "settings.refSectionBuiltins": "Vlastní funkce Scryer",
+  "settings.refSectionBuiltins": "Vlastní funkce PrimeScryer",
   "settings.refBuiltinsIntro":
     "Tyto pomocné funkce jsou ve vašich pravidlech Rego dostupné navíc k základním vestavěným funkcím Rego, regex a time. Ostatní skupiny vestavěných funkcí OPA, například encoding, glob, semver, net a http, dostupné nejsou.",
   "settings.refFnBlockScore":
@@ -5218,7 +5741,7 @@ const cs: LocaleDictionary = {
   "settings.subtitleProviderStatus": "Stav",
   "settings.subtitleProviderFacets": "Typy obsahu",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer prohledává tohoto poskytovatele jen pro vybrané typy obsahu. Doporučení pluginu nastaví tyto výchozí hodnoty, ale neomezují vaši volbu.",
+    "PrimeScryer prohledává tohoto poskytovatele jen pro vybrané typy obsahu. Doporučení pluginu nastaví tyto výchozí hodnoty, ale neomezují vaši volbu.",
   "settings.subtitleProviderEmpty":
     "Zatím nejsou nastaveni žádní poskytovatelé titulků.",
   "settings.subtitleProviderCreate": "Přidat poskytovatele titulků",
@@ -5313,7 +5836,7 @@ const cs: LocaleDictionary = {
     "Výstup nebyl zachycen. Pro zobrazení výstupu zapněte u tohoto skriptu ladicí režim.",
   "settings.pp.envHeading": "Proměnné prostředí",
   "settings.pp.envDescription":
-    "Skripty dostávají JSON payload v SCRYER_METADATA, plus pomocné proměnné uvedené níže. Hodnoty mohou být null, pokud je Scryer nemá.",
+    "Skripty dostávají JSON payload v SCRYER_METADATA, plus pomocné proměnné uvedené níže. Hodnoty mohou být null, pokud je PrimeScryer nemá.",
   "settings.pp.created": "Skript vytvořen.",
   "settings.pp.updated": "Skript aktualizován.",
   "settings.pp.deleted": "Skript smazán.",
@@ -5371,7 +5894,7 @@ const cs: LocaleDictionary = {
   "settings.pluginUninstallWarning":
     "Odinstalací tohoto pluginu se trvale smažou všechna jeho nastavení. Pokud chcete nastavení zachovat, plugin raději vypněte.",
   "settings.pluginRevertToBundledWarning":
-    "Tím se odstraní stažené přepsání pro „{{name}}“ a vrátí se vestavěný plugin dodávaný se Scryer.",
+    "Tím se odstraní stažené přepsání pro „{{name}}“ a vrátí se vestavěný plugin dodávaný se PrimeScryer.",
   "settings.pluginBuiltin": "Vestavěný",
   "settings.pluginInstalled": "Nainstalováno",
   "settings.pluginOfficial": "Oficiální",
@@ -5386,7 +5909,7 @@ const cs: LocaleDictionary = {
   "settings.pluginInstallManually": "Instalovat ručně",
   "settings.pluginManualUploadTitle": "Nahrání lokálního souboru",
   "settings.pluginManualUploadHelp":
-    "Nahrajte lokální sestavení pluginu pro rychlé testování. Scryer přijímá čisté soubory .wasm a balíčky .wasm.zst.",
+    "Nahrajte lokální sestavení pluginu pro rychlé testování. PrimeScryer přijímá čisté soubory .wasm a balíčky .wasm.zst.",
   "settings.pluginManualUploadSelect": "Vybrat soubor pluginu",
   "settings.pluginManualUploadInstall": "Zkontrolovat a nainstalovat soubor",
   "settings.pluginManualUploadNoFile": "Nebyl vybrán žádný soubor pluginu.",
@@ -5396,7 +5919,7 @@ const cs: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Nainstalovat lokální soubor pluginu?",
   "settings.pluginManualUploadConfirmDescription":
-    "Chystáte se spustit neověřený lokální kód pluginu uvnitř Scryeru. Instalujte pouze soubory, které jste sami sestavili nebo kterým výslovně důvěřujete.",
+    "Chystáte se spustit neověřený lokální kód pluginu uvnitř PrimeScryeru. Instalujte pouze soubory, které jste sami sestavili nebo kterým výslovně důvěřujete.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Rozumím, že tento plugin spustí vlastní kód s oprávněními uvedenými v jeho manifestu.",
   "settings.pluginManualUploadConfirmAction": "Nainstalovat lokální plugin",
@@ -5441,7 +5964,7 @@ const cs: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Max. stažení za měsíc",
   "form.indexerMonthlyLimitPlaceholder": "Bez limitu",
   "form.indexerMonthlyLimitHelp":
-    "Počítá se pouze provoz zaznamenaný touto instancí Scryeru. Stažení se započítá před načtením vydání a zůstane započítané, pokud je jeho výsledek nejistý. Limity se obnovují v 00:00 UTC prvního dne každého měsíce.",
+    "Počítá se pouze provoz zaznamenaný touto instancí PrimeScryeru. Stažení se započítá před načtením vydání a zůstane započítané, pokud je jeho výsledek nejistý. Limity se obnovují v 00:00 UTC prvního dne každého měsíce.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Měsíční limit požadavků musí být celé číslo alespoň 1, nebo prázdné pro žádný limit.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -5449,7 +5972,7 @@ const cs: LocaleDictionary = {
   "form.providerTypePlaceholder": "Typ poskytovatele",
   "form.subtitleProviderValidation": "Název a typ poskytovatele jsou povinné.",
   "form.subtitleProviderFacetsRequired":
-    "Vyberte alespoň jeden typ obsahu. Scryer nikdy nevyhledává u poskytovatele, který žádný nemá.",
+    "Vyberte alespoň jeden typ obsahu. PrimeScryer nikdy nevyhledává u poskytovatele, který žádný nemá.",
   "form.apiKeyInputPlaceholder": "klíč API",
   "form.apiKeyStoredPlaceholder": "uloženo (ponechte prázdné pro zachování)",
   "form.usernamePlaceholder": "uživatelské jméno",
@@ -5482,7 +6005,7 @@ const cs: LocaleDictionary = {
     "Vybrány všechny známé úrovně kvality.",
   "qualityProfile.archivalQuality": "Archivační kvalita",
   "qualityProfile.archivalQualityInfo":
-    "Úroveň kvality, která se uchovává pro dlouhodobé uložení. Scryer může nejprve stáhnout vyšší kvalitu, pokud archivační kvalita zatím neexistuje, a později ji nahradit, jakmile je vydání s archivační kvalitou nalezeno.",
+    "Úroveň kvality, která se uchovává pro dlouhodobé uložení. PrimeScryer může nejprve stáhnout vyšší kvalitu, pokud archivační kvalita zatím neexistuje, a později ji nahradit, jakmile je vydání s archivační kvalitou nalezeno.",
   "qualityProfile.qualityTiers": "Úrovně kvality",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR povoleno",
@@ -5733,6 +6256,9 @@ const cs: LocaleDictionary = {
     "Některé rozsahy nebo upozornění byly vynechány, protože byl dosažen limit hlášení.",
   "mediaFile.subtitleCount": "Titulky: {{count}}",
   "mediaFile.delete": "Smazat soubor",
+  "mediaFile.deletePermanently": "Smazat trvale",
+  "mediaFile.deleteRecycleHint":
+    "Smazání přesune soubor do koše, odkud jej lze obnovit. Jeho soubor .nfo a titulky zůstanou na místě.",
   "mediaFile.markBad": "Označit jako vadné",
   "mediaFile.markBadFile": "Označit jako vadné: {{file}}",
   "mediaFile.numberedVersion": "Verze souboru {{number}}",
@@ -5754,6 +6280,9 @@ const cs: LocaleDictionary = {
   "mediaIssue.reason.other": "Něco jiného",
   "mediaFile.submitBadReport": "Odeslat hlášení",
   "mediaFile.markBadSubmitted": "Hlášení vadného média bylo odesláno",
+  "mediaFile.markBadApplied": "Soubor byl označen jako vadný",
+  "mediaFile.markBadDeleting":
+    "Soubor označen jako vadný. Mažu ho a hledám náhradu.",
   "mediaFile.markBadSubmitFailed":
     "Hlášení se nepodařilo odeslat. Ověřte, že je tato verze stále dostupná, a zkuste to znovu.",
   "mediaIssue.reviewTitle": "Kontrola vadných médií",
@@ -5789,11 +6318,11 @@ const cs: LocaleDictionary = {
   "mediaIssue.delete": "Smazat",
   "mediaIssue.deleteTitle": "Smazat tento soubor a hledat znovu?",
   "mediaIssue.deleteHint":
-    "Soubor se označí jako vadný a smaže se, spolu s případnou kopií ve složce stahování. Scryer pak vyhledá náhradu.",
+    "Soubor se označí jako vadný a smaže se, spolu s případnou kopií ve složce stahování. PrimeScryer pak vyhledá náhradu.",
   "mediaIssue.deleteRecycleHint":
-    "Soubor se označí jako vadný a přesune do koše, spolu s případnou kopií ve složce stahování. Scryer pak vyhledá náhradu.",
+    "Soubor se označí jako vadný a přesune do koše, spolu s případnou kopií ve složce stahování. PrimeScryer pak vyhledá náhradu.",
   "mediaIssue.deletePermanentHint":
-    "Koš je vypnutý. Soubor se označí jako vadný a trvale smaže, spolu s případnou kopií ve složce stahování. Scryer pak vyhledá náhradu.",
+    "Koš je vypnutý. Soubor se označí jako vadný a trvale smaže, spolu s případnou kopií ve složce stahování. PrimeScryer pak vyhledá náhradu.",
   "mediaIssue.deleteAndSearch": "Smazat a hledat",
   "mediaIssue.markBadKeepFile": "Označit jako vadné, ponechat soubor",
   "mediaIssue.markBadTitle": "Označit tento soubor jako vadný?",
@@ -5893,7 +6422,7 @@ const cs: LocaleDictionary = {
     "Zahrnout do fronty stahování filmy klasifikované jako filler",
   "settings.importModeLabel": "Režim importu",
   "settings.importModeDescription":
-    "Zvolte, zda Scryer po ověřeném importu do knihovny zachová soubor na straně stahování, nebo ho odstraní.",
+    "Zvolte, zda PrimeScryer po ověřeném importu do knihovny zachová soubor na straně stahování, nebo ho odstraní.",
   "settings.importModeHardlinkCopy": "Pevný odkaz / Kopie",
   "settings.importModeMove": "Přesunout",
   "settings.setPermissionsLinuxLabel": "Nastavit oprávnění Unix",
@@ -5917,7 +6446,7 @@ const cs: LocaleDictionary = {
     "Jednou v noci přečte každý soubor této knihovny a uloží úplný hash jeho obsahu. Vypněte to u knihoven na discích, které necháváte uspané; hash souboru se pak přečte jen tehdy, když ho potřebuje přesun, import nebo kontrola.",
   "settings.libraryFullHashBackfillDisableTitle": "Vypnout noční hashování?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Vypnutím se snižuje schopnost Scryeru zajistit, že určité přesuny souborů jsou na 100 % bezpečné.",
+    "Vypnutím se snižuje schopnost PrimeScryeru zajistit, že určité přesuny souborů jsou na 100 % bezpečné.",
   "settings.libraryFullHashBackfillDisableConfirm": "Vypnout",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Noční hashování pro tuto knihovnu zapnuto.",
@@ -6035,7 +6564,7 @@ const cs: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Služba odmítla přihlašovací údaje. Zkontrolujte klíč API, uživatelské jméno nebo heslo.",
   "plugins.failure.rateLimited":
-    "Služba požádala Scryer, aby zpomalil. Zkuste to znovu za chvíli.",
+    "Služba požádala PrimeScryer, aby zpomalil. Zkuste to znovu za chvíli.",
   "plugins.failure.upstreamUnavailable":
     "Službu se nepodařilo kontaktovat nebo neodpověděla. Zkontrolujte adresu a zkuste to znovu.",
   "plugins.failure.unsupported": "Plugin toto nepodporuje.",
@@ -6044,7 +6573,7 @@ const cs: LocaleDictionary = {
   "plugins.failure.permanent":
     "Plugin nemohl tento požadavek dokončit. Opakování nepomůže, dokud se něco nezmění.",
   "plugins.failure.hostFailure":
-    "Plugin neočekávaně skončil. Podrobnosti najdete v protokolu Scryeru.",
+    "Plugin neočekávaně skončil. Podrobnosti najdete v protokolu PrimeScryeru.",
   "plugins.failure.timedOut": "Plugin odpovídal příliš dlouho.",
   "plugins.failure.resourceLimit": "Pluginu došla paměť.",
   "plugins.failure.withDetail": "{{reason}} Podrobnosti: {{detail}}",
@@ -6147,7 +6676,7 @@ const cs: LocaleDictionary = {
     "Správce tento typ média vypnul pro všechny.",
   "profile.facetVisibilitySaved": "Předvolba typů médií uložena.",
   "profile.appearanceDescription":
-    "Přizpůsobte si, jak Scryer vypadá pro váš účet.",
+    "Přizpůsobte si, jak PrimeScryer vypadá pro váš účet.",
   "profile.highlightColor": "Zvýrazňovací barva",
   "profile.highlightColorHelp":
     "Používá se u výběru, aktivní navigace, odznaků a hlavních akcí.",
@@ -6226,7 +6755,7 @@ const cs: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (již propojeno)",
   "profile.linkAccountPassword": "Heslo",
   "profile.linkAccountPasswordlessHint":
-    "Ponechte prázdné, pokud tento účet Jellyfin nemá heslo. Účty bez hesla lze propojit, ale nelze je použít k přihlášení do Scryeru.",
+    "Ponechte prázdné, pokud tento účet Jellyfin nemá heslo. Účty bez hesla lze propojit, ale nelze je použít k přihlášení do PrimeScryeru.",
   "profile.linkAccountSubmit": "Propojit účet",
   "profile.linkAccountCancel": "Zrušit",
   "profile.linkAccountNoConnections":
@@ -6246,7 +6775,7 @@ const cs: LocaleDictionary = {
     "Přihlášení se nezdařilo. Zkontrolujte přihlašovací údaje a zkuste to znovu.",
   "auth.signInRateLimited":
     "Příliš mnoho pokusů o přihlášení. Počkejte chvíli a zkuste to znovu.",
-  "auth.signInWithScryerPassword": "Přihlásit se heslem Scryer",
+  "auth.signInWithScryerPassword": "Přihlásit se heslem PrimeScryer",
   "auth.signInWithJellyfin": "Přihlásit se přes Jellyfin / Silo",
   "auth.jellyfinFailed": "Přihlášení přes Jellyfin se nezdařilo.",
   "auth.signInWithPlex": "Přihlásit se přes Plex",
@@ -6256,10 +6785,10 @@ const cs: LocaleDictionary = {
   "auth.passkeyUnsupported": "Tento prohlížeč nepodporuje přístupové klíče.",
   "auth.passkeyCancelled": "Požadavek na přístupový klíč byl zrušen.",
   "auth.totpCodeRequired":
-    "Pro dokončení přihlášení zadejte jednorázový kód Scryer.",
-  "auth.mfaSetupTitle": "Nastavení MFA Scryer",
+    "Pro dokončení přihlášení zadejte jednorázový kód PrimeScryer.",
+  "auth.mfaSetupTitle": "Nastavení MFA PrimeScryer",
   "auth.mfaSetupDescription":
-    "Přihlášení proběhlo úspěšně. Nastavte si nyní jednorázové kódy Scryer, aby bylo možné ověřit budoucí přihlášení.",
+    "Přihlášení proběhlo úspěšně. Nastavte si nyní jednorázové kódy PrimeScryer, aby bylo možné ověřit budoucí přihlášení.",
   "auth.mfaSetupStartFailed": "Nastavení MFA se nepodařilo spustit.",
   "auth.mfaSetupCompleteFailed": "Nastavení MFA se nepodařilo dokončit.",
   "auth.mfaSetupCancel": "Zpět na přihlášení",
@@ -6295,7 +6824,18 @@ const cs: LocaleDictionary = {
   "requests.status.approved": "Schváleno",
   "requests.status.canceled": "Zrušeno",
   "requests.queueTitle": "Fronta požadavků",
+  "requests.type.label": "Typ požadavku",
+  "requests.type.all": "Všechny typy",
+  "requests.type.title": "Požadavky na tituly",
+  "requests.type.reports": "Hlášení vadných souborů",
+  "requests.type.report": "Hlášení vadného souboru",
+  "requests.loadOlderReports": "Načíst starší hlášení",
+  "requests.noMatchingQueueItems":
+    "Žádné položky ve frontě neodpovídají filtrům.",
   "requests.myTitle": "Moje požadavky",
+  "requests.myCopy":
+    "Sledujte tituly, o které jste PrimeScryer požádali. Až budou dostupné, dostanete oznámení.",
+  "requests.facetFilter.label": "Typy médií",
   "requests.status.dismissed": "Zamítnuto",
   "label.movie": "Film",
   "label.all": "Vše",
@@ -6341,7 +6881,7 @@ const cs: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Zadejte veřejnou URL s HTTPS, ze které se odvodí přesné zpětné volání.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Používá vestavěnou nativní zásadu zpětného volání Scryeru.",
+    "Používá vestavěnou nativní zásadu zpětného volání PrimeScryeru.",
   "oauth.ui.Register_an_application": "Registrovat aplikaci",
   "oauth.ui.Save_application": "Uložit aplikaci",
   "oauth.ui.Create_application": "Vytvořit aplikaci",
@@ -6595,6 +7135,9 @@ const cs: LocaleDictionary = {
   "wanted.scoreBreakdown": "Rozpis hodnocení",
   "wanted.tabWanted": "Požadované položky",
   "wanted.tabCutoff": "Nesplněný cutoff",
+  "wanted.tabWaiting": "Čeká na dostupnost",
+  "waiting.title": "Čeká na dostupnost",
+  "waiting.noItems": "Žádné sledované filmy nečekají na dostupnost.",
   "cutoff.title": "Upgrady",
   "cutoff.searchAll": "Hledat vše",
   "cutoff.searchProgress": "Hledání {{current}} z {{total}}…",
@@ -6648,7 +7191,7 @@ const cs: LocaleDictionary = {
   "settings.notificationEvent.download": "Stahování selhalo",
   "settings.notificationEvent.upgrade": "Upgrade importován",
   "settings.notificationEvent.importComplete": "Import dokončen",
-  "settings.notificationEvent.importRejected": "Import zablokován",
+  "settings.notificationEvent.importRejected": "Import zamítnut",
   "settings.notificationEvent.rename": "Soubor přejmenován",
   "settings.notificationEvent.titleAdded": "Titul přidán",
   "settings.notificationEvent.titleDeleted": "Titul smazán",
@@ -6711,7 +7254,7 @@ const cs: LocaleDictionary = {
   "pending.grabRejected":
     "Stažení odmítnuto — vydání je zablokované nebo nedostupné.",
   "pending.dismissed": "Vydání odmítnuto.",
-  "setup.welcomeTitle": "Vítejte ve Scryeru",
+  "setup.welcomeTitle": "Vítejte ve PrimeScryeru",
   "setup.welcomeDescription":
     "Pojďme nastavit to nejdůležitější, abyste mohli začít.",
   "setup.freshSetup": "Nastavit od začátku",
@@ -6719,10 +7262,31 @@ const cs: LocaleDictionary = {
     "Nastavte mediální cesty, nainstalujte poskytovatele jako qBittorrent a postupně přidejte klienty a indexery.",
   "setup.importSetup": "Importovat ze Sonarru / Radarru",
   "setup.importSetupDescription":
-    "Přeneste svou stávající konfiguraci do Scryeru.",
+    "Přeneste svou stávající konfiguraci do PrimeScryeru.",
   "setup.restoreSetup": "Obnovit ze zálohy",
   "setup.restoreSetupDescription":
-    "Nahrajte balíček zálohy Scryeru a obnovte tuto novou instanci.",
+    "Nahrajte balíček zálohy PrimeScryeru a obnovte tuto novou instanci.",
+  "setup.stepAppearance": "Vzhled",
+  "setup.appearanceTitle": "Zvolte si vzhled",
+  "setup.appearanceDescription":
+    "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
+  "setup.stepPrivacy": "Soukromí",
+  "setup.privacyTitle": "Vaše soukromí",
+  "setup.privacyDescription":
+    "Vaše mediální soubory zůstávají na vašem serveru. Tyto volby určují, co PrimeScryer posílá jiným službám. Všechny tři možnosti můžete později změnit v Nastavení.",
+  "setup.privacyPolicyLink": "Přečtěte si zásady ochrany soukromí Scryer",
+  "setup.privacyDiscoveryIs":
+    "Posílá do brány metadat Scryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
+  "setup.privacyDiscoveryIsNot":
+    "Data se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
+  "setup.privacySrrdbIs":
+    "Když má stahování ze SABnzbd nebo NZBGet zamaskované názvy souborů, PrimeScryer pošle kontrolní součet a velikost každého video souboru na srrdb.com, aby zjistil jeho skutečný název.",
+  "setup.privacySrrdbIsNot":
+    "Neposílá názvy souborů, cesty ani nic dalšího o vaší knihovně a vaše soubory nikdy nepřejmenovává.",
+  "setup.privacyDiscdbIs":
+    "Když je automatický import složka disku Blu-ray, PrimeScryer odešle službě TheDiscDB otisk vytvořený z velikostí videosouborů disku, aby zjistil, který titul na disku je film.",
+  "setup.privacyDiscdbIsNot":
+    "Neodesílá názvy souborů, cesty ani nic dalšího o vaší knihovně nebo disku.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediální cesty",
   "setup.stepPlugins": "Pluginy",
@@ -6743,7 +7307,7 @@ const cs: LocaleDictionary = {
   "setup.restoreChooseAnother": "Vybrat jiný balíček",
   "setup.restoreSummaryTitle": "Obsah balíčku",
   "setup.restoreConfirmDescription":
-    "Tím se nahradí databáze nového nastavení, zapíší se obnovené tajné klíče instance a Scryer se restartuje do obnovené instance.",
+    "Tím se nahradí databáze nového nastavení, zapíší se obnovené tajné klíče instance a PrimeScryer se restartuje do obnovené instance.",
   "setup.restoreRefusal.deadlineExceeded":
     "Obnova překročila svůj hodinový limit a byla bezpečně zastavena. Zkuste to znovu.",
   "setup.restoreCreatedAt": "Vytvořeno",
@@ -6753,7 +7317,7 @@ const cs: LocaleDictionary = {
   "setup.restoreTotalRows": "Celkem řádků",
   "setup.personaTitle": "Preference kvality",
   "setup.personaDescription":
-    "Zvolte cílovou kvalitu a zaměření hodnocení pro každý typ obsahu.",
+    "Zvolte výchozí bod pro každý typ obsahu. Jde jen o základy: každý profil kvality lze později podrobně vyladit v Nastavení → Profily kvality.",
   "setup.facetMovies": "Filmy",
   "setup.facetSeries": "Seriály",
   "setup.facetAnime": "Anime",
@@ -6769,7 +7333,7 @@ const cs: LocaleDictionary = {
     "Přehraje se všude. H.264 před H.265, vyhýbá se Dolby Vision, široká podpora zařízení.",
   "setup.pluginsTitle": "Nainstalujte poskytovatele, které chcete používat",
   "setup.pluginsDescription":
-    "Některé služby, jako qBittorrent, se před nakonfigurováním ve Scryeru přidávají jako pluginy.",
+    "Některé služby, jako qBittorrent, se před nakonfigurováním ve PrimeScryeru přidávají jako pluginy.",
   "setup.pluginsBuiltInTitle": "Již součástí",
   "setup.pluginsBuiltInDescription":
     "NZBGet a SABnzbd jsou připraveny ke konfiguraci bez instalace čehokoli navíc.",
@@ -6779,23 +7343,23 @@ const cs: LocaleDictionary = {
     "Nebyly nalezeny žádné pluginy. Obnovte registr nebo pokračujte se vestavěnými poskytovateli.",
   "setup.recommendedHeading": "Doporučeno",
   "setup.recommendedHint":
-    "Pluginy, které potřebuje většina instalací. Nainstalujte ty, které odpovídají vašemu způsobu používání Scryer.",
+    "Pluginy, které potřebuje většina instalací. Nainstalujte ty, které odpovídají vašemu způsobu používání PrimeScryer.",
   "setup.recommendedArchiveTitle": "Rozbalování archivů",
   "setup.recommendedArchiveReason":
     "Nainstalujte, pokud používáte torrenty nebo stahujete titulky. Oboje často přichází zabaleno v archivech RAR nebo ZIP.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Titulky",
   "setup.recommendedSubtitlesReason":
-    "Nainstalujte, pokud Scryer spravuje vaše titulky. Enhanced Sync sesynchronizuje titulky s videem, OpenSubtitles pokrývá filmy a seriály a Jimaku s AnimeTosho pokrývají anime.",
+    "Nainstalujte, pokud PrimeScryer spravuje vaše titulky. Enhanced Sync sesynchronizuje titulky s videem, OpenSubtitles pokrývá filmy a seriály a Jimaku s AnimeTosho pokrývají anime.",
   "setup.recommendedAdvancedIndexersTitle": "Pokročilé indexery",
   "setup.recommendedAdvancedIndexersReason":
     "Nainstalujte, pokud používáte složitější indexery Prowlarr založené na jeho enginu Cardigann.",
   "setup.recommendedMediaServerTitle": "Mediální server",
   "setup.recommendedMediaServerReason":
-    "Obnoví váš mediální server, když Scryer něco importuje. Vyberte ten, který používáte.",
+    "Obnoví váš mediální server, když PrimeScryer něco importuje. Vyberte ten, který používáte.",
   "setup.rulePacksHeading": "Sady pravidel",
   "setup.rulePacksHint":
-    "Komunitní pravidla hodnocení, která pomáhají Scryer vybrat nejlepší vydání. Později je můžete upravit v Nastavení → Pravidla.",
+    "Komunitní pravidla hodnocení, která pomáhají PrimeScryer vybrat nejlepší vydání. Později je můžete upravit v Nastavení → Pravidla.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Hodnotí vydání podle doporučení TRaSH Guides pro release skupiny, zvuk, HDR, velikost a nežádoucí vydání.",
@@ -6807,7 +7371,7 @@ const cs: LocaleDictionary = {
   "setup.otherPluginsHeading": "Další pluginy",
   "setup.mediaPathsTitle": "Kde jsou uložena vaše média?",
   "setup.mediaPathsDescription":
-    "Nastavte kořenové složky, ve kterých Scryer bude organizovat vaše filmy a seriály.",
+    "Nastavte kořenové složky, ve kterých PrimeScryer bude organizovat vaše filmy a seriály.",
   "setup.moviesPath": "Cesta k filmům",
   "setup.seriesPath": "Cesta k seriálům",
   "setup.animePath": "Cesta k anime",
@@ -6826,10 +7390,13 @@ const cs: LocaleDictionary = {
     "Tyto cesty se nepodařilo ověřit. Můžete pokračovat a změnit je později v Nastavení.",
   "setup.downloadClientTitle": "Přidat klienta pro stahování",
   "setup.downloadClientDescription":
-    "Scryer odesílá stahování do vašeho preferovaného klienta. Pluginy nainstalované v předchozím kroku se zobrazí zde.",
+    "PrimeScryer odesílá stahování do vašeho preferovaného klienta. Pluginy nainstalované v předchozím kroku se zobrazí zde.",
+  "setup.weaverHook":
+    "Ještě jste neslyšeli o Weaveru? Je to nejlepší stahovač pro Usenet a torrenty a je stvořený pro Scryer.",
+  "setup.weaverHookLink": "Podívejte se",
   "setup.indexerTitle": "Přidat indexer",
   "setup.indexerDescription":
-    "Indexery poskytují databázi vydání, ve které Scryer vyhledává.",
+    "Indexery poskytují databázi vydání, ve které PrimeScryer vyhledává.",
   "setup.summaryTitle": "Vše je nastaveno",
   "setup.summaryDescription":
     "Zde je přehled toho, co jste nastavili. Kteroukoli z těchto věcí můžete později změnit v Nastavení.",
@@ -6859,7 +7426,7 @@ const cs: LocaleDictionary = {
   "setup.summaryImportedIndexers": "Importované indexery",
   "setup.monitorWarmupTitle": "Příprava importu stavu sledování",
   "setup.monitorWarmupDescription":
-    "Scryer na pozadí stahuje stav sledování, aby byl závěrečný krok importu rychlejší.",
+    "PrimeScryer na pozadí stahuje stav sledování, aby byl závěrečný krok importu rychlejší.",
   "setup.monitorWarmupQueued": "Čeká se na podrobnosti o průběhu…",
   "setup.monitorWarmupLoadingIndexers": "Zjišťování indexerů",
   "setup.monitorWarmupLoadingMovies": "Načítání filmů",
@@ -6868,11 +7435,11 @@ const cs: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Vytváření snímku stavu",
   "setup.monitorWarmupReady": "Připraveno",
   "setup.monitorWarmupFailed":
-    "Při přípravě na pozadí došlo k chybě. Scryer to zkusí znovu, až spustíte import.",
+    "Při přípravě na pozadí došlo k chybě. PrimeScryer to zkusí znovu, až spustíte import.",
   "setup.monitorWarmupCanceled":
-    "Příprava na pozadí byla zrušena. Scryer ji v případě potřeby restartuje.",
+    "Příprava na pozadí byla zrušena. PrimeScryer ji v případě potřeby restartuje.",
   "setup.importFinalizeFailed":
-    "Scryer nedokázal dokončit přípravu stavu sledování pro tento import.",
+    "PrimeScryer nedokázal dokončit přípravu stavu sledování pro tento import.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr tento klíč API skrývá. Pro pokračování importu ho zadejte ručně:",
   "setup.stepLibraries": "Knihovny",
@@ -6882,7 +7449,7 @@ const cs: LocaleDictionary = {
   "setup.finishImport": "Dokončit import",
   "setup.connectMultiTitle": "Připojení k Sonarru, Radarru a Prowlarru",
   "setup.connectMultiDescription":
-    "Přidejte URL a klíč API pro každou instanci, ze které má Scryer stahovat data. Můžete připojit více instancí od každého — alespoň jedna je povinná.",
+    "Přidejte URL a klíč API pro každou instanci, ze které má PrimeScryer stahovat data. Můžete připojit více instancí od každého — alespoň jedna je povinná.",
   "setup.librariesTitle": "Knihovny a mapování",
   "setup.librariesDescription":
     "Vytvořte knihovnu pro každý způsob, jakým chcete obsah třídit, a poté do ní namapujte každý zdrojový kořen.",
@@ -6893,7 +7460,8 @@ const cs: LocaleDictionary = {
   "setup.sourcesDescription":
     "Vyberte, které klienty pro stahování a indexery chcete převzít.",
   "setup.importReadyTitle": "Připraveno k importu",
-  "setup.importReadyDescription": "Než Scryer vše načte, vše zkontrolujte.",
+  "setup.importReadyDescription":
+    "Než PrimeScryer vše načte, vše zkontrolujte.",
   "setup.addInstance": "Přidat {{product}}",
   "setup.instanceName": "Název instance",
   "setup.unnamedInstance": "Nepojmenovaná instance",
@@ -6935,19 +7503,19 @@ const cs: LocaleDictionary = {
   "setup.noPathSet": "(cesta nenastavena)",
   "setup.remapTitle": "Přemapovat cestu",
   "setup.remapExplain":
-    "Scryer si ukládá cestu, kterou hlásí {{instance}}, jako původ, aby mohl správně znovu použít stav sledování. Pokud se tyto soubory na hostiteli Scryeru nacházejí na jiné cestě, nastavte ji níže.",
+    "PrimeScryer si ukládá cestu, kterou hlásí {{instance}}, jako původ, aby mohl správně znovu použít stav sledování. Pokud se tyto soubory na hostiteli PrimeScryeru nacházejí na jiné cestě, nastavte ji níže.",
   "setup.remapAsReported": "Jak hlásí zdroj",
-  "setup.remapScryerHostPath": "Cesta na hostiteli Scryeru",
+  "setup.remapScryerHostPath": "Cesta na hostiteli PrimeScryeru",
   "setup.remapResetToSource": "Obnovit na zdrojovou",
   "setup.remapSave": "Uložit přemapování",
   "setup.mappedPathValidationChecking":
-    "Kontroluje se, zda má Scryer přístup ke každé namapované zdrojové cestě…",
+    "Kontroluje se, zda má PrimeScryer přístup ke každé namapované zdrojové cestě…",
   "setup.invalidMappedPathTitle":
-    "Scryer nemá přístup k této namapované zdrojové cestě",
+    "PrimeScryer nemá přístup k této namapované zdrojové cestě",
   "setup.invalidMappedPathsTitle":
-    "Namapované zdrojové cesty, ke kterým Scryer nemá přístup: {{count}}",
+    "Namapované zdrojové cesty, ke kterým PrimeScryer nemá přístup: {{count}}",
   "setup.invalidMappedPathsHelp":
-    "Tyto kořeny jsou přiřazené, ale jejich cesty nejsou pro Scryer viditelné. Než budete pokračovat, přemapujte každý z nich na odpovídající složku na hostiteli Scryeru.",
+    "Tyto kořeny jsou přiřazené, ale jejich cesty nejsou pro PrimeScryer viditelné. Než budete pokračovat, přemapujte každý z nich na odpovídající složku na hostiteli PrimeScryeru.",
   "setup.remapInvalidRootAria": "Přemapovat {{name}} z {{path}}",
   "setup.library": "Knihovna",
   "setup.qualityProfile": "Profil kvality",
@@ -6970,7 +7538,7 @@ const cs: LocaleDictionary = {
   "setup.passwordRequired": "Heslo je povinné.",
   "setup.indexerApiKeyHelpLink": "Najít klíč API vašeho indexeru",
   "setup.provenanceSource": "Zdroj",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "Načítání klientů a indexerů…",
   "setup.duplicatesMerged": "Duplicity sloučeny napříč instancemi",
   "setup.summaryLibraries": "Knihovny",
@@ -6979,7 +7547,7 @@ const cs: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} Sonarr · {{radarr}} Radarr",
   "setup.summaryRootsMapped": "Namapované zdrojové kořeny",
-  "setup.summaryRootsMappedDetail": "Přesměrováno do knihovny Scryer",
+  "setup.summaryRootsMappedDetail": "Přesměrováno do knihovny PrimeScryer",
   "setup.summaryPathsRemapped": "Přemapované cesty",
   "setup.summaryPathsRemappedDetail": "Zachován původ pro stav sledování",
   "setup.summaryClientsMerged": "Sloučeno napříč instancemi",
@@ -6996,11 +7564,11 @@ const cs: LocaleDictionary = {
   "setup.titlesFetched": "Tituly: {{fetched}} / {{total}}",
   "setup.importWarmupFailedTitle": "Synchronizace stavu sledování se nezdařila",
   "setup.importWarmupFailedDetail":
-    "Scryeru se nepodařilo dokončit stažení stavu sledování z vašich instancí. Zkontrolujte připojení a zkuste to znovu.",
+    "PrimeScryeru se nepodařilo dokončit stažení stavu sledování z vašich instancí. Zkontrolujte připojení a zkuste to znovu.",
   "setup.importWarmupRetrying": "Restartování synchronizace…",
   "setup.importWarmupSessionExpiredTitle": "Platnost přípravy importu vypršela",
   "setup.importWarmupSessionExpired":
-    "Vaše příprava importu už není dostupná — Scryer se mohl restartovat, nebo zůstala příliš dlouho nečinná. Pro nový import se znovu připojte ke svým instancím.",
+    "Vaše příprava importu už není dostupná — PrimeScryer se mohl restartovat, nebo zůstala příliš dlouho nečinná. Pro nový import se znovu připojte ke svým instancím.",
   "setup.importReconnect": "Připojit znovu",
   "setup.applyingImport": "Použití importu…",
   "setup.applyingImportDetail":
@@ -7046,6 +7614,7 @@ const cs: LocaleDictionary = {
   "history.fileRecycled": "Přesunuto do koše",
   "history.fileDeleted": "Smazáno",
   "history.fileRestored": "Obnoveno",
+  "history.markedBad": "Označeno jako vadné",
   "history.fileRenamed": "Přejmenováno",
   "history.titleMoved": "Přesunuto",
   "history.rematched": "Přiřazeno znovu",
@@ -7163,6 +7732,7 @@ const cs: LocaleDictionary = {
     "Nové zálohy se budou ukládat do {{path}}. Existující zálohy zůstanou, kde jsou, a budou skryté, dokud se nepřepnete zpět.",
   "settings.backupLocationPickerTitle": "Vybrat záložní složku",
   "settings.backupLocationSaved": "Umístění záloh uloženo.",
+  "settings.backupsSavedTitle": "Uložené zálohy",
   "settings.backupsEmpty": "Zatím nebyly vytvořeny žádné zálohy.",
   "settings.backupsCreate": "Vytvořit zálohu",
   "settings.backupsCreateTitle": "Vytvořit záložní balíček",
@@ -7213,6 +7783,16 @@ const cs: LocaleDictionary = {
     "Soubory v koši jsou po tomto počtu dní trvale smazány.",
   "settings.recycleBinRetentionDaysInvalid":
     "Zadejte celé číslo dní od {{min}} do {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Mazat nejstarší soubory, když dochází volné místo",
+  "settings.recycleBinFreeSpaceHelp":
+    "Dokud má disk koše méně volného místa, než je zde nastaveno, soubory v koši se trvale mažou od nejstaršího, dokud ho nebude opět dost. Soubor nahrazený upgradem se smaže jen tehdy, když knihovna stále obsahuje jeho náhradu.",
+  "settings.recycleBinFreeSpaceThreshold": "Ponechat volné",
+  "settings.recycleBinFreeSpaceUnit": "Jednotka",
+  "settings.recycleBinFreeSpaceUnitPercent": "% disku",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Zadejte celé číslo od 1 do {{max}}.",
   "settings.recycleBinEffectivePaths": "Smazané soubory aktuálně míří do:",
   "settings.recycleBinNoEffectivePaths":
     "Zatím nejsou nastaveny žádné kořeny knihoven.",
@@ -7229,6 +7809,12 @@ const cs: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "Trvale smazat všechny položky v aktuálním zobrazení koše ({{count}})? Tuto akci nelze vrátit zpět.",
   "settings.recycleBinReason": "Důvod",
+  "settings.recycleBinReasonUpgrade": "Vylepšení",
+  "settings.recycleBinReasonReplaced": "Nahrazeno",
+  "settings.recycleBinReasonDeleted": "Smazáno",
+  "settings.recycleBinReasonInvalid": "Neplatné",
+  "settings.recycleBinReasonLanguage": "Jazyk",
+  "settings.recycleBinReasonRuleBlocked": "Blokováno pravidlem",
   "settings.recycleBinSize": "Velikost",
   "settings.recycleBinRecycled": "Přesunuto do koše",
   "settings.recycleBinScheduledDeletion": "Plánované smazání",
@@ -7310,7 +7896,7 @@ const cs: LocaleDictionary = {
   "appUpgrade.confirmTitle": "Upgradovat aplikaci?",
   "appUpgrade.confirmDescription": "Upgradovat na verzi {{version}}?",
   "appUpgrade.confirmAction": "Spustit upgrade",
-  "appUpgrade.restartNotice": "Scryer se během tohoto upgradu restartuje.",
+  "appUpgrade.restartNotice": "PrimeScryer se během tohoto upgradu restartuje.",
   "appUpgrade.uacNotice": "Windows zobrazí místní výzvu ke zvýšení oprávnění.",
   "appUpgrade.startFailed": "Nepodařilo se spustit upgrade.",
   "appUpgrade.targetChanged":
@@ -7321,7 +7907,7 @@ const cs: LocaleDictionary = {
   "appUpgrade.noUpdate": "Není dostupná žádná aktualizace",
   "appUpgrade.installationKind": "Typ instalace",
   "appUpgrade.managementOwner": "Správce upgradu",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Operátor",
   "appUpgrade.eligibility": "Způsobilost k upgradu",
   "appUpgrade.eligibility.eligible":
@@ -7339,11 +7925,11 @@ const cs: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Do instalačního adresáře nelze zapisovat.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS spouští Scryer z dočasné kopie. Přesuňte Scryer do složky Aplikace a otevřete ho odtud.",
+    "macOS spouští PrimeScryer z dočasné kopie. Přesuňte PrimeScryer do složky Aplikace a otevřete ho odtud.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer běží na svazku pouze pro čtení. Přetáhněte Scryer do složky Aplikace a otevřete ho odtud.",
+    "PrimeScryer běží na svazku pouze pro čtení. Přetáhněte PrimeScryer do složky Aplikace a otevřete ho odtud.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Tato aplikace nebyla spuštěna aplikací Scryer, takže ji po upgradu nelze restartovat.",
+    "Tato aplikace nebyla spuštěna aplikací PrimeScryer, takže ji po upgradu nelze restartovat.",
   "appUpgrade.eligibility.unknown": "Způsobilost k upgradu není k dispozici.",
   "appUpgrade.rebootRequired":
     "Pro dokončení tohoto upgradu restartujte Windows.",
@@ -7491,7 +8077,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleView": "Zobrazit",
   "settings.lifecycleRuleViewTitle": "Zobrazit vestavěné pravidlo",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Toto pravidlo je součástí Scryeru a nelze ho upravit. Jeho stav změníte v seznamu pravidel.",
+    "Toto pravidlo je součástí PrimeScryeru a nelze ho upravit. Jeho stav změníte v seznamu pravidel.",
   "settings.lifecycleSwitchEnabled": "Životní cyklus",
   "settings.lifecycleSwitchEnabledHelp":
     "Vyhodnocuje pravidla a zobrazuje jejich kandidáty na této instanci.",
@@ -7617,16 +8203,16 @@ const cs: LocaleDictionary = {
     "Vyloučeno z pravidel životního cyklu: {{title}}.",
   "settings.refLifecycleTitle": "Referenční vstupy životního cyklu",
   "settings.refLifecycleIntro":
-    "Každé pravidlo životního cyklu dostane jeden vstupní objekt na subjekt: input.subject určuje, co se vyhodnocuje, input.library udává, kde to žije, input.facts nese snímek faktů a obálka vyhodnocení sedí přímo na input. Fakt je obyčejná hodnota a klíč jednoduše chybí, když není co hlásit — pište tedy input.facts.monitored, ne kontrolu stavu. Pokud pravidlo čte fakt, který Scryer pro daný subjekt nedokázal zjistit, Scryer za vás subjekt pozdrží; tuto pojistku nikdy nemusíte psát sami.",
+    "Každé pravidlo životního cyklu dostane jeden vstupní objekt na subjekt: input.subject určuje, co se vyhodnocuje, input.library udává, kde to žije, input.facts nese snímek faktů a obálka vyhodnocení sedí přímo na input. Fakt je obyčejná hodnota a klíč jednoduše chybí, když není co hlásit — pište tedy input.facts.monitored, ne kontrolu stavu. Pokud pravidlo čte fakt, který PrimeScryer pro daný subjekt nedokázal zjistit, PrimeScryer za vás subjekt pozdrží; tuto pojistku nikdy nemusíte psát sami.",
   "settings.refLifecycleOutputTitle": "Výstup pravidla",
   "settings.refLifecycleOutputIntro":
     "Pravidlo určuje, co udělat, definováním akcí a volitelných unknown a reasons. Subjekt odpovídá, když pro něj platí alespoň jedna akce. Rozhodnutí, které nemá přesně tento tvar, je odmítnuto, ne převedeno.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — boolean. Nastavte jej, když samotné pravidlo nevidí dost na rozhodnutí; unknown má vždy přednost před shodou. Fakty, které Scryer nedokázal zjistit, jsou za vás už vyřešeny, takže tohle slouží jen pro vaše vlastní úsudky.",
+    "unknown — boolean. Nastavte jej, když samotné pravidlo nevidí dost na rozhodnutí; unknown má vždy přednost před shodou. Fakty, které PrimeScryer nedokázal zjistit, jsou za vás už vyřešeny, takže tohle slouží jen pro vaše vlastní úsudky.",
   "settings.refLifecycleOutputReasons":
     "reasons — seznam nebo sada až 32 krátkých strojových kódů, každý nejvýše 120 znaků, vysvětlujících rozhodnutí. Ukládají se ke kandidátovi a zobrazují se v náhledu.",
   "settings.refLifecycleOutputNoPackage":
-    "Nepište řádek package ani import. Scryer oba přidává při ukládání pravidla a pro editor je zase odstraní.",
+    "Nepište řádek package ani import. PrimeScryer oba přidává při ukládání pravidla a pro editor je zase odstraní.",
   "settings.refLifecycleSectionInput": "— Obálka vyhodnocení",
   "settings.refLifecycleInputSchemaVersion":
     "Verze vstupního dokumentu životního cyklu, pro kterou je toto pravidlo napsáno",
@@ -7650,13 +8236,13 @@ const cs: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "Smazáno: {{completed}} · zbývá: {{remaining}}",
   "settings.refLifecycleSubjectId":
-    "ID titulu, kolekce nebo epizody Scryer pro vybraný rozsah",
+    "ID titulu, kolekce nebo epizody PrimeScryer pro vybraný rozsah",
   "settings.refLifecycleCollectionId":
     "ID vlastnící kolekce řady pro subjekty typu řada a epizoda, je-li známo",
   "settings.refLifecycleSubjectKind":
     "Granularita vyhodnocení: titul, řada nebo epizoda",
   "settings.refLifecycleSubjectTitleId":
-    "Identifikátor Scryer titulu, ke kterému subjekt patří",
+    "Identifikátor PrimeScryer titulu, ke kterému subjekt patří",
   "settings.refLifecycleSubjectSeasonNumber":
     "Číslo řady pro subjekty typu řada a epizoda, je-li známo",
   "settings.refLifecycleSubjectEpisodeId":
@@ -7669,6 +8255,15 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— Knihovna, ve které subjekt žije",
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Profil kvality, pro který je toto vyhodnocení",
+  "settings.refLifecycleQualityProfileId": "ID profilu kvality, pokud je známé",
+  "settings.refLifecycleQualityProfileName":
+    "Název profilu kvality, pokud je známý",
+  "settings.refLifecycleQualityProfileMain":
+    "Zda jde o hlavní profil kvality titulu",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu',
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
@@ -7791,7 +8386,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsRequestListName":
     "Veřejný seznam, který titul požadoval",
   "settings.refLifecycleObsStatus":
-    "known, absent nebo unknown. absent znamená, že zdroj odpověděl a hodnota neexistuje; unknown znamená, že to Scryer nedokázal zjistit. Otestujte toto před čtením value — neznámý fakt se nikdy nepřevádí na false, 0 ani prázdný řetězec.",
+    "known, absent nebo unknown. absent znamená, že zdroj odpověděl a hodnota neexistuje; unknown znamená, že to PrimeScryer nedokázal zjistit. Otestujte toto před čtením value — neznámý fakt se nikdy nepřevádí na false, 0 ani prázdný řetězec.",
   "settings.refLifecycleSectionObservations":
     "— Stejné fakty jako plné obálky, pro pravidla, která potřebují rozlišit absent od unknown nebo přečíst důvod. Čtení faktu zde vyřadí daný fakt z automatického pozdržení: přebíráte odpovědnost za trojhodnotovou odpověď.",
   "settings.refLifecycleSectionObsFiles":
@@ -7822,7 +8417,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Časové razítko RFC3339 prvního importu",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Vždy unknown s důvodem not_yet_collected: Scryer zatím upgrady nezaznamenává, takže pravidlo, které tuto hodnotu čte, je pozdrženo",
+    "Vždy unknown s důvodem not_yet_collected: PrimeScryer zatím upgrady nezaznamenává, takže pravidlo, které tuto hodnotu čte, je pozdrženo",
   "settings.refLifecycleFactsHasFileValue":
     "True, pokud je na disku alespoň jeden soubor",
   "settings.refLifecycleFactsFileCountValue": "Počet souborů na disku",
@@ -7844,7 +8439,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Vždy unknown s důvodem not_yet_collected: stav stahování se zatím nenačítá, takže pravidlo, které tuto hodnotu čte, je pozdrženo",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Identifikátory všech, kdo to přehráli, seřazené a bez duplicit; prázdný seznam znamená, že to nikdo neudělal. U řady nebo seriálu se osoba počítá až poté, co shlédne každou odvysílanou epizodu v něm, včetně chybějících souborů. Budoucí epizody jsou vyloučeny; chybějící historie epizod nebo nevyřešená data vysílání jsou neznámé. Fakty sledování jsou neznámé, když není připojen žádný mediální server (no_media_server_connection), když se připojení nikdy čistě nesynchronizovalo (signal_sync_never_succeeded), když je poslední čistá synchronizace starší než 48 hodin (signals_stale), když nikdo nemá ověřený propojený účet mediálního serveru (no_linked_participants), když propojené účty existují, ale žádná synchronizace je ještě nenačetla (participants_not_yet_swept), a když přehrání nelze přiřadit uživateli Scryer (signal_identity_missing).",
+    "Identifikátory všech, kdo to přehráli, seřazené a bez duplicit; prázdný seznam znamená, že to nikdo neudělal. U řady nebo seriálu se osoba počítá až poté, co shlédne každou odvysílanou epizodu v něm, včetně chybějících souborů. Budoucí epizody jsou vyloučeny; chybějící historie epizod nebo nevyřešená data vysílání jsou neznámé. Fakty sledování jsou neznámé, když není připojen žádný mediální server (no_media_server_connection), když se připojení nikdy čistě nesynchronizovalo (signal_sync_never_succeeded), když je poslední čistá synchronizace starší než 48 hodin (signals_stale), když nikdo nemá ověřený propojený účet mediálního serveru (no_linked_participants), když propojené účty existují, ale žádná synchronizace je ještě nenačetla (participants_not_yet_swept), a když přehrání nelze přiřadit uživateli PrimeScryer (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Uživatelská jména pro watched_by_user_ids ve stejném pořadí; neznámá, kdykoli jsou neznámá tato ID, a neznámá s důvodem user_not_found, pokud některý z těchto účtů zmizel",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -7953,7 +8548,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Zda titul obsahuje seznam ke zhlédnutí některého z jeho žadatelů",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Kdy Scryer poprvé viděl titul na některém seznamu ke zhlédnutí",
+    "Kdy PrimeScryer poprvé viděl titul na některém seznamu ke zhlédnutí",
   "settings.refLifecycleFactsWatchlistOrigins":
     "Poskytovatelé, jejichž seznamy ke zhlédnutí titul nyní obsahují",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -7994,8 +8589,9 @@ const cs: LocaleDictionary = {
     "— Jedna položka na diváka v input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Jedna položka na diváka v input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "ID uživatele Scryeru.",
-  "settings.refLifecycleWatcherUsername": "Uživatelské jméno uživatele Scryeru",
+  "settings.refLifecycleWatcherUserId": "ID uživatele PrimeScryeru.",
+  "settings.refLifecycleWatcherUsername":
+    "Uživatelské jméno uživatele PrimeScryeru",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Kdy subjekt naposledy přehrál; null, pokud některé z jeho přehrání nemá čas",
   "settings.refLifecycleWatcherPlayCount":
@@ -8017,9 +8613,9 @@ const cs: LocaleDictionary = {
     "Nejvyšší epizoda řady, kterou jeden žadatel přehrál nebo právě přehrává, bez ohledu na datum vysílání; null, pokud žádnou",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Odvysílané epizody řady, které přehrál kterýkoli propojený uživatel; null, pokud je počet odvysílaných null",
-  "settings.refLifecycleWatchProgressUserId": "ID uživatele Scryeru.",
+  "settings.refLifecycleWatchProgressUserId": "ID uživatele PrimeScryeru.",
   "settings.refLifecycleWatchProgressUsername":
-    "Uživatelské jméno uživatele Scryeru",
+    "Uživatelské jméno uživatele PrimeScryeru",
   "settings.refLifecycleWatchProgressIsRequester": "Zda uživatel titul vyžádal",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
     "Epizody v rozsahu, které uživatel přehrál, odvysílané i neodvysílané",
@@ -8037,7 +8633,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Hodnocení na vlastní stupnici zdroje, pokud ji zdroj uvádí",
   "settings.refLifecycleRatingNormalized":
-    "Hodnocení na společné stupnici Scryeru, srovnatelné mezi zdroji",
+    "Hodnocení na společné stupnici PrimeScryeru, srovnatelné mezi zdroji",
   "settings.refLifecycleRatingVotes":
     "Počet hlasů za hodnocením, pokud jej zdroj uvádí",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -8057,7 +8653,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Skóre popularity; chybí, pokud poskytovatel hodnotu neuvedl",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Datum vydání (RRRR-MM-DD): nejdřívější datum vydání filmu, které Scryer zná, jakéhokoli druhu a z jakéhokoli trhu. Chybí u seriálu nebo když načtená data vydání žádné neobsahují; neznámé s důvodem not_yet_collected, dokud film nemá datum a jeho data vydání nebyla načtena",
+    "Datum vydání (RRRR-MM-DD): nejdřívější datum vydání filmu, které PrimeScryer zná, jakéhokoli druhu a z jakéhokoli trhu. Chybí u seriálu nebo když načtená data vydání žádné neobsahují; neznámé s důvodem not_yet_collected, dokud film nemá datum a jeho data vydání nebyla načtena",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Celé dny od přidání subjektu, počítané podle hodin vyhodnocení",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -8097,17 +8693,17 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Každé ocenění, které titul získal; viz input.facts.awards[] níže",
   "settings.refLifecycleFactsAgeRatingValue":
-    "Minimální věk podle uložených věkových hodnocení, s přednostním hodnocením z USA; chybí s důvodem no_age_rating, pokud ho žádné neuvádí, neznámý s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+    "Minimální věk podle uložených věkových hodnocení, s přednostním hodnocením z USA; chybí s důvodem no_age_rating, pokud ho žádné neuvádí, neznámý s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je PrimeScryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
   "settings.refLifecycleFactsCertificationsValue":
-    "Jedna položka na hodnocení; chybí s důvodem no_certifications, pokud žádná nejsou, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+    "Jedna položka na hodnocení; chybí s důvodem no_certifications, pokud žádná nejsou, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je PrimeScryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "Označení hodnocení v USA; chybí s důvodem no_us_certification, pokud žádné není, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+    "Označení hodnocení v USA; chybí s důvodem no_us_certification, pokud žádné není, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je PrimeScryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Toto označení jako číslo, od nejnižšího; chybí s důvodem no_us_certification, pokud neexistuje označení z USA, a unrankable_certification, pokud ho Scryer neřadí, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+    "Toto označení jako číslo, od nejnižšího; chybí s důvodem no_us_certification, pokud neexistuje označení z USA, a unrankable_certification, pokud ho PrimeScryer neřadí, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je PrimeScryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
   "settings.refLifecycleFactsAwardCountValue":
-    "Počet získaných ocenění; známá nula, pokud žádné nezískal, neznámý s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+    "Počet získaných ocenění; známá nula, pokud žádné nezískal, neznámý s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je PrimeScryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
   "settings.refLifecycleFactsAwardsValue":
-    "Jedna položka na získané ocenění; známý prázdný seznam, pokud žádné nezískal, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+    "Jedna položka na získané ocenění; známý prázdný seznam, pokud žádné nezískal, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je PrimeScryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
   "settings.refLifecycleSectionCertifications":
     "— Jedna položka na hodnocení v input.facts.certifications",
   "settings.refLifecycleSectionObsCertifications":
@@ -8129,7 +8725,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work, pokud ho získal titul, person, pokud ho za titul získala osoba",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Součet přehrání všemi účty na všech povolených mediálních serverech, ať jsou propojeny s uživatelem Scryeru, nebo ne. Unknown s důvodem audience_not_read, dokud nejsou nedávno přečteny všechny účty, a s obvyklými důvody, kdykoli jsou fakta o sledování neznámá.",
+    "Součet přehrání všemi účty na všech povolených mediálních serverech, ať jsou propojeny s uživatelem PrimeScryeru, nebo ne. Unknown s důvodem audience_not_read, dokud nejsou nedávno přečteny všechny účty, a s obvyklými důvody, kdykoli jsou fakta o sledování neznámá.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "ID uživatelů, jejichž seznamy ke zhlédnutí titul obsahují. Seznamem ke zhlédnutí je vlastní zapnutý a přihlášený watchlist uživatele na Plexu, Traktu, TMDb nebo MDBList, seznam plan-to-watch na Simkl nebo MyAnimeList, nebo seznam planning na AniList. Neznámé s důvodem watchlist_not_synced, dokud se některý seznam nikdy nesynchronizoval, naposledy selhal, je vypnutý, nemá se synchronizovat nebo ztratil svůj účet, a s důvodem watchlist_stale, dokud se některý nedávno nesynchronizoval.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -8139,15 +8735,15 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "True, pokud titul obsahuje seznam ke zhlédnutí některého žadatele; chybí s důvodem title_not_requested, pokud o něj nikdo nepožádal, unknown s důvodem watchlist_not_synced nebo watchlist_stale, dokud se některý seznam nedávno nesynchronizoval",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Časové razítko RFC3339, kdy Scryer poprvé viděl titul na některém seznamu ke zhlédnutí; chybí s důvodem not_on_a_watchlist, pokud jej žádný seznam neobsahuje, unknown s důvodem watchlist_not_synced nebo watchlist_stale, dokud se některý seznam nedávno nesynchronizoval",
+    "Časové razítko RFC3339, kdy PrimeScryer poprvé viděl titul na některém seznamu ke zhlédnutí; chybí s důvodem not_on_a_watchlist, pokud jej žádný seznam neobsahuje, unknown s důvodem watchlist_not_synced nebo watchlist_stale, dokud se některý seznam nedávno nesynchronizoval",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Poskytovatelé, jejichž seznamy ke zhlédnutí titul nyní obsahují; unknown s důvodem watchlist_not_synced nebo watchlist_stale, dokud se některý seznam nedávno nesynchronizoval",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "ID uživatelů, kteří subjekt označili jako oblíbený na zapnutém serveru Jellyfin nebo Emby. Titul počítá každé své oblíbení; oblíbení seriálu nebo série platí pro všechny série a epizody seriálu; oblíbení epizody platí pro tuto epizodu, její sérii a seriál. Scryer neumí číst oblíbené z Plexu: neznámé s důvodem favorites_unsupported, když jsou všechny zapnuté servery Plex, a s důvodem favorite_member_unobservable, dokud je propojený uživatel vidět jen přes Plex. Neznámé s důvodem favorites_member_not_read, dokud oblíbené propojeného uživatele nebyly nedávno načteny celé, a s důvodem favorites_unreadable, když nešlo načíst uložená oblíbení. Po aktualizaci zůstávají fakty oblíbených neznámé, dokud první synchronizace oblíbené nenačte.",
+    "ID uživatelů, kteří subjekt označili jako oblíbený na zapnutém serveru Jellyfin nebo Emby. Titul počítá každé své oblíbení; oblíbení seriálu nebo série platí pro všechny série a epizody seriálu; oblíbení epizody platí pro tuto epizodu, její sérii a seriál. PrimeScryer neumí číst oblíbené z Plexu: neznámé s důvodem favorites_unsupported, když jsou všechny zapnuté servery Plex, a s důvodem favorite_member_unobservable, dokud je propojený uživatel vidět jen přes Plex. Neznámé s důvodem favorites_member_not_read, dokud oblíbené propojeného uživatele nebyly nedávno načteny celé, a s důvodem favorites_unreadable, když nešlo načíst uložená oblíbení. Po aktualizaci zůstávají fakty oblíbených neznámé, dokud první synchronizace oblíbené nenačte.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Uživatelská jména uživatelů, kteří subjekt označili jako oblíbený, počítáno jako u favorited_by_user_ids; neznámé s důvodem user_not_found, když některý z nich už neexistuje, a ze stejných důvodů jako favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Pravda, když subjekt pokrývá oblíbení načtené z Jellyfinu nebo Emby, počítáno jako u favorited_by_user_ids, ať je účet propojen s uživatelem Scryeru, nebo ne. Nepravda, když byla oblíbená každého účtu na každém zapnutém serveru Jellyfin a Emby nedávno načtena celá a žádné subjekt nepokrývá. Neznámé s důvodem audience_favorites_not_read, dokud některý účet na takovém serveru nemá nedávné úplné načtení, s důvodem audience_favorites_unsupported, dokud je zapnutý server Plex, protože účty Plexu mohou mít oblíbené, které Scryer nepřečte, a s důvodem favorites_unsupported, favorite_member_unobservable nebo favorites_unreadable jako u favorited_by_user_ids.",
+    "Pravda, když subjekt pokrývá oblíbení načtené z Jellyfinu nebo Emby, počítáno jako u favorited_by_user_ids, ať je účet propojen s uživatelem PrimeScryeru, nebo ne. Nepravda, když byla oblíbená každého účtu na každém zapnutém serveru Jellyfin a Emby nedávno načtena celá a žádné subjekt nepokrývá. Neznámé s důvodem audience_favorites_not_read, dokud některý účet na takovém serveru nemá nedávné úplné načtení, s důvodem audience_favorites_unsupported, dokud je zapnutý server Plex, protože účty Plexu mohou mít oblíbené, které PrimeScryer nepřečte, a s důvodem favorites_unsupported, favorite_member_unobservable nebo favorites_unreadable jako u favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Pravda, když subjekt označil jako oblíbený některý žadatel, počítáno jako u favorited_by_user_ids; chybí s důvodem title_not_requested, když titul nikdo nevyžádal, neznámé s důvodem requester_not_linked, když žadatel nemá propojený účet mediálního serveru, s důvodem favorites_member_not_read, když oblíbené žadatele nebyly nedávno načteny celé, a s důvodem favorites_unsupported, favorite_member_unobservable nebo favorites_unreadable jako u favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -8226,6 +8822,34 @@ const cs: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "Vyberte kořenovou složku",
   "settings.ruleBuilderTagsPlaceholder": "Vyberte štítky",
   "settings.ruleBuilderNoTags": "Zatím nejsou vytvořeny žádné štítky.",
+  "settings.ruleBuilderActionChoice": "Možnost",
+  "settings.ruleBuilderActionChoicePlaceholder": "Vyberte možnost",
+  "settings.ruleBuilderProblemActionChoiceRequired":
+    "Vyberte možnost pro tuto akci.",
+  "settings.ruleBuilderTranscodeProfilePlaceholder":
+    "Vyberte profil překódování",
+  "settings.ruleBuilderNoTranscodeProfiles":
+    "Zatím nejsou vytvořeny žádné profily překódování.",
+  "settings.lifecycleSequenceStepTranscodeKeep":
+    "Překódovat a ponechat původní",
+  "settings.lifecycleSequenceStepTranscodeReplace":
+    "Překódovat a nahradit původní",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "Pozdrženo: žádný profil překódování nemá název, který toto pravidlo uvádí.",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "Pozdrženo: soubor nebylo možné zařadit k překódování. Soubory zůstávají beze změny a krok se zopakuje.",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "Žádný profil překódování nemá název, který toto pravidlo uvádí.",
+  "settings.refLifecycleFileTranscoded":
+    "Pravda, pokud tento soubor vytvořilo překódování ve PrimeScryeru",
+  "settings.refLifecycleFileTranscodeProfile":
+    "Název profilu překódování, který tento soubor vytvořil; chybí, pokud soubor nebyl překódován",
+  "settings.refLifecycleFileSource":
+    "Údaje o souboru, ze kterého byl tento vytvořen; u souboru, který nebyl překódován, jde o soubor samotný",
+  "settings.refLifecycleSectionFileSource":
+    "— Zdroj každého souboru v input.facts.files",
+  "settings.refLifecycleSectionObsFileSource":
+    "— Zdroj každého souboru v input.observations.files.value",
   "settings.ruleBuilderOpIsTrue": "je pravda",
   "settings.ruleBuilderOpIsFalse": "není pravda",
   "settings.ruleBuilderOpEquals": "se rovná",
@@ -8322,7 +8946,7 @@ const cs: LocaleDictionary = {
     "Jakýkoli jiný název pravidla je váš vlastní pomocník. Projeví se jen tehdy, když ho použije akce, unknown nebo reasons.",
   "settings.refLifecycleActionsTitle": "Akce",
   "settings.refLifecycleActionsOrder":
-    "Scryer použije akce subjektu v tomto pořadí bez ohledu na pořadí ve zdroji: {{order}}.",
+    "PrimeScryer použije akce subjektu v tomto pořadí bez ohledu na pořadí ve zdroji: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) vrací počet celých dní mezi časovým razítkem RFC3339 a časem vyhodnocení, takže days_since(input.facts.added_at) > 180 znamená přidáno před více než 180 dny.",
   "settings.refLifecycleActionsNotify":
@@ -8343,7 +8967,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Pojmenujte cílový profil",
   "settings.lifecycleTemplateDeadWantedTitle": "Mrtvé požadované položky",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Tituly, které stále sledujete, ale žádný soubor pro ně nikdy nedorazil. Fakty jsou obyčejné hodnoty, takže titul, jehož stav sledování nebo souboru Scryer nevidí, se pozdrží místo shody. Po 30denní ochranné době se rozsah přestane sledovat a cokoli už je na disku, zůstane beze změny.",
+    "Tituly, které stále sledujete, ale žádný soubor pro ně nikdy nedorazil. Fakty jsou obyčejné hodnoty, takže titul, jehož stav sledování nebo souboru PrimeScryer nevidí, se pozdrží místo shody. Po 30denní ochranné době se rozsah přestane sledovat a cokoli už je na disku, zůstane beze změny.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Stárnutí knihovny",
   "settings.lifecycleTemplateLibraryAgingDescription":
     "Pozor: tato šablona maže titul a jeho soubory. Cokoli má soubor, zestárne a bude odstraněno, pokud nenese štítek „keep“. Nejprve proběhne 180denní ochranná doba a přepínače instance i vlastní zapnutí tohoto pravidla se stále musí shodnout, než se cokoli odstraní.",
@@ -8370,7 +8994,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "Shlédnuto všemi, kdo požádali",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Pozor: tato šablona maže titul a jeho soubory. Odpovídá požadovaným filmům, které už shlédli úplně všichni jejich žadatelé, po 30denní ochranné době. Pouze filmy: Scryer eviduje přehrání na úrovni filmu a epizody, nikdy seriálu, takže seriál se pozdrží místo shody. Pozdrží se také vždy, když žadatel nemá propojený účet mediálního serveru nebo když je poslední synchronizace signálu starší než 48 hodin — neúplný obraz sledování není důvod k mazání.",
+    "Pozor: tato šablona maže titul a jeho soubory. Odpovídá požadovaným filmům, které už shlédli úplně všichni jejich žadatelé, po 30denní ochranné době. Pouze filmy: PrimeScryer eviduje přehrání na úrovni filmu a epizody, nikdy seriálu, takže seriál se pozdrží místo shody. Pozdrží se také vždy, když žadatel nemá propojený účet mediálního serveru nebo když je poslední synchronizace signálu starší než 48 hodin — neúplný obraz sledování není důvod k mazání.",
   "settings.lifecycleTemplateExpiredLeasesTitle": "Vypršelé nároky žádostí",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "Pozor: tato šablona maže titul a jeho soubory. Odpovídá titulům, jejichž všechny nároky žádostí vypršely, po 7denní ochranné době. Nárok, který ještě nezačal — titul nebyl importován — se ponechá beze změny, stejně jako titul, který nikdy nárok neměl.",
@@ -8404,7 +9028,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Pro seriály přidané jen se sledovanou 1. řadou. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
+    "Pro seriály přidané s typem sledování První řada. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -8508,7 +9132,7 @@ const cs: LocaleDictionary = {
     "Zamítne žádost z osobního seznamu člena, pokud jeho profil kvality přesahuje 1080p. Veřejné seznamy a ruční žádosti zůstanou nedotčené.",
   "settings.refReqTitle": "Referenční přehled vstupu žádosti",
   "settings.refReqIntro":
-    "Pravidlo žádosti čte jeden dokument popisující žádost, osobu, která ji podala, knihovnu, na kterou míří, a co o médiu Scryer ví. Fakta jsou obyčejné hodnoty. Fakt, který Scryer nedokázal zjistit, jednoduše chybí, a pravidlo, které čte chybějící fakt, pozdrží žádost pro člověka místo hádání – tuto pojistku sami nepíšete.",
+    "Pravidlo žádosti čte jeden dokument popisující žádost, osobu, která ji podala, knihovnu, na kterou míří, a co o médiu PrimeScryer ví. Fakta jsou obyčejné hodnoty. Fakt, který PrimeScryer nedokázal zjistit, jednoduše chybí, a pravidlo, které čte chybějící fakt, pozdrží žádost pro člověka místo hádání – tuto pojistku sami nepíšete.",
   "settings.refReqOutputTitle": "Co pravidlo žádosti definuje",
   "settings.refReqOutputIntro":
     "Pravidlo musí definovat hlas, hodnotu upravující schválení, nebo add_tags; pravidlo bez žádné z nich je při uložení odmítnuto. Hlavy s hodnotou přiřazují prostý literál pomocí :=.",
@@ -8538,14 +9162,14 @@ const cs: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" – stabilní kódy, které se zobrazí žadateli.',
   "settings.refReqOutputNoPackage":
-    "Nepište řádek package ani import. Scryer oba generuje a před předáním podmínky do tohoto editoru je zase odstraní.",
+    "Nepište řádek package ani import. PrimeScryer oba generuje a před předáním podmínky do tohoto editoru je zase odstraní.",
   "search.keepFor": "Uchovat po dobu",
   "search.keepForForever": "Navždy",
   "search.keepForDays": "Dní: {{count}}",
   "search.keepForCustom": "Zadat počet dní…",
   "search.keepForCustomLabel": "Počet dní k uchování",
   "search.keepForHelp":
-    "Jak dlouho Scryer toto médium pro vás podrží. Po uplynutí doby ho může odstranit pravidlo životního cyklu; trvalé uchování nikdy nevyprší.",
+    "Jak dlouho PrimeScryer toto médium pro vás podrží. Po uplynutí doby ho může odstranit pravidlo životního cyklu; trvalé uchování nikdy nevyprší.",
   "requests.preflightAutoApprove": "Toto bude schváleno automaticky",
   "requests.preflightManualReview": "Toto vyžaduje schválení",
   "requests.preflightDeny": "Toto by bylo zamítnuto: {{reasons}}",
@@ -8652,9 +9276,9 @@ const cs: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Soubor nebo složka s tímto názvem už zde je. Některé jednotky nerozlišují velká a malá písmena.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer zde nesmí vytvářet složky. Zkontrolujte oprávnění složky pro uživatele, pod kterým Scryer běží (PUID a PGID v Dockeru).",
+    "PrimeScryer zde nesmí vytvářet složky. Zkontrolujte oprávnění složky pro uživatele, pod kterým PrimeScryer běží (PUID a PGID v Dockeru).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Tato jednotka je jen pro čtení. Pokud Scryer běží v Dockeru, ověřte, že svazek není připojen jen pro čtení (:ro).",
+    "Tato jednotka je jen pro čtení. Pokud PrimeScryer běží v Dockeru, ověřte, že svazek není připojen jen pro čtení (:ro).",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "Jednotka je plná nebo je vyčerpána její kvóta úložiště.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -8664,7 +9288,7 @@ const cs: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "Jednotka nebo síťové sdílení neodpovídá. Zkontrolujte, zda je připojeno.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer nemohl složku vytvořit. Podrobnosti jsou v protokolu serveru.",
+    "PrimeScryer nemohl složku vytvořit. Podrobnosti jsou v protokolu serveru.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "Položky filtru katalogu nesmí být prázdné.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -8775,7 +9399,7 @@ const cs: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Přiřaďte této hlavě prostý literál: řetězec v uvozovkách, celé číslo pro set_lease_days nebo seznam řetězců v uvozovkách pro hlavy štítků a jazyků zvuku.",
   "error.ruleActionValueInvalid":
-    "Hodnota této hlavy není platná: název nesmí být prázdný, štítky musí být platné, výpůjčka je 0 až 3650 dní a hodnoty sledování a jazyků musí být z nabídky Scryeru.",
+    "Hodnota této hlavy není platná: název nesmí být prázdný, štítky musí být platné, výpůjčka je 0 až 3650 dní a hodnoty sledování a jazyků musí být z nabídky PrimeScryeru.",
   "error.ruleActionUnknownQualityProfile":
     "Žádný profil kvality nemá tento název, takže ho pravidlo nemůže použít.",
   "error.ruleActionUndefinedTag":
@@ -8785,7 +9409,7 @@ const cs: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Označit požadovaný titul štítkem, když fakt platí.",
   "error.ruleHostHelperRedefined":
-    "days_since poskytuje Scryer a nelze ji předefinovat. Pojmenujte vlastní pomocnou funkci jinak.",
+    "days_since poskytuje PrimeScryer a nelze ji předefinovat. Pojmenujte vlastní pomocnou funkci jinak.",
   "error.ruleUnreferencedRule":
     "Toto pravidlo není akce a nic jiného ve zdroji ho nepoužívá. Pokud mělo být akcí, zkontrolujte pravopis.",
   "error.ruleMatchRequired":
@@ -8819,7 +9443,8 @@ const cs: LocaleDictionary = {
     "Epizody, které nahlášený soubor obsahuje",
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Propojení seriálu s filmem, která nahlášený soubor obsluhuje",
-  "settings.refReqSectionReportFacts": "— Co Scryer ví o oznamovateli a médiu",
+  "settings.refReqSectionReportFacts":
+    "— Co PrimeScryer ví o oznamovateli a médiu",
   "settings.refReqSectionReportObservations":
     "— Zda je každý údaj hlášení znám",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -8978,7 +9603,7 @@ const cs: LocaleDictionary = {
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Scryeru se nepodařilo zjistit vše o tomto titulu, takže rozhodne člověk.",
+    "PrimeScryeru se nepodařilo zjistit vše o tomto titulu, takže rozhodne člověk.",
   "requests.leaseForever": "Uchováno navždy",
   "requests.leaseRequested": "Požadovaných dní: {{count}}",
   "requests.leaseDormant": "Dní od prvního importu: {{count}}",
@@ -9071,9 +9696,9 @@ const cs: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "Mediální servery a poskytovatelé identity, které má účet propojené",
   "settings.refReqRequesterCreatedAt":
-    "Kdy byl účet vytvořen; chybí u účtu vytvořeného dřív, než to Scryer začal zaznamenávat",
+    "Kdy byl účet vytvořen; chybí u účtu vytvořeného dřív, než to PrimeScryer začal zaznamenávat",
   "settings.refReqRequesterLastLoginAt":
-    "Kdy se účet naposledy přihlásil; chybí, pokud Scryer o přihlášení nemá záznam",
+    "Kdy se účet naposledy přihlásil; chybí, pokud PrimeScryer o přihlášení nemá záznam",
   "settings.refReqRequesterAccountAgeDays":
     "Celé dny od vytvoření účtu; chybí, pokud chybí čas vytvoření",
   "settings.refReqSectionLibrary": "— Knihovna, na kterou žádost míří",
@@ -9137,7 +9762,7 @@ const cs: LocaleDictionary = {
   "settings.refReqExternalIdsTvdb":
     "Identifikátor TVDB, pokud ho poskytovatel měl",
   "settings.refReqSectionFacts":
-    "— Co Scryer ví o médiu a o historii tohoto žadatele. Fakt, který Scryer nedokázal zjistit, chybí, a čtení chybějícího faktu pozdrží žádost pro člověka",
+    "— Co PrimeScryer ví o médiu a o historii tohoto žadatele. Fakt, který PrimeScryer nedokázal zjistit, chybí, a čtení chybějícího faktu pozdrží žádost pro člověka",
   "settings.refReqFactsAgeRating": "Minimální věk, který certifikace naznačuje",
   "settings.refReqFactsCertifications":
     "Každá certifikace, kterou metadata obsahují; viz input.facts.certifications[] níže",
@@ -9149,7 +9774,7 @@ const cs: LocaleDictionary = {
     "Zda Common Sense Media doporučuje titul pro jeho věkovou skupinu",
   "settings.refReqFactsGenres": "Názvy žánrů titulu",
   "settings.refReqFactsCanonicalTagKeys":
-    "Kanonické klíče štítků Scryer pro tento titul",
+    "Kanonické klíče štítků PrimeScryer pro tento titul",
   "settings.refReqFactsThemes": "Názvy témat titulu",
   "settings.refReqFactsIsAdult":
     "Zda metadata označují titul jako obsah pro dospělé",
@@ -9242,7 +9867,7 @@ const cs: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Stejná fakta jako úplné obálky, pro pravidla, která potřebují rozlišit chybějící od neznámého nebo přečíst důvod. Čtení faktu zde vyřazuje daný fakt z automatického pozdržení: přebíráte odpovědnost za trojhodnotovou odpověď.",
   "settings.refReqObsStatus":
-    "known, absent nebo unknown. absent znamená, že zdroj odpověděl a hodnota neexistuje; unknown znamená, že to Scryer nedokázal zjistit. Otestujte toto před čtením value – neznámý fakt se nikdy nepřevádí na false, 0 ani prázdný řetězec.",
+    "known, absent nebo unknown. absent znamená, že zdroj odpověděl a hodnota neexistuje; unknown znamená, že to PrimeScryer nedokázal zjistit. Otestujte toto před čtením value – neznámý fakt se nikdy nepřevádí na false, 0 ani prázdný řetězec.",
   "settings.refReqObsObservedAt":
     "Kdy byla hodnota zjištěna, pokud zdroj čas zaznamenal",
   "settings.refReqObsReason":
@@ -9256,7 +9881,7 @@ const cs: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Americké certifikační označení; chybí, pokud metadata neobsahují žádnou americkou certifikaci",
   "settings.refReqFactsCertificationRankValue":
-    "Totéž označení jako číslo, od nejnižšího; chybí, pokud je označení takové, které Scryer neřadí",
+    "Totéž označení jako číslo, od nejnižšího; chybí, pokud je označení takové, které PrimeScryer neřadí",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "True, pokud Common Sense Media doporučuje titul pro jeho věkovou skupinu",
   "settings.refReqFactsGenresValue":
@@ -9354,7 +9979,7 @@ const cs: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Celé dny do nejbližšího známého data; chybí s důvodem already_released, jakmile vyšel, nebo no_release_date, pokud žádné datum není známo",
   "settings.refReqFactsOtherRequesterCountValue":
-    "Počet různých dalších žadatelů; neznámý s důvodem catalog_unavailable, pokud Scryer nemohl přečíst své žádosti",
+    "Počet různých dalších žadatelů; neznámý s důvodem catalog_unavailable, pokud PrimeScryer nemohl přečíst své žádosti",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "True, pokud žádost jiného člena stále čeká na rozhodnutí; neznámé jako u other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -9394,9 +10019,9 @@ const cs: LocaleDictionary = {
     "Tyto tituly opustí svou současnou knihovnu a stanou se součástí {{library}}.",
   "move.transferIntoLibrary": "Přesouvá se do {{library}}.",
   "move.sameNameWarning":
-    "{{library}} už má titul s názvem „{{title}}“. Scryer tituly podle jména nikdy neslučuje, takže po tomto přesunu budou existovat dva tituly se stejným názvem.",
+    "{{library}} už má titul s názvem „{{title}}“. PrimeScryer tituly podle jména nikdy neslučuje, takže po tomto přesunu budou existovat dva tituly se stejným názvem.",
   "move.ambiguousDestinationHelp":
-    "Několik titulů v cílové knihovně sdílí identitu tohoto titulu a Scryer mezi nimi nebude hádat. Nejdřív vyřešte identitu v cílové knihovně, pak tento titul přesuňte znovu.",
+    "Několik titulů v cílové knihovně sdílí identitu tohoto titulu a PrimeScryer mezi nimi nebude hádat. Nejdřív vyřešte identitu v cílové knihovně, pak tento titul přesuňte znovu.",
   "move.ambiguousCandidateShared": "Sdílí {{identities}}",
   "move.mergeStatement":
     "Slučuje se s „{{title}}“. Oba se stanou jedním titulem: identita tohoto titulu se pohltí a vyhrává nastavení titulu „{{title}}“.",
@@ -9427,7 +10052,7 @@ const cs: LocaleDictionary = {
   "move.selectDestinationPrompt": "Vyberte cílový kořen pro zobrazení plánu.",
   "move.previewLoading": "Shromažďují se všechny informace...",
   "move.gatheringInfo": "Shromažďují se všechny informace...",
-  "move.methodManaged": "Scryer přesune soubory",
+  "move.methodManaged": "PrimeScryer přesune soubory",
   "move.methodManual": "Soubory přesunu sám/sama",
   "move.manualLoading": "Načítají se pokyny ke složce...",
   "move.manualInstructions":
@@ -9436,7 +10061,7 @@ const cs: LocaleDictionary = {
   "move.manualMappingChanged":
     "Umístění v katalogu se změnila. Před opětovným kliknutím na Další zkontrolujte aktualizované složky.",
   "move.manualStructure":
-    "Použijte cílové složky níže, zachovejte názvy souborů a relativní adresáře. Další aktualizuje katalog a spoléhá na to, že jste soubory přesunuli; Scryer je nebude kontrolovat ani měnit.",
+    "Použijte cílové složky níže, zachovejte názvy souborů a relativní adresáře. Další aktualizuje katalog a spoléhá na to, že jste soubory přesunuli; PrimeScryer je nebude kontrolovat ani měnit.",
   "move.manualSource": "Aktuální složka",
   "move.manualDestination": "Přesunout do složky",
   "move.retryInstructions": "Znovu načíst pokyny",
@@ -9911,7 +10536,7 @@ const cs: LocaleDictionary = {
   "grabDialog.season": "Řada",
   "grabDialog.episode": "Epizoda",
   "grabDialog.episodic.help":
-    "Nechte obě pole prázdná a Scryer rozpozná řadu a epizodu z názvu vydání.",
+    "Nechte obě pole prázdná a PrimeScryer rozpozná řadu a epizodu z názvu vydání.",
   "grabDialog.episodic.incomplete":
     "Zadejte řadu i epizodu, nebo nechte obě pole prázdná.",
   "grabDialog.assign.suggested": "Navrhované tituly",
@@ -9962,7 +10587,7 @@ const cs: LocaleDictionary = {
     "Titulů se štítkem {{label}}: {{count}}. Smazáním se odebere ze všech z nich i z každého profilu zpoždění, který na něj filtruje. Pravidla, která ho jmenují, přestanou odpovídat.",
   "settings.titleTagLabelRequired": "Zadejte popisek štítku.",
   "settings.titleTagLabelReserved":
-    "Popisky nemohou začínat na scryer:, což je vyhrazeno pro nastavení, která si zapisuje sám Scryer.",
+    "Popisky nemohou začínat na scryer:, což je vyhrazeno pro nastavení, která si zapisuje sám PrimeScryer.",
   "settings.titleTagLabelTooLong": "Popisek může mít nejvýše 64 znaků.",
   "settings.titleTagLabelInvalid": "Popisek nesmí obsahovat řídicí znaky.",
   "settings.titleTagRenameSummary":
@@ -9984,6 +10609,10 @@ const cs: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
   "title.bulkAddTags": "Přidat štítky",
+  "title.bulkAddedQualityProfiles": "Přidané profily kvality",
+  "title.bulkQualityProfileSkipped":
+    "Titulů ponechaných beze změny: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther": "Změna se na ně nevztahuje.",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
@@ -10108,7 +10737,7 @@ const cs: LocaleDictionary = {
   "lists.url.help": "Vložte adresu seznamu od podporovaného poskytovatele.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Tuto adresu Scryer neumí sledovat jako seznam. Podporované seznamy najdete v katalogu poskytovatelů níže.",
+    "Tuto adresu PrimeScryer neumí sledovat jako seznam. Podporované seznamy najdete v katalogu poskytovatelů níže.",
   "lists.followed.heading": "Sledované seznamy",
   "lists.followed.empty": "Zatím nejsou sledovány žádné veřejné seznamy.",
   "lists.followed.emptyManager":
@@ -10295,7 +10924,7 @@ const cs: LocaleDictionary = {
   "lists.detail.noCap": "Bez limitu",
   "lists.detail.openAtProvider": "Otevřít u poskytovatele",
   "lists.detail.pausedUntil":
-    "Poskytovatel požádal Scryer o zpomalení. Synchronizace bude pokračovat po {{time}}.",
+    "Poskytovatel požádal PrimeScryer o zpomalení. Synchronizace bude pokračovat po {{time}}.",
   "lists.detail.titles": "Tituly ({{count}})",
   "lists.detail.title": "Titul",
   "lists.detail.state": "Stav",
@@ -10311,7 +10940,7 @@ const cs: LocaleDictionary = {
     "Na seznamu: {{total}} · přidáno: {{added}} · čeká na schválení: {{held}}",
   "lists.unfollow.title": "Přestat sledovat {{name}}?",
   "lists.unfollow.description":
-    "Scryer přestane tento seznam synchronizovat. Tituly zůstanou ve vaší knihovně a čekající žádosti zůstanou v Žádostech.",
+    "PrimeScryer přestane tento seznam synchronizovat. Tituly zůstanou ve vaší knihovně a čekající žádosti zůstanou v Žádostech.",
   "lists.status.followed": "Sledování {{name}} zahájeno.",
   "lists.status.updated": "Uloženo: {{name}}.",
   "lists.status.unfollowed": "Sledování {{name}} ukončeno.",
@@ -10321,7 +10950,7 @@ const cs: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Zvolte poskytovatele a seznam, nebo vložte odkaz.",
   "lists.refusal.linkNotRecognized":
-    "Tento odkaz není seznam, který Scryer umí sledovat.",
+    "Tento odkaz není seznam, který PrimeScryer umí sledovat.",
   "lists.refusal.providerNotInstalled":
     "Tento poskytovatel seznamů není nainstalován.",
   "lists.refusal.providerUnavailable":
@@ -10375,11 +11004,11 @@ const cs: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "Poskytovatel schválení nepřijal. Zahajte připojení znovu.",
   "lists.refusal.accountAuthBusy":
-    "Scryer momentálně zpracovává příliš mnoho připojení účtů. Zkuste to za chvíli znovu.",
+    "PrimeScryer momentálně zpracovává příliš mnoho připojení účtů. Zkuste to za chvíli znovu.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Přihlašovací služba Scryeru nemohla tento server potvrdit. Zkuste to za pár minut znovu. Pokud to přetrvává, nechte administrátora zkontrolovat, že hodiny serveru jdou správně a že má přístup k internetu.",
+    "Přihlašovací služba PrimeScryeru nemohla tento server potvrdit. Zkuste to za pár minut znovu. Pokud to přetrvává, nechte administrátora zkontrolovat, že hodiny serveru jdou správně a že má přístup k internetu.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "Vlastní aplikace tohoto serveru pro poskytovatele má zpětnou adresu, která neodpovídá adrese, na níž je Scryer otevřený. Administrátor to musí opravit v nastavení poskytovatele.",
+    "Vlastní aplikace tohoto serveru pro poskytovatele má zpětnou adresu, která neodpovídá adrese, na níž je PrimeScryer otevřený. Administrátor to musí opravit v nastavení poskytovatele.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "Odpověď poskytovatele nebyla použitelná. Zahajte připojení znovu.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -10391,11 +11020,11 @@ const cs: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Poskytovatel momentálně neodpovídá. Zkuste to později.",
   "lists.refusal.accountAuthRateLimited":
-    "Poskytovatel požádal Scryer o zpomalení. Počkejte minutu a zkuste to znovu.",
+    "Poskytovatel požádal PrimeScryer o zpomalení. Počkejte minutu a zkuste to znovu.",
   "lists.refusal.accountAuthReconnectRequired":
     "Poskytovatel toto přihlášení už nepřijímá. Zahajte připojení znovu.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Přihlašovací služba Scryeru momentálně neodpovídá. Zkuste to později.",
+    "Přihlašovací služba PrimeScryeru momentálně neodpovídá. Zkuste to později.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Tento server se nemohl spojit s poskytovatelem. Zkontrolujte jeho připojení k internetu a zkuste to znovu.",
   "lists.refusal.accountAuthUnsupported":
@@ -10493,7 +11122,7 @@ const cs: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Schválení se teď nepodařilo zkontrolovat. Zkouší se dál, dokud relace nevyprší.",
   "lists.accounts.originNotAllowed":
-    "Propojení účtu z této adresy není dostupné. Pokud je Scryer dostupný přes publikovaný port kontejneru, reverzní proxy nebo hostitelský název, požádejte administrátora, aby nastavil veřejnou adresu URL Scryeru; jinak otevřete Scryer na localhost nebo adrese, na které naslouchá.",
+    "Propojení účtu z této adresy není dostupné. Pokud je PrimeScryer dostupný přes publikovaný port kontejneru, reverzní proxy nebo hostitelský název, požádejte administrátora, aby nastavil veřejnou adresu URL PrimeScryeru; jinak otevřete PrimeScryer na localhost nebo adrese, na které naslouchá.",
   "lists.accounts.linkExpired":
     "Tato relace propojení účtu vypršela. Zahajte nové připojení ze Seznamů.",
   "lists.accounts.popupBlocked":
@@ -10525,12 +11154,16 @@ const cs: LocaleDictionary = {
   "script.editor.interpreter": "Interpret",
   "script.editor.interpreterHelp":
     "Interpret, který skript spouští. Cesty k interpretům nastavte v Nastavení > Skripty.",
+  "script.editor.interpreterNotFound":
+    "Příkaz {{command}} nebyl na tomto hostiteli nalezen, takže tento skript nelze spustit. Nainstalujte jej nebo nastavte jeho cestu v Nastavení > Skripty.",
+  "script.editor.interpreterUnsupported":
+    "Skripty v jazyce {{language}} nelze na tomto operačním systému spustit.",
   "script.editor.format": "Formátovat odsazení",
   "script.editor.formatHelp":
     "Přeodsadí skript podle zvoleného jazyka (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Mezerník: návrhy · Tab: odsazení · Shift+Alt+F: formátovat odsazení",
-  "script.editor.injectedVariable": "Proměnná prostředí Scryeru",
+  "script.editor.injectedVariable": "Proměnná prostředí PrimeScryeru",
   "script.editor.snippet": "Úryvek jazyka",
   "script.editor.env.SCRYER_METADATA":
     "Metadata JSON popisující tento import nebo plánovanou úlohu. Přečtěte je z prostředí a zpracujte jako JSON.",
@@ -10542,9 +11175,9 @@ const cs: LocaleDictionary = {
     "Mediální kategorie importovaného titulu: movie, series nebo anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Název importovaného titulu.",
   "script.editor.env.SCRYER_TITLE_ID":
-    "Identifikátor importovaného titulu ve Scryeru.",
+    "Identifikátor importovaného titulu ve PrimeScryeru.",
   "script.editor.env.SCRYER_JOB_ID":
-    "Identifikátor plánované úlohy ve Scryeru.",
+    "Identifikátor plánované úlohy ve PrimeScryeru.",
   "script.editor.env.SCRYER_JOB_NAME": "Název plánované úlohy.",
   "script.editor.env.SCRYER_RUN_ID":
     "Identifikátor tohoto běhu plánované úlohy.",
@@ -10552,7 +11185,7 @@ const cs: LocaleDictionary = {
     "Jak byl tento běh úlohy spuštěn, například manual, startup nebo schedule.",
   "script.editor.inlineHelp": "Skript se spouští v jazyce zvoleném výše.",
   "script.editor.filePathHelp":
-    "Absolutní cesta ke skriptu na hostiteli Scryeru.",
+    "Absolutní cesta ke skriptu na hostiteli PrimeScryeru.",
   "script.editor.selectFile": "Vybrat soubor skriptu",
   "script.editor.fileRequired": "Před uložením vyberte soubor skriptu.",
   "script.editor.required": "Jsou vyžadovány název a skript.",
@@ -10574,7 +11207,7 @@ const cs: LocaleDictionary = {
   "script.schedule.kind.daily": "Denně",
   "script.schedule.kind.weekly": "Týdně",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Spustit také při startu Scryeru",
+  "script.schedule.runOnStartup": "Spustit také při startu PrimeScryeru",
   "script.schedule.manualHelp":
     "Úloha se spustí jen tehdy, zvolíte-li Spustit nyní.",
   "script.schedule.every": "Každých",
@@ -10613,22 +11246,33 @@ const cs: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} v {{time}}",
   "settings.scriptInterpreters.title": "Interprety skriptů",
   "settings.scriptInterpreters.description":
-    "Programy, kterými Scryer spouští skripty napsané v jednotlivých jazycích. Ponechte pole prázdné pro použití programu nalezeného v PATH.",
+    "Programy, kterými PrimeScryer spouští skripty napsané v jednotlivých jazycích. Ponechte pole prázdné pro použití programu nalezeného v PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Obraz kontejneru Scryer neobsahuje žádné interprety. Nainstalujte ty, které potřebujete, a nasměrujte na ně tyto cesty.",
+    "Obraz kontejneru PrimeScryer neobsahuje žádné interprety. Nainstalujte ty, které potřebujete, a nasměrujte na ně tyto cesty.",
   "settings.scriptInterpreters.powershellHelp":
     "Skripty PowerShellu se spouští přes pwsh, což je PowerShell 7.",
+  "settings.scriptInterpreters.statusAvailable": "Nalezeno v {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "Příkaz {{command}} nebyl na tomto hostiteli nalezen. Skripty v tomto jazyce nelze spustit.",
+  "settings.scriptInterpreters.statusUnsupported":
+    "Na tomto operačním systému není k dispozici.",
+  "settings.scriptInterpreters.containerPythonTitle":
+    "Přidání Pythonu do kontejneru",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "Sestavte obraz založený na obrazu PrimeScryer, který nainstaluje Python, a spouštějte jej místo původního:",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "Python se pak najde i bez nastavení cesty. Balíčky, které vaše skripty importují, musí být nainstalovány ve stejném obrazu.",
   "settings.scriptInterpreters.saved": "Cesty k interpretům uloženy",
   "episodeAssign.action": "Přiřadit znovu",
   "episodeAssign.dialogTitle": "Přiřadit k epizodě",
   "episodeAssign.dialogDescription":
-    "Zvolte epizodu, ke které {{name}} patří. Scryer soubor pro tuto epizodu přejmenuje a přesune na místo.",
+    "Zvolte epizodu, ke které {{name}} patří. PrimeScryer soubor pro tuto epizodu přejmenuje a přesune na místo.",
   "episodeAssign.pendingDescription":
-    "Scryer nedokázal poznat, ke které epizodě {{name}} patří. Zvolte epizodu a Scryer soubor tam naimportuje.",
+    "PrimeScryer nedokázal poznat, ke které epizodě {{name}} patří. Zvolte epizodu a PrimeScryer soubor tam naimportuje.",
   "episodeAssign.unnamed": "tento soubor",
   "episodeAssign.targetLabel": "Epizoda",
   "episodeAssign.loadingEpisodes": "Načítání epizod…",
@@ -10659,7 +11303,7 @@ const cs: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Jiný soubor už má název, který by tato epizoda vykreslila. Přesuňte ho nebo odeberte a zkuste to znovu.",
   "episodeAssign.refusal.renameRefused":
-    "Scryer nemohl soubor pro tuto epizodu pojmenovat. Zkontrolujte složku knihovny titulu a šablonu pojmenování.",
+    "PrimeScryer nemohl soubor pro tuto epizodu pojmenovat. Zkontrolujte složku knihovny titulu a šablonu pojmenování.",
   "episodeAssign.refusal.renameFailed":
     "Přesun souboru pod novým názvem se nezdařil. Soubor i jeho epizody zůstaly beze změny.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -10697,13 +11341,13 @@ const cs: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "ID úlohy NZBGet není platné.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "Nastavení KeepHistory v NZBGet je 0, takže dokončená stahování jsou odstraněna dřív, než je Scryer stihne importovat. Nastavte v NZBGet KeepHistory alespoň na 1.",
+    "Nastavení KeepHistory v NZBGet je 0, takže dokončená stahování jsou odstraněna dřív, než je PrimeScryer stihne importovat. Nastavte v NZBGet KeepHistory alespoň na 1.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet tuto signaturu požadavku nepodporuje.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "ID fronty NZBGet není platné.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Tato verze NZBGet je příliš stará. Scryer potřebuje NZBGet 12.0 nebo novější.",
+    "Tato verze NZBGet je příliš stará. PrimeScryer potřebuje NZBGet 12.0 nebo novější.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Přeložený artefakt NZB překračuje limit velikosti.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -10940,9 +11584,9 @@ const cs: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "Zdrojová aplikace nenabízí očekávané API. Zkontrolujte URL a její základní cestu.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "Zdrojová aplikace vrátila odpověď, kterou Scryer nedokázal přečíst.",
+    "Zdrojová aplikace vrátila odpověď, kterou PrimeScryer nedokázal přečíst.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "Zdrojová aplikace vrátila více dat, než Scryer přijímá.",
+    "Zdrojová aplikace vrátila více dat, než PrimeScryer přijímá.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Tento požadavek na import pravidel je neplatný.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -10954,7 +11598,7 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Pro tento zdroj je vyžadován klíč API.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer zatím neumí převádět pravidla z tohoto zdroje.",
+    "PrimeScryer zatím neumí převádět pravidla z tohoto zdroje.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Pravidla ze zdrojové aplikace se nepodařilo přečíst.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -10970,15 +11614,15 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "Zdroj odkazuje na více propojených aplikací, než jeden import přečte.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Tento vlastní formát používá podmínky, které Scryer neumí převést, proto nebylo uloženo žádné pravidlo.",
+    "Tento vlastní formát používá podmínky, které PrimeScryer neumí převést, proto nebylo uloženo žádné pravidlo.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Tento vlastní formát se nepodařilo přečíst, proto nebylo uloženo žádné pravidlo.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Profily kvality hodnotí tento formát různě a Scryer některé z nich nedokáže přiřadit k jednomu profilu kvality Scryeru. Pravidlo má skóre 0, dokud ho nezkontrolujete.",
+    "Profily kvality hodnotí tento formát různě a PrimeScryer některé z nich nedokáže přiřadit k jednomu profilu kvality PrimeScryeru. Pravidlo má skóre 0, dokud ho nezkontrolujete.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer nedokázal připravit import ze svých vlastních nastavení. Žádná pravidla nebyla uložena.",
+    "PrimeScryer nedokázal připravit import ze svých vlastních nastavení. Žádná pravidla nebyla uložena.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Skóre odpovídá profilu kvality Scryeru se stejným názvem.",
+    "Skóre odpovídá profilu kvality PrimeScryeru se stejným názvem.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Všechny profily kvality hodnotí tento formát 0, takže pravidlo má skóre 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -11111,7 +11755,7 @@ const cs: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Externí účet se nepodařilo najít.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "K vytvoření klíče API pro Scryer musí být účet Jellyfin správcem.",
+    "K vytvoření klíče API pro PrimeScryer musí být účet Jellyfin správcem.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Neplatné přihlašovací údaje správce Jellyfin.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -11206,7 +11850,7 @@ const cs: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Archivy stahování se rozbalují; import na ně čeká.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Složka pro rozbalení stahování obsahuje něco, co pro ni Scryer nevytvořil; obsah zůstane na místě. Vyprázdněte ji a pak import zopakujte.",
+    "Složka pro rozbalení stahování obsahuje něco, co pro ni PrimeScryer nevytvořil; obsah zůstane na místě. Vyprázdněte ji a pak import zopakujte.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Dřívější rozbalení archivů stahování selhalo; další pokus ještě nenastal.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -11297,6 +11941,8 @@ const cs: LocaleDictionary = {
     "Kopie byla v cíli ponechána, protože zdroj už soubor neobsahuje.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "Nepodařilo se zjistit, zda existující cíl není samotný zdrojový soubor. Nic nebylo odstraněno. Pokud je zobrazena ponechaná cesta, zdroj je tam, a ne pod svým vlastním názvem.",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "Cílový název už zabírá soubor, který tento import neumístil, a jeho obsah se liší od zdroje. Oba soubory byly ponechány.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "Existující cíl je samotný zdrojový soubor, takže odstraněním zdroje by zmizela jediná kopie. Nic nebylo odstraněno.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -11440,7 +12086,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Zdrojová kořenová složka ručního importu není přístupná.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Titul ručního importu neodpovídá odeslání ze Scryeru, které toto stahování získalo.",
+    "Titul ručního importu neodpovídá odeslání ze PrimeScryeru, které toto stahování získalo.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Ručně zvolený titul není ten, pro který bylo toto stahování odesláno.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -11676,6 +12322,8 @@ const cs: LocaleDictionary = {
     "Kandidát ručního importu není dostupný.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "Soubory ručního importu už nejsou dostupné.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "Jiný ruční import tohoto stahování s jinými volbami už čeká ve frontě nebo běží. Tento nebyl použit: počkejte, až se dokončí, a pak importujte znovu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "Výběr ručního importu se změnil; znovu otevřete dialog importu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -11683,7 +12331,7 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Výběr ručního importu není dostupný; znovu otevřete dialog importu.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Titul ručního importu neodpovídá odeslání ze Scryeru, které toto stahování získalo.",
+    "Titul ručního importu neodpovídá odeslání ze PrimeScryeru, které toto stahování získalo.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Namapovaný klient pro stahování už neexistuje.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -11881,7 +12529,7 @@ const cs: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "Přípravnou cestu v cíli obsadil soubor, který tento přesun nezapsal. Oba soubory byly zachovány; tento soubor přesuňte nebo odstraňte a zkuste to znovu.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer nemá povolení zapsat tento soubor do cíle. Zdroj byl zachován; zkontrolujte oprávnění složky a zkuste to znovu.",
+    "PrimeScryer nemá povolení zapsat tento soubor do cíle. Zdroj byl zachován; zkontrolujte oprávnění složky a zkuste to znovu.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Zvolte cílovou knihovnu nebo kořenovou složku.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -12148,11 +12796,11 @@ const cs: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Sada pravidel životního cyklu nebyla nalezena.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Toto pravidlo je součástí Scryeru a nelze ho upravit. Lze ho zobrazit a změnit jeho stav.",
+    "Toto pravidlo je součástí PrimeScryeru a nelze ho upravit. Lze ho zobrazit a změnit jeho stav.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Toto pravidlo je součástí Scryeru a nelze ho smazat. Místo toho ho nastavte na Vypnuto.",
+    "Toto pravidlo je součástí PrimeScryeru a nelze ho smazat. Místo toho ho nastavte na Vypnuto.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Toto pravidlo je součástí Scryeru a nelze ho přejmenovat.",
+    "Toto pravidlo je součástí PrimeScryeru a nelze ho přejmenovat.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Zdroj pravidla životního cyklu je neplatný.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -12173,6 +12821,8 @@ const cs: LocaleDictionary = {
     "Počet pracovních procesů pro obrázky musí být dva nebo čtyři.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Kodér JPEG z mezipaměti vrátil neplatný AVIF.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "Kodér JPEG z mezipaměti vrátil neplatný WebP.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "Obrázek v mezipaměti není JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
     "JPEG z mezipaměti se nepodařilo dekódovat.",
@@ -12203,6 +12853,8 @@ const cs: LocaleDictionary = {
     "Byl překročen limit mapování epizod disku.",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "Epizoda disku patří k jinému titulu nebo už neexistuje.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "Titul disku lze vybrat jen pro obraz ISO nebo složku Blu-ray.",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "Výběr z disku vyžaduje obraz ISO.",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -12230,6 +12882,8 @@ const cs: LocaleDictionary = {
     "Formát obrázku se nepodařilo zjistit.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Nepodporovaný formát obrázku.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Tento progresivní JPEG používá podvzorkování barev, které PrimeScryer neumí dekódovat.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Obraz neobsahuje žádné rozpoznané tituly disku.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -12242,6 +12896,8 @@ const cs: LocaleDictionary = {
     "Neschválený zdroj proxy obrázků.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "Zdroj obrázku neprošel ověřením veřejné HTTP adresy URL.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Soubor obrázku je neúplný: jeho data končí před posledním pixelem.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Cesta knihovny musí být složka.",
@@ -12641,7 +13297,7 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "Artefaktu pluginu nelze důvěřovat.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Tento plugin je v této verzi Scryeru zablokován, takže ho nelze otestovat.",
+    "Tento plugin je v této verzi PrimeScryeru zablokován, takže ho nelze otestovat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Dekomprese brotli pro pluginy není v tomto cíli zkompilována.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -12787,7 +13443,7 @@ const cs: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Tento plugin není v katalogu pluginů k dispozici.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Plugin už nemá vydání kompatibilní s touto verzí Scryeru.",
+    "Plugin už nemá vydání kompatibilní s touto verzí PrimeScryeru.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Tento plugin už není nainstalován.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -13076,7 +13732,7 @@ const cs: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Požadavky na obnovu je nutné odesílat samostatně. Znovu načtěte stránku a zkuste to znovu.",
   "setup.restoreRefusal.restartFailed":
-    "Obnova byla připravena, ale Scryer se do ní nepodařilo restartovat. Opakování obnovy znovu provede restart bez dalšího připravování zálohy, nebo restartujte Scryer a dokončete ji.",
+    "Obnova byla připravena, ale PrimeScryer se do ní nepodařilo restartovat. Opakování obnovy znovu provede restart bez dalšího připravování zálohy, nebo restartujte PrimeScryer a dokončete ji.",
   "jobs.builtin.LifecycleRuleEvaluation.name":
     "Vyhodnocení pravidel životního cyklu",
   "jobs.builtin.LifecycleRuleEvaluation.description":
@@ -13088,12 +13744,46 @@ const cs: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "Synchronizace seznamů",
   "jobs.builtin.ListSync.description":
     "Přečíst splatné odběry seznamů a pak jejich tituly přidat, vyžádat nebo zaznamenat podle nastavení každého seznamu.",
+  "jobs.builtin.CatalogSourceSync.name": "Synchronizace zdrojů katalogu",
+  "jobs.builtin.CatalogSourceSync.description":
+    "Přečíst splatné zdroje katalogu do nových snímků a pak promazat nabídky nahrazených snímků.",
   "jobs.builtin.LocationOperation.name": "Operace s umístěním",
   "jobs.builtin.LocationOperation.description":
     "Přesunout obsah titulů a jejich umístění v katalogu mezi kořeny nebo knihovnami.",
   "jobs.builtin.ExternalRuleImport.name": "Import externích pravidel",
   "jobs.builtin.ExternalRuleImport.description":
     "Importovat vlastní formáty Sonarru nebo Radarru, nebo skupiny pravidel Maintainerru, jako vypnutá pravidla.",
+  "jobs.builtin.DownloadImport.name": "Import stažené položky",
+  "jobs.builtin.DownloadImport.description":
+    "Importovat dokončené stažení do jeho knihovny.",
+  "jobs.builtin.ManualImport.name": "Ruční import",
+  "jobs.builtin.ManualImport.description":
+    "Importovat soubory vybrané v ručním importu.",
+  "jobs.builtin.WantedWalk.name": "Procházení požadovaných",
+  "jobs.builtin.WantedWalk.description":
+    "Vyhledat v indexerech požadované položky, které jsou na řadě.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Průchod překryvů plakátů",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Pojistná kontrola. Aktualizovat každý překryv plakátu podle jeho titulu a knihovny.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Párování přehrávání s mediálními servery",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Spárovat tituly a epizody knihovny s jejich položkami na každém mediálním serveru.",
+  "jobs.builtin.TitleHydration.name": "Obnova metadat titulů",
+  "jobs.builtin.TitleHydration.description":
+    "Stáhne metadata pro tituly, u kterých je obnova na řadě.",
+  "jobs.builtin.BackupRestore.name": "Obnova ze zálohy",
+  "jobs.builtin.BackupRestore.description":
+    "Zkontroluje nahranou zálohu nebo ji připraví, aby při příštím restartu nahradila data této instance.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Interaktivní hledání",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Hledá na indexerech vydání jednoho titulu nebo zadaného dotazu.",
+  "jobs.builtin.ExternalImportWarmup.name": "Čtení zdroje importu",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Před importem načte tituly a nastavení ze Sonarru, Radarru nebo Prowlarru.",
+  "jobs.builtin.Transcode.name": "Překódování",
+  "jobs.builtin.Transcode.description":
+    "Znovu zakóduje jeden mediální soubor podle profilu překódování.",
   "jobs.builtin.CustomJob.name": "Vlastní úloha",
   "jobs.builtin.CustomJob.description":
     "Spouštět skript definovaný uživatelem podle vlastního plánu.",
@@ -13117,6 +13807,8 @@ const cs: LocaleDictionary = {
     "Tempo řídí plánovač pro každý indexer (cíl 15 minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Podle intervalu v nastavení titulků",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "Podle nastavení synchronizace překryvů, 03:00–09:00 místního času hostitele",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na obrázky ke zpracování.",
   "providerConfig.Known_provider": "Známý poskytovatel",
@@ -13211,6 +13903,8 @@ const cs: LocaleDictionary = {
   "auth.mfaVerifying": "Ověřování",
   "oauth.authorizeClient": "Autorizovat {{name}}",
   "oauth.authorizeIntegration": "Autorizovat integraci",
+  "oauth.authorize": "Autorizovat",
+  "oauth.authorizeAsAnonymous": "Autorizovat jako anonymní uživatel",
   "oauth.ui.ready": "připraveno",
   "oauth.ui.exactCallback": "Přesné zpětné volání: {{url}}",
   "oauth.ui.editApplication": "Upravit {{name}}",
@@ -13237,7 +13931,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Pozdrženo: u titulu probíhá stahování, získávání nebo import.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Pozdrženo: Scryer nedokázal zjistit, zda u titulu probíhá stahování, získávání nebo import.",
+    "Pozdrženo: PrimeScryer nedokázal zjistit, zda u titulu probíhá stahování, získávání nebo import.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Pozdrženo: úklid úložiště právě maže soubory. Akce počká, až skončí.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -13258,7 +13952,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "Akce selhala a znovu se nezkusí. Chybu najdete v historii akcí.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Akce skončila dřív, než doběhla, například při restartu Scryeru. Byla uvolněna k novému spuštění.",
+    "Akce skončila dřív, než doběhla, například při restartu PrimeScryeru. Byla uvolněna k novému spuštění.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Pozdrženo: některé soubory nelze přiřadit k epizodám této série nebo epizody, takže jejich smazání není bezpečné.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -13297,6 +13991,10 @@ const cs: LocaleDictionary = {
     "Pozdrženo: kořenová složka, kterou tento přesun uvádí, nepatří do knihovny titulu.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Pozdrženo: přesun byl odmítnut nebo jeho plán zastaral. Soubory zůstávají na místě a přesun se zopakuje.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Neprovedeno: profil kvality, pro který bylo rozhodnuto, už k titulu nepatří. Byl odebrán nebo vypnut.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Soubory série nebo epizody nelze smazat pro přidaný profil kvality. Smazat lze jen soubory celého titulu v tomto profilu.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Plán přesunu se změnil dřív, než mohl začít. Při dalším průchodu se naplánuje znovu.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13312,16 +14010,20 @@ const cs: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Toto pravidlo čte data mimo svůj balíček. Použijte místo toho input.",
   "error.ruleWithTargetNotAllowed":
-    'Toto pravidlo nemůže pomocí "with" nahradit {{path}}. Jeho rozhodnutí musí vycházet z toho, co Scryer zjistil.',
+    'Toto pravidlo nemůže pomocí "with" nahradit {{path}}. Jeho rozhodnutí musí vycházet z toho, co PrimeScryer zjistil.',
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} má pro Scryer význam a nemůže být funkcí. Zapište ho jako pravidlo.",
+    "{{path}} má pro PrimeScryer význam a nemůže být funkcí. Zapište ho jako pravidlo.",
   "error.ruleQualityProfileUnknown":
     "Žádný profil kvality nemá tento název, takže ho pravidlo nemůže použít.",
   "error.ruleQualityProfileAmbiguous":
     "Tento název má více profilů kvality. Jeden přejmenujte, aby pravidlo určovalo jediný profil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Žádná knihovna, na kterou se pravidlo vztahuje, nepřidává profil kvality s tímto názvem, takže ho pravidlo nemůže vypnout.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Knihovna, na kterou se pravidlo vztahuje, přidává více než jeden profil kvality s tímto názvem. Jeden přejmenujte, aby pravidlo jmenovalo jediný profil.",
   "error.ruleMonitorUnsupported":
     "Žádná knihovna, na kterou se pravidlo vztahuje, tento typ sledování nepřijímá.",
-  "error.ruleAudioLanguageUnknown": "Scryer tento jazyk zvuku nezná.",
+  "error.ruleAudioLanguageUnknown": "PrimeScryer tento jazyk zvuku nezná.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Nastavte počet titulů na běh. Potřebují ho tyto akce pravidla: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -13345,11 +14047,11 @@ const cs: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Toto pravidlo bylo uloženo dříve, než pravidla deklarovala vlastní akce, a proto se nikdy nespustí. Nahraďte jeho zdroj, aby se znovu spouštělo.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Zda položku přehrál kdokoli s účtem na připojeném mediálním serveru, ať je propojen se Scryerem, nebo ne; nikoho nejmenuje",
+    "Zda položku přehrál kdokoli s účtem na připojeném mediálním serveru, ať je propojen se PrimeScryerem, nebo ne; nikoho nejmenuje",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Kdy položku naposledy přehrál kdokoli s účtem na připojeném mediálním serveru",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "True, když ji přehrál jakýkoli účet na povoleném mediálním serveru, bez ohledu na propojení s uživatelem Scryeru; u sérií a seriálů stačí kterákoli odvysílaná epizoda. Neznámé s důvodem audience_not_read, dokud synchronizace za posledních 48 hodin nepřečte všechny účty na všech povolených připojeních, a s obvyklými důvody, kdykoli jsou fakta o sledování neznámá.",
+    "True, když ji přehrál jakýkoli účet na povoleném mediálním serveru, bez ohledu na propojení s uživatelem PrimeScryeru; u sérií a seriálů stačí kterákoli odvysílaná epizoda. Neznámé s důvodem audience_not_read, dokud synchronizace za posledních 48 hodin nepřečte všechny účty na všech povolených připojeních, a s obvyklými důvody, kdykoli jsou fakta o sledování neznámá.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Časové razítko RFC3339 posledního přehrání kterýmkoli účtem; chybí s důvodem never_watched, když ji nikdo nepřehrál, a je neznámé s důvodem play_time_missing (episode_play_time_missing u sérií a seriálů), když přehrání nemá zaznamenaný čas, nebo audience_not_read, když nebyly přečteny všechny účty",
   "settings.lifecyclePreviewFacts": "Fakta, která pravidlo četlo",
@@ -13412,7 +14114,7 @@ const cs: LocaleDictionary = {
     "Sladění klienta OAuth pluginu Jellyfin čeká",
   "uiText.retryClientList": "Znovu načíst seznam klientů",
   "uiText.managedApplications": "Spravované aplikace",
-  "uiText.managedByScryer": "Spravováno Scryerem",
+  "uiText.managedByScryer": "Spravováno PrimeScryerem",
   "uiText.customApplications": "Vlastní aplikace",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Nejsou registrovány žádné vlastní aplikace OAuth.",
@@ -13436,7 +14138,7 @@ const cs: LocaleDictionary = {
   "uiText.aPIKeys": "Klíče API",
   "uiText.copyThisKeyNow": "Zkopírujte tento klíč hned",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "Kvůli vašemu zabezpečení ho Scryer znovu nezobrazí.",
+    "Kvůli vašemu zabezpečení ho PrimeScryer znovu nezobrazí.",
   "uiText.copyKey": "Kopírovat klíč",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "Vytváření klíčů API je zakázáno aktuální zásadou zabezpečení.",
@@ -13448,7 +14150,7 @@ const cs: LocaleDictionary = {
     "Zobrazit odkaz na podporu v zápatí navigace.",
   "uiText.connectedApps": "Připojené aplikace",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "Integrace OAuth oprávněné přistupovat ke Scryeru vaším jménem.",
+    "Integrace OAuth oprávněné přistupovat ke PrimeScryeru vaším jménem.",
   "uiText.noConnectedApps": "Žádné připojené aplikace.",
   "uiText.authorized": "Autorizováno:",
   "uiText.lastUsed": "Naposledy použito:",
@@ -13475,7 +14177,7 @@ const cs: LocaleDictionary = {
   "uiText.migration": "Migrace",
   "uiText.indexerStatsLast24h": "Statistiky indexerů (posledních 24 h)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Počty zahrnují požadavky, které odesílá Scryer. Počty podřízených indexerů Prowlarru nezahrnují požadavky, které Prowlarr provádí interně.",
+    "Počty zahrnují požadavky, které odesílá PrimeScryer. Počty podřízených indexerů Prowlarru nezahrnují požadavky, které Prowlarr provádí interně.",
   "uiText.lastQuery": "Poslední dotaz:",
   "uiText.observedCallsToday": "Zaznamenaná volání dnes:",
   "uiText.since": "(od",
@@ -13534,6 +14236,8 @@ const cs: LocaleDictionary = {
   "uiText.liveServiceOutput": "Živý výstup služby",
   "uiText.buffered": "ve vyrovnávací paměti",
   "uiText.line": "Řádek",
+  "uiText.streamLive": "Živě",
+  "uiText.streamDisconnected": "Odpojeno",
   "uiText.shown": "zobrazeno ·",
   "uiText.matching": "odpovídajících",
   "uiText.noLogsAvailableYet": "Zatím nejsou k dispozici žádné protokoly.",
@@ -13651,7 +14355,7 @@ const cs: LocaleDictionary = {
   "setup.sourceImportState.skipped": "Přeskočeno",
   "qualityProfile.decisionOrder": "Pořadí rozhodování",
   "qualityProfile.decisionOrderInfo":
-    "Když dvě vydání splní tento profil, Scryer prochází tyto kroky shora. Rozhodne první krok, který je od sebe odliší. Skóre rozhoduje vždy jako poslední.",
+    "Když dvě vydání splní tento profil, PrimeScryer prochází tyto kroky shora. Rozhodne první krok, který je od sebe odliší. Skóre rozhoduje vždy jako poslední.",
   "qualityProfile.decisionGateQualityTier": "Úroveň kvality",
   "qualityProfile.decisionGateQualityTierDescription":
     "Vyhrává vydání v úrovni, která je v preferenci kvality tohoto profilu výše.",
@@ -13717,6 +14421,19 @@ const cs: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "Zrušit sledování epizody",
   "ruleOutput.lifecycle.delete_episode_files": "Smazat soubory epizody",
   "ruleOutput.lifecycle.notify_episode": "Upozornit na epizodu",
+  "ruleOutput.lifecycle.transcode": "Překódovat",
+  "ruleOutput.lifecycle.transcode.keep": "Ponechat původní",
+  "ruleOutput.lifecycle.transcode.replace": "Nahradit původní",
+  "ruleOutput.lifecycle.transcode_keep": "Překódovat a ponechat původní",
+  "ruleOutput.lifecycle.transcode_replace": "Překódovat a nahradit původní",
+  "ruleOutput.lifecycle.transcode_season_keep":
+    "Překódovat řadu a ponechat původní",
+  "ruleOutput.lifecycle.transcode_season_replace":
+    "Překódovat řadu a nahradit původní",
+  "ruleOutput.lifecycle.transcode_episode_keep":
+    "Překódovat epizodu a ponechat původní",
+  "ruleOutput.lifecycle.transcode_episode_replace":
+    "Překódovat epizodu a nahradit původní",
   "ruleSubject.lifecycle.title": "Titul",
   "ruleSubject.lifecycle.season": "Řada",
   "ruleSubject.lifecycle.episode": "Epizoda",
@@ -13737,6 +14454,7 @@ const cs: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Požadované jazyky zvuku",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferované jazyky zvuku",
+  "ruleOutput.request.disable_quality_profiles": "Vypnout profily kvality",
   "ruleOutput.request.add_tags": "Přidat štítky",
   "ruleOutput.request.notify": "Oznámit",
   "ruleOutput.request.notify.placeholder": "Text oznámení",
@@ -13744,7 +14462,7 @@ const cs: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Jeden kód důvodu na řádek",
   "settings.proxyReachThrough": "Připojit přes",
   "settings.proxyReachThroughHelp":
-    "Scryer posílá požadavky na tento řešitel přes zvolenou transportní proxy nebo tunel. Přímo znamená připojení z vlastní sítě Scryeru.",
+    "PrimeScryer posílá požadavky na tento řešitel přes zvolenou transportní proxy nebo tunel. Přímo znamená připojení z vlastní sítě PrimeScryeru.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Řešitel výzev nelze připojit přes jiný řešitel výzev.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -13757,9 +14475,9 @@ const cs: LocaleDictionary = {
     "Přes jinou proxy lze připojit pouze řešitel výzev.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Přes tuto proxy se připojuje jeden nebo více řešitelů výzev. Nejprve je změňte.",
-  "tours.onboarding.welcome.title": "Vítejte ve Scryeru",
+  "tours.onboarding.welcome.title": "Vítejte ve PrimeScryeru",
   "tours.onboarding.welcome.body":
-    "Scryer vyhledává, stahuje a třídí vaše filmy, seriály a anime. Tady je krátká prohlídka; kdykoli ji můžete přeskočit.",
+    "PrimeScryer vyhledává, stahuje a třídí vaše filmy, seriály a anime. Tady je krátká prohlídka; kdykoli ji můžete přeskočit.",
   "tours.onboarding.search.title": "Hledejte cokoli",
   "tours.onboarding.search.body":
     "Najděte titul, nastavení nebo akci odkudkoli. Stisknutím ⌘K nebo Ctrl+K otevřete hledání z klávesnice.",
@@ -13771,34 +14489,61 @@ const cs: LocaleDictionary = {
     "Procházejte návrhy podle svých knihoven, požádejte o titul a sledujte každou žádost v Žádostech.",
   "tours.onboarding.lists.title": "Seznamy",
   "tours.onboarding.lists.body":
-    "Sledujte seznamy od poskytovatelů, jako je Trakt nebo váš seznam Plex Watchlist. Scryer je udržuje synchronizované a jejich tituly za vás přidá nebo o ně požádá.",
+    "Sledujte seznamy od poskytovatelů, jako je Trakt nebo váš seznam Plex Watchlist. PrimeScryer je udržuje synchronizované a jejich tituly za vás přidá nebo o ně požádá.",
   "tours.onboarding.activity.title": "Aktivita",
   "tours.onboarding.activity.body":
     "Stahování a importy tak, jak probíhají, a vše, co čeká na vaše rozhodnutí.",
   "tours.onboarding.indexers.title": "Indexery a klienti pro stahování",
   "tours.onboarding.indexers.body":
-    "Scryer potřebuje alespoň jeden indexer k hledání vydání a klienta pro stahování, který je stáhne. Klienti pro stahování jsou hned pod ním.",
-  "tours.onboarding.indexers.action": "Přidat indexer",
+    "PrimeScryer potřebuje alespoň jeden indexer k hledání vydání a klienta pro stahování, který je stáhne. Klienti pro stahování jsou hned další položka v nabídce.",
   "tours.onboarding.qualityProfiles.title": "Profily kvality",
   "tours.onboarding.qualityProfiles.body":
-    "Profil kvality určuje, jaké kvality může titul mít a kdy má Scryer dál hledat lepší vydání.",
+    "Profil kvality určuje, jaké kvality může titul mít a kdy má PrimeScryer dál hledat lepší vydání.",
   "tours.onboarding.rules.title": "Pravidla",
   "tours.onboarding.rules.body":
-    "Pravidla hodnotí vydání, aby Scryer upřednostnil ta, která chcete, a vynechal ta, která nechcete.",
+    "Pravidla hodnotí vydání, aby PrimeScryer upřednostnil ta, která chcete, a vynechal ta, která nechcete.",
   "tours.onboarding.mediaServers.title": "Mediální servery",
   "tours.onboarding.mediaServers.body":
-    "Připojte Jellyfin / Silo, Plex nebo Emby, aby Scryer věděl, co jste viděli. Aby se server obnovil po každém importu ve Scryeru, nainstalujte také plugin daného serveru v Pluginech.",
+    "Připojte Jellyfin / Silo, Plex nebo Emby, aby PrimeScryer věděl, co jste viděli. Aby se server obnovil po každém importu ve PrimeScryeru, nainstalujte také plugin daného serveru v Pluginech.",
   "tours.onboarding.notifications.title": "Oznámení",
   "tours.onboarding.notifications.body":
-    "Dozvíte se o stažených vydáních, importech a všem, co vyžaduje pozornost, tam, kde chcete. Služby přidáte z tohoto panelu Pluginy. Jsou tu i Jellyfin / Silo, Plex a Emby: server se po importu obnoví, až když z tohoto panelu nainstalujete jeho plugin, i když je už připojený v Mediálních serverech.",
+    "Dostávejte zprávy o stažených vydáních, importech a všem, co vyžaduje pozornost, kamkoli chcete. Přidejte kanál pro každou službu a pak odběr toho, o čem má dostávat zprávy. Služby pocházejí z panelu Pluginy vedle této stránky. Jsou tam i Jellyfin / Silo, Plex a Emby: váš server se po importu obnoví, až když je nainstalován jeho plugin, i když už je připojen v části Mediální servery.",
   "tours.onboarding.plugins.title": "Pluginy",
   "tours.onboarding.plugins.body":
     "Pluginy přidávají indexery, klienty pro stahování a služby oznámení. Zde je instalujete a aktualizujete.",
+  "tours.release0240.welcome.title": "Co je nového ve Scryeru 0.24.0",
+  "tours.release0240.welcome.body":
+    "Rychlý pohled na hlavní novinky tohoto vydání. Můžete ho kdykoli přeskočit.",
+  "tours.release0240.qualityProfiles.title": "Mějte titul ve více kvalitách",
+  "tours.release0240.qualityProfiles.body":
+    "Knihovna teď může uchovávat soubor pro každý z několika profilů kvality, například 4K i 1080p téhož titulu. Přidejte je zde v části Doplňkové profily kvality.",
+  "tours.release0240.filters.title": "Filtry, které si uložíte",
+  "tours.release0240.filters.body":
+    "Sestavte filtr z podmínek a uložte si ho. Uložené filtry fungují v katalozích, v Objevování, Požadovaných, Kalendáři i Historii.",
+  "tours.release0240.overlays.title": "Překryvy plakátů",
+  "tours.release0240.overlays.body":
+    "PrimeScryer umí kreslit odznaky kvality na plakáty a titulní karty epizod a odesílat je na vaše mediální servery. Knihovny a šablony vyberete zde.",
+  "tours.release0240.jobs.title": "Dlouhé úlohy jsou v Aktivitě",
+  "tours.release0240.jobs.body":
+    "Skenování, přesuny, překódování a další dlouhé úlohy se během běhu zobrazují nad stahováním. Úloha, která selže, tam zůstane, dokud ji nezavřete.",
+  "tours.release0240.notifications.title": "Oznámení na jednom místě",
+  "tours.release0240.notifications.body":
+    "Zvonek uchovává zprávy, které jste zavřeli, a ukazuje úlohy, které stále běží na pozadí.",
+  "tours.release0240.transcoding.title": "Překódování v betaverzi",
+  "tours.release0240.transcoding.body":
+    "Uložte profily překódování a přiřaďte jeden profilu kvality. PrimeScryer pak jeho soubory překóduje na workerech: na tomto serveru, na strojích s workerem nebo na SSH hostitelích. Workery a dobu jejich běhu nastavíte zde.",
+  "tours.release0240.appearance.title": "Nové styly a palety",
+  "tours.release0240.appearance.body":
+    "Zvolte pro svůj účet styl Standardní, Hranatý nebo Sklo a vyberte si z nových palet, mezi nimi Terminál, Vysoký kontrast a neonové palety určené pro Sklo.",
   "tours.stepOf": "Krok {{current}} z {{total}}",
   "tours.skip": "Přeskočit prohlídku",
   "tours.back": "Zpět",
   "tours.next": "Další",
   "tours.done": "Hotovo",
+  "tours.searchInvitation": "Teď je řada na vás. Něco vyhledejte.",
+  "tours.sampleNotification.title": "Toto je zkušební oznámení",
+  "tours.sampleNotification.body":
+    "Zavřené zprávy najdete zde, takže si je můžete přečíst později.",
   "tours.saveFailed":
     "Průběh prohlídky se nepodařilo uložit, takže se může zobrazit znovu.",
   "deletePreview.linkedFilm.heading": "Tento soubor filmu sdílí i {{names}}.",
@@ -13892,6 +14637,1833 @@ const cs: LocaleDictionary = {
     "Mazání nahlášeného souboru není na této platformě podporováno. Místo toho ho označte jako vadný.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
+  "settings.overlays.pushItemSeasons": "Plakáty řad:",
+  "settings.overlays.pushItemEpisodes": "Titulní karty epizod:",
+  "settings.overlays.pushItemBadged": "S obrázkem ze PrimeScryeru: {{count}}",
+  "settings.overlays.pushItemUnsupported": "{{count}} server nepodporuje",
+  "settings.overlays.pushItemSkipped": "{{count}} přeskočeno",
+  "settings.overlays.showDeletionDates":
+    "Zobrazit data smazání podle životního cyklu",
+  "settings.overlays.showDeletionDatesHelp":
+    "Tituly, série a epizody, které pravidlo životního cyklu brzy smaže, zobrazí odznak „odchází za N dní“ na mediálních serverech se zapnutým odesíláním plakátů a ve Scryeru. Překryvy knihovny k tomu nemusí být zapnuté.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Adresa API Silo musí být URL s HTTP nebo HTTPS bez přihlašovacích údajů, dotazu a fragmentu.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Adresa API Silo neodpověděla jako Silo.",
+  "settings.mediaServerSiloApiUrl": "Adresa API Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Pro připojení k Jellyfinu obsluhované přes Silo: vlastní adresa API Silo, kterou PrimeScryer používá pro to, co API Jellyfinu neumí, například odesílání překryvů. Pro Jellyfin ponechte prázdné.",
+  "settings.mediaServerSiloDetected": "Silo rozpoznáno",
+  "settings.overlays.title": "Překryvy",
+  "settings.overlays.navTemplates": "Šablony knihoven",
+  "settings.overlays.navCollections": "Seznamy a kolekce",
+  "settings.overlays.navSync": "Synchronizace",
+  "settings.overlays.loadError": "Nastavení překryvů se nepodařilo načíst.",
+  "settings.overlays.saveError": "Změnu se nepodařilo uložit.",
+  "settings.overlays.revertError": "Plakáty se nepodařilo vrátit.",
+  "settings.overlays.validateError": "Šablonu se nepodařilo zkontrolovat.",
+  "settings.overlays.statusTitle": "Stav",
+  "settings.overlays.counts":
+    "Překryvy má {{rendered}} z {{total}} plakátů v zapnutých knihovnách.",
+  "settings.overlays.failedCount": "Nepodařilo se vykreslit: {{count}}.",
+  "settings.overlays.noArtworkCount":
+    "Zatím bez obrázku plakátu, na který lze kreslit: {{count}}.",
+  "settings.overlays.rebuild": "Sestavit znovu",
+  "settings.overlays.rebuildQueued":
+    "Opětovné sestavení překryvů spuštěno. Nezměněné plakáty se přeskakují.",
+  "settings.overlays.passRunning":
+    "Sestavování: zkontrolováno {{processed}} z {{total}} titulů, znovu vykresleno {{rendered}}.",
+  "settings.overlays.passQueued": "Opětovné sestavení je ve frontě.",
+  "settings.overlays.pushTitle": "Mediální servery",
+  "settings.overlays.pushHelp":
+    "Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
+  "settings.overlays.pushFor": "Odesílat plakáty do {{server}}",
+  "settings.overlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
+  "settings.overlays.pushOff": "Do {{server}} se vrátí plakáty bez překryvu.",
+  "settings.overlays.pushCounts": "Aktuální: {{count}}",
+  "settings.overlays.pushChangedCount": "Změněno tam a ponecháno: {{count}}",
+  "settings.overlays.pushFailedCount": "Selhalo: {{count}}",
+  "settings.overlays.pushUnavailable":
+    "Nedostupné: připojení je vypnuté nebo nemá přihlašovací údaje.",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
+    "Zatím žádná připojení k mediálním serverům. Přidejte je v části Mediální servery.",
+  "settings.overlays.pushLoadError": "Mediální servery se nepodařilo načíst.",
+  "settings.overlays.refusal.unavailable":
+    "Překryvy nejsou na tomto serveru k dispozici.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
+    "Mezi dvěma úplnými kontrolami musí být alespoň 15 minut.",
+  "settings.overlays.refusal.templateNameEmpty": "Pojmenujte šablonu.",
+  "settings.overlays.refusal.previewFacetUnknown":
+    "Plakáty pro náhled pocházejí z knihoven filmů, seriálů nebo anime.",
+  "settings.overlays.refusal.pushProviderUnsupported":
+    "Na tento druh serveru nelze plakáty odesílat.",
+  "settings.overlays.refusal.pushFormatUnsupported":
+    "Server nepřijímá plakáty v tomto formátu obrázku.",
+  "settings.overlays.refusal.pushImageTooLarge":
+    "Plakát byl i po zmenšení příliš velký na odeslání.",
+  "settings.overlays.refusal.plexCollectionsUnavailable":
+    "Kolekce Plexu nejsou na tomto serveru k dispozici.",
+  "settings.overlays.refusal.collectionListNotPublic":
+    "Jako kolekce v Plexu lze zobrazit jen veřejné seznamy.",
+  "settings.overlays.refusal.collectionNotShown":
+    "Nejprve zobrazte tento seznam v Plexu jako kolekci.",
+  "settings.overlays.refusal.collectionProviderNotShown":
+    "Žádný seznam tohoto poskytovatele se v Plexu nezobrazuje.",
+  "settings.overlays.refusal.collectionColourInvalid":
+    "Zadejte barvu ve tvaru #rrggbb.",
+  "settings.overlays.refusal.collectionTextTooLong":
+    "Popisek může mít nejvýše 60 znaků.",
+  "settings.overlays.refusal.collectionLogoTooLarge":
+    "Logo může mít nejvýše 2 MB.",
+  "settings.overlays.refusal.collectionLogoUnsupported":
+    "Loga mohou být obrázky PNG, JPEG nebo WebP.",
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
+    "Logo musí pocházet od poskytovatele nebo z nahraného souboru, případně být vynecháno.",
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "Překryvy epizod jsou jen pro knihovny seriálů a anime.",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "Snímek epizody se nepodařilo stáhnout. Zkusí se to znovu později.",
+  "settings.overlays.revertAll": "Vrátit vše na originály",
+  "settings.overlays.revertConfirmTitle": "Vrátit všechny plakáty?",
+  "settings.overlays.revertConfirm":
+    "Překryvy se vypnou ve všech knihovnách a každý plakát se znovu poskytuje ze svého originálu. Vykreslené překryvy se odstraní; originály zůstanou zachovány.",
+  "settings.overlays.reverted": "Plakáty vrácené na originály: {{count}}.",
+  "settings.overlays.librariesTitle": "Knihovny",
+  "settings.overlays.library": "Knihovna",
+  "settings.overlays.template": "Šablona",
+  "settings.overlays.enabled": "Zapnuto",
+  "settings.overlays.enableFor": "Překryvy plakátů pro {{library}}",
+  "settings.overlays.episodes": "Epizody",
+  "settings.overlays.episodesFor": "Překryvy epizod pro {{library}}",
+  "settings.overlays.enablePostersTitle": "Zapnout překryvy plakátů?",
+  "settings.overlays.enablePostersConfirm":
+    "PrimeScryer uloží do své datové složky vykreslený plakát pro každý titul v knihovně {{library}}. Ověřte, že je na disku dost místa.",
+  "settings.overlays.enableEpisodesTitle": "Zapnout překryvy epizod?",
+  "settings.overlays.enableEpisodesConfirm":
+    "PrimeScryer uloží do své datové složky vlastní obrázek pro každou epizodu se souborem v knihovně {{library}}, což může zabrat hodně místa na disku. PrimeScryer nahradí obrázky epizod na mediálním serveru vlastní kopií původního záběru z epizody. Když tuto volbu později vypnete, vrátí se prostý záběr, ne vlastní titulní karta, která tam byla předtím.",
+  "settings.overlays.diskEstimatePosters":
+    "Odhadované místo na disku: {{size}} (titulů: {{count}}).",
+  "settings.overlays.diskEstimateEpisodes":
+    "Odhadované místo na disku: {{size}} (epizod se souborem: {{count}}).",
+  "settings.overlays.diskEstimateLoading": "Odhaduje se místo na disku…",
+  "settings.overlays.diskEstimateError":
+    "Místo na disku se nepodařilo odhadnout.",
+  "settings.overlays.episodeStillsTitle": "Snímky epizod",
+  "settings.overlays.episodeStillsFailed":
+    "Nepodařilo se stáhnout: {{count}}. Nejčastěji: {{reason}}",
+  "settings.overlays.episodeStillsNoFailures": "Žádná neúspěšná stažení.",
+  "settings.overlays.episodeStillsCount": "Spočítat epizody",
+  "settings.overlays.episodeStillsCounting": "Počítání…",
+  "settings.overlays.episodeStillsCounts":
+    "Epizody se souborem: {{withFile}}. Uložené snímky: {{ready}}. Čeká: {{pending}}.",
+  "settings.overlays.episodeStillsLoadError":
+    "Stav snímků epizod se nepodařilo načíst.",
+  "settings.overlays.episodeStillsCountError":
+    "Epizody se nepodařilo spočítat.",
+  "settings.overlays.turnOn": "Zapnout",
+  "settings.overlays.countdownTitle": "Odpočet smazání",
+  "settings.overlays.templateCountdownHelp":
+    "Zobrazuje se u titulů, které pravidlo životního cyklu brzy smaže, pokud šablona sama nezobrazuje pole životního cyklu.",
+  "settings.overlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
+    "Rohová stuha vlevo nahoře",
+  "settings.overlays.countdownStyle.flag": "Vlajka",
+  "settings.overlays.countdownStyle.bookmark": "Záložka",
+  "settings.overlays.countdownStyle.badge": "Štítek",
+  "settings.overlays.episodeCountdownStyle.band": "Pruh podél spodního okraje",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Rohová stuha vlevo dole",
+  "settings.overlays.renderingTitle": "Vykreslování",
+  "settings.overlays.reconcileHours": "Pojistná kontrola (hodiny)",
+  "settings.overlays.reconcileHelp":
+    "Kontroly probíhají jen v noci, mezi 3. a 9. hodinou ranní.",
+  "settings.overlays.settingsSaved": "Nastavení překryvů uloženo.",
+  "settings.overlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
+  "settings.overlays.templatesTitle": "Šablony",
+  "settings.overlays.newTemplate": "Nová šablona",
+  "settings.overlays.templateName": "Název",
+  "settings.overlays.templateNameRequired": "Pojmenujte šablonu.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateFormatVersion": "Formát šablony verze {{version}}",
+  "settings.overlays.templateFieldsTitle": "Pole",
+  "settings.overlays.validate": "Zkontrolovat šablonu",
+  "settings.overlays.addBadge": "Přidat odznak",
+  "settings.overlays.badges": "Odznaky",
+  "settings.overlays.noBadges": "Zatím žádné odznaky. Přidejte nějaký výše.",
+  "settings.overlays.removeBadge": "Odebrat odznak",
+  "settings.overlays.badgeKindResolution": "Rozlišení",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "Zvuk",
+  "settings.overlays.badgeKindEdition": "Edice",
+  "settings.overlays.badgeKindStatus": "Stav seriálu",
+  "settings.overlays.badgeKindRatings": "Hodnocení",
+  "settings.overlays.ratingSources": "Zdroje",
+  "settings.overlays.ratingSourcesNone": "Vyberte zdroje",
+  "settings.overlays.ratingsHelp":
+    "Dlaždice zdrojů, od kterých titul nemá skóre, se vynechají a ostatní se přisunou.",
+  "settings.overlays.ratingLayout": "Logo",
+  "settings.overlays.ratingLayoutAbove": "Nad skóre",
+  "settings.overlays.ratingLayoutBeside": "Vedle skóre",
+  "settings.overlays.stackDirection": "Řazení",
+  "settings.overlays.stackDown": "Dolů",
+  "settings.overlays.stackUp": "Nahoru",
+  "settings.overlays.stackRight": "Doprava",
+  "settings.overlays.stackLeft": "Doleva",
+  "settings.overlays.stackGap": "Mezera",
+  "settings.overlays.textFit": "Přizpůsobení textu",
+  "settings.overlays.textFitOff": "Pevná velikost",
+  "settings.overlays.textFitShrink": "Zmenšit, aby se vešel",
+  "settings.overlays.textFitWrap": "Zalomit, nejvýše řádků: {{lines}}",
+  "settings.overlays.formatLogos": "Zobrazit loga formátů",
+  "settings.overlays.badgeKindCodec": "Video kodek",
+  "settings.overlays.badgeKindSource": "Zdroj",
+  "settings.overlays.badgeKindCountdown": "Odpočet do smazání",
+  "settings.overlays.countdownToday": "Odchází dnes",
+  "settings.overlays.countdownTomorrow": "Odchází zítra",
+  "settings.overlays.countdownInDays": "Odchází za {{count}} dní",
+  "settings.overlays.previewOn": "Náhled na plakátu z",
+  "settings.overlays.previewOnEpisodes": "Náhled na epizodě z",
+  "settings.overlays.previewEpisodePlaceholder":
+    "Zobrazeno na zástupném obrázku. Z vaší knihovny zatím není uložen žádný obrázek epizody.",
+  "settings.overlays.episodeTemplatesTitle": "Šablony epizod",
+  "settings.overlays.defaultTemplateBadge": "Výchozí",
+  "settings.overlays.newEpisodeTemplate": "Nová šablona epizod",
+  "settings.overlays.episodeTemplate": "Šablona epizod",
+  "settings.overlays.episodeTemplateFor": "Šablona epizod pro {{library}}",
+  "settings.overlays.duplicateTemplate": "Duplikovat",
+  "settings.overlays.templateCopyName": "{{name}} (kopie)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "Knihovny používající „{{name}}“ přejdou na výchozí šablonu epizod a jejich obrázky epizod se znovu vykreslí.",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "Tato šablona je pro jiný tvar obrázku. Pro plakáty použijte šablonu plakátu a pro epizody šablonu epizod.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Výchozí šablonu nelze smazat. Můžete ji upravit nebo začít znovu.",
+  "settings.overlays.refusal.libraryNotFound": "Tato knihovna už neexistuje.",
+  "settings.overlays.refusal.templateNotFound": "Tato šablona už neexistuje.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Toto připojení k mediálnímu serveru už neexistuje.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Tento seznam už neexistuje.",
+  "settings.overlays.previewOnMovies": "Filmy",
+  "settings.overlays.previewOnSeries": "Seriály",
+  "settings.overlays.previewOnAnime": "Anime",
+  "settings.overlays.previewShuffle": "Zamíchat",
+  "settings.overlays.previewLibraryPosterTitle":
+    "Zobrazeno na titulu {{title}} z vaší knihovny.",
+  "settings.overlays.previewCatalogPosterTitle":
+    "Zobrazeno přes malý plakát titulu {{title}} z knihovny; skutečné vykreslení použije plakát v plné velikosti.",
+  "settings.overlays.badgeKindCustom": "Text",
+  "settings.overlays.badgeText": "Text",
+  "settings.overlays.badgeTextHelp":
+    "Pevný text a zástupné symboly polí, například {{example}}.",
+  "settings.overlays.showWhen": "Zobrazit, když",
+  "settings.overlays.hideWhen": "Skrýt, když",
+  "settings.overlays.conditionHelp":
+    "Odznak se zobrazí pro hodnoty zaškrtnuté v Zobrazit, když, kromě těch zaškrtnutých v Skrýt, když.",
+  "settings.overlays.conditionTextOnly":
+    "Tyto podmínky používají syntaxi, kterou rozbalovací seznamy neumějí zobrazit, proto se upravují jako text: pole (má hodnotu), pole=a|b nebo pole!=a|b, s ; mezi klauzulemi.",
+  "settings.overlays.conditionField": "Zobrazit pro",
+  "settings.overlays.conditionFieldNone": "Vždy (bez podmínky)",
+  "settings.overlays.conditionAll": "Vše",
+  "settings.overlays.conditionNever": "Nikdy",
+  "settings.overlays.editionValuesHelp":
+    "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "Šířka",
+  "settings.overlays.height": "Výška",
+  "settings.overlays.fontSize": "Velikost písma",
+  "settings.overlays.letterSpacing": "Prostrkání písmen",
+  "settings.overlays.cornerRadius": "Zaoblení rohů",
+  "settings.overlays.backgroundOpacity": "Krytí pozadí (%)",
+  "settings.overlays.textColor": "Barva textu",
+  "settings.overlays.backgroundColor": "Barva pozadí",
+  "settings.overlays.textAlign": "Zarovnání textu",
+  "settings.overlays.alignLeft": "Vlevo",
+  "settings.overlays.alignCenter": "Na střed",
+  "settings.overlays.alignRight": "Vpravo",
+  "settings.overlays.editAsSvg": "Upravit jako SVG",
+  "settings.overlays.unsupportedTemplate":
+    "Tato šablona používá SVG, které vizuální editor neumí zobrazit, takže ji lze upravit jen jako SVG níže.",
+  "settings.overlays.resetToShipped": "Začít znovu od dodané výchozí šablony",
+  "settings.overlays.preview": "Náhled",
+  "settings.overlays.previewRendering": "Vykreslování náhledu",
+  "settings.overlays.previewLibraryPoster":
+    "Zobrazeno na plakátu z vaší knihovny.",
+  "settings.overlays.previewPlaceholder":
+    "Zobrazeno na zástupném obrázku: z tohoto druhu knihovny zatím není žádný vykreslený plakát.",
+  "settings.overlays.previewError": "Náhled se nepodařilo vykreslit.",
+  "settings.overlays.sampleTitle": "Hodnoty náhledu",
+  "settings.overlays.sampleChannels": "Kanály",
+  "settings.overlays.sampleNone": "Žádné",
+  "settings.overlays.sampleShowCountdown": "Zobrazit odpočet smazání",
+  "settings.overlays.sampleEditionDefault": "Režisérská verze",
+  "settings.overlays.templateValid": "Šablona je platná.",
+  "settings.overlays.deleteTemplateTitle": "Smazat šablonu?",
+  "settings.overlays.deleteTemplateConfirm":
+    "Knihovny používající „{{name}}“ přejdou na výchozí šablonu plakátu a jejich plakáty se znovu sestaví.",
+  "lists.plexCollection.heading": "Kolekce v Plexu",
+  "lists.plexCollection.toggle": "Zobrazit tento seznam v Plexu jako kolekci",
+  "lists.plexCollection.help":
+    "Kolekce dostane název seznamu. Tituly do ní patří, dokud jsou na seznamu, a vypadnou z ní, když ze seznamu zmizí. Kolekce, které jste vytvořili v Plexu, se nikdy nemění.",
+  "lists.plexCollection.status":
+    "Položky Plexu v kolekci: {{pushed}}, z titulů na seznamu: {{titles}}.",
+  "lists.plexCollection.failed":
+    "Položky, které se nepodařilo aktualizovat: {{count}}. {{error}}",
+  "lists.plexCollection.syncNow": "Synchronizovat kolekce v Plexu",
+  "lists.plexCollection.syncQueued": "Synchronizace kolekcí v Plexu spuštěna.",
+  "lists.plexCollection.saveFailed":
+    "Nastavení kolekce v Plexu se nepodařilo změnit.",
+  "lists.plexCollection.syncFailed":
+    "Synchronizaci kolekcí v Plexu se nepodařilo spustit.",
+  "lists.plexCollection.sortTitle": "V Plexu se řadí jako {{sortTitle}}",
+  "lists.plexCollection.order": "Pořadí kolekcí",
+  "lists.plexCollection.orderTitle": "Pořadí kolekcí v Plexu",
+  "lists.plexCollection.orderHelp":
+    "Každý poskytovatel má blok čísel od !1000_ do !9000_ a jeho seznamy se řadí uvnitř něj. Přesunutý seznam zůstává v bloku svého poskytovatele; přesunutím poskytovatele se přesune celý jeho blok. Změny provedené v Plexu se nahradí, až se zde pořadí příště změní.",
+  "lists.plexCollection.orderEmpty":
+    "Zatím se v Plexu nezobrazuje žádný seznam jako kolekce.",
+  "lists.plexCollection.moveUp": "Posunout nahoru",
+  "lists.plexCollection.moveDown": "Posunout dolů",
+  "lists.plexCollection.moveFailed": "Pořadí kolekcí se nepodařilo změnit.",
+  "settings.collectionPosters.title": "Plakáty kolekcí",
+  "settings.collectionPosters.list": "Seznam",
+  "settings.collectionPosters.poster": "Plakát",
+  "settings.collectionPosters.on": "Zapnuto",
+  "settings.collectionPosters.off": "Vypnuto",
+  "settings.collectionPosters.help":
+    "PrimeScryer plakát znovu nahraje, jen když zde změníte jeho vzhled; plakát změněný v Plexu do té doby zůstane beze změny.",
+  "settings.collectionPosters.empty":
+    "Zatím se v Plexu nezobrazuje žádný seznam jako kolekce.",
+  "settings.collectionPosters.enabled": "Kreslit plakát této kolekce",
+  "settings.collectionPosters.background": "Pozadí",
+  "settings.collectionPosters.label": "Popisek",
+  "settings.collectionPosters.labelHelp":
+    "Ponechte prázdné, aby se zobrazil název seznamu.",
+  "settings.collectionPosters.logoSource": "Logo",
+  "settings.collectionPosters.logoSource.provider": "Logo poskytovatele",
+  "settings.collectionPosters.logoSource.custom": "Můj obrázek",
+  "settings.collectionPosters.logoSource.none": "Žádné",
+  "settings.collectionPosters.logoUpload": "Nahrát obrázek",
+  "settings.collectionPosters.logoReplace": "Nahradit obrázek",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG nebo WebP do 2 MB, zmenšené tak, aby se vešlo nad popisek. Nejlépe vypadá průhledné pozadí.",
+  "settings.collectionPosters.logoMissing":
+    "Zatím není nahraný žádný obrázek: PNG, JPEG nebo WebP do 2 MB. Do té doby se žádné logo nekreslí.",
+  "settings.collectionPosters.logoTooLarge": "Tento obrázek je větší než 2 MB.",
+  "settings.collectionPosters.logoUploaded":
+    "Obrázek nahrán; uložte plakát, aby se použil.",
+  "settings.collectionPosters.logoUploadFailed":
+    "Obrázek se nepodařilo nahrát.",
+  "settings.collectionPosters.noLogo":
+    "PrimeScryer pro tohoto poskytovatele nemá logo.",
+  "settings.collectionPosters.resetColour": "Barva poskytovatele",
+  "settings.collectionPosters.save": "Uložit plakát",
+  "settings.collectionPosters.saved":
+    "Plakát uložen; do Plexu se dostane při příští synchronizaci kolekcí.",
+  "settings.collectionPosters.saveFailed": "Plakát se nepodařilo uložit.",
+  "settings.collectionPosters.previewAlt": "Náhled plakátu pro {{name}}",
+  "filterBuilder.matchAria": "Jak se kombinují podmínky hodnocení",
+  "filterBuilder.matchAll": "Všechny",
+  "filterBuilder.matchAny": "Kterákoli",
+  "filterBuilder.exclude": "Vyloučit",
+  "filterBuilder.not": "Ne",
+  "filterBuilder.search": "Hledat...",
+  "filterBuilder.any": "Libovolné",
+  "filterBuilder.excludeAria": "Vyloučit: {{label}}",
+  "filterBuilder.nothingExcluded": "Nic není vyloučeno",
+  "filterBuilder.chipInclude": "Kliknutím zahrnout",
+  "filterBuilder.chipIncluded": "Zahrnuto; kliknutím vyloučit",
+  "filterBuilder.chipExcluded": "Vyloučeno; kliknutím zrušit",
+  "filterBuilder.legendInclude": "Zahrnout",
+  "filterBuilder.legendExclude": "Vyloučit",
+  "filterBuilder.legendCycle": "Dalším kliknutím přepnete",
+  "filterBuilder.removeCondition": "Odebrat podmínku",
+  "filterBuilder.atLeast": "nejméně",
+  "filterBuilder.atMost": "nejvýše",
+  "filterBuilder.exactly": "přesně",
+  "filterBuilder.between": "mezi",
+  "filterBuilder.inNext": "v příštích",
+  "filterBuilder.inLast": "v posledních",
+  "filterBuilder.notInNext": "ne v příštích",
+  "filterBuilder.notInLast": "ne v posledních",
+  "filterBuilder.before": "před",
+  "filterBuilder.after": "po",
+  "filterBuilder.contains": "obsahuje",
+  "filterBuilder.doesNotContain": "neobsahuje",
+  "filterBuilder.startsWith": "začíná na",
+  "filterBuilder.doesNotStartWith": "nezačíná na",
+  "filterBuilder.endsWith": "končí na",
+  "filterBuilder.doesNotEndWith": "nekončí na",
+  "filterBuilder.is": "je",
+  "filterBuilder.isNot": "není",
+  "filterBuilder.operatorAria": "Porovnání",
+  "filterBuilder.fieldAria": "Pole",
+  "filterBuilder.value": "Hodnota",
+  "filterBuilder.maximum": "Horní mez",
+  "filterBuilder.to": "až",
+  "filterBuilder.and": "a",
+  "filterBuilder.days": "dní",
+  "filterBuilder.dayCount": "Počet dní",
+  "filterBuilder.date": "Datum",
+  "filterBuilder.endDate": "Koncové datum",
+  "filterBuilder.minimumVotes": "Přidat minimum hlasů",
+  "filterBuilder.minimumVotesAria": "Minimum hlasů",
+  "filterBuilder.votesSuffix": "a více hlasů",
+  "filterBuilder.removeMinimumVotes": "Odebrat minimum hlasů",
+  "filterBuilder.unitMinutes": "min",
+  "filterBuilder.yes": "Ano",
+  "filterBuilder.no": "Ne",
+  "title.catalogFilters.sectionRatings": "Hodnocení",
+  "title.catalogFilters.ratingSource": "Zdroj hodnocení",
+  "title.catalogFilters.addRating": "Přidat hodnocení",
+  "title.catalogFilters.hideUnrated": "Skrýt tituly bez těchto hodnocení",
+  "title.catalogFilters.legacyMinimumRating": "Minimální hodnocení {{value}}",
+  "title.catalogFilters.sectionAbout": "O titulu",
+  "title.catalogFilters.originalLanguage": "Původní jazyk",
+  "title.catalogFilters.country": "Země",
+  "title.catalogFilters.studio": "Studio",
+  "title.catalogFilters.network": "Televizní stanice",
+  "title.catalogFilters.ageRating": "Klasifikace",
+  "title.catalogFilters.sectionDates": "Data",
+  "title.catalogFilters.addDate": "Přidat datum",
+  "title.catalogFilters.dateRelease": "Vydání",
+  "title.catalogFilters.dateDigitalRelease": "Digitální vydání",
+  "title.catalogFilters.dateFirstAired": "První vysílání",
+  "title.catalogFilters.dateEpisodeAired": "Odvysílaná epizoda",
+  "title.catalogFilters.dateAdded": "Přidáno",
+  "title.catalogFilters.sectionFiles": "Soubory",
+  "title.catalogFilters.resolution": "Rozlišení",
+  "title.catalogFilters.hdrFormat": "Formát HDR",
+  "title.catalogFilters.audioCodec": "Zvukový kodek",
+  "title.catalogFilters.sectionLibrary": "V mé knihovně",
+  "title.catalogFilters.qualityProfile": "Profil kvality",
+  "title.catalogFilters.minimumAvailability": "Minimální dostupnost",
+  "title.catalogFilters.seasonsMonitored": "Sledované řady",
+  "title.catalogFilters.episodesMonitored": "Sledované epizody",
+  "title.catalogFilters.monitoredAll": "Všechny",
+  "title.catalogFilters.monitoredSome": "Některé",
+  "title.catalogFilters.monitoredNone": "Žádné",
+  "title.catalogFilters.hasMissingSeason": "Chybí řada",
+  "title.catalogFilters.releaseGroup": "Release skupina",
+  "title.catalogFilters.sectionNumbers": "Velikosti a počty",
+  "title.catalogFilters.addNumber": "Přidat velikost nebo počet",
+  "title.catalogFilters.sizeOnDisk": "Velikost na disku",
+  "title.catalogFilters.averageEpisodeSize": "Průměrná velikost epizody",
+  "title.catalogFilters.seasonCount": "Počet řad",
+  "title.catalogFilters.episodeProgress": "Epizody na disku",
+  "title.catalogFilters.runtime": "Délka",
+  "title.catalogFilters.sectionText": "Text",
+  "title.catalogFilters.addText": "Přidat text",
+  "title.catalogFilters.textTitle": "Název",
+  "title.catalogFilters.textPath": "Cesta",
+  "title.catalogFilters.textFileName": "Název souboru",
+  "savedFilters.mine": "Moje uložené filtry",
+  "savedFilters.manage": "Spravovat",
+  "savedFilters.loadFailed": "Uložené filtry se nepodařilo načíst.",
+  "savedFilters.none": "Bez uloženého filtru",
+  "savedFilters.defaultMarker": "Výchozí",
+  "savedFilters.save": "Uložit filtr",
+  "savedFilters.saveTitle": "Uložit tyto filtry",
+  "savedFilters.saveHint":
+    "Uložené filtry vidíte jen vy, na každém zařízení, kde se přihlásíte.",
+  "savedFilters.namePlaceholder": "Název filtru",
+  "savedFilters.openWithThis": "Otevírat tento katalog s těmito filtry",
+  "savedFilters.keepView": "Zachovat aktuální zobrazení a řazení",
+  "savedFilters.unsaved": "Tyto filtry mají neuložené změny.",
+  "savedFilters.update": "Aktualizovat",
+  "savedFilters.saveAsNew": "Uložit jako nový",
+  "savedFilters.revert": "Vrátit",
+  "savedFilters.saveFailed": "Filtr se nepodařilo uložit.",
+  "savedFilters.title": "Uložené filtry",
+  "savedFilters.description":
+    "Filtry uložené na libovolné stránce. Každý funguje na všech stránkách, které umí použít jeho podmínky. Vidíte je jen vy.",
+  "savedFilters.restoreLast":
+    "Pokud katalog nemá výchozí filtr, otevřít ho s naposledy použitými filtry a řazením",
+  "savedFilters.restoreFailed": "Nastavení se nepodařilo uložit.",
+  "savedFilters.conditionCount": "Podmínky: {{count}}",
+  "savedFilters.noConditions": "Žádné podmínky",
+  "savedFilters.keepsView": "Zachovává zobrazení a řazení",
+  "savedFilters.rename": "Přejmenovat",
+  "savedFilters.renameAria": "Název uloženého filtru",
+  "savedFilters.confirmDelete": "Smazat filtr",
+  "savedFilters.defaultFailed": "Výchozí filtr se nepodařilo změnit.",
+  "savedFilters.deleteFailed": "Filtr se nepodařilo smazat.",
+  "savedFilters.empty":
+    "Zatím nemáte žádné uložené filtry. Uložte je z panelu filtrů na libovolné stránce.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "Tento filtr má více podmínek nebo hodnot, než jeden filtr dovoluje.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "Hodnota filtru je příliš dlouhá.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Vyberte zdroj hodnocení ze seznamu.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Zkontrolujte čísla ve filtru: každé musí mít hodnotu, žádné nesmí být záporné a rozsah musí vést od nižší k vyšší hodnotě.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Zkontrolujte data ve filtru: každé musí mít platné datum nebo počet dní a rozsah musí vést od dřívějšího k pozdějšímu.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Zadejte název uloženého filtru.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "Název uloženého filtru je příliš dlouhý.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "Uložený filtr s tímto názvem tu už máte.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "Dosáhli jste maximálního počtu uložených filtrů. Pro uložení dalšího jeden smažte.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "Tento uložený filtr už neexistuje.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "Tento filtr je příliš velký na uložení.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "Tento filtr nelze uložit, protože jeho obsah není platný.",
+  "filterBuilder.listIncomplete":
+    "Tento seznam je neúplný: zobrazuje se jen prvních 2 000 hodnot.",
+  "title.catalogFilters.unknownProfile": "Neznámý profil",
+  "savedFilters.unreadable":
+    "Uloženo novější verzí PrimeScryeru; zde jej nelze použít.",
+  "discovery.originalTitle": "Původní název",
+  "savedFilters.openDiscoverWithThis": "Otevírat Objevování s těmito filtry",
+  "pageFilters.button": "Filtry",
+  "pageFilters.clearAll": "Vymazat vše",
+  "pageFilters.sectionItem": "Položka",
+  "pageFilters.itemType": "Typ položky",
+  "pageFilters.itemMovie": "Film",
+  "pageFilters.itemEpisode": "Epizoda",
+  "pageFilters.itemSpecial": "Speciál",
+  "pageFilters.sectionEntry": "Záznam",
+  "pageFilters.entryKind": "Typ záznamu",
+  "pageFilters.kindSeriesPremiere": "Premiéra seriálu",
+  "pageFilters.kindSeasonPremiere": "Premiéra řady",
+  "pageFilters.kindSeasonFinale": "Finále řady",
+  "pageFilters.kindSpecial": "Speciál",
+  "pageFilters.episodeTitle": "Název epizody",
+  "pageFilters.sectionEvent": "Událost",
+  "pageFilters.startedBy": "Spustil",
+  "pageFilters.actorUser": "Uživatel",
+  "pageFilters.actorAnonymous": "Anonymní",
+  "pageFilters.actorSystem": "Systém",
+  "pageFilters.eventTime": "Čas události",
+  "pageFilters.addEventTime": "Přidat čas události",
+  "savedFilters.openPageWithThis": "Otevírat tuto stránku s těmito filtry",
+  "savedFilters.notApplicable":
+    "Tento filtr zahrnuje jen typy médií, které zde nevidíte.",
+  "error.reason.INTERFACE_FILTER_BLANK": "Položky filtru nesmí být prázdné.",
+  "title.catalogFilters.minimumAge": "Minimální věk",
+  "title.catalogFilters.certificationLevel": "Stupeň klasifikace",
+  "unit.years": "let",
+  "filterBuilder.choose": "Vyberte",
+  "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
+  "savedFilters.savedOn": "Uloženo na stránce {{page}}",
+  "savedFilters.defaultFor": "Výchozí na:",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "Zvukové stopy a titulky filmu nejsou ve všech částech disku stejné, nebo některou z nich nelze převzít. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_SCRAMBLED":
+    "Disk je stále chráněn proti kopírování, takže jej nelze přečíst.",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "Index disku nebo některý z jeho playlistů chybí nebo jej nelze přečíst.",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "Film na tomto disku má více než jeden úhel kamery. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "Tento disk spouští své tituly z programů Java, takže film nelze najít automaticky. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "Jediné dlouhé tituly na tomto disku se zastavují na statickém obrázku nebo čekají na vstup.",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "Tento disk není Blu-ray. Na filmový soubor lze převést jen disky Blu-ray.",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "Disk se převádí na soubor filmu. Import bude pokračovat, až to bude hotové.",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "Disk nebyl převeden na soubor filmu: jeho kopírování skončilo dřív, než bylo hotové. Zkontrolujte jej v Ručním importu a zkopírujte jej znovu, nebo vyberte jiný titul.",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "Profil kvality titulu nemá profil překódování, proto disk nelze převést na soubor filmu. Vyberte jej v profilu kvality, nebo disk zkontrolujte v Ručním importu.",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "Toto stažení je složka disku a překódování je na tomto serveru vypnuté, proto ji nelze převést na soubor filmu. Stažení zůstává zachováno ke kontrole.",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "Část filmu na tomto disku nelze čistě vystřihnout z jejího klipu. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "Film na tomto disku je rozdělen na více kusů, než dokáže PrimeScryer číst jako jeden zdroj. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "Film na tomto disku má Dolby Vision, ale PrimeScryer nedokáže určit, který stream ho nese, proto disk nebyl zkopírován. Zkontrolujte jej v Ručním importu.",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "Film na tomto disku má Dolby Vision a profil překódování titulu by ho ztratil: převádí jen zvuk, nebo kóduje video s nastavením, které Dolby Vision nepřenese. Vyberte profil překódování, který kóduje 10bitové AV1 pomocí SVT-AV1 nebo libaom nebo 10bitové HEVC pomocí x265, nebo takový, který pouze kopíruje, případně ho zkontrolujte v ručním importu.",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "Jiný titul z tohoto stahování se pro tento import už převádí na soubor filmu. Tento výběr nebyl použit: počkejte, až převod skončí, nebo jej zrušte, a pak vyberte znovu.",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Soubor v knihovně zůstává zachován.",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "Toto stahování už tento film do knihovny umístilo, takže titul zkopírovaný z jeho disku nebyl importován znovu. Soubor v knihovně zůstal zachován.",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Cíl souboru je už uložen pro jiný profil kvality tohoto titulu, takže toto stahování čeká na ruční import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Soubor v knihovně, který by se nahradil, je uložen pro jiný profil kvality tohoto titulu, takže zůstal na místě.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "To patří k jinému profilu kvality tohoto titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Tato požadovaná položka patří k jinému titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Tento profil kvality nelze odebrat, protože ho knihovna přidává vedle svého hlavního profilu kvality nebo pro něj titul uchovává soubory.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Toto vyhledávání nemůže zvolit profil kvality. Použijte místo toho interaktivní vyhledávání.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Šablona přejmenování umisťuje {quality_profile} nebo volitelnou skupinu, která ho obsahuje, hned za tečku. Vložte před něj místo toho mezeru nebo pomlčku.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Tato knihovna přidává profily kvality, takže její šablona přejmenování musí obsahovat {quality_profile}. Přidejte token do šablony a pak znovu uložte.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Tyto soubory patří k různým profilům kvality titulu, takže mezi nimi nelze zvolit jeden primární soubor.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Sloučení by přeneslo soubory uložené pro profil kvality, který knihovna cílového titulu nepřidává. Nejprve tento profil kvality přidejte do cílové knihovny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Jiný soubor na disku už má název, který by tento soubor u tohoto profilu kvality dostal.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Soubor se během přesunu změnil, takže nebylo nic přesunuto. Zkuste to znovu.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Přejmenování souboru selhalo. Soubor zůstal beze změny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Pro soubor u tohoto profilu kvality nelze naplánovat název. Zkontrolujte šablonu přejmenování knihovny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Soubor už patří k tomuto profilu kvality.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Tento profil kvality ukládá soubory do jiné kořenové složky a přesun souborů tam zatím není podporován.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Tento soubor sdílí propojený film jiného titulu, takže ho nelze přesunout do jiného profilu kvality.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Tato knihovna už tento profil kvality přidává.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Tento profil kvality nebyl nalezen. Obnovte stránku a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "Knihovnu nelze najít.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Hlavní profil kvality zde nelze změnit.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Náhradní soubor patří k jinému profilu kvality než soubor, který by nahradil.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "To už je hlavní profil kvality knihovny. Zvolte jiný.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Soubory všech profilů kvality jsou ve složce titulu, takže šablona přejmenování musí obsahovat {quality_profile}, aby měly vlastní názvy. Přidejte token do šablony a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Ukládání souborů profilu kvality do jiné kořenové složky zatím není k dispozici.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Knihovna titulu tento profil kvality nepřidává.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Titul místo tohoto profilu kvality používá jiný.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Najednou je vybráno příliš mnoho titulů. Vyberte méně titulů a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Tento profil kvality není přidán do knihovny tohoto titulu. Obnovte stránku a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Tento profil kvality už neexistuje.",
+  "qualityProfiles.addedFallback": "Doplňkový profil kvality",
+  "qualityProfiles.mainFallback": "Hlavní profil kvality",
+  "qualityProfiles.wanted": "Požadováno",
+  "qualityProfiles.noFileYet": "Zatím žádný soubor.",
+  "qualityProfiles.moveAction": "Přesunout do jiného profilu kvality",
+  "qualityProfiles.import.asDownloaded": "Podle stažení",
+  "qualityProfiles.import.fileLabel": "Profil kvality pro {{file}}",
+  "qualityProfiles.library.addLabel": "Přidat profil kvality",
+  "qualityProfiles.library.empty":
+    "Žádné doplňkové profily kvality. Tituly uchovávají soubory jen pro hlavní profil kvality.",
+  "qualityProfiles.library.heading": "Doplňkové profily kvality",
+  "qualityProfiles.library.help":
+    "Tituly v této knihovně uchovávají také soubor pro každý zde přidaný profil kvality, vedle hlavního ve složce titulu. Šablona přejmenování musí obsahovat {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Otevřít šablonu přejmenování",
+  "qualityProfiles.library.loadFailed":
+    "Doplňkové profily kvality se nepodařilo načíst.",
+  "qualityProfiles.library.profileLabel": "Profil kvality",
+  "qualityProfiles.library.remove": "Odebrat {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Tituly přestanou hledat {{name}}. Jeho požadované položky a čekající vydání se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže. Pokud ho později přidáte znovu, tyto soubory se k němu znovu nepřiřadí.",
+  "qualityProfiles.library.removeTitle": "Odebrat tento profil kvality?",
+  "qualityProfiles.library.saveFailed":
+    "Doplňkové profily kvality se nepodařilo uložit.",
+  "qualityProfiles.merge.blockedHeading":
+    "Tyto soubory patří k profilu kvality, který knihovna cílového titulu nepřidává:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Patří k profilu kvality, který knihovna cílového titulu nepřidává.",
+  "qualityProfiles.merge.unnamedFile": "Soubor bez názvu",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Tento profil kvality už měl primární soubor, takže tento soubor je uložen jako doplňkový.",
+  "qualityProfiles.move.confirm": "Přesunout",
+  "qualityProfiles.move.description":
+    "Zvolte, ke kterému profilu kvality soubor {{file}} patří. Soubor se podle toho přejmenuje.",
+  "qualityProfiles.move.destination": "Profil kvality",
+  "qualityProfiles.move.done": "Soubor {{file}} nyní patří k profilu {{name}}.",
+  "qualityProfiles.move.failed": "Soubor se nepodařilo přesunout.",
+  "qualityProfiles.move.leftPrimary": "{{name}} teď nemá primární soubor.",
+  "qualityProfiles.move.nothingDeleted":
+    "Nic se nesmaže. Změní se jen profil kvality a název tohoto souboru.",
+  "qualityProfiles.move.title": "Přesunout do jiného profilu kvality",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
+  "qualityProfiles.search.label": "Profil kvality pro hledání",
+  "qualityProfiles.title.heading": "Profily kvality",
+  "qualityProfiles.title.help":
+    "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
+  "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
+  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.title.offDescription":
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
+  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
+  "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
+  "qualityProfiles.title.saveFailed":
+    "Volbu profilu kvality se nepodařilo uložit.",
+  "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Názvy profilů kvality tohoto titulu nelze načíst, takže jeho soubory si ponechají současné názvy.",
+  "settings.renameFunctionQualityProfileTitle": "Profil kvality",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} je název přidaného profilu kvality, ke kterému soubor patří, a u hlavního je prázdný, takže skupina z názvů hlavních souborů vypadne. Knihovny s doplňkovými profily kvality tento token potřebují.",
+  "settings.renameTokenQualityProfile":
+    "Profil kvality (jen doplňkové profily)",
+  "wanted.decision.heldForOtherProfile": "Drženo pro jiný profil kvality",
+  "notifications.title": "Oznámení",
+  "notifications.titleWithCount": "Oznámení ({{count}})",
+  "notifications.empty": "Zatím tu nic není",
+  "notifications.emptyHint":
+    "Zavřené zprávy a úlohy přesunuté na pozadí se zobrazí zde.",
+  "notifications.background": "Běží na pozadí",
+  "notifications.recent": "Nedávné",
+  "notifications.clearAll": "Vymazat vše",
+  "transcoding.title": "Překódování",
+  "transcoding.disabledByEnvironment":
+    "Hostitel tohoto serveru vypnul překódování pomocí {{variable}}. Ve PrimeScryeru jej nelze zapnout.",
+  "transcoding.refusal.disabledByEnvironment":
+    "Překódování na tomto serveru vypnul jeho hostitel.",
+  "transcoding.tab.settings": "Nastavení",
+  "transcoding.tab.profiles": "Profily",
+  "transcoding.localWorker.machineName": "Tento počítač",
+  "transcoding.localWorker.heading": "Worker tohoto počítače",
+  "transcoding.localWorker.notStarted": "Zatím nespuštěn",
+  "transcoding.localWorker.restartingAt": "Znovu se spustí v {{time}}.",
+  "transcoding.localWorker.exit.ended": "Zastavil se.",
+  "transcoding.localWorker.exit.usage":
+    "Zastavil se: odmítl argumenty, se kterými ho PrimeScryer spustil.",
+  "transcoding.localWorker.exit.stateUnusable":
+    "Zastavil se: jeho složku stavu nelze použít.",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "Zastavil se: jeho pracovní složku nelze použít.",
+  "transcoding.localWorker.exit.scratchLocked":
+    "Zastavil se: jeho pracovní složku používá jiný proces workeru.",
+  "transcoding.localWorker.exit.failed":
+    "Zastavil se po chybě. Podrobnosti jsou v protokolu PrimeScryeru.",
+  "transcoding.localWorker.exit.killed":
+    "Byl náhle ukončen. Podrobnosti jsou v protokolu PrimeScryeru.",
+  "transcoding.localWorker.exit.startFailed":
+    "Nepodařilo se ho spustit. Podrobnosti jsou v protokolu PrimeScryeru.",
+  "transcoding.managedFfmpeg.title": "ffmpeg PrimeScryeru",
+  "transcoding.managedFfmpeg.help":
+    "PrimeScryer si může stáhnout vlastní build ffmpeg a spouštět překódování na tomto počítači. Instalují se jen podepsaná vydání ffmpeg od PrimeScryeru a každé se před použitím ověří.",
+  "transcoding.managedFfmpeg.unavailable":
+    "Pro tuto platformu žádný build ffmpeg PrimeScryeru neexistuje.",
+  "transcoding.managedFfmpeg.notInstalled": "Nenainstalováno.",
+  "transcoding.managedFfmpeg.installed": "Nainstalováno: {{version}}",
+  "transcoding.managedFfmpeg.updateAvailable":
+    "Je k dispozici verze {{version}}.",
+  "transcoding.managedFfmpeg.upToDate": "Aktuální.",
+  "transcoding.managedFfmpeg.lastChecked": "Naposledy zkontrolováno: {{time}}.",
+  "transcoding.managedFfmpeg.check": "Zkontrolovat aktualizace",
+  "transcoding.managedFfmpeg.install": "Nainstalovat ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "Upgradovat na {{version}}",
+  "transcoding.managedFfmpeg.installStarted":
+    "ffmpeg PrimeScryeru se instaluje na pozadí.",
+  "transcoding.managedFfmpeg.updateStarted":
+    "ffmpeg PrimeScryeru se aktualizuje na pozadí.",
+  "transcoding.managedFfmpeg.phase.verifying": "Ověřuje se vydání {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "Stahuje se {{version}}: {{downloaded}} z {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "Rozbaluje se {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "Poslední pokus selhal ({{time}}): {{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "Aktualizovat automaticky",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Instalovat novější vydání ffmpeg PrimeScryeru, jakmile vyjdou. Nainstalovaný build se používá, dokud se nový neověří.",
+  "transcoding.managedFfmpeg.enabled": "Překódovat na tomto počítači",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "Ffmpeg PrimeScryeru bude přebírat úlohy překódování na tomto počítači. Ve výchozím stavu vypnuto.",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "Ffmpeg PrimeScryeru bude přebírat úlohy překódování na tomto počítači, jakmile bude nainstalován. Instalace tuto volbu nezapne.",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "Tento počítač je malý hostitel, a proto překódovává jen na vzdálených workerech a SSH hostitelích.",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "ffmpeg PrimeScryeru není nainstalován.",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "Pro tuto platformu žádný build ffmpeg PrimeScryeru neexistuje.",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Instalace nebo aktualizace ffmpeg PrimeScryeru už probíhá.",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "ffmpeg PrimeScryeru je už nainstalován. Změníte ho aktualizací.",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "Není známo žádné novější vydání ffmpeg PrimeScryeru.",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "Vydání ffmpeg se nepodařilo stáhnout. Zkuste to později.",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "Podpis vydání ffmpeg se nepodařilo ověřit, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "PrimeScryer neumí přečíst manifest vydání ffmpeg, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "Stažený archiv ffmpeg neodpovídá svému vydání, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "Archiv ffmpeg obsahuje nebezpečnou položku, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "ffmpeg v archivu neodpovídá svému vydání, a tak se nic nenainstalovalo.",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "ffmpeg PrimeScryeru se na tomto počítači nepodařilo uložit.",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "Tento build PrimeScryeru neumí ověřit vydání ffmpeg, a proto žádné neinstaluje.",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "Binární soubor tohoto vydání chybí. Nainstalujte ho znovu, aby šlo ffmpeg PrimeScryeru znovu používat.",
+  "transcoding.managedFfmpeg.reinstall": "Znovu nainstalovat {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "Toto sestavení ffmpeg PrimeScryeru vyžaduje glibc {{required}} nebo novější, ale tento počítač má glibc {{host}}, takže nebylo nic nainstalováno.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "ffmpeg PrimeScryeru {{version}} byl stažen, ale nespustil se, proto nebyl nainstalován.",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "ffmpeg PrimeScryeru {{version}} byl stažen, ale nespustil se, proto nebyl použit. Dál se používá {{kept}}.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "ffmpeg PrimeScryeru {{version}} byl stažen, ale hlásí starší verzi, než PrimeScryer potřebuje, proto nebyl nainstalován.",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "ffmpeg PrimeScryeru {{version}} byl stažen, ale hlásí starší verzi, než PrimeScryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "ffmpeg PrimeScryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
+  "transcoding.settings.addWindow": "Přidat okno",
+  "transcoding.settings.allowedAlways": "Překódování nyní může běžet.",
+  "transcoding.settings.allowedUntil":
+    "Překódování nyní může běžet, až do {{time}}.",
+  "transcoding.settings.blockedOutsideWindow":
+    "Překódování je nyní mimo svůj rozvrh.",
+  "transcoding.settings.blockedPaused": "Překódování je pozastaveno.",
+  "transcoding.settings.blockedUntil":
+    "Překódování je mimo svůj rozvrh až do {{time}}.",
+  "transcoding.settings.noWindows":
+    "Žádná okna: překódování může běžet kdykoli.",
+  "transcoding.settings.paused": "Pozastavit překódování",
+  "transcoding.settings.pausedHelp":
+    "Běžící kódování se pozastaví a čekající počkají, dokud tuto volbu nevypnete.",
+  "transcoding.settings.removeWindow": "Odebrat okno",
+  "transcoding.settings.saved": "Nastavení překódování bylo uloženo.",
+  "transcoding.settings.schedule": "Rozvrh",
+  "transcoding.settings.scheduleHelp":
+    "Překódování běží jen v těchto oknech, v místním čase této instance.",
+  "transcoding.settings.windowEnd": "Konec",
+  "transcoding.settings.windowHelp":
+    "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celých 24 hodin od začátku.",
+  "transcoding.settings.windowStart": "Začátek",
+  "transcoding.settings.windowStartFor": "Začátek okna {{number}}",
+  "transcoding.settings.windowEndFor": "Konec okna {{number}}",
+  "transcoding.detailsFor": "Podrobnosti: {{name}}",
+  "transcoding.profile.audio": "Zvuk",
+  "transcoding.profile.audioCopied": "Zvuk se zkopíruje beze změny.",
+  "transcoding.profile.deleteHelp":
+    "Profil překódování bude smazán. Tuto akci nelze vrátit.",
+  "transcoding.profile.deleteTitle": "Smazat {{name}}?",
+  "transcoding.profile.empty": "Zatím žádné profily překódování.",
+  "transcoding.profile.reportedBy": "Hlásí: {{machines}}.",
+  "transcoding.profile.noToneMappingMachine":
+    "Zatím žádný stroj nenahlásil, že umí převést HDR na SDR; zdroje HDR počkají, až to některý zvládne.",
+  "transcoding.profile.new": "Nový profil",
+  "transcoding.profile.saved": "Profil překódování byl uložen.",
+  "transcoding.profile.video": "Video",
+  "transcoding.profile.videoCopied": "Video se zkopíruje beze změny.",
+  "transcoding.profile.title": "Profily překódování",
+  "transcoding.profile.editTitle": "Upravit profil překódování",
+  "transcoding.profile.usedBy": "Používá",
+  "transcoding.profile.rules": "Pravidla:",
+  "transcoding.profile.notUsed": "Nepoužito",
+  "transcoding.profile.copiedUnchanged": "Zkopírováno beze změny",
+  "transcoding.profile.customArguments": "Vlastní argumenty",
+  "transcoding.profile.qualityValue": "Kvalita {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "Video i zvuk jsou vypnuté, takže tento profil by nic nezměnil. Chcete-li disk zkopírovat beze změny, zvolte Remux.",
+  "transcoding.profile.kind.ENCODE": "Kódovat",
+  "transcoding.profile.kind.REMUX": "Remux",
+  "transcoding.profile.kindHelp.ENCODE":
+    "Znovu zakódovat video, zvuk nebo obojí.",
+  "transcoding.profile.kindHelp.REMUX":
+    "Zkopírovat disk Blu-ray do jednoho souboru MKV. Nic se znovu nekóduje a ostatní soubory zůstanou beze změny.",
+  "transcoding.profile.videoOffHelp": "Vypnuto zkopíruje video beze změny.",
+  "transcoding.profile.audioOffHelp":
+    "Vypnuto zkopíruje každou zvukovou stopu beze změny.",
+  "transcoding.profile.appliesTo": "Platí pro",
+  "transcoding.profile.blurayDiscs": "Disky Blu-ray",
+  "transcoding.profile.remuxDiscs": "Zkopírováno do jednoho MKV",
+  "transcoding.profile.otherFiles": "Každý jiný soubor",
+  "transcoding.profile.otherFilesLeft": "Zůstane, jak je",
+  "transcoding.profile.discFirst": "Nejprve",
+  "transcoding.profile.discFirstValue":
+    "Hlavní titul se zkopíruje do jednoho MKV",
+  "transcoding.profile.discThen": "Poté",
+  "transcoding.profile.discThenEncode": "Zakódováno podle nastavení výše",
+  "transcoding.profile.discThenRemux":
+    "Ponecháno, jak bylo zkopírováno, v původním kodeku",
+  "transcoding.profile.discLpcm": "Zvuk LPCM",
+  "transcoding.profile.discLpcmValue": "Uloženo jako FLAC",
+  "transcoding.field.output": "Výstup",
+  "transcoding.hardware.setByArguments": "Určeno argumenty videa",
+  "transcoding.help.hardware":
+    "Upřednostnit GPU kóduje na GPU, a na CPU, když žádné GPU úlohu nepřevezme. Vyžadovat GPU kóduje jen na GPU.",
+  "transcoding.expert.videoArguments": "Argumenty videa",
+  "transcoding.expert.audioArguments": "Argumenty zvuku",
+  "transcoding.expert.commandLine": "Příkazový řádek",
+  "transcoding.expert.test": "Otestovat",
+  "transcoding.expert.testMachine": "Otestovat na",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg PrimeScryeru",
+  "transcoding.expert.noTestMachine":
+    "Není na čem testovat. Zapněte ffmpeg PrimeScryeru, přidejte SSH hostitele nebo připojte worker.",
+  "transcoding.expert.testPassed":
+    "Úspěch na {{machine}}: snímků {{frames}}, za {{seconds}} s",
+  "transcoding.expert.testFailed": "Selhalo na {{machine}}",
+  "transcoding.refusal.testNothingToTest":
+    "Přidejte argumenty videa nebo zvuku k otestování.",
+  "transcoding.refusal.testMachineNotFound": "Tento worker už neexistuje.",
+  "transcoding.refusal.testMachineNotConnected": "Tento worker není připojen.",
+  "transcoding.refusal.testMachineTooOld":
+    "Verze tohoto workeru neumí spouštět testy. Aktualizujte jej, abyste mohli argumenty testovat.",
+  "transcoding.refusal.testMachineBusy":
+    "Tento stroj právě zpracovává úlohu překódování. Zkuste to znovu, až skončí.",
+  "transcoding.refusal.testMachineTesting": "Tento stroj už spouští jiný test.",
+  "transcoding.refusal.testConnectionLost":
+    "Worker se odpojil dřív, než test skončil.",
+  "transcoding.refusal.testNoAnswer": "Worker neoznámil, jak test skončil.",
+  "transcoding.refusal.testMachineUnable":
+    "Worker nemohl test spustit: jeho ffmpeg nebo pracovní složka nejsou použitelné.",
+  "transcoding.refusal.testTimedOut": "Test neskončil v časovém limitu.",
+  "transcoding.compare.action": "Otestovat a vizuálně zkontrolovat",
+  "transcoding.compare.title": "Porovnání se zdrojem",
+  "transcoding.compare.description":
+    "Stroj zkopíruje 30 sekund videa ze souboru a tuto kopii zakóduje podle nastavení v tomto formuláři, uloženého i neuloženého. Obojí se zde přehraje současně.",
+  "transcoding.compare.caveat":
+    "Funguje to jen s některými formáty a není zaručeno, že bude fungovat se všemi.",
+  "transcoding.compare.titleField": "Titul",
+  "transcoding.compare.file": "Soubor",
+  "transcoding.compare.noFiles": "Tento titul nemá žádné soubory.",
+  "transcoding.compare.start": "Začátek",
+  "transcoding.compare.run": "Porovnat",
+  "transcoding.compare.running": "Kopíruje a kóduje se úsek…",
+  "transcoding.compare.failed": "Porovnání nebylo dokončeno.",
+  "transcoding.compare.source": "Zdroj",
+  "transcoding.compare.encode": "Kódování",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Přehrát",
+  "transcoding.compare.pause": "Pozastavit",
+  "transcoding.compare.position": "Pozice",
+  "transcoding.compare.sideBySide": "Vedle sebe",
+  "transcoding.compare.dividerMode": "Dělicí čára",
+  "transcoding.compare.fullScreen": "Celá obrazovka",
+  "transcoding.compare.exitFullScreen": "Ukončit celou obrazovku",
+  "transcoding.compare.cannotPlay":
+    "Váš prohlížeč tento soubor nedokáže přehrát.",
+  "transcoding.compare.loadFailed": "Tento soubor se nepodařilo načíst.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Tento profil nekóduje video, takže není co porovnávat.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Porovnání nedokáže zobrazit zdrojové video ve formátu {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Porovnání nedokáže zobrazit Dolby Vision profilu {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Začátek musí ležet uvnitř souboru, který trvá {{seconds}} s.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Tento stroj nemá kodér pro video tohoto profilu.",
+  "transcoding.refusal.testSourceChanged":
+    "Soubor se změnil, zatímco ho stroj četl.",
+  "transcoding.qualityProfile.help":
+    "Převádět soubory získané tímto profilem kvality pomocí profilu překódování.",
+  "transcoding.qualityProfile.noProfiles":
+    "Zatím žádné profily překódování. Vytvořte je v části Automatizace, Překódování.",
+  "transcoding.qualityProfile.noTranscode": "Nepřekódovávat",
+  "transcoding.qualityProfile.original": "Původní soubor",
+  "transcoding.original.placeholder": "Zvolte ponechat nebo smazat",
+  "transcoding.qualityProfile.profile": "Profil překódování",
+  "transcoding.qualityProfile.saved": "Volba překódování byla uložena.",
+  "transcoding.original.KEEP": "Ponechat původní",
+  "transcoding.original.DELETE": "Smazat původní",
+  "transcoding.originalHelp.KEEP":
+    "Původní soubor zůstane zachován i poté, co je jeho kódovaná verze v knihovně.",
+  "transcoding.originalHelp.DELETE":
+    "Jakmile je kódovaná verze ověřena a v knihovně, původní soubor se odstraní, do koše, je-li zapnutý. U disku se natrvalo smaže celé stahování včetně bonusů, je-li u jeho klienta pro stahování zapnuto „Odebrat dokončené“. Torrent nejprve dokončí seedování.",
+  "transcoding.mediaInfo.sectionSource": "Zakódováno z",
+  "transcoding.mediaInfo.kind": "Vytvořeno",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Překódování ve PrimeScryeru",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "Kódování mimo PrimeScryer",
+  "transcoding.queue.action": "Překódovat",
+  "transcoding.queue.title": "Překódovat tento soubor",
+  "transcoding.queue.description":
+    "PrimeScryer zakóduje tento soubor zvoleným profilem a originál ponechá vedle něj, pokud nezvolíte jeho nahrazení.",
+  "transcoding.queue.pickProfile": "Vyberte profil",
+  "transcoding.queue.replace": "Nahradit originál",
+  "transcoding.queue.replaceHelp":
+    "Originál bude odstraněn, jakmile bude zakódovaný soubor v knihovně, podle nastavení koše.",
+  "transcoding.queue.queued": "Zařazeno k překódování.",
+  "transcoding.queue.retried":
+    "Znovu zařazeno s profilem překódování v jeho nynější podobě.",
+  "transcoding.queue.failed": "Překódování se nepodařilo zařadit.",
+  "transcoding.mediaInfo.originalReplaced": "Originál nahrazen",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "Soubor, ze kterého bylo toto kódování vytvořeno, byl mezitím vylepšen, nahrazen nebo smazán.",
+  "transcoding.mediaInfo.sourceFile": "Zdrojový soubor",
+  "transcoding.mediaInfo.quality": "Kvalita",
+  "transcoding.record.button": "Informace o překódování",
+  "transcoding.record.title": "Informace o překódování",
+  "transcoding.record.description": "S čím PrimeScryer tento soubor vytvořil.",
+  "transcoding.record.none":
+    "Pro tento soubor není uložen žádný záznam o překódování.",
+  "transcoding.record.sectionProfile": "Nastavení profilu",
+  "transcoding.record.sectionChoices": "Automatické volby",
+  "transcoding.record.sectionInput": "Vstup kodéru",
+  "transcoding.record.sectionTool": "Překódovač",
+  "transcoding.record.profile": "Profil",
+  "transcoding.record.revision": "Revize",
+  "transcoding.record.videoEncoder": "Kodér videa",
+  "transcoding.record.rate": "Řízení datového toku",
+  "transcoding.record.rate.CRF": "CRF {{value}}",
+  "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "Kvalita {{value}}",
+  "transcoding.record.rate.BITRATE": "{{value}} kb/s",
+  "transcoding.record.preset": "Předvolba rychlosti",
+  "transcoding.record.presetSource.PROFILE": "{{preset}}, nastaveno profilem",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}, výchozí hodnota kodéru pro zvolené úsilí",
+  "transcoding.record.hdr.SDR": "Není HDR",
+  "transcoding.record.hdr.KEPT": "HDR zachováno",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "HDR zachováno, bez metadat masteringu",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR převedeno na SDR",
+  "transcoding.record.bitDepth.SOURCE": "Stejná jako zdroj",
+  "transcoding.record.sourceBitDepth": "Bitová hloubka zdroje",
+  "transcoding.record.bits": "{{count}} bitů",
+  "transcoding.record.bits.one": "{{count}} bit",
+  "transcoding.record.bits.few": "{{count}} bity",
+  "transcoding.record.bits.many": "{{count}} bitu",
+  "transcoding.record.bits.other": "{{count}} bitů",
+  "transcoding.record.notices": "Nepřeneseno",
+  "transcoding.record.contentType": "Typ obsahu",
+  "transcoding.record.contentType.ANIME": "Anime",
+  "transcoding.record.contentType.ANIMATION": "Animace",
+  "transcoding.record.contentType.ACTION": "Akční",
+  "transcoding.record.contentType.STANDARD": "Standardní",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "V části Anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "Má ID z katalogu anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "Označeno jako anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "Žánr: anime",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "Žánr: animace",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "Žánr: akční",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "Nic neukazuje na jiný typ",
+  "transcoding.record.tuning": "Nastavení pro typ obsahu",
+  "transcoding.record.tuningChange":
+    "{{setting}} nastaveno na {{after}} (tabulka {{version}})",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "Žádné: nastavení profilu Expert se použijí beze změny",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "Žádné: pro tento kodér se podle typu obsahu nic nevolí",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "Typ obsahu rozpoznán; žádné nastavení se pro něj nemění",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "Žádné: profil nevolí nastavení podle typu obsahu",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "Žádné: video se kopíruje",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "Žádné: typ obsahu titulu není znám",
+  "transcoding.record.tuningSkipped": "{{setting}} vynecháno: {{reason}}",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "ffmpeg vykonavatele není sestavení od PrimeScryeru",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "vykonavatel toto nastavení nečte",
+  "transcoding.record.tuningSetting.x265Tune": "Ladění (tune) x265",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "Síla variance boost SVT-AV1",
+  "transcoding.record.argumentsCutByWorker":
+    "Worker tento příkaz zkrátil, aby se vešel do limitu hlášení.",
+  "transcoding.record.argumentsCutByScryer":
+    "PrimeScryer spustil celý příkaz; tento záznam jej uchovává zkrácený, aby se vešel do svého limitu.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Jak je PrimeScryer spustil",
+  "transcoding.record.origin.AWAITING_REPORT":
+    "Worker zatím neohlásil argumenty, se kterými běžel",
+  "transcoding.record.notReportedYet": "Zatím neohlášeno",
+  "transcoding.record.origin.NOT_REPORTED":
+    "Worker pro tento běh neohlásil žádné argumenty",
+  "transcoding.record.notReported": "Neohlášeno",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "Jak je spustil worker",
+  "transcoding.record.commandLine": "Příkazový řádek",
+  "transcoding.record.noArguments": "Zatím nejsou zaznamenány žádné argumenty.",
+  "transcoding.record.refused":
+    "PrimeScryer nedokázal sestavit argumenty ({{code}}).",
+  "transcoding.record.executor": "Spuštěno na",
+  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg PrimeScryeru",
+  "transcoding.record.executor.SSH_HOST": "SSH hostitel",
+  "transcoding.record.executor.REMOTE_WORKER": "Vzdálený worker",
+  "transcoding.record.encoderLibrary": "Knihovna kodéru",
+  "transcoding.record.ffmpegVersion": "Verze ffmpeg",
+  "transcoding.record.ffmpegRelease": "Vydání ffmpeg",
+  "transcoding.record.distribution": "Sestavení ffmpeg",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "scryer-ffmpeg spravovaný PrimeScryerem",
+  "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
+  "transcoding.record.forkReleaseTag": "Vydání scryer-ffmpeg",
+  "transcoding.record.forkLevel": "Úroveň forku",
+  "transcoding.field.audioAction": "Zvukové stopy",
+  "transcoding.field.bitDepth": "Bitová hloubka",
+  "transcoding.field.bitratePerChannel": "Datový tok na kanál",
+  "transcoding.field.channels": "Kanály",
+  "transcoding.field.effort": "Úsilí",
+  "transcoding.field.format": "Formát",
+  "transcoding.field.hardware": "Hardware",
+  "transcoding.field.byContent": "Volit nastavení kodéru podle typu obsahu",
+  "transcoding.field.hdr": "HDR",
+  "transcoding.field.languages": "Jazyky",
+  "transcoding.field.level": "Úroveň",
+  "transcoding.field.lossless": "Bezeztrátový zvuk",
+  "transcoding.field.quality": "Kvalita",
+  "transcoding.field.qualityScale": "Kvalita (1 až 10)",
+  "transcoding.field.resolution": "Rozlišení",
+  "transcoding.help.effort":
+    "Větší úsilí vytvoří menší soubor při stejné kvalitě, ale trvá déle.",
+  "transcoding.help.byContent":
+    "PrimeScryer rozliší anime a animaci od hraného obsahu a přidá ladění kodéru určené pro takový obraz. Kvalita, datový tok a rychlost zůstávají podle nastavení.",
+  "transcoding.help.qualityScale": "10 je nejvyšší kvalita a největší soubor.",
+  "transcoding.help.resolution":
+    "Volba Stejné jako zdroj zachová původní velikost obrazu.",
+  "transcoding.help.simpleVideo":
+    "Na úrovni Jednoduchá zvolí PrimeScryer bitovou hloubku a úsilí.",
+  "transcoding.help.hdr":
+    "Převést na SDR změní zdroj HDR na SDR a zahodí jeho Dolby Vision; zdroj SDR se kóduje beze změny. H.264 je vždy 8bitové SDR.",
+  "transcoding.level.SIMPLE": "Jednoduchá",
+  "transcoding.level.INTERMEDIATE": "Pokročilá",
+  "transcoding.level.EXPERT": "Expertní",
+  "transcoding.levelHelp.SIMPLE":
+    "Vyberte předvolbu kvality; zbytek zvolí PrimeScryer.",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "Nastavte kvalitu od 1 do 10 a zvolte HDR, bitovou hloubku a úsilí.",
+  "transcoding.levelHelp.EXPERT": "Argumenty ffmpeg napište sami.",
+  "transcoding.videoFormat.AV_1": "AV1",
+  "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
+  "transcoding.resolution.SAME_AS_SOURCE": "Stejné jako zdroj",
+  "transcoding.resolution.P2160": "2160p (4K)",
+  "transcoding.resolution.P1080": "1080p",
+  "transcoding.resolution.P720": "720p",
+  "transcoding.resolution.P480": "480p",
+  "transcoding.qualityPreset.HIGH": "Vysoká kvalita",
+  "transcoding.qualityPreset.BALANCED": "Vyvážená",
+  "transcoding.qualityPreset.SMALL_FILE": "Menší soubor",
+  "transcoding.hdr.AUTOMATIC": "Automaticky",
+  "transcoding.hdr.TO_SDR": "Převést na SDR",
+  "transcoding.hdr.KEEP": "Ponechat HDR",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION":
+    "Ponechat HDR, odebrat Dolby Vision",
+  "transcoding.bitDepth.TEN": "10bitová",
+  "transcoding.bitDepth.EIGHT": "8bitová",
+  "transcoding.bitDepth.SAME_AS_SOURCE": "Stejná jako zdroj",
+  "transcoding.effort.SLOW": "Pomalé (menší soubor)",
+  "transcoding.effort.NORMAL": "Normální",
+  "transcoding.effort.FAST": "Rychlé (větší soubor)",
+  "transcoding.hardware.PREFER_GPU": "Upřednostnit GPU",
+  "transcoding.hardware.GPU_ONLY": "Vyžadovat GPU",
+  "transcoding.hardware.CPU_ONLY": "Pouze CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK":
+    "Zvukové stopy se kódují do formátu {{format}}.",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "Původní zvukové stopy zůstanou zachovány a přidá se stereo stopa ve formátu {{format}}.",
+  "transcoding.expert.argumentsBlank":
+    "Tato část je zapnutá, ale nemá žádné argumenty. Zadejte argumenty ffmpeg, nebo ji vypněte.",
+  "transcoding.expert.needsPermission":
+    "Úroveň Expertní vyžaduje oprávnění {{permission}}.",
+  "transcoding.expert.videoArgumentsHelp":
+    "Kodér uveďte pomocí -c:v a filtry pomocí -vf. Jiné zápisy, například -vcodec nebo -filter:v, budou odmítnuty.",
+  "transcoding.expert.audioArgumentsHelp":
+    "Kodér uveďte pomocí -c:a a filtry pomocí -af. Jiné zápisy, například -acodec nebo -filter:a, budou odmítnuty.",
+  "transcoding.profile.confirmDiscardTitle": "Zahodit změny tohoto profilu?",
+  "transcoding.profile.confirmDiscardDescription":
+    "Vaše neuložené změny tohoto profilu budou ztraceny.",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže s volbou Vyžadovat GPU se mediální soubor s Dolby Vision odmítne.",
+  "transcoding.gpu.byContentOnCpu":
+    "Platí jen tehdy, když kódování běží na CPU, se SVT-AV1 nebo x265.",
+  "transcoding.gpu.eightBitOnCpu":
+    "8bitový výstup vytváří jen kódování na CPU, takže zdroj s hloubkou větší než 8 bitů se kóduje na CPU.",
+  "transcoding.gpu.eightBitRefused":
+    "8bitový výstup vytváří jen kódování na CPU, takže s volbou Vyžadovat GPU se zdroj s hloubkou větší než 8 bitů odmítne.",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže mediální soubor s Dolby Vision se kóduje na CPU.",
+  "transcoding.gpu.dolbyVisionRefused":
+    "Kodéry GPU neumějí zapsat Dolby Vision, takže s volbou Vyžadovat GPU se mediální soubor s Dolby Vision odmítne. Volba Ponechat HDR, odebrat Dolby Vision ho zakóduje na GPU.",
+  "transcoding.gpu.effortNvencOnly":
+    "Na GPU používají úsilí jen kodéry NVIDIA.",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "Převést každou stopu",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "Přidat stereo stopu",
+  "transcoding.audioFormat.OPUS": "Opus",
+  "transcoding.audioFormat.AAC": "AAC",
+  "transcoding.audioChannels.STEREO": "Stereo",
+  "transcoding.audioChannels.SAME_AS_SOURCE": "Stejné jako zdroj",
+  "transcoding.audioChannels.SURROUND_51": "Prostorový 5.1",
+  "transcoding.lossless.KEEP": "Ponechat bezeztrátové stopy",
+  "transcoding.lossless.CONVERT": "Převést bezeztrátové stopy",
+  "transcoding.audioLanguages.ALL": "Všechny jazyky",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER":
+    "Původní a preferované jazyky",
+  "transcoding.refusal.audioBitrateNotOffered":
+    "Tento datový tok zvuku není k dispozici.",
+  "transcoding.refusal.expertArguments":
+    "Tyto argumenty ffmpeg neodpovídají tomuto profilu. Zkontrolujte, že uvádějí kodér profilu.",
+  "transcoding.refusal.expertArgumentsNamed":
+    "Argumenty uvádějí {{argument}}, což není kodér tohoto profilu. Uveďte kodér profilu pomocí -c:v.",
+  "transcoding.refusal.expertText":
+    "Argumenty ffmpeg nelze přečíst. Uzavřete všechny uvozovky a nekončete zpětným lomítkem.",
+  "transcoding.refusal.expertTextNamed":
+    "Argumenty ffmpeg nelze přečíst u {{argument}}. Uzavřete všechny uvozovky a nekončete zpětným lomítkem.",
+  "transcoding.refusal.expertTooLong":
+    "Argumenty ffmpeg jsou příliš dlouhé. Zkraťte je.",
+  "transcoding.refusal.expertTooLongNamed":
+    "Argument začínající {{argument}} je příliš dlouhý. Zkraťte ho.",
+  "transcoding.refusal.expertWord":
+    "Odeberte přebytečné slovo. Každé slovo musí být volba nebo její hodnota, protože výstup zapisuje PrimeScryer sám.",
+  "transcoding.refusal.expertWordNamed":
+    "Odeberte {{argument}}. Každé slovo musí být volba nebo její hodnota, protože výstup zapisuje PrimeScryer sám.",
+  "transcoding.refusal.expertOption":
+    "Odeberte volbu, kterou PrimeScryer nastavuje sám nebo která zasahuje mimo kódování.",
+  "transcoding.refusal.expertOptionNamed":
+    "Odeberte {{argument}}. PrimeScryer tuto volbu nastavuje sám, nebo zasahuje mimo kódování.",
+  "transcoding.refusal.expertNoValue":
+    "Volba nemá hodnotu. Zadejte ji, nebo volbu odeberte.",
+  "transcoding.refusal.expertNoValueNamed":
+    "Zadejte hodnotu pro {{argument}}, nebo volbu odeberte.",
+  "transcoding.refusal.expertSpelling":
+    "Kodér uveďte pomocí -c:v nebo -c:a a filtry pomocí -vf nebo -af.",
+  "transcoding.refusal.expertSpellingNamed":
+    "Zapište {{argument}} v přijímaném tvaru: -c:v a -vf pro video, -c:a a -af pro zvuk.",
+  "transcoding.refusal.expertSpellingAs": "Zapište to jako {{accepted}}.",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "Zapište {{argument}} jako {{accepted}}.",
+  "transcoding.refusal.expertFilters":
+    "Použijte jeden řetězec filtrů a filtry v něm oddělte čárkami.",
+  "transcoding.refusal.expertFiltersNamed":
+    "Odeberte druhé {{argument}}. Použijte jeden řetězec filtrů a filtry v něm oddělte čárkami.",
+  "transcoding.refusal.expertStreams":
+    "Volby metadat ve zvukových argumentech musí uvádět zvukové stopy, například -metadata:s:a.",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} musí uvádět zvukové stopy, například -metadata:s:a.",
+  "transcoding.refusal.expertEncoder": "Uveďte kodér videa pomocí -c:v.",
+  "transcoding.refusal.expertEncoderNamed":
+    "Nahraďte {{argument}} kodérem. Chcete-li stopu ponechat beze změny, nechte argumenty prázdné.",
+  "transcoding.refusal.nameRequired": "Zadejte název.",
+  "transcoding.refusal.nameTooLong": "Název je příliš dlouhý.",
+  "transcoding.refusal.profileInUse":
+    "Tento profil překódování používá profil kvality. Nejprve tuto volbu zrušte.",
+  "transcoding.refusal.profileNameTaken":
+    "Profil překódování s tímto názvem již existuje.",
+  "transcoding.refusal.profileNotFound":
+    "Tento profil překódování již neexistuje.",
+  "transcoding.refusal.qualityOutOfRange": "Kvalita musí být od 1 do 10.",
+  "transcoding.refusal.qualityProfileNotFound":
+    "Tento profil kvality již neexistuje.",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "Před výběrem profilu překódování tento profil kvality uložte.",
+  "transcoding.refusal.originalNotChosen":
+    "Zvolte, zda se původní soubor ponechá, nebo smaže.",
+  "transcoding.refusal.settingNotAtLevel":
+    "{{field}} na této úrovni není k dispozici.",
+  "transcoding.refusal.settingNotCarriedOut":
+    "{{field}} zatím žádný převod neumí provést. Zvolte jinou hodnotu nebo nastavení vymažte.",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 je vždy 8bitové SDR.",
+  "transcoding.refusal.settingRequired": "{{field}} je povinné.",
+  "transcoding.refusal.settingNotForKind":
+    "{{field}} se u profilu Remux nepoužívá.",
+  "transcoding.refusal.nothingToEncode":
+    "Tento profil nic nepřevádí. Zapněte video, zvuk nebo obojí.",
+  "transcoding.refusal.tooManyWindows":
+    "Rozvrh může obsahovat nejvýše {{max}} oken.",
+  "transcoding.refusal.unnamedSetting": "Nastavení",
+  "transcoding.refusal.windowTimeInvalid":
+    "Okno {{window}} má neplatný čas začátku nebo konce.",
+  "transcoding.refusal.windowWithoutDays":
+    "Okno {{window}} nemá vybrané žádné dny.",
+  "transcoding.refusal.workerAlreadyRevoked": "Tento worker je již odvolán.",
+  "transcoding.refusal.workerLimitReached":
+    "Můžete zaregistrovat nejvýše {{max}} workerů.",
+  "transcoding.refusal.workerNameReserved":
+    "Tento název je vyhrazen pro workery, které PrimeScryer spouští sám. Zvolte název bez dvojtečky, který není local.",
+  "transcoding.refusal.workerStartedByScryer":
+    "Tento worker spouští PrimeScryer sám. Změňte ho přes jeho SSH hostitele nebo nastavení místního workeru.",
+  "transcoding.refusal.workerNameTaken": "Worker s tímto názvem již existuje.",
+  "transcoding.refusal.workerNotFound": "Tento worker již neexistuje.",
+  "transcoding.health.scratchNotWritable":
+    "Pracovní složka neprošla testem zápisu.",
+  "transcoding.health.scratchBelowFloor":
+    "Pracovní složka má méně volného místa, než worker potřebuje.",
+  "transcoding.health.ffmpegMissing": "ffmpeg nebyl nalezen.",
+  "transcoding.health.noUsableEncoder":
+    "ffmpeg na workeru nenabízí žádný kodér, který může PrimeScryer použít.",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "Worker je nastaven jen na hardware, ale žádný hardwarový kodér neprošel testem.",
+  "transcoding.health.clockSkew":
+    "Hodiny workeru se od hodin PrimeScryeru liší víc, než spojení dovoluje.",
+  "transcoding.health.sourceGuardUnavailable":
+    "Worker nedokázal zabezpečit, jak ffmpeg čte zdrojové soubory, a proto nepřijímá žádné úlohy.",
+  "transcoding.health.ffmpegTooOld":
+    "ffmpeg {{release}} na workeru je starší než {{minimum}}, nejstarší verze, kterou PrimeScryer používá, proto nedostává žádné úlohy.",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "ffmpeg na workeru neuvádí číslo verze. PrimeScryer potřebuje ffmpeg {{minimum}} nebo novější, proto worker nedostává žádné úlohy.",
+  "transcoding.workers.title": "Workery",
+  "transcoding.workers.help":
+    "Worker je počítač, který pro PrimeScryer provádí kódování pomocí ffmpeg. Zaregistrujte ho zde a pak mu předejte jeho token.",
+  "transcoding.workers.empty": "Nejsou zaregistrováni žádní workeři.",
+  "transcoding.workers.register": "Zaregistrovat worker",
+  "transcoding.workers.registerHelp":
+    "Pojmenujte worker. PrimeScryer pak jednou zobrazí token pro jeho připojení.",
+  "transcoding.workers.tokenTitle": "Token pro {{name}}",
+  "transcoding.workers.tokenHelp":
+    "Předejte tento token workeru, aby se připojil. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
+  "transcoding.workers.enrolmentHelp":
+    "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení PrimeScryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
+  "transcoding.workers.linkNotListening":
+    "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte PrimeScryer, aby vydával registrační řetězce.",
+  "transcoding.workers.disconnected": "Nepřipojen",
+  "transcoding.workers.holdsJob": "Drží úlohu",
+  "transcoding.workers.tokenExpires": "Token vyprší {{time}}",
+  "transcoding.workers.lastSeen": "Naposledy viděn {{time}}",
+  "transcoding.workers.busy": "Kóduje",
+  "transcoding.workers.idle": "Nečinný",
+  "transcoding.workers.takesNoJobs": "Nedostává žádné úlohy",
+  "transcoding.workers.rename": "Přejmenovat",
+  "transcoding.workers.revoke": "Odvolat",
+  "transcoding.workers.revokeTitle": "Odvolat {{name}}?",
+  "transcoding.workers.revokeHelp":
+    "Worker se již nebude moci připojit. V tomto seznamu zůstane, dokud ho neodeberete.",
+  "transcoding.workers.removeTitle": "Odebrat {{name}}?",
+  "transcoding.workers.removeHelp":
+    "Worker zmizí z tohoto seznamu a již se nebude moci připojit.",
+  "transcoding.workers.runtime": "Běží jako",
+  "transcoding.workers.runtime.CONTAINER": "Kontejner",
+  "transcoding.workers.runtime.NATIVE": "Nativně",
+  "transcoding.workers.runtime.UNKNOWN": "Neznámé",
+  "transcoding.workers.status.REVOKED": "Odvolán",
+  "transcoding.workers.status.AWAITING_ENROLMENT": "Čeká na připojení",
+  "transcoding.workers.status.ENROLMENT_EXPIRED": "Token vypršel",
+  "transcoding.workers.status.NEVER_CONNECTED": "Připojen, zatím se nehlásil",
+  "transcoding.workers.status.SEEN": "Hlásí se",
+  "transcoding.workers.system": "Systém",
+  "transcoding.workers.cpu": "Procesor",
+  "transcoding.workers.cpuWithThreads": "{{model}} (vlákna: {{threads}})",
+  "transcoding.workers.memory": "Paměť",
+  "transcoding.workers.scratch": "Pracovní prostor",
+  "transcoding.workers.scratchFreeOfTotal": "{{free}} volných z {{total}}",
+  "transcoding.workers.ffmpeg": "ffmpeg",
+  "transcoding.workers.ffmpegNotFound": "Nenalezen",
+  "transcoding.workers.ffmpegNoRelease": "Bez čísla verze",
+  "transcoding.workers.ffmpegSource.BUNDLED": "Dodáno s workerem",
+  "transcoding.workers.ffmpegSource.OPERATOR": "Zvoleno v nastavení workeru",
+  "transcoding.workers.ffmpegSource.PATH": "Nalezeno v systémové cestě",
+  "transcoding.workers.ffmpegSource.JELLYFIN": "Sestavení Jellyfin",
+  "transcoding.workers.ffmpegSource.UNKNOWN": "Neznámý zdroj",
+  "transcoding.workers.encoders": "Kodéry",
+  "transcoding.workers.hardwareEncoders": "Hardwarové kodéry",
+  "transcoding.workers.standing.behind": "Dostupná aktualizace: {{version}}",
+  "transcoding.workers.standing.behindUnknown": "Dostupná aktualizace",
+  "transcoding.workers.standing.refused":
+    "Příliš stará verze pro připojení; aktualizujte ji",
+  "transcoding.workers.standing.tooNew":
+    "Příliš nová verze pro tento PrimeScryer; aktualizujte PrimeScryer",
+  "transcoding.workers.standing.latestUnknown": "Nejnovější verze neznámá",
+  "transcoding.refusal.tooManyParkedJobs":
+    "Nedostává žádné úlohy: worker drží příliš mnoho odložených úloh. Uvolněte je, aby mohl znovu přijímat úlohy.",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "Nedostává žádné úlohy: worker selhal v několika průchodech po sobě u různých úloh. Úlohy znovu dostane po příští kontrole.",
+  "transcoding.refusal.subtitleUnsupported":
+    "Tento soubor má stopu titulků, kterou překódování nedokáže přenést: TTML, teletext nebo formát, který PrimeScryer nezná.",
+  "transcoding.notice.losesHdr10Plus":
+    "Kódování zahodí dynamická metadata HDR10+ zdroje a ponechá jen HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "Kódování zahodí skryté titulky uložené ve videu zdroje ({{standards}}).",
+  "transcoding.notice.coverNotCarried":
+    "Obrázky obálky zdroje se do výstupu nepřenesou.",
+  "transcoding.notice.scanUndecided":
+    "Analýza nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.scanUndecidedCounted":
+    "Z {{pictures}} snímků, které analýza přečetla, je {{progressive}} progresivních a {{interlaced}} prokládaných, takže nedokázala určit, zda je zdrojové video prokládané; kódování neprovádí odstranění prokládání.",
+  "transcoding.notice.chromaSubsampledTo420":
+    "Barevné podvzorkování zdroje je {{chroma}}; kódování je 4:2:0.",
+  "transcoding.notice.objectAudioCopied":
+    "Objektová zvuková stopa ({{objectAudio}}) se kopíruje beze změny, místo aby se převedla na Opus.",
+  "transcoding.notice.hdrColourIncomplete":
+    "Zdroj HDR vynechává část popisu barev ({{missing}}); kódování zapíše jen to, co zdroj uvádí.",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "Kodér {{encoder}} nedostane pro tento zdroj žádná metadata HDR o masteringu ani úrovni jasu.",
+  "transcoding.refusal.parkedJobNotFound":
+    "Worker už tuto odloženou úlohu nedrží.",
+  "transcoding.workers.parkedBadge": "Odložené úlohy: {{count}}",
+  "transcoding.workers.parkedJobs": "Odložené úlohy",
+  "transcoding.workers.parkedTitle": "Odložené úlohy na {{name}}",
+  "transcoding.workers.parkedHelp":
+    "Worker tyto úlohy odložil, protože na nich opakovaně selhával stejným způsobem. Uvolněte úlohu, aby ji bylo možné znovu převzít.",
+  "transcoding.workers.parkedEmpty":
+    "Tento worker nedrží žádné odložené úlohy.",
+  "transcoding.workers.parkedJob": "Úloha",
+  "transcoding.workers.parkedJobGone": "Úloha, která už neexistuje",
+  "transcoding.workers.parkedRun": "Běh",
+  "transcoding.workers.parkedReason": "Důvod",
+  "transcoding.workers.parkedStrikes": "Selhání za sebou",
+  "transcoding.workers.parkedAt": "Odloženo",
+  "transcoding.workers.parkedRelease": "Uvolnit",
+  "transcoding.workers.parkedReleaseTitle": "Uvolnit tuto úlohu?",
+  "transcoding.workers.parkedReleaseHelp":
+    "Úloha se už nebude počítat proti {{name}} a worker ji může znovu převzít.",
+  "transcoding.workers.parkedReason.panicLoop":
+    "Worker na ní opakovaně zpanikařil.",
+  "transcoding.workers.parkedReason.crashLoop": "Worker na ní opakovaně spadl.",
+  "transcoding.workers.parkedReason.unknown":
+    "Důvod, který tento PrimeScryer nezná.",
+  "transcoding.workers.capabilities": "Schopnosti",
+  "transcoding.capabilities.title": "Schopnosti {{name}}",
+  "transcoding.capabilities.help":
+    "Co ffmpeg a hardware tohoto workeru nahlásily při posledním ohlášení.",
+  "transcoding.capabilities.none":
+    "Tento worker zatím nenahlásil své schopnosti.",
+  "transcoding.capabilities.unavailable":
+    "Worker nemohl přečíst tyto výpisy ffmpeg: {{listings}}",
+  "transcoding.capabilities.build": "Sestavení ffmpeg",
+  "transcoding.capabilities.licence": "Licence",
+  "transcoding.capabilities.compiler": "Kompilátor",
+  "transcoding.capabilities.libraries": "Knihovny",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "sestaveno s {{built}}, běží s {{linked}}",
+  "transcoding.capabilities.configuration": "Přepínače configure ({{count}})",
+  "transcoding.capabilities.videoEncoders": "Video kodéry",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "Tento ffmpeg nemá žádný z video kodérů, které PrimeScryer používá.",
+  "transcoding.capabilities.hardware": "Hardwarový",
+  "transcoding.capabilities.software": "Softwarový",
+  "transcoding.capabilities.bitDepths": "Bitové hloubky",
+  "transcoding.capabilities.pixelFormats": "Formáty pixelů",
+  "transcoding.capabilities.profiles": "Profily",
+  "transcoding.capabilities.hardwareDevices": "Typy zařízení",
+  "transcoding.capabilities.gpus": "GPU",
+  "transcoding.capabilities.gpusEmpty": "Nenalezena žádná GPU.",
+  "transcoding.capabilities.driver": "Ovladač",
+  "transcoding.capabilities.families": "Rodiny",
+  "transcoding.capabilities.encodersPassed": "Kodéry, které prošly",
+  "transcoding.capabilities.decodersPassed": "Dekodéry, které prošly",
+  "transcoding.capabilities.probes": "Hardwarové testy",
+  "transcoding.capabilities.probesEmpty": "Neproběhl žádný hardwarový test.",
+  "transcoding.capabilities.probePassed": "Prošlo",
+  "transcoding.capabilities.probeFailed": "Selhalo",
+  "transcoding.capabilities.probeKind.ENCODE": "Kódování",
+  "transcoding.capabilities.probeKind.DECODE": "Dekódování",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING":
+    "Nenalezeno žádné zařízení",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED":
+    "ffmpeg se nepodařilo spustit",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg skončil s chybou",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "Vypršel časový limit",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg nic nevytvořil",
+  "transcoding.capabilities.probeFailure.UNKNOWN": "Neznámý důvod",
+  "transcoding.capabilities.hwaccels": "Metody hardwarového dekódování",
+  "transcoding.capabilities.listings": "Výpisy ffmpeg",
+  "transcoding.capabilities.decoders": "Dekodéry ({{count}})",
+  "transcoding.capabilities.encoders": "Kodéry ({{count}})",
+  "transcoding.capabilities.demuxers": "Demuxery ({{count}})",
+  "transcoding.capabilities.muxers": "Muxery ({{count}})",
+  "transcoding.capabilities.filters": "Filtry ({{count}})",
+  "transcoding.capabilities.bitstreamFilters": "Bitstream filtry ({{count}})",
+  "transcoding.capabilities.inputProtocols": "Vstupní protokoly ({{count}})",
+  "transcoding.capabilities.outputProtocols": "Výstupní protokoly ({{count}})",
+  "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 nebo novější",
+  "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 nebo novější",
+  "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 nebo novější",
+  "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 nebo novější",
+  "transcoding.capabilities.licence.NONFREE": "Nesvobodná: nesmí se dále šířit",
+  "transcoding.capabilities.listing.DECODERS": "Dekodéry",
+  "transcoding.capabilities.listing.ENCODERS": "Kodéry",
+  "transcoding.capabilities.listing.ENCODER_HELP": "Podrobnosti kodérů",
+  "transcoding.capabilities.listing.HWACCELS": "Metody hardwarového dekódování",
+  "transcoding.capabilities.listing.DEMUXERS": "Demuxery",
+  "transcoding.capabilities.listing.MUXERS": "Muxery",
+  "transcoding.capabilities.listing.FILTERS": "Filtry",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS": "Bitstream filtry",
+  "transcoding.capabilities.listing.PROTOCOLS": "Protokoly",
+  "transcoding.capabilities.listing.BUILD_CONF": "Konfigurace sestavení",
+  "transcoding.capabilities.listing.UNKNOWN": "Neznámý výpis",
+  "transcoding.capabilities.vendor.virtio": "Virtuální GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "Přes tuto proxy se připojují SSH hostitelé pro překódování.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "Přes tuto proxy se připojují zapnutí SSH hostitelé pro překódování.",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "Přes tuto proxy se připojuje SSH hostitel pro překódování {{name}}. Nejprve mu vyberte jinou proxy, nebo ho odeberte.",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "Přes tuto proxy se připojuje zapnutý SSH hostitel pro překódování {{name}}. Nejprve ho vypněte, nebo mu vyberte jinou proxy.",
+  "transcoding.refusal.mappingTooMany":
+    "Worker nebo SSH hostitel může mít nejvýše {{max}} mapování úložiště.",
+  "transcoding.refusal.mappingPathRequired":
+    "Mapování {{row}}, {{side}}: zadejte cestu.",
+  "transcoding.refusal.mappingPathTooLong":
+    "Mapování {{row}}, {{side}}: cesta je delší než {{max}} znaků.",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "Mapování {{row}}, {{side}}: zadejte úplnou cestu od kořene disku nebo sdílené složky.",
+  "transcoding.refusal.mappingPathInvalid":
+    "Mapování {{row}}, {{side}}: tuto cestu nelze mapovat.",
+  "transcoding.refusal.mappingDuplicate":
+    "Mapování {{row}} mapuje cestu PrimeScryeru, kterou už mapuje jiné mapování.",
+  "transcoding.refusal.sshHostNameTaken":
+    "SSH hostitel s tímto názvem už existuje.",
+  "transcoding.refusal.sshHostNotFound": "Tento SSH hostitel již neexistuje.",
+  "transcoding.refusal.sshHostLimitReached":
+    "Můžete přidat nejvýše {{max}} SSH hostitelů.",
+  "transcoding.refusal.sshHostProxyRequired":
+    "Vyberte SSH tunel proxy, přes kterou se k hostiteli připojit.",
+  "transcoding.refusal.sshHostProxyNotFound": "Tato proxy již neexistuje.",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "K SSH hostiteli se připojuje přes SSH tunel proxy. Vyberte ji.",
+  "transcoding.refusal.sshHostProxyDisabled":
+    "Před zapnutím tohoto hostitele zapněte proxy.",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "Zadejte název programu, například ffmpeg, nebo úplnou cestu o nejvýše {{max}} znacích.",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "Zadejte složku na hostiteli pro výstup kódování.",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "Pracovní složka musí být úplná cesta na hostiteli o nejvýše {{max}} znacích.",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Spojení PrimeScryeru s workery neběží, a tak se spuštěný worker nemůže připojit.",
+  "transcoding.refusal.startedWorkerRevoked":
+    "Tento worker byl odvolán, a proto se nespouští.",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "Worker předložil jiný klíč, než jaký pro něj PrimeScryer uchovává.",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "Worker používá verzi spojení, kterou tento PrimeScryer nepodporuje. Nainstalujte odpovídající scryer-transcode-worker.",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "Navázání spojení s workerem selhalo.",
+  "transcoding.refusal.startedWorkerNotFound":
+    "PrimeScryer tohoto workera nespouští.",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "Hostitel spustil workera bez připojení jeho vstupu a výstupu.",
+  "transcoding.refusal.sshWorkerNotFound":
+    "Hostitel na této cestě nenašel žádného workera.",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "Worker na této cestě nelze na hostiteli spustit: nebyl nalezen nebo není spustitelný, nebo je sestaven pro jinou architekturu.",
+  "transcoding.refusal.sshWorkerUsage":
+    "Worker nepřijal příkazový řádek PrimeScryeru. Možná je příliš starý na běh přes SSH.",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "Worker nemohl použít svou složku stavu v pracovní složce.",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "Worker nemohl použít pracovní složku.",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "Pracovní složku používá jiný worker.",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "Něco na hostiteli vypsalo text dřív, než se worker spustil, obvykle spouštěcí soubor shellu. Zařiďte, aby bez terminálu nic nevypisoval.",
+  "transcoding.refusal.sshWorkerFailed": "Worker skončil chybou.",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "Zadejte úplnou cestu k scryer-transcode-worker na hostiteli.",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "Cesta k workeru musí být úplná cesta na hostiteli o nejvýše {{max}} znacích.",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "Proxy tohoto hostitele postrádá nastavení, které PrimeScryer potřebuje k připojení. Zkontrolujte proxy.",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "SSH klíč hostitele neodpovídá klíči připnutému v jeho proxy.",
+  "transcoding.refusal.sshHostConnectFailed":
+    "PrimeScryer se nemohl připojit k hostiteli.",
+  "transcoding.refusal.sshHostAuthFailed":
+    "Hostitel nepřijal uživatele a klíč proxy.",
+  "transcoding.refusal.sshHostExecRefused": "Hostitel odmítl spustit příkaz.",
+  "transcoding.refusal.sshHostChannelClosed":
+    "Hostitel ukončil příkaz dříve, než doběhl.",
+  "transcoding.refusal.sshHostConnectionLost":
+    "Spojení s hostitelem bylo ztraceno.",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "Pracovní složka nesmí obsahovat % ani řídicí znaky.",
+  "transcoding.mappings.open": "Mapování úložiště",
+  "transcoding.mappings.title": "Mapování úložiště pro {{name}}",
+  "transcoding.mappings.help":
+    "Pokud má tento počítač připojené úložiště médií PrimeScryeru, namapujte každou složku tak, jak ji vidí PrimeScryer, na tutéž složku, jak ji vidí tento počítač. Kódování pak čte soubor tam, místo aby se posílal přes spojení.",
+  "transcoding.mappings.checkHelp":
+    "Před použitím namapovaného souboru počítač ověří, že jde o stejný soubor, jaký má PrimeScryer. Pokud se liší nebo ho nelze přečíst, pošle se soubor přes spojení.",
+  "transcoding.mappings.empty":
+    "Žádná mapování úložiště. Soubory se posílají přes spojení.",
+  "transcoding.mappings.add": "Přidat mapování",
+  "transcoding.mappings.removeRow": "Odebrat mapování {{row}}",
+  "transcoding.mappings.scryerPath": "Cesta ve PrimeScryeru",
+  "transcoding.mappings.hostPath": "Cesta na tomto počítači",
+  "transcoding.mappings.path": "Cesta",
+  "transcoding.threads.open": "Vlákna CPU",
+  "transcoding.threads.openCount": "Vlákna CPU: {{count}}",
+  "transcoding.threads.title": "Vlákna CPU pro {{name}}",
+  "transcoding.threads.help":
+    "Kolik vláken CPU dává tento počítač kódování pro dekódování, filtry a softwarové kódování. SVT-AV1 nastavuje paralelismus v úrovních, ne ve vláknech, takže u něj je počet přibližný.",
+  "transcoding.threads.olderWorker":
+    "Worker příliš starý na to, aby toto nastavení přečetl, kóduje bez něj.",
+  "transcoding.threads.automatic":
+    "Automaticky: každá část kódování si zvolí sama podle tohoto počítače",
+  "transcoding.threads.count": "Nastavit počet vláken",
+  "transcoding.threads.countLabel": "Vlákna",
+  "transcoding.refusal.threadsOutOfBounds":
+    "Zadejte počet vláken od 1 do {{max}}.",
+  "transcoding.refusal.threadsCountMismatch":
+    "Zvolte automaticky, nebo zadejte celý počet vláken.",
+  "transcoding.sshHosts.title": "SSH hostitelé",
+  "transcoding.sshHosts.help":
+    "Počítač, ke kterému se PrimeScryer připojuje přes SSH tunel proxy, aby na něm spouštěl ffmpeg. Každý hostitel provádí jako worker jedno kódování najednou.",
+  "transcoding.sshHosts.add": "Přidat SSH hostitele",
+  "transcoding.sshHosts.edit": "Upravit SSH hostitele",
+  "transcoding.sshHosts.confirmDiscardTitle":
+    "Zahodit změny tohoto SSH hostitele?",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "Neuložené změny tohoto SSH hostitele budou ztraceny.",
+  "transcoding.sshHosts.empty": "Nejsou přidáni žádní SSH hostitelé.",
+  "transcoding.sshHosts.noProxies":
+    "K SSH hostiteli se připojuje přes SSH tunel proxy a zatím žádná není nastavena.",
+  "transcoding.sshHosts.openProxies": "Nastavit proxy servery",
+  "transcoding.sshHosts.enabledFor": "{{name}} zapnuto",
+  "transcoding.sshHosts.proxyRemoved": "Proxy odstraněna",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "Proxy, kterou tento hostitel používal, již neexistuje. Upravte hostitele a vyberte jinou.",
+  "transcoding.sshHosts.proxyOffHelp":
+    "Proxy tohoto hostitele je vypnutá, takže se hostitel nepoužívá.",
+  "transcoding.sshHosts.dialogHelp":
+    "PrimeScryer se připojuje s uživatelem, klíčem a připnutým klíčem hostitele dané proxy.",
+  "transcoding.sshHosts.proxy": "SSH tunel proxy",
+  "transcoding.sshHosts.proxyPlaceholder": "Vyberte proxy",
+  "transcoding.sshHosts.proxyOffOption": "{{name}} (vypnuto)",
+  "transcoding.sshHosts.proxyHelp": "Zobrazují se jen SSH tunel proxy.",
+  "transcoding.sshHosts.ffmpegPath": "Cesta k ffmpeg",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "Název programu v PATH hostitele, nebo úplná cesta. Pro ffmpeg nechte prázdné.",
+  "transcoding.sshHosts.workerPath": "Cesta k workeru",
+  "transcoding.sshHosts.workerPathHelp":
+    "Úplná cesta ke spustitelnému souboru scryer-transcode-worker na hostiteli, například /usr/local/bin/scryer-transcode-worker.",
+  "transcoding.sshHosts.scratchDir": "Pracovní složka",
+  "transcoding.sshHosts.scratchDirHelp":
+    "Složka na hostiteli, do které kódování zapisuje výstup.",
+  "transcoding.sshHosts.workerNotStarted": "Zatím nespuštěno",
+  "transcoding.sshHosts.workerStartingAgainAt": "Znovu se spustí v {{time}}.",
+  "transcoding.sshHosts.resetWorkerKey": "Obnovit klíč workeru",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "Obnovit klíč workeru pro {{name}}?",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "PrimeScryer zapomene klíč, který worker tohoto hostitele předložil, a uchová ten, který předloží při dalším spuštění. Udělejte to, když se ztratila složka stavu workeru nebo byl hostitel znovu sestaven. Jeho spojení skončí a běžící úloha se vrátí do fronty.",
+  "transcoding.sshHosts.resetWorkerKeyDone": "Klíč workeru byl obnoven.",
+  "transcoding.sshHosts.removeTitle": "Odebrat {{name}}?",
+  "transcoding.sshHosts.removeHelp":
+    "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",
+  "titleArtwork.rowLabel": "Grafika",
+  "titleArtwork.poster": "Plakát",
+  "titleArtwork.background": "Pozadí",
+  "titleArtwork.automatic": "Automaticky",
+  "titleArtwork.chosenByYou": "Vybráno vámi",
+  "titleArtwork.change": "Změnit",
+  "titleArtwork.changeArtwork": "Změnit grafiku",
+  "titleArtwork.dialogTitle": "Vybrat grafiku",
+  "titleArtwork.useAutomatic": "Použít automatickou",
+  "titleArtwork.usePoster": "Použít tento plakát",
+  "titleArtwork.useBackground": "Použít toto pozadí",
+  "titleArtwork.noText": "Bez textu",
+  "titleArtwork.unavailable": "Nedostupné",
+  "titleArtwork.noLongerListed": "Již není v nabídce",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Žádná grafika není k dispozici",
+  "titleArtwork.loadFailed": "Grafiku se nepodařilo načíst.",
+  "titleArtwork.saveFailed": "Grafiku se nepodařilo změnit.",
+  "titleArtwork.languageFilter": "Filtrovat podle jazyka",
+  "titleArtwork.optionLabel": "Grafika {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Grafika {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Tato grafika už u tohoto titulu není uložena. Seznam byl znovu načten; vyberte znovu.",
+  "titleArtwork.refusal.unavailable":
+    "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
+  "titleArtwork.refusal.fetchFailed":
+    "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
+  "catalogSources.refusal.archived": "Tento zdroj katalogu je archivovaný.",
+  "catalogSources.refusal.bodyTooLarge":
+    "Seznam je větší, než může synchronizace načíst (u nahraného souboru 64 MiB).",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "Porovnání požádalo o více položek, než pojme jedna dávka.",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "Porovnání nemohlo použít uložené rozhodnutí.",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "Data knihovny načtená pro porovnání byla nekonzistentní.",
+  "catalogSources.refusal.comparisonLocalReadFailed":
+    "Porovnání nemohlo načíst knihovnu.",
+  "catalogSources.refusal.comparisonRowInvalid":
+    "Porovnání vytvořilo výsledek, který nešlo uložit.",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "Žádná položka aktuálního seznamu už tento klíč nemá.",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "Zvolený titul nebo epizoda neexistuje, nebo epizoda patří jinému titulu.",
+  "catalogSources.refusal.destinationBlocked":
+    "Adresa zdroje je blokována zásadami odchozí sítě.",
+  "catalogSources.refusal.destinationPrivate":
+    "Adresa zdroje vede do soukromé nebo místní sítě.",
+  "catalogSources.refusal.destinationUnresolved":
+    "Název hostitele zdroje nelze přeložit.",
+  "catalogSources.refusal.editConflict":
+    "Nejdřív byla uložena jiná změna tohoto zdroje. Načtěte stránku znovu a zkuste to znovu.",
+  "catalogSources.refusal.empty": "Seznam neobsahuje žádné použitelné položky.",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "Pro uložení URL zdroje není k dispozici šifrovací klíč.",
+  "catalogSources.refusal.fetchFailed": "Seznam se nepodařilo stáhnout.",
+  "catalogSources.refusal.fetchTimeout":
+    "Stahování seznamu trvalo příliš dlouho.",
+  "catalogSources.refusal.hlsManifest":
+    "Adresa vede na manifest streamu, ne na seznam katalogu.",
+  "catalogSources.refusal.idInvalid": "ID zdroje katalogu není platné.",
+  "catalogSources.refusal.intervalInvalid":
+    "Interval synchronizace musí být mezi 1 hodinou a 30 dny.",
+  "catalogSources.refusal.limitReached":
+    "Tato instance už má maximální počet zdrojů katalogu, včetně archivovaných.",
+  "catalogSources.refusal.lineTooLong": "Řádek seznamu je delší než 64 KiB.",
+  "catalogSources.refusal.massWithdrawal":
+    "Nový seznam vynechává více než polovinu aktuálních položek, proto nebyl aktivován.",
+  "catalogSources.refusal.nameContainsSecret":
+    "Název opakuje citlivou část URL zdroje.",
+  "catalogSources.refusal.nameInvalid":
+    "Název je delší než 120 znaků nebo obsahuje řídicí znak.",
+  "catalogSources.refusal.nameRequired": "Zadejte název zdroje katalogu.",
+  "catalogSources.refusal.nameTaken": "Tento název už má jiný zdroj katalogu.",
+  "catalogSources.refusal.notFound": "Tento zdroj katalogu už neexistuje.",
+  "catalogSources.refusal.notM3u": "Obsah není seznam skladeb M3U.",
+  "catalogSources.refusal.offerKeyInvalid": "Klíč položky není platný.",
+  "catalogSources.refusal.pageCursorStale":
+    "Seznam se během listování změnil. Načtěte ho znovu od začátku.",
+  "catalogSources.refusal.pageLimitInvalid":
+    "Požadovaná velikost stránky není povolena.",
+  "catalogSources.refusal.recoveryPending":
+    "Server stále obnovuje přerušené synchronizace. Zkuste to za chvíli znovu.",
+  "catalogSources.refusal.redirectInvalid":
+    "Zdroj přesměroval na adresu, kterou nesmí použít.",
+  "catalogSources.refusal.redirectLimitExceeded":
+    "Zdroj přesměroval příliš mnohokrát.",
+  "catalogSources.refusal.syncAborted":
+    "Synchronizace se zastavila kvůli vnitřní chybě.",
+  "catalogSources.refusal.syncInProgress": "Tento zdroj se už synchronizuje.",
+  "catalogSources.refusal.syncInterrupted": "Synchronizaci přerušil restart.",
+  "catalogSources.refusal.syncSuperseded":
+    "Během synchronizace se změnila URL zdroje nebo zásady sítě.",
+  "catalogSources.refusal.tooManyCredentials":
+    "Seznam obsahuje více různých přihlašovacích údajů, než může jedna synchronizace sledovat.",
+  "catalogSources.refusal.tooManyEntries":
+    "Seznam má více položek, než může jeden snímek uchovat.",
+  "catalogSources.refusal.truncated": "Seznam skončil dřív, než byl úplný.",
+  "catalogSources.refusal.uploadHasNoUrl": "Zdroj s nahráváním nemá URL.",
+  "catalogSources.refusal.uploadInvalid": "Nahraný soubor nelze přečíst.",
+  "catalogSources.refusal.uploadOriginUrl":
+    "Tento zdroj se synchronizuje ze své URL; nahrané soubory nepřijímá.",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "URL nesmí před hostitelem obsahovat uživatelské jméno ani heslo.",
+  "catalogSources.refusal.urlInvalid": "Zadejte úplnou URL včetně hostitele.",
+  "catalogSources.refusal.urlRequired": "Zadejte URL seznamu.",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "URL musí začínat http nebo https.",
+  "catalogSources.refusal.urlUnreadable":
+    "Uloženou URL už nelze aktuálním klíčem dešifrovat. Zadejte ji znovu.",
+  "catalogSources.active": "Aktivní",
+  "catalogSources.archive": "Archivovat",
+  "catalogSources.archiveConfirm":
+    "{{name}} přestane synchronizovat a zmizí z porovnání i plánu. Jeho rozhodnutí zůstanou a později ho můžete obnovit z archivu. Nic se nesmaže.",
+  "catalogSources.archiveConfirmTitle": "Archivovat tento zdroj katalogu?",
+  "catalogSources.archiveError": "Zdroj katalogu se nepodařilo změnit.",
+  "catalogSources.archived": "Archivováno",
+  "catalogSources.archivedStatus": "Zdroj katalogu {{name}} byl archivován.",
+  "catalogSources.columnEntries": "Položky",
+  "catalogSources.columnGeneration": "Generace",
+  "catalogSources.columnLastSync": "Poslední synchronizace",
+  "catalogSources.columnOrigin": "Původ",
+  "catalogSources.columnStarted": "Zahájeno",
+  "catalogSources.create": "Přidat zdroj katalogu",
+  "catalogSources.created": "Zdroj katalogu {{name}} byl přidán.",
+  "catalogSources.editTitle": "Upravit zdroj katalogu",
+  "catalogSources.editorHelp":
+    "Zdroj s URL se načítá podle plánu nebo na vyžádání. Zdroj s nahráváním čte jen soubory, které nahrajete.",
+  "catalogSources.empty":
+    "Zatím žádné zdroje katalogu. Přidejte zdroj a načtěte seznam M3U.",
+  "catalogSources.emptyPage":
+    "Na této stránce nejsou žádné zdroje. Vraťte se na předchozí stránku.",
+  "catalogSources.emptyWithArchived":
+    "Žádné zdroje katalogu, aktivní ani archivované.",
+  "catalogSources.enabledLabel": "Synchronizovat podle plánu",
+  "catalogSources.entriesReadDuplicates":
+    "Načteno: {{read}} · Duplicity: {{duplicates}}",
+  "catalogSources.entryCounts":
+    "Přijato: {{accepted}} · Odmítnuto: {{rejected}}",
+  "catalogSources.generation": "Generace {{generation}}",
+  "catalogSources.history": "Historie snímků",
+  "catalogSources.historyEmpty": "Tento zdroj se zatím nesynchronizoval.",
+  "catalogSources.historyHelp":
+    "Každá synchronizace zapíše snímek, nejnovější jsou nahoře. Starší neúspěšné a nahrazené snímky se časem odstraňují.",
+  "catalogSources.historyLoadError": "Historii se nepodařilo načíst.",
+  "catalogSources.historyTitle": "Historie zdroje {{name}}",
+  "catalogSources.intervalHelp": "Od 1 hodiny do 30 dnů (720 hodin).",
+  "catalogSources.intervalLabel": "Interval synchronizace (hodiny)",
+  "catalogSources.listHelp":
+    "Seznamy M3U, které tato instance načítá, aby porovnala jejich nabídku s vaší knihovnou. Zdroje se nikdy nemažou: zdroj zastavíte archivací.",
+  "catalogSources.listTitle": "Nastavené zdroje",
+  "catalogSources.loadError": "Zdroje katalogu se nepodařilo načíst.",
+  "catalogSources.neverSynced": "Dosud nesynchronizováno",
+  "catalogSources.nextSync": "Další synchronizace: {{date}}",
+  "catalogSources.originUpload": "Nahraný soubor",
+  "catalogSources.originUrl": "URL adresa",
+  "catalogSources.outcomeActivated": "Aktivováno",
+  "catalogSources.outcomeFailed": "Selhalo",
+  "catalogSources.pageNumber": "Stránka {{page}}",
+  "catalogSources.reasonUnknown": "neznámý důvod",
+  "catalogSources.saveError": "Zdroj katalogu se nepodařilo uložit.",
+  "catalogSources.saved": "Zdroj katalogu {{name}} byl uložen.",
+  "catalogSources.scheduleEvery": "Synchronizace každých {{hours}} h",
+  "catalogSources.scheduleOff": "Plánovaná synchronizace vypnuta",
+  "catalogSources.showArchived": "Zobrazit archivované",
+  "catalogSources.snapshotActive": "Aktivní",
+  "catalogSources.snapshotBuilding": "Vytváří se",
+  "catalogSources.snapshotFailed": "Selhalo",
+  "catalogSources.snapshotSuperseded": "Nahrazeno",
+  "catalogSources.syncActivated":
+    "Synchronizace zdroje {{name}} skončila. Nový seznam je aktivní.",
+  "catalogSources.syncEnded":
+    "Synchronizace zdroje {{name}} skončila. Výsledek najdete v historii.",
+  "catalogSources.syncFailed":
+    "Synchronizace zdroje {{name}} selhala: {{reason}}",
+  "catalogSources.syncNow": "Synchronizovat nyní",
+  "catalogSources.syncStartError": "Synchronizaci se nepodařilo spustit.",
+  "catalogSources.syncStarted": "Synchronizace zdroje {{name}} byla spuštěna.",
+  "catalogSources.syncing": "Synchronizuje se…",
+  "catalogSources.triggerManual": "Ručně",
+  "catalogSources.triggerSchedule": "Plánovaně",
+  "catalogSources.triggerUpload": "Nahrání",
+  "catalogSources.unarchive": "Obnovit z archivu",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} se vrátí. Zdroj s URL se hned zařadí k synchronizaci; zdroj s nahráváním čeká na nový soubor.",
+  "catalogSources.unarchiveConfirmTitle":
+    "Obnovit tento zdroj katalogu z archivu?",
+  "catalogSources.unarchivedStatus":
+    "Zdroj katalogu {{name}} byl obnoven z archivu.",
+  "catalogSources.uploadEmpty": "Vybraný soubor je prázdný.",
+  "catalogSources.uploadError": "Seznam se nepodařilo nahrát.",
+  "catalogSources.uploadList": "Nahrát seznam",
+  "catalogSources.uploadOriginHelp":
+    "Tento zdroj se synchronizuje, jen když nahrajete seznam. Soubory do 64 MiB.",
+  "catalogSources.uploadTooLarge":
+    "Soubor je větší než 64 MiB, což je nejvíc, kolik smí nahrávání obsahovat.",
+  "catalogSources.urlKeepPlaceholder":
+    "URL je uložena. Nechte prázdné, chcete-li ji ponechat.",
+  "catalogSources.urlLabel": "URL seznamu",
+  "catalogSources.urlMissing": "URL není uložena",
+  "catalogSources.urlReplaceLabel": "Nová URL seznamu",
+  "catalogSources.urlSecretNotice":
+    "URL se ukládá zašifrovaná a už se nikdy nezobrazí, ani vám. Chcete-li ji změnit, zadejte novou.",
+  "catalogSources.urlStored": "URL uložena",
+  "settings.catalogSources": "Zdroje katalogu",
+  "catalogSources.hideUrl": "Skrýt URL",
+  "catalogSources.showUrl": "Zobrazit URL",
+  "catalogSources.historyEmptyPage":
+    "Na této stránce nejsou žádné snímky. Vraťte se na předchozí stránku.",
 };
 
 export default cs;

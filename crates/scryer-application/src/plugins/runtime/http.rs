@@ -65,6 +65,63 @@ fn map_plugin_outbound_error(label: &str, error: OutboundHttpError) -> AppError 
         }
     }
 }
+/// Tests only: `host:port` origins a test serves plugin repositories from.
+/// Plugin fetches refuse loopback addresses, so a test fixture server is
+/// reachable only once its exact origin is listed here. Every other address,
+/// including other ports on the same host, keeps the public-address check.
+#[cfg(test)]
+static TEST_PLUGIN_ORIGINS: LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    LazyLock::new(Default::default);
+
+/// Tests only: let plugin fetches reach the fixture server at `base_url`.
+#[cfg(all(test, feature = "runtime-plugin-trust"))]
+pub(crate) fn allow_test_plugin_origin(base_url: &str) {
+    let url = reqwest::Url::parse(base_url).expect("test plugin origin should parse");
+    let origin = format!(
+        "{}:{}",
+        url.host_str()
+            .expect("test plugin origin should have a host"),
+        url.port_or_known_default()
+            .expect("test plugin origin should have a port")
+    );
+    TEST_PLUGIN_ORIGINS
+        .lock()
+        .expect("test plugin origins lock")
+        .insert(origin);
+}
+
+/// Tests only: fetch `url` directly when a test registered its origin.
+#[cfg(test)]
+async fn fetch_plugin_bytes_from_test_origin(
+    url: &str,
+    label: &str,
+    max_bytes: u64,
+) -> AppResult<Option<FetchedPluginBytes>> {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return Ok(None);
+    };
+    let (Some(host), Some(port)) = (parsed.host_str(), parsed.port_or_known_default()) else {
+        return Ok(None);
+    };
+    let registered = TEST_PLUGIN_ORIGINS
+        .lock()
+        .expect("test plugin origins lock")
+        .contains(&format!("{host}:{port}"));
+    if !registered {
+        return Ok(None);
+    }
+    let response = no_redirect_reqwest_client()
+        .get(parsed.clone())
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|error| AppError::Repository(format!("failed to download {label}: {error}")))?;
+    let bytes = read_plugin_body_bounded(response, max_bytes, label).await?;
+    Ok(Some(FetchedPluginBytes {
+        bytes,
+        actual_url: parsed.to_string(),
+    }))
+}
 async fn fetch_plugin_bytes_with_redirect_policy(
     url: &str,
     label: &str,
@@ -72,6 +129,10 @@ async fn fetch_plugin_bytes_with_redirect_policy(
     redirect_policy: PluginRedirectPolicy,
     max_bytes: u64,
 ) -> AppResult<FetchedPluginBytes> {
+    #[cfg(test)]
+    if let Some(fetched) = fetch_plugin_bytes_from_test_origin(url, label, max_bytes).await? {
+        return Ok(fetched);
+    }
     let outbound_http = plugin_http_client(PluginHttpClientProfile::DefaultFetch)?;
     let scope = scope.into();
     let mut redirects_followed = 0;

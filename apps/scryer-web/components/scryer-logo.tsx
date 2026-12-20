@@ -1,8 +1,10 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
+
 type ScryerLogoProps = {
   className?: string;
 };
 
-const logoUrl = `${import.meta.env.BASE_URL}scryer-logo.svg`;
+const logoUrl = publicAssetUrl("scryer-logo.svg");
 
 export default function ScryerLogo({ className = "" }: ScryerLogoProps) {
   return (
@@ -12,7 +14,7 @@ export default function ScryerLogo({ className = "" }: ScryerLogoProps) {
     >
       <img
         src={logoUrl}
-        alt="Scryer Logo"
+        alt="PrimeScryer"
         data-slot="scryer-logo-image"
         className="h-full w-full object-contain"
       />

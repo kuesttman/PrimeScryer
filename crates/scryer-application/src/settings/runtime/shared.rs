@@ -218,9 +218,15 @@ impl AppUseCase {
             .await
     }
 
+    /// The upstream Scryer update notice SMG last sent, or `None` when there
+    /// is none or this distribution does not offer upstream updates. A stored
+    /// notice is left in place, only not offered.
     pub async fn smg_scryer_update_notice(
         &self,
     ) -> AppResult<Option<crate::SmgScryerUpdateNotice>> {
+        if !self.distribution_policy().upstream_updates {
+            return Ok(None);
+        }
         self.read_setting_json_value(SMG_SCRYER_UPDATE_NOTICE_KEY, None)
             .await
     }
@@ -371,8 +377,7 @@ impl AppUseCase {
             .or_else(|| profiles.first());
         let global_persona = existing_global_persona.unwrap_or_else(|| {
             selected_global_profile
-                .map(|profile| profile.criteria.scoring_persona.clone())
-                .unwrap_or_default()
+                .map_or_default(|profile| profile.criteria.scoring_persona.clone())
         });
 
         self.upsert_system_setting_json(

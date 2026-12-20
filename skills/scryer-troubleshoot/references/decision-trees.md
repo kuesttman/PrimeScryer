@@ -175,8 +175,9 @@ not run them.
 3. Metrics (when present):
    `grep -E '^scryer_(http_request_duration_seconds|datastore_writer_gate_wait_seconds)_(sum|count)' $B/metrics.prom | head -n 40`.
    Large writer-gate wait = database contention.
-4. `LatestJobRuns.graphql`: a job stuck in `RUNNING` or `DISCOVERING` for a
-   long time, such as a library scan.
+4. `LatestJobRuns.graphql`: a job stuck in `RUNNING`, `DISCOVERING` or
+   `CANCELLING` for a long time, such as a library scan. `PAUSED` waits for
+   someone to resume it and is not stuck.
 5. WAL far larger than the database, or database on a network share: common
    cause; storage moves are the operator's.
 
@@ -184,6 +185,8 @@ not run them.
 
 1. `UpgradeStatus.graphql`. `managementOwner: OPERATOR` = Scryer will not
    upgrade itself; `eligibilityReason` names who does (list in `codes.md`).
+   `distributionReason` set = this build never offers official Scryer
+   releases (`codes.md`).
 2. `latestRun.status` FAILED: `JobRuns.graphql` with
    `{"jobKey": "APPLICATION_UPGRADE", "limit": 3}`, read `errorText`.
 3. `jq '.smg_compatibility_notice' $B/environment.json`: `present` true with

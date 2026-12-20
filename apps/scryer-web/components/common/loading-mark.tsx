@@ -1,7 +1,8 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 
-const LOADING_MARK_SRC = `${import.meta.env.BASE_URL}scryer-loading.webp`;
-const LOADING_MARK_STILL_SRC = `${import.meta.env.BASE_URL}scryer-loading-still.webp`;
+const LOADING_MARK_SRC = publicAssetUrl("scryer-loading.webp");
+const LOADING_MARK_STILL_SRC = publicAssetUrl("scryer-loading-still.webp");
 
 // Decode the mark as soon as the app loads and hold the image, so the overlay
 // shown while the backend restarts can still draw it with no server to fetch
@@ -13,7 +14,7 @@ const preloadedLoadingMark =
 void preloadedLoadingMark;
 
 /**
- * Scryer's loading indicator: the logo mark turning on its axis.
+ * PrimeScryer's loading indicator: the logo mark turning on its axis.
  *
  * It stands wherever a spinner would. Size it like the icon it replaces
  * (`h-4 w-4`, `size-3.5`); the artwork is square and scales to fit. The
@@ -46,7 +47,7 @@ export function LoadingMark({
       />
       <img
         src={LOADING_MARK_SRC}
-        width={163}
+        width={160}
         height={160}
         alt={label ?? ""}
         aria-hidden={label ? undefined : true}

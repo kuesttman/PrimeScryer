@@ -90,6 +90,7 @@ pub fn from_application_upgrade_status(
     assessment: scryer_application::application_upgrade::InstallationAssessment,
     current_version: String,
     update_notice: Option<scryer_application::SmgScryerUpdateNotice>,
+    distribution_reason: Option<&str>,
     active_run: Option<scryer_application::JobRun>,
     latest_run: Option<scryer_application::JobRun>,
 ) -> ApplicationUpgradeStatusPayload {
@@ -146,6 +147,7 @@ pub fn from_application_upgrade_status(
         },
         eligible: assessment.eligible,
         eligibility_reason: assessment.reason.as_str().to_string(),
+        distribution_reason: distribution_reason.map(str::to_string),
         active_run: active_run.map(from_job_run),
         latest_run: latest_run.map(from_job_run),
     }
@@ -459,6 +461,7 @@ pub fn from_plugin_catalog_status(status: PluginCatalogStatus) -> PluginCatalogS
         blocked_actions: status.blocked_actions,
         restore_warnings: status.restore_warnings,
         last_error: status.last_error,
+        distribution_reason: status.distribution_reason.map(str::to_string),
     }
 }
 
@@ -524,6 +527,7 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
         last_decision_code: pr.last_decision_code,
         role: PendingReleaseRoleValue::from_application(pr.role),
         status: PendingReleaseStatusValue::from_application(pr.status),
+        profile_slot: pr.profile_slot,
     }
 }
 
@@ -635,10 +639,63 @@ fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
     })
 }
 
+/// The quality profile key a history event recorded. Events of the main
+/// quality profile, and events recorded before keys were, carry none.
+fn history_profile_slot(json: Option<&str>) -> scryer_domain::ProfileSlot {
+    let Some(value) = json.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+    else {
+        return scryer_domain::ProfileSlot::main();
+    };
+    let data = value.get("data").unwrap_or(&value);
+    data.get("profile_slot")
+        .and_then(serde_json::Value::as_str)
+        .map(|key| scryer_domain::ProfileSlot::from_stored(key.to_string()))
+        .unwrap_or_default()
+}
+
+/// Names the added quality profile of each history row that has one, from one
+/// read of the page's titles. Rows of the main quality profile are left null,
+/// and a page without added-profile rows reads nothing.
+pub async fn name_history_quality_profiles(
+    app: &scryer_application::AppUseCase,
+    actor: &scryer_domain::User,
+    items: &mut [TitleHistoryEventPayload],
+) -> scryer_application::AppResult<()> {
+    let mut title_ids = items
+        .iter()
+        .filter(|item| !item.profile_slot.is_main())
+        .filter_map(|item| item.title_id.as_ref().map(|id| id.to_string()))
+        .collect::<Vec<_>>();
+    if title_ids.is_empty() {
+        return Ok(());
+    }
+    title_ids.sort();
+    title_ids.dedup();
+    let profiles = app.title_quality_profiles(actor, &title_ids).await?;
+    for item in items.iter_mut() {
+        if item.profile_slot.is_main() {
+            continue;
+        }
+        let Some(title_profiles) = item
+            .title_id
+            .as_ref()
+            .and_then(|title_id| profiles.get(title_id.as_str()))
+        else {
+            continue;
+        };
+        item.quality_profile = Some(QualityProfileAssignmentPayload::from_title_profiles(
+            &item.profile_slot,
+            Some(title_profiles.as_slice()),
+        ));
+    }
+    Ok(())
+}
+
 pub fn from_title_history_record(
     record: TitleHistoryRecord,
 ) -> scryer_application::AppResult<TitleHistoryEventPayload> {
     let scoring = history_scoring(record.data_json.as_deref());
+    let profile_slot = history_profile_slot(record.data_json.as_deref());
     Ok(TitleHistoryEventPayload {
         scoring,
         id: record.id.into(),
@@ -674,6 +731,8 @@ pub fn from_title_history_record(
         source_path: record.source_path,
         dest_path: record.dest_path,
         file_placements: record.file_placements,
+        quality_profile: None,
+        profile_slot,
         data_json: record.data_json.map(json_string_to_value),
         occurred_at: parse_datetime(&record.occurred_at, "title history occurred_at")
             .map_err(scryer_application::AppError::Repository)?,
@@ -708,6 +767,7 @@ pub(super) fn monitor_type_value_from_normalized(value: &str) -> Option<MonitorT
         "advanced" => Some(MonitorTypeValue::Advanced),
         "pilot" => Some(MonitorTypeValue::Pilot),
         "allseasonpilots" => Some(MonitorTypeValue::AllSeasonPilots),
+        "firstseason" => Some(MonitorTypeValue::FirstSeason),
         "none" => Some(MonitorTypeValue::NoneSelected),
         _ => None,
     }
@@ -729,6 +789,32 @@ pub fn from_script_interpreter_config(
         powershell: display(config.powershell),
         batch: display(config.batch),
         go: display(config.go),
+    }
+}
+
+pub fn from_script_interpreter_report(
+    report: scryer_application::scripts::interpreters::ScriptInterpreterReport,
+) -> ScriptInterpreterAvailabilityPayload {
+    use scryer_application::scripts::interpreters::ScriptInterpreterStatus;
+    ScriptInterpreterAvailabilityPayload {
+        containerized: report.containerized,
+        interpreters: report
+            .interpreters
+            .into_iter()
+            .map(|entry| ScriptInterpreterAvailability {
+                language: entry.language.into(),
+                command: entry.command,
+                pinned: entry.pinned,
+                status: match entry.status {
+                    ScriptInterpreterStatus::Available => ScriptInterpreterStatusValue::Available,
+                    ScriptInterpreterStatus::NotFound => ScriptInterpreterStatusValue::NotFound,
+                    ScriptInterpreterStatus::UnsupportedPlatform => {
+                        ScriptInterpreterStatusValue::UnsupportedPlatform
+                    }
+                },
+                resolved_path: entry.resolved_path,
+            })
+            .collect(),
     }
 }
 

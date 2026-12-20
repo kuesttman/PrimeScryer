@@ -49,6 +49,10 @@ test("built-in job names follow the job key, not the backend's wording", () => {
     jobDescription(job("RSS_SYNC", "RSS Sync", "Reworded upstream."), t),
     ru["jobs.builtin.RssSync.description"],
   );
+  assert.equal(
+    jobDisplayName(job("CATALOG_SOURCE_SYNC", "Catalog Source Sync"), t),
+    "Синхронизация источников каталога",
+  );
 });
 
 test("artwork window labels localize without losing the host clock or timezone", () => {
@@ -63,6 +67,25 @@ test("artwork window labels localize without losing the host clock or timezone",
       t,
     ),
     "Ежедневно с 03:00 до 09:00 по местному времени сервера; сейчас на сервере 2026-10-31 08:31 (UTC+00:00)",
+  );
+});
+
+test("the overlay safety-net check is named and scheduled in the UI language", () => {
+  const overlays = job(
+    "POSTER_OVERLAY_RECONCILE",
+    "Poster Overlay Pass",
+    "",
+    "Based on overlay sync settings, 03:00–09:00 host local time",
+  );
+  assert.equal(
+    jobDisplayName(overlays, t),
+    ru["jobs.builtin.PosterOverlayReconcile.name"],
+  );
+  assert.equal(
+    jobScheduleDescription(overlays, t),
+    ru[
+      "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time"
+    ],
   );
 });
 

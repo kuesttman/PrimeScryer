@@ -10,6 +10,9 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
 
+// PrimeScryer: instants of the fork's tables, rewritten for the target engine.
+mod primescryer_instants;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImportColumnKind {
     Generic,
@@ -34,7 +37,9 @@ pub fn strip_nonportable_backup_fields(table: &str, object: &mut JsonMap<String,
 // The restore table-set gate lives beside the catalog it validates against so
 // that inspect-time callers, which cannot reach this crate, run the identical
 // check. Re-exported here to keep every existing caller and test unchanged.
-pub use scryer_application::validate_restore_manifest_table_set;
+pub use scryer_application::{
+    validate_restore_manifest_table_set, validate_restore_manifest_table_set_in,
+};
 
 pub fn normalize_import_object_for_target(
     table: &str,
@@ -598,6 +603,9 @@ struct RestoreRowReaderState {
     table: String,
     columns: Vec<ImportColumnRule>,
     encoders: RestoreEncoders,
+    /// PrimeScryer: the instant columns the table declares in the fork's
+    /// block of the backup catalog; none for an upstream table.
+    instants: &'static [&'static str],
 }
 
 impl RestoreRowReader {
@@ -607,6 +615,7 @@ impl RestoreRowReader {
         table: &str,
         part_path: &Path,
         columns: Vec<ImportColumnRule>,
+        instants: &'static [&'static str],
     ) -> AppResult<Self> {
         let file = scryer_application::disk::Disk::process()
             .open(part_path, scryer_application::disk::Open::read())
@@ -629,6 +638,7 @@ impl RestoreRowReader {
                 table: table.to_owned(),
                 columns,
                 encoders: RestoreEncoders::new(),
+                instants,
             }),
         })
     }
@@ -684,6 +694,16 @@ impl RestoreRowReaderState {
                         format!("backup row for {table}:{line_number} is not an object"),
                     ));
                 };
+                // PrimeScryer: before the column rules, so a blank instant is
+                // refused on both engines instead of becoming null on one.
+                // The refusal publishes the line counted from 1, like the
+                // fork's other line facts; `line_number` counts from 0.
+                primescryer_instants::normalize_fork_instants(
+                    table,
+                    &mut object,
+                    self.instants,
+                    line_number + 1,
+                )?;
                 normalize_import_object_with(
                     table,
                     &mut object,
@@ -881,10 +901,27 @@ mod tests {
             ("list_exclusion_external_ids", 259),
             ("user_list_policies", 259),
             ("list_sync_runs", 259),
+            ("poster_overlay_libraries", 378),
+            ("poster_overlay_settings", 378),
+            ("poster_overlay_templates", 378),
+            ("poster_overlay_push_connections", 378),
+            ("plex_collection_lists", 378),
+            ("plex_collection_providers", 378),
+            ("poster_overlay_item_state", 380),
+            ("user_saved_filters", 382),
+            ("user_saved_filter_defaults", 383),
+            ("library_quality_profile_slots", 384),
+            ("title_quality_profile_slots", 384),
+            ("arr_compat_ids", 384),
+            ("arr_compat_commands", 384),
+            ("arr_compat_command_runs", 384),
         ];
         let mut export_tables = vec!["titles".to_string()];
         export_tables.extend(introduced.iter().map(|(table, _)| table.to_string()));
-        for source_version in [224, 225, 233, 234, 235, 236, 258, 259, 260] {
+        for source_version in [
+            224, 225, 233, 234, 235, 236, 258, 259, 260, 264, 265, 267, 268, 376, 377, 378, 379,
+            380, 381, 382, 383, 384, 385, 386,
+        ] {
             let mut row_counts = BTreeMap::from_iter([("titles".to_string(), 1)]);
             row_counts.extend(
                 introduced

@@ -150,7 +150,7 @@ fn launch_mode() -> Result<LaunchMode, String> {
         } else {
             return Err(format!(
                 "unrecognized scryer-tray argument: {}",
-                argument.to_string_lossy()
+                argument.display()
             ));
         }
     }
@@ -461,13 +461,13 @@ define_class!(
             }
             let mtm = self.mtm();
             let alert = NSAlert::new(mtm);
-            alert.setMessageText(&NSString::from_str("Quit Scryer?"));
+            alert.setMessageText(&NSString::from_str("Quit PrimeScryer?"));
             alert.setInformativeText(&NSString::from_str(
-                "Scryer keeps running in the menu bar while the window is closed. \
+                "PrimeScryer keeps running in the menu bar while the window is closed. \
                  Quitting stops the server and any downloads in progress.",
             ));
             alert.addButtonWithTitle(&NSString::from_str("Close Window"));
-            alert.addButtonWithTitle(&NSString::from_str("Quit Scryer"));
+            alert.addButtonWithTitle(&NSString::from_str("Quit PrimeScryer"));
             alert.addButtonWithTitle(&NSString::from_str("Cancel"));
             let response = alert.runModal();
             if response == NSAlertSecondButtonReturn {
@@ -640,7 +640,7 @@ impl ScryerDelegate {
             }
             // The glyph carries no text, so the name has to live somewhere a
             // pointer and a screen reader can each find it.
-            let name = NSString::from_str("Scryer");
+            let name = NSString::from_str("PrimeScryer");
             button.setToolTip(Some(&name));
             button.setAccessibilityTitle(Some(&name));
             self.install_hover_tracking(&button);
@@ -657,16 +657,16 @@ impl ScryerDelegate {
         // status menu has no first responder to validate against.
         menu.setAutoenablesItems(false);
 
-        self.append_item(&menu, mtm, "Open Scryer", sel!(openScryer:));
+        self.append_item(&menu, mtm, "Open PrimeScryer", sel!(openScryer:));
         self.append_item(&menu, mtm, "Open in Browser", sel!(openInBrowser:));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        self.append_item(&menu, mtm, "Start Scryer", sel!(startScryer:));
-        self.append_item(&menu, mtm, "Stop Scryer", sel!(stopScryer:));
-        self.append_item(&menu, mtm, "Restart Scryer", sel!(restartScryer:));
+        self.append_item(&menu, mtm, "Start PrimeScryer", sel!(startScryer:));
+        self.append_item(&menu, mtm, "Stop PrimeScryer", sel!(stopScryer:));
+        self.append_item(&menu, mtm, "Restart PrimeScryer", sel!(restartScryer:));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         self.append_item(&menu, mtm, "Open Logs", sel!(openLogs:));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        self.append_item(&menu, mtm, "Quit Scryer", sel!(quitScryer:));
+        self.append_item(&menu, mtm, "Quit PrimeScryer", sel!(quitScryer:));
         menu
     }
 
@@ -715,8 +715,8 @@ impl ScryerDelegate {
         self.show_window();
 
         let port = self.ivars().supervisor.borrow().port();
-        // Re-checking here is what makes "Stop Scryer" followed by "Open
-        // Scryer" work: the window is still showing the UI it loaded before
+        // Re-checking here is what makes "Stop PrimeScryer" followed by "Open
+        // PrimeScryer" work: the window is still showing the UI it loaded before
         // the server went away, and that page is now dead.
         if self.ivars().showing_app.get() && shared::server_ready(port) {
             return Ok(());
@@ -766,7 +766,7 @@ impl ScryerDelegate {
                 false,
             )
         };
-        window.setTitle(&NSString::from_str("Scryer"));
+        window.setTitle(&NSString::from_str("PrimeScryer"));
         window.setMinSize(NSSize::new(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT));
         window.center();
         // AppKit's default is to release a window when it closes; this window
@@ -886,7 +886,7 @@ impl ScryerDelegate {
                 self.render_popover(&PopoverContent {
                     status: None,
                     rows: Vec::new(),
-                    message: Some("Checking Scryer…".to_string()),
+                    message: Some("Checking PrimeScryer…".to_string()),
                 });
             }
             popover.showRelativeToRect_ofView_preferredEdge(
@@ -978,14 +978,12 @@ impl ScryerDelegate {
         stack.addArrangedSubview(&message);
         pin_width(&message, POPOVER_CONTENT_WIDTH);
 
-        let rows = (0..shared::POPOVER_ROWS)
-            .map(|_| {
-                let views = build_popover_row(mtm);
-                stack.addArrangedSubview(&views.row);
-                pin_width(&views.row, POPOVER_CONTENT_WIDTH);
-                views
-            })
-            .collect();
+        let rows = Vec::from_fn(shared::POPOVER_ROWS, |_| {
+            let views = build_popover_row(mtm);
+            stack.addArrangedSubview(&views.row);
+            pin_width(&views.row, POPOVER_CONTENT_WIDTH);
+            views
+        });
 
         PopoverViews {
             stack,
@@ -1118,7 +1116,7 @@ impl ScryerDelegate {
         };
         if let Err(error) = shared::relaunch_app_bundle(&bundle) {
             self.report(Err(format!(
-                "Scryer was updated, but the updated app could not be started: {error}\n\n\
+                "PrimeScryer was updated, but the updated app could not be started: {error}\n\n\
                  Open {} yourself to finish.",
                 bundle.display()
             )));
@@ -1199,7 +1197,7 @@ impl ScryerDelegate {
 
     fn report(&self, result: Result<(), String>) {
         if let Err(error) = result {
-            show_error_on_main_thread(self.mtm(), "Scryer", &error);
+            show_error_on_main_thread(self.mtm(), "PrimeScryer", &error);
         }
     }
 
@@ -1339,8 +1337,8 @@ fn install_main_menu(mtm: MainThreadMarker) {
     let main_menu = NSMenu::new(mtm);
 
     let app_menu = NSMenu::new(mtm);
-    app_menu.addItem(&key_item(mtm, "Quit Scryer", sel!(terminate:), "q"));
-    main_menu.addItem(&submenu_item(mtm, "Scryer", &app_menu));
+    app_menu.addItem(&key_item(mtm, "Quit PrimeScryer", sel!(terminate:), "q"));
+    main_menu.addItem(&submenu_item(mtm, "PrimeScryer", &app_menu));
 
     let file_menu = NSMenu::new(mtm);
     file_menu.addItem(&key_item(mtm, "Close Window", sel!(performClose:), "w"));
@@ -1414,15 +1412,15 @@ fn build_webview(mtm: MainThreadMarker, frame: NSRect) -> Retained<WKWebView> {
 /// render before anything is listening on the port.
 fn splash_html() -> String {
     document_html(
-        "Starting Scryer…",
-        "The desktop app is starting the Scryer server. This window will load the interface as soon as it answers.",
+        "Starting PrimeScryer…",
+        "The desktop app is starting the PrimeScryer server. This window will load the interface as soon as it answers.",
     )
 }
 
 fn startup_failure_html() -> String {
     document_html(
-        "Scryer did not start",
-        "The Scryer server did not answer in time. Choose Open Logs from the Scryer menu-bar item to see why, then choose Restart Scryer.",
+        "PrimeScryer did not start",
+        "The PrimeScryer server did not answer in time. Choose Open Logs from the PrimeScryer menu-bar item to see why, then choose Restart PrimeScryer.",
     )
 }
 
@@ -1430,7 +1428,7 @@ fn document_html(heading: &str, body: &str) -> String {
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
          <meta name=\"color-scheme\" content=\"dark light\">\
-         <title>Scryer</title>\
+         <title>PrimeScryer</title>\
          <style>\
          html,body{{height:100%;margin:0}}\
          body{{background:#070d1c;color:#dbe5ff;\
@@ -1673,6 +1671,6 @@ mod tests {
 
     #[test]
     fn the_smoke_watchdog_outlasts_a_cold_webkit_launch() {
-        assert!(SMOKE_TIMEOUT >= Duration::from_secs(60));
+        assert!(SMOKE_TIMEOUT >= Duration::from_mins(1));
     }
 }

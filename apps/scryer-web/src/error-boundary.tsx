@@ -13,9 +13,9 @@ import {
   browserRecoveryEnvironment,
   recoverFromViteImportError,
 } from "@/lib/utils/vite-import-recovery";
-import { buildAppUrl } from "@/lib/runtime-config";
+import { buildAppUrl, publicAssetUrl } from "@/lib/runtime-config";
 
-const logoUrl = `${import.meta.env.BASE_URL}scryer-logo.svg`;
+const logoUrl = publicAssetUrl("scryer-logo.svg");
 
 function errorInfo(
   error: unknown,
@@ -83,7 +83,11 @@ export function RouteErrorBoundary() {
     <div className="flex min-h-dvh items-center justify-center bg-[#070d1c] px-6 py-12 text-[#dbe5ff] [color-scheme:dark]">
       <div className="flex w-full min-w-0 max-w-md flex-col items-center text-center">
         {/* Logo */}
-        <img src={logoUrl} alt="Scryer" className="mb-8 h-16 w-16 opacity-60" />
+        <img
+          src={logoUrl}
+          alt="PrimeScryer"
+          className="mb-8 h-16 w-16 opacity-60"
+        />
 
         {/* Status code */}
         {status !== null && (

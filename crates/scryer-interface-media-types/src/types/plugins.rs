@@ -148,6 +148,12 @@ pub struct TrackedRulePackMemberPayload {
     pub description: Option<String>,
     /// Local facet scope; empty when the retained rule no longer exists.
     pub applied_facets: Vec<String>,
+    /// Tags the rule is narrowed to, or null when it applies wherever its
+    /// facts match or the retained rule no longer exists.
+    pub managed_tag_filter: Option<Vec<String>>,
+    /// Whether the rule's source reads a tag filter. A filter set on a rule
+    /// that does not is kept but has no effect.
+    pub tag_filter_supported: bool,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -181,6 +187,16 @@ pub struct TrackedRulePackPriorityInput {
     pub template_id: String,
     /// Local evaluation priority.
     pub priority: i32,
+}
+
+#[derive(InputObject, Clone)]
+/// Tag filter to retain for one tracked source template.
+pub struct TrackedRulePackTagFilterInput {
+    /// Stable template ID from the source pack.
+    pub template_id: String,
+    /// Tags the rule is narrowed to. An empty list clears the filter so the
+    /// rule applies wherever its facts match.
+    pub tags: Vec<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -249,6 +265,8 @@ pub struct PluginCatalogStatusPayload {
     pub restore_warnings: Vec<String>,
     /// Last catalog error, or null when none is recorded.
     pub last_error: Option<String>,
+    /// Stable reason code when this distribution does not use the upstream plugin catalog; null when it does.
+    pub distribution_reason: Option<String>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

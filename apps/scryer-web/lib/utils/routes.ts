@@ -86,10 +86,15 @@ export function canAccessSettingsSection(
     case "qualityProfiles":
     case "delayProfiles":
     case "titleTags":
+    case "catalogSources":
     case "rules":
     case "requestRules":
     case "post-processing":
     case "subtitles":
+    case "transcoding":
+    case "posterOverlays":
+    case "posterOverlayCollections":
+    case "posterOverlaySync":
       return canManageCatalogSettings;
     default:
       return false;

@@ -11,6 +11,7 @@ use application_updater::pipeline::{
 };
 use scryer_application::application_upgrade::{SCRYER_PRODUCT, msi_source::retain_installer};
 use scryer_application::disk::{Disk, Parents};
+use scryer_application::distribution::DistributionPolicy;
 use serde::Deserialize;
 use std::path::Path;
 
@@ -89,7 +90,26 @@ async fn powershell(
     Ok(output.stdout)
 }
 
+/// Why a build without upstream updates refuses to recover or install an
+/// official release. Nothing is discovered, fetched or changed first.
+const UPSTREAM_INSTALLERS_REFUSED: &str = "This distribution does not install or repair official Scryer releases. Nothing was checked, downloaded or changed.";
+
+/// Refuse before local discovery and before any network call when this build
+/// does not take official releases.
+fn ensure_upstream_installers(policy: DistributionPolicy) -> Result<(), String> {
+    if policy.upstream_updates {
+        Ok(())
+    } else {
+        Err(UPSTREAM_INSTALLERS_REFUSED.to_string())
+    }
+}
+
 pub async fn repair() -> Result<(), String> {
+    repair_under(DistributionPolicy::BUILD).await
+}
+
+async fn repair_under(policy: DistributionPolicy) -> Result<(), String> {
+    ensure_upstream_installers(policy)?;
     scryer_outbound_http::install_default_rustls_provider();
     let discovery: Discovery = serde_json::from_slice(&powershell("discover", None, None).await?)
         .map_err(|e| e.to_string())?;
@@ -169,7 +189,12 @@ pub async fn repair() -> Result<(), String> {
     reason = "This module is shared by scryer (repair only) and scryer-setup (install)."
 )]
 pub async fn install(version: &str) -> Result<bool, String> {
-    repair().await?;
+    install_under(DistributionPolicy::BUILD, version).await
+}
+
+async fn install_under(policy: DistributionPolicy, version: &str) -> Result<bool, String> {
+    ensure_upstream_installers(policy)?;
+    repair_under(policy).await?;
     let discovery: Discovery = serde_json::from_slice(&powershell("discover", None, None).await?)
         .map_err(|e| e.to_string())?;
     let client = application_upgrade_http_client(&SCRYER_PRODUCT).map_err(|e| e.to_string())?;
@@ -236,5 +261,36 @@ mod tests {
         candidate.package_code = "b".into();
         candidate.product_code = "different".into();
         assert!(!original.matches(&candidate));
+    }
+
+    // Past the guard, both entry points would spawn PowerShell discovery,
+    // which fails differently on a test host, so the exact refusal proves
+    // that nothing ran before it.
+    #[tokio::test]
+    async fn the_fork_build_refuses_installer_repair_before_discovery_or_network() {
+        assert_eq!(
+            repair_under(DistributionPolicy::FORK).await,
+            Err(UPSTREAM_INSTALLERS_REFUSED.to_string())
+        );
+    }
+
+    #[tokio::test]
+    async fn the_fork_build_refuses_setup_before_discovery_or_network() {
+        assert_eq!(
+            install_under(DistributionPolicy::FORK, "0.21.16").await,
+            Err(UPSTREAM_INSTALLERS_REFUSED.to_string())
+        );
+    }
+
+    #[test]
+    fn the_build_policy_decides_whether_installers_are_refused() {
+        assert_eq!(
+            ensure_upstream_installers(DistributionPolicy::BUILD),
+            Err(UPSTREAM_INSTALLERS_REFUSED.to_string())
+        );
+        assert_eq!(
+            ensure_upstream_installers(DistributionPolicy::UPSTREAM),
+            Ok(())
+        );
     }
 }

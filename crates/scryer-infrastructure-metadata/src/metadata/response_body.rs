@@ -1,3 +1,4 @@
+use scryer_application::url_redaction::EndpointSecrets;
 use scryer_application::{AppError, AppResult};
 
 pub const RESPONSE_BODY_PREVIEW_LIMIT_BYTES: usize = 4 * 1024;
@@ -9,6 +10,9 @@ pub struct ResponseBodyPreview {
     pub content_length: Option<u64>,
     pub content_type: Option<String>,
     pub truncated: bool,
+    /// Secrets of the endpoint the body came from. `text` keeps the body as
+    /// received for parsing; only [`Self::escaped_text`] removes them.
+    display_secrets: EndpointSecrets,
 }
 
 impl ResponseBodyPreview {
@@ -31,9 +35,7 @@ impl ResponseBodyPreview {
         let text = String::from_utf8_lossy(&bytes[..preview_len]).into_owned();
         let truncated = truncated
             || bytes.len() > RESPONSE_BODY_PREVIEW_LIMIT_BYTES
-            || content_length
-                .map(|len| len > preview_len as u64)
-                .unwrap_or(false);
+            || content_length.map_or_default(|len| len > preview_len as u64);
 
         Self {
             text,
@@ -41,11 +43,26 @@ impl ResponseBodyPreview {
             content_length,
             content_type,
             truncated,
+            display_secrets: EndpointSecrets::default(),
         }
     }
 
+    /// Makes [`Self::escaped_text`] replace these secrets, for a body that
+    /// may echo the request URI back.
+    pub fn with_display_redaction(mut self, secrets: &EndpointSecrets) -> Self {
+        self.display_secrets = secrets.clone();
+        self
+    }
+
+    /// The body for a single log line or error message, with the endpoint's
+    /// secrets replaced when [`Self::with_display_redaction`] supplied them.
     pub fn escaped_text(&self) -> String {
-        self.text.escape_debug().collect()
+        let text = if self.truncated {
+            self.display_secrets.redact_truncated(&self.text)
+        } else {
+            self.display_secrets.redact(&self.text)
+        };
+        text.escape_debug().collect()
     }
 }
 
@@ -64,10 +81,9 @@ pub async fn read_response_body_preview(
     let mut truncated = false;
 
     while bytes.len() < RESPONSE_BODY_PREVIEW_LIMIT_BYTES {
-        let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|error| AppError::Repository(format!("{read_context}: {error}")))?
+        let Some(chunk) = response.chunk().await.map_err(|error| {
+            AppError::Repository(format!("{read_context}: {}", error.without_url()))
+        })?
         else {
             break;
         };

@@ -30,6 +30,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 位元組無效。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "找不到路由指定的下載用戶端。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk 需要 API 金鑰。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 金鑰或使用者名稱／密碼。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -120,6 +122,10 @@ const zh_TW: LocaleDictionary = {
     "可用空間不足以進行應用程式升級。",
   "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
     "已有應用程式升級工作正在執行。",
+  "error.reason.DISTRIBUTION_UPSTREAM_PLUGIN_CATALOG_DISABLED":
+    "此發行版本不使用 Scryer 官方外掛目錄。已安裝的外掛仍可正常運作。",
+  "error.reason.DISTRIBUTION_UPSTREAM_UPDATES_DISABLED":
+    "此發行版本不提供 Scryer 官方版本。若要升級，請安裝此發行版本的較新版本。",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
     "應用程式升級日誌記錄了不支援的階段。",
   "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":
@@ -297,6 +303,10 @@ const zh_TW: LocaleDictionary = {
     "此備份套件已加密，需要密碼。",
   "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
     "此備份包含檔案與資料夾以外的內容，因此無法還原。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLES_SPLIT_FOREIGN_KEY":
+    "備份只包含一組相互關聯的 PrimeScryer 資料表中的一部分，還原會破壞這些資料表之間的關聯。",
+  "error.reason.SECURITY_BACKUP_BUNDLE_FORK_TABLE_INSTANT_INVALID":
+    "備份中的一個 PrimeScryer 資料表包含無效的時間戳記，因此無法還原此備份。",
   "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "備份套件無效。",
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND": "找不到備份套件。",
   "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
@@ -304,9 +314,9 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "備份套件仍在建立中。",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "備份的資料表與此版本 Scryer 可還原的內容不符。",
+    "備份的資料表與此版本 PrimeScryer 可還原的內容不符。",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "此備份的項目數超過 Scryer 備份應有的數量，因此無法還原。",
+    "此備份的項目數超過 PrimeScryer 備份應有的數量，因此無法還原。",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "備份總和檢查碼清單不完整。",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH": "某個備份總和檢查碼不符。",
@@ -377,7 +387,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "此登入連線未設定外部登入。",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "無法為外部帳號配置 Scryer 使用者名稱。",
+    "無法為外部帳號配置 PrimeScryer 使用者名稱。",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "認證資訊無效。",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE": "無法使用認證資訊。",
   "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT": "目前的密碼不正確。",
@@ -417,7 +427,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "不支援此加密備份版本。",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "外部管理的使用者無法設定 Scryer 密碼。",
+    "外部管理的使用者無法設定 PrimeScryer 密碼。",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED": "外部帳號已停用。",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
     "外部帳號已停用，必須由管理員修復。",
@@ -456,7 +466,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Jellyfin 邀請需要從選擇器中選取 Jellyfin 使用者。",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Jellyfin 邀請需要已儲存的 Jellyfin API 金鑰，Scryer 才能解析不可變的使用者 ID。",
+    "Jellyfin 邀請需要已儲存的 Jellyfin API 金鑰，PrimeScryer 才能解析不可變的使用者 ID。",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "Jellyfin 連結授權已變更。",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID": "Jellyfin 使用者 ID 無效。",
@@ -549,7 +559,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Plex 邀請需要從選擇器中選取 Plex 使用者。",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Plex 邀請需要已儲存的 Plex 權杖，Scryer 才能解析不可變的使用者 ID。",
+    "Plex 邀請需要已儲存的 Plex 權杖，PrimeScryer 才能解析不可變的使用者 ID。",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "使用 Plex 驗證前必須先探索 Plex 伺服器。",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -669,7 +679,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "某個衝突資料夾路徑指向檔案而非目錄。",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer 沒有權限讀取某個衝突檔案或資料夾。",
+    "PrimeScryer 沒有權限讀取某個衝突檔案或資料夾。",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "無法讀取某個衝突檔案或資料夾。請檢查儲存空間存取並重新整理預覽。",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -744,16 +754,27 @@ const zh_TW: LocaleDictionary = {
   "error.reason.MEDIA_PROBE_MALFORMED":
     "媒體結構格式錯誤。請在匯入前檢查來源檔案。",
   "error.reason.MEDIA_PROBE_ENCRYPTED": "媒體已加密，無法驗證。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "檔案比其容器宣告的短，部分內容缺失。匯入將等待審查。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "容器（{{structure}}）宣告了 {{declaredEnd}}，但檔案只有 {{fileLength}}，缺少 {{missingBytes}}。匯入將等待審查。",
+  "media.extentStructure.matroskaSegment": "Matroska 區段",
+  "media.extentStructure.matroskaSeekEntry": "Matroska 尋址項目",
+  "media.extentStructure.mp4TopLevelBox": "MP4 頂層方塊",
+  "media.extentStructure.mp4SampleTable": "MP4 樣本表",
+  "media.extentStructure.riffSize": "RIFF 標頭大小",
+  "media.extentStructure.aviMovi": "AVI movi 清單",
+  "media.extentStructure.aviIndex": "AVI 索引",
+  "media.extentStructure.unknown": "未知結構",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "此檔案已被標記為此作品的不良檔案，因此未匯入。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "無法檢查此作品的不良檔案，因此匯入將等待審查。",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "系統時鐘偏差超過 5 分鐘，Scryer 無法連線至中繼資料閘道。請同步系統時鐘並重新啟動 Scryer。",
-  "initialAuth.title": "設定 Scryer 的存取方式",
+    "系統時鐘偏差超過 5 分鐘，PrimeScryer 無法連線至中繼資料閘道。請同步系統時鐘並重新啟動 PrimeScryer。",
+  "initialAuth.title": "設定 PrimeScryer 的存取方式",
   "initialAuth.description": "繼續之前，請選擇此執行個體是否需要登入。",
-  "initialAuth.choose": "其他人應如何存取 Scryer？",
+  "initialAuth.choose": "其他人應如何存取 PrimeScryer？",
   "initialAuth.passwordMode": "需要管理員密碼",
   "initialAuth.noAuthMode": "不驗證直接繼續",
   "initialAuth.environment": "您的啟動環境限制了可用的驗證模式。",
@@ -763,28 +784,28 @@ const zh_TW: LocaleDictionary = {
   "initialAuth.mismatch": "兩次輸入的密碼不一致。",
   "initialAuth.acknowledge":
     "我了解任何能連到此未驗證執行個體的人都可以以管理員身分操作。現有的網路限制仍然適用。",
-  "initialAuth.networkHeading": "誰可以連到 Scryer？",
+  "initialAuth.networkHeading": "誰可以連到 PrimeScryer？",
   "initialAuth.networkLocal": "只有這台電腦",
   "initialAuth.networkLocalBody": "可透過 localhost 連線。",
-  "initialAuth.networkOther": "其他電腦可以連線到 Scryer",
+  "initialAuth.networkOther": "其他電腦可以連線到 PrimeScryer",
   "initialAuth.networkOtherBody":
-    "您網路上的其他裝置可以連到 Scryer。重新啟動後生效。",
+    "您網路上的其他裝置可以連到 PrimeScryer。重新啟動後生效。",
   "initialAuth.networkContainer": "網路存取由您的容器所發布的連接埠決定。",
   "initialAuth.networkEnvironment":
-    "此安裝以 SCRYER_BIND 固定了 Scryer 的位址。",
+    "此安裝以 SCRYER_BIND 固定了 PrimeScryer 的位址。",
   "initialAuth.noAuthNetworkWarning":
-    "若不驗證，您網路上任何能連到 Scryer 的人都會取得完整的管理員權限，而且從其他電腦進行未驗證存取已不建議使用。若其他電腦需要使用 Scryer，請改選「需要管理員密碼」。",
-  "initialAuth.restartTitle": "重新啟動 Scryer",
+    "若不驗證，您網路上任何能連到 PrimeScryer 的人都會取得完整的管理員權限，而且從其他電腦進行未驗證存取已不建議使用。若其他電腦需要使用 PrimeScryer，請改選「需要管理員密碼」。",
+  "initialAuth.restartTitle": "重新啟動 PrimeScryer",
   "initialAuth.restartBody":
-    "設定已儲存。Scryer 重新啟動後，其他電腦即可連線。",
+    "設定已儲存。PrimeScryer 重新啟動後，其他電腦即可連線。",
   "initialAuth.restartNow": "立即重新啟動",
   "initialAuth.restartLater": "稍後重新啟動",
-  "initialAuth.restarting": "正在重新啟動 Scryer…",
+  "initialAuth.restarting": "正在重新啟動 PrimeScryer…",
   "initialAuth.restartUnreachable":
-    "Scryer 已 45 秒沒有回應。請檢查伺服器輸出，然後重新載入此頁面。",
+    "PrimeScryer 已 45 秒沒有回應。請檢查伺服器輸出，然後重新載入此頁面。",
   "initialAuth.code": "設定代碼",
   "initialAuth.codeHelp":
-    "一次性代碼可在伺服器主控台或容器／服務輸出中找到。桌面版請開啟 Scryer 資料資料夾中的 logs/console.log。重新啟動 Scryer 會更換代碼。",
+    "一次性代碼可在伺服器主控台或容器／服務輸出中找到。桌面版請開啟 PrimeScryer 資料資料夾中的 logs/console.log。重新啟動 PrimeScryer 會更換代碼。",
   "initialAuth.continue": "儲存密碼並繼續",
   "initialAuth.continueWithout": "確認不驗證並繼續",
   "initialAuth.saving": "正在儲存…",
@@ -795,7 +816,7 @@ const zh_TW: LocaleDictionary = {
   "initialAuth.alreadyCompleted": "驗證設定已完成。請重新整理以繼續。",
   "initialAuth.replaceRequired": "請以臨時管理員密碼登入並更換它。",
   "initialAuth.invalidCode":
-    "請輸入伺服器主控台中的設定代碼；桌面版請查看 Scryer 資料資料夾中的 logs/console.log。",
+    "請輸入伺服器主控台中的設定代碼；桌面版請查看 PrimeScryer 資料資料夾中的 logs/console.log。",
   "initialAuth.rateLimited": "錯誤的設定代碼次數過多。請等待一分鐘後再試一次。",
   "initialAuth.modeConflict": "此選擇與啟動環境或提供的密碼衝突。",
   "initialAuth.acknowledgeRequired": "請確認您要在不驗證的情況下繼續。",
@@ -810,17 +831,23 @@ const zh_TW: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "請輸入 IP 位址，例如 127.0.0.1 或 192.168.1.20，不含連接埠。",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "此安裝以 SCRYER_BIND 設定 Scryer 的位址，因此無法在此變更。",
+    "此安裝以 SCRYER_BIND 設定 PrimeScryer 的位址，因此無法在此變更。",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "請選擇一個位址或預設值，不能兩者都選。",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer 已在使用此網路設定，無須重新啟動。",
+    "PrimeScryer 已在使用此網路設定，無須重新啟動。",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer 無法在此自行重新啟動。請以您啟動它的方式重新啟動。",
+    "PrimeScryer 無法在此自行重新啟動。請以您啟動它的方式重新啟動。",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID": "延遲設定檔目錄無效。",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "受信任 Proxy 原則無效。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做種設定檔無效。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "此下載用戶端無法刪除下載的檔案。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "匯入仍在使用此下載的檔案。請在保留檔案的情況下移除，或稍後再試。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "此下載的檔案是或可能是媒體櫃檔案，因此不能隨下載一併刪除。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "外掛描述與此 SDK 不相容。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -828,7 +855,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "WebSocket 連線不支援 API 金鑰。",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "未驗證的 WebSocket 存取需要 Scryer 網頁用戶端證明。",
+    "未驗證的 WebSocket 存取需要 PrimeScryer 網頁用戶端證明。",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "某個允許的主機名稱無效。請輸入最多 64 個主機名稱，不含協定、連接埠或路徑。",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -836,7 +863,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "在僅信任來自受信任 Proxy 的轉送位址之前，請先新增一個受信任 Proxy。",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "連到 Scryer 所用的主機名稱不在其允許的主機名稱清單中。",
+    "連到 PrimeScryer 所用的主機名稱不在其允許的主機名稱清單中。",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "成品 URL 解析到私人或其他被禁止的目的地。",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE": "無法解析成品主機。",
@@ -1056,7 +1083,7 @@ const zh_TW: LocaleDictionary = {
     "無法根據此下載驗證現有輸出。已將其保留以供檢查。",
   "palette.title": "色彩配置",
   "palette.description": "為您的帳號選擇在所有裝置上的外觀。",
-  "palette.scryerDefault": "Scryer 預設",
+  "palette.scryerDefault": "PrimeScryer 預設",
   "palette.slate": "石板",
   "palette.ocean": "海洋",
   "palette.forest": "森林",
@@ -1064,6 +1091,22 @@ const zh_TW: LocaleDictionary = {
   "palette.ember": "餘燼",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草紙",
+  "palette.terminal": "終端機",
+  "palette.arctic": "極地",
+  "palette.highContrast": "高對比",
+  "palette.dune": "沙丘",
+  "palette.sequoia": "紅杉",
+  "palette.dusk": "黃昏",
+  "palette.lagoon": "潟湖",
+  "palette.psychosis": "精神錯亂",
+  "palette.neon": "霓虹",
+  "palette.reactor": "反應爐",
+  "palette.acid": "酸性",
+  "palette.synthwave": "合成器浪潮",
+  "palette.style": "樣式",
+  "palette.styleStandard": "標準",
+  "palette.styleSquare": "方正",
+  "palette.styleGlass": "玻璃",
   "palette.choose": "選擇色彩配置",
   "palette.saveFailed": "無法儲存您的外觀。已還原先前的選擇。",
   "titleDelete.refusal.selection": "請選取不重複的作品。",
@@ -1082,9 +1125,13 @@ const zh_TW: LocaleDictionary = {
     "下載密碼重試正在等待核對。如果用戶端已不再有該工作，請移除此下載。",
   "titleDelete.refusal.recycle": "作品已刪除，但部分資源回收筒項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再試一次。",
+  "titleDelete.refusal.recycleBinChanged":
+    "資源回收筒已被開啟或關閉。請重新預覽並確認。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "資源回收筒已關閉，因此沒有刪除任何內容。請重新預覽。",
   "settings.downloadClientHttpDownloadDir": "下載資料夾",
   "settings.downloadClientHttpDownloadDirHelp":
-    "完成的檔案及其部分檔案的寫入位置（Scryer 看到的路徑）。此下載器的佇列儲存在其中的 .scryer-http 資料夾內。",
+    "完成的檔案及其部分檔案的寫入位置（PrimeScryer 看到的路徑）。此下載器的佇列儲存在其中的 .scryer-http 資料夾內。",
   "settings.downloadClientHttpMaxConcurrentDownloads": "同時下載數",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "同時下載的發佈數量（1 到 8）。",
@@ -1095,6 +1142,8 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下載到本機的速度，由此用戶端的所有下載共用。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 權杖",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "從 InfiniDysk 的「設定 → 下載用戶端」複製主機、連接埠和 API 金鑰。PrimeScryer 必須能以相同路徑（或透過路徑對應）看到 InfiniDysk 的完成資料夾及其掛載。從 InfiniDysk 移除工作絕不會刪除掛載中的檔案。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 帳戶的 API 權杖。",
   "settings.downloadClientTorboxCachedOnly": "僅限已快取",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒絕 TorBox 尚未快取的下載。",
@@ -1142,10 +1191,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.TORBOX_JOB_NOT_FOUND": "此 TorBox 用戶端沒有該下載。",
   "error.reason.TORBOX_TOKEN_REQUIRED": "TorBox 用戶端沒有 API 權杖。",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "TorBox 帳戶中的項目多於 Scryer 檢查新下載時讀取的數量。請在 TorBox 中刪除一些項目。",
+    "TorBox 帳戶中的項目多於 PrimeScryer 檢查新下載時讀取的數量。請在 TorBox 中刪除一些項目。",
   "settings.publicUrlTitle": "公開 URL",
   "settings.publicUrlHelp":
-    "使用者與服務存取 Scryer 所用的位址，例如 https://scryer.example.com。帳戶連結與 OAuth 會立即使用變更；通行金鑰要在 Scryer 重新啟動後才使用。",
+    "使用者與服務存取 PrimeScryer 所用的位址，例如 https://scryer.example.com。帳戶連結與 OAuth 會立即使用變更；通行金鑰要在 PrimeScryer 重新啟動後才使用。",
   "settings.publicUrlLabel": "公開 URL",
   "settings.publicUrlEnvironmentLocked":
     "由 SCRYER_PUBLIC_URL 設定。請修改環境變數以變更。",
@@ -1158,16 +1207,16 @@ const zh_TW: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "公開 URL 不能包含查詢字串或片段。",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer 在根路徑提供服務，因此公開 URL 不能包含路徑。",
+    "PrimeScryer 在根路徑提供服務，因此公開 URL 不能包含路徑。",
   "settings.publicUrlError.path_mismatch":
-    "公開 URL 的路徑必須留空或與 Scryer 的基本路徑相同。",
+    "公開 URL 的路徑必須留空或與 PrimeScryer 的基本路徑相同。",
   "settings.publicUrlError.environment_locked":
     "公開 URL 由 SCRYER_PUBLIC_URL 設定，無法在此變更。",
   "settings.publicUrlError.save_and_reset": "不能同時儲存與清除公開 URL。",
   "settings.publicUrlError.passkey_acknowledgement_required":
     "此變更會使已註冊的通行金鑰失效。請確認後再儲存。",
   "settings.publicUrlPasskeyRestart":
-    "通行金鑰會在 Scryer 重新啟動後採用變更後的公開 URL。",
+    "通行金鑰會在 PrimeScryer 重新啟動後採用變更後的公開 URL。",
   "settings.publicUrlClear": "清除公開 URL",
   "settings.publicUrlSaved": "已儲存公開 URL。",
   "settings.publicUrlLoadError": "無法載入公開 URL。",
@@ -1181,16 +1230,16 @@ const zh_TW: LocaleDictionary = {
   "settings.publicUrlBindAddress": "綁定位址",
   "settings.publicUrlBindPending": "重新啟動後的監聽位址",
   "settings.networkGroupTitle": "網路",
-  "settings.networkTitle": "誰可以連線到 Scryer",
+  "settings.networkTitle": "誰可以連線到 PrimeScryer",
   "settings.networkHelp":
-    "選擇只有這台電腦，或網路上的其他電腦也能開啟 Scryer。變更會在 Scryer 重新啟動後生效。",
+    "選擇只有這台電腦，或網路上的其他電腦也能開啟 PrimeScryer。變更會在 PrimeScryer 重新啟動後生效。",
   "settings.networkAdvanced": "進階",
   "settings.networkCustom": "這台電腦上的特定位址",
   "settings.networkCustomLabel": "IP 位址",
   "settings.networkCustomHelp":
-    "輸入屬於這台電腦的 IP 位址，例如它在網路上的位址。Scryer 會保留目前的連接埠。",
+    "輸入屬於這台電腦的 IP 位址，例如它在網路上的位址。PrimeScryer 會保留目前的連接埠。",
   "settings.networkPinnedEnvironment":
-    "這些控制項已停用，因為 Scryer 啟動設定中的 SCRYER_BIND 覆寫了此設定。以 cargo xtask serve 啟動的開發執行會自動設定它。請在啟動設定中變更位址並重新啟動 Scryer，或移除覆寫以在此管理。",
+    "這些控制項已停用，因為 PrimeScryer 啟動設定中的 SCRYER_BIND 覆寫了此設定。以 cargo xtask serve 啟動的開發執行會自動設定它。請在啟動設定中變更位址並重新啟動 PrimeScryer，或移除覆寫以在此管理。",
   "settings.networkPinnedContainer":
     "網路存取由您的容器發布的連接埠決定，因此無法在此變更。",
   "settings.networkClear": "使用預設值",
@@ -1198,20 +1247,21 @@ const zh_TW: LocaleDictionary = {
   "settings.networkLoadError": "無法載入網路存取設定。",
   "settings.networkSaveError": "無法儲存網路存取設定。",
   "settings.networkPendingSource": "重新啟動後",
-  "settings.networkRestartPending": "Scryer 重新啟動後將在 {{address}} 監聽。",
+  "settings.networkRestartPending":
+    "PrimeScryer 重新啟動後將在 {{address}} 監聽。",
   "settings.networkRestartNow": "立即重新啟動",
-  "settings.networkRestarting": "正在重新啟動 Scryer…",
+  "settings.networkRestarting": "正在重新啟動 PrimeScryer…",
   "settings.networkRestartUnreachable":
-    "Scryer 已 45 秒沒有回應。若您變更了可連線的對象，請在新位址（{{address}}）開啟它，或檢查伺服器輸出。",
-  "settings.networkRestartFailed": "無法重新啟動 Scryer。",
+    "PrimeScryer 已 45 秒沒有回應。若您變更了可連線的對象，請在新位址（{{address}}）開啟它，或檢查伺服器輸出。",
+  "settings.networkRestartFailed": "無法重新啟動 PrimeScryer。",
   "settings.networkFallbackTitle":
-    "Scryer 正在 {{address}} 監聽，而非設定的位址。",
+    "PrimeScryer 正在 {{address}} 監聽，而非設定的位址。",
   "settings.networkFallback.unbindable":
-    "Scryer 無法使用 {{address}}，因此維持只能從這台電腦連線。請確認該位址屬於這台電腦，然後再選擇一次。",
+    "PrimeScryer 無法使用 {{address}}，因此維持只能從這台電腦連線。請確認該位址屬於這台電腦，然後再選擇一次。",
   "settings.networkFallback.storedInvalid":
-    "已儲存的網路位址無效，因此 Scryer 使用了預設值。請再選擇一次以取代它。",
+    "已儲存的網路位址無效，因此 PrimeScryer 使用了預設值。請再選擇一次以取代它。",
   "settings.networkFallback.storedUnreadable":
-    "無法讀取已儲存的網路位址，因此 Scryer 使用了預設值。請再選擇一次以取代它。",
+    "無法讀取已儲存的網路位址，因此 PrimeScryer 使用了預設值。請再選擇一次以取代它。",
   "settings.publicUrlTrustedProxies": "受信任的 Proxy",
   "settings.publicUrlPasskeyRpId": "通行金鑰依賴方 ID",
   "settings.publicUrlPasskeyRpOrigin": "通行金鑰來源",
@@ -1228,9 +1278,9 @@ const zh_TW: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "{{users}} 位使用者擁有通行金鑰。其中 {{passkeyOnly}} 位沒有驗證器應用程式作為第二因素，將會被鎖定：在其驗證因素被重設前完全無法登入。",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer 無法統計已註冊的通行金鑰；請假設部分使用者會被鎖定。",
+    "PrimeScryer 無法統計已註冊的通行金鑰；請假設部分使用者會被鎖定。",
   "settings.publicUrlPasskeyWarningRecovery":
-    "若要恢復存取，仍可登入的管理員可以開啟「{{users}}」，為每位被鎖定的使用者使用「{{reset}}」；或還原公開 URL 並重新啟動 Scryer；或以 SCRYER_RECOVERY_ADMIN_PASSWORD 啟動 Scryer，以復原管理員身分登入。",
+    "若要恢復存取，仍可登入的管理員可以開啟「{{users}}」，為每位被鎖定的使用者使用「{{reset}}」；或還原公開 URL 並重新啟動 PrimeScryer；或以 SCRYER_RECOVERY_ADMIN_PASSWORD 啟動 PrimeScryer，以復原管理員身分登入。",
   "settings.publicUrlPasskeyWarningConfirm": "仍然儲存",
   "settings.pluginSettings": "外掛設定",
   "settings.pluginSettingsLoadFailed": "無法載入外掛設定。",
@@ -1299,6 +1349,26 @@ const zh_TW: LocaleDictionary = {
   "mediaInfo.discImportMovie": "匯入電影",
   "mediaInfo.discSkip": "略過 (未分配)",
   "mediaInfo.discAutomaticChoice": "自動選擇最長標題",
+  "mediaInfo.discFolderImport":
+    "請選擇此 Blu-ray 資料夾中哪個標題是正片。只會匯入該標題。",
+  "mediaInfo.discFolderTranscodingOff":
+    "此伺服器無法使用轉碼，因此無法在這裡選擇光碟標題。",
+  "mediaInfo.discFolderHeld": "自動匯入暫緩了此光碟：{{reason}}",
+  "mediaInfo.discFolderAutomatic": "自動選擇",
+  "mediaInfo.discFolderMoreTitles":
+    "光碟的 {{count}} 個標題中有 {{shown}} 個長度足以成為正片；其餘未列出。",
+  "mediaInfo.discFolderTitleFacts":
+    "章節 {{chapters}} · 片段 {{clips}} · 視角 {{angles}}",
+  "mediaInfo.discFolderAudio": "音訊：{{tracks}}",
+  "mediaInfo.discFolderSubtitles": "字幕：{{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "與 {{titles}} 播放相同的片段",
+  "mediaInfo.discFolderFullestStreams": "最完整的串流清單，自動匯入會複製它",
+  "mediaInfo.discAudioOtherCodec": "其他編解碼器",
+  "mediaInfo.discAudioLayout.MONO": "單聲道",
+  "mediaInfo.discAudioLayout.STEREO": "立體聲",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "多聲道",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "立體聲 + 多聲道",
   "mediaInfo.discNoTitles": "未找到支援的光碟標題。原始檔案將保留原位。",
   "scoring.mandatoryRejection": "未滿足強制要求",
   "scoring.finalScoreRejection": "最終評分不合格",
@@ -1318,6 +1388,7 @@ const zh_TW: LocaleDictionary = {
   "help.seasonInteractiveSearchTooltip":
     "立即搜尋整季，並選擇要加入佇列的發行。",
   "label.refresh": "重新整理",
+  "label.loadMore": "載入更多",
   "label.refreshing": "重新整理中…",
   "label.retry": "重試",
   "label.save": "儲存",
@@ -1339,9 +1410,10 @@ const zh_TW: LocaleDictionary = {
   "folderBrowser.selectPath": "選擇路徑",
   "folderBrowser.go": "前往",
   "folderBrowser.descriptionFileOrFolder":
-    "瀏覽 Scryer 主機上的路徑並選擇檔案或資料夾。",
-  "folderBrowser.descriptionFile": "瀏覽 Scryer 主機上的路徑並選擇檔案。",
-  "folderBrowser.descriptionFolder": "瀏覽 Scryer 主機上的路徑並選擇資料夾。",
+    "瀏覽 PrimeScryer 主機上的路徑並選擇檔案或資料夾。",
+  "folderBrowser.descriptionFile": "瀏覽 PrimeScryer 主機上的路徑並選擇檔案。",
+  "folderBrowser.descriptionFolder":
+    "瀏覽 PrimeScryer 主機上的路徑並選擇資料夾。",
   "folderBrowser.loading": "正在載入資料夾",
   "folderBrowser.emptyFilesAndFolders": "沒有檔案或子目錄",
   "folderBrowser.emptyFolders": "沒有子目錄",
@@ -1371,9 +1443,9 @@ const zh_TW: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "這裡已有同名的檔案或資料夾。部分磁碟機不區分大小寫。",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer 無權在此建立資料夾。請檢查執行 Scryer 的使用者（Docker 中的 PUID 和 PGID）對該資料夾的權限。",
+    "PrimeScryer 無權在此建立資料夾。請檢查執行 PrimeScryer 的使用者（Docker 中的 PUID 和 PGID）對該資料夾的權限。",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "此磁碟機為唯讀。如果 Scryer 在 Docker 中執行，請檢查磁碟區是否以唯讀方式（:ro）掛載。",
+    "此磁碟機為唯讀。如果 PrimeScryer 在 Docker 中執行，請檢查磁碟區是否以唯讀方式（:ro）掛載。",
   "error.reason.FOLDER_CREATE_DISK_FULL": "磁碟機已滿，或儲存配額已用完。",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
     "此資料夾內的子資料夾數量已達磁碟機允許的上限。",
@@ -1381,7 +1453,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "磁碟機或網路共用沒有回應。請檢查它是否已連接並掛載。",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer 無法建立資料夾。詳細資料請查看伺服器記錄。",
+    "PrimeScryer 無法建立資料夾。詳細資料請查看伺服器記錄。",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK": "目錄篩選項目不能是空白。",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
     "請選擇 0 到 10 之間的最低評分。",
@@ -1487,6 +1559,7 @@ const zh_TW: LocaleDictionary = {
   "label.createEnabled": "建立並啟用",
   "label.createDisabled": "建立但停用",
   "unit.seconds": "秒",
+  "unit.days": "天",
   "label.enable": "啟用",
   "label.disable": "停用",
   "label.version": "版本",
@@ -1527,8 +1600,8 @@ const zh_TW: LocaleDictionary = {
   "nav.auditLogs": "審計日誌",
   "nav.users": "使用者",
   "nav.securityAccess": "安全與訪問",
-  "nav.mobileTitle": "Scryer 導航",
-  "nav.mobileDescription": "Scryer 主導航",
+  "nav.mobileTitle": "PrimeScryer 導航",
+  "nav.mobileDescription": "PrimeScryer 主導航",
   "nav.mobileTrigger": "開啟導航",
   "nav.group.overview": "概覽",
   "nav.group.catalogs": "目錄",
@@ -1600,11 +1673,14 @@ const zh_TW: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} 個根目錄",
   "dashboard.rootCountOne": "1 個根目錄",
   "dashboard.storageFree": "剩餘 {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop 對此資料夾回報的是 Mac 主磁碟的資料，實際可用空間可能不同。",
   "dashboard.storageUnavailable": "無法獲取使用量",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "此媒體庫佔 {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "此媒體庫佔用 {{library}} TB；磁碟區已使用 {{used}} TB",
+  "dashboard.storageRootSize": "此處 {{size}}",
+  "dashboard.storageRingHint":
+    "此資料夾佔磁碟的 {{folder}}%，磁碟已使用 {{disk}}%。",
   "dashboard.tagLow": "偏低",
   "dashboard.tagCrit": "緊急",
   "dashboard.queueCount": "{{count}} 個進行中",
@@ -1701,7 +1777,6 @@ const zh_TW: LocaleDictionary = {
   "discovery.emptyDescription": "同步取得資料後，探索摘要將顯示於此。",
   "discovery.clearAll": "全部清除",
   "discovery.releaseYear": "發行年份",
-  "discovery.minimumRating": "最低評分",
   "discovery.studio": "製片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "藍光新發行",
@@ -1737,10 +1812,10 @@ const zh_TW: LocaleDictionary = {
   "settings.openMediaServers": "開啟媒體伺服器",
   "settings.securitySkipLocalIps": "本機 IP 略過登入",
   "settings.securitySkipLocalIpsHelp":
-    "啟用時，來自 10.0.0.0/8、172.16.0.0/12 或 192.168.0.0/16 的呼叫者無需登入即可存取 Scryer。",
+    "啟用時，來自 10.0.0.0/8、172.16.0.0/12 或 192.168.0.0/16 的呼叫者無需登入即可存取 PrimeScryer。",
   "settings.securityMcpEnabled": "允許 MCP 伺服器",
   "settings.securityMcpEnabledHelp":
-    "讓程式設計代理程式透過 /mcp 以 API 金鑰經由 MCP 使用 Scryer 的技能。關閉時，所有 MCP 請求都會被拒絕；API 金鑰仍可用於 GraphQL API。",
+    "讓程式設計代理程式透過 /mcp 以 API 金鑰經由 MCP 使用 PrimeScryer 的技能。關閉時，所有 MCP 請求都會被拒絕；API 金鑰仍可用於 GraphQL API。",
   "settings.securityMcpEnvOverride":
     "已設定 SCRYER_MCP_ENABLED，由它決定 MCP 伺服器是否回應。移除該變數後才會套用已儲存的選擇。",
   "settings.securityLocalTrust": "本機網路信任",
@@ -1749,7 +1824,7 @@ const zh_TW: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "位於未轉送用戶端位址的反向 Proxy 後方時並不安全。此時每個請求都會來自 Proxy 的本機位址並略過登入。",
   "settings.securityAuthlessProxyWarning":
-    "不登入時，Scryer 會接受任何來自本機位址的呼叫者。位於未轉送用戶端位址的反向 Proxy 後方時，每位訪客都會來自 Proxy 的本機位址並取得完整存取權。",
+    "不登入時，PrimeScryer 會接受任何來自本機位址的呼叫者。位於未轉送用戶端位址的反向 Proxy 後方時，每位訪客都會來自 Proxy 的本機位址並取得完整存取權。",
   "settings.securityRestrictLocalTrustToProxies":
     "只信任來自受信任 Proxy 的轉送位址",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -1762,32 +1837,34 @@ const zh_TW: LocaleDictionary = {
     "啟用後，變更系統與面向設定時需要最近通過 MFA 驗證。",
   "settings.securityMfaPasswordLogin": "密碼登入需要 MFA",
   "settings.securityMfaPasswordLoginHelp":
-    "啟用後，使用 Scryer 使用者名稱與密碼登入時需要單次動態驗證碼。通行密鑰登入不受影響。",
+    "啟用後，使用 PrimeScryer 使用者名稱與密碼登入時需要單次動態驗證碼。通行密鑰登入不受影響。",
   "settings.securityTotpJellyfinLogin": "Jellyfin 登入需要 MFA",
   "settings.securityTotpJellyfinLoginHelp":
-    "啟用後，Jellyfin 密碼穿透登入需要使用者已註冊的 Scryer 通行密鑰或驗證器要素。",
+    "啟用後，Jellyfin 密碼穿透登入需要使用者已註冊的 PrimeScryer 通行密鑰或驗證器要素。",
+  "settings.securityTotpEmbyLoginHelp":
+    "啟用後，透過本機 Emby 帳戶或 Emby Connect 登入 Emby 時，需要使用者已註冊的 PrimeScryer 通行金鑰或驗證器要素。",
   "settings.securitySavedPreference": "已儲存的偏好設定",
   "settings.securityEffectiveMode": "實際執行模式",
   "settings.securityOverrideTitle": "部署覆寫生效中",
   "settings.securityOverrideDescription":
-    "環境設定目前正在覆寫已儲存的偏好設定。若要使用不同的執行模式，請變更部署設定並重新啟動 Scryer。",
+    "環境設定目前正在覆寫已儲存的偏好設定。若要使用不同的執行模式，請變更部署設定並重新啟動 PrimeScryer。",
   "settings.securityOverrideReason": "覆寫來源：{{override}}",
   "settings.securityModeEnabled": "已啟用表單登入",
   "settings.securityModeDisabled": "開放管理模式",
   "settings.securityConfirmTitle": "要啟用表單登入嗎？",
   "settings.securityConfirmDescription":
-    "在 Scryer 開始要求登入前，請輸入您的密碼。",
+    "在 PrimeScryer 開始要求登入前，請輸入您的密碼。",
   "settings.securityConfirmPassword": "密碼",
   "settings.securityConfirmAction": "啟用",
   "settings.securitySetAdminPasswordTitle": "設定管理員密碼",
   "settings.securitySetAdminPasswordDescription":
-    "您的帳號尚未設定密碼。立即選擇一組密碼，Scryer 將會以此密碼啟用登入功能。",
+    "您的帳號尚未設定密碼。立即選擇一組密碼，PrimeScryer 將會以此密碼啟用登入功能。",
   "settings.securitySetAdminPasswordAction": "設定密碼並啟用",
   "settings.securitySetAdminPasswordMinLength": "至少 {{count}} 個字元。",
   "settings.securityPasswordTooShort": "密碼必須至少為 {{count}} 個字元。",
   "settings.securityDisableConfirmTitle": "要停用表單登入嗎？",
   "settings.securityDisableConfirmDescription":
-    "重新載入後，Scryer 將回到開放管理模式。",
+    "重新載入後，PrimeScryer 將回到開放管理模式。",
   "settings.securityDisableConfirmAction": "停用",
   "settings.securityCredentialsInvalid": "密碼無效。",
   "settings.securityCredentialsInsufficient": "該帳號無法管理設定。",
@@ -1933,7 +2010,7 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyTestDescription":
     "透過已儲存的 Proxy 抓取此 URL，並顯示端點回報的公開 IP。",
   "settings.proxyTestSolverDescription":
-    "要求求解器抓取此 URL 並顯示其傳出 IP。此操作僅檢查抓取功能，不會驗證挑戰求解或 Scryer 其他流量所使用的路由。",
+    "要求求解器抓取此 URL 並顯示其傳出 IP。此操作僅檢查抓取功能，不會驗證挑戰求解或 PrimeScryer 其他流量所使用的路由。",
   "settings.proxyTestRunning": "正在測試對外連線…",
   "settings.proxyTestExitIp": "Proxy 出口 IP",
   "settings.proxyTestSolverIp": "求解器出口 IP",
@@ -1954,10 +2031,10 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（已停用）",
   "settings.proxyClearPassword": "清除已儲存的密碼",
   "settings.proxyTunnelAuthHelp":
-    "SSH 需要使用者名稱和 Ed25519 私鑰，不支援密碼認證。",
+    "SSH 需要使用者名稱和 Ed25519 或 ML-DSA 私鑰，不支援密碼認證。",
   "settings.proxyPrivateKey": "私鑰",
   "settings.proxyPrivateKeyHelp":
-    "僅支援 Ed25519 私鑰；請使用 `ssh-keygen -t ed25519` 生成，並貼上 OpenSSH 格式的私鑰。",
+    "支援 Ed25519 和 ML-DSA (ssh-mldsa44-ed25519) 私鑰；請使用 `ssh-keygen -t mldsa44-ed25519`（OpenSSH 10.6 或更新版本）或 `ssh-keygen -t ed25519` 生成，並貼上 OpenSSH 格式的私鑰。",
   "settings.proxyPrivateKeyStored": "已設定私鑰",
   "settings.proxyPrivateKeyUnchanged": "已儲存私鑰。貼上新的私鑰即可替換。",
   "settings.proxyClearPrivateKey": "清除已儲存的私鑰",
@@ -1971,7 +2048,7 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyHostKeyResetDescription":
     "忘記已固定的主機金鑰。下次連線會直接信任並固定伺服器提供的金鑰，因此只有在確認伺服器金鑰確實更換時才執行。",
   "settings.proxyValidationTunnelUsername": "隧道需要使用者名稱。",
-  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 私鑰。",
+  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 或 ML-DSA 私鑰。",
   "settings.downloadClientProxyHelp":
     "可以分配任意型別的代理。原生使用者端的請求並非由外掛發出，因此挑戰求解器對其無效。",
   "status.proxyCreated": "已建立代理。",
@@ -2144,7 +2221,8 @@ const zh_TW: LocaleDictionary = {
   "settings.rootFolderConflict": "此根資料夾已被 {{libraries}} 使用。",
   "settings.rootFolderSetDefault": "設為預設",
   "settings.rootFolderInvalid": "無效",
-  "settings.rootFolderInvalidTooltip": "Scryer 無法從主機瀏覽此根目錄資料夾。",
+  "settings.rootFolderInvalidTooltip":
+    "PrimeScryer 無法從主機瀏覽此根目錄資料夾。",
   "settings.rootFolderValidationUnavailable":
     "根目錄資料夾驗證暫時無法使用。已儲存的路徑尚未標記為無效。",
   "settings.unsavedLibraryChangesTitle": "未儲存的媒體庫變更",
@@ -2198,6 +2276,7 @@ const zh_TW: LocaleDictionary = {
   "jobs.nextRunPrefix": "下次執行：{{value}}",
   "jobs.nothingToDo": "沒有需要處理的項目，已檢查 {{value}}",
   "jobs.startedAt": "開始於 {{value}}",
+  "activity.jobs.queuedAt": "加入佇列於 {{value}}",
   "jobs.completedAt": "完成於 {{value}}",
   "jobs.failedToTrigger": "觸發任務失敗",
   "jobs.column.name": "名稱",
@@ -2222,17 +2301,22 @@ const zh_TW: LocaleDictionary = {
   "jobs.status.completed": "已完成",
   "jobs.status.warning": "警告",
   "jobs.status.failed": "失敗",
+  "jobs.status.paused": "已暫停",
+  "jobs.status.cancelling": "正在取消",
+  "jobs.status.cancelled": "已取消",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "{{workspaces}} 個下載工作區保留了 {{bytes}} 位元組的已解壓縮內容",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其匯入以再試一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
+    "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 PrimeScryer 建立，已保留原處",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "計劃啟動",
   "jobs.triggerSource.scheduledInterval": "計劃間隔",
   "jobs.triggerSource.scheduledDaily": "每日排程",
   "jobs.triggerSource.systemInternal": "系統內部",
+  "jobs.triggerSource.rule": "規則",
+  "jobs.triggerSource.qualityProfile": "品質設定檔",
   "jobs.builtin.title": "工作排程",
   "jobs.custom.title": "您的工作",
   "jobs.custom.description": "依排程或隨需執行的指令碼。",
@@ -2255,7 +2339,7 @@ const zh_TW: LocaleDictionary = {
   "deletePreview.counting": "正在計算要刪除的檔案...",
   "deletePreview.error": "無法準備刪除預覽。",
   "deletePreview.folderUnknown":
-    "Scryer 無法確定哪個資料夾存放此作品的檔案，因此不會從硬碟刪除任何內容。",
+    "PrimeScryer 無法確定哪個資料夾存放此作品的檔案，因此不會從硬碟刪除任何內容。",
   "deletePreview.removeFromCatalogOnly": "僅從目錄中移除",
   "deletePreview.files": "檔案",
   "deletePreview.media": "媒體",
@@ -2277,6 +2361,7 @@ const zh_TW: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "使用繼承以回退到此內容類別的全域性預設值。",
   "settings.qualityProfileInheritLabel": "從全域性繼承",
+  "settings.qualityProfileInheritNamed": "從全域性繼承（{{name}}）",
   "settings.qualityProfileCatalogInvalid": "品質配置目錄不是有效的 JSON。",
   "settings.qualityProfileUnknown": "未知的品質配置檔案 ID“{{id}}”。",
   "settings.qualitySettingsSaved": "品質設定已儲存。",
@@ -2302,11 +2387,9 @@ const zh_TW: LocaleDictionary = {
   "settings.delayProfiles": "延遲配置",
   "settings.acquisition": "獲取",
   "settings.acquisitionSaved": "獲取設定已儲存。",
-  "settings.acquisitionIntro":
-    "RSS 是穩態獲取路徑：每個想要的專案在每個索引器上主動搜尋一次，之後通過 RSS 監控。主動回填有節奏且有限。",
-  "settings.acquisitionEnabled": "啟用自動獲取",
+  "settings.acquisitionEnabled": "自動獲取",
   "settings.acquisitionEnabledHelp":
-    "執行後臺獲取迴圈：收斂搜尋掃描與 RSS 匹配。",
+    "在索引器中搜尋缺少和可升級的項目，追蹤 RSS 訂閱源，並處理失敗的下載。關閉後，PrimeScryer 只在您要求時搜尋。",
   "qualityProfile.minUpgradeScoreDelta": "同級最小分數差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一品質級別的資源必須比當前檔案的分數至少高出此值。",
@@ -2317,26 +2400,27 @@ const zh_TW: LocaleDictionary = {
     "多季劇集包所需的最少缺失比例（%）",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "只有當劇集缺失的集數超過此百分比時才考慮多季劇集包。預設 30。設為 0 時任何缺失集都符合；設為 100 時從不選擇多季劇集包。",
-  "settings.acquisitionConvergence": "收斂與節奏",
-  "settings.acquisitionPollIntervalSeconds": "輪詢間隔（秒）",
-  "settings.acquisitionPollIntervalSecondsHelp": "後臺獲取迴圈喚醒的頻率。",
-  "settings.acquisitionWalkIntervalSeconds": "搜尋巡查間隔（秒）",
+  "settings.acquisitionConvergence": "搜尋排程",
+  "settings.acquisitionPollIntervalSeconds": "下載檢查間隔",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "多久檢查一次下載用戶端中失敗的下載。變更會在 PrimeScryer 重新啟動後生效。",
+  "settings.acquisitionWalkIntervalSeconds": "媒體庫搜尋間隔",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "多久檢查一次媒體庫中缺少與可升級的媒體，並搜尋一批作品。新增作品、編輯品質設定檔等變更會立即開始巡查。巡查的頻率永遠不會高於輪詢間隔。",
-  "settings.acquisitionWalkIntensity": "搜尋巡查強度",
+    "PrimeScryer 多久查看一次缺少和可升級的項目，並搜尋其中一部分。新增作品或變更品質配置會立即開始搜尋。",
+  "settings.acquisitionWalkIntensity": "搜尋強度",
   "settings.acquisitionWalkIntensityHelp":
-    "搜尋巡查可使用多少機器資源。當超過 10,000 個項目缺少或低於其標準時，「一般」會自動切換為「安靜」，讓大型媒體庫在背景執行。「積極」永遠不會切換。",
+    "媒體庫搜尋可以使用多少機器資源。當需要的項目超過 10,000 個時，一般會自動降為安靜。積極永遠不會降級。",
   "settings.acquisitionWalkIntensity.QUIET":
     "安靜：約十分之一的時間，一次一個作品",
   "settings.acquisitionWalkIntensity.NORMAL":
     "一般：約五分之一的時間，一次兩個作品",
   "settings.acquisitionWalkIntensity.EAGER": "積極：約一半的時間，一次四個作品",
-  "settings.acquisitionMaxScopesPerCycle": "每週期最大評估數",
+  "settings.acquisitionMaxScopesPerCycle": "每次搜尋檢查的項目數",
   "settings.acquisitionMaxScopesPerCycleHelp":
-    "單個回填週期的評估上限。實際請求速率由索引器速率限制決定，而非此值。",
-  "settings.acquisitionReconvergeDays": "重新收斂間隔（天）",
+    "一次媒體庫搜尋最多查看的需要項目數。實際送出多少次搜尋由索引器的速率限制決定。",
+  "settings.acquisitionReconvergeDays": "多久後再次搜尋",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 表示停用（推薦）：已收斂專案通過 RSS 監控。僅當某個源確實不完整時，作為應急複查啟用。",
+    "某個項目在所有索引器上搜尋過之後，由 RSS 訂閱源留意新的發行。設定天數，以便屆時仍然再次搜尋，以防訂閱源漏掉內容。設為 0 即關閉。",
   "settings.movieAvailability": "電影可用性",
   "settings.libraryMovieAvailabilityDescription":
     "為此媒體庫覆寫電影媒體類型的可用性設定。每部電影仍可設定自己的最低可用性。",
@@ -2434,7 +2518,7 @@ const zh_TW: LocaleDictionary = {
   "settings.seedingProfiles": "做種設定檔",
   "settings.seedingProfileExisting": "現有做種設定檔",
   "settings.seedingProfileNone":
-    "未設定做種設定檔。抓取 Torrent 時不設定 Scryer 做種目標，並遵循您下載用戶端本身的限制。",
+    "未設定做種設定檔。抓取 Torrent 時不設定 PrimeScryer 做種目標，並遵循您下載用戶端本身的限制。",
   "settings.seedingProfileCreate": "建立設定檔",
   "settings.seedingProfileCreateNew": "建立新的做種設定檔",
   "settings.seedingProfileEdit": "編輯設定檔",
@@ -2497,12 +2581,12 @@ const zh_TW: LocaleDictionary = {
     "若 Tracker 指定了分享率或做種時間下限，至少做種至達到該下限，即使此設定檔的目標較低。",
   "settings.seedingProfilePostImportTrackingLabel": "匯入後追蹤",
   "settings.seedingProfilePostImportTrackingHelp":
-    "當 Scryer 完成檔案匯入後如何處理下載項目的追蹤。",
+    "當 PrimeScryer 完成檔案匯入後如何處理下載項目的追蹤。",
   "settings.seedingProfilePostImportTrackingPark": "在下載用戶端中暫停/保留",
   "settings.seedingProfilePostImportTrackingHandOff": "移交給下載用戶端管理",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "已移交",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "匯入完成後立即停止由 Scryer 監控此 Torrent，將剩餘做種控制權交給下載用戶端。",
+    "匯入完成後立即停止由 PrimeScryer 監控此 Torrent，將剩餘做種控制權交給下載用戶端。",
   "settings.seedingProfileGoalMetActionLabel": "達成目標時的操作",
   "settings.seedingProfileGoalMetActionHelp": "當做種目標達成後所採取的動作。",
   "settings.seedingProfileGoalMetRemoveEntry": "從用戶端移除任務（保留檔案）",
@@ -2555,14 +2639,14 @@ const zh_TW: LocaleDictionary = {
   "settings.mediaServerAuthCapabilities": "驗證功能",
   "settings.mediaServerAutoAddEnabled": "自動新增已啟用",
   "settings.mediaServerRefreshOffer":
-    "當 Scryer 匯入、重新命名、刪除或移動媒體時，重新整理此伺服器的媒體庫",
+    "當 PrimeScryer 匯入、重新命名、刪除或移動媒體時，重新整理此伺服器的媒體庫",
   "settings.mediaServerRefreshOfferHelp":
     "在「通知」中為此連線訂閱：{{events}}。你可以在那裡變更或移除。",
   "settings.mediaServerRefreshPluginMissing":
     "匯入後重新整理媒體庫需要此伺服器的通知外掛程式，但尚未安裝。如要安裝，請開啟",
   "settings.mediaServerPathMappings": "路徑對應",
   "settings.mediaServerPathMappingsHelp":
-    "若媒體伺服器對媒體資料夾的檢視路徑與 Scryer 不同，請在此設定路徑對應。",
+    "若媒體伺服器對媒體資料夾的檢視路徑與 PrimeScryer 不同，請在此設定路徑對應。",
   "settings.mediaServerValidation": "媒體伺服器驗證",
   "settings.noMediaServersFound": "找不到已設定的媒體伺服器。",
   "settings.capabilities": "功能",
@@ -2596,7 +2680,7 @@ const zh_TW: LocaleDictionary = {
   "settings.watchSyncReason.requestRejected": "媒體伺服器拒絕了請求。",
   "settings.watchSyncReason.requestFailed": "無法連線到媒體伺服器。",
   "settings.watchSyncReason.responseUnreadable":
-    "媒體伺服器傳回了 Scryer 無法讀取的回應。",
+    "媒體伺服器傳回了 PrimeScryer 無法讀取的回應。",
   "settings.watchSyncReason.itemsUnreadable": "部分已觀看項目無法讀取。",
   "settings.watchSyncReason.pagingNotHonoured":
     "媒體伺服器沒有依要求分頁傳回觀看紀錄。",
@@ -2606,7 +2690,8 @@ const zh_TW: LocaleDictionary = {
     "部分已觀看的電影無法對應到媒體庫中的作品。",
   "settings.watchSyncReason.unplacedFavorites":
     "部分最愛無法對應到媒體庫中的媒體，因此該帳號的最愛不視為已知。",
-  "settings.watchSyncReason.storeFailed": "Scryer 無法儲存讀到的觀看紀錄。",
+  "settings.watchSyncReason.storeFailed":
+    "PrimeScryer 無法儲存讀到的觀看紀錄。",
   "settings.watchSyncReason.sourceUnavailable": "此版本無法讀取觀看紀錄。",
   "settings.apiKeyConfigured": "API 金鑰已設定",
   "settings.apiKeyMissing": "缺少 API 金鑰",
@@ -2643,23 +2728,23 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "移除已完成",
   "settings.downloadClientRemoveFailed": "移除失敗項",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "「移除失敗項」適用於在用戶端中失敗的下載。Scryer 拒絕匯入的種子一律比照已匯入的處理：做種至目標後由用戶端移除。",
+    "「移除失敗項」適用於在用戶端中失敗的下載。PrimeScryer 拒絕匯入的種子一律比照已匯入的處理：做種至目標後由用戶端移除。",
   "settings.downloadClientUseSslInfo": "連線此下載使用者端時使用 SSL/TLS。",
   "settings.downloadClientFilesystemPathMapping": "檔案系統路徑對應（進階）",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "很少需要遠端路徑對應。只有在 Scryer 與此下載用戶端以不同的檔案系統路徑看到同一個下載資料夾時才使用。",
+    "很少需要遠端路徑對應。只有在 PrimeScryer 與此下載用戶端以不同的檔案系統路徑看到同一個下載資料夾時才使用。",
   "settings.downloadClientRemotePathMappings": "遠端路徑對映",
   "settings.downloadClientRemotePathMappingsHelp":
-    "將下載使用者端在其容器或主機內報告的路徑對映到 Scryer 可讀取的本地路徑。每行輸入一條規則，格式為 REMOTE => LOCAL。",
+    "將下載使用者端在其容器或主機內報告的路徑對映到 PrimeScryer 可讀取的本地路徑。每行輸入一條規則，格式為 REMOTE => LOCAL。",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "遠端路徑",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "下載用戶端回報的路徑。",
   "settings.downloadClientRemotePathMappingsLocalLabel": "本機路徑",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Scryer 在此機器上應使用的路徑。",
+    "PrimeScryer 在此機器上應使用的路徑。",
   "settings.downloadClientRemotePathMappingsAdd": "新增對應",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "尚未設定路徑對應。只有在 Scryer 無法讀取下載用戶端回報的路徑時才新增。",
+    "尚未設定路徑對應。只有在 PrimeScryer 無法讀取下載用戶端回報的路徑時才新增。",
   "settings.downloadClientRemotePathMappingsExampleLabel": "範例",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "有對應列時，遠端路徑為必填。",
@@ -2672,11 +2757,11 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd 支援 API 金鑰或使用者名稱／密碼。若為 Decypharr，通常為主機 :8282、URL 基礎路徑 /sabnzbd、使用者名稱 = 您的 Arr URL、密碼 = 您的 Arr 權杖。",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "若為 NzbDav，請將 SAB 相容的已完成下載指向掛載的 completed-symlinks 路徑，確認 Scryer 可在本機讀取該掛載，若 NzbDav 回報不同的可見路徑，請新增遠端路徑對應。",
+    "若為 NzbDav，請將 SAB 相容的已完成下載指向掛載的 completed-symlinks 路徑，確認 PrimeScryer 可在本機讀取該掛載，若 NzbDav 回報不同的可見路徑，請新增遠端路徑對應。",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "For Decypharr-backed qBittorrent, use your Arr URL as the username and your Arr token as the password.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Completed-download import only works from paths Scryer can read locally. Mount Decypharr or NzbDav output paths into Scryer and add remote path mappings when the reported paths differ.",
+    "Completed-download import only works from paths PrimeScryer can read locally. Mount Decypharr or NzbDav output paths into PrimeScryer and add remote path mappings when the reported paths differ.",
   "settings.downloadClientNamePlaceholder": "我的下載使用者端",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "例如 api",
@@ -2740,7 +2825,7 @@ const zh_TW: LocaleDictionary = {
   "settings.renameTemplateLabel": "重新命名模板",
   "settings.renameTemplateNoExtensionTitle": "不含 {ext} 仍要儲存？",
   "settings.renameTemplateNoExtensionDescription":
-    "此重新命名範本沒有 {ext} 標記。Scryer 會將每個檔案的副檔名加到名稱結尾。",
+    "此重新命名範本沒有 {ext} 標記。PrimeScryer 會將每個檔案的副檔名加到名稱結尾。",
   "settings.renameTemplateNoExtensionConfirm": "仍要儲存",
   "settings.renameTemplatePlaceholder": "佔位符",
   "settings.renameTemplateRequired": "重新命名模板為必填項。",
@@ -2755,8 +2840,8 @@ const zh_TW: LocaleDictionary = {
   "settings.renameReferenceTitle": "重新命名語法參考",
   "settings.renameReferenceTokens": "標記 (Tokens)",
   "settings.renameReferenceFunctions": "函式 (Functions)",
-  "settings.renameReferenceFiles": "檔案格式",
-  "settings.renameReferenceFolders": "資料夾格式",
+  "settings.renameReferenceFiles": "加入檔案格式",
+  "settings.renameReferenceFolders": "加入資料夾格式",
   "settings.renameLiteralBracesLabel": "字面大括號",
   "settings.renameFunctionTruncateTitle": "截斷函式",
   "settings.renameFunctionOptionalGroupTitle": "選用分組",
@@ -2801,6 +2886,8 @@ const zh_TW: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "影片編碼器（例如 x265）",
   "settings.renameTokenAudioCodec": "音訊編碼器（例如 DTS）",
   "settings.renameTokenAudioChannels": "音訊聲道（例如 5.1）",
+  "settings.renameTokenAudioLanguages": "音軌語言（例如 JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "影片位元深度（例如 10）",
   "settings.renameTokenSeason": "季號",
   "settings.renameTokenSeasonOrder": "季序（敘事位置）",
   "settings.renameTokenSeasonName": "社群編號下的季名",
@@ -2835,7 +2922,6 @@ const zh_TW: LocaleDictionary = {
   "rename.sampleNote":
     "顯示需重新命名的 {{renamable}} 個檔案中的前 {{shown}} 個。",
   "settings.sectionTitle": "設定 • {{section}}",
-  "settings.generalText": "通用應用程式設定。",
   "settings.generalPlaceholder": "配置語言和其他全域性偏好設定。",
   "settings.dateTimeFormatLabel": "日期與時間格式",
   "settings.dateTimeFormatLocale": "遵循瀏覽器語系",
@@ -2843,10 +2929,11 @@ const zh_TW: LocaleDictionary = {
   "settings.dateTimeFormatHelp": "選擇介面中時間戳記與日期的顯示格式。",
   "settings.historyRetentionTitle": "歷史保留",
   "settings.historyRetentionHelp":
-    "這會保留 Scryer 面向使用者的歷史記錄和審計軌跡。更改將在下一次清理執行時生效。",
+    "這會保留 PrimeScryer 面向使用者的歷史記錄和審計軌跡。更改將在下一次清理執行時生效。",
   "settings.historyRetentionExternalHelp":
     "採集臨時資料的執行級清理仍會繼續執行，並且此設定不控制 SABnzbd、NZBGet 或 Weaver 保留的歷史記錄。",
   "settings.featuresHeader": "功能",
+  "settings.languageAndFormatTitle": "語言與格式",
   "settings.apiExplorerLabel": "API 探索器",
   "settings.apiExplorerHelp": "在 Web UI 中啟用互動式 GraphQL API 探索器分頁。",
   "apiExplorer.accessMode": "存取身分",
@@ -2869,9 +2956,12 @@ const zh_TW: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "為所有人關閉某個媒體類型。它會從導覽、探索、搜尋與選擇器中消失，其搜尋、掃描與重新整理也會停止。已擁有的作品仍可存取。",
   "settings.disabledFacetsLastEnabled": "至少必須保持一種媒體類型開啟。",
+  "settings.thediscdbLookupLabel": "向 TheDiscDB 查詢 Blu-ray 上哪個標題是正片",
+  "settings.thediscdbLookupHelp":
+    "當自動匯入的是 Blu-ray 光碟資料夾時，PrimeScryer 會把根據光碟影片檔案大小產生的指紋傳送給第三方服務 TheDiscDB，以確定哪個標題是正片。不會傳送有關媒體庫或光碟的其他任何資訊。",
   "settings.srrdbFilenameRecoveryLabel": "通過 srrdb.com 恢復混淆的檔名",
   "settings.srrdbFilenameRecoveryHelp":
-    "當來自 SABnzbd 或 NZBGet 的自動匯入包含名稱被混淆的影片檔案時，Scryer 會將每個檔案的 CRC-32 校驗和與大小發送到第三方服務 srrdb.com，以查詢原始檔名。不會發送有關你的媒體庫或該檔案的其他任何資訊。硬碟上的檔案永遠不會被重新命名。",
+    "當來自 SABnzbd 或 NZBGet 的自動匯入包含名稱被混淆的影片檔案時，PrimeScryer 會將每個檔案的 CRC-32 校驗和與大小發送到第三方服務 srrdb.com，以查詢原始檔名。不會發送有關你的媒體庫或該檔案的其他任何資訊。硬碟上的檔案永遠不會被重新命名。",
   "discovery.personalizedDisabled": "此例項已關閉個性化發現。",
   "discovery.browseBy.action": "動作",
   "discovery.browseBy.adventure": "冒險",
@@ -2997,7 +3087,7 @@ const zh_TW: LocaleDictionary = {
   "settings.securitySessionDurationSuffix": "天",
   "settings.generalSaved": "已儲存一般設定。",
   "settings.verificationDepthHelp":
-    "Scryer 在動原始檔之前，對複製出的檔案核對得有多嚴格。",
+    "PrimeScryer 在動原始檔之前，對複製出的檔案核對得有多嚴格。",
   "settings.verificationDepthLabel": "校驗深度",
   "settings.verificationDepthFull": "完整回讀",
   "settings.verificationDepthFullHelp":
@@ -3011,7 +3101,7 @@ const zh_TW: LocaleDictionary = {
     "除非永久保留歷史記錄，否則歷史保留天數必須至少為 1。",
   "settings.imageCacheTitle": "圖片快取",
   "settings.imageCacheMaxSizeLabel": "快取大小上限",
-  "settings.imageCacheMbSuffix": "MB",
+  "settings.imageCacheMbSuffix": "MiB",
   "settings.imageCacheEnvOverride": "由環境變數覆寫",
   "settings.imageCacheMaxSizeValidation": "快取大小上限必須是正整數。",
   "settings.clearImageCache": "清除圖片快取",
@@ -3040,6 +3130,9 @@ const zh_TW: LocaleDictionary = {
     "更改為 {{language}} 將以新語言重新下載庫中所有標題的後設資料（名稱、描述、排序標題）。這可能需要幾分鐘的時間，具體取決於您的庫大小。介面將立即改變。",
   "settings.languageChangeConfirm": "更改語言",
   "settings.metadataRehydrationStarted": "後設資料補充開始。標題將在後臺更新。",
+  "settings.metadataLanguageMismatch":
+    "標題和簡介目前以此語言取得：{{current}}",
+  "settings.metadataLanguageApply": "將{{language}}用於後設資料",
   "theme.label": "主題",
   "theme.light": "淺色",
   "theme.dark": "深色",
@@ -3109,6 +3202,7 @@ const zh_TW: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "未來集數",
   "search.monitorType.missingAndFutureEpisodes": "缺失 + 未來集數",
   "search.monitorType.allEpisodes": "所有集數",
+  "search.monitorType.firstSeason": "第一季",
   "search.monitorType.pilot": "試播集",
   "search.monitorType.allSeasonPilots": "每季第一集",
   "search.monitorType.none": "無",
@@ -3141,23 +3235,24 @@ const zh_TW: LocaleDictionary = {
   "toast.releaseGrabbed": "已抓取發行版本",
   "toast.titleImported": "作品已匯入",
   "toast.viewInCatalog": "在目錄中檢視",
+  "toast.viewInActivity": "在活動中檢視",
   "label.back": "返回",
   "label.close": "關閉",
   "label.copy": "複製",
   "label.copied": "已複製",
   "label.dismiss": "關閉",
   "pwa.offline": "您處於離線狀態。部分功能可能不可用。",
-  "pwa.installApp": "安裝 Scryer",
+  "pwa.installApp": "安裝 PrimeScryer",
   "pwa.iosInstallHint": "點選共享按鈕並選擇“新增到主螢幕”進行安裝。",
-  "smgUpgrade.deprecatedTitle": "建議更新 Scryer",
+  "smgUpgrade.deprecatedTitle": "建議更新 PrimeScryer",
   "smgUpgrade.deprecatedBody":
-    "此 Scryer 版本即將停止支援。請儘速升級以繼續使用 Scryer。",
-  "smgUpgrade.blockedTitle": "需要更新 Scryer",
+    "此 PrimeScryer 版本即將停止支援。請儘速升級以繼續使用 PrimeScryer。",
+  "smgUpgrade.blockedTitle": "需要更新 PrimeScryer",
   "smgUpgrade.blockedBody":
-    "此 Scryer 版本已不再受支援。請立即升級以繼續使用 Scryer。",
+    "此 PrimeScryer 版本已不再受支援。請立即升級以繼續使用 PrimeScryer。",
   "smgUpgrade.minimumVersion": "最低支援版本：{{version}}",
   "smgUpgrade.deadline": "支援截止日期：{{date}}",
-  "smgUpdate.title": "有可用的 Scryer 更新",
+  "smgUpdate.title": "有可用的 PrimeScryer 更新",
   "smgUpdate.body": "您目前的版本為 {{current}}。最新版本為 {{latest}}。",
   "smgUpdate.releaseNotes": "版本說明",
   "title.addAndQueue": "新增標題並加入佇列",
@@ -3369,6 +3464,7 @@ const zh_TW: LocaleDictionary = {
   "title.catalogFilters.retry": "重試篩選選項",
   "title.defaultRootFolder": "預設（{{path}}）",
   "title.inheritDefault": "繼承預設",
+  "title.inheritQualityProfile": "繼承（{{name}}）",
   "title.monitoredSection": "監控中的 {{facet}}",
   "title.searchReleasesAction": "搜尋發行",
   "title.queueLatest": "加入最新佇列",
@@ -3377,7 +3473,8 @@ const zh_TW: LocaleDictionary = {
   "search.addConfigAudioChoose": "選擇語言",
   "search.addConfigAudioRequireNone": "不要求任何語言",
   "title.preferredAudioLanguages": "偏好音訊語言",
-  "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN": "Scryer 無法辨識該音訊語言。",
+  "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
+    "PrimeScryer 無法辨識該音訊語言。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "自動備份需要備份金鑰。",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -3483,6 +3580,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_QUALITY_PROFILE_ID_REQUIRED": "品質設定檔 ID 為必填。",
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND": "找不到品質設定檔。",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "品質設定檔不明。",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "資源回收筒的可用空間門檻超出範圍。",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "資源回收筒路徑不安全，或與受管理的媒體重疊。",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -3620,7 +3719,7 @@ const zh_TW: LocaleDictionary = {
   "error.ruleInputImportUnsupported":
     "請直接參照規則輸入，而不是以其他名稱匯入。",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Scryer 無法辨識某條路由的音訊語言。",
+    "PrimeScryer 無法辨識某條路由的音訊語言。",
   "lists.refusal.syncCapInvalid": "每次同步最多作品數必須至少為 1。",
   "lists.refusal.disabled": "此清單已關閉。請開啟後再同步。",
   "lists.refusal.exclusionIdsRequired": "排除項目至少需要一個 ID。",
@@ -3652,11 +3751,11 @@ const zh_TW: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "提供者不接受核准。請重新開始連結。",
   "lists.refusal.accountAuthBusy":
-    "Scryer 目前正在處理過多的帳號連結。請稍後再試。",
+    "PrimeScryer 目前正在處理過多的帳號連結。請稍後再試。",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Scryer 的登入服務無法確認此伺服器。請幾分鐘後再試。若持續發生，管理員應檢查伺服器的時鐘是否正確以及是否能連上網際網路。",
+    "PrimeScryer 的登入服務無法確認此伺服器。請幾分鐘後再試。若持續發生，管理員應檢查伺服器的時鐘是否正確以及是否能連上網際網路。",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "此伺服器在提供者處的自有應用程式，其回呼位址與開啟 Scryer 的位址不符。需要管理員在提供者設定中修正。",
+    "此伺服器在提供者處的自有應用程式，其回呼位址與開啟 PrimeScryer 的位址不符。需要管理員在提供者設定中修正。",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "提供者的回應無法使用。請重新開始連結。",
   "lists.refusal.accountAuthInvalidRequest":
@@ -3668,11 +3767,11 @@ const zh_TW: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "提供者目前沒有回應。請稍後再試。",
   "lists.refusal.accountAuthRateLimited":
-    "提供者要求 Scryer 放慢速度。請等候一分鐘後再試。",
+    "提供者要求 PrimeScryer 放慢速度。請等候一分鐘後再試。",
   "lists.refusal.accountAuthReconnectRequired":
     "提供者已不再接受此登入。請重新開始連結。",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Scryer 的登入服務目前沒有回應。請稍後再試。",
+    "PrimeScryer 的登入服務目前沒有回應。請稍後再試。",
   "lists.refusal.accountAuthTransportUnavailable":
     "此伺服器無法連上提供者。請檢查其網際網路連線後再試一次。",
   "lists.refusal.accountAuthUnsupported": "此提供者的帳號無法以此方式連結。",
@@ -3762,7 +3861,7 @@ const zh_TW: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "目前無法檢查核准狀態。將持續嘗試直到工作階段過期。",
   "lists.accounts.originNotAllowed":
-    "無法從此位址連結帳號。若 Scryer 是透過公開的容器連接埠、反向 Proxy 或主機名稱存取，請管理員設定 Scryer 的公開 URL；否則請透過 localhost 或其監聽的位址開啟 Scryer。",
+    "無法從此位址連結帳號。若 PrimeScryer 是透過公開的容器連接埠、反向 Proxy 或主機名稱存取，請管理員設定 PrimeScryer 的公開 URL；否則請透過 localhost 或其監聽的位址開啟 PrimeScryer。",
   "lists.accounts.linkExpired":
     "此帳號連結工作階段已過期。請從「清單」開始新的連結。",
   "lists.accounts.popupBlocked":
@@ -3794,11 +3893,15 @@ const zh_TW: LocaleDictionary = {
   "script.editor.interpreter": "直譯器",
   "script.editor.interpreterHelp":
     "執行指令碼的直譯器。請在「設定 > 指令碼」中設定直譯器路徑。",
+  "script.editor.interpreterNotFound":
+    "在此主機上找不到 {{command}}，因此無法執行此指令碼。請安裝它，或在「設定 > 指令碼」中設定其路徑。",
+  "script.editor.interpreterUnsupported":
+    "{{language}} 指令碼無法在此作業系統上執行。",
   "script.editor.format": "格式化縮排",
   "script.editor.formatHelp": "使用所選語言重新縮排指令碼（Shift+Alt+F）。",
   "script.editor.assistanceHint":
     "Ctrl+Space：建議 · Tab：縮排 · Shift+Alt+F：格式化縮排",
-  "script.editor.injectedVariable": "Scryer 環境變數",
+  "script.editor.injectedVariable": "PrimeScryer 環境變數",
   "script.editor.snippet": "語言程式碼片段",
   "script.editor.env.SCRYER_METADATA":
     "描述此匯入或排程工作的 JSON 中繼資料。請從環境中讀取並以 JSON 解析。",
@@ -3808,14 +3911,14 @@ const zh_TW: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "匯入作品的媒體類別：movie、series 或 anime。",
   "script.editor.env.SCRYER_TITLE_NAME": "匯入作品的名稱。",
-  "script.editor.env.SCRYER_TITLE_ID": "匯入作品的 Scryer 識別碼。",
-  "script.editor.env.SCRYER_JOB_ID": "排程工作的 Scryer 識別碼。",
+  "script.editor.env.SCRYER_TITLE_ID": "匯入作品的 PrimeScryer 識別碼。",
+  "script.editor.env.SCRYER_JOB_ID": "排程工作的 PrimeScryer 識別碼。",
   "script.editor.env.SCRYER_JOB_NAME": "排程工作的名稱。",
   "script.editor.env.SCRYER_RUN_ID": "此次排程工作執行的識別碼。",
   "script.editor.env.SCRYER_TRIGGER_SOURCE":
     "此次工作執行的啟動方式，例如 manual、startup 或 schedule。",
   "script.editor.inlineHelp": "指令碼會以上方選取的語言執行。",
-  "script.editor.filePathHelp": "Scryer 主機上指令碼的絕對路徑。",
+  "script.editor.filePathHelp": "PrimeScryer 主機上指令碼的絕對路徑。",
   "script.editor.selectFile": "選取指令碼檔案",
   "script.editor.fileRequired": "儲存前請選取指令碼檔案。",
   "script.editor.required": "名稱與指令碼為必填。",
@@ -3837,7 +3940,7 @@ const zh_TW: LocaleDictionary = {
   "script.schedule.kind.daily": "每天",
   "script.schedule.kind.weekly": "每週",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Scryer 啟動時也執行",
+  "script.schedule.runOnStartup": "PrimeScryer 啟動時也執行",
   "script.schedule.manualHelp": "只有在您選擇「立即執行」時才會執行工作。",
   "script.schedule.every": "每",
   "script.schedule.unit": "單位",
@@ -3870,15 +3973,24 @@ const zh_TW: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} {{time}}",
   "settings.scriptInterpreters.title": "指令碼直譯器",
   "settings.scriptInterpreters.description":
-    "Scryer 用來執行各語言指令碼的程式。欄位留空則使用 PATH 中找到的程式。",
+    "PrimeScryer 用來執行各語言指令碼的程式。欄位留空則使用 PATH 中找到的程式。",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Scryer 容器映像檔未附帶任何直譯器。請安裝您需要的直譯器，並將這些路徑指向它們。",
+    "PrimeScryer 容器映像檔未附帶任何直譯器。請安裝您需要的直譯器，並將這些路徑指向它們。",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 指令碼以 pwsh（即 PowerShell 7）執行。",
+  "settings.scriptInterpreters.statusAvailable": "位於 {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "在此主機上找不到 {{command}}。無法執行此語言的指令碼。",
+  "settings.scriptInterpreters.statusUnsupported": "此作業系統無法使用。",
+  "settings.scriptInterpreters.containerPythonTitle": "將 Python 加入容器",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "以 PrimeScryer 映像檔為基礎，建置一個安裝了 Python 的映像檔，並用它取代原本的映像檔執行：",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "之後不需在此設定路徑即可找到 Python。指令碼匯入的任何套件都必須安裝在同一個映像檔中。",
   "settings.scriptInterpreters.saved": "已儲存直譯器路徑",
   "requests.requestedAudioLanguages": "已請求的音訊語言",
   "requests.requestedRequiredAudio": "必要：{{languages}}",
@@ -3914,7 +4026,7 @@ const zh_TW: LocaleDictionary = {
   "title.changeFolderAction": "更改資料夾",
   "title.changeFolderDialogTitle": "更改資料夾",
   "title.changeFolderDialogDescription":
-    "選擇屬於 {{name}} 的資料夾。Scryer 會重新分配歸屬並重新掃描該資料夾；不會移動任何檔案。",
+    "選擇屬於 {{name}} 的資料夾。PrimeScryer 會重新分配歸屬並重新掃描該資料夾；不會移動任何檔案。",
   "title.changeFolderLibrary": "庫",
   "title.changeFolderCurrentFolder": "當前資料夾",
   "title.changeFolderCurrentFolderUnknown": "選擇資料夾後顯示",
@@ -4061,6 +4173,374 @@ const zh_TW: LocaleDictionary = {
   "activity.import": "匯入",
   "activity.activity": "活動",
   "activity.history": "歷史記錄",
+  "activity.running.title": "正在 PrimeScryer 中執行",
+  "activity.running.waiting": "等待中的轉碼：{{count}}",
+  "activity.running.showAllFailures": "顯示所有失敗（{{count}}）",
+  "activity.running.dismissAll": "全部關閉",
+  "activity.running.openRun": "在工作中檢視",
+  "activity.jobs.runsInScryer": "在 PrimeScryer 中執行",
+  "activity.jobs.runsOnWorker": "在 {{worker}} 上執行",
+  "activity.jobs.finishesAt": "預計完成 {{value}}",
+  "activity.jobs.pause": "暫停",
+  "activity.jobs.resume": "繼續",
+  "activity.jobs.cancel": "取消",
+  "activity.jobs.controlFailed": "無法變更此工作。",
+  "activity.jobs.retryFailed": "無法重試該工作。",
+  "activity.jobs.services.title": "背景服務",
+  "activity.jobs.services.wantedWalk": "待尋巡檢",
+  "activity.jobs.services.titleHydration": "標題中繼資料",
+  "activity.jobs.services.posterOverlays": "海報疊加層",
+  "activity.jobs.services.mediaServerPlayback": "媒體伺服器配對",
+  "activity.jobs.services.downloadQueue": "下載佇列",
+  "activity.jobs.services.weaverBridge": "Weaver 橋接",
+  "activity.jobs.services.jobScheduler": "工作排程器",
+  "activity.jobs.services.libraryRefresh": "媒體庫重新整理",
+  "activity.jobs.services.artworkSchedule": "圖片編碼",
+  "activity.jobs.services.fullHashBackfill": "完整雜湊補全",
+  "activity.jobs.services.subtitleSchedule": "字幕搜尋",
+  "activity.jobs.services.autoBackupSchedule": "自動備份",
+  "activity.jobs.services.customJobSchedule": "排程指令碼",
+  "activity.jobs.services.manualImports": "手動匯入",
+  "activity.jobs.services.downloadDeletes": "下載移除",
+  "activity.jobs.services.notifications": "通知",
+  "activity.jobs.services.navigationBadges": "導覽徽章",
+  "activity.jobs.services.storageCapacity": "儲存空間",
+  "activity.jobs.services.lifecyclePlaybackWatch": "生命週期播放監看",
+  "activity.jobs.services.runtimeHealth": "執行階段狀況",
+  "activity.jobs.services.imageCache": "圖片快取",
+  "activity.jobs.services.state.idle": "閒置",
+  "activity.jobs.services.state.working": "運作中",
+  "activity.jobs.services.state.waiting": "等待中",
+  "activity.jobs.services.state.failing": "失敗中",
+  "activity.jobs.services.lastActivity": "上次活動 {{value}}",
+  "activity.jobs.services.nextWake": "下次喚醒 {{value}}",
+  "activity.jobs.services.noActivity": "自 PrimeScryer 啟動以來沒有活動",
+  "activity.jobs.progress.items": "{{done}} / {{total}} 個項目",
+  "activity.jobs.progress.files": "{{done}} / {{total}} 個檔案",
+  "activity.jobs.progress.titles": "{{done}} / {{total}} 部影片",
+  "activity.jobs.progress.bytes": "{{done}} / {{total}}",
+  "activity.jobs.progress.frames": "{{done}} / {{total}} 格",
+  "activity.jobs.progress.seconds": "已編碼 {{done}} / {{total}}",
+  "activity.jobs.progressDone.items": "{{done}} 個項目",
+  "activity.jobs.progressDone.files": "{{done}} 個檔案",
+  "activity.jobs.progressDone.titles": "{{done}} 部影片",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "{{done}} 格",
+  "activity.jobs.progressDone.seconds": "已編碼 {{done}}",
+  "activity.jobs.refusal.notActive": "此工作已經結束。",
+  "activity.jobs.refusal.notCancellable": "此工作無法取消。",
+  "activity.jobs.refusal.notPausable": "此工作無法暫停。",
+  "activity.jobs.refusal.notPaused": "此工作未暫停。",
+  "activity.jobs.refusal.cancelRequested": "此工作已在取消中。",
+  "activity.jobs.refusal.controlDenied": "只有啟動此工作的人或管理員可以變更。",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "此工作為所有使用者執行，因此只有管理員可以取消。",
+  "activity.jobs.outcome.cancelled": "已取消",
+  "activity.jobs.outcome.abandoned": "未回報結果即停止",
+  "activity.jobs.imagePhase.waitingForScans": "等待媒體庫掃描",
+  "activity.jobs.imagePhase.encoding": "圖片編碼中",
+  "activity.jobs.imagePhase.refreshingUrls": "重新整理圖片連結中",
+  "activity.jobs.imagePhase.clearingCache": "清除圖片快取中",
+  "activity.jobs.imagePhase.rendering": "算繪海報中",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "夜間時段結束，已停止；其餘部分會在下一個時段處理",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "部分圖片失敗；會在之後的執行中重試",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "海報已更新，但與媒體伺服器同步合集失敗",
+  "activity.jobs.queuePosition": "佇列第 {{position}} 位 · {{reason}}",
+  "transcoding.job.reason.passFailed": "編碼多次失敗。",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "編碼多次失敗：ffmpeg 因錯誤而停止。",
+  "transcoding.job.reason.passEnd.stalled":
+    "編碼多次失敗：ffmpeg 長時間沒有進展。",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "編碼多次失敗：工作節點無法將輸出傳送到 PrimeScryer。",
+  "transcoding.job.reason.passEnd.workerError":
+    "編碼多次失敗：工作節點無法啟動或監看 ffmpeg。",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "編碼多次失敗：編碼期間讀取來源失敗。",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "編碼多次失敗：工作節點的暫存空間不足。",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "編碼多次失敗：工作節點本身在執行時發生錯誤。",
+  "transcoding.job.reason.passRefused": "工作節點拒絕執行編碼。",
+  "transcoding.job.reason.workerRefused": "工作節點未接受這項工作。",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "來源檔案大於或小於工作節點可接受的大小。",
+  "transcoding.job.reason.sourceUnreadable": "無法讀取來源檔案。",
+  "transcoding.job.reason.sourceChanged":
+    "工作加入佇列後，來源檔案的大小已變更。",
+  "transcoding.job.reason.sourceMoved":
+    "工作加入佇列後，來源檔案已被取代、移動或刪除。",
+  "transcoding.job.reason.assemblyUnavailable":
+    "所有分段皆已就緒，但此 PrimeScryer 目前還無法將它們合併成一個檔案。",
+  "transcoding.job.reason.assemblyFailed": "將分段合併成一個檔案失敗。",
+  "transcoding.join.reason.inputUnreadable": "無法讀取某個區段。",
+  "transcoding.join.reason.outputUnwritable": "無法寫入合併後的檔案。",
+  "transcoding.join.reason.notMatroska": "某個區段不是 Matroska 檔案。",
+  "transcoding.join.reason.malformed": "某個區段包含損毀的資料。",
+  "transcoding.join.reason.truncated": "某個區段過早結束。",
+  "transcoding.join.reason.elementTooLarge":
+    "某個區段包含的元素超出合併所允許的大小。",
+  "transcoding.join.reason.jobOutOfBounds":
+    "該工作的區段或軌道超出合併所允許的數量，或者一個也沒有。",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "各區段的時間戳記刻度不一致。",
+  "transcoding.join.reason.timestampOutOfRange":
+    "某個時間戳記無法放入合併後的檔案。",
+  "transcoding.join.reason.unknownTrack": "某個區段包含其未宣告之軌道的封包。",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "某個編碼後的視訊區段並非恰好包含一條視訊軌道。",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "某個編碼後的視訊區段的軌道與第一個區段的不同。",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "某個編碼後的視訊區段宣告的畫面旋轉與來源不同。",
+  "transcoding.join.reason.segmentEmpty": "某個編碼後的視訊區段沒有任何影格。",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "某個編碼後的視訊區段不是從關鍵影格開始。",
+  "transcoding.join.reason.segmentOverlap":
+    "某個編碼後的視訊區段與前一個區段重疊。",
+  "transcoding.join.reason.segmentGap": "兩個編碼後的視訊區段之間有空隙。",
+  "transcoding.join.reason.segmentTooLong":
+    "某個編碼後的視訊區段的影格數超出合併所允許的數量。",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "音訊與字幕的某個區段的軌道與第一個區段不同。",
+  "transcoding.join.reason.ledgerMismatch":
+    "音訊與字幕的某個區段的紀錄沒有將其每條軌道恰好列出一次。",
+  "transcoding.join.reason.sideResumeMismatch":
+    "音訊與字幕的某個區段沒有從其紀錄指定的封包處接續。",
+  "transcoding.join.reason.sideResumeNotKey":
+    "音訊與字幕的某個區段從非關鍵封包處接續某條軌道。",
+  "transcoding.join.reason.sideOverlap":
+    "音訊與字幕的某個區段與前一個區段重疊。",
+  "transcoding.join.reason.sidePieceShort":
+    "音訊與字幕的某個區段在其紀錄保留的封包之前就結束了。",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "來源的附件（例如字型）在應承載它們的區段中缺失。",
+  "transcoding.join.reason.appendPlanInvalid": "合併正片各部分的計畫無效。",
+  "transcoding.join.reason.appendTrackMismatch":
+    "正片的某個部分缺少一條軌道，或在其位置上承載了另一條串流。",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "在正片兩個部分的銜接處，某條軌道的空隙或重疊超出限度。",
+  "transcoding.join.reason.appendDurationMismatch":
+    "某條軌道的長度與正片不符。",
+  "transcoding.join.reason.appendFramesMissing":
+    "正片的某個部分中，視訊或音訊軌道缺少影格。",
+  "transcoding.join.reason.appendNotMonotonic": "某條音訊軌道的時間戳記倒退。",
+  "transcoding.join.reason.appendRecordMismatch":
+    "複製的進度紀錄屬於另一次複製，或無法讀取。",
+  "transcoding.join.reason.appendRecordIo": "無法讀取或寫入複製的進度紀錄。",
+  "transcoding.join.reason.appendOutputShort": "影片檔案比進度紀錄所示的短。",
+  "transcoding.join.reason.appendIncomplete":
+    "複製在正片所有部分加入之前就結束了。",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "在正片的某個部分中，Dolby Vision 基礎層與增強層無法配對。",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "無法依讀取的原樣合併某個 Dolby Vision 層。",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "正在等待 PrimeScryer 的轉碼暫存資料夾騰出可用空間。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "編碼多次失敗：已要求 ffmpeg 停止，但它沒有停止。在它結束之前，該工作節點不會接受其他編碼。",
+  "transcoding.job.reason.sourceInterlaced":
+    "來源影片為交錯掃描，而轉碼暫不進行去交錯處理，因此未啟動該工作。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "來源影片為交錯掃描（{{order}}），而轉碼暫不進行去交錯處理，因此未啟動該工作。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "來源影片為交錯掃描：讀取的 {{pictures}} 個畫面中有 {{interlaced}} 個為交錯。轉碼暫不進行去交錯處理，因此未啟動該工作。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "分析未讀取來源影片的畫面，因此無法判斷它們是否為交錯掃描。重新分析該檔案即可確定。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "分析未讀取來源 {{codec}} 影片的畫面，因此無法判斷它們是否為交錯掃描。重新分析該檔案即可確定。",
+  "transcoding.job.fieldOrder.topFirst": "上圖場優先",
+  "transcoding.job.fieldOrder.bottomFirst": "下圖場優先",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "正在等待 PrimeScryer 的轉碼暫存資料夾騰出可用空間：可用 {{available}}，需要 {{required}}。",
+  "transcoding.job.reason.notFound": "該轉碼工作已不存在。",
+  "transcoding.job.reason.mediaFileNotFound": "該媒體檔案已不存在。",
+  "transcoding.job.reason.profileNotFound": "該轉碼設定檔已不存在。",
+  "transcoding.job.reason.alreadyQueued": "此檔案已有一個尚未結束的轉碼。",
+  "transcoding.job.reason.queueFull": "轉碼佇列已滿。請等待佇列中的工作完成。",
+  "transcoding.job.reason.queueFullMax":
+    "轉碼佇列已滿：最多容納 {{max}} 個未結束的工作。",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "該檔案尚未分析，因此其串流資訊未知。請先分析。",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "轉碼無法讀取此檔案的容器。",
+  "transcoding.job.reason.nothingToChange":
+    "這是重新封裝配置，只會複製藍光光碟，不會改動媒體檔案。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "專家視訊參數未指定轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "專家視訊參數指定的 {{encoder}} 並非轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "專家視訊編碼需要檔案長度，但分析未提供。請重新分析該檔案。",
+  "transcoding.job.reason.expertOutputFormat":
+    "專家編碼的結果並非 Matroska 中的 AV1 或 HEVC 視訊，因此未加入媒體庫。已保留原始檔案。",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "目前已產生的部分使用了其他處理階段、其他 ffmpeg 或其他來源，因此本次執行從頭開始。",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "來源音訊沒有可供 Opus 編碼器接續的位置，因此該音軌已從頭重新產生。",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "來源檔案沒有定位索引 (Cues)，因此其 Opus 音軌已從頭重新產生。",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "執行繼續處附近沒有與來源音訊對齊的位置，因此其 Opus 音軌已從頭重新產生。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "專家編碼產生的是 {{container}} 中的 {{codec}}，而非 Matroska 中的 AV1 或 HEVC 視訊，因此未加入媒體庫。已保留原始檔案。",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "該檔案含有附件，而轉碼無法從此容器帶出這些附件。",
+  "transcoding.job.reason.settingUnsupported":
+    "該設定檔要求的設定轉碼暫時無法執行。",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "該設定檔要求的設定轉碼暫時無法執行：{{setting}}。",
+  "transcoding.job.reason.stateConflict": "該轉碼工作所處的狀態不允許此操作。",
+  "transcoding.job.reason.scratchPathOutside":
+    "記錄的暫存路徑位於 PrimeScryer 的轉碼暫存資料夾之外，因此未刪除。",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "光碟匯入的副本由其匯入重新排入佇列，而非在此處。",
+  "transcoding.job.reason.destinationTakenAt":
+    "轉碼結果要放入的位置 {{destination}} 已有其他檔案。未覆寫任何內容。",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "有工作節點可以執行此工作，但其 ffmpeg 低於工作所需的版本。請更新該工作節點上的 ffmpeg。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區暫時沒有足夠空間。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區僅剩 {{available}}，而它需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "轉碼結果已通過驗證並保留，但媒體庫所在的磁碟區暫時沒有所需的 {{required}}。",
+  "transcoding.job.reason.placementWaiting":
+    "轉碼結果已通過驗證並保留，但暫時無法放入媒體庫。原始檔案維持不變。",
+  "transcoding.job.reason.placementRetryAt":
+    "PrimeScryer 最遲會於 {{time}} 重試。",
+  "transcoding.job.reason.placementAttempts": "目前已嘗試：{{attempts}} 次。",
+  "transcoding.job.reason.pausedByOperator": "已由管理員暫停。",
+  "transcoding.job.reason.pausedBySchedule": "因不在轉碼排程時段內而暫停。",
+  "transcoding.job.reason.pausedByPauseSwitch": "因轉碼已暫停而暫停。",
+  "transcoding.job.reason.waitingForSchedule": "正在等待轉碼排程允許。",
+  "transcoding.job.reason.waitingForPauseSwitch": "正在等待恢復轉碼。",
+  "transcoding.job.reason.waitingForWorker": "正在等待工作節點連線。",
+  "transcoding.job.reason.waitingForFreeWorker": "正在等待閒置的工作節點。",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "正在等待具備該設定檔編碼器的工作節點。",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "正在等待編碼器能寫入 10 位元視訊的工作節點。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "正在等待 ffmpeg 能以該設定檔編碼器寫入 Dolby Vision 的工作節點。",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "正在等待版本夠新、能執行此工作的工作節點。",
+  "transcoding.job.reason.attachmentsLost":
+    "編碼後的檔案缺少來源檔案中的附件。",
+  "transcoding.job.reason.guardBitDepth":
+    "編碼器無法為此來源寫入設定檔的位元深度。",
+  "transcoding.job.reason.guardFilter":
+    "工作節點的 ffmpeg 缺少編碼所需的濾鏡。",
+  "transcoding.job.reason.guardSubtitle":
+    "工作節點的 ffmpeg 無法轉換編碼所需的字幕軌。",
+  "transcoding.job.reason.waitingInQueue": "正在等待較早的工作。",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "正在等待其工作節點重新連線。",
+  "transcoding.job.reason.notWorthEncoding":
+    "轉碼結果不小於原始檔案，因此未加入媒體庫。",
+  "transcoding.job.reason.outputRejected":
+    "轉碼結果未通過驗證，因此未加入媒體庫。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成的檔案未通過與來源的檢查，因此未加入媒體庫。原始檔案已保留。",
+  "transcoding.job.outputCheck.tracks":
+    "完成的檔案有 {{output}} 條軌道，但來源有 {{source}} 條。",
+  "transcoding.job.outputCheck.start":
+    "來源的串流 {{stream}} 在完成的檔案中從 {{output}} 毫秒開始，而在來源中從 {{source}} 毫秒開始。",
+  "transcoding.job.outputCheck.end":
+    "來源的串流 {{stream}} 在完成的檔案中於 {{output}} 毫秒結束，而在來源中於 {{source}} 毫秒結束。",
+  "transcoding.job.outputCheck.packets":
+    "在完成的檔案中，來源的串流 {{stream}} 的視訊沒有任何影格。",
+  "transcoding.job.outputCheck.segments":
+    "完成的檔案缺少編碼後的視訊區段 {{source}}；共合併了 {{output}} 個區段。",
+  "transcoding.job.outputCheck.content":
+    "來源的串流 {{stream}} 已複製，但來源中從 {{source}} 毫秒起的封包與完成的檔案中 {{output}} 毫秒處的封包不同。",
+  "transcoding.job.outputCheck.contentMissing":
+    "來源的串流 {{stream}} 已複製，但來源中從 {{source}} 毫秒起的封包在完成的檔案中缺失。",
+  "transcoding.job.outputCheck.turn":
+    "來源的畫面旋轉了 {{source}}°，但完成的檔案的視訊旋轉了 {{output}}°。",
+  "transcoding.job.outputCheck.turnLost":
+    "來源的畫面旋轉了 {{source}}°，但完成的檔案的視訊遺失了該旋轉。",
+  "transcoding.job.reason.placementFailed":
+    "無法將轉碼結果放入媒體庫。原始檔案維持不變。",
+  "transcoding.job.reason.destinationTaken":
+    "轉碼結果的目標位置已有其他檔案。未覆寫任何檔案。",
+  "transcoding.job.reason.originalNotChosen":
+    "品質設定檔未選擇保留或刪除原始檔案，因此原始檔案維持不變。",
+  "transcoding.job.reason.episodeUnlinked":
+    "此檔案已不再連結任何單集，因此未放置轉碼檔案，原始檔案維持不變。",
+  "transcoding.job.reason.diedWithScryer":
+    "PrimeScryer 在自行執行此轉碼時停止，因此未再次啟動該轉碼。",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "其上一次執行因主機或連線而遺失，因此下一次執行會稍等一下。",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "其上一次執行因主機或連線而遺失（連續 {{count}} 次），因此下一次執行會稍等一下。",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "其執行不斷因主機或連線而遺失，且沒有完成新的區段，因此轉碼已停止。",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "其執行因主機或連線連續遺失 {{count}} 次，且沒有完成新的區段，因此轉碼已停止。",
+  "transcoding.job.reason.workerAwayTooLong":
+    "其工作節點離開的時間超過 PrimeScryer 的等待時間，因此轉碼已回到佇列，交給其他工作節點。",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "其工作節點離開超過 {{minutes}} 分鐘，因此轉碼已回到佇列，交給其他工作節點。",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "PrimeScryer 在其自行執行的這一步（{{phase}}）中停止了 {{count}} 次，因此未再啟動轉碼。",
+  "transcoding.job.reason.runPanicked": "轉碼因 PrimeScryer 內部錯誤而停止。",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg 在編碼期間當機，因此未重試該轉碼，原始檔案維持不變。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "光碟正片的兩個部分無法乾淨地銜接，因此沒有產生影片檔案。光碟維持不變。",
+  "transcoding.job.reason.discTrackMismatch":
+    "光碟正片的某個部分與其餘部分的軌道不同，因此沒有產生影片檔案。光碟維持不變。",
+  "transcoding.job.reason.discSourceChanged":
+    "工作加入佇列後，光碟的視訊檔案已變更，因此沒有產生影片檔案。匯入已暫停，等待檢查。",
+  "transcoding.job.reason.discAppendFailed":
+    "將光碟正片的一部分加入影片檔案失敗。光碟維持不變。",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "光碟正片的杜比視界無法帶入影片檔案：其圖層無法合併，或轉碼配置只轉換音訊。未產生影片檔案。光碟維持不變。",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "此檔案的杜比視界無法帶入此編碼。HEVC 中的杜比視界 Profile 7 和 8 可以帶入 AV1 或 HEVC，Profile 5 只能帶入 HEVC。請選擇保留 HDR 並捨棄杜比視界的轉碼配置。",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "此檔案帶有杜比視界，只有 10 位元軟體編碼才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而轉碼配置的設定排除了這一點。",
+  "transcoding.job.reason.dolbyVisionLost":
+    "轉碼結果遺失了來源的杜比視界，因此未加入媒體庫。",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "來源為 Dolby Vision 設定檔 5，沒有可轉換為 SDR 的 HDR10 畫面。",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "來源為 HDR，但其分析未說明是 PQ 還是 HLG，因此無法轉換為 SDR。",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 只有在具備 HDR10 母版顯示器資訊時才能寫入此檔案的杜比視界，而來源沒有。已保留原始檔案。請為此標題選擇保留 HDR 並捨棄杜比視界的轉碼配置，或編碼 AV1 的轉碼配置。",
+  "transcoding.job.reason.guardDolbyVision":
+    "編碼器無法寫入杜比視界：只有 SVT-AV1、libaom 和 x265 能寫入，且須為 10 位元。",
+  "transcoding.job.phase.encoding": "編碼中",
+  "transcoding.job.phase.assembling": "合併分段中",
+  "transcoding.job.phase.placing": "正在驗證並放置",
+  "transcoding.job.phase.appending": "正在加入光碟分段",
+  "transcoding.job.source.mapped":
+    "從工作節點主機上對應的儲存空間讀取來源檔案。",
+  "transcoding.job.source.link": "透過連線讀取來源檔案。",
+  "transcoding.job.source.linkFallback": "透過連線讀取來源檔案：{{reason}}",
+  "transcoding.job.sourceFallback.invalid": "對應的路徑無法使用",
+  "transcoding.job.sourceFallback.inScratch":
+    "對應的路徑位於工作節點的暫存資料夾內",
+  "transcoding.job.sourceFallback.notFound": "找不到對應的檔案",
+  "transcoding.job.sourceFallback.notAFile": "對應的路徑不是檔案",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "工作節點無權讀取對應的檔案",
+  "transcoding.job.sourceFallback.sizeDiffers": "對應檔案的大小不一致",
+  "transcoding.job.sourceFallback.sampleDiffers": "對應檔案的內容不一致",
+  "transcoding.job.sourceFallback.ioError": "讀取對應的檔案失敗",
+  "transcoding.job.sourceFallback.timedOut": "讀取對應的檔案耗時過長",
+  "transcoding.job.sourceFallback.readFailed":
+    "在某次處理期間對應的檔案無法繼續讀取",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "對應的檔案在先前的處理中失敗",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "PrimeScryer 無法讀取來源檔案以進行驗證",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "來源檔案已儲存的內容驗證資料格式錯誤",
   "activity.importFilter.pending": "待處理",
   "activity.importFilter.blocked": "已封鎖",
   "activity.importFilter.failed": "失敗",
@@ -4071,7 +4551,7 @@ const zh_TW: LocaleDictionary = {
   "activity.activityFilter.seeding": "做種中",
   "activity.activityFilter.warning": "警告",
   "activity.historyFilter.all": "全部",
-  "activity.scryerSubmitted": "由 Scryer 提交",
+  "activity.scryerSubmitted": "由 PrimeScryer 提交",
   "activity.selectAllImportItems": "選取所有匯入項目",
   "activity.selectImportItem": "選取匯入項目",
   "activity.selectedImportCount": "已選取 {{count}} 個",
@@ -4109,6 +4589,9 @@ const zh_TW: LocaleDictionary = {
   "queue.state.failed": "失敗",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重試匯入",
+  "queue.retryImportNowSuccess": "匯入即將開始。",
+  "queue.retryImportNowFailed": "無法重試匯入。",
   "queue.manualImport": "手動匯入",
   "queue.manualImporting": "正在加入佇列…",
   "queue.transfer.copying": "正在複製",
@@ -4151,7 +4634,7 @@ const zh_TW: LocaleDictionary = {
   "queue.seeding.seedTime": "已做種 {{value}}",
   "queue.seeding.private": "私人 Tracker",
   "queue.seeding.privateTooltip":
-    "私人 Tracker。除非達成做種設定檔目標，否則 Scryer 不會主動從用戶端移除此種子。",
+    "私人 Tracker。除非達成做種設定檔目標，否則 PrimeScryer 不會主動從用戶端移除此種子。",
   "queue.errorCode": "錯誤程式碼",
   "queue.showDetails": "顯示詳情",
   "queue.hideDetails": "隱藏詳情",
@@ -4159,7 +4642,7 @@ const zh_TW: LocaleDictionary = {
   "queue.reassignTitle": "更改標題",
   "queue.assignTitleTitle": "指定下載標題",
   "queue.assignTitleDescription":
-    "選擇此被阻止的下載所屬的庫標題。 Scryer 將在分配後重新檢查匯入。",
+    "選擇此被阻止的下載所屬的庫標題。 PrimeScryer 將在分配後重新檢查匯入。",
   "queue.assignTitlePlaceholder": "搜尋標題…",
   "queue.assignTitleResults": "匹配的標題",
   "queue.assignTitleEmpty": "未找到匹配的標題。",
@@ -4179,7 +4662,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "只能關閉被封鎖的匯入，也只能恢復已關閉的匯入。請重新整理佇列後再試一次。",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "此下載沒有經過驗證的 Scryer 抓取紀錄。它未被加入封鎖清單或刪除，也未要求替代搜尋。",
+    "此下載沒有經過驗證的 PrimeScryer 抓取紀錄。它未被加入封鎖清單或刪除，也未要求替代搜尋。",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "此用戶端項目現在屬於另一個下載。請重新整理佇列後再試一次。",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -4191,7 +4674,7 @@ const zh_TW: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "{{client}} 中的 {{download}} 已完成匯入，但其來源檔案仍被保留。釋放後將解除此下載所有匯入的保留。暫存解壓資料夾僅在其中所有影片均已匯入且沒有其他用途時才會刪除。",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} 設定為移除已完成的下載。Scryer 確認匯入後，此下載及其檔案將從下載器中移除。",
+    "{{client}} 設定為移除已完成的下載。PrimeScryer 確認匯入後，此下載及其檔案將從下載器中移除。",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} 設定為保留已完成的下載，因此此下載將保留在下載器中。",
   "queue.releaseHeldSourcesSuccess": "已釋放保留的來源檔案。",
@@ -4203,12 +4686,12 @@ const zh_TW: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "此下載的壓縮檔解壓失敗，未解壓的壓縮檔從未被匯入。只有在證明每個預期檔案都已匯入時，釋放才會將此下載標記為已匯入，下載器才可能將其移除；從未匯入的內容會一併被移除。",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer 沒有記錄這些來源檔案被保留的原因。只有在證明每個預期檔案都已匯入時，釋放才會將此下載標記為已匯入，下載器才可能將其移除；其中從未匯入的內容會一併被移除。",
+    "PrimeScryer 沒有記錄這些來源檔案被保留的原因。只有在證明每個預期檔案都已匯入時，釋放才會將此下載標記為已匯入，下載器才可能將其移除；其中從未匯入的內容會一併被移除。",
   "queue.releaseHeldSourcesTitles": "此次釋放涉及：{{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} 會在達到做種要求後移除已完成的下載。Scryer 確認匯入後，此下載及其檔案將在做種結束時移除。",
+    "{{client}} 會在達到做種要求後移除已完成的下載。PrimeScryer 確認匯入後，此下載及其檔案將在做種結束時移除。",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer 無法確定釋放後 {{client}} 將如何處理此下載。",
+    "PrimeScryer 無法確定釋放後 {{client}} 將如何處理此下載。",
   "queue.releaseHeldSourcesAwaitingImport":
     "已釋放保留的來源檔案。下載尚未完全匯入，因此已返回匯入流程，未移除任何內容。",
   "queue.releaseHeldSourcesNotSettled":
@@ -4260,7 +4743,17 @@ const zh_TW: LocaleDictionary = {
   "queue.bulkDeleteFailed": "刪除選取的下載失敗。",
   "queue.bulkDeleteConfirmTitle": "從下載器中移除選取項目",
   "queue.bulkDeleteConfirmDescription":
-    "確定要從下載器中移除選取的 {{count}} 個下載？移除成功後它們將被忽略。",
+    "確定要從下載器中移除選取的 {{count}} 個下載？它們的檔案會保留在磁碟上。移除成功後它們將被忽略。",
+  "queue.removeDialog.deleteFiles": "刪除已下載的檔案",
+  "queue.removeDialog.filesDeleted": "下載用戶端會連同此下載一併刪除其檔案。",
+  "queue.removeDialog.filesKept":
+    "下載的檔案會保留在磁碟上。只會移除下載器中的項目。",
+  "queue.seedingWarning.unmet":
+    "此種子尚未達到做種目標。移除後會立即停止做種。",
+  "queue.seedingWarning.unknown":
+    "PrimeScryer 無法判斷此種子是否已達到做種目標。移除後會立即停止做種。",
+  "queue.markFailedConfirmDescription":
+    "該發行版會被加入封鎖清單，下載用戶端會刪除此下載及其檔案。",
   "queue.manualUnavailableForResult": "此結果不支援手動入隊。",
   "queue.belowMinimumSeeders": "做種數低於該索引器的最低要求。",
   "importHistory.retry": "重試匯入",
@@ -4331,7 +4824,7 @@ const zh_TW: LocaleDictionary = {
   "settings.indexerDisabledUntil": "退避 {{time}}",
   "settings.indexerCoolingDownUntil": "冷卻中 · {{time}} 恢復",
   "settings.indexerCoolingDownHelp":
-    "索引器要求 Scryer 放慢速度。搜尋將自動恢復。",
+    "索引器要求 PrimeScryer 放慢速度。搜尋將自動恢復。",
   "settings.indexerLastError": "錯誤 {{time}}",
   "settings.indexerLastSearched": "搜尋於 {{time}}",
   "settings.indexerNoActivity": "無活動",
@@ -4355,9 +4848,9 @@ const zh_TW: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "無法讀取外掛程式的登入圖片。",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "此索引器要求一種 Scryer 無法顯示的登入驗證。",
+    "此索引器要求一種 PrimeScryer 無法顯示的登入驗證。",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "登入圖片的格式 Scryer 不顯示。",
+    "登入圖片的格式 PrimeScryer 不顯示。",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "登入圖片太大，無法顯示。",
   "settings.advancedConfig": "進階設定",
@@ -4397,7 +4890,7 @@ const zh_TW: LocaleDictionary = {
     "確定要重設 {{name}} 的身分驗證要素嗎？所有使用中登入階段與已註冊的驗證要素都將被撤銷。他們將需要再次使用其主要憑證。若登入政策要求 MFA，他們將需要註冊新的通行密鑰或驗證器；否則下次密碼登入將無需註冊即可成功。",
   "settings.loginEnabled": "已啟用登入",
   "settings.loginDisabled": "已停用登入",
-  "settings.accountOrigin.scryer": "Scryer 帳號",
+  "settings.accountOrigin.scryer": "PrimeScryer 帳號",
   "settings.accountOrigin.mediaServerLogin": "由 {{provider}} 登入建立",
   "settings.accountOrigin.mediaServerLoginUnknown": "由媒體伺服器登入建立",
   "settings.linkedMediaServer": "已連結 {{provider}}",
@@ -4437,6 +4930,8 @@ const zh_TW: LocaleDictionary = {
   "settings.rulePackAuthor": "作者",
   "settings.rulePackInstall": "安裝",
   "settings.rulePackInstalling": "正在安裝…",
+  "settings.rulePackTagFilter": "標籤過濾器",
+  "settings.rulePackTagFilterAll": "所有條目",
   "settings.ruleLibraryCommunityEmpty":
     "沒有可用的社群規則包。重新整理外掛登入檔以檢查新包。",
   "settings.arrImportAction": "從 Arr 匯入",
@@ -4504,14 +4999,14 @@ const zh_TW: LocaleDictionary = {
   "settings.arrImportStatePending": "待處理",
   "settings.arrImportStateFailed": "未匯入",
   "settings.arrImportUnmatchedProfiles":
-    "沒有同名 Scryer 設定檔的品質設定檔：{{names}}",
+    "沒有同名 PrimeScryer 設定檔的品質設定檔：{{names}}",
   "settings.arrImportDuplicateProfiles":
     "來源中以不同分數重複出現的品質設定檔名稱：{{names}}",
   "settings.arrImportDiagnosticAt": "{{message}}（{{location}}）",
   "settings.maintainerrImportAction": "從 Maintainerr 移轉",
   "settings.maintainerrImportTitle": "從 Maintainerr 移轉",
   "settings.maintainerrImportDescription":
-    "Scryer 會讀取執行中 Maintainerr 的規則群組，並將每個群組儲存為一條生命週期規則。",
+    "PrimeScryer 會讀取執行中 Maintainerr 的規則群組，並將每個群組儲存為一條生命週期規則。",
   "settings.maintainerrImportBaseUrl": "Maintainerr URL",
   "settings.maintainerrImportStart": "開始匯入",
   "settings.maintainerrImportStartAnother": "再次匯入",
@@ -4539,7 +5034,7 @@ const zh_TW: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "此群組的規則數超過一條生命週期規則可容納的數量。",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "此群組的媒體類型不是 Scryer 會處理的類型。",
+    "此群組的媒體類型不是 PrimeScryer 會處理的類型。",
   "settings.maintainerrImportCode.ruleInvalid": "有一條規則格式錯誤。",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "有一條規則與另一個屬性比較，但該屬性不存在。",
@@ -4550,44 +5045,44 @@ const zh_TW: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "有一條規則讀取 Maintainerr 未列出的屬性。",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "有一條規則讀取 Scryer 沒有對應事實的屬性。",
+    "有一條規則讀取 PrimeScryer 沒有對應事實的屬性。",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "有一條規則讀取媒體伺服器的系列、播放清單或標籤。",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "有一條規則讀取 Scryer 只在另一種媒體類型上具有的屬性。",
+    "有一條規則讀取 PrimeScryer 只在另一種媒體類型上具有的屬性。",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "有一條規則的比較無法在 Scryer 中精確表達。",
+    "有一條規則的比較無法在 PrimeScryer 中精確表達。",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "有一條規則比較日期是否相等，這取決於 Maintainerr 的時區。",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "有一條規則讀取 Scryer 僅持有部分內容的清單，可能符合 Maintainerr 不會符合的作品。",
+    "有一條規則讀取 PrimeScryer 僅持有部分內容的清單，可能符合 Maintainerr 不會符合的作品。",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "有一條規則符合值不存在的情況，而 Scryer 可能缺少 Maintainerr 具有的值。",
+    "有一條規則符合值不存在的情況，而 PrimeScryer 可能缺少 Maintainerr 具有的值。",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "有一條規則比較的日期，Scryer 的紀錄可能與 Maintainerr 不同，且方向上可能符合 Maintainerr 不會符合的作品。",
+    "有一條規則比較的日期，PrimeScryer 的紀錄可能與 Maintainerr 不同，且方向上可能符合 Maintainerr 不會符合的作品。",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "有一條規則指定的使用者在 Scryer 中不存在，它會符合所有該使用者未播放過的作品。",
+    "有一條規則指定的使用者在 PrimeScryer 中不存在，它會符合所有該使用者未播放過的作品。",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "在 Maintainerr 中此群組只套用於一個媒體伺服器媒體庫；匯入的規則會套用於所有 Scryer 媒體庫。",
+    "在 Maintainerr 中此群組只套用於一個媒體伺服器媒體庫；匯入的規則會套用於所有 PrimeScryer 媒體庫。",
   "settings.maintainerrImportCode.customValueInvalid":
     "有一條規則的值無法以 Maintainerr 的方式讀取。",
   "settings.maintainerrImportCode.actionMissing": "此群組沒有動作。",
   "settings.maintainerrImportCode.actionUnsupported":
-    "此群組的動作在其媒體類型上沒有對應的 Scryer 動作。",
+    "此群組的動作在其媒體類型上沒有對應的 PrimeScryer 動作。",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "此群組的品質設定檔不在 Sonarr 或 Radarr 的清單中。",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "沒有 Scryer 品質設定檔與此群組的品質設定檔同名。",
+    "沒有 PrimeScryer 品質設定檔與此群組的品質設定檔同名。",
   "settings.maintainerrImportCode.sourceTooLarge":
     "轉換後的規則超過生命週期規則的大小上限。",
   "settings.maintainerrImportCode.sourceInvalid":
     "轉換後的規則未通過生命週期規則驗證。",
   "settings.maintainerrImportCode.usernameUnknown":
-    "有一條規則指定的使用者在 Scryer 中不存在，因此對該使用者不會符合任何作品。",
+    "有一條規則指定的使用者在 PrimeScryer 中不存在，因此對該使用者不會符合任何作品。",
   "settings.maintainerrImportCode.factApproximate":
-    "有一條規則讀取的 Scryer 事實與 Maintainerr 的略有不同。",
+    "有一條規則讀取的 PrimeScryer 事實與 Maintainerr 的略有不同。",
   "settings.maintainerrImportCode.actionApproximate":
-    "此群組的動作對應到與 Maintainerr 略有不同的 Scryer 動作。",
+    "此群組的動作對應到與 Maintainerr 略有不同的 PrimeScryer 動作。",
   "settings.arrImportDiagnosticAtCondition": "{{message}}（條件 {{number}}）",
   "settings.refTitle": "輸入情境參考",
   "settings.refSubtitle": "點擊以展開適用於您的 Rego 規則的所有欄位完整參考。",
@@ -4611,7 +5106,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReleaseNormalizedTokens": "發行版本解析器產生的已排序正規化標記",
   "settings.refReleaseAudioChannels": "聲道設定（例如 5.1、7.1、2.0）",
   "settings.refReleaseLangsAudio":
-    "ISO 639-3 音訊語言代碼（例如 eng、jpn）。包含索引器清單回報、在抓取版本時凍結的語言，以及 Scryer 推斷的語言：dual-audio 或 MULTi 標記會加入作品的原始語言（未指明語言時另加 eng），未標示語言的版本在設定檔要求音訊語言時會加入原始語言。在保留清單快照之前掃描、採用或匯入的檔案，只提供名稱與檔案本身顯示的資訊",
+    "ISO 639-3 音訊語言代碼（例如 eng、jpn）。包含索引器清單回報、在抓取版本時凍結的語言，以及 PrimeScryer 推斷的語言：dual-audio 或 MULTi 標記會加入作品的原始語言（未指明語言時另加 eng），未標示語言的版本在設定檔要求音訊語言時會加入原始語言。在保留清單快照之前掃描、採用或匯入的檔案，只提供名稱與檔案本身顯示的資訊",
   "settings.refReleaseIndexerLanguages":
     "索引器列表本身回報的 ISO 639-3 音訊語言代碼，於抓取發行時凍結；從不由名稱或作品推斷，索引器未回報時為空",
   "settings.refReleaseLangsSub": "ISO 639-3 字幕語言代碼",
@@ -4712,6 +5207,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refSectionProfile": "— 使用中的品質設定檔設定",
   "settings.refProfileId": "設定檔唯一識別碼",
   "settings.refProfileName": "設定檔顯示名稱",
+  "settings.refProfileMain":
+    "這是否為該作品的主要品質設定檔；額外新增的品質設定檔為 false",
   "settings.refProfileQualityTiers": "可接受品質層級的已排序清單",
   "settings.refProfileArchivalQuality": "視為封存標準的最高品質層級",
   "settings.refProfileAllowUnknown": "是否接受無法識別的品質",
@@ -4748,7 +5245,7 @@ const zh_TW: LocaleDictionary = {
     "涵蓋成員的單一播放時間（分鐘，若已知）",
   "settings.refCtxCoverageMemberCount": "涵蓋成員的數量（若已知）",
   "settings.refSectionContext": "— 作品與搜尋情境",
-  "settings.refCtxTitleId": "已知具體作品時的 Scryer 內部作品識別碼",
+  "settings.refCtxTitleId": "已知具體作品時的 PrimeScryer 內部作品識別碼",
   "settings.refCtxLibraryName":
     "當評估範圍限定於特定媒體庫時的解析後媒體庫名稱",
   "settings.refCtxMediaType":
@@ -4819,7 +5316,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refSubtitleStreamName": "個別字幕軌道標題（若可用）",
   "settings.refSubtitleStreamForced": "字幕串流標記為強制 (Forced) 時為 true",
   "settings.refSubtitleStreamDefault": "字幕串流標記為預設 (Default) 時為 true",
-  "settings.refSectionBuiltins": "自訂 Scryer 函式",
+  "settings.refSectionBuiltins": "自訂 PrimeScryer 函式",
   "settings.refBuiltinsIntro":
     "除了核心 Rego 內建函式、regex 與 time 之外，您的 Rego 規則亦可使用這些輔助函式。其他 OPA 內建函式群組，例如 encoding、glob、semver、net 與 http，則無法使用。",
   "settings.refFnBlockScore": "返回可由其他加分抵消的 -10000 分懲罰",
@@ -4859,7 +5356,7 @@ const zh_TW: LocaleDictionary = {
   "settings.subtitleProviderStatus": "狀態",
   "settings.subtitleProviderFacets": "內容類型",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer 僅會針對所選的內容類型向此提供者搜尋字幕。外掛程式推薦會填入這些預設值，但不會限制您的選擇。",
+    "PrimeScryer 僅會針對所選的內容類型向此提供者搜尋字幕。外掛程式推薦會填入這些預設值，但不會限制您的選擇。",
   "settings.subtitleProviderEmpty": "尚未設定任何字幕提供者。",
   "settings.subtitleProviderCreate": "新增字幕提供者",
   "settings.subtitleProviderCreateNew": "建立新的字幕提供者",
@@ -4943,7 +5440,7 @@ const zh_TW: LocaleDictionary = {
     "未捕獲輸出。對此指令碼啟用除錯模式以檢視輸出。",
   "settings.pp.envHeading": "環境變數",
   "settings.pp.envDescription":
-    "指令碼會在 SCRYER_METADATA 中接收 JSON 負載，以及下方顯示的便利變數。當 Scryer 沒有這些資料時，值可能為 null。",
+    "指令碼會在 SCRYER_METADATA 中接收 JSON 負載，以及下方顯示的便利變數。當 PrimeScryer 沒有這些資料時，值可能為 null。",
   "settings.pp.created": "指令碼已建立。",
   "settings.pp.updated": "指令碼已更新。",
   "settings.pp.deleted": "指令碼已刪除。",
@@ -5012,7 +5509,7 @@ const zh_TW: LocaleDictionary = {
   "settings.pluginInstallManually": "手動安裝",
   "settings.pluginManualUploadTitle": "上傳本機檔案",
   "settings.pluginManualUploadHelp":
-    "上傳本機外掛程式組建以進行快速迭代。Scryer 接受原始 .wasm 檔案與 .wasm.zst 套件。",
+    "上傳本機外掛程式組建以進行快速迭代。PrimeScryer 接受原始 .wasm 檔案與 .wasm.zst 套件。",
   "settings.pluginManualUploadSelect": "選取外掛程式檔案",
   "settings.pluginManualUploadInstall": "審查並安裝檔案",
   "settings.pluginManualUploadNoFile": "未選取外掛程式檔案。",
@@ -5021,7 +5518,7 @@ const zh_TW: LocaleDictionary = {
     "手動外掛程式上傳必須為 .wasm 或 .wasm.zst 檔案。",
   "settings.pluginManualUploadConfirmTitle": "安裝本機外掛程式檔案？",
   "settings.pluginManualUploadConfirmDescription":
-    "您即將在 Scryer 內部執行未經驗證的本機外掛程式程式碼。請僅安裝您自行建置或明確信任的檔案。",
+    "您即將在 PrimeScryer 內部執行未經驗證的本機外掛程式程式碼。請僅安裝您自行建置或明確信任的檔案。",
   "settings.pluginManualUploadConfirmCheckbox":
     "我了解此外掛程式將以其清單所宣告的權限執行自訂程式碼。",
   "settings.pluginManualUploadConfirmAction": "安裝本機外掛程式",
@@ -5061,7 +5558,7 @@ const zh_TW: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "每月最多抓取次數",
   "form.indexerMonthlyLimitPlaceholder": "無限制",
   "form.indexerMonthlyLimitHelp":
-    "只計算此 Scryer 執行個體觀察到的流量。抓取會在擷取發行前預留，若結果不確定則仍計入。限制於每月 1 日 00:00 UTC 重設。",
+    "只計算此 PrimeScryer 執行個體觀察到的流量。抓取會在擷取發行前預留，若結果不確定則仍計入。限制於每月 1 日 00:00 UTC 重設。",
   "form.indexerMaxRequestsPerMonthInvalid":
     "每月最多請求次數必須是至少 1 的整數，留空表示無限制。",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -5069,7 +5566,7 @@ const zh_TW: LocaleDictionary = {
   "form.providerTypePlaceholder": "提供者型別",
   "form.subtitleProviderValidation": "名稱與提供者類型為必填。",
   "form.subtitleProviderFacetsRequired":
-    "請至少選擇一種內容類型。Scryer 不會搜尋未設定任何類型的提供者。",
+    "請至少選擇一種內容類型。PrimeScryer 不會搜尋未設定任何類型的提供者。",
   "form.apiKeyInputPlaceholder": "API 金鑰",
   "form.apiKeyStoredPlaceholder": "已儲存（留空以保留）",
   "form.usernamePlaceholder": "使用者名稱",
@@ -5097,7 +5594,7 @@ const zh_TW: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected": "已選擇所有已知品質級別。",
   "qualityProfile.archivalQuality": "存檔品質",
   "qualityProfile.archivalQualityInfo":
-    "用於長期儲存的品質級別。Scryer 可能會在沒有存檔品質時先下載更高品質，然後在找到存檔品質版本時替換。",
+    "用於長期儲存的品質級別。PrimeScryer 可能會在沒有存檔品質時先下載更高品質，然後在找到存檔品質版本時替換。",
   "qualityProfile.qualityTiers": "品質級別",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "允許 HDR",
@@ -5332,6 +5829,9 @@ const zh_TW: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由於達到報告上限，省略了部分範圍或警告。",
   "mediaFile.subtitleCount": "{{count}} 個字幕",
   "mediaFile.delete": "刪除檔案",
+  "mediaFile.deletePermanently": "永久刪除",
+  "mediaFile.deleteRecycleHint":
+    "刪除會將檔案移到資源回收筒，可從中還原。其 .nfo 與字幕檔案保留在原處。",
   "mediaFile.markBad": "標記為不良",
   "mediaFile.markBadFile": "標記為不良：{{file}}",
   "mediaFile.numberedVersion": "檔案版本 {{number}}",
@@ -5352,6 +5852,8 @@ const zh_TW: LocaleDictionary = {
   "mediaIssue.reason.other": "其他問題",
   "mediaFile.submitBadReport": "提交回報",
   "mediaFile.markBadSubmitted": "已提交不良媒體回報",
+  "mediaFile.markBadApplied": "已將檔案標記為不良",
+  "mediaFile.markBadDeleting": "已將檔案標記為不良。正在刪除並搜尋替代檔案。",
   "mediaFile.markBadSubmitFailed":
     "無法提交回報。請確認此版本仍可用後再試一次。",
   "mediaIssue.reviewTitle": "不良媒體審查",
@@ -5385,11 +5887,11 @@ const zh_TW: LocaleDictionary = {
   "mediaIssue.delete": "刪除",
   "mediaIssue.deleteTitle": "要刪除此檔案並重新搜尋嗎？",
   "mediaIssue.deleteHint":
-    "檔案會被標記為不良並刪除，連同留在其下載資料夾中的任何副本。接著 Scryer 會搜尋替代品。",
+    "檔案會被標記為不良並刪除，連同留在其下載資料夾中的任何副本。接著 PrimeScryer 會搜尋替代品。",
   "mediaIssue.deleteRecycleHint":
-    "檔案會被標記為不良並移至資源回收筒，連同留在其下載資料夾中的任何副本。接著 Scryer 會搜尋替代品。",
+    "檔案會被標記為不良並移至資源回收筒，連同留在其下載資料夾中的任何副本。接著 PrimeScryer 會搜尋替代品。",
   "mediaIssue.deletePermanentHint":
-    "資源回收筒已關閉。檔案會被標記為不良並永久刪除，連同留在其下載資料夾中的任何副本。接著 Scryer 會搜尋替代品。",
+    "資源回收筒已關閉。檔案會被標記為不良並永久刪除，連同留在其下載資料夾中的任何副本。接著 PrimeScryer 會搜尋替代品。",
   "mediaIssue.deleteAndSearch": "刪除並搜尋",
   "mediaIssue.markBadKeepFile": "標記為不良，保留檔案",
   "mediaIssue.markBadTitle": "要將此檔案標記為不良嗎？",
@@ -5476,7 +5978,7 @@ const zh_TW: LocaleDictionary = {
     "將分類為填充內容的電影包含在下載佇列中",
   "settings.importModeLabel": "匯入模式",
   "settings.importModeDescription":
-    "選擇 Scryer 在完成驗證的媒體庫匯入後，是保留下載端的檔案還是將其移除。",
+    "選擇 PrimeScryer 在完成驗證的媒體庫匯入後，是保留下載端的檔案還是將其移除。",
   "settings.importModeHardlinkCopy": "硬連結 / 複製",
   "settings.importModeMove": "移動",
   "settings.setPermissionsLinuxLabel": "設定 Unix 權限",
@@ -5500,7 +6002,7 @@ const zh_TW: LocaleDictionary = {
     "每晚讀取此媒體庫中的每個檔案一次，記錄其完整內容雜湊。對於磁碟保持休眠的媒體庫，請關閉此項；之後只會在移動、匯入或檢查需要時才讀取檔案雜湊。",
   "settings.libraryFullHashBackfillDisableTitle": "關閉夜間雜湊？",
   "settings.libraryFullHashBackfillDisableWarning":
-    "停用此項會降低 Scryer 確保某些檔案移動 100% 安全的能力。",
+    "停用此項會降低 PrimeScryer 確保某些檔案移動 100% 安全的能力。",
   "settings.libraryFullHashBackfillDisableConfirm": "關閉",
   "settings.libraryFullHashBackfillEnabledStatus": "已為此媒體庫開啟夜間雜湊。",
   "settings.libraryFullHashBackfillDisabledStatus":
@@ -5603,7 +6105,8 @@ const zh_TW: LocaleDictionary = {
     "外掛程式無法使用這些設定。請檢查後再試一次。",
   "plugins.failure.authFailed":
     "服務拒絕了登入資訊。請檢查 API 金鑰、使用者名稱或密碼。",
-  "plugins.failure.rateLimited": "服務要求 Scryer 放慢請求速度。請稍後再試。",
+  "plugins.failure.rateLimited":
+    "服務要求 PrimeScryer 放慢請求速度。請稍後再試。",
   "plugins.failure.upstreamUnavailable":
     "無法連線到服務，或服務沒有回應。請檢查位址後再試一次。",
   "plugins.failure.unsupported": "外掛程式不支援此操作。",
@@ -5611,7 +6114,7 @@ const zh_TW: LocaleDictionary = {
   "plugins.failure.permanent":
     "外掛程式無法完成此請求。在情況改變之前，重試也沒有幫助。",
   "plugins.failure.hostFailure":
-    "外掛程式意外停止。詳細資訊請查看 Scryer 記錄檔。",
+    "外掛程式意外停止。詳細資訊請查看 PrimeScryer 記錄檔。",
   "plugins.failure.timedOut": "外掛程式回應時間過長。",
   "plugins.failure.resourceLimit": "外掛程式記憶體不足。",
   "plugins.failure.withDetail": "{{reason}} 詳細資訊：{{detail}}",
@@ -5697,7 +6200,7 @@ const zh_TW: LocaleDictionary = {
   "profile.facetVisibilityLastVisible": "至少必須保持一種媒體類型可見。",
   "profile.facetVisibilityDisabledByAdmin": "管理員已為所有人關閉此媒體類型。",
   "profile.facetVisibilitySaved": "已儲存媒體類型偏好設定。",
-  "profile.appearanceDescription": "個人化您帳號的 Scryer 外觀樣式。",
+  "profile.appearanceDescription": "個人化您帳號的 PrimeScryer 外觀樣式。",
   "profile.highlightColor": "強調色彩",
   "profile.highlightColorHelp": "用於選取項目、當前導覽、徽章及主要操作。",
   "profile.highlightColorCustom": "自訂色彩",
@@ -5773,7 +6276,7 @@ const zh_TW: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}}（已連結）",
   "profile.linkAccountPassword": "密碼",
   "profile.linkAccountPasswordlessHint":
-    "若此 Jellyfin 帳號沒有密碼請留空。無密碼帳號可以關聯，但無法用於登入 Scryer。",
+    "若此 Jellyfin 帳號沒有密碼請留空。無密碼帳號可以關聯，但無法用於登入 PrimeScryer。",
   "profile.linkAccountSubmit": "連結帳號",
   "profile.linkAccountCancel": "取消",
   "profile.linkAccountNoConnections": "無合適的連線可用。",
@@ -5790,7 +6293,7 @@ const zh_TW: LocaleDictionary = {
   "auth.totpCode": "單次動態代碼",
   "auth.signInFailedGeneric": "登入失敗。請檢查您的登入資訊並重試。",
   "auth.signInRateLimited": "登入嘗試次數過多。請稍候再試。",
-  "auth.signInWithScryerPassword": "使用 Scryer 密碼登入",
+  "auth.signInWithScryerPassword": "使用 PrimeScryer 密碼登入",
   "auth.signInWithJellyfin": "使用 Jellyfin / Silo 登入",
   "auth.jellyfinFailed": "Jellyfin 登入失敗。",
   "auth.signInWithPlex": "使用 Plex 登入",
@@ -5799,10 +6302,10 @@ const zh_TW: LocaleDictionary = {
   "auth.passkeySigningIn": "正在使用通行密鑰登入…",
   "auth.passkeyUnsupported": "此瀏覽器不支援通行密鑰。",
   "auth.passkeyCancelled": "通行密鑰請求已取消。",
-  "auth.totpCodeRequired": "輸入您的 Scryer 單次動態代碼以完成登入。",
-  "auth.mfaSetupTitle": "設定 Scryer 多要素驗證",
+  "auth.totpCodeRequired": "輸入您的 PrimeScryer 單次動態代碼以完成登入。",
+  "auth.mfaSetupTitle": "設定 PrimeScryer 多要素驗證",
   "auth.mfaSetupDescription":
-    "登入成功。立即設定 Scryer 動態驗證碼，以便未來登入時進行安全驗證。",
+    "登入成功。立即設定 PrimeScryer 動態驗證碼，以便未來登入時進行安全驗證。",
   "auth.mfaSetupStartFailed": "無法開始設定 MFA。",
   "auth.mfaSetupCompleteFailed": "無法完成設定 MFA。",
   "auth.mfaSetupCancel": "返回登入頁",
@@ -5838,7 +6341,16 @@ const zh_TW: LocaleDictionary = {
   "requests.status.approved": "已核准",
   "requests.status.canceled": "已取消",
   "requests.queueTitle": "請求佇列",
+  "requests.type.label": "請求類型",
+  "requests.type.all": "所有類型",
+  "requests.type.title": "作品請求",
+  "requests.type.reports": "檔案問題回報",
+  "requests.type.report": "檔案問題回報",
+  "requests.loadOlderReports": "載入較早的回報",
+  "requests.noMatchingQueueItems": "佇列中沒有符合這些篩選條件的項目。",
   "requests.myTitle": "我的請求",
+  "requests.myCopy": "追蹤你請 PrimeScryer 取得的影片。可用時你會收到通知。",
+  "requests.facetFilter.label": "媒體類型",
   "requests.status.dismissed": "已駁回",
   "label.movie": "電影",
   "label.all": "全部",
@@ -5883,7 +6395,7 @@ const zh_TW: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "請輸入公開 HTTPS URL 以推導出完整的回呼。",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "使用 Scryer 內建的原生回呼政策。",
+    "使用 PrimeScryer 內建的原生回呼政策。",
   "oauth.ui.Register_an_application": "註冊應用程式",
   "oauth.ui.Save_application": "儲存應用程式",
   "oauth.ui.Create_application": "建立應用程式",
@@ -6119,6 +6631,9 @@ const zh_TW: LocaleDictionary = {
   "wanted.scoreBreakdown": "評分明細",
   "wanted.tabWanted": "想要的專案",
   "wanted.tabCutoff": "未達閾值",
+  "wanted.tabWaiting": "等待可用",
+  "waiting.title": "等待可用",
+  "waiting.noItems": "沒有正在等待可用的監控電影。",
   "cutoff.title": "升級",
   "cutoff.searchAll": "全部搜尋",
   "cutoff.searchProgress": "正在搜尋 {{total}} 中的第 {{current}} 個…",
@@ -6167,7 +6682,7 @@ const zh_TW: LocaleDictionary = {
   "settings.notificationEvent.download": "下載失敗",
   "settings.notificationEvent.upgrade": "升級進口",
   "settings.notificationEvent.importComplete": "匯入完成",
-  "settings.notificationEvent.importRejected": "進口受阻",
+  "settings.notificationEvent.importRejected": "匯入遭拒",
   "settings.notificationEvent.rename": "檔案已重新命名",
   "settings.notificationEvent.titleAdded": "標題已新增",
   "settings.notificationEvent.titleDeleted": "標題已刪除",
@@ -6223,15 +6738,37 @@ const zh_TW: LocaleDictionary = {
   "pending.grabbed": "版本已抓取。",
   "pending.grabRejected": "抓取被拒絕 — 此發行版本已被封鎖或無法使用。",
   "pending.dismissed": "版本已取消。",
-  "setup.welcomeTitle": "歡迎使用 Scryer",
+  "setup.welcomeTitle": "歡迎使用 PrimeScryer",
   "setup.welcomeDescription": "讓我們配置基本設定以開始使用。",
   "setup.freshSetup": "從頭開始設定",
   "setup.freshSetupDescription":
     "配置媒體路徑，安裝 qBittorrent 等提供者，逐步新增使用者端和索引器。",
   "setup.importSetup": "從 Sonarr / Radarr 匯入",
-  "setup.importSetupDescription": "將現有配置匯入 Scryer。",
+  "setup.importSetupDescription": "將現有配置匯入 PrimeScryer。",
   "setup.restoreSetup": "從備份還原",
-  "setup.restoreSetupDescription": "上傳 Scryer 備份套件並還原此全新執行個體。",
+  "setup.restoreSetupDescription":
+    "上傳 PrimeScryer 備份套件並還原此全新執行個體。",
+  "setup.stepAppearance": "外觀",
+  "setup.appearanceTitle": "選擇外觀",
+  "setup.appearanceDescription":
+    "為您的帳號選擇樣式和顏色。您可以隨時在個人資料中變更。",
+  "setup.stepPrivacy": "隱私",
+  "setup.privacyTitle": "您的隱私",
+  "setup.privacyDescription":
+    "您的媒體檔案始終保留在您的伺服器上。這些選項決定 PrimeScryer 會向其他服務傳送什麼。三個選項之後都可以在設定中變更。",
+  "setup.privacyPolicyLink": "閱讀 Scryer 隱私權政策",
+  "setup.privacyDiscoveryIs":
+    "僅將您媒體庫中條目的後設資料 ID（TMDB、TVDB、AniDB 等）傳送到 Scryer 後設資料閘道器，讓發現頁可以推薦與您擁有的內容相似的條目。",
+  "setup.privacyDiscoveryIsNot":
+    "這些資料以匿名方式處理，不會被保存。閘道器只在產生推薦期間保留資料，之後即刪除。資料絕不包含個人識別資訊。",
+  "setup.privacySrrdbIs":
+    "當來自 SABnzbd 或 NZBGet 的下載檔名被混淆時，PrimeScryer 會將每個影片檔案的校驗和與大小傳送到 srrdb.com，以查詢其真實名稱。",
+  "setup.privacySrrdbIsNot":
+    "不會傳送檔名、路徑或有關您媒體庫的任何其他資訊，也絕不會重新命名您的檔案。",
+  "setup.privacyDiscdbIs":
+    "當自動匯入的是 Blu-ray 光碟資料夾時，PrimeScryer 會把根據光碟影片檔案大小產生的指紋傳送給 TheDiscDB，以確定光碟中哪個標題是正片。",
+  "setup.privacyDiscdbIsNot":
+    "不會傳送檔案名稱、路徑或有關媒體庫或光碟的任何其他資訊。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒體路徑",
   "setup.stepPlugins": "外掛",
@@ -6252,7 +6789,7 @@ const zh_TW: LocaleDictionary = {
   "setup.restoreChooseAnother": "選取其他套件",
   "setup.restoreSummaryTitle": "套件內容",
   "setup.restoreConfirmDescription":
-    "這將會取代全新安裝的資料庫、寫入已還原的執行個體密鑰，並將 Scryer 重新啟動至已還原的執行個體。",
+    "這將會取代全新安裝的資料庫、寫入已還原的執行個體密鑰，並將 PrimeScryer 重新啟動至已還原的執行個體。",
   "setup.restoreRefusal.deadlineExceeded":
     "還原超過一小時的時間上限，已安全停止。請再試一次。",
   "setup.restoreCreatedAt": "建立時間",
@@ -6261,7 +6798,8 @@ const zh_TW: LocaleDictionary = {
   "setup.restoreMigrationKey": "來源遷移金鑰",
   "setup.restoreTotalRows": "總列數",
   "setup.personaTitle": "品質偏好",
-  "setup.personaDescription": "為每種內容型別選擇品質目標和評分重點。",
+  "setup.personaDescription":
+    "為每種內容類型選一個起點。這些只是基本設定：之後可以在 設定 → 品質配置 中詳細調整每個品質配置。",
   "setup.facetMovies": "電影",
   "setup.facetSeries": "單集",
   "setup.facetAnime": "動漫",
@@ -6276,7 +6814,7 @@ const zh_TW: LocaleDictionary = {
     "在所有裝置上播放。H.264 優於 H.265，避免 Dolby Vision，廣泛裝置支援。",
   "setup.pluginsTitle": "安裝您要使用的提供者",
   "setup.pluginsDescription":
-    "某些服務（如 qBittorrent）需要先作為外掛新增，然後才能在 Scryer 中配置。",
+    "某些服務（如 qBittorrent）需要先作為外掛新增，然後才能在 PrimeScryer 中配置。",
   "setup.pluginsBuiltInTitle": "已內建",
   "setup.pluginsBuiltInDescription": "NZBGet 和 SABnzbd 無需額外安裝即可配置。",
   "setup.pluginsAvailableHint":
@@ -6285,23 +6823,23 @@ const zh_TW: LocaleDictionary = {
     "未找到外掛。請重新整理登入檔或使用內建提供者繼續。",
   "setup.recommendedHeading": "推薦",
   "setup.recommendedHint":
-    "多數環境所需的推薦外掛程式。請安裝符合您使用 Scryer 方式的項目。",
+    "多數環境所需的推薦外掛程式。請安裝符合您使用 PrimeScryer 方式的項目。",
   "setup.recommendedArchiveTitle": "封存解壓縮",
   "setup.recommendedArchiveReason":
     "若您使用 Torrent 或下載字幕，請安裝此項目。這兩者通常封裝在 RAR 或 ZIP 壓縮檔中。",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "字幕",
   "setup.recommendedSubtitlesReason":
-    "若 Scryer 管理您的字幕，請安裝此外掛。增強同步可讓字幕與影片對齊，OpenSubtitles 涵蓋電影與影集，Jimaku 與 AnimeTosho 則涵蓋動漫。",
+    "若 PrimeScryer 管理您的字幕，請安裝此外掛。增強同步可讓字幕與影片對齊，OpenSubtitles 涵蓋電影與影集，Jimaku 與 AnimeTosho 則涵蓋動漫。",
   "setup.recommendedAdvancedIndexersTitle": "進階索引器",
   "setup.recommendedAdvancedIndexersReason":
     "若您使用 Prowlarr 較複雜的索引器（建置於 Cardigann 引擎上的索引器），請安裝此項目。",
   "setup.recommendedMediaServerTitle": "媒體伺服器",
   "setup.recommendedMediaServerReason":
-    "當 Scryer 匯入內容時重新整理您的媒體伺服器。請選取您使用的伺服器。",
+    "當 PrimeScryer 匯入內容時重新整理您的媒體伺服器。請選取您使用的伺服器。",
   "setup.rulePacksHeading": "規則包",
   "setup.rulePacksHint":
-    "社群評分規則可協助 Scryer 選取最佳發行版本。您稍後可在「設定 → 規則」中調整。",
+    "社群評分規則可協助 PrimeScryer 選取最佳發行版本。您稍後可在「設定 → 規則」中調整。",
   "setup.rulePackTrashTitle": "TRaSH 指南",
   "setup.rulePackTrashReason":
     "依據 TRaSH 指南針對發行小組、音訊、HDR、大小及不想要的版本之推薦進行發行版本評分。",
@@ -6311,7 +6849,7 @@ const zh_TW: LocaleDictionary = {
   "setup.rulePackUnavailable": "目前無法使用。請重新整理註冊表以重試。",
   "setup.otherPluginsHeading": "更多外掛程式",
   "setup.mediaPathsTitle": "您的媒體儲存在哪裡？",
-  "setup.mediaPathsDescription": "設定 Scryer 整理電影和劇集的根資料夾。",
+  "setup.mediaPathsDescription": "設定 PrimeScryer 整理電影和劇集的根資料夾。",
   "setup.moviesPath": "電影路徑",
   "setup.seriesPath": "單集路徑",
   "setup.animePath": "動漫路徑",
@@ -6330,9 +6868,12 @@ const zh_TW: LocaleDictionary = {
     "無法驗證這些路徑。您可以繼續，稍後在設定中更改。",
   "setup.downloadClientTitle": "新增下載使用者端",
   "setup.downloadClientDescription":
-    "Scryer 將下載傳送到您首選的使用者端。上一步安裝的外掛將顯示在此處。",
+    "PrimeScryer 將下載傳送到您首選的使用者端。上一步安裝的外掛將顯示在此處。",
+  "setup.weaverHook":
+    "還沒聽過 Weaver？它是目前最好的 Usenet 與種子下載器，專為搭配 PrimeScryer 而打造。",
+  "setup.weaverHookLink": "去看看",
   "setup.indexerTitle": "新增索引器",
-  "setup.indexerDescription": "索引器提供 Scryer 搜尋的版本資料庫。",
+  "setup.indexerDescription": "索引器提供 PrimeScryer 搜尋的版本資料庫。",
   "setup.summaryTitle": "一切就緒",
   "setup.summaryDescription": "以下是您的配置。稍後可在設定中更改。",
   "setup.summaryPersona": "人格",
@@ -6361,7 +6902,7 @@ const zh_TW: LocaleDictionary = {
   "setup.summaryImportedIndexers": "已匯入索引器",
   "setup.monitorWarmupTitle": "正在準備監控狀態匯入",
   "setup.monitorWarmupDescription":
-    "Scryer 正在背景提取監控狀態，讓最終匯入步驟更快速。",
+    "PrimeScryer 正在背景提取監控狀態，讓最終匯入步驟更快速。",
   "setup.monitorWarmupQueued": "正在等待進度詳細資訊…",
   "setup.monitorWarmupLoadingIndexers": "正在探索索引器",
   "setup.monitorWarmupLoadingMovies": "正在載入電影",
@@ -6370,10 +6911,10 @@ const zh_TW: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "正在建立快照",
   "setup.monitorWarmupReady": "就緒",
   "setup.monitorWarmupFailed":
-    "背景準備遇到錯誤。當您開始匯入時，Scryer 將會重試。",
+    "背景準備遇到錯誤。當您開始匯入時，PrimeScryer 將會重試。",
   "setup.monitorWarmupCanceled":
-    "已取消背景準備。如有需要，Scryer 將會重新啟動。",
-  "setup.importFinalizeFailed": "Scryer 無法完成準備此匯入的監控狀態。",
+    "已取消背景準備。如有需要，PrimeScryer 將會重新啟動。",
+  "setup.importFinalizeFailed": "PrimeScryer 無法完成準備此匯入的監控狀態。",
   "setup.apiKeyMasked":
     "Sonarr/Radarr 隱藏了此 API 金鑰。請手動輸入以繼續匯入：",
   "setup.stepLibraries": "媒體庫",
@@ -6383,7 +6924,7 @@ const zh_TW: LocaleDictionary = {
   "setup.finishImport": "完成匯入",
   "setup.connectMultiTitle": "連線至 Sonarr、Radarr 與 Prowlarr",
   "setup.connectMultiDescription":
-    "為 Scryer 應從中提取資料的每個執行個體新增 URL 與 API 金鑰。可連線多個執行個體 — 至少需要一個。",
+    "為 PrimeScryer 應從中提取資料的每個執行個體新增 URL 與 API 金鑰。可連線多個執行個體 — 至少需要一個。",
   "setup.librariesTitle": "媒體庫與對應",
   "setup.librariesDescription":
     "為每種分類內容的方式建立媒體庫，然後將每個來源根目錄對應至其中。",
@@ -6393,7 +6934,8 @@ const zh_TW: LocaleDictionary = {
   "setup.sourcesTitle": "用戶端與索引器",
   "setup.sourcesDescription": "選取要移轉過來的下載用戶端與索引器。",
   "setup.importReadyTitle": "準備匯入",
-  "setup.importReadyDescription": "在 Scryer 提取資料之前，請先檢查所有項目。",
+  "setup.importReadyDescription":
+    "在 PrimeScryer 提取資料之前，請先檢查所有項目。",
   "setup.addInstance": "新增 {{product}}",
   "setup.instanceName": "執行個體名稱",
   "setup.unnamedInstance": "未命名執行個體",
@@ -6434,18 +6976,18 @@ const zh_TW: LocaleDictionary = {
   "setup.noPathSet": "(未設定路徑)",
   "setup.remapTitle": "重新對應路徑",
   "setup.remapExplain":
-    "Scryer 會保留 {{instance}} 回報的路徑作為來源記錄，以便正確重新套用監控狀態。若這些檔案位於 Scryer 主機上的不同路徑，請在下方設定。",
+    "PrimeScryer 會保留 {{instance}} 回報的路徑作為來源記錄，以便正確重新套用監控狀態。若這些檔案位於 PrimeScryer 主機上的不同路徑，請在下方設定。",
   "setup.remapAsReported": "依來源所回報",
-  "setup.remapScryerHostPath": "Scryer 主機上的路徑",
+  "setup.remapScryerHostPath": "PrimeScryer 主機上的路徑",
   "setup.remapResetToSource": "重設為來源",
   "setup.remapSave": "儲存重新對應",
   "setup.mappedPathValidationChecking":
-    "正在檢查 Scryer 是否可存取每個已對應的來源路徑…",
-  "setup.invalidMappedPathTitle": "Scryer 無法存取此已對應的來源路徑",
+    "正在檢查 PrimeScryer 是否可存取每個已對應的來源路徑…",
+  "setup.invalidMappedPathTitle": "PrimeScryer 無法存取此已對應的來源路徑",
   "setup.invalidMappedPathsTitle":
-    "Scryer 無法存取 {{count}} 個已對應的來源路徑",
+    "PrimeScryer 無法存取 {{count}} 個已對應的來源路徑",
   "setup.invalidMappedPathsHelp":
-    "這些根目錄已指派，但其路徑對 Scryer 不可見。在繼續之前，請將每個根目錄重新對應至 Scryer 主機上的相應資料夾。",
+    "這些根目錄已指派，但其路徑對 PrimeScryer 不可見。在繼續之前，請將每個根目錄重新對應至 PrimeScryer 主機上的相應資料夾。",
   "setup.remapInvalidRootAria": "重新對應來自 {{path}} 的 {{name}}",
   "setup.library": "媒體庫",
   "setup.qualityProfile": "品質設定檔",
@@ -6466,7 +7008,7 @@ const zh_TW: LocaleDictionary = {
   "setup.passwordRequired": "必須填寫密碼。",
   "setup.indexerApiKeyHelpLink": "尋找您的索引器 API 金鑰",
   "setup.provenanceSource": "來源",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "正在載入用戶端與索引器…",
   "setup.duplicatesMerged": "已跨執行個體合併重複項目",
   "setup.summaryLibraries": "媒體庫",
@@ -6475,7 +7017,7 @@ const zh_TW: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} 個 Sonarr · {{radarr}} 個 Radarr",
   "setup.summaryRootsMapped": "已對應來源根目錄",
-  "setup.summaryRootsMappedDetail": "已導向至 Scryer 媒體庫",
+  "setup.summaryRootsMappedDetail": "已導向至 PrimeScryer 媒體庫",
   "setup.summaryPathsRemapped": "已重新對應路徑",
   "setup.summaryPathsRemappedDetail": "已保留監控狀態的來源出處",
   "setup.summaryClientsMerged": "跨執行個體已合併",
@@ -6490,11 +7032,11 @@ const zh_TW: LocaleDictionary = {
   "setup.titlesFetched": "{{fetched}} / {{total}} 部作品",
   "setup.importWarmupFailedTitle": "監控狀態同步失敗",
   "setup.importWarmupFailedDetail":
-    "Scryer 無法完成從您的執行個體提取監控狀態。請檢查連線並重試。",
+    "PrimeScryer 無法完成從您的執行個體提取監控狀態。請檢查連線並重試。",
   "setup.importWarmupRetrying": "正在重新啟動同步…",
   "setup.importWarmupSessionExpiredTitle": "匯入準備已逾時",
   "setup.importWarmupSessionExpired":
-    "您的匯入準備已無法使用 — Scryer 可能已重新啟動，或閒置時間過長。請重新連線至您的執行個體以開始新的匯入。",
+    "您的匯入準備已無法使用 — PrimeScryer 可能已重新啟動，或閒置時間過長。請重新連線至您的執行個體以開始新的匯入。",
   "setup.importReconnect": "重新連線",
   "setup.applyingImport": "正在套用匯入…",
   "setup.applyingImportDetail":
@@ -6539,6 +7081,7 @@ const zh_TW: LocaleDictionary = {
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已刪除",
   "history.fileRestored": "已還原",
+  "history.markedBad": "已標記為損壞",
   "history.fileRenamed": "已重新命名",
   "history.titleMoved": "已移動",
   "history.rematched": "重新匹配",
@@ -6652,6 +7195,7 @@ const zh_TW: LocaleDictionary = {
     "新備份將儲存到 {{path}}。現有備份會留在原處，並在您切換回來之前隱藏。",
   "settings.backupLocationPickerTitle": "選取備份資料夾",
   "settings.backupLocationSaved": "已儲存備份存放位置。",
+  "settings.backupsSavedTitle": "已儲存的備份",
   "settings.backupsEmpty": "尚未建立任何備份。",
   "settings.backupsCreate": "建立備份",
   "settings.backupsCreateTitle": "建立備份套件",
@@ -6700,6 +7244,15 @@ const zh_TW: LocaleDictionary = {
   "settings.recycleBinRetentionDaysHelp": "回收的檔案會在這麼多天後永久刪除。",
   "settings.recycleBinRetentionDaysInvalid":
     "請輸入 {{min}} 到 {{max}} 之間的整數天數。",
+  "settings.recycleBinFreeSpaceEnabled": "可用空間不足時清除最舊的檔案",
+  "settings.recycleBinFreeSpaceHelp":
+    "當資源回收筒所在磁碟的可用空間低於此數值時，資源回收筒中的檔案會從最舊的開始被永久刪除，直到空間再次足夠。被升級取代的檔案，只有在媒體庫仍保留其取代檔案時才會被刪除。",
+  "settings.recycleBinFreeSpaceThreshold": "保留的可用空間",
+  "settings.recycleBinFreeSpaceUnit": "單位",
+  "settings.recycleBinFreeSpaceUnitPercent": "磁碟的 %",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "請輸入 1 到 {{max}} 之間的整數。",
   "settings.recycleBinEffectivePaths": "刪除的檔案目前會移至：",
   "settings.recycleBinNoEffectivePaths": "尚未設定任何媒體庫根目錄。",
   "settings.recycleBinValidationError":
@@ -6715,6 +7268,12 @@ const zh_TW: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "永久刪除當前資源回收筒檢視中的 {{count}} 個專案？此操作無法撤消。",
   "settings.recycleBinReason": "原因",
+  "settings.recycleBinReasonUpgrade": "升級",
+  "settings.recycleBinReasonReplaced": "已取代",
+  "settings.recycleBinReasonDeleted": "已刪除",
+  "settings.recycleBinReasonInvalid": "無效",
+  "settings.recycleBinReasonLanguage": "語言",
+  "settings.recycleBinReasonRuleBlocked": "被規則封鎖",
   "settings.recycleBinSize": "大小",
   "settings.recycleBinRecycled": "回收時間",
   "settings.recycleBinScheduledDeletion": "排程刪除",
@@ -6787,7 +7346,7 @@ const zh_TW: LocaleDictionary = {
   "appUpgrade.confirmTitle": "要升級應用嗎？",
   "appUpgrade.confirmDescription": "要升級到 {{version}} 嗎？",
   "appUpgrade.confirmAction": "開始升級",
-  "appUpgrade.restartNotice": "此升級期間 Scryer 將重新啟動。",
+  "appUpgrade.restartNotice": "此升級期間 PrimeScryer 將重新啟動。",
   "appUpgrade.uacNotice": "Windows 將顯示本地許可權提升提示。",
   "appUpgrade.startFailed": "無法開始升級。",
   "appUpgrade.targetChanged": "可用的更新已變更。請檢查後再試一次。",
@@ -6797,7 +7356,7 @@ const zh_TW: LocaleDictionary = {
   "appUpgrade.noUpdate": "沒有可用升級",
   "appUpgrade.installationKind": "安裝型別",
   "appUpgrade.managementOwner": "升級管理者",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "運維人員",
   "appUpgrade.eligibility": "升級資格",
   "appUpgrade.eligibility.eligible": "此安裝可以在應用內升級。",
@@ -6809,11 +7368,11 @@ const zh_TW: LocaleDictionary = {
   "appUpgrade.eligibility.unsupported_layout": "不支援此安裝佈局。",
   "appUpgrade.eligibility.install_dir_not_writable": "安裝目錄不可寫。",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS 正在從臨時副本執行 Scryer。請將 Scryer 移動到應用程式資料夾後再開啟。",
+    "macOS 正在從臨時副本執行 PrimeScryer。請將 PrimeScryer 移動到應用程式資料夾後再開啟。",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer 正在從只讀卷執行。請將 Scryer 拖到應用程式資料夾後再開啟。",
+    "PrimeScryer 正在從只讀卷執行。請將 PrimeScryer 拖到應用程式資料夾後再開啟。",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "此應用不是由 Scryer 應用啟動的，因此升級後無法重新啟動。",
+    "此應用不是由 PrimeScryer 應用啟動的，因此升級後無法重新啟動。",
   "appUpgrade.eligibility.unknown": "無法獲取升級資格。",
   "appUpgrade.rebootRequired": "請重新啟動 Windows 以完成此次升級。",
   "appUpgrade.activeRun": "正在升級",
@@ -6998,7 +7557,7 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleRuleView": "檢視",
   "settings.lifecycleRuleViewTitle": "檢視內建規則",
   "settings.lifecycleRuleSystemOwnedNote":
-    "此規則隨 Scryer 提供，無法編輯。請在規則清單中變更其狀態。",
+    "此規則隨 PrimeScryer 提供，無法編輯。請在規則清單中變更其狀態。",
   "settings.lifecycleSwitchEnabledHelp":
     "在此執行個體上評估規則並顯示其候選項目。",
   "settings.lifecycleSwitchActionsPaused": "暫停所有動作",
@@ -7105,7 +7664,7 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr：第一季滾動",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "適用於新增時只監控第 1 季的節目。當有觀看者看到前一季倒數第二集時，就會監控下一季，這也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已完整監控或已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
+    "適用於以「第一季」監控類型新增的節目。當有觀看者看到前一季倒數第二集時，就會監控下一季，這也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已完整監控或已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr：每季首集滾動",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -7157,16 +7716,16 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleExcluded": "已將 {{title}} 從生命週期規則中排除。",
   "settings.refLifecycleTitle": "生命週期輸入參考",
   "settings.refLifecycleIntro":
-    "每條生命週期規則每個主體會收到一個 input 物件：input.subject 識別正在評估的項目，input.library 指出其所屬媒體庫，input.facts 帶有事實快照，而評估外層環境則位於 input 本身。事實是普通的值，若沒有可回報的內容，該索引鍵就會直接缺失 — 因此請寫 input.facts.monitored，而非狀態檢查。若規則讀取了 Scryer 無法為該主體觀察到的事實，Scryer 會為您暫緩該主體；您永遠不需要自行編寫該保護機制。",
+    "每條生命週期規則每個主體會收到一個 input 物件：input.subject 識別正在評估的項目，input.library 指出其所屬媒體庫，input.facts 帶有事實快照，而評估外層環境則位於 input 本身。事實是普通的值，若沒有可回報的內容，該索引鍵就會直接缺失 — 因此請寫 input.facts.monitored，而非狀態檢查。若規則讀取了 PrimeScryer 無法為該主體觀察到的事實，PrimeScryer 會為您暫緩該主體；您永遠不需要自行編寫該保護機制。",
   "settings.refLifecycleOutputTitle": "規則輸出",
   "settings.refLifecycleOutputIntro":
     "規則透過定義操作，以及選用的 unknown 與 reasons，說明要做什麼。只要至少一項操作對某對象成立，該對象即為符合。若決策不完全符合此結構，將直接拒絕而非強制轉換型別。",
   "settings.refLifecycleOutputUnknown":
-    "unknown — 布林值。當規則本身資訊不足無法決策時進行設定；unknown 永遠優先於 match。Scryer 無法觀察到的事實已為您自動處理，因此這僅用於您自己的判斷。",
+    "unknown — 布林值。當規則本身資訊不足無法決策時進行設定；unknown 永遠優先於 match。PrimeScryer 無法觀察到的事實已為您自動處理，因此這僅用於您自己的判斷。",
   "settings.refLifecycleOutputReasons":
     "reasons — 由最多 32 個簡短機器代碼組成的清單或集合，每個最多 120 個字元，用於說明決策。它們會儲存在候選項目上並顯示在預覽中。",
   "settings.refLifecycleOutputNoPackage":
-    "請勿撰寫 package 或 import 行。Scryer 在儲存規則時會自動新增這兩者，並在載入編輯器時將其去除。",
+    "請勿撰寫 package 或 import 行。PrimeScryer 在儲存規則時會自動新增這兩者，並在載入編輯器時將其去除。",
   "settings.refLifecycleSectionInput": "— 評估外層封裝",
   "settings.refLifecycleInputSchemaVersion":
     "此規則所依據撰寫的生命週期輸入文件版本",
@@ -7186,12 +7745,13 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleFileResults": "檔案結果",
   "settings.lifecycleFileProgress":
     "已刪除 {{completed}} 個 · 剩餘 {{remaining}} 個",
-  "settings.refLifecycleSubjectId": "所選範圍的 Scryer 作品、合集或單集識別碼",
+  "settings.refLifecycleSubjectId":
+    "所選範圍的 PrimeScryer 作品、合集或單集識別碼",
   "settings.refLifecycleCollectionId":
     "季與單集主體所屬的季度合集 ID（若已知）",
   "settings.refLifecycleSubjectKind":
     "評估中的細微程度：title（作品）、season（季）或 episode（單集）",
-  "settings.refLifecycleSubjectTitleId": "主體所屬作品的 Scryer 識別碼",
+  "settings.refLifecycleSubjectTitleId": "主體所屬作品的 PrimeScryer 識別碼",
   "settings.refLifecycleSubjectSeasonNumber":
     "季與單集主體的季度編號（若已知）",
   "settings.refLifecycleSubjectEpisodeId": "單集識別碼；僅存在於單集主體",
@@ -7202,6 +7762,12 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 主體所屬的媒體庫",
   "settings.refLifecycleLibraryId": "容納該主體的媒體庫識別碼",
   "settings.refLifecycleLibraryName": "該媒體庫的顯示名稱",
+  "settings.refLifecycleSectionQualityProfile": "— 本次評估針對的品質設定檔",
+  "settings.refLifecycleQualityProfileId": "品質設定檔的 ID（如已知）",
+  "settings.refLifecycleQualityProfileName": "品質設定檔的名稱（如已知）",
+  "settings.refLifecycleQualityProfileMain": "是否為該作品的主品質設定檔",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 僅針對此設定檔的檔案決定檔案、搜尋、品質設定檔和字幕操作',
   "settings.refLifecycleSectionSeason": "季（僅限季動作）",
   "settings.refLifecycleSeasonId": "正在判斷的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -7276,7 +7842,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsActiveRetentionClaims":
     "仍鎖定該主體的請求租約數量",
   "settings.refLifecycleObsStatus":
-    "known、absent 或 unknown。absent 表示來源已回應且無值；unknown 表示 Scryer 無法查明。在讀取 value 之前請先測試此項 — unknown 事實絕不會強制轉型為 false、0 或空字串。",
+    "known、absent 或 unknown。absent 表示來源已回應且無值；unknown 表示 PrimeScryer 無法查明。在讀取 value 之前請先測試此項 — unknown 事實絕不會強制轉型為 false、0 或空字串。",
   "settings.refLifecycleSectionObservations":
     "— 作為完整封裝的相同事實，適用於需要區分 absent 與 unknown 或讀取原因的規則。在此讀取事實會使該事實退出自動暫緩：您必須為三值邏輯的結果承擔責任。",
   "settings.refLifecycleSectionObsFiles":
@@ -7304,7 +7870,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "首次匯入時的 RFC3339 時間戳記",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "一律為 unknown，原因為 not_yet_collected：Scryer 目前尚未記錄升級，因此讀取此值的規則會被暫緩",
+    "一律為 unknown，原因為 not_yet_collected：PrimeScryer 目前尚未記錄升級，因此讀取此值的規則會被暫緩",
   "settings.refLifecycleFactsHasFileValue": "硬碟上至少有一個檔案時為 true",
   "settings.refLifecycleFactsFileCountValue": "硬碟上的檔案數量",
   "settings.refLifecycleFactsTotalFileSizeBytesValue":
@@ -7324,7 +7890,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "一律為 unknown，原因為 not_yet_collected：目前尚未讀取下載狀態，因此讀取此值的規則會被暫緩",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "播放過它的所有人的識別碼，已排序並去重；空清單表示無人播放。對於季或影集，一個人必須看過其中每一集已播出的單集（包括遺失的檔案）才會被計入。未來單集已排除；缺少單集記錄或未確定的播出日期為 unknown。在以下情況下，觀看事實為 unknown：未連線媒體伺服器 (no_media_server_connection)、連線從未乾淨同步 (signal_sync_never_succeeded)、上次乾淨同步已超過 48 小時 (signals_stale)、無人擁有經過驗證的已關聯媒體伺服器帳號 (no_linked_participants)、已有關聯帳號但尚未有同步讀取它們 (participants_not_yet_swept)，以及播放無法歸屬於 Scryer 使用者 (signal_identity_missing)。",
+    "播放過它的所有人的識別碼，已排序並去重；空清單表示無人播放。對於季或影集，一個人必須看過其中每一集已播出的單集（包括遺失的檔案）才會被計入。未來單集已排除；缺少單集記錄或未確定的播出日期為 unknown。在以下情況下，觀看事實為 unknown：未連線媒體伺服器 (no_media_server_connection)、連線從未乾淨同步 (signal_sync_never_succeeded)、上次乾淨同步已超過 48 小時 (signals_stale)、無人擁有經過驗證的已關聯媒體伺服器帳號 (no_linked_participants)、已有關聯帳號但尚未有同步讀取它們 (participants_not_yet_swept)，以及播放無法歸屬於 PrimeScryer 使用者 (signal_identity_missing)。",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "watched_by_user_ids 的使用者名稱，順序相同；只要這些 id 為 unknown 即為 unknown，若其中任何帳號已不存在則為 unknown，原因為 user_not_found",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -7390,7 +7956,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "作品的請求者中是否有人的待看清單中有此作品",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Scryer 首次在任何待看清單上看到此作品的時間",
+    "PrimeScryer 首次在任何待看清單上看到此作品的時間",
   "settings.refLifecycleFactsWatchlistOrigins":
     "目前待看清單中有此作品的提供者",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -7430,8 +7996,8 @@ const zh_TW: LocaleDictionary = {
     "— input.facts.watched_by_users 中每位觀看者一筆項目",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— input.observations.watched_by_users.value 中每位觀看者一筆項目",
-  "settings.refLifecycleWatcherUserId": "Scryer 使用者的 ID。",
-  "settings.refLifecycleWatcherUsername": "Scryer 使用者的使用者名稱",
+  "settings.refLifecycleWatcherUserId": "PrimeScryer 使用者的 ID。",
+  "settings.refLifecycleWatcherUsername": "PrimeScryer 使用者的使用者名稱",
   "settings.refLifecycleWatcherLastPlayedAt":
     "最近一次播放該對象的時間；若其某次播放沒有時間則為 null",
   "settings.refLifecycleWatcherPlayCount": "播放該對象的次數，跨媒體伺服器加總",
@@ -7452,8 +8018,9 @@ const zh_TW: LocaleDictionary = {
     "單一請求者已播放或正在播放的該季最高集數，不論播出日期；若沒有則為 null",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "任何已連結使用者播放過的該季已播出集數；若已播出數為 null 則為 null",
-  "settings.refLifecycleWatchProgressUserId": "Scryer 使用者的 ID。",
-  "settings.refLifecycleWatchProgressUsername": "Scryer 使用者的使用者名稱",
+  "settings.refLifecycleWatchProgressUserId": "PrimeScryer 使用者的 ID。",
+  "settings.refLifecycleWatchProgressUsername":
+    "PrimeScryer 使用者的使用者名稱",
   "settings.refLifecycleWatchProgressIsRequester": "該使用者是否請求了此作品",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
     "範圍內該使用者播放過的集數，不論是否已播出",
@@ -7470,7 +8037,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleRatingSource": "評分來源",
   "settings.refLifecycleRatingValue": "來源自身尺度上的評分（來源有提供時）",
   "settings.refLifecycleRatingNormalized":
-    "Scryer 共同尺度上的評分，可跨來源比較",
+    "PrimeScryer 共同尺度上的評分，可跨來源比較",
   "settings.refLifecycleRatingVotes": "評分背後的投票數（來源有提供時）",
   "settings.refLifecycleFactsRuntimeMinutesValue":
     "片長（分鐘）；中繼資料提供者未給出值時缺失",
@@ -7486,7 +8053,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "熱門度分數；提供者未給出值時缺失",
   "settings.refLifecycleFactsReleaseDateValue":
-    "發行日期（YYYY-MM-DD）：Scryer 所知該電影最早的發行日期，不限種類與市場。節目或擷取的發行日期中沒有日期時為 absent；在電影沒有日期且尚未擷取其發行日期時為 unknown，原因為 not_yet_collected",
+    "發行日期（YYYY-MM-DD）：PrimeScryer 所知該電影最早的發行日期，不限種類與市場。節目或擷取的發行日期中沒有日期時為 absent；在電影沒有日期且尚未擷取其發行日期時為 unknown，原因為 not_yet_collected",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "主體加入後經過的完整天數，依評估時鐘計算",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -7525,17 +8092,17 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "作品獲得的所有獎項；請參閱下方的 input.facts.awards[]",
   "settings.refLifecycleFactsAgeRatingValue":
-    "已儲存內容分級給出的最低年齡，以美國分級優先；若沒有任何分級給出年齡則為 absent，原因為 no_age_rating；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+    "已儲存內容分級給出的最低年齡，以美國分級優先；若沒有任何分級給出年齡則為 absent，原因為 no_age_rating；在作品的中繼資料自 PrimeScryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
   "settings.refLifecycleFactsCertificationsValue":
-    "每個分級一筆項目；沒有分級時為 absent，原因為 no_certifications；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+    "每個分級一筆項目；沒有分級時為 absent，原因為 no_certifications；在作品的中繼資料自 PrimeScryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "美國分級標籤；沒有時為 absent，原因為 no_us_certification；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+    "美國分級標籤；沒有時為 absent，原因為 no_us_certification；在作品的中繼資料自 PrimeScryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
   "settings.refLifecycleFactsCertificationRankValue":
-    "將該標籤轉為數字，最低者在前；沒有美國標籤時為 absent，原因為 no_us_certification，Scryer 未為其排序時原因為 unrankable_certification；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+    "將該標籤轉為數字，最低者在前；沒有美國標籤時為 absent，原因為 no_us_certification，PrimeScryer 未為其排序時原因為 unrankable_certification；在作品的中繼資料自 PrimeScryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
   "settings.refLifecycleFactsAwardCountValue":
-    "獲獎數量；未獲獎時為已知的零；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+    "獲獎數量；未獲獎時為已知的零；在作品的中繼資料自 PrimeScryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
   "settings.refLifecycleFactsAwardsValue":
-    "每個獲得的獎項一筆項目；未獲獎時為已知的空清單；在作品的中繼資料自 Scryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
+    "每個獲得的獎項一筆項目；未獲獎時為已知的空清單；在作品的中繼資料自 PrimeScryer 開始保存以來尚未儲存，或重新比對之後再次如此時為 unknown，原因為 metadata_not_stored；無法讀取儲存區時為 unknown，原因為 metadata_unreadable",
   "settings.refLifecycleSectionCertifications":
     "— input.facts.certifications 中每個分級一筆項目",
   "settings.refLifecycleSectionObsCertifications":
@@ -7555,7 +8122,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "作品獲獎時為 work，有人為該作品獲獎時為 person",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "所有已啟用媒體伺服器上所有帳戶（無論是否連結到 Scryer 使用者）的播放次數總和。在所有帳戶最近被讀取之前以原因 audience_not_read 視為未知；觀看事實未知時，以一般原因視為未知。",
+    "所有已啟用媒體伺服器上所有帳戶（無論是否連結到 PrimeScryer 使用者）的播放次數總和。在所有帳戶最近被讀取之前以原因 audience_not_read 視為未知；觀看事實未知時，以一般原因視為未知。",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "待看清單包含此作品的使用者 ID。待看清單是使用者自己已啟用並登入的 Plex、Trakt、TMDb 或 MDBList 待看清單，Simkl 或 MyAnimeList 的 plan-to-watch 清單，或 AniList 的 planning 清單。任何清單從未同步、上次失敗、已關閉、設為不同步或已失去其帳號時為未知，原因為 watchlist_not_synced；任何清單近期未同步時為未知，原因為 watchlist_stale。",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -7565,15 +8132,15 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "請求者的待看清單中有此作品時為 true；沒有人請求時以原因 title_not_requested 缺失，任何待看清單近期未同步時以原因 watchlist_not_synced 或 watchlist_stale 視為未知",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Scryer 首次在任何待看清單上看到此作品的 RFC3339 時間戳記；沒有待看清單包含它時以原因 not_on_a_watchlist 缺失，任何待看清單近期未同步時以原因 watchlist_not_synced 或 watchlist_stale 視為未知",
+    "PrimeScryer 首次在任何待看清單上看到此作品的 RFC3339 時間戳記；沒有待看清單包含它時以原因 not_on_a_watchlist 缺失，任何待看清單近期未同步時以原因 watchlist_not_synced 或 watchlist_stale 視為未知",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "目前待看清單中有此作品的提供者；任何待看清單近期未同步時以原因 watchlist_not_synced 或 watchlist_stale 視為未知",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "在已啟用的 Jellyfin 或 Emby 伺服器上將此主體標為最愛的使用者 ID。作品計入其所有最愛；影集或季的最愛計入該影集的每一季與每一集；單集的最愛計入該集、其所屬季與影集。Scryer 無法讀取 Plex 的最愛：所有已啟用伺服器皆為 Plex 時為未知，原因為 favorites_unsupported；已連結的使用者只能透過 Plex 看到時，原因為 favorite_member_unobservable。已連結使用者的最愛近期沒有完整讀取時為未知，原因為 favorites_member_not_read；無法讀取已儲存的最愛時，原因為 favorites_unreadable。升級後，最愛相關事實會維持未知，直到第一次同步讀取最愛為止。",
+    "在已啟用的 Jellyfin 或 Emby 伺服器上將此主體標為最愛的使用者 ID。作品計入其所有最愛；影集或季的最愛計入該影集的每一季與每一集；單集的最愛計入該集、其所屬季與影集。PrimeScryer 無法讀取 Plex 的最愛：所有已啟用伺服器皆為 Plex 時為未知，原因為 favorites_unsupported；已連結的使用者只能透過 Plex 看到時，原因為 favorite_member_unobservable。已連結使用者的最愛近期沒有完整讀取時為未知，原因為 favorites_member_not_read；無法讀取已儲存的最愛時，原因為 favorites_unreadable。升級後，最愛相關事實會維持未知，直到第一次同步讀取最愛為止。",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "將此主體標為最愛的使用者名稱，計算方式同 favorited_by_user_ids；其中有人已不存在時為未知，原因為 user_not_found，其他未知原因同 favorited_by_user_ids。",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "從 Jellyfin 或 Emby 讀到的最愛涵蓋此主體時為真，計算方式同 favorited_by_user_ids，不論帳號是否連結到 Scryer 使用者。每個已啟用的 Jellyfin 與 Emby 伺服器上每個帳號的最愛近期都已完整讀取，且沒有任何最愛涵蓋此主體時為假。這類伺服器上有帳號近期沒有完整讀取時為未知，原因為 audience_favorites_not_read；啟用了 Plex 伺服器時原因為 audience_favorites_unsupported，因為 Plex 帳號可能有 Scryer 無法讀取的最愛；另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
+    "從 Jellyfin 或 Emby 讀到的最愛涵蓋此主體時為真，計算方式同 favorited_by_user_ids，不論帳號是否連結到 PrimeScryer 使用者。每個已啟用的 Jellyfin 與 Emby 伺服器上每個帳號的最愛近期都已完整讀取，且沒有任何最愛涵蓋此主體時為假。這類伺服器上有帳號近期沒有完整讀取時為未知，原因為 audience_favorites_not_read；啟用了 Plex 伺服器時原因為 audience_favorites_unsupported，因為 Plex 帳號可能有 PrimeScryer 無法讀取的最愛；另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "有請求者將此主體標為最愛時為真，計算方式同 favorited_by_user_ids；沒有人請求此作品時不存在，原因為 title_not_requested；請求者沒有已連結的媒體伺服器帳號時為未知，原因為 requester_not_linked；請求者的最愛近期沒有完整讀取時原因為 favorites_member_not_read，另可能因 favorites_unsupported、favorite_member_unobservable 或 favorites_unreadable 而未知，同 favorited_by_user_ids。",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -7646,6 +8213,29 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "選擇根資料夾",
   "settings.ruleBuilderTagsPlaceholder": "選擇標籤",
   "settings.ruleBuilderNoTags": "尚未建立任何標籤。",
+  "settings.ruleBuilderActionChoice": "選項",
+  "settings.ruleBuilderActionChoicePlaceholder": "選擇選項",
+  "settings.ruleBuilderProblemActionChoiceRequired": "請為此動作選擇一個選項。",
+  "settings.ruleBuilderTranscodeProfilePlaceholder": "選擇轉碼配置",
+  "settings.ruleBuilderNoTranscodeProfiles": "尚未建立任何轉碼配置。",
+  "settings.lifecycleSequenceStepTranscodeKeep": "轉碼並保留原始檔案",
+  "settings.lifecycleSequenceStepTranscodeReplace": "轉碼並取代原始檔案",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "已暫緩：沒有名稱與此規則所指定名稱相同的轉碼配置。",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "已暫緩：有檔案無法加入轉碼佇列。檔案保持原樣，此步驟會重試。",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "沒有名稱與此規則所指定名稱相同的轉碼配置。",
+  "settings.refLifecycleFileTranscoded":
+    "當此檔案由 PrimeScryer 轉碼產生時為真",
+  "settings.refLifecycleFileTranscodeProfile":
+    "產生此檔案的轉碼配置名稱；檔案未經轉碼時不存在",
+  "settings.refLifecycleFileSource":
+    "產生此檔案的來源檔案資訊；未經轉碼的檔案即為檔案本身",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files 中每個檔案的來源",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value 中每個檔案的來源",
   "settings.ruleBuilderOpIsTrue": "為真",
   "settings.ruleBuilderOpIsFalse": "為假",
   "settings.ruleBuilderOpEquals": "等於",
@@ -7732,7 +8322,7 @@ const zh_TW: LocaleDictionary = {
     "其他任何規則名稱都是您自己的輔助規則，只有在操作、unknown 或 reasons 使用它時才有作用。",
   "settings.refLifecycleActionsTitle": "操作",
   "settings.refLifecycleActionsOrder":
-    "無論原始碼中的順序為何，Scryer 都依此順序套用對象的操作：{{order}}。",
+    "無論原始碼中的順序為何，PrimeScryer 都依此順序套用對象的操作：{{order}}。",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) 回傳 RFC3339 時間戳記與評估時間之間的完整天數，因此 days_since(input.facts.added_at) > 180 表示加入已超過 180 天。",
   "settings.refLifecycleActionsNotify":
@@ -7753,7 +8343,7 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "指定目標設定檔",
   "settings.lifecycleTemplateDeadWantedTitle": "失效的徵求中項目",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "您仍在監控但從未取得任何檔案的作品。事實是純值，因此 Scryer 無法獲知其監控或檔案狀態的作品將會暫緩而非符合條件。在 30 天寬限期過後，該範圍會被取消監控，而硬碟上既有的任何內容將不受影響。",
+    "您仍在監控但從未取得任何檔案的作品。事實是純值，因此 PrimeScryer 無法獲知其監控或檔案狀態的作品將會暫緩而非符合條件。在 30 天寬限期過後，該範圍會被取消監控，而硬碟上既有的任何內容將不受影響。",
   "settings.lifecycleTemplateLibraryAgingTitle": "媒體庫老化清理",
   "settings.lifecycleTemplateLibraryAgingDescription":
     '注意：此範本會刪除作品及其檔案。任何包含檔案的項目都會老化淘汰，除非其帶有 "keep" 標籤。首先會執行 180 天的寬限期，且執行個體門檻以及此規則本身的授權必須一致同意，然後才會移除任何內容。',
@@ -7777,7 +8367,7 @@ const zh_TW: LocaleDictionary = {
     "由掃描發現而非由人員手動新增且包含檔案的作品。在 60 天過後，該範圍會被取消監控，檔案則保留在原處。",
   "settings.lifecycleTemplateWatchedRequestedTitle": "所有發起請求者皆已觀看",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "注意：此範本會刪除作品及其檔案。在 30 天寬限期過後，比對每位請求者皆已播放過的被請求電影。僅限電影：Scryer 針對每部電影與每一集單集記錄播放次數，從不按整部影集記錄，因此影集將暫緩而非符合條件。當請求者沒有關聯的媒體伺服器帳號，或上次信號同步超過 48 小時前時，它也會暫緩 — 不完整的觀看狀況不足以作為刪除的依據。",
+    "注意：此範本會刪除作品及其檔案。在 30 天寬限期過後，比對每位請求者皆已播放過的被請求電影。僅限電影：PrimeScryer 針對每部電影與每一集單集記錄播放次數，從不按整部影集記錄，因此影集將暫緩而非符合條件。當請求者沒有關聯的媒體伺服器帳號，或上次信號同步超過 48 小時前時，它也會暫緩 — 不完整的觀看狀況不足以作為刪除的依據。",
   "settings.lifecycleTemplateExpiredLeasesTitle": "已過期的請求租約",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "注意：此範本會刪除作品及其檔案。在 7 天寬限期過後，它會比對請求租約皆已到期的作品。尚未開始的租約（作品尚未匯入）以及從未有租約的作品都將不受影響。",
@@ -7879,7 +8469,7 @@ const zh_TW: LocaleDictionary = {
     "當成員個人清單請求的品質設定檔高於 1080p 時拒絕該請求。公開清單與手動請求不受影響。",
   "settings.refReqTitle": "請求輸入參考",
   "settings.refReqIntro":
-    "請求規則讀取一份說明該請求、發起請求者、目標媒體庫以及 Scryer 對該媒體了解程度的文件。事實是純值。Scryer 無法觀察到的事實會直接缺失，而讀取缺失事實的規則會將請求暫緩交由人員處理而非隨意猜測 — 您永遠不必自行撰寫該防護代碼。",
+    "請求規則讀取一份說明該請求、發起請求者、目標媒體庫以及 PrimeScryer 對該媒體了解程度的文件。事實是純值。PrimeScryer 無法觀察到的事實會直接缺失，而讀取缺失事實的規則會將請求暫緩交由人員處理而非隨意猜測 — 您永遠不必自行撰寫該防護代碼。",
   "settings.refReqOutputTitle": "請求規則所定義的內容",
   "settings.refReqOutputIntro":
     "規則必須定義一個投票、一個調整核准內容的數值，或 add_tags；三者皆未定義的規則會在儲存時被拒絕。帶值的項目以 := 指派純字面值。",
@@ -7908,14 +8498,14 @@ const zh_TW: LocaleDictionary = {
     "請求規則沒有排程：每個請求與請求者的預檢都會執行。",
   "settings.refReqOutputReasons": 'reasons 包含 "…" — 顯示給請求者的穩定代碼。',
   "settings.refReqOutputNoPackage":
-    "請勿撰寫 package 或 import 行。Scryer 會產生這兩者，並在將比對器交給此編輯器時將其去除。",
+    "請勿撰寫 package 或 import 行。PrimeScryer 會產生這兩者，並在將比對器交給此編輯器時將其去除。",
   "search.keepFor": "保留時長",
   "search.keepForForever": "永久",
   "search.keepForDays": "{{count}} 天",
   "search.keepForCustom": "指定天數…",
   "search.keepForCustomLabel": "保留天數",
   "search.keepForHelp":
-    "Scryer 為您保留此媒體的時長。到期後生命週期規則可能會將其刪除；永久保留不會到期。",
+    "PrimeScryer 為您保留此媒體的時長。到期後生命週期規則可能會將其刪除；永久保留不會到期。",
   "requests.preflightAutoApprove": "這將被自動核准",
   "requests.preflightManualReview": "這需要人工審核",
   "requests.preflightDeny": "這將被拒絕：{{reasons}}",
@@ -7996,7 +8586,7 @@ const zh_TW: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "為此項目指派純字面值：帶引號的字串、set_lease_days 用整數，或標籤與音訊語言項目用帶引號字串的清單。",
   "error.ruleActionValueInvalid":
-    "此項目的數值無效：名稱不可為空，標籤必須是有效標籤，保留期為 0 至 3650 天，監控方式與語言必須是 Scryer 提供的選項。",
+    "此項目的數值無效：名稱不可為空，標籤必須是有效標籤，保留期為 0 至 3650 天，監控方式與語言必須是 PrimeScryer 提供的選項。",
   "error.ruleActionUnknownQualityProfile":
     "沒有品質設定檔使用此名稱，因此規則無法套用。",
   "error.ruleActionUndefinedTag":
@@ -8004,7 +8594,7 @@ const zh_TW: LocaleDictionary = {
   "settings.regoSnippet.shapeRequest": "條件成立時設定核准寫入的保留期。",
   "settings.regoSnippet.tagRequest": "條件成立時為請求的作品加上標籤。",
   "error.ruleHostHelperRedefined":
-    "days_since 由 Scryer 提供，無法重新定義。請為您自己的輔助函式取其他名稱。",
+    "days_since 由 PrimeScryer 提供，無法重新定義。請為您自己的輔助函式取其他名稱。",
   "error.ruleUnreferencedRule":
     "此規則不是動作，原始碼中也沒有其他地方使用它。若它原本應為動作，請檢查拼寫。",
   "error.ruleMatchRequired": "請為此生命週期比對器定義布林值 match 規則。",
@@ -8034,7 +8624,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqReportAffectedEpisodeIds": "被回報檔案所包含的集數",
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "被回報檔案所服務的影集與電影連結",
-  "settings.refReqSectionReportFacts": "— Scryer 對回報者與媒體所知的資訊",
+  "settings.refReqSectionReportFacts": "— PrimeScryer 對回報者與媒體所知的資訊",
   "settings.refReqSectionReportObservations": "— 每項回報事實是否已知",
   "settings.refReqReportFactsReporterRequestedMedia":
     "當回報者的一個已核准請求建立了此作品並涵蓋被回報的媒體時為 true",
@@ -8173,7 +8763,7 @@ const zh_TW: LocaleDictionary = {
     "此規則會讀取請求者欄位，需要「管理權限」才能儲存。",
   "requests.preflightReason": "原因：{{reason}}。",
   "requests.preflightMetadataPartial":
-    "Scryer 無法讀取此作品的完整中繼資料，因此將由人工決定。",
+    "PrimeScryer 無法讀取此作品的完整中繼資料，因此將由人工決定。",
   "requests.leaseForever": "永久保留",
   "requests.leaseRequested": "請求保留 {{count}} 天",
   "requests.leaseDormant": "首次匯入起 {{count}} 天",
@@ -8252,9 +8842,9 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "該帳號已關聯的媒體伺服器與身分識別提供者",
   "settings.refReqRequesterCreatedAt":
-    "帳號建立時間；在 Scryer 開始記錄之前建立的帳號則缺失",
+    "帳號建立時間；在 PrimeScryer 開始記錄之前建立的帳號則缺失",
   "settings.refReqRequesterLastLoginAt":
-    "帳號最後一次登入的時間；若 Scryer 沒有登入紀錄則缺失",
+    "帳號最後一次登入的時間；若 PrimeScryer 沒有登入紀錄則缺失",
   "settings.refReqRequesterAccountAgeDays":
     "帳號建立至今的完整天數；若建立時間缺失則缺失",
   "settings.refReqSectionLibrary": "— 請求所針對的媒體庫",
@@ -8295,7 +8885,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqExternalIdsImdb": "IMDb 識別碼（若提供者有提供）",
   "settings.refReqExternalIdsTvdb": "TVDB 識別碼（若提供者有提供）",
   "settings.refReqSectionFacts":
-    "— Scryer 對媒體及此請求者歷史記錄的了解。Scryer 無法觀察到的事實將會缺失，讀取缺失的事實會將請求暫緩交由人員處理",
+    "— PrimeScryer 對媒體及此請求者歷史記錄的了解。PrimeScryer 無法觀察到的事實將會缺失，讀取缺失的事實會將請求暫緩交由人員處理",
   "settings.refReqFactsAgeRating": "分級所隱含的最低年齡",
   "settings.refReqFactsCertifications":
     "中繼資料所攜帶的每一項分級認證；請參閱下方的 input.facts.certifications[]",
@@ -8306,7 +8896,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqFactsCommonsenseRecommended":
     "Common Sense Media 是否推薦該作品適合其年齡層",
   "settings.refReqFactsGenres": "作品的類型名稱",
-  "settings.refReqFactsCanonicalTagKeys": "Scryer 為該作品定義的規範標籤鍵",
+  "settings.refReqFactsCanonicalTagKeys":
+    "PrimeScryer 為該作品定義的規範標籤鍵",
   "settings.refReqFactsThemes": "作品的主題名稱",
   "settings.refReqFactsIsAdult": "中繼資料是否將該作品標記為成人內容",
   "settings.refReqFactsRating": "綜合中繼資料評分",
@@ -8375,7 +8966,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— 作為完整封裝的相同事實，適用於需要區分 absent 與 unknown 或讀取原因的規則。在此讀取事實會使該事實退出自動暫緩：您必須為三值邏輯的結果承擔責任。",
   "settings.refReqObsStatus":
-    "known、absent 或 unknown。absent 表示來源已回應且無值；unknown 表示 Scryer 無法查明。在讀取 value 之前請先測試此項 — unknown 事實絕不會強制轉型為 false、0 或空字串。",
+    "known、absent 或 unknown。absent 表示來源已回應且無值；unknown 表示 PrimeScryer 無法查明。在讀取 value 之前請先測試此項 — unknown 事實絕不會強制轉型為 false、0 或空字串。",
   "settings.refReqObsObservedAt": "觀察到該值的時間（若來源有記錄時間）",
   "settings.refReqObsReason":
     "穩定的機器代碼，說明事實為何為 unknown，或為何 absent 事實沒有值",
@@ -8388,7 +8979,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "美國分級標籤；當中繼資料不包含美國分級時為 absent",
   "settings.refReqFactsCertificationRankValue":
-    "該標籤的數字表示（最低優先）；若該標籤非 Scryer 排名的標籤則為 absent",
+    "該標籤的數字表示（最低優先）；若該標籤非 PrimeScryer 排名的標籤則為 absent",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Common Sense Media 推薦該作品適合其年齡層時為 true",
   "settings.refReqFactsGenresValue":
@@ -8476,7 +9067,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "距離最早已知日期的完整天數；已發行時為 absent，原因為 already_released；沒有已知日期時原因為 no_release_date",
   "settings.refReqFactsOtherRequesterCountValue":
-    "不同的其他請求者人數；Scryer 無法讀取請求時為 unknown，原因為 catalog_unavailable",
+    "不同的其他請求者人數；PrimeScryer 無法讀取請求時為 unknown，原因為 catalog_unavailable",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "其他成員的請求仍在等待決定時為 true；unknown 的情況同 other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -8490,7 +9081,7 @@ const zh_TW: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "媒體庫預設根目錄或第一個根目錄的識別碼；媒體庫沒有根目錄時為 unknown，原因為 storage_root_unavailable",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Scryer 最近一次量測根目錄時的可用位元組，最多十分鐘前；observed_at 標示時間。無法得知時為 unknown，絕不為零，原因為 storage_not_sampled、storage_sample_stale 或 storage_capacity_unavailable",
+    "PrimeScryer 最近一次量測根目錄時的可用位元組，最多十分鐘前；observed_at 標示時間。無法得知時為 unknown，絕不為零，原因為 storage_not_sampled、storage_sample_stale 或 storage_capacity_unavailable",
   "settings.refReqFactsStorageTotalBytesValue":
     "同一次量測的總位元組；unknown 的情況同 storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -8530,9 +9121,9 @@ const zh_TW: LocaleDictionary = {
     "這些標題將離開當前庫，成為 {{library}} 的一部分。",
   "move.transferIntoLibrary": "將轉移到 {{library}}。",
   "move.sameNameWarning":
-    "{{library}} 中已有名為“{{title}}”的標題。Scryer 從不按名稱合併，因此本次轉移後會保留兩個同名標題。",
+    "{{library}} 中已有名為“{{title}}”的標題。PrimeScryer 從不按名稱合併，因此本次轉移後會保留兩個同名標題。",
   "move.ambiguousDestinationHelp":
-    "目標庫中有多個標題與此標題具有相同的標識，Scryer 不會替你猜測。請先在目標庫中理清標識，然後再移動此標題。",
+    "目標庫中有多個標題與此標題具有相同的標識，PrimeScryer 不會替你猜測。請先在目標庫中理清標識，然後再移動此標題。",
   "move.ambiguousCandidateShared": "共享 {{identities}}",
   "move.mergeStatement":
     "將合併到“{{title}}”。兩者合為一個標題：此標題的標識被併入，並以“{{title}}”的設定為準。",
@@ -8561,7 +9152,7 @@ const zh_TW: LocaleDictionary = {
   "move.selectDestinationPrompt": "選擇一個目標根目錄以檢視計劃。",
   "move.previewLoading": "正在生成計劃…",
   "move.gatheringInfo": "正在收集所有資訊…",
-  "move.methodManaged": "由 Scryer 移動檔案",
+  "move.methodManaged": "由 PrimeScryer 移動檔案",
   "move.methodManual": "我會自行移動檔案",
   "move.manualLoading": "正在載入資料夾指引…",
   "move.manualInstructions": "移動檔案後，請返回此處並按「下一步」。",
@@ -8569,7 +9160,7 @@ const zh_TW: LocaleDictionary = {
   "move.manualMappingChanged":
     "目錄位置已變更。在再次按「下一步」之前，請先檢查更新後的資料夾。",
   "move.manualStructure":
-    "請使用下方的目的地資料夾，保留檔案名稱與相對目錄結構。「下一步」將更新目錄並確認您已移動檔案；Scryer 不會檢查或變更這些檔案。",
+    "請使用下方的目的地資料夾，保留檔案名稱與相對目錄結構。「下一步」將更新目錄並確認您已移動檔案；PrimeScryer 不會檢查或變更這些檔案。",
   "move.manualSource": "目前資料夾",
   "move.manualDestination": "移至資料夾",
   "move.retryInstructions": "重新載入指引",
@@ -9006,7 +9597,8 @@ const zh_TW: LocaleDictionary = {
   "grabDialog.gap.wanted": "待獲取",
   "grabDialog.season": "季",
   "grabDialog.episode": "集",
-  "grabDialog.episodic.help": "兩項都留空，Scryer 會從釋出名稱中讀取季和集。",
+  "grabDialog.episodic.help":
+    "兩項都留空，PrimeScryer 會從釋出名稱中讀取季和集。",
   "grabDialog.episodic.incomplete": "請同時填寫季和集，或者兩項都留空。",
   "grabDialog.assign.suggested": "建議作品",
   "grabDialog.routing.loading": "正在解析下載用戶端…",
@@ -9051,7 +9643,7 @@ const zh_TW: LocaleDictionary = {
     "{{label}} 位於 {{count}} 個條目上。刪除後會從這些條目以及以它篩選的延遲配置中移除。引用它的規則將不再匹配。",
   "settings.titleTagLabelRequired": "請輸入標籤名。",
   "settings.titleTagLabelReserved":
-    "標籤名不能以 scryer: 開頭，該字首保留給 Scryer 自行寫入的設定。",
+    "標籤名不能以 scryer: 開頭，該字首保留給 PrimeScryer 自行寫入的設定。",
   "settings.titleTagLabelTooLong": "標籤名最多 64 個字元。",
   "settings.titleTagLabelInvalid": "標籤名不能包含控制字元。",
   "settings.titleTagRenameSummary":
@@ -9069,6 +9661,9 @@ const zh_TW: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定義任何標籤。管理員可在「設定 > 標籤」中定義。",
   "title.bulkAddTags": "新增標籤",
+  "title.bulkAddedQualityProfiles": "已新增的品質設定檔",
+  "title.bulkQualityProfileSkipped": "{{count}} 個作品未變更：{{reason}}",
+  "title.bulkQualityProfileSkippedOther": "此變更不適用於這些作品。",
   "title.bulkRemoveTags": "移除標籤",
   "title.catalogFilters.themes": "主題",
   "title.catalogFilters.selectThemes": "選擇主題...",
@@ -9190,7 +9785,7 @@ const zh_TW: LocaleDictionary = {
   "lists.url.help": "貼上受支援提供者的清單網址。",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "此網址不是 Scryer 可追蹤的清單。請查看下方提供者目錄中受支援的清單。",
+    "此網址不是 PrimeScryer 可追蹤的清單。請查看下方提供者目錄中受支援的清單。",
   "lists.followed.heading": "已追蹤的清單",
   "lists.followed.empty": "尚未追蹤任何公開清單。",
   "lists.followed.emptyManager":
@@ -9362,7 +9957,7 @@ const zh_TW: LocaleDictionary = {
   "lists.detail.noCap": "無限制",
   "lists.detail.openAtProvider": "在提供者處開啟",
   "lists.detail.pausedUntil":
-    "提供者要求 Scryer 放慢速度。同步將在 {{time}} 之後恢復。",
+    "提供者要求 PrimeScryer 放慢速度。同步將在 {{time}} 之後恢復。",
   "lists.detail.titles": "作品（{{count}}）",
   "lists.detail.title": "作品",
   "lists.detail.state": "狀態",
@@ -9378,7 +9973,7 @@ const zh_TW: LocaleDictionary = {
     "清單上 {{total}} 個 · 已新增 {{added}} 個 · 已保留 {{held}} 個",
   "lists.unfollow.title": "要取消追蹤 {{name}} 嗎？",
   "lists.unfollow.description":
-    "Scryer 將停止同步此清單。作品會留在您的媒體庫中，待處理的請求會留在「請求」中。",
+    "PrimeScryer 將停止同步此清單。作品會留在您的媒體庫中，待處理的請求會留在「請求」中。",
   "lists.status.followed": "正在追蹤 {{name}}。",
   "lists.status.updated": "已儲存 {{name}}。",
   "lists.status.unfollowed": "已停止追蹤 {{name}}。",
@@ -9386,7 +9981,7 @@ const zh_TW: LocaleDictionary = {
   "lists.status.syncAllQueued": "正在同步所有清單。",
   "lists.refusal.alreadyFollowed": "此清單已在追蹤中。",
   "lists.refusal.sourceRequired": "請選擇提供者與清單，或貼上連結。",
-  "lists.refusal.linkNotRecognized": "該連結不是 Scryer 可追蹤的清單。",
+  "lists.refusal.linkNotRecognized": "該連結不是 PrimeScryer 可追蹤的清單。",
   "lists.refusal.providerNotInstalled": "未安裝該清單提供者。",
   "lists.refusal.providerUnavailable": "該清單提供者目前無法使用。",
   "lists.refusal.sourceNotOffered": "該提供者未提供此清單。",
@@ -9400,9 +9995,9 @@ const zh_TW: LocaleDictionary = {
   "episodeAssign.action": "指派至劇集",
   "episodeAssign.dialogTitle": "指派至劇集",
   "episodeAssign.dialogDescription":
-    "選擇 {{name}} 所屬的劇集。Scryer 會依該劇集重新命名檔案，並將其移至正確位置。",
+    "選擇 {{name}} 所屬的劇集。PrimeScryer 會依該劇集重新命名檔案，並將其移至正確位置。",
   "episodeAssign.pendingDescription":
-    "Scryer 無法判斷 {{name}} 是哪一集。選擇劇集後，Scryer 會將其匯入至該劇集。",
+    "PrimeScryer 無法判斷 {{name}} 是哪一集。選擇劇集後，PrimeScryer 會將其匯入至該劇集。",
   "episodeAssign.unnamed": "此檔案",
   "episodeAssign.targetLabel": "劇集",
   "episodeAssign.loadingEpisodes": "正在載入劇集…",
@@ -9432,7 +10027,7 @@ const zh_TW: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "這一集產生的名稱已被另一個檔案使用。請移動或移除該檔案後再試一次。",
   "episodeAssign.refusal.renameRefused":
-    "Scryer 無法為這一集命名檔案。請檢查該作品的媒體櫃資料夾和命名範本。",
+    "PrimeScryer 無法為這一集命名檔案。請檢查該作品的媒體櫃資料夾和命名範本。",
   "episodeAssign.refusal.renameFailed":
     "將檔案移至新名稱失敗。檔案及其劇集維持原狀。",
   "pendingImports.reason.anime_numbering_ambiguous": "劇集編號不明確",
@@ -9467,12 +10062,12 @@ const zh_TW: LocaleDictionary = {
     "路由未允許任何已啟用且相容的下載用戶端。",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "NZBGet 工作 ID 無效。",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "NZBGet 的 KeepHistory 設定為 0，因此完成的下載會在 Scryer 匯入前被移除。請在 NZBGet 中將 KeepHistory 設為至少 1。",
+    "NZBGet 的 KeepHistory 設定為 0，因此完成的下載會在 PrimeScryer 匯入前被移除。請在 NZBGet 中將 KeepHistory 設為至少 1。",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet 不支援此請求格式。",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID": "NZBGet 佇列 ID 無效。",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "此 NZBGet 版本過舊。Scryer 需要 NZBGet 12.0 或更新版本。",
+    "此 NZBGet 版本過舊。PrimeScryer 需要 NZBGet 12.0 或更新版本。",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "解析出的 NZB 成品超過大小上限。",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -9697,9 +10292,9 @@ const zh_TW: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "來源應用程式未提供預期的 API。請檢查 URL 及其基礎路徑。",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "來源應用程式傳回了 Scryer 無法讀取的回應。",
+    "來源應用程式傳回了 PrimeScryer 無法讀取的回應。",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "來源應用程式傳回的資料超過 Scryer 可接受的量。",
+    "來源應用程式傳回的資料超過 PrimeScryer 可接受的量。",
   "error.reason.RULE_IMPORT_INVALID_REQUEST": "此規則匯入請求無效。",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
     "此匯入已使用不同的來源開始。請開始新的匯入。",
@@ -9708,7 +10303,7 @@ const zh_TW: LocaleDictionary = {
     "執行中的規則匯入過多。請等待其中一個完成。",
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED": "此來源需要 API 金鑰。",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer 尚無法轉換此來源的規則。",
+    "PrimeScryer 尚無法轉換此來源的規則。",
   "error.reason.RULE_IMPORT_FETCH_FAILED": "無法從來源應用程式讀取規則。",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
     "來源的規則數量超過單次匯入可接受的量。",
@@ -9720,15 +10315,15 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "來源參照的已連線應用程式數量超過單次匯入可讀取的量。",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "此自訂格式使用了 Scryer 無法轉換的條件，因此未儲存任何規則。",
+    "此自訂格式使用了 PrimeScryer 無法轉換的條件，因此未儲存任何規則。",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "無法讀取此自訂格式，因此未儲存任何規則。",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "各品質設定檔對此格式的評分不同，且 Scryer 無法將其中部分對應到單一 Scryer 品質設定檔。在您審查前，此規則評分為 0。",
+    "各品質設定檔對此格式的評分不同，且 PrimeScryer 無法將其中部分對應到單一 PrimeScryer 品質設定檔。在您審查前，此規則評分為 0。",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer 無法依自身設定準備匯入。未儲存任何規則。",
+    "PrimeScryer 無法依自身設定準備匯入。未儲存任何規則。",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "分數沿用同名的 Scryer 品質設定檔。",
+    "分數沿用同名的 PrimeScryer 品質設定檔。",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "所有品質設定檔對此格式的評分皆為 0，因此規則評分為 0。",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -9849,7 +10444,7 @@ const zh_TW: LocaleDictionary = {
     "認領時必須提供外部帳號身分。",
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND": "找不到外部帳號。",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Jellyfin 帳號必須是管理員才能建立 Scryer API 金鑰。",
+    "Jellyfin 帳號必須是管理員才能建立 PrimeScryer API 金鑰。",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Jellyfin 管理員認證資訊無效。",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -9935,7 +10530,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "正在解壓縮下載的壓縮檔；匯入會等待完成。",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "下載的解壓縮資料夾中有非 Scryer 為其建立的內容；已保留原狀。請清空該資料夾，然後重試匯入。",
+    "下載的解壓縮資料夾中有非 PrimeScryer 為其建立的內容；已保留原狀。請清空該資料夾，然後重試匯入。",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "先前解壓縮下載的壓縮檔失敗；尚未到下一次嘗試的時間。",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -10025,6 +10620,8 @@ const zh_TW: LocaleDictionary = {
     "因為來源已不再保有該檔案，副本已保留在目的地。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "無法判斷現有目的地是否就是來源檔案本身。未移除任何內容。若顯示了保留路徑，來源會在該處而非其原本名稱。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "目的地名稱已被一個並非由此匯入放置的檔案佔用，且其內容與來源不同。兩個檔案皆已保留。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "現有目的地就是來源檔案本身，移除來源會移除唯一的副本。未移除任何內容。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -10162,7 +10759,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "無法存取手動匯入來源根目錄。",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "手動匯入的作品與抓取此下載的 Scryer 提交不符。",
+    "手動匯入的作品與抓取此下載的 PrimeScryer 提交不符。",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "手動選擇的作品不是此下載當初提交時的作品。",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -10383,6 +10980,8 @@ const zh_TW: LocaleDictionary = {
     "手動匯入候選項目無法使用。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手動匯入檔案已無法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "此下載的另一個手動匯入已在排隊或正在執行，且選擇不同。這次的選擇未被使用：請等待該匯入完成，然後重新匯入。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手動匯入選取已變更；請重新開啟匯入對話框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -10390,7 +10989,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "手動匯入選取無法使用；請重新開啟匯入對話框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "手動匯入的作品與抓取此下載的 Scryer 提交不符。",
+    "手動匯入的作品與抓取此下載的 PrimeScryer 提交不符。",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "某個已對應的下載用戶端已不存在。",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -10486,9 +11085,9 @@ const zh_TW: LocaleDictionary = {
     "SOCKS5 Proxy 基礎 URL 必須使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "無法讀取 SSH 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 通道不接受密碼；請使用 Ed25519 私密金鑰。",
+    "SSH 通道不接受密碼；請使用 Ed25519 或 ML-DSA 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 通道需要 Ed25519 私密金鑰。",
+    "SSH 通道需要 Ed25519 或 ML-DSA 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 通道需要使用者名稱。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -10502,6 +11101,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追蹤中的下載。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有匯入被封鎖或失敗的下載可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重試的匯入才能立即重試。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允許範圍。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 介面位址無效。",
@@ -10548,6 +11149,12 @@ const zh_TW: LocaleDictionary = {
     "媒體庫刪除工作必須透過刪除媒體庫開始。",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "位置作業必須從位置作業 mutation 開始。",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "匯入會在下載完成或手動匯入加入佇列時開始。",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "此輪處理由其背景服務執行時開始。",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "此工作需從其專屬畫面啟動，而非從工作清單啟動。",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "媒體檔案刪除工作必須從媒體檔案刪除 mutation 開始。",
   "error.reason.JOB_NO_LIBRARIES": "此工作沒有可執行的媒體庫。",
@@ -10638,6 +11245,16 @@ const zh_TW: LocaleDictionary = {
     "資料夾歸屬衝突無法綁定或接管。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "已連結的資料夾在掃描前需要明確解決歸屬。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "已連結的資料夾指向媒體庫資料夾內部，因此未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "已連結的資料夾指向另一個作品的資料夾內部，因此未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "無法讀取已連結資料夾的目標，因此未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "此媒體庫的儲存空間不支援連結，因此已連結的資料夾未轉換。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "無法將已連結的資料夾轉換為由連結組成的資料夾。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命週期要刪除的檔案已變更；需要重新評估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -10810,7 +11427,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "目的地暫存路徑被一個並非由此次移動寫入的檔案佔用。兩個檔案皆已保留；請移動或移除該檔案後再試一次。",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer 無權在目的地寫入此檔案。已保留來源；請檢查資料夾權限後再試一次。",
+    "PrimeScryer 無權在目的地寫入此檔案。已保留來源；請檢查資料夾權限後再試一次。",
   "error.reason.LOCATION_DESTINATION_REQUIRED": "請選擇目的地媒體庫或根目錄。",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND": "找不到目的地作品。",
   "error.reason.LOCATION_EXISTING_PATH_NOT_REGULAR_FILE":
@@ -11054,11 +11671,11 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_COMPILE_FAILED": "生命週期規則編譯失敗。",
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND": "找不到生命週期規則集。",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "此規則隨 Scryer 提供，無法編輯；可以檢視並變更其狀態。",
+    "此規則隨 PrimeScryer 提供，無法編輯；可以檢視並變更其狀態。",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "此規則隨 Scryer 提供，無法刪除。請改為設為停用。",
+    "此規則隨 PrimeScryer 提供，無法刪除。請改為設為停用。",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "此規則隨 Scryer 提供，無法重新命名。",
+    "此規則隨 PrimeScryer 提供，無法重新命名。",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID": "生命週期規則原始碼無效。",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
     "此規則的動作永遠不會變更任何東西，因此只能以試執行方式執行。",
@@ -11076,6 +11693,8 @@ const zh_TW: LocaleDictionary = {
     "圖片工作者數量必須是 2 或 4。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "快取的 JPEG 編碼器傳回了無效的 AVIF。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "快取的 JPEG 編碼器傳回了無效的 WebP。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "快取的圖片不是 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED": "無法解碼快取的 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
@@ -11099,6 +11718,8 @@ const zh_TW: LocaleDictionary = {
     "超過光碟集數對應上限。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "光碟集數屬於其他作品或已不存在。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "只能為 ISO 映像檔或 Blu-ray 資料夾選擇光碟標題。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "光碟選取需要 ISO 映像檔。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -11119,6 +11740,8 @@ const zh_TW: LocaleDictionary = {
     "此圖片的像素數超過圖片允許的上限。",
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED": "無法偵測圖片格式。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "不支援的圖片格式。",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "此漸進式 JPEG 使用了 PrimeScryer 無法解碼的色度子取樣方式。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "映像檔中沒有可辨識的光碟標題。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -11129,6 +11752,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED": "未核准的圖片代理來源。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "圖片來源未通過公開 HTTP URL 驗證。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "圖片檔案不完整：資料在最後一個像素之前就已結束。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "找不到媒體庫。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY": "媒體庫路徑必須是目錄。",
   "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "媒體庫路徑錯誤。",
@@ -11486,7 +12111,7 @@ const zh_TW: LocaleDictionary = {
     "外掛成品的下載被重新導向太多次。",
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED": "無法信任此外掛成品。",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "此外掛在此版本的 Scryer 上已被封鎖，因此無法測試。",
+    "此外掛在此版本的 PrimeScryer 上已被封鎖，因此無法測試。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "此目標未編譯外掛 brotli 解壓縮功能。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -11626,7 +12251,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "外掛目錄中沒有此外掛。",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "此外掛已沒有與此 Scryer 版本相容的發行。",
+    "此外掛已沒有與此 PrimeScryer 版本相容的發行。",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND": "此外掛已不再安裝。",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
     "官方 NZBgeek 外掛無法用於從內建索引器遷移。",
@@ -11883,7 +12508,7 @@ const zh_TW: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "還原請求必須單獨傳送。請重新載入頁面後再試一次。",
   "setup.restoreRefusal.restartFailed":
-    "還原已準備好，但 Scryer 無法重新啟動以套用它。「重試還原」會再次執行重新啟動而不重複暫存備份，或重新啟動 Scryer 以完成。",
+    "還原已準備好，但 PrimeScryer 無法重新啟動以套用它。「重試還原」會再次執行重新啟動而不重複暫存備份，或重新啟動 PrimeScryer 以完成。",
   "jobs.builtin.LifecycleRuleEvaluation.name": "生命週期規則評估",
   "jobs.builtin.LifecycleRuleEvaluation.description":
     "依排程開始與結束請求租期。每條生命週期規則依自己的排程評估；立即執行會評估所有已啟用的規則，且永遠不會執行動作。",
@@ -11893,12 +12518,41 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtin.ListSync.name": "清單同步",
   "jobs.builtin.ListSync.description":
     "讀取到期的清單訂閱，然後依各清單設定新增、請求或記錄其作品。",
+  "jobs.builtin.CatalogSourceSync.name": "目錄來源同步",
+  "jobs.builtin.CatalogSourceSync.description":
+    "將到期的目錄來源讀取為新快照，然後清理被取代快照中的項目。",
   "jobs.builtin.LocationOperation.name": "位置作業",
   "jobs.builtin.LocationOperation.description":
     "在根目錄或媒體庫之間移動作品內容與目錄位置。",
   "jobs.builtin.ExternalRuleImport.name": "外部規則匯入",
   "jobs.builtin.ExternalRuleImport.description":
     "將 Sonarr 或 Radarr 自訂格式，或 Maintainerr 規則群組，匯入為已停用的規則。",
+  "jobs.builtin.DownloadImport.name": "下載匯入",
+  "jobs.builtin.DownloadImport.description": "將已完成的下載匯入其媒體庫。",
+  "jobs.builtin.ManualImport.name": "手動匯入",
+  "jobs.builtin.ManualImport.description": "匯入在手動匯入中選擇的檔案。",
+  "jobs.builtin.WantedWalk.name": "待尋巡檢",
+  "jobs.builtin.WantedWalk.description": "在索引器中搜尋已到期的待尋項目。",
+  "jobs.builtin.PosterOverlayReconcile.name": "海報疊加層更新",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "保底檢查。讓每個海報疊加層與其標題和媒體庫保持一致。",
+  "jobs.builtin.MediaServerPlaybackReconcile.name": "媒體伺服器播放對帳",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "將媒體庫中的標題和劇集與各媒體伺服器上的項目配對。",
+  "jobs.builtin.TitleHydration.name": "標題中繼資料重新整理",
+  "jobs.builtin.TitleHydration.description":
+    "為到期需要重新整理的標題取得中繼資料。",
+  "jobs.builtin.BackupRestore.name": "備份還原",
+  "jobs.builtin.BackupRestore.description":
+    "檢查已上傳的備份，或將其準備好，在下次重新啟動時取代此執行個體的資料。",
+  "jobs.builtin.InteractiveReleaseSearch.name": "互動式搜尋",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "在索引器上搜尋某個標題或輸入查詢的發行版本。",
+  "jobs.builtin.ExternalImportWarmup.name": "讀取匯入來源",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "在匯入前從 Sonarr、Radarr 或 Prowlarr 讀取標題和設定。",
+  "jobs.builtin.Transcode.name": "轉碼",
+  "jobs.builtin.Transcode.description": "使用轉碼設定檔重新編碼一個媒體檔案。",
   "jobs.builtin.CustomJob.name": "自訂工作",
   "jobs.builtin.CustomJob.description": "依其自身排程執行使用者定義的指令碼。",
   "jobs.builtinText.Manual_only": "僅限手動",
@@ -11918,6 +12572,8 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
     "由排程器依索引器調節（目標 15 分鐘）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕設定的間隔",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "依疊加層同步設定，主機本機時間 03:00–09:00",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待待處理的圖片。",
   "providerConfig.Known_provider": "已知提供者",
@@ -12012,6 +12668,8 @@ const zh_TW: LocaleDictionary = {
   "auth.mfaVerifying": "正在驗證",
   "oauth.authorizeClient": "授權 {{name}}",
   "oauth.authorizeIntegration": "授權整合",
+  "oauth.authorize": "授權",
+  "oauth.authorizeAsAnonymous": "以匿名身分授權",
   "oauth.ui.ready": "就緒",
   "oauth.ui.exactCallback": "完整回呼：{{url}}",
   "oauth.ui.editApplication": "編輯 {{name}}",
@@ -12038,7 +12696,7 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "已暫緩：此作品正在抓取、下載或匯入。",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "已暫緩：Scryer 無法確定此作品是否正在抓取、下載或匯入。",
+    "已暫緩：PrimeScryer 無法確定此作品是否正在抓取、下載或匯入。",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "已暫緩：儲存空間清理正在刪除檔案。動作會等待其完成。",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -12059,7 +12717,7 @@ const zh_TW: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "動作失敗且不會重試。錯誤記錄在動作歷史中。",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "動作在完成前中斷，例如 Scryer 重新啟動時。它已釋出以便再次執行。",
+    "動作在完成前中斷，例如 PrimeScryer 重新啟動時。它已釋出以便再次執行。",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "已暫緩：部分檔案無法對應到此季或此集的集數，因此刪除並不安全。",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -12096,6 +12754,10 @@ const zh_TW: LocaleDictionary = {
     "已暫緩：此移動指定的根資料夾不屬於作品的媒體庫。",
   "settings.lifecycleExecutionReason.moveRefused":
     "已暫緩：移動遭拒，或其計畫已過時。檔案保留在原處，移動會重試。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未執行：做出決定時針對的品質設定檔已不再屬於該作品。它已被移除或關閉。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "無法為新增的品質設定檔刪除一季或一集的檔案。只能刪除該設定檔中整部作品的檔案。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動計畫在開始前已變更。下一輪會重新規劃。",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -12110,15 +12772,19 @@ const zh_TW: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "此規則讀取了自身套件以外的 data，請改用 input。",
   "error.ruleWithTargetNotAllowed":
-    '此規則不能以 "with" 取代 {{path}}。其決定必須基於 Scryer 實際觀察到的內容。',
+    '此規則不能以 "with" 取代 {{path}}。其決定必須基於 PrimeScryer 實際觀察到的內容。',
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} 對 Scryer 有特定意義，不能寫成函式。請改寫為規則。",
+    "{{path}} 對 PrimeScryer 有特定意義，不能寫成函式。請改寫為規則。",
   "error.ruleQualityProfileUnknown":
     "沒有品質設定檔使用此名稱，因此規則無法套用。",
   "error.ruleQualityProfileAmbiguous":
     "有多個品質設定檔使用此名稱。請重新命名其中一個，讓規則只指向單一設定檔。",
+  "error.ruleAddedQualityProfileUnknown":
+    "此規則適用的媒體庫都沒有新增使用此名稱的品質設定檔，因此規則無法將其關閉。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "此規則適用的某個媒體庫新增了多個使用此名稱的品質設定檔。請重新命名其中一個，使規則只指向一個設定檔。",
   "error.ruleMonitorUnsupported": "此規則適用的媒體庫都不接受這種監看類型。",
-  "error.ruleAudioLanguageUnknown": "Scryer 不認得此音訊語言。",
+  "error.ruleAudioLanguageUnknown": "PrimeScryer 不認得此音訊語言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "請設定每次執行的作品數。此規則的以下動作需要它：{{actions}}。",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -12141,11 +12807,11 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "此規則儲存於規則宣告自身動作之前，因此永遠不會執行。請取代其原始碼以再次執行。",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "已連線媒體伺服器上的任何帳號是否播放過該項目,無論是否連結 Scryer;不指明具體是誰",
+    "已連線媒體伺服器上的任何帳號是否播放過該項目,無論是否連結 PrimeScryer;不指明具體是誰",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "已連線媒體伺服器上的任何帳號最後一次播放該項目的時間",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "當已啟用媒體伺服器上的任何帳號播放過它時為 true,無論該帳號是否連結到 Scryer 使用者;對於季和影集,任何已播出的單集都算。在過去 48 小時內的同步讀取每個已啟用連線上的所有帳號之前,以原因 audience_not_read 視為未知;觀看事實未知時,以一般原因視為未知。",
+    "當已啟用媒體伺服器上的任何帳號播放過它時為 true,無論該帳號是否連結到 PrimeScryer 使用者;對於季和影集,任何已播出的單集都算。在過去 48 小時內的同步讀取每個已啟用連線上的所有帳號之前,以原因 audience_not_read 視為未知;觀看事實未知時,以一般原因視為未知。",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "任何帳號最近一次播放的 RFC3339 時間戳記;無人播放時以原因 never_watched 缺失,播放沒有記錄時間時以原因 play_time_missing(季和影集為 episode_play_time_missing)未知,尚未讀取所有帳號時以 audience_not_read 未知",
   "settings.lifecyclePreviewFacts": "規則讀取的事實",
@@ -12204,7 +12870,7 @@ const zh_TW: LocaleDictionary = {
     "Jellyfin 外掛 OAuth 用戶端核對待處理",
   "uiText.retryClientList": "重試用戶端清單",
   "uiText.managedApplications": "受管理的應用程式",
-  "uiText.managedByScryer": "由 Scryer 管理",
+  "uiText.managedByScryer": "由 PrimeScryer 管理",
   "uiText.customApplications": "自訂應用程式",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "未註冊任何自訂 OAuth 應用程式。",
@@ -12227,7 +12893,7 @@ const zh_TW: LocaleDictionary = {
   "uiText.aPIKeys": "API 金鑰",
   "uiText.copyThisKeyNow": "請立即複製此金鑰",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "為了您的安全，Scryer 不會再次顯示它。",
+    "為了您的安全，PrimeScryer 不會再次顯示它。",
   "uiText.copyKey": "複製金鑰",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "目前的安全性政策已停用 API 金鑰建立。",
@@ -12238,7 +12904,7 @@ const zh_TW: LocaleDictionary = {
   "uiText.showTheSponsorLinkInTheNavigationFooter": "在導覽頁尾顯示贊助連結。",
   "uiText.connectedApps": "已連結的應用程式",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "獲授權以您的身分存取 Scryer 的 OAuth 整合。",
+    "獲授權以您的身分存取 PrimeScryer 的 OAuth 整合。",
   "uiText.noConnectedApps": "沒有已連結的應用程式。",
   "uiText.authorized": "授權時間：",
   "uiText.lastUsed": "上次使用：",
@@ -12265,7 +12931,7 @@ const zh_TW: LocaleDictionary = {
   "uiText.migration": "移轉",
   "uiText.indexerStatsLast24h": "索引器統計（過去 24 小時）",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "計數涵蓋 Scryer 傳送的請求。Prowlarr 子項計數不包含 Prowlarr 內部發出的請求。",
+    "計數涵蓋 PrimeScryer 傳送的請求。Prowlarr 子項計數不包含 Prowlarr 內部發出的請求。",
   "uiText.lastQuery": "上次查詢：",
   "uiText.observedCallsToday": "今日觀察到的呼叫：",
   "uiText.since": "(自",
@@ -12321,6 +12987,8 @@ const zh_TW: LocaleDictionary = {
   "uiText.liveServiceOutput": "即時服務輸出",
   "uiText.buffered": "已緩衝",
   "uiText.line": "行",
+  "uiText.streamLive": "即時",
+  "uiText.streamDisconnected": "已中斷連線",
   "uiText.shown": "已顯示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚無可用的記錄。",
@@ -12426,7 +13094,7 @@ const zh_TW: LocaleDictionary = {
   "setup.sourceImportState.skipped": "已略過",
   "qualityProfile.decisionOrder": "判定順序",
   "qualityProfile.decisionOrderInfo":
-    "當兩個發佈都符合此設定檔時，Scryer 會由上而下檢查這些步驟。第一個能區分它們的步驟做出決定。評分一律最後決定。",
+    "當兩個發佈都符合此設定檔時，PrimeScryer 會由上而下檢查這些步驟。第一個能區分它們的步驟做出決定。評分一律最後決定。",
   "qualityProfile.decisionGateQualityTier": "品質等級",
   "qualityProfile.decisionGateQualityTierDescription":
     "在此設定檔的品質偏好中排名較高之等級的發佈勝出。",
@@ -12492,6 +13160,15 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "取消監控集數",
   "ruleOutput.lifecycle.delete_episode_files": "刪除集數檔案",
   "ruleOutput.lifecycle.notify_episode": "通知集數",
+  "ruleOutput.lifecycle.transcode": "轉碼",
+  "ruleOutput.lifecycle.transcode.keep": "保留原始檔案",
+  "ruleOutput.lifecycle.transcode.replace": "取代原始檔案",
+  "ruleOutput.lifecycle.transcode_keep": "轉碼並保留原始檔案",
+  "ruleOutput.lifecycle.transcode_replace": "轉碼並取代原始檔案",
+  "ruleOutput.lifecycle.transcode_season_keep": "轉碼整季並保留原始檔案",
+  "ruleOutput.lifecycle.transcode_season_replace": "轉碼整季並取代原始檔案",
+  "ruleOutput.lifecycle.transcode_episode_keep": "轉碼單集並保留原始檔案",
+  "ruleOutput.lifecycle.transcode_episode_replace": "轉碼單集並取代原始檔案",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",
   "ruleSubject.lifecycle.episode": "集數",
@@ -12509,6 +13186,7 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.request.set_monitor_seasons.placeholder": "季數，以逗號分隔",
   "ruleOutput.request.set_required_audio_languages": "必要音訊語言",
   "ruleOutput.request.set_preferred_audio_languages": "偏好音訊語言",
+  "ruleOutput.request.disable_quality_profiles": "關閉品質設定檔",
   "ruleOutput.request.add_tags": "新增標籤",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.notify.placeholder": "通知內容",
@@ -12516,7 +13194,7 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "每行一個原因代碼",
   "settings.proxyReachThrough": "經由",
   "settings.proxyReachThroughHelp":
-    "Scryer 透過所選的傳輸代理或通道向此求解器傳送請求。直連表示從 Scryer 自身的網路存取求解器。",
+    "PrimeScryer 透過所選的傳輸代理或通道向此求解器傳送請求。直連表示從 PrimeScryer 自身的網路存取求解器。",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "挑戰求解器不能經由另一個挑戰求解器存取。",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -12529,9 +13207,9 @@ const zh_TW: LocaleDictionary = {
     "只有挑戰求解器可以經由其他代理存取。",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "有一個或多個挑戰求解器經由此代理存取。請先修改它們。",
-  "tours.onboarding.welcome.title": "歡迎使用 Scryer",
+  "tours.onboarding.welcome.title": "歡迎使用 PrimeScryer",
   "tours.onboarding.welcome.body":
-    "Scryer 會搜尋、下載並整理你的電影、影集和動畫。以下帶你快速認識一下，隨時都能略過。",
+    "PrimeScryer 會搜尋、下載並整理你的電影、影集和動畫。以下帶你快速認識一下，隨時都能略過。",
   "tours.onboarding.search.title": "搜尋一切",
   "tours.onboarding.search.body":
     "在任何地方尋找影片、設定或操作。按 ⌘K 或 Ctrl+K 即可用鍵盤開啟搜尋。",
@@ -12543,34 +13221,60 @@ const zh_TW: LocaleDictionary = {
     "瀏覽依你媒體庫推薦的內容，請求影片，並在「請求」中追蹤每個請求。",
   "tours.onboarding.lists.title": "清單",
   "tours.onboarding.lists.body":
-    "追蹤 Trakt 或你的 Plex 待看清單等來源的清單。Scryer 會保持同步，並替你加入或請求其中的影片。",
+    "追蹤 Trakt 或你的 Plex 待看清單等來源的清單。PrimeScryer 會保持同步，並替你加入或請求其中的影片。",
   "tours.onboarding.activity.title": "活動",
   "tours.onboarding.activity.body":
     "即時顯示下載和匯入，以及需要你決定的事項。",
   "tours.onboarding.indexers.title": "索引器與下載使用者端",
   "tours.onboarding.indexers.body":
-    "Scryer 至少需要一個索引器來尋找發行版本，還需要一個下載使用者端來下載。下載使用者端就在下方。",
-  "tours.onboarding.indexers.action": "新增索引器",
+    "PrimeScryer 至少需要一個索引器來尋找發行版本，還需要一個下載使用者端來下載。下載使用者端是選單中的下一項。",
   "tours.onboarding.qualityProfiles.title": "品質配置",
   "tours.onboarding.qualityProfiles.body":
-    "品質配置決定影片可接受哪些品質，以及 Scryer 何時繼續尋找更好的發行版本。",
+    "品質配置決定影片可接受哪些品質，以及 PrimeScryer 何時繼續尋找更好的發行版本。",
   "tours.onboarding.rules.title": "規則",
   "tours.onboarding.rules.body":
-    "規則為發行版本評分，讓 Scryer 優先選擇你想要的，略過你不想要的。",
+    "規則為發行版本評分，讓 PrimeScryer 優先選擇你想要的，略過你不想要的。",
   "tours.onboarding.mediaServers.title": "媒體伺服器",
   "tours.onboarding.mediaServers.body":
-    "連接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看過什麼。若要在 Scryer 匯入後重新整理伺服器，還需在「外掛」中安裝該伺服器的外掛。",
+    "連接 Jellyfin / Silo、Plex 或 Emby，PrimeScryer 就能知道你看過什麼。若要在 PrimeScryer 匯入後重新整理伺服器，還需在「外掛」中安裝該伺服器的外掛。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "在你希望的地方得知擷取、匯入以及需要處理的事項。服務可從這個「外掛」面板加入。Jellyfin / Silo、Plex 和 Emby 也在這裡：即使已在「媒體伺服器」中連線，也要從這個面板安裝該伺服器的外掛，匯入後伺服器才會重新整理。",
+    "隨時隨地掌握抓取、匯入以及任何需要注意的事。為每個服務新增一個渠道，再新增一個訂閱，決定它接收哪些內容。服務來自本頁旁邊的外掛面板。Jellyfin / Silo、Plex 和 Emby 也在那裡：即使伺服器已在媒體伺服器中連線，也要先安裝其外掛，匯入後伺服器才會重新整理。",
   "tours.onboarding.plugins.title": "外掛",
   "tours.onboarding.plugins.body":
     "外掛可加入索引器、下載使用者端和通知服務。在這裡安裝和更新它們。",
+  "tours.release0240.welcome.title": "Scryer 0.24.0 新功能",
+  "tours.release0240.welcome.body":
+    "快速了解此版本的主要新增功能。您可以隨時略過。",
+  "tours.release0240.qualityProfiles.title": "以多種品質保留同一作品",
+  "tours.release0240.qualityProfiles.body":
+    "媒體庫現在可以為多個品質設定檔各保留一個檔案，例如同一作品的 4K 和 1080p 版本。在這裡的「附加品質設定檔」中新增。",
+  "tours.release0240.filters.title": "可儲存的篩選",
+  "tours.release0240.filters.body":
+    "用條件組合出篩選並儲存備用。已儲存的篩選可用於媒體目錄、探索、待尋、日曆和歷史記錄。",
+  "tours.release0240.overlays.title": "海報疊加層",
+  "tours.release0240.overlays.body":
+    "PrimeScryer 可以在海報和單集標題卡上繪製品質徽章，並推送到您的媒體伺服器。在這裡選擇媒體庫和範本。",
+  "tours.release0240.jobs.title": "長時間工作顯示在活動中",
+  "tours.release0240.jobs.body":
+    "掃描、移動、轉碼等長時間工作執行時會顯示在下載上方。失敗的工作會一直保留，直到您將其關閉。",
+  "tours.release0240.notifications.title": "通知集中在一處",
+  "tours.release0240.notifications.body":
+    "鈴鐺會保留您關閉的訊息，並顯示仍在背景執行的工作。",
+  "tours.release0240.transcoding.title": "轉碼（測試版）",
+  "tours.release0240.transcoding.body":
+    "儲存轉碼配置並指派給某個品質配置後，PrimeScryer 會在工作節點上重新編碼該品質配置的檔案：可以是本伺服器、執行工作節點的電腦或 SSH 主機。在這裡新增工作節點並設定執行時間。",
+  "tours.release0240.appearance.title": "新的樣式和色彩配置",
+  "tours.release0240.appearance.body":
+    "為您的帳戶選擇標準、方正或玻璃樣式，並從新的色彩配置中挑選，包括終端機、高對比以及為玻璃樣式設計的霓虹色彩配置。",
   "tours.stepOf": "第 {{current}} 步，共 {{total}} 步",
   "tours.skip": "略過導覽",
   "tours.back": "上一步",
   "tours.next": "下一步",
   "tours.done": "完成",
+  "tours.searchInvitation": "現在換你了，搜尋點什麼吧。",
+  "tours.sampleNotification.title": "這是一則測試通知",
+  "tours.sampleNotification.body": "您關閉的訊息會出現在這裡，方便稍後查看。",
   "tours.saveFailed": "無法儲存導覽進度，此導覽可能會再次出現。",
   "deletePreview.linkedFilm.heading": "此電影檔案與 {{names}} 共用。",
   "deletePreview.linkedFilm.anotherTitle": "另一個項目",
@@ -12653,6 +13357,1704 @@ const zh_TW: LocaleDictionary = {
     "此平台不支援刪除被回報的檔案。請改為標記為不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此項目是已被標記為其作品不良檔案的檔案。確認後會還原並取消標記。",
+  "settings.overlays.pushItemSeasons": "季海報：",
+  "settings.overlays.pushItemEpisodes": "單集標題卡：",
+  "settings.overlays.pushItemBadged": "顯示 PrimeScryer 圖片：{{count}}",
+  "settings.overlays.pushItemUnsupported": "伺服器不支援：{{count}}",
+  "settings.overlays.pushItemSkipped": "已略過：{{count}}",
+  "settings.overlays.showDeletionDates": "顯示生命週期刪除日期",
+  "settings.overlays.showDeletionDatesHelp":
+    "生命週期規則即將刪除的作品、季和集，會在已開啟海報推送的媒體伺服器上以及 PrimeScryer 中顯示「N 天後離開」徽章。不需要開啟媒體庫的疊加層。",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API 位址必須是不含憑證、查詢參數和片段的 HTTP 或 HTTPS URL。",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API 位址沒有以 Silo 的身分回應。",
+  "settings.mediaServerSiloApiUrl": "Silo API 位址",
+  "settings.mediaServerSiloApiUrlHelp":
+    "用於由 Silo 提供的 Jellyfin 連線：Silo 自己的 API 位址，PrimeScryer 用它完成 Jellyfin API 做不到的事，例如推送疊加層。Jellyfin 請留空。",
+  "settings.mediaServerSiloDetected": "已偵測到 Silo",
+  "settings.overlays.title": "疊加層",
+  "settings.overlays.navTemplates": "媒體庫範本",
+  "settings.overlays.navCollections": "清單與合集",
+  "settings.overlays.navSync": "同步",
+  "settings.overlays.loadError": "無法載入疊加層設定。",
+  "settings.overlays.saveError": "無法儲存變更。",
+  "settings.overlays.revertError": "無法還原海報。",
+  "settings.overlays.validateError": "無法檢查範本。",
+  "settings.overlays.statusTitle": "狀態",
+  "settings.overlays.counts":
+    "已啟用媒體庫的 {{total}} 張海報中有 {{rendered}} 張帶有疊加層。",
+  "settings.overlays.failedCount": "{{count}} 張無法繪製。",
+  "settings.overlays.noArtworkCount": "{{count}} 張還沒有可供繪製的海報圖片。",
+  "settings.overlays.rebuild": "立即重建",
+  "settings.overlays.rebuildQueued": "已開始重建疊加層。未變更的海報會略過。",
+  "settings.overlays.passRunning":
+    "正在重建：已檢查 {{total}} 部作品中的 {{processed}} 部，重繪 {{rendered}} 部。",
+  "settings.overlays.passQueued": "重建已排入佇列。",
+  "settings.overlays.pushTitle": "媒體伺服器",
+  "settings.overlays.pushHelp":
+    "之後在伺服器上改過的海報將保持不動。關閉某個伺服器會把不帶疊加層的海報還給它。",
+  "settings.overlays.pushFor": "向 {{server}} 推送海報",
+  "settings.overlays.pushOn": "海報將推送到 {{server}}。",
+  "settings.overlays.pushOff": "不帶疊加層的海報將還原到 {{server}}。",
+  "settings.overlays.pushCounts": "已是最新：{{count}}",
+  "settings.overlays.pushChangedCount": "已在伺服器上變更並保持不動：{{count}}",
+  "settings.overlays.pushFailedCount": "失敗：{{count}}",
+  "settings.overlays.pushUnavailable": "無法連線：連線已關閉或沒有憑證。",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
+    "還沒有媒體伺服器連線。請在媒體伺服器中新增。",
+  "settings.overlays.pushLoadError": "無法載入媒體伺服器。",
+  "settings.overlays.refusal.unavailable": "此伺服器上無法使用疊加層。",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
+    "兩次完整檢查之間至少需要間隔 15 分鐘。",
+  "settings.overlays.refusal.templateNameEmpty": "請為範本命名。",
+  "settings.overlays.refusal.previewFacetUnknown":
+    "預覽海報來自電影、影集或動畫媒體庫。",
+  "settings.overlays.refusal.pushProviderUnsupported":
+    "無法向此類伺服器推送海報。",
+  "settings.overlays.refusal.pushFormatUnsupported":
+    "伺服器不接受此圖片格式的海報。",
+  "settings.overlays.refusal.pushImageTooLarge":
+    "海報縮小後仍然太大，無法推送。",
+  "settings.overlays.refusal.plexCollectionsUnavailable":
+    "此伺服器上無法使用 Plex 合集。",
+  "settings.overlays.refusal.collectionListNotPublic":
+    "只有公開清單才能在 Plex 中顯示為合集。",
+  "settings.overlays.refusal.collectionNotShown":
+    "請先將此清單在 Plex 中顯示為合集。",
+  "settings.overlays.refusal.collectionProviderNotShown":
+    "此提供者沒有在 Plex 中顯示的清單。",
+  "settings.overlays.refusal.collectionColourInvalid":
+    "請使用 #rrggbb 格式的顏色。",
+  "settings.overlays.refusal.collectionTextTooLong": "標籤最多 60 個字元。",
+  "settings.overlays.refusal.collectionLogoTooLarge": "標誌最大為 2 MB。",
+  "settings.overlays.refusal.collectionLogoUnsupported":
+    "標誌可以是 PNG、JPEG 或 WebP 圖片。",
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
+    "標誌必須來自提供者或上傳的圖片，或者不使用標誌。",
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "單集疊加層僅適用於影集和動畫媒體庫。",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "無法擷取該集劇照。稍後會再次嘗試。",
+  "settings.overlays.revertAll": "全部還原為原圖",
+  "settings.overlays.revertConfirmTitle": "還原所有海報？",
+  "settings.overlays.revertConfirm":
+    "所有媒體庫都會關閉疊加層，每張海報重新從原圖提供。已繪製的疊加層會被刪除；原圖會保留。",
+  "settings.overlays.reverted": "已將 {{count}} 張海報還原為原圖。",
+  "settings.overlays.librariesTitle": "媒體庫",
+  "settings.overlays.library": "媒體庫",
+  "settings.overlays.template": "範本",
+  "settings.overlays.enabled": "已啟用",
+  "settings.overlays.enableFor": "{{library}} 的海報疊加層",
+  "settings.overlays.episodes": "單集",
+  "settings.overlays.episodesFor": "{{library}} 的單集疊加層",
+  "settings.overlays.enablePostersTitle": "開啟海報疊加層？",
+  "settings.overlays.enablePostersConfirm":
+    "PrimeScryer 會在資料夾中為 {{library}} 的每個影視項目儲存一張繪製好的海報。請確認有足夠空間。",
+  "settings.overlays.enableEpisodesTitle": "開啟單集疊加層？",
+  "settings.overlays.enableEpisodesConfirm":
+    "PrimeScryer 會在資料夾中為 {{library}} 中每個有檔案的單集儲存一張自己的圖片，這可能佔用大量磁碟空間。PrimeScryer 會用自己複製的原始劇照替換媒體伺服器上的單集圖片。之後關閉此項時，恢復的是普通劇照，而不是之前存在的自訂標題卡。",
+  "settings.overlays.diskEstimatePosters":
+    "預估磁碟空間：{{size}}（{{count}} 個影視項目）",
+  "settings.overlays.diskEstimateEpisodes":
+    "預估磁碟空間：{{size}}（{{count}} 個有檔案的單集）",
+  "settings.overlays.diskEstimateLoading": "正在估算磁碟空間…",
+  "settings.overlays.diskEstimateError": "無法估算磁碟空間。",
+  "settings.overlays.episodeStillsTitle": "單集劇照",
+  "settings.overlays.episodeStillsFailed":
+    "擷取失敗：{{count}}。最常見原因：{{reason}}",
+  "settings.overlays.episodeStillsNoFailures": "沒有擷取失敗的劇照。",
+  "settings.overlays.episodeStillsCount": "統計單集",
+  "settings.overlays.episodeStillsCounting": "正在統計…",
+  "settings.overlays.episodeStillsCounts":
+    "有檔案的單集：{{withFile}}。已保留劇照：{{ready}}。等待中：{{pending}}。",
+  "settings.overlays.episodeStillsLoadError": "無法載入單集劇照進度。",
+  "settings.overlays.episodeStillsCountError": "無法統計單集。",
+  "settings.overlays.turnOn": "開啟",
+  "settings.overlays.countdownTitle": "刪除倒數",
+  "settings.overlays.templateCountdownHelp":
+    "顯示在生命週期規則即將刪除的作品上，除非範本本身已顯示生命週期欄位。",
+  "settings.overlays.countdownStyle.cornerRibbon": "右上角緞帶",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "左上角緞帶",
+  "settings.overlays.countdownStyle.flag": "旗幟",
+  "settings.overlays.countdownStyle.bookmark": "書籤",
+  "settings.overlays.countdownStyle.badge": "徽章",
+  "settings.overlays.episodeCountdownStyle.band": "底部橫條",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft": "左下角緞帶",
+  "settings.overlays.renderingTitle": "繪製",
+  "settings.overlays.reconcileHours": "保底檢查（小時）",
+  "settings.overlays.reconcileHelp":
+    "檢查只會在夜間凌晨 3 點到上午 9 點之間進行。",
+  "settings.overlays.settingsSaved": "疊加層設定已儲存。",
+  "settings.overlays.settingsInvalid": "請為兩項設定都輸入數字。",
+  "settings.overlays.templatesTitle": "範本",
+  "settings.overlays.newTemplate": "新增範本",
+  "settings.overlays.templateName": "名稱",
+  "settings.overlays.templateNameRequired": "請為範本命名。",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateFormatVersion": "範本格式版本 {{version}}",
+  "settings.overlays.templateFieldsTitle": "欄位",
+  "settings.overlays.validate": "檢查範本",
+  "settings.overlays.addBadge": "新增徽章",
+  "settings.overlays.badges": "徽章",
+  "settings.overlays.noBadges": "還沒有徽章。請在上方新增。",
+  "settings.overlays.removeBadge": "移除徽章",
+  "settings.overlays.badgeKindResolution": "解析度",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "聲音",
+  "settings.overlays.badgeKindEdition": "版本",
+  "settings.overlays.badgeKindStatus": "影集狀態",
+  "settings.overlays.badgeKindRatings": "評分",
+  "settings.overlays.ratingSources": "來源",
+  "settings.overlays.ratingSourcesNone": "選擇來源",
+  "settings.overlays.ratingsHelp":
+    "作品沒有分數的來源，其圖塊會省略，其餘圖塊隨之靠攏。",
+  "settings.overlays.ratingLayout": "標誌",
+  "settings.overlays.ratingLayoutAbove": "分數上方",
+  "settings.overlays.ratingLayoutBeside": "分數旁邊",
+  "settings.overlays.stackDirection": "排列方向",
+  "settings.overlays.stackDown": "向下",
+  "settings.overlays.stackUp": "向上",
+  "settings.overlays.stackRight": "向右",
+  "settings.overlays.stackLeft": "向左",
+  "settings.overlays.stackGap": "間距",
+  "settings.overlays.textFit": "文字調整",
+  "settings.overlays.textFitOff": "固定大小",
+  "settings.overlays.textFitShrink": "縮小以容納",
+  "settings.overlays.textFitWrap": "換行，最多 {{lines}} 行",
+  "settings.overlays.formatLogos": "顯示格式標誌",
+  "settings.overlays.badgeKindCodec": "視訊編解碼器",
+  "settings.overlays.badgeKindSource": "來源",
+  "settings.overlays.badgeKindCountdown": "刪除倒數",
+  "settings.overlays.countdownToday": "今天刪除",
+  "settings.overlays.countdownTomorrow": "明天刪除",
+  "settings.overlays.countdownInDays": "{{count}} 天後刪除",
+  "settings.overlays.previewOn": "預覽所用海報來自",
+  "settings.overlays.previewOnEpisodes": "預覽所用單集來自",
+  "settings.overlays.previewEpisodePlaceholder":
+    "顯示在預留位置圖上。尚未儲存媒體庫中的單集圖片。",
+  "settings.overlays.episodeTemplatesTitle": "單集範本",
+  "settings.overlays.defaultTemplateBadge": "預設",
+  "settings.overlays.newEpisodeTemplate": "新增單集範本",
+  "settings.overlays.episodeTemplate": "單集範本",
+  "settings.overlays.episodeTemplateFor": "{{library}} 的單集範本",
+  "settings.overlays.duplicateTemplate": "複製",
+  "settings.overlays.templateCopyName": "{{name}}（副本）",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "使用「{{name}}」的媒體庫會改用預設單集範本，其單集圖片將重新繪製。",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "此範本適用於另一種圖片形狀。海報請使用海報範本，單集請使用單集範本。",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "無法刪除預設範本。請改為編輯或重新開始。",
+  "settings.overlays.refusal.libraryNotFound": "此媒體庫已不存在。",
+  "settings.overlays.refusal.templateNotFound": "此範本已不存在。",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "此媒體伺服器連線已不存在。",
+  "settings.overlays.refusal.collectionListNotFound": "此清單已不存在。",
+  "settings.overlays.previewOnMovies": "電影",
+  "settings.overlays.previewOnSeries": "影集",
+  "settings.overlays.previewOnAnime": "動畫",
+  "settings.overlays.previewShuffle": "隨機",
+  "settings.overlays.previewLibraryPosterTitle":
+    "顯示在您媒體庫中的 {{title}} 上。",
+  "settings.overlays.previewCatalogPosterTitle":
+    "疊加顯示在媒體庫中 {{title}} 的小尺寸海報上；實際繪製會使用原尺寸海報。",
+  "settings.overlays.badgeKindCustom": "文字",
+  "settings.overlays.badgeText": "文字",
+  "settings.overlays.badgeTextHelp":
+    "固定文字和欄位預留位置，例如 {{example}}。",
+  "settings.overlays.showWhen": "顯示條件",
+  "settings.overlays.hideWhen": "隱藏條件",
+  "settings.overlays.conditionHelp":
+    "徽章會在「顯示條件」中勾選的值上顯示，但「隱藏條件」中勾選的值除外。",
+  "settings.overlays.conditionTextOnly":
+    "這些條件使用了下拉選單無法顯示的語法，因此以文字形式編輯：欄位（有值）、欄位=a|b 或 欄位!=a|b，子句之間以 ; 分隔。",
+  "settings.overlays.conditionField": "顯示於",
+  "settings.overlays.conditionFieldNone": "一律（無條件）",
+  "settings.overlays.conditionAll": "全部",
+  "settings.overlays.conditionNever": "從不",
+  "settings.overlays.editionValuesHelp":
+    "以逗號分隔的版本名稱，例如 Director's Cut, Extended。將「顯示條件」留空即可在所有版本上顯示。隱藏優先。",
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "寬度",
+  "settings.overlays.height": "高度",
+  "settings.overlays.fontSize": "字型大小",
+  "settings.overlays.letterSpacing": "字元間距",
+  "settings.overlays.cornerRadius": "圓角半徑",
+  "settings.overlays.backgroundOpacity": "背景不透明度（%）",
+  "settings.overlays.textColor": "文字顏色",
+  "settings.overlays.backgroundColor": "背景顏色",
+  "settings.overlays.textAlign": "文字對齊",
+  "settings.overlays.alignLeft": "靠左",
+  "settings.overlays.alignCenter": "置中",
+  "settings.overlays.alignRight": "靠右",
+  "settings.overlays.editAsSvg": "以 SVG 編輯",
+  "settings.overlays.unsupportedTemplate":
+    "此範本使用了視覺化編輯器無法顯示的 SVG，因此只能在下方以 SVG 編輯。",
+  "settings.overlays.resetToShipped": "從隨附的預設範本重新開始",
+  "settings.overlays.preview": "預覽",
+  "settings.overlays.previewRendering": "正在繪製預覽",
+  "settings.overlays.previewLibraryPoster": "顯示在您媒體庫中的一張海報上。",
+  "settings.overlays.previewPlaceholder":
+    "顯示在預留圖片上：此類媒體庫還沒有已繪製的海報。",
+  "settings.overlays.previewError": "無法繪製預覽。",
+  "settings.overlays.sampleTitle": "預覽值",
+  "settings.overlays.sampleChannels": "聲道",
+  "settings.overlays.sampleNone": "無",
+  "settings.overlays.sampleShowCountdown": "顯示刪除倒數",
+  "settings.overlays.sampleEditionDefault": "導演剪輯版",
+  "settings.overlays.templateValid": "範本有效。",
+  "settings.overlays.deleteTemplateTitle": "刪除範本？",
+  "settings.overlays.deleteTemplateConfirm":
+    "使用「{{name}}」的媒體庫會改用預設海報範本，其海報將重建。",
+  "lists.plexCollection.heading": "Plex 合集",
+  "lists.plexCollection.toggle": "在 Plex 中將此清單顯示為合集",
+  "lists.plexCollection.help":
+    "合集以清單名稱命名。作品在清單中時會加入合集，離開清單時會被移出。您在 Plex 中自己建立的合集永遠不會被變更。",
+  "lists.plexCollection.status":
+    "合集中有 {{pushed}} 個 Plex 項目，來自清單中的 {{titles}} 部作品。",
+  "lists.plexCollection.failed": "無法更新 {{count}} 個項目：{{error}}",
+  "lists.plexCollection.syncNow": "立即同步 Plex 合集",
+  "lists.plexCollection.syncQueued": "已開始同步 Plex 合集。",
+  "lists.plexCollection.saveFailed": "無法變更 Plex 合集設定。",
+  "lists.plexCollection.syncFailed": "無法開始同步 Plex 合集。",
+  "lists.plexCollection.sortTitle": "在 Plex 中依 {{sortTitle}} 排序",
+  "lists.plexCollection.order": "合集順序",
+  "lists.plexCollection.orderTitle": "Plex 合集順序",
+  "lists.plexCollection.orderHelp":
+    "每個提供者都有一段編號區間，從 !1000_ 到 !9000_，其清單在區間內排序。移動清單時它會留在所屬提供者的區間內；移動提供者會移動其整個區間。在 Plex 中所做的變更會在下次此處順序改變時被取代。",
+  "lists.plexCollection.orderEmpty": "還沒有清單在 Plex 中顯示為合集。",
+  "lists.plexCollection.moveUp": "上移",
+  "lists.plexCollection.moveDown": "下移",
+  "lists.plexCollection.moveFailed": "無法變更合集順序。",
+  "settings.collectionPosters.title": "合集海報",
+  "settings.collectionPosters.list": "清單",
+  "settings.collectionPosters.poster": "海報",
+  "settings.collectionPosters.on": "開",
+  "settings.collectionPosters.off": "關",
+  "settings.collectionPosters.help":
+    "只有在此處變更設計時，PrimeScryer 才會重新上傳海報；在此之前，在 Plex 中改過的海報保持不動。",
+  "settings.collectionPosters.empty": "還沒有清單在 Plex 中顯示為合集。",
+  "settings.collectionPosters.enabled": "繪製此合集的海報",
+  "settings.collectionPosters.background": "背景",
+  "settings.collectionPosters.label": "標籤",
+  "settings.collectionPosters.labelHelp": "留空則顯示清單名稱。",
+  "settings.collectionPosters.logoSource": "標誌",
+  "settings.collectionPosters.logoSource.provider": "提供者標誌",
+  "settings.collectionPosters.logoSource.custom": "我的圖片",
+  "settings.collectionPosters.logoSource.none": "無",
+  "settings.collectionPosters.logoUpload": "上傳圖片",
+  "settings.collectionPosters.logoReplace": "取代圖片",
+  "settings.collectionPosters.logoHelp":
+    "不超過 2 MB 的 PNG、JPEG 或 WebP，會縮放到標籤上方。透明背景效果最好。",
+  "settings.collectionPosters.logoMissing":
+    "尚未上傳圖片：不超過 2 MB 的 PNG、JPEG 或 WebP。在此之前不會繪製標誌。",
+  "settings.collectionPosters.logoTooLarge": "該圖片超過 2 MB。",
+  "settings.collectionPosters.logoUploaded": "圖片已上傳；儲存海報即可使用。",
+  "settings.collectionPosters.logoUploadFailed": "無法上傳圖片。",
+  "settings.collectionPosters.noLogo": "PrimeScryer 沒有此提供者的標誌。",
+  "settings.collectionPosters.resetColour": "提供者顏色",
+  "settings.collectionPosters.save": "儲存海報",
+  "settings.collectionPosters.saved":
+    "海報已儲存；會在下次合集同步時送達 Plex。",
+  "settings.collectionPosters.saveFailed": "無法儲存海報。",
+  "settings.collectionPosters.previewAlt": "{{name}} 的海報預覽",
+  "filterBuilder.matchAria": "評分條件的組合方式",
+  "filterBuilder.matchAll": "全部",
+  "filterBuilder.matchAny": "任一",
+  "filterBuilder.exclude": "排除",
+  "filterBuilder.not": "不含",
+  "filterBuilder.search": "搜尋...",
+  "filterBuilder.any": "不限",
+  "filterBuilder.excludeAria": "排除{{label}}",
+  "filterBuilder.nothingExcluded": "未排除任何項目",
+  "filterBuilder.chipInclude": "點擊以包含",
+  "filterBuilder.chipIncluded": "已包含；點擊以排除",
+  "filterBuilder.chipExcluded": "已排除；點擊以清除",
+  "filterBuilder.legendInclude": "包含",
+  "filterBuilder.legendExclude": "排除",
+  "filterBuilder.legendCycle": "再次點擊可切換",
+  "filterBuilder.removeCondition": "移除條件",
+  "filterBuilder.atLeast": "至少",
+  "filterBuilder.atMost": "至多",
+  "filterBuilder.exactly": "正好",
+  "filterBuilder.between": "介於",
+  "filterBuilder.inNext": "未來",
+  "filterBuilder.inLast": "過去",
+  "filterBuilder.notInNext": "不在未來",
+  "filterBuilder.notInLast": "不在過去",
+  "filterBuilder.before": "早於",
+  "filterBuilder.after": "晚於",
+  "filterBuilder.contains": "包含",
+  "filterBuilder.doesNotContain": "不包含",
+  "filterBuilder.startsWith": "開頭是",
+  "filterBuilder.doesNotStartWith": "開頭不是",
+  "filterBuilder.endsWith": "結尾是",
+  "filterBuilder.doesNotEndWith": "結尾不是",
+  "filterBuilder.is": "是",
+  "filterBuilder.isNot": "不是",
+  "filterBuilder.operatorAria": "比較方式",
+  "filterBuilder.fieldAria": "欄位",
+  "filterBuilder.value": "值",
+  "filterBuilder.maximum": "上限",
+  "filterBuilder.to": "至",
+  "filterBuilder.and": "和",
+  "filterBuilder.days": "天",
+  "filterBuilder.dayCount": "天數",
+  "filterBuilder.date": "日期",
+  "filterBuilder.endDate": "結束日期",
+  "filterBuilder.minimumVotes": "新增最低票數",
+  "filterBuilder.minimumVotesAria": "最低票數",
+  "filterBuilder.votesSuffix": "票以上",
+  "filterBuilder.removeMinimumVotes": "移除最低票數",
+  "filterBuilder.unitMinutes": "分鐘",
+  "filterBuilder.yes": "是",
+  "filterBuilder.no": "否",
+  "title.catalogFilters.sectionRatings": "評分",
+  "title.catalogFilters.ratingSource": "評分來源",
+  "title.catalogFilters.addRating": "新增評分",
+  "title.catalogFilters.hideUnrated": "隱藏沒有這些評分的作品",
+  "title.catalogFilters.legacyMinimumRating": "最低評分 {{value}}",
+  "title.catalogFilters.sectionAbout": "作品資訊",
+  "title.catalogFilters.originalLanguage": "原始語言",
+  "title.catalogFilters.country": "國家/地區",
+  "title.catalogFilters.studio": "製片公司",
+  "title.catalogFilters.network": "播出平台",
+  "title.catalogFilters.ageRating": "分級",
+  "title.catalogFilters.sectionDates": "日期",
+  "title.catalogFilters.addDate": "新增日期",
+  "title.catalogFilters.dateRelease": "發行",
+  "title.catalogFilters.dateDigitalRelease": "數位發行",
+  "title.catalogFilters.dateFirstAired": "首播",
+  "title.catalogFilters.dateEpisodeAired": "劇集播出",
+  "title.catalogFilters.dateAdded": "新增日期",
+  "title.catalogFilters.sectionFiles": "檔案",
+  "title.catalogFilters.resolution": "解析度",
+  "title.catalogFilters.hdrFormat": "HDR 格式",
+  "title.catalogFilters.audioCodec": "音訊編解碼器",
+  "title.catalogFilters.sectionLibrary": "我的媒體庫",
+  "title.catalogFilters.qualityProfile": "品質設定檔",
+  "title.catalogFilters.minimumAvailability": "最低可用狀態",
+  "title.catalogFilters.seasonsMonitored": "已監控的季",
+  "title.catalogFilters.episodesMonitored": "已監控的劇集",
+  "title.catalogFilters.monitoredAll": "全部",
+  "title.catalogFilters.monitoredSome": "部分",
+  "title.catalogFilters.monitoredNone": "無",
+  "title.catalogFilters.hasMissingSeason": "缺少某季",
+  "title.catalogFilters.releaseGroup": "發布組",
+  "title.catalogFilters.sectionNumbers": "大小與數量",
+  "title.catalogFilters.addNumber": "新增大小或數量",
+  "title.catalogFilters.sizeOnDisk": "磁碟占用",
+  "title.catalogFilters.averageEpisodeSize": "平均單集大小",
+  "title.catalogFilters.seasonCount": "季數",
+  "title.catalogFilters.episodeProgress": "磁碟上的劇集",
+  "title.catalogFilters.runtime": "片長",
+  "title.catalogFilters.sectionText": "文字",
+  "title.catalogFilters.addText": "新增文字",
+  "title.catalogFilters.textTitle": "標題",
+  "title.catalogFilters.textPath": "路徑",
+  "title.catalogFilters.textFileName": "檔案名稱",
+  "savedFilters.mine": "我儲存的篩選",
+  "savedFilters.manage": "管理",
+  "savedFilters.loadFailed": "無法載入已儲存的篩選。",
+  "savedFilters.none": "不使用已儲存的篩選",
+  "savedFilters.defaultMarker": "預設",
+  "savedFilters.save": "儲存篩選",
+  "savedFilters.saveTitle": "儲存這些篩選",
+  "savedFilters.saveHint":
+    "已儲存的篩選只有你看得到，在你登入的任何裝置上都可使用。",
+  "savedFilters.namePlaceholder": "篩選名稱",
+  "savedFilters.openWithThis": "開啟此目錄時使用這些篩選",
+  "savedFilters.keepView": "保留目前檢視和排序",
+  "savedFilters.unsaved": "這些篩選有未儲存的變更。",
+  "savedFilters.update": "更新",
+  "savedFilters.saveAsNew": "另存為新篩選",
+  "savedFilters.revert": "還原",
+  "savedFilters.saveFailed": "無法儲存篩選。",
+  "savedFilters.title": "已儲存的篩選",
+  "savedFilters.description":
+    "你在任何頁面儲存的篩選。每個篩選都可用於能使用其條件的所有頁面。只有你看得到。",
+  "savedFilters.restoreLast": "目錄沒有預設篩選時，以我上次的篩選和排序開啟",
+  "savedFilters.restoreFailed": "無法儲存此設定。",
+  "savedFilters.conditionCount": "條件：{{count}}",
+  "savedFilters.noConditions": "無條件",
+  "savedFilters.keepsView": "保留檢視和排序",
+  "savedFilters.rename": "重新命名",
+  "savedFilters.renameAria": "已儲存篩選的名稱",
+  "savedFilters.confirmDelete": "刪除篩選",
+  "savedFilters.defaultFailed": "無法變更預設篩選。",
+  "savedFilters.deleteFailed": "無法刪除篩選。",
+  "savedFilters.empty": "你還沒有已儲存的篩選。可在任何頁面的篩選面板中儲存。",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "此篩選的條件或值超過單一篩選允許的數量。",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG": "篩選值過長。",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "請從清單中選擇評分來源。",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "請檢查此篩選中的數字：每項都需要填寫，不能是負數，範圍必須由小到大。",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "請檢查此篩選中的日期：每項都需要有效的日期或天數，範圍必須由早到晚。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "請輸入已儲存篩選的名稱。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG": "已儲存篩選的名稱過長。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN": "此處已有同名的已儲存篩選。",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "此處已儲存的篩選已達上限。請先刪除一個再儲存。",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND": "該已儲存篩選已不存在。",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE": "此篩選過大，無法儲存。",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID": "此篩選內容無效，無法儲存。",
+  "filterBuilder.listIncomplete": "此清單不完整：僅顯示前 2,000 個值。",
+  "title.catalogFilters.unknownProfile": "未知設定檔",
+  "savedFilters.unreadable": "由較新版本的 PrimeScryer 儲存，無法在此套用。",
+  "discovery.originalTitle": "原始標題",
+  "savedFilters.openDiscoverWithThis": "開啟探索時使用這些篩選",
+  "pageFilters.button": "過濾器",
+  "pageFilters.clearAll": "全部清除",
+  "pageFilters.sectionItem": "項目",
+  "pageFilters.itemType": "項目類型",
+  "pageFilters.itemMovie": "電影",
+  "pageFilters.itemEpisode": "單集",
+  "pageFilters.itemSpecial": "特別篇",
+  "pageFilters.sectionEntry": "條目",
+  "pageFilters.entryKind": "條目類型",
+  "pageFilters.kindSeriesPremiere": "系列首播",
+  "pageFilters.kindSeasonPremiere": "季首播",
+  "pageFilters.kindSeasonFinale": "季完結篇",
+  "pageFilters.kindSpecial": "特別篇",
+  "pageFilters.episodeTitle": "集標題",
+  "pageFilters.sectionEvent": "事件",
+  "pageFilters.startedBy": "發起者",
+  "pageFilters.actorUser": "使用者",
+  "pageFilters.actorAnonymous": "匿名",
+  "pageFilters.actorSystem": "系統",
+  "pageFilters.eventTime": "事件時間",
+  "pageFilters.addEventTime": "新增事件時間",
+  "savedFilters.openPageWithThis": "開啟此頁面時使用這些篩選",
+  "savedFilters.notApplicable": "此篩選只涵蓋你在這裡看不到的媒體類型。",
+  "error.reason.INTERFACE_FILTER_BLANK": "篩選項目不能是空白。",
+  "title.catalogFilters.minimumAge": "最低年齡",
+  "title.catalogFilters.certificationLevel": "分級等級",
+  "unit.years": "歲",
+  "filterBuilder.choose": "選擇",
+  "savedFilters.skippedHere": "此處不適用的條件：{{count}}",
+  "savedFilters.savedOn": "儲存於{{page}}",
+  "savedFilters.defaultFor": "預設用於：",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "光碟沒有說明哪個標題是正片。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "正片的音軌和字幕軌在光碟的各個部分並不相同，或者其中一條無法保留。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_SCRAMBLED": "光碟仍受複製保護，因此無法讀取。",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "光碟的索引或其中一個播放清單遺失或無法讀取。",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "此光碟上的正片有多個攝影機角度。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "此光碟透過 Java 程式啟動標題，因此無法自動找到正片。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "此光碟上僅有的長標題會停在靜止畫面或等待輸入。",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "此光碟不是 Blu-ray。只有 Blu-ray 光碟可以轉換為電影檔案。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "正在將光碟轉換成影片檔案。完成後匯入會繼續。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "光碟未能轉換成影片檔案：複製在完成前就結束了。請在手動匯入中檢查，重新複製或選擇其他標題。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "此標題的品質配置沒有轉碼配置，因此無法將光碟轉換成影片檔案。請在品質配置中選擇一個，或在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "此下載是光碟資料夾，而此伺服器已關閉轉碼，因此無法將其轉換成影片檔案。下載會保留以供檢查。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "此光碟正片的某個部分無法從其片段中乾淨地切出。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "此光碟的正片分成的片段數量超過 PrimeScryer 能作為一個來源讀取的上限。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "此光碟的正片帶有杜比視界，但 PrimeScryer 無法判斷由哪個串流承載，因此未複製光碟。請在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "此光碟的正片帶有杜比視界，而此標題的轉碼配置會導致其遺失：它只轉換音訊，或以無法保留杜比視界的設定編碼視訊。請選擇使用 SVT-AV1 或 libaom 編碼 10 位元 AV1、或使用 x265 編碼 10 位元 HEVC 的轉碼配置，或只複製的轉碼配置，或在手動匯入中檢查。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "此下載的另一個標題已在為本次匯入轉換成影片檔案。此選擇未被使用：請等待該轉換完成或將其取消，然後重新選擇。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。媒體庫中的檔案會保留。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "此下載已將這部電影放入媒體庫，因此未再次匯入從其光碟複製的標題。媒體庫中的檔案已保留。",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "該檔案的目標位置已為此作品的另一個品質設定檔保留，因此此下載將等待手動匯入。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "將被取代的媒體庫檔案為此作品的另一個品質設定檔保留，因此維持原狀。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "這屬於此作品的另一個品質設定檔。請重新載入頁面後再試。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "無法移除此品質設定檔，因為某個媒體庫在其主品質設定檔以外新增了它，或某個作品為它保留了檔案。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "此搜尋無法選擇品質設定檔。請改用手動搜尋。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "重新命名模板把 {quality_profile} 或包含它的選用分組緊接在點號之後。請改為在它前面加空格或短橫線。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "此媒體庫新增了品質設定檔，因此其重新命名模板必須包含 {quality_profile}。請將該標記加入模板，然後再次儲存。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "這些檔案屬於此作品的不同品質設定檔，因此無法在其中選出一個主要檔案。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "此合併會帶入目標作品的媒體庫未新增的品質設定檔的檔案。請先將該品質設定檔新增到目標媒體庫。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "磁碟上已有另一個檔案使用了此檔案在該品質設定檔下會得到的名稱。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移動期間檔案有所變更，因此沒有移動任何內容。請重試。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "重新命名檔案失敗。檔案保持原狀。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "無法為該品質設定檔下的此檔案規劃名稱。請檢查媒體庫的重新命名模板。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "此檔案已屬於該品質設定檔。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "該品質設定檔將檔案存放在另一個根資料夾中，目前尚不支援將檔案移動到那裡。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "此檔案與另一部作品的連結電影共用，因此無法移動到另一個品質設定檔。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "此媒體庫已新增該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "找不到該品質設定檔。請重新載入頁面後重試。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED": "無法在此變更主品質設定檔。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "替換檔案所屬的品質設定檔與它要替換的檔案不同。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "這已經是媒體庫的主品質設定檔。請選擇其他設定檔。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "每個品質設定檔的檔案都位於作品的資料夾中，因此重新命名模板必須包含 {quality_profile} 才能讓它們各有名稱。請將該標記加入模板，然後重試。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "將品質設定檔的檔案存放在另一個根資料夾中的功能尚未提供。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "此作品的媒體庫未新增該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "此作品使用其他品質設定檔代替該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一次選取的作品過多，無法同時變更。請減少所選作品後重試。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "該品質設定檔未新增到此作品的媒體庫。請重新載入頁面後重試。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "該品質設定檔已不存在。",
+  "qualityProfiles.addedFallback": "附加品質設定檔",
+  "qualityProfiles.mainFallback": "主品質設定檔",
+  "qualityProfiles.wanted": "想要",
+  "qualityProfiles.noFileYet": "尚無檔案。",
+  "qualityProfiles.moveAction": "移動到另一個品質設定檔",
+  "qualityProfiles.import.asDownloaded": "依下載內容",
+  "qualityProfiles.import.fileLabel": "{{file}} 的品質設定檔",
+  "qualityProfiles.library.addLabel": "新增品質設定檔",
+  "qualityProfiles.library.empty":
+    "沒有附加品質設定檔。作品只保留主品質設定檔的檔案。",
+  "qualityProfiles.library.heading": "附加品質設定檔",
+  "qualityProfiles.library.help":
+    "此媒體庫中的作品也會為這裡新增的每個品質設定檔各保留一個檔案，與主檔案一起放在作品的資料夾中。重新命名模板必須包含 {quality_profile}。",
+  "qualityProfiles.library.openRenaming": "開啟重新命名模板",
+  "qualityProfiles.library.loadFailed": "無法載入附加品質設定檔。",
+  "qualityProfiles.library.profileLabel": "品質設定檔",
+  "qualityProfiles.library.remove": "移除 {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "作品將停止搜尋 {{name}}。它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。日後再次新增它時，這些檔案不會重新歸入它。",
+  "qualityProfiles.library.removeTitle": "要移除此品質設定檔嗎？",
+  "qualityProfiles.library.saveFailed": "無法儲存附加品質設定檔。",
+  "qualityProfiles.merge.blockedHeading":
+    "這些檔案屬於目標作品的媒體庫未新增的品質設定檔：",
+  "qualityProfiles.merge.planItemBlocked":
+    "屬於目標作品的媒體庫未新增的品質設定檔。",
+  "qualityProfiles.merge.unnamedFile": "未命名檔案",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "該品質設定檔已有主要檔案，因此此檔案作為附加檔案保留。",
+  "qualityProfiles.move.confirm": "移動",
+  "qualityProfiles.move.description":
+    "選擇 {{file}} 所屬的品質設定檔。檔案會相應重新命名。",
+  "qualityProfiles.move.destination": "品質設定檔",
+  "qualityProfiles.move.done": "{{file}} 現在屬於 {{name}}。",
+  "qualityProfiles.move.failed": "無法移動檔案。",
+  "qualityProfiles.move.leftPrimary": "{{name}} 現在沒有主要檔案。",
+  "qualityProfiles.move.nothingDeleted":
+    "不會刪除任何內容。只會變更此檔案的品質設定檔和名稱。",
+  "qualityProfiles.move.title": "移動到另一個品質設定檔",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
+  "qualityProfiles.search.label": "要搜尋的品質設定檔",
+  "qualityProfiles.title.heading": "品質設定檔",
+  "qualityProfiles.title.help":
+    "選擇此作品為哪些已新增的品質設定檔保留檔案。主品質設定檔一律適用。",
+  "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
+  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.title.offDescription":
+    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
+  "qualityProfiles.title.offTitle": "停止為 {{name}} 保留檔案？",
+  "qualityProfiles.title.ownChoice": "已為此作品設定",
+  "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
+  "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "無法讀取此作品的品質設定檔名稱，因此其檔案保留目前名稱。",
+  "settings.renameFunctionQualityProfileTitle": "品質設定檔",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} 是檔案所屬的已新增品質設定檔的名稱，主設定檔則為空，因此該分組不會出現在主檔案名稱中。設有附加品質設定檔的媒體庫需要此標記。",
+  "settings.renameTokenQualityProfile": "品質設定檔（僅限附加設定檔）",
+  "wanted.decision.heldForOtherProfile": "為另一個品質設定檔保留",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知（{{count}}）",
+  "notifications.empty": "目前沒有內容",
+  "notifications.emptyHint": "已關閉的訊息和轉到後臺的工作會顯示在這裡。",
+  "notifications.background": "後臺執行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "全部清除",
+  "transcoding.title": "轉碼",
+  "transcoding.disabledByEnvironment":
+    "此伺服器的託管方已透過 {{variable}} 關閉轉碼，無法在 PrimeScryer 中開啟。",
+  "transcoding.refusal.disabledByEnvironment": "此伺服器的託管方已關閉轉碼。",
+  "transcoding.tab.settings": "設定",
+  "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.machineName": "本機",
+  "transcoding.localWorker.heading": "本機的工作節點",
+  "transcoding.localWorker.notStarted": "尚未啟動",
+  "transcoding.localWorker.restartingAt": "將於 {{time}} 重新啟動。",
+  "transcoding.localWorker.exit.ended": "已停止。",
+  "transcoding.localWorker.exit.usage":
+    "已停止：它拒絕了 PrimeScryer 啟動它時使用的參數。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "已停止：無法使用其狀態資料夾。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "已停止：無法使用其暫存資料夾。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "已停止：另一個工作節點程序正在使用其暫存資料夾。",
+  "transcoding.localWorker.exit.failed":
+    "發生錯誤後已停止。詳細資訊請見 PrimeScryer 日誌。",
+  "transcoding.localWorker.exit.killed":
+    "被強制停止。詳細資訊請見 PrimeScryer 日誌。",
+  "transcoding.localWorker.exit.startFailed":
+    "無法啟動。詳細資訊請見 PrimeScryer 日誌。",
+  "transcoding.managedFfmpeg.title": "PrimeScryer 的 ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "PrimeScryer 可以下載自己的 ffmpeg 組建，在這台機器上執行轉碼。只會安裝 PrimeScryer 已簽署的 ffmpeg 版本，且每個版本在使用前都會經過驗證。",
+  "transcoding.managedFfmpeg.unavailable":
+    "此平台沒有 PrimeScryer 的 ffmpeg 組建。",
+  "transcoding.managedFfmpeg.notInstalled": "未安裝。",
+  "transcoding.managedFfmpeg.installed": "已安裝：{{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可供使用。",
+  "transcoding.managedFfmpeg.upToDate": "已是最新版本。",
+  "transcoding.managedFfmpeg.lastChecked": "上次檢查：{{time}}。",
+  "transcoding.managedFfmpeg.check": "檢查更新",
+  "transcoding.managedFfmpeg.install": "安裝 ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "升級至 {{version}}",
+  "transcoding.managedFfmpeg.installStarted":
+    "正在背景安裝 PrimeScryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.updateStarted":
+    "正在背景更新 PrimeScryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.phase.verifying": "正在驗證版本 {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "正在下載 {{version}}：{{downloaded}} / {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "正在解壓縮 {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "上次嘗試失敗（{{time}}）：{{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "自動更新",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "PrimeScryer 的 ffmpeg 發布新版本後自動安裝。在新組建通過驗證之前，會繼續使用已安裝的組建。",
+  "transcoding.managedFfmpeg.enabled": "在這台機器上轉碼",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "讓 PrimeScryer 的 ffmpeg 在這台機器上承接轉碼工作。預設關閉。",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "安裝後，讓 PrimeScryer 的 ffmpeg 在這台機器上承接轉碼工作。安裝本身不會開啟此項。",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "這台機器是小型主機，因此只在遠端工作節點和 SSH 主機上轉碼。",
+  "transcoding.refusal.managedFfmpegNotInstalled":
+    "尚未安裝 PrimeScryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "此平台沒有 PrimeScryer 的 ffmpeg 組建。",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "PrimeScryer 的 ffmpeg 正在安裝或更新。",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "PrimeScryer 的 ffmpeg 已安裝。請透過更新來更換。",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "沒有已知的較新版 PrimeScryer ffmpeg。",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "無法下載 ffmpeg 版本。請稍後再試。",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "無法驗證 ffmpeg 版本的簽章，因此未安裝任何內容。",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "PrimeScryer 無法讀取 ffmpeg 版本的清單，因此未安裝任何內容。",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "下載的 ffmpeg 壓縮檔與其版本不符，因此未安裝任何內容。",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg 壓縮檔含有不安全的項目，因此未安裝任何內容。",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "壓縮檔中的 ffmpeg 與其版本不符，因此未安裝任何內容。",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "無法在這部電腦上儲存 PrimeScryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "此 PrimeScryer 組建無法驗證 ffmpeg 版本，因此不會安裝任何版本。",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "此版本的二進位檔遺失。重新安裝後即可再次使用 PrimeScryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.reinstall": "重新安裝 {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "此 PrimeScryer 的 ffmpeg 建置需要 glibc {{required}} 或更新版本，但這部電腦的 glibc 為 {{host}}，因此未安裝任何項目。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "PrimeScryer 的 ffmpeg {{version}} 已下載，但無法執行，因此未安裝。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "PrimeScryer 的 ffmpeg {{version}} 已下載，但無法執行，因此未啟用。繼續使用 {{kept}}。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "PrimeScryer 的 ffmpeg {{version}} 已下載，但回報的版本低於 PrimeScryer 所需，因此未安裝。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "PrimeScryer 的 ffmpeg {{version}} 已下載，但回報的版本低於 PrimeScryer 所需，因此未啟用。繼續使用 {{kept}}。",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "無法安裝 PrimeScryer 的 ffmpeg。詳細資訊請查看伺服器記錄檔。",
+  "transcoding.settings.addWindow": "新增時段",
+  "transcoding.settings.allowedAlways": "現在可以執行轉碼。",
+  "transcoding.settings.allowedUntil": "現在可以執行轉碼，直到 {{time}}。",
+  "transcoding.settings.blockedOutsideWindow": "現在不在轉碼排程內。",
+  "transcoding.settings.blockedPaused": "轉碼已暫停。",
+  "transcoding.settings.blockedUntil": "在 {{time}} 之前不在轉碼排程內。",
+  "transcoding.settings.noWindows": "沒有時段：轉碼可以隨時執行。",
+  "transcoding.settings.paused": "暫停轉碼",
+  "transcoding.settings.pausedHelp":
+    "正在進行的編碼會暫停，排隊的編碼會等待，直到你關閉此項。",
+  "transcoding.settings.removeWindow": "移除時段",
+  "transcoding.settings.saved": "轉碼設定已儲存。",
+  "transcoding.settings.schedule": "排程",
+  "transcoding.settings.scheduleHelp":
+    "轉碼只在這些時段內執行，依此實例的本地時間計算。",
+  "transcoding.settings.windowEnd": "結束",
+  "transcoding.settings.windowHelp":
+    "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示從開始起整整 24 小時。",
+  "transcoding.settings.windowStart": "開始",
+  "transcoding.settings.windowStartFor": "時段 {{number}} 的開始",
+  "transcoding.settings.windowEndFor": "時段 {{number}} 的結束",
+  "transcoding.detailsFor": "{{name}} 的詳細資料",
+  "transcoding.profile.audio": "音訊",
+  "transcoding.profile.audioCopied": "音訊按原樣複製。",
+  "transcoding.profile.deleteHelp": "將刪除此轉碼配置。此操作無法復原。",
+  "transcoding.profile.deleteTitle": "刪除 {{name}}？",
+  "transcoding.profile.empty": "還沒有轉碼配置。",
+  "transcoding.profile.reportedBy": "回報者：{{machines}}。",
+  "transcoding.profile.noToneMappingMachine":
+    "尚無機器回報能將 HDR 轉換為 SDR；HDR 來源會等待，直到有機器可以轉換。",
+  "transcoding.profile.new": "新增配置",
+  "transcoding.profile.saved": "轉碼配置已儲存。",
+  "transcoding.profile.video": "視訊",
+  "transcoding.profile.videoCopied": "視訊按原樣複製。",
+  "transcoding.profile.title": "轉碼配置",
+  "transcoding.profile.editTitle": "編輯轉碼配置",
+  "transcoding.profile.usedBy": "使用者",
+  "transcoding.profile.rules": "規則：",
+  "transcoding.profile.notUsed": "未使用",
+  "transcoding.profile.copiedUnchanged": "原樣複製",
+  "transcoding.profile.customArguments": "自訂參數",
+  "transcoding.profile.qualityValue": "品質 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "視訊和音訊都已關閉，此配置不會做任何改變。若要原樣複製光碟，請選擇重新封裝。",
+  "transcoding.profile.kind.ENCODE": "編碼",
+  "transcoding.profile.kind.REMUX": "重新封裝",
+  "transcoding.profile.kindHelp.ENCODE": "重新編碼視訊、音訊或兩者。",
+  "transcoding.profile.kindHelp.REMUX":
+    "將藍光光碟複製成一個 MKV 檔案。不會重新編碼，其他檔案保持不動。",
+  "transcoding.profile.videoOffHelp": "關閉時視訊原樣複製。",
+  "transcoding.profile.audioOffHelp": "關閉時每條音軌原樣複製。",
+  "transcoding.profile.appliesTo": "適用於",
+  "transcoding.profile.blurayDiscs": "藍光光碟",
+  "transcoding.profile.remuxDiscs": "複製成一個 MKV",
+  "transcoding.profile.otherFiles": "其他所有檔案",
+  "transcoding.profile.otherFilesLeft": "保持原樣",
+  "transcoding.profile.discFirst": "首先",
+  "transcoding.profile.discFirstValue": "主標題複製成一個 MKV",
+  "transcoding.profile.discThen": "接著",
+  "transcoding.profile.discThenEncode": "依上方設定編碼",
+  "transcoding.profile.discThenRemux": "保持複製時的樣子，使用原始編解碼器",
+  "transcoding.profile.discLpcm": "LPCM 音訊",
+  "transcoding.profile.discLpcmValue": "儲存為 FLAC",
+  "transcoding.field.output": "輸出",
+  "transcoding.hardware.setByArguments": "由視訊參數決定",
+  "transcoding.help.hardware":
+    "優先使用 GPU 會在 GPU 上編碼，沒有 GPU 能接手工作時改用 CPU。必須使用 GPU 只會在 GPU 上編碼。",
+  "transcoding.expert.videoArguments": "視訊參數",
+  "transcoding.expert.audioArguments": "音訊參數",
+  "transcoding.expert.commandLine": "命令列",
+  "transcoding.expert.test": "測試",
+  "transcoding.expert.testMachine": "測試機器",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryer 的 ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "沒有可供測試的機器。請開啟 PrimeScryer 的 ffmpeg、新增 SSH 主機或連接工作節點。",
+  "transcoding.expert.testPassed":
+    "在 {{machine}} 上通過：{{seconds}} 秒處理 {{frames}} 個影格",
+  "transcoding.expert.testFailed": "在 {{machine}} 上失敗",
+  "transcoding.refusal.testNothingToTest": "請新增要測試的影片或音訊參數。",
+  "transcoding.refusal.testMachineNotFound": "該工作節點已不存在。",
+  "transcoding.refusal.testMachineNotConnected": "該工作節點未連線。",
+  "transcoding.refusal.testMachineTooOld":
+    "該工作節點的版本無法執行測試。請更新後再測試參數。",
+  "transcoding.refusal.testMachineBusy":
+    "該機器正在執行轉碼工作。請在工作完成後重試。",
+  "transcoding.refusal.testMachineTesting": "該機器已在執行另一項測試。",
+  "transcoding.refusal.testConnectionLost": "測試完成前工作節點已中斷連線。",
+  "transcoding.refusal.testNoAnswer": "工作節點未回報測試的結束情況。",
+  "transcoding.refusal.testMachineUnable":
+    "工作節點無法執行測試：其 ffmpeg 或暫存資料夾無法使用。",
+  "transcoding.refusal.testTimedOut": "測試未在時限內完成。",
+  "transcoding.compare.action": "測試並目視檢查",
+  "transcoding.compare.title": "與來源檔案比較",
+  "transcoding.compare.description":
+    "機器會複製檔案影片中的 30 秒，並以此表單目前的設定（無論是否已儲存）編碼該副本。兩者會在此同時播放。",
+  "transcoding.compare.caveat": "這僅適用於部分格式，不保證適用於所有格式。",
+  "transcoding.compare.titleField": "作品",
+  "transcoding.compare.file": "檔案",
+  "transcoding.compare.noFiles": "此作品沒有檔案。",
+  "transcoding.compare.start": "開始位置",
+  "transcoding.compare.run": "比較",
+  "transcoding.compare.running": "正在複製並編碼該片段…",
+  "transcoding.compare.failed": "比較未完成。",
+  "transcoding.compare.source": "來源檔案",
+  "transcoding.compare.encode": "編碼結果",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "播放",
+  "transcoding.compare.pause": "暫停",
+  "transcoding.compare.position": "播放位置",
+  "transcoding.compare.sideBySide": "並排",
+  "transcoding.compare.dividerMode": "分隔線",
+  "transcoding.compare.fullScreen": "全螢幕",
+  "transcoding.compare.exitFullScreen": "結束全螢幕",
+  "transcoding.compare.cannotPlay": "您的瀏覽器無法播放此檔案。",
+  "transcoding.compare.loadFailed": "無法載入此檔案。",
+  "transcoding.refusal.testNoVideoEncode":
+    "此設定檔不會編碼影片，因此沒有可比較的內容。",
+  "transcoding.refusal.testSourceNotPlayable":
+    "比較無法顯示 {{codec}} 格式的來源影片。",
+  "transcoding.refusal.testSourceDolbyVision":
+    "比較無法顯示 Dolby Vision 設定 {{profile}}。",
+  "transcoding.refusal.testStartOutOfRange":
+    "開始位置必須在檔案範圍內，此檔案長 {{seconds}} 秒。",
+  "transcoding.refusal.testMachineCannotEncode":
+    "該機器沒有適用於此設定檔影片的編碼器。",
+  "transcoding.refusal.testSourceChanged": "機器讀取檔案時，檔案發生了變更。",
+  "transcoding.qualityProfile.help": "用轉碼配置轉換此品質配置取得的檔案。",
+  "transcoding.qualityProfile.noProfiles":
+    "還沒有轉碼配置。請在「自動化」的「轉碼」中建立。",
+  "transcoding.qualityProfile.noTranscode": "不轉碼",
+  "transcoding.qualityProfile.original": "原始檔案",
+  "transcoding.original.placeholder": "選擇保留或刪除",
+  "transcoding.qualityProfile.profile": "轉碼配置",
+  "transcoding.qualityProfile.saved": "轉碼選擇已儲存。",
+  "transcoding.original.KEEP": "保留原始檔案",
+  "transcoding.original.DELETE": "刪除原始檔案",
+  "transcoding.originalHelp.KEEP": "編碼進入媒體庫後，原始檔案會保留。",
+  "transcoding.originalHelp.DELETE":
+    "編碼經過驗證並進入媒體庫後，原始檔案會被移除；資源回收筒開啟時移入資源回收筒。對於光碟，如果其下載用戶端開啟了「移除已完成」，整個下載（包括花絮）會被永久刪除。種子會先完成做種。",
+  "transcoding.mediaInfo.sectionSource": "編碼來源",
+  "transcoding.mediaInfo.kind": "生成方式",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer 轉碼",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 PrimeScryer 之外完成的編碼",
+  "transcoding.queue.action": "轉碼",
+  "transcoding.queue.title": "轉碼此檔案",
+  "transcoding.queue.description":
+    "PrimeScryer 會以你選擇的設定檔編碼此檔案，並在旁保留原始檔案，除非你選擇取代。",
+  "transcoding.queue.pickProfile": "選擇設定檔",
+  "transcoding.queue.replace": "取代原始檔案",
+  "transcoding.queue.replaceHelp":
+    "編碼結果放入媒體庫後，將依資源回收筒設定移除原始檔案。",
+  "transcoding.queue.queued": "已加入轉碼佇列。",
+  "transcoding.queue.retried": "已按轉碼設定檔的目前內容重新加入佇列。",
+  "transcoding.queue.failed": "無法將轉碼加入佇列。",
+  "transcoding.mediaInfo.originalReplaced": "原始檔案已被取代",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "此編碼所依據的檔案之後已被升級、取代或刪除。",
+  "transcoding.mediaInfo.sourceFile": "來源檔案",
+  "transcoding.mediaInfo.quality": "品質",
+  "transcoding.record.button": "轉碼資訊",
+  "transcoding.record.title": "轉碼資訊",
+  "transcoding.record.description": "PrimeScryer 製作此檔案時所用的內容。",
+  "transcoding.record.none": "此檔案沒有儲存轉碼記錄。",
+  "transcoding.record.sectionProfile": "設定檔設定",
+  "transcoding.record.sectionChoices": "自動選擇",
+  "transcoding.record.sectionInput": "編碼器輸入",
+  "transcoding.record.sectionTool": "轉碼器",
+  "transcoding.record.profile": "設定檔",
+  "transcoding.record.revision": "修訂版本",
+  "transcoding.record.videoEncoder": "視訊編碼器",
+  "transcoding.record.rate": "位元率控制",
+  "transcoding.record.rate.CRF": "CRF {{value}}",
+  "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "品質 {{value}}",
+  "transcoding.record.rate.BITRATE": "{{value}} kbps",
+  "transcoding.record.preset": "速度預設",
+  "transcoding.record.presetSource.PROFILE": "{{preset}}，由設定檔設定",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}，編碼器針對該強度的預設值",
+  "transcoding.record.hdr.SDR": "非 HDR",
+  "transcoding.record.hdr.KEPT": "保留 HDR",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
+    "保留 HDR，但不含母片中繼資料",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR 已轉換為 SDR",
+  "transcoding.record.bitDepth.SOURCE": "與來源相同",
+  "transcoding.record.sourceBitDepth": "來源位元深度",
+  "transcoding.record.bits": "{{count}} 位元",
+  "transcoding.record.bits.one": "{{count}} 位元",
+  "transcoding.record.notices": "未保留的內容",
+  "transcoding.record.contentType": "內容類型",
+  "transcoding.record.contentType.ANIME": "動漫",
+  "transcoding.record.contentType.ANIMATION": "動畫",
+  "transcoding.record.contentType.ACTION": "動作",
+  "transcoding.record.contentType.STANDARD": "標準",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "位於動漫分類",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "有動漫目錄的 ID",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "標記為動漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "類型：動漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "類型：動畫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "類型：動作",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "沒有指向其他類型的資訊",
+  "transcoding.record.tuning": "針對內容類型的設定",
+  "transcoding.record.tuningChange":
+    "{{setting}} 設為 {{after}}（表 {{version}}）",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "無：專家設定檔的設定按原樣使用",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "無：此編碼器沒有依內容類型選擇的設定",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "已偵測到內容類型；未為其變更任何設定",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "無：此設定檔不依內容類型選擇設定",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "無：影片按原樣複製",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "無：該作品的內容類型未知",
+  "transcoding.record.tuningSkipped": "已省略 {{setting}}：{{reason}}",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "執行端的 ffmpeg 不是 PrimeScryer 的建置版本",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "執行端不讀取此設定",
+  "transcoding.record.tuningSetting.x265Tune": "x265 調校（tune）",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 變異數增強強度",
+  "transcoding.record.argumentsCutByWorker":
+    "工作節點縮短了此指令以符合報告的上限。",
+  "transcoding.record.argumentsCutByScryer":
+    "PrimeScryer 執行的是完整指令；此紀錄為符合上限保存了縮短的版本。",
+  "transcoding.record.origin.RUN_BY_SCRYER": "PrimeScryer 實際執行的參數",
+  "transcoding.record.origin.AWAITING_REPORT": "工作節點尚未回報其執行的參數",
+  "transcoding.record.notReportedYet": "尚未回報",
+  "transcoding.record.origin.NOT_REPORTED": "工作節點未回報此次執行的參數",
+  "transcoding.record.notReported": "未回報",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "工作節點實際執行的參數",
+  "transcoding.record.commandLine": "命令列",
+  "transcoding.record.noArguments": "尚未記錄參數。",
+  "transcoding.record.refused": "PrimeScryer 無法產生參數（{{code}}）。",
+  "transcoding.record.executor": "執行於",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryer 的 ffmpeg",
+  "transcoding.record.executor.SSH_HOST": "SSH 主機",
+  "transcoding.record.executor.REMOTE_WORKER": "遠端工作節點",
+  "transcoding.record.encoderLibrary": "編碼器程式庫",
+  "transcoding.record.ffmpegVersion": "ffmpeg 版本",
+  "transcoding.record.ffmpegRelease": "ffmpeg 發行版本",
+  "transcoding.record.distribution": "ffmpeg 建置",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "由 PrimeScryer 管理的 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
+  "transcoding.record.forkReleaseTag": "scryer-ffmpeg 發行版本",
+  "transcoding.record.forkLevel": "分支層級",
+  "transcoding.field.audioAction": "音軌",
+  "transcoding.field.bitDepth": "位元深度",
+  "transcoding.field.bitratePerChannel": "每聲道位元率",
+  "transcoding.field.channels": "聲道",
+  "transcoding.field.effort": "編碼強度",
+  "transcoding.field.format": "格式",
+  "transcoding.field.hardware": "硬體",
+  "transcoding.field.byContent": "依內容類型選擇編碼器設定",
+  "transcoding.field.hdr": "HDR",
+  "transcoding.field.languages": "語言",
+  "transcoding.field.level": "級別",
+  "transcoding.field.lossless": "無損音訊",
+  "transcoding.field.quality": "品質",
+  "transcoding.field.qualityScale": "品質（1 到 10）",
+  "transcoding.field.resolution": "解析度",
+  "transcoding.help.effort": "強度越高，同等品質下檔案越小，但耗時越長。",
+  "transcoding.help.byContent":
+    "PrimeScryer 會區分動漫、動畫與真人內容，並加入編碼器為該類畫面提供的調校。畫質、位元率和速度維持你的設定不變。",
+  "transcoding.help.qualityScale": "10 為最高品質，檔案也最大。",
+  "transcoding.help.resolution": "「與來源相同」會保留原始畫面尺寸。",
+  "transcoding.help.simpleVideo":
+    "在簡單等級，位元深度和編碼強度由 PrimeScryer 選擇。",
+  "transcoding.help.hdr":
+    "轉換為 SDR 會把 HDR 來源轉為 SDR，並捨棄其 Dolby Vision；SDR 來源按原樣編碼。H.264 一律是 8 位元 SDR。",
+  "transcoding.level.SIMPLE": "簡單",
+  "transcoding.level.INTERMEDIATE": "中級",
+  "transcoding.level.EXPERT": "專家",
+  "transcoding.levelHelp.SIMPLE": "選擇一個品質預設，其餘由 PrimeScryer 決定。",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "將品質設為 1 到 10，並選擇 HDR、位元深度和編碼強度。",
+  "transcoding.levelHelp.EXPERT": "自行撰寫 ffmpeg 參數。",
+  "transcoding.videoFormat.AV_1": "AV1",
+  "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
+  "transcoding.resolution.SAME_AS_SOURCE": "與來源相同",
+  "transcoding.resolution.P2160": "2160p (4K)",
+  "transcoding.resolution.P1080": "1080p",
+  "transcoding.resolution.P720": "720p",
+  "transcoding.resolution.P480": "480p",
+  "transcoding.qualityPreset.HIGH": "高品質",
+  "transcoding.qualityPreset.BALANCED": "均衡",
+  "transcoding.qualityPreset.SMALL_FILE": "較小檔案",
+  "transcoding.hdr.AUTOMATIC": "自動",
+  "transcoding.hdr.TO_SDR": "轉換為 SDR",
+  "transcoding.hdr.KEEP": "保留 HDR",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "保留 HDR，移除 Dolby Vision",
+  "transcoding.bitDepth.TEN": "10 位元",
+  "transcoding.bitDepth.EIGHT": "8 位元",
+  "transcoding.bitDepth.SAME_AS_SOURCE": "與來源相同",
+  "transcoding.effort.SLOW": "慢（檔案較小）",
+  "transcoding.effort.NORMAL": "普通",
+  "transcoding.effort.FAST": "快（檔案較大）",
+  "transcoding.hardware.PREFER_GPU": "優先使用 GPU",
+  "transcoding.hardware.GPU_ONLY": "必須使用 GPU",
+  "transcoding.hardware.CPU_ONLY": "僅限 CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK": "音軌編碼為 {{format}}。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "保留原始音軌，並新增一條 {{format}} 立體聲音軌。",
+  "transcoding.expert.argumentsBlank":
+    "已開啟但沒有參數。請輸入 ffmpeg 參數，或將其關閉。",
+  "transcoding.expert.needsPermission": "專家模式需要「{{permission}}」權限。",
+  "transcoding.expert.videoArgumentsHelp":
+    "請用 -c:v 指定編碼器，用 -vf 指定濾鏡。其他寫法（例如 -vcodec 或 -filter:v）會被拒絕。",
+  "transcoding.expert.audioArgumentsHelp":
+    "請用 -c:a 指定編碼器，用 -af 指定濾鏡。其他寫法（例如 -acodec 或 -filter:a）會被拒絕。",
+  "transcoding.profile.confirmDiscardTitle": "放棄對此配置的變更？",
+  "transcoding.profile.confirmDiscardDescription":
+    "您對此配置未儲存的變更將會遺失。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 編碼器無法寫入 Dolby Vision，因此選擇「必須使用 GPU」時，含 Dolby Vision 的媒體檔案會遭到拒絕。",
+  "transcoding.gpu.byContentOnCpu":
+    "僅在使用 SVT-AV1 或 x265 於 CPU 上編碼時生效。",
+  "transcoding.gpu.eightBitOnCpu":
+    "只有 CPU 編碼能輸出 8 位元，因此高於 8 位元的來源會在 CPU 上編碼。",
+  "transcoding.gpu.eightBitRefused":
+    "只有 CPU 編碼能輸出 8 位元，因此選擇「必須使用 GPU」時，高於 8 位元的來源會遭到拒絕。",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 編碼器無法寫入 Dolby Vision，因此含 Dolby Vision 的媒體檔案會在 CPU 上編碼。",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 編碼器無法寫入 Dolby Vision，因此選擇「必須使用 GPU」時，含 Dolby Vision 的媒體檔案會遭到拒絕。選擇「保留 HDR，移除 Dolby Vision」即可在 GPU 上編碼。",
+  "transcoding.gpu.effortNvencOnly":
+    "在 GPU 上，只有 NVIDIA 編碼器會使用編碼強度。",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "轉換每條音軌",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "新增立體聲音軌",
+  "transcoding.audioFormat.OPUS": "Opus",
+  "transcoding.audioFormat.AAC": "AAC",
+  "transcoding.audioChannels.STEREO": "立體聲",
+  "transcoding.audioChannels.SAME_AS_SOURCE": "與來源相同",
+  "transcoding.audioChannels.SURROUND_51": "5.1 環繞音效",
+  "transcoding.lossless.KEEP": "保留無損音軌",
+  "transcoding.lossless.CONVERT": "轉換無損音軌",
+  "transcoding.audioLanguages.ALL": "所有語言",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER": "原始語言和偏好語言",
+  "transcoding.refusal.audioBitrateNotOffered": "不提供該音訊位元率。",
+  "transcoding.refusal.expertArguments":
+    "這些 ffmpeg 參數不適用於此設定檔。請確認它們指定了設定檔的編碼器。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "參數指定的 {{argument}} 不是此設定檔的編碼器。請用 -c:v 指定設定檔的編碼器。",
+  "transcoding.refusal.expertText":
+    "無法讀取 ffmpeg 參數。請關閉所有引號，且不要以反斜線結尾。",
+  "transcoding.refusal.expertTextNamed":
+    "無法在 {{argument}} 處讀取 ffmpeg 參數。請關閉所有引號，且不要以反斜線結尾。",
+  "transcoding.refusal.expertTooLong": "ffmpeg 參數過長。請縮短。",
+  "transcoding.refusal.expertTooLongNamed":
+    "以 {{argument}} 開頭的參數過長。請縮短。",
+  "transcoding.refusal.expertWord":
+    "請移除多餘的字詞。輸出由 PrimeScryer 自行寫入，因此每個字詞都必須是選項或選項的值。",
+  "transcoding.refusal.expertWordNamed":
+    "請移除 {{argument}}。輸出由 PrimeScryer 自行寫入，因此每個字詞都必須是選項或選項的值。",
+  "transcoding.refusal.expertOption":
+    "請移除由 PrimeScryer 自行設定或超出編碼範圍的選項。",
+  "transcoding.refusal.expertOptionNamed":
+    "請移除 {{argument}}。它由 PrimeScryer 自行設定，或超出了編碼範圍。",
+  "transcoding.refusal.expertNoValue": "有選項缺少值。請為它指定值或將它移除。",
+  "transcoding.refusal.expertNoValueNamed":
+    "請為 {{argument}} 指定值，或將它移除。",
+  "transcoding.refusal.expertSpelling":
+    "請用 -c:v 或 -c:a 指定編碼器，用 -vf 或 -af 指定濾鏡。",
+  "transcoding.refusal.expertSpellingNamed":
+    "請依接受的形式撰寫 {{argument}}：視訊用 -c:v 和 -vf，音訊用 -c:a 和 -af。",
+  "transcoding.refusal.expertSpellingAs": "請寫成 {{accepted}}。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "請將 {{argument}} 寫成 {{accepted}}。",
+  "transcoding.refusal.expertFilters":
+    "請只使用一條濾鏡鏈，濾鏡之間以逗號分隔。",
+  "transcoding.refusal.expertFiltersNamed":
+    "請移除第二個 {{argument}}。請只使用一條濾鏡鏈，濾鏡之間以逗號分隔。",
+  "transcoding.refusal.expertStreams":
+    "音訊參數中的中繼資料選項必須指定音訊串流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} 必須指定音訊串流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertEncoder": "請用 -c:v 指定視訊編碼器。",
+  "transcoding.refusal.expertEncoderNamed":
+    "請將 {{argument}} 換成編碼器。若要保持串流不變，請將參數留空。",
+  "transcoding.refusal.nameRequired": "請輸入名稱。",
+  "transcoding.refusal.nameTooLong": "名稱過長。",
+  "transcoding.refusal.profileInUse":
+    "有品質配置正在使用此轉碼配置。請先清除該選擇。",
+  "transcoding.refusal.profileNameTaken": "已存在同名的轉碼配置。",
+  "transcoding.refusal.profileNotFound": "此轉碼配置已不存在。",
+  "transcoding.refusal.qualityOutOfRange": "品質必須介於 1 到 10。",
+  "transcoding.refusal.qualityProfileNotFound": "此品質配置已不存在。",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "請先儲存此品質配置，再為它選擇轉碼配置。",
+  "transcoding.refusal.originalNotChosen": "請選擇保留還是刪除原始檔案。",
+  "transcoding.refusal.settingNotAtLevel": "{{field}} 在此級別不可用。",
+  "transcoding.refusal.settingNotCarriedOut":
+    "目前還沒有轉碼能執行 {{field}}。請選擇其他值或將其清除。",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 一律是 8 位元 SDR。",
+  "transcoding.refusal.settingRequired": "{{field}} 為必填項。",
+  "transcoding.refusal.settingNotForKind": "{{field}} 不適用於重新封裝配置。",
+  "transcoding.refusal.nothingToEncode":
+    "此配置不會轉換任何內容。請開啟視訊、音訊或兩者。",
+  "transcoding.refusal.tooManyWindows": "排程最多可包含 {{max}} 個時段。",
+  "transcoding.refusal.unnamedSetting": "某項設定",
+  "transcoding.refusal.windowTimeInvalid":
+    "時段 {{window}} 的開始或結束時間無效。",
+  "transcoding.refusal.windowWithoutDays": "時段 {{window}} 未選擇任何日期。",
+  "transcoding.refusal.workerAlreadyRevoked": "此工作節點已被撤銷。",
+  "transcoding.refusal.workerLimitReached": "最多可註冊 {{max}} 個工作節點。",
+  "transcoding.refusal.workerNameReserved":
+    "此名稱保留給 PrimeScryer 自行啟動的工作節點。請選擇不含冒號且不是 local 的名稱。",
+  "transcoding.refusal.workerStartedByScryer":
+    "此工作節點由 PrimeScryer 自行啟動。請透過其 SSH 主機或本機工作節點設定進行變更。",
+  "transcoding.refusal.workerNameTaken": "已存在同名的工作節點。",
+  "transcoding.refusal.workerNotFound": "此工作節點已不存在。",
+  "transcoding.health.scratchNotWritable": "暫存工作資料夾未通過寫入測試。",
+  "transcoding.health.scratchBelowFloor":
+    "暫存工作資料夾的可用空間低於工作節點所需。",
+  "transcoding.health.ffmpegMissing": "找不到 ffmpeg。",
+  "transcoding.health.noUsableEncoder":
+    "工作節點的 ffmpeg 沒有 PrimeScryer 可用的編碼器。",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "工作節點設為僅使用硬體，但沒有任何硬體編碼器通過測試。",
+  "transcoding.health.clockSkew":
+    "工作節點的時鐘與 PrimeScryer 的時鐘相差超出連線允許的範圍。",
+  "transcoding.health.sourceGuardUnavailable":
+    "工作節點無法保護 ffmpeg 讀取來源檔案的方式，因此不接受任務。",
+  "transcoding.health.ffmpegTooOld":
+    "工作節點的 ffmpeg {{release}} 早於 PrimeScryer 使用的最低版本 {{minimum}}，因此不會分派工作。",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "工作節點的 ffmpeg 未回報版本號碼。PrimeScryer 需要 ffmpeg {{minimum}} 或更新版本，因此不會分派工作。",
+  "transcoding.workers.title": "工作節點",
+  "transcoding.workers.help":
+    "工作節點是為 PrimeScryer 執行 ffmpeg 編碼的機器。請在此註冊，然後把權杖交給它。",
+  "transcoding.workers.empty": "沒有已註冊的工作節點。",
+  "transcoding.workers.register": "註冊工作節點",
+  "transcoding.workers.registerHelp":
+    "為工作節點命名。之後 PrimeScryer 會顯示一次用於連線它的權杖。",
+  "transcoding.workers.tokenTitle": "{{name}} 的權杖",
+  "transcoding.workers.tokenHelp":
+    "把此權杖交給工作節點以連線。權杖只在此時顯示，只能使用一次，未使用則會過期。",
+  "transcoding.workers.enrolmentHelp":
+    "把此註冊字串交給工作節點以連線。其中包含 PrimeScryer 的連結位址、其金鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
+  "transcoding.workers.linkNotListening":
+    "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 PrimeScryer 後即可核發註冊字串。",
+  "transcoding.workers.disconnected": "未連線",
+  "transcoding.workers.holdsJob": "仍佔用一個工作",
+  "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",
+  "transcoding.workers.lastSeen": "最後在線：{{time}}",
+  "transcoding.workers.busy": "編碼中",
+  "transcoding.workers.idle": "閒置",
+  "transcoding.workers.takesNoJobs": "不分派工作",
+  "transcoding.workers.rename": "重新命名",
+  "transcoding.workers.revoke": "撤銷",
+  "transcoding.workers.revokeTitle": "撤銷 {{name}}？",
+  "transcoding.workers.revokeHelp":
+    "該工作節點將無法再連線。在你移除之前，它會保留在此清單中。",
+  "transcoding.workers.removeTitle": "移除 {{name}}？",
+  "transcoding.workers.removeHelp":
+    "該工作節點會從此清單中移除，且無法再連線。",
+  "transcoding.workers.runtime": "執行方式",
+  "transcoding.workers.runtime.CONTAINER": "容器",
+  "transcoding.workers.runtime.NATIVE": "原生",
+  "transcoding.workers.runtime.UNKNOWN": "未知",
+  "transcoding.workers.status.REVOKED": "已撤銷",
+  "transcoding.workers.status.AWAITING_ENROLMENT": "等待連線",
+  "transcoding.workers.status.ENROLMENT_EXPIRED": "權杖已過期",
+  "transcoding.workers.status.NEVER_CONNECTED": "已連線，尚未報到",
+  "transcoding.workers.status.SEEN": "已報到",
+  "transcoding.workers.system": "系統",
+  "transcoding.workers.cpu": "CPU",
+  "transcoding.workers.cpuWithThreads": "{{model}}（{{threads}} 執行緒）",
+  "transcoding.workers.memory": "記憶體",
+  "transcoding.workers.scratch": "暫存工作空間",
+  "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
+  "transcoding.workers.ffmpeg": "ffmpeg",
+  "transcoding.workers.ffmpegNotFound": "找不到",
+  "transcoding.workers.ffmpegNoRelease": "沒有版本號碼",
+  "transcoding.workers.ffmpegSource.BUNDLED": "隨工作節點提供",
+  "transcoding.workers.ffmpegSource.OPERATOR": "在工作節點設定中指定",
+  "transcoding.workers.ffmpegSource.PATH": "在系統路徑中找到",
+  "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 建置版",
+  "transcoding.workers.ffmpegSource.UNKNOWN": "來源不明",
+  "transcoding.workers.encoders": "編碼器",
+  "transcoding.workers.hardwareEncoders": "硬體編碼器",
+  "transcoding.workers.standing.behind": "有可用更新：{{version}}",
+  "transcoding.workers.standing.behindUnknown": "有可用更新",
+  "transcoding.workers.standing.refused": "版本過舊，無法連線；請更新",
+  "transcoding.workers.standing.tooNew":
+    "版本過新，此 PrimeScryer 不支援；請更新 PrimeScryer",
+  "transcoding.workers.standing.latestUnknown": "最新版本未知",
+  "transcoding.refusal.tooManyParkedJobs":
+    "不分派工作：此工作節點擱置的工作過多。釋放它們後即可重新接收工作。",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "不分派工作：此工作節點在不同工作上連續多次處理失敗。下次簽到後將重新接收工作。",
+  "transcoding.refusal.subtitleUnsupported":
+    "此檔案包含轉碼無法保留的字幕軌：TTML、圖文電視或 PrimeScryer 無法辨識的格式。",
+  "transcoding.notice.losesHdr10Plus":
+    "編碼會捨棄來源的 HDR10+ 動態中繼資料，只保留 HDR10。",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "編碼會捨棄來源影片內嵌的隱藏式字幕（{{standards}}）。",
+  "transcoding.notice.coverNotCarried": "來源的封面圖片不會帶入輸出檔案。",
+  "transcoding.notice.scanUndecided":
+    "分析無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
+  "transcoding.notice.scanUndecidedCounted":
+    "分析讀取的 {{pictures}} 個畫面中，{{progressive}} 個為漸進式、{{interlaced}} 個為交錯，因此無法判斷來源影片是否為交錯掃描；編碼不會進行去交錯處理。",
+  "transcoding.notice.chromaSubsampledTo420":
+    "來源的色度取樣為 {{chroma}}；編碼為 4:2:0。",
+  "transcoding.notice.objectAudioCopied":
+    "物件音訊音軌（{{objectAudio}}）將原樣複製，而不是轉換為 Opus。",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR 來源缺少部分色彩描述（{{missing}}）；編碼只寫入來源提供的資訊。",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "對於此來源，編碼器 {{encoder}} 不會取得 HDR 母版或亮度等級中繼資料。",
+  "transcoding.refusal.parkedJobNotFound": "此工作節點已不再持有這項擱置工作。",
+  "transcoding.workers.parkedBadge": "擱置工作：{{count}}",
+  "transcoding.workers.parkedJobs": "擱置工作",
+  "transcoding.workers.parkedTitle": "{{name}} 上的擱置工作",
+  "transcoding.workers.parkedHelp":
+    "工作節點在這些工作上以相同方式反覆失敗，因此將其擱置。釋放工作後即可重新處理。",
+  "transcoding.workers.parkedEmpty": "此工作節點沒有擱置工作。",
+  "transcoding.workers.parkedJob": "工作",
+  "transcoding.workers.parkedJobGone": "已不存在的工作",
+  "transcoding.workers.parkedRun": "執行",
+  "transcoding.workers.parkedReason": "原因",
+  "transcoding.workers.parkedStrikes": "連續失敗次數",
+  "transcoding.workers.parkedAt": "擱置時間",
+  "transcoding.workers.parkedRelease": "釋放",
+  "transcoding.workers.parkedReleaseTitle": "要釋放這項工作嗎？",
+  "transcoding.workers.parkedReleaseHelp":
+    "這項工作不再計入 {{name}}，工作節點可以重新處理它。",
+  "transcoding.workers.parkedReason.panicLoop":
+    "工作節點在這項工作上反覆發生 panic。",
+  "transcoding.workers.parkedReason.crashLoop":
+    "工作節點在這項工作上反覆當機。",
+  "transcoding.workers.parkedReason.unknown": "此 PrimeScryer 不認得的原因。",
+  "transcoding.workers.capabilities": "功能",
+  "transcoding.capabilities.title": "{{name}} 的功能",
+  "transcoding.capabilities.help":
+    "此工作節點的 ffmpeg 與硬體在上次報到時回報的內容。",
+  "transcoding.capabilities.none": "此工作節點尚未回報其功能。",
+  "transcoding.capabilities.unavailable":
+    "工作節點無法讀取以下 ffmpeg 清單：{{listings}}",
+  "transcoding.capabilities.build": "ffmpeg 組建",
+  "transcoding.capabilities.licence": "授權",
+  "transcoding.capabilities.compiler": "編譯器",
+  "transcoding.capabilities.libraries": "函式庫",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "組建時 {{built}}，執行時 {{linked}}",
+  "transcoding.capabilities.configuration": "configure 參數（{{count}}）",
+  "transcoding.capabilities.videoEncoders": "視訊編碼器",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "此 ffmpeg 沒有 PrimeScryer 使用的任何視訊編碼器。",
+  "transcoding.capabilities.hardware": "硬體",
+  "transcoding.capabilities.software": "軟體",
+  "transcoding.capabilities.bitDepths": "位元深度",
+  "transcoding.capabilities.pixelFormats": "像素格式",
+  "transcoding.capabilities.profiles": "設定檔",
+  "transcoding.capabilities.hardwareDevices": "裝置類型",
+  "transcoding.capabilities.gpus": "GPU",
+  "transcoding.capabilities.gpusEmpty": "找不到 GPU。",
+  "transcoding.capabilities.driver": "驅動程式",
+  "transcoding.capabilities.families": "系列",
+  "transcoding.capabilities.encodersPassed": "通過測試的編碼器",
+  "transcoding.capabilities.decodersPassed": "通過測試的解碼器",
+  "transcoding.capabilities.probes": "硬體測試",
+  "transcoding.capabilities.probesEmpty": "未執行任何硬體測試。",
+  "transcoding.capabilities.probePassed": "通過",
+  "transcoding.capabilities.probeFailed": "失敗",
+  "transcoding.capabilities.probeKind.ENCODE": "編碼",
+  "transcoding.capabilities.probeKind.DECODE": "解碼",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "找不到裝置",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "無法啟動 ffmpeg",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO":
+    "ffmpeg 發生錯誤而結束",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "逾時",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg 沒有產生任何輸出",
+  "transcoding.capabilities.probeFailure.UNKNOWN": "未知原因",
+  "transcoding.capabilities.hwaccels": "硬體解碼方式",
+  "transcoding.capabilities.listings": "ffmpeg 清單",
+  "transcoding.capabilities.decoders": "解碼器（{{count}}）",
+  "transcoding.capabilities.encoders": "編碼器（{{count}}）",
+  "transcoding.capabilities.demuxers": "解多工器（{{count}}）",
+  "transcoding.capabilities.muxers": "多工器（{{count}}）",
+  "transcoding.capabilities.filters": "濾鏡（{{count}}）",
+  "transcoding.capabilities.bitstreamFilters": "位元流濾鏡（{{count}}）",
+  "transcoding.capabilities.inputProtocols": "輸入協定（{{count}}）",
+  "transcoding.capabilities.outputProtocols": "輸出協定（{{count}}）",
+  "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 或更新版本",
+  "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 或更新版本",
+  "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 或更新版本",
+  "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 或更新版本",
+  "transcoding.capabilities.licence.NONFREE": "非自由：不得再散布",
+  "transcoding.capabilities.listing.DECODERS": "解碼器",
+  "transcoding.capabilities.listing.ENCODERS": "編碼器",
+  "transcoding.capabilities.listing.ENCODER_HELP": "編碼器詳細資料",
+  "transcoding.capabilities.listing.HWACCELS": "硬體解碼方式",
+  "transcoding.capabilities.listing.DEMUXERS": "解多工器",
+  "transcoding.capabilities.listing.MUXERS": "多工器",
+  "transcoding.capabilities.listing.FILTERS": "濾鏡",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS": "位元流濾鏡",
+  "transcoding.capabilities.listing.PROTOCOLS": "協定",
+  "transcoding.capabilities.listing.BUILD_CONF": "組建設定",
+  "transcoding.capabilities.listing.UNKNOWN": "未知清單",
+  "transcoding.capabilities.vendor.virtio": "虛擬 GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "有 SSH 轉碼主機透過此代理連線。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "有已啟用的 SSH 轉碼主機透過此代理連線。",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH 轉碼主機 {{name}} 透過此代理連線。請先為它選擇其他代理，或將其移除。",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "已啟用的 SSH 轉碼主機 {{name}} 透過此代理連線。請先將其關閉，或為它選擇其他代理。",
+  "transcoding.refusal.mappingTooMany":
+    "每個工作節點或 SSH 主機最多可有 {{max}} 個儲存對應。",
+  "transcoding.refusal.mappingPathRequired":
+    "對應 {{row}}，{{side}}：請輸入路徑。",
+  "transcoding.refusal.mappingPathTooLong":
+    "對應 {{row}}，{{side}}：路徑超過 {{max}} 個字元。",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "對應 {{row}}，{{side}}：請輸入從磁碟機或共用資料夾根目錄開始的完整路徑。",
+  "transcoding.refusal.mappingPathInvalid":
+    "對應 {{row}}，{{side}}：此路徑無法對應。",
+  "transcoding.refusal.mappingDuplicate":
+    "對應 {{row}} 對應的 PrimeScryer 路徑已被另一個對應使用。",
+  "transcoding.refusal.sshHostNameTaken": "已有同名的 SSH 主機。",
+  "transcoding.refusal.sshHostNotFound": "此 SSH 主機已不存在。",
+  "transcoding.refusal.sshHostLimitReached":
+    "最多可以新增 {{max}} 個 SSH 主機。",
+  "transcoding.refusal.sshHostProxyRequired":
+    "請選擇連線到此主機所用的 SSH 通道代理。",
+  "transcoding.refusal.sshHostProxyNotFound": "該代理已不存在。",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH 主機透過 SSH 通道代理連線。請選擇一個。",
+  "transcoding.refusal.sshHostProxyDisabled": "請先啟用代理，再啟用此主機。",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "請輸入程式名稱（例如 ffmpeg），或不超過 {{max}} 個字元的完整路徑。",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "請輸入主機上用於編碼輸出的資料夾。",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "暫存資料夾必須是主機上的完整路徑，且不超過 {{max}} 個字元。",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "PrimeScryer 的工作節點連線未在運作，因此它啟動的工作節點無法連線。",
+  "transcoding.refusal.startedWorkerRevoked":
+    "此工作節點已被撤銷，因此不會啟動。",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "工作節點出示的金鑰與 PrimeScryer 為其儲存的金鑰不同。",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "工作節點使用的連線版本此 PrimeScryer 不支援。請安裝相符的 scryer-transcode-worker。",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "與工作節點的連線交握失敗。",
+  "transcoding.refusal.startedWorkerNotFound":
+    "PrimeScryer 沒有在執行此工作節點。",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "主機啟動了工作節點，但沒有連接其輸入和輸出。",
+  "transcoding.refusal.sshWorkerNotFound": "主機在該路徑上找不到工作節點。",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "該路徑上的工作節點無法在主機上執行：找不到它或它不可執行，或是為其他架構建置的。",
+  "transcoding.refusal.sshWorkerUsage":
+    "工作節點不接受 PrimeScryer 的命令列。它可能太舊，無法透過 SSH 執行。",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "工作節點無法使用暫存資料夾中的狀態資料夾。",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "工作節點無法使用暫存資料夾。",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "另一個工作節點正在使用暫存資料夾。",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "工作節點啟動前，主機上的某些內容輸出了文字，通常是 shell 啟動檔。請讓它在沒有終端機時不輸出任何內容。",
+  "transcoding.refusal.sshWorkerFailed": "工作節點因失敗而結束。",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "請輸入主機上 scryer-transcode-worker 的完整路徑。",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "工作節點路徑必須是主機上的完整路徑，且不超過 {{max}} 個字元。",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "此主機的代理缺少 PrimeScryer 連線所需的設定。請檢查代理。",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "主機的 SSH 金鑰與其代理中固定的金鑰不一致。",
+  "transcoding.refusal.sshHostConnectFailed": "PrimeScryer 無法連線到主機。",
+  "transcoding.refusal.sshHostAuthFailed": "主機未接受代理的使用者與金鑰。",
+  "transcoding.refusal.sshHostExecRefused": "主機拒絕執行該指令。",
+  "transcoding.refusal.sshHostChannelClosed": "指令尚未完成，主機就關閉了它。",
+  "transcoding.refusal.sshHostConnectionLost": "與主機的連線已中斷。",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "暫存資料夾不能包含 % 或控制字元。",
+  "transcoding.mappings.open": "儲存對應",
+  "transcoding.mappings.title": "{{name}} 的儲存對應",
+  "transcoding.mappings.help":
+    "如果這台機器掛載了 PrimeScryer 的媒體儲存空間，請把 PrimeScryer 看到的每個資料夾對應到這台機器看到的同一資料夾。這樣編碼會直接在那裡讀取檔案，而不是透過連線傳送。",
+  "transcoding.mappings.checkHelp":
+    "使用對應的檔案前，機器會檢查它與 PrimeScryer 擁有的檔案是否相同。如果不同或無法讀取，檔案會改為透過連線傳送。",
+  "transcoding.mappings.empty": "沒有儲存對應。檔案透過連線傳送。",
+  "transcoding.mappings.add": "新增對應",
+  "transcoding.mappings.removeRow": "移除對應 {{row}}",
+  "transcoding.mappings.scryerPath": "PrimeScryer 中的路徑",
+  "transcoding.mappings.hostPath": "這台機器上的路徑",
+  "transcoding.mappings.path": "路徑",
+  "transcoding.threads.open": "CPU 執行緒",
+  "transcoding.threads.openCount": "CPU 執行緒：{{count}}",
+  "transcoding.threads.title": "{{name}} 的 CPU 執行緒",
+  "transcoding.threads.help":
+    "這台機器為一次編碼的解碼、濾鏡和軟體編碼分配的 CPU 執行緒數。SVT-AV1 依層級而非依執行緒設定平行度，因此對它來說這個數字只是近似值。",
+  "transcoding.threads.olderWorker":
+    "版本太舊、無法讀取此設定的工作節點會在不使用它的情況下編碼。",
+  "transcoding.threads.automatic": "自動：編碼的各個部分依這台機器自行選擇",
+  "transcoding.threads.count": "指定執行緒數",
+  "transcoding.threads.countLabel": "執行緒",
+  "transcoding.refusal.threadsOutOfBounds":
+    "請輸入 1 到 {{max}} 之間的執行緒數。",
+  "transcoding.refusal.threadsCountMismatch":
+    "請選擇自動，或輸入整數執行緒數。",
+  "transcoding.sshHosts.title": "SSH 主機",
+  "transcoding.sshHosts.help":
+    "PrimeScryer 透過 SSH 通道代理連線並在其上執行 ffmpeg 的機器。與工作節點一樣，每台主機一次只執行一個編碼工作。",
+  "transcoding.sshHosts.add": "新增 SSH 主機",
+  "transcoding.sshHosts.edit": "編輯 SSH 主機",
+  "transcoding.sshHosts.confirmDiscardTitle": "要捨棄對此 SSH 主機的變更嗎？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "對此 SSH 主機未儲存的變更將會遺失。",
+  "transcoding.sshHosts.empty": "尚未新增 SSH 主機。",
+  "transcoding.sshHosts.noProxies":
+    "SSH 主機透過 SSH 通道代理連線，但尚未設定任何此類代理。",
+  "transcoding.sshHosts.openProxies": "設定代理",
+  "transcoding.sshHosts.enabledFor": "啟用 {{name}}",
+  "transcoding.sshHosts.proxyRemoved": "代理已刪除",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "此主機使用的代理已不存在。請編輯主機並選擇其他代理。",
+  "transcoding.sshHosts.proxyOffHelp":
+    "此主機的代理已關閉，因此不會使用此主機。",
+  "transcoding.sshHosts.dialogHelp":
+    "PrimeScryer 使用該代理本身的使用者、金鑰和釘選的主機金鑰連線。",
+  "transcoding.sshHosts.proxy": "SSH 通道代理",
+  "transcoding.sshHosts.proxyPlaceholder": "選擇代理",
+  "transcoding.sshHosts.proxyOffOption": "{{name}}（已關閉）",
+  "transcoding.sshHosts.proxyHelp": "僅列出 SSH 通道代理。",
+  "transcoding.sshHosts.ffmpegPath": "ffmpeg 路徑",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "主機 PATH 中的程式名稱，或完整路徑。留空則使用 ffmpeg。",
+  "transcoding.sshHosts.workerPath": "工作節點路徑",
+  "transcoding.sshHosts.workerPathHelp":
+    "主機上 scryer-transcode-worker 執行檔的完整路徑，例如 /usr/local/bin/scryer-transcode-worker。",
+  "transcoding.sshHosts.scratchDir": "暫存資料夾",
+  "transcoding.sshHosts.scratchDirHelp": "主機上供編碼寫入輸出的資料夾。",
+  "transcoding.sshHosts.workerNotStarted": "尚未啟動",
+  "transcoding.sshHosts.workerStartingAgainAt": "將於 {{time}} 再次啟動。",
+  "transcoding.sshHosts.resetWorkerKey": "重設工作節點金鑰",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "要重設 {{name}} 的工作節點金鑰嗎？",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "PrimeScryer 會忘記此主機的工作節點出示的金鑰，並儲存它下次啟動時出示的金鑰。請在工作節點的狀態資料夾遺失或主機重建後執行此操作。它的連線會中斷，正在執行的工作會回到佇列。",
+  "transcoding.sshHosts.resetWorkerKeyDone": "工作節點金鑰已重設。",
+  "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
+  "transcoding.sshHosts.removeHelp":
+    "該主機及其儲存對應會從此清單中移除。主機上的內容不會改變。",
+  "titleArtwork.rowLabel": "圖片",
+  "titleArtwork.poster": "海報",
+  "titleArtwork.background": "背景",
+  "titleArtwork.automatic": "自動",
+  "titleArtwork.chosenByYou": "由你選擇",
+  "titleArtwork.change": "變更",
+  "titleArtwork.changeArtwork": "變更圖片",
+  "titleArtwork.dialogTitle": "選擇圖片",
+  "titleArtwork.useAutomatic": "使用自動",
+  "titleArtwork.usePoster": "使用此海報",
+  "titleArtwork.useBackground": "使用此背景",
+  "titleArtwork.noText": "無文字",
+  "titleArtwork.unavailable": "無法使用",
+  "titleArtwork.noLongerListed": "已不在清單中",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "沒有可用的圖片",
+  "titleArtwork.loadFailed": "無法載入圖片。",
+  "titleArtwork.saveFailed": "無法變更圖片。",
+  "titleArtwork.languageFilter": "依語言篩選",
+  "titleArtwork.optionLabel": "{{source}} 圖片，{{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} 圖片，{{language}}，{{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "此圖片已不再為此作品儲存。清單已重新載入，請重新選擇。",
+  "titleArtwork.refusal.unavailable":
+    "圖片伺服器已不再提供此圖片。請選擇其他圖片。",
+  "titleArtwork.refusal.fetchFailed":
+    "目前無法取得此圖片。未做任何變更，請稍後再試。",
+  "catalogSources.refusal.archived": "此目錄來源已封存。",
+  "catalogSources.refusal.bodyTooLarge":
+    "清單超過了同步可讀取的大小（上傳的檔案最多 64 MiB）。",
+  "catalogSources.refusal.comparisonBatchTooLarge":
+    "比對要求的項目數超過了單一批次的容量。",
+  "catalogSources.refusal.comparisonDecisionInvalid":
+    "比對無法套用已儲存的決定。",
+  "catalogSources.refusal.comparisonLocalFactsInconsistent":
+    "為比對讀取的媒體庫資料不一致。",
+  "catalogSources.refusal.comparisonLocalReadFailed": "比對無法讀取媒體庫。",
+  "catalogSources.refusal.comparisonRowInvalid": "比對產生了無法儲存的結果。",
+  "catalogSources.refusal.decisionOfferNotActive":
+    "目前清單中已沒有帶此鍵的項目。",
+  "catalogSources.refusal.decisionTargetInvalid":
+    "所選作品或劇集不存在，或該劇集屬於其他作品。",
+  "catalogSources.refusal.destinationBlocked": "來源位址被對外網路政策封鎖。",
+  "catalogSources.refusal.destinationPrivate": "來源位址指向私人或本機網路。",
+  "catalogSources.refusal.destinationUnresolved": "無法解析來源主機名稱。",
+  "catalogSources.refusal.editConflict":
+    "此來源的另一項變更已先儲存。請重新載入後再試。",
+  "catalogSources.refusal.empty": "清單中沒有可用的項目。",
+  "catalogSources.refusal.encryptionKeyUnavailable":
+    "沒有可用於儲存來源網址的加密金鑰。",
+  "catalogSources.refusal.fetchFailed": "無法下載清單。",
+  "catalogSources.refusal.fetchTimeout": "下載清單耗時過長。",
+  "catalogSources.refusal.hlsManifest":
+    "該位址指向串流清單檔，而不是目錄清單。",
+  "catalogSources.refusal.idInvalid": "目錄來源 ID 無效。",
+  "catalogSources.refusal.intervalInvalid":
+    "同步間隔必須介於 1 小時到 30 天之間。",
+  "catalogSources.refusal.limitReached":
+    "此執行個體的目錄來源數量已達上限（包括已封存的）。",
+  "catalogSources.refusal.lineTooLong": "清單中有一行超過 64 KiB。",
+  "catalogSources.refusal.massWithdrawal":
+    "新清單刪除了超過一半的現有項目，因此未啟用。",
+  "catalogSources.refusal.nameContainsSecret":
+    "名稱重複了來源網址中的敏感部分。",
+  "catalogSources.refusal.nameInvalid": "名稱超過 120 個字元或包含控制字元。",
+  "catalogSources.refusal.nameRequired": "請輸入目錄來源的名稱。",
+  "catalogSources.refusal.nameTaken": "已有其他目錄來源使用此名稱。",
+  "catalogSources.refusal.notFound": "此目錄來源已不存在。",
+  "catalogSources.refusal.notM3u": "內容不是 M3U 播放清單。",
+  "catalogSources.refusal.offerKeyInvalid": "項目鍵無效。",
+  "catalogSources.refusal.pageCursorStale":
+    "翻頁期間清單已變更。請重新載入以從頭開始。",
+  "catalogSources.refusal.pageLimitInvalid": "不允許所要求的頁面大小。",
+  "catalogSources.refusal.recoveryPending":
+    "伺服器仍在復原中斷的同步。請稍後再試。",
+  "catalogSources.refusal.redirectInvalid": "來源重新導向到不允許使用的位址。",
+  "catalogSources.refusal.redirectLimitExceeded": "來源重新導向次數過多。",
+  "catalogSources.refusal.syncAborted": "同步因內部錯誤而停止。",
+  "catalogSources.refusal.syncInProgress": "此來源已在同步中。",
+  "catalogSources.refusal.syncInterrupted": "同步因重新啟動而中斷。",
+  "catalogSources.refusal.syncSuperseded":
+    "同步期間來源網址或網路政策有所變更。",
+  "catalogSources.refusal.tooManyCredentials":
+    "清單中不同憑證的數量超過了單次同步可追蹤的上限。",
+  "catalogSources.refusal.tooManyEntries":
+    "清單項目數超過了單一快照可保存的上限。",
+  "catalogSources.refusal.truncated": "清單在完整之前就結束了。",
+  "catalogSources.refusal.uploadHasNoUrl": "上傳型來源沒有網址。",
+  "catalogSources.refusal.uploadInvalid": "無法讀取上傳的檔案。",
+  "catalogSources.refusal.uploadOriginUrl":
+    "此來源透過網址同步，不接受上傳的檔案。",
+  "catalogSources.refusal.urlEmbeddedCredentials":
+    "網址的主機前不能包含使用者名稱或密碼。",
+  "catalogSources.refusal.urlInvalid": "請輸入包含主機的完整網址。",
+  "catalogSources.refusal.urlRequired": "請輸入清單的網址。",
+  "catalogSources.refusal.urlSchemeUnsupported":
+    "網址必須以 http 或 https 開頭。",
+  "catalogSources.refusal.urlUnreadable":
+    "已儲存的網址無法再用目前的金鑰解密。請重新輸入。",
+  "catalogSources.active": "啟用",
+  "catalogSources.archive": "封存",
+  "catalogSources.archiveConfirm":
+    "{{name}} 將停止同步，並退出比對和計畫。其決定會保留，之後可以取消封存。不會刪除任何內容。",
+  "catalogSources.archiveConfirmTitle": "要封存此目錄來源嗎？",
+  "catalogSources.archiveError": "無法變更目錄來源。",
+  "catalogSources.archived": "已封存",
+  "catalogSources.archivedStatus": "已封存目錄來源 {{name}}。",
+  "catalogSources.columnEntries": "項目",
+  "catalogSources.columnGeneration": "代次",
+  "catalogSources.columnLastSync": "上次同步",
+  "catalogSources.columnOrigin": "來源方式",
+  "catalogSources.columnStarted": "開始時間",
+  "catalogSources.create": "新增目錄來源",
+  "catalogSources.created": "已新增目錄來源 {{name}}。",
+  "catalogSources.editTitle": "編輯目錄來源",
+  "catalogSources.editorHelp":
+    "網址來源會依排程或視需要讀取。上傳型來源只讀取你上傳的檔案。",
+  "catalogSources.empty": "還沒有目錄來源。新增一個即可讀取 M3U 清單。",
+  "catalogSources.emptyPage": "此頁沒有來源。請返回上一頁。",
+  "catalogSources.emptyWithArchived": "沒有任何目錄來源（啟用或已封存）。",
+  "catalogSources.enabledLabel": "依排程同步",
+  "catalogSources.entriesReadDuplicates":
+    "已讀取：{{read}} · 重複：{{duplicates}}",
+  "catalogSources.entryCounts": "已接受：{{accepted}} · 已拒絕：{{rejected}}",
+  "catalogSources.generation": "第 {{generation}} 代",
+  "catalogSources.history": "快照歷程記錄",
+  "catalogSources.historyEmpty": "此來源尚未同步。",
+  "catalogSources.historyHelp":
+    "每次同步都會寫入一個快照，最新的排在前面。較舊的失敗和已被取代的快照會隨時間清理。",
+  "catalogSources.historyLoadError": "無法載入歷程記錄。",
+  "catalogSources.historyTitle": "{{name}} 的歷程記錄",
+  "catalogSources.intervalHelp": "1 小時到 30 天（720 小時）。",
+  "catalogSources.intervalLabel": "同步間隔（小時）",
+  "catalogSources.listHelp":
+    "此執行個體讀取的 M3U 清單，用於將其提供的內容與你的媒體庫比對。來源不會被刪除：要停止某個來源，請將其封存。",
+  "catalogSources.listTitle": "已設定的來源",
+  "catalogSources.loadError": "無法載入目錄來源。",
+  "catalogSources.neverSynced": "從未同步",
+  "catalogSources.nextSync": "下次同步：{{date}}",
+  "catalogSources.originUpload": "上傳的檔案",
+  "catalogSources.originUrl": "網址",
+  "catalogSources.outcomeActivated": "已啟用",
+  "catalogSources.outcomeFailed": "失敗",
+  "catalogSources.pageNumber": "第 {{page}} 頁",
+  "catalogSources.reasonUnknown": "未知原因",
+  "catalogSources.saveError": "無法儲存目錄來源。",
+  "catalogSources.saved": "已儲存目錄來源 {{name}}。",
+  "catalogSources.scheduleEvery": "每 {{hours}} 小時同步",
+  "catalogSources.scheduleOff": "排程同步已關閉",
+  "catalogSources.showArchived": "顯示已封存",
+  "catalogSources.snapshotActive": "目前",
+  "catalogSources.snapshotBuilding": "產生中",
+  "catalogSources.snapshotFailed": "失敗",
+  "catalogSources.snapshotSuperseded": "已取代",
+  "catalogSources.syncActivated": "{{name}} 同步完成。新清單已啟用。",
+  "catalogSources.syncEnded": "{{name}} 同步已結束。請在歷程記錄中查看結果。",
+  "catalogSources.syncFailed": "{{name}} 同步失敗：{{reason}}",
+  "catalogSources.syncNow": "立即同步",
+  "catalogSources.syncStartError": "無法開始同步。",
+  "catalogSources.syncStarted": "已開始同步 {{name}}。",
+  "catalogSources.syncing": "同步中…",
+  "catalogSources.triggerManual": "手動",
+  "catalogSources.triggerSchedule": "排程",
+  "catalogSources.triggerUpload": "上傳",
+  "catalogSources.unarchive": "取消封存",
+  "catalogSources.unarchiveConfirm":
+    "{{name}} 將恢復。網址來源會立即等待同步；上傳型來源會等待新檔案。",
+  "catalogSources.unarchiveConfirmTitle": "要取消封存此目錄來源嗎？",
+  "catalogSources.unarchivedStatus": "已取消封存目錄來源 {{name}}。",
+  "catalogSources.uploadEmpty": "所選檔案是空的。",
+  "catalogSources.uploadError": "無法上傳清單。",
+  "catalogSources.uploadList": "上傳清單",
+  "catalogSources.uploadOriginHelp":
+    "此來源僅在你上傳清單時同步。檔案最大 64 MiB。",
+  "catalogSources.uploadTooLarge": "檔案超過上傳上限 64 MiB。",
+  "catalogSources.urlKeepPlaceholder": "已儲存網址。留空即可保留。",
+  "catalogSources.urlLabel": "清單網址",
+  "catalogSources.urlMissing": "未儲存網址",
+  "catalogSources.urlReplaceLabel": "新的清單網址",
+  "catalogSources.urlSecretNotice":
+    "網址會加密儲存，之後不會再顯示，包括對你。要變更，請輸入新的網址。",
+  "catalogSources.urlStored": "已儲存網址",
+  "settings.catalogSources": "目錄來源",
+  "catalogSources.hideUrl": "隱藏網址",
+  "catalogSources.showUrl": "顯示網址",
+  "catalogSources.historyEmptyPage": "此頁沒有快照。請返回上一頁。",
 };
 
 export default zh_TW;

@@ -4,8 +4,34 @@
 pub const DATASTORE_DATABASE_MIGRATION_CHECK_FAILED: &str =
     "DATASTORE_DATABASE_MIGRATION_CHECK_FAILED";
 
+/// A migration ledger row no longer matches the released migration of the
+/// same version: its checksum, checksum algorithm or description differ.
+pub const DATASTORE_MIGRATION_CHECKSUM_MISMATCH: &str = "DATASTORE_MIGRATION_CHECKSUM_MISMATCH";
+
+/// The migration ledger records a version at or below the newest one this
+/// build knows that this build does not register.
+pub const DATASTORE_MIGRATION_VERSION_UNKNOWN: &str = "DATASTORE_MIGRATION_VERSION_UNKNOWN";
+
+/// The migration ledger records a version newer than any this build knows:
+/// the database was migrated by a newer build.
+pub const DATASTORE_MIGRATION_VERSION_TOO_NEW: &str = "DATASTORE_MIGRATION_VERSION_TOO_NEW";
+
+/// The migration ledger skips a registered version below the newest one it
+/// records, so the applied versions are not a contiguous prefix.
+pub const DATASTORE_MIGRATION_LEDGER_GAP: &str = "DATASTORE_MIGRATION_LEDGER_GAP";
+
+/// A migration failed while it was applied; its changes were rolled back.
+pub const DATASTORE_MIGRATION_APPLY_FAILED: &str = "DATASTORE_MIGRATION_APPLY_FAILED";
+
 #[cfg(test)]
-const ALL: &[&str] = &[DATASTORE_DATABASE_MIGRATION_CHECK_FAILED];
+const ALL: &[&str] = &[
+    DATASTORE_DATABASE_MIGRATION_CHECK_FAILED,
+    DATASTORE_MIGRATION_CHECKSUM_MISMATCH,
+    DATASTORE_MIGRATION_VERSION_UNKNOWN,
+    DATASTORE_MIGRATION_VERSION_TOO_NEW,
+    DATASTORE_MIGRATION_LEDGER_GAP,
+    DATASTORE_MIGRATION_APPLY_FAILED,
+];
 
 #[cfg(test)]
 mod tests {
