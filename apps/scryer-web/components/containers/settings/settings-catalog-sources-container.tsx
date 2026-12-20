@@ -28,6 +28,7 @@ import {
   type CatalogPageReadRequest,
   type CatalogProbeResult,
   createCatalogPageRefresher,
+  createSharedCatalogProbe,
   documentHidden,
   runCatalogRefreshCycle,
 } from "@/lib/utils/catalog-page-refresher";
@@ -123,7 +124,6 @@ export function SettingsCatalogSourcesContainer() {
   const watchRef = React.useRef(EMPTY_CATALOG_SYNC_WATCH);
   const [watch, setWatch] = React.useState(EMPTY_CATALOG_SYNC_WATCH);
   const historySourceIdRef = React.useRef<string | null>(null);
-  const probeRef = React.useRef<Promise<CatalogProbeResult> | null>(null);
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const uploadTargetRef = React.useRef<CatalogSource | null>(null);
   const readTicket = React.useRef(0);
@@ -265,12 +265,12 @@ export function SettingsCatalogSourcesContainer() {
 
   /**
    * Asks how the newest snapshot of each source this page waits on stands,
-   * by the snapshot each one waits on. One probe runs at a time; a second
-   * caller shares it. Resolves what it found; the refresh cycle reads.
+   * by the snapshot each one waits on. Resolves what it found; the refresh
+   * cycle reads. An answer that comes after the probe's deadline changes
+   * nothing, so the next probe finds the same end again.
    */
-  const probeSyncs = React.useCallback((): Promise<CatalogProbeResult> => {
-    if (probeRef.current) return probeRef.current;
-    const probe = (async (): Promise<CatalogProbeResult> => {
+  const runProbe = React.useCallback(
+    async (isCurrent: () => boolean): Promise<CatalogProbeResult> => {
       const waiting = [...watchRef.current.bySource.values()];
       if (waiting.length === 0) return { read: false, historyTouched: false };
       const answers = await Promise.all(
@@ -296,6 +296,7 @@ export function SettingsCatalogSourcesContainer() {
           };
         }),
       );
+      if (!isCurrent()) return { read: false, historyTouched: false };
       let read = false;
       let historyTouched = false;
       for (const answer of answers) {
@@ -319,12 +320,19 @@ export function SettingsCatalogSourcesContainer() {
         read ||= step.read;
       }
       return { read, historyTouched };
-    })().finally(() => {
-      probeRef.current = null;
-    });
-    probeRef.current = probe;
-    return probe;
-  }, [announceEnd, client, setSyncWatch]);
+    },
+    [announceEnd, client, setSyncWatch],
+  );
+
+  // One probe runs at a time and a second caller shares it; a probe that
+  // never answers stops holding the reads at its deadline.
+  const runProbeRef = React.useRef(runProbe);
+  React.useEffect(() => {
+    runProbeRef.current = runProbe;
+  }, [runProbe]);
+  const [probeSyncs] = React.useState(() =>
+    createSharedCatalogProbe((isCurrent) => runProbeRef.current(isCurrent)),
+  );
 
   /**
    * The backstop poll: reads the page and the open history once when a probe

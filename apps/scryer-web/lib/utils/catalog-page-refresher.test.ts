@@ -6,6 +6,7 @@ import {
   type CatalogPageReadRequest,
   type CatalogProbeResult,
   createCatalogPageRefresher,
+  createSharedCatalogProbe,
   runCatalogRefreshCycle,
 } from "./catalog-page-refresher.ts";
 import {
@@ -434,4 +435,144 @@ test("a sync answer that arrives after leaving the screen follows nothing and qu
   assert.equal(timers.length, 0, "no further poll is scheduled");
   assert.equal(page.reads.length, 1);
   assert.equal(history.reads.length, 0);
+});
+
+/** A clock whose timers the test fires by hand. */
+function manualClock() {
+  const timers = new Map<number, { callback: () => void; delayMs: number }>();
+  let next = 0;
+  return {
+    clock: {
+      setTimeout: (callback: () => void, delayMs: number) => {
+        next += 1;
+        timers.set(next, { callback, delayMs });
+        return next;
+      },
+      clearTimeout: (handle: unknown) => {
+        timers.delete(handle as number);
+      },
+    },
+    pending: () => [...timers.values()],
+    fireAll: () => {
+      const due = [...timers.values()];
+      timers.clear();
+      for (const timer of due) timer.callback();
+    },
+  };
+}
+
+/** A probe run that never answers unless the test answers it. */
+function stalledRun() {
+  const runs: Array<{
+    isCurrent: () => boolean;
+    answer: (found: CatalogProbeResult) => void;
+  }> = [];
+  return {
+    runs,
+    run: (isCurrent: () => boolean) =>
+      new Promise<CatalogProbeResult>((resolve) => {
+        runs.push({ isCurrent, answer: resolve });
+      }),
+  };
+}
+
+test("a probe that never answers releases the reads it holds at its deadline", async () => {
+  const page = harness();
+  const history = harness();
+  page.refresher.restart();
+  page.reads[0].finish();
+  history.refresher.restart();
+  history.reads[0].finish();
+  await settle();
+  const { clock, pending, fireAll } = manualClock();
+  const { runs, run } = stalledRun();
+  const probe = createSharedCatalogProbe(run, { deadlineMs: 30_000, clock });
+
+  const poll = runCatalogRefreshCycle({
+    page: page.refresher,
+    history: history.refresher,
+    probe,
+    everything: false,
+  });
+  // Live events ask for both while the probe hangs.
+  page.refresher.request();
+  history.refresher.request();
+  await settle();
+  assert.equal(runs.length, 1);
+  assert.deepEqual(
+    pending().map((timer) => timer.delayMs),
+    [30_000],
+  );
+  assert.equal(page.reads.length, 1, "held while the probe runs");
+  assert.equal(history.reads.length, 1, "held while the probe runs");
+
+  fireAll();
+  assert.equal(await poll, true);
+  await settle();
+  assert.equal(page.reads.length, 2, "the held page ask is read");
+  assert.equal(history.reads.length, 2, "the held history ask is read");
+});
+
+test("a tab shown again reads everything once when its probe never answers", async () => {
+  const page = harness();
+  const history = harness();
+  page.refresher.restart();
+  page.reads[0].finish();
+  await settle();
+  const { clock, fireAll } = manualClock();
+  const { run } = stalledRun();
+  const probe = createSharedCatalogProbe(run, { clock });
+
+  const shown = runCatalogRefreshCycle({
+    page: page.refresher,
+    history: history.refresher,
+    probe,
+    everything: true,
+  });
+  await settle();
+  assert.equal(page.reads.length, 1);
+  assert.equal(history.reads.length, 0);
+
+  fireAll();
+  await shown;
+  await settle();
+  assert.equal(page.reads.length, 2);
+  assert.equal(history.reads.length, 1);
+});
+
+test("an answer after the deadline changes nothing and the next cycle probes again", async () => {
+  const { clock, fireAll } = manualClock();
+  const { runs, run } = stalledRun();
+  const probe = createSharedCatalogProbe(run, { clock });
+
+  const first = probe();
+  assert.equal(probe(), first, "a second caller shares the probe under way");
+  fireAll();
+  assert.deepEqual(await first, { read: false, historyTouched: false });
+  assert.equal(runs[0].isCurrent(), false, "the late run no longer counts");
+
+  // The late answer of the first run reaches nobody.
+  runs[0].answer({ read: true, historyTouched: true });
+  await settle();
+
+  const second = probe();
+  assert.notEqual(second, first);
+  assert.equal(runs.length, 2, "a new probe runs after the deadline");
+  assert.equal(runs[1].isCurrent(), true);
+  runs[1].answer({ read: true, historyTouched: false });
+  assert.deepEqual(await second, { read: true, historyTouched: false });
+});
+
+test("a probe that answers in time clears its deadline and frees the next probe", async () => {
+  const { clock, pending } = manualClock();
+  const { runs, run } = stalledRun();
+  const probe = createSharedCatalogProbe(run, { clock });
+
+  const first = probe();
+  runs[0].answer({ read: true, historyTouched: true });
+  assert.deepEqual(await first, { read: true, historyTouched: true });
+  assert.equal(pending().length, 0, "no deadline is left behind");
+
+  void probe();
+  assert.equal(runs.length, 2);
 });

@@ -180,3 +180,82 @@ export async function runCatalogRefreshCycle({
   }
   return true;
 }
+
+/** How long a refresh cycle waits for the probe before it reads anyway. */
+export const CATALOG_PROBE_DEADLINE_MS = 30_000;
+
+export type CatalogProbeClock = {
+  setTimeout: (callback: () => void, delayMs: number) => unknown;
+  clearTimeout: (handle: unknown) => void;
+};
+
+const defaultProbeClock: CatalogProbeClock = {
+  setTimeout: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
+  clearTimeout: (handle) =>
+    globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+const NOTHING_FOUND: CatalogProbeResult = {
+  read: false,
+  historyTouched: false,
+};
+
+export type SharedCatalogProbeOptions = {
+  deadlineMs?: number;
+  clock?: CatalogProbeClock;
+};
+
+/**
+ * The probe every refresh cycle of a screen shares: one runs at a time and a
+ * second caller gets the same answer. A probe that has not answered by the
+ * deadline answers that it found nothing, so the cycles waiting on it release
+ * the reads they hold (a cycle for a shown tab still reads everything), and
+ * the next caller starts a new probe.
+ *
+ * `run` is handed whether its probe still counts. Once the deadline passed it
+ * no longer does, and a late answer must change nothing, so the sync it saw
+ * end is found again by the next probe and read then.
+ */
+export function createSharedCatalogProbe(
+  run: (isCurrent: () => boolean) => Promise<CatalogProbeResult>,
+  {
+    deadlineMs = CATALOG_PROBE_DEADLINE_MS,
+    clock = defaultProbeClock,
+  }: SharedCatalogProbeOptions = {},
+): () => Promise<CatalogProbeResult> {
+  let shared: Promise<CatalogProbeResult> | null = null;
+
+  return () => {
+    if (shared) return shared;
+    let current = true;
+    let timer: unknown = null;
+    const end = () => {
+      current = false;
+      shared = null;
+      clock.clearTimeout(timer);
+    };
+    const probe = new Promise<CatalogProbeResult>((resolve) => {
+      timer = clock.setTimeout(() => {
+        if (!current) return;
+        end();
+        resolve(NOTHING_FOUND);
+      }, deadlineMs);
+      let ran: Promise<CatalogProbeResult>;
+      try {
+        ran = Promise.resolve(run(() => current));
+      } catch {
+        ran = Promise.resolve(NOTHING_FOUND);
+      }
+      void ran
+        .catch(() => NOTHING_FOUND)
+        .then((found) => {
+          if (!current) return;
+          end();
+          resolve(found);
+        });
+    });
+    // `end` may already have run when `run` answered or threw at once.
+    if (current) shared = probe;
+    return probe;
+  };
+}
