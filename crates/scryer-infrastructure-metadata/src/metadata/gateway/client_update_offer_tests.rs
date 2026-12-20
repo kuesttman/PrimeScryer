@@ -197,3 +197,116 @@ fn a_combined_response_drops_only_the_release_offer_when_upstream_updates_are_of
     );
     assert!(fork.update_notice.is_none());
 }
+
+/// A release offer SMG might send whose fields have unexpected types.
+fn malformed_offer() -> serde_json::Value {
+    json!({ "available": "yes", "latest_version": 16, "checked_at": false })
+}
+
+fn valid_offer() -> serde_json::Value {
+    combined_response()["update"].clone()
+}
+
+/// The compatibility answer for `status`, carrying `offer`: a deprecation
+/// on HTTP 200, a block on HTTP 422.
+fn compatibility_answer(status: u16, offer: serde_json::Value) -> serde_json::Value {
+    if status == 200 {
+        json!({ "compatibility": combined_response()["compatibility"].clone(), "update": offer })
+    } else {
+        json!({
+            "error": "version_incompatible",
+            "status": "blocked",
+            "minimum_version": "0.16.1",
+            "your_version": "0.15.0",
+            "message": "Upgrade required.",
+            "update": offer
+        })
+    }
+}
+
+async fn check_once(
+    status: u16,
+    offer: serde_json::Value,
+    offer_upstream_updates: bool,
+) -> (
+    AppResult<Option<smg_enrollment::VersionIncompatible>>,
+    Vec<String>,
+) {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH))
+        .respond_with(
+            ResponseTemplate::new(status).set_body_json(compatibility_answer(status, offer)),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let settings = Arc::new(RecordingSettings::default());
+    let client = enrolled_client(&server, settings.clone()).await;
+    client.set_offer_upstream_updates(offer_upstream_updates);
+    let result = client.refresh_version_compatibility(false).await;
+    server.verify().await;
+    (result, settings.written_keys())
+}
+
+fn expected_status(status: u16) -> &'static str {
+    if status == 200 {
+        "deprecated"
+    } else {
+        "blocked"
+    }
+}
+
+#[tokio::test]
+async fn the_fork_build_keeps_the_decision_whatever_the_shape_of_the_release_offer() {
+    for status in [200, 422] {
+        for (label, offer) in [("valid", valid_offer()), ("malformed", malformed_offer())] {
+            let (result, written) = check_once(status, offer, false).await;
+            let notice = result
+                .unwrap_or_else(|error| panic!("HTTP {status}, {label} offer: {error}"))
+                .unwrap_or_else(|| panic!("HTTP {status}, {label} offer: decision kept"));
+            assert_eq!(
+                notice.status,
+                expected_status(status),
+                "HTTP {status}, {label}"
+            );
+            assert!(
+                written
+                    .iter()
+                    .any(|key| key == "smg.version_compatibility_notice"),
+                "HTTP {status}, {label}: {written:?}"
+            );
+            assert!(
+                written.iter().all(|key| key != "smg.scryer_update_notice"),
+                "HTTP {status}, {label}: {written:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_upstream_build_reads_the_release_offer_as_before() {
+    for status in [200, 422] {
+        let (result, written) = check_once(status, valid_offer(), true).await;
+        let notice = result
+            .unwrap_or_else(|error| panic!("HTTP {status}: {error}"))
+            .unwrap_or_else(|| panic!("HTTP {status}: decision kept"));
+        assert_eq!(notice.status, expected_status(status));
+        assert!(
+            written.iter().any(|key| key == "smg.scryer_update_notice"),
+            "HTTP {status}: {written:?}"
+        );
+
+        // Unchanged: the upstream build reads the offer strictly, so a
+        // malformed one still fails the check without storing anything.
+        let (result, written) = check_once(status, malformed_offer(), true).await;
+        assert!(result.is_err(), "HTTP {status}: {result:?}");
+        assert!(
+            written
+                .iter()
+                .all(|key| key != "smg.version_compatibility_notice"
+                    && key != "smg.scryer_update_notice"),
+            "HTTP {status}: {written:?}"
+        );
+    }
+}

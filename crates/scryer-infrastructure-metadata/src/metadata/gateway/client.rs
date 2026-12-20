@@ -299,16 +299,21 @@ const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_mi
 const METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH: &str = "/api/version-compatibility";
 const SCRYER_RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// `U` is how the release offer in `update` is read: the full payload when
+/// the build offers upstream releases, [`serde::de::IgnoredAny`] when it does
+/// not, so an offer of any shape never fails the compatibility decision.
 #[derive(Deserialize)]
-struct VersionCompatibilitySuccessResponse {
+#[serde(bound(deserialize = "U: Deserialize<'de>"))]
+struct VersionCompatibilitySuccessResponse<U> {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
-    update: Option<VersionCompatibilityUpdatePayload>,
+    update: Option<U>,
 }
 
 #[derive(Deserialize)]
-struct VersionCompatibilityErrorResponse {
+#[serde(bound(deserialize = "U: Deserialize<'de>"))]
+struct VersionCompatibilityErrorResponse<U> {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
-    update: Option<VersionCompatibilityUpdatePayload>,
+    update: Option<U>,
     #[serde(default)]
     status: Option<String>,
     #[serde(default)]
@@ -370,6 +375,24 @@ struct VersionCompatibilityUpdatePayload {
     checked_at: String,
 }
 
+/// How the release offer SMG sends with the compatibility check is read.
+trait VersionCompatibilityReleaseOffer: serde::de::DeserializeOwned {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice>;
+}
+
+impl VersionCompatibilityReleaseOffer for VersionCompatibilityUpdatePayload {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice> {
+        self.into_notice()
+    }
+}
+
+/// A build without upstream releases skips the offer unread.
+impl VersionCompatibilityReleaseOffer for serde::de::IgnoredAny {
+    fn into_offer(self) -> Option<SmgScryerUpdateNotice> {
+        None
+    }
+}
+
 impl VersionCompatibilityUpdatePayload {
     fn into_notice(self) -> Option<SmgScryerUpdateNotice> {
         if !self.available || self.latest_version.trim().is_empty() {
@@ -398,7 +421,17 @@ fn parse_version_compatibility_success(
     body: &[u8],
     offer_upstream_updates: bool,
 ) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilitySuccessResponse =
+    if offer_upstream_updates {
+        parse_version_compatibility_success_as::<VersionCompatibilityUpdatePayload>(body)
+    } else {
+        parse_version_compatibility_success_as::<serde::de::IgnoredAny>(body)
+    }
+}
+
+fn parse_version_compatibility_success_as<U: VersionCompatibilityReleaseOffer>(
+    body: &[u8],
+) -> AppResult<VersionCompatibilityCheckResult> {
+    let parsed: VersionCompatibilitySuccessResponse<U> =
         serde_json::from_slice(body).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility response: {error}"
@@ -408,10 +441,7 @@ fn parse_version_compatibility_success(
         compatibility_notice: parsed
             .compatibility
             .and_then(VersionCompatibilityDecisionPayload::into_notice),
-        update_notice: parsed
-            .update
-            .filter(|_| offer_upstream_updates)
-            .and_then(VersionCompatibilityUpdatePayload::into_notice),
+        update_notice: parsed.update.and_then(U::into_offer),
     })
 }
 
@@ -419,7 +449,17 @@ fn parse_version_compatibility_incompatible(
     body: &[u8],
     offer_upstream_updates: bool,
 ) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilityErrorResponse =
+    if offer_upstream_updates {
+        parse_version_compatibility_incompatible_as::<VersionCompatibilityUpdatePayload>(body)
+    } else {
+        parse_version_compatibility_incompatible_as::<serde::de::IgnoredAny>(body)
+    }
+}
+
+fn parse_version_compatibility_incompatible_as<U: VersionCompatibilityReleaseOffer>(
+    body: &[u8],
+) -> AppResult<VersionCompatibilityCheckResult> {
+    let parsed: VersionCompatibilityErrorResponse<U> =
         serde_json::from_slice(body).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility error response: {error}"
@@ -443,10 +483,7 @@ fn parse_version_compatibility_incompatible(
 
     Ok(VersionCompatibilityCheckResult {
         compatibility_notice: Some(compatibility_notice),
-        update_notice: parsed
-            .update
-            .filter(|_| offer_upstream_updates)
-            .and_then(VersionCompatibilityUpdatePayload::into_notice),
+        update_notice: parsed.update.and_then(U::into_offer),
     })
 }
 
