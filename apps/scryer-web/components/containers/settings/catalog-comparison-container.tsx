@@ -73,6 +73,7 @@ import {
   catalogRowFromEarlierRound,
   catalogTitleNameMap,
   catalogVerdictCount,
+  readCatalogPageWithNames,
 } from "@/lib/utils/catalog-comparison";
 import {
   type CatalogDecisionLock,
@@ -119,26 +120,31 @@ async function readTitleNames(
 /**
  * Reads one page of a list of the comparison and then the names of the
  * local titles `titleIds` picks from its rows, so a page costs two queries
- * whatever its size.
+ * whatever its size; the second only while the read still counts.
  */
-async function readPageWithTitles<TItem, TRaw extends CatalogPage<TItem>>(
+function readPageWithTitles<TItem, TRaw extends CatalogPage<TItem>>(
   client: Client,
   document: string,
   field: string,
   variables: Record<string, unknown>,
   titleIds: (items: TItem[]) => string[],
+  isCurrent: () => boolean,
 ): Promise<
   CatalogCursorRead<TRaw & { titles: ReadonlyMap<string, CatalogTitleName> }>
 > {
-  const result = await client
-    .query<Record<string, TRaw | null | undefined>>(document, variables, {
-      requestPolicy: "network-only",
-    })
-    .toPromise();
-  const page = result.data?.[field];
-  if (result.error || !page) return { page: null, error: result.error };
-  const titles = await readTitleNames(client, titleIds(page.items));
-  return { page: { ...page, titles }, error: null };
+  return readCatalogPageWithNames<TItem, TRaw>({
+    readPage: async () => {
+      const result = await client
+        .query<Record<string, TRaw | null | undefined>>(document, variables, {
+          requestPolicy: "network-only",
+        })
+        .toPromise();
+      return { page: result.data?.[field] ?? null, error: result.error };
+    },
+    readNames: (ids) => readTitleNames(client, ids),
+    titleIds,
+    isCurrent,
+  });
 }
 
 /**
@@ -235,7 +241,7 @@ function ComparisonPanel({ source }: PanelProps) {
   const t = useTranslate();
   const [verdict, setVerdict] = React.useState<CatalogMatchVerdict>("OWNED");
   const read = React.useCallback(
-    (cursor: string | null) =>
+    (cursor: string | null, isCurrent: () => boolean) =>
       readPageWithTitles<
         CatalogComparisonRow,
         RawComparisonPage<CatalogComparisonRow>
@@ -250,6 +256,7 @@ function ComparisonPanel({ source }: PanelProps) {
           cursor,
         },
         catalogPageTitleIds,
+        isCurrent,
       ),
     [client, source.id, verdict],
   );
@@ -490,13 +497,14 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
   const t = useTranslate();
   const facets = useFacets();
   const read = React.useCallback(
-    (cursor: string | null) =>
+    (cursor: string | null, isCurrent: () => boolean) =>
       readPageWithTitles<CatalogReviewRow, RawComparisonPage<CatalogReviewRow>>(
         client,
         catalogReviewQueueQuery,
         "catalogReviewQueue",
         { sourceId: source.id, limit: CATALOG_COMPARISON_PAGE_SIZE, cursor },
         catalogPageTitleIds,
+        isCurrent,
       ),
     [client, source.id],
   );
@@ -702,7 +710,7 @@ function DecisionsPanel({ source, lock }: DecidingPanelProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const read = React.useCallback(
-    (cursor: string | null) =>
+    (cursor: string | null, isCurrent: () => boolean) =>
       readPageWithTitles<
         CatalogDecisionRecord,
         CatalogPage<CatalogDecisionRecord>
@@ -716,6 +724,7 @@ function DecisionsPanel({ source, lock }: DecidingPanelProps) {
           cursor,
         },
         catalogPageTitleIds,
+        isCurrent,
       ),
     [client, source.id],
   );
@@ -844,7 +853,7 @@ function PlanPanel({ source }: PanelProps) {
   const facets = useFacets();
   const { filter: visibleOnly } = facets;
   const read = React.useCallback(
-    (cursor: string | null) =>
+    (cursor: string | null, isCurrent: () => boolean) =>
       readPageWithTitles<CatalogPlanRow, RawComparisonPage<CatalogPlanRow>>(
         client,
         catalogAcquisitionPlanQuery,
@@ -853,6 +862,7 @@ function PlanPanel({ source }: PanelProps) {
         // Only the rows shown name a title worth reading.
         (items) =>
           catalogPageTitleIds(visibleOnly(items, (row) => row.targetFacet)),
+        isCurrent,
       ),
     [client, source.id, visibleOnly],
   );

@@ -3,7 +3,10 @@ import {
   decideCatalogOfferMutation,
 } from "../graphql/catalog-comparison.ts";
 import type { DomainEvent } from "../reactive/domain-event-feed.ts";
-import type { CatalogCursorWatch } from "./catalog-cursor-list.ts";
+import type {
+  CatalogCursorRead,
+  CatalogCursorWatch,
+} from "./catalog-cursor-list.ts";
 import type { CatalogListLoad, CatalogPage } from "./catalog-sources.ts";
 
 /**
@@ -238,6 +241,36 @@ export function catalogPageTitleIds(
     for (const candidate of row.candidates ?? []) ids.add(candidate.titleId);
   }
   return [...ids];
+}
+
+/**
+ * Reads a page of a comparison view, then the names of the local titles
+ * `titleIds` picks from its rows. The names are a second request, so before
+ * it starts the read checks it still counts: a list that was stopped, moved
+ * on, or hidden since the page was asked for does not send it, and reads the
+ * page again when it is shown.
+ */
+export async function readCatalogPageWithNames<
+  TItem,
+  TRaw extends CatalogPage<TItem>,
+>({
+  readPage,
+  readNames,
+  titleIds,
+  isCurrent,
+}: {
+  readPage: () => Promise<CatalogCursorRead<TRaw>>;
+  readNames: (ids: string[]) => Promise<ReadonlyMap<string, CatalogTitleName>>;
+  titleIds: (items: TItem[]) => string[];
+  isCurrent: () => boolean;
+}): Promise<
+  CatalogCursorRead<TRaw & { titles: ReadonlyMap<string, CatalogTitleName> }>
+> {
+  const { page, error } = await readPage();
+  if (error || !page) return { page: null, error };
+  if (!isCurrent()) return { page: null, error: null, superseded: true };
+  const titles = await readNames(titleIds(page.items));
+  return { page: { ...page, titles }, error: null };
 }
 
 /** The titles read for a page, by id. */

@@ -22,8 +22,14 @@ export type CatalogCursorListOptions<TPage> = {
    * starts from the first page and shows nothing of the last one.
    */
   listKey: string;
-  /** Reads the page at `cursor`; the first page has none. */
-  read: (cursor: string | null) => Promise<CatalogCursorRead<TPage>>;
+  /**
+   * Reads the page at `cursor`; the first page has none. `isCurrent` says
+   * whether the read still counts before each request after the first.
+   */
+  read: (
+    cursor: string | null,
+    isCurrent: () => boolean,
+  ) => Promise<CatalogCursorRead<TPage>>;
   /** Translation key of the message for a failure without a reason. */
   errorKey: string;
   /** Work under way the page shows that can end without a live event. */
@@ -47,13 +53,16 @@ export function useCatalogCursorList<
   const t = useTranslate();
   // Each read calls the latest `read` and message the list rendered with.
   const [latest] = React.useState(() => ({
-    read: (_cursor: string | null): Promise<CatalogCursorRead<TPage>> =>
+    read: (
+      _cursor: string | null,
+      _isCurrent: () => boolean,
+    ): Promise<CatalogCursorRead<TPage>> =>
       Promise.resolve({ page: null, error: null }),
     describe: (_error: unknown): string => "",
   }));
   const create = () =>
     createCatalogCursorList<TPage>({
-      read: (cursor) => latest.read(cursor),
+      read: (cursor, isCurrent) => latest.read(cursor, isCurrent),
       describeError: (error) => latest.describe(error),
       isHidden: documentHidden,
       watch,

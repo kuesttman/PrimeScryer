@@ -19,6 +19,12 @@ import {
 export type CatalogCursorRead<TPage> = {
   page: TPage | null;
   error: unknown;
+  /**
+   * The read stopped before its last request because it no longer counted,
+   * as when the tab was hidden meanwhile. The list shows nothing of it and
+   * reads again once the tab is shown.
+   */
+  superseded?: boolean;
 };
 
 /** What a list shows: the page last read, the read under way, its error. */
@@ -41,8 +47,15 @@ export type CatalogCursorWatch<TPage> = {
 };
 
 export type CatalogCursorListOptions<TPage> = {
-  /** Reads the page at `cursor`; the first page has none. */
-  read: (cursor: string | null) => Promise<CatalogCursorRead<TPage>>;
+  /**
+   * Reads the page at `cursor`; the first page has none. A read made of
+   * several requests asks `isCurrent` before each one after the first, and
+   * stops as superseded when the list was stopped, moved on, or hidden.
+   */
+  read: (
+    cursor: string | null,
+    isCurrent: () => boolean,
+  ) => Promise<CatalogCursorRead<TPage>>;
   /** The message for a failed read. */
   describeError: (error: unknown) => string;
   isHidden: () => boolean;
@@ -143,11 +156,17 @@ export function createCatalogCursorList<TPage extends CatalogPage<unknown>>({
     update({ loading: true });
     let answer: CatalogCursorRead<TPage>;
     try {
-      answer = await read(cursor);
+      answer = await read(cursor, () => mine === ticket && !isHidden());
     } catch (error) {
       answer = { page: null, error };
     }
     if (mine !== ticket) return;
+    if (answer.superseded) {
+      // Hidden meanwhile: the return reads the page again.
+      update({ loading: false });
+      refresher.request();
+      return;
+    }
     if (pageNumber > 1 && catalogComparisonCursorRefused(answer.error)) {
       paging = firstCatalogPage();
       update({ pageNumber: 1 });

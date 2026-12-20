@@ -6,6 +6,10 @@ import {
   createCatalogCursorList,
 } from "./catalog-cursor-list.ts";
 import type { CatalogProbeClock } from "./catalog-page-refresher.ts";
+import {
+  type CatalogTitleName,
+  readCatalogPageWithNames,
+} from "./catalog-comparison.ts";
 
 type Page = {
   items: string[];
@@ -265,4 +269,95 @@ test("a stopped list reads nothing and drops what a read under way brings", asyn
   assert.deepEqual(time.live(), []);
   list.request();
   assert.equal(reads.calls.length, 2);
+});
+
+/**
+ * A list whose read is a page and then the names of its rows, as the
+ * comparison screens read: both requests answer when the test says so.
+ */
+function twoPhaseList(hidden: { value: boolean }) {
+  const pages: Array<(read: CatalogCursorRead<Page>) => void> = [];
+  const names: Array<readonly string[]> = [];
+  const list = createCatalogCursorList({
+    read: (_cursor, isCurrent) =>
+      readCatalogPageWithNames<string, Page>({
+        readPage: () =>
+          new Promise<CatalogCursorRead<Page>>((resolve) => {
+            pages.push(resolve);
+          }),
+        readNames: async (ids) => {
+          names.push(ids);
+          return new Map(
+            ids.map((id): [string, CatalogTitleName] => [
+              id,
+              { id, name: id, year: null, facet: "MOVIE" },
+            ]),
+          );
+        },
+        titleIds: (items) => items,
+        isCurrent,
+      }),
+    describeError: () => "failed",
+    isHidden: () => hidden.value,
+  });
+  return {
+    list,
+    names,
+    async answerPage(read: CatalogCursorRead<Page>, index = pages.length - 1) {
+      pages[index](read);
+      await settle();
+    },
+    pageCount: () => pages.length,
+  };
+}
+
+test("a tab hidden between the page and its names sends no names read; the return reads again", async () => {
+  const hidden = { value: false };
+  const { list, names, answerPage, pageCount } = twoPhaseList(hidden);
+  list.start();
+  assert.equal(pageCount(), 1);
+
+  hidden.value = true;
+  await answerPage(page(["title-a"], null, "RUNNING"));
+  assert.deepEqual(names, [], "no names read starts while hidden");
+  assert.equal(list.getState().page, null, "nothing of it is shown");
+  assert.equal(list.getState().loading, false);
+  assert.equal(pageCount(), 1, "and no page read either");
+
+  hidden.value = false;
+  list.shown();
+  assert.equal(pageCount(), 2);
+  await answerPage(page(["title-a"], null, "RUNNING"));
+  assert.deepEqual(names, [["title-a"]]);
+  assert.deepEqual(list.getState().page?.items, ["title-a"]);
+});
+
+test("a list stopped between the page and its names sends no names read", async () => {
+  const hidden = { value: false };
+  const { list, names, answerPage, pageCount } = twoPhaseList(hidden);
+  list.start();
+  list.stop();
+  await answerPage(page(["title-a"]));
+  assert.deepEqual(names, []);
+  assert.equal(list.getState().page, null);
+  list.request();
+  assert.equal(pageCount(), 1, "a stopped list reads nothing more");
+});
+
+test("a read the list moved on from before its names sends no names read", async () => {
+  const hidden = { value: false };
+  const { list, names, answerPage, pageCount } = twoPhaseList(hidden);
+  list.start();
+  await answerPage(page(["title-a"], "cursor-2"));
+  assert.deepEqual(names, [["title-a"]]);
+
+  list.goNext();
+  list.goPrevious();
+  assert.equal(pageCount(), 3);
+  // Page 2 answers after the list went back to page 1: no names for it.
+  await answerPage(page(["title-b"]), 1);
+  assert.deepEqual(names, [["title-a"]]);
+  await answerPage(page(["title-c"]), 2);
+  assert.deepEqual(names, [["title-a"], ["title-c"]]);
+  assert.deepEqual(list.getState().page?.items, ["title-c"]);
 });
