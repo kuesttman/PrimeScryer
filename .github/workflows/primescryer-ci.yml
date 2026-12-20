@@ -17,6 +17,7 @@
 #                      changes a crate, and when a root file changes)
 #   [ci:web]           force the frontend job
 #   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
+#   [ci:psc30-bench]   measure the P0 catalog flow on the infrastructure-library full lane
 #
 # On a push to ci/** only, [ci:pkgs=a,b] instead narrows the whole run to
 # those packages: cargo check of the packages and their reverse dependencies,
@@ -842,6 +843,29 @@ jobs:
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE"
+      - name: Measure the P0 catalog flow
+        if: matrix.id == 'infrastructure-library' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/') && contains(github.event.head_commit.message, '[ci:psc30-bench]')
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/psc30-bench.log"
+          cargo nextest run --locked -p scryer-infrastructure-library --lib \
+            --run-ignored only --no-tests fail --test-threads 1 --success-output immediate \
+            -E 'test(/::p0::measure_p0_/)' 2>&1 | tee "$log"
+          {
+            echo '### P0 catalog flow'
+            echo '| Engine | Offers | Flow (ms) | Process peak RSS (KiB) | Pending review (ms) | Filtered plan (ms) |'
+            echo '| --- | ---: | ---: | ---: | ---: | ---: |'
+            awk '$1 == "PSC30_BENCH" {
+              key = $2 "/" $3
+              if (NF != 7 || $4 !~ /^[0-9]+$/ || $5 !~ /^[1-9][0-9]*$/ ||
+                  $6 !~ /^[0-9]+$/ || $7 !~ /^[0-9]+$/ || seen[key]++) exit 1
+              printf "| %s | %s | %s | %s | %s | %s |\n", $2, $3, $4, $5, $6, $7
+              count++
+            } END {
+              if (count != 4 || !seen["sqlite/20000"] || !seen["sqlite/50000"] ||
+                  !seen["postgresql/20000"] || !seen["postgresql/50000"]) exit 1
+            }' "$log"
+          } >> "$GITHUB_STEP_SUMMARY"
       # Report only: not every lane holds parity tests.
       - name: PostgreSQL activity after lane
         if: always()
