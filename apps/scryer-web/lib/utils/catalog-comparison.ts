@@ -40,13 +40,15 @@ export type CatalogVerdictCounts = {
 };
 
 export type CatalogComparisonState = {
-  snapshotId: string;
   status: CatalogComparisonStatus;
   run: number;
   completedAt: string | null;
   failureReason: string | null;
-  /** Only while the comparison is complete. */
-  counts: CatalogVerdictCounts | null;
+  /**
+   * Only the comparison by verdict asks for them, and only a complete
+   * comparison has them.
+   */
+  counts?: CatalogVerdictCounts | null;
 };
 
 export type CatalogMatchCandidate = {
@@ -56,7 +58,7 @@ export type CatalogMatchCandidate = {
   score: number;
 };
 
-/** An offer of the active list as a view selects it. */
+/** An offer of the active list as every row names it. */
 export type CatalogComparisonOffer = {
   offerId: string;
   kind: CatalogOfferKind;
@@ -66,22 +68,23 @@ export type CatalogComparisonOffer = {
   episodeNumber: number | null;
   resolution: string | null;
   videoCodec: string | null;
-  targetTitleId: string | null;
-  targetFacet: CatalogTitleFacet | null;
-  comparisonRun: number;
 };
 
 /** A row of the comparison by verdict. */
 export type CatalogComparisonRow = CatalogComparisonOffer & {
+  targetTitleId: string | null;
+  targetFacet: CatalogTitleFacet | null;
+  comparisonRun: number;
   reasonCode: string | null;
   confidence: number;
   candidates: CatalogMatchCandidate[];
   appliedDecision: CatalogOfferDecision | null;
 };
 
-/** A row of the review queue. */
+/** A row of the review queue: it names candidates, not a target. */
 export type CatalogReviewRow = CatalogComparisonOffer & {
   offerKey: string;
+  comparisonRun: number;
   reasonCode: string | null;
   confidence: number;
   candidates: CatalogMatchCandidate[];
@@ -89,6 +92,8 @@ export type CatalogReviewRow = CatalogComparisonOffer & {
 
 /** A row of the dry-run plan. */
 export type CatalogPlanRow = CatalogComparisonOffer & {
+  targetTitleId: string | null;
+  targetFacet: CatalogTitleFacet | null;
   verdict: CatalogMatchVerdict;
 };
 
@@ -223,13 +228,13 @@ export function catalogVerdictCount(
  */
 export function catalogPageTitleIds(
   rows: ReadonlyArray<{
-    targetTitleId: string | null;
+    targetTitleId?: string | null;
     candidates?: ReadonlyArray<{ titleId: string }>;
   }>,
 ): string[] {
   const ids = new Set<string>();
   for (const row of rows) {
-    if (row.targetTitleId !== null) ids.add(row.targetTitleId);
+    if (row.targetTitleId) ids.add(row.targetTitleId);
     for (const candidate of row.candidates ?? []) ids.add(candidate.titleId);
   }
   return [...ids];
