@@ -2,29 +2,19 @@ import * as React from "react";
 
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  type CatalogCursorListState,
+  type CatalogCursorRead,
+  type CatalogCursorWatch,
+  createCatalogCursorList,
+} from "@/lib/utils/catalog-cursor-list";
+import {
   type CatalogPageReleaseOptions,
-  createCatalogPageRefresher,
   documentHidden,
 } from "@/lib/utils/catalog-page-refresher";
-import {
-  catalogComparisonCursorRefused,
-  catalogSourceErrorMessage,
-} from "@/lib/utils/catalog-source-error-message";
-import {
-  type CatalogListLoad,
-  type CatalogPage,
-  catalogPageNumber,
-  currentCatalogCursor,
-  firstCatalogPage,
-  nextCatalogPage,
-  previousCatalogPage,
-} from "@/lib/utils/catalog-sources";
+import { catalogSourceErrorMessage } from "@/lib/utils/catalog-source-error-message";
+import type { CatalogPage } from "@/lib/utils/catalog-sources";
 
-/** What reading one page answered: the page, or the error it failed with. */
-export type CatalogCursorRead<TPage> = {
-  page: TPage | null;
-  error: unknown;
-};
+export type { CatalogCursorRead } from "@/lib/utils/catalog-cursor-list";
 
 export type CatalogCursorListOptions<TPage> = {
   /**
@@ -36,17 +26,14 @@ export type CatalogCursorListOptions<TPage> = {
   read: (cursor: string | null) => Promise<CatalogCursorRead<TPage>>;
   /** Translation key of the message for a failure without a reason. */
   errorKey: string;
+  /** Work under way the page shows that can end without a live event. */
+  watch?: CatalogCursorWatch<TPage>;
 };
 
 /**
  * One page at a time of a list the server pages with cursors, for the
- * comparison screens of a catalog source.
- *
- * Reads go through the refresher the source list uses: one at a time, asks
- * made while one runs join one read after it, and nothing is read while the
- * tab is hidden; what was asked for meanwhile is read once when it is shown
- * again. A cursor the server refuses, as after a new comparison round,
- * starts the list over from its first page.
+ * comparison screens of a catalog source (`createCatalogCursorList`). A tab
+ * shown again reads the page once.
  */
 export function useCatalogCursorList<
   TItem,
@@ -55,134 +42,87 @@ export function useCatalogCursorList<
   listKey,
   read,
   errorKey,
+  watch,
 }: CatalogCursorListOptions<TPage>): CatalogCursorList<TItem, TPage> {
   const t = useTranslate();
-  const [paging, setPaging] = React.useState(firstCatalogPage);
-  const [load, setLoad] = React.useState<
-    CatalogListLoad<TItem> & { page: TPage | null }
-  >({ loading: true, error: null, page: null });
-  const [shownKey, setShownKey] = React.useState(listKey);
-  const [retryVersion, setRetryVersion] = React.useState(0);
-  const readTicket = React.useRef(0);
-
+  // Each read calls the latest `read` and message the list rendered with.
+  const [latest] = React.useState(() => ({
+    read: (_cursor: string | null): Promise<CatalogCursorRead<TPage>> =>
+      Promise.resolve({ page: null, error: null }),
+    describe: (_error: unknown) => "",
+  }));
+  const create = () =>
+    createCatalogCursorList<TPage>({
+      read: (cursor) => latest.read(cursor),
+      describeError: (error) => latest.describe(error),
+      isHidden: documentHidden,
+      watch,
+    });
+  const [entry, setEntry] = React.useState(() => ({
+    key: listKey,
+    list: create(),
+  }));
+  let list = entry.list;
   // Another list starts from its first page and shows nothing of the last.
-  if (shownKey !== listKey) {
-    setShownKey(listKey);
-    setPaging(firstCatalogPage());
-    setLoad({ loading: true, error: null, page: null });
+  if (entry.key !== listKey) {
+    const next = { key: listKey, list: create() };
+    setEntry(next);
+    list = next.list;
   }
 
-  const cursor = currentCatalogCursor(paging);
-  const pageNumber = catalogPageNumber(paging);
-  const paramsRef = React.useRef({ cursor, pageNumber });
-  const readRef = React.useRef(read);
+  const state: CatalogCursorListState<TPage> = React.useSyncExternalStore(
+    list.subscribe,
+    list.getState,
+    list.getState,
+  );
+
+  // Declared before the effect that starts the first read, so that read
+  // already goes through them.
   React.useEffect(() => {
-    readRef.current = read;
-  }, [read]);
+    latest.read = read;
+    latest.describe = (error) =>
+      catalogSourceErrorMessage(error, t, t(errorKey));
+  }, [errorKey, latest, read, t]);
 
-  const readPage = React.useCallback(async () => {
-    const ticket = ++readTicket.current;
-    const params = paramsRef.current;
-    setLoad((current) => ({ ...current, loading: true }));
-    let answer: CatalogCursorRead<TPage>;
-    try {
-      answer = await readRef.current(params.cursor);
-    } catch (error) {
-      answer = { page: null, error };
-    }
-    if (ticket !== readTicket.current) return;
-    if (params.pageNumber > 1 && catalogComparisonCursorRefused(answer.error)) {
-      setPaging(firstCatalogPage());
-      return;
-    }
-    if (answer.error || !answer.page) {
-      setLoad((current) => ({
-        loading: false,
-        error: catalogSourceErrorMessage(answer.error, t, t(errorKey)),
-        page: current.page,
-      }));
-      return;
-    }
-    setLoad({ loading: false, error: null, page: answer.page });
-  }, [errorKey, t]);
-
-  // The refresher lives as long as the list; each read calls the latest
-  // `readPage`.
-  const [{ latest, refresher }] = React.useState(() => {
-    const latest: { read: () => Promise<unknown> } = {
-      read: () => Promise.resolve(),
-    };
-    return {
-      latest,
-      refresher: createCatalogPageRefresher({
-        read: () => latest.read(),
-        isHidden: documentHidden,
-      }),
-    };
-  });
+  // Nothing is read once the list is gone.
   React.useEffect(() => {
-    latest.read = readPage;
-  }, [latest, readPage]);
+    list.start();
+    return () => list.stop();
+  }, [list]);
 
-  // Nothing is read once the list is gone. Declared before the first read,
-  // so a list mounted again reads.
-  React.useEffect(() => {
-    refresher.start();
-    return () => {
-      refresher.stop();
-      readTicket.current += 1;
-    };
-  }, [refresher]);
-
-  React.useEffect(() => {
-    paramsRef.current = { cursor, pageNumber };
-    refresher.restart();
-  }, [cursor, listKey, pageNumber, refresher, retryVersion]);
-
-  // A tab shown again reads once what was asked for while it was hidden.
   React.useEffect(() => {
     if (typeof document === "undefined") return;
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") refresher.resume();
+      if (document.visibilityState === "visible") list.shown();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () =>
       document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [refresher]);
+  }, [list]);
 
-  const nextCursor = load.page?.nextCursor ?? null;
   return {
-    load,
-    pageNumber,
-    /** Asks for one more read of the page shown, as after a live event. */
-    request: React.useCallback(() => refresher.request(), [refresher]),
-    /**
-     * Holds reads back while a change of the screen's own runs; the release
-     * reads the page once when the change went through.
-     */
-    hold: React.useCallback(() => refresher.hold(), [refresher]),
-    goNext: React.useCallback(
-      () => setPaging((current) => nextCatalogPage(current, nextCursor)),
-      [nextCursor],
-    ),
-    goPrevious: React.useCallback(
-      () => setPaging((current) => previousCatalogPage(current)),
-      [],
-    ),
-    /** Reads again from the first page, for a failed or stale read. */
-    restart: React.useCallback(() => {
-      setPaging(firstCatalogPage());
-      setRetryVersion((current) => current + 1);
-    }, []),
+    load: state,
+    pageNumber: state.pageNumber,
+    request: list.request,
+    hold: list.hold,
+    goNext: list.goNext,
+    goPrevious: list.goPrevious,
+    restart: list.restart,
   };
 }
 
 export type CatalogCursorList<TItem, TPage extends CatalogPage<TItem>> = {
-  load: CatalogListLoad<TItem> & { page: TPage | null };
+  load: CatalogCursorListState<TPage>;
   pageNumber: number;
+  /** Asks for one more read of the page shown, as after a live event. */
   request: () => void;
+  /**
+   * Holds reads back while a change of the screen's own runs; the release
+   * reads the page once when the change went through.
+   */
   hold: () => (options?: CatalogPageReleaseOptions) => void;
   goNext: () => void;
   goPrevious: () => void;
+  /** Reads again from the first page, for a failed or stale read. */
   restart: () => void;
 };
