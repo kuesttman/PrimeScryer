@@ -17018,8 +17018,8 @@ const de: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Auf dieser Seite ausgeblendet, weil du ihren Medientyp ausgeblendet hast: {{count}}",
   "catalogComparison.planLoadError": "Der Plan konnte nicht geladen werden.",
-  "catalogComparison.candidatesHidden":
-    "Kandidaten in ausgeblendeten Medientypen, hier nicht angeboten: {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "Hier nicht angebotene Kandidaten (Medientyp ausgeblendet oder Titel nicht verfügbar): {{count}}",
 };
 
 export default de;

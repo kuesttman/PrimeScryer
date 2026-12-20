@@ -15105,8 +15105,8 @@ const zh_CN: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "因你隐藏了其媒体类型而在此页隐藏的项目：{{count}}",
   "catalogComparison.planLoadError": "无法加载计划。",
-  "catalogComparison.candidatesHidden":
-    "隐藏媒体类型中的候选（此处不提供）：{{count}}",
+  "catalogComparison.candidatesWithheld":
+    "此处不提供的候选（媒体类型已隐藏或作品不可用）：{{count}}",
 };
 
 export default zh_CN;

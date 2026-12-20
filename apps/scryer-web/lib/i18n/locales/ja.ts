@@ -16780,8 +16780,8 @@ const ja: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "メディアタイプを非表示にしているため、このページで非表示: {{count}}",
   "catalogComparison.planLoadError": "計画を読み込めませんでした。",
-  "catalogComparison.candidatesHidden":
-    "非表示のメディアタイプの候補（ここでは選択できません）: {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "ここでは選択できない候補（非表示のメディアタイプ、または利用できないタイトル）: {{count}}",
 };
 
 export default ja;

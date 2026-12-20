@@ -17065,8 +17065,8 @@ const es: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Ocultos en esta página porque ocultaste su tipo de medio: {{count}}",
   "catalogComparison.planLoadError": "No se pudo cargar el plan.",
-  "catalogComparison.candidatesHidden":
-    "Candidatos en tipos de medio ocultos, no ofrecidos aquí: {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "Candidatos no ofrecidos aquí (tipo de medio oculto o título no disponible): {{count}}",
 };
 
 export default es;

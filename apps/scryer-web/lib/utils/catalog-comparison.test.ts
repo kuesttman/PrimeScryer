@@ -326,12 +326,14 @@ test("only a round pending or running is watched for an end without an event", (
   assert.ok(CATALOG_COMPARISON_WATCH.delaysMs.length > 0);
 });
 
-test("a review row offers to accept only candidates in visible facets, and counts the rest", () => {
+test("a review row offers to accept only candidates of a known, visible facet, and counts the rest", () => {
   const candidates = [
     { titleId: "movie", reason: "CATALOG_SOURCE_EVIDENCE_IMDB", score: 99 },
     { titleId: "anime", reason: "CATALOG_SOURCE_EVIDENCE_IMDB", score: 98 },
     { titleId: "unread", reason: "CATALOG_SOURCE_EVIDENCE_IMDB", score: 97 },
   ];
+  // "unread" did not come back from the names read: no View permission on
+  // its library, or the read failed.
   const titles = catalogTitleNameMap([
     { id: "movie", name: "Harbor Lights", year: 2011, facet: "MOVIE" },
     { id: "anime", name: "Paper Comets", year: 2019, facet: "ANIME" },
@@ -339,19 +341,32 @@ test("a review row offers to accept only candidates in visible facets, and count
   // Anime hidden by the viewer or turned off for the instance.
   const isVisible = (facet: string | null | undefined) => facet !== "ANIME";
 
-  const { offered, hiddenCount } = catalogAcceptableCandidates(
+  const { offered, withheldCount } = catalogAcceptableCandidates(
     candidates,
     titles,
     isVisible,
   );
   assert.deepEqual(
     offered.map((candidate) => candidate.titleId),
-    ["movie", "unread"],
+    ["movie"],
   );
-  assert.equal(hiddenCount, 1);
+  assert.equal(withheldCount, 2);
+
+  const everyFacet = catalogAcceptableCandidates(
+    candidates,
+    titles,
+    () => true,
+  );
+  assert.deepEqual(
+    everyFacet.offered.map((candidate) => candidate.titleId),
+    ["movie", "anime"],
+    "a title with no facet read is never offered",
+  );
+  assert.equal(everyFacet.withheldCount, 1);
 
   assert.deepEqual(
-    catalogAcceptableCandidates(candidates, titles, () => true),
-    { offered: candidates, hiddenCount: 0 },
+    catalogAcceptableCandidates(candidates, new Map(), () => true),
+    { offered: [], withheldCount: 3 },
+    "a failed names read offers nothing",
   );
 });

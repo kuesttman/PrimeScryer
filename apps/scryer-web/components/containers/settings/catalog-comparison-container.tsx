@@ -565,7 +565,7 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
           <TableBody>
             {(page?.items ?? []).map((row) => {
               const busy = isPending(row.offerKey);
-              const { offered, hiddenCount } = catalogAcceptableCandidates(
+              const { offered, withheldCount } = catalogAcceptableCandidates(
                 row.candidates,
                 titles,
                 facets.isVisible,
@@ -596,7 +596,7 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
                     ) : null}
                   </TableCell>
                   <TableCell className="space-y-2">
-                    {offered.length > 0 || hiddenCount === 0 ? (
+                    {offered.length > 0 || withheldCount === 0 ? (
                       <CatalogCandidateList
                         candidates={offered}
                         titles={titles}
@@ -624,10 +624,10 @@ function ReviewPanel({ source, lock }: DecidingPanelProps) {
                         )}
                       />
                     ) : null}
-                    {hiddenCount > 0 ? (
+                    {withheldCount > 0 ? (
                       <p className={`text-[12.5px] ${MUTED_TEXT_CLASS}`}>
-                        {t("catalogComparison.candidatesHidden", {
-                          count: hiddenCount,
+                        {t("catalogComparison.candidatesWithheld", {
+                          count: withheldCount,
                         })}
                       </p>
                     ) : null}

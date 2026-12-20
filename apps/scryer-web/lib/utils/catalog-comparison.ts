@@ -260,20 +260,22 @@ export function catalogRowFromEarlierRound(
 
 /**
  * The candidates of a review row the viewer may accept, and how many others
- * there are. Accepting picks a destination, which is a choice, so a candidate
- * whose title is in a facet the viewer hid, or one the instance turned off,
- * is not offered; it is only counted. A candidate whose title could not be
- * read is offered: its facet is unknown.
+ * there are. Accepting picks a destination, which is a choice, so it is
+ * offered only for a title whose facet is known and visible. A title in a
+ * facet the viewer hid, or one the instance turned off, is only counted; so
+ * is a title the names read did not bring back, as when the viewer may not
+ * see its library or the read failed, since its facet is unknown.
  */
 export function catalogAcceptableCandidates<T extends { titleId: string }>(
   candidates: readonly T[],
   titles: ReadonlyMap<string, { facet: string }>,
   isVisible: (facet: string | null | undefined) => boolean,
-): { offered: T[]; hiddenCount: number } {
-  const offered = candidates.filter((candidate) =>
-    isVisible(titles.get(candidate.titleId)?.facet),
-  );
-  return { offered, hiddenCount: candidates.length - offered.length };
+): { offered: T[]; withheldCount: number } {
+  const offered = candidates.filter((candidate) => {
+    const facet = titles.get(candidate.titleId)?.facet;
+    return facet !== undefined && isVisible(facet);
+  });
+  return { offered, withheldCount: candidates.length - offered.length };
 }
 
 /** `S01E02` for an episode offer, or null. */

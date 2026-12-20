@@ -16514,8 +16514,8 @@ const tr: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Medya türlerini gizlediğiniz için bu sayfada gizlenenler: {{count}}",
   "catalogComparison.planLoadError": "Plan yüklenemedi.",
-  "catalogComparison.candidatesHidden":
-    "Gizli medya türlerindeki adaylar, burada sunulmaz: {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "Burada sunulmayan adaylar (gizli medya türü veya kullanılamayan başlık): {{count}}",
 };
 
 export default tr;

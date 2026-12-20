@@ -16377,8 +16377,8 @@ const ko: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "미디어 유형을 숨겨서 이 페이지에서 숨겨진 항목: {{count}}",
   "catalogComparison.planLoadError": "계획을 불러올 수 없습니다.",
-  "catalogComparison.candidatesHidden":
-    "숨겨진 미디어 유형의 후보(여기서는 제공되지 않음): {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "여기서 제공되지 않는 후보(숨겨진 미디어 유형 또는 사용할 수 없는 타이틀): {{count}}",
 };
 
 export default ko;

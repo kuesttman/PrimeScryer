@@ -16955,8 +16955,8 @@ const pt_BR: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Ocultos nesta página porque você ocultou o tipo de mídia deles: {{count}}",
   "catalogComparison.planLoadError": "Não foi possível carregar o plano.",
-  "catalogComparison.candidatesHidden":
-    "Candidatos em tipos de mídia ocultos, não oferecidos aqui: {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "Candidatos não oferecidos aqui (tipo de mídia oculto ou título indisponível): {{count}}",
 };
 
 export default pt_BR;

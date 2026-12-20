@@ -16815,8 +16815,8 @@ const uk: LocaleDictionary = {
   "catalogComparison.planHiddenByFacets":
     "Приховано на цій сторінці, бо ви приховали їхній тип медіа: {{count}}",
   "catalogComparison.planLoadError": "Не вдалося завантажити план.",
-  "catalogComparison.candidatesHidden":
-    "Кандидати в прихованих типах медіа, тут не пропонуються: {{count}}",
+  "catalogComparison.candidatesWithheld":
+    "Кандидати, яких тут не пропонують (прихований тип медіа або недоступний тайтл): {{count}}",
 };
 
 export default uk;
