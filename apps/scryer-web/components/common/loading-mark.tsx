@@ -14,7 +14,7 @@ const preloadedLoadingMark =
 void preloadedLoadingMark;
 
 /**
- * Scryer's loading indicator: the logo mark turning on its axis.
+ * PrimeScryer's loading indicator: the logo mark turning on its axis.
  *
  * It stands wherever a spinner would. Size it like the icon it replaces
  * (`h-4 w-4`, `size-3.5`); the artwork is square and scales to fit. The
@@ -47,7 +47,7 @@ export function LoadingMark({
       />
       <img
         src={LOADING_MARK_SRC}
-        width={163}
+        width={160}
         height={160}
         alt={label ?? ""}
         aria-hidden={label ? undefined : true}

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const SHELL_CACHE = `scryer-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `scryer-assets-${CACHE_VERSION}`;
 const RESERVED_PREFIXES = [
@@ -20,8 +20,8 @@ const STATIC_PATHS = new Set([
   "/manifest.json",
   "/scryer-logo.svg",
   "/scryer-wordmark.svg",
-  "/scryer-lockup-dark.webp",
-  "/scryer-lockup-light.webp",
+  "/primescryer-lockup-light.svg",
+  "/primescryer-lockup-dark.svg",
 ]);
 
 function getScopeUrl() {
@@ -102,8 +102,8 @@ async function precacheShell() {
   const iconUrls = [
     resolveScopeUrl("./scryer-logo.svg"),
     resolveScopeUrl("./scryer-wordmark.svg"),
-    resolveScopeUrl("./scryer-lockup-dark.webp"),
-    resolveScopeUrl("./scryer-lockup-light.webp"),
+    resolveScopeUrl("./primescryer-lockup-light.svg"),
+    resolveScopeUrl("./primescryer-lockup-dark.svg"),
     resolveScopeUrl("./manifest.json"),
   ];
 

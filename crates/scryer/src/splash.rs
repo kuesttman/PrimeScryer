@@ -121,7 +121,7 @@ pub(crate) async fn splash_ready_handler(State(state): State<SplashState>) -> Re
     }
 }
 
-/// Where the splash page loads the turning Scryer mark from. The splash router
+/// Where the splash page loads the turning PrimeScryer mark from. The splash router
 /// answers every other path with the splash page itself, so the artwork needs a
 /// route of its own, and the web UI's assets are not being served yet.
 const SPLASH_LOADING_MARK_PATH: &str = "/splash/scryer-loading.webp";
@@ -133,7 +133,7 @@ static SPLASH_LOADING_MARK: &[u8] = include_bytes!("../resources/splash/scryer-l
 static SPLASH_LOADING_MARK_STILL: &[u8] =
     include_bytes!("../resources/splash/scryer-loading-still.webp");
 
-/// The official Scryer wordmark, the same artwork the login page shows.
+/// The PrimeScryer wordmark, the same artwork the login page shows.
 static SPLASH_WORDMARK: &[u8] = include_bytes!("../resources/splash/scryer-wordmark.svg");
 
 fn image_response(content_type: &'static str, bytes: &'static [u8]) -> Response {
@@ -286,16 +286,16 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>scryer — starting</title>
+<title>PrimeScryer — starting</title>
 <style>{SPLASH_STYLE}</style>
 </head>
 <body>
 <main>
   <picture class="loading-mark">
     <source media="(prefers-reduced-motion: reduce)" srcset="{loading_mark_still_url}"/>
-    <img src="{loading_mark_url}" width="531" height="522" alt=""/>
+    <img src="{loading_mark_url}" width="160" height="160" alt=""/>
   </picture>
-  <h1><img class="wordmark" src="{wordmark_url}" width="1200" height="400" alt="Scryer"/></h1>
+  <h1><img class="wordmark" src="{wordmark_url}" width="276" height="56" alt="PrimeScryer"/></h1>
   <div class="status" role="status">{status_text}</div>
   <div class="progress"{progress_hidden}>
     <div class="progress-track" role="progressbar" aria-label="Database upgrade" aria-valuemin="0" aria-valuemax="{total}" aria-valuenow="{completed}">
@@ -385,9 +385,9 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
           var importing = typeof percent === "number" && percent < 100;
           progress.hidden = !importing || d.recoveryRequired || d.phase === "cancelling";
           status.textContent = d.recoveryRequired ? "Restore needs recovery" :
-            d.phase === "cancelling" ? "Cancelling safely… Keep Scryer running." :
+            d.phase === "cancelling" ? "Cancelling safely… Keep PrimeScryer running." :
             importing ? "Importing database… " + percent + "%" :
-            percent === 100 ? "Finalizing…" : "Restoring backup… Keep Scryer running.";
+            percent === 100 ? "Finalizing…" : "Restoring backup… Keep PrimeScryer running.";
           if (importing && !d.recoveryRequired) {{
             fill.style.width = percent + "%";
             track.setAttribute("aria-label", "Database import");
@@ -435,12 +435,12 @@ fn error_html(message: &str) -> String {
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>scryer — error</title>
+<title>PrimeScryer — error</title>
 <style>{SPLASH_STYLE}</style>
 </head>
 <body>
 <main>
-  <h1><img class="wordmark" src="{wordmark_url}" width="1200" height="400" alt="Scryer"/></h1>
+  <h1><img class="wordmark" src="{wordmark_url}" width="276" height="56" alt="PrimeScryer"/></h1>
   <div class="status error">Startup failed</div>
   <p class="detail">{escaped}</p>
 </main>

@@ -127,7 +127,7 @@ const hu: LocaleDictionary = {
   "media.extentStructure.aviIndex": "AVI-index",
   "media.extentStructure.unknown": "ismeretlen szerkezet",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
-    "Ez a fájl hibásként van megjelölve a címnél, ezért a Scryer nem importálta.",
+    "Ez a fájl hibásként van megjelölve a címnél, ezért a PrimeScryer nem importálta.",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "A cím hibás fájljait nem sikerült ellenőrizni, ezért az importálás ellenőrzésre vár.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
@@ -149,7 +149,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Ez az elem a címénél hibásként megjelölt fájl. Erősítse meg a visszaállításhoz és a jelölés törléséhez.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "A Scryer nem tud kapcsolódni a metaadat-átjáróhoz, mert a rendszeróra több mint 5 percet téved. Szinkronizálja a rendszerórát, és indítsa újra a Scryert.",
+    "A PrimeScryer nem tud kapcsolódni a metaadat-átjáróhoz, mert a rendszeróra több mint 5 percet téved. Szinkronizálja a rendszerórát, és indítsa újra a Scryert.",
   "initialAuth.title": "Hozzáférés beállítása a Scryerhez",
   "initialAuth.description":
     "A folytatás előtt válassza ki, hogy ez a példány megköveteli-e a bejelentkezést.",
@@ -174,20 +174,20 @@ const hu: LocaleDictionary = {
   "initialAuth.networkContainer":
     "A hálózati hozzáférést a konténer által közzétett portok határozzák meg.",
   "initialAuth.networkEnvironment":
-    "Ez a telepítés a SCRYER_BIND változóval rögzíti a Scryer címét.",
+    "Ez a telepítés a SCRYER_BIND változóval rögzíti a PrimeScryer címét.",
   "initialAuth.noAuthNetworkWarning":
     "Hitelesítés nélkül a hálózatán bárki, aki eléri a Scryert, teljes rendszergazdai hozzáférést kap, és a más számítógépekről történő hitelesítés nélküli hozzáférés elavult. Ha más számítógépeknek is használniuk kell a Scryert, válassza inkább a „Rendszergazdai jelszó megkövetelése” lehetőséget.",
-  "initialAuth.restartTitle": "A Scryer újraindítása",
+  "initialAuth.restartTitle": "A PrimeScryer újraindítása",
   "initialAuth.restartBody":
     "A beállítás mentve. Más számítógépek az újraindítás után érhetik el a Scryert.",
   "initialAuth.restartNow": "Újraindítás most",
   "initialAuth.restartLater": "Újraindítás később",
-  "initialAuth.restarting": "A Scryer újraindítása…",
+  "initialAuth.restarting": "A PrimeScryer újraindítása…",
   "initialAuth.restartUnreachable":
-    "A Scryer 45 másodperce nem válaszol. Nézze meg a szerver kimenetét, majd töltse be újra az oldalt.",
+    "A PrimeScryer 45 másodperce nem válaszol. Nézze meg a szerver kimenetét, majd töltse be újra az oldalt.",
   "initialAuth.code": "Beállítási kód",
   "initialAuth.codeHelp":
-    "Az egyszeri kódot a szerverkonzolban vagy a konténer/szolgáltatás kimenetében találja. Asztali változatban nyissa meg a logs/console.log fájlt a Scryer adatmappájában. A Scryer újraindítása új kódot hoz létre.",
+    "Az egyszeri kódot a szerverkonzolban vagy a konténer/szolgáltatás kimenetében találja. Asztali változatban nyissa meg a logs/console.log fájlt a PrimeScryer adatmappájában. A PrimeScryer újraindítása új kódot hoz létre.",
   "initialAuth.continue": "Jelszó mentése és folytatás",
   "initialAuth.continueWithout":
     "Hitelesítés nélküli mód megerősítése és folytatás",
@@ -203,7 +203,7 @@ const hu: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Jelentkezzen be az ideiglenes rendszergazdai jelszóval, és cserélje le.",
   "initialAuth.invalidCode":
-    "Adja meg a beállítási kódot a szerverkonzolból, vagy asztali változatban a Scryer adatmappájában lévő logs/console.log fájlból.",
+    "Adja meg a beállítási kódot a szerverkonzolból, vagy asztali változatban a PrimeScryer adatmappájában lévő logs/console.log fájlból.",
   "initialAuth.rateLimited":
     "Túl sok hibás beállítási kód. Várjon egy percet, és próbálja újra.",
   "initialAuth.modeConflict":
@@ -223,13 +223,13 @@ const hu: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Adjon meg IP-címet, például 127.0.0.1 vagy 192.168.1.20, port nélkül.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "Ezen a telepítésen a SCRYER_BIND állítja be a Scryer címét, ezért itt nem módosítható.",
+    "Ezen a telepítésen a SCRYER_BIND állítja be a PrimeScryer címét, ezért itt nem módosítható.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Címet vagy az alapértelmezést válassza, ne mindkettőt.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "A Scryer már ezt a hálózati beállítást használja, így nincs szükség újraindításra.",
+    "A PrimeScryer már ezt a hálózati beállítást használja, így nincs szükség újraindításra.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "A Scryer itt nem tudja újraindítani magát. Indítsa újra ugyanúgy, ahogy elindította.",
+    "A PrimeScryer itt nem tudja újraindítani magát. Indítsa újra ugyanúgy, ahogy elindította.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "A késleltetési profilok katalógusa érvénytelen.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -249,7 +249,7 @@ const hu: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "API-kulcsok nem használhatók WebSocket-kapcsolatokhoz.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Hitelesítés nélküli WebSocket-hozzáféréshez a Scryer webkliens igazolása szükséges.",
+    "Hitelesítés nélküli WebSocket-hozzáféréshez a PrimeScryer webkliens igazolása szükséges.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Egy engedélyezett gazdagépnév érvénytelen. Legfeljebb 64 gazdagépnevet adjon meg séma, port és útvonal nélkül.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -509,7 +509,7 @@ const hu: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "Az NZBGet-feladatazonosító érvénytelen.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "Az NZBGet KeepHistory beállítása 0, így a befejezett letöltések eltűnnek, mielőtt a Scryer importálhatná őket. Állítsa a KeepHistory értékét legalább 1-re az NZBGetben.",
+    "Az NZBGet KeepHistory beállítása 0, így a befejezett letöltések eltűnnek, mielőtt a PrimeScryer importálhatná őket. Állítsa a KeepHistory értékét legalább 1-re az NZBGetben.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "Az NZBGet nem támogatja ezt a kérés-szignatúrát.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
@@ -1060,9 +1060,9 @@ const hu: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "A forrásalkalmazás nem kínálja a várt API-t. Ellenőrizze az URL-t és az alapútvonalát.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "A forrásalkalmazás olyan választ adott, amelyet a Scryer nem tudott értelmezni.",
+    "A forrásalkalmazás olyan választ adott, amelyet a PrimeScryer nem tudott értelmezni.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "A forrásalkalmazás több adatot küldött, mint amennyit a Scryer elfogad.",
+    "A forrásalkalmazás több adatot küldött, mint amennyit a PrimeScryer elfogad.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Ez a szabályimportálási kérés érvénytelen.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -1074,7 +1074,7 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Ehhez a forráshoz API-kulcs szükséges.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "A Scryer ebből a forrásból még nem tud szabályokat átalakítani.",
+    "A PrimeScryer ebből a forrásból még nem tud szabályokat átalakítani.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Nem sikerült beolvasni a szabályokat a forrásalkalmazásból.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -1082,7 +1082,7 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_IMPORT_INTERRUPTED":
     "A szabályimportálás befejezés előtt megszakadt.",
   "error.reason.RULE_IMPORT_ALREADY_EXISTS":
-    "Már létezik ilyen nevű szabály, ezért a Scryer kihagyta.",
+    "Már létezik ilyen nevű szabály, ezért a PrimeScryer kihagyta.",
   "error.reason.RULE_IMPORT_ITEM_FAILED":
     "Ezt a szabályt nem sikerült importálni.",
   "error.reason.RULE_IMPORT_PROFILES_UNAVAILABLE":
@@ -1090,19 +1090,19 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "A forrás több csatlakoztatott alkalmazásra hivatkozik, mint amennyit egy importálás beolvas.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Ez az egyéni formátum olyan feltételeket használ, amelyeket a Scryer nem tud átalakítani, ezért nem mentett szabályt.",
+    "Ez az egyéni formátum olyan feltételeket használ, amelyeket a PrimeScryer nem tud átalakítani, ezért nem mentett szabályt.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
-    "Ezt az egyéni formátumot nem sikerült beolvasni, ezért a Scryer nem mentett szabályt.",
+    "Ezt az egyéni formátumot nem sikerült beolvasni, ezért a PrimeScryer nem mentett szabályt.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "A minőségi profilok eltérően pontozzák ezt a formátumot, és a Scryer némelyiküket nem tudja egyetlen Scryer-minőségi profilhoz rendelni. A szabály pontszáma 0, amíg át nem nézi.",
+    "A minőségi profilok eltérően pontozzák ezt a formátumot, és a PrimeScryer némelyiküket nem tudja egyetlen Scryer-minőségi profilhoz rendelni. A szabály pontszáma 0, amíg át nem nézi.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "A Scryer a saját beállításaiból nem tudta előkészíteni az importálást. Nem mentett szabályt.",
+    "A PrimeScryer a saját beállításaiból nem tudta előkészíteni az importálást. Nem mentett szabályt.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
     "A pontszám az azonos nevű Scryer-minőségi profilt követi.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Minden minőségi profil 0 pontot ad erre a formátumra, ezért a szabály pontszáma 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
-    "Ezt a szabálycsoportot nem sikerült átalakítani, ezért a Scryer kézzel befejezendő kiinduló szabályként mentette.",
+    "Ezt a szabálycsoportot nem sikerült átalakítani, ezért a PrimeScryer kézzel befejezendő kiinduló szabályként mentette.",
   "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
     "A Maintainerr több adatot küldött, mint amennyit egy importálás beolvas.",
   "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
@@ -1232,7 +1232,7 @@ const hu: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "A külső fiók nem található.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Scryer API-kulcs létrehozásához a Jellyfin-fióknak rendszergazdának kell lennie.",
+    "PrimeScryer API-kulcs létrehozásához a Jellyfin-fióknak rendszergazdának kell lennie.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Érvénytelen Jellyfin rendszergazdai hitelesítő adatok.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1327,7 +1327,7 @@ const hu: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "A letöltés archívumainak kibontása folyamatban van; az importálás megvárja.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "A letöltés kibontási mappájában olyasmi van, amit nem a Scryer hozott létre hozzá; érintetlenül marad. Ürítse ki, majd próbálja újra az importálást.",
+    "A letöltés kibontási mappájában olyasmi van, amit nem a PrimeScryer hozott létre hozzá; érintetlenül marad. Ürítse ki, majd próbálja újra az importálást.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "A letöltés archívumainak egy korábbi kibontása sikertelen volt; a következő kísérlet még nem esedékes.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1411,19 +1411,19 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY":
     "A kliens eltérő letöltésazonosságot adott vissza; frissítsen, és próbálja újra.",
   "error.reason.IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET":
-    "A Scryer még nem észlelte a befejezett letöltést; ha már észlelte, próbálja újra a felszabadítást.",
+    "A PrimeScryer még nem észlelte a befejezett letöltést; ha már észlelte, próbálja újra a felszabadítást.",
   "error.reason.IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY":
     "A befejezett forrásnak nincs megbízható letöltésazonossága; használjon kézi importálást.",
   "error.reason.IMPORT_COPY_KEPT_SOURCE_GONE":
     "A másolat a célhelyen maradt, mert a forrás már nem tartalmazza a fájlt.",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
-    "Nem sikerült megállapítani, hogy a meglévő célfájl maga a forrásfájl-e. A Scryer semmit sem távolított el. Ha megőrzött útvonal látható, a forrás ott van a saját neve helyett.",
+    "Nem sikerült megállapítani, hogy a meglévő célfájl maga a forrásfájl-e. A PrimeScryer semmit sem távolított el. Ha megőrzött útvonal látható, a forrás ott van a saját neve helyett.",
   "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
     "A célnéven már van egy fájl, amelyet nem ez az importálás helyezett el, és a tartalma eltér a forrásétól. Mindkét fájl megmaradt.",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
-    "A meglévő célfájl maga a forrásfájl, így a forrás eltávolítása az egyetlen példányt távolítaná el. A Scryer semmit sem távolított el.",
+    "A meglévő célfájl maga a forrásfájl, így a forrás eltávolítása az egyetlen példányt távolítaná el. A PrimeScryer semmit sem távolított el.",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
-    "A célhelyen már van egy fájl, amelyet nem ez az importálás helyezett oda. A Scryer ott semmit sem cserélt le.",
+    "A célhelyen már van egy fájl, amelyet nem ez az importálás helyezett oda. A PrimeScryer ott semmit sem cserélt le.",
   "error.reason.IMPORT_DISC_IMPORT_TARGETS_INVALID":
     "A lemezimportálás céljainak pontosan egyezniük kell a kifejezett epizód-hozzárendeléseivel.",
   "error.reason.IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET":
@@ -1570,7 +1570,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
     "Egy hozzárendelt lemezepizód már nem az importálás címéhez tartozik.",
   "error.reason.IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
-    "A médiafájl megváltozott, mielőtt a Scryer közzétette volna az importálás metaadatait.",
+    "A médiafájl megváltozott, mielőtt a PrimeScryer közzétette volna az importálás metaadatait.",
   "error.reason.IMPORT_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
   "error.reason.IMPORT_MEDIA_ROOT_REQUIRED":
     "Ez a fájl nem frissíthető biztonságosan, mert egyetlen beállított médiagyökér sem oldható fel.",
@@ -1622,7 +1622,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DISC_REMUX_ENDED":
     "A lemezből nem lett filmfájl: a másolása befejeződés előtt leállt. Ellenőrizze a Kézi importálásban, hogy újra másolja, vagy másik címet válasszon.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
-    "A mentett lemezkijelölés megváltozott, mielőtt a Scryer közzétette volna az importálás metaadatait.",
+    "A mentett lemezkijelölés megváltozott, mielőtt a PrimeScryer közzétette volna az importálás metaadatait.",
   "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
     "A scene-feliratok összesített mérete túllépte a korlátot; a munkaterület megmaradt.",
   "error.reason.IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE":
@@ -2126,7 +2126,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
     "Ehhez a számozáshoz nem sikerült menteni az epizódelrendezést, ezért a számozás és a fájlok változatlanok maradtak.",
   "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
-    "A számozás megváltozott, de az epizódelrendezését nem sikerült menteni, és a korábbi számozást sem sikerült visszaállítani. A Scryer egyetlen fájlt sem helyezett át.",
+    "A számozás megváltozott, de az epizódelrendezését nem sikerült menteni, és a korábbi számozást sem sikerült visszaállítani. A PrimeScryer egyetlen fájlt sem helyezett át.",
   "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
     "Egy vagy több kijelölt epizód nem a célcímhez tartozik.",
   "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
@@ -2157,7 +2157,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIBRARY_PENDING_IMPORT_NOT_FOUND":
     "A függő importálás nem található.",
   "error.reason.LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES":
-    "A függő importálás útvonala mappa, nem fájl, ezért nem köthető epizódokhoz; a Scryer törölte az elavult címkapcsolatát, ezért töltse be újra a függő importálásokat, és csatolja ismét a mappát egy címhez.",
+    "A függő importálás útvonala mappa, nem fájl, ezért nem köthető epizódokhoz; a PrimeScryer törölte az elavult címkapcsolatát, ezért töltse be újra a függő importálásokat, és csatolja ismét a mappát egy címhez.",
   "error.reason.LIBRARY_PENDING_IMPORT_PATH_INVALID":
     "A függő importálás útvonala hiányzik vagy érvénytelen.",
   "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE":
@@ -2297,7 +2297,7 @@ const hu: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "A cél átmeneti útvonalát egy olyan fájl foglalja, amelyet nem ez az áthelyezés írt. Mindkét fájl megmaradt; helyezze át vagy távolítsa el azt a fájlt, és próbálja újra.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "A Scryer nem írhatja ezt a fájlt a célhelyre. A forrás megmaradt; ellenőrizze a mappa jogosultságait, és próbálja újra.",
+    "A PrimeScryer nem írhatja ezt a fájlt a célhelyre. A forrás megmaradt; ellenőrizze a mappa jogosultságait, és próbálja újra.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Válasszon célkönyvtárat vagy gyökeret.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -2492,11 +2492,11 @@ const hu: LocaleDictionary = {
   "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
     "Ebben a kijelölésben nincs áthelyezendő elem.",
   "error.reason.LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK":
-    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. A félretett helyén maradt, és a Scryer semmit sem távolított el.",
+    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. A félretett helyén maradt, és a PrimeScryer semmit sem távolított el.",
   "error.setAsideSourceKeptNamed":
-    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. Itt maradt: {{leftBehindPath}}, és a Scryer semmit sem távolított el.",
+    "Egy takarítás félretette a forrást, hogy megkülönböztesse a másolatától, és nem sikerült visszatenni a saját nevén. Itt maradt: {{leftBehindPath}}, és a PrimeScryer semmit sem távolított el.",
   "error.reason.LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP":
-    "A forrás megváltozott a takarítás előtt; a Scryer megőrizte.",
+    "A forrás megváltozott a takarítás előtt; a PrimeScryer megőrizte.",
   "error.reason.LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT":
     "A forrás megváltozott a fájl elhelyezése közben.",
   "error.reason.LOCATION_SOURCE_CHANGED_DURING_TRANSFER":
@@ -2567,11 +2567,11 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Az életciklus-szabálykészlet nem található.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Ez a szabály a Scryer része, és nem szerkeszthető. Megtekinthető, és az állapota módosítható.",
+    "Ez a szabály a PrimeScryer része, és nem szerkeszthető. Megtekinthető, és az állapota módosítható.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Ez a szabály a Scryer része, és nem törölhető. Helyette állítsa Letiltva állapotra.",
+    "Ez a szabály a PrimeScryer része, és nem törölhető. Helyette állítsa Letiltva állapotra.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Ez a szabály a Scryer része, és nem nevezhető át.",
+    "Ez a szabály a PrimeScryer része, és nem nevezhető át.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Az életciklus-szabály forrása érvénytelen.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -2656,7 +2656,7 @@ const hu: LocaleDictionary = {
     "Nem sikerült felismerni a képformátumot.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "Nem támogatott képformátum.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "Ez a progresszív JPEG olyan színalmintavételezési elrendezést használ, amelyet a Scryer nem tud dekódolni.",
+    "Ez a progresszív JPEG olyan színalmintavételezési elrendezést használ, amelyet a PrimeScryer nem tud dekódolni.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "A képfájlban nincs felismert lemezcím.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -3087,7 +3087,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "A bővítménycsomag nem tekinthető megbízhatónak.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Ez a bővítmény le van tiltva a Scryer ezen verzióján, ezért nem tesztelhető.",
+    "Ez a bővítmény le van tiltva a PrimeScryer ezen verzióján, ezért nem tesztelhető.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Ehhez a célplatformhoz a bővítmények brotli-kibontása nincs befordítva.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -3246,7 +3246,7 @@ const hu: LocaleDictionary = {
   "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
     "A tartalom túl nagy a kibontott méretének ellenőrzéséhez.",
   "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
-    "Ez a szolgáltatótípus a Scryer saját kódjának van fenntartva.",
+    "Ez a szolgáltatótípus a PrimeScryer saját kódjának van fenntartva.",
   "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND":
     "A proxykonfiguráció nem található.",
   "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
@@ -3585,11 +3585,11 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
     "A biztonsági mentési csomag nem található.",
   "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
-    "Nincs elég szabad lemezterület ahhoz, hogy a Scryer a visszaállításhoz kicsomagolja ezt a biztonsági mentést.",
+    "Nincs elég szabad lemezterület ahhoz, hogy a PrimeScryer a visszaállításhoz kicsomagolja ezt a biztonsági mentést.",
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "A biztonsági mentési csomag létrehozása még folyamatban van.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "A biztonsági mentés táblái nem egyeznek azzal, amit a Scryer ezen verziója vissza tud állítani.",
+    "A biztonsági mentés táblái nem egyeznek azzal, amit a PrimeScryer ezen verziója vissza tud állítani.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
     "Ez a biztonsági mentés több bejegyzést tartalmaz, mint amennyi egy Scryer-mentésben lehet, ezért nem állítható vissza.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
@@ -3759,7 +3759,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "A Jellyfin-meghívókhoz ki kell választani egy Jellyfin-felhasználót a választóból.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "A Jellyfin-meghívókhoz mentett Jellyfin API-kulcs szükséges, hogy a Scryer meghatározhassa a megváltoztathatatlan felhasználóazonosítót.",
+    "A Jellyfin-meghívókhoz mentett Jellyfin API-kulcs szükséges, hogy a PrimeScryer meghatározhassa a megváltoztathatatlan felhasználóazonosítót.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "A Jellyfin-kapcsolás engedélyezése megváltozott.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -3861,7 +3861,7 @@ const hu: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "A Plex-meghívókhoz ki kell választani egy Plex-felhasználót a választóból.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "A Plex-meghívókhoz mentett Plex-token szükséges, hogy a Scryer meghatározhassa a megváltoztathatatlan felhasználóazonosítót.",
+    "A Plex-meghívókhoz mentett Plex-token szükséges, hogy a PrimeScryer meghatározhassa a megváltoztathatatlan felhasználóazonosítót.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "A Plex hitelesítésre való használata előtt el kell végezni a Plex-szerver felderítését.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -3968,7 +3968,7 @@ const hu: LocaleDictionary = {
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
     "Az animespecifikus beállításokhoz anime hatókör szükséges.",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Ezt a hangsávnyelvet a Scryer nem ismeri fel.",
+    "Ezt a hangsávnyelvet a PrimeScryer nem ismeri fel.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Az automatikus biztonsági mentésekhez mentési kulcs szükséges.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -4232,7 +4232,7 @@ const hu: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Ennek a szabályfejnek egyszerű literált adjon: idézőjeles karakterláncot, set_lease_days esetén egész számot, címke- és hangsávnyelv-fejeknél pedig idézőjeles karakterláncok listáját.",
   "error.ruleActionValueInvalid":
-    "Ennek a szabályfejnek az értéke érvénytelen: a név nem lehet üres, a címkéknek érvényes címkéknek kell lenniük, a megtartási időszak 0–3650 nap, a figyelési és nyelvi értékeknek pedig a Scryer által kínáltak közül kell lenniük.",
+    "Ennek a szabályfejnek az értéke érvénytelen: a név nem lehet üres, a címkéknek érvényes címkéknek kell lenniük, a megtartási időszak 0–3650 nap, a figyelési és nyelvi értékeknek pedig a PrimeScryer által kínáltak közül kell lenniük.",
   "error.ruleActionUnknownQualityProfile":
     "Nincs ilyen nevű minőségi profil, ezért a szabály nem tudja alkalmazni.",
   "error.ruleActionUndefinedTag":
@@ -4242,7 +4242,7 @@ const hu: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "A kért cím megcímkézése, ha egy feltétel teljesül.",
   "error.ruleHostHelperRedefined":
-    "A days_since függvényt a Scryer biztosítja, és nem definiálható újra. Saját segédfüggvényének adjon más nevet.",
+    "A days_since függvényt a PrimeScryer biztosítja, és nem definiálható újra. Saját segédfüggvényének adjon más nevet.",
   "error.ruleUnreferencedRule":
     "Ez a szabály nem művelet, és a forrásban semmi más nem használja. Ellenőrizze az írásmódot, ha műveletnek szánta.",
   "error.ruleMatchRequired":
@@ -4352,9 +4352,9 @@ const hu: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Itt már van ilyen nevű fájl vagy mappa. Egyes meghajtók a kis- és nagybetűs neveket azonosnak tekintik.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "A Scryer itt nem hozhat létre mappákat. Ellenőrizze a mappa jogosultságait annál a felhasználónál, amelyként a Scryer fut (Dockerben PUID és PGID).",
+    "A PrimeScryer itt nem hozhat létre mappákat. Ellenőrizze a mappa jogosultságait annál a felhasználónál, amelyként a PrimeScryer fut (Dockerben PUID és PGID).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Ez a meghajtó csak olvasható. Ha a Scryer Dockerben fut, ellenőrizze, hogy a kötet nincs-e csak olvashatóként (:ro) csatolva.",
+    "Ez a meghajtó csak olvasható. Ha a PrimeScryer Dockerben fut, ellenőrizze, hogy a kötet nincs-e csak olvashatóként (:ro) csatolva.",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "A meghajtó megtelt, vagy elfogyott a tárhelykvótája.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -4364,7 +4364,7 @@ const hu: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "A meghajtó vagy hálózati megosztás nem válaszol. Ellenőrizze, hogy csatlakoztatva és csatolva van-e.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "A Scryer nem tudta létrehozni a mappát. A részletek a szervernaplóban találhatók.",
+    "A PrimeScryer nem tudta létrehozni a mappát. A részletek a szervernaplóban találhatók.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "A katalógusszűrő bejegyzései nem lehetnek üresek.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -4600,10 +4600,10 @@ const hu: LocaleDictionary = {
   "httpRelease.refusal.publicationFailed":
     "A letöltést nem sikerült biztonságosan véglegesíteni ezen a fájlrendszeren. A részleges fájl megmaradt.",
   "httpRelease.refusal.recoveryUnverified":
-    "A meglévő kimenetet nem sikerült ehhez a letöltéshez ellenőrizni. A Scryer megőrizte vizsgálatra.",
+    "A meglévő kimenetet nem sikerült ehhez a letöltéshez ellenőrizni. A PrimeScryer megőrizte vizsgálatra.",
   "palette.title": "Színpaletta",
   "palette.description": "Válasszon megjelenést a fiókjához, minden eszközre.",
-  "palette.scryerDefault": "Scryer alapértelmezett",
+  "palette.scryerDefault": "PrimeScryer alapértelmezett",
   "palette.slate": "Pala",
   "palette.ocean": "Óceán",
   "palette.forest": "Erdő",
@@ -4649,7 +4649,7 @@ const hu: LocaleDictionary = {
   "queue.attention.downloadPasswordRetry":
     "Egy letöltés jelszavas újrapróbálása egyeztetésre vár. Távolítsa el ezt a letöltést, ha a kliensben már nincs meg a feladat.",
   "titleDelete.refusal.recycle":
-    "A Scryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
+    "A PrimeScryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
   "titleDelete.refusal.retry":
     "A katalógus takarítása sikertelen. Újrapróbálás előtt kérjen friss előnézetet.",
   "titleDelete.refusal.recycleBinChanged":
@@ -4658,7 +4658,7 @@ const hu: LocaleDictionary = {
     "A lomtár ki van kapcsolva, így semmi sem törlődött. Kérjen újra előnézetet.",
   "settings.downloadClientHttpDownloadDir": "Letöltési mappa",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Ide kerülnek a kész fájlok és a részleges fájljaik, a Scryer szemszögéből nézve. A Scryer ennek a letöltőnek a sorát egy benne lévő .scryer-http mappában tárolja.",
+    "Ide kerülnek a kész fájlok és a részleges fájljaik, a PrimeScryer szemszögéből nézve. A PrimeScryer ennek a letöltőnek a sorát egy benne lévő .scryer-http mappában tárolja.",
   "settings.downloadClientHttpMaxConcurrentDownloads": "Egyidejű letöltések",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
     "Hány kiadás töltődjön le egyszerre (1–8).",
@@ -4737,10 +4737,10 @@ const hu: LocaleDictionary = {
     "Ennek a TorBox-kliensnek nincs ilyen letöltése.",
   "error.reason.TORBOX_TOKEN_REQUIRED": "A TorBox-kliensnek nincs API-tokenje.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "A TorBox-fiók több elemet tartalmaz, mint amennyivel a Scryer egy új letöltést összevet. Távolítson el néhány elemet a TorBoxban.",
+    "A TorBox-fiók több elemet tartalmaz, mint amennyivel a PrimeScryer egy új letöltést összevet. Távolítson el néhány elemet a TorBoxban.",
   "settings.publicUrlTitle": "Nyilvános URL",
   "settings.publicUrlHelp":
-    "Az a cím, amelyen az emberek és a szolgáltatások elérik a Scryert, például https://scryer.example.com. A fiókkapcsolás és az OAuth azonnal használja a módosítást; a jelkulcsok a Scryer újraindítása után.",
+    "Az a cím, amelyen az emberek és a szolgáltatások elérik a Scryert, például https://scryer.example.com. A fiókkapcsolás és az OAuth azonnal használja a módosítást; a jelkulcsok a PrimeScryer újraindítása után.",
   "settings.publicUrlLabel": "Nyilvános URL",
   "settings.publicUrlEnvironmentLocked":
     "A SCRYER_PUBLIC_URL állítja be. A szerkesztéshez módosítsa a környezeti változót.",
@@ -4755,9 +4755,9 @@ const hu: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "A nyilvános URL nem tartalmazhat lekérdezési karakterláncot vagy töredéket.",
   "settings.publicUrlError.path_not_allowed":
-    "A Scryer a gyökéren érhető el, ezért a nyilvános URL nem tartalmazhat útvonalat.",
+    "A PrimeScryer a gyökéren érhető el, ezért a nyilvános URL nem tartalmazhat útvonalat.",
   "settings.publicUrlError.path_mismatch":
-    "A nyilvános URL útvonalának üresnek kell lennie, vagy egyeznie kell azzal az alapútvonallal, amelyen a Scryer elérhető.",
+    "A nyilvános URL útvonalának üresnek kell lennie, vagy egyeznie kell azzal az alapútvonallal, amelyen a PrimeScryer elérhető.",
   "settings.publicUrlError.environment_locked":
     "A nyilvános URL-t a SCRYER_PUBLIC_URL állítja be, itt nem módosítható.",
   "settings.publicUrlError.save_and_reset":
@@ -4765,7 +4765,7 @@ const hu: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Ez a módosítás működésképtelenné teszi a regisztrált jelkulcsokat. A mentéshez erősítse meg.",
   "settings.publicUrlPasskeyRestart":
-    "A jelkulcsok a Scryer újraindítása után veszik át a nyilvános URL módosítását.",
+    "A jelkulcsok a PrimeScryer újraindítása után veszik át a nyilvános URL módosítását.",
   "settings.publicUrlClear": "Nyilvános URL törlése",
   "settings.publicUrlSaved": "Nyilvános URL mentve.",
   "settings.publicUrlLoadError": "Nem sikerült betölteni a nyilvános URL-t.",
@@ -4781,14 +4781,14 @@ const hu: LocaleDictionary = {
   "settings.networkGroupTitle": "Hálózat",
   "settings.networkTitle": "Ki érheti el a Scryert",
   "settings.networkHelp":
-    "Válassza ki, hogy csak ez a számítógép vagy a hálózat más számítógépei is megnyithatják-e a Scryert. A módosítások a Scryer újraindítása után lépnek életbe.",
+    "Válassza ki, hogy csak ez a számítógép vagy a hálózat más számítógépei is megnyithatják-e a Scryert. A módosítások a PrimeScryer újraindítása után lépnek életbe.",
   "settings.networkAdvanced": "Speciális",
   "settings.networkCustom": "Egy adott cím ezen a számítógépen",
   "settings.networkCustomLabel": "IP-cím",
   "settings.networkCustomHelp":
-    "Adjon meg egy ehhez a számítógéphez tartozó IP-címet, például a hálózati címét. A Scryer megtartja a jelenlegi portját.",
+    "Adjon meg egy ehhez a számítógéphez tartozó IP-címet, például a hálózati címét. A PrimeScryer megtartja a jelenlegi portját.",
   "settings.networkPinnedEnvironment":
-    "Ezek a vezérlők le vannak tiltva, mert a Scryer indítási konfigurációjában lévő SCRYER_BIND felülírja ezt a beállítást. A cargo xtask serve paranccsal indított fejlesztői futtatások automatikusan beállítják. Módosítsa a címet az indítási konfigurációban, és indítsa újra a Scryert, vagy távolítsa el a felülírást, hogy itt kezelhesse.",
+    "Ezek a vezérlők le vannak tiltva, mert a PrimeScryer indítási konfigurációjában lévő SCRYER_BIND felülírja ezt a beállítást. A cargo xtask serve paranccsal indított fejlesztői futtatások automatikusan beállítják. Módosítsa a címet az indítási konfigurációban, és indítsa újra a Scryert, vagy távolítsa el a felülírást, hogy itt kezelhesse.",
   "settings.networkPinnedContainer":
     "A hálózati hozzáférést a konténer által közzétett portok határozzák meg, ezért itt nem módosítható.",
   "settings.networkClear": "Alapértelmezés használata",
@@ -4797,20 +4797,20 @@ const hu: LocaleDictionary = {
   "settings.networkSaveError": "Nem sikerült menteni a hálózati hozzáférést.",
   "settings.networkPendingSource": "Újraindítás után",
   "settings.networkRestartPending":
-    "A Scryer újraindítás után ezen a címen fog figyelni: {{address}}.",
+    "A PrimeScryer újraindítás után ezen a címen fog figyelni: {{address}}.",
   "settings.networkRestartNow": "Újraindítás most",
-  "settings.networkRestarting": "A Scryer újraindul…",
+  "settings.networkRestarting": "A PrimeScryer újraindul…",
   "settings.networkRestartUnreachable":
-    "A Scryer 45 másodperce nem válaszol. Ha módosította, ki érheti el, nyissa meg az új címén ({{address}}), vagy nézze meg a szerver kimenetét.",
+    "A PrimeScryer 45 másodperce nem válaszol. Ha módosította, ki érheti el, nyissa meg az új címén ({{address}}), vagy nézze meg a szerver kimenetét.",
   "settings.networkRestartFailed": "Nem sikerült újraindítani a Scryert.",
   "settings.networkFallbackTitle":
-    "A Scryer a beállított cím helyett ezen figyel: {{address}}.",
+    "A PrimeScryer a beállított cím helyett ezen figyel: {{address}}.",
   "settings.networkFallback.unbindable":
-    "A Scryer nem tudta használni ezt a címet: {{address}}, ezért csak erről a számítógépről érhető el. Ellenőrizze, hogy a cím ehhez a számítógéphez tartozik-e, majd válasszon újra.",
+    "A PrimeScryer nem tudta használni ezt a címet: {{address}}, ezért csak erről a számítógépről érhető el. Ellenőrizze, hogy a cím ehhez a számítógéphez tartozik-e, majd válasszon újra.",
   "settings.networkFallback.storedInvalid":
-    "A mentett hálózati cím érvénytelen, ezért a Scryer az alapértelmezést használta. A cseréjéhez válasszon újra.",
+    "A mentett hálózati cím érvénytelen, ezért a PrimeScryer az alapértelmezést használta. A cseréjéhez válasszon újra.",
   "settings.networkFallback.storedUnreadable":
-    "A mentett hálózati címet nem sikerült beolvasni, ezért a Scryer az alapértelmezést használta. A cseréjéhez válasszon újra.",
+    "A mentett hálózati címet nem sikerült beolvasni, ezért a PrimeScryer az alapértelmezést használta. A cseréjéhez válasszon újra.",
   "settings.publicUrlTrustedProxies": "Megbízható proxyk",
   "settings.publicUrlPasskeyRpId": "Jelkulcs függő fél azonosítója (RP ID)",
   "settings.publicUrlPasskeyRpOrigin": "Jelkulcs eredete",
@@ -4828,7 +4828,7 @@ const hu: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "Jelkulccsal rendelkező felhasználók: {{users}}. Hitelesítő alkalmazás mint második tényező nélkül: {{passkeyOnly}}. Ezek a felhasználók ki lesznek zárva: egyáltalán nem tudnak bejelentkezni, amíg a tényezőiket vissza nem állítják.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "A Scryer nem tudta megszámolni a regisztrált jelkulcsokat; számoljon azzal, hogy egyes felhasználók ki lesznek zárva.",
+    "A PrimeScryer nem tudta megszámolni a regisztrált jelkulcsokat; számoljon azzal, hogy egyes felhasználók ki lesznek zárva.",
   "settings.publicUrlPasskeyWarningRecovery":
     "A hozzáférés helyreállításához egy még bejelentkezni tudó rendszergazda megnyithatja ezt: {{users}}, és minden kizárt felhasználónál használhatja ezt: {{reset}}; vagy állítsa vissza a nyilvános URL-t, és indítsa újra a Scryert; vagy indítsa a Scryert SCRYER_RECOVERY_ADMIN_PASSWORD beállítással, és jelentkezzen be helyreállítási rendszergazdaként.",
   "settings.publicUrlPasskeyWarningConfirm": "Mentés mindenképp",
@@ -4838,7 +4838,7 @@ const hu: LocaleDictionary = {
   "settings.pluginSettingsLoading": "Bővítménybeállítások betöltése…",
   "settings.additionalArchivePasswords": "További jelszavak",
   "settings.additionalArchivePasswordsHelp":
-    "Soronként egy jelszó. A Scryer csak akkor próbálja ki őket, ha egy archívum jelszót kér.",
+    "Soronként egy jelszó. A PrimeScryer csak akkor próbálja ki őket, ha egy archívum jelszót kér.",
   "settings.pluginSecretSaved":
     "Van mentett érték. Adjon meg újat, vagy törölje.",
   "settings.showEnteredPasswords": "Beírt jelszavak megjelenítése",
@@ -4891,7 +4891,7 @@ const hu: LocaleDictionary = {
     "Nagy méretű címek áthelyezése egy megnevezett minőségi profilra.",
   "settings.trustedProxiesTitle": "Megbízható proxyk a sebességkorlátozáshoz",
   "settings.trustedProxiesHelp":
-    "A Scryer az X-Forwarded-For fejlécet csak ezektől a proxycímektől fogadja el a kliensek azonosításakor a sebességkorlátozáshoz. Ez nem módosítja a bejelentkezési szabályokat, a helyi hozzáférést vagy a sebességkorlát-kivételeket. A módosítások azonnal érvénybe lépnek.",
+    "A PrimeScryer az X-Forwarded-For fejlécet csak ezektől a proxycímektől fogadja el a kliensek azonosításakor a sebességkorlátozáshoz. Ez nem módosítja a bejelentkezési szabályokat, a helyi hozzáférést vagy a sebességkorlát-kivételeket. A módosítások azonnal érvénybe lépnek.",
   "settings.trustedProxiesAddresses":
     "IPv4-, IPv6- vagy CIDR-címek (soronként egy vagy vesszővel elválasztva)",
   "settings.trustedProxiesEmptyHelp":
@@ -4906,7 +4906,7 @@ const hu: LocaleDictionary = {
   "settings.trustedProxiesSaveError":
     "Nem sikerült menteni a megbízható proxyk beállításait.",
   "mediaInfo.discIntactImport":
-    "A Scryer a lemezképet egyetlen fájlként importálja. Epizódokhoz minden szerkesztett címet kifejezetten rendeljen hozzá.",
+    "A PrimeScryer a lemezképet egyetlen fájlként importálja. Epizódokhoz minden szerkesztett címet kifejezetten rendeljen hozzá.",
   "mediaInfo.discReviewRequired": "A lemezelemzést át kell nézni",
   "mediaInfo.discImportMovie": "Film importálása",
   "mediaInfo.discSkip": "Kihagyás (hozzárendeletlen)",
@@ -4979,11 +4979,11 @@ const hu: LocaleDictionary = {
   "folderBrowser.selectPath": "Útvonal kiválasztása",
   "folderBrowser.go": "Ugrás",
   "folderBrowser.descriptionFileOrFolder":
-    "Böngésszen a Scryer gazdagépének útvonalai között, és válasszon fájlt vagy mappát.",
+    "Böngésszen a PrimeScryer gazdagépének útvonalai között, és válasszon fájlt vagy mappát.",
   "folderBrowser.descriptionFile":
-    "Böngésszen a Scryer gazdagépének útvonalai között, és válasszon fájlt.",
+    "Böngésszen a PrimeScryer gazdagépének útvonalai között, és válasszon fájlt.",
   "folderBrowser.descriptionFolder":
-    "Böngésszen a Scryer gazdagépének útvonalai között, és válasszon mappát.",
+    "Böngésszen a PrimeScryer gazdagépének útvonalai között, és válasszon mappát.",
   "folderBrowser.loading": "Mappák betöltése",
   "folderBrowser.emptyFilesAndFolders": "Nincsenek fájlok vagy alkönyvtárak",
   "folderBrowser.emptyFolders": "Nincsenek alkönyvtárak",
@@ -5052,7 +5052,7 @@ const hu: LocaleDictionary = {
   "nav.users": "Felhasználók",
   "nav.securityAccess": "Biztonság és hozzáférés",
   "nav.mobileTitle": "Scryer-navigáció",
-  "nav.mobileDescription": "A Scryer fő navigációja",
+  "nav.mobileDescription": "A PrimeScryer fő navigációja",
   "nav.mobileTrigger": "Navigáció megnyitása",
   "nav.group.overview": "Áttekintés",
   "nav.group.catalogs": "Katalógusok",
@@ -5283,7 +5283,7 @@ const hu: LocaleDictionary = {
     "Ha engedélyezve van, a 10.0.0.0/8, 172.16.0.0/12 vagy 192.168.0.0/16 tartományból érkező hívók bejelentkezés nélkül elérhetik a Scryert.",
   "settings.securityMcpEnabled": "MCP-szerver engedélyezése",
   "settings.securityMcpEnabledHelp":
-    "Lehetővé teszi, hogy kódolóügynökök API-kulccsal használják a Scryer képességeit MCP-n keresztül a /mcp címen. Kikapcsolva a Scryer minden MCP-kérést elutasít; az API-kulcsok a GraphQL API-val továbbra is működnek.",
+    "Lehetővé teszi, hogy kódolóügynökök API-kulccsal használják a PrimeScryer képességeit MCP-n keresztül a /mcp címen. Kikapcsolva a PrimeScryer minden MCP-kérést elutasít; az API-kulcsok a GraphQL API-val továbbra is működnek.",
   "settings.securityMcpEnvOverride":
     "A SCRYER_MCP_ENABLED be van állítva, és ez dönti el, hogy az MCP-szerver válaszol-e. A mentett választás a változó eltávolítása után érvényes.",
   "settings.securityLocalTrust": "Helyi hálózat megbízhatósága",
@@ -5292,7 +5292,7 @@ const hu: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "Nem biztonságos olyan fordított proxy mögött, amely nem továbbítja a kliensek címét. Ilyenkor minden kérés a proxy helyi címéről érkezik, és kihagyja a bejelentkezést.",
   "settings.securityAuthlessProxyWarning":
-    "Bejelentkezés nélkül a Scryer minden helyi címről érkező hívót beenged. Olyan fordított proxy mögött, amely nem továbbítja a kliensek címét, minden látogató a proxy helyi címéről érkezik, és teljes hozzáférést kap.",
+    "Bejelentkezés nélkül a PrimeScryer minden helyi címről érkező hívót beenged. Olyan fordított proxy mögött, amely nem továbbítja a kliensek címét, minden látogató a proxy helyi címéről érkezik, és teljes hozzáférést kap.",
   "settings.securityRestrictLocalTrustToProxies":
     "Továbbított címek elfogadása csak megbízható proxyktól",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -5307,7 +5307,7 @@ const hu: LocaleDictionary = {
   "settings.securityMfaPasswordLogin":
     "MFA megkövetelése jelszavas bejelentkezéshez",
   "settings.securityMfaPasswordLoginHelp":
-    "Ha engedélyezve van, a Scryer felhasználónévvel és jelszóval történő bejelentkezéséhez egyszer használatos kód szükséges. A jelkulcsokat ez nem érinti.",
+    "Ha engedélyezve van, a PrimeScryer felhasználónévvel és jelszóval történő bejelentkezéséhez egyszer használatos kód szükséges. A jelkulcsokat ez nem érinti.",
   "settings.securityTotpJellyfinLogin":
     "MFA megkövetelése Jellyfin-bejelentkezéshez",
   "settings.securityTotpJellyfinLoginHelp":
@@ -5324,12 +5324,12 @@ const hu: LocaleDictionary = {
   "settings.securityModeDisabled": "Nyitott admin mód",
   "settings.securityConfirmTitle": "Engedélyezi az űrlapos bejelentkezést?",
   "settings.securityConfirmDescription":
-    "Adja meg a jelszavát, mielőtt a Scryer bejelentkezést kezd megkövetelni.",
+    "Adja meg a jelszavát, mielőtt a PrimeScryer bejelentkezést kezd megkövetelni.",
   "settings.securityConfirmPassword": "Jelszó",
   "settings.securityConfirmAction": "Engedélyezés",
   "settings.securitySetAdminPasswordTitle": "Rendszergazdai jelszó beállítása",
   "settings.securitySetAdminPasswordDescription":
-    "A fiókjának még nincs jelszava. Válasszon most egyet, és a Scryer engedélyezi vele a bejelentkezést.",
+    "A fiókjának még nincs jelszava. Válasszon most egyet, és a PrimeScryer engedélyezi vele a bejelentkezést.",
   "settings.securitySetAdminPasswordAction":
     "Jelszó beállítása és engedélyezés",
   "settings.securitySetAdminPasswordMinLength": "Legalább {{count}} karakter.",
@@ -5337,7 +5337,7 @@ const hu: LocaleDictionary = {
     "A jelszónak legalább {{count}} karakterből kell állnia.",
   "settings.securityDisableConfirmTitle": "Letiltja az űrlapos bejelentkezést?",
   "settings.securityDisableConfirmDescription":
-    "Az újratöltés után a Scryer visszatér nyitott admin módba.",
+    "Az újratöltés után a PrimeScryer visszatér nyitott admin módba.",
   "settings.securityDisableConfirmAction": "Letiltás",
   "settings.securityCredentialsInvalid": "Érvénytelen jelszó.",
   "settings.securityCredentialsInsufficient":
@@ -5502,7 +5502,7 @@ const hu: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Az URL lekérése a mentett proxyn keresztül, és a végpont által jelentett nyilvános IP megjelenítése.",
   "settings.proxyTestSolverDescription":
-    "A megoldó lekéri ezt az URL-t, és megjeleníti a kimenő IP-jét. Ez a lekérést ellenőrzi, de a kihívások megoldását és a Scryer többi forgalmának útvonalát nem.",
+    "A megoldó lekéri ezt az URL-t, és megjeleníti a kimenő IP-jét. Ez a lekérést ellenőrzi, de a kihívások megoldását és a PrimeScryer többi forgalmának útvonalát nem.",
   "settings.proxyTestRunning": "A kimenő kapcsolat tesztelése…",
   "settings.proxyTestExitIp": "Proxy kilépő IP-je",
   "settings.proxyTestSolverIp": "Megoldó kilépő IP-je",
@@ -5515,7 +5515,7 @@ const hu: LocaleDictionary = {
   "settings.proxyValidation": "A név és az alap-URL kötelező.",
   "settings.proxyEndpoint": "Végpont",
   "settings.proxyEndpointHelp":
-    "ssh://gazdagép:port. Ha a portot elhagyja, a Scryer a 22-es portot használja.",
+    "ssh://gazdagép:port. Ha a portot elhagyja, a PrimeScryer a 22-es portot használja.",
   "settings.proxyAssignment": "Proxy",
   "settings.proxyDirect": "Közvetlen (proxy nélkül)",
   "settings.proxyMissing": "Hiányzó proxy",
@@ -5557,7 +5557,7 @@ const hu: LocaleDictionary = {
   "status.proxyHostKeyReset":
     "Gazdagépkulcs visszaállítva: {{name}}. A következő kapcsolat újra rögzíti a szervert.",
   "settings.proxyEndpointHelpWireguard":
-    "wireguard://gazdagép:port. Ha a portot elhagyja, a Scryer az 51820-as portot használja.",
+    "wireguard://gazdagép:port. Ha a portot elhagyja, a PrimeScryer az 51820-as portot használja.",
   "settings.proxyPrivateKeyHelpWireguard":
     "A WireGuard-kulcsok 32 bájtnyi base64 adatok, pontosan úgy, ahogy a `wg genkey` kiírja őket (44 karakter, `=` a végén)",
   "settings.proxyPeerPublicKey": "A peer nyilvános kulcsa",
@@ -5598,7 +5598,7 @@ const hu: LocaleDictionary = {
   "status.proxyImportConfigUnreadable":
     "Ez nem tűnik WireGuard-konfigurációnak.",
   "status.proxyImportConfigFirstPeer":
-    "Peerek száma: {{count}}; a Scryer csak az elsőt importálta.",
+    "Peerek száma: {{count}}; a PrimeScryer csak az elsőt importálta.",
   "status.proxyImportConfigIgnored":
     "Figyelmen kívül hagyva: {{keys}}, mert az alagútproxy nem használja.",
   "settings.proxyValidationWireguardPrivateKey":
@@ -5690,7 +5690,7 @@ const hu: LocaleDictionary = {
   "settings.librarySaveFailed": "Nem sikerült menteni a könyvtárat.",
   "settings.libraryDeleteFailed": "Nem sikerült törölni a könyvtárat.",
   "settings.libraryDeleteQueued":
-    "A könyvtár törlése folyamatban. A listában marad, amíg a Scryer el nem távolítja a címeit.",
+    "A könyvtár törlése folyamatban. A listában marad, amíg a PrimeScryer el nem távolítja a címeit.",
   "settings.libraryDeleteProgressClearing":
     "Címrekordok törlése: {{processed}} / {{total}}",
   "settings.libraryDeleteProgressDeleting":
@@ -5734,9 +5734,9 @@ const hu: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Beállítás alapértelmezettként",
   "settings.rootFolderInvalid": "Érvénytelen",
   "settings.rootFolderInvalidTooltip":
-    "A Scryer nem tudta böngészni ezt a gyökérmappát a gazdagépről.",
+    "A PrimeScryer nem tudta böngészni ezt a gyökérmappát a gazdagépről.",
   "settings.rootFolderValidationUnavailable":
-    "A gyökérmappák ellenőrzése átmenetileg nem érhető el. A Scryer nem jelölte érvénytelennek a mentett útvonalakat.",
+    "A gyökérmappák ellenőrzése átmenetileg nem érhető el. A PrimeScryer nem jelölte érvénytelennek a mentett útvonalakat.",
   "settings.unsavedLibraryChangesTitle": "Nem mentett könyvtármódosítások",
   "settings.unsavedLibraryChangesConfirm":
     "Elveti a nem mentett könyvtármódosításokat, és elhagyja ezt az oldalt?",
@@ -5828,7 +5828,7 @@ const hu: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+    "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a PrimeScryer hozott létre; ezek a helyükön maradnak",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",
@@ -5860,7 +5860,7 @@ const hu: LocaleDictionary = {
   "deletePreview.counting": "Törlendő fájlok számolása...",
   "deletePreview.error": "Nem sikerült elkészíteni a törlés előnézetét.",
   "deletePreview.folderUnknown":
-    "A Scryer nem tudja megállapítani, melyik mappa tartalmazza a cím fájljait, ezért semmit sem töröl a lemezről.",
+    "A PrimeScryer nem tudja megállapítani, melyik mappa tartalmazza a cím fájljait, ezért semmit sem töröl a lemezről.",
   "deletePreview.removeFromCatalogOnly": "Eltávolítás csak a katalógusból",
   "deletePreview.files": "Fájlok",
   "deletePreview.media": "Média",
@@ -5894,7 +5894,7 @@ const hu: LocaleDictionary = {
   "settings.qualitySettingsSaved": "Minőségi beállítások mentve.",
   "settings.audioLanguagePreferences": "Hangsávnyelv-preferenciák",
   "settings.audioLanguagePreferencesInfo":
-    "A kiadások rangsorolása hangsávnyelv szerint, elutasítás nélkül. A kötelező nyelvekkel ellentétben a Scryer az ezeket a nyelveket nem tartalmazó kiadást is letölti, ha nincs jobb, és lecseréli, amint jobb jelenik meg.",
+    "A kiadások rangsorolása hangsávnyelv szerint, elutasítás nélkül. A kötelező nyelvekkel ellentétben a PrimeScryer az ezeket a nyelveket nem tartalmazó kiadást is letölti, ha nincs jobb, és lecseréli, amint jobb jelenik meg.",
   "settings.libraryAudioLanguagePreferencesHelp":
     "Felülírások ehhez a könyvtárhoz. Üres lista vagy öröklés esetén a katalógus alapértelmezése érvényes.",
   "settings.audioPreferredLanguages": "Előnyben részesített nyelvek",
@@ -5908,7 +5908,7 @@ const hu: LocaleDictionary = {
   "settings.audioOptionalKeepSearching":
     "Keresés folytatása a nem kötelező nyelvekért",
   "settings.audioOptionalKeepSearchingHint":
-    "Bekapcsolva a nem kötelező nyelvekből hiányos fájl minőségjavítási cél marad. Kikapcsolva az ilyen kiadások megtalálásuk esetén továbbra is lecserélik, de a Scryer nem keres utánuk.",
+    "Bekapcsolva a nem kötelező nyelvekből hiányos fájl minőségjavítási cél marad. Kikapcsolva az ilyen kiadások megtalálásuk esetén továbbra is lecserélik, de a PrimeScryer nem keres utánuk.",
   "settings.downloadClientRoutingSaved": "Letöltőkliens-irányítás mentve.",
   "settings.downloadClientRoutingSavedFor":
     "Letöltőkliens-irányítás mentve: „{{name}}”.",
@@ -5917,7 +5917,7 @@ const hu: LocaleDictionary = {
   "settings.acquisitionSaved": "Beszerzési beállítások mentve.",
   "settings.acquisitionEnabled": "Automatikus beszerzés",
   "settings.acquisitionEnabledHelp":
-    "Hiányzó és javítható elemeket keres az indexelőkön, követi az RSS-csatornákat, és kezeli a sikertelen letöltéseket. Kikapcsolva a Scryer csak kérésre keres.",
+    "Hiányzó és javítható elemeket keres az indexelőkön, követi az RSS-csatornákat, és kezeli a sikertelen letöltéseket. Kikapcsolva a PrimeScryer csak kérésre keres.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimális pontszámkülönbség azonos szinten",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5925,18 +5925,18 @@ const hu: LocaleDictionary = {
   "qualityProfile.minMissingEpisodesForPack":
     "Hiányzó epizódok minimális száma csomaghoz",
   "qualityProfile.minMissingEpisodesForPackInfo":
-    "A Scryer évadcsomagot csak akkor keres, ha az évadból legalább ennyi epizód hiányzik. Alapértelmezés: 2. 1 esetén egy hiányzó epizód automatikus keresése csomagot is letölthet, amely már meglévő epizódokat is tartalmazhat.",
+    "A PrimeScryer évadcsomagot csak akkor keres, ha az évadból legalább ennyi epizód hiányzik. Alapértelmezés: 2. 1 esetén egy hiányzó epizód automatikus keresése csomagot is letölthet, amely már meglévő epizódokat is tartalmazhat.",
   "qualityProfile.minMissingPercentForSeriesPack":
     "Hiányzó epizódok minimális aránya többévados csomaghoz (%)",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
-    "Többévados csomag csak akkor jöhet szóba, ha a sorozat epizódjainak több mint ennyi százaléka hiányzik. Alapértelmezés: 30. 0 esetén bármely hiányzó epizód elég; 100 esetén a Scryer sosem tölt le többévados csomagot.",
+    "Többévados csomag csak akkor jöhet szóba, ha a sorozat epizódjainak több mint ennyi százaléka hiányzik. Alapértelmezés: 30. 0 esetén bármely hiányzó epizód elég; 100 esetén a PrimeScryer sosem tölt le többévados csomagot.",
   "settings.acquisitionConvergence": "Keresési ütemezés",
   "settings.acquisitionPollIntervalSeconds": "Letöltés-ellenőrzés időköze",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Milyen gyakran ellenőrzi a Scryer a letöltőklienseken a sikertelen letöltéseket. A módosítás a Scryer újraindítása után lép életbe.",
+    "Milyen gyakran ellenőrzi a PrimeScryer a letöltőklienseken a sikertelen letöltéseket. A módosítás a PrimeScryer újraindítása után lép életbe.",
   "settings.acquisitionWalkIntervalSeconds": "Könyvtárkeresés időköze",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Milyen gyakran nézi át a Scryer a hiányzó és javítható elemeket, és keres rá némelyikükre. Egy cím hozzáadása vagy egy minőségi profil módosítása azonnal keresést indít.",
+    "Milyen gyakran nézi át a PrimeScryer a hiányzó és javítható elemeket, és keres rá némelyikükre. Egy cím hozzáadása vagy egy minőségi profil módosítása azonnal keresést indít.",
   "settings.acquisitionWalkIntensity": "Keresési intenzitás",
   "settings.acquisitionWalkIntensityHelp":
     "A gép mekkora részét használhatják a könyvtárkeresések. A Normál Csendesre vált, amint több mint 10 000 elem keresett. Az Intenzív sosem vált.",
@@ -5951,7 +5951,7 @@ const hu: LocaleDictionary = {
     "A keresett elemek legnagyobb száma, amelyet egy könyvtárkeresés átnéz. Hogy ténylegesen hány keresés megy ki, azt az indexelők korlátai döntik el.",
   "settings.acquisitionReconvergeDays": "Újrakeresés ennyi idő után",
   "settings.acquisitionReconvergeDaysHelp":
-    "Ha egy elemet már minden indexelőn kerestek, az új kiadásokat az RSS-csatornák figyelik. Adjon meg napokat, hogy a Scryer ennek ellenére újra keressen, arra az esetre, ha egy csatorna lemaradna valamiről. A 0 kikapcsolja.",
+    "Ha egy elemet már minden indexelőn kerestek, az új kiadásokat az RSS-csatornák figyelik. Adjon meg napokat, hogy a PrimeScryer ennek ellenére újra keressen, arra az esetre, ha egy csatorna lemaradna valamiről. A 0 kikapcsolja.",
   "settings.movieAvailability": "Filmek elérhetősége",
   "settings.libraryMovieAvailabilityDescription":
     "A filmes médiatípus elérhetőségi beállításainak felülírása ehhez a könyvtárhoz. Minden film továbbra is megadhatja saját minimális elérhetőségét.",
@@ -6029,11 +6029,11 @@ const hu: LocaleDictionary = {
   "settings.delayProfileBypassPlaceholder":
     "Hagyja üresen, ha sosem kell megkerülni",
   "settings.delayProfileBypassHelp":
-    "Ha az előnyben részesített protokollon érkező kiadás pontszáma eléri vagy meghaladja ezt a küszöböt, a Scryer a késleltetéstől függetlenül azonnal letölti.",
+    "Ha az előnyben részesített protokollon érkező kiadás pontszáma eléri vagy meghaladja ezt a küszöböt, a PrimeScryer a késleltetéstől függetlenül azonnal letölti.",
   "settings.delayProfileBypassHighestQualityLabel":
     "Késleltetés megkerülése a legjobb minőségnél",
   "settings.delayProfileBypassHighestQualityHelp":
-    "A Scryer azonnal letölti a legjobb minőségű megfelelő kiadást, ha az előnyben részesített protokollon érkezik.",
+    "A PrimeScryer azonnal letölti a legjobb minőségű megfelelő kiadást, ha az előnyben részesített protokollon érkezik.",
   "settings.delayProfileFacetsLabel": "Hatókör",
   "settings.delayProfileFacetsHelp":
     "Mely tartalomtípusokra vonatkozik ez a profil. Ha mindet bejelöletlenül hagyja, minden típusra érvényes.",
@@ -6057,7 +6057,7 @@ const hu: LocaleDictionary = {
   "settings.seedingProfiles": "Seedelési profilok",
   "settings.seedingProfileExisting": "Meglévő seedelési profilok",
   "settings.seedingProfileNone":
-    "Nincs beállított seedelési profil. A Scryer a torrenteket saját seedelési célok nélkül indítja el, ezek a letöltőkliens saját korlátait követik.",
+    "Nincs beállított seedelési profil. A PrimeScryer a torrenteket saját seedelési célok nélkül indítja el, ezek a letöltőkliens saját korlátait követik.",
   "settings.seedingProfileCreate": "Profil létrehozása",
   "settings.seedingProfileCreateNew": "Új seedelési profil létrehozása",
   "settings.seedingProfileEdit": "Profil szerkesztése",
@@ -6131,14 +6131,14 @@ const hu: LocaleDictionary = {
     "A célokat a kiadás által megadott minimális arányra és seedelési időre emeli, hogy a privát trackerek ne rögzítsenek hit and run esetet.",
   "settings.seedingProfilePostImportTrackingLabel": "Importálás után",
   "settings.seedingProfilePostImportTrackingHelp":
-    "A Scryer tovább kezelje-e a torrentet a fájlok importálása után.",
+    "A PrimeScryer tovább kezelje-e a torrentet a fájlok importálása után.",
   "settings.seedingProfilePostImportTrackingPark":
     "Kezelés a célok teljesüléséig",
   "settings.seedingProfilePostImportTrackingHandOff":
     "Átadás a letöltőkliensnek",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Átadva",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "Importálás után a Scryer nem kezeli tovább ezt a torrentet: a bejegyzés a kliensben marad, a Scryer sosem távolítja el automatikusan, és kikerül a sorból. A seedelési célok és a cél teljesülésekor végzett művelet már nem érvényesek — a kliens saját korlátai lépnek életbe. A Scryer seedelés közben is hardlinkkel vagy másolással importálja a fájlokat.",
+    "Importálás után a PrimeScryer nem kezeli tovább ezt a torrentet: a bejegyzés a kliensben marad, a PrimeScryer sosem távolítja el automatikusan, és kikerül a sorból. A seedelési célok és a cél teljesülésekor végzett művelet már nem érvényesek — a kliens saját korlátai lépnek életbe. A PrimeScryer seedelés közben is hardlinkkel vagy másolással importálja a fájlokat.",
   "settings.seedingProfileGoalMetActionLabel": "A cél teljesülésekor",
   "settings.seedingProfileGoalMetActionHelp":
     "Mi történjen a torrenttel, amikor eléri a seedelési célját.",
@@ -6199,18 +6199,18 @@ const hu: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Új ellenőrzött felhasználók automatikus hozzáadása",
   "settings.mediaServerRefreshOffer":
-    "A szerver könyvtárának frissítése, amikor a Scryer médiát importál, átnevez, töröl vagy áthelyez",
+    "A szerver könyvtárának frissítése, amikor a PrimeScryer médiát importál, átnevez, töröl vagy áthelyez",
   "settings.mediaServerRefreshOfferHelp":
     "Ezt a kapcsolatot az Értesítések alatt feliratkoztatja ezekre: {{events}}. Ott módosíthatja vagy eltávolíthatja.",
   "settings.mediaServerRefreshPluginMissing":
     "Az importálás utáni könyvtárfrissítéshez a szerver értesítési bővítménye szükséges, amely nincs telepítve. A telepítéshez nyissa meg ezt:",
   "settings.mediaServerSiloApiUrl": "Silo API-cím",
   "settings.mediaServerSiloApiUrlHelp":
-    "Silo által kiszolgált Jellyfin-kapcsolatnál: a Silo saját API-címe, amelyet a Scryer arra használ, amire a Jellyfin API-ja nem képes, például overlayek küldésére. Jellyfin esetén hagyja üresen.",
+    "Silo által kiszolgált Jellyfin-kapcsolatnál: a Silo saját API-címe, amelyet a PrimeScryer arra használ, amire a Jellyfin API-ja nem képes, például overlayek küldésére. Jellyfin esetén hagyja üresen.",
   "settings.mediaServerSiloDetected": "Silo észlelve",
   "settings.mediaServerPathMappings": "Útvonal-leképezések",
   "settings.mediaServerPathMappingsHelp":
-    "A Scryer minden szabályt szerverútvonal => Scryer-útvonal formában ment.",
+    "A PrimeScryer minden szabályt szerverútvonal => Scryer-útvonal formában ment.",
   "settings.mediaServerValidation": "A név és az alap-URL kötelező.",
   "settings.noMediaServersFound": "Nem található médiaszerver-kapcsolat.",
   "settings.capabilities": "Képességek",
@@ -6220,13 +6220,13 @@ const hu: LocaleDictionary = {
   "settings.watchHistoryLastFullRead": "Utolsó teljes beolvasás: {{time}}",
   "settings.watchHistoryIncomplete": "Az utolsó beolvasás hiányos",
   "settings.watchHistoryIncompleteHelp":
-    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg a Scryer minden engedélyezett médiaszervert teljesen be nem olvasott. Ok: {{reason}}",
+    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg a PrimeScryer minden engedélyezett médiaszervert teljesen be nem olvasott. Ok: {{reason}}",
   "settings.watchHistorySignalCount":
     "{{count}} megtekintett elem {{accounts}} kapcsolt fiókból",
   "settings.watchHistoryDisabled": "Letiltott állapotban nincs beolvasás",
   "settings.watchHistoryStale": "Elavult",
   "settings.watchHistoryStaleHelp":
-    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg a Scryer nemrég nem olvasott be teljesen minden engedélyezett médiaszervert.",
+    "Az életciklus-szabályok ismeretlennek tekintik a megtekintési előzményeket, amíg a PrimeScryer nemrég nem olvasott be teljesen minden engedélyezett médiaszervert.",
   "settings.watchSyncReason.credentialMissing":
     "Ehhez a kapcsolathoz nincs mentett API-kulcs.",
   "settings.watchSyncReason.providerUnsupported":
@@ -6247,19 +6247,19 @@ const hu: LocaleDictionary = {
     "A médiaszerver elutasította a kérést.",
   "settings.watchSyncReason.requestFailed": "A médiaszerver nem érhető el.",
   "settings.watchSyncReason.responseUnreadable":
-    "A médiaszerver olyan választ küldött, amelyet a Scryer nem tudott beolvasni.",
+    "A médiaszerver olyan választ küldött, amelyet a PrimeScryer nem tudott beolvasni.",
   "settings.watchSyncReason.itemsUnreadable":
     "Néhány megtekintett elemet nem sikerült beolvasni.",
   "settings.watchSyncReason.pagingNotHonoured":
-    "A médiaszerver nem oldalanként adta vissza a megtekintési előzményeket, ahogy a Scryer kérte.",
+    "A médiaszerver nem oldalanként adta vissza a megtekintési előzményeket, ahogy a PrimeScryer kérte.",
   "settings.watchSyncReason.filterNotHonoured":
-    "A médiaszerver megtekintetlen elemeket adott vissza, amikor a Scryer megtekintetteket kért.",
+    "A médiaszerver megtekintetlen elemeket adott vissza, amikor a PrimeScryer megtekintetteket kért.",
   "settings.watchSyncReason.unmappedPlayedMovies":
     "Néhány megtekintett filmet nem sikerült könyvtári címhez egyeztetni.",
   "settings.watchSyncReason.unplacedFavorites":
     "Néhány kedvencet nem sikerült könyvtári médiához egyeztetni, ezért annak a fióknak a kedvencei nem számítanak ismertnek.",
   "settings.watchSyncReason.storeFailed":
-    "A Scryer nem tudta menteni a beolvasott megtekintési előzményeket.",
+    "A PrimeScryer nem tudta menteni a beolvasott megtekintési előzményeket.",
   "settings.watchSyncReason.sourceUnavailable":
     "A megtekintési előzmények beolvasása ebben a buildben nem érhető el.",
   "settings.apiKeyConfigured": "API-kulcs mentve",
@@ -6301,25 +6301,25 @@ const hu: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Befejezettek eltávolítása",
   "settings.downloadClientRemoveFailed": "Sikertelenek eltávolítása",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "A Sikertelenek eltávolítása a kliensben meghiúsult letöltésekre vonatkozik. Azt a torrentet, amelynek importálását elutasította, a Scryer mindig úgy takarítja el, mint egy importáltat: a torrent eléri a seedelési célját, majd a kliens eltávolítja.",
+    "A Sikertelenek eltávolítása a kliensben meghiúsult letöltésekre vonatkozik. Azt a torrentet, amelynek importálását elutasította, a PrimeScryer mindig úgy takarítja el, mint egy importáltat: a torrent eléri a seedelési célját, majd a kliens eltávolítja.",
   "settings.downloadClientUseSslInfo":
     "SSL/TLS használata a letöltőklienshez való csatlakozáskor.",
   "settings.downloadClientFilesystemPathMapping":
     "Fájlrendszer-útvonal leképezése (speciális)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Távoli útvonal-leképezésre ritkán van szükség. Csak akkor használja, ha a Scryer és ez a letöltőkliens ugyanazt a letöltési mappát különböző fájlrendszer-útvonalakon látja.",
+    "Távoli útvonal-leképezésre ritkán van szükség. Csak akkor használja, ha a PrimeScryer és ez a letöltőkliens ugyanazt a letöltési mappát különböző fájlrendszer-útvonalakon látja.",
   "settings.downloadClientRemotePathMappings": "Távoli útvonal-leképezések",
   "settings.downloadClientRemotePathMappingsHelp":
-    "A Scryer minden szabályt TÁVOLI => HELYI formában ment.",
+    "A PrimeScryer minden szabályt TÁVOLI => HELYI formában ment.",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "Távoli útvonal",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "A letöltőkliens által jelentett útvonal.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Helyi útvonal",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Az útvonal, amelyet a Scryer ezen a gépen használjon.",
+    "Az útvonal, amelyet a PrimeScryer ezen a gépen használjon.",
   "settings.downloadClientRemotePathMappingsAdd": "Leképezés hozzáadása",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Még nincs beállított útvonal-leképezés. Csak akkor adjon hozzá, ha a Scryer nem tudja olvasni a letöltőkliens által jelentett útvonalat.",
+    "Még nincs beállított útvonal-leképezés. Csak akkor adjon hozzá, ha a PrimeScryer nem tudja olvasni a letöltőkliens által jelentett útvonalat.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Példa",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "Leképezési sor esetén a távoli útvonal kötelező.",
@@ -6332,11 +6332,11 @@ const hu: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "A SABnzbd API-kulcsot vagy felhasználónevet/jelszót támogat. Decypharr esetén ez jellemzően a gazdagép :8282-es portja, URL-alap /sabnzbd, felhasználónév = az Arr URL-je, jelszó = az Arr tokenje.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "NzbDav esetén irányítsa a SAB-kompatibilis befejezett letöltéseket a csatolt completed-symlinks útvonalra, győződjön meg róla, hogy a Scryer helyben olvasni tudja ezt a csatolást, és adjon hozzá távoli útvonal-leképezéseket, ha az NzbDav más látható útvonalat jelent.",
+    "NzbDav esetén irányítsa a SAB-kompatibilis befejezett letöltéseket a csatolt completed-symlinks útvonalra, győződjön meg róla, hogy a PrimeScryer helyben olvasni tudja ezt a csatolást, és adjon hozzá távoli útvonal-leképezéseket, ha az NzbDav más látható útvonalat jelent.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "Decypharr-alapú qBittorrent esetén felhasználónévként az Arr URL-jét, jelszóként az Arr tokenjét adja meg. Az egyező Arr-nevet, például radarr vagy sonarr, az adott médiatípus Letöltőkliens-irányítás beállításában adja meg.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "A befejezett letöltések importálása csak olyan útvonalakról működik, amelyeket a Scryer helyben olvasni tud. Decypharr és NzbDav esetén a Scryer a kliens által jelentett befejezett symlinkmappából importál, ezért csatolja ezt az útvonalat a Scryerbe, és adjon hozzá távoli útvonal-leképezéseket, ha a jelentett útvonalak eltérnek.",
+    "A befejezett letöltések importálása csak olyan útvonalakról működik, amelyeket a PrimeScryer helyben olvasni tud. Decypharr és NzbDav esetén a PrimeScryer a kliens által jelentett befejezett symlinkmappából importál, ezért csatolja ezt az útvonalat a Scryerbe, és adjon hozzá távoli útvonal-leképezéseket, ha a jelentett útvonalak eltérnek.",
   "settings.downloadClientNamePlaceholder": "Saját letöltőkliens",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "pl. api",
@@ -6403,7 +6403,7 @@ const hu: LocaleDictionary = {
   "settings.renameTemplateLabel": "Átnevezési sablon",
   "settings.renameTemplateNoExtensionTitle": "Mentés {ext} nélkül?",
   "settings.renameTemplateNoExtensionDescription":
-    "Ebben az átnevezési sablonban nincs {ext} token. A Scryer minden fájl kiterjesztését a név végéhez fűzi.",
+    "Ebben az átnevezési sablonban nincs {ext} token. A PrimeScryer minden fájl kiterjesztését a név végéhez fűzi.",
   "settings.renameTemplateNoExtensionConfirm": "Mentés mindenképp",
   "settings.renameTemplatePlaceholder": "Helyőrző",
   "settings.renameTemplateRequired": "Az átnevezési sablon kötelező.",
@@ -6518,7 +6518,7 @@ const hu: LocaleDictionary = {
     "Meghatározza, hogyan jelenjenek meg a dátumok és időpontok a felületen.",
   "settings.historyRetentionTitle": "Előzmények megőrzése",
   "settings.historyRetentionHelp":
-    "Ez megőrzi a Scryer felhasználóknak látható előzményeit és auditnaplóját. A módosítások a következő karbantartási futáskor lépnek életbe.",
+    "Ez megőrzi a PrimeScryer felhasználóknak látható előzményeit és auditnaplóját. A módosítások a következő karbantartási futáskor lépnek életbe.",
   "settings.historyRetentionExternalHelp":
     "A beszerzési ideiglenes adatok üzemi takarítása továbbra is fut, és ez nem szabályozza a SABnzbd, az NZBGet vagy a Weaver által megőrzött előzményeket.",
   "settings.featuresHeader": "Funkciók",
@@ -6551,11 +6551,11 @@ const hu: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "A TheDiscDB megkérdezése arról, hogy a Blu-ray melyik címe a film",
   "settings.thediscdbLookupHelp":
-    "Ha egy automatikus importálás Blu-ray lemezmappa, a Scryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, egy külső szolgáltatásnak, hogy kiderítse, melyik cím a film. A könyvtáráról vagy a lemezről semmi mást nem küld el.",
+    "Ha egy automatikus importálás Blu-ray lemezmappa, a PrimeScryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, egy külső szolgáltatásnak, hogy kiderítse, melyik cím a film. A könyvtáráról vagy a lemezről semmi mást nem küld el.",
   "settings.srrdbFilenameRecoveryLabel":
     "Álcázott fájlnevek helyreállítása az srrdb.com-ról",
   "settings.srrdbFilenameRecoveryHelp":
-    "Ha egy SABnzbd- vagy NZBGet-alapú automatikus importálás álcázott nevű videofájlokat tartalmaz, a Scryer minden fájl CRC-32 ellenőrzőösszegét és méretét elküldi az srrdb.com külső szolgáltatásnak az eredeti fájlnév kikereséséhez. A Scryer semmi mást nem küld el a könyvtáráról vagy a fájlról, és a lemezen lévő fájlokat sosem nevezi át.",
+    "Ha egy SABnzbd- vagy NZBGet-alapú automatikus importálás álcázott nevű videofájlokat tartalmaz, a PrimeScryer minden fájl CRC-32 ellenőrzőösszegét és méretét elküldi az srrdb.com külső szolgáltatásnak az eredeti fájlnév kikereséséhez. A PrimeScryer semmi mást nem küld el a könyvtáráról vagy a fájlról, és a lemezen lévő fájlokat sosem nevezi át.",
   "discovery.personalizedDisabled":
     "A személyre szabott felfedezés ki van kapcsolva ennél a példánynál.",
   "discovery.browseBy.action": "Akció",
@@ -6697,7 +6697,7 @@ const hu: LocaleDictionary = {
   "settings.securitySessionDurationSuffix": "napig",
   "settings.generalSaved": "Általános beállítások mentve.",
   "settings.verificationDepthHelp":
-    "Milyen alaposan ellenőrzi a Scryer a másolt fájlt, mielőtt a forráshoz nyúlna.",
+    "Milyen alaposan ellenőrzi a PrimeScryer a másolt fájlt, mielőtt a forráshoz nyúlna.",
   "settings.verificationDepthLabel": "Ellenőrzés mélysége",
   "settings.verificationDepthFull": "Teljes visszaolvasás",
   "settings.verificationDepthFullHelp":
@@ -6883,15 +6883,15 @@ const hu: LocaleDictionary = {
   "label.copied": "Másolva",
   "pwa.offline":
     "Nincs internetkapcsolat. Egyes funkciók esetleg nem érhetők el.",
-  "pwa.installApp": "A Scryer telepítése",
+  "pwa.installApp": "A PrimeScryer telepítése",
   "pwa.iosInstallHint":
     "A telepítéshez koppintson a megosztás gombra, és válassza a „Főképernyőhöz adás” lehetőséget.",
   "smgUpgrade.deprecatedTitle": "Scryer-frissítés ajánlott",
   "smgUpgrade.deprecatedBody":
-    "Ennek a Scryer-verziónak a támogatása hamarosan megszűnik. A Scryer további használatához frissítsen mielőbb.",
+    "Ennek a Scryer-verziónak a támogatása hamarosan megszűnik. A PrimeScryer további használatához frissítsen mielőbb.",
   "smgUpgrade.blockedTitle": "Scryer-frissítés szükséges",
   "smgUpgrade.blockedBody":
-    "Ez a Scryer-verzió már nem támogatott. A Scryer további használatához frissítsen most.",
+    "Ez a Scryer-verzió már nem támogatott. A PrimeScryer további használatához frissítsen most.",
   "smgUpgrade.minimumVersion": "Legkorábbi támogatott verzió: {{version}}",
   "smgUpgrade.deadline": "Támogatás vége: {{date}}",
   "smgUpdate.title": "Scryer-frissítés érhető el",
@@ -7137,7 +7137,7 @@ const hu: LocaleDictionary = {
     "A cím TVDB-egyezésének javítása. A helyi cím és a mappa neve változatlan marad.",
   "title.fixMatchDialogTitle": "Egyezés javítása",
   "title.fixMatchDialogDescription":
-    "{{name}} TVDB-egyezésének javítása. A helyi cím és a mappanév változatlan marad. Sorozatoknál és animéknél a Scryer belsőleg újraépíti az évadokat és epizódokat.",
+    "{{name}} TVDB-egyezésének javítása. A helyi cím és a mappanév változatlan marad. Sorozatoknál és animéknél a PrimeScryer belsőleg újraépíti az évadokat és epizódokat.",
   "title.fixMatchUnnamed": "ez a cím",
   "title.fixMatchSearchPlaceholder": "TVDB-címek keresése",
   "title.fixMatchCurrentTvdbId": "Jelenlegi TVDB-azonosító",
@@ -7152,11 +7152,11 @@ const hu: LocaleDictionary = {
   "title.fixMatchApplyFailed": "Nem sikerült javítani a cím egyezését.",
   "title.changeFolderHeading": "Mappa módosítása",
   "title.changeFolderDescription":
-    "Annak javítása, melyik meglévő mappa tartozik ehhez a címhez. A Scryer nem helyez át fájlokat.",
+    "Annak javítása, melyik meglévő mappa tartozik ehhez a címhez. A PrimeScryer nem helyez át fájlokat.",
   "title.changeFolderAction": "Mappa módosítása",
   "title.changeFolderDialogTitle": "Mappa módosítása",
   "title.changeFolderDialogDescription":
-    "Válassza ki a(z) {{name}} címhez tartozó mappát. A Scryer átruházza a tulajdonjogot, és újra átvizsgálja a mappát; fájlokat nem helyez át.",
+    "Válassza ki a(z) {{name}} címhez tartozó mappát. A PrimeScryer átruházza a tulajdonjogot, és újra átvizsgálja a mappát; fájlokat nem helyez át.",
   "title.changeFolderLibrary": "Könyvtár",
   "title.changeFolderCurrentFolder": "Jelenlegi mappa",
   "title.changeFolderCurrentFolderUnknown":
@@ -7183,20 +7183,20 @@ const hu: LocaleDictionary = {
     "Ez a mappa már ehhez a címhez tartozik.",
   "title.changeFolderOwnershipAnother": "Ez a mappa ehhez tartozik: {{name}}.",
   "title.changeFolderNoOpHelp":
-    "A Scryer semmit sem küld el. Válasszon másik mappát, vagy zárja be ezt a párbeszédablakot.",
+    "A PrimeScryer semmit sem küld el. Válasszon másik mappát, vagy zárja be ezt a párbeszédablakot.",
   "title.changeFolderTrackedMediaCurrent":
     "Követett média a jelenlegi mappában: {{count}}",
   "title.changeFolderTrackedMediaSelected":
     "Követett média a kiválasztott mappában: {{count}}",
   "title.changeFolderNoFilesMoved":
-    "A Scryer nem helyez át fájlokat. Csak a mappaegyezés és az abból származó médiatársítások változnak.",
+    "A PrimeScryer nem helyez át fájlokat. Csak a mappaegyezés és az abból származó médiatársítások változnak.",
   "title.changeFolderConflictHeading":
     "Ez a mappa már egy másik címhez tartozik",
   "title.changeFolderChooseResolution":
     "A folytatáshoz válassza a Mappák cseréje vagy a Mappa átvétele lehetőséget.",
   "title.changeFolderSwapAction": "Mappák cseréje",
   "title.changeFolderSwapExplanation":
-    "{{owner}} megkapja e cím jelenlegi mappáját, ez a cím pedig ezt: {{folder}}. A Scryer mindkét címet újra átvizsgálja.",
+    "{{owner}} megkapja e cím jelenlegi mappáját, ez a cím pedig ezt: {{folder}}. A PrimeScryer mindkét címet újra átvizsgálja.",
   "title.changeFolderTakeOverAction": "Mappa átvétele",
   "title.changeFolderTakeOverExplanation":
     "Ez a cím megkapja ezt: {{folder}}. {{owner}} mappa nélkül marad, egyeztetés nélkülivé válik, és a Függő importálások között javítani kell.",
@@ -7367,7 +7367,7 @@ const hu: LocaleDictionary = {
   "activity.jobs.services.lastActivity": "Utoljára aktív: {{value}}",
   "activity.jobs.services.nextWake": "Következő ébredés: {{value}}",
   "activity.jobs.services.noActivity":
-    "Nincs tevékenység a Scryer indulása óta",
+    "Nincs tevékenység a PrimeScryer indulása óta",
   "activity.jobs.progress.items": "{{done}} / {{total}} elem",
   "activity.jobs.progress.files": "{{done}} / {{total}} fájl",
   "activity.jobs.progress.titles": "{{done}} / {{total}} cím",
@@ -7434,7 +7434,7 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "A forrásfájlt a feladat sorba állítása után lecserélték, áthelyezték vagy törölték.",
   "transcoding.job.reason.assemblyUnavailable":
-    "Minden darab megérkezett, de ez a Scryer még nem tudja egy fájllá összefűzni őket.",
+    "Minden darab megérkezett, de ez a PrimeScryer még nem tudja egy fájllá összefűzni őket.",
   "transcoding.job.reason.assemblyFailed":
     "A darabok egy fájllá fűzése sikertelen volt.",
   "transcoding.join.reason.inputUnreadable":
@@ -7509,7 +7509,7 @@ const hu: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Egy Dolby Vision réteget nem sikerült a beolvasott formájában egyesíteni.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában.",
+    "Várakozás szabad helyre a PrimeScryer átkódolási ideiglenes mappájában.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "A kódolás ismételten sikertelen volt: az ffmpeg nem állt le, amikor erre utasították. A feldolgozó addig nem vállal másik kódolást, amíg az be nem fejeződik.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7525,7 +7525,7 @@ const hu: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "felső félkép először",
   "transcoding.job.fieldOrder.bottomFirst": "alsó félkép először",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában: {{available}} szabad, {{required}} szükséges.",
+    "Várakozás szabad helyre a PrimeScryer átkódolási ideiglenes mappájában: {{available}} szabad, {{required}} szükséges.",
   "transcoding.job.reason.notFound": "Az átkódolási feladat már nem létezik.",
   "transcoding.job.reason.mediaFileNotFound": "A médiafájl már nem létezik.",
   "transcoding.job.reason.profileNotFound":
@@ -7569,7 +7569,7 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Az átkódolási feladat olyan állapotban van, amely ezt nem engedi.",
   "transcoding.job.reason.scratchPathOutside":
-    "Egy rögzített ideiglenes útvonal a Scryer átkódolási ideiglenes mappáján kívül esik, ezért nem lett törölve.",
+    "Egy rögzített ideiglenes útvonal a PrimeScryer átkódolási ideiglenes mappáján kívül esik, ezért nem lett törölve.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Egy lemezimport másolatát az importja állítja újra sorba, nem ez a művelet.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7585,7 +7585,7 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "Az átkódolt fájl ellenőrzött és megmarad, de még nem sikerült a könyvtárba helyezni. Az eredeti változatlan.",
   "transcoding.job.reason.placementRetryAt":
-    "A Scryer legkésőbb {{time}} időpontban újra megpróbálja.",
+    "A PrimeScryer legkésőbb {{time}} időpontban újra megpróbálja.",
   "transcoding.job.reason.placementAttempts":
     "Eddigi próbálkozások: {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
@@ -7622,11 +7622,11 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.waitingForWorkerReturn":
     "Várakozás a feldolgozója újracsatlakozására.",
   "transcoding.job.reason.notWorthEncoding":
-    "Az átkódolt fájl nem kisebb az eredetinél, ezért a Scryer nem helyezte a könyvtárba.",
+    "Az átkódolt fájl nem kisebb az eredetinél, ezért a PrimeScryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputRejected":
-    "Az átkódolt fájl nem ment át az ellenőrzésen, ezért a Scryer nem helyezte a könyvtárba.",
+    "Az átkódolt fájl nem ment át az ellenőrzésen, ezért a PrimeScryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputTrackMismatch":
-    "A kész fájl nem ment át a forráshoz mért ellenőrzésen, ezért a Scryer nem helyezte a könyvtárba. Az eredeti megmaradt.",
+    "A kész fájl nem ment át a forráshoz mért ellenőrzésen, ezért a PrimeScryer nem helyezte a könyvtárba. Az eredeti megmaradt.",
   "transcoding.job.outputCheck.tracks":
     "A kész fájlnak {{output}} sávja van, a forrásnak viszont {{source}}.",
   "transcoding.job.outputCheck.start":
@@ -7648,13 +7648,13 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.placementFailed":
     "Az átkódolt fájlt nem sikerült a könyvtárba helyezni. Az eredeti változatlan maradt.",
   "transcoding.job.reason.destinationTaken":
-    "Ahová az átkódolt fájl kerülne, ott már van egy másik fájl. A Scryer semmit sem írt felül.",
+    "Ahová az átkódolt fájl kerülne, ott már van egy másik fájl. A PrimeScryer semmit sem írt felül.",
   "transcoding.job.reason.originalNotChosen":
     "A minőségi profil nem határozza meg, hogy az eredeti megmaradjon-e vagy törlődjön, ezért az eredeti változatlan maradt.",
   "transcoding.job.reason.episodeUnlinked":
-    "A fájl már egyetlen epizódhoz sincs kapcsolva, ezért a Scryer nem helyezte el az átkódolt változatot, és az eredeti változatlan maradt.",
+    "A fájl már egyetlen epizódhoz sincs kapcsolva, ezért a PrimeScryer nem helyezte el az átkódolt változatot, és az eredeti változatlan maradt.",
   "transcoding.job.reason.diedWithScryer":
-    "A Scryer leállt, miközben maga futtatta ezt az átkódolást, ezért az átkódolás nem indult újra.",
+    "A PrimeScryer leállt, miközben maga futtatta ezt az átkódolást, ezért az átkódolás nem indult újra.",
   "transcoding.job.reason.waitingAfterLostRun":
     "Az utolsó futása elveszett a gazdagép vagy a kapcsolat miatt, ezért a következő futás vár egy ideig.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -7664,15 +7664,15 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "A futásai {{count}} alkalommal egymás után elvesztek a gazdagép vagy a kapcsolat miatt anélkül, hogy új szegmenseket fejeztek volna be, ezért az átkódolás leállt.",
   "transcoding.job.reason.workerAwayTooLong":
-    "A feldolgozója tovább volt távol, mint amennyit a Scryer vár, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
+    "A feldolgozója tovább volt távol, mint amennyit a PrimeScryer vár, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "A feldolgozója több mint {{minutes}} percig volt távol, ezért az átkódolás visszakerült a sorba egy másik feldolgozó számára.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "A Scryer {{count}} alkalommal leállt az általa futtatott lépés közben ({{phase}}), ezért az átkódolás nem indult újra.",
+    "A PrimeScryer {{count}} alkalommal leállt az általa futtatott lépés közben ({{phase}}), ezért az átkódolás nem indult újra.",
   "transcoding.job.reason.runPanicked":
-    "Az átkódolás a Scryer belső hibája miatt leállt.",
+    "Az átkódolás a PrimeScryer belső hibája miatt leállt.",
   "transcoding.job.reason.ffmpegCrashed":
-    "Az ffmpeg összeomlott a kódolás közben, ezért a Scryer nem próbálta újra az átkódolást. Az eredeti változatlan maradt.",
+    "Az ffmpeg összeomlott a kódolás közben, ezért a PrimeScryer nem próbálta újra az átkódolást. Az eredeti változatlan maradt.",
   "transcoding.job.reason.discSeamCheckFailed":
     "A lemez filmjének két része nem illeszkedett tisztán egymáshoz, ezért nem készült filmfájl. A lemez változatlan maradt.",
   "transcoding.job.reason.discTrackMismatch":
@@ -7727,7 +7727,7 @@ const hu: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "a leképezett fájl egy korábbi menetben hibát adott",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "a Scryer nem tudta beolvasni a forrást az igazolásához",
+    "a PrimeScryer nem tudta beolvasni a forrást az igazolásához",
   "transcoding.job.sourceFallback.proofMalformed":
     "a forrás tárolt tartalomigazolása hibás formátumú",
   "activity.importFilter.pending": "Függőben",
@@ -7740,7 +7740,7 @@ const hu: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seedelés",
   "activity.activityFilter.warning": "Figyelmeztetés",
   "activity.historyFilter.all": "Összes",
-  "activity.scryerSubmitted": "A Scryer küldte",
+  "activity.scryerSubmitted": "A PrimeScryer küldte",
   "activity.selectAllImportItems": "Minden importálási elem kijelölése",
   "activity.selectImportItem": "Importálási elem kijelölése",
   "activity.selectedImportCount": "{{count}} kijelölve",
@@ -7830,7 +7830,7 @@ const hu: LocaleDictionary = {
   "queue.seeding.seedTime": "Seedelve: {{value}}",
   "queue.seeding.private": "Privát tracker",
   "queue.seeding.privateTooltip":
-    "Privát tracker. A Scryer magától sosem távolítja el ezt a torrentet a kliensből, hacsak egy seedelési profil célja nem teljesül.",
+    "Privát tracker. A PrimeScryer magától sosem távolítja el ezt a torrentet a kliensből, hacsak egy seedelési profil célja nem teljesül.",
   "queue.errorCode": "Hibakód",
   "queue.showDetails": "Részletek megjelenítése",
   "queue.hideDetails": "Részletek elrejtése",
@@ -7838,13 +7838,13 @@ const hu: LocaleDictionary = {
   "queue.reassignTitle": "Cím módosítása",
   "queue.assignTitleTitle": "Letöltés címének hozzárendelése",
   "queue.assignTitleDescription":
-    "Válassza ki, melyik könyvtári címhez tartozik ez a blokkolt letöltés. A hozzárendelés után a Scryer újra ellenőrzi az importálást.",
+    "Válassza ki, melyik könyvtári címhez tartozik ez a blokkolt letöltés. A hozzárendelés után a PrimeScryer újra ellenőrzi az importálást.",
   "queue.assignTitlePlaceholder": "Címek keresése...",
   "queue.assignTitleResults": "Egyező címek",
   "queue.assignTitleEmpty": "Nem található egyező cím.",
   "queue.assignTitleSearchHint": "A kereséshez írja be egy cím nevét…",
   "queue.assignTitleQueued":
-    "Cím hozzárendelve. A Scryer újraértékeli az importálást.",
+    "Cím hozzárendelve. A PrimeScryer újraértékeli az importálást.",
   "queue.assignTitleFailed": "Nem sikerült hozzárendelni a címet.",
   "queue.assignTitleBeforeImport":
     "A kézi importálás indítása előtt rendeljen hozzá címet.",
@@ -7862,7 +7862,7 @@ const hu: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Csak blokkolt importálás vethető el, és csak elvetett importálás folytatható. Frissítse a sort, és próbálja újra.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Ennek a letöltésnek nincs igazolt Scryer-letöltésindítási előzménye. A Scryer nem tette tiltólistára, nem törölte, és pótló keresést sem indított.",
+    "Ennek a letöltésnek nincs igazolt Scryer-letöltésindítási előzménye. A PrimeScryer nem tette tiltólistára, nem törölte, és pótló keresést sem indított.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Ez a kliensbejegyzés most egy másik letöltéshez tartozik. Frissítse a sort, és próbálja újra.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -7873,9 +7873,9 @@ const hu: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmTitle":
     "Felszabadítja a visszatartott forrásokat?",
   "queue.releaseHeldSourcesConfirmDescription":
-    "A(z) {{download}} importálása befejeződött itt: {{client}}, de a forrásai még vissza vannak tartva. A felszabadítás a letöltés minden importálásáról feloldja a visszatartást. A Scryer az ideiglenes kibontási mappákat csak akkor törli, ha minden bennük lévő videót importált, és semmi más nem használja őket.",
+    "A(z) {{download}} importálása befejeződött itt: {{client}}, de a forrásai még vissza vannak tartva. A felszabadítás a letöltés minden importálásáról feloldja a visszatartást. A PrimeScryer az ideiglenes kibontási mappákat csak akkor törli, ha minden bennük lévő videót importált, és semmi más nem használja őket.",
   "queue.releaseHeldSourcesClientRemoves":
-    "A(z) {{client}} a befejezett letöltések eltávolítására van beállítva. Amint a Scryer megerősíti az importálást, a letöltőkliens eltávolítja ezt a letöltést és a fájljait.",
+    "A(z) {{client}} a befejezett letöltések eltávolítására van beállítva. Amint a PrimeScryer megerősíti az importálást, a letöltőkliens eltávolítja ezt a letöltést és a fájljait.",
   "queue.releaseHeldSourcesClientKeeps":
     "A(z) {{client}} a befejezett letöltések megtartására van beállítva, ezért ez a letöltés a letöltőkliensben marad.",
   "queue.releaseHeldSourcesSuccess": "Visszatartott források felszabadítva.",
@@ -7886,23 +7886,23 @@ const hu: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonSourceCleanupIncomplete":
     "A források azért vannak visszatartva, mert az importálás által lecserélt fájlok eltávolítása nem fejeződött be.",
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
-    "Ennél a letöltésnél az archívumok kibontása sikertelen volt, és a Scryer sosem importálta a kibontatlan archívumokat. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha a Scryer igazoltan importálta minden fájlját; ami importálatlan maradt, az a letöltéssel együtt törlődik.",
+    "Ennél a letöltésnél az archívumok kibontása sikertelen volt, és a PrimeScryer sosem importálta a kibontatlan archívumokat. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha a PrimeScryer igazoltan importálta minden fájlját; ami importálatlan maradt, az a letöltéssel együtt törlődik.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "A Scryernek nincs feljegyzése arról, miért vannak visszatartva ezek a források. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha a Scryer igazoltan importálta minden fájlját; ami benne importálatlan maradt, az a letöltéssel együtt törlődik.",
+    "A Scryernek nincs feljegyzése arról, miért vannak visszatartva ezek a források. A felszabadítás csak akkor jelöli importáltnak a letöltést — ami lehetővé teszi, hogy a letöltőkliens eltávolítsa —, ha a PrimeScryer igazoltan importálta minden fájlját; ami benne importálatlan maradt, az a letöltéssel együtt törlődik.",
   "queue.releaseHeldSourcesTitles":
     "Ez a kiadás a következőket tartalmazza: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "A(z) {{client}} a befejezett letöltéseket a seedelési követelmények teljesülése után eltávolítja. Amint a Scryer megerősíti az importálást, a kliens a seedelés végén eltávolítja ezt a letöltést és a fájljait.",
+    "A(z) {{client}} a befejezett letöltéseket a seedelési követelmények teljesülése után eltávolítja. Amint a PrimeScryer megerősíti az importálást, a kliens a seedelés végén eltávolítja ezt a letöltést és a fájljait.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "A Scryer nem tudta megállapítani, mit tesz a(z) {{client}} ezzel a letöltéssel a felszabadítás után.",
+    "A PrimeScryer nem tudta megállapítani, mit tesz a(z) {{client}} ezzel a letöltéssel a felszabadítás után.",
   "queue.releaseHeldSourcesAwaitingImport":
-    "Visszatartott források felszabadítva. A letöltés nincs teljesen importálva, ezért visszakerült az importáláshoz, és a Scryer semmit sem törölt.",
+    "Visszatartott források felszabadítva. A letöltés nincs teljesen importálva, ezért visszakerült az importáláshoz, és a PrimeScryer semmit sem törölt.",
   "queue.releaseHeldSourcesNotSettled":
     "Visszatartott források felszabadítva, de a letöltést nem sikerült frissíteni. A befejezéshez szabadítsa fel újra.",
   "queue.releaseHeldSourcesUnproven":
-    "Visszatartott források felszabadítva, de semmi sem igazolja, hogy a Scryer a letöltés minden fájlját importálta, ezért nem jelölte importáltnak, és semmit sem takarított el. Importálja a többit, vagy távolítsa el saját maga.",
+    "Visszatartott források felszabadítva, de semmi sem igazolja, hogy a PrimeScryer a letöltés minden fájlját importálta, ezért nem jelölte importáltnak, és semmit sem takarított el. Importálja a többit, vagy távolítsa el saját maga.",
   "queue.releaseHeldSourcesNotSettledNothingCleaned":
-    "Visszatartott források felszabadítva, de a Scryer nem zárta le a letöltést, és semmit sem takarított el.",
+    "Visszatartott források felszabadítva, de a PrimeScryer nem zárta le a letöltést, és semmit sem takarított el.",
   "queue.releaseHeldSourcesWorkspacesPreserved":
     "Néhány ideiglenes kibontási mappa megmaradt: {{reasons}}.",
   "queue.releaseHeldSourcesPreservedNotOwned":
@@ -7942,7 +7942,7 @@ const hu: LocaleDictionary = {
   "queue.passwordRetryRefused":
     "A letöltőkliens elutasította az újrapróbálást. A letöltés megmaradt.",
   "queue.passwordRetryUncertain":
-    "Az újrapróbálás eredménye bizonytalan. A letöltés az egyeztetésig megmarad; a Scryer nem küldött újabb újrapróbálást.",
+    "Az újrapróbálás eredménye bizonytalan. A letöltés az egyeztetésig megmarad; a PrimeScryer nem küldött újabb újrapróbálást.",
   "queue.passwordRetryFailed":
     "A jelszavas újrapróbálást nem sikerült elindítani. Az aktuális állapot ellenőrzéséhez frissítse a feladatot.",
   "queue.resumeFailed": "Nem sikerült folytatni a letöltést.",
@@ -7952,7 +7952,7 @@ const hu: LocaleDictionary = {
   "queue.removeFromDownloader": "Eltávolítás a letöltőből",
   "queue.deleteConfirmTitle": "Eltávolítás a letöltőből",
   "queue.deleteConfirmDescription":
-    "Eltávolítja ezt a letöltést a letöltőből? Miután a letöltő megerősíti az eltávolítást, a Scryer figyelmen kívül hagyja.",
+    "Eltávolítja ezt a letöltést a letöltőből? Miután a letöltő megerősíti az eltávolítást, a PrimeScryer figyelmen kívül hagyja.",
   "queue.bulkDeleteQueued":
     "{{count}} letöltés eltávolítása a letöltőből sorba állítva.",
   "queue.bulkDeletePartial":
@@ -7960,7 +7960,7 @@ const hu: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Nem sikerült törölni a kijelölt letöltéseket.",
   "queue.bulkDeleteConfirmTitle": "Kijelöltek eltávolítása a letöltőből",
   "queue.bulkDeleteConfirmDescription":
-    "Eltávolítja a(z) {{count}} kijelölt letöltést a letöltőből? A fájljaik a lemezen maradnak. A sikeres eltávolítás után a Scryer figyelmen kívül hagyja őket.",
+    "Eltávolítja a(z) {{count}} kijelölt letöltést a letöltőből? A fájljaik a lemezen maradnak. A sikeres eltávolítás után a PrimeScryer figyelmen kívül hagyja őket.",
   "queue.removeDialog.deleteFiles": "Letöltött fájlok törlése",
   "queue.removeDialog.filesDeleted":
     "A letöltőkliens a letöltéssel együtt annak fájljait is törli.",
@@ -7969,9 +7969,9 @@ const hu: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Ez a torrent nem érte el a seedelési célját. Eltávolítása azonnal leállítja a seedelést.",
   "queue.seedingWarning.unknown":
-    "A Scryer nem tudja megállapítani, hogy ez a torrent elérte-e a seedelési célját. Eltávolítása azonnal leállítja a seedelést.",
+    "A PrimeScryer nem tudja megállapítani, hogy ez a torrent elérte-e a seedelési célját. Eltávolítása azonnal leállítja a seedelést.",
   "queue.markFailedConfirmDescription":
-    "A Scryer tiltólistára teszi a kiadást, a letöltőkliens pedig törli a letöltést és a fájljait.",
+    "A PrimeScryer tiltólistára teszi a kiadást, a letöltőkliens pedig törli a letöltést és a fájljait.",
   "queue.manualUnavailableForResult":
     "Ennél a találatnál a kézi sorba állítás nem érhető el.",
   "queue.belowMinimumSeeders":
@@ -7989,7 +7989,7 @@ const hu: LocaleDictionary = {
   "system.diagnosticsBundle.download": "Diagnosztikai csomag letöltése",
   "system.diagnosticsBundle.preparing": "Diagnosztika előkészítése…",
   "system.diagnosticsBundle.helper":
-    "Naplók, mérőszámok és a beállítások összefoglalója egy fájlban a karbantartónak. A Scryer a csomagot a lehetőségekhez mérten megtisztítja, így biztonságosan megosztható egy Discord-jegyben, de GitHub-issue-ban vagy nyilvános Discord-csatornán való megosztása nem ajánlott.",
+    "Naplók, mérőszámok és a beállítások összefoglalója egy fájlban a karbantartónak. A PrimeScryer a csomagot a lehetőségekhez mérten megtisztítja, így biztonságosan megosztható egy Discord-jegyben, de GitHub-issue-ban vagy nyilvános Discord-csatornán való megosztása nem ajánlott.",
   "system.diagnosticsBundle.failed":
     "Nem sikerült letölteni a diagnosztikai csomagot.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -8076,9 +8076,9 @@ const hu: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "A bővítmény bejelentkezési képét nem sikerült beolvasni.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Ez az indexelő olyan bejelentkezési ellenőrzést kér, amelyet a Scryer nem tud megjeleníteni.",
+    "Ez az indexelő olyan bejelentkezési ellenőrzést kér, amelyet a PrimeScryer nem tud megjeleníteni.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "A bejelentkezési kép olyan formátumú, amelyet a Scryer nem jelenít meg.",
+    "A bejelentkezési kép olyan formátumú, amelyet a PrimeScryer nem jelenít meg.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "A bejelentkezési kép túl nagy a megjelenítéshez.",
   "settings.advancedConfig": "Speciális",
@@ -8119,7 +8119,7 @@ const hu: LocaleDictionary = {
   "settings.notSetUp": "Nincs beállítva",
   "settings.resetMfa": "Hitelesítési tényezők visszaállítása",
   "settings.resetMfaConfirm":
-    "Visszaállítja {{name}} hitelesítési tényezőit? A Scryer minden aktív munkamenetét és regisztrált hitelesítési tényezőjét visszavonja. Újra az elsődleges hitelesítő adataira lesz szüksége. Ha a bejelentkezési szabályzat MFA-t ír elő, új jelkulcsot vagy hitelesítőt kell regisztrálnia; ellenkező esetben a következő jelszavas bejelentkezése regisztráció nélkül sikerül.",
+    "Visszaállítja {{name}} hitelesítési tényezőit? A PrimeScryer minden aktív munkamenetét és regisztrált hitelesítési tényezőjét visszavonja. Újra az elsődleges hitelesítő adataira lesz szüksége. Ha a bejelentkezési szabályzat MFA-t ír elő, új jelkulcsot vagy hitelesítőt kell regisztrálnia; ellenkező esetben a következő jelszavas bejelentkezése regisztráció nélkül sikerül.",
   "settings.loginEnabled": "Bejelentkezés engedélyezve",
   "settings.loginDisabled": "Bejelentkezés letiltva",
   "settings.accountOrigin.scryer": "Scryer-fiók",
@@ -8131,7 +8131,7 @@ const hu: LocaleDictionary = {
   "settings.enableLogin": "Bejelentkezés engedélyezése",
   "settings.disableLogin": "Bejelentkezés letiltása",
   "settings.disableLoginConfirm":
-    "Letiltja {{name}} bejelentkezését? A hitelesítő adatai és tényezői megmaradnak, de a Scryer visszavonja a meglévő munkameneteit.",
+    "Letiltja {{name}} bejelentkezését? A hitelesítő adatai és tényezői megmaradnak, de a PrimeScryer visszavonja a meglévő munkameneteit.",
   "settings.rules": "Egyéni szabályok",
   "settings.noRulesFound": "Nincs beállított egyéni szabály.",
   "settings.trashPacksTitle": "TRaSH Guides nyelvi csomagok",
@@ -8255,7 +8255,7 @@ const hu: LocaleDictionary = {
   "settings.maintainerrImportAction": "Átállás a Maintainerrről",
   "settings.maintainerrImportTitle": "Átállás a Maintainerrről",
   "settings.maintainerrImportDescription":
-    "A Scryer beolvassa egy futó Maintainerr szabálycsoportjait, és mindegyiket életciklus-szabályként menti.",
+    "A PrimeScryer beolvassa egy futó Maintainerr szabálycsoportjait, és mindegyiket életciklus-szabályként menti.",
   "settings.maintainerrImportBaseUrl": "Maintainerr URL-je",
   "settings.maintainerrImportStart": "Importálás indítása",
   "settings.maintainerrImportStartAnother": "Újabb importálás",
@@ -8286,7 +8286,7 @@ const hu: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "A csoportnak több szabálya van, mint amennyit egy életciklus-szabály tartalmazhat.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "A csoport médiatípusával a Scryer nem foglalkozik.",
+    "A csoport médiatípusával a PrimeScryer nem foglalkozik.",
   "settings.maintainerrImportCode.ruleInvalid": "Egy szabály hibás formátumú.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "Egy szabály egy másik tulajdonsággal hasonlít össze, amely hiányzik.",
@@ -8297,7 +8297,7 @@ const hu: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Egy szabály olyan tulajdonságot olvas, amelyet a Maintainerr nem sorol fel.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Egy szabály olyan tulajdonságot olvas, amelynek nincs megfelelője a Scryer adatai között.",
+    "Egy szabály olyan tulajdonságot olvas, amelynek nincs megfelelője a PrimeScryer adatai között.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Egy szabály médiaszerver-gyűjteményeket, lejátszási listákat vagy címkéket olvas.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
@@ -8307,11 +8307,11 @@ const hu: LocaleDictionary = {
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Egy szabály dátumok egyezését vizsgálja, ami a Maintainerr időzónájától függ.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Egy szabály olyan listát olvas, amelynek a Scryer csak egy részét tárolja, és ezért olyan címekre is illeszkedhet, amelyekre a Maintainerr nem.",
+    "Egy szabály olyan listát olvas, amelynek a PrimeScryer csak egy részét tárolja, és ezért olyan címekre is illeszkedhet, amelyekre a Maintainerr nem.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
     "Egy szabály egy érték hiányára illeszkedik, és a Scryerből hiányozhat olyan érték, amely a Maintainerrben megvan.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "Egy szabály olyan dátumot hasonlít össze, amelyet a Scryer a Maintainerrtől eltérően rögzíthet, és az eltérés iránya miatt olyan címekre is illeszkedhet, amelyekre a Maintainerr nem.",
+    "Egy szabály olyan dátumot hasonlít össze, amelyet a PrimeScryer a Maintainerrtől eltérően rögzíthet, és az eltérés iránya miatt olyan címekre is illeszkedhet, amelyekre a Maintainerr nem.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
     "Egy szabály olyan felhasználót nevez meg, akinek a nevét egyetlen Scryer-felhasználó sem viseli, így minden olyan címre illeszkedne, amelyet ő nem játszott le.",
   "settings.maintainerrImportCode.scopeAllLibraries":
@@ -8325,7 +8325,7 @@ const hu: LocaleDictionary = {
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "A csoport minőségi profilját sem a Sonarr, sem a Radarr nem sorolja fel.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Egyetlen Scryer minőségi profil neve sem egyezik a csoport minőségi profiljáéval.",
+    "Egyetlen PrimeScryer minőségi profil neve sem egyezik a csoport minőségi profiljáéval.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "A lefordított szabály nagyobb, mint amekkora egy életciklus-szabály lehet.",
   "settings.maintainerrImportCode.sourceInvalid":
@@ -8342,7 +8342,7 @@ const hu: LocaleDictionary = {
   "settings.refSubtitle":
     "Kattintson a Rego-szabályok számára elérhető összes mező teljes referenciájának kibontásához.",
   "settings.refIntro":
-    "Minden szabály egy bemeneti objektumot kap öt felső szintű dokumentummal. A Rego-kód ezeket az input.release, input.profile, input.context, input.builtin_score és input.file útján éri el. Az input.file null, amikor a Scryer egy indexelőtalálatot pontoz, és akkor van kitöltve, amikor magát a fájlt elemezték: a letöltés utáni importálási ellenőrzéskor, valamint egy könyvtárban már meglévő fájl újrapontozásakor.",
+    "Minden szabály egy bemeneti objektumot kap öt felső szintű dokumentummal. A Rego-kód ezeket az input.release, input.profile, input.context, input.builtin_score és input.file útján éri el. Az input.file null, amikor a PrimeScryer egy indexelőtalálatot pontoz, és akkor van kitöltve, amikor magát a fájlt elemezték: a letöltés utáni importálási ellenőrzéskor, valamint egy könyvtárban már meglévő fájl újrapontozásakor.",
   "settings.refColField": "Mező",
   "settings.refColType": "Típus",
   "settings.refColDescription": "Leírás",
@@ -8364,7 +8364,7 @@ const hu: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Hangcsatorna-konfiguráció (pl. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "ISO 639-3 hangnyelvkódok (pl. eng, jpn). Tartalmazza az indexelőlista által jelentett, a letöltés indításakor rögzített nyelveket, valamint a Scryer által kikövetkeztetett nyelveket: egy dual-audio vagy MULTi jelölő hozzáadja a cím eredeti nyelvét (és az eng-et, ha nincs megnevezett nyelv), egy jelöletlen kiadás pedig hozzáadja az eredeti nyelvet, ha a profil hangnyelveket ír elő. Azok a fájlok, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak, csak azt adják hozzá, amit a név és a fájl mutat",
+    "ISO 639-3 hangnyelvkódok (pl. eng, jpn). Tartalmazza az indexelőlista által jelentett, a letöltés indításakor rögzített nyelveket, valamint a PrimeScryer által kikövetkeztetett nyelveket: egy dual-audio vagy MULTi jelölő hozzáadja a cím eredeti nyelvét (és az eng-et, ha nincs megnevezett nyelv), egy jelöletlen kiadás pedig hozzáadja az eredeti nyelvet, ha a profil hangnyelveket ír elő. Azok a fájlok, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak, csak azt adják hozzá, amit a név és a fájl mutat",
   "settings.refReleaseIndexerLanguages":
     "Az indexelőlista által magától jelentett, a letöltés indításakor rögzített ISO 639-3 hangnyelvkódok. Soha nem a névből vagy a címből kikövetkeztetve; üres, ha az indexelő nem adott meg semmit",
   "settings.refReleaseLangsSub": "ISO 639-3 feliratnyelvkódok",
@@ -8431,7 +8431,7 @@ const hu: LocaleDictionary = {
   "settings.refReleaseSizeBytes":
     "Fájlméret bájtban (átváltáshoz használja a scryer.size_gib() függvényt)",
   "settings.refReleaseAgeDays":
-    "Egész napok száma az indexelő közzétételi idejétől a letöltés indításáig. A letöltés indításakor rögzített indexelőlista-adat: a letöltésindításkori kor, amely utána nem változik. Egy még el nem indított kiadás korát a Scryer a jelenig számítja. Null, ha a közzétételi idő ismeretlen, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
+    "Egész napok száma az indexelő közzétételi idejétől a letöltés indításáig. A letöltés indításakor rögzített indexelőlista-adat: a letöltésindításkori kor, amely utána nem változik. Egy még el nem indított kiadás korát a PrimeScryer a jelenig számítja. Null, ha a közzétételi idő ismeretlen, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseThumbsUp":
     "Az indexelő pozitív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseThumbsDown":
@@ -8647,13 +8647,13 @@ const hu: LocaleDictionary = {
   "settings.refSandboxReadOnly":
     "Csak olvasható bemenet — a szabályok csak a bemeneti dokumentumot olvashatják. Nem módosíthatják az alkalmazás állapotát, és nem őrizhetnek meg adatot a kiértékelések között.",
   "settings.refSandboxOutputRestricted":
-    "A kimenet a score_entry-re korlátozódik — a Scryer minden szabályból csak a score_entry leképezést olvassa ki. Minden más definíció vagy értékadás figyelmen kívül marad.",
+    "A kimenet a score_entry-re korlátozódik — a PrimeScryer minden szabályból csak a score_entry leképezést olvassa ki. Minden más definíció vagy értékadás figyelmen kívül marad.",
   "settings.refSandboxIntegerOnly":
     "Csak egész pontszámváltozások — a score_entry értékeinek i32 tartományba eső egész számoknak kell lenniük. A lebegőpontos számokat az ellenőrzés elutasítja (átváltáshoz használja a round() vagy a ceil() függvényt).",
   "settings.refSandboxValidation":
-    "Mentés előtti ellenőrzés — a Scryer mentés előtt lefordítja a szabályokat, és szintetikus bemeneten próbafuttatással teszteli őket. Az érvénytelen szabályokat elutasítja.",
+    "Mentés előtti ellenőrzés — a PrimeScryer mentés előtt lefordítja a szabályokat, és szintetikus bemeneten próbafuttatással teszteli őket. Az érvénytelen szabályokat elutasítja.",
   "settings.refSandboxErrorIsolation":
-    "Hibaelkülönítés — ha egy szabály futás közben hibázik, a többi szabály kiértékelése rendben folytatódik. Pontozás közben a Scryer naplózza a hibát, és a szabály 0-val járul hozzá. A letöltés utáni importálási ellenőrzéskor a szabály hibája felülvizsgálatra visszatartja az importálást.",
+    "Hibaelkülönítés — ha egy szabály futás közben hibázik, a többi szabály kiértékelése rendben folytatódik. Pontozás közben a PrimeScryer naplózza a hibát, és a szabály 0-val járul hozzá. A letöltés utáni importálási ellenőrzéskor a szabály hibája felülvizsgálatra visszatartja az importálást.",
   "settings.refSectionOutput": "A szabálykimenet formátuma",
   "settings.refOutputIntro":
     "A szabályoknak egy score_entry szabályt kell definiálniuk, amely szöveges kulcsok (pontozási kódok) és egész értékek (pontváltozások) leképezését adja vissza. A pozitív értékek növelik, a negatívak büntetik a kiadást, a scryer.block_score() pedig egy ellensúlyozható -10000-es büntetéssel járul hozzá. A jogosultság minden hozzájárulás után dől el; a kötelező profilkövetelmények továbbra is blokkolnak. A fájlalapú szabályok letöltés előtt magától értetődően semmit sem tesznek, mert az input.file a letöltés utáni kiértékelésig null.",
@@ -8681,9 +8681,10 @@ const hu: LocaleDictionary = {
   "settings.overlays.passQueued": "Újraépítés sorba állítva.",
   "settings.overlays.pushTitle": "Médiaszerverek",
   "settings.overlays.pushHelp":
-    "Ha később a szerveren módosít egy posztert, az érintetlen marad. Egy szerver kikapcsolásakor a Scryer minden posztert overlay nélkül tesz vissza.",
+    "Ha később a szerveren módosít egy posztert, az érintetlen marad. Egy szerver kikapcsolásakor a PrimeScryer minden posztert overlay nélkül tesz vissza.",
   "settings.overlays.pushFor": "Poszterek feltöltése ide: {{server}}",
-  "settings.overlays.pushOn": "A Scryer feltölti a postereket ide: {{server}}.",
+  "settings.overlays.pushOn":
+    "A PrimeScryer feltölti a postereket ide: {{server}}.",
   "settings.overlays.pushOff":
     "Az overlay nélküli poszterek visszakerülnek ide: {{server}}.",
   "settings.overlays.pushCounts": "{{count}} naprakész",
@@ -8737,11 +8738,11 @@ const hu: LocaleDictionary = {
   "settings.overlays.refusal.episodeFacetUnsupported":
     "Epizód-overlayek csak sorozat- és anime-könyvtárakhoz vannak.",
   "settings.overlays.refusal.episodeStillFetchFailed":
-    "Az epizód állóképét nem sikerült lekérni. A Scryer később újra megpróbálja.",
+    "Az epizód állóképét nem sikerült lekérni. A PrimeScryer később újra megpróbálja.",
   "settings.overlays.revertAll": "Mind visszaállítása az eredetire",
   "settings.overlays.revertConfirmTitle": "Visszaállít minden posztert?",
   "settings.overlays.revertConfirm":
-    "A Scryer minden könyvtárban kikapcsolja az overlayeket, és minden posztert ismét az eredetiből szolgál ki. A renderelt overlayek törlődnek; az eredetik megmaradnak.",
+    "A PrimeScryer minden könyvtárban kikapcsolja az overlayeket, és minden posztert ismét az eredetiből szolgál ki. A renderelt overlayek törlődnek; az eredetik megmaradnak.",
   "settings.overlays.reverted": "{{count}} poszter visszaállítva az eredetire.",
   "settings.overlays.librariesTitle": "Könyvtárak",
   "settings.overlays.library": "Könyvtár",
@@ -8752,10 +8753,10 @@ const hu: LocaleDictionary = {
   "settings.overlays.episodesFor": "Epizód-overlayek: {{library}}",
   "settings.overlays.enablePostersTitle": "Bekapcsolja a poszter-overlayeket?",
   "settings.overlays.enablePostersConfirm":
-    "A Scryer a(z) {{library}} könyvtár minden címéhez egy renderelt posztert tárol az adatmappájában. Győződjön meg róla, hogy van hozzá elég hely.",
+    "A PrimeScryer a(z) {{library}} könyvtár minden címéhez egy renderelt posztert tárol az adatmappájában. Győződjön meg róla, hogy van hozzá elég hely.",
   "settings.overlays.enableEpisodesTitle": "Bekapcsolja az epizód-overlayeket?",
   "settings.overlays.enableEpisodesConfirm":
-    "A Scryer a(z) {{library}} könyvtár minden fájllal rendelkező epizódjához saját képet tárol az adatmappájában, ami sok lemezterületet foglalhat. A Scryer a médiaszerver epizódképeit a forrásból származó epizód-állókép saját másolatára cseréli. Ha később kikapcsolja, a sima állókép kerül vissza, nem pedig egy korábban ott lévő egyéni címkártya.",
+    "A PrimeScryer a(z) {{library}} könyvtár minden fájllal rendelkező epizódjához saját képet tárol az adatmappájában, ami sok lemezterületet foglalhat. A PrimeScryer a médiaszerver epizódképeit a forrásból származó epizód-állókép saját másolatára cseréli. Ha később kikapcsolja, a sima állókép kerül vissza, nem pedig egy korábban ott lévő egyéni címkártya.",
   "settings.overlays.diskEstimatePosters":
     "Becsült lemezterület: {{size}} {{count}} címhez.",
   "settings.overlays.diskEstimateEpisodes":
@@ -8927,7 +8928,7 @@ const hu: LocaleDictionary = {
   "settings.subtitleProviderStatus": "Állapot",
   "settings.subtitleProviderFacets": "Tartalomtípusok",
   "settings.subtitleProviderFacetsHelp":
-    "A Scryer csak a kiválasztott tartalomtípusoknál keres ennél a szolgáltatónál. A bővítmények javaslatai adják az alapértelmezéseket, de nem korlátozzák a választását.",
+    "A PrimeScryer csak a kiválasztott tartalomtípusoknál keres ennél a szolgáltatónál. A bővítmények javaslatai adják az alapértelmezéseket, de nem korlátozzák a választását.",
   "settings.subtitleProviderEmpty": "Még nincs beállított feliratszolgáltató.",
   "settings.subtitleProviderCreate": "Feliratszolgáltató hozzáadása",
   "settings.subtitleProviderCreateNew": "Új feliratszolgáltató létrehozása",
@@ -8971,10 +8972,10 @@ const hu: LocaleDictionary = {
   "settings.sub.syncThresholdMovie":
     "Automatikus javítás ennél a százaléknál vagy alatta (filmek)",
   "settings.sub.syncThresholdHelp":
-    "Az alacsony pontszámú feliratoknál nagyobb az időzítési hibák esélye. Az ennél nagyobb egyezési százalékú feliratokat a Scryer jól időzítettnek tekinti.",
+    "Az alacsony pontszámú feliratoknál nagyobb az időzítési hibák esélye. Az ennél nagyobb egyezési százalékú feliratokat a PrimeScryer jól időzítettnek tekinti.",
   "settings.sub.syncMaxOffset": "Legnagyobb javítás (másodperc)",
   "settings.sub.syncMaxOffsetHelp":
-    "A Scryer kihagyja az ennél nagyobb időzítésmódosításokat, hogy ne rontson el egy valószínűleg már elég pontos feliratot.",
+    "A PrimeScryer kihagyja az ennél nagyobb időzítésmódosításokat, hogy ne rontson el egy valószínűleg már elég pontos feliratot.",
   "settings.sub.syncPluginRequiredTitle": "Enhanced Subtitle Sync szükséges",
   "settings.sub.syncPluginRequiredDescription":
     "Az automatikus időzítésjavítási beállítások feloldásához telepítse ezt: {{plugin}}.",
@@ -9004,7 +9005,7 @@ const hu: LocaleDictionary = {
   "settings.pp.scriptType": "Szkript típusa",
   "settings.pp.filePath": "Fájl útvonala",
   "settings.pp.filePathHelp":
-    "Egy futtatható szkript abszolút útvonala a szerveren. A Scryer nem alkalmaz argumentumokat, átirányítást és shell-kiterjesztést.",
+    "Egy futtatható szkript abszolút útvonala a szerveren. A PrimeScryer nem alkalmaz argumentumokat, átirányítást és shell-kiterjesztést.",
   "settings.pp.blocking": "Blokkoló",
   "settings.pp.fireAndForget": "Indítás és továbblépés",
   "settings.pp.executionMode": "Futtatási mód",
@@ -9020,7 +9021,7 @@ const hu: LocaleDictionary = {
     "A kimenet nincs rögzítve. A kimenet megtekintéséhez kapcsolja be a hibakeresési módot ennél a szkriptnél.",
   "settings.pp.envHeading": "Környezeti változók",
   "settings.pp.envDescription":
-    "A szkriptek a SCRYER_METADATA változóban egy JSON-tartalmat kapnak, valamint az alább látható kényelmi változókat. Az értékek null értékűek lehetnek, ha a Scryer nem ismeri őket.",
+    "A szkriptek a SCRYER_METADATA változóban egy JSON-tartalmat kapnak, valamint az alább látható kényelmi változókat. Az értékek null értékűek lehetnek, ha a PrimeScryer nem ismeri őket.",
   "settings.pp.created": "Szkript létrehozva.",
   "settings.pp.updated": "Szkript frissítve.",
   "settings.pp.deleted": "Szkript törölve.",
@@ -9095,7 +9096,7 @@ const hu: LocaleDictionary = {
   "settings.pluginInstallManually": "Kézi telepítés",
   "settings.pluginManualUploadTitle": "Helyi fájl feltöltése",
   "settings.pluginManualUploadHelp":
-    "Töltsön fel egy helyi bővítménybuildet a gyors iterációhoz. A Scryer nyers .wasm fájlokat és .wasm.zst csomagokat fogad el.",
+    "Töltsön fel egy helyi bővítménybuildet a gyors iterációhoz. A PrimeScryer nyers .wasm fájlokat és .wasm.zst csomagokat fogad el.",
   "settings.pluginManualUploadSelect": "Bővítményfájl kiválasztása",
   "settings.pluginManualUploadInstall": "Fájl áttekintése és telepítése",
   "settings.pluginManualUploadNoFile": "Nincs kiválasztott bővítményfájl.",
@@ -9111,7 +9112,7 @@ const hu: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Helyi bővítmény telepítése",
   "settings.pluginManualRepoTitle": "Telepítés GitHub-tárolóból",
   "settings.pluginManualRepoHelp":
-    "Nem ellenőrzött bővítmény telepítése közvetlenül egy olyan GitHub-bővítménytárolóból, amely a Scryer bővítménykatalógus-formátumában publikál.",
+    "Nem ellenőrzött bővítmény telepítése közvetlenül egy olyan GitHub-bővítménytárolóból, amely a PrimeScryer bővítménykatalógus-formátumában publikál.",
   "settings.pluginManualRepoUrl": "GitHub-bővítménytároló",
   "settings.pluginInspectManual": "Tároló vizsgálata",
   "settings.pluginOverride": "Felülírás",
@@ -9149,7 +9150,7 @@ const hu: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Letöltésindítások havonta legfeljebb",
   "form.indexerMonthlyLimitPlaceholder": "Nincs korlát",
   "form.indexerMonthlyLimitHelp":
-    "Csak az ezen Scryer-példány által észlelt forgalmat számolja. A Scryer a letöltésindítást a kiadás lekérése előtt lefoglalja, és bizonytalan kimenetel esetén is beszámítja. A korlátok minden hónap elsején 00:00 UTC-kor nullázódnak.",
+    "Csak az ezen Scryer-példány által észlelt forgalmat számolja. A PrimeScryer a letöltésindítást a kiadás lekérése előtt lefoglalja, és bizonytalan kimenetel esetén is beszámítja. A korlátok minden hónap elsején 00:00 UTC-kor nullázódnak.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "A havi kérések maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9157,7 +9158,7 @@ const hu: LocaleDictionary = {
   "form.providerTypePlaceholder": "Szolgáltatótípus",
   "form.subtitleProviderValidation": "A név és a szolgáltatótípus kötelező.",
   "form.subtitleProviderFacetsRequired":
-    "Válasszon legalább egy tartalomtípust. A Scryer soha nem keres olyan szolgáltatónál, amelyhez nincs kiválasztva tartalomtípus.",
+    "Válasszon legalább egy tartalomtípust. A PrimeScryer soha nem keres olyan szolgáltatónál, amelyhez nincs kiválasztva tartalomtípus.",
   "form.apiKeyInputPlaceholder": "API-kulcs",
   "form.apiKeyStoredPlaceholder": "tárolva (a megtartáshoz hagyja üresen)",
   "form.usernamePlaceholder": "felhasználónév",
@@ -9177,7 +9178,7 @@ const hu: LocaleDictionary = {
     "Minőségi szintek és archív minőség",
   "qualityProfile.qualityPreference": "Minőségi sorrend",
   "qualityProfile.qualityPreferenceHelp":
-    "A legelőnyösebb elöl. A döntési sorrend minőségiszint-lépésében a Scryer e sorrend szerint hasonlítja össze a kiadásokat. Az új szintek a legkevésbé előnyös helyre kerülnek.",
+    "A legelőnyösebb elöl. A döntési sorrend minőségiszint-lépésében a PrimeScryer e sorrend szerint hasonlítja össze a kiadásokat. Az új szintek a legkevésbé előnyös helyre kerülnek.",
   "qualityProfile.moveQualityTierUp": "{{value}} feljebb mozgatása",
   "qualityProfile.moveQualityTierDown": "{{value}} lejjebb mozgatása",
   "qualityProfile.dragQualityTier": "Húzással átrendezhető: {{value}}",
@@ -9189,7 +9190,7 @@ const hu: LocaleDictionary = {
     "Minden ismert minőségi szint ki van választva.",
   "qualityProfile.archivalQuality": "Archív minőség",
   "qualityProfile.archivalQualityInfo":
-    "A hosszú távú megőrzésre szánt minőségi szint. Ha még nincs archív minőség, a Scryer először magasabb minőséget is letölthet, majd később lecseréli, amikor megtalálja az archív minőségű kiadást.",
+    "A hosszú távú megőrzésre szánt minőségi szint. Ha még nincs archív minőség, a PrimeScryer először magasabb minőséget is letölthet, majd később lecseréli, amikor megtalálja az archív minőségű kiadást.",
   "qualityProfile.qualityTiers": "Minőségi szintek",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR engedélyezve",
@@ -9262,7 +9263,7 @@ const hu: LocaleDictionary = {
     "AI-jal felskálázott kiadások tiltása. Ezek gyakran műtermékeket tartalmaznak, és nem valódi natív felbontásúak.",
   "qualityProfile.cutoffTier": "Küszöbszint",
   "qualityProfile.cutoffTierInfo":
-    "A minőségjavítás leáll, amint a Scryer ennek a minőségi szintnek (vagy jobbnak) elindította a letöltését. Megakadályozza a felesleges újraletöltéseket.",
+    "A minőségjavítás leáll, amint a PrimeScryer ennek a minőségi szintnek (vagy jobbnak) elindította a letöltését. Megakadályozza a felesleges újraletöltéseket.",
   "qualityProfile.cutoffNone": "Nincs küszöb",
   "qualityProfile.minScoreToGrab": "Minimális pontszám a letöltéshez",
   "qualityProfile.minScoreToGrabInfo":
@@ -9452,7 +9453,7 @@ const hu: LocaleDictionary = {
     "{{file}} jelentése hibásként. A jelentési szabályok vagy egy rendszergazda döntik el, mi történik ezután.",
   "mediaFile.markBadOnly": "Csak hibásnak jelölés",
   "mediaFile.markBadOnlyHint":
-    "A fájl a lemezen marad, a Scryer pedig hibásnak jelöli, így ugyanezt a fájlt nem importálja újra ehhez a címhez.",
+    "A fájl a lemezen marad, a PrimeScryer pedig hibásnak jelöli, így ugyanezt a fájlt nem importálja újra ehhez a címhez.",
   "mediaFile.markBadDeleteSearch": "Hibásnak jelölés, törlés és keresés",
   "mediaFile.markBadDeleteSearchHint":
     "Egy rendszergazdát is megkér, hogy törölje a fájlt, és keressen helyette másikat.",
@@ -9506,16 +9507,16 @@ const hu: LocaleDictionary = {
   "mediaIssue.delete": "Törlés",
   "mediaIssue.deleteTitle": "Törli ezt a fájlt, és újra keres?",
   "mediaIssue.deleteHint":
-    "A Scryer hibásnak jelöli és törli a fájlt, a letöltési mappájában maradt esetleges másolattal együtt, majd cserét keres.",
+    "A PrimeScryer hibásnak jelöli és törli a fájlt, a letöltési mappájában maradt esetleges másolattal együtt, majd cserét keres.",
   "mediaIssue.deleteRecycleHint":
-    "A Scryer hibásnak jelöli a fájlt, és a letöltési mappájában maradt esetleges másolattal együtt a lomtárba helyezi, majd cserét keres.",
+    "A PrimeScryer hibásnak jelöli a fájlt, és a letöltési mappájában maradt esetleges másolattal együtt a lomtárba helyezi, majd cserét keres.",
   "mediaIssue.deletePermanentHint":
-    "A lomtár ki van kapcsolva. A Scryer hibásnak jelöli és véglegesen törli a fájlt, a letöltési mappájában maradt esetleges másolattal együtt, majd cserét keres.",
+    "A lomtár ki van kapcsolva. A PrimeScryer hibásnak jelöli és véglegesen törli a fájlt, a letöltési mappájában maradt esetleges másolattal együtt, majd cserét keres.",
   "mediaIssue.deleteAndSearch": "Törlés és keresés",
   "mediaIssue.markBadKeepFile": "Hibásnak jelölés, fájl megtartása",
   "mediaIssue.markBadTitle": "Hibásnak jelöli ezt a fájlt?",
   "mediaIssue.markBadHint":
-    "A fájl a lemezen marad. A Scryer ugyanezt a fájlt nem importálja újra ehhez a címhez.",
+    "A fájl a lemezen marad. A PrimeScryer ugyanezt a fájlt nem importálja újra ehhez a címhez.",
   "mediaIssue.rejectTitle": "Elutasítja ezt a jelentést?",
   "mediaIssue.hardLinkedPair":
     "Ez a fájl hardlinkkel kapcsolódik a letöltési mappában lévő másolatához, így mindkét név ugyanarra az adatra mutat. A törlés csak akkor szabadít fel helyet, ha mindkét név eltűnik. Törölje mindkét nevet, vagy szakítsa meg a műveletet.",
@@ -9525,14 +9526,14 @@ const hu: LocaleDictionary = {
   "mediaIssue.reviewSaved":
     "Felülvizsgálat mentve. A végrehajtás állapotának megtekintéséhez váltson a Minden jelentés nézetre.",
   "mediaIssue.recycleBinUnavailable":
-    "A lomtár be van kapcsolva, de nem használható, ezért a Scryer semmit sem törölt. Ellenőrizze a beállításait, vagy jelölje a fájlt hibásnak, és tartsa meg.",
+    "A lomtár be van kapcsolva, de nem használható, ezért a PrimeScryer semmit sem törölt. Ellenőrizze a beállításait, vagy jelölje a fájlt hibásnak, és tartsa meg.",
   "mediaIssue.remediationUnavailable":
     "Erre a jelentésre a kiválasztott művelet nem alkalmazható.",
   "mediaIssue.reportedFileChanged":
     "A jelentett fájl már nem egyezik a jelentéssel. Kérjen új jelentést a jelenlegi fájlról.",
   "mediaIssue.reject": "Elutasítás",
   "mediaIssue.rejectHint":
-    "A Scryer nem jelöli hibásnak a fájlt, és a lemezen semmi sem változik.",
+    "A PrimeScryer nem jelöli hibásnak a fájlt, és a lemezen semmi sem változik.",
   "subtitle.batchProgress":
     "Feliratok keresése: {{completed}} / {{total}} feldolgozva.",
   "subtitle.batchCompleted":
@@ -9590,7 +9591,7 @@ const hu: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatív sorrend",
   "settings.releaseNumberingDvd": "DVD-sorrend",
   "settings.releaseNumberingHelper":
-    "Hogyan értelmezze a Scryer a kiadások nevében szereplő epizódszámokat.",
+    "Hogyan értelmezze a PrimeScryer a kiadások nevében szereplő epizódszámokat.",
   "settings.libraryNumberingLabel": "Könyvtári számozás",
   "settings.libraryNumberingOfficial": "Hivatalos évadok",
   "settings.libraryNumberingCommunity": "Közösségi évadok",
@@ -9610,7 +9611,7 @@ const hu: LocaleDictionary = {
     "A töltelékként besorolt filmek felvétele a letöltési sorba",
   "settings.importModeLabel": "Importálási mód",
   "settings.importModeDescription":
-    "Válassza ki, hogy a Scryer megőrizze-e a letöltési oldalon lévő fájlt, vagy eltávolítsa egy ellenőrzött könyvtári importálás után.",
+    "Válassza ki, hogy a PrimeScryer megőrizze-e a letöltési oldalon lévő fájlt, vagy eltávolítsa egy ellenőrzött könyvtári importálás után.",
   "settings.importModeHardlinkCopy": "Hardlink / másolás",
   "settings.importModeMove": "Áthelyezés",
   "settings.setPermissionsLinuxLabel": "Unix-jogosultságok beállítása",
@@ -9634,11 +9635,11 @@ const hu: LocaleDictionary = {
   "settings.libraryFullHashBackfillLabel":
     "Fájlok hash-ének számítása éjszakánként",
   "settings.libraryFullHashBackfillDescription":
-    "Éjszaka egyszer beolvassa a könyvtár minden fájlját, hogy rögzítse a teljes tartalom hash-ét. Kapcsolja ki az olyan lemezeken lévő könyvtáraknál, amelyeket leállítva tart; ekkor a Scryer egy fájl hash-ét csak akkor olvassa be, ha egy áthelyezésnek, importálásnak vagy ellenőrzésnek szüksége van rá.",
+    "Éjszaka egyszer beolvassa a könyvtár minden fájlját, hogy rögzítse a teljes tartalom hash-ét. Kapcsolja ki az olyan lemezeken lévő könyvtáraknál, amelyeket leállítva tart; ekkor a PrimeScryer egy fájl hash-ét csak akkor olvassa be, ha egy áthelyezésnek, importálásnak vagy ellenőrzésnek szüksége van rá.",
   "settings.libraryFullHashBackfillDisableTitle":
     "Kikapcsolja az éjszakai hash-számítást?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "A kikapcsolás csökkenti a Scryer azon képességét, hogy bizonyos fájlmozgatások 100%-os biztonságát garantálja.",
+    "A kikapcsolás csökkenti a PrimeScryer azon képességét, hogy bizonyos fájlmozgatások 100%-os biztonságát garantálja.",
   "settings.libraryFullHashBackfillDisableConfirm": "Kikapcsolás",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Az éjszakai hash-számítás bekapcsolva ennél a könyvtárnál.",
@@ -9652,7 +9653,7 @@ const hu: LocaleDictionary = {
   "settings.libraryUnsavedChanges": "Nem mentett módosítások",
   "settings.nfoWriteOnImportLabel": "NFO írása importáláskor",
   "settings.nfoWriteOnImportDescription":
-    "Kodi/Jellyfin/Emby-kompatibilis .nfo metaadatfájlok írása az importált média mellé; a Scryer meglévő .nfo fájlt soha nem ír felül",
+    "Kodi/Jellyfin/Emby-kompatibilis .nfo metaadatfájlok írása az importált média mellé; a PrimeScryer meglévő .nfo fájlt soha nem ír felül",
   "settings.plexmatchWriteOnImportLabel": ".plexmatch írása importáláskor",
   "settings.plexmatchWriteOnImportDescription":
     "Plex-tippfájlok írása a sorozatok pontos, névtalálgatás nélküli egyeztetéséhez",
@@ -9765,7 +9766,7 @@ const hu: LocaleDictionary = {
   "plugins.failure.permanent":
     "A kérést nem sikerült teljesíteni. Az újrapróbálás nem segít, amíg valami nem változik.",
   "plugins.failure.hostFailure":
-    "A bővítmény váratlanul leállt. A részletek a Scryer naplójában találhatók.",
+    "A bővítmény váratlanul leállt. A részletek a PrimeScryer naplójában találhatók.",
   "plugins.failure.timedOut": "A bővítmény túl sokáig nem válaszolt.",
   "plugins.failure.resourceLimit": "A bővítményből kifogyott a memória.",
   "plugins.failure.withDetail": "{{reason}} Részletek: {{detail}}",
@@ -9869,7 +9870,7 @@ const hu: LocaleDictionary = {
     "Egy rendszergazda mindenki számára kikapcsolta ezt a médiatípust.",
   "profile.facetVisibilitySaved": "Médiatípus-beállítás mentve.",
   "profile.appearanceDescription":
-    "Szabja személyre, hogyan nézzen ki a Scryer az Ön fiókjában.",
+    "Szabja személyre, hogyan nézzen ki a PrimeScryer az Ön fiókjában.",
   "profile.highlightColor": "Kiemelőszín",
   "profile.highlightColorHelp":
     "A kijelöléseknél, az aktív navigációnál, a jelvényeknél és az elsődleges műveleteknél használatos.",
@@ -9978,10 +9979,10 @@ const hu: LocaleDictionary = {
   "auth.passkeyUnsupported": "Ez a böngésző nem támogatja a jelkulcsokat.",
   "auth.passkeyCancelled": "A jelkulcskérés megszakítva.",
   "auth.totpCodeRequired":
-    "A bejelentkezés befejezéséhez adja meg a Scryer egyszeri kódját.",
-  "auth.mfaSetupTitle": "Scryer MFA beállítása",
+    "A bejelentkezés befejezéséhez adja meg a PrimeScryer egyszeri kódját.",
+  "auth.mfaSetupTitle": "PrimeScryer MFA beállítása",
   "auth.mfaSetupDescription":
-    "A bejelentkezés sikerült. Állítsa be most a Scryer egyszeri kódjait, hogy a jövőbeli bejelentkezések ellenőrizhetők legyenek.",
+    "A bejelentkezés sikerült. Állítsa be most a PrimeScryer egyszeri kódjait, hogy a jövőbeli bejelentkezések ellenőrizhetők legyenek.",
   "auth.mfaSetupStartFailed": "Nem sikerült elindítani az MFA beállítását.",
   "auth.mfaSetupCompleteFailed": "Nem sikerült befejezni az MFA beállítását.",
   "auth.mfaSetupCancel": "Vissza a bejelentkezéshez",
@@ -10021,7 +10022,7 @@ const hu: LocaleDictionary = {
   "requests.status.canceled": "Visszavonva",
   "status.requestApproved": "Jóváhagyva: {{name}}.",
   "status.requestApprovedSearchFailed":
-    "Jóváhagyva: {{name}}, de a Scryer nem állította sorba a keresést: {{error}}",
+    "Jóváhagyva: {{name}}, de a PrimeScryer nem állította sorba a keresést: {{error}}",
   "status.requestDismissed": "Kérés elvetve: {{name}}.",
   "status.requestUpdated": "Kérés frissítve: {{name}}.",
   "status.requestCanceled": "Kérés visszavonva: {{name}}.",
@@ -10039,7 +10040,7 @@ const hu: LocaleDictionary = {
   "wanted.convergence.searching": "Keresés {{covered}}/{{routed}}",
   "wanted.convergence.converged": "RSS figyelése",
   "wanted.convergence.convergedHint":
-    "A Scryer minden indexelőben keresett — az új kiadások RSS-en érkeznek. Az újraellenőrzéshez indítson keresést.",
+    "A PrimeScryer minden indexelőben keresett — az új kiadások RSS-en érkeznek. Az újraellenőrzéshez indítson keresést.",
   "wanted.convergence.deferred": "Várakozás indexelőkvótára",
   "wanted.convergence.deferredHint":
     "Minden hátralévő indexelő várakozási időben van, vagy elfogyott a kvótája; a keresés automatikusan folytatódik.",
@@ -10260,7 +10261,7 @@ const hu: LocaleDictionary = {
   "pending.grabRejected":
     "Letöltésindítás elutasítva — a kiadás tiltott vagy nem érhető el.",
   "pending.dismissed": "Kiadás elvetve.",
-  "setup.welcomeTitle": "Üdvözli a Scryer",
+  "setup.welcomeTitle": "Üdvözli a PrimeScryer",
   "setup.welcomeDescription": "Állítsuk be a legfontosabbakat az induláshoz.",
   "setup.freshSetup": "Beállítás az alapoktól",
   "setup.freshSetupDescription":
@@ -10278,18 +10279,18 @@ const hu: LocaleDictionary = {
   "setup.stepPrivacy": "Adatvédelem",
   "setup.privacyTitle": "Az Ön adatainak védelme",
   "setup.privacyDescription":
-    "A médiafájljai a szerverén maradnak. Ezek a beállítások határozzák meg, mit küld a Scryer más szolgáltatásoknak. Mindhárom később módosítható a Beállításokban.",
+    "A médiafájljai a szerverén maradnak. Ezek a beállítások határozzák meg, mit küld a PrimeScryer más szolgáltatásoknak. Mindhárom később módosítható a Beállításokban.",
   "setup.privacyPolicyLink": "A Scryer adatvédelmi irányelveinek elolvasása",
   "setup.privacyDiscoveryIs":
-    "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
+    "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a PrimeScryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
   "setup.privacyDiscoveryIsNot":
     "Az adatok feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
   "setup.privacySrrdbIs":
-    "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a Scryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
+    "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a PrimeScryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
   "setup.privacySrrdbIsNot":
     "Nem küld fájlneveket, elérési utakat vagy bármi mást a könyvtáráról, és soha nem nevezi át a fájljait.",
   "setup.privacyDiscdbIs":
-    "Ha egy automatikus importálás Blu-ray lemezmappa, a Scryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, hogy kiderítse, melyik cím a film a lemezen.",
+    "Ha egy automatikus importálás Blu-ray lemezmappa, a PrimeScryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, hogy kiderítse, melyik cím a film a lemezen.",
   "setup.privacyDiscdbIsNot":
     "Nem küld fájlneveket, elérési utakat, sem semmi mást a könyvtáráról vagy a lemezről.",
   "setup.stepPersona": "Perszóna",
@@ -10329,7 +10330,7 @@ const hu: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "A visszaállítási kéréseket önállóan kell elküldeni. Töltse újra az oldalt, és próbálja újra.",
   "setup.restoreRefusal.restartFailed":
-    "A Scryer előkészítette a visszaállítást, de nem tudott vele újraindulni. A Visszaállítás újrapróbálása a biztonsági mentés ismételt előkészítése nélkül futtatja újra az újraindítást; a befejezéshez a Scryert is újraindíthatja.",
+    "A PrimeScryer előkészítette a visszaállítást, de nem tudott vele újraindulni. A Visszaállítás újrapróbálása a biztonsági mentés ismételt előkészítése nélkül futtatja újra az újraindítást; a befejezéshez a Scryert is újraindíthatja.",
   "setup.restoreCreatedAt": "Létrehozva",
   "setup.restoreSourceVersion": "Forrásverzió",
   "setup.restoreSourceEngine": "Forrásmotor",
@@ -10370,13 +10371,13 @@ const hu: LocaleDictionary = {
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Feliratok",
   "setup.recommendedSubtitlesReason":
-    "Telepítse, ha a Scryer kezeli a feliratait. Az Enhanced Sync a videóhoz igazítja a feliratokat, az OpenSubtitles filmeket és tévésorozatokat fed le, a Jimaku és az AnimeTosho pedig animéket.",
+    "Telepítse, ha a PrimeScryer kezeli a feliratait. Az Enhanced Sync a videóhoz igazítja a feliratokat, az OpenSubtitles filmeket és tévésorozatokat fed le, a Jimaku és az AnimeTosho pedig animéket.",
   "setup.recommendedAdvancedIndexersTitle": "Speciális indexelők",
   "setup.recommendedAdvancedIndexersReason":
     "Telepítse, ha a Prowlarr összetettebb, a Cardigann motorjára épülő indexelőit használja.",
   "setup.recommendedMediaServerTitle": "Médiaszerver",
   "setup.recommendedMediaServerReason":
-    "Frissíti a médiaszerverét, amikor a Scryer importál valamit. Válassza azt, amelyiket használja.",
+    "Frissíti a médiaszerverét, amikor a PrimeScryer importál valamit. Válassza azt, amelyiket használja.",
   "setup.rulePacksHeading": "Szabálycsomagok",
   "setup.rulePacksHint":
     "Közösségi pontozási szabályok, amelyek segítenek a Scryernek kiválasztani a legjobb kiadást. Később a Beállítások → Szabályok alatt módosíthatja őket.",
@@ -10391,7 +10392,7 @@ const hu: LocaleDictionary = {
   "setup.otherPluginsHeading": "További bővítmények",
   "setup.mediaPathsTitle": "Hol tárolja a médiát?",
   "setup.mediaPathsDescription":
-    "Adja meg azokat a gyökérmappákat, ahová a Scryer a filmjeit és sorozatait rendezi.",
+    "Adja meg azokat a gyökérmappákat, ahová a PrimeScryer a filmjeit és sorozatait rendezi.",
   "setup.moviesPath": "Filmek útvonala",
   "setup.seriesPath": "Sorozatok útvonala",
   "setup.animePath": "Anime útvonala",
@@ -10403,20 +10404,20 @@ const hu: LocaleDictionary = {
     "Nincs kiválasztott mappa, így ez a könyvtár megtartja a meglévő mappáit.",
   "setup.mediaPathNotReachable": "Még nem érhető el",
   "setup.mediaPathsNotReachableWarning":
-    "Néhány médiaútvonal még nem érhető el. A Scryer elmentette őket, és később a Beállításokban módosíthatók.",
+    "Néhány médiaútvonal még nem érhető el. A PrimeScryer elmentette őket, és később a Beállításokban módosíthatók.",
   "setup.mediaPathsStoredRootsLoaded":
     "A könyvtárai mentett mappái betöltődtek, és lecserélték a listát. Nézze át a mappákat, majd nyomja meg újra a Tovább gombot.",
   "setup.mediaPathsVerificationUnavailable":
     "Nem sikerült ellenőrizni ezeket az útvonalakat. Folytathatja, és később a Beállításokban módosíthatja őket.",
   "setup.downloadClientTitle": "Letöltőkliens hozzáadása",
   "setup.downloadClientDescription":
-    "A Scryer a kívánt kliensnek küldi a letöltéseket. Az előző lépésben telepített bővítmények itt jelennek meg.",
+    "A PrimeScryer a kívánt kliensnek küldi a letöltéseket. Az előző lépésben telepített bővítmények itt jelennek meg.",
   "setup.weaverHook":
     "Még nem hallott a Weaverről? Ez a legjobb letöltő Usenethez és torrentekhez, és a Scryerhez készült.",
   "setup.weaverHookLink": "Nézze meg",
   "setup.indexerTitle": "Indexelő hozzáadása",
   "setup.indexerDescription":
-    "Az indexelők adják azt a kiadási adatbázist, amelyben a Scryer keres.",
+    "Az indexelők adják azt a kiadási adatbázist, amelyben a PrimeScryer keres.",
   "setup.summaryTitle": "Minden készen áll",
   "setup.summaryDescription":
     "Ezeket állította be. Bármelyiket később módosíthatja a Beállításokban.",
@@ -10446,7 +10447,7 @@ const hu: LocaleDictionary = {
   "setup.summaryImportedIndexers": "Importált indexelők",
   "setup.monitorWarmupTitle": "A figyelési állapot importálásának előkészítése",
   "setup.monitorWarmupDescription":
-    "A Scryer a háttérben lekéri a figyelési állapotot, hogy az utolsó importálási lépés gyorsabb legyen.",
+    "A PrimeScryer a háttérben lekéri a figyelési állapotot, hogy az utolsó importálási lépés gyorsabb legyen.",
   "setup.monitorWarmupQueued": "Várakozás az előrehaladás részleteire…",
   "setup.monitorWarmupLoadingIndexers": "Indexelők felderítése",
   "setup.monitorWarmupLoadingMovies": "Filmek betöltése",
@@ -10455,11 +10456,11 @@ const hu: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Pillanatkép készítése",
   "setup.monitorWarmupReady": "Kész",
   "setup.monitorWarmupFailed":
-    "A háttérben futó előkészítés hibába ütközött. A Scryer újrapróbálja, amikor elindítja az importálást.",
+    "A háttérben futó előkészítés hibába ütközött. A PrimeScryer újrapróbálja, amikor elindítja az importálást.",
   "setup.monitorWarmupCanceled":
-    "A háttérben futó előkészítés megszakadt. Ha szükséges, a Scryer újraindítja.",
+    "A háttérben futó előkészítés megszakadt. Ha szükséges, a PrimeScryer újraindítja.",
   "setup.importFinalizeFailed":
-    "A Scryer nem tudta befejezni a figyelési állapot előkészítését ehhez az importáláshoz.",
+    "A PrimeScryer nem tudta befejezni a figyelési állapot előkészítését ehhez az importáláshoz.",
   "setup.apiKeyMasked":
     "A Sonarr/Radarr elrejti ezt az API-kulcsot. Az importálás folytatásához adja meg kézzel:",
   "setup.stepLibraries": "Könyvtárak",
@@ -10482,7 +10483,7 @@ const hu: LocaleDictionary = {
     "Válassza ki, mely letöltőklienseket és indexelőket hozza át.",
   "setup.importReadyTitle": "Készen áll az importálásra",
   "setup.importReadyDescription":
-    "Nézzen át mindent, mielőtt a Scryer átveszi.",
+    "Nézzen át mindent, mielőtt a PrimeScryer átveszi.",
   "setup.addInstance": "{{product}} hozzáadása",
   "setup.instanceName": "Példány neve",
   "setup.unnamedInstance": "Névtelen példány",
@@ -10525,19 +10526,19 @@ const hu: LocaleDictionary = {
   "setup.noPathSet": "(nincs útvonal megadva)",
   "setup.remapTitle": "Útvonal újraleképezése",
   "setup.remapExplain":
-    "A Scryer eredetként megőrzi a(z) {{instance}} által jelentett útvonalat, hogy helyesen tudja újra alkalmazni a figyelési állapotot. Ha ezek a fájlok a Scryer gazdagépén más útvonalon vannak, adja meg alább.",
+    "A PrimeScryer eredetként megőrzi a(z) {{instance}} által jelentett útvonalat, hogy helyesen tudja újra alkalmazni a figyelési állapotot. Ha ezek a fájlok a PrimeScryer gazdagépén más útvonalon vannak, adja meg alább.",
   "setup.remapAsReported": "A forrás szerint",
-  "setup.remapScryerHostPath": "Útvonal a Scryer gazdagépén",
+  "setup.remapScryerHostPath": "Útvonal a PrimeScryer gazdagépén",
   "setup.remapResetToSource": "Visszaállítás a forrásra",
   "setup.remapSave": "Újraleképezés mentése",
   "setup.mappedPathValidationChecking":
-    "Annak ellenőrzése, hogy a Scryer hozzáfér-e minden hozzárendelt forrásútvonalhoz…",
+    "Annak ellenőrzése, hogy a PrimeScryer hozzáfér-e minden hozzárendelt forrásútvonalhoz…",
   "setup.invalidMappedPathTitle":
-    "A Scryer nem fér hozzá ehhez a hozzárendelt forrásútvonalhoz",
+    "A PrimeScryer nem fér hozzá ehhez a hozzárendelt forrásútvonalhoz",
   "setup.invalidMappedPathsTitle":
-    "A Scryer {{count}} hozzárendelt forrásútvonalhoz nem fér hozzá",
+    "A PrimeScryer {{count}} hozzárendelt forrásútvonalhoz nem fér hozzá",
   "setup.invalidMappedPathsHelp":
-    "Ezek a gyökerek hozzá vannak rendelve, de az útvonaluk nem látható a Scryer számára. A folytatás előtt mindegyiket képezze le a Scryer gazdagépén lévő megfelelő mappára.",
+    "Ezek a gyökerek hozzá vannak rendelve, de az útvonaluk nem látható a PrimeScryer számára. A folytatás előtt mindegyiket képezze le a PrimeScryer gazdagépén lévő megfelelő mappára.",
   "setup.remapInvalidRootAria": "{{name}} újraleképezése innen: {{path}}",
   "setup.library": "Könyvtár",
   "setup.qualityProfile": "Minőségi profil",
@@ -10560,7 +10561,7 @@ const hu: LocaleDictionary = {
   "setup.passwordRequired": "A jelszó kötelező.",
   "setup.indexerApiKeyHelpLink": "Az indexelő API-kulcsának megkeresése",
   "setup.provenanceSource": "Forrás",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "Kliensek és indexelők betöltése…",
   "setup.duplicatesMerged": "A példányok közötti duplikátumok összevonva",
   "setup.summaryLibraries": "Könyvtárak",
@@ -10615,7 +10616,7 @@ const hu: LocaleDictionary = {
     "Az egyes címek figyelési állapotának lekérése a példányaiból a háttérben.",
   "setup.monitoredStatusSynced": "Figyelési állapot szinkronizálva",
   "setup.monitoredStatusSyncedDetail":
-    "A Scryer minden cím figyelési állapotát lekérte a példányaiból.",
+    "A PrimeScryer minden cím figyelési állapotát lekérte a példányaiból.",
   "setup.importGateHint":
     "Az importálás nem fejeződhet be, amíg a figyelési állapot szinkronizálása be nem fejeződik.",
   "setup.importGateDoneHint": "Kész — most befejezheti az importálást.",
@@ -10623,18 +10624,18 @@ const hu: LocaleDictionary = {
   "setup.importWarmupFailedTitle":
     "A figyelési állapot szinkronizálása sikertelen",
   "setup.importWarmupFailedDetail":
-    "A Scryer nem tudta befejezni a figyelési állapot lekérését a példányaiból. Ellenőrizze a kapcsolatokat, és próbálja újra.",
+    "A PrimeScryer nem tudta befejezni a figyelési állapot lekérését a példányaiból. Ellenőrizze a kapcsolatokat, és próbálja újra.",
   "setup.importWarmupRetrying": "Szinkronizálás újraindítása…",
   "setup.importWarmupSessionExpiredTitle": "Az importálás előkészítése lejárt",
   "setup.importWarmupSessionExpired":
-    "Az importálás előkészítése már nem érhető el — lehet, hogy a Scryer újraindult, vagy túl sokáig volt tétlen. Új importálás indításához csatlakozzon újra a példányaihoz.",
+    "Az importálás előkészítése már nem érhető el — lehet, hogy a PrimeScryer újraindult, vagy túl sokáig volt tétlen. Új importálás indításához csatlakozzon újra a példányaihoz.",
   "setup.importReconnect": "Újracsatlakozás",
   "setup.applyingImport": "Importálás alkalmazása…",
   "setup.applyingImportDetail":
     "Az importált figyelési állapot beírása a könyvtáraiba. Akkor is folytatódik, ha elhagyja az oldalt.",
   "setup.importApplied": "Importálás alkalmazva",
   "setup.importAppliedDetail":
-    "A Scryer minden importált cím figyelési állapotát beírta a könyvtáraiba.",
+    "A PrimeScryer minden importált cím figyelési állapotát beírta a könyvtáraiba.",
   "setup.importFinalizeFailedTitle": "Az importálás befejezése sikertelen",
   "setup.importFileEvidence":
     "A(z) {{source}} {{direct}} fájlhoz közvetlenül, további {{history}} fájlhoz pedig a letöltési előzmények alapján adott kiadási adatokat.",
@@ -10738,7 +10739,7 @@ const hu: LocaleDictionary = {
   "indexerErrors.noHttpResponse":
     "Nem érkezett HTTP-válasz; ennél az átviteli hibánál csak diagnosztikai adatok vannak.",
   "indexerErrors.headers": "Válaszfejlécek",
-  "indexerErrors.noHeaders": "A Scryer nem rögzített válaszfejléceket.",
+  "indexerErrors.noHeaders": "A PrimeScryer nem rögzített válaszfejléceket.",
   "indexerErrors.body": "Választörzs",
   "indexerErrors.formatted": "Formázott",
   "indexerErrors.raw": "Nyers",
@@ -10752,7 +10753,7 @@ const hu: LocaleDictionary = {
   "indexerErrors.downloadFullBody": "Teljes törzs letöltése",
   "settings.autoBackupsTitle": "Automatikus biztonsági mentések",
   "settings.autoBackupsDisabledMissingKeyToastTitle":
-    "A Scryer letiltotta az automatikus biztonsági mentéseket",
+    "A PrimeScryer letiltotta az automatikus biztonsági mentéseket",
   "settings.autoBackupsDisabledMissingKeyToastDescription":
     "Az automatikus biztonsági mentésekhez mostantól mentett biztonsági mentési kulcs szükséges. Nyissa meg a Biztonsági mentéseket, állítson be kulcsot, és kapcsolja be újra őket.",
   "settings.autoBackupsDisabledMissingKeyToastAction":
@@ -10770,9 +10771,9 @@ const hu: LocaleDictionary = {
   "settings.autoBackupsKeyCleared": "Mentési kulcs törölve.",
   "settings.autoBackupsClearKeyTitle": "Törli a mentési kulcsot?",
   "settings.autoBackupsClearKeyConfirm":
-    "A Scryer eltávolítja a mentett automatikus mentési kulcsot. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
+    "A PrimeScryer eltávolítja a mentett automatikus mentési kulcsot. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
   "settings.autoBackupsClearKeyConfirmBackupsOff":
-    "A Scryer eltávolítja a mentett automatikus mentési kulcsot, és az automatikus mentések kikapcsolva maradnak, amíg új kulcsot nem ment. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
+    "A PrimeScryer eltávolítja a mentett automatikus mentési kulcsot, és az automatikus mentések kikapcsolva maradnak, amíg új kulcsot nem ment. A vele készült meglévő mentések visszaállításához továbbra is szükség van rá.",
   "settings.autoBackupsKeyClearedBackupsOff":
     "Mentési kulcs törölve. Az automatikus mentések kikapcsolva maradnak, amíg új kulcsot nem ment.",
   "settings.autoBackupsKeyHelp":
@@ -10839,7 +10840,7 @@ const hu: LocaleDictionary = {
   "settings.recycleBinPathPlaceholder":
     ".scryer-recycle minden könyvtárgyökérben",
   "settings.recycleBinPathHelp":
-    "Ha üresen hagyja, a Scryer minden könyvtárgyökérben egy .scryer-recycle mappát használ. Egyéni mappának minden könyvtárgyökéren kívüli abszolút útvonalnak kell lennie.",
+    "Ha üresen hagyja, a PrimeScryer minden könyvtárgyökérben egy .scryer-recycle mappát használ. Egyéni mappának minden könyvtárgyökéren kívüli abszolút útvonalnak kell lennie.",
   "settings.recycleBinPathFilesystemWarning":
     "A mappát a médiával azonos fájlrendszeren tartsa. Más fájlrendszeren a lomtárba helyezés minden fájlt átmásol, majd törli az eredetit, ami lassabb, és megszakítja a letöltőklienssel közös hardlinkeket.",
   "settings.recycleBinPathExistingItems":
@@ -10961,7 +10962,7 @@ const hu: LocaleDictionary = {
   "appUpgrade.confirmTitle": "Frissíti az alkalmazást?",
   "appUpgrade.confirmDescription": "Frissít erre: {{version}}?",
   "appUpgrade.confirmAction": "Frissítés indítása",
-  "appUpgrade.restartNotice": "A Scryer a frissítés során újraindul.",
+  "appUpgrade.restartNotice": "A PrimeScryer a frissítés során újraindul.",
   "appUpgrade.uacNotice":
     "A Windows helyi jogosultságemelési kérdést jelenít meg.",
   "appUpgrade.startFailed": "Nem sikerült elindítani a frissítést.",
@@ -10973,7 +10974,7 @@ const hu: LocaleDictionary = {
   "appUpgrade.noUpdate": "Nincs elérhető frissítés",
   "appUpgrade.installationKind": "Telepítés típusa",
   "appUpgrade.managementOwner": "Frissítés kezelője",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Üzemeltető",
   "appUpgrade.eligibility": "Frissíthetőség",
   "appUpgrade.eligibility.eligible":
@@ -10995,9 +10996,9 @@ const hu: LocaleDictionary = {
   "appUpgrade.eligibility.app_bundle_translocated":
     "A macOS a Scryert egy ideiglenes másolatból futtatja. Helyezze át a Scryert az Alkalmazások mappába, és onnan nyissa meg.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "A Scryer írásvédett kötetről fut. Húzza a Scryert az Alkalmazások mappába, és onnan nyissa meg.",
+    "A PrimeScryer írásvédett kötetről fut. Húzza a Scryert az Alkalmazások mappába, és onnan nyissa meg.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Ezt a példányt nem a Scryer alkalmazás indította, ezért frissítés után nem indítható újra.",
+    "Ezt a példányt nem a PrimeScryer alkalmazás indította, ezért frissítés után nem indítható újra.",
   "appUpgrade.eligibility.unknown": "A frissíthetőség nem állapítható meg.",
   "appUpgrade.rebootRequired":
     "A frissítés befejezéséhez indítsa újra a Windowst.",
@@ -11115,7 +11116,7 @@ const hu: LocaleDictionary = {
   "settings.lifecyclePreviewRun": "Előnézet futtatása",
   "settings.lifecyclePreviewRunning": "Előnézet futtatása...",
   "settings.lifecyclePreviewNoTitles":
-    "A Scryer egyetlen címet sem értékelt ki.",
+    "A PrimeScryer egyetlen címet sem értékelt ki.",
   "settings.lifecyclePreviewColOutcome": "Eredmény",
   "settings.lifecyclePreviewColReasons": "Okkódok",
   "settings.lifecyclePreviewOutcomeMatch": "EGYEZIK",
@@ -11133,7 +11134,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleRuleDeleted": "A(z) {{name}} életciklus-szabály törölve.",
   "settings.lifecycleRuleState": "Állapot",
   "settings.lifecycleRuleStateHelp":
-    "A Scryer a letiltott szabályokat soha nem értékeli ki. A próbafuttatás rögzíti a jelölteket, de nem tesz velük semmit. Az engedélyezett szabályok minden türelmi idő lejártakor végrehajtják a műveletet a jelöltjeiken.",
+    "A PrimeScryer a letiltott szabályokat soha nem értékeli ki. A próbafuttatás rögzíti a jelölteket, de nem tesz velük semmit. Az engedélyezett szabályok minden türelmi idő lejártakor végrehajtják a műveletet a jelöltjeiken.",
   "settings.lifecycleRuleStateUpdated": "{{name}} frissítve.",
   "settings.lifecycleRuleStateDisabled": "Letiltva",
   "settings.lifecycleRuleStateDisabledHelp": "Soha nem értékelődik ki.",
@@ -11167,7 +11168,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleCandidatesEmptyLifecycleOff":
     "Ezen a példányon az életciklus-szabályok nincsenek bekapcsolva, ezért nem jelennek meg jelöltek.",
   "settings.lifecycleCandidatesEmptyAllDisabled":
-    "Minden szabály le van tiltva, így a Scryer semmit sem értékel ki. Először állítson egy szabályt Próbafuttatás állapotba.",
+    "Minden szabály le van tiltva, így a PrimeScryer semmit sem értékel ki. Először állítson egy szabályt Próbafuttatás állapotba.",
   "settings.lifecycleArmDestructiveIntro":
     "A(z) {{name}} fájlokat töröl. Engedélyezés után minden türelmi idő lejártakor végrehajtja a műveletet az alábbi jelölteken, hacsak a műveletek nem szünetelnek.",
   "settings.lifecycleArmDestructiveTitle":
@@ -11225,7 +11226,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleRunActionsNeedsRule":
     "Az azonnali végrehajtáshoz válasszon fent egy szabályt.",
   "settings.lifecycleRunActionsHeldHelp":
-    "Az azonnali végrehajtás – mint minden ütemezett futás – először kiértékeli a szabályt, így a visszatartott címeket is újra megvizsgálja. Ha a kiértékelés olyan címet ad hozzá, amely már esedékes (például türelmi idő nélküli szabálynál), a Scryer ugyanabban a futásban végrehajtja rajta a műveletet, a törléseket is beleértve.",
+    "Az azonnali végrehajtás – mint minden ütemezett futás – először kiértékeli a szabályt, így a visszatartott címeket is újra megvizsgálja. Ha a kiértékelés olyan címet ad hozzá, amely már esedékes (például türelmi idő nélküli szabálynál), a PrimeScryer ugyanabban a futásban végrehajtja rajta a műveletet, a törléseket is beleértve.",
   "error.reason.LIFECYCLE_ACTION_RUN_RULE_REQUIRED":
     "Válassza ki, melyik szabály hajtson végre műveletet. A szabályok csak a saját nevükben járnak el, így az azonnali végrehajtáshoz egy szabály kell.",
   "settings.lifecycleRunStarted": "Futás elindítva.",
@@ -11263,7 +11264,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExclusionRemoving": "Eltávolítja {{title}} kizárását?",
   "settings.lifecycleExcludeTitle": "Kizárás az életciklus-szabályokból",
   "settings.lifecycleExcludeBody":
-    "A következő kiértékeléstől kezdve a Scryer kizárja ezt a címet: {{title}}; a jelöltje kizárt állapotba kerül.",
+    "A következő kiértékeléstől kezdve a PrimeScryer kizárja ezt a címet: {{title}}; a jelöltje kizárt állapotba kerül.",
   "settings.lifecycleExcludeScope": "Hatókör",
   "settings.lifecycleExcludeScopeGlobal": "Minden szabály",
   "settings.lifecycleExcludeReason": "Ok",
@@ -11273,16 +11274,16 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExcluded": "{{title}} kizárva az életciklus-szabályokból.",
   "settings.refLifecycleTitle": "Életciklus-bemenet referencia",
   "settings.refLifecycleIntro":
-    "Minden életciklus-szabály elemenként egy bemeneti objektumot kap: az input.subject azonosítja a kiértékelt elemet, az input.library megmondja, hol található, az input.facts tartalmazza a tény-pillanatképet, a kiértékelési keret pedig magán az input objektumon van. Egy tény egyszerű érték, és a kulcs egyszerűen hiányzik, ha nincs mit jelenteni — ezért input.facts.monitored-ot írjon, ne állapotellenőrzést. Ha egy szabály olyan tényt olvas, amelyet a Scryer az adott elemnél nem tudott megfigyelni, a Scryer visszatartja az elemet Ön helyett; ezt a védelmet soha nem kell saját maga megírnia.",
+    "Minden életciklus-szabály elemenként egy bemeneti objektumot kap: az input.subject azonosítja a kiértékelt elemet, az input.library megmondja, hol található, az input.facts tartalmazza a tény-pillanatképet, a kiértékelési keret pedig magán az input objektumon van. Egy tény egyszerű érték, és a kulcs egyszerűen hiányzik, ha nincs mit jelenteni — ezért input.facts.monitored-ot írjon, ne állapotellenőrzést. Ha egy szabály olyan tényt olvas, amelyet a PrimeScryer az adott elemnél nem tudott megfigyelni, a PrimeScryer visszatartja az elemet Ön helyett; ezt a védelmet soha nem kell saját maga megírnia.",
   "settings.refLifecycleOutputTitle": "Szabály kimenete",
   "settings.refLifecycleOutputIntro":
-    "A szabály actions definiálásával mondja meg, mit kell tenni, opcionálisan unknown és reasons mellett. Egy elem akkor egyezik, ha legalább egy művelet érvényes rá. A Scryer a nem pontosan ilyen alakú döntést elutasítja, és nem alakítja át.",
+    "A szabály actions definiálásával mondja meg, mit kell tenni, opcionálisan unknown és reasons mellett. Egy elem akkor egyezik, ha legalább egy művelet érvényes rá. A PrimeScryer a nem pontosan ilyen alakú döntést elutasítja, és nem alakítja át.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — logikai érték. Akkor állítsa be, ha maga a szabály nem lát eleget a döntéshez; az unknown mindig felülírja az egyezést. A nem megfigyelhető tényeket a Scryer már kezeli Ön helyett, így ez csak a saját megítéléseihez való.",
+    "unknown — logikai érték. Akkor állítsa be, ha maga a szabály nem lát eleget a döntéshez; az unknown mindig felülírja az egyezést. A nem megfigyelhető tényeket a PrimeScryer már kezeli Ön helyett, így ez csak a saját megítéléseihez való.",
   "settings.refLifecycleOutputReasons":
     "reasons — legfeljebb 32 rövid gépi kódot tartalmazó lista vagy halmaz, egyenként legfeljebb 120 karakter, amelyek a döntést magyarázzák. A jelöltnél tárolódnak, és az előnézetben jelennek meg.",
   "settings.refLifecycleOutputNoPackage":
-    "Ne írjon package vagy import sort. A Scryer a szabály tárolásakor mindkettőt hozzáadja, a szerkesztő számára pedig eltávolítja őket.",
+    "Ne írjon package vagy import sort. A PrimeScryer a szabály tárolásakor mindkettőt hozzáadja, a szerkesztő számára pedig eltávolítja őket.",
   "settings.refLifecycleSectionInput": "— A kiértékelési keret",
   "settings.refLifecycleInputSchemaVersion":
     "Az életciklus-bemeneti dokumentum verziója, amelyre a szabály készült",
@@ -11305,7 +11306,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "{{completed}} törölve · {{remaining}} hátravan",
   "settings.refLifecycleSubjectId":
-    "A kiválasztott hatókör Scryer cím-, gyűjtemény- vagy epizódazonosítója",
+    "A kiválasztott hatókör PrimeScryer cím-, gyűjtemény- vagy epizódazonosítója",
   "settings.refLifecycleCollectionId":
     "Évad- és epizódelemeknél a tulajdonos évadgyűjtemény azonosítója, ha ismert",
   "settings.refLifecycleSubjectKind":
@@ -11381,7 +11382,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAt":
     "Mikor importáltak először fájlt az elemhez",
   "settings.refLifecycleFactsLastUpgradedAt":
-    "Mikor kapott az elem utoljára minőségjavítást. A Scryer még nem gyűjti, ezért mindig ismeretlen.",
+    "Mikor kapott az elem utoljára minőségjavítást. A PrimeScryer még nem gyűjti, ezért mindig ismeretlen.",
   "settings.refLifecycleFactsHasFile":
     "Van-e az elemnek legalább egy fájlja a lemezen",
   "settings.refLifecycleFactsFileCount": "Hány fájlja van az elemnek a lemezen",
@@ -11401,7 +11402,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsSeasonPositionByAirDate":
     "Az évad helyezése a legújabb jogosult letöltött epizód szerint",
   "settings.refLifecycleFactsActiveDownloads":
-    "Van-e az elemnek folyamatban lévő letöltése. A Scryer még nem gyűjti, ezért mindig ismeretlen.",
+    "Van-e az elemnek folyamatban lévő letöltése. A PrimeScryer még nem gyűjti, ezért mindig ismeretlen.",
   "settings.refLifecycleFactsWatchedByUserIds":
     "Az elemet megnézett felhasználók. Évadnál vagy teljes sorozatnál csak azok, akik minden leadott epizódot megnéztek benne, a hiányzó fájlú epizódokat is beleértve. A jövőbeli epizódok kimaradnak; a meg nem határozott adási dátumok vagy hiányos jelek ismeretlenek. A leadott epizód nélküli évad vagy sorozat soha nem számít befejezettnek.",
   "settings.refLifecycleFactsLastWatchedAt":
@@ -11456,7 +11457,7 @@ const hu: LocaleDictionary = {
     "Honnan származik a címet létrehozó kérés",
   "settings.refLifecycleFactsRequestListName": "A címet kérő nyilvános lista",
   "settings.refLifecycleObsStatus":
-    "known, absent vagy unknown. Az absent azt jelenti, hogy a forrás válaszolt, és nincs érték; az unknown azt, hogy a Scryer nem tudta megállapítani. Ezt ellenőrizze a value olvasása előtt — az ismeretlen tény soha nem alakul át false, 0 vagy üres karakterlánc értékké.",
+    "known, absent vagy unknown. Az absent azt jelenti, hogy a forrás válaszolt, és nincs érték; az unknown azt, hogy a PrimeScryer nem tudta megállapítani. Ezt ellenőrizze a value olvasása előtt — az ismeretlen tény soha nem alakul át false, 0 vagy üres karakterlánc értékké.",
   "settings.refLifecycleSectionObservations":
     "— Ugyanazok a tények teljes keretként, azoknak a szabályoknak, amelyeknek meg kell különböztetniük az absent és az unknown állapotot, vagy olvasniuk kell az okot. Ha itt olvas egy tényt, az a tény kikerül az automatikus visszatartásból: Ön felel a háromértékű válaszért.",
   "settings.refLifecycleSectionObsFiles":
@@ -11487,7 +11488,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Az első importálás RFC3339 időbélyege",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Mindig unknown not_yet_collected okkal: a Scryer még nem rögzíti a minőségjavításokat, így visszatartja az ezt olvasó szabályt",
+    "Mindig unknown not_yet_collected okkal: a PrimeScryer még nem rögzíti a minőségjavításokat, így visszatartja az ezt olvasó szabályt",
   "settings.refLifecycleFactsHasFileValue":
     "Igaz, ha legalább egy fájl van a lemezen",
   "settings.refLifecycleFactsFileCountValue": "A lemezen lévő fájlok száma",
@@ -11508,7 +11509,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
     "Az 1. helyezés a legújabb jogosult, letöltött, leadott, nem különkiadás epizódot tartalmazó évad. A védett fájlok is elfoglalnak egy helyezést.",
   "settings.refLifecycleFactsActiveDownloadsValue":
-    "Mindig unknown not_yet_collected okkal: a Scryer még nem olvassa be a letöltési állapotot, így visszatartja az ezt olvasó szabályt",
+    "Mindig unknown not_yet_collected okkal: a PrimeScryer még nem olvassa be a letöltési állapotot, így visszatartja az ezt olvasó szabályt",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
     "Mindenki azonosítója, aki lejátszotta, rendezve és ismétlődés nélkül; az üres lista azt jelenti, hogy senki. Évadnál vagy sorozatnál egy személy csak akkor számít, ha minden leadott epizódot megnézett benne, a hiányzó fájlokat is beleértve. A jövőbeli epizódok kimaradnak; a hiányzó epizódelőzmények vagy meg nem határozott adási dátumok ismeretlenek. A megtekintési tények ismeretlenek, ha nincs csatlakoztatott médiaszerver (no_media_server_connection), ha egy kapcsolat még soha nem szinkronizált hibátlanul (signal_sync_never_succeeded), ha az utolsó hibátlan szinkronizálás 48 óránál régebbi (signals_stale), ha senkinek nincs ellenőrzött, összekapcsolt médiaszerver-fiókja (no_linked_participants), ha vannak összekapcsolt fiókok, de még egy szinkronizálás sem olvasta be őket (participants_not_yet_swept), és ha egy lejátszás nem rendelhető Scryer-felhasználóhoz (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
@@ -11532,7 +11533,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsListsOnEnabledListValue":
     "Igaz, amíg legalább egy engedélyezett lista tartalmazza az elemet",
   "settings.refLifecycleFactsListsNamesValue":
-    "Csak nyilvános listák nevei, rendezve; egy tag személyes listáját a Scryer soha nem nevezi meg",
+    "Csak nyilvános listák nevei, rendezve; egy tag személyes listáját a PrimeScryer soha nem nevezi meg",
   "settings.refLifecycleFactsListsLeftAllValue":
     "Igaz, ha minden lista, amelyen az elem szerepelt, eltávolította; hamis, amíg egy még tartalmazza, vagy ha egyik sem tartalmazta soha",
   "settings.refLifecycleFactsListsLeftAtValue":
@@ -11556,13 +11557,13 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsListsOnLeaveValue":
     "Rendezett értékek a következőkből: keep, log, unmonitor és tag",
   "settings.refLifecycleFactsListsLeftHandledValue":
-    "Igaz, ha a Scryer minden lekerülést kezelt; absent no_list_left okkal, ha egyik lista sem távolította el az elemet",
+    "Igaz, ha a PrimeScryer minden lekerülést kezelt; absent no_list_left okkal, ha egyik lista sem távolította el az elemet",
   "settings.refLifecycleFactsListsMembershipStatesValue":
     "Rendezett állapotok, például in_library, added, requested vagy held",
   "settings.refLifecycleFactsRequestOriginValue":
     "A manual, public_list vagy personal_list egyike; absent title_not_requested okkal, ha nem kérés hozta létre a címet",
   "settings.refLifecycleFactsRequestListNameValue":
-    "A nyilvános lista neve; absent no_public_request_list okkal kézi és személyes listás kéréseknél, mert a Scryer személyes listát soha nem nevez meg",
+    "A nyilvános lista neve; absent no_public_request_list okkal kézi és személyes listás kéréseknél, mert a PrimeScryer személyes listát soha nem nevez meg",
   "settings.refLifecycleSectionFiles":
     "— Fájlonként egy bejegyzés az input.facts.files-ban",
   "settings.refLifecycleFileSizeBytes": "A fájl mérete bájtban",
@@ -11623,7 +11624,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Szerepel-e a cím valamelyik kérőjének megtekintési listáján",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Mikor látta a Scryer először a címet bármely megtekintési listán",
+    "Mikor látta a PrimeScryer először a címet bármely megtekintési listán",
   "settings.refLifecycleFactsWatchlistOrigins":
     "Szolgáltatók, amelyeknek a megtekintési listáján most szerepel a cím",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -11709,7 +11710,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Az értékelés a forrás saját skáláján, ha a forrás megad ilyet",
   "settings.refLifecycleRatingNormalized":
-    "Az értékelés a Scryer közös skáláján, forrásokon át összehasonlítható",
+    "Az értékelés a PrimeScryer közös skáláján, forrásokon át összehasonlítható",
   "settings.refLifecycleRatingVotes":
     "Az értékelés mögötti szavazatok száma, ha a forrás megadja",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -11729,7 +11730,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Népszerűségi pontszám; absent, ha a szolgáltató nem adott értéket",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Megjelenési dátum (YYYY-MM-DD): a film legkorábbi, a Scryer által ismert megjelenési dátuma, bármilyen típusú és bármely piacról. Sorozatnál absent, vagy ha a lekért megjelenési dátumok között nincs ilyen; unknown not_yet_collected okkal, amíg a filmnek nincs dátuma, és a megjelenési dátumai még nincsenek lekérve",
+    "Megjelenési dátum (YYYY-MM-DD): a film legkorábbi, a PrimeScryer által ismert megjelenési dátuma, bármilyen típusú és bármely piacról. Sorozatnál absent, vagy ha a lekért megjelenési dátumok között nincs ilyen; unknown not_yet_collected okkal, amíg a filmnek nincs dátuma, és a megjelenési dátumai még nincsenek lekérve",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Az elem hozzáadása óta eltelt egész napok, a kiértékelési órához mérve",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -11769,17 +11770,17 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Minden díj, amelyet a cím nyert; lásd alább: input.facts.awards[]",
   "settings.refLifecycleFactsAgeRatingValue":
-    "A tárolt korhatár-besorolások szerinti minimális életkor, elsőként az amerikai besorolás; absent no_age_rating okkal, ha egyik sem ad ilyet, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a Scryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
+    "A tárolt korhatár-besorolások szerinti minimális életkor, elsőként az amerikai besorolás; absent no_age_rating okkal, ha egyik sem ad ilyet, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a PrimeScryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
   "settings.refLifecycleFactsCertificationsValue":
-    "Besorolásonként egy bejegyzés; absent no_certifications okkal, ha nincs egy sem, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a Scryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
+    "Besorolásonként egy bejegyzés; absent no_certifications okkal, ha nincs egy sem, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a PrimeScryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "Az amerikai korhatár-besorolás; absent no_us_certification okkal, ha nincs ilyen, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a Scryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
+    "Az amerikai korhatár-besorolás; absent no_us_certification okkal, ha nincs ilyen, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a PrimeScryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Ugyanez a besorolás számként, a legalacsonyabb elöl; absent no_us_certification okkal, ha nincs amerikai besorolás, és unrankable_certification okkal, ha a Scryer nem rangsorolja, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a Scryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
+    "Ugyanez a besorolás számként, a legalacsonyabb elöl; absent no_us_certification okkal, ha nincs amerikai besorolás, és unrankable_certification okkal, ha a PrimeScryer nem rangsorolja, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a PrimeScryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
   "settings.refLifecycleFactsAwardCountValue":
-    "A nyert díjak száma; ismert nulla, ha egyet sem nyert, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a Scryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
+    "A nyert díjak száma; ismert nulla, ha egyet sem nyert, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a PrimeScryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
   "settings.refLifecycleFactsAwardsValue":
-    "Nyert díjanként egy bejegyzés; ismert üres lista, ha egyet sem nyert, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a Scryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
+    "Nyert díjanként egy bejegyzés; ismert üres lista, ha egyet sem nyert, unknown metadata_not_stored okkal, amíg a cím metaadatai nincsenek tárolva azóta, hogy a PrimeScryer elkezdte megőrizni őket, vagy újra egy újraegyeztetés után, és metadata_unreadable okkal, ha a tár nem volt olvasható",
   "settings.refLifecycleSectionCertifications":
     "— Besorolásonként egy bejegyzés az input.facts.certifications-ben",
   "settings.refLifecycleSectionObsCertifications":
@@ -11801,7 +11802,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work, ha a cím nyerte; person, ha egy személy nyerte a címért",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Lejátszások minden fiókon, minden engedélyezett médiaszerveren, Scryer-felhasználóhoz kapcsolva vagy sem, összesítve. Unknown audience_not_read okkal, amíg a Scryer nemrég be nem olvasta az összes fiókot, és a szokásos megtekintésitény-okokkal, amikor a megtekintési tények ismeretlenek.",
+    "Lejátszások minden fiókon, minden engedélyezett médiaszerveren, Scryer-felhasználóhoz kapcsolva vagy sem, összesítve. Unknown audience_not_read okkal, amíg a PrimeScryer nemrég be nem olvasta az összes fiókot, és a szokásos megtekintésitény-okokkal, amikor a megtekintési tények ismeretlenek.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Azoknak a felhasználóknak az azonosítói, akiknek a megtekintési listáján szerepel a cím. Megtekintési lista a felhasználó saját, engedélyezett, bejelentkezett Plex-, Trakt-, TMDb- vagy MDBList-megtekintési listája, Simkl- vagy MyAnimeList-tervezett listája, illetve AniList-tervezési listája. Unknown watchlist_not_synced okkal, amíg bármely megtekintési lista még soha nem szinkronizált, legutóbb sikertelen volt, ki van kapcsolva, nincs szinkronizálásra állítva vagy elvesztette a fiókját, és watchlist_stale okkal, amíg bármelyik nem szinkronizált nemrég.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -11811,15 +11812,15 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "Igaz, ha egy kérő megtekintési listáján szerepel a cím; absent title_not_requested okkal, ha senki sem kérte, unknown watchlist_not_synced vagy watchlist_stale okkal, amíg bármely megtekintési lista nem szinkronizált nemrég",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "RFC3339 időbélyeg arról, mikor látta a Scryer először a címet bármely megtekintési listán; absent not_on_a_watchlist okkal, ha egyik megtekintési lista sem tartalmazza, unknown watchlist_not_synced vagy watchlist_stale okkal, amíg bármely megtekintési lista nem szinkronizált nemrég",
+    "RFC3339 időbélyeg arról, mikor látta a PrimeScryer először a címet bármely megtekintési listán; absent not_on_a_watchlist okkal, ha egyik megtekintési lista sem tartalmazza, unknown watchlist_not_synced vagy watchlist_stale okkal, amíg bármely megtekintési lista nem szinkronizált nemrég",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Szolgáltatók, amelyeknek a megtekintési listáján most szerepel a cím; unknown watchlist_not_synced vagy watchlist_stale okkal, amíg bármely megtekintési lista nem szinkronizált nemrég",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "Azoknak a felhasználóknak az azonosítói, akik kedvencnek jelölték az elemet egy engedélyezett Jellyfin- vagy Emby-szerveren. Egy címnél minden rá vonatkozó kedvenc számít; a sorozat- vagy évadkedvenc a sorozat minden évadára és epizódjára számít; az epizódkedvenc az adott epizódra, annak évadára és a sorozatra számít. A Scryer nem tudja olvasni a Plex kedvenceit: unknown favorites_unsupported okkal, ha minden engedélyezett szerver Plex, és favorite_member_unobservable okkal, amíg egy összekapcsolt felhasználó csak Plexen keresztül látható. Unknown favorites_member_not_read okkal, amíg egy összekapcsolt felhasználó kedvenceiről nincs friss, teljes beolvasás, és favorites_unreadable okkal, ha a tárolt kedvencek nem voltak olvashatók. Frissítés után a kedvenc-tények ismeretlenek maradnak, amíg az első bejárás be nem olvasta a kedvenceket.",
+    "Azoknak a felhasználóknak az azonosítói, akik kedvencnek jelölték az elemet egy engedélyezett Jellyfin- vagy Emby-szerveren. Egy címnél minden rá vonatkozó kedvenc számít; a sorozat- vagy évadkedvenc a sorozat minden évadára és epizódjára számít; az epizódkedvenc az adott epizódra, annak évadára és a sorozatra számít. A PrimeScryer nem tudja olvasni a Plex kedvenceit: unknown favorites_unsupported okkal, ha minden engedélyezett szerver Plex, és favorite_member_unobservable okkal, amíg egy összekapcsolt felhasználó csak Plexen keresztül látható. Unknown favorites_member_not_read okkal, amíg egy összekapcsolt felhasználó kedvenceiről nincs friss, teljes beolvasás, és favorites_unreadable okkal, ha a tárolt kedvencek nem voltak olvashatók. Frissítés után a kedvenc-tények ismeretlenek maradnak, amíg az első bejárás be nem olvasta a kedvenceket.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Azoknak a felhasználóknak a nevei, akik kedvencnek jelölték az elemet, a favorited_by_user_ids szerint számolva; unknown user_not_found okkal, ha egyikük már nem létezik, valamint ugyanazokkal az okokkal, mint a favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Igaz, ha egy Jellyfinből vagy Embyből beolvasott kedvenc lefedi az elemet, a favorited_by_user_ids szerint számolva, függetlenül attól, hogy a fiók Scryer-felhasználóhoz van-e kapcsolva. Hamis, ha a Scryer minden engedélyezett Jellyfin- és Emby-szerver minden fiókjának kedvenceit nemrég teljesen beolvasta, és egyik sem fedi le az elemet. Unknown audience_favorites_not_read okkal, amíg egy ilyen szerver valamelyik fiókjáról nincs friss, teljes beolvasás, audience_favorites_unsupported okkal, amíg egy Plex-szerver engedélyezve van, mivel a Plex-fiókoknak lehetnek a Scryer számára olvashatatlan kedvencei, valamint favorites_unsupported, favorite_member_unobservable vagy favorites_unreadable okkal, mint a favorited_by_user_ids.",
+    "Igaz, ha egy Jellyfinből vagy Embyből beolvasott kedvenc lefedi az elemet, a favorited_by_user_ids szerint számolva, függetlenül attól, hogy a fiók Scryer-felhasználóhoz van-e kapcsolva. Hamis, ha a PrimeScryer minden engedélyezett Jellyfin- és Emby-szerver minden fiókjának kedvenceit nemrég teljesen beolvasta, és egyik sem fedi le az elemet. Unknown audience_favorites_not_read okkal, amíg egy ilyen szerver valamelyik fiókjáról nincs friss, teljes beolvasás, audience_favorites_unsupported okkal, amíg egy Plex-szerver engedélyezve van, mivel a Plex-fiókoknak lehetnek a PrimeScryer számára olvashatatlan kedvencei, valamint favorites_unsupported, favorite_member_unobservable vagy favorites_unreadable okkal, mint a favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Igaz, ha egy kérő kedvencnek jelölte az elemet, a favorited_by_user_ids szerint számolva; absent title_not_requested okkal, ha senki sem kérte, unknown requester_not_linked okkal, ha egy kérőnek nincs összekapcsolt médiaszerver-fiókja, favorites_member_not_read okkal, ha egy kérő kedvenceiről nincs friss, teljes beolvasás, valamint favorites_unsupported, favorite_member_unobservable vagy favorites_unreadable okkal, mint a favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -11916,7 +11917,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Nincs olyan nevű átkódolási profil, amelyet ez a szabály megad.",
   "settings.refLifecycleFileTranscoded":
-    "Igaz, ha ezt a fájlt a Scryer átkódolása készítette",
+    "Igaz, ha ezt a fájlt a PrimeScryer átkódolása készítette",
   "settings.refLifecycleFileTranscodeProfile":
     "A fájlt készítő átkódolási profil neve; absent, ha a fájl nem átkódolt",
   "settings.refLifecycleFileSource":
@@ -12015,21 +12016,21 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleOutputFlagHeads":
     "Az érték nélküli műveletek logikai értékek: if-fel definiálja őket, és a művelet akkor érvényes, ha a törzs teljesül. A címre: unmonitor, monitor, search, fetch_subtitles, delete_files és delete_title. Egy sorozat egy évadára: monitor_season, unmonitor_season, delete_season_files és fetch_season_subtitles. Egy epizódra: monitor_episode, unmonitor_episode, delete_episode_files és fetch_episode_subtitles.",
   "settings.refLifecycleOutputValueHeads":
-    "Az értékkel rendelkező műveletek := jellel literált kapnak. A set_quality_profile, move_to_library, move_to_root, notify, notify_season és notify_episode karakterláncot vár; az add_tags és a remove_tags karakterláncok listáját. Egy else-lánc választhat literálok között; a számított értéket a Scryer elutasítja.",
+    "Az értékkel rendelkező műveletek := jellel literált kapnak. A set_quality_profile, move_to_library, move_to_root, notify, notify_season és notify_episode karakterláncot vár; az add_tags és a remove_tags karakterláncok listáját. Egy else-lánc választhat literálok között; a számított értéket a PrimeScryer elutasítja.",
   "settings.refLifecycleOutputHelpers":
     "Minden más szabálynév az Ön saját segédje. Csak akkor van hatása, ha egy művelet, az unknown vagy a reasons használja.",
   "settings.refLifecycleActionsTitle": "Műveletek",
   "settings.refLifecycleActionsOrder":
-    "A Scryer egy elem műveleteit ebben a sorrendben hajtja végre, függetlenül attól, milyen sorrendben szerepelnek a forrásban: {{order}}.",
+    "A PrimeScryer egy elem műveleteit ebben a sorrendben hajtja végre, függetlenül attól, milyen sorrendben szerepelnek a forrásban: {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "A days_since(timestamp) egy RFC3339 időbélyeg és a kiértékelési idő közötti egész napokat adja vissza, így a days_since(input.facts.added_at) > 180 azt jelenti, hogy több mint 180 napja adták hozzá.",
   "settings.refLifecycleActionsNotify":
     "A notify egyszer küldi el az üzenetét, miután a szabály többi művelete ténylegesen módosított valamit, vagy azonnal, ha a notify a szabály egyetlen művelete. Nem megy ki semmi, ha minden művelet már érvényben volt. Az előnézetek és próbafuttatások soha nem küldik el.",
   "settings.refLifecycleActionsConflicts":
-    "Ütköző műveleteknél a Scryer egyiket sem hajtja végre, hanem okkal visszatartja az elemet. Ez vonatkozik egy elemen belül például a monitor és az unmonitor párosra, vagy ugyanannak a címkének a hozzáadására és eltávolítására, valamint egy címre az évadaival vagy epizódjaival szemben és egy évadra az epizódjaival szemben, például ha a szabály figyeli a sorozatot, miközben az egyik évadának fájljait törli.",
+    "Ütköző műveleteknél a PrimeScryer egyiket sem hajtja végre, hanem okkal visszatartja az elemet. Ez vonatkozik egy elemen belül például a monitor és az unmonitor párosra, vagy ugyanannak a címkének a hozzáadására és eltávolítására, valamint egy címre az évadaival vagy epizódjaival szemben és egy évadra az epizódjaival szemben, például ha a szabály figyeli a sorozatot, miközben az egyik évadának fájljait törli.",
   "settings.refLifecycleTagActionsTitle": "Címkeműveletek",
   "settings.refLifecycleTagActionsNote":
-    "Az add_tags és a remove_tags felhasználói címkéket ír az egyező címre. Minden címkének léteznie kell a rendszergazda által a Beállításokban kezelt címkenyilvántartásban, és a címkék kisbetűvel tárolódnak — ha egy szabály utólag törölt címkét nevez meg, a Scryer tag_not_defined okkal visszatartja, ahelyett hogy írná a címkét.",
+    "Az add_tags és a remove_tags felhasználói címkéket ír az egyező címre. Minden címkének léteznie kell a rendszergazda által a Beállításokban kezelt címkenyilvántartásban, és a címkék kisbetűvel tárolódnak — ha egy szabály utólag törölt címkét nevez meg, a PrimeScryer tag_not_defined okkal visszatartja, ahelyett hogy írná a címkét.",
   "settings.refLifecycleTagOscillationNote":
     "Két szabály, amely ugyanazon a címen ugyanarra a címkére ellentétes módosítást ír, mindkét jelöltet tag_patch_conflict okkal visszatartja, ahelyett hogy az utoljára futó nyerne. Ha az egyik szabály hozzáad egy címkét, egy másik pedig egy későbbi futásban eltávolítja, azt ez nem fogja meg: ez szerkesztési hiba, amely a végtelenségig ide-oda váltogatja a címkét, ezért úgy szűkítse a kettőt, hogy ne egyezhessenek egyszerre.",
   "settings.lifecycleTemplateGallery": "Kezdősablonok",
@@ -12041,10 +12042,10 @@ const hu: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Adjon meg célprofilt",
   "settings.lifecycleTemplateDeadWantedTitle": "Elakadt keresett bejegyzések",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Még figyelt címek, amelyekhez soha nem érkezett fájl. A tények egyszerű értékek, így azt a címet, amelynek figyelési vagy fájlállapotát a Scryer nem látja, egyezés helyett visszatartja. 30 napos türelmi idő után a hatókör figyelése megszűnik, a lemezen már lévő tartalom pedig érintetlen marad.",
+    "Még figyelt címek, amelyekhez soha nem érkezett fájl. A tények egyszerű értékek, így azt a címet, amelynek figyelési vagy fájlállapotát a PrimeScryer nem látja, egyezés helyett visszatartja. 30 napos türelmi idő után a hatókör figyelése megszűnik, a lemezen már lévő tartalom pedig érintetlen marad.",
   "settings.lifecycleTemplateLibraryAgingTitle": "Könyvtár elöregedése",
   "settings.lifecycleTemplateLibraryAgingDescription":
-    'Figyelem: ez a sablon törli a címet és a fájljait. Minden fájllal rendelkező cím kiöregszik, hacsak nem viseli a "keep" címkét. Előbb 180 napos türelmi idő fut le, és a példány kapcsolóinak, valamint e szabály saját élesítésének is engedélyeznie kell a törlést, mielőtt a Scryer bármit eltávolítana.',
+    'Figyelem: ez a sablon törli a címet és a fájljait. Minden fájllal rendelkező cím kiöregszik, hacsak nem viseli a "keep" címkét. Előbb 180 napos türelmi idő fut le, és a példány kapcsolóinak, valamint e szabály saját élesítésének is engedélyeznie kell a törlést, mielőtt a PrimeScryer bármit eltávolítana.',
   "settings.lifecycleTemplateAddedLongAgoTitle":
     "Több mint 180 napja hozzáadva",
   "settings.lifecycleTemplateAddedLongAgoDescription":
@@ -12067,7 +12068,7 @@ const hu: LocaleDictionary = {
     "Címek, amelyeket átvizsgálás fedezett fel, nem pedig személy adott hozzá, és amelyeknek van fájljuk. 60 nap után a hatókör figyelése megszűnik, a fájlok a helyükön maradnak.",
   "settings.lifecycleTemplateWatchedRequestedTitle": "Minden kérő megnézte",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Figyelem: ez a sablon törli a címet és a fájljait. A kért filmekkel egyezik, amelyeket minden kérőjük lejátszott, 30 napos türelmi idő után. Csak filmek: a Scryer filmenként és epizódonként rögzíti a lejátszásokat, sorozatonként soha, így egy sorozatot egyezés helyett visszatart. Akkor is visszatartja, ha egy kérőnek nincs összekapcsolt médiaszerver-fiókja, vagy az utolsó jelszinkronizálás 48 óránál régebbi — a részleges megtekintési kép nem ad alapot a törlésre.",
+    "Figyelem: ez a sablon törli a címet és a fájljait. A kért filmekkel egyezik, amelyeket minden kérőjük lejátszott, 30 napos türelmi idő után. Csak filmek: a PrimeScryer filmenként és epizódonként rögzíti a lejátszásokat, sorozatonként soha, így egy sorozatot egyezés helyett visszatart. Akkor is visszatartja, ha egy kérőnek nincs összekapcsolt médiaszerver-fiókja, vagy az utolsó jelszinkronizálás 48 óránál régebbi — a részleges megtekintési kép nem ad alapot a törlésre.",
   "settings.lifecycleTemplateExpiredLeasesTitle":
     "Lejárt kérési megtartási időszakok",
   "settings.lifecycleTemplateExpiredLeasesDescription":
@@ -12085,7 +12086,7 @@ const hu: LocaleDictionary = {
     "Figyelem: ez az évadszintű sablon megszünteti a figyelést és törli a fájlokat azokból az évadokból, amelyek az évadok legújabb jogosult letöltött epizódja alapján a két legújabbnál régebbiek. A különkiadások, a jövőbeli epizódok, a hiányzó fájlok és a meg nem határozott dátumok nem kapnak helyezést; a védett évadok is elfoglalnak helyet.",
   "settings.lifecycleTemplateLeftEveryListTitle": "Minden listáról lekerült",
   "settings.lifecycleTemplateLeftEveryListDescription":
-    "Címek, amelyeket minden nyilvános vagy személyes lista eltávolított, miután a Scryer minden lekerülést kezelt, és az utolsó több mint 30 napja történt. A hatókör figyelése megszűnik, a fájlok a helyükön maradnak.",
+    "Címek, amelyeket minden nyilvános vagy személyes lista eltávolított, miután a PrimeScryer minden lekerülést kezelt, és az utolsó több mint 30 napja történt. A hatókör figyelése megszűnik, a fájlok a helyükön maradnak.",
   "settings.lifecycleTemplateListAddedUnwatchedTitle":
     "Lista adta hozzá, soha nem nézték meg",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
@@ -12109,7 +12110,7 @@ const hu: LocaleDictionary = {
   "settings.requestRules": "Kérési szabályok",
   "settings.noRequestRulesFound": "Még nincsenek kérési szabályok.",
   "settings.requestRulesDefault":
-    "Engedélyezett szabály nélkül a Scryer jóváhagyja az Automatikus jóváhagyás jogosultsággal rendelkező tagok kéréseit, minden más kérés felülvizsgálatra vár.",
+    "Engedélyezett szabály nélkül a PrimeScryer jóváhagyja az Automatikus jóváhagyás jogosultsággal rendelkező tagok kéréseit, minden más kérés felülvizsgálatra vár.",
   "settings.requestRuleEnabledUpdated": "{{name}} frissítve.",
   "settings.requestRuleRequesterFieldsHint":
     "Ez a szabály kérőmezőket olvas, és a mentéséhez Kezelési jogosultság szükséges.",
@@ -12207,18 +12208,18 @@ const hu: LocaleDictionary = {
     "Elutasítja egy tag személyes listájáról érkező kérést, ha a minőségi profilja 1080p fölé megy. A nyilvános listák és a kézi kérések érintetlenek maradnak.",
   "settings.refReqTitle": "Kérésbemenet referencia",
   "settings.refReqIntro":
-    "A kérési szabály egyetlen dokumentumot olvas, amely leírja a kérést, a kérő személyt, a célkönyvtárat, és azt, amit a Scryer a médiáról tud. A tények egyszerű értékek. A Scryer által nem megfigyelhető tény egyszerűen hiányzik, és az ilyen tényt olvasó szabály találgatás helyett egy személynek tartja vissza a kérést — ezt a védelmet soha nem kell saját maga megírnia.",
+    "A kérési szabály egyetlen dokumentumot olvas, amely leírja a kérést, a kérő személyt, a célkönyvtárat, és azt, amit a PrimeScryer a médiáról tud. A tények egyszerű értékek. A PrimeScryer által nem megfigyelhető tény egyszerűen hiányzik, és az ilyen tényt olvasó szabály találgatás helyett egy személynek tartja vissza a kérést — ezt a védelmet soha nem kell saját maga megírnia.",
   "settings.refReqOutputTitle": "Mit definiál egy kérési szabály",
   "settings.refReqOutputIntro":
-    "Egy szabálynak szavazatot, a jóváhagyást alakító értéket vagy add_tags-et kell definiálnia; az ezek egyikét sem definiáló szabályt a Scryer mentéskor elutasítja. Az értékkel rendelkező fejek := jellel egyszerű literált kapnak.",
+    "Egy szabálynak szavazatot, a jóváhagyást alakító értéket vagy add_tags-et kell definiálnia; az ezek egyikét sem definiáló szabályt a PrimeScryer mentéskor elutasítja. Az értékkel rendelkező fejek := jellel egyszerű literált kapnak.",
   "settings.refReqOutputApprove":
     "approve — a kérés személyes ellenőrzés nélkül teljesíthető.",
   "settings.refReqOutputDeny":
-    "deny — a Scryer elutasítja a kérést. Szabályok között az elutasítás minden más szavazatot felülír; egy szabályon belül a manual erősebb a deny-nál.",
+    "deny — a PrimeScryer elutasítja a kérést. Szabályok között az elutasítás minden más szavazatot felülír; egy szabályon belül a manual erősebb a deny-nál.",
   "settings.refReqOutputManual":
     "manual — a kérés egy személyhez kerül, hacsak egy másik szabály el nem utasítja. A hibára futó vagy visszatartott szabály manualnak számít.",
   "settings.refReqOutputTags":
-    'add_tags := ["…"] — címkék a címhez; a Scryer csak jóváhagyáskor alkalmazza őket.',
+    'add_tags := ["…"] — címkék a címhez; a PrimeScryer csak jóváhagyáskor alkalmazza őket.',
   "settings.refReqOutputSetQualityProfile":
     'set_quality_profile := "Profile name" — jóváhagyás ezzel a minőségi profillal a kért helyett.',
   "settings.refReqOutputSetLeaseDays":
@@ -12232,23 +12233,23 @@ const hu: LocaleDictionary = {
   "settings.refReqOutputNotify":
     'notify := "…" — ennek az értesítésnek a küldése.',
   "settings.refReqOutputShapingOutcome":
-    "Az automatikusan jóváhagyott kérés ezeket az értékeket kapja. A felülvizsgálatra visszatartott kérés javaslatként mutatja őket a jóváhagyónak, az elutasított pedig csak a nyomkövetésében sorolja fel őket. Ha két szabály ugyanarra eltérő értéket állít be, a Scryer felülvizsgálatra visszatartja a kérést.",
+    "Az automatikusan jóváhagyott kérés ezeket az értékeket kapja. A felülvizsgálatra visszatartott kérés javaslatként mutatja őket a jóváhagyónak, az elutasított pedig csak a nyomkövetésében sorolja fel őket. Ha két szabály ugyanarra eltérő értéket állít be, a PrimeScryer felülvizsgálatra visszatartja a kérést.",
   "settings.refReqOutputNoSchedule":
     "A kérési szabályoknak nincs ütemezésük: minden kérésnél és a kérő előzetes ellenőrzésénél futnak.",
   "settings.refReqOutputReasons":
     'reasons contains "…" — a kérőnek megjelenített állandó kódok.',
   "settings.refReqOutputNoPackage":
-    "Ne írjon package vagy import sort. A Scryer mindkettőt előállítja, és eltávolítja őket, amikor az egyeztetőt átadja ennek a szerkesztőnek.",
+    "Ne írjon package vagy import sort. A PrimeScryer mindkettőt előállítja, és eltávolítja őket, amikor az egyeztetőt átadja ennek a szerkesztőnek.",
   "search.keepFor": "Megtartás",
   "search.keepForForever": "Örökre",
   "search.keepForDays": "{{count}} nap",
   "search.keepForCustom": "Megadott számú nap…",
   "search.keepForCustomLabel": "Megtartási napok",
   "search.keepForHelp":
-    "Meddig tartja meg a Scryer Önnek ezt a médiát. Ha az idő lejár, egy életciklus-szabály eltávolíthatja; az örökös megtartás soha nem jár le.",
-  "requests.preflightAutoApprove": "A Scryer ezt automatikusan jóváhagyja",
+    "Meddig tartja meg a PrimeScryer Önnek ezt a médiát. Ha az idő lejár, egy életciklus-szabály eltávolíthatja; az örökös megtartás soha nem jár le.",
+  "requests.preflightAutoApprove": "A PrimeScryer ezt automatikusan jóváhagyja",
   "requests.preflightManualReview": "Ehhez jóváhagyás szükséges",
-  "requests.preflightDeny": "A Scryer ezt elutasítaná: {{reasons}}",
+  "requests.preflightDeny": "A PrimeScryer ezt elutasítaná: {{reasons}}",
   "requests.preflightTags": "Címkék, amelyeket kapni fog: {{tags}}.",
   "requests.shapingTitle": "A jóváhagyás így módosulna",
   "requests.shapingSetBy": "beállította: {{rule}}",
@@ -12280,7 +12281,7 @@ const hu: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Sorozat–film kapcsolatok, amelyeket a bejelentett fájl kiszolgál",
   "settings.refReqSectionReportFacts":
-    "— Amit a Scryer a bejelentőről és a médiáról tud",
+    "— Amit a PrimeScryer a bejelentőről és a médiáról tud",
   "settings.refReqSectionReportObservations":
     "— Ismert-e az egyes bejelentési tények értéke",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -12290,12 +12291,12 @@ const hu: LocaleDictionary = {
   "settings.requestPreviewReportReview":
     "Ha beküldené ezt a mintabejelentést, felülvizsgálatra várna.",
   "settings.requestPreviewReportReject":
-    "Ha beküldené ezt a mintabejelentést, a Scryer elutasítaná.",
+    "Ha beküldené ezt a mintabejelentést, a PrimeScryer elutasítaná.",
   "settings.requestPreviewReportMarkBad":
-    "Ha beküldené ezt a mintabejelentést, a Scryer hibásnak jelölné a fájlt. A kért törlés és keresés továbbra is egy üzemeltetőre várna.",
+    "Ha beküldené ezt a mintabejelentést, a PrimeScryer hibásnak jelölné a fájlt. A kért törlés és keresés továbbra is egy üzemeltetőre várna.",
   "requests.preflightReason": "Ok: {{reason}}.",
   "requests.preflightMetadataPartial":
-    "A Scryer nem tudott mindent beolvasni erről a címről, ezért egy személy dönt.",
+    "A PrimeScryer nem tudott mindent beolvasni erről a címről, ezért egy személy dönt.",
   "requests.leaseForever": "Örökre megtartva",
   "requests.leaseRequested": "Kért időtartam: {{count}} nap",
   "requests.leaseDormant": "{{count}} nap az első importálástól",
@@ -12338,7 +12339,7 @@ const hu: LocaleDictionary = {
   "requests.approvedTags": "Címkék",
   "requests.approvedTagsHelp":
     "Jóváhagyáskor kerülnek a címre. A szabályok által kibocsátottakkal előre kitöltve; bármely, a rendszergazda által a Beállítások > Címkék alatt definiált címkét hozzáadhat vagy eltávolíthat.",
-  "requests.approvedTagsNone": "A Scryer nem alkalmaz címkét.",
+  "requests.approvedTagsNone": "A PrimeScryer nem alkalmaz címkét.",
   "requests.claimsShow": "Megtartás",
   "requests.claimsHide": "Megtartás elrejtése",
   "requests.claimsEmpty": "Semmi sem tartja ezt a címet.",
@@ -12359,12 +12360,12 @@ const hu: LocaleDictionary = {
   "requests.claimReleaseReason": "Ok",
   "requests.claimReleaseReasonPlaceholder": "Miért szűnik meg ez a megtartás",
   "requests.claimReleaseReasonHelp":
-    "Az ok megadása kötelező; a Scryer a megtartásnál rögzíti.",
+    "Az ok megadása kötelező; a PrimeScryer a megtartásnál rögzíti.",
   "status.requestApprovedClaimFailed":
     "{{name}} jóváhagyva, de semmi sem tartja meg: {{error}}",
   "status.claimExtended": "Megtartás meghosszabbítva.",
   "status.claimMadePermanent":
-    "A Scryer mostantól véglegesen megtartja a címet.",
+    "A PrimeScryer mostantól véglegesen megtartja a címet.",
   "status.claimReleased": "Megtartás felszabadítva.",
   "settings.refReqSectionInput": "— Az eldöntendő kérés",
   "settings.refReqInputSchemaVersion":
@@ -12389,7 +12390,7 @@ const hu: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "A fiókhoz kapcsolt médiaszerver- és identitásszolgáltatók",
   "settings.refReqRequesterCreatedAt":
-    "Mikor jött létre a fiók; hiányzik, ha a fiók azelőtt jött létre, hogy a Scryer rögzítette volna",
+    "Mikor jött létre a fiók; hiányzik, ha a fiók azelőtt jött létre, hogy a PrimeScryer rögzítette volna",
   "settings.refReqRequesterLastLoginAt":
     "Mikor jelentkezett be utoljára a fiók; hiányzik, ha a Scryernek nincs bejelentkezési adata",
   "settings.refReqRequesterAccountAgeDays":
@@ -12433,7 +12434,7 @@ const hu: LocaleDictionary = {
     "— A listás kérés mögötti lista, az input.request.list-ben. Kézi kérésnél és akkor hiányzik, ha a lista nem volt olvasható",
   "settings.refReqRequestListSubscriptionId": "A lista azonosítója",
   "settings.refReqRequestListName":
-    "A lista neve; személyes listánál hiányzik, mert a Scryer személyes listát soha nem nevez meg",
+    "A lista neve; személyes listánál hiányzik, mert a PrimeScryer személyes listát soha nem nevez meg",
   "settings.refReqRequestListScope": "public vagy personal",
   "settings.refReqRequestListMode":
     "Mit tesz a lista az elemeivel: add, hold, request vagy discover",
@@ -12455,7 +12456,7 @@ const hu: LocaleDictionary = {
   "settings.refReqExternalIdsTvdb":
     "TVDB-azonosító, ha a szolgáltatónak volt ilyen",
   "settings.refReqSectionFacts":
-    "— Amit a Scryer a médiáról és a kérő előzményeiről tud. A Scryer által nem megfigyelhető tény hiányzik, és egy hiányzó tény olvasása egy személynek tartja vissza a kérést",
+    "— Amit a PrimeScryer a médiáról és a kérő előzményeiről tud. A PrimeScryer által nem megfigyelhető tény hiányzik, és egy hiányzó tény olvasása egy személynek tartja vissza a kérést",
   "settings.refReqFactsAgeRating":
     "A korhatár-besorolásból adódó minimális életkor",
   "settings.refReqFactsCertifications":
@@ -12468,7 +12469,7 @@ const hu: LocaleDictionary = {
     "Ajánlja-e a Common Sense Media a címet a korosztályának",
   "settings.refReqFactsGenres": "A cím műfajnevei",
   "settings.refReqFactsCanonicalTagKeys":
-    "A Scryer kanonikus címkekulcsai a címhez",
+    "A PrimeScryer kanonikus címkekulcsai a címhez",
   "settings.refReqFactsThemes": "A cím témanevei",
   "settings.refReqFactsIsAdult":
     "Felnőtt tartalomként jelölik-e a metaadatok a címet",
@@ -12562,7 +12563,7 @@ const hu: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Ugyanazok a tények teljes keretként, azoknak a szabályoknak, amelyeknek meg kell különböztetniük az absent és az unknown állapotot, vagy olvasniuk kell az okot. Ha itt olvas egy tényt, az a tény kikerül az automatikus visszatartásból: Ön felel a háromértékű válaszért.",
   "settings.refReqObsStatus":
-    "known, absent vagy unknown. Az absent azt jelenti, hogy a forrás válaszolt, és nincs érték; az unknown azt, hogy a Scryer nem tudta megállapítani. Ezt ellenőrizze a value olvasása előtt — az ismeretlen tény soha nem alakul át false, 0 vagy üres karakterlánc értékké.",
+    "known, absent vagy unknown. Az absent azt jelenti, hogy a forrás válaszolt, és nincs érték; az unknown azt, hogy a PrimeScryer nem tudta megállapítani. Ezt ellenőrizze a value olvasása előtt — az ismeretlen tény soha nem alakul át false, 0 vagy üres karakterlánc értékké.",
   "settings.refReqObsObservedAt":
     "Mikor figyelték meg az értéket, ha a forrás rögzített időpontot",
   "settings.refReqObsReason":
@@ -12576,7 +12577,7 @@ const hu: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Az amerikai korhatár-besorolás; absent, ha a metaadatokban nincs amerikai besorolás",
   "settings.refReqFactsCertificationRankValue":
-    "Ugyanez a besorolás számként, a legalacsonyabb elöl; absent, ha a Scryer nem rangsorolja a besorolást",
+    "Ugyanez a besorolás számként, a legalacsonyabb elöl; absent, ha a PrimeScryer nem rangsorolja a besorolást",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Igaz, ha a Common Sense Media ajánlja a címet a korosztályának",
   "settings.refReqFactsGenresValue":
@@ -12662,7 +12663,7 @@ const hu: LocaleDictionary = {
   "settings.refReqFactsNextEpisodeAirDateValue":
     "A kiértékelés napja utáni első epizód YYYY-MM-DD dátuma; absent no_scheduled_episode okkal, ha nincs ütemezett epizód",
   "settings.refReqFactsTheatricalReleaseDateValue":
-    "YYYY-MM-DD; absent no_theatrical_release_date okkal, ha nincs ilyen, sorozatnál not_a_movie okkal; unknown not_yet_collected vagy metadata_unavailable okkal, ha a Scryer nem gyűjtötte össze a dátumokat",
+    "YYYY-MM-DD; absent no_theatrical_release_date okkal, ha nincs ilyen, sorozatnál not_a_movie okkal; unknown not_yet_collected vagy metadata_unavailable okkal, ha a PrimeScryer nem gyűjtötte össze a dátumokat",
   "settings.refReqFactsDigitalReleaseDateValue":
     "YYYY-MM-DD; absent no_digital_release_date okkal, ha nincs ilyen; egyébként mint a theatrical_release_date",
   "settings.refReqFactsPhysicalReleaseDateValue":
@@ -12672,7 +12673,7 @@ const hu: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Egész napok a legkorábbi ismert dátumig; absent already_released okkal, ha már megjelent, vagy no_release_date okkal, ha nincs ismert dátum",
   "settings.refReqFactsOtherRequesterCountValue":
-    "A különböző további kérők száma; unknown catalog_unavailable okkal, ha a Scryer nem tudta beolvasni a kéréseit",
+    "A különböző további kérők száma; unknown catalog_unavailable okkal, ha a PrimeScryer nem tudta beolvasni a kéréseit",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "Igaz, ha egy másik tag kérése még döntésre vár; unknown, mint az other_requester_count esetén",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -12686,7 +12687,7 @@ const hu: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "A könyvtár alapértelmezett gyökerének vagy első gyökerének azonosítója; unknown storage_root_unavailable okkal, ha a könyvtárnak nincs gyökere",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Szabad bájtok, amikor a Scryer utoljára mintát vett a gyökérből, legfeljebb tíz perccel korábban; az observed_at mondja meg, mikor. Unknown, soha nem nulla, storage_not_sampled, storage_sample_stale vagy storage_capacity_unavailable okkal",
+    "Szabad bájtok, amikor a PrimeScryer utoljára mintát vett a gyökérből, legfeljebb tíz perccel korábban; az observed_at mondja meg, mikor. Unknown, soha nem nulla, storage_not_sampled, storage_sample_stale vagy storage_capacity_unavailable okkal",
   "settings.refReqFactsStorageTotalBytesValue":
     "Teljes bájtszám ugyanabból a mintából; unknown, mint a storage_available_bytes esetén",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12712,9 +12713,9 @@ const hu: LocaleDictionary = {
     "Ezek a címek elhagyják jelenlegi könyvtárukat, és ide kerülnek: {{library}}.",
   "move.transferIntoLibrary": "Átvitel ide: {{library}}.",
   "move.sameNameWarning":
-    "A(z) {{library}} könyvtárban már van „{{title}}” nevű cím. A Scryer soha nem von össze név alapján, így az átvitel után két ilyen nevű cím lesz.",
+    "A(z) {{library}} könyvtárban már van „{{title}}” nevű cím. A PrimeScryer soha nem von össze név alapján, így az átvitel után két ilyen nevű cím lesz.",
   "move.ambiguousDestinationHelp":
-    "A célkönyvtárban több cím is osztozik ennek a címnek az azonosítóin, és a Scryer nem találgat közöttük. Előbb a célkönyvtárban tisztázza az azonosítást, majd helyezze át újra ezt a címet.",
+    "A célkönyvtárban több cím is osztozik ennek a címnek az azonosítóin, és a PrimeScryer nem találgat közöttük. Előbb a célkönyvtárban tisztázza az azonosítást, majd helyezze át újra ezt a címet.",
   "move.ambiguousCandidateShared": "Közös: {{identities}}",
   "move.mergeStatement":
     "Összevonás ezzel: „{{title}}”. A kettő egy címmé válik: ennek a címnek az azonosítói beolvadnak, és „{{title}}” beállításai érvényesülnek.",
@@ -12729,9 +12730,9 @@ const hu: LocaleDictionary = {
   "move.mergeRoleChangesHeading": "{{demotions}} fájl további példány lesz",
   "move.mergeRoleChangesHeadingPlain": "Fájlszerepek",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED":
-    "„{{title}}” már rendelkezik elsődleges fájllal ezekhez az epizódokhoz. A Scryer a beérkező fájlokat további példányként tartja meg, és egyetlen meglévő fájlt sem cserél le.",
+    "„{{title}}” már rendelkezik elsődleges fájllal ezekhez az epizódokhoz. A PrimeScryer a beérkező fájlokat további példányként tartja meg, és egyetlen meglévő fájlt sem cserél le.",
   "move.mergeRoleGroup.DESTINATION_PRIMARY_RETAINED_TITLE":
-    "„{{title}}” már rendelkezik elsődleges fájllal. A Scryer a beérkező fájlt további példányként tartja meg, és egyetlen meglévő fájlt sem cserél le.",
+    "„{{title}}” már rendelkezik elsődleges fájllal. A PrimeScryer a beérkező fájlt további példányként tartja meg, és egyetlen meglévő fájlt sem cserél le.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED":
     "Ebben az áthelyezésben már egy másik fájl az elsődleges ezekhez az epizódokhoz, ezért ezek további példányként maradnak meg.",
   "move.mergeRoleGroup.SOURCE_PRIMARY_ALREADY_CLAIMED_TITLE":
@@ -12745,7 +12746,7 @@ const hu: LocaleDictionary = {
     "A terv megtekintéséhez válasszon célgyökeret.",
   "move.previewLoading": "Adatok összegyűjtése...",
   "move.gatheringInfo": "Adatok összegyűjtése...",
-  "move.methodManaged": "A Scryer helyezi át a fájlokat",
+  "move.methodManaged": "A PrimeScryer helyezi át a fájlokat",
   "move.methodManual": "Én helyezem át a fájlokat",
   "move.manualLoading": "Mappautasítások betöltése...",
   "move.manualInstructions":
@@ -12754,7 +12755,7 @@ const hu: LocaleDictionary = {
   "move.manualMappingChanged":
     "A katalógushelyek megváltoztak. Mielőtt újra a Tovább gombra kattint, nézze át a frissített mappákat.",
   "move.manualStructure":
-    "Használja az alábbi célmappákat, a fájlnevek és a relatív könyvtárak megőrzésével. A Tovább frissíti a katalógust, és feltételezi, hogy Ön áthelyezte a fájlokat; a Scryer nem ellenőrzi és nem módosítja őket.",
+    "Használja az alábbi célmappákat, a fájlnevek és a relatív könyvtárak megőrzésével. A Tovább frissíti a katalógust, és feltételezi, hogy Ön áthelyezte a fájlokat; a PrimeScryer nem ellenőrzi és nem módosítja őket.",
   "move.manualSource": "Jelenlegi mappa",
   "move.manualDestination": "Célmappa",
   "move.retryInstructions": "Utasítások újratöltése",
@@ -12863,7 +12864,7 @@ const hu: LocaleDictionary = {
   "move.reason.ownership_conflict":
     "Ezen címek vagy gyökerek egy részét még egy másik művelet birtokolja. Várja meg, amíg befejeződik (vagy szakítsa meg), majd próbálja újra.",
   "move.reason.storage_error":
-    "Egy fájlt nem sikerült olvasni vagy írni. A Scryer semmit sem távolított el a forrásból. Javítsa a tárhelyproblémát (szabad hely, jogosultságok, csatolás), majd próbálja újra; a már ellenőrzött fájlokat a Scryer nem másolja újra.",
+    "Egy fájlt nem sikerült olvasni vagy írni. A PrimeScryer semmit sem távolított el a forrásból. Javítsa a tárhelyproblémát (szabad hely, jogosultságok, csatolás), majd próbálja újra; a már ellenőrzött fájlokat a PrimeScryer nem másolja újra.",
   "move.reason.verification_mismatch":
     "Egy másolt fájl nem egyezett a forrásával. A forrás érintetlen, a másolat pedig nem megbízható. Próbálja újra; ha ugyanaz a fájl ismét hibát ad, ellenőrizze a céllemezt.",
   "move.reason.stale_plan":
@@ -12871,7 +12872,7 @@ const hu: LocaleDictionary = {
   "move.reason.merge_unavailable":
     "Ez a cím már nem vonható össze a célcímmel. Javítsa a célcímet (vagy szüntesse meg a kijelölését), majd tervezze újra az áthelyezést.",
   "move.reason.catalog_write_failed":
-    "A fájlok másolása és ellenőrzése megtörtént, de a katalógusfrissítés sikertelen volt. A Scryer semmit sem távolított el a forrásból. A katalógusfrissítés befejezéséhez próbálja újra; amíg ez nem sikerül, ne tervezzen új áthelyezést ehhez a címhez.",
+    "A fájlok másolása és ellenőrzése megtörtént, de a katalógusfrissítés sikertelen volt. A PrimeScryer semmit sem távolított el a forrásból. A katalógusfrissítés befejezéséhez próbálja újra; amíg ez nem sikerül, ne tervezzen új áthelyezést ehhez a címhez.",
   "move.reason.source_cleanup_failed":
     "Az áthelyezés befejeződött, de a régi példányt nem sikerült eltávolítani. Az eltávolításhoz próbálja újra, vagy győződjön meg róla, hogy a cím az új helyéről lejátszható, és törölje maga a régi mappát.",
   "move.reason.stranded":
@@ -12943,7 +12944,7 @@ const hu: LocaleDictionary = {
     "Előbb mentse vagy vesse el a függő gyökérmódosításokat.",
   "rootChange.dialogTitle": "Gyökér módosítása",
   "rootChange.dialogDescription":
-    "A Scryer mindent áthelyez innen: {path}. Egy teljes gyökérre kiterjedő művelet nem hagyhat hátra címet.",
+    "A PrimeScryer mindent áthelyez innen: {path}. Egy teljes gyökérre kiterjedő művelet nem hagyhat hátra címet.",
   "rootChange.destinationHeading": "Hová kerül ez a gyökér",
   "rootChange.destinationNewPath": "Új útvonal",
   "rootChange.destinationNewPathHelp":
@@ -13005,19 +13006,19 @@ const hu: LocaleDictionary = {
   "rootChange.contentUnknown": "Megmagyarázatlan",
   "rootChange.contentSampled": "Itt csak az első bejegyzések szerepelnek.",
   "rootChange.unknownContentHelp":
-    "{bytes} tartalom, amelyet semmi sem követ. A Scryer soha nem helyezi át és nem törli, és miatta a régi hely megmarad.",
+    "{bytes} tartalom, amelyet semmi sem követ. A PrimeScryer soha nem helyezi át és nem törli, és miatta a régi hely megmarad.",
   "rootChange.retirementHeading": "A régi hely utána",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "A Scryer csak az üres könyvtárakat távolítja el: {count} darabot.",
+    "A PrimeScryer csak az üres könyvtárakat távolítja el: {count} darabot.",
   "rootChange.retirementVerificationFirst":
-    "A Scryer a forrásnál semmit sem távolít el, amíg a célhelyi másolatot nem ellenőrizte.",
+    "A PrimeScryer a forrásnál semmit sem távolít el, amíg a célhelyi másolatot nem ellenőrizte.",
   "rootChange.retirementRetainedHeading": "Tartalmukkal együtt megmaradnak:",
   "rootChange.retirementBlockedHeading":
     "A régi hely megmarad, amíg ezek nincsenek megoldva:",
   "rootChange.retirementPermitted":
     "Semmi sem akadályozza a régi hely megszüntetését.",
   "rootChange.verificationStatement":
-    "A Scryer {files} fájlt ({bytes}) teljesen ellenőriz a célhelyen, mielőtt bármely forrást a lomtárba helyezne.",
+    "A PrimeScryer {files} fájlt ({bytes}) teljesen ellenőriz a célhelyen, mielőtt bármely forrást a lomtárba helyezne.",
   "rootChange.insufficientSpace":
     "A célhelyen nincs meg a szükséges {required}.",
   "rootChange.typedConfirmationPrompt": "A megerősítéshez írja be a kifejezést",
@@ -13044,7 +13045,7 @@ const hu: LocaleDictionary = {
   "rootChange.reason.merges_with_destination_title":
     "Összevonás egy célcímmel, amellyel közös az azonosítója.",
   "rootChange.reason.folder_name_uniqued":
-    "A mappanév a célhelyen foglalt, ezért a Scryer átnevezi ezt a mappát.",
+    "A mappanév a célhelyen foglalt, ezért a PrimeScryer átnevezi ezt a mappát.",
   "rootChange.reason.catalog_only_consolidation":
     "Nincsenek követett fájlok, így ez katalógusbeli áthelyezés.",
   "rootChange.reason.destination_folder_exists": "A célmappa már létezik.",
@@ -13232,7 +13233,7 @@ const hu: LocaleDictionary = {
   "grabDialog.season": "Évad",
   "grabDialog.episode": "Epizód",
   "grabDialog.episodic.help":
-    "Ha mindkettőt üresen hagyja, a Scryer a kiadás nevéből olvassa ki az évadot és az epizódot.",
+    "Ha mindkettőt üresen hagyja, a PrimeScryer a kiadás nevéből olvassa ki az évadot és az epizódot.",
   "grabDialog.episodic.incomplete":
     "Adjon meg évadot és epizódot is, vagy hagyja mindkettőt üresen.",
   "grabDialog.assign.suggested": "Javasolt címek",
@@ -13282,14 +13283,14 @@ const hu: LocaleDictionary = {
     "{{label}} {{count}} címen szerepel. A törlés mindegyikről eltávolítja, valamint minden olyan késleltetési profilból, amely szűr rá. Az ezt megnevező szabályok többé nem egyeznek.",
   "settings.titleTagLabelRequired": "Adjon meg egy nevet a címkének.",
   "settings.titleTagLabelReserved":
-    "A címke nem kezdődhet scryer: előtaggal, mert ez az előtag a Scryer által saját maga írt beállítások számára van fenntartva.",
+    "A címke nem kezdődhet scryer: előtaggal, mert ez az előtag a PrimeScryer által saját maga írt beállítások számára van fenntartva.",
   "settings.titleTagLabelTooLong": "A címke legfeljebb 64 karakter lehet.",
   "settings.titleTagLabelInvalid":
     "A címke nem tartalmazhat vezérlőkaraktereket.",
   "settings.titleTagRenameSummary":
     "Átnevezve erre: {{label}}. Átírva: {{titles}} cím, {{seriesMovies}} sorozathoz kapcsolt film és {{delayProfiles}} késleltetési profil.",
   "settings.titleTagRenameWarning":
-    "A Scryer a szabályforrásokat soha nem írja át, így {{count}} szabályhivatkozás még a régi {{label}} címkét nevezi meg, és többé nem egyezik: {{references}}.",
+    "A PrimeScryer a szabályforrásokat soha nem írja át, így {{count}} szabályhivatkozás még a régi {{label}} címkét nevezi meg, és többé nem egyezik: {{references}}.",
   "settings.titleTagReferenceLifecycleRuleSets":
     "{{count}} életciklus-szabálykészlet",
   "settings.titleTagReferenceReleaseRuleSets":
@@ -13431,7 +13432,7 @@ const hu: LocaleDictionary = {
   "lists.url.help": "Illessze be egy támogatott szolgáltató listájának címét.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Ez a cím nem olyan lista, amelyet a Scryer követni tud. A támogatott listákat lásd az alábbi szolgáltatói katalógusban.",
+    "Ez a cím nem olyan lista, amelyet a PrimeScryer követni tud. A támogatott listákat lásd az alábbi szolgáltatói katalógusban.",
   "lists.followed.heading": "Követett listák",
   "lists.followed.empty": "Még nincs követett nyilvános lista.",
   "lists.followed.emptyManager":
@@ -13493,7 +13494,7 @@ const hu: LocaleDictionary = {
     "Nincs könyvtár kiválasztva az ilyen típusú címekhez.",
   "lists.reason.duplicateTarget": "A lista egy másik bejegyzése ugyanez a cím.",
   "lists.reason.specials":
-    "Erről a listáról a Scryer nem tartja meg a különkiadásokat.",
+    "Erről a listáról a PrimeScryer nem tartja meg a különkiadásokat.",
   "lists.reason.filler": "A töltelékepizód-beállítás kihagyta.",
   "lists.reason.recap": "Az összefoglaló-beállítás kihagyta.",
   "lists.reason.rating": "Az értékelése a minimum alatt van.",
@@ -13520,7 +13521,7 @@ const hu: LocaleDictionary = {
   "lists.reason.sequelWithoutBase":
     "Olyan cím folytatása, amely nincs a könyvtárban.",
   "lists.reason.ambiguousSeriesMovie":
-    "Egy sorozat több filmje is lehet, ezért a Scryer nem egyeztette.",
+    "Egy sorozat több filmje is lehet, ezért a PrimeScryer nem egyeztette.",
   "lists.reason.notPermitted":
     "A lista tulajdonosa nem adhatja hozzá és nem kérheti.",
   "lists.reason.refused": "A hozzáadását elutasították.",
@@ -13545,7 +13546,7 @@ const hu: LocaleDictionary = {
   "lists.follow.sourceHeading": "Lista adatai",
   "lists.follow.order": "Lista sorrendje",
   "lists.follow.orderHint":
-    "A Scryer ebben a sorrendben olvassa be a címeket a listáról.",
+    "A PrimeScryer ebben a sorrendben olvassa be a címeket a listáról.",
   "lists.follow.orderUnset": "Alapértelmezett sorrend",
   "lists.follow.order.rank": "A lista saját rangsora",
   "lists.follow.order.added": "Hozzáadás dátuma",
@@ -13598,7 +13599,7 @@ const hu: LocaleDictionary = {
   "lists.filter.languagesPlaceholder": "en, ja",
   "lists.filter.releasedOnly": "Csak megjelent címek",
   "lists.filter.releasedOnlyHelp":
-    "Kihagyja a még meg nem jelent címeket. A Scryer minden szinkronizáláskor újra ellenőrzi őket.",
+    "Kihagyja a még meg nem jelent címeket. A PrimeScryer minden szinkronizáláskor újra ellenőrzi őket.",
   "lists.preview.heading": "Előnézet",
   "lists.preview.nextSyncHeading": "A következő szinkronizálás hozzáadná",
   "lists.preview.run": "Előnézet",
@@ -13610,7 +13611,7 @@ const hu: LocaleDictionary = {
   "lists.preview.excluded": "Kizárva",
   "lists.preview.unresolved": "Nincs egyezés",
   "lists.preview.unresolvedHelp":
-    "{{count}} címet még nem sikerült egyeztetni. A Scryer minden szinkronizáláskor újra megpróbálja.",
+    "{{count}} címet még nem sikerült egyeztetni. A PrimeScryer minden szinkronizáláskor újra megpróbálja.",
   "lists.preview.wouldAddHeading":
     "A következő szinkronizálás által hozzáadandó címek",
   "lists.preview.nothingToAdd": "Jelenleg nincs új hozzáadandó elem.",
@@ -13620,7 +13621,7 @@ const hu: LocaleDictionary = {
   "lists.plexCollection.toggle":
     "A lista megjelenítése gyűjteményként a Plexben",
   "lists.plexCollection.help":
-    "A gyűjtemény a listáról kapja a nevét. A címek addig tartoznak hozzá, amíg a listán vannak, és kikerülnek belőle, amikor lekerülnek róla. A Plexben Ön által létrehozott gyűjteményeket a Scryer soha nem módosítja.",
+    "A gyűjtemény a listáról kapja a nevét. A címek addig tartoznak hozzá, amíg a listán vannak, és kikerülnek belőle, amikor lekerülnek róla. A Plexben Ön által létrehozott gyűjteményeket a PrimeScryer soha nem módosítja.",
   "lists.plexCollection.status":
     "{{pushed}} Plex-elem van a gyűjteményben, a listán szereplő {{titles}} címből.",
   "lists.plexCollection.failed":
@@ -13636,7 +13637,7 @@ const hu: LocaleDictionary = {
   "lists.plexCollection.order": "Gyűjtemények sorrendje",
   "lists.plexCollection.orderTitle": "Plex-gyűjtemények sorrendje",
   "lists.plexCollection.orderHelp":
-    "Minden szolgáltatónak van egy számtartománya !1000_ és !9000_ között, és a listái azon belül rendeződnek. Egy lista mozgatása a szolgáltatója tartományán belül tartja; egy szolgáltató mozgatása a teljes tartományát mozgatja. A Plexben végzett módosításokat a Scryer felülírja, amikor itt legközelebb változik a sorrend.",
+    "Minden szolgáltatónak van egy számtartománya !1000_ és !9000_ között, és a listái azon belül rendeződnek. Egy lista mozgatása a szolgáltatója tartományán belül tartja; egy szolgáltató mozgatása a teljes tartományát mozgatja. A Plexben végzett módosításokat a PrimeScryer felülírja, amikor itt legközelebb változik a sorrend.",
   "lists.plexCollection.orderEmpty":
     "Még egyetlen lista sem jelenik meg gyűjteményként a Plexben.",
   "lists.plexCollection.moveUp": "Feljebb",
@@ -13649,7 +13650,7 @@ const hu: LocaleDictionary = {
   "settings.collectionPosters.on": "Be",
   "settings.collectionPosters.off": "Ki",
   "settings.collectionPosters.help":
-    "A Scryer csak akkor tölti fel újra a posztert, ha itt módosítja a kinézetét; a Plexben módosított poszter addig érintetlen marad.",
+    "A PrimeScryer csak akkor tölti fel újra a posztert, ha itt módosítja a kinézetét; a Plexben módosított poszter addig érintetlen marad.",
   "settings.collectionPosters.empty":
     "Még egyetlen lista sem jelenik meg gyűjteményként a Plexben.",
   "settings.collectionPosters.enabled": "A gyűjtemény poszterének rajzolása",
@@ -13701,7 +13702,7 @@ const hu: LocaleDictionary = {
     "{{total}} a listán · {{added}} hozzáadva · {{held}} visszatartva",
   "lists.unfollow.title": "Megszünteti ennek a követését: {{name}}?",
   "lists.unfollow.description":
-    "A Scryer leállítja a lista szinkronizálását. A címek a könyvtárban maradnak, a függő kérések pedig a Kérések között.",
+    "A PrimeScryer leállítja a lista szinkronizálását. A címek a könyvtárban maradnak, a függő kérések pedig a Kérések között.",
   "lists.status.followed": "Követve: {{name}}.",
   "lists.status.updated": "Mentve: {{name}}.",
   "lists.status.unfollowed": "Követés megszüntetve: {{name}}.",
@@ -13711,7 +13712,7 @@ const hu: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Válasszon szolgáltatót és listát, vagy illesszen be egy linket.",
   "lists.refusal.linkNotRecognized":
-    "Ez a link nem olyan lista, amelyet a Scryer követni tud.",
+    "Ez a link nem olyan lista, amelyet a PrimeScryer követni tud.",
   "lists.refusal.providerNotInstalled":
     "Ez a listaszolgáltató nincs telepítve.",
   "lists.refusal.providerUnavailable":
@@ -13729,7 +13730,7 @@ const hu: LocaleDictionary = {
   "lists.refusal.routeLibraryNotFound":
     "Egy kiválasztott könyvtár már nem létezik.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Egy útvonal hangnyelvét a Scryer nem ismeri fel.",
+    "Egy útvonal hangnyelvét a PrimeScryer nem ismeri fel.",
   "lists.refusal.syncCapInvalid":
     "A szinkronizálásonkénti címkorlátnak legalább 1-nek kell lennie.",
   "lists.refusal.disabled":
@@ -13771,11 +13772,11 @@ const hu: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "A szolgáltató nem fogadta el a jóváhagyást. Indítsa újra a csatlakoztatást.",
   "lists.refusal.accountAuthBusy":
-    "A Scryer jelenleg túl sok fiókcsatlakoztatást kezel. Próbálja újra egy kis idő múlva.",
+    "A PrimeScryer jelenleg túl sok fiókcsatlakoztatást kezel. Próbálja újra egy kis idő múlva.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "A Scryer bejelentkezési szolgáltatása nem tudta megerősíteni ezt a szervert. Próbálja újra néhány perc múlva. Ha továbbra is előfordul, a rendszergazdának ellenőriznie kell, hogy a szerver órája pontos-e, és eléri-e az internetet.",
+    "A PrimeScryer bejelentkezési szolgáltatása nem tudta megerősíteni ezt a szervert. Próbálja újra néhány perc múlva. Ha továbbra is előfordul, a rendszergazdának ellenőriznie kell, hogy a szerver órája pontos-e, és eléri-e az internetet.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "A szerver saját alkalmazásának visszahívási címe a szolgáltatónál nem egyezik azzal a címmel, amelyen a Scryer meg van nyitva. A rendszergazdának javítania kell ezt a szolgáltató beállításaiban.",
+    "A szerver saját alkalmazásának visszahívási címe a szolgáltatónál nem egyezik azzal a címmel, amelyen a PrimeScryer meg van nyitva. A rendszergazdának javítania kell ezt a szolgáltató beállításaiban.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "A szolgáltató válasza nem használható. Indítsa újra a csatlakoztatást.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -13791,7 +13792,7 @@ const hu: LocaleDictionary = {
   "lists.refusal.accountAuthReconnectRequired":
     "A szolgáltató már nem fogadja el ezt a bejelentkezést. Indítsa újra a csatlakoztatást.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "A Scryer bejelentkezési szolgáltatása jelenleg nem válaszol. Próbálja újra később.",
+    "A PrimeScryer bejelentkezési szolgáltatása jelenleg nem válaszol. Próbálja újra később.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Ez a szerver nem érte el a szolgáltatót. Ellenőrizze az internetkapcsolatát, majd próbálja újra.",
   "lists.refusal.accountAuthUnsupported":
@@ -13876,11 +13877,11 @@ const hu: LocaleDictionary = {
   "lists.accounts.notConnected": "Nincs csatlakoztatva",
   "lists.accounts.needsReconnect": "Újracsatlakoztatás szükséges",
   "lists.accounts.waiting":
-    "Fejezze be az engedélyezést a szolgáltató ablakában. A Scryer automatikusan ellenőrzi a jóváhagyást.",
+    "Fejezze be az engedélyezést a szolgáltató ablakában. A PrimeScryer automatikusan ellenőrzi a jóváhagyást.",
   "lists.accounts.key.checking": "A kulcs ellenőrzése a szolgáltatónál…",
   "lists.accounts.key.where": "Hol található",
   "lists.accounts.key.private":
-    "A Scryer a kulcsát titkosítva tárolja ezen a szerveren, csak az Ön saját listáihoz használja, és soha többé nem jeleníti meg.",
+    "A PrimeScryer a kulcsát titkosítva tárolja ezen a szerveren, csak az Ön saját listáihoz használja, és soha többé nem jeleníti meg.",
   "lists.accounts.key.replace":
     "Új kulcs mentése lecseréli az ehhez a fiókhoz tárolt kulcsot.",
   "lists.accounts.key.approval":
@@ -13889,9 +13890,9 @@ const hu: LocaleDictionary = {
   "lists.accounts.linkFailed":
     "A fiók csatlakoztatása sikertelen. Az újracsatlakoztatáshoz kezdje újra.",
   "lists.accounts.pollRetrying":
-    "A jóváhagyást most nem sikerült ellenőrizni. A Scryer a munkamenet lejártáig újrapróbálkozik.",
+    "A jóváhagyást most nem sikerült ellenőrizni. A PrimeScryer a munkamenet lejártáig újrapróbálkozik.",
   "lists.accounts.originNotAllowed":
-    "A fiók csatlakoztatása nem érhető el erről a címről. Ha a Scryer egy közzétett konténerporton, fordított proxyn vagy gépnéven keresztül érhető el, kérje meg a rendszergazdát, hogy állítsa be a Scryer nyilvános URL-jét; egyébként nyissa meg a Scryert a localhost címen vagy azon a címen, amelyen figyel.",
+    "A fiók csatlakoztatása nem érhető el erről a címről. Ha a PrimeScryer egy közzétett konténerporton, fordított proxyn vagy gépnéven keresztül érhető el, kérje meg a rendszergazdát, hogy állítsa be a PrimeScryer nyilvános URL-jét; egyébként nyissa meg a Scryert a localhost címen vagy azon a címen, amelyen figyel.",
   "lists.accounts.linkExpired":
     "Ez a fiókcsatlakoztatási munkamenet lejárt. Indítson új csatlakoztatást a Listák oldalról.",
   "lists.accounts.popupBlocked":
@@ -13953,7 +13954,7 @@ const hu: LocaleDictionary = {
     "Hogyan indult ez a futás, például manual, startup vagy schedule.",
   "script.editor.inlineHelp": "A szkript a fent kiválasztott nyelvvel fut.",
   "script.editor.filePathHelp":
-    "Egy szkript abszolút útvonala a Scryer gazdagépén.",
+    "Egy szkript abszolút útvonala a PrimeScryer gazdagépén.",
   "script.editor.selectFile": "Szkriptfájl kiválasztása",
   "script.editor.fileRequired": "Mentés előtt válasszon szkriptfájlt.",
   "script.editor.required": "Név és szkript megadása kötelező.",
@@ -13975,7 +13976,7 @@ const hu: LocaleDictionary = {
   "script.schedule.kind.daily": "Naponta",
   "script.schedule.kind.weekly": "Hetente",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Futtatás a Scryer indulásakor is",
+  "script.schedule.runOnStartup": "Futtatás a PrimeScryer indulásakor is",
   "script.schedule.manualHelp":
     "A feladat csak akkor fut, ha a Futtatás most lehetőséget választja.",
   "script.schedule.every": "Gyakoriság",
@@ -14010,13 +14011,13 @@ const hu: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}}, {{time}}",
   "settings.scriptInterpreters.title": "Szkriptértelmezők",
   "settings.scriptInterpreters.description":
-    "A programok, amelyekkel a Scryer az egyes nyelveken írt szkripteket futtatja. Hagyjon üresen egy mezőt a PATH-on talált program használatához.",
+    "A programok, amelyekkel a PrimeScryer az egyes nyelveken írt szkripteket futtatja. Hagyjon üresen egy mezőt a PATH-on talált program használatához.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "A Scryer konténerképe nem tartalmaz értelmezőket. Telepítse a szükségeseket, és állítsa ezeket az útvonalakat rájuk.",
+    "A PrimeScryer konténerképe nem tartalmaz értelmezőket. Telepítse a szükségeseket, és állítsa ezeket az útvonalakat rájuk.",
   "settings.scriptInterpreters.powershellHelp":
     "A PowerShell-szkriptek pwsh-val, azaz PowerShell 7-tel futnak.",
   "settings.scriptInterpreters.statusAvailable": "Megtalálva itt: {{path}}",
@@ -14027,16 +14028,16 @@ const hu: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Python hozzáadása a konténerhez",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Készítsen a Scryer lemezképére épülő lemezképet, amely telepíti a Pythont, és azt futtassa az eredeti helyett:",
+    "Készítsen a PrimeScryer lemezképére épülő lemezképet, amely telepíti a Pythont, és azt futtassa az eredeti helyett:",
   "settings.scriptInterpreters.containerPythonAfter":
     "A Python ezután útvonal megadása nélkül is megtalálható. A szkriptek által importált csomagokat ugyanabba a lemezképbe kell telepíteni.",
   "settings.scriptInterpreters.saved": "Értelmezőútvonalak mentve",
   "episodeAssign.action": "Átsorolás",
   "episodeAssign.dialogTitle": "Hozzárendelés epizódhoz",
   "episodeAssign.dialogDescription":
-    "Válassza ki, melyik epizódhoz tartozik: {{name}}. A Scryer átnevezi a fájlt az epizódnak megfelelően, és a helyére mozgatja.",
+    "Válassza ki, melyik epizódhoz tartozik: {{name}}. A PrimeScryer átnevezi a fájlt az epizódnak megfelelően, és a helyére mozgatja.",
   "episodeAssign.pendingDescription":
-    "A Scryer nem tudta megállapítani, melyik epizód ez: {{name}}. Válassza ki az epizódot, és a Scryer oda importálja.",
+    "A PrimeScryer nem tudta megállapítani, melyik epizód ez: {{name}}. Válassza ki az epizódot, és a PrimeScryer oda importálja.",
   "episodeAssign.unnamed": "ez a fájl",
   "episodeAssign.targetLabel": "Epizód",
   "episodeAssign.loadingEpisodes": "Epizódok betöltése…",
@@ -14069,7 +14070,7 @@ const hu: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Egy másik fájl már viseli az epizódhoz tartozó nevet. Helyezze át vagy távolítsa el, majd próbálja újra.",
   "episodeAssign.refusal.renameRefused":
-    "A Scryer nem tudta elnevezni a fájlt ehhez az epizódhoz. Ellenőrizze a cím könyvtármappáját és elnevezési sablonját.",
+    "A PrimeScryer nem tudta elnevezni a fájlt ehhez az epizódhoz. Ellenőrizze a cím könyvtármappáját és elnevezési sablonját.",
   "episodeAssign.refusal.renameFailed":
     "A fájl új nevére való áthelyezése sikertelen. A fájl és az epizódjai változatlanok maradtak.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -14085,7 +14086,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.playbackHold":
     "Visszatartva: ez a cím éppen lejátszás alatt van egy médiaszerveren.",
   "settings.lifecycleExecutionReason.playbackUnknown":
-    "Visszatartva: a Scryer nem tudta megkérdezni egy médiaszervertől, hogy folyik-e lejátszás.",
+    "Visszatartva: a PrimeScryer nem tudta megkérdezni egy médiaszervertől, hogy folyik-e lejátszás.",
   "settings.lifecycleExecutionReason.watchRecheckNewerPlay":
     "Visszatartva: a médiaszerver a tárolt megtekintési előzményeknél újabb lejátszást mutat.",
   "settings.lifecycleExecutionReason.watchRecheckUncreditedPlay":
@@ -14093,7 +14094,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.watchRecheckUnavailable":
     "Visszatartva: a médiaszerver a művelet előtt nem tudta megerősíteni a megtekintési előzményeket.",
   "settings.lifecycleExecutionReason.watchRecheckUnmapped":
-    "Visszatartva: egy csatlakoztatott médiaszerveren nincs ennek megfelelő elem, így a Scryer a művelet előtt nem tudta ellenőrizni a megtekintési előzményeit.",
+    "Visszatartva: egy csatlakoztatott médiaszerveren nincs ennek megfelelő elem, így a PrimeScryer a művelet előtt nem tudta ellenőrizni a megtekintési előzményeit.",
   "error.reason.LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN":
     "Ez a szabály töröl, de nincs futásonkénti címkorlátja, így a műveletei nem futnak. Továbbra is kiértékel és előnézetet készít; a működéséhez állítson be korlátot.",
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
@@ -14103,11 +14104,11 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.noMatchAtExecution":
     "Nem történt művelet: a közvetlenül előtte végzett újraellenőrzéskor a cím már nem egyezik a szabállyal.",
   "settings.lifecycleExecutionReason.unknownAtExecution":
-    "Visszatartva: a közvetlenül a művelet előtti újraellenőrzéskor a szabály nem tudott dönteni. A Scryer a következő futáskor ismét ellenőrzi.",
+    "Visszatartva: a közvetlenül a művelet előtti újraellenőrzéskor a szabály nem tudott dönteni. A PrimeScryer a következő futáskor ismét ellenőrzi.",
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Visszatartva: a címhez letöltésindítás, letöltés vagy importálás van folyamatban.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Visszatartva: a Scryer nem tudta megállapítani, hogy a címhez folyamatban van-e letöltésindítás, letöltés vagy importálás.",
+    "Visszatartva: a PrimeScryer nem tudta megállapítani, hogy a címhez folyamatban van-e letöltésindítás, letöltés vagy importálás.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Visszatartva: egy tárhely-felszabadítás éppen fájlokat töröl. A művelet megvárja, amíg befejeződik.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -14125,11 +14126,11 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.alreadySatisfied":
     "Nincs mit módosítani: a cím már olyan állapotban volt, amilyenben a művelet hagyná.",
   "settings.lifecycleExecutionReason.retryPending":
-    "A művelet olyan okból hiúsult meg, amely elmúlhat. A Scryer újrapróbálja.",
+    "A művelet olyan okból hiúsult meg, amely elmúlhat. A PrimeScryer újrapróbálja.",
   "settings.lifecycleExecutionReason.actionFailed":
-    "A művelet sikertelen, és a Scryer nem próbálja újra. A hiba a műveleti előzményekben található.",
+    "A művelet sikertelen, és a PrimeScryer nem próbálja újra. A hiba a műveleti előzményekben található.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "A művelet a befejezése előtt leállt, például a Scryer újraindulásakor. A Scryer felszabadította, hogy újra lefuthasson.",
+    "A művelet a befejezése előtt leállt, például a PrimeScryer újraindulásakor. A PrimeScryer felszabadította, hogy újra lefuthasson.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Visszatartva: néhány fájl nem rendelhető ennek az évadnak vagy epizódnak az epizódjaihoz, így a törlésük nem biztonságos.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -14159,7 +14160,7 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.monitoringConflict":
     "Visszatartva: egy másik szabály nemrég ennek az ellenkezőjét tette a cím figyelésével.",
   "settings.lifecycleExecutionReason.actionsConflict":
-    "Visszatartva: a szabály olyan műveleteket határozott meg, amelyek nem futhatnak együtt, így a Scryer semmit sem alkalmazott.",
+    "Visszatartva: a szabály olyan műveleteket határozott meg, amelyek nem futhatnak együtt, így a PrimeScryer semmit sem alkalmazott.",
   "settings.lifecycleExecutionReason.moveLibraryUnresolved":
     "Visszatartva: az áthelyezés által megnevezett könyvtár már nem pontosan egy könyvtárral egyezik.",
   "settings.lifecycleExecutionReason.moveLibraryFacetMismatch":
@@ -14167,13 +14168,13 @@ const hu: LocaleDictionary = {
   "settings.lifecycleExecutionReason.moveRootNotInLibrary":
     "Visszatartva: az áthelyezés által megnevezett gyökérmappa nem a cím könyvtárának gyökere.",
   "settings.lifecycleExecutionReason.moveRefused":
-    "Visszatartva: az áthelyezést elutasították, vagy a terve elavult. A fájlok a helyükön maradnak, és a Scryer újrapróbálja az áthelyezést.",
+    "Visszatartva: az áthelyezést elutasították, vagy a terve elavult. A fájlok a helyükön maradnak, és a PrimeScryer újrapróbálja az áthelyezést.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Nem történt művelet: a minőségi profil, amelyre ez a döntés vonatkozott, már nem tartozik a címhez. Eltávolították vagy kikapcsolták.",
   "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
     "Hozzáadott minőségi profilnál egy évad vagy epizód fájljai nem törölhetők. Csak a teljes cím adott profilhoz tartozó fájljai törölhetők.",
   "settings.lifecycleExecutionCause.staleMovePlan":
-    "Az áthelyezési terv megváltozott, mielőtt elindulhatott volna. A Scryer a következő menetben újratervezi.",
+    "Az áthelyezési terv megváltozott, mielőtt elindulhatott volna. A PrimeScryer a következő menetben újratervezi.",
   "settings.lifecycleExecutionCause.blockedItems":
     "Néhány fájlról dönteni kell, mielőtt áthelyezhetők.",
   "settings.lifecycleExecutionCause.insufficientSpace":
@@ -14187,9 +14188,9 @@ const hu: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Ez a szabály a saját csomagján kívüli adatokat olvas. Használja helyette az input értéket.",
   "error.ruleWithTargetNotAllowed":
-    "Ez a szabály nem cserélheti le a(z) {{path}} értéket „with” segítségével. A döntésének arra kell épülnie, amit a Scryer megfigyelt.",
+    "Ez a szabály nem cserélheti le a(z) {{path}} értéket „with” segítségével. A döntésének arra kell épülnie, amit a PrimeScryer megfigyelt.",
   "error.ruleHeadDefinedAsFunction":
-    "{{path}}: ennek a Scryer számára jelentése van, ezért nem lehet függvény. Írja szabályként.",
+    "{{path}}: ennek a PrimeScryer számára jelentése van, ezért nem lehet függvény. Írja szabályként.",
   "error.ruleQualityProfileUnknown":
     "Nincs ilyen nevű minőségi profil, így a szabály nem tudja alkalmazni.",
   "error.ruleQualityProfileAmbiguous":
@@ -14200,7 +14201,8 @@ const hu: LocaleDictionary = {
     "A szabály hatálya alá tartozó egyik könyvtár több ilyen nevű minőségi profilt is hozzáad. Nevezzen át egyet, hogy a szabály egyetlen profilt nevezzen meg.",
   "error.ruleMonitorUnsupported":
     "A szabály hatálya alá tartozó könyvtárak egyike sem fogadja el ezt a figyelési típust.",
-  "error.ruleAudioLanguageUnknown": "A Scryer nem ismeri ezt a hangnyelvet.",
+  "error.ruleAudioLanguageUnknown":
+    "A PrimeScryer nem ismeri ezt a hangnyelvet.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Állítsa be a futásonkénti címek számát. A szabály alábbi műveleteihez szükséges: {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -14220,7 +14222,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_MAX_TITLES_PER_RUN_REQUIRED":
     "Állítsa be a futásonkénti címek számát: ez a szabály törölhet.",
   "error.reason.LIFECYCLE_RULE_REVISION_CONFLICT":
-    "Egy másik mentés előbb módosította ezt a szabályt. A Scryer semmit sem mentett; töltse be újra a szabályt, és próbálja újra.",
+    "Egy másik mentés előbb módosította ezt a szabályt. A PrimeScryer semmit sem mentett; töltse be újra a szabályt, és próbálja újra.",
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Ezt a szabályt még azelőtt mentették, hogy a szabályok maguk deklarálták volna a műveleteiket, így soha nem fut. Az ismételt futtatáshoz cserélje le a forrását.",
   "settings.refLifecycleFactsWatchedByAnyone":
@@ -14230,7 +14232,7 @@ const hu: LocaleDictionary = {
   "settings.refLifecycleFactsWatchedByAnyoneValue":
     "Igaz, ha bármely fiók egy engedélyezett médiaszerveren lejátszotta, függetlenül attól, hogy a fiók Scryer-felhasználóhoz kapcsolódik-e; évadoknál és sorozatoknál bármely leadott epizód számít. Értéke unknown audience_not_read okkal, amíg az elmúlt 48 órában egy szinkronizálás be nem olvasta minden engedélyezett kapcsolat összes fiókját, és a szokásos megtekintésitény-okokkal, ha a megtekintési tények ismeretlenek.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
-    "A bármely fiók általi legutóbbi lejátszás RFC3339 időbélyege; absent never_watched okkal, ha senki sem játszotta le, és unknown play_time_missing okkal (évadoknál és sorozatoknál episode_play_time_missing), ha egy lejátszásnak nincs rögzített ideje, vagy audience_not_read okkal, ha a Scryer még nem olvasta be az összes fiókot",
+    "A bármely fiók általi legutóbbi lejátszás RFC3339 időbélyege; absent never_watched okkal, ha senki sem játszotta le, és unknown play_time_missing okkal (évadoknál és sorozatoknál episode_play_time_missing), ha egy lejátszásnak nincs rögzített ideje, vagy audience_not_read okkal, ha a PrimeScryer még nem olvasta be az összes fiókot",
   "settings.lifecyclePreviewFacts": "A szabály által olvasott tények",
   "uiText.tables": "Táblák",
   "uiText.table": "Tábla",
@@ -14291,7 +14293,7 @@ const hu: LocaleDictionary = {
     "A Jellyfin-bővítmény OAuth-kliensének egyeztetése függőben",
   "uiText.retryClientList": "Klienslista újratöltése",
   "uiText.managedApplications": "Kezelt alkalmazások",
-  "uiText.managedByScryer": "A Scryer kezeli",
+  "uiText.managedByScryer": "A PrimeScryer kezeli",
   "uiText.customApplications": "Egyéni alkalmazások",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Nincsenek regisztrált egyéni OAuth-alkalmazások.",
@@ -14315,7 +14317,7 @@ const hu: LocaleDictionary = {
   "uiText.aPIKeys": "API-kulcsok",
   "uiText.copyThisKeyNow": "Másolja ki most ezt a kulcsot",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "Biztonsági okokból a Scryer nem jeleníti meg újra.",
+    "Biztonsági okokból a PrimeScryer nem jeleníti meg újra.",
   "uiText.copyKey": "Kulcs másolása",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "Az API-kulcsok létrehozását a jelenlegi biztonsági szabályzat letiltja.",
@@ -14354,7 +14356,7 @@ const hu: LocaleDictionary = {
   "uiText.migration": "Migráció",
   "uiText.indexerStatsLast24h": "Indexelőstatisztika (utolsó 24 óra)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "A számok a Scryer által küldött kéréseket tartalmazzák. A Prowlarr alá tartozó indexelők számai nem tartalmazzák a Prowlarr belső kéréseit.",
+    "A számok a PrimeScryer által küldött kéréseket tartalmazzák. A Prowlarr alá tartozó indexelők számai nem tartalmazzák a Prowlarr belső kéréseit.",
   "uiText.lastQuery": "Utolsó lekérdezés:",
   "uiText.observedCallsToday": "Megfigyelt hívások ma:",
   "uiText.since": "(kezdete:",
@@ -14445,7 +14447,7 @@ const hu: LocaleDictionary = {
   "uiAttr.Social_links": "Közösségi linkek",
   "uiAttr.Cancel_import": "Importálás megszakítása",
   "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
-    "Ez leállítja a sorban álló vagy aktív importálást. A forrásfájlok megmaradnak, a Scryer csak az ideiglenes importálási kimenetet törli.",
+    "Ez leállítja a sorban álló vagy aktív importálást. A forrásfájlok megmaradnak, a PrimeScryer csak az ideiglenes importálási kimenetet törli.",
   "uiAttr.Calendar_monitoring_filter": "Naptár figyelési szűrője",
   "uiAttr.Calendar_media_types": "Naptár médiatípusai",
   "uiAttr.Refresh_requests": "Kérések frissítése",
@@ -14536,7 +14538,7 @@ const hu: LocaleDictionary = {
   "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured":
     "A Jellyfin-bővítmény OAuth-kliense már be van állítva.",
   "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed":
-    "A létrehozás eredménye bizonytalan. A Scryer újratölti az OAuth-alkalmazásokat, mielőtt újabb létrehozást engedne.",
+    "A létrehozás eredménye bizonytalan. A PrimeScryer újratölti az OAuth-alkalmazásokat, mielőtt újabb létrehozást engedne.",
   "oauth.ui.Jellyfin_plugin_OAuth_client_created":
     "A Jellyfin-bővítmény OAuth-kliense létrehozva.",
   "oauth.ui.OAuth_application_deleted_and_its_grants_revoked":
@@ -14557,7 +14559,7 @@ const hu: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "A pontos visszahívás meghatározásához adjon meg egy nyilvános HTTPS URL-t.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "A Scryer beépített natív visszahívási szabályzatát használja.",
+    "A PrimeScryer beépített natív visszahívási szabályzatát használja.",
   "oauth.ui.Register_an_application": "Alkalmazás regisztrálása",
   "oauth.ui.Save_application": "Alkalmazás mentése",
   "oauth.ui.Create_application": "Alkalmazás létrehozása",
@@ -14655,7 +14657,7 @@ const hu: LocaleDictionary = {
     "Napi biztonsági mentés készítése és a legújabb sikeres automatikus mentések megtartása.",
   "jobs.builtin.PendingReleaseProcessing.name": "Függő kiadások feldolgozása",
   "jobs.builtin.PendingReleaseProcessing.description":
-    "Kompatibilitási feladat; a Scryer a függő kiadásokat az RSS-szinkronizálás során értékeli újra.",
+    "Kompatibilitási feladat; a PrimeScryer a függő kiadásokat az RSS-szinkronizálás során értékeli újra.",
   "jobs.builtin.StagedNzbPrune.name": "Előkészített NZB-k törlése",
   "jobs.builtin.StagedNzbPrune.description":
     "A lejárt előkészített NZB-csomagok törlése.",
@@ -14704,7 +14706,7 @@ const hu: LocaleDictionary = {
   "jobs.builtin.LifecycleRuleEvaluation.name":
     "Életciklus-szabályok kiértékelése",
   "jobs.builtin.LifecycleRuleEvaluation.description":
-    "A kérések megtartási időszakainak ütemezett indítása és lejáratása. A Scryer minden életciklus-szabályt a saját ütemezése szerint értékel ki; ha ezt most futtatja, minden engedélyezett szabályt kiértékel, de műveletet soha nem hajt végre.",
+    "A kérések megtartási időszakainak ütemezett indítása és lejáratása. A PrimeScryer minden életciklus-szabályt a saját ütemezése szerint értékel ki; ha ezt most futtatja, minden engedélyezett szabályt kiértékel, de műveletet soha nem hajt végre.",
   "jobs.builtin.MediaServerSignalSync.name":
     "Médiaszerver-jelek szinkronizálása",
   "jobs.builtin.MediaServerSignalSync.description":
@@ -14891,7 +14893,7 @@ const hu: LocaleDictionary = {
   "mediaFile.bitDepthValue": "{{depth}} bites",
   "qualityProfile.decisionOrder": "Döntési sorrend",
   "qualityProfile.decisionOrderInfo":
-    "Ha két kiadás is megfelel ennek a profilnak, a Scryer felülről kezdve ellenőrzi ezeket a lépéseket. Az a lépés dönt, amely elsőként megkülönbözteti őket. A pontszám mindig utolsóként dönt.",
+    "Ha két kiadás is megfelel ennek a profilnak, a PrimeScryer felülről kezdve ellenőrzi ezeket a lépéseket. Az a lépés dönt, amely elsőként megkülönbözteti őket. A pontszám mindig utolsóként dönt.",
   "qualityProfile.decisionGateQualityTier": "Minőségi szint",
   "qualityProfile.decisionGateQualityTierDescription":
     "Az a kiadás nyer, amelynek szintje előrébb áll a profil minőségi preferenciájában.",
@@ -15001,7 +15003,7 @@ const hu: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Soronként egy okkód",
   "settings.proxyReachThrough": "Elérés ezen keresztül",
   "settings.proxyReachThroughHelp":
-    "A Scryer a kiválasztott átviteli proxyn vagy alagúton keresztül küldi a kéréseit ennek a feloldónak. A Közvetlen a Scryer saját hálózatáról éri el a feloldót.",
+    "A PrimeScryer a kiválasztott átviteli proxyn vagy alagúton keresztül küldi a kéréseit ennek a feloldónak. A Közvetlen a PrimeScryer saját hálózatáról éri el a feloldót.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Egy kihívásfeloldó nem érhető el egy másik kihívásfeloldón keresztül.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -15014,9 +15016,9 @@ const hu: LocaleDictionary = {
     "Csak kihívásfeloldó érhető el egy másik proxyn keresztül.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Egy vagy több kihívásfeloldó ezen a proxyn keresztül érhető el. Előbb azokat módosítsa.",
-  "tours.onboarding.welcome.title": "Üdvözli a Scryer",
+  "tours.onboarding.welcome.title": "Üdvözli a PrimeScryer",
   "tours.onboarding.welcome.body":
-    "A Scryer megkeresi, letölti és rendszerezi filmjeit, sorozatait és animéit. Következik egy rövid körbevezetés, amelyet bármikor kihagyhat.",
+    "A PrimeScryer megkeresi, letölti és rendszerezi filmjeit, sorozatait és animéit. Következik egy rövid körbevezetés, amelyet bármikor kihagyhat.",
   "tours.onboarding.search.title": "Keressen bármit",
   "tours.onboarding.search.body":
     "Bárhonnan megtalálhat egy címet, beállítást vagy műveletet. A kereső billentyűzetről a ⌘K vagy Ctrl+K billentyűkkel nyitható meg.",
@@ -15028,7 +15030,7 @@ const hu: LocaleDictionary = {
     "Böngésszen a könyvtárai alapján készült javaslatok között, kérjen címeket, és kövesse a kéréseit a Kérések oldalon.",
   "tours.onboarding.lists.title": "Listák",
   "tours.onboarding.lists.body":
-    "Kövessen listákat olyan szolgáltatóktól, mint a Trakt, vagy a Plex megtekintési listáját. A Scryer szinkronban tartja őket, és hozzáadja vagy kéri a címeiket.",
+    "Kövessen listákat olyan szolgáltatóktól, mint a Trakt, vagy a Plex megtekintési listáját. A PrimeScryer szinkronban tartja őket, és hozzáadja vagy kéri a címeiket.",
   "tours.onboarding.activity.title": "Tevékenység",
   "tours.onboarding.activity.body":
     "Letöltések és importálások, ahogy történnek, és minden, amiről Önnek kell döntenie.",
@@ -15037,13 +15039,13 @@ const hu: LocaleDictionary = {
     "A Scryernek legalább egy indexelő kell a kiadások megtalálásához, és egy letöltőkliens a letöltésükhöz. A letöltőkliensek a menü következő pontja.",
   "tours.onboarding.qualityProfiles.title": "Minőségi profilok",
   "tours.onboarding.qualityProfiles.body":
-    "A minőségi profil határozza meg, milyen minőségű lehet egy cím, és meddig keres a Scryer jobb kiadást.",
+    "A minőségi profil határozza meg, milyen minőségű lehet egy cím, és meddig keres a PrimeScryer jobb kiadást.",
   "tours.onboarding.rules.title": "Szabályok",
   "tours.onboarding.rules.body":
-    "A szabályok pontozzák a kiadásokat, így a Scryer a kívántakat részesíti előnyben, a nem kívántakat pedig kihagyja.",
+    "A szabályok pontozzák a kiadásokat, így a PrimeScryer a kívántakat részesíti előnyben, a nem kívántakat pedig kihagyja.",
   "tours.onboarding.mediaServers.title": "Médiaszerverek",
   "tours.onboarding.mediaServers.body":
-    "Csatlakoztassa a Jellyfin / Silo, Plex vagy Emby szervert, hogy a Scryer tudja, mit nézett meg. Ha azt szeretné, hogy a szerver frissüljön, amikor a Scryer importál valamit, telepítse a szerver bővítményét is a Bővítmények közül.",
+    "Csatlakoztassa a Jellyfin / Silo, Plex vagy Emby szervert, hogy a PrimeScryer tudja, mit nézett meg. Ha azt szeretné, hogy a szerver frissüljön, amikor a PrimeScryer importál valamit, telepítse a szerver bővítményét is a Bővítmények közül.",
   "tours.onboarding.notifications.title": "Értesítések",
   "tours.onboarding.notifications.body":
     "Értesüljön a letöltésekről, importálásokról és mindenről, ami figyelmet kíván, ott, ahol szeretné. Adjon hozzá egy csatornát minden szolgáltatáshoz, majd egy feliratkozást arra, amiről értesülnie kell. A szolgáltatások az oldal melletti Bővítmények panelről érkeznek. A Jellyfin / Silo, a Plex és az Emby is ott van: a szervere csak akkor frissül importálás után, ha a bővítménye telepítve van, még akkor is, ha a Médiaszerverek alatt már csatlakoztatva van.",
@@ -15061,7 +15063,7 @@ const hu: LocaleDictionary = {
     "Állítson össze szűrőt feltételekből, és mentse el későbbre. A mentett szűrők a katalógusokban, valamint a Felfedezés, Keresett, Naptár és Előzmények oldalon is működnek.",
   "tours.release0240.overlays.title": "Poszter-overlayek",
   "tours.release0240.overlays.body":
-    "A Scryer minőségjelvényeket rajzolhat a poszterekre és az epizód-címkártyákra, és elküldheti őket a médiaszerverekre. A könyvtárak és sablonok itt választhatók ki.",
+    "A PrimeScryer minőségjelvényeket rajzolhat a poszterekre és az epizód-címkártyákra, és elküldheti őket a médiaszerverekre. A könyvtárak és sablonok itt választhatók ki.",
   "tours.release0240.jobs.title": "Hosszú feladatok a Tevékenységben",
   "tours.release0240.jobs.body":
     "Az átvizsgálások, áthelyezések, átkódolások és más hosszú feladatok futás közben a letöltések fölött jelennek meg. A sikertelen feladat ott marad, amíg el nem veti.",
@@ -15070,7 +15072,7 @@ const hu: LocaleDictionary = {
     "A harang megőrzi a bezárt üzeneteket, és mutatja a háttérben még futó feladatokat.",
   "tours.release0240.transcoding.title": "Átkódolás, béta",
   "tours.release0240.transcoding.body":
-    "Mentsen átkódolási profilokat, és rendeljen egyet egy minőségi profilhoz: a Scryer ezután feldolgozókon kódolja újra a fájljait, ezen a szerveren, feldolgozót futtató gépeken vagy SSH-gazdagépeken. Itt adhat hozzá feldolgozókat, és itt választhatja ki, mikor fussanak.",
+    "Mentsen átkódolási profilokat, és rendeljen egyet egy minőségi profilhoz: a PrimeScryer ezután feldolgozókon kódolja újra a fájljait, ezen a szerveren, feldolgozót futtató gépeken vagy SSH-gazdagépeken. Itt adhat hozzá feldolgozókat, és itt választhatja ki, mikor fussanak.",
   "tours.release0240.appearance.title": "Új stílusok és paletták",
   "tours.release0240.appearance.body":
     "Válassza ki fiókjához a Normál, Szögletes vagy Üveg stílust, és válogasson az új paletták közül, például Terminál, Nagy kontraszt és az Üveghez készült neonpaletták.",
@@ -15133,7 +15135,7 @@ const hu: LocaleDictionary = {
   "error.reason.FILM_LINK_NOT_SUPPORTED":
     "A címeket tartalmazó lemez nem tud egy fájlt két név alatt közösen tárolni.",
   "error.reason.FILM_LINK_UNVERIFIABLE":
-    "A közös fájlt nem sikerült megerősíteni, ezért a Scryer ismét eltávolította.",
+    "A közös fájlt nem sikerült megerősíteni, ezért a PrimeScryer ismét eltávolította.",
   "error.reason.FILM_LINK_DESTINATION_OCCUPIED":
     "Egy másik fájl már viseli azt a nevet, amelyet a közös fájl kapna.",
   "error.reason.FILM_LINK_PLACEMENT_FAILED":
@@ -15325,7 +15327,7 @@ const hu: LocaleDictionary = {
     "Ez a lista hiányos: csak az első 2000 érték látható.",
   "title.catalogFilters.unknownProfile": "Ismeretlen profil",
   "savedFilters.unreadable":
-    "A Scryer egy újabb verziója mentette; itt nem alkalmazható.",
+    "A PrimeScryer egy újabb verziója mentette; itt nem alkalmazható.",
   "discovery.originalTitle": "Eredeti cím",
   "savedFilters.openDiscoverWithThis":
     "A Felfedezés megnyitása ezekkel a szűrőkkel",
@@ -15387,9 +15389,9 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "A lemezen lévő film egy része nem vágható ki tisztán a klipjéből. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "A lemezen lévő film több darabra oszlik, mint amennyit a Scryer egy forrásként be tud olvasni. Ellenőrizze a Kézi importálásban.",
+    "A lemezen lévő film több darabra oszlik, mint amennyit a PrimeScryer egy forrásként be tud olvasni. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "A lemez filmje Dolby Visiont tartalmaz, de a Scryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
+    "A lemez filmje Dolby Visiont tartalmaz, de a PrimeScryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy 10 bites HEVC-t x265-tel, vagy olyat, amely csak másol, vagy ellenőrizze a kézi importálásban.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
@@ -15423,7 +15425,7 @@ const hu: LocaleDictionary = {
   "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
     "A lemezen már egy másik fájl viseli azt a nevet, amelyet ez a fájl ezen a minőségi profilon kapna.",
   "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
-    "A fájl megváltozott áthelyezés közben, így a Scryer semmit sem helyezett át. Próbálja újra.",
+    "A fájl megváltozott áthelyezés közben, így a PrimeScryer semmit sem helyezett át. Próbálja újra.",
   "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
@@ -15494,7 +15496,7 @@ const hu: LocaleDictionary = {
     "Ennek a minőségi profilnak már volt elsődleges fájlja, így ez további fájlként marad meg.",
   "qualityProfiles.move.confirm": "Áthelyezés",
   "qualityProfiles.move.description":
-    "Válassza ki, melyik minőségi profilhoz tartozzon: {{file}}. A Scryer a fájlt ennek megfelelően átnevezi.",
+    "Válassza ki, melyik minőségi profilhoz tartozzon: {{file}}. A PrimeScryer a fájlt ennek megfelelően átnevezi.",
   "qualityProfiles.move.destination": "Minőségi profil",
   "qualityProfiles.move.done": "{{file}} mostantól ehhez tartozik: {{name}}.",
   "qualityProfiles.move.failed": "Nem sikerült áthelyezni a fájlt.",
@@ -15551,7 +15553,7 @@ const hu: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "Újraindul ekkor: {{time}}.",
   "transcoding.localWorker.exit.ended": "Leállt.",
   "transcoding.localWorker.exit.usage":
-    "Leállt: elutasította az argumentumokat, amelyekkel a Scryer elindította.",
+    "Leállt: elutasította az argumentumokat, amelyekkel a PrimeScryer elindította.",
   "transcoding.localWorker.exit.stateUnusable":
     "Leállt: az állapotmappája nem használható.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15559,16 +15561,16 @@ const hu: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Leállt: egy másik feldolgozófolyamat használja a munkamappáját.",
   "transcoding.localWorker.exit.failed":
-    "Hiba után leállt. A részletek a Scryer naplójában vannak.",
+    "Hiba után leállt. A részletek a PrimeScryer naplójában vannak.",
   "transcoding.localWorker.exit.killed":
-    "Hirtelen leállították. A részletek a Scryer naplójában vannak.",
+    "Hirtelen leállították. A részletek a PrimeScryer naplójában vannak.",
   "transcoding.localWorker.exit.startFailed":
-    "Nem sikerült elindítani. A részletek a Scryer naplójában vannak.",
-  "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",
+    "Nem sikerült elindítani. A részletek a PrimeScryer naplójában vannak.",
+  "transcoding.managedFfmpeg.title": "A PrimeScryer ffmpeg-je",
   "transcoding.managedFfmpeg.help":
-    "A Scryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a Scryer aláírt ffmpeg-kiadásait telepíti, és mindegyiket ellenőrzi használat előtt.",
+    "A PrimeScryer letöltheti saját ffmpeg-buildjét, hogy ezen a gépen futtasson átkódolásokat. Csak a PrimeScryer aláírt ffmpeg-kiadásait telepíti, és mindegyiket ellenőrzi használat előtt.",
   "transcoding.managedFfmpeg.unavailable":
-    "Erre a platformra nem készül a Scryer ffmpeg-jéből build.",
+    "Erre a platformra nem készül a PrimeScryer ffmpeg-jéből build.",
   "transcoding.managedFfmpeg.notInstalled": "Nincs telepítve.",
   "transcoding.managedFfmpeg.installed": "Telepítve: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15579,9 +15581,9 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} telepítése",
   "transcoding.managedFfmpeg.update": "Frissítés erre: {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "A Scryer ffmpeg-jének telepítése a háttérben.",
+    "A PrimeScryer ffmpeg-jének telepítése a háttérben.",
   "transcoding.managedFfmpeg.updateStarted":
-    "A Scryer ffmpeg-jének frissítése a háttérben.",
+    "A PrimeScryer ffmpeg-jének frissítése a háttérben.",
   "transcoding.managedFfmpeg.phase.verifying":
     "A(z) {{version}} kiadás ellenőrzése…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15591,55 +15593,55 @@ const hu: LocaleDictionary = {
     "Az utolsó kísérlet sikertelen volt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatikus frissítés",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "A Scryer a közzétételükkor telepíti az ffmpeg-jének újabb kiadásait. A telepített build addig használatban marad, amíg a Scryer nem ellenőrizte az újat.",
+    "A PrimeScryer a közzétételükkor telepíti az ffmpeg-jének újabb kiadásait. A telepített build addig használatban marad, amíg a PrimeScryer nem ellenőrizte az újat.",
   "transcoding.managedFfmpeg.enabled": "Átkódolás ezen a gépen",
   "transcoding.managedFfmpeg.enabledHelp":
-    "A Scryer ffmpeg-je átkódolási feladatokat vállal ezen a gépen. Alapértelmezés szerint ki van kapcsolva.",
+    "A PrimeScryer ffmpeg-je átkódolási feladatokat vállal ezen a gépen. Alapértelmezés szerint ki van kapcsolva.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "A Scryer ffmpeg-je a telepítése után átkódolási feladatokat vállal ezen a gépen. A telepítés ezt nem kapcsolja be.",
+    "A PrimeScryer ffmpeg-je a telepítése után átkódolási feladatokat vállal ezen a gépen. A telepítés ezt nem kapcsolja be.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Ez a gép kis teljesítményű gazdagép, így csak távoli feldolgozókon és SSH-gazdagépeken kódol át.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "A Scryer ffmpeg-je nincs telepítve.",
+    "A PrimeScryer ffmpeg-je nincs telepítve.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Erre a platformra nem készül a Scryer ffmpeg-jéből build.",
+    "Erre a platformra nem készül a PrimeScryer ffmpeg-jéből build.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "A Scryer ffmpeg-jének telepítése vagy frissítése már folyamatban van.",
+    "A PrimeScryer ffmpeg-jének telepítése vagy frissítése már folyamatban van.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "A Scryer ffmpeg-je már telepítve van. A módosításához használjon frissítést.",
+    "A PrimeScryer ffmpeg-je már telepítve van. A módosításához használjon frissítést.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Nem ismert újabb kiadás a Scryer ffmpeg-jéből.",
+    "Nem ismert újabb kiadás a PrimeScryer ffmpeg-jéből.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "Az ffmpeg-kiadást nem sikerült letölteni. Próbálja újra később.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
-    "Az ffmpeg-kiadás aláírását nem sikerült ellenőrizni, így a Scryer semmit sem telepített.",
+    "Az ffmpeg-kiadás aláírását nem sikerült ellenőrizni, így a PrimeScryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Az ffmpeg-kiadás jegyzéke nem olyan, amelyet a Scryer be tud olvasni, így semmit sem telepített.",
+    "Az ffmpeg-kiadás jegyzéke nem olyan, amelyet a PrimeScryer be tud olvasni, így semmit sem telepített.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
-    "A letöltött ffmpeg-archívum nem egyezik a kiadásával, így a Scryer semmit sem telepített.",
+    "A letöltött ffmpeg-archívum nem egyezik a kiadásával, így a PrimeScryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
-    "Az ffmpeg-archívum nem biztonságos bejegyzést tartalmaz, így a Scryer semmit sem telepített.",
+    "Az ffmpeg-archívum nem biztonságos bejegyzést tartalmaz, így a PrimeScryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegBinaryMismatch":
-    "Az archívumban lévő ffmpeg nem egyezik a kiadásával, így a Scryer semmit sem telepített.",
+    "Az archívumban lévő ffmpeg nem egyezik a kiadásával, így a PrimeScryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "A Scryer ffmpeg-jét nem sikerült menteni ezen a gépen.",
+    "A PrimeScryer ffmpeg-jét nem sikerült menteni ezen a gépen.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "A Scryer ezen buildje nem tudja ellenőrizni az ffmpeg-kiadásokat, ezért egyiket sem telepíti.",
+    "A PrimeScryer ezen buildje nem tudja ellenőrizni az ffmpeg-kiadásokat, ezért egyiket sem telepíti.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "A kiadás bináris fájlja hiányzik. A Scryer ffmpeg-jének ismételt használatához telepítse újra.",
+    "A kiadás bináris fájlja hiányzik. A PrimeScryer ffmpeg-jének ismételt használatához telepítse újra.",
   "transcoding.managedFfmpeg.reinstall": "{{version}} újratelepítése",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "A Scryer ffmpeg-jének ez a buildje glibc {{required}} vagy újabb verziót igényel, ezen a gépen pedig glibc {{host}} van, így a Scryer semmit sem telepített.",
+    "A PrimeScryer ffmpeg-jének ez a buildje glibc {{required}} vagy újabb verziót igényel, ezen a gépen pedig glibc {{host}} van, így a PrimeScryer semmit sem telepített.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "A Scryer ffmpeg {{version}} letöltődött, de nem indult el, ezért nem lett telepítve.",
+    "A PrimeScryer ffmpeg {{version}} letöltődött, de nem indult el, ezért nem lett telepítve.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "A Scryer ffmpeg {{version}} letöltődött, de nem indult el, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
+    "A PrimeScryer ffmpeg {{version}} letöltődött, de nem indult el, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nem lett telepítve.",
+    "A PrimeScryer ffmpeg {{version}} letöltődött, de a PrimeScryer által igényeltnél régebbi verziót jelez, ezért nem lett telepítve.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
+    "A PrimeScryer ffmpeg {{version}} letöltődött, de a PrimeScryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
+    "A PrimeScryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
   "transcoding.settings.addWindow": "Időablak hozzáadása",
   "transcoding.settings.allowedAlways": "Az átkódolás most futhat.",
   "transcoding.settings.allowedUntil":
@@ -15669,7 +15671,7 @@ const hu: LocaleDictionary = {
   "transcoding.profile.audio": "Hang",
   "transcoding.profile.audioCopied": "A hang változatlanul átmásolódik.",
   "transcoding.profile.deleteHelp":
-    "A Scryer törli az átkódolási profilt. Ez nem vonható vissza.",
+    "A PrimeScryer törli az átkódolási profilt. Ez nem vonható vissza.",
   "transcoding.profile.deleteTitle": "Törli: {{name}}?",
   "transcoding.profile.empty": "Még nincsenek átkódolási profilok.",
   "transcoding.profile.reportedBy": "Jelentette: {{machines}}.",
@@ -15721,9 +15723,9 @@ const hu: LocaleDictionary = {
   "transcoding.expert.commandLine": "Parancssor",
   "transcoding.expert.test": "Teszt",
   "transcoding.expert.testMachine": "Teszt ezen",
-  "transcoding.expert.scryerFfmpeg": "A Scryer ffmpeg-je",
+  "transcoding.expert.scryerFfmpeg": "A PrimeScryer ffmpeg-je",
   "transcoding.expert.noTestMachine":
-    "Nincs gép a teszteléshez. Kapcsolja be a Scryer ffmpeg-jét, adjon hozzá SSH-gazdagépet, vagy csatlakoztasson egy feldolgozót.",
+    "Nincs gép a teszteléshez. Kapcsolja be a PrimeScryer ffmpeg-jét, adjon hozzá SSH-gazdagépet, vagy csatlakoztasson egy feldolgozót.",
   "transcoding.expert.testPassed":
     "Sikeres ezen: {{machine}}: {{frames}} képkocka, {{seconds}} mp",
   "transcoding.expert.testFailed": "Sikertelen ezen: {{machine}}",
@@ -15797,7 +15799,7 @@ const hu: LocaleDictionary = {
   "transcoding.originalHelp.KEEP":
     "Az eredeti fájl megmarad, miután a kódolt változata a könyvtárba került.",
   "transcoding.originalHelp.DELETE":
-    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a Scryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva). Lemez esetén a teljes letöltés véglegesen törlődik az extrákkal együtt, ha a „Befejezettek eltávolítása” be van kapcsolva a letöltőkliensénél. A torrent előbb befejezi a seedelést.",
+    "Amint a kódolt változat ellenőrizve van és a könyvtárba került, a PrimeScryer eltávolítja az eredeti fájlt (a lomtárba, ha az be van kapcsolva). Lemez esetén a teljes letöltés véglegesen törlődik az extrákkal együtt, ha a „Befejezettek eltávolítása” be van kapcsolva a letöltőkliensénél. A torrent előbb befejezi a seedelést.",
   "transcoding.mediaInfo.sectionSource": "Kódolás forrása",
   "transcoding.mediaInfo.kind": "Készítette",
   "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-átkódolás",
@@ -15806,7 +15808,7 @@ const hu: LocaleDictionary = {
   "transcoding.queue.action": "Átkódolás",
   "transcoding.queue.title": "Fájl átkódolása",
   "transcoding.queue.description":
-    "A Scryer a választott profillal kódolja ezt a fájlt, és megtartja mellette az eredetit, hacsak nem választja a cseréjét.",
+    "A PrimeScryer a választott profillal kódolja ezt a fájlt, és megtartja mellette az eredetit, hacsak nem választja a cseréjét.",
   "transcoding.queue.pickProfile": "Válasszon profilt",
   "transcoding.queue.replace": "Az eredeti cseréje",
   "transcoding.queue.replaceHelp":
@@ -15822,7 +15824,8 @@ const hu: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "Minőség",
   "transcoding.record.button": "Átkódolási adatok",
   "transcoding.record.title": "Átkódolási adatok",
-  "transcoding.record.description": "Amivel a Scryer ezt a fájlt készítette.",
+  "transcoding.record.description":
+    "Amivel a PrimeScryer ezt a fájlt készítette.",
   "transcoding.record.none":
     "Ehhez a fájlhoz nincs megőrzött átkódolási rekord.",
   "transcoding.record.sectionProfile": "Profilbeállítások",
@@ -15888,7 +15891,7 @@ const hu: LocaleDictionary = {
     "Nincs: a cím tartalomtípusa nem ismert",
   "transcoding.record.tuningSkipped": "{{setting}} kimaradt: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "a végrehajtó ffmpeg-je nem a Scryer buildje",
+    "a végrehajtó ffmpeg-je nem a PrimeScryer buildje",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "a végrehajtó nem olvassa ezt a beállítást",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -15897,8 +15900,8 @@ const hu: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "A feldolgozó lerövidítette ezt a parancsot, hogy beleférjen a jelentés korlátjába.",
   "transcoding.record.argumentsCutByScryer":
-    "A Scryer a teljes parancsot futtatta; ez a rekord lerövidítve őrzi, hogy beleférjen a korlátjába.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Ahogy a Scryer futtatta",
+    "A PrimeScryer a teljes parancsot futtatta; ez a rekord lerövidítve őrzi, hogy beleférjen a korlátjába.",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Ahogy a PrimeScryer futtatta",
   "transcoding.record.origin.AWAITING_REPORT":
     "A feldolgozó még nem jelentette a futtatott argumentumokat",
   "transcoding.record.notReportedYet": "Még nincs jelentve",
@@ -15909,9 +15912,9 @@ const hu: LocaleDictionary = {
   "transcoding.record.commandLine": "Parancssor",
   "transcoding.record.noArguments": "Még nincsenek rögzített argumentumok.",
   "transcoding.record.refused":
-    "A Scryer nem tudta összeállítani az argumentumokat ({{code}}).",
+    "A PrimeScryer nem tudta összeállítani az argumentumokat ({{code}}).",
   "transcoding.record.executor": "Futtatás helye",
-  "transcoding.record.executor.SCRYER_FFMPEG": "A Scryer ffmpeg-je",
+  "transcoding.record.executor.SCRYER_FFMPEG": "A PrimeScryer ffmpeg-je",
   "transcoding.record.executor.SSH_HOST": "SSH-gazdagép",
   "transcoding.record.executor.REMOTE_WORKER": "Távoli feldolgozó",
   "transcoding.record.encoderLibrary": "Kódolókönyvtár",
@@ -15919,7 +15922,7 @@ const hu: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "ffmpeg-kiadás",
   "transcoding.record.distribution": "ffmpeg-build",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg, a Scryer kezeli",
+    "scryer-ffmpeg, a PrimeScryer kezeli",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg-kiadás",
   "transcoding.record.forkLevel": "Fork szintje",
@@ -15942,20 +15945,20 @@ const hu: LocaleDictionary = {
   "transcoding.help.effort":
     "Nagyobb ráfordítással azonos minőség mellett kisebb fájl készül, de tovább tart.",
   "transcoding.help.byContent":
-    "A Scryer megkülönbözteti az animét és az animációt az élőszereplős felvételtől, és hozzáadja a kódoló saját hangolását az adott képtípushoz. A minőség, a bitráta és a sebesség a beállított marad.",
+    "A PrimeScryer megkülönbözteti az animét és az animációt az élőszereplős felvételtől, és hozzáadja a kódoló saját hangolását az adott képtípushoz. A minőség, a bitráta és a sebesség a beállított marad.",
   "transcoding.help.qualityScale":
     "A 10 a legjobb minőség és a legnagyobb fájl.",
   "transcoding.help.resolution":
     "Az „Ugyanaz, mint a forrás” megtartja az eredeti képméretet.",
   "transcoding.help.simpleVideo":
-    "Az Egyszerű szinten a bitmélységet és a ráfordítást a Scryer választja.",
+    "Az Egyszerű szinten a bitmélységet és a ráfordítást a PrimeScryer választja.",
   "transcoding.help.hdr":
     "A Konvertálás SDR-re a HDR forrást SDR-ré alakítja, és elveti a Dolby Visiont; az SDR forrás változatlanul kódolódik. A H.264 mindig 8 bites SDR.",
   "transcoding.level.SIMPLE": "Egyszerű",
   "transcoding.level.INTERMEDIATE": "Középhaladó",
   "transcoding.level.EXPERT": "Szakértő",
   "transcoding.levelHelp.SIMPLE":
-    "Válasszon minőségi presetet; a többit a Scryer választja.",
+    "Válasszon minőségi presetet; a többit a PrimeScryer választja.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Állítsa be a minőséget 1 és 10 között, és válassza ki a HDR-t, a bitmélységet és a ráfordítást.",
   "transcoding.levelHelp.EXPERT":
@@ -16041,13 +16044,13 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "A(z) {{argument}} kezdetű argumentum túl hosszú. Rövidítse le.",
   "transcoding.refusal.expertWord":
-    "Távolítsa el a felesleges szót. Minden szó opció vagy annak értéke legyen, mert a kimenetet a Scryer maga írja.",
+    "Távolítsa el a felesleges szót. Minden szó opció vagy annak értéke legyen, mert a kimenetet a PrimeScryer maga írja.",
   "transcoding.refusal.expertWordNamed":
-    "Távolítsa el ezt: {{argument}}. Minden szó opció vagy annak értéke legyen, mert a kimenetet a Scryer maga írja.",
+    "Távolítsa el ezt: {{argument}}. Minden szó opció vagy annak értéke legyen, mert a kimenetet a PrimeScryer maga írja.",
   "transcoding.refusal.expertOption":
-    "Távolítsa el az opciót, amelyet a Scryer maga állít be, vagy amely túlnyúlik a kódoláson.",
+    "Távolítsa el az opciót, amelyet a PrimeScryer maga állít be, vagy amely túlnyúlik a kódoláson.",
   "transcoding.refusal.expertOptionNamed":
-    "Távolítsa el ezt: {{argument}}. A Scryer maga állítja be, vagy túlnyúlik a kódoláson.",
+    "Távolítsa el ezt: {{argument}}. A PrimeScryer maga állítja be, vagy túlnyúlik a kódoláson.",
   "transcoding.refusal.expertNoValue":
     "Egy opciónak nincs értéke. Adjon meg egyet, vagy távolítsa el.",
   "transcoding.refusal.expertNoValueNamed":
@@ -16109,9 +16112,9 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "Legfeljebb {{max}} feldolgozót regisztrálhat.",
   "transcoding.refusal.workerNameReserved":
-    "Ez a név a Scryer által saját maga indított feldolgozóknak van fenntartva. Válasszon kettőspont nélküli nevet, amely nem local.",
+    "Ez a név a PrimeScryer által saját maga indított feldolgozóknak van fenntartva. Válasszon kettőspont nélküli nevet, amely nem local.",
   "transcoding.refusal.workerStartedByScryer":
-    "Ezt a feldolgozót maga a Scryer indítja. Az SSH-gazdagépén vagy a helyi feldolgozó beállításán keresztül módosíthatja.",
+    "Ezt a feldolgozót maga a PrimeScryer indítja. Az SSH-gazdagépén vagy a helyi feldolgozó beállításán keresztül módosíthatja.",
   "transcoding.refusal.workerNameTaken": "Már létezik ilyen nevű feldolgozó.",
   "transcoding.refusal.workerNotFound": "Ez a feldolgozó már nem létezik.",
   "transcoding.health.scratchNotWritable":
@@ -16120,29 +16123,29 @@ const hu: LocaleDictionary = {
     "A munkamappában kevesebb a szabad hely, mint amennyire a feldolgozónak szüksége van.",
   "transcoding.health.ffmpegMissing": "Az ffmpeg nem található.",
   "transcoding.health.noUsableEncoder":
-    "A feldolgozó ffmpeg-je nem kínál olyan kódolót, amelyet a Scryer használni tud.",
+    "A feldolgozó ffmpeg-je nem kínál olyan kódolót, amelyet a PrimeScryer használni tud.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "A feldolgozó csak hardveres kódolásra van beállítva, de egyetlen hardveres kódoló sem felelt meg a tesztjének.",
   "transcoding.health.clockSkew":
-    "A feldolgozó órája jobban eltér a Scryerétől, mint amennyit a kapcsolat megenged.",
+    "A feldolgozó órája jobban eltér a PrimeScryerétől, mint amennyit a kapcsolat megenged.",
   "transcoding.health.sourceGuardUnavailable":
     "A feldolgozó nem tudta biztonságossá tenni, hogyan olvassa az ffmpeg a forrásfájlokat, ezért nem vállal feladatot.",
   "transcoding.health.ffmpegTooOld":
-    "A feldolgozó ffmpeg {{release}} verziója régebbi, mint a(z) {{minimum}}, a Scryer által használt legrégebbi kiadás, ezért nem kap feladatot.",
+    "A feldolgozó ffmpeg {{release}} verziója régebbi, mint a(z) {{minimum}}, a PrimeScryer által használt legrégebbi kiadás, ezért nem kap feladatot.",
   "transcoding.health.ffmpegReleaseUnknown":
     "A feldolgozó ffmpeg-je nem jelent kiadási számot. A Scryernek ffmpeg {{minimum}} vagy újabb kell, ezért nem kap feladatot.",
   "transcoding.workers.title": "Feldolgozók",
   "transcoding.workers.help":
-    "A feldolgozó olyan gép, amely ffmpeg-kódolásokat futtat a Scryer számára. Regisztráljon egyet itt, majd adja meg neki a tokenjét.",
+    "A feldolgozó olyan gép, amely ffmpeg-kódolásokat futtat a PrimeScryer számára. Regisztráljon egyet itt, majd adja meg neki a tokenjét.",
   "transcoding.workers.empty": "Nincsenek regisztrált feldolgozók.",
   "transcoding.workers.register": "Feldolgozó regisztrálása",
   "transcoding.workers.registerHelp":
-    "Nevezze el a feldolgozót. A Scryer ezután egyszer megjelenít egy tokent a csatlakoztatásához.",
+    "Nevezze el a feldolgozót. A PrimeScryer ezután egyszer megjelenít egy tokent a csatlakoztatásához.",
   "transcoding.workers.tokenTitle": "Token ehhez: {{name}}",
   "transcoding.workers.tokenHelp":
     "A csatlakoztatáshoz adja meg ezt a tokent a feldolgozónak. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.enrolmentHelp":
-    "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
+    "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a PrimeScryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.linkNotListening":
     "A feldolgozói kapcsolat nem figyel, ezért csak a token látható. Regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_BIND és a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
@@ -16200,7 +16203,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.parkedAfterFailedPasses":
     "Nem kap feladatot: ez a feldolgozó egymás után több menetben is hibázott különböző feladatokon. A következő bejelentkezése után ismét kap feladatokat.",
   "transcoding.refusal.subtitleUnsupported":
-    "Ennek a fájlnak olyan feliratsávja van, amelyet egy átkódolás nem tud átvinni: TTML, teletext vagy a Scryer számára ismeretlen formátum.",
+    "Ennek a fájlnak olyan feliratsávja van, amelyet egy átkódolás nem tud átvinni: TTML, teletext vagy a PrimeScryer számára ismeretlen formátum.",
   "transcoding.notice.losesHdr10Plus":
     "A kódolás elhagyja a forrás HDR10+ dinamikus metaadatait, és csak a HDR10-et tartja meg.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -16243,7 +16246,7 @@ const hu: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "A feldolgozó újra és újra összeomlott rajta.",
   "transcoding.workers.parkedReason.unknown":
-    "Olyan ok, amelyet ez a Scryer nem ismer.",
+    "Olyan ok, amelyet ez a PrimeScryer nem ismer.",
   "transcoding.workers.capabilities": "Képességek",
   "transcoding.capabilities.title": "{{name}} képességei",
   "transcoding.capabilities.help":
@@ -16261,7 +16264,7 @@ const hu: LocaleDictionary = {
   "transcoding.capabilities.configuration": "Configure-kapcsolók ({{count}})",
   "transcoding.capabilities.videoEncoders": "Videokódolók",
   "transcoding.capabilities.videoEncodersEmpty":
-    "Ebben az ffmpeg-ben nincs a Scryer által használt videokódolók egyike sem.",
+    "Ebben az ffmpeg-ben nincs a PrimeScryer által használt videokódolók egyike sem.",
   "transcoding.capabilities.hardware": "Hardver",
   "transcoding.capabilities.software": "Szoftver",
   "transcoding.capabilities.bitDepths": "Bitmélységek",
@@ -16358,17 +16361,17 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "A munkamappának teljes útvonalnak kell lennie a gazdagépen, legfeljebb {{max}} karakterrel.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "A Scryer feldolgozókapcsolata nem fut, ezért az általa indított feldolgozó nem tud csatlakozni.",
+    "A PrimeScryer feldolgozókapcsolata nem fut, ezért az általa indított feldolgozó nem tud csatlakozni.",
   "transcoding.refusal.startedWorkerRevoked":
     "Ezt a feldolgozót visszavonták, ezért nem indul el.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "A feldolgozó más kulcsot mutatott be, mint amelyet a Scryer tárol hozzá.",
+    "A feldolgozó más kulcsot mutatott be, mint amelyet a PrimeScryer tárol hozzá.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "A feldolgozó olyan kapcsolatverziót használ, amelyet ez a Scryer nem támogat. Telepítsen hozzá illő scryer-transcode-worker programot.",
+    "A feldolgozó olyan kapcsolatverziót használ, amelyet ez a PrimeScryer nem támogat. Telepítsen hozzá illő scryer-transcode-worker programot.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "A feldolgozó kapcsolatfelvétele sikertelen volt.",
   "transcoding.refusal.startedWorkerNotFound":
-    "A Scryer nem futtatja ezt a feldolgozót.",
+    "A PrimeScryer nem futtatja ezt a feldolgozót.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "A gazdagép úgy indította el a feldolgozót, hogy nem kapcsolta össze a bemenetét és a kimenetét.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -16376,7 +16379,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Az ezen az útvonalon lévő feldolgozó nem futtatható a gazdagépen: nem található vagy nem végrehajtható, vagy más architektúrára készült.",
   "transcoding.refusal.sshWorkerUsage":
-    "A feldolgozó nem fogadta el a Scryer parancssorát. Lehet, hogy túl régi ahhoz, hogy SSH-n keresztül fusson.",
+    "A feldolgozó nem fogadta el a PrimeScryer parancssorát. Lehet, hogy túl régi ahhoz, hogy SSH-n keresztül fusson.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "A feldolgozó nem tudta használni az állapotmappáját a munkamappában.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16395,7 +16398,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostKeyMismatch":
     "A gazdagép SSH-kulcsa nem egyezik a proxyján rögzített kulccsal.",
   "transcoding.refusal.sshHostConnectFailed":
-    "A Scryer nem tudott csatlakozni a gazdagéphez.",
+    "A PrimeScryer nem tudott csatlakozni a gazdagéphez.",
   "transcoding.refusal.sshHostAuthFailed":
     "A gazdagép nem fogadta el a proxy felhasználóját és kulcsát.",
   "transcoding.refusal.sshHostExecRefused":
@@ -16409,7 +16412,7 @@ const hu: LocaleDictionary = {
   "transcoding.mappings.open": "Tárolóleképezések",
   "transcoding.mappings.title": "Tárolóleképezések ehhez: {{name}}",
   "transcoding.mappings.help":
-    "Ha ezen a gépen fel van csatolva a Scryer médiatárolója, képezze le minden mappát úgy, ahogy a Scryer látja, ugyanarra a mappára úgy, ahogy ez a gép látja. A kódolások ekkor ott olvassák a fájlt, ahelyett hogy a kapcsolaton keresztül kapnák meg.",
+    "Ha ezen a gépen fel van csatolva a PrimeScryer médiatárolója, képezze le minden mappát úgy, ahogy a PrimeScryer látja, ugyanarra a mappára úgy, ahogy ez a gép látja. A kódolások ekkor ott olvassák a fájlt, ahelyett hogy a kapcsolaton keresztül kapnák meg.",
   "transcoding.mappings.checkHelp":
     "Egy leképezett fájl használata előtt a gép ellenőrzi, hogy ugyanaz a fájl-e, mint ami a Scryernél van. Ha eltér vagy nem olvasható, a fájl helyette a kapcsolaton keresztül érkezik.",
   "transcoding.mappings.empty":
@@ -16436,7 +16439,7 @@ const hu: LocaleDictionary = {
     "Válassza az automatikust, vagy adja meg a szálak számát egész számként.",
   "transcoding.sshHosts.title": "SSH-gazdagépek",
   "transcoding.sshHosts.help":
-    "Olyan gép, amelyet a Scryer egy SSH-alagútproxyn keresztül ér el az ffmpeg futtatásához. Minden gazdagép egyszerre egy kódolást futtat, mint egy feldolgozó.",
+    "Olyan gép, amelyet a PrimeScryer egy SSH-alagútproxyn keresztül ér el az ffmpeg futtatásához. Minden gazdagép egyszerre egy kódolást futtat, mint egy feldolgozó.",
   "transcoding.sshHosts.add": "SSH-gazdagép hozzáadása",
   "transcoding.sshHosts.edit": "SSH-gazdagép szerkesztése",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16454,7 +16457,7 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "A gazdagép proxyja ki van kapcsolva, így a gazdagép nincs használatban.",
   "transcoding.sshHosts.dialogHelp":
-    "A Scryer a proxy saját felhasználójával, kulcsával és rögzített gazdagépkulcsával csatlakozik.",
+    "A PrimeScryer a proxy saját felhasználójával, kulcsával és rögzített gazdagépkulcsával csatlakozik.",
   "transcoding.sshHosts.proxy": "SSH-alagútproxy",
   "transcoding.sshHosts.proxyPlaceholder": "Válasszon proxyt",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (ki)",
@@ -16475,7 +16478,7 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "Visszaállítja a feldolgozó kulcsát ennél: {{name}}?",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "A Scryer elfelejti a kulcsot, amelyet a gazdagép feldolgozója bemutatott, és azt tárolja, amelyet a következő indításkor mutat be. Akkor tegye ezt, ha a feldolgozó állapotmappája elveszett, vagy a gazdagépet újraépítették. A kapcsolata megszakad, és a futó feladat visszakerül a sorba.",
+    "A PrimeScryer elfelejti a kulcsot, amelyet a gazdagép feldolgozója bemutatott, és azt tárolja, amelyet a következő indításkor mutat be. Akkor tegye ezt, ha a feldolgozó állapotmappája elveszett, vagy a gazdagépet újraépítették. A kapcsolata megszakad, és a futó feladat visszakerül a sorba.",
   "transcoding.sshHosts.resetWorkerKeyDone":
     "A feldolgozó kulcsa vissza lett állítva.",
   "transcoding.sshHosts.removeTitle": "Eltávolítja: {{name}}?",

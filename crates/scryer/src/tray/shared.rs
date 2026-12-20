@@ -333,13 +333,12 @@ const READY_PROBE_TIMEOUT: Duration = Duration::from_millis(500);
 /// Whether a response to `GET /` is Scryer's entry page rather than some other
 /// program's.
 ///
-/// Every document the server answers `/` with — the SPA shell (`Scryer`), the
-/// bootstrap splash (`scryer — starting`) and the bootstrap failure page
-/// (`scryer — error`) — carries the product name in its title, and the
+/// Every document the server answers `/` with — the SPA shell (`PrimeScryer`), the
+/// bootstrap splash (`PrimeScryer — starting`) and the bootstrap failure page
+/// (`PrimeScryer — error`) — carries the product name in its title, and the
 /// server's own tests pin those titles. The title is the one thing all of them
 /// share that a listener which merely happens to be on the port would not
-/// produce. The match is case-insensitive because the splash pages spell the
-/// product in lower case.
+/// produce. The case-insensitive match also recognizes older installations.
 pub(crate) fn is_scryer_document(response: &HttpResponse) -> bool {
     if response.status != 200 {
         return false;
@@ -409,13 +408,13 @@ impl PopoverContent {
 
     /// The server is not answering on the port at all.
     pub(crate) fn offline() -> Self {
-        Self::message_only("Scryer isn't running")
+        Self::message_only("PrimeScryer isn't running")
     }
 
     /// Something is answering the port, but not with a health snapshot this
     /// build understands. The window is where the user finds out what.
     fn unavailable() -> Self {
-        Self::message_only("Status unavailable — open Scryer")
+        Self::message_only("Status unavailable — open PrimeScryer")
     }
 }
 
@@ -473,7 +472,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
         "ok" if health.ready => Some(PopoverContent {
             status: Some("Running".to_string()),
             rows: Vec::new(),
-            message: Some("Open Scryer for the full view".to_string()),
+            message: Some("Open PrimeScryer for the full view".to_string()),
         }),
         "migrating" => {
             let rows = health
@@ -515,7 +514,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
         other => Some(PopoverContent {
             status: Some(humanize_state(other)),
             rows: Vec::new(),
-            message: Some("Open Scryer for the full view".to_string()),
+            message: Some("Open PrimeScryer for the full view".to_string()),
         }),
     }
 }
@@ -749,7 +748,10 @@ impl ServerSupervisor {
 
     pub(crate) fn ensure_restore_idle(&self) -> Result<(), String> {
         if self.restore_active() {
-            Err("A backup restore is still running. Keep Scryer open until it finishes.".into())
+            Err(
+                "A backup restore is still running. Keep PrimeScryer open until it finishes."
+                    .into(),
+            )
         } else {
             Ok(())
         }
@@ -800,7 +802,7 @@ impl ServerSupervisor {
             // user would be told Scryer timed out rather than what is wrong.
             PortProbe::Foreign => {
                 return Err(format!(
-                    "port {} is already in use by a program that is not Scryer; stop it, or run the Scryer server yourself with --port set to another port",
+                    "port {} is already in use by a program that is not PrimeScryer; stop it, or run the PrimeScryer server yourself with --port set to another port",
                     self.port
                 ));
             }
@@ -874,7 +876,8 @@ impl ServerSupervisor {
             if self.restore_active() {
                 self.server = Some(child);
                 return Err(
-                    "A backup restore is still running. Keep Scryer open until it finishes.".into(),
+                    "A backup restore is still running. Keep PrimeScryer open until it finishes."
+                        .into(),
                 );
             }
             if request_graceful_stop(&mut child)? {
@@ -984,7 +987,7 @@ impl ServerSupervisor {
         let reason = last_logged_error(&log_file, self.log_offset)
             .unwrap_or_else(|| format!("the server exited ({status})"));
         format!(
-            "Scryer could not start: {reason}\n\nThe log is at {}",
+            "PrimeScryer could not start: {reason}\n\nThe log is at {}",
             log_file.display()
         )
     }
@@ -2102,11 +2105,11 @@ mod tests {
     #[test]
     fn every_page_the_server_answers_the_root_with_counts_as_ready() {
         for body in [
-            "<!doctype html><html><head><title>Scryer</title></head><body></body></html>",
+            "<!doctype html><html><head><title>PrimeScryer</title></head><body></body></html>",
             // The bootstrap splash and its failure page, whose titles the
             // server's own tests pin in lower case.
-            "<!doctype html><html><head>\n<title>scryer — starting</title>\n</head></html>",
-            "<html><head><TITLE>scryer — error</TITLE></head></html>",
+            "<!doctype html><html><head>\n<title>PrimeScryer — starting</title>\n</head></html>",
+            "<html><head><TITLE>PrimeScryer — error</TITLE></head></html>",
         ] {
             assert!(is_scryer_document(&document(200, body)), "{body}");
         }
@@ -2193,7 +2196,7 @@ mod tests {
         assert!(content.rows.is_empty());
         assert_eq!(
             content.message.as_deref(),
-            Some("Open Scryer for the full view")
+            Some("Open PrimeScryer for the full view")
         );
     }
 
@@ -2254,14 +2257,17 @@ mod tests {
     fn the_offline_and_unavailable_states_carry_no_status_line() {
         let offline = PopoverContent::offline();
         assert_eq!(offline.status, None);
-        assert_eq!(offline.message.as_deref(), Some("Scryer isn't running"));
+        assert_eq!(
+            offline.message.as_deref(),
+            Some("PrimeScryer isn't running")
+        );
         assert!(offline.rows.is_empty());
 
         let unavailable = PopoverContent::unavailable();
         assert_eq!(unavailable.status, None);
         assert_eq!(
             unavailable.message.as_deref(),
-            Some("Status unavailable — open Scryer")
+            Some("Status unavailable — open PrimeScryer")
         );
         // The offline message is reserved for a port nobody answered; anything
         // that replied is running, whatever it replied with.

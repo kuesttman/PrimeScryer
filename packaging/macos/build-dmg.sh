@@ -88,7 +88,7 @@ rm -f "$output"
   --settings "$script_dir/dmg-settings.py" \
   -D "app=$app" \
   -D "assets=$assets_dir" \
-  Scryer \
+  PrimeScryer \
   "$output"
 
 test -f "$output"

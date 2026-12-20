@@ -527,9 +527,9 @@ const fr: LocaleDictionary = {
   "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
     "L'application source ne propose pas l'API attendue. Vérifiez l'URL et son chemin de base.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
-    "L'application source a renvoyé une réponse que Scryer n'a pas pu lire.",
+    "L'application source a renvoyé une réponse que PrimeScryer n'a pas pu lire.",
   "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
-    "L'application source a renvoyé plus de données que Scryer n'en accepte.",
+    "L'application source a renvoyé plus de données que PrimeScryer n'en accepte.",
   "error.reason.RULE_IMPORT_INVALID_REQUEST":
     "Cette demande d'importation de règles n'est pas valide.",
   "error.reason.RULE_IMPORT_REQUEST_CHANGED":
@@ -541,7 +541,7 @@ const fr: LocaleDictionary = {
   "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
     "Une clé d'API est requise pour cette source.",
   "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
-    "Scryer ne sait pas encore convertir les règles de cette source.",
+    "PrimeScryer ne sait pas encore convertir les règles de cette source.",
   "error.reason.RULE_IMPORT_FETCH_FAILED":
     "Impossible de lire les règles de l'application source.",
   "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
@@ -557,15 +557,15 @@ const fr: LocaleDictionary = {
   "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
     "La source fait référence à plus d'applications connectées qu'une importation n'en lit.",
   "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
-    "Ce format personnalisé utilise des conditions que Scryer ne peut pas convertir ; aucune règle n'a donc été enregistrée.",
+    "Ce format personnalisé utilise des conditions que PrimeScryer ne peut pas convertir ; aucune règle n'a donc été enregistrée.",
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Ce format personnalisé n'a pas pu être lu ; aucune règle n'a donc été enregistrée.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Les profils de qualité notent ce format différemment et Scryer ne peut pas en faire correspondre certains à un seul profil de qualité Scryer. La règle vaut 0 jusqu'à ce que vous la vérifiiez.",
+    "Les profils de qualité notent ce format différemment et PrimeScryer ne peut pas en faire correspondre certains à un seul profil de qualité PrimeScryer. La règle vaut 0 jusqu'à ce que vous la vérifiiez.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
-    "Scryer n'a pas pu préparer l'importation à partir de ses propres paramètres. Aucune règle n'a été enregistrée.",
+    "PrimeScryer n'a pas pu préparer l'importation à partir de ses propres paramètres. Aucune règle n'a été enregistrée.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Le score suit le profil de qualité Scryer portant le même nom.",
+    "Le score suit le profil de qualité PrimeScryer portant le même nom.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Tous les profils de qualité notent ce format 0 ; la règle vaut donc 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -701,7 +701,7 @@ const fr: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Le compte externe est introuvable.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Le compte Jellyfin doit être administrateur pour créer une clé d'API Scryer.",
+    "Le compte Jellyfin doit être administrateur pour créer une clé d'API PrimeScryer.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Identifiants d'administrateur Jellyfin non valides.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -796,7 +796,7 @@ const fr: LocaleDictionary = {
   "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
     "Les archives du téléchargement sont en cours d'extraction ; l'importation les attend.",
   "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
-    "Le dossier d'extraction du téléchargement contient quelque chose que Scryer n'a pas créé pour lui ; il est laissé en place. Videz-le, puis relancez l'importation.",
+    "Le dossier d'extraction du téléchargement contient quelque chose que PrimeScryer n'a pas créé pour lui ; il est laissé en place. Videz-le, puis relancez l'importation.",
   "error.reason.ARCHIVE_EXTRACTION_WAITING":
     "Une extraction précédente des archives du téléchargement a échoué ; la prochaine tentative n'est pas encore prévue.",
   "error.reason.ARCHIVE_EXTRACTION_FAILED":
@@ -1034,7 +1034,7 @@ const fr: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "La racine source de l'importation manuelle n'est pas accessible.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Le titre de l'importation manuelle ne correspond pas à la soumission Scryer qui a récupéré ce téléchargement.",
+    "Le titre de l'importation manuelle ne correspond pas à la soumission PrimeScryer qui a récupéré ce téléchargement.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Le titre choisi manuellement n'est pas celui pour lequel ce téléchargement a été soumis.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1283,7 +1283,7 @@ const fr: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "La sélection d'importation manuelle est indisponible ; rouvrez la boîte de dialogue d'importation.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Le titre de l'importation manuelle ne correspond pas à la soumission Scryer qui a récupéré ce téléchargement.",
+    "Le titre de l'importation manuelle ne correspond pas à la soumission PrimeScryer qui a récupéré ce téléchargement.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Un client de téléchargement associé n'existe plus.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -1776,7 +1776,7 @@ const fr: LocaleDictionary = {
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
     "Le chemin de préparation de destination est occupé par un fichier que ce déplacement n'a pas écrit. Les deux fichiers ont été conservés ; déplacez ou supprimez ce fichier et réessayez.",
   "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
-    "Scryer n'est pas autorisé à écrire ce fichier à la destination. La source a été conservée ; vérifiez les autorisations du dossier et réessayez.",
+    "PrimeScryer n'est pas autorisé à écrire ce fichier à la destination. La source a été conservée ; vérifiez les autorisations du dossier et réessayez.",
   "error.reason.LOCATION_DESTINATION_REQUIRED":
     "Choisissez une bibliothèque ou une racine de destination.",
   "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
@@ -2050,11 +2050,11 @@ const fr: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "L'ensemble de règles de cycle de vie est introuvable.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Cette règle est fournie avec Scryer et ne peut pas être modifiée. Elle peut être consultée, et son état peut être changé.",
+    "Cette règle est fournie avec PrimeScryer et ne peut pas être modifiée. Elle peut être consultée, et son état peut être changé.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Cette règle est fournie avec Scryer et ne peut pas être supprimée. Réglez-la plutôt sur Désactivée.",
+    "Cette règle est fournie avec PrimeScryer et ne peut pas être supprimée. Réglez-la plutôt sur Désactivée.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Cette règle est fournie avec Scryer et ne peut pas être renommée.",
+    "Cette règle est fournie avec PrimeScryer et ne peut pas être renommée.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "La source de la règle de cycle de vie n'est pas valide.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -2140,7 +2140,7 @@ const fr: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Format d'image non pris en charge.",
   "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
-    "Ce JPEG progressif utilise un sous-échantillonnage des couleurs que Scryer ne peut pas décoder.",
+    "Ce JPEG progressif utilise un sous-échantillonnage des couleurs que PrimeScryer ne peut pas décoder.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "L'image ne contient aucun titre de disque reconnu.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -2575,7 +2575,7 @@ const fr: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "L'artefact du plugin n'a pas pu être considéré comme fiable.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Ce plugin est bloqué sur cette version de Scryer ; il ne peut donc pas être testé.",
+    "Ce plugin est bloqué sur cette version de PrimeScryer ; il ne peut donc pas être testé.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "La décompression brotli des plugins n'est pas compilée pour cette cible.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -2726,7 +2726,7 @@ const fr: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Ce plugin n'est pas disponible dans le catalogue de plugins.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Le plugin n'a plus de release compatible avec cette version de Scryer.",
+    "Le plugin n'a plus de release compatible avec cette version de PrimeScryer.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Ce plugin n'est plus installé.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3090,9 +3090,9 @@ const fr: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "L'archive de sauvegarde est encore en cours de création.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Les tables de la sauvegarde ne correspondent pas à ce que cette version de Scryer peut restaurer.",
+    "Les tables de la sauvegarde ne correspondent pas à ce que cette version de PrimeScryer peut restaurer.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Cette sauvegarde contient plus d'entrées qu'une sauvegarde Scryer n'en comporte ; elle ne peut donc pas être restaurée.",
+    "Cette sauvegarde contient plus d'entrées qu'une sauvegarde PrimeScryer n'en comporte ; elle ne peut donc pas être restaurée.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Le manifeste des sommes de contrôle de la sauvegarde est incomplet.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3174,7 +3174,7 @@ const fr: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Cette connexion d'authentification n'est pas configurée pour la connexion externe.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Impossible d'attribuer un nom d'utilisateur Scryer au compte externe.",
+    "Impossible d'attribuer un nom d'utilisateur PrimeScryer au compte externe.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Identifiants non valides.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Identifiants indisponibles.",
@@ -3218,7 +3218,7 @@ const fr: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Cette version de sauvegarde chiffrée n'est pas prise en charge.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Les utilisateurs gérés en externe ne peuvent pas définir de mot de passe Scryer.",
+    "Les utilisateurs gérés en externe ne peuvent pas définir de mot de passe PrimeScryer.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Le compte externe est désactivé.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -3260,7 +3260,7 @@ const fr: LocaleDictionary = {
   "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
     "Les invitations Jellyfin nécessitent de sélectionner un utilisateur Jellyfin dans le sélecteur.",
   "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
-    "Les invitations Jellyfin nécessitent une clé d'API Jellyfin enregistrée afin que Scryer puisse déterminer l'identifiant immuable de l'utilisateur.",
+    "Les invitations Jellyfin nécessitent une clé d'API Jellyfin enregistrée afin que PrimeScryer puisse déterminer l'identifiant immuable de l'utilisateur.",
   "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
     "L'autorisation de la liaison Jellyfin a changé.",
   "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
@@ -3407,7 +3407,7 @@ const fr: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Le chemin d'un dossier en conflit désigne un fichier au lieu d'un répertoire.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryer n'a pas l'autorisation de lire un fichier ou dossier en conflit.",
+    "PrimeScryer n'a pas l'autorisation de lire un fichier ou dossier en conflit.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Un fichier ou dossier en conflit n'a pas pu être lu. Vérifiez l'accès au stockage et actualisez l'aperçu.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -3506,11 +3506,11 @@ const fr: LocaleDictionary = {
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "Les fichiers défectueux du titre n'ont pas pu être vérifiés ; l'importation attend donc un examen.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "Scryer ne peut pas se connecter à la passerelle de métadonnées car l’horloge de votre système présente un décalage de plus de 5 minutes. Synchronisez l’horloge de votre système et redémarrez Scryer.",
-  "initialAuth.title": "Configurer l’accès à Scryer",
+    "PrimeScryer ne peut pas se connecter à la passerelle de métadonnées car l’horloge de votre système présente un décalage de plus de 5 minutes. Synchronisez l’horloge de votre système et redémarrez PrimeScryer.",
+  "initialAuth.title": "Configurer l’accès à PrimeScryer",
   "initialAuth.description":
     "Avant de continuer, choisissez si cette instance exige une connexion.",
-  "initialAuth.choose": "Comment accéder à Scryer ?",
+  "initialAuth.choose": "Comment accéder à PrimeScryer ?",
   "initialAuth.passwordMode": "Exiger un mot de passe administrateur",
   "initialAuth.noAuthMode": "Continuer sans authentification",
   "initialAuth.environment":
@@ -3522,30 +3522,30 @@ const fr: LocaleDictionary = {
   "initialAuth.mismatch": "Les mots de passe ne correspondent pas.",
   "initialAuth.acknowledge":
     "Je comprends que toute personne autorisée à accéder à cette instance sans authentification pourra agir comme administrateur. Les restrictions réseau existantes restent applicables.",
-  "initialAuth.networkHeading": "Qui peut accéder à Scryer ?",
+  "initialAuth.networkHeading": "Qui peut accéder à PrimeScryer ?",
   "initialAuth.networkLocal": "Uniquement cet ordinateur",
   "initialAuth.networkLocalBody": "Accessible sur localhost.",
   "initialAuth.networkOther":
-    "D'autres ordinateurs peuvent communiquer avec Scryer",
+    "D'autres ordinateurs peuvent communiquer avec PrimeScryer",
   "initialAuth.networkOtherBody":
-    "D'autres appareils de votre réseau peuvent accéder à Scryer. Prend effet après un redémarrage.",
+    "D'autres appareils de votre réseau peuvent accéder à PrimeScryer. Prend effet après un redémarrage.",
   "initialAuth.networkContainer":
     "L'accès réseau dépend des ports publiés par votre conteneur.",
   "initialAuth.networkEnvironment":
-    "Cette installation fixe l'adresse de Scryer avec SCRYER_BIND.",
+    "Cette installation fixe l'adresse de PrimeScryer avec SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Sans authentification, toute personne de votre réseau pouvant accéder à Scryer obtient un accès administrateur complet, et l'accès non authentifié depuis d'autres ordinateurs est obsolète. Si d'autres ordinateurs doivent utiliser Scryer, choisissez plutôt « Exiger un mot de passe administrateur ».",
-  "initialAuth.restartTitle": "Redémarrer Scryer",
+    "Sans authentification, toute personne de votre réseau pouvant accéder à PrimeScryer obtient un accès administrateur complet, et l'accès non authentifié depuis d'autres ordinateurs est obsolète. Si d'autres ordinateurs doivent utiliser PrimeScryer, choisissez plutôt « Exiger un mot de passe administrateur ».",
+  "initialAuth.restartTitle": "Redémarrer PrimeScryer",
   "initialAuth.restartBody":
-    "La configuration est enregistrée. D'autres ordinateurs pourront accéder à Scryer après son redémarrage.",
+    "La configuration est enregistrée. D'autres ordinateurs pourront accéder à PrimeScryer après son redémarrage.",
   "initialAuth.restartNow": "Redémarrer maintenant",
   "initialAuth.restartLater": "Redémarrer plus tard",
-  "initialAuth.restarting": "Redémarrage de Scryer…",
+  "initialAuth.restarting": "Redémarrage de PrimeScryer…",
   "initialAuth.restartUnreachable":
-    "Scryer ne répond plus depuis 45 secondes. Vérifiez la sortie du serveur, puis rechargez cette page.",
+    "PrimeScryer ne répond plus depuis 45 secondes. Vérifiez la sortie du serveur, puis rechargez cette page.",
   "initialAuth.code": "Code de configuration",
   "initialAuth.codeHelp":
-    "Le code à usage unique figure dans la console du serveur ou la sortie du conteneur ou du service. Sur l’application de bureau, ouvrez logs/console.log dans le dossier de données de Scryer. Redémarrer Scryer remplace ce code.",
+    "Le code à usage unique figure dans la console du serveur ou la sortie du conteneur ou du service. Sur l’application de bureau, ouvrez logs/console.log dans le dossier de données de PrimeScryer. Redémarrer PrimeScryer remplace ce code.",
   "initialAuth.continue": "Enregistrer le mot de passe et continuer",
   "initialAuth.continueWithout":
     "Confirmer l’absence d’authentification et continuer",
@@ -3562,7 +3562,7 @@ const fr: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Connectez-vous avec le mot de passe administrateur temporaire et remplacez-le.",
   "initialAuth.invalidCode":
-    "Saisissez le code de configuration affiché dans la console du serveur ou, sur l’application de bureau, dans logs/console.log du dossier de données de Scryer.",
+    "Saisissez le code de configuration affiché dans la console du serveur ou, sur l’application de bureau, dans logs/console.log du dossier de données de PrimeScryer.",
   "initialAuth.rateLimited":
     "Trop de codes incorrects. Patientez une minute, puis réessayez.",
   "initialAuth.modeConflict":
@@ -3582,13 +3582,13 @@ const fr: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Saisissez une adresse IP, comme 127.0.0.1 ou 192.168.1.20, sans port.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "SCRYER_BIND définit l'adresse de Scryer sur cette installation ; elle ne peut donc pas être modifiée ici.",
+    "SCRYER_BIND définit l'adresse de PrimeScryer sur cette installation ; elle ne peut donc pas être modifiée ici.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Choisissez une adresse ou la valeur par défaut, pas les deux.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
-    "Scryer utilise déjà ce paramètre réseau ; aucun redémarrage n'est donc nécessaire.",
+    "PrimeScryer utilise déjà ce paramètre réseau ; aucun redémarrage n'est donc nécessaire.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
-    "Scryer ne peut pas se redémarrer lui-même ici. Redémarrez-le de la même manière que vous l'avez démarré.",
+    "PrimeScryer ne peut pas se redémarrer lui-même ici. Redémarrez-le de la même manière que vous l'avez démarré.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Le catalogue des profils de délai n'est pas valide.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -3608,7 +3608,7 @@ const fr: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "Les clés d'API ne sont pas prises en charge pour les connexions WebSocket.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Une preuve du client web Scryer est requise pour l'accès WebSocket non authentifié.",
+    "Une preuve du client web PrimeScryer est requise pour l'accès WebSocket non authentifié.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Un nom d'hôte autorisé n'est pas valide. Saisissez jusqu'à 64 noms d'hôte sans schéma, port ni chemin.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -3616,7 +3616,7 @@ const fr: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Ajoutez un proxy de confiance avant de ne faire confiance aux adresses transférées que depuis des proxys de confiance.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "Scryer a été atteint via un nom d'hôte qui ne figure pas dans sa liste de noms d'hôte autorisés.",
+    "PrimeScryer a été atteint via un nom d'hôte qui ne figure pas dans sa liste de noms d'hôte autorisés.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "L'URL de l'artefact pointe vers une destination privée ou autrement interdite.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -3870,13 +3870,13 @@ const fr: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
     "L'ID de tâche NZBGet n'est pas valide.",
   "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
-    "Le paramètre KeepHistory de NZBGet vaut 0 ; les téléchargements terminés sont donc supprimés avant que Scryer puisse les importer. Réglez KeepHistory sur au moins 1 dans NZBGet.",
+    "Le paramètre KeepHistory de NZBGet vaut 0 ; les téléchargements terminés sont donc supprimés avant que PrimeScryer puisse les importer. Réglez KeepHistory sur au moins 1 dans NZBGet.",
   "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
     "NZBGet ne prend pas en charge cette signature de requête.",
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "L'ID de file d'attente NZBGet n'est pas valide.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Cette version de NZBGet est trop ancienne. Scryer nécessite NZBGet 12.0 ou une version plus récente.",
+    "Cette version de NZBGet est trop ancienne. PrimeScryer nécessite NZBGet 12.0 ou une version plus récente.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "L'artefact NZB résolu dépasse la limite de taille.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -3937,7 +3937,7 @@ const fr: LocaleDictionary = {
   "palette.title": "Palette de couleurs",
   "palette.description":
     "Choisissez une apparence pour votre compte sur tous vos appareils.",
-  "palette.scryerDefault": "Scryer par défaut",
+  "palette.scryerDefault": "PrimeScryer par défaut",
   "palette.slate": "Ardoise",
   "palette.ocean": "Océan",
   "palette.forest": "Forêt",
@@ -3992,7 +3992,7 @@ const fr: LocaleDictionary = {
     "La corbeille est désactivée, rien n'a donc été supprimé. Affichez à nouveau l'aperçu.",
   "settings.downloadClientHttpDownloadDir": "Dossier de téléchargement",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Emplacement des fichiers terminés et de leurs parties, tel que Scryer le voit. Scryer y conserve la file de ce téléchargeur dans un dossier .scryer-http.",
+    "Emplacement des fichiers terminés et de leurs parties, tel que PrimeScryer le voit. PrimeScryer y conserve la file de ce téléchargeur dans un dossier .scryer-http.",
   "settings.downloadClientHttpMaxConcurrentDownloads":
     "Téléchargements simultanés",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
@@ -4006,7 +4006,7 @@ const fr: LocaleDictionary = {
     "Limite le téléchargement vers cette machine, partagée par tous les téléchargements de ce client. Vide ou 0 signifie illimitée.",
   "settings.downloadClientTorboxApiKey": "Jeton d'API",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "Copiez l'hôte, le port et la clé d'API depuis Paramètres → Client de téléchargement dans InfiniDysk. Scryer doit voir le dossier des téléchargements terminés et le point de montage d'InfiniDysk aux mêmes chemins, ou via une correspondance de chemins. Retirer une tâche d'InfiniDysk ne supprime jamais ses fichiers du point de montage.",
+    "Copiez l'hôte, le port et la clé d'API depuis Paramètres → Client de téléchargement dans InfiniDysk. PrimeScryer doit voir le dossier des téléchargements terminés et le point de montage d'InfiniDysk aux mêmes chemins, ou via une correspondance de chemins. Retirer une tâche d'InfiniDysk ne supprime jamais ses fichiers du point de montage.",
   "settings.downloadClientTorboxApiKeyHelp": "Le jeton d'API du compte TorBox.",
   "settings.downloadClientTorboxCachedOnly": "En cache uniquement",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -4072,10 +4072,10 @@ const fr: LocaleDictionary = {
   "error.reason.TORBOX_TOKEN_REQUIRED":
     "Le client TorBox n'a pas de jeton d'API.",
   "error.reason.TORBOX_ACCOUNT_TOO_LARGE":
-    "Le compte TorBox contient plus d’éléments que Scryer n’en vérifie pour un nouveau téléchargement. Supprimez des éléments dans TorBox.",
+    "Le compte TorBox contient plus d’éléments que PrimeScryer n’en vérifie pour un nouveau téléchargement. Supprimez des éléments dans TorBox.",
   "settings.publicUrlTitle": "URL publique",
   "settings.publicUrlHelp":
-    "L’adresse que les personnes et les services utilisent pour joindre Scryer, par exemple https://scryer.example.com. La liaison de comptes et OAuth appliquent un changement immédiatement ; les passkeys, après le redémarrage de Scryer.",
+    "L’adresse que les personnes et les services utilisent pour joindre PrimeScryer, par exemple https://scryer.example.com. La liaison de comptes et OAuth appliquent un changement immédiatement ; les passkeys, après le redémarrage de PrimeScryer.",
   "settings.publicUrlLabel": "URL publique",
   "settings.publicUrlEnvironmentLocked":
     "Définie par SCRYER_PUBLIC_URL. Modifiez la variable d’environnement pour la changer.",
@@ -4090,9 +4090,9 @@ const fr: LocaleDictionary = {
   "settings.publicUrlError.query_or_fragment":
     "L’URL publique ne doit pas contenir de chaîne de requête ni de fragment.",
   "settings.publicUrlError.path_not_allowed":
-    "Scryer est servi à la racine, l’URL publique ne doit donc pas contenir de chemin.",
+    "PrimeScryer est servi à la racine, l’URL publique ne doit donc pas contenir de chemin.",
   "settings.publicUrlError.path_mismatch":
-    "Le chemin de l’URL publique doit être vide ou correspondre au chemin de base de Scryer.",
+    "Le chemin de l’URL publique doit être vide ou correspondre au chemin de base de PrimeScryer.",
   "settings.publicUrlError.environment_locked":
     "L’URL publique est définie par SCRYER_PUBLIC_URL et ne peut pas être modifiée ici.",
   "settings.publicUrlError.save_and_reset":
@@ -4100,7 +4100,7 @@ const fr: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Ce changement empêche les passkeys enregistrées de fonctionner. Confirmez-le pour enregistrer.",
   "settings.publicUrlPasskeyRestart":
-    "Les clés d’accès prennent en compte un changement d’URL publique après le redémarrage de Scryer.",
+    "Les clés d’accès prennent en compte un changement d’URL publique après le redémarrage de PrimeScryer.",
   "settings.publicUrlClear": "Effacer l’URL publique",
   "settings.publicUrlSaved": "URL publique enregistrée.",
   "settings.publicUrlLoadError": "Impossible de charger l’URL publique.",
@@ -4114,16 +4114,16 @@ const fr: LocaleDictionary = {
   "settings.publicUrlBindAddress": "Adresse d’écoute",
   "settings.publicUrlBindPending": "Adresse d'écoute après le redémarrage",
   "settings.networkGroupTitle": "Réseau",
-  "settings.networkTitle": "Qui peut accéder à Scryer",
+  "settings.networkTitle": "Qui peut accéder à PrimeScryer",
   "settings.networkHelp":
-    "Choisissez si seul cet ordinateur ou d'autres ordinateurs de votre réseau peuvent ouvrir Scryer. Les modifications prennent effet après le redémarrage de Scryer.",
+    "Choisissez si seul cet ordinateur ou d'autres ordinateurs de votre réseau peuvent ouvrir PrimeScryer. Les modifications prennent effet après le redémarrage de PrimeScryer.",
   "settings.networkAdvanced": "Avancé",
   "settings.networkCustom": "Une adresse précise sur cet ordinateur",
   "settings.networkCustomLabel": "Adresse IP",
   "settings.networkCustomHelp":
-    "Saisissez une adresse IP appartenant à cet ordinateur, par exemple son adresse sur votre réseau. Scryer conserve son port actuel.",
+    "Saisissez une adresse IP appartenant à cet ordinateur, par exemple son adresse sur votre réseau. PrimeScryer conserve son port actuel.",
   "settings.networkPinnedEnvironment":
-    "Ces contrôles sont désactivés, car SCRYER_BIND dans la configuration de lancement de Scryer remplace ce paramètre. Les exécutions de développement lancées avec cargo xtask serve le définissent automatiquement. Modifiez l'adresse dans votre configuration de lancement et redémarrez Scryer, ou retirez le remplacement pour la gérer ici.",
+    "Ces contrôles sont désactivés, car SCRYER_BIND dans la configuration de lancement de PrimeScryer remplace ce paramètre. Les exécutions de développement lancées avec cargo xtask serve le définissent automatiquement. Modifiez l'adresse dans votre configuration de lancement et redémarrez PrimeScryer, ou retirez le remplacement pour la gérer ici.",
   "settings.networkPinnedContainer":
     "L'accès réseau est déterminé par les ports que publie votre conteneur ; il ne peut donc pas être modifié ici.",
   "settings.networkClear": "Utiliser la valeur par défaut",
@@ -4132,20 +4132,20 @@ const fr: LocaleDictionary = {
   "settings.networkSaveError": "Impossible d'enregistrer l'accès réseau.",
   "settings.networkPendingSource": "Après le redémarrage",
   "settings.networkRestartPending":
-    "Scryer écoutera sur {{address}} après son redémarrage.",
+    "PrimeScryer écoutera sur {{address}} après son redémarrage.",
   "settings.networkRestartNow": "Redémarrer maintenant",
-  "settings.networkRestarting": "Redémarrage de Scryer…",
+  "settings.networkRestarting": "Redémarrage de PrimeScryer…",
   "settings.networkRestartUnreachable":
-    "Scryer ne répond plus depuis 45 secondes. Si vous avez modifié qui peut y accéder, ouvrez-le à sa nouvelle adresse ({{address}}) ou consultez la sortie du serveur.",
-  "settings.networkRestartFailed": "Impossible de redémarrer Scryer.",
+    "PrimeScryer ne répond plus depuis 45 secondes. Si vous avez modifié qui peut y accéder, ouvrez-le à sa nouvelle adresse ({{address}}) ou consultez la sortie du serveur.",
+  "settings.networkRestartFailed": "Impossible de redémarrer PrimeScryer.",
   "settings.networkFallbackTitle":
-    "Scryer écoute sur {{address}} au lieu de l'adresse configurée.",
+    "PrimeScryer écoute sur {{address}} au lieu de l'adresse configurée.",
   "settings.networkFallback.unbindable":
-    "Scryer n'a pas pu utiliser {{address}} ; il est donc resté accessible uniquement depuis cet ordinateur. Vérifiez que l'adresse appartient à cet ordinateur, puis choisissez de nouveau.",
+    "PrimeScryer n'a pas pu utiliser {{address}} ; il est donc resté accessible uniquement depuis cet ordinateur. Vérifiez que l'adresse appartient à cet ordinateur, puis choisissez de nouveau.",
   "settings.networkFallback.storedInvalid":
-    "L'adresse réseau enregistrée n'est pas valide ; Scryer a donc utilisé sa valeur par défaut. Choisissez de nouveau pour la remplacer.",
+    "L'adresse réseau enregistrée n'est pas valide ; PrimeScryer a donc utilisé sa valeur par défaut. Choisissez de nouveau pour la remplacer.",
   "settings.networkFallback.storedUnreadable":
-    "L'adresse réseau enregistrée n'a pas pu être lue ; Scryer a donc utilisé sa valeur par défaut. Choisissez de nouveau pour la remplacer.",
+    "L'adresse réseau enregistrée n'a pas pu être lue ; PrimeScryer a donc utilisé sa valeur par défaut. Choisissez de nouveau pour la remplacer.",
   "settings.publicUrlTrustedProxies": "Proxys de confiance",
   "settings.publicUrlPasskeyRpId":
     "ID de la partie de confiance des clés d’accès",
@@ -4164,9 +4164,9 @@ const fr: LocaleDictionary = {
   "settings.publicUrlPasskeyWarningCounts":
     "{{users}} utilisateurs ont des passkeys. {{passkeyOnly}} d’entre eux n’ont pas d’application d’authentification comme second facteur et seront bloqués : ils ne pourront plus se connecter tant que leurs facteurs ne seront pas réinitialisés.",
   "settings.publicUrlPasskeyWarningCountsUnknown":
-    "Scryer n’a pas pu compter les passkeys enregistrées ; partez du principe que certains utilisateurs seront bloqués.",
+    "PrimeScryer n’a pas pu compter les passkeys enregistrées ; partez du principe que certains utilisateurs seront bloqués.",
   "settings.publicUrlPasskeyWarningRecovery":
-    "Pour rétablir l’accès, un administrateur qui peut encore se connecter peut ouvrir {{users}} et utiliser {{reset}} pour chaque utilisateur bloqué ; ou rétablissez l’URL publique et redémarrez Scryer ; ou démarrez Scryer avec SCRYER_RECOVERY_ADMIN_PASSWORD pour vous connecter en tant qu’administrateur de récupération.",
+    "Pour rétablir l’accès, un administrateur qui peut encore se connecter peut ouvrir {{users}} et utiliser {{reset}} pour chaque utilisateur bloqué ; ou rétablissez l’URL publique et redémarrez PrimeScryer ; ou démarrez PrimeScryer avec SCRYER_RECOVERY_ADMIN_PASSWORD pour vous connecter en tant qu’administrateur de récupération.",
   "settings.publicUrlPasskeyWarningConfirm": "Enregistrer quand même",
   "settings.pluginSettings": "Paramètres du plugin",
   "settings.pluginSettingsLoadFailed":
@@ -4347,11 +4347,11 @@ const fr: LocaleDictionary = {
   "folderBrowser.selectPath": "Sélectionner un chemin",
   "folderBrowser.go": "Aller",
   "folderBrowser.descriptionFileOrFolder":
-    "Parcourez les chemins sur l'hôte Scryer et sélectionnez un fichier ou un dossier.",
+    "Parcourez les chemins sur l'hôte PrimeScryer et sélectionnez un fichier ou un dossier.",
   "folderBrowser.descriptionFile":
-    "Parcourez les chemins sur l'hôte Scryer et sélectionnez un fichier.",
+    "Parcourez les chemins sur l'hôte PrimeScryer et sélectionnez un fichier.",
   "folderBrowser.descriptionFolder":
-    "Parcourez les chemins sur l'hôte Scryer et sélectionnez un dossier.",
+    "Parcourez les chemins sur l'hôte PrimeScryer et sélectionnez un dossier.",
   "folderBrowser.loading": "Chargement des dossiers",
   "folderBrowser.emptyFilesAndFolders": "Aucun fichier ni sous-répertoire",
   "folderBrowser.emptyFolders": "Aucun sous-répertoire",
@@ -4373,7 +4373,7 @@ const fr: LocaleDictionary = {
   "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
     "Les invitations Plex nécessitent de sélectionner un utilisateur Plex dans le sélecteur.",
   "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
-    "Les invitations Plex nécessitent un jeton Plex enregistré afin que Scryer puisse déterminer l'identifiant immuable de l'utilisateur.",
+    "Les invitations Plex nécessitent un jeton Plex enregistré afin que PrimeScryer puisse déterminer l'identifiant immuable de l'utilisateur.",
   "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
     "La détection du serveur Plex est requise avant d'utiliser Plex pour l'authentification.",
   "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
@@ -4502,9 +4502,9 @@ const fr: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
     "Un fichier ou un dossier portant ce nom existe déjà ici. Certains lecteurs ne distinguent pas les majuscules des minuscules.",
   "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
-    "Scryer n'est pas autorisé à créer des dossiers ici. Vérifiez les permissions du dossier pour l'utilisateur sous lequel Scryer s'exécute (PUID et PGID dans Docker).",
+    "PrimeScryer n'est pas autorisé à créer des dossiers ici. Vérifiez les permissions du dossier pour l'utilisateur sous lequel PrimeScryer s'exécute (PUID et PGID dans Docker).",
   "error.reason.FOLDER_CREATE_READ_ONLY":
-    "Ce lecteur est en lecture seule. Si Scryer s'exécute dans Docker, vérifiez que le volume n'est pas monté en lecture seule (:ro).",
+    "Ce lecteur est en lecture seule. Si PrimeScryer s'exécute dans Docker, vérifiez que le volume n'est pas monté en lecture seule (:ro).",
   "error.reason.FOLDER_CREATE_DISK_FULL":
     "Le lecteur est plein ou son quota de stockage est épuisé.",
   "error.reason.FOLDER_CREATE_FOLDER_FULL":
@@ -4514,7 +4514,7 @@ const fr: LocaleDictionary = {
   "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
     "Le lecteur ou le partage réseau ne répond pas. Vérifiez qu'il est connecté et monté.",
   "error.reason.FOLDER_CREATE_FAILED":
-    "Scryer n'a pas pu créer le dossier. Le journal du serveur contient les détails.",
+    "PrimeScryer n'a pas pu créer le dossier. Le journal du serveur contient les détails.",
   "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
     "Les entrées de filtre du catalogue ne peuvent pas être vides.",
   "error.reason.INTERFACE_CATALOG_RATING_INVALID":
@@ -4806,8 +4806,8 @@ const fr: LocaleDictionary = {
   "nav.auditLogs": "Journaux d'audit",
   "nav.users": "Utilisateurs",
   "nav.securityAccess": "Sécurité et accès",
-  "nav.mobileTitle": "Navigation Scryer",
-  "nav.mobileDescription": "Navigation principale de Scryer",
+  "nav.mobileTitle": "Navigation PrimeScryer",
+  "nav.mobileDescription": "Navigation principale de PrimeScryer",
   "nav.mobileTrigger": "Ouvrir la navigation",
   "nav.group.overview": "Vue d’ensemble",
   "nav.group.catalogs": "Catalogues",
@@ -5021,10 +5021,10 @@ const fr: LocaleDictionary = {
   "settings.openMediaServers": "Ouvrir Serveurs multimédias",
   "settings.securitySkipLocalIps": "Ignorer pour les IP locales",
   "settings.securitySkipLocalIpsHelp":
-    "Lorsque cette option est activée, les appelants provenant de 10.0.0.0/8, 172.16.0.0/12 ou 192.168.0.0/16 peuvent accéder à Scryer sans se connecter.",
+    "Lorsque cette option est activée, les appelants provenant de 10.0.0.0/8, 172.16.0.0/12 ou 192.168.0.0/16 peuvent accéder à PrimeScryer sans se connecter.",
   "settings.securityMcpEnabled": "Autoriser le serveur MCP",
   "settings.securityMcpEnabledHelp":
-    "Permet aux agents de programmation d'utiliser les compétences de Scryer via MCP sur /mcp avec une clé d'API. Lorsque cette option est désactivée, toutes les requêtes MCP sont refusées ; les clés d'API continuent de fonctionner avec l'API GraphQL.",
+    "Permet aux agents de programmation d'utiliser les compétences de PrimeScryer via MCP sur /mcp avec une clé d'API. Lorsque cette option est désactivée, toutes les requêtes MCP sont refusées ; les clés d'API continuent de fonctionner avec l'API GraphQL.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED est défini et détermine si le serveur MCP répond. Le choix enregistré s'applique une fois la variable retirée.",
   "settings.securityLocalTrust": "Confiance du réseau local",
@@ -5033,7 +5033,7 @@ const fr: LocaleDictionary = {
   "settings.securityLocalTrustProxyWarning":
     "Dangereux derrière un proxy inverse qui ne transmet pas les adresses des clients. Chaque requête arrive alors depuis l'adresse locale du proxy et contourne la connexion.",
   "settings.securityAuthlessProxyWarning":
-    "Sans connexion, Scryer accepte tout appelant provenant d'une adresse locale. Derrière un proxy inverse qui ne transmet pas les adresses des clients, chaque visiteur arrive depuis l'adresse locale du proxy et obtient un accès complet.",
+    "Sans connexion, PrimeScryer accepte tout appelant provenant d'une adresse locale. Derrière un proxy inverse qui ne transmet pas les adresses des clients, chaque visiteur arrive depuis l'adresse locale du proxy et obtient un accès complet.",
   "settings.securityRestrictLocalTrustToProxies":
     "Ne faire confiance aux adresses transmises que depuis les proxys de confiance",
   "settings.securityRestrictLocalTrustToProxiesHelp":
@@ -5048,30 +5048,30 @@ const fr: LocaleDictionary = {
   "settings.securityMfaPasswordLogin":
     "Exiger la MFA pour la connexion par mot de passe",
   "settings.securityMfaPasswordLoginHelp":
-    "Lorsque cette option est activée, la connexion avec un nom d'utilisateur et un mot de passe Scryer nécessite un code à usage unique. Les clés d'accès ne changent pas.",
+    "Lorsque cette option est activée, la connexion avec un nom d'utilisateur et un mot de passe PrimeScryer nécessite un code à usage unique. Les clés d'accès ne changent pas.",
   "settings.securityTotpJellyfinLogin":
     "Exiger la MFA pour la connexion Jellyfin",
   "settings.securityTotpJellyfinLoginHelp":
-    "Lorsque cette option est activée, la connexion par transmission du mot de passe Jellyfin nécessite la clé d'accès Scryer ou le facteur d'authentificateur enregistré de l'utilisateur.",
+    "Lorsque cette option est activée, la connexion par transmission du mot de passe Jellyfin nécessite la clé d'accès PrimeScryer ou le facteur d'authentificateur enregistré de l'utilisateur.",
   "settings.securityTotpEmbyLoginHelp":
-    "Lorsque cette option est activée, la connexion Emby, avec un compte Emby local ou via Emby Connect, exige la clé d'accès ou le facteur d'authentification Scryer enregistré par l'utilisateur.",
+    "Lorsque cette option est activée, la connexion Emby, avec un compte Emby local ou via Emby Connect, exige la clé d'accès ou le facteur d'authentification PrimeScryer enregistré par l'utilisateur.",
   "settings.securitySavedPreference": "Préférence enregistrée",
   "settings.securityEffectiveMode": "Mode d'exécution effectif",
   "settings.securityOverrideTitle": "Remplacement par le déploiement actif",
   "settings.securityOverrideDescription":
-    "La configuration de l'environnement remplace actuellement la préférence enregistrée. Modifiez la configuration du déploiement et redémarrez Scryer pour obtenir un autre mode d'exécution.",
+    "La configuration de l'environnement remplace actuellement la préférence enregistrée. Modifiez la configuration du déploiement et redémarrez PrimeScryer pour obtenir un autre mode d'exécution.",
   "settings.securityOverrideReason": "Source du remplacement : {{override}}",
   "settings.securityModeEnabled": "Connexion par formulaire activée",
   "settings.securityModeDisabled": "Mode administrateur ouvert",
   "settings.securityConfirmTitle": "Activer la connexion par formulaire ?",
   "settings.securityConfirmDescription":
-    "Saisissez votre mot de passe avant que Scryer n'exige la connexion.",
+    "Saisissez votre mot de passe avant que PrimeScryer n'exige la connexion.",
   "settings.securityConfirmPassword": "Mot de passe",
   "settings.securityConfirmAction": "Activer",
   "settings.securitySetAdminPasswordTitle":
     "Définir le mot de passe administrateur",
   "settings.securitySetAdminPasswordDescription":
-    "Votre compte n'a pas encore de mot de passe. Choisissez-en un maintenant et Scryer activera la connexion avec celui-ci.",
+    "Votre compte n'a pas encore de mot de passe. Choisissez-en un maintenant et PrimeScryer activera la connexion avec celui-ci.",
   "settings.securitySetAdminPasswordAction":
     "Définir le mot de passe et activer",
   "settings.securitySetAdminPasswordMinLength":
@@ -5081,7 +5081,7 @@ const fr: LocaleDictionary = {
   "settings.securityDisableConfirmTitle":
     "Désactiver la connexion par formulaire ?",
   "settings.securityDisableConfirmDescription":
-    "Scryer reviendra en mode administrateur ouvert après le rechargement.",
+    "PrimeScryer reviendra en mode administrateur ouvert après le rechargement.",
   "settings.securityDisableConfirmAction": "Désactiver",
   "settings.securityCredentialsInvalid": "Mot de passe non valide.",
   "settings.securityCredentialsInsufficient":
@@ -5228,7 +5228,7 @@ const fr: LocaleDictionary = {
   "settings.pluginInstallManually": "Installer manuellement",
   "settings.pluginManualUploadTitle": "Envoi d'un fichier local",
   "settings.pluginManualUploadHelp":
-    "Envoyez une version locale d'un plugin pour itérer rapidement. Scryer accepte les fichiers .wasm bruts et les paquets .wasm.zst.",
+    "Envoyez une version locale d'un plugin pour itérer rapidement. PrimeScryer accepte les fichiers .wasm bruts et les paquets .wasm.zst.",
   "settings.pluginManualUploadSelect": "Choisir un fichier de plugin",
   "settings.pluginManualUploadInstall": "Examiner et installer le fichier",
   "settings.pluginManualUploadNoFile": "Aucun fichier de plugin sélectionné.",
@@ -5238,13 +5238,13 @@ const fr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Installer le fichier de plugin local ?",
   "settings.pluginManualUploadConfirmDescription":
-    "Vous êtes sur le point d'exécuter dans Scryer du code de plugin local non vérifié. N'installez que des fichiers que vous avez compilés vous-même ou auxquels vous faites explicitement confiance.",
+    "Vous êtes sur le point d'exécuter dans PrimeScryer du code de plugin local non vérifié. N'installez que des fichiers que vous avez compilés vous-même ou auxquels vous faites explicitement confiance.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Je comprends que ce plugin exécutera du code personnalisé avec les permissions déclarées dans son manifeste.",
   "settings.pluginManualUploadConfirmAction": "Installer le plugin local",
   "settings.pluginManualRepoTitle": "Installation depuis un dépôt GitHub",
   "settings.pluginManualRepoHelp":
-    "Installez un plugin non vérifié directement depuis un dépôt GitHub de plugins qui publie le format de catalogue de plugins Scryer.",
+    "Installez un plugin non vérifié directement depuis un dépôt GitHub de plugins qui publie le format de catalogue de plugins PrimeScryer.",
   "settings.pluginManualRepoUrl": "Dépôt GitHub du plugin",
   "settings.pluginInspectManual": "Inspecter le dépôt",
   "settings.proxies": "Proxys",
@@ -5277,7 +5277,7 @@ const fr: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Récupère cette URL via le proxy enregistré et affiche l'IP publique indiquée par le point de terminaison.",
   "settings.proxyTestSolverDescription":
-    "Demande au solveur de récupérer cette URL et affiche son IP sortante. Cela vérifie la récupération, mais pas la résolution des défis ni l'itinéraire utilisé par le reste du trafic de Scryer.",
+    "Demande au solveur de récupérer cette URL et affiche son IP sortante. Cela vérifie la récupération, mais pas la résolution des défis ni l'itinéraire utilisé par le reste du trafic de PrimeScryer.",
   "settings.proxyTestRunning": "Test de la connexion sortante…",
   "settings.proxyTestExitIp": "IP de sortie du proxy",
   "settings.proxyTestSolverIp": "IP de sortie du solveur",
@@ -5512,7 +5512,7 @@ const fr: LocaleDictionary = {
   "settings.rootFolderSetDefault": "Définir par défaut",
   "settings.rootFolderInvalid": "Non valide",
   "settings.rootFolderInvalidTooltip":
-    "Scryer n'a pas pu parcourir ce dossier racine depuis l'hôte.",
+    "PrimeScryer n'a pas pu parcourir ce dossier racine depuis l'hôte.",
   "settings.rootFolderValidationUnavailable":
     "La validation des dossiers racines est temporairement indisponible. Les chemins enregistrés n'ont pas été marqués comme non valides.",
   "settings.unsavedLibraryChangesTitle":
@@ -5605,7 +5605,7 @@ const fr: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
     "{{blocked}} téléchargement(s) n'ont pas pu être extraits à chaque tentative ; relancez leur importation pour réessayer",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
-    "{{unmarked}} élément(s) des dossiers .scry-ex des racines de bibliothèque n'ont pas été créés par Scryer et sont laissés en place",
+    "{{unmarked}} élément(s) des dossiers .scry-ex des racines de bibliothèque n'ont pas été créés par PrimeScryer et sont laissés en place",
   "jobs.triggerSource.manual": "Manuel",
   "jobs.triggerSource.scheduledStartup": "Démarrage planifié",
   "jobs.triggerSource.scheduledInterval": "Intervalle planifié",
@@ -5638,7 +5638,7 @@ const fr: LocaleDictionary = {
   "deletePreview.counting": "Compter les fichiers à supprimer...",
   "deletePreview.error": "Impossible de préparer l'aperçu de suppression.",
   "deletePreview.folderUnknown":
-    "Scryer ne peut pas déterminer quel dossier contient les fichiers de ce titre ; il ne supprimera donc rien du disque.",
+    "PrimeScryer ne peut pas déterminer quel dossier contient les fichiers de ce titre ; il ne supprimera donc rien du disque.",
   "deletePreview.removeFromCatalogOnly": "Retirer du catalogue uniquement",
   "deletePreview.files": "Fichiers",
   "deletePreview.media": "Médias",
@@ -5767,7 +5767,7 @@ const fr: LocaleDictionary = {
   "settings.acquisitionSaved": "Paramètres d'acquisition enregistrés.",
   "settings.acquisitionEnabled": "Acquisition automatique",
   "settings.acquisitionEnabledHelp":
-    "Recherche sur les indexeurs les éléments manquants ou améliorables, suit les flux RSS et gère les téléchargements échoués. Désactivée, Scryer ne recherche que lorsque vous le demandez.",
+    "Recherche sur les indexeurs les éléments manquants ou améliorables, suit les flux RSS et gère les téléchargements échoués. Désactivée, PrimeScryer ne recherche que lorsque vous le demandez.",
   "qualityProfile.minUpgradeScoreDelta":
     "Delta de score minimal au même palier",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5784,11 +5784,11 @@ const fr: LocaleDictionary = {
   "settings.acquisitionPollIntervalSeconds":
     "Intervalle de vérification des téléchargements",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Fréquence à laquelle les clients de téléchargement sont vérifiés pour repérer les téléchargements échoués. Une modification s'applique après le redémarrage de Scryer.",
+    "Fréquence à laquelle les clients de téléchargement sont vérifiés pour repérer les téléchargements échoués. Une modification s'applique après le redémarrage de PrimeScryer.",
   "settings.acquisitionWalkIntervalSeconds":
     "Intervalle de recherche dans la bibliothèque",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "Fréquence à laquelle Scryer repère les éléments manquants ou améliorables et en recherche une partie. Ajouter un titre ou modifier un profil de qualité lance aussitôt une recherche.",
+    "Fréquence à laquelle PrimeScryer repère les éléments manquants ou améliorables et en recherche une partie. Ajouter un titre ou modifier un profil de qualité lance aussitôt une recherche.",
   "settings.acquisitionWalkIntensity": "Intensité de recherche",
   "settings.acquisitionWalkIntensityHelp":
     "Part de la machine que les recherches dans la bibliothèque peuvent utiliser. Normal passe à Discret dès que plus de 10 000 éléments sont recherchés. Soutenu ne change jamais.",
@@ -5909,7 +5909,7 @@ const fr: LocaleDictionary = {
   "settings.seedingProfiles": "Profils de partage",
   "settings.seedingProfileExisting": "Profils de partage existants",
   "settings.seedingProfileNone":
-    "Aucun profil de partage configuré. Les torrents sont récupérés sans objectifs de partage Scryer et suivent les limites propres à votre client de téléchargement.",
+    "Aucun profil de partage configuré. Les torrents sont récupérés sans objectifs de partage PrimeScryer et suivent les limites propres à votre client de téléchargement.",
   "settings.seedingProfileCreate": "Créer un profil",
   "settings.seedingProfileCreateNew": "Créer un profil de partage",
   "settings.seedingProfileEdit": "Modifier le profil",
@@ -5982,14 +5982,14 @@ const fr: LocaleDictionary = {
     "Relever les objectifs retenus au ratio et à la durée de partage minimaux déclarés par une release, afin que les trackers privés n'enregistrent pas de hit and run.",
   "settings.seedingProfilePostImportTrackingLabel": "Après l'importation",
   "settings.seedingProfilePostImportTrackingHelp":
-    "Indique si Scryer continue de gérer le torrent une fois les fichiers importés.",
+    "Indique si PrimeScryer continue de gérer le torrent une fois les fichiers importés.",
   "settings.seedingProfilePostImportTrackingPark":
     "Continuer à gérer jusqu'à ce que les objectifs soient atteints",
   "settings.seedingProfilePostImportTrackingHandOff":
     "Confier au client de téléchargement",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Confié",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "Après l'importation, Scryer cesse de gérer ce torrent : l'entrée reste dans le client, n'est jamais retirée automatiquement et quitte la file d'attente. Les objectifs de partage et l'action à l'atteinte de l'objectif ne s'appliquent plus — les limites propres à votre client prennent le relais. Les fichiers sont toujours importés par lien physique ou par copie pendant le partage du torrent.",
+    "Après l'importation, PrimeScryer cesse de gérer ce torrent : l'entrée reste dans le client, n'est jamais retirée automatiquement et quitte la file d'attente. Les objectifs de partage et l'action à l'atteinte de l'objectif ne s'appliquent plus — les limites propres à votre client prennent le relais. Les fichiers sont toujours importés par lien physique ou par copie pendant le partage du torrent.",
   "settings.seedingProfileGoalMetActionLabel": "Lorsque l'objectif est atteint",
   "settings.seedingProfileGoalMetActionHelp":
     "Ce qu'il advient du torrent une fois son objectif de partage atteint.",
@@ -6052,14 +6052,14 @@ const fr: LocaleDictionary = {
   "settings.mediaServerAutoAddEnabled":
     "Ajouter automatiquement les nouveaux utilisateurs vérifiés",
   "settings.mediaServerRefreshOffer":
-    "Actualiser la bibliothèque de ce serveur lorsque Scryer importe, renomme, supprime ou déplace des médias",
+    "Actualiser la bibliothèque de ce serveur lorsque PrimeScryer importe, renomme, supprime ou déplace des médias",
   "settings.mediaServerRefreshOfferHelp":
     "Abonne cette connexion, dans Notifications, à : {{events}}. Vous pouvez la modifier ou la retirer à cet endroit.",
   "settings.mediaServerRefreshPluginMissing":
     "L'actualisation de la bibliothèque après les importations nécessite le plugin de notification de ce serveur, qui n'est pas installé. Pour l'installer, ouvrez",
   "settings.mediaServerPathMappings": "Correspondances de chemins",
   "settings.mediaServerPathMappingsHelp":
-    "Chaque règle est enregistrée sous la forme chemin du serveur => chemin Scryer.",
+    "Chaque règle est enregistrée sous la forme chemin du serveur => chemin PrimeScryer.",
   "settings.mediaServerValidation": "Le nom et l'URL de base sont requis.",
   "settings.noMediaServersFound":
     "Aucune connexion à un serveur multimédia trouvée.",
@@ -6098,7 +6098,7 @@ const fr: LocaleDictionary = {
   "settings.watchSyncReason.requestFailed":
     "Le serveur multimédia n'a pas pu être joint.",
   "settings.watchSyncReason.responseUnreadable":
-    "Le serveur multimédia a envoyé une réponse que Scryer n'a pas pu lire.",
+    "Le serveur multimédia a envoyé une réponse que PrimeScryer n'a pas pu lire.",
   "settings.watchSyncReason.itemsUnreadable":
     "Certains éléments vus n'ont pas pu être lus.",
   "settings.watchSyncReason.pagingNotHonoured":
@@ -6110,7 +6110,7 @@ const fr: LocaleDictionary = {
   "settings.watchSyncReason.unplacedFavorites":
     "Certains favoris n'ont pas pu être associés aux médias de la bibliothèque ; les favoris de ce compte ne sont donc pas considérés comme connus.",
   "settings.watchSyncReason.storeFailed":
-    "Scryer n'a pas pu enregistrer l'historique de visionnage lu.",
+    "PrimeScryer n'a pas pu enregistrer l'historique de visionnage lu.",
   "settings.watchSyncReason.sourceUnavailable":
     "La lecture de l'historique de visionnage n'est pas disponible dans cette build.",
   "settings.apiKeyConfigured": "Clé d'API enregistrée",
@@ -6152,26 +6152,26 @@ const fr: LocaleDictionary = {
   "settings.downloadClientRemoveCompleted": "Supprimer les terminés",
   "settings.downloadClientRemoveFailed": "Supprimer les échoués",
   "settings.downloadClientRemoveFailedTorrentHelp":
-    "« Supprimer les échoués » s'applique aux téléchargements qui ont échoué dans le client. Un torrent dont Scryer a refusé l'import est toujours nettoyé comme un torrent importé : il partage jusqu'à son objectif, puis le client le supprime.",
+    "« Supprimer les échoués » s'applique aux téléchargements qui ont échoué dans le client. Un torrent dont PrimeScryer a refusé l'import est toujours nettoyé comme un torrent importé : il partage jusqu'à son objectif, puis le client le supprime.",
   "settings.downloadClientUseSslInfo":
     "Utiliser SSL/TLS lors de la connexion à ce client de téléchargement.",
   "settings.downloadClientRemotePathMappings":
     "Correspondances de chemins distants",
   "settings.downloadClientRemotePathMappingsHelp":
-    "Associe les chemins signalés par le client de téléchargement dans son conteneur ou son hôte à des chemins locaux que Scryer peut lire. Saisissez une règle par ligne au format REMOTE => LOCAL.",
+    "Associe les chemins signalés par le client de téléchargement dans son conteneur ou son hôte à des chemins locaux que PrimeScryer peut lire. Saisissez une règle par ligne au format REMOTE => LOCAL.",
   "settings.downloadClientFilesystemPathMapping":
     "Correspondance des chemins du système de fichiers (avancé)",
   "settings.downloadClientFilesystemPathMappingHelp":
-    "Les correspondances de chemins distants sont rarement nécessaires. Utilisez-les uniquement lorsque Scryer et ce client de téléchargement voient le même dossier de téléchargement à des chemins différents du système de fichiers.",
+    "Les correspondances de chemins distants sont rarement nécessaires. Utilisez-les uniquement lorsque PrimeScryer et ce client de téléchargement voient le même dossier de téléchargement à des chemins différents du système de fichiers.",
   "settings.downloadClientRemotePathMappingsRemoteLabel": "Chemin distant",
   "settings.downloadClientRemotePathMappingsRemoteHelp":
     "Chemin indiqué par le client de téléchargement.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Chemin local",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Chemin que Scryer doit utiliser sur cette machine.",
+    "Chemin que PrimeScryer doit utiliser sur cette machine.",
   "settings.downloadClientRemotePathMappingsAdd": "Ajouter une correspondance",
   "settings.downloadClientRemotePathMappingsEmptyState":
-    "Aucune correspondance de chemin configurée pour le moment. N'en ajoutez une que si Scryer ne peut pas lire le chemin indiqué par le client de téléchargement.",
+    "Aucune correspondance de chemin configurée pour le moment. N'en ajoutez une que si PrimeScryer ne peut pas lire le chemin indiqué par le client de téléchargement.",
   "settings.downloadClientRemotePathMappingsExampleLabel": "Exemple",
   "settings.downloadClientRemotePathMappingsRemoteRequired":
     "Le chemin distant est obligatoire lorsqu'une ligne de correspondance est présente.",
@@ -6184,11 +6184,11 @@ const fr: LocaleDictionary = {
   "settings.downloadClientSabnzbdAuthHelp":
     "SABnzbd prend en charge une clé d'API ou un nom d'utilisateur et un mot de passe. Pour Decypharr, il s'agit généralement de l'hôte :8282, de la base d'URL /sabnzbd, du nom d'utilisateur = l'URL de votre Arr et du mot de passe = le jeton de votre Arr.",
   "settings.downloadClientSabnzbdNzbdavHelp":
-    "Pour NzbDav, faites pointer les téléchargements terminés compatibles SAB vers le chemin monté des liens symboliques des téléchargements terminés, vérifiez que Scryer peut lire ce montage localement, et ajoutez des correspondances de chemins distants si NzbDav indique un chemin visible différent.",
+    "Pour NzbDav, faites pointer les téléchargements terminés compatibles SAB vers le chemin monté des liens symboliques des téléchargements terminés, vérifiez que PrimeScryer peut lire ce montage localement, et ajoutez des correspondances de chemins distants si NzbDav indique un chemin visible différent.",
   "settings.downloadClientQbittorrentDecypharrHelp":
     "For Decypharr-backed qBittorrent, use your Arr URL as the username and your Arr token as the password.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Completed-download import only works from paths Scryer can read locally. Mount Decypharr or NzbDav output paths into Scryer and add remote path mappings when the reported paths differ.",
+    "Completed-download import only works from paths PrimeScryer can read locally. Mount Decypharr or NzbDav output paths into PrimeScryer and add remote path mappings when the reported paths differ.",
   "settings.downloadClientNamePlaceholder": "Mon client de téléchargement",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "ex. api",
@@ -6250,7 +6250,7 @@ const fr: LocaleDictionary = {
   "settings.renameTemplateLabel": "Modèle de renommage",
   "settings.renameTemplateNoExtensionTitle": "Enregistrer sans {ext} ?",
   "settings.renameTemplateNoExtensionDescription":
-    "Ce modèle de renommage ne contient pas de jeton {ext}. Scryer ajoutera l'extension de chaque fichier à la fin du nom.",
+    "Ce modèle de renommage ne contient pas de jeton {ext}. PrimeScryer ajoutera l'extension de chaque fichier à la fin du nom.",
   "settings.renameTemplateNoExtensionConfirm": "Enregistrer quand même",
   "settings.renameTemplatePlaceholder": "Espace réservé",
   "settings.renameTemplateRequired": "Le modèle de renommage est requis.",
@@ -6372,7 +6372,7 @@ const fr: LocaleDictionary = {
     "Affichage des {{shown}} premiers fichiers sur {{renamable}} à renommer.",
   "settings.sectionTitle": "Paramètres • {{section}}",
   "settings.verificationDepthHelp":
-    "Avec quelle rigueur Scryer contrôle un fichier copié avant de toucher à la source.",
+    "Avec quelle rigueur PrimeScryer contrôle un fichier copié avant de toucher à la source.",
   "settings.verificationDepthLabel": "Profondeur de vérification",
   "settings.verificationDepthFull": "Relecture complète",
   "settings.verificationDepthFullHelp":
@@ -6391,7 +6391,7 @@ const fr: LocaleDictionary = {
     "Détermine la façon dont les dates et les heures sont affichées dans l'interface.",
   "settings.historyRetentionTitle": "Rétention de l’historique",
   "settings.historyRetentionHelp":
-    "Cela conserve l’historique visible par l’utilisateur et la piste d’audit de Scryer. Les modifications prendront effet lors de la prochaine exécution du nettoyage.",
+    "Cela conserve l’historique visible par l’utilisateur et la piste d’audit de PrimeScryer. Les modifications prendront effet lors de la prochaine exécution du nettoyage.",
   "settings.historyRetentionExternalHelp":
     "Le nettoyage opérationnel des données temporaires d’acquisition continue de s’exécuter, et ce réglage ne contrôle pas l’historique conservé par SABnzbd, NZBGet ou Weaver.",
   "settings.featuresHeader": "Fonctionnalités",
@@ -6425,11 +6425,11 @@ const fr: LocaleDictionary = {
   "settings.thediscdbLookupLabel":
     "Demander à TheDiscDB quel titre d'un Blu-ray est le film",
   "settings.thediscdbLookupHelp":
-    "Lorsqu'une importation automatique est un dossier de disque Blu-ray, Scryer envoie une empreinte calculée à partir des tailles des fichiers vidéo du disque à TheDiscDB, un service tiers, pour savoir quel titre est le film. Rien d'autre sur votre bibliothèque ou sur le disque n'est envoyé.",
+    "Lorsqu'une importation automatique est un dossier de disque Blu-ray, PrimeScryer envoie une empreinte calculée à partir des tailles des fichiers vidéo du disque à TheDiscDB, un service tiers, pour savoir quel titre est le film. Rien d'autre sur votre bibliothèque ou sur le disque n'est envoyé.",
   "settings.srrdbFilenameRecoveryLabel":
     "Récupérer les noms de fichiers obfusqués depuis srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
-    "Lorsqu'un import automatique depuis SABnzbd ou NZBGet contient des fichiers vidéo aux noms obfusqués, Scryer envoie la somme de contrôle CRC-32 et la taille de chaque fichier à srrdb.com, un service tiers, afin de retrouver le nom d'origine. Rien d'autre concernant votre bibliothèque ou le fichier n'est envoyé. Les fichiers sur le disque ne sont jamais renommés.",
+    "Lorsqu'un import automatique depuis SABnzbd ou NZBGet contient des fichiers vidéo aux noms obfusqués, PrimeScryer envoie la somme de contrôle CRC-32 et la taille de chaque fichier à srrdb.com, un service tiers, afin de retrouver le nom d'origine. Rien d'autre concernant votre bibliothèque ou le fichier n'est envoyé. Les fichiers sur le disque ne sont jamais renommés.",
   "discovery.personalizedDisabled":
     "La découverte personnalisée est désactivée pour cette instance.",
   "discovery.browseBy.action": "Action",
@@ -6779,18 +6779,18 @@ const fr: LocaleDictionary = {
   "label.dismiss": "Fermer",
   "pwa.offline":
     "Vous êtes hors ligne. Certaines fonctionnalités peuvent être indisponibles.",
-  "pwa.installApp": "Installer Scryer",
+  "pwa.installApp": "Installer PrimeScryer",
   "pwa.iosInstallHint":
     "Appuyez sur le bouton de partage et sélectionnez « Ajouter à l'écran d'accueil » pour installer.",
-  "smgUpgrade.deprecatedTitle": "Mise à jour de Scryer recommandée",
+  "smgUpgrade.deprecatedTitle": "Mise à jour de PrimeScryer recommandée",
   "smgUpgrade.deprecatedBody":
-    "Cette version de Scryer approche de la fin de sa prise en charge. Mettez à niveau prochainement pour continuer à utiliser Scryer.",
-  "smgUpgrade.blockedTitle": "Mise à jour de Scryer requise",
+    "Cette version de PrimeScryer approche de la fin de sa prise en charge. Mettez à niveau prochainement pour continuer à utiliser PrimeScryer.",
+  "smgUpgrade.blockedTitle": "Mise à jour de PrimeScryer requise",
   "smgUpgrade.blockedBody":
-    "Cette version de Scryer n'est plus prise en charge. Mettez à niveau maintenant pour continuer à utiliser Scryer.",
+    "Cette version de PrimeScryer n'est plus prise en charge. Mettez à niveau maintenant pour continuer à utiliser PrimeScryer.",
   "smgUpgrade.minimumVersion": "Version minimale prise en charge : {{version}}",
   "smgUpgrade.deadline": "Fin de la prise en charge : {{date}}",
-  "smgUpdate.title": "Mise à jour de Scryer disponible",
+  "smgUpdate.title": "Mise à jour de PrimeScryer disponible",
   "smgUpdate.body":
     "Vous utilisez la version {{current}}. La plus récente est {{latest}}.",
   "smgUpdate.releaseNotes": "Notes de version",
@@ -7035,7 +7035,7 @@ const fr: LocaleDictionary = {
   "search.addConfigInheritLibrary": "Hériter de la bibliothèque",
   "title.preferredAudioLanguages": "Langues audio préférées",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
-    "Scryer ne reconnaît pas cette langue audio.",
+    "PrimeScryer ne reconnaît pas cette langue audio.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
     "Les sauvegardes automatiques nécessitent une clé de sauvegarde.",
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
@@ -7301,7 +7301,7 @@ const fr: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Attribuez à cette tête un littéral simple : une chaîne entre guillemets, un nombre entier pour set_lease_days, ou une liste de chaînes entre guillemets pour les têtes d'étiquettes et de langues audio.",
   "error.ruleActionValueInvalid":
-    "La valeur de cette tête n'est pas valide : un nom ne peut pas être vide, les étiquettes doivent être des libellés d'étiquette valides, un bail va de 0 à 3650 jours, et les valeurs de surveillance et de langue doivent faire partie de celles que propose Scryer.",
+    "La valeur de cette tête n'est pas valide : un nom ne peut pas être vide, les étiquettes doivent être des libellés d'étiquette valides, un bail va de 0 à 3650 jours, et les valeurs de surveillance et de langue doivent faire partie de celles que propose PrimeScryer.",
   "error.ruleActionUnknownQualityProfile":
     "Aucun profil de qualité ne porte ce nom ; la règle ne peut donc pas l'appliquer.",
   "error.ruleActionUndefinedTag":
@@ -7311,7 +7311,7 @@ const fr: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Étiqueter le titre demandé lorsqu'une condition est remplie.",
   "error.ruleHostHelperRedefined":
-    "days_since est fourni par Scryer et ne peut pas être redéfini. Donnez un autre nom à votre propre fonction auxiliaire.",
+    "days_since est fourni par PrimeScryer et ne peut pas être redéfini. Donnez un autre nom à votre propre fonction auxiliaire.",
   "error.ruleUnreferencedRule":
     "Cette règle n'est pas une action et rien d'autre dans la source ne l'utilise. Vérifiez l'orthographe si elle devait être une action.",
   "error.ruleMatchRequired":
@@ -7401,7 +7401,7 @@ const fr: LocaleDictionary = {
   "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY":
     "Choisissez un répertoire.",
   "lists.refusal.routeAudioLanguageUnknown":
-    "Scryer ne reconnaît pas la langue audio d'une route.",
+    "PrimeScryer ne reconnaît pas la langue audio d'une route.",
   "lists.refusal.syncCapInvalid":
     "Le nombre maximal de titres par synchronisation doit être d'au moins 1.",
   "lists.refusal.disabled":
@@ -7443,11 +7443,11 @@ const fr: LocaleDictionary = {
   "lists.refusal.accountAuthAuthorizationFailed":
     "Le fournisseur n'a pas accepté l'approbation. Recommencez la connexion.",
   "lists.refusal.accountAuthBusy":
-    "Scryer traite trop de connexions de compte en ce moment. Réessayez dans un instant.",
+    "PrimeScryer traite trop de connexions de compte en ce moment. Réessayez dans un instant.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Le service de connexion de Scryer n'a pas pu confirmer ce serveur. Réessayez dans quelques minutes. Si le problème persiste, un administrateur doit vérifier que l'horloge du serveur est juste et qu'il peut accéder à Internet.",
+    "Le service de connexion de PrimeScryer n'a pas pu confirmer ce serveur. Réessayez dans quelques minutes. Si le problème persiste, un administrateur doit vérifier que l'horloge du serveur est juste et qu'il peut accéder à Internet.",
   "lists.refusal.accountAuthInvalidProviderApp":
-    "L'application propre à ce serveur chez le fournisseur a une adresse de rappel qui ne correspond pas à l'adresse à laquelle Scryer est ouvert. Un administrateur doit la corriger dans les paramètres du fournisseur.",
+    "L'application propre à ce serveur chez le fournisseur a une adresse de rappel qui ne correspond pas à l'adresse à laquelle PrimeScryer est ouvert. Un administrateur doit la corriger dans les paramètres du fournisseur.",
   "lists.refusal.accountAuthInvalidProviderResponse":
     "La réponse du fournisseur n'était pas exploitable. Recommencez la connexion.",
   "lists.refusal.accountAuthInvalidRequest":
@@ -7459,11 +7459,11 @@ const fr: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Le fournisseur ne répond pas pour le moment. Réessayez plus tard.",
   "lists.refusal.accountAuthRateLimited":
-    "Le fournisseur a demandé à Scryer de ralentir. Patientez une minute, puis réessayez.",
+    "Le fournisseur a demandé à PrimeScryer de ralentir. Patientez une minute, puis réessayez.",
   "lists.refusal.accountAuthReconnectRequired":
     "Le fournisseur n'accepte plus cette connexion. Recommencez la connexion.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Le service de connexion de Scryer ne répond pas pour le moment. Réessayez plus tard.",
+    "Le service de connexion de PrimeScryer ne répond pas pour le moment. Réessayez plus tard.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Ce serveur n'a pas pu joindre le fournisseur. Vérifiez sa connexion Internet, puis réessayez.",
   "lists.refusal.accountAuthUnsupported":
@@ -7523,7 +7523,7 @@ const fr: LocaleDictionary = {
   "title.changeFolderAction": "Changer de dossier",
   "title.changeFolderDialogTitle": "Changer de dossier",
   "title.changeFolderDialogDescription":
-    "Choisissez le dossier qui appartient à {{name}}. Scryer réattribue la propriété et réanalyse le dossier ; aucun fichier n'est déplacé.",
+    "Choisissez le dossier qui appartient à {{name}}. PrimeScryer réattribue la propriété et réanalyse le dossier ; aucun fichier n'est déplacé.",
   "title.changeFolderLibrary": "Bibliothèque",
   "title.changeFolderCurrentFolder": "Dossier actuel",
   "title.changeFolderCurrentFolderUnknown":
@@ -7696,12 +7696,12 @@ const fr: LocaleDictionary = {
   "activity.import": "Importation",
   "activity.activity": "Activité",
   "activity.history": "Historique",
-  "activity.running.title": "En cours dans Scryer",
+  "activity.running.title": "En cours dans PrimeScryer",
   "activity.running.waiting": "Transcodages en attente : {{count}}",
   "activity.running.showAllFailures": "Afficher tous les échecs ({{count}})",
   "activity.running.dismissAll": "Tout fermer",
   "activity.running.openRun": "Voir dans Tâches",
-  "activity.jobs.runsInScryer": "S’exécute dans Scryer",
+  "activity.jobs.runsInScryer": "S’exécute dans PrimeScryer",
   "activity.jobs.runsOnWorker": "S’exécute sur {{worker}}",
   "activity.jobs.finishesAt": "Fin prévue {{value}}",
   "activity.jobs.pause": "Mettre en pause",
@@ -7741,7 +7741,7 @@ const fr: LocaleDictionary = {
   "activity.jobs.services.lastActivity": "Dernière activité {{value}}",
   "activity.jobs.services.nextWake": "Prochain réveil {{value}}",
   "activity.jobs.services.noActivity":
-    "Aucune activité depuis le démarrage de Scryer",
+    "Aucune activité depuis le démarrage de PrimeScryer",
   "activity.jobs.progress.items": "{{done}} sur {{total}} éléments",
   "activity.jobs.progress.files": "{{done}} sur {{total}} fichiers",
   "activity.jobs.progress.titles": "{{done}} sur {{total}} titres",
@@ -7789,7 +7789,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "L'encodage a échoué à plusieurs reprises : ffmpeg n'a pas progressé pendant trop longtemps.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "L'encodage a échoué à plusieurs reprises : le worker n'a pas pu envoyer sa sortie à Scryer.",
+    "L'encodage a échoué à plusieurs reprises : le worker n'a pas pu envoyer sa sortie à PrimeScryer.",
   "transcoding.job.reason.passEnd.workerError":
     "L'encodage a échoué à plusieurs reprises : le worker n'a pas pu lancer ou surveiller ffmpeg.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7810,7 +7810,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.sourceMoved":
     "Le fichier source a été remplacé, déplacé ou supprimé après la mise en file de la tâche.",
   "transcoding.job.reason.assemblyUnavailable":
-    "Toutes les parties sont là, mais ce Scryer ne sait pas encore les réunir en un seul fichier.",
+    "Toutes les parties sont là, mais ce PrimeScryer ne sait pas encore les réunir en un seul fichier.",
   "transcoding.job.reason.assemblyFailed":
     "La réunion des parties en un seul fichier a échoué.",
   "transcoding.join.reason.inputUnreadable": "Une partie n'a pas pu être lue.",
@@ -7886,7 +7886,7 @@ const fr: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Une couche Dolby Vision n'a pas pu être fusionnée telle qu'elle a été lue.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer.",
+    "En attente d'espace libre dans le dossier temporaire de transcodage de PrimeScryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "L'encodage a échoué à plusieurs reprises : ffmpeg ne s'est pas arrêté quand on le lui a demandé. Le worker ne prend aucun autre encodage tant qu'il n'a pas pris fin.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7902,7 +7902,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "trame supérieure en premier",
   "transcoding.job.fieldOrder.bottomFirst": "trame inférieure en premier",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer : {{available}} libres, {{required}} nécessaires.",
+    "En attente d'espace libre dans le dossier temporaire de transcodage de PrimeScryer : {{available}} libres, {{required}} nécessaires.",
   "transcoding.job.reason.notFound": "La tâche de transcodage n'existe plus.",
   "transcoding.job.reason.mediaFileNotFound":
     "Le fichier multimédia n'existe plus.",
@@ -7947,7 +7947,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "La tâche de transcodage est dans un état qui ne le permet pas.",
   "transcoding.job.reason.scratchPathOutside":
-    "Un chemin temporaire enregistré se trouve hors du dossier temporaire de transcodage de Scryer ; il n'a donc pas été supprimé.",
+    "Un chemin temporaire enregistré se trouve hors du dossier temporaire de transcodage de PrimeScryer ; il n'a donc pas été supprimé.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "La copie d'une importation de disque est remise en file par son importation, pas ici.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7963,7 +7963,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.placementWaiting":
     "Le transcodage est vérifié et conservé, mais il n'a pas encore pu être placé dans la bibliothèque. L'original est inchangé.",
   "transcoding.job.reason.placementRetryAt":
-    "Scryer réessaie au plus tard à {{time}}.",
+    "PrimeScryer réessaie au plus tard à {{time}}.",
   "transcoding.job.reason.placementAttempts":
     "Tentatives jusqu'ici : {{attempts}}.",
   "transcoding.job.reason.pausedByOperator":
@@ -8032,7 +8032,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.episodeUnlinked":
     "Le fichier n'est plus lié à aucun épisode ; le transcodage n'a donc pas été placé et l'original est resté tel quel.",
   "transcoding.job.reason.diedWithScryer":
-    "Scryer s'est arrêté pendant qu'il exécutait lui-même ce transcodage ; celui-ci n'a donc pas été relancé.",
+    "PrimeScryer s'est arrêté pendant qu'il exécutait lui-même ce transcodage ; celui-ci n'a donc pas été relancé.",
   "transcoding.job.reason.waitingAfterLostRun":
     "Sa dernière exécution a été perdue à cause de l'hôte ou de la connexion ; la suivante attend donc un moment.",
   "transcoding.job.reason.waitingAfterLostRunCounted":
@@ -8042,13 +8042,13 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.runsKeptBeingLostCounted":
     "Ses exécutions ont été perdues à cause de l'hôte ou de la connexion {{count}} fois de suite sans terminer de nouveaux segments ; le transcodage s'est donc arrêté.",
   "transcoding.job.reason.workerAwayTooLong":
-    "Son worker est resté absent plus longtemps que Scryer n'attend ; le transcodage est donc retourné dans la file pour un autre worker.",
+    "Son worker est resté absent plus longtemps que PrimeScryer n'attend ; le transcodage est donc retourné dans la file pour un autre worker.",
   "transcoding.job.reason.workerAwayTooLongFor":
     "Son worker est resté absent plus de {{minutes}} min ; le transcodage est donc retourné dans la file pour un autre worker.",
   "transcoding.job.reason.diedWithScryerCounted":
-    "Scryer s'est arrêté {{count}} fois pendant cette étape qu'il exécute lui-même ({{phase}}) ; le transcodage n'a donc pas été relancé.",
+    "PrimeScryer s'est arrêté {{count}} fois pendant cette étape qu'il exécute lui-même ({{phase}}) ; le transcodage n'a donc pas été relancé.",
   "transcoding.job.reason.runPanicked":
-    "Le transcodage s'est arrêté sur une erreur interne de Scryer.",
+    "Le transcodage s'est arrêté sur une erreur interne de PrimeScryer.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg a planté pendant l'encodage ; le transcodage n'a donc pas été retenté et l'original est resté tel quel.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -8107,7 +8107,7 @@ const fr: LocaleDictionary = {
   "transcoding.job.sourceFallback.failedEarlier":
     "le fichier associé a échoué lors d'une passe précédente",
   "transcoding.job.sourceFallback.sourceUnreadable":
-    "Scryer n'a pas pu lire la source pour la vérifier",
+    "PrimeScryer n'a pas pu lire la source pour la vérifier",
   "transcoding.job.sourceFallback.proofMalformed":
     "la preuve de contenu enregistrée de la source est malformée",
   "activity.importFilter.pending": "En attente",
@@ -8120,7 +8120,7 @@ const fr: LocaleDictionary = {
   "activity.activityFilter.seeding": "En partage",
   "activity.activityFilter.warning": "Avertissement",
   "activity.historyFilter.all": "Tout",
-  "activity.scryerSubmitted": "Envoyé par Scryer",
+  "activity.scryerSubmitted": "Envoyé par PrimeScryer",
   "activity.selectAllImportItems":
     "Sélectionner tous les éléments d'importation",
   "activity.selectImportItem": "Sélectionner l'élément d'importation",
@@ -8212,7 +8212,7 @@ const fr: LocaleDictionary = {
   "queue.seeding.seedTime": "Partagé {{value}}",
   "queue.seeding.private": "Tracker privé",
   "queue.seeding.privateTooltip":
-    "Tracker privé. Scryer ne retire jamais de lui-même ce torrent du client, sauf si un objectif de profil de partage est atteint.",
+    "Tracker privé. PrimeScryer ne retire jamais de lui-même ce torrent du client, sauf si un objectif de profil de partage est atteint.",
   "queue.errorCode": "Code d’erreur",
   "queue.showDetails": "Afficher les détails",
   "queue.hideDetails": "Masquer les détails",
@@ -8220,7 +8220,7 @@ const fr: LocaleDictionary = {
   "queue.reassignTitle": "Changer le titre",
   "queue.assignTitleTitle": "Attribuer un titre de téléchargement",
   "queue.assignTitleDescription":
-    "Choisissez le titre de bibliothèque auquel appartient ce téléchargement bloqué. Scryer revérifiera l'importation après l'affectation.",
+    "Choisissez le titre de bibliothèque auquel appartient ce téléchargement bloqué. PrimeScryer revérifiera l'importation après l'affectation.",
   "queue.assignTitlePlaceholder": "Rechercher des titres…",
   "queue.assignTitleResults": "Titres correspondants",
   "queue.assignTitleEmpty": "Aucun titre correspondant trouvé.",
@@ -8244,7 +8244,7 @@ const fr: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Seule une importation bloquée peut être ignorée, et seule une importation ignorée peut être reprise. Actualisez la file d'attente et réessayez.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Ce téléchargement n'a aucun historique de récupération Scryer vérifié. Il n'a été ni ajouté à la liste de blocage ni supprimé, et aucune recherche de remplacement n'a été demandée.",
+    "Ce téléchargement n'a aucun historique de récupération PrimeScryer vérifié. Il n'a été ni ajouté à la liste de blocage ni supprimé, et aucune recherche de remplacement n'a été demandée.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Cet élément du client appartient désormais à un autre téléchargement. Actualisez la file d'attente et réessayez.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -8256,7 +8256,7 @@ const fr: LocaleDictionary = {
   "queue.releaseHeldSourcesConfirmDescription":
     "{{download}} dans {{client}} a été importé, mais ses sources sont toujours retenues. La libération lève la retenue de chaque importation de ce téléchargement. Les dossiers d'extraction temporaires ne sont supprimés que si chaque vidéo qu'ils contiennent a été importée et que rien d'autre ne les utilise.",
   "queue.releaseHeldSourcesClientRemoves":
-    "{{client}} est configuré pour supprimer les téléchargements terminés. Dès que Scryer confirme l'importation, ce téléchargement et ses fichiers seront supprimés du client de téléchargement.",
+    "{{client}} est configuré pour supprimer les téléchargements terminés. Dès que PrimeScryer confirme l'importation, ce téléchargement et ses fichiers seront supprimés du client de téléchargement.",
   "queue.releaseHeldSourcesClientKeeps":
     "{{client}} est configuré pour conserver les téléchargements terminés : ce téléchargement restera dans le client de téléchargement.",
   "queue.releaseHeldSourcesSuccess": "Sources retenues libérées.",
@@ -8269,12 +8269,12 @@ const fr: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "L'extraction des archives a échoué pour ce téléchargement, et ses archives non extraites n'ont jamais été importées. La libération ne le marque comme importé, ce qui permet au client de téléchargement de le supprimer, que s'il est prouvé que chaque fichier attendu a été importé ; tout ce qui n'a jamais été importé est supprimé avec lui.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryer n'a aucune trace de la raison pour laquelle ces sources sont retenues. La libération ne marque le téléchargement comme importé, ce qui permet au client de téléchargement de le supprimer, que s'il est prouvé que chaque fichier attendu a été importé ; tout ce qui n'a jamais été importé est supprimé avec lui.",
+    "PrimeScryer n'a aucune trace de la raison pour laquelle ces sources sont retenues. La libération ne marque le téléchargement comme importé, ce qui permet au client de téléchargement de le supprimer, que s'il est prouvé que chaque fichier attendu a été importé ; tout ce qui n'a jamais été importé est supprimé avec lui.",
   "queue.releaseHeldSourcesTitles": "Cette libération concerne : {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
-    "{{client}} supprime les téléchargements terminés une fois leurs exigences de partage atteintes. Dès que Scryer confirme l'importation, ce téléchargement et ses fichiers seront supprimés à la fin du partage.",
+    "{{client}} supprime les téléchargements terminés une fois leurs exigences de partage atteintes. Dès que PrimeScryer confirme l'importation, ce téléchargement et ses fichiers seront supprimés à la fin du partage.",
   "queue.releaseHeldSourcesClientPolicyUnknown":
-    "Scryer n'a pas pu déterminer ce que {{client}} fera de ce téléchargement après la libération.",
+    "PrimeScryer n'a pas pu déterminer ce que {{client}} fera de ce téléchargement après la libération.",
   "queue.releaseHeldSourcesAwaitingImport":
     "Sources retenues libérées. Le téléchargement n'est pas entièrement importé : il est retourné à l'importation et rien n'a été supprimé.",
   "queue.releaseHeldSourcesNotSettled":
@@ -8352,7 +8352,7 @@ const fr: LocaleDictionary = {
   "queue.seedingWarning.unmet":
     "Ce torrent n'a pas atteint son objectif de partage. Le retirer arrête le partage immédiatement.",
   "queue.seedingWarning.unknown":
-    "Scryer ne peut pas savoir si ce torrent a atteint son objectif de partage. Le retirer arrête le partage immédiatement.",
+    "PrimeScryer ne peut pas savoir si ce torrent a atteint son objectif de partage. Le retirer arrête le partage immédiatement.",
   "queue.markFailedConfirmDescription":
     "La release est ajoutée à la liste de blocage et le client de téléchargement supprime ce téléchargement et ses fichiers.",
   "queue.manualUnavailableForResult":
@@ -8432,7 +8432,7 @@ const fr: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Retrait temporaire {{time}}",
   "settings.indexerCoolingDownUntil": "En pause · reprise {{time}}",
   "settings.indexerCoolingDownHelp":
-    "L’indexeur a demandé à Scryer de ralentir. La recherche reprend automatiquement.",
+    "L’indexeur a demandé à PrimeScryer de ralentir. La recherche reprend automatiquement.",
   "settings.indexerLastError": "Erreur {{time}}",
   "settings.indexerLastSearched": "Recherché {{time}}",
   "settings.indexerNoActivity": "Aucune activité",
@@ -8462,9 +8462,9 @@ const fr: LocaleDictionary = {
   "settings.indexerLoginChallengeRefusal.malformed":
     "L'image de connexion du plugin est illisible.",
   "settings.indexerLoginChallengeRefusal.kindUnsupported":
-    "Cet indexeur demande un type de vérification de connexion que Scryer ne peut pas afficher.",
+    "Cet indexeur demande un type de vérification de connexion que PrimeScryer ne peut pas afficher.",
   "settings.indexerLoginChallengeRefusal.imageTypeUnsupported":
-    "L'image de connexion est dans un format que Scryer n'affiche pas.",
+    "L'image de connexion est dans un format que PrimeScryer n'affiche pas.",
   "settings.indexerLoginChallengeRefusal.imageTooLarge":
     "L'image de connexion est trop grande pour être affichée.",
   "settings.advancedConfig": "Avancé",
@@ -8510,7 +8510,7 @@ const fr: LocaleDictionary = {
     "Réinitialiser les facteurs d'authentification de {{name}} ? Toutes les sessions actives et tous les facteurs d'authentification enregistrés seront révoqués. Ses identifiants principaux lui seront de nouveau demandés. Si la politique de connexion exige la MFA, il devra enregistrer une nouvelle clé d'accès ou application d'authentification ; sinon, sa prochaine connexion par mot de passe réussira sans enregistrement.",
   "settings.loginEnabled": "Connexion activée",
   "settings.loginDisabled": "Connexion désactivée",
-  "settings.accountOrigin.scryer": "Compte Scryer",
+  "settings.accountOrigin.scryer": "Compte PrimeScryer",
   "settings.accountOrigin.mediaServerLogin":
     "Créé par la connexion {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8636,14 +8636,14 @@ const fr: LocaleDictionary = {
   "settings.arrImportStatePending": "En attente",
   "settings.arrImportStateFailed": "Non importé",
   "settings.arrImportUnmatchedProfiles":
-    "Profils de qualité sans profil Scryer du même nom : {{names}}",
+    "Profils de qualité sans profil PrimeScryer du même nom : {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Noms de profils de qualité répétés dans la source avec des scores différents : {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
   "settings.maintainerrImportAction": "Migrer depuis Maintainerr",
   "settings.maintainerrImportTitle": "Migrer depuis Maintainerr",
   "settings.maintainerrImportDescription":
-    "Scryer lit les groupes de règles d'un Maintainerr en cours d'exécution et enregistre chacun comme une règle de cycle de vie.",
+    "PrimeScryer lit les groupes de règles d'un Maintainerr en cours d'exécution et enregistre chacun comme une règle de cycle de vie.",
   "settings.maintainerrImportBaseUrl": "URL de Maintainerr",
   "settings.maintainerrImportStart": "Lancer l'importation",
   "settings.maintainerrImportStartAnother": "Importer de nouveau",
@@ -8674,7 +8674,7 @@ const fr: LocaleDictionary = {
   "settings.maintainerrImportCode.groupRulesTooMany":
     "Le groupe contient plus de règles qu'une règle de cycle de vie ne peut en contenir.",
   "settings.maintainerrImportCode.groupMediaTypeUnsupported":
-    "Le type de média du groupe n'est pas un type sur lequel Scryer agit.",
+    "Le type de média du groupe n'est pas un type sur lequel PrimeScryer agit.",
   "settings.maintainerrImportCode.ruleInvalid": "Une règle est mal formée.",
   "settings.maintainerrImportCode.ruleSecondValueMissing":
     "Une règle se compare à une autre propriété qui est manquante.",
@@ -8685,45 +8685,45 @@ const fr: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Une règle lit une propriété que Maintainerr ne répertorie pas.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Une règle lit une propriété pour laquelle Scryer n'a aucune donnée équivalente.",
+    "Une règle lit une propriété pour laquelle PrimeScryer n'a aucune donnée équivalente.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Une règle lit des collections, des listes de lecture ou des libellés du serveur multimédia.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Une règle lit une propriété dont Scryer ne dispose que pour un autre type de média.",
+    "Une règle lit une propriété dont PrimeScryer ne dispose que pour un autre type de média.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "La comparaison d'une règle ne peut pas être exprimée exactement dans Scryer.",
+    "La comparaison d'une règle ne peut pas être exprimée exactement dans PrimeScryer.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Une règle teste l'égalité de dates, ce qui dépend du fuseau horaire de Maintainerr.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Une règle lit une liste dont Scryer ne détient qu'une partie, d'une façon qui pourrait faire correspondre des titres que Maintainerr ne retiendrait pas.",
+    "Une règle lit une liste dont PrimeScryer ne détient qu'une partie, d'une façon qui pourrait faire correspondre des titres que Maintainerr ne retiendrait pas.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "Une règle correspond à l'absence d'une valeur, que Scryer peut ne pas avoir là où Maintainerr l'a.",
+    "Une règle correspond à l'absence d'une valeur, que PrimeScryer peut ne pas avoir là où Maintainerr l'a.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
-    "Une règle compare une date que Scryer peut enregistrer différemment de Maintainerr, dans un sens qui pourrait faire correspondre des titres que Maintainerr ne retiendrait pas.",
+    "Une règle compare une date que PrimeScryer peut enregistrer différemment de Maintainerr, dans un sens qui pourrait faire correspondre des titres que Maintainerr ne retiendrait pas.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Une règle nomme un utilisateur qui ne correspond à aucun utilisateur Scryer, et elle correspondrait à tous les titres qu'il n'a jamais lus.",
+    "Une règle nomme un utilisateur qui ne correspond à aucun utilisateur PrimeScryer, et elle correspondrait à tous les titres qu'il n'a jamais lus.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Dans Maintainerr, le groupe s'applique à une seule bibliothèque du serveur multimédia ; la règle importée s'applique à toutes les bibliothèques Scryer.",
+    "Dans Maintainerr, le groupe s'applique à une seule bibliothèque du serveur multimédia ; la règle importée s'applique à toutes les bibliothèques PrimeScryer.",
   "settings.maintainerrImportCode.customValueInvalid":
     "La valeur d'une règle ne peut pas être lue comme Maintainerr la lit.",
   "settings.maintainerrImportCode.actionMissing":
     "Le groupe n'a aucune action.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "L'action du groupe n'a pas d'équivalent Scryer pour son type de média.",
+    "L'action du groupe n'a pas d'équivalent PrimeScryer pour son type de média.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Le profil de qualité du groupe ne figure pas dans la liste de Sonarr ou Radarr.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Aucun profil de qualité Scryer ne porte le nom du profil de qualité du groupe.",
+    "Aucun profil de qualité PrimeScryer ne porte le nom du profil de qualité du groupe.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "La règle traduite dépasse la taille autorisée pour une règle de cycle de vie.",
   "settings.maintainerrImportCode.sourceInvalid":
     "La règle traduite n'a pas passé la validation des règles de cycle de vie.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Une règle nomme un utilisateur qui ne correspond à aucun utilisateur Scryer ; elle ne correspond donc à rien pour cet utilisateur.",
+    "Une règle nomme un utilisateur qui ne correspond à aucun utilisateur PrimeScryer ; elle ne correspond donc à rien pour cet utilisateur.",
   "settings.maintainerrImportCode.factApproximate":
-    "Une règle lit une donnée Scryer légèrement différente de celle de Maintainerr.",
+    "Une règle lit une donnée PrimeScryer légèrement différente de celle de Maintainerr.",
   "settings.maintainerrImportCode.actionApproximate":
-    "L'action du groupe correspond à des actions Scryer légèrement différentes de celles de Maintainerr.",
+    "L'action du groupe correspond à des actions PrimeScryer légèrement différentes de celles de Maintainerr.",
   "settings.arrImportDiagnosticAtCondition":
     "{{message}} (condition {{number}})",
   "settings.refTitle": "Référence du contexte d'entrée",
@@ -8753,7 +8753,7 @@ const fr: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Configuration des canaux audio (ex. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "Codes de langue audio ISO 639-3 (ex. eng, jpn). Comprend les langues indiquées par l'annonce de l'indexeur, figées lors de la récupération de la release, et les langues déduites par Scryer : un marqueur double audio ou MULTi ajoute la langue d'origine du titre (et eng lorsqu'aucune langue n'est nommée), et une release sans indication ajoute la langue d'origine lorsque le profil exige des langues audio. Les fichiers analysés, adoptés ou importés avant la conservation des instantanés d'annonce ne fournissent que ce que montrent le nom et le fichier",
+    "Codes de langue audio ISO 639-3 (ex. eng, jpn). Comprend les langues indiquées par l'annonce de l'indexeur, figées lors de la récupération de la release, et les langues déduites par PrimeScryer : un marqueur double audio ou MULTi ajoute la langue d'origine du titre (et eng lorsqu'aucune langue n'est nommée), et une release sans indication ajoute la langue d'origine lorsque le profil exige des langues audio. Les fichiers analysés, adoptés ou importés avant la conservation des instantanés d'annonce ne fournissent que ce que montrent le nom et le fichier",
   "settings.refReleaseIndexerLanguages":
     "Codes de langue audio ISO 639-3 indiqués par l'annonce de l'indexeur elle-même, figés lors de la récupération de la release. Jamais déduits du nom ou du titre ; vide lorsque l'indexeur n'a rien indiqué",
   "settings.refReleaseLangsSub": "Codes de langue des sous-titres ISO 639-3",
@@ -8932,7 +8932,7 @@ const fr: LocaleDictionary = {
     "Nombre d'éléments couverts, s'il est connu",
   "settings.refSectionContext": "— Contexte du titre et de la recherche",
   "settings.refCtxTitleId":
-    "Identifiant interne Scryer du titre lorsqu'un titre précis est déjà connu",
+    "Identifiant interne PrimeScryer du titre lorsqu'un titre précis est déjà connu",
   "settings.refCtxLibraryName":
     "Nom de la bibliothèque résolue lorsque l'évaluation est limitée à une bibliothèque précise",
   "settings.refCtxMediaType":
@@ -9022,7 +9022,7 @@ const fr: LocaleDictionary = {
     "Vrai lorsque le flux de sous-titres est marqué comme forcé",
   "settings.refSubtitleStreamDefault":
     "Vrai lorsque le flux de sous-titres est marqué par défaut",
-  "settings.refSectionBuiltins": "Fonctions Scryer personnalisées",
+  "settings.refSectionBuiltins": "Fonctions PrimeScryer personnalisées",
   "settings.refBuiltinsIntro":
     "Ces fonctions utilitaires sont disponibles dans vos règles Rego, en plus des fonctions intégrées de base de Rego, de regex et de time. Les autres groupes de fonctions intégrées OPA, comme encoding, glob, semver, net et http, ne sont pas disponibles.",
   "settings.subtitles": "Sous-titres",
@@ -9034,7 +9034,7 @@ const fr: LocaleDictionary = {
   "settings.subtitleProviderStatus": "État",
   "settings.subtitleProviderFacets": "Types de contenu",
   "settings.subtitleProviderFacetsHelp":
-    "Scryer n'interroge ce fournisseur que pour les types de contenu sélectionnés. Les recommandations du plugin définissent ces valeurs par défaut, mais ne limitent pas vos choix.",
+    "PrimeScryer n'interroge ce fournisseur que pour les types de contenu sélectionnés. Les recommandations du plugin définissent ces valeurs par défaut, mais ne limitent pas vos choix.",
   "settings.subtitleProviderEmpty":
     "Aucun fournisseur de sous-titres configuré pour l'instant.",
   "settings.subtitleProviderCreate": "Ajouter un fournisseur de sous-titres",
@@ -9133,7 +9133,7 @@ const fr: LocaleDictionary = {
     "Sortie non capturée. Activez le mode débogage sur ce script pour voir la sortie.",
   "settings.pp.envHeading": "Variables d'environnement",
   "settings.pp.envDescription":
-    "Les scripts reçoivent un contenu JSON dans SCRYER_METADATA, ainsi que les variables pratiques ci-dessous. Les valeurs peuvent être null lorsque Scryer ne les connaît pas.",
+    "Les scripts reçoivent un contenu JSON dans SCRYER_METADATA, ainsi que les variables pratiques ci-dessous. Les valeurs peuvent être null lorsque PrimeScryer ne les connaît pas.",
   "settings.pp.created": "Script créé.",
   "settings.pp.updated": "Script mis à jour.",
   "settings.pp.deleted": "Script supprimé.",
@@ -9233,7 +9233,7 @@ const fr: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Récupérations maximales par mois",
   "form.indexerMonthlyLimitPlaceholder": "Aucune limite",
   "form.indexerMonthlyLimitHelp":
-    "Ne compte que le trafic observé par cette instance Scryer. Une récupération est réservée avant le téléchargement de la release et reste comptée si son résultat est incertain. Les limites sont réinitialisées à 00:00 UTC le premier jour de chaque mois.",
+    "Ne compte que le trafic observé par cette instance PrimeScryer. Une récupération est réservée avant le téléchargement de la release et reste comptée si son résultat est incertain. Les limites sont réinitialisées à 00:00 UTC le premier jour de chaque mois.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Le nombre maximal de requêtes par mois doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9242,7 +9242,7 @@ const fr: LocaleDictionary = {
   "form.subtitleProviderValidation":
     "Le nom et le type de fournisseur sont obligatoires.",
   "form.subtitleProviderFacetsRequired":
-    "Sélectionnez au moins un type de contenu. Scryer n'interroge jamais un fournisseur qui n'en a aucun.",
+    "Sélectionnez au moins un type de contenu. PrimeScryer n'interroge jamais un fournisseur qui n'en a aucun.",
   "form.apiKeyInputPlaceholder": "clé API",
   "form.apiKeyStoredPlaceholder": "enregistrée (laissez vide pour conserver)",
   "form.usernamePlaceholder": "nom d'utilisateur",
@@ -9270,7 +9270,7 @@ const fr: LocaleDictionary = {
     "Tous les paliers de qualité connus sont sélectionnés.",
   "qualityProfile.archivalQuality": "Qualité d'archivage",
   "qualityProfile.archivalQualityInfo":
-    "Le niveau de qualité à conserver pour la rétention à long terme. Scryer peut d'abord télécharger une qualité supérieure si aucune qualité d'archivage n'existe encore, puis la remplacer lorsque la version en qualité d'archivage est trouvée.",
+    "Le niveau de qualité à conserver pour la rétention à long terme. PrimeScryer peut d'abord télécharger une qualité supérieure si aucune qualité d'archivage n'existe encore, puis la remplacer lorsque la version en qualité d'archivage est trouvée.",
   "qualityProfile.qualityTiers": "Paliers de qualité",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR autorisé",
@@ -9593,11 +9593,11 @@ const fr: LocaleDictionary = {
   "mediaIssue.delete": "Supprimer",
   "mediaIssue.deleteTitle": "Supprimer ce fichier et relancer la recherche ?",
   "mediaIssue.deleteHint":
-    "Le fichier est marqué comme défectueux et supprimé, ainsi que toute copie restée dans son dossier de téléchargement. Scryer recherche ensuite un remplacement.",
+    "Le fichier est marqué comme défectueux et supprimé, ainsi que toute copie restée dans son dossier de téléchargement. PrimeScryer recherche ensuite un remplacement.",
   "mediaIssue.deleteRecycleHint":
-    "Le fichier est marqué comme défectueux et déplacé dans la corbeille, ainsi que toute copie restée dans son dossier de téléchargement. Scryer recherche ensuite un remplacement.",
+    "Le fichier est marqué comme défectueux et déplacé dans la corbeille, ainsi que toute copie restée dans son dossier de téléchargement. PrimeScryer recherche ensuite un remplacement.",
   "mediaIssue.deletePermanentHint":
-    "La corbeille est désactivée. Le fichier est marqué comme défectueux et supprimé définitivement, ainsi que toute copie restée dans son dossier de téléchargement. Scryer recherche ensuite un remplacement.",
+    "La corbeille est désactivée. Le fichier est marqué comme défectueux et supprimé définitivement, ainsi que toute copie restée dans son dossier de téléchargement. PrimeScryer recherche ensuite un remplacement.",
   "mediaIssue.deleteAndSearch": "Supprimer et rechercher",
   "mediaIssue.markBadKeepFile":
     "Marquer comme défectueux, conserver le fichier",
@@ -9703,7 +9703,7 @@ const fr: LocaleDictionary = {
     "Inclure les films classés comme remplissage dans la file d'attente de téléchargement",
   "settings.importModeLabel": "Mode d'importation",
   "settings.importModeDescription":
-    "Choisissez si Scryer conserve le fichier côté téléchargement ou le retire après une importation vérifiée dans la bibliothèque.",
+    "Choisissez si PrimeScryer conserve le fichier côté téléchargement ou le retire après une importation vérifiée dans la bibliothèque.",
   "settings.importModeHardlinkCopy": "Lien physique / copie",
   "settings.importModeMove": "Déplacer",
   "settings.setPermissionsLinuxLabel": "Définir les permissions Unix",
@@ -9731,7 +9731,7 @@ const fr: LocaleDictionary = {
   "settings.libraryFullHashBackfillDisableTitle":
     "Désactiver le hachage nocturne ?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Désactiver cette option réduit la capacité de Scryer à garantir que certains déplacements de fichiers sont sûrs à 100 %.",
+    "Désactiver cette option réduit la capacité de PrimeScryer à garantir que certains déplacements de fichiers sont sûrs à 100 %.",
   "settings.libraryFullHashBackfillDisableConfirm": "Désactiver",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Hachage nocturne activé pour cette bibliothèque.",
@@ -9854,7 +9854,7 @@ const fr: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Le service a refusé les identifiants. Vérifiez la clé API, le nom d’utilisateur ou le mot de passe.",
   "plugins.failure.rateLimited":
-    "Le service a demandé à Scryer de ralentir. Réessayez dans un moment.",
+    "Le service a demandé à PrimeScryer de ralentir. Réessayez dans un moment.",
   "plugins.failure.upstreamUnavailable":
     "Le service est injoignable ou n’a pas répondu. Vérifiez l’adresse et réessayez.",
   "plugins.failure.unsupported":
@@ -9864,7 +9864,7 @@ const fr: LocaleDictionary = {
   "plugins.failure.permanent":
     "Le plugin n’a pas pu traiter cette demande. Réessayer ne servira à rien tant que rien ne change.",
   "plugins.failure.hostFailure":
-    "Le plugin s’est arrêté de façon inattendue. Le journal de Scryer contient les détails.",
+    "Le plugin s’est arrêté de façon inattendue. Le journal de PrimeScryer contient les détails.",
   "plugins.failure.timedOut": "Le plugin a mis trop de temps à répondre.",
   "plugins.failure.resourceLimit": "Le plugin a manqué de mémoire.",
   "plugins.failure.withDetail": "{{reason}} Détails : {{detail}}",
@@ -9969,7 +9969,7 @@ const fr: LocaleDictionary = {
     "Un administrateur a désactivé ce type de média pour tout le monde.",
   "profile.facetVisibilitySaved": "Préférence de types de média enregistrée.",
   "profile.appearanceDescription":
-    "Personnalisez l'apparence de Scryer pour votre compte.",
+    "Personnalisez l'apparence de PrimeScryer pour votre compte.",
   "profile.highlightColor": "Couleur d'accentuation",
   "profile.highlightColorHelp":
     "Utilisée pour la sélection, la navigation active, les badges et les actions principales.",
@@ -10047,7 +10047,7 @@ const fr: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (déjà lié)",
   "profile.linkAccountPassword": "Mot de passe",
   "profile.linkAccountPasswordlessHint":
-    "Laissez vide si ce compte Jellyfin n'a pas de mot de passe. Les comptes sans mot de passe peuvent être liés, mais ne permettent pas de se connecter à Scryer.",
+    "Laissez vide si ce compte Jellyfin n'a pas de mot de passe. Les comptes sans mot de passe peuvent être liés, mais ne permettent pas de se connecter à PrimeScryer.",
   "profile.linkAccountSubmit": "Lier le compte",
   "profile.linkAccountCancel": "Annuler",
   "profile.linkAccountNoConnections": "Aucune connexion éligible disponible.",
@@ -10066,7 +10066,8 @@ const fr: LocaleDictionary = {
     "La connexion a échoué. Vérifiez vos informations de connexion et réessayez.",
   "auth.signInRateLimited":
     "Trop de tentatives de connexion. Patientez un instant et réessayez.",
-  "auth.signInWithScryerPassword": "Se connecter avec le mot de passe Scryer",
+  "auth.signInWithScryerPassword":
+    "Se connecter avec le mot de passe PrimeScryer",
   "auth.signInWithJellyfin": "Se connecter avec Jellyfin / Silo",
   "auth.jellyfinFailed": "La connexion Jellyfin a échoué.",
   "auth.signInWithPlex": "Se connecter avec Plex",
@@ -10077,10 +10078,10 @@ const fr: LocaleDictionary = {
     "Ce navigateur ne prend pas en charge les passkeys.",
   "auth.passkeyCancelled": "La demande de passkey a été annulée.",
   "auth.totpCodeRequired":
-    "Saisissez votre code Scryer à usage unique pour terminer la connexion.",
-  "auth.mfaSetupTitle": "Configurer la MFA Scryer",
+    "Saisissez votre code PrimeScryer à usage unique pour terminer la connexion.",
+  "auth.mfaSetupTitle": "Configurer la MFA PrimeScryer",
   "auth.mfaSetupDescription":
-    "Votre connexion a réussi. Configurez maintenant les codes Scryer à usage unique afin que les prochaines connexions puissent être vérifiées.",
+    "Votre connexion a réussi. Configurez maintenant les codes PrimeScryer à usage unique afin que les prochaines connexions puissent être vérifiées.",
   "auth.mfaSetupStartFailed":
     "Impossible de lancer la configuration de la MFA.",
   "auth.mfaSetupCompleteFailed":
@@ -10311,17 +10312,17 @@ const fr: LocaleDictionary = {
   "pending.grabRejected":
     "Récupération rejetée — la release est bloquée ou indisponible.",
   "pending.dismissed": "Version ignorée.",
-  "setup.welcomeTitle": "Bienvenue sur Scryer",
+  "setup.welcomeTitle": "Bienvenue sur PrimeScryer",
   "setup.welcomeDescription": "Configurons l'essentiel pour vous lancer.",
   "setup.freshSetup": "Configurer à partir de zéro",
   "setup.freshSetupDescription":
     "Configurez les chemins de médias, installez des fournisseurs comme qBittorrent, et ajoutez des clients et indexeurs étape par étape.",
   "setup.importSetup": "Importer depuis Sonarr / Radarr",
   "setup.importSetupDescription":
-    "Intégrer votre configuration existante dans Scryer.",
+    "Intégrer votre configuration existante dans PrimeScryer.",
   "setup.restoreSetup": "Restaurer depuis une sauvegarde",
   "setup.restoreSetupDescription":
-    "Envoyez une archive de sauvegarde Scryer et restaurez cette nouvelle instance.",
+    "Envoyez une archive de sauvegarde PrimeScryer et restaurez cette nouvelle instance.",
   "setup.stepAppearance": "Apparence",
   "setup.appearanceTitle": "Choisissez votre apparence",
   "setup.appearanceDescription":
@@ -10329,18 +10330,18 @@ const fr: LocaleDictionary = {
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
   "setup.privacyDescription":
-    "Vos fichiers multimédias restent sur votre serveur. Ces choix déterminent ce que Scryer envoie à d'autres services. Les trois options peuvent être modifiées plus tard dans les Paramètres.",
+    "Vos fichiers multimédias restent sur votre serveur. Ces choix déterminent ce que PrimeScryer envoie à d'autres services. Les trois options peuvent être modifiées plus tard dans les Paramètres.",
   "setup.privacyPolicyLink": "Lire la politique de confidentialité de Scryer",
   "setup.privacyDiscoveryIs":
-    "Envoie uniquement des identifiants de métadonnées (TMDB, TVDB, AniDB et similaires) des titres de vos bibliothèques à la passerelle de métadonnées de Scryer, afin que la Découverte puisse recommander des titres proches de ceux que vous avez.",
+    "Envoie uniquement des identifiants de métadonnées (TMDB, TVDB, AniDB et similaires) des titres de vos bibliothèques à la passerelle de métadonnées de PrimeScryer, afin que la Découverte puisse recommander des titres proches de ceux que vous avez.",
   "setup.privacyDiscoveryIsNot":
     "Les données sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
   "setup.privacySrrdbIs":
-    "Lorsqu'un téléchargement de SABnzbd ou NZBGet a des noms de fichiers obfusqués, Scryer envoie la somme de contrôle et la taille de chaque fichier vidéo à srrdb.com pour retrouver son vrai nom.",
+    "Lorsqu'un téléchargement de SABnzbd ou NZBGet a des noms de fichiers obfusqués, PrimeScryer envoie la somme de contrôle et la taille de chaque fichier vidéo à srrdb.com pour retrouver son vrai nom.",
   "setup.privacySrrdbIsNot":
     "Aucun nom de fichier, chemin ou autre détail sur votre bibliothèque n'est envoyé, et vos fichiers ne sont jamais renommés.",
   "setup.privacyDiscdbIs":
-    "Lorsqu'une importation automatique est un dossier de disque Blu-ray, Scryer envoie à TheDiscDB une empreinte calculée à partir des tailles des fichiers vidéo du disque, pour savoir quel titre du disque est le film.",
+    "Lorsqu'une importation automatique est un dossier de disque Blu-ray, PrimeScryer envoie à TheDiscDB une empreinte calculée à partir des tailles des fichiers vidéo du disque, pour savoir quel titre du disque est le film.",
   "setup.privacyDiscdbIsNot":
     "Il n'envoie ni noms de fichiers, ni chemins, ni rien d'autre sur votre bibliothèque ou le disque.",
   "setup.stepPersona": "Persona",
@@ -10366,7 +10367,7 @@ const fr: LocaleDictionary = {
   "setup.restoreChooseAnother": "Choisir une autre archive",
   "setup.restoreSummaryTitle": "Contenu de l'archive",
   "setup.restoreConfirmDescription":
-    "Cette action remplace la base de données de la nouvelle installation, écrit les secrets restaurés de l'instance et redémarre Scryer sur l'instance restaurée.",
+    "Cette action remplace la base de données de la nouvelle installation, écrit les secrets restaurés de l'instance et redémarre PrimeScryer sur l'instance restaurée.",
   "setup.restoreRefusal.deadlineExceeded":
     "La restauration a dépassé sa limite d'une heure et a été arrêtée sans risque. Réessayez.",
   "setup.restoreRefusal.maintenanceActive":
@@ -10380,7 +10381,7 @@ const fr: LocaleDictionary = {
   "setup.restoreRefusal.operationInvalid":
     "Les requêtes de restauration doivent être envoyées seules. Rechargez la page et réessayez.",
   "setup.restoreRefusal.restartFailed":
-    "La restauration a été préparée, mais Scryer n'a pas pu redémarrer dessus. « Réessayer la restauration » relance le redémarrage sans préparer la sauvegarde une seconde fois ; vous pouvez aussi redémarrer Scryer pour terminer.",
+    "La restauration a été préparée, mais PrimeScryer n'a pas pu redémarrer dessus. « Réessayer la restauration » relance le redémarrage sans préparer la sauvegarde une seconde fois ; vous pouvez aussi redémarrer PrimeScryer pour terminer.",
   "setup.restoreCreatedAt": "Créée le",
   "setup.restoreSourceVersion": "Version source",
   "setup.restoreSourceEngine": "Moteur source",
@@ -10404,7 +10405,7 @@ const fr: LocaleDictionary = {
     "Compatible partout. H.264 plutôt que H.265, évite Dolby Vision, large compatibilité.",
   "setup.pluginsTitle": "Installer les fournisseurs souhaités",
   "setup.pluginsDescription":
-    "Certains services, comme qBittorrent, sont ajoutés en tant que plugins avant de pouvoir être configurés dans Scryer.",
+    "Certains services, comme qBittorrent, sont ajoutés en tant que plugins avant de pouvoir être configurés dans PrimeScryer.",
   "setup.pluginsBuiltInTitle": "Déjà inclus",
   "setup.pluginsBuiltInDescription":
     "NZBGet et SABnzbd sont prêts à être configurés sans installer quoi que ce soit de supplémentaire.",
@@ -10414,23 +10415,23 @@ const fr: LocaleDictionary = {
     "Aucun plugin trouvé. Actualisez le registre ou continuez avec les fournisseurs intégrés.",
   "setup.recommendedHeading": "Recommandés",
   "setup.recommendedHint":
-    "Les plugins dont la plupart des installations ont besoin. Installez ceux qui correspondent à votre usage de Scryer.",
+    "Les plugins dont la plupart des installations ont besoin. Installez ceux qui correspondent à votre usage de PrimeScryer.",
   "setup.recommendedArchiveTitle": "Extraction d'archives",
   "setup.recommendedArchiveReason":
     "À installer si vous utilisez des torrents ou téléchargez des sous-titres. Les deux arrivent souvent dans des archives RAR ou ZIP.",
   "setup.recommendedQbittorrentTitle": "qBittorrent",
   "setup.recommendedSubtitlesTitle": "Sous-titres",
   "setup.recommendedSubtitlesReason":
-    "À installer si Scryer gère vos sous-titres. Enhanced Sync aligne les sous-titres sur votre vidéo, OpenSubtitles couvre les films et la télévision, et Jimaku et AnimeTosho couvrent l'anime.",
+    "À installer si PrimeScryer gère vos sous-titres. Enhanced Sync aligne les sous-titres sur votre vidéo, OpenSubtitles couvre les films et la télévision, et Jimaku et AnimeTosho couvrent l'anime.",
   "setup.recommendedAdvancedIndexersTitle": "Indexeurs avancés",
   "setup.recommendedAdvancedIndexersReason":
     "À installer si vous utilisez les indexeurs plus complexes de Prowlarr, ceux qui reposent sur son moteur Cardigann.",
   "setup.recommendedMediaServerTitle": "Serveur multimédia",
   "setup.recommendedMediaServerReason":
-    "Actualise votre serveur multimédia lorsque Scryer importe quelque chose. Choisissez celui que vous utilisez.",
+    "Actualise votre serveur multimédia lorsque PrimeScryer importe quelque chose. Choisissez celui que vous utilisez.",
   "setup.rulePacksHeading": "Packs de règles",
   "setup.rulePacksHint":
-    "Des règles de scoring de la communauté qui aident Scryer à choisir la meilleure release. Vous pourrez les ajuster plus tard dans Paramètres → Règles.",
+    "Des règles de scoring de la communauté qui aident PrimeScryer à choisir la meilleure release. Vous pourrez les ajuster plus tard dans Paramètres → Règles.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Évalue les releases selon les recommandations des TRaSH Guides pour les groupes de release, l'audio, le HDR, la taille et les releases indésirables.",
@@ -10442,7 +10443,7 @@ const fr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Autres plugins",
   "setup.mediaPathsTitle": "Où sont stockés vos médias ?",
   "setup.mediaPathsDescription":
-    "Définissez les dossiers racine où Scryer organisera vos films et séries.",
+    "Définissez les dossiers racine où PrimeScryer organisera vos films et séries.",
   "setup.moviesPath": "Chemin des films",
   "setup.seriesPath": "Chemin des séries",
   "setup.animePath": "Chemin des anime",
@@ -10461,13 +10462,13 @@ const fr: LocaleDictionary = {
     "Ces chemins n'ont pas pu être vérifiés. Vous pouvez continuer et les modifier plus tard dans les Paramètres.",
   "setup.downloadClientTitle": "Ajouter un client de téléchargement",
   "setup.downloadClientDescription":
-    "Scryer envoie les téléchargements à votre client préféré. Les plugins installés à l'étape précédente apparaîtront ici.",
+    "PrimeScryer envoie les téléchargements à votre client préféré. Les plugins installés à l'étape précédente apparaîtront ici.",
   "setup.weaverHook":
     "Vous ne connaissez pas Weaver ? C'est le meilleur téléchargeur Usenet et torrent, et il est conçu pour fonctionner avec Scryer.",
   "setup.weaverHookLink": "Découvrir",
   "setup.indexerTitle": "Ajouter un indexeur",
   "setup.indexerDescription":
-    "Les indexeurs fournissent la base de données de versions que Scryer interroge.",
+    "Les indexeurs fournissent la base de données de versions que PrimeScryer interroge.",
   "setup.summaryTitle": "Tout est prêt",
   "setup.summaryDescription":
     "Voici ce que vous avez configuré. Vous pouvez modifier tout cela plus tard dans les Paramètres.",
@@ -10498,7 +10499,7 @@ const fr: LocaleDictionary = {
   "setup.monitorWarmupTitle":
     "Préparation de l'importation de l'état de surveillance",
   "setup.monitorWarmupDescription":
-    "Scryer récupère l'état de surveillance en arrière-plan afin d'accélérer l'étape finale de l'importation.",
+    "PrimeScryer récupère l'état de surveillance en arrière-plan afin d'accélérer l'étape finale de l'importation.",
   "setup.monitorWarmupQueued": "En attente des détails de progression…",
   "setup.monitorWarmupLoadingIndexers": "Découverte des indexeurs",
   "setup.monitorWarmupLoadingMovies": "Chargement des films",
@@ -10507,11 +10508,11 @@ const fr: LocaleDictionary = {
   "setup.monitorWarmupBuildingSnapshot": "Construction de l'instantané",
   "setup.monitorWarmupReady": "Prêt",
   "setup.monitorWarmupFailed":
-    "La préparation en arrière-plan a rencontré une erreur. Scryer réessaiera lorsque vous lancerez l'importation.",
+    "La préparation en arrière-plan a rencontré une erreur. PrimeScryer réessaiera lorsque vous lancerez l'importation.",
   "setup.monitorWarmupCanceled":
-    "La préparation en arrière-plan a été annulée. Scryer la relancera si nécessaire.",
+    "La préparation en arrière-plan a été annulée. PrimeScryer la relancera si nécessaire.",
   "setup.importFinalizeFailed":
-    "Scryer n'a pas pu terminer la préparation de l'état de surveillance pour cette importation.",
+    "PrimeScryer n'a pas pu terminer la préparation de l'état de surveillance pour cette importation.",
   "setup.apiKeyMasked":
     "Sonarr/Radarr masque cette clé API. Saisissez-la manuellement pour poursuivre l’importation :",
   "setup.stepLibraries": "Bibliothèques",
@@ -10521,7 +10522,7 @@ const fr: LocaleDictionary = {
   "setup.finishImport": "Terminer l'importation",
   "setup.connectMultiTitle": "Se connecter à Sonarr, Radarr et Prowlarr",
   "setup.connectMultiDescription":
-    "Ajoutez l'URL et la clé API de chaque instance dont Scryer doit importer les données. Vous pouvez en connecter plusieurs de chaque type — au moins une est requise.",
+    "Ajoutez l'URL et la clé API de chaque instance dont PrimeScryer doit importer les données. Vous pouvez en connecter plusieurs de chaque type — au moins une est requise.",
   "setup.librariesTitle": "Bibliothèques et correspondances",
   "setup.librariesDescription":
     "Créez une bibliothèque pour chaque façon dont vous souhaitez classer le contenu, puis associez-y chaque racine source.",
@@ -10533,7 +10534,7 @@ const fr: LocaleDictionary = {
     "Choisissez les clients de téléchargement et les indexeurs à reprendre.",
   "setup.importReadyTitle": "Prêt à importer",
   "setup.importReadyDescription":
-    "Vérifiez tout avant que Scryer ne l'importe.",
+    "Vérifiez tout avant que PrimeScryer ne l'importe.",
   "setup.addInstance": "Ajouter {{product}}",
   "setup.instanceName": "Nom de l'instance",
   "setup.unnamedInstance": "Instance sans nom",
@@ -10577,19 +10578,19 @@ const fr: LocaleDictionary = {
   "setup.noPathSet": "(aucun chemin défini)",
   "setup.remapTitle": "Réassocier le chemin",
   "setup.remapExplain":
-    "Scryer conserve le chemin indiqué par {{instance}} comme provenance, afin de pouvoir réappliquer correctement l'état de surveillance. Si ces fichiers se trouvent à un autre chemin sur l'hôte Scryer, indiquez-le ci-dessous.",
+    "PrimeScryer conserve le chemin indiqué par {{instance}} comme provenance, afin de pouvoir réappliquer correctement l'état de surveillance. Si ces fichiers se trouvent à un autre chemin sur l'hôte PrimeScryer, indiquez-le ci-dessous.",
   "setup.remapAsReported": "Tel qu'indiqué par la source",
-  "setup.remapScryerHostPath": "Chemin sur l'hôte Scryer",
+  "setup.remapScryerHostPath": "Chemin sur l'hôte PrimeScryer",
   "setup.remapResetToSource": "Rétablir le chemin source",
   "setup.remapSave": "Enregistrer la réassociation",
   "setup.mappedPathValidationChecking":
-    "Vérification que Scryer peut accéder à chaque chemin source associé…",
+    "Vérification que PrimeScryer peut accéder à chaque chemin source associé…",
   "setup.invalidMappedPathTitle":
-    "Scryer ne peut pas accéder à ce chemin source associé",
+    "PrimeScryer ne peut pas accéder à ce chemin source associé",
   "setup.invalidMappedPathsTitle":
-    "Scryer ne peut pas accéder à {{count}} chemins sources associés",
+    "PrimeScryer ne peut pas accéder à {{count}} chemins sources associés",
   "setup.invalidMappedPathsHelp":
-    "Ces racines sont attribuées, mais leurs chemins ne sont pas visibles par Scryer. Réassociez chacune au dossier équivalent sur l'hôte Scryer avant de continuer.",
+    "Ces racines sont attribuées, mais leurs chemins ne sont pas visibles par PrimeScryer. Réassociez chacune au dossier équivalent sur l'hôte PrimeScryer avant de continuer.",
   "setup.remapInvalidRootAria": "Réassocier {{name}} depuis {{path}}",
   "setup.library": "Bibliothèque",
   "setup.qualityProfile": "Profil de qualité",
@@ -10615,7 +10616,7 @@ const fr: LocaleDictionary = {
   "setup.passwordRequired": "Le mot de passe est obligatoire.",
   "setup.indexerApiKeyHelpLink": "Trouver la clé API de votre indexeur",
   "setup.provenanceSource": "Source",
-  "setup.provenanceScryer": "Scryer",
+  "setup.provenanceScryer": "PrimeScryer",
   "setup.sourcesLoading": "Chargement des clients et des indexeurs…",
   "setup.duplicatesMerged": "Doublons fusionnés entre les instances",
   "setup.summaryLibraries": "Bibliothèques",
@@ -10624,7 +10625,8 @@ const fr: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} Sonarr · {{radarr}} Radarr",
   "setup.summaryRootsMapped": "Racines sources associées",
-  "setup.summaryRootsMappedDetail": "Dirigées vers une bibliothèque Scryer",
+  "setup.summaryRootsMappedDetail":
+    "Dirigées vers une bibliothèque PrimeScryer",
   "setup.summaryPathsRemapped": "Chemins réassociés",
   "setup.summaryPathsRemappedDetail":
     "Provenance conservée pour l'état de surveillance",
@@ -10953,7 +10955,8 @@ const fr: LocaleDictionary = {
   "appUpgrade.confirmTitle": "Mettre l’application à niveau ?",
   "appUpgrade.confirmDescription": "Mettre à niveau vers {{version}} ?",
   "appUpgrade.confirmAction": "Démarrer la mise à niveau",
-  "appUpgrade.restartNotice": "Scryer redémarrera pendant cette mise à niveau.",
+  "appUpgrade.restartNotice":
+    "PrimeScryer redémarrera pendant cette mise à niveau.",
   "appUpgrade.uacNotice": "Windows affichera une invite locale d’élévation.",
   "appUpgrade.startFailed": "Impossible de démarrer la mise à niveau.",
   "appUpgrade.targetChanged":
@@ -10964,7 +10967,7 @@ const fr: LocaleDictionary = {
   "appUpgrade.noUpdate": "Aucune mise à niveau disponible",
   "appUpgrade.installationKind": "Type d’installation",
   "appUpgrade.managementOwner": "Gestionnaire de mise à niveau",
-  "appUpgrade.owner.inApp": "Scryer",
+  "appUpgrade.owner.inApp": "PrimeScryer",
   "appUpgrade.owner.operator": "Opérateur",
   "appUpgrade.eligibility": "Éligibilité à la mise à niveau",
   "appUpgrade.eligibility.eligible":
@@ -10984,11 +10987,11 @@ const fr: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Le répertoire d’installation n’est pas accessible en écriture.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS exécute Scryer depuis une copie temporaire. Déplacez Scryer dans le dossier Applications et ouvrez-le depuis là.",
+    "macOS exécute PrimeScryer depuis une copie temporaire. Déplacez PrimeScryer dans le dossier Applications et ouvrez-le depuis là.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
-    "Scryer s'exécute depuis un volume en lecture seule. Faites glisser Scryer dans le dossier Applications et ouvrez-le depuis là.",
+    "PrimeScryer s'exécute depuis un volume en lecture seule. Faites glisser PrimeScryer dans le dossier Applications et ouvrez-le depuis là.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Cette application n'a pas été lancée par l'app Scryer ; elle ne peut donc pas redémarrer après une mise à jour.",
+    "Cette application n'a pas été lancée par l'app PrimeScryer ; elle ne peut donc pas redémarrer après une mise à jour.",
   "appUpgrade.eligibility.unknown":
     "L’éligibilité à la mise à niveau est indisponible.",
   "appUpgrade.rebootRequired":
@@ -11063,7 +11066,7 @@ const fr: LocaleDictionary = {
   "settings.lifecycleRuleView": "Voir",
   "settings.lifecycleRuleViewTitle": "Voir la règle intégrée",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Cette règle est fournie avec Scryer et ne peut pas être modifiée. Changez son état depuis la liste des règles.",
+    "Cette règle est fournie avec PrimeScryer et ne peut pas être modifiée. Changez son état depuis la liste des règles.",
   "settings.lifecycleSwitchEnabled": "Cycle de vie",
   "settings.lifecycleSwitchEnabledHelp":
     "Évaluer les règles et afficher leurs candidats sur cette instance.",
@@ -11270,16 +11273,16 @@ const fr: LocaleDictionary = {
   "settings.lifecycleExcluded": "{{title}} exclu des règles de cycle de vie.",
   "settings.refLifecycleTitle": "Référence des entrées du cycle de vie",
   "settings.refLifecycleIntro":
-    "Chaque règle de cycle de vie reçoit un objet input par sujet : input.subject identifie ce qui est évalué, input.library indique où il se trouve, input.facts contient l'instantané des données, et l'enveloppe d'évaluation se trouve sur input lui-même. Une donnée est une valeur simple, et la clé est simplement absente lorsqu'il n'y a rien à signaler — écrivez donc input.facts.monitored, et non une vérification d'état. Si une règle lit une donnée que Scryer n'a pas pu observer pour ce sujet, Scryer retient le sujet pour vous ; vous n'avez jamais à écrire cette protection vous-même.",
+    "Chaque règle de cycle de vie reçoit un objet input par sujet : input.subject identifie ce qui est évalué, input.library indique où il se trouve, input.facts contient l'instantané des données, et l'enveloppe d'évaluation se trouve sur input lui-même. Une donnée est une valeur simple, et la clé est simplement absente lorsqu'il n'y a rien à signaler — écrivez donc input.facts.monitored, et non une vérification d'état. Si une règle lit une donnée que PrimeScryer n'a pas pu observer pour ce sujet, PrimeScryer retient le sujet pour vous ; vous n'avez jamais à écrire cette protection vous-même.",
   "settings.refLifecycleOutputTitle": "Sortie de la règle",
   "settings.refLifecycleOutputIntro":
     "Une règle indique quoi faire en définissant actions, ainsi que unknown et reasons, facultatifs. Un sujet correspond lorsqu'au moins une action s'applique à lui. Une décision qui n'a pas exactement cette forme est rejetée plutôt que convertie.",
   "settings.refLifecycleOutputUnknown":
-    "unknown — booléen. Définissez-le lorsque la règle elle-même ne voit pas assez d'éléments pour décider ; unknown l'emporte toujours sur une correspondance. Les données que Scryer n'a pas pu observer sont déjà prises en charge pour vous ; ceci ne concerne donc que vos propres appréciations.",
+    "unknown — booléen. Définissez-le lorsque la règle elle-même ne voit pas assez d'éléments pour décider ; unknown l'emporte toujours sur une correspondance. Les données que PrimeScryer n'a pas pu observer sont déjà prises en charge pour vous ; ceci ne concerne donc que vos propres appréciations.",
   "settings.refLifecycleOutputReasons":
     "reasons — une liste ou un ensemble de 32 codes machine courts au maximum, de 120 caractères au plus chacun, expliquant la décision. Ils sont stockés sur le candidat et affichés dans l'aperçu.",
   "settings.refLifecycleOutputNoPackage":
-    "N'écrivez ni ligne package ni ligne import. Scryer ajoute les deux lorsqu'il stocke la règle et les retire pour l'éditeur.",
+    "N'écrivez ni ligne package ni ligne import. PrimeScryer ajoute les deux lorsqu'il stocke la règle et les retire pour l'éditeur.",
   "settings.refLifecycleSectionInput": "— L'enveloppe d'évaluation",
   "settings.refLifecycleInputSchemaVersion":
     "Version du document d'entrée du cycle de vie pour laquelle cette règle est écrite",
@@ -11304,13 +11307,13 @@ const fr: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "{{completed}} supprimé(s) · {{remaining}} restant(s)",
   "settings.refLifecycleSubjectId":
-    "Identifiant Scryer du titre, de la collection ou de l'épisode pour la portée sélectionnée",
+    "Identifiant PrimeScryer du titre, de la collection ou de l'épisode pour la portée sélectionnée",
   "settings.refLifecycleCollectionId":
     "Identifiant de la collection de saison parente pour les sujets saison et épisode, s'il est connu",
   "settings.refLifecycleSubjectKind":
     "Granularité évaluée : title, season ou episode",
   "settings.refLifecycleSubjectTitleId":
-    "Identifiant Scryer du titre auquel appartient le sujet",
+    "Identifiant PrimeScryer du titre auquel appartient le sujet",
   "settings.refLifecycleSubjectSeasonNumber":
     "Numéro de saison pour les sujets saison et épisode, s'il est connu",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11448,9 +11451,9 @@ const fr: LocaleDictionary = {
     "Ces titres quittent leur bibliothèque actuelle et rejoignent {{library}}.",
   "move.transferIntoLibrary": "Transféré vers {{library}}.",
   "move.sameNameWarning":
-    "{{library}} contient déjà un titre nommé « {{title}} ». Scryer ne fusionne jamais d'après le nom : ce transfert laissera donc deux titres portant ce nom.",
+    "{{library}} contient déjà un titre nommé « {{title}} ». PrimeScryer ne fusionne jamais d'après le nom : ce transfert laissera donc deux titres portant ce nom.",
   "move.ambiguousDestinationHelp":
-    "Plusieurs titres de la bibliothèque de destination partagent l'identité de ce titre, et Scryer ne devinera pas lequel. Résolvez d'abord l'identité dans la bibliothèque de destination, puis déplacez ce titre de nouveau.",
+    "Plusieurs titres de la bibliothèque de destination partagent l'identité de ce titre, et PrimeScryer ne devinera pas lequel. Résolvez d'abord l'identité dans la bibliothèque de destination, puis déplacez ce titre de nouveau.",
   "move.ambiguousCandidateShared": "Partage {{identities}}",
   "move.mergeStatement":
     "Fusionne avec « {{title}} ». Les deux ne font plus qu'un seul titre : l'identité de ce titre est absorbée et les réglages de « {{title}} » l'emportent.",
@@ -11482,7 +11485,7 @@ const fr: LocaleDictionary = {
     "Choisissez une racine de destination pour voir le plan.",
   "move.previewLoading": "Construction du plan…",
   "move.gatheringInfo": "Collecte des informations…",
-  "move.methodManaged": "Scryer déplace les fichiers",
+  "move.methodManaged": "PrimeScryer déplace les fichiers",
   "move.methodManual": "Je déplacerai les fichiers moi-même",
   "move.manualLoading": "Chargement des instructions de dossier…",
   "move.manualInstructions":
@@ -11491,7 +11494,7 @@ const fr: LocaleDictionary = {
   "move.manualMappingChanged":
     "Les emplacements du catalogue ont changé. Vérifiez les dossiers mis à jour avant de cliquer à nouveau sur Suivant.",
   "move.manualStructure":
-    "Utilisez les dossiers de destination ci-dessous en conservant les noms de fichiers et les répertoires relatifs. Suivant met à jour le catalogue en considérant que vous avez déplacé les fichiers ; Scryer ne les vérifiera ni ne les modifiera.",
+    "Utilisez les dossiers de destination ci-dessous en conservant les noms de fichiers et les répertoires relatifs. Suivant met à jour le catalogue en considérant que vous avez déplacé les fichiers ; PrimeScryer ne les vérifiera ni ne les modifiera.",
   "move.manualSource": "Dossier actuel",
   "move.manualDestination": "Déplacer vers le dossier",
   "move.retryInstructions": "Recharger les instructions",
@@ -11979,7 +11982,7 @@ const fr: LocaleDictionary = {
   "grabDialog.season": "Saison",
   "grabDialog.episode": "Épisode",
   "grabDialog.episodic.help":
-    "Laissez les deux champs vides et Scryer lira la saison et l'épisode dans le nom de la release.",
+    "Laissez les deux champs vides et PrimeScryer lira la saison et l'épisode dans le nom de la release.",
   "grabDialog.episodic.incomplete":
     "Renseignez la saison et l'épisode ensemble, ou laissez les deux vides.",
   "grabDialog.assign.suggested": "Titres suggérés",
@@ -12103,7 +12106,7 @@ const fr: LocaleDictionary = {
     "Refuse une demande issue de la liste personnelle d'un membre lorsque son profil de qualité dépasse 1080p. Les listes publiques et les demandes manuelles ne sont pas touchées.",
   "settings.refReqTitle": "Référence des entrées des demandes",
   "settings.refReqIntro":
-    "Une règle de demande lit un document décrivant la demande, la personne qui l'a faite, la bibliothèque visée et ce que Scryer sait du média. Les données sont des valeurs simples. Une donnée que Scryer n'a pas pu observer est simplement absente, et une règle qui lit une donnée absente retient la demande pour une personne au lieu de deviner — vous n'avez jamais à écrire cette protection vous-même.",
+    "Une règle de demande lit un document décrivant la demande, la personne qui l'a faite, la bibliothèque visée et ce que PrimeScryer sait du média. Les données sont des valeurs simples. Une donnée que PrimeScryer n'a pas pu observer est simplement absente, et une règle qui lit une donnée absente retient la demande pour une personne au lieu de deviner — vous n'avez jamais à écrire cette protection vous-même.",
   "settings.refReqOutputTitle": "Ce que définit une règle de demande",
   "settings.refReqOutputIntro":
     "Une règle doit définir un vote, une valeur qui façonne l'approbation, ou add_tags ; une règle qui n'en définit aucun est refusée à l'enregistrement. Les têtes avec valeur prennent des littéraux simples avec :=.",
@@ -12133,14 +12136,14 @@ const fr: LocaleDictionary = {
   "settings.refReqOutputReasons":
     'reasons contains "…" — codes stables présentés au demandeur.',
   "settings.refReqOutputNoPackage":
-    "N'écrivez ni ligne package ni ligne import. Scryer génère les deux et les retire lorsqu'il transmet le filtre à cet éditeur.",
+    "N'écrivez ni ligne package ni ligne import. PrimeScryer génère les deux et les retire lorsqu'il transmet le filtre à cet éditeur.",
   "search.keepFor": "Conserver pendant",
   "search.keepForForever": "Pour toujours",
   "search.keepForDays": "{{count}} jours",
   "search.keepForCustom": "Un nombre de jours…",
   "search.keepForCustomLabel": "Jours de conservation",
   "search.keepForHelp":
-    "Combien de temps Scryer conserve ce média pour vous. Une fois le délai écoulé, une règle de cycle de vie peut le supprimer ; « pour toujours » n'expire jamais.",
+    "Combien de temps PrimeScryer conserve ce média pour vous. Une fois le délai écoulé, une règle de cycle de vie peut le supprimer ; « pour toujours » n'expire jamais.",
   "requests.preflightAutoApprove":
     "Cette demande sera approuvée automatiquement",
   "requests.preflightManualReview": "Cette demande nécessite une approbation",
@@ -12177,7 +12180,7 @@ const fr: LocaleDictionary = {
   "settings.refReqReportAffectedSeriesMovieLinkIds":
     "Liens série-film desservis par le fichier signalé",
   "settings.refReqSectionReportFacts":
-    "— Ce que Scryer sait de l'auteur du signalement et du média",
+    "— Ce que PrimeScryer sait de l'auteur du signalement et du média",
   "settings.refReqSectionReportObservations":
     "— Indique si chaque donnée du signalement est connue",
   "settings.refReqReportFactsReporterRequestedMedia":
@@ -12192,7 +12195,7 @@ const fr: LocaleDictionary = {
     "Envoyer cet exemple de signalement marquerait le fichier comme défectueux. Une suppression et une recherche demandées attendraient toujours un opérateur.",
   "requests.preflightReason": "Motif : {{reason}}.",
   "requests.preflightMetadataPartial":
-    "Scryer n'a pas pu lire toutes les informations sur ce titre ; une personne décidera donc.",
+    "PrimeScryer n'a pas pu lire toutes les informations sur ce titre ; une personne décidera donc.",
   "requests.leaseForever": "Conservé indéfiniment",
   "requests.leaseRequested": "{{count}} jours demandés",
   "requests.leaseDormant":
@@ -12289,9 +12292,9 @@ const fr: LocaleDictionary = {
   "settings.refReqRequesterLinkedProviders":
     "Fournisseurs de serveur multimédia et d'identité liés au compte",
   "settings.refReqRequesterCreatedAt":
-    "Date de création du compte ; absente pour un compte créé avant que Scryer ne l'enregistre",
+    "Date de création du compte ; absente pour un compte créé avant que PrimeScryer ne l'enregistre",
   "settings.refReqRequesterLastLoginAt":
-    "Date de la dernière connexion du compte ; absente lorsque Scryer n'a aucune trace de connexion",
+    "Date de la dernière connexion du compte ; absente lorsque PrimeScryer n'a aucune trace de connexion",
   "settings.refReqRequesterAccountAgeDays":
     "Nombre de jours entiers depuis la création du compte ; absent lorsque la date de création l'est",
   "settings.refReqSectionLibrary": "— La bibliothèque visée par la demande",
@@ -12357,7 +12360,7 @@ const fr: LocaleDictionary = {
   "settings.refReqExternalIdsTvdb":
     "Identifiant TVDB, si le fournisseur en avait un",
   "settings.refReqSectionFacts":
-    "— Ce que Scryer sait du média et de l'historique de ce demandeur. Une donnée que Scryer n'a pas pu observer est absente, et la lecture d'une donnée absente retient la demande pour une personne",
+    "— Ce que PrimeScryer sait du média et de l'historique de ce demandeur. Une donnée que PrimeScryer n'a pas pu observer est absente, et la lecture d'une donnée absente retient la demande pour une personne",
   "settings.refReqFactsAgeRating": "Âge minimal impliqué par la classification",
   "settings.refReqFactsCertifications":
     "Toutes les classifications présentes dans les métadonnées ; voir input.facts.certifications[] ci-dessous",
@@ -12369,7 +12372,7 @@ const fr: LocaleDictionary = {
     "Indique si Common Sense Media recommande le titre pour sa tranche d'âge",
   "settings.refReqFactsGenres": "Noms de genres du titre",
   "settings.refReqFactsCanonicalTagKeys":
-    "Clés d'étiquettes canoniques Scryer du titre",
+    "Clés d'étiquettes canoniques PrimeScryer du titre",
   "settings.refReqFactsThemes": "Noms de thèmes du titre",
   "settings.refReqFactsIsAdult":
     "Indique si les métadonnées marquent le titre comme pour adultes",
@@ -12470,7 +12473,7 @@ const fr: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— Les mêmes données sous forme d'enveloppes complètes, pour les règles qui doivent distinguer absent d'inconnu ou lire le motif. Lire une donnée ici la soustrait à la retenue automatique : vous prenez la responsabilité de la réponse à trois valeurs.",
   "settings.refReqObsStatus":
-    "known, absent ou unknown. absent signifie que la source a répondu et qu'il n'y a aucune valeur ; unknown signifie que Scryer n'a pas pu le savoir. Testez-le avant de lire value — une donnée inconnue n'est jamais convertie en false, 0 ou chaîne vide.",
+    "known, absent ou unknown. absent signifie que la source a répondu et qu'il n'y a aucune valeur ; unknown signifie que PrimeScryer n'a pas pu le savoir. Testez-le avant de lire value — une donnée inconnue n'est jamais convertie en false, 0 ou chaîne vide.",
   "settings.refReqObsObservedAt":
     "Moment où la valeur a été observée, si la source a enregistré une heure",
   "settings.refReqObsReason":
@@ -12484,7 +12487,7 @@ const fr: LocaleDictionary = {
   "settings.refReqFactsCertificationLabelValue":
     "Le libellé de classification américaine ; absent lorsque les métadonnées ne comportent aucune classification américaine",
   "settings.refReqFactsCertificationRankValue":
-    "Ce libellé sous forme de nombre, du plus bas au plus haut ; absent lorsque Scryer ne classe pas ce libellé",
+    "Ce libellé sous forme de nombre, du plus bas au plus haut ; absent lorsque PrimeScryer ne classe pas ce libellé",
   "settings.refReqFactsCommonsenseRecommendedValue":
     "Vrai lorsque Common Sense Media recommande le titre pour sa tranche d'âge",
   "settings.refReqFactsGenresValue":
@@ -12586,7 +12589,7 @@ const fr: LocaleDictionary = {
   "settings.refReqFactsDaysUntilReleaseValue":
     "Nombre de jours entiers avant la plus proche date connue ; absent avec le motif already_released une fois sorti, ou no_release_date lorsqu'aucune date n'est connue",
   "settings.refReqFactsOtherRequesterCountValue":
-    "Nombre d'autres demandeurs distincts ; inconnu avec le motif catalog_unavailable lorsque Scryer n'a pas pu lire ses demandes",
+    "Nombre d'autres demandeurs distincts ; inconnu avec le motif catalog_unavailable lorsque PrimeScryer n'a pas pu lire ses demandes",
   "settings.refReqFactsPendingByOtherRequesterValue":
     "Vrai lorsque la demande d'un autre membre attend encore une décision ; inconnu comme pour other_requester_count",
   "settings.refReqFactsOnRequesterWatchlistValue":
@@ -12600,7 +12603,7 @@ const fr: LocaleDictionary = {
   "settings.refReqFactsStorageRootIdValue":
     "Identifiant de la racine par défaut de la bibliothèque, ou de sa première racine ; inconnu avec le motif storage_root_unavailable lorsque la bibliothèque n'en a aucune",
   "settings.refReqFactsStorageAvailableBytesValue":
-    "Octets libres lors du dernier échantillonnage de la racine par Scryer, au plus dix minutes auparavant ; observed_at indique quand. Inconnu, jamais zéro, avec le motif storage_not_sampled, storage_sample_stale ou storage_capacity_unavailable",
+    "Octets libres lors du dernier échantillonnage de la racine par PrimeScryer, au plus dix minutes auparavant ; observed_at indique quand. Inconnu, jamais zéro, avec le motif storage_not_sampled, storage_sample_stale ou storage_capacity_unavailable",
   "settings.refReqFactsStorageTotalBytesValue":
     "Nombre total d'octets du même échantillon ; inconnu comme pour storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
@@ -12631,7 +12634,7 @@ const fr: LocaleDictionary = {
     "{{label}} est sur {{count}} titres. La supprimer la retire de tous, ainsi que de tout profil de délai qui filtre dessus. Les règles qui la nomment cessent de correspondre.",
   "settings.titleTagLabelRequired": "Saisissez un libellé pour l'étiquette.",
   "settings.titleTagLabelReserved":
-    "Un libellé ne peut pas commencer par scryer:, préfixe réservé aux réglages que Scryer écrit lui-même.",
+    "Un libellé ne peut pas commencer par scryer:, préfixe réservé aux réglages que PrimeScryer écrit lui-même.",
   "settings.titleTagLabelTooLong":
     "Un libellé ne peut pas dépasser 64 caractères.",
   "settings.titleTagLabelInvalid":
@@ -12784,7 +12787,7 @@ const fr: LocaleDictionary = {
     "Collez l'adresse d'une liste d'un fournisseur pris en charge.",
   "lists.url.recognized": "{{provider}} · {{list}}",
   "lists.url.unrecognized":
-    "Scryer ne peut pas suivre cette adresse. Consultez le catalogue des fournisseurs ci-dessous pour les listes prises en charge.",
+    "PrimeScryer ne peut pas suivre cette adresse. Consultez le catalogue des fournisseurs ci-dessous pour les listes prises en charge.",
   "lists.followed.heading": "Listes suivies",
   "lists.followed.empty": "Aucune liste publique n'est encore suivie.",
   "lists.followed.emptyManager":
@@ -12976,7 +12979,7 @@ const fr: LocaleDictionary = {
   "lists.detail.noCap": "Sans limite",
   "lists.detail.openAtProvider": "Ouvrir chez le fournisseur",
   "lists.detail.pausedUntil":
-    "Le fournisseur a demandé à Scryer de ralentir. La synchronisation reprend après {{time}}.",
+    "Le fournisseur a demandé à PrimeScryer de ralentir. La synchronisation reprend après {{time}}.",
   "lists.detail.titles": "Titres ({{count}})",
   "lists.detail.title": "Titre",
   "lists.detail.state": "État",
@@ -12992,7 +12995,7 @@ const fr: LocaleDictionary = {
     "{{total}} sur la liste · {{added}} ajoutés · {{held}} en attente",
   "lists.unfollow.title": "Ne plus suivre {{name}} ?",
   "lists.unfollow.description":
-    "Scryer arrête de synchroniser cette liste. Les titres restent dans votre bibliothèque et les demandes en attente restent dans Demandes.",
+    "PrimeScryer arrête de synchroniser cette liste. Les titres restent dans votre bibliothèque et les demandes en attente restent dans Demandes.",
   "lists.status.followed": "Vous suivez {{name}}.",
   "lists.status.updated": "{{name}} enregistrée.",
   "lists.status.unfollowed": "Vous ne suivez plus {{name}}.",
@@ -13002,7 +13005,7 @@ const fr: LocaleDictionary = {
   "lists.refusal.sourceRequired":
     "Choisissez un fournisseur et une liste, ou collez un lien.",
   "lists.refusal.linkNotRecognized":
-    "Ce lien n'est pas une liste que Scryer peut suivre.",
+    "Ce lien n'est pas une liste que PrimeScryer peut suivre.",
   "lists.refusal.providerNotInstalled":
     "Ce fournisseur de listes n'est pas installé.",
   "lists.refusal.providerUnavailable":
@@ -13096,7 +13099,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsRequestListName":
     "La liste publique qui a demandé le titre",
   "settings.refLifecycleObsStatus":
-    "known, absent ou unknown. absent signifie que la source a répondu et qu'il n'y a aucune valeur ; unknown signifie que Scryer n'a pas pu le savoir. Testez-le avant de lire value — une donnée inconnue n'est jamais convertie en false, 0 ou chaîne vide.",
+    "known, absent ou unknown. absent signifie que la source a répondu et qu'il n'y a aucune valeur ; unknown signifie que PrimeScryer n'a pas pu le savoir. Testez-le avant de lire value — une donnée inconnue n'est jamais convertie en false, 0 ou chaîne vide.",
   "settings.refLifecycleSectionObservations":
     "— Les mêmes données sous forme d'enveloppes complètes, pour les règles qui doivent distinguer absent d'inconnu ou lire le motif. Lire une donnée ici la soustrait à la retenue automatique : vous prenez la responsabilité de la réponse à trois valeurs.",
   "settings.refLifecycleSectionObsFiles":
@@ -13128,7 +13131,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Horodatage RFC3339 de la première importation",
   "settings.refLifecycleFactsLastUpgradedAtValue":
-    "Toujours inconnu avec le motif not_yet_collected : Scryer n'enregistre pas encore les mises à niveau, donc une règle qui le lit est retenue",
+    "Toujours inconnu avec le motif not_yet_collected : PrimeScryer n'enregistre pas encore les mises à niveau, donc une règle qui le lit est retenue",
   "settings.refLifecycleFactsHasFileValue":
     "Vrai lorsqu'au moins un fichier est sur le disque",
   "settings.refLifecycleFactsFileCountValue":
@@ -13152,7 +13155,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Toujours inconnu avec le motif not_yet_collected : l'état des téléchargements n'est pas encore lu, donc une règle qui le lit est retenue",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Identifiants de tous ceux qui l'ont lu, triés et dédoublonnés ; une liste vide signifie que personne ne l'a lu. Pour une saison ou une série, une personne n'est comptée qu'après en avoir regardé tous les épisodes diffusés, y compris ceux dont le fichier manque. Les épisodes à venir sont exclus ; un historique d'épisode manquant ou des dates de diffusion non résolues sont inconnus. Les données de visionnage sont inconnues lorsqu'aucun serveur multimédia n'est connecté (no_media_server_connection), lorsqu'une connexion n'a jamais été synchronisée sans erreur (signal_sync_never_succeeded), lorsque la dernière synchronisation sans erreur date de plus de 48 heures (signals_stale), lorsque personne ne possède de compte de serveur multimédia lié et vérifié (no_linked_participants), lorsque des comptes liés existent mais qu'aucune synchronisation ne les a encore lus (participants_not_yet_swept), et lorsqu'une lecture ne peut pas être attribuée à un utilisateur Scryer (signal_identity_missing).",
+    "Identifiants de tous ceux qui l'ont lu, triés et dédoublonnés ; une liste vide signifie que personne ne l'a lu. Pour une saison ou une série, une personne n'est comptée qu'après en avoir regardé tous les épisodes diffusés, y compris ceux dont le fichier manque. Les épisodes à venir sont exclus ; un historique d'épisode manquant ou des dates de diffusion non résolues sont inconnus. Les données de visionnage sont inconnues lorsqu'aucun serveur multimédia n'est connecté (no_media_server_connection), lorsqu'une connexion n'a jamais été synchronisée sans erreur (signal_sync_never_succeeded), lorsque la dernière synchronisation sans erreur date de plus de 48 heures (signals_stale), lorsque personne ne possède de compte de serveur multimédia lié et vérifié (no_linked_participants), lorsque des comptes liés existent mais qu'aucune synchronisation ne les a encore lus (participants_not_yet_swept), et lorsqu'une lecture ne peut pas être attribuée à un utilisateur PrimeScryer (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Noms d'utilisateur de watched_by_user_ids, dans le même ordre ; inconnus dès que ces identifiants le sont, et inconnus avec le motif user_not_found lorsque l'un de ces comptes n'existe plus",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -13266,7 +13269,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequester":
     "Indique si la liste à regarder de l'un des demandeurs du titre le contient",
   "settings.refLifecycleFactsWatchlistAddedAt":
-    "Date à laquelle Scryer a vu le titre pour la première fois dans une liste à regarder",
+    "Date à laquelle PrimeScryer a vu le titre pour la première fois dans une liste à regarder",
   "settings.refLifecycleFactsWatchlistOrigins":
     "Fournisseurs dont les listes à regarder contiennent actuellement le titre",
   "settings.refLifecycleFactsFavoritedByUserIds":
@@ -13307,9 +13310,9 @@ const fr: LocaleDictionary = {
     "— Une entrée par spectateur dans input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Une entrée par spectateur dans input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "ID de l'utilisateur Scryer.",
+  "settings.refLifecycleWatcherUserId": "ID de l'utilisateur PrimeScryer.",
   "settings.refLifecycleWatcherUsername":
-    "Nom d'utilisateur de l'utilisateur Scryer",
+    "Nom d'utilisateur de l'utilisateur PrimeScryer",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Date de sa dernière lecture du sujet ; null lorsqu'une de ses lectures n'a pas d'heure",
   "settings.refLifecycleWatcherPlayCount":
@@ -13331,9 +13334,10 @@ const fr: LocaleDictionary = {
     "L'épisode le plus élevé de la saison qu'un demandeur a lu ou lit actuellement, quelle que soit sa date de diffusion ; null si aucun ne l'a fait",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Épisodes diffusés de la saison qu'un utilisateur lié a lus ; null lorsque le nombre d'épisodes diffusés est null",
-  "settings.refLifecycleWatchProgressUserId": "ID de l'utilisateur Scryer.",
+  "settings.refLifecycleWatchProgressUserId":
+    "ID de l'utilisateur PrimeScryer.",
   "settings.refLifecycleWatchProgressUsername":
-    "Nom d'utilisateur de l'utilisateur Scryer",
+    "Nom d'utilisateur de l'utilisateur PrimeScryer",
   "settings.refLifecycleWatchProgressIsRequester":
     "Indique si l'utilisateur a demandé le titre",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -13352,7 +13356,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "La note sur l'échelle propre à la source, lorsque la source en fournit une",
   "settings.refLifecycleRatingNormalized":
-    "La note sur l'échelle commune de Scryer, comparable entre les sources",
+    "La note sur l'échelle commune de PrimeScryer, comparable entre les sources",
   "settings.refLifecycleRatingVotes":
     "Nombre de votes derrière la note, lorsque la source en fournit un",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -13372,7 +13376,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Score de popularité ; absent lorsque le fournisseur n'a fourni aucune valeur",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Date de sortie (AAAA-MM-JJ) : la date de sortie la plus ancienne que Scryer connaît pour le film, de tout type et sur tout marché. Absente pour une série, ou lorsque les dates de sortie récupérées n'en contiennent aucune ; inconnue avec le motif not_yet_collected tant que le film n'a pas de date et que ses dates de sortie n'ont pas été récupérées",
+    "Date de sortie (AAAA-MM-JJ) : la date de sortie la plus ancienne que PrimeScryer connaît pour le film, de tout type et sur tout marché. Absente pour une série, ou lorsque les dates de sortie récupérées n'en contiennent aucune ; inconnue avec le motif not_yet_collected tant que le film n'a pas de date et que ses dates de sortie n'ont pas été récupérées",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Nombre de jours entiers depuis l'ajout du sujet, calculé par rapport à l'horloge d'évaluation",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -13412,17 +13416,17 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsAwards":
     "Toutes les récompenses remportées par le titre ; voir input.facts.awards[] ci-dessous",
   "settings.refLifecycleFactsAgeRatingValue":
-    "Âge minimal indiqué par les classifications de contenu enregistrées, la classification américaine en priorité ; absent avec le motif no_age_rating lorsqu'aucune n'en indique, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que Scryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
+    "Âge minimal indiqué par les classifications de contenu enregistrées, la classification américaine en priorité ; absent avec le motif no_age_rating lorsqu'aucune n'en indique, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que PrimeScryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
   "settings.refLifecycleFactsCertificationsValue":
-    "Une entrée par classification ; absent avec le motif no_certifications lorsqu'il n'y en a aucune, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que Scryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
+    "Une entrée par classification ; absent avec le motif no_certifications lorsqu'il n'y en a aucune, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que PrimeScryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
   "settings.refLifecycleFactsCertificationLabelValue":
-    "Le libellé de classification américaine ; absent avec le motif no_us_certification lorsqu'il n'y en a aucun, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que Scryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
+    "Le libellé de classification américaine ; absent avec le motif no_us_certification lorsqu'il n'y en a aucun, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que PrimeScryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
   "settings.refLifecycleFactsCertificationRankValue":
-    "Ce libellé sous forme de nombre, du plus bas au plus haut ; absent avec le motif no_us_certification lorsqu'il n'y a pas de libellé américain et unrankable_certification lorsque Scryer ne le classe pas, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que Scryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
+    "Ce libellé sous forme de nombre, du plus bas au plus haut ; absent avec le motif no_us_certification lorsqu'il n'y a pas de libellé américain et unrankable_certification lorsque PrimeScryer ne le classe pas, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que PrimeScryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
   "settings.refLifecycleFactsAwardCountValue":
-    "Nombre de récompenses remportées ; zéro connu lorsqu'il n'en a remporté aucune, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que Scryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
+    "Nombre de récompenses remportées ; zéro connu lorsqu'il n'en a remporté aucune, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que PrimeScryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
   "settings.refLifecycleFactsAwardsValue":
-    "Une entrée par récompense remportée ; liste vide connue lorsqu'il n'en a remporté aucune, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que Scryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
+    "Une entrée par récompense remportée ; liste vide connue lorsqu'il n'en a remporté aucune, inconnu avec le motif metadata_not_stored tant que les métadonnées du titre n'ont pas été enregistrées depuis que PrimeScryer les conserve, ou de nouveau après une nouvelle correspondance, et avec le motif metadata_unreadable lorsque le stockage n'a pas pu être lu",
   "settings.refLifecycleSectionCertifications":
     "— Une entrée par classification dans input.facts.certifications",
   "settings.refLifecycleSectionObsCertifications":
@@ -13446,7 +13450,7 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work lorsque le titre l'a remportée, person lorsqu'une personne l'a remportée pour le titre",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Lectures par tous les comptes sur tous les serveurs multimédias activés, liés ou non à un utilisateur Scryer, additionnées. Inconnu avec le motif audience_not_read tant que tous les comptes n'ont pas été lus récemment, et avec les motifs habituels des données de visionnage dès que celles-ci sont inconnues.",
+    "Lectures par tous les comptes sur tous les serveurs multimédias activés, liés ou non à un utilisateur PrimeScryer, additionnées. Inconnu avec le motif audience_not_read tant que tous les comptes n'ont pas été lus récemment, et avec les motifs habituels des données de visionnage dès que celles-ci sont inconnues.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Identifiants des utilisateurs dont la liste à regarder contient le titre. Une liste à regarder est la liste Plex, Trakt, TMDb ou MDBList propre à un utilisateur, activée et connectée, sa liste « à regarder » Simkl ou MyAnimeList, ou sa liste « planning » AniList. Inconnu avec le motif watchlist_not_synced tant qu'une liste à regarder n'a jamais été synchronisée, a échoué la dernière fois, est désactivée, est configurée pour ne pas se synchroniser ou a perdu son compte, et avec le motif watchlist_stale tant que l'une d'elles n'a pas été synchronisée récemment.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -13456,15 +13460,15 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleFactsWatchlistedByAnyRequesterValue":
     "Vrai lorsque la liste à regarder d'un demandeur contient le titre ; absent avec le motif title_not_requested lorsque personne ne l'a demandé, inconnu avec le motif watchlist_not_synced ou watchlist_stale tant qu'une liste à regarder n'a pas été synchronisée récemment",
   "settings.refLifecycleFactsWatchlistAddedAtValue":
-    "Horodatage RFC3339 du moment où Scryer a vu le titre pour la première fois dans une liste à regarder ; absent avec le motif not_on_a_watchlist lorsqu'aucune liste à regarder ne le contient, inconnu avec le motif watchlist_not_synced ou watchlist_stale tant qu'une liste à regarder n'a pas été synchronisée récemment",
+    "Horodatage RFC3339 du moment où PrimeScryer a vu le titre pour la première fois dans une liste à regarder ; absent avec le motif not_on_a_watchlist lorsqu'aucune liste à regarder ne le contient, inconnu avec le motif watchlist_not_synced ou watchlist_stale tant qu'une liste à regarder n'a pas été synchronisée récemment",
   "settings.refLifecycleFactsWatchlistOriginsValue":
     "Fournisseurs dont les listes à regarder contiennent actuellement le titre ; inconnu avec le motif watchlist_not_synced ou watchlist_stale tant qu'une liste à regarder n'a pas été synchronisée récemment",
   "settings.refLifecycleFactsFavoritedByUserIdsValue":
-    "Identifiants des utilisateurs qui ont marqué le sujet comme favori sur un serveur Jellyfin ou Emby activé. Un titre compte chacun de ses favoris ; un favori de série ou de saison compte pour chaque saison et chaque épisode de la série ; un favori d'épisode compte pour cet épisode, sa saison et la série. Scryer ne peut pas lire les favoris Plex : inconnu avec le motif favorites_unsupported lorsque tous les serveurs activés sont Plex, et avec le motif favorite_member_unobservable tant qu'un utilisateur lié n'est visible que via Plex. Inconnu avec le motif favorites_member_not_read tant que les favoris d'un utilisateur lié n'ont pas fait l'objet d'une lecture complète récente, et avec le motif favorites_unreadable lorsque les favoris enregistrés n'ont pas pu être lus. Après une mise à niveau, les données de favoris restent inconnues jusqu'à ce que le premier balayage ait lu les favoris.",
+    "Identifiants des utilisateurs qui ont marqué le sujet comme favori sur un serveur Jellyfin ou Emby activé. Un titre compte chacun de ses favoris ; un favori de série ou de saison compte pour chaque saison et chaque épisode de la série ; un favori d'épisode compte pour cet épisode, sa saison et la série. PrimeScryer ne peut pas lire les favoris Plex : inconnu avec le motif favorites_unsupported lorsque tous les serveurs activés sont Plex, et avec le motif favorite_member_unobservable tant qu'un utilisateur lié n'est visible que via Plex. Inconnu avec le motif favorites_member_not_read tant que les favoris d'un utilisateur lié n'ont pas fait l'objet d'une lecture complète récente, et avec le motif favorites_unreadable lorsque les favoris enregistrés n'ont pas pu être lus. Après une mise à niveau, les données de favoris restent inconnues jusqu'à ce que le premier balayage ait lu les favoris.",
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Noms d'utilisateur des utilisateurs qui ont marqué le sujet comme favori, comptés comme pour favorited_by_user_ids ; inconnu avec le motif user_not_found lorsque l'un d'eux n'existe plus, et pour les mêmes motifs que favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Vrai lorsqu'un favori lu depuis Jellyfin ou Emby couvre le sujet, compté comme pour favorited_by_user_ids, que le compte soit lié ou non à un utilisateur Scryer. Faux dès que les favoris de tous les comptes de tous les serveurs Jellyfin et Emby activés ont été lus intégralement récemment et qu'aucun ne couvre le sujet. Inconnu avec le motif audience_favorites_not_read tant qu'un compte d'un tel serveur n'a pas fait l'objet d'une lecture complète récente, avec le motif audience_favorites_unsupported tant qu'un serveur Plex est activé, car les comptes Plex pourraient avoir des favoris que Scryer ne peut pas lire, et avec le motif favorites_unsupported, favorite_member_unobservable ou favorites_unreadable comme pour favorited_by_user_ids.",
+    "Vrai lorsqu'un favori lu depuis Jellyfin ou Emby couvre le sujet, compté comme pour favorited_by_user_ids, que le compte soit lié ou non à un utilisateur PrimeScryer. Faux dès que les favoris de tous les comptes de tous les serveurs Jellyfin et Emby activés ont été lus intégralement récemment et qu'aucun ne couvre le sujet. Inconnu avec le motif audience_favorites_not_read tant qu'un compte d'un tel serveur n'a pas fait l'objet d'une lecture complète récente, avec le motif audience_favorites_unsupported tant qu'un serveur Plex est activé, car les comptes Plex pourraient avoir des favoris que PrimeScryer ne peut pas lire, et avec le motif favorites_unsupported, favorite_member_unobservable ou favorites_unreadable comme pour favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Vrai lorsqu'un demandeur a marqué le sujet comme favori, compté comme pour favorited_by_user_ids ; absent avec le motif title_not_requested lorsque personne ne l'a demandé, inconnu avec le motif requester_not_linked lorsqu'un demandeur n'a pas de compte de serveur multimédia lié, avec le motif favorites_member_not_read lorsque les favoris d'un demandeur n'ont pas fait l'objet d'une lecture complète récente, et avec le motif favorites_unsupported, favorite_member_unobservable ou favorites_unreadable comme pour favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -13564,7 +13568,7 @@ const fr: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Aucun profil de transcodage ne porte le nom indiqué par cette règle.",
   "settings.refLifecycleFileTranscoded":
-    "Vrai lorsque le transcodage de Scryer a créé ce fichier",
+    "Vrai lorsque le transcodage de PrimeScryer a créé ce fichier",
   "settings.refLifecycleFileTranscodeProfile":
     "Nom du profil de transcodage qui a créé ce fichier ; absent si le fichier n'a pas été transcodé",
   "settings.refLifecycleFileSource":
@@ -13669,7 +13673,7 @@ const fr: LocaleDictionary = {
     "Tout autre nom de règle est une règle utilitaire personnelle. Elle n'a d'effet que si une action, unknown ou reasons l'utilise.",
   "settings.refLifecycleActionsTitle": "Actions",
   "settings.refLifecycleActionsOrder":
-    "Scryer applique les actions d'un sujet dans cet ordre, quel que soit l'ordre dans lequel la source les liste : {{order}}.",
+    "PrimeScryer applique les actions d'un sujet dans cet ordre, quel que soit l'ordre dans lequel la source les liste : {{order}}.",
   "settings.refLifecycleActionsDaysSince":
     "days_since(timestamp) renvoie le nombre de jours entiers entre un horodatage RFC3339 et l'heure d'évaluation ; days_since(input.facts.added_at) > 180 signifie donc ajouté il y a plus de 180 jours.",
   "settings.refLifecycleActionsNotify":
@@ -13690,7 +13694,7 @@ const fr: LocaleDictionary = {
   "settings.lifecycleTemplateNeedsProfileBadge": "Indiquer un profil cible",
   "settings.lifecycleTemplateDeadWantedTitle": "Éléments recherchés sans suite",
   "settings.lifecycleTemplateDeadWantedDescription":
-    "Titres toujours surveillés pour lesquels aucun fichier n'est jamais arrivé. Les données sont des valeurs simples : un titre dont Scryer ne voit pas l'état de surveillance ou de fichier est donc retenu au lieu de correspondre. Après un délai de grâce de 30 jours, la surveillance de la portée est arrêtée et rien de ce qui est déjà sur le disque n'est touché.",
+    "Titres toujours surveillés pour lesquels aucun fichier n'est jamais arrivé. Les données sont des valeurs simples : un titre dont PrimeScryer ne voit pas l'état de surveillance ou de fichier est donc retenu au lieu de correspondre. Après un délai de grâce de 30 jours, la surveillance de la portée est arrêtée et rien de ce qui est déjà sur le disque n'est touché.",
   "settings.lifecycleTemplateLibraryAgingTitle":
     "Vieillissement de la bibliothèque",
   "settings.lifecycleTemplateLibraryAgingDescription":
@@ -13718,7 +13722,7 @@ const fr: LocaleDictionary = {
   "settings.lifecycleTemplateWatchedRequestedTitle":
     "Vu par tous ceux qui l'ont demandé",
   "settings.lifecycleTemplateWatchedRequestedDescription":
-    "Attention : ce modèle supprime le titre et ses fichiers. Il correspond aux films demandés que tous leurs demandeurs ont désormais lus, après un délai de grâce de 30 jours. Films uniquement : Scryer enregistre les lectures par film et par épisode, jamais par série ; une série est donc retenue au lieu de correspondre. Il est aussi retenu dès qu'un demandeur n'a pas de compte de serveur multimédia lié, ou que la dernière synchronisation des signaux date de plus de 48 heures — une vue partielle des visionnages ne justifie pas une suppression.",
+    "Attention : ce modèle supprime le titre et ses fichiers. Il correspond aux films demandés que tous leurs demandeurs ont désormais lus, après un délai de grâce de 30 jours. Films uniquement : PrimeScryer enregistre les lectures par film et par épisode, jamais par série ; une série est donc retenue au lieu de correspondre. Il est aussi retenu dès qu'un demandeur n'a pas de compte de serveur multimédia lié, ou que la dernière synchronisation des signaux date de plus de 48 heures — une vue partielle des visionnages ne justifie pas une suppression.",
   "settings.lifecycleTemplateExpiredLeasesTitle": "Baux de demande expirés",
   "settings.lifecycleTemplateExpiredLeasesDescription":
     "Attention : ce modèle supprime le titre et ses fichiers. Il correspond aux titres dont tous les baux de demande sont arrivés à terme, après un délai de grâce de 7 jours. Un bail qui n'a pas encore commencé — le titre n'a pas été importé — n'est pas touché, pas plus qu'un titre qui n'a jamais eu de bail.",
@@ -13784,7 +13788,7 @@ const fr: LocaleDictionary = {
     "Réindente le script selon le langage sélectionné (Maj+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Espace : suggestions · Tab : indenter · Maj+Alt+F : formater l'indentation",
-  "script.editor.injectedVariable": "Variable d'environnement Scryer",
+  "script.editor.injectedVariable": "Variable d'environnement PrimeScryer",
   "script.editor.snippet": "Extrait de langage",
   "script.editor.env.SCRYER_METADATA":
     "Métadonnées JSON décrivant cette importation ou cette tâche planifiée. Lisez-les depuis l'environnement et analysez-les en tant que JSON.",
@@ -13795,9 +13799,10 @@ const fr: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "La catégorie de média du titre importé : movie, series ou anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Nom du titre importé.",
-  "script.editor.env.SCRYER_TITLE_ID": "Identifiant Scryer du titre importé.",
+  "script.editor.env.SCRYER_TITLE_ID":
+    "Identifiant PrimeScryer du titre importé.",
   "script.editor.env.SCRYER_JOB_ID":
-    "Identifiant Scryer de la tâche planifiée.",
+    "Identifiant PrimeScryer de la tâche planifiée.",
   "script.editor.env.SCRYER_JOB_NAME": "Nom de la tâche planifiée.",
   "script.editor.env.SCRYER_RUN_ID":
     "Identifiant de cette exécution de la tâche planifiée.",
@@ -13805,7 +13810,8 @@ const fr: LocaleDictionary = {
     "Manière dont cette exécution a été lancée, par exemple manual, startup ou schedule.",
   "script.editor.inlineHelp":
     "Le script s'exécute avec le langage sélectionné ci-dessus.",
-  "script.editor.filePathHelp": "Chemin absolu d'un script sur l'hôte Scryer.",
+  "script.editor.filePathHelp":
+    "Chemin absolu d'un script sur l'hôte PrimeScryer.",
   "script.editor.selectFile": "Sélectionner le fichier de script",
   "script.editor.fileRequired":
     "Sélectionnez un fichier de script avant d'enregistrer.",
@@ -13828,7 +13834,7 @@ const fr: LocaleDictionary = {
   "script.schedule.kind.daily": "Quotidienne",
   "script.schedule.kind.weekly": "Hebdomadaire",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Exécuter aussi au démarrage de Scryer",
+  "script.schedule.runOnStartup": "Exécuter aussi au démarrage de PrimeScryer",
   "script.schedule.manualHelp":
     "La tâche ne s'exécute que lorsque vous choisissez Exécuter maintenant.",
   "script.schedule.every": "Toutes les",
@@ -13865,13 +13871,13 @@ const fr: LocaleDictionary = {
   "script.schedule.describe.weekly": "{{days}} à {{time}}",
   "settings.scriptInterpreters.title": "Interpréteurs de scripts",
   "settings.scriptInterpreters.description":
-    "Programmes utilisés par Scryer pour exécuter les scripts écrits dans chaque langage. Laissez un champ vide pour utiliser le programme trouvé dans le PATH.",
+    "Programmes utilisés par PrimeScryer pour exécuter les scripts écrits dans chaque langage. Laissez un champ vide pour utiliser le programme trouvé dans le PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "L'image de conteneur Scryer ne contient aucun interpréteur. Installez ceux dont vous avez besoin et faites pointer ces chemins vers eux.",
+    "L'image de conteneur PrimeScryer ne contient aucun interpréteur. Installez ceux dont vous avez besoin et faites pointer ces chemins vers eux.",
   "settings.scriptInterpreters.powershellHelp":
     "Les scripts PowerShell s'exécutent avec pwsh, c'est-à-dire PowerShell 7.",
   "settings.scriptInterpreters.statusAvailable": "Trouvé à {{path}}",
@@ -13882,7 +13888,7 @@ const fr: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Ajouter Python au conteneur",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Créez une image basée sur celle de Scryer qui installe Python, et utilisez-la à la place de l'image d'origine :",
+    "Créez une image basée sur celle de PrimeScryer qui installe Python, et utilisez-la à la place de l'image d'origine :",
   "settings.scriptInterpreters.containerPythonAfter":
     "Python est alors trouvé sans définir de chemin ici. Les paquets importés par vos scripts doivent être installés dans la même image.",
   "settings.scriptInterpreters.saved": "Chemins des interpréteurs enregistrés",
@@ -13922,7 +13928,7 @@ const fr: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Impossible de vérifier l’autorisation pour le moment. Nouvel essai jusqu’à l’expiration de la session.",
   "lists.accounts.originNotAllowed":
-    "La connexion de comptes est indisponible depuis cette adresse. Si Scryer est joint via un port de conteneur publié, un proxy inverse ou un nom d’hôte, demandez à un administrateur de définir l’URL publique de Scryer ; sinon, ouvrez Scryer sur localhost ou sur l’adresse où il écoute.",
+    "La connexion de comptes est indisponible depuis cette adresse. Si PrimeScryer est joint via un port de conteneur publié, un proxy inverse ou un nom d’hôte, demandez à un administrateur de définir l’URL publique de PrimeScryer ; sinon, ouvrez PrimeScryer sur localhost ou sur l’adresse où il écoute.",
   "lists.accounts.linkExpired":
     "Cette session de connexion a expiré. Démarrez une nouvelle connexion depuis Listes.",
   "lists.accounts.popupBlocked":
@@ -13950,9 +13956,9 @@ const fr: LocaleDictionary = {
   "episodeAssign.action": "Réattribuer",
   "episodeAssign.dialogTitle": "Attribuer à un épisode",
   "episodeAssign.dialogDescription":
-    "Choisissez l’épisode auquel appartient {{name}}. Scryer renomme le fichier pour cet épisode et le déplace à sa place.",
+    "Choisissez l’épisode auquel appartient {{name}}. PrimeScryer renomme le fichier pour cet épisode et le déplace à sa place.",
   "episodeAssign.pendingDescription":
-    "Scryer n’a pas pu déterminer quel épisode est {{name}}. Choisissez l’épisode et Scryer l’y importera.",
+    "PrimeScryer n’a pas pu déterminer quel épisode est {{name}}. Choisissez l’épisode et PrimeScryer l’y importera.",
   "episodeAssign.unnamed": "ce fichier",
   "episodeAssign.targetLabel": "Épisode",
   "episodeAssign.loadingEpisodes": "Chargement des épisodes…",
@@ -13985,7 +13991,7 @@ const fr: LocaleDictionary = {
   "episodeAssign.refusal.destinationOccupied":
     "Un autre fichier porte déjà le nom que produit cet épisode. Déplacez-le ou supprimez-le, puis réessayez.",
   "episodeAssign.refusal.renameRefused":
-    "Scryer n’a pas pu nommer le fichier pour cet épisode. Vérifiez le dossier de bibliothèque et le modèle de nommage du titre.",
+    "PrimeScryer n’a pas pu nommer le fichier pour cet épisode. Vérifiez le dossier de bibliothèque et le modèle de nommage du titre.",
   "episodeAssign.refusal.renameFailed":
     "Le déplacement du fichier vers son nouveau nom a échoué. Le fichier et ses épisodes sont restés inchangés.",
   "pendingImports.reason.anime_numbering_ambiguous":
@@ -14023,7 +14029,7 @@ const fr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.activeAcquisition":
     "Retenu : le titre a une récupération, un téléchargement ou une importation en cours.",
   "settings.lifecycleExecutionReason.acquisitionUnknown":
-    "Retenu : Scryer n'a pas pu déterminer si le titre a une récupération, un téléchargement ou une importation en cours.",
+    "Retenu : PrimeScryer n'a pas pu déterminer si le titre a une récupération, un téléchargement ou une importation en cours.",
   "settings.lifecycleExecutionReason.storageDeletionInProgress":
     "Retenu : un nettoyage de l'espace de stockage supprime des fichiers. L'action attend qu'il se termine.",
   "settings.lifecycleExecutionReason.actionNotFullySupported":
@@ -14045,7 +14051,7 @@ const fr: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "L'action a échoué et ne sera pas réessayée. L'historique des actions contient l'erreur.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "L'action s'est arrêtée avant de se terminer, par exemple lors d'un redémarrage de Scryer. Elle a été libérée pour s'exécuter à nouveau.",
+    "L'action s'est arrêtée avant de se terminer, par exemple lors d'un redémarrage de PrimeScryer. Elle a été libérée pour s'exécuter à nouveau.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Retenu : certains fichiers ne peuvent pas être rattachés aux épisodes de cette saison ou de cet épisode ; il n'est donc pas sûr de les supprimer.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -14104,9 +14110,9 @@ const fr: LocaleDictionary = {
   "error.ruleForeignDataReference":
     "Cette règle lit des données en dehors de son propre package. Utilisez plutôt input.",
   "error.ruleWithTargetNotAllowed":
-    'Cette règle ne peut pas remplacer {{path}} avec "with". Sa décision doit reposer sur ce que Scryer a observé.',
+    'Cette règle ne peut pas remplacer {{path}} avec "with". Sa décision doit reposer sur ce que PrimeScryer a observé.',
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} a une signification pour Scryer et ne peut pas être une fonction. Écrivez-la plutôt sous forme de règle.",
+    "{{path}} a une signification pour PrimeScryer et ne peut pas être une fonction. Écrivez-la plutôt sous forme de règle.",
   "error.ruleQualityProfileUnknown":
     "Aucun profil de qualité ne porte ce nom ; la règle ne peut donc pas l'appliquer.",
   "error.ruleQualityProfileAmbiguous":
@@ -14117,7 +14123,8 @@ const fr: LocaleDictionary = {
     "Une bibliothèque concernée par cette règle ajoute plusieurs profils de qualité portant ce nom. Renommez-en un pour que la règle désigne un seul profil.",
   "error.ruleMonitorUnsupported":
     "Aucune bibliothèque à laquelle s'applique cette règle n'accepte ce type de surveillance.",
-  "error.ruleAudioLanguageUnknown": "Scryer ne connaît pas cette langue audio.",
+  "error.ruleAudioLanguageUnknown":
+    "PrimeScryer ne connaît pas cette langue audio.",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
     "Définissez les titres par exécution. Ces actions de la règle en ont besoin : {{actions}}.",
   "error.reason.LIFECYCLE_ACTION_HEAD_REQUIRED":
@@ -14141,11 +14148,11 @@ const fr: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Cette règle a été enregistrée avant que les règles ne déclarent leurs propres actions ; elle ne s'exécute donc jamais. Remplacez sa source pour qu'elle s'exécute à nouveau.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Si quelqu'un ayant un compte sur un serveur multimédia connecté l'a lu, lié à Scryer ou non ; ne nomme personne",
+    "Si quelqu'un ayant un compte sur un serveur multimédia connecté l'a lu, lié à PrimeScryer ou non ; ne nomme personne",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Quand quelqu'un ayant un compte sur un serveur multimédia connecté l'a lu pour la dernière fois",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "True lorsqu'un compte quelconque d'un serveur multimédia activé l'a lu, que ce compte soit lié ou non à un utilisateur Scryer ; pour les saisons et les séries, tout épisode diffusé compte. Inconnu avec le motif audience_not_read tant qu'une synchronisation des dernières 48 heures n'a pas lu tous les comptes de toutes les connexions activées, et avec les motifs habituels chaque fois que les faits de visionnage sont inconnus.",
+    "True lorsqu'un compte quelconque d'un serveur multimédia activé l'a lu, que ce compte soit lié ou non à un utilisateur PrimeScryer ; pour les saisons et les séries, tout épisode diffusé compte. Inconnu avec le motif audience_not_read tant qu'une synchronisation des dernières 48 heures n'a pas lu tous les comptes de toutes les connexions activées, et avec les motifs habituels chaque fois que les faits de visionnage sont inconnus.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Horodatage RFC3339 de la lecture la plus récente par un compte quelconque ; absent avec le motif never_watched lorsque personne ne l'a lu, et inconnu avec le motif play_time_missing (episode_play_time_missing pour les saisons et les séries) lorsqu'une lecture n'a pas d'heure enregistrée, ou audience_not_read lorsque tous les comptes n'ont pas été lus",
   "settings.lifecyclePreviewFacts": "Faits lus par la règle",
@@ -14209,7 +14216,7 @@ const fr: LocaleDictionary = {
     "Rapprochement du client OAuth du plugin Jellyfin en attente",
   "uiText.retryClientList": "Réessayer de charger la liste des clients",
   "uiText.managedApplications": "Applications gérées",
-  "uiText.managedByScryer": "Géré par Scryer",
+  "uiText.managedByScryer": "Géré par PrimeScryer",
   "uiText.customApplications": "Applications personnalisées",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Aucune application OAuth personnalisée n'est enregistrée.",
@@ -14233,7 +14240,7 @@ const fr: LocaleDictionary = {
   "uiText.aPIKeys": "Clés d'API",
   "uiText.copyThisKeyNow": "Copiez cette clé maintenant",
   "uiText.forYourSecurityScryerWillNotDisplayItAgain":
-    "Pour votre sécurité, Scryer ne l'affichera plus.",
+    "Pour votre sécurité, PrimeScryer ne l'affichera plus.",
   "uiText.copyKey": "Copier la clé",
   "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
     "La création de clés d'API est désactivée par la politique de sécurité actuelle.",
@@ -14245,7 +14252,7 @@ const fr: LocaleDictionary = {
     "Afficher le lien Soutenir dans le pied de la navigation.",
   "uiText.connectedApps": "Applications connectées",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "Intégrations OAuth autorisées à accéder à Scryer en votre nom.",
+    "Intégrations OAuth autorisées à accéder à PrimeScryer en votre nom.",
   "uiText.noConnectedApps": "Aucune application connectée.",
   "uiText.authorized": "Autorisée :",
   "uiText.lastUsed": "Dernière utilisation :",
@@ -14272,7 +14279,7 @@ const fr: LocaleDictionary = {
   "uiText.migration": "Migration",
   "uiText.indexerStatsLast24h": "Statistiques des indexeurs (dernières 24 h)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Les décomptes couvrent les requêtes envoyées par Scryer. Les décomptes des indexeurs enfants de Prowlarr n'incluent pas les requêtes que Prowlarr effectue en interne.",
+    "Les décomptes couvrent les requêtes envoyées par PrimeScryer. Les décomptes des indexeurs enfants de Prowlarr n'incluent pas les requêtes que Prowlarr effectue en interne.",
   "uiText.lastQuery": "Dernière requête :",
   "uiText.observedCallsToday": "Appels observés aujourd'hui :",
   "uiText.since": "(depuis",
@@ -14429,7 +14436,7 @@ const fr: LocaleDictionary = {
     "Aucun élément de la file ne correspond à ces filtres.",
   "requests.myTitle": "Mes demandes",
   "requests.myCopy":
-    "Suivez les titres que vous avez demandés à Scryer. Vous serez averti dès qu'ils seront disponibles.",
+    "Suivez les titres que vous avez demandés à PrimeScryer. Vous serez averti dès qu'ils seront disponibles.",
   "requests.facetFilter.label": "Types de médias",
   "requests.status.dismissed": "Ignorée",
   "label.movie": "Film",
@@ -14475,7 +14482,7 @@ const fr: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Saisissez une URL HTTPS publique pour en déduire le rappel exact.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Utilise la politique de rappel natif intégrée de Scryer.",
+    "Utilise la politique de rappel natif intégrée de PrimeScryer.",
   "oauth.ui.Register_an_application": "Enregistrer une application",
   "oauth.ui.Save_application": "Enregistrer l'application",
   "oauth.ui.Create_application": "Créer l'application",
@@ -14866,12 +14873,12 @@ const fr: LocaleDictionary = {
   "setup.importWarmupFailedTitle":
     "Échec de la synchronisation de l'état de surveillance",
   "setup.importWarmupFailedDetail":
-    "Scryer n'a pas pu terminer la récupération de l'état de surveillance depuis vos instances. Vérifiez les connexions et réessayez.",
+    "PrimeScryer n'a pas pu terminer la récupération de l'état de surveillance depuis vos instances. Vérifiez les connexions et réessayez.",
   "setup.importWarmupRetrying": "Relance de la synchronisation…",
   "setup.importWarmupSessionExpiredTitle":
     "La préparation de l'importation a expiré",
   "setup.importWarmupSessionExpired":
-    "Votre préparation d'importation n'est plus disponible — Scryer a peut-être redémarré, ou elle est restée inactive trop longtemps. Reconnectez-vous à vos instances pour lancer une nouvelle importation.",
+    "Votre préparation d'importation n'est plus disponible — PrimeScryer a peut-être redémarré, ou elle est restée inactive trop longtemps. Reconnectez-vous à vos instances pour lancer une nouvelle importation.",
   "setup.importReconnect": "Se reconnecter",
   "setup.applyingImport": "Application de l'importation…",
   "setup.applyingImportDetail":
@@ -14892,7 +14899,7 @@ const fr: LocaleDictionary = {
     "Certains dossiers sources détectés n'ont pas encore de bibliothèque. Revenez à l'étape Bibliothèques pour les associer avant de terminer.",
   "qualityProfile.decisionOrder": "Ordre de décision",
   "qualityProfile.decisionOrderInfo":
-    "Lorsque deux releases respectent ce profil, Scryer examine ces étapes de haut en bas. La première étape qui les distingue tranche. Le score décide toujours en dernier.",
+    "Lorsque deux releases respectent ce profil, PrimeScryer examine ces étapes de haut en bas. La première étape qui les distingue tranche. Le score décide toujours en dernier.",
   "qualityProfile.decisionGateQualityTier": "Niveau de qualité",
   "qualityProfile.decisionGateQualityTierDescription":
     "La release du niveau classé plus haut dans la préférence de qualité de ce profil l'emporte.",
@@ -15012,7 +15019,7 @@ const fr: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Un code de motif par ligne",
   "settings.proxyReachThrough": "Joindre via",
   "settings.proxyReachThroughHelp":
-    "Scryer envoie ses requêtes à ce solveur via le proxy de transport ou le tunnel choisi. Direct joint le solveur depuis le réseau de Scryer.",
+    "PrimeScryer envoie ses requêtes à ce solveur via le proxy de transport ou le tunnel choisi. Direct joint le solveur depuis le réseau de PrimeScryer.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Un solveur de défis ne peut pas être joint via un autre solveur de défis.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -15025,9 +15032,9 @@ const fr: LocaleDictionary = {
     "Seul un solveur de défis peut être joint via un autre proxy.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Un ou plusieurs solveurs de défis sont joints via ce proxy. Modifiez-les d'abord.",
-  "tours.onboarding.welcome.title": "Bienvenue dans Scryer",
+  "tours.onboarding.welcome.title": "Bienvenue dans PrimeScryer",
   "tours.onboarding.welcome.body":
-    "Scryer trouve, télécharge et range vos films, séries et anime. Voici un petit tour d'horizon ; vous pouvez le passer à tout moment.",
+    "PrimeScryer trouve, télécharge et range vos films, séries et anime. Voici un petit tour d'horizon ; vous pouvez le passer à tout moment.",
   "tours.onboarding.search.title": "Rechercher partout",
   "tours.onboarding.search.body":
     "Trouvez un titre, un réglage ou une action depuis n'importe où. Appuyez sur ⌘K ou Ctrl+K pour ouvrir la recherche au clavier.",
@@ -15039,22 +15046,22 @@ const fr: LocaleDictionary = {
     "Parcourez des suggestions tirées de vos bibliothèques, demandez un titre et suivez chaque demande dans Demandes.",
   "tours.onboarding.lists.title": "Listes",
   "tours.onboarding.lists.body":
-    "Suivez des listes de fournisseurs comme Trakt ou votre watchlist Plex. Scryer les garde synchronisées et ajoute ou demande leurs titres pour vous.",
+    "Suivez des listes de fournisseurs comme Trakt ou votre watchlist Plex. PrimeScryer les garde synchronisées et ajoute ou demande leurs titres pour vous.",
   "tours.onboarding.activity.title": "Activité",
   "tours.onboarding.activity.body":
     "Les téléchargements et importations en direct, et tout ce qui attend une décision de votre part.",
   "tours.onboarding.indexers.title": "Indexeurs et clients de téléchargement",
   "tours.onboarding.indexers.body":
-    "Scryer a besoin d'au moins un indexeur pour trouver des releases et d'un client de téléchargement pour les récupérer. Les clients de téléchargement sont l'entrée suivante du menu.",
+    "PrimeScryer a besoin d'au moins un indexeur pour trouver des releases et d'un client de téléchargement pour les récupérer. Les clients de téléchargement sont l'entrée suivante du menu.",
   "tours.onboarding.qualityProfiles.title": "Profils de qualité",
   "tours.onboarding.qualityProfiles.body":
-    "Un profil de qualité fixe les qualités qu'un titre peut avoir et le moment où Scryer continue à chercher une meilleure release.",
+    "Un profil de qualité fixe les qualités qu'un titre peut avoir et le moment où PrimeScryer continue à chercher une meilleure release.",
   "tours.onboarding.rules.title": "Règles",
   "tours.onboarding.rules.body":
-    "Les règles notent les releases, pour que Scryer privilégie celles que vous voulez et écarte les autres.",
+    "Les règles notent les releases, pour que PrimeScryer privilégie celles que vous voulez et écarte les autres.",
   "tours.onboarding.mediaServers.title": "Serveurs multimédias",
   "tours.onboarding.mediaServers.body":
-    "Connectez Jellyfin / Silo, Plex ou Emby pour que Scryer sache ce que vous avez regardé. Pour que votre serveur s'actualise quand Scryer importe quelque chose, installez aussi le plugin de ce serveur dans Plugins.",
+    "Connectez Jellyfin / Silo, Plex ou Emby pour que PrimeScryer sache ce que vous avez regardé. Pour que votre serveur s'actualise quand PrimeScryer importe quelque chose, installez aussi le plugin de ce serveur dans Plugins.",
   "tours.onboarding.notifications.title": "Notifications",
   "tours.onboarding.notifications.body":
     "Soyez averti des grabs, des importations et de tout ce qui demande votre attention, où vous le souhaitez. Ajoutez un canal pour chaque service, puis un abonnement pour ce qu'il doit recevoir. Les services viennent du panneau Plugins à côté de cette page. Jellyfin / Silo, Plex et Emby y sont aussi : votre serveur ne se rafraîchit après une importation qu'une fois son plugin installé, même s'il est déjà connecté dans Serveurs multimédias.",
@@ -15073,7 +15080,7 @@ const fr: LocaleDictionary = {
     "Composez un filtre à partir de conditions et enregistrez-le. Les filtres enregistrés fonctionnent dans vos catalogues, Découverte, À rechercher, Calendrier et Historique.",
   "tours.release0240.overlays.title": "Superpositions d'affiches",
   "tours.release0240.overlays.body":
-    "Scryer peut dessiner des badges de qualité sur vos affiches et vos vignettes d'épisode et les envoyer à vos serveurs multimédias. Choisissez ici les bibliothèques et les modèles.",
+    "PrimeScryer peut dessiner des badges de qualité sur vos affiches et vos vignettes d'épisode et les envoyer à vos serveurs multimédias. Choisissez ici les bibliothèques et les modèles.",
   "tours.release0240.jobs.title": "Les tâches longues dans Activité",
   "tours.release0240.jobs.body":
     "Les analyses, déplacements, transcodages et autres tâches longues s’affichent au-dessus de vos téléchargements pendant leur exécution. Une tâche en échec y reste jusqu’à ce que vous la fermiez.",
@@ -15082,7 +15089,7 @@ const fr: LocaleDictionary = {
     "La cloche conserve les messages que vous avez fermés et affiche les tâches encore en cours en arrière-plan.",
   "tours.release0240.transcoding.title": "Transcodage, en bêta",
   "tours.release0240.transcoding.body":
-    "Enregistrez des profils de transcodage et attribuez-en un à un profil de qualité : Scryer réencode alors ses fichiers sur des workers, que ce soit ce serveur, des machines qui exécutent un worker ou des hôtes SSH. Ajoutez des workers et choisissez ici quand ils s'exécutent.",
+    "Enregistrez des profils de transcodage et attribuez-en un à un profil de qualité : PrimeScryer réencode alors ses fichiers sur des workers, que ce soit ce serveur, des machines qui exécutent un worker ou des hôtes SSH. Ajoutez des workers et choisissez ici quand ils s'exécutent.",
   "tours.release0240.appearance.title": "Nouveaux styles et palettes",
   "tours.release0240.appearance.body":
     "Choisissez le style Standard, Carré ou Verre pour votre compte, et faites votre choix parmi de nouvelles palettes, dont Terminal, Contraste élevé et des palettes néon conçues pour Verre.",
@@ -15128,21 +15135,21 @@ const fr: LocaleDictionary = {
     "Cet élément est un fichier marqué comme défectueux pour son titre. Confirmez pour le restaurer et retirer ce marquage.",
   "settings.overlays.pushItemSeasons": "Affiches de saison :",
   "settings.overlays.pushItemEpisodes": "Vignettes d'épisode :",
-  "settings.overlays.pushItemBadged": "{{count}} avec une image de Scryer",
+  "settings.overlays.pushItemBadged": "{{count}} avec une image de PrimeScryer",
   "settings.overlays.pushItemUnsupported":
     "{{count}} non pris en charge par le serveur",
   "settings.overlays.pushItemSkipped": "{{count}} ignorés",
   "settings.overlays.showDeletionDates":
     "Afficher les dates de suppression du cycle de vie",
   "settings.overlays.showDeletionDatesHelp":
-    "Les titres, saisons et épisodes qu’une règle de cycle de vie va bientôt supprimer affichent un badge « part dans N jours » sur les serveurs multimédias où l’envoi des affiches est activé, et dans Scryer. Les superpositions de la bibliothèque n’ont pas besoin d’être activées.",
+    "Les titres, saisons et épisodes qu’une règle de cycle de vie va bientôt supprimer affichent un badge « part dans N jours » sur les serveurs multimédias où l’envoi des affiches est activé, et dans PrimeScryer. Les superpositions de la bibliothèque n’ont pas besoin d’être activées.",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "L’adresse de l’API Silo doit être une URL HTTP ou HTTPS sans identifiants, requête ni fragment.",
   "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
     "L’adresse de l’API Silo n’a pas répondu comme Silo.",
   "settings.mediaServerSiloApiUrl": "Adresse de l’API Silo",
   "settings.mediaServerSiloApiUrlHelp":
-    "Pour une connexion Jellyfin servie par Silo : l’adresse de l’API propre à Silo, que Scryer utilise pour ce que l’API de Jellyfin ne permet pas, comme l’envoi des superpositions. Laisser vide pour Jellyfin.",
+    "Pour une connexion Jellyfin servie par Silo : l’adresse de l’API propre à Silo, que PrimeScryer utilise pour ce que l’API de Jellyfin ne permet pas, comme l’envoi des superpositions. Laisser vide pour Jellyfin.",
   "settings.mediaServerSiloDetected": "Silo détecté",
   "settings.overlays.title": "Superpositions",
   "settings.overlays.navTemplates": "Modèles de bibliothèque",
@@ -15234,11 +15241,11 @@ const fr: LocaleDictionary = {
   "settings.overlays.enablePostersTitle":
     "Activer les superpositions d’affiches ?",
   "settings.overlays.enablePostersConfirm":
-    "Scryer enregistre dans son dossier de données une affiche rendue pour chaque titre de {{library}}. Vérifiez qu’il y a la place.",
+    "PrimeScryer enregistre dans son dossier de données une affiche rendue pour chaque titre de {{library}}. Vérifiez qu’il y a la place.",
   "settings.overlays.enableEpisodesTitle":
     "Activer les superpositions d’épisodes ?",
   "settings.overlays.enableEpisodesConfirm":
-    "Scryer enregistre dans son dossier de données sa propre image pour chaque épisode doté d’un fichier dans {{library}}, ce qui peut occuper beaucoup d’espace disque. Scryer remplace les images d’épisodes du serveur multimédia par sa propre copie de l’image fixe d’origine de l’épisode. Si vous désactivez cette option plus tard, c’est l’image fixe simple qui revient, et non une carte de titre personnalisée qui s’y trouvait avant.",
+    "PrimeScryer enregistre dans son dossier de données sa propre image pour chaque épisode doté d’un fichier dans {{library}}, ce qui peut occuper beaucoup d’espace disque. PrimeScryer remplace les images d’épisodes du serveur multimédia par sa propre copie de l’image fixe d’origine de l’épisode. Si vous désactivez cette option plus tard, c’est l’image fixe simple qui revient, et non une carte de titre personnalisée qui s’y trouvait avant.",
   "settings.overlays.diskEstimatePosters":
     "Espace disque estimé : {{size}} pour {{count}} titres.",
   "settings.overlays.diskEstimateEpisodes":
@@ -15442,7 +15449,7 @@ const fr: LocaleDictionary = {
   "settings.collectionPosters.on": "Activée",
   "settings.collectionPosters.off": "Désactivée",
   "settings.collectionPosters.help":
-    "Scryer n’envoie de nouveau une affiche que lorsque vous modifiez sa conception ici ; une affiche modifiée dans Plex n’est pas touchée d’ici là.",
+    "PrimeScryer n’envoie de nouveau une affiche que lorsque vous modifiez sa conception ici ; une affiche modifiée dans Plex n’est pas touchée d’ici là.",
   "settings.collectionPosters.empty":
     "Aucune liste n’est encore affichée dans Plex comme collection.",
   "settings.collectionPosters.enabled":
@@ -15467,7 +15474,7 @@ const fr: LocaleDictionary = {
   "settings.collectionPosters.logoUploadFailed":
     "Impossible de téléverser l’image.",
   "settings.collectionPosters.noLogo":
-    "Scryer n’a pas de logo pour ce fournisseur.",
+    "PrimeScryer n’a pas de logo pour ce fournisseur.",
   "settings.collectionPosters.resetColour": "Couleur du fournisseur",
   "settings.collectionPosters.save": "Enregistrer l’affiche",
   "settings.collectionPosters.saved":
@@ -15631,7 +15638,7 @@ const fr: LocaleDictionary = {
     "Cette liste est incomplète : seules les 2 000 premières valeurs sont affichées.",
   "title.catalogFilters.unknownProfile": "Profil inconnu",
   "savedFilters.unreadable":
-    "Enregistré par une version plus récente de Scryer ; impossible de l’appliquer ici.",
+    "Enregistré par une version plus récente de PrimeScryer ; impossible de l’appliquer ici.",
   "discovery.originalTitle": "Titre original",
   "savedFilters.openDiscoverWithThis": "Ouvrir Découverte avec ces filtres",
   "pageFilters.button": "Filtres",
@@ -15695,9 +15702,9 @@ const fr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
     "Une partie du film de ce disque ne peut pas être découpée proprement dans son clip. Vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
-    "Le film de ce disque est réparti sur plus de morceaux que Scryer ne peut en lire comme une seule source. Vérifiez-le dans Importation manuelle.",
+    "Le film de ce disque est réparti sur plus de morceaux que PrimeScryer ne peut en lire comme une seule source. Vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
-    "Le film de ce disque est en Dolby Vision, mais Scryer ne peut pas savoir quel flux le porte ; le disque n'a donc pas été copié. Vérifiez-le dans Importation manuelle.",
+    "Le film de ce disque est en Dolby Vision, mais PrimeScryer ne peut pas savoir quel flux le porte ; le disque n'a donc pas été copié. Vérifiez-le dans Importation manuelle.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Le film de ce disque est en Dolby Vision, et le profil de transcodage du titre le perdrait : il ne convertit que l'audio, ou il encode la vidéo avec des réglages qui ne peuvent pas conserver le Dolby Vision. Choisissez un profil de transcodage qui encode en AV1 10 bits avec SVT-AV1 ou libaom ou en HEVC 10 bits avec x265, ou qui copie seulement, ou vérifiez-le dans l'importation manuelle.",
   "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
@@ -15848,7 +15855,7 @@ const fr: LocaleDictionary = {
   "notifications.clearAll": "Tout effacer",
   "transcoding.title": "Transcodage",
   "transcoding.disabledByEnvironment":
-    "L'hébergeur de ce serveur a désactivé le transcodage avec {{variable}}. Il ne peut pas être activé depuis Scryer.",
+    "L'hébergeur de ce serveur a désactivé le transcodage avec {{variable}}. Il ne peut pas être activé depuis PrimeScryer.",
   "transcoding.refusal.disabledByEnvironment":
     "Le transcodage a été désactivé sur ce serveur par son hébergeur.",
   "transcoding.tab.settings": "Paramètres",
@@ -15859,7 +15866,7 @@ const fr: LocaleDictionary = {
   "transcoding.localWorker.restartingAt": "Redémarre à {{time}}.",
   "transcoding.localWorker.exit.ended": "Il s'est arrêté.",
   "transcoding.localWorker.exit.usage":
-    "Il s'est arrêté : il a refusé les arguments avec lesquels Scryer l'a démarré.",
+    "Il s'est arrêté : il a refusé les arguments avec lesquels PrimeScryer l'a démarré.",
   "transcoding.localWorker.exit.stateUnusable":
     "Il s'est arrêté : son dossier d'état n'a pas pu être utilisé.",
   "transcoding.localWorker.exit.scratchUnusable":
@@ -15867,16 +15874,16 @@ const fr: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Il s'est arrêté : un autre processus worker utilise son dossier de travail.",
   "transcoding.localWorker.exit.failed":
-    "Il s'est arrêté après une erreur. Le journal de Scryer contient les détails.",
+    "Il s'est arrêté après une erreur. Le journal de PrimeScryer contient les détails.",
   "transcoding.localWorker.exit.killed":
-    "Il a été arrêté brutalement. Le journal de Scryer contient les détails.",
+    "Il a été arrêté brutalement. Le journal de PrimeScryer contient les détails.",
   "transcoding.localWorker.exit.startFailed":
-    "Il n'a pas pu être démarré. Le journal de Scryer contient les détails.",
-  "transcoding.managedFfmpeg.title": "ffmpeg de Scryer",
+    "Il n'a pas pu être démarré. Le journal de PrimeScryer contient les détails.",
+  "transcoding.managedFfmpeg.title": "ffmpeg de PrimeScryer",
   "transcoding.managedFfmpeg.help":
-    "Scryer peut télécharger son propre build de ffmpeg pour exécuter les transcodages sur cette machine. Seules les versions signées du ffmpeg de Scryer sont installées, et chacune est vérifiée avant d’être utilisée.",
+    "PrimeScryer peut télécharger son propre build de ffmpeg pour exécuter les transcodages sur cette machine. Seules les versions signées du ffmpeg de PrimeScryer sont installées, et chacune est vérifiée avant d’être utilisée.",
   "transcoding.managedFfmpeg.unavailable":
-    "Aucun build du ffmpeg de Scryer n’existe pour cette plateforme.",
+    "Aucun build du ffmpeg de PrimeScryer n’existe pour cette plateforme.",
   "transcoding.managedFfmpeg.notInstalled": "Non installé.",
   "transcoding.managedFfmpeg.installed": "Installé : {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15887,9 +15894,9 @@ const fr: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Mettre à niveau vers {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Installation du ffmpeg de Scryer en arrière-plan.",
+    "Installation du ffmpeg de PrimeScryer en arrière-plan.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Mise à jour du ffmpeg de Scryer en arrière-plan.",
+    "Mise à jour du ffmpeg de PrimeScryer en arrière-plan.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Vérification de la version {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15899,30 +15906,30 @@ const fr: LocaleDictionary = {
     "La dernière tentative a échoué ({{time}}) : {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Mettre à jour automatiquement",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Installer les nouvelles versions du ffmpeg de Scryer dès leur publication. Le build installé reste utilisé jusqu’à ce que le nouveau soit vérifié.",
+    "Installer les nouvelles versions du ffmpeg de PrimeScryer dès leur publication. Le build installé reste utilisé jusqu’à ce que le nouveau soit vérifié.",
   "transcoding.managedFfmpeg.enabled": "Transcoder sur cette machine",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Le ffmpeg de Scryer prend des tâches de transcodage sur cette machine. Désactivé par défaut.",
+    "Le ffmpeg de PrimeScryer prend des tâches de transcodage sur cette machine. Désactivé par défaut.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Le ffmpeg de Scryer prendra des tâches de transcodage sur cette machine une fois installé. L’installer n’active pas cette option.",
+    "Le ffmpeg de PrimeScryer prendra des tâches de transcodage sur cette machine une fois installé. L’installer n’active pas cette option.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Cette machine est un petit hôte : elle ne transcode que sur des workers distants et des hôtes SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Le ffmpeg de Scryer n’est pas installé.",
+    "Le ffmpeg de PrimeScryer n’est pas installé.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Aucun build du ffmpeg de Scryer n’existe pour cette plateforme.",
+    "Aucun build du ffmpeg de PrimeScryer n’existe pour cette plateforme.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Une installation ou une mise à jour du ffmpeg de Scryer est déjà en cours.",
+    "Une installation ou une mise à jour du ffmpeg de PrimeScryer est déjà en cours.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Le ffmpeg de Scryer est déjà installé. Utilisez une mise à jour pour le changer.",
+    "Le ffmpeg de PrimeScryer est déjà installé. Utilisez une mise à jour pour le changer.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Aucune version plus récente du ffmpeg de Scryer n’est connue.",
+    "Aucune version plus récente du ffmpeg de PrimeScryer n’est connue.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "La version de ffmpeg n’a pas pu être téléchargée. Réessayez plus tard.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
     "La signature de la version de ffmpeg n’a pas pu être vérifiée ; rien n’a été installé.",
   "transcoding.refusal.managedFfmpegManifestInvalid":
-    "Scryer ne sait pas lire le manifeste de la version de ffmpeg ; rien n’a été installé.",
+    "PrimeScryer ne sait pas lire le manifeste de la version de ffmpeg ; rien n’a été installé.",
   "transcoding.refusal.managedFfmpegArchiveMismatch":
     "L’archive ffmpeg téléchargée ne correspond pas à sa version ; rien n’a été installé.",
   "transcoding.refusal.managedFfmpegArchiveUnsafe":
@@ -15930,24 +15937,24 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "Le ffmpeg de l’archive ne correspond pas à sa version ; rien n’a été installé.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Le ffmpeg de Scryer n’a pas pu être enregistré sur cette machine.",
+    "Le ffmpeg de PrimeScryer n’a pas pu être enregistré sur cette machine.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Ce build de Scryer ne peut pas vérifier les versions de ffmpeg ; il n’en installe donc aucune.",
+    "Ce build de PrimeScryer ne peut pas vérifier les versions de ffmpeg ; il n’en installe donc aucune.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Le binaire de cette version est introuvable. Réinstallez-le pour utiliser à nouveau le ffmpeg de Scryer.",
+    "Le binaire de cette version est introuvable. Réinstallez-le pour utiliser à nouveau le ffmpeg de PrimeScryer.",
   "transcoding.managedFfmpeg.reinstall": "Réinstaller {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Cette compilation du ffmpeg de Scryer nécessite glibc {{required}} ou plus récent, et cette machine a glibc {{host}} : rien n’a été installé.",
+    "Cette compilation du ffmpeg de PrimeScryer nécessite glibc {{required}} ou plus récent, et cette machine a glibc {{host}} : rien n’a été installé.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Le ffmpeg {{version}} de Scryer a été téléchargé mais n’a pas pu s’exécuter ; il n’a donc pas été installé.",
+    "Le ffmpeg {{version}} de PrimeScryer a été téléchargé mais n’a pas pu s’exécuter ; il n’a donc pas été installé.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Le ffmpeg {{version}} de Scryer a été téléchargé mais n’a pas pu s’exécuter ; il n’est donc pas utilisé. {{kept}} reste en service.",
+    "Le ffmpeg {{version}} de PrimeScryer a été téléchargé mais n’a pas pu s’exécuter ; il n’est donc pas utilisé. {{kept}} reste en service.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Le ffmpeg {{version}} de Scryer a été téléchargé mais indique une version plus ancienne que celle requise par Scryer ; il n’a donc pas été installé.",
+    "Le ffmpeg {{version}} de PrimeScryer a été téléchargé mais indique une version plus ancienne que celle requise par PrimeScryer ; il n’a donc pas été installé.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Le ffmpeg {{version}} de Scryer a été téléchargé mais indique une version plus ancienne que celle requise par Scryer ; il n’est donc pas utilisé. {{kept}} reste en service.",
+    "Le ffmpeg {{version}} de PrimeScryer a été téléchargé mais indique une version plus ancienne que celle requise par PrimeScryer ; il n’est donc pas utilisé. {{kept}} reste en service.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Le ffmpeg de Scryer n’a pas pu être installé. Le journal du serveur contient les détails.",
+    "Le ffmpeg de PrimeScryer n’a pas pu être installé. Le journal du serveur contient les détails.",
   "transcoding.settings.addWindow": "Ajouter une plage",
   "transcoding.settings.allowedAlways":
     "Le transcodage peut s’exécuter maintenant.",
@@ -16031,9 +16038,9 @@ const fr: LocaleDictionary = {
   "transcoding.expert.commandLine": "Ligne de commande",
   "transcoding.expert.test": "Tester",
   "transcoding.expert.testMachine": "Tester sur",
-  "transcoding.expert.scryerFfmpeg": "ffmpeg de Scryer",
+  "transcoding.expert.scryerFfmpeg": "ffmpeg de PrimeScryer",
   "transcoding.expert.noTestMachine":
-    "Aucune machine pour tester. Activez le ffmpeg de Scryer, ajoutez un hôte SSH ou connectez un worker.",
+    "Aucune machine pour tester. Activez le ffmpeg de PrimeScryer, ajoutez un hôte SSH ou connectez un worker.",
   "transcoding.expert.testPassed":
     "Réussi sur {{machine}} : {{frames}} images en {{seconds}} secondes",
   "transcoding.expert.testFailed": "Échec sur {{machine}}",
@@ -16111,13 +16118,13 @@ const fr: LocaleDictionary = {
     "Une fois son encodage vérifié et dans la bibliothèque, le fichier d’origine est retiré, vers la corbeille si elle est activée. Pour un disque, tout le téléchargement est supprimé définitivement, bonus compris, si « Supprimer les terminés » est activé pour son client de téléchargement. Un torrent termine d’abord son partage.",
   "transcoding.mediaInfo.sectionSource": "Encodé à partir de",
   "transcoding.mediaInfo.kind": "Créé par",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Transcodage Scryer",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Transcodage PrimeScryer",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
-    "Encodage réalisé hors de Scryer",
+    "Encodage réalisé hors de PrimeScryer",
   "transcoding.queue.action": "Transcoder",
   "transcoding.queue.title": "Transcoder ce fichier",
   "transcoding.queue.description":
-    "Scryer encode ce fichier avec le profil choisi et conserve l'original à côté, sauf si vous choisissez de le remplacer.",
+    "PrimeScryer encode ce fichier avec le profil choisi et conserve l'original à côté, sauf si vous choisissez de le remplacer.",
   "transcoding.queue.pickProfile": "Choisir un profil",
   "transcoding.queue.replace": "Remplacer l'original",
   "transcoding.queue.replaceHelp":
@@ -16133,7 +16140,8 @@ const fr: LocaleDictionary = {
   "transcoding.mediaInfo.quality": "Qualité",
   "transcoding.record.button": "Infos de transcodage",
   "transcoding.record.title": "Infos de transcodage",
-  "transcoding.record.description": "Avec quoi Scryer a produit ce fichier.",
+  "transcoding.record.description":
+    "Avec quoi PrimeScryer a produit ce fichier.",
   "transcoding.record.none":
     "Aucun relevé de transcodage n'est conservé pour ce fichier.",
   "transcoding.record.sectionProfile": "Paramètres du profil",
@@ -16198,7 +16206,7 @@ const fr: LocaleDictionary = {
     "Aucun : le type de contenu du titre n'est pas connu",
   "transcoding.record.tuningSkipped": "{{setting}} omis : {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "le ffmpeg de l'exécuteur n'est pas la version de Scryer",
+    "le ffmpeg de l'exécuteur n'est pas la version de PrimeScryer",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "l'exécuteur ne lit pas ce réglage",
   "transcoding.record.tuningSetting.x265Tune": "Réglage tune de x265",
@@ -16207,8 +16215,9 @@ const fr: LocaleDictionary = {
   "transcoding.record.argumentsCutByWorker":
     "Le worker a raccourci cette commande pour respecter la limite du rapport.",
   "transcoding.record.argumentsCutByScryer":
-    "Scryer a exécuté la commande complète ; cet enregistrement la conserve raccourcie pour respecter sa limite.",
-  "transcoding.record.origin.RUN_BY_SCRYER": "Tels que Scryer les a exécutés",
+    "PrimeScryer a exécuté la commande complète ; cet enregistrement la conserve raccourcie pour respecter sa limite.",
+  "transcoding.record.origin.RUN_BY_SCRYER":
+    "Tels que PrimeScryer les a exécutés",
   "transcoding.record.origin.AWAITING_REPORT":
     "Le worker n'a pas encore signalé les arguments qu'il a exécutés",
   "transcoding.record.notReportedYet": "Pas encore signalé",
@@ -16220,9 +16229,9 @@ const fr: LocaleDictionary = {
   "transcoding.record.commandLine": "Ligne de commande",
   "transcoding.record.noArguments": "Aucun argument enregistré pour l'instant.",
   "transcoding.record.refused":
-    "Scryer n'a pas pu construire les arguments ({{code}}).",
+    "PrimeScryer n'a pas pu construire les arguments ({{code}}).",
   "transcoding.record.executor": "Exécuté sur",
-  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg de Scryer",
+  "transcoding.record.executor.SCRYER_FFMPEG": "ffmpeg de PrimeScryer",
   "transcoding.record.executor.SSH_HOST": "Hôte SSH",
   "transcoding.record.executor.REMOTE_WORKER": "Worker distant",
   "transcoding.record.encoderLibrary": "Bibliothèque d'encodage",
@@ -16230,7 +16239,7 @@ const fr: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "Version publiée de ffmpeg",
   "transcoding.record.distribution": "Build de ffmpeg",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg, géré par Scryer",
+    "scryer-ffmpeg, géré par PrimeScryer",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "Version de scryer-ffmpeg",
   "transcoding.record.forkLevel": "Niveau du fork",
@@ -16253,20 +16262,20 @@ const fr: LocaleDictionary = {
   "transcoding.help.effort":
     "Plus d’effort produit un fichier plus petit à qualité égale, mais prend plus de temps.",
   "transcoding.help.byContent":
-    "Scryer distingue l'anime et l'animation des prises de vues réelles et ajoute le réglage que l'encodeur prévoit pour ce type d'image. La qualité, le débit et la vitesse restent tels que définis.",
+    "PrimeScryer distingue l'anime et l'animation des prises de vues réelles et ajoute le réglage que l'encodeur prévoit pour ce type d'image. La qualité, le débit et la vitesse restent tels que définis.",
   "transcoding.help.qualityScale":
     "10 correspond à la meilleure qualité et au fichier le plus gros.",
   "transcoding.help.resolution":
     "« Identique à la source » conserve la taille d’image d’origine.",
   "transcoding.help.simpleVideo":
-    "En Simple, Scryer choisit la profondeur de bits et l’effort.",
+    "En Simple, PrimeScryer choisit la profondeur de bits et l’effort.",
   "transcoding.help.hdr":
     "Convertir en SDR transforme une source HDR en SDR et abandonne son Dolby Vision ; une source SDR est encodée telle quelle. Le H.264 est toujours en SDR 8 bits.",
   "transcoding.level.SIMPLE": "Simple",
   "transcoding.level.INTERMEDIATE": "Intermédiaire",
   "transcoding.level.EXPERT": "Expert",
   "transcoding.levelHelp.SIMPLE":
-    "Choisissez un préréglage de qualité ; Scryer choisit le reste.",
+    "Choisissez un préréglage de qualité ; PrimeScryer choisit le reste.",
   "transcoding.levelHelp.INTERMEDIATE":
     "Réglez la qualité de 1 à 10, et choisissez le HDR, la profondeur de bits et l’effort.",
   "transcoding.levelHelp.EXPERT": "Écrivez vous-même les arguments ffmpeg.",
@@ -16352,13 +16361,13 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.expertTooLongNamed":
     "L’argument qui commence par {{argument}} est trop long. Raccourcissez-le.",
   "transcoding.refusal.expertWord":
-    "Retirez le mot en trop. Chaque mot doit être une option ou sa valeur, car Scryer écrit lui-même la sortie.",
+    "Retirez le mot en trop. Chaque mot doit être une option ou sa valeur, car PrimeScryer écrit lui-même la sortie.",
   "transcoding.refusal.expertWordNamed":
-    "Retirez {{argument}}. Chaque mot doit être une option ou sa valeur, car Scryer écrit lui-même la sortie.",
+    "Retirez {{argument}}. Chaque mot doit être une option ou sa valeur, car PrimeScryer écrit lui-même la sortie.",
   "transcoding.refusal.expertOption":
-    "Retirez l’option que Scryer définit lui-même ou qui dépasse l’encodage.",
+    "Retirez l’option que PrimeScryer définit lui-même ou qui dépasse l’encodage.",
   "transcoding.refusal.expertOptionNamed":
-    "Retirez {{argument}}. Scryer la définit lui-même, ou elle dépasse l’encodage.",
+    "Retirez {{argument}}. PrimeScryer la définit lui-même, ou elle dépasse l’encodage.",
   "transcoding.refusal.expertNoValue":
     "Une option n’a pas de valeur. Donnez-lui-en une ou retirez-la.",
   "transcoding.refusal.expertNoValueNamed":
@@ -16419,9 +16428,9 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.workerLimitReached":
     "Vous pouvez enregistrer au plus {{max}} workers.",
   "transcoding.refusal.workerNameReserved":
-    "Ce nom est réservé aux workers que Scryer démarre lui-même. Choisissez un nom sans deux-points, autre que local.",
+    "Ce nom est réservé aux workers que PrimeScryer démarre lui-même. Choisissez un nom sans deux-points, autre que local.",
   "transcoding.refusal.workerStartedByScryer":
-    "Scryer démarre ce worker lui-même. Modifiez-le depuis son hôte SSH ou le réglage du worker local.",
+    "PrimeScryer démarre ce worker lui-même. Modifiez-le depuis son hôte SSH ou le réglage du worker local.",
   "transcoding.refusal.workerNameTaken":
     "Un worker portant ce nom existe déjà.",
   "transcoding.refusal.workerNotFound": "Ce worker n’existe plus.",
@@ -16431,31 +16440,31 @@ const fr: LocaleDictionary = {
     "Le dossier de travail a moins d’espace libre que le worker n’en a besoin.",
   "transcoding.health.ffmpegMissing": "ffmpeg est introuvable.",
   "transcoding.health.noUsableEncoder":
-    "Le ffmpeg du worker ne propose aucun encodeur utilisable par Scryer.",
+    "Le ffmpeg du worker ne propose aucun encodeur utilisable par PrimeScryer.",
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Le worker est réglé sur le matériel uniquement, mais aucun encodeur matériel n’a réussi son test.",
   "transcoding.health.clockSkew":
-    "L’horloge du worker diffère de celle de Scryer plus que la connexion ne le permet.",
+    "L’horloge du worker diffère de celle de PrimeScryer plus que la connexion ne le permet.",
   "transcoding.health.sourceGuardUnavailable":
     "Le worker n’a pas pu sécuriser la lecture des fichiers source par ffmpeg ; il ne prend donc aucune tâche.",
   "transcoding.health.ffmpegTooOld":
-    "Le ffmpeg {{release}} du worker est antérieur à {{minimum}}, la plus ancienne version utilisée par Scryer ; il ne reçoit donc aucune tâche.",
+    "Le ffmpeg {{release}} du worker est antérieur à {{minimum}}, la plus ancienne version utilisée par PrimeScryer ; il ne reçoit donc aucune tâche.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "Le ffmpeg du worker n’indique aucun numéro de version. Scryer exige ffmpeg {{minimum}} ou plus récent ; il ne reçoit donc aucune tâche.",
+    "Le ffmpeg du worker n’indique aucun numéro de version. PrimeScryer exige ffmpeg {{minimum}} ou plus récent ; il ne reçoit donc aucune tâche.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
-    "Un worker est une machine qui exécute des encodages ffmpeg pour Scryer. Enregistrez-le ici, puis donnez-lui son jeton.",
+    "Un worker est une machine qui exécute des encodages ffmpeg pour PrimeScryer. Enregistrez-le ici, puis donnez-lui son jeton.",
   "transcoding.workers.empty": "Aucun worker enregistré.",
   "transcoding.workers.register": "Enregistrer un worker",
   "transcoding.workers.registerHelp":
-    "Nommez le worker. Scryer affiche ensuite, une seule fois, un jeton pour le connecter.",
+    "Nommez le worker. PrimeScryer affiche ensuite, une seule fois, un jeton pour le connecter.",
   "transcoding.workers.tokenTitle": "Jeton pour {{name}}",
   "transcoding.workers.tokenHelp":
     "Donnez ce jeton au worker pour le connecter. Il n’est affiché que maintenant, ne fonctionne qu’une fois et expire s’il n’est pas utilisé.",
   "transcoding.workers.enrolmentHelp":
-    "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse de liaison de Scryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
+    "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse de liaison de PrimeScryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
   "transcoding.workers.linkNotListening":
-    "La liaison des workers n’écoute pas, seul le jeton est donc affiché. Définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
+    "La liaison des workers n’écoute pas, seul le jeton est donc affiché. Définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez PrimeScryer pour émettre des chaînes d’inscription.",
   "transcoding.workers.disconnected": "Non connecté",
   "transcoding.workers.holdsJob": "Retient une tâche",
   "transcoding.workers.tokenExpires": "Le jeton expire le {{time}}",
@@ -16502,14 +16511,14 @@ const fr: LocaleDictionary = {
   "transcoding.workers.standing.refused":
     "Trop ancien pour se connecter ; mettez-le à jour",
   "transcoding.workers.standing.tooNew":
-    "Trop récent pour ce Scryer ; mettez Scryer à jour",
+    "Trop récent pour ce PrimeScryer ; mettez PrimeScryer à jour",
   "transcoding.workers.standing.latestUnknown": "Dernière version inconnue",
   "transcoding.refusal.tooManyParkedJobs":
     "Ne reçoit aucune tâche : ce worker détient trop de tâches mises de côté. Libérez-les pour qu’il puisse de nouveau recevoir des tâches.",
   "transcoding.refusal.parkedAfterFailedPasses":
     "Ne reçoit aucune tâche : ce worker a échoué plusieurs passes d’affilée sur des tâches différentes. Il recevra de nouveau des tâches après sa prochaine connexion.",
   "transcoding.refusal.subtitleUnsupported":
-    "Ce fichier contient une piste de sous-titres qu'un transcodage ne peut pas conserver : TTML, télétexte ou un format que Scryer ne connaît pas.",
+    "Ce fichier contient une piste de sous-titres qu'un transcodage ne peut pas conserver : TTML, télétexte ou un format que PrimeScryer ne connaît pas.",
   "transcoding.notice.losesHdr10Plus":
     "L'encodage abandonne les métadonnées dynamiques HDR10+ de la source et ne garde que le HDR10.",
   "transcoding.notice.losesEmbeddedCaptions":
@@ -16552,7 +16561,7 @@ const fr: LocaleDictionary = {
   "transcoding.workers.parkedReason.crashLoop":
     "Le worker a planté dessus encore et encore.",
   "transcoding.workers.parkedReason.unknown":
-    "Un motif que ce Scryer ne connaît pas.",
+    "Un motif que ce PrimeScryer ne connaît pas.",
   "transcoding.workers.capabilities": "Capacités",
   "transcoding.capabilities.title": "Capacités de {{name}}",
   "transcoding.capabilities.help":
@@ -16570,7 +16579,7 @@ const fr: LocaleDictionary = {
   "transcoding.capabilities.configuration": "Options de configure ({{count}})",
   "transcoding.capabilities.videoEncoders": "Encodeurs vidéo",
   "transcoding.capabilities.videoEncodersEmpty":
-    "Ce ffmpeg n’a aucun des encodeurs vidéo utilisés par Scryer.",
+    "Ce ffmpeg n’a aucun des encodeurs vidéo utilisés par PrimeScryer.",
   "transcoding.capabilities.hardware": "Matériel",
   "transcoding.capabilities.software": "Logiciel",
   "transcoding.capabilities.bitDepths": "Profondeurs de bits",
@@ -16649,7 +16658,7 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Correspondance {{row}}, {{side}} : ce chemin ne peut pas être mis en correspondance.",
   "transcoding.refusal.mappingDuplicate":
-    "La correspondance {{row}} associe un chemin Scryer déjà associé par une autre correspondance.",
+    "La correspondance {{row}} associe un chemin PrimeScryer déjà associé par une autre correspondance.",
   "transcoding.refusal.sshHostNameTaken":
     "Un hôte SSH portant ce nom existe déjà.",
   "transcoding.refusal.sshHostNotFound": "Cet hôte SSH n'existe plus.",
@@ -16669,17 +16678,17 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Le dossier de travail doit être un chemin complet sur l'hôte, d'au plus {{max}} caractères.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "La liaison des workers de Scryer ne fonctionne pas, le worker qu'il a démarré ne peut donc pas se connecter.",
+    "La liaison des workers de PrimeScryer ne fonctionne pas, le worker qu'il a démarré ne peut donc pas se connecter.",
   "transcoding.refusal.startedWorkerRevoked":
     "Ce worker a été révoqué, il n'est donc pas démarré.",
   "transcoding.refusal.startedWorkerKeyMismatch":
-    "Le worker a présenté une clé différente de celle que Scryer conserve pour lui.",
+    "Le worker a présenté une clé différente de celle que PrimeScryer conserve pour lui.",
   "transcoding.refusal.startedWorkerProtocolMismatch":
-    "Le worker utilise une version de liaison que ce Scryer ne prend pas en charge. Installez un scryer-transcode-worker correspondant.",
+    "Le worker utilise une version de liaison que ce PrimeScryer ne prend pas en charge. Installez un scryer-transcode-worker correspondant.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "L'établissement de la liaison avec le worker a échoué.",
   "transcoding.refusal.startedWorkerNotFound":
-    "Scryer n'exécute pas ce worker.",
+    "PrimeScryer n'exécute pas ce worker.",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "L'hôte a démarré le worker sans connecter son entrée et sa sortie.",
   "transcoding.refusal.sshWorkerNotFound":
@@ -16687,7 +16696,7 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Le worker à ce chemin ne peut pas s'exécuter sur l'hôte : il est introuvable ou n'est pas exécutable, ou il est compilé pour une autre architecture.",
   "transcoding.refusal.sshWorkerUsage":
-    "Le worker n'a pas accepté la ligne de commande de Scryer. Il est peut-être trop ancien pour fonctionner via SSH.",
+    "Le worker n'a pas accepté la ligne de commande de PrimeScryer. Il est peut-être trop ancien pour fonctionner via SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Le worker n'a pas pu utiliser son dossier d'état dans le dossier de travail.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16702,11 +16711,11 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "Le chemin du worker doit être un chemin complet sur l'hôte, d'au plus {{max}} caractères.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "Il manque au proxy de cet hôte un réglage dont Scryer a besoin pour se connecter. Vérifiez le proxy.",
+    "Il manque au proxy de cet hôte un réglage dont PrimeScryer a besoin pour se connecter. Vérifiez le proxy.",
   "transcoding.refusal.sshHostKeyMismatch":
     "La clé SSH de l'hôte ne correspond pas à la clé épinglée sur son proxy.",
   "transcoding.refusal.sshHostConnectFailed":
-    "Scryer n'a pas pu se connecter à l'hôte.",
+    "PrimeScryer n'a pas pu se connecter à l'hôte.",
   "transcoding.refusal.sshHostAuthFailed":
     "L'hôte n'a pas accepté l'utilisateur et la clé du proxy.",
   "transcoding.refusal.sshHostExecRefused":
@@ -16720,14 +16729,14 @@ const fr: LocaleDictionary = {
   "transcoding.mappings.open": "Correspondances de stockage",
   "transcoding.mappings.title": "Correspondances de stockage de {{name}}",
   "transcoding.mappings.help":
-    "Si cette machine a monté le stockage multimédia de Scryer, associez chaque dossier tel que Scryer le voit au même dossier tel que cette machine le voit. Les encodages lisent alors le fichier sur place au lieu de le recevoir par la connexion.",
+    "Si cette machine a monté le stockage multimédia de PrimeScryer, associez chaque dossier tel que PrimeScryer le voit au même dossier tel que cette machine le voit. Les encodages lisent alors le fichier sur place au lieu de le recevoir par la connexion.",
   "transcoding.mappings.checkHelp":
-    "Avant d'utiliser un fichier mis en correspondance, la machine vérifie qu'il s'agit du même fichier que celui de Scryer. S'il diffère ou ne peut pas être lu, le fichier est envoyé par la connexion.",
+    "Avant d'utiliser un fichier mis en correspondance, la machine vérifie qu'il s'agit du même fichier que celui de PrimeScryer. S'il diffère ou ne peut pas être lu, le fichier est envoyé par la connexion.",
   "transcoding.mappings.empty":
     "Aucune correspondance de stockage. Les fichiers sont envoyés par la connexion.",
   "transcoding.mappings.add": "Ajouter une correspondance",
   "transcoding.mappings.removeRow": "Supprimer la correspondance {{row}}",
-  "transcoding.mappings.scryerPath": "Chemin dans Scryer",
+  "transcoding.mappings.scryerPath": "Chemin dans PrimeScryer",
   "transcoding.mappings.hostPath": "Chemin sur cette machine",
   "transcoding.mappings.path": "Chemin",
   "transcoding.threads.open": "Threads CPU",
@@ -16747,7 +16756,7 @@ const fr: LocaleDictionary = {
     "Choisissez automatique, ou saisissez un nombre entier de threads.",
   "transcoding.sshHosts.title": "Hôtes SSH",
   "transcoding.sshHosts.help":
-    "Une machine que Scryer joint via un proxy tunnel SSH pour y exécuter ffmpeg. Chaque hôte exécute un encodage à la fois, comme un worker.",
+    "Une machine que PrimeScryer joint via un proxy tunnel SSH pour y exécuter ffmpeg. Chaque hôte exécute un encodage à la fois, comme un worker.",
   "transcoding.sshHosts.add": "Ajouter un hôte SSH",
   "transcoding.sshHosts.edit": "Modifier l'hôte SSH",
   "transcoding.sshHosts.confirmDiscardTitle":
@@ -16765,7 +16774,7 @@ const fr: LocaleDictionary = {
   "transcoding.sshHosts.proxyOffHelp":
     "Le proxy de cet hôte est désactivé, l'hôte n'est donc pas utilisé.",
   "transcoding.sshHosts.dialogHelp":
-    "Scryer se connecte avec l'utilisateur, la clé et la clé d'hôte épinglée du proxy.",
+    "PrimeScryer se connecte avec l'utilisateur, la clé et la clé d'hôte épinglée du proxy.",
   "transcoding.sshHosts.proxy": "Proxy tunnel SSH",
   "transcoding.sshHosts.proxyPlaceholder": "Choisir un proxy",
   "transcoding.sshHosts.proxyOffOption": "{{name}} (désactivé)",
@@ -16785,7 +16794,7 @@ const fr: LocaleDictionary = {
   "transcoding.sshHosts.resetWorkerKeyTitle":
     "Réinitialiser la clé du worker de {{name}} ?",
   "transcoding.sshHosts.resetWorkerKeyHelp":
-    "Scryer oublie la clé présentée par le worker de cet hôte et conserve celle qu’il présentera à son prochain démarrage. Faites-le quand le dossier d’état du worker a été perdu ou que l’hôte a été reconstruit. Sa connexion prend fin et une tâche en cours retourne dans la file.",
+    "PrimeScryer oublie la clé présentée par le worker de cet hôte et conserve celle qu’il présentera à son prochain démarrage. Faites-le quand le dossier d’état du worker a été perdu ou que l’hôte a été reconstruit. Sa connexion prend fin et une tâche en cours retourne dans la file.",
   "transcoding.sshHosts.resetWorkerKeyDone":
     "La clé du worker a été réinitialisée.",
   "transcoding.sshHosts.removeTitle": "Supprimer {{name}} ?",

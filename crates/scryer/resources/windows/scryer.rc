@@ -14,13 +14,13 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "Scryer Media"
-            VALUE "FileDescription", "Scryer"
+            VALUE "CompanyName", "PrimeScryer"
+            VALUE "FileDescription", "PrimeScryer"
             VALUE "FileVersion", SCRYER_VERSION_STR
             VALUE "InternalName", "scryer"
             VALUE "LegalCopyright", "Copyright (c) Scryer Media"
             VALUE "OriginalFilename", "scryer.exe"
-            VALUE "ProductName", "Scryer"
+            VALUE "ProductName", "PrimeScryer"
             VALUE "ProductVersion", SCRYER_VERSION_STR
         END
     END
