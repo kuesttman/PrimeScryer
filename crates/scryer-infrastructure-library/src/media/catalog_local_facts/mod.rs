@@ -189,6 +189,11 @@ impl Reader {
         })
     }
 
+    /// Whether the batch reads a PostgreSQL database.
+    fn is_postgres(&self) -> bool {
+        matches!(self.tx, SqlTx::Postgres(_))
+    }
+
     async fn fetch(&mut self, sql: &str, args: &[SqlArg]) -> AppResult<Vec<SqlRow>> {
         self.statements += 1;
         let rows = SqlRuntime::fetch_all(SqlExec::Tx(&mut self.tx), sql, args).await?;
@@ -311,18 +316,28 @@ fn anime_shape_sql(alias: &str) -> String {
 /// cut) is the whole form, so the projection cut that very year from the
 /// local name; a title whose name never carried the year is not found by it.
 /// Token rows are words of a name, not a name, so only names and aliases
-/// count, as in the upstream's own exact lanes. The terms are listed beside
-/// the join so that `idx_title_search_terms_facet_match_term` is sought by
+/// count, as in the upstream's own exact lanes. Of those, only the title's
+/// own: the names the projection derives for it (scene names, apostrophe-free
+/// and `and` spellings, the name without its trailing aside) are left out,
+/// as the upstream leaves them out when it asks whether a title holds a
+/// name, so a derived name never makes an offer name a title. The filter is
+/// residual on the rows the index finds. The terms are listed beside the
+/// join so that `idx_title_search_terms_facet_match_term` is sought by
 /// `(facet, match_term)` whichever side of the join the planner reads first
 /// (see [`Reader::fetch_listed`]).
-fn form_sql(keys: usize) -> String {
+fn form_sql(keys: usize, postgres: bool) -> String {
+    let own_name = if postgres {
+        "NOT s.derived"
+    } else {
+        "s.derived = 0"
+    };
     format!(
         "WITH wanted(term, wanted_year, spelling) AS (VALUES {}), \
          found AS (SELECT DISTINCT w.term AS term, w.wanted_year AS wanted_year, \
          w.spelling AS spelling, s.title_id AS title_id \
          FROM wanted w CROSS JOIN title_search_terms s \
          WHERE s.facet = {{}} AND s.match_term IN ({}) AND s.match_term = w.term \
-         AND s.term_kind IN ('name', 'alias', 'tagged_alias') \
+         AND s.term_kind IN ('name', 'alias', 'tagged_alias') AND {own_name} \
          AND (w.wanted_year IS NULL \
          OR (s.match_year = w.wanted_year AND s.literal_term = w.spelling))), \
          ranked AS (SELECT term, wanted_year, spelling, title_id, \
@@ -690,10 +705,12 @@ async fn read_forms(
             ]
         })
         .collect::<Vec<_>>();
+    let postgres = reader.is_postgres();
     let mut by_key = BTreeMap::new();
     for facet in &FACETS {
         let facet = [SqlArg::Text(facet.as_str().to_owned())];
-        for row in &reader.fetch_listed(&rows, &facet, &[0], form_sql).await? {
+        let sql = |keys| form_sql(keys, postgres);
+        for row in &reader.fetch_listed(&rows, &facet, &[0], sql).await? {
             insert_capped(
                 &mut by_key,
                 (
