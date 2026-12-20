@@ -399,18 +399,22 @@ jobs:
           url=http://127.0.0.1:18081/graphql
 
           # Hex only, so its raw, percent-encoded and form-encoded forms are
-          # the same string and one fixed-string search covers them all.
+          # the same string and one fixed-string search covers them all. The
+          # searches read it from a file, never from the command line.
           key="psc68$(openssl rand -hex 24)"
           echo "::add-mask::$key"
+          (umask 077 && printf '%s\n' "$key" > "$work/key.pattern")
 
           # Bound to the Docker bridge address: reachable from the container,
-          # not from outside the runner.
+          # not from outside the runner. The fake gateway gets the expected
+          # key from its environment and logs only whether it matched.
           bridge=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
           port=18090
-          : > "$work/requests.log"
-          python3 -I .github/scripts/primescryer-mock-gateway.py "$bridge" "$port" "$work/requests.log" &
+          : > "$work/requests.jsonl"
+          MOCK_GATEWAY_KEY="$key" python3 -I .github/scripts/primescryer-mock-gateway.py \
+            "$bridge" "$port" "$work/requests.jsonl" &
           mock_pid=$!
-          trap 'kill "$mock_pid" 2>/dev/null || true; rm -f "$work/auth.hdr"' EXIT
+          trap 'kill "$mock_pid" 2>/dev/null || true; rm -f "$work/auth.hdr" "$work/key.pattern"' EXIT
           ready=false
           for attempt in $(seq 1 30); do
             if curl -s -o /dev/null --max-time 2 "http://$bridge:$port/ready"; then
@@ -454,10 +458,16 @@ jobs:
           bash .github/scripts/primescryer-smoke-first-access.sh primescryer-smoke-key "$url" "$work"
 
           # The same two operations as the gateway probe above. Each must get
-          # HTTP 200 and a GraphQL envelope from the local Scryer.
+          # HTTP 200 and a GraphQL envelope from the local Scryer, and must
+          # send at least one request to /graphql on the fake gateway, every
+          # one of them with exactly one key parameter holding the configured
+          # value. The local request is synchronous, so the gateway requests
+          # an operation made are the log lines written after its watermark.
+          : > "$work/ops.md"
           request() {
-            local name=$1 payload=$2 http
-            if ! http=$(curl -sS -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
+            local name=$1 payload=$2 http before total graphql keyed ops
+            before=$(wc -l < "$work/requests.jsonl")
+            if ! http=$(curl -sS -o "$work/$name.out" -D "$work/$name.hdr" -w '%{http_code}' --max-time 90 \
               -H 'content-type: application/json' -H @"$work/auth.hdr" \
               --data "$payload" "$url"); then
               echo "::error::$name (keyed gateway URL): request to the local Scryer did not complete"
@@ -472,6 +482,20 @@ jobs:
               echo "::error::$name (keyed gateway URL): response is not a GraphQL envelope"
               exit 1
             fi
+            tail -n +"$((before + 1))" "$work/requests.jsonl" > "$work/$name.requests"
+            total=$(jq -s 'length' "$work/$name.requests")
+            graphql=$(jq -s '[.[] | select(.path == "/graphql")] | length' "$work/$name.requests")
+            keyed=$(jq -s '[.[] | select(.path == "/graphql" and .key_ok == true)] | length' "$work/$name.requests")
+            ops=$(jq -rs '[.[].operations[]] | unique | join(", ")' "$work/$name.requests")
+            echo "| \`$name\` | $total | $graphql | $keyed | ${ops:--} |" >> "$work/ops.md"
+            if [ "$keyed" -lt 1 ]; then
+              echo "::error::$name: no request to /graphql with the configured key reached the fake gateway"
+              exit 1
+            fi
+            if [ "$keyed" != "$graphql" ]; then
+              echo "::error::$name: $((graphql - keyed)) request(s) to /graphql lacked the configured key"
+              exit 1
+            fi
           }
           request searchMetadata \
             '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}'
@@ -479,60 +503,67 @@ jobs:
             '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}'
           rm -f "$work/auth.hdr"
 
+          # Stop first so Scryer flushes its log files and database.
+          docker stop --time 30 primescryer-smoke-key >/dev/null
           docker logs primescryer-smoke-key > "$work/container.log" 2>&1
           kill "$mock_pid" 2>/dev/null || true
 
-          gateway_requests=$(grep -vc '^GET /ready' "$work/requests.log" || true)
-          keyed_requests=$(grep -cF -- "key=$key" "$work/requests.log" || true)
           gateway_records=$(grep -cF 'scryer_infrastructure_metadata::metadata::gateway' "$work/container.log" || true)
-          output_hits=$(grep -cF -- "$key" "$work/container.log" || true)
-          answer_hits=$(cat "$work/searchMetadata.out" "$work/metadataMovie.out" | grep -cF -- "$key" || true)
-          # Log files and anything else Scryer wrote under /config, except the
-          # database, whose matches are reported below.
-          file_hits=$(cd "$cfg" && grep -rlF --exclude='scryer.db*' -- "$key" . 2>/dev/null | paste -sd, - || true)
-          db_hits=$(cd "$cfg" && grep -rlF --include='scryer.db*' -- "$key" . 2>/dev/null | paste -sd, - || true)
-          paths=$(grep -v '^GET /ready' "$work/requests.log" | sed -E 's/\?.*//' | sort | uniq -c \
-            | awk '{printf "%s%s %s (%s)", (NR > 1 ? ", " : ""), $2, $3, $1}' || true)
-          rm -f "$work/requests.log"
+
+          # A match fails the job, and so does a search that could not read
+          # its input (grep exit status above 1): an unreadable file is not
+          # proof that the key is absent. /config is searched as root, the
+          # database, its WAL and every other scryer.db* file included.
+          failed=0
+          : > "$work/leaks.md"
+          leak_check() {
+            local label=$1 rc=0
+            shift
+            "$@" > "$work/leak.out" 2> "$work/leak.err" || rc=$?
+            case "$rc" in
+              0)
+                echo "::error::the gateway key appears in $label"
+                echo "| $label | found $(paste -sd, - < "$work/leak.out" | sed "s|$cfg|/config|g") |" >> "$work/leaks.md"
+                failed=1
+                ;;
+              1)
+                echo "| $label | none |" >> "$work/leaks.md"
+                ;;
+              *)
+                echo "::error::could not search $label (grep exit status $rc)"
+                sed "s|$cfg|/config|g" "$work/leak.err" | head -n 5
+                echo "| $label | search failed (exit $rc) |" >> "$work/leaks.md"
+                failed=1
+                ;;
+            esac
+          }
+          leak_check "container output" grep -qF -f "$work/key.pattern" "$work/container.log"
+          leak_check "files under /config (database and WAL included)" sudo grep -rlF -f "$work/key.pattern" "$cfg"
+          leak_check "GraphQL answers to the client (headers and bodies)" \
+            grep -lF -f "$work/key.pattern" \
+            "$work/searchMetadata.hdr" "$work/searchMetadata.out" \
+            "$work/metadataMovie.hdr" "$work/metadataMovie.out"
 
           {
             echo "### Metadata gateway URL with a query key (PSC-59)"
             echo
             echo "Container with \`SCRYER_METADATA_GATEWAY_GRAPHQL_URL\` pointing at a fake gateway on the runner, with a synthetic \`?key=\`, \`RUST_LOG=debug,rmcp=warn\`. The fake gateway echoes the request URI in its errors."
             echo
-            echo "| Check | Result |"
+            echo "| Operation | Gateway requests | To /graphql | With the configured key | Gateway operations |"
+            echo "|---|---|---|---|---|"
+            cat "$work/ops.md"
+            echo
+            echo "| Key searched in | Result |"
             echo "|---|---|"
-            echo "| Requests at the fake gateway | ${gateway_requests} (${paths:-none}) |"
-            echo "| Requests carrying the key | ${keyed_requests} |"
+            cat "$work/leaks.md"
             echo "| Gateway client log records | ${gateway_records} |"
-            echo "| Key in container output | ${output_hits} lines |"
-            echo "| Key in files under /config (database excluded) | ${file_hits:-none} |"
-            echo "| Key in the database files (reported, not a gate) | ${db_hits:-none} |"
-            echo "| Key in GraphQL answers to the client | ${answer_hits} lines |"
           } > "$work/key-summary.md"
 
-          failed=0
-          if [ "${keyed_requests:-0}" -lt 1 ]; then
-            echo "::error::no request with the configured key reached the fake gateway; the keyed URL was not used"
-            failed=1
-          fi
           if [ "${gateway_records:-0}" -lt 1 ]; then
             echo "::error::no gateway client log record; the log check observed nothing"
             failed=1
           fi
-          if [ "${output_hits:-0}" -gt 0 ]; then
-            echo "::error::the gateway key appears in ${output_hits} lines of the container output"
-            failed=1
-          fi
-          if [ -n "$file_hits" ]; then
-            echo "::error::the gateway key appears in files under /config: ${file_hits}"
-            failed=1
-          fi
-          if [ "${answer_hits:-0}" -gt 0 ]; then
-            echo "::error::the gateway key appears in the GraphQL answers to the client"
-            failed=1
-          fi
-          rm -f "$work/container.log"
+          rm -f "$work/container.log" "$work/key.pattern" "$work/leak.out" "$work/leak.err"
           exit "$failed"
 
       # Only a publication run keeps the image: the exact image that passed
