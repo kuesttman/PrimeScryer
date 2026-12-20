@@ -123,7 +123,8 @@ export type CatalogTitleName = {
 export type CatalogComparisonPage<T> = CatalogPage<T> & {
   comparison: CatalogComparisonState | null;
   partial: boolean;
-  warning: "COMPARISON_INCOMPLETE" | null;
+  /** Only the plan asks for it, the one view the server sends it on. */
+  warning?: "COMPARISON_INCOMPLETE" | null;
   titles: ReadonlyMap<string, CatalogTitleName>;
 };
 

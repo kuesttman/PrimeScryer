@@ -10,11 +10,13 @@ const COMPARISON_STATE = `
       completedAt
       failureReason`;
 
-/** The page fields every view reads besides its rows. */
+/**
+ * The page fields every view reads besides its rows. Only the plan asks for
+ * `warning`, the one view the server sends it on.
+ */
 const PAGE_FIELDS = `
     nextCursor
-    partial
-    warning`;
+    partial`;
 
 /** The offer as every row names it: its text fields, never a stream URL. */
 const OFFER_TEXT = `
@@ -83,6 +85,7 @@ export const catalogAcquisitionPlanQuery = `query CatalogAcquisitionPlan($source
   catalogAcquisitionPlan(sourceId: $sourceId, limit: $limit, cursor: $cursor) {
     comparison {${COMPARISON_STATE}
     }${PAGE_FIELDS}
+    warning
     items {${OFFER_TEXT}
       targetTitleId
       targetFacet
