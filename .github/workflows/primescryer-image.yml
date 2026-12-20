@@ -36,7 +36,7 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
@@ -223,56 +223,21 @@ jobs:
           exit 1
 
       # Everything that touches the setup code, the password or the session
-      # token stays inside this one step; none of them is written to the
-      # environment, an output or the log.
+      # token stays inside this step and the first-access script; none of them
+      # is written to the environment, an output or the log.
       - name: First access and metadata gateway probe
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/smoke"
-          mkdir -p "$work"
-          chmod 700 "$work"
           url=http://127.0.0.1:18080/graphql
-
-          setup_code=""
-          for attempt in $(seq 1 30); do
-            setup_code=$(docker logs primescryer-smoke 2>&1 \
-              | sed -nE 's/.*Scryer one-time setup code: ([A-Z0-9]{3}-[A-Z0-9]{3}).*/\1/p' | tail -n 1)
-            [ -n "$setup_code" ] && break
-            sleep 1
-          done
-          if [ -z "$setup_code" ]; then
-            echo "::error::setup code not found in the container output"
-            exit 1
-          fi
-          echo "::add-mask::$setup_code"
-
-          password=$(openssl rand -base64 48 | tr -d '\n/+=')
-          echo "::add-mask::$password"
-
-          jq -n --arg code "$setup_code" --arg pw "$password" '{
-            query: "mutation PrimeScryerSmokeSetup($input: CompleteInitialAuthenticationInput!) { completeInitialAuthentication(input: $input) { completed login { token } } }",
-            variables: { input: { mode: "PASSWORD", password: $pw, acknowledgeNoAuthentication: false, setupCode: $code } }
-          }' > "$work/setup.json"
-          setup_http=$(curl -s -o "$work/setup.out" -w '%{http_code}' --max-time 60 \
-            -H 'content-type: application/json' --data @"$work/setup.json" "$url" || true)
-          token=$(jq -r '.data.completeInitialAuthentication.login.token // empty' "$work/setup.out" 2>/dev/null || true)
-          completed=$(jq -r '.data.completeInitialAuthentication.completed // false' "$work/setup.out" 2>/dev/null || echo false)
-          setup_codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-")/\(.extensions.reason // "-")"] | join(", ")' "$work/setup.out" 2>/dev/null || echo "unparsed")
-          [ -n "$token" ] && echo "::add-mask::$token"
-          rm -f "$work/setup.json" "$work/setup.out"
-          {
-            echo "SETUP_HTTP=$setup_http"
-            echo "SETUP_COMPLETED=$completed"
-            echo "SETUP_ERRORS=${setup_codes:--}"
-          } >> "$GITHUB_ENV"
-          if [ "$completed" != true ] || [ -z "$token" ]; then
-            echo "::error::first access did not complete (HTTP $setup_http, codes: ${setup_codes:--})"
-            exit 1
-          fi
-
-          printf 'authorization: Bearer %s\n' "$token" > "$work/auth.hdr"
           trap 'rm -f "$work/auth.hdr"' EXIT
-          chmod 600 "$work/auth.hdr"
+
+          status=0
+          bash .github/scripts/primescryer-smoke-first-access.sh primescryer-smoke "$url" "$work" || status=$?
+          if [ -f "$work/setup.env" ]; then
+            cat "$work/setup.env" >> "$GITHUB_ENV"
+          fi
+          [ "$status" = 0 ] || exit "$status"
 
           # One search by name and one read by external id, the same
           # operations the add-title screen uses. Public, well-known title.
@@ -348,6 +313,160 @@ jobs:
           } > "$work/gateway-summary.md"
           rm -f "$work/auth.hdr"
 
+      # PSC-59: the gateway endpoint may carry its key in the query. A second
+      # container points SCRYER_METADATA_GATEWAY_GRAPHQL_URL at a fake gateway
+      # on the runner, with a synthetic ?key= and debug logging. The fake
+      # gateway echoes the request URI back in its errors, the way a reflecting
+      # gateway or proxy would. The job fails unless the key reaches the fake
+      # gateway and appears nowhere in the container output, its log files or
+      # the answers Scryer returns. Nothing in this step prints the key or the
+      # container's free-text output.
+      - name: Metadata gateway URL with a query key
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/smoke-key"
+          cfg="$RUNNER_TEMP/scryer-config-key"
+          mkdir -p "$work" "$cfg"
+          chmod 700 "$work"
+          url=http://127.0.0.1:18081/graphql
+
+          # Hex only, so its raw, percent-encoded and form-encoded forms are
+          # the same string and one fixed-string search covers them all.
+          key="psc68$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+
+          # Bound to the Docker bridge address: reachable from the container,
+          # not from outside the runner.
+          bridge=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          port=18090
+          : > "$work/requests.log"
+          python3 -I .github/scripts/primescryer-mock-gateway.py "$bridge" "$port" "$work/requests.log" &
+          mock_pid=$!
+          trap 'kill "$mock_pid" 2>/dev/null || true; rm -f "$work/auth.hdr"' EXIT
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -s -o /dev/null --max-time 2 "http://$bridge:$port/ready"; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            echo "::error::the fake gateway did not start"
+            exit 1
+          fi
+
+          SCRYER_METADATA_GATEWAY_GRAPHQL_URL="http://$bridge:$port/graphql?key=$key" \
+          docker run -d --name primescryer-smoke-key \
+            -p 127.0.0.1:18081:8080 \
+            -v "$cfg:/config" \
+            -e PUID="$(id -u)" -e PGID="$(id -g)" \
+            -e RUST_LOG=debug,rmcp=warn \
+            -e SCRYER_METADATA_GATEWAY_GRAPHQL_URL \
+            "$IMAGE_TAG" >/dev/null
+
+          healthy=false
+          for attempt in $(seq 1 120); do
+            if [ "$(docker inspect -f '{{.State.Running}}' primescryer-smoke-key)" != true ]; then
+              echo "::error::the container with the keyed gateway URL exited before /health answered"
+              exit 1
+            fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18081/health || true)
+            if [ "$code" = 200 ]; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" != true ]; then
+            echo "::error::/health did not answer 200 within the bound (keyed gateway URL)"
+            exit 1
+          fi
+
+          bash .github/scripts/primescryer-smoke-first-access.sh primescryer-smoke-key "$url" "$work"
+
+          # The same two operations as the gateway probe above. Each must get
+          # HTTP 200 and a GraphQL envelope from the local Scryer.
+          request() {
+            local name=$1 payload=$2 http
+            if ! http=$(curl -sS -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
+              -H 'content-type: application/json' -H @"$work/auth.hdr" \
+              --data "$payload" "$url"); then
+              echo "::error::$name (keyed gateway URL): request to the local Scryer did not complete"
+              exit 1
+            fi
+            if [ "$http" != 200 ]; then
+              echo "::error::$name (keyed gateway URL): local Scryer answered HTTP $http"
+              exit 1
+            fi
+            if ! jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
+              "$work/$name.out" >/dev/null 2>&1; then
+              echo "::error::$name (keyed gateway URL): response is not a GraphQL envelope"
+              exit 1
+            fi
+          }
+          request searchMetadata \
+            '{"query":"query PrimeScryerSmokeSearch { searchMetadata(query: \"The Matrix\", type: MOVIE, limit: 5, year: 1999) { tvdbId tmdbId imdbId name year } }"}'
+          request metadataMovie \
+            '{"query":"query PrimeScryerSmokeMovie { metadataMovie(input: { tmdbId: 603 }) { tvdbId tmdbId imdbId name year } }"}'
+          rm -f "$work/auth.hdr"
+
+          docker logs primescryer-smoke-key > "$work/container.log" 2>&1
+          kill "$mock_pid" 2>/dev/null || true
+
+          gateway_requests=$(grep -vc '^GET /ready' "$work/requests.log" || true)
+          keyed_requests=$(grep -cF -- "key=$key" "$work/requests.log" || true)
+          gateway_records=$(grep -cF 'scryer_infrastructure_metadata::metadata::gateway' "$work/container.log" || true)
+          output_hits=$(grep -cF -- "$key" "$work/container.log" || true)
+          answer_hits=$(cat "$work/searchMetadata.out" "$work/metadataMovie.out" | grep -cF -- "$key" || true)
+          # Log files and anything else Scryer wrote under /config, except the
+          # database, whose matches are reported below.
+          file_hits=$(cd "$cfg" && grep -rlF --exclude='scryer.db*' -- "$key" . 2>/dev/null | paste -sd, - || true)
+          db_hits=$(cd "$cfg" && grep -rlF --include='scryer.db*' -- "$key" . 2>/dev/null | paste -sd, - || true)
+          paths=$(grep -v '^GET /ready' "$work/requests.log" | sed -E 's/\?.*//' | sort | uniq -c \
+            | awk '{printf "%s%s %s (%s)", (NR > 1 ? ", " : ""), $2, $3, $1}' || true)
+          rm -f "$work/requests.log"
+
+          {
+            echo "### Metadata gateway URL with a query key (PSC-59)"
+            echo
+            echo "Container with \`SCRYER_METADATA_GATEWAY_GRAPHQL_URL\` pointing at a fake gateway on the runner, with a synthetic \`?key=\`, \`RUST_LOG=debug,rmcp=warn\`. The fake gateway echoes the request URI in its errors."
+            echo
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| Requests at the fake gateway | ${gateway_requests} (${paths:-none}) |"
+            echo "| Requests carrying the key | ${keyed_requests} |"
+            echo "| Gateway client log records | ${gateway_records} |"
+            echo "| Key in container output | ${output_hits} lines |"
+            echo "| Key in files under /config (database excluded) | ${file_hits:-none} |"
+            echo "| Key in the database files (reported, not a gate) | ${db_hits:-none} |"
+            echo "| Key in GraphQL answers to the client | ${answer_hits} lines |"
+          } > "$work/key-summary.md"
+
+          failed=0
+          if [ "${keyed_requests:-0}" -lt 1 ]; then
+            echo "::error::no request with the configured key reached the fake gateway; the keyed URL was not used"
+            failed=1
+          fi
+          if [ "${gateway_records:-0}" -lt 1 ]; then
+            echo "::error::no gateway client log record; the log check observed nothing"
+            failed=1
+          fi
+          if [ "${output_hits:-0}" -gt 0 ]; then
+            echo "::error::the gateway key appears in ${output_hits} lines of the container output"
+            failed=1
+          fi
+          if [ -n "$file_hits" ]; then
+            echo "::error::the gateway key appears in files under /config: ${file_hits}"
+            failed=1
+          fi
+          if [ "${answer_hits:-0}" -gt 0 ]; then
+            echo "::error::the gateway key appears in the GraphQL answers to the client"
+            failed=1
+          fi
+          rm -f "$work/container.log"
+          exit "$failed"
+
       - name: Gateway client log lines
         if: always()
         run: |
@@ -390,6 +509,10 @@ jobs:
               cat "$RUNNER_TEMP/smoke/gateway-summary.md"
               echo
             fi
+            if [ -f "$RUNNER_TEMP/smoke-key/key-summary.md" ]; then
+              cat "$RUNNER_TEMP/smoke-key/key-summary.md"
+              echo
+            fi
             if [ -s "$RUNNER_TEMP/smoke-warn.log" ]; then
               echo "<details><summary>Server WARN/ERROR records (selected fields)</summary>"
               echo
@@ -424,4 +547,5 @@ jobs:
 
       - name: Stop container
         if: always()
-        run: docker rm -f primescryer-smoke >/dev/null 2>&1 || true
+        run: docker rm -f primescryer-smoke primescryer-smoke-key >/dev/null 2>&1 || true
+
