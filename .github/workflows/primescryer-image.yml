@@ -322,48 +322,35 @@ jobs:
 
           # One search by name and one read by external id, the same
           # operations the add-title screen uses. Public, well-known title.
-          # Each probe must reach the local Scryer, get HTTP 200 and a GraphQL
-          # envelope back (data, or errors from the operation); anything else
-          # fails the job. What the gateway answered is a recorded fact, read
-          # from structured server log fields, not a gate.
+          # This probe talks to the real SMG, an external service, so it is
+          # reported and never gates the job: an SMG outage must not block a
+          # build or a publication. The next step gates the same operations
+          # against a fake gateway on the runner.
           probe() {
             local name=$1 opname=$2 payload=$3 path=$4
-            local http
+            local http envelope found codes smg
             if ! http=$(curl -sS -o "$work/$name.out" -w '%{http_code}' --max-time 90 \
               -H 'content-type: application/json' -H @"$work/auth.hdr" \
               --data "$payload" "$url"); then
-              echo "::error::$name: request to the local Scryer did not complete"
-              exit 1
+              http="no answer"
             fi
-            if [ "$http" != 200 ]; then
-              echo "::error::$name: local Scryer answered HTTP $http"
-              exit 1
-            fi
-            if ! jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
+            if jq -e 'type == "object" and ((.data | type) == "object" or ((.errors | type) == "array" and (.errors | length) > 0))' \
               "$work/$name.out" >/dev/null 2>&1; then
-              echo "::error::$name: response is not a GraphQL envelope"
-              exit 1
+              envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
+              found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
+              codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
+            else
+              envelope="not GraphQL"
+              found="-"
+              codes="-"
             fi
-            local envelope found codes smg
-            envelope=$(jq -r '[(if (.data | type) == "object" then "data" else empty end), (if (.errors | length) > 0 then "errors" else empty end)] | join("+")' "$work/$name.out")
-            found=$(jq -r "if ($path) == null then \"no\" elif (($path) | type) == \"array\" then (if (($path) | length) > 0 then \"yes (\(($path) | length))\" else \"no (0)\" end) else \"yes\" end" "$work/$name.out")
-            codes=$(jq -r '[.errors[]? | "\(.extensions.code // "-") / \(.extensions.reason // "-")"] | if length == 0 then "-" else join(", ") end' "$work/$name.out")
             smg=$(docker logs primescryer-smoke 2>&1 \
               | jq -Rr --arg op "$opname" 'fromjson? | select(type == "object")
                   | select(.target == "scryer_infrastructure_metadata::metadata::gateway::client")
                   | select(.context.request.operation_name == $op)
                   | .fields.status // empty' \
-              | sort -u | paste -sd, -)
+              | sort -u | paste -sd, - || true)
             echo "| \`$name\` | $http | $envelope | $found | $codes | ${smg:-none logged} |" >> "$work/table.md"
-            # A probe has measured the gateway only if the operation's data
-            # came back (a successful gateway answer) or the gateway client
-            # logged a status for it (a rejection such as today's 401). An
-            # error raised by the local Scryer alone, like a query the schema
-            # refuses or a rejected bearer, leaves neither and fails the job.
-            if [ "$(jq -r "($path) != null" "$work/$name.out")" != true ] && [ -z "$smg" ]; then
-              echo "::error::$name: no data and no gateway status logged; the probe did not reach the gateway"
-              exit 1
-            fi
           }
 
           : > "$work/table.md"
@@ -377,7 +364,7 @@ jobs:
           {
             echo "### Metadata gateway probe"
             echo
-            echo "Build without the SMG registration secret. The local columns gate the job; the SMG column is reported, not a gate."
+            echo "Build without the SMG registration secret, against the real SMG. Reported, not a gate."
             echo
             echo "| Operation | Scryer HTTP | Envelope | Result | Scryer extensions.code / reason | SMG status (server log) |"
             echo "|---|---|---|---|---|---|"
