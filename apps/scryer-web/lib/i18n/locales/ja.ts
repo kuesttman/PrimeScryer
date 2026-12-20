@@ -3626,7 +3626,7 @@ const ja: LocaleDictionary = {
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "タイトルの不良ファイルを確認できなかったため、インポートはレビュー待ちになります。",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
-    "システム時計が5分以上ずれているため、PrimeScryerはメタデータゲートウェイに接続できません。システム時計を同期してScryerを再起動してください。",
+    "システム時計が5分以上ずれているため、PrimeScryerはメタデータゲートウェイに接続できません。システム時計を同期してPrimeScryerを再起動してください。",
   "initialAuth.title": "PrimeScryer へのアクセスを設定",
   "initialAuth.description":
     "続行する前に、このインスタンスでサインインを必須にするかどうかを選択してください。",
@@ -9567,7 +9567,7 @@ const ja: LocaleDictionary = {
   "settings.libraryFullHashBackfillDisableTitle":
     "夜間ハッシュをオフにしますか？",
   "settings.libraryFullHashBackfillDisableWarning":
-    "これを無効にすると、特定のファイル移動が100%安全であることをScryerが保証しにくくなります。",
+    "これを無効にすると、特定のファイル移動が100%安全であることをPrimeScryerが保証しにくくなります。",
   "settings.libraryFullHashBackfillDisableConfirm": "オフにする",
   "settings.libraryFullHashBackfillEnabledStatus":
     "このライブラリの夜間ハッシュをオンにしました。",
@@ -10146,7 +10146,7 @@ const ja: LocaleDictionary = {
   "setup.freshSetupDescription":
     "メディアパスを設定し、qBittorrentなどのプロバイダーをインストールし、クライアントとインデクサーをステップごとに追加します。",
   "setup.importSetup": "Sonarr / Radarrからインポート",
-  "setup.importSetupDescription": "既存の設定をScryerに取り込みます。",
+  "setup.importSetupDescription": "既存の設定をPrimeScryerに取り込みます。",
   "setup.restoreSetup": "バックアップから復元",
   "setup.restoreSetupDescription":
     "PrimeScryer のバックアップバンドルをアップロードして、この新しいインスタンスに復元します。",
@@ -10295,7 +10295,7 @@ const ja: LocaleDictionary = {
   "setup.weaverHookLink": "詳しく見る",
   "setup.indexerTitle": "インデクサーを追加",
   "setup.indexerDescription":
-    "インデクサーはScryerが検索するリリースデータベースを提供します。",
+    "インデクサーはPrimeScryerが検索するリリースデータベースを提供します。",
   "setup.summaryTitle": "準備完了",
   "setup.summaryDescription":
     "設定内容は以下の通りです。後で設定から変更できます。",

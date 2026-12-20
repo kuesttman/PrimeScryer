@@ -153,10 +153,10 @@ const sr: LocaleDictionary = {
     "Ова ставка је датотека означена као лоша за свој наслов. Потврдите да бисте је вратили и уклонили ознаку.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "PrimeScryer не може да се повеже са мрежним пролазом за метаподатке јер системски сат одступа више од 5 минута. Синхронизујте системски сат и поново покрените PrimeScryer.",
-  "initialAuth.title": "Подесите приступ Scryer-у",
+  "initialAuth.title": "Подесите приступ PrimeScryer-у",
   "initialAuth.description":
     "Пре наставка изаберите да ли ова инстанца захтева пријаву.",
-  "initialAuth.choose": "Како људи треба да приступају Scryer-у?",
+  "initialAuth.choose": "Како људи треба да приступају PrimeScryer-у?",
   "initialAuth.passwordMode": "Захтевај администраторску лозинку",
   "initialAuth.noAuthMode": "Настави без аутентификације",
   "initialAuth.environment":
@@ -168,22 +168,22 @@ const sr: LocaleDictionary = {
   "initialAuth.mismatch": "Лозинке се не поклапају.",
   "initialAuth.acknowledge":
     "Разумем да свако ко може да приступи овој инстанци без аутентификације може да делује као администратор. Постојећа мрежна ограничења и даље важе.",
-  "initialAuth.networkHeading": "Ко може да приступи Scryer-у?",
+  "initialAuth.networkHeading": "Ко може да приступи PrimeScryer-у?",
   "initialAuth.networkLocal": "Само овај рачунар",
   "initialAuth.networkLocalBody": "Доступно на localhost.",
   "initialAuth.networkOther":
-    "Други рачунари могу да комуницирају са Scryer-ом",
+    "Други рачунари могу да комуницирају са PrimeScryer-ом",
   "initialAuth.networkOtherBody":
-    "Други уређаји на вашој мрежи могу да приступе Scryer-у. Ступа на снагу након поновног покретања.",
+    "Други уређаји на вашој мрежи могу да приступе PrimeScryer-у. Ступа на снагу након поновног покретања.",
   "initialAuth.networkContainer":
     "Мрежни приступ одређују портови које ваш контејнер објављује.",
   "initialAuth.networkEnvironment":
-    "Ова инсталација фиксира адресу Scryer-а помоћу SCRYER_BIND.",
+    "Ова инсталација фиксира адресу PrimeScryer-а помоћу SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Без аутентификације свако на вашој мрежи ко може да приступи Scryer-у добија пун администраторски приступ, а приступ без аутентификације са других рачунара је застарео. Ако други рачунари треба да користе PrimeScryer, уместо тога изаберите „Захтевај администраторску лозинку“.",
+    "Без аутентификације свако на вашој мрежи ко може да приступи PrimeScryer-у добија пун администраторски приступ, а приступ без аутентификације са других рачунара је застарео. Ако други рачунари треба да користе PrimeScryer, уместо тога изаберите „Захтевај администраторску лозинку“.",
   "initialAuth.restartTitle": "Поново покрени PrimeScryer",
   "initialAuth.restartBody":
-    "Подешавање је сачувано. Други рачунари могу да приступе Scryer-у након поновног покретања.",
+    "Подешавање је сачувано. Други рачунари могу да приступе PrimeScryer-у након поновног покретања.",
   "initialAuth.restartNow": "Поново покрени сада",
   "initialAuth.restartLater": "Поново покрени касније",
   "initialAuth.restarting": "PrimeScryer се поново покреће…",
@@ -191,7 +191,7 @@ const sr: LocaleDictionary = {
     "PrimeScryer не одговара већ 45 секунди. Проверите излаз сервера, а затим поново учитајте ову страницу.",
   "initialAuth.code": "Код за подешавање",
   "initialAuth.codeHelp":
-    "Једнократни код потражите у конзоли сервера или у излазу контејнера/сервиса. На десктопу отворите logs/console.log у фасцикли са подацима Scryer-а. Поновно покретање Scryer-а мења код.",
+    "Једнократни код потражите у конзоли сервера или у излазу контејнера/сервиса. На десктопу отворите logs/console.log у фасцикли са подацима PrimeScryer-а. Поновно покретање PrimeScryer-а мења код.",
   "initialAuth.continue": "Сачувај лозинку и настави",
   "initialAuth.continueWithout": "Потврди рад без аутентификације и настави",
   "initialAuth.saving": "Чување…",
@@ -206,7 +206,7 @@ const sr: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Пријавите се привременом администраторском лозинком и замените је.",
   "initialAuth.invalidCode":
-    "Унесите код за подешавање из конзоле сервера или, на десктопу, из logs/console.log у фасцикли са подацима Scryer-а.",
+    "Унесите код за подешавање из конзоле сервера или, на десктопу, из logs/console.log у фасцикли са подацима PrimeScryer-а.",
   "initialAuth.rateLimited":
     "Превише нетачних кодова за подешавање. Сачекајте један минут и покушајте поново.",
   "initialAuth.modeConflict":
@@ -226,7 +226,7 @@ const sr: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Унесите IP адресу, на пример 127.0.0.1 или 192.168.1.20, без порта.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "SCRYER_BIND поставља адресу Scryer-а на овој инсталацији, па се овде не може променити.",
+    "SCRYER_BIND поставља адресу PrimeScryer-а на овој инсталацији, па се овде не може променити.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Изаберите адресу или подразумевану вредност, не обоје.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
@@ -260,7 +260,7 @@ const sr: LocaleDictionary = {
   "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
     "Додајте поуздани прокси пре него што прихватите прослеђене адресе само од поузданих проксија.",
   "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
-    "Scryer-у је приступљено преко имена хоста које није на листи дозвољених имена хостова.",
+    "PrimeScryer-у је приступљено преко имена хоста које није на листи дозвољених имена хостова.",
   "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
     "URL артефакта се разрешава у приватно или на други начин забрањено одредиште.",
   "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
@@ -510,7 +510,7 @@ const sr: LocaleDictionary = {
   "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
     "ID реда чекања NZBGet-а није важећи.",
   "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
-    "Ова верзија NZBGet-а је превише стара. Scryer-у је потребан NZBGet 12.0 или новији.",
+    "Ова верзија NZBGet-а је превише стара. PrimeScryer-у је потребан NZBGet 12.0 или новији.",
   "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
     "Разрешени NZB артефакт премашује ограничење величине.",
   "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
@@ -2550,11 +2550,11 @@ const sr: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Скуп правила животног циклуса није пронађен.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Ово правило долази са Scryer-ом и не може да се уређује. Може да се прегледа и да му се мења стање.",
+    "Ово правило долази са PrimeScryer-ом и не може да се уређује. Може да се прегледа и да му се мења стање.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Ово правило долази са Scryer-ом и не може да се обрише. Уместо тога га поставите на „Искључено“.",
+    "Ово правило долази са PrimeScryer-ом и не може да се обрише. Уместо тога га поставите на „Искључено“.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Ово правило долази са Scryer-ом и не може да се преименује.",
+    "Ово правило долази са PrimeScryer-ом и не може да се преименује.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Извор правила животног циклуса није важећи.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -3064,7 +3064,7 @@ const sr: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "Артефакту додатка није могло да се верује.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Овај додатак је блокиран на овој верзији Scryer-а, па не може да се тестира.",
+    "Овај додатак је блокиран на овој верзији PrimeScryer-а, па не може да се тестира.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli декомпресија додатака није уграђена у ово циљно издање.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -3212,7 +3212,7 @@ const sr: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Овај додатак није доступан у каталогу додатака.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Додатак више нема издање компатибилно са овом верзијом Scryer-а.",
+    "Додатак више нема издање компатибилно са овом верзијом PrimeScryer-а.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Овај додатак више није инсталиран.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3566,7 +3566,7 @@ const sr: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Пакет резервне копије се још прави.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Табеле резервне копије не одговарају ономе што ова верзија Scryer-а може да врати.",
+    "Табеле резервне копије не одговарају ономе што ова верзија PrimeScryer-а може да врати.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
     "Ова резервна копија садржи више ставки него што PrimeScryer резервна копија има, па не може да се врати.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
@@ -4714,7 +4714,7 @@ const sr: LocaleDictionary = {
     "TorBox налог садржи више ставки него што PrimeScryer проверава при новом преузимању. Уклоните неке ставке у TorBox-у.",
   "settings.publicUrlTitle": "Јавни URL",
   "settings.publicUrlHelp":
-    "Адреса преко које људи и сервиси приступају Scryer-у, нпр. https://scryer.example.com. Повезивање налога и OAuth користе промену одмах; приступни кључеви је користе после поновног покретања Scryer-а.",
+    "Адреса преко које људи и сервиси приступају PrimeScryer-у, нпр. https://scryer.example.com. Повезивање налога и OAuth користе промену одмах; приступни кључеви је користе после поновног покретања PrimeScryer-а.",
   "settings.publicUrlLabel": "Јавни URL",
   "settings.publicUrlEnvironmentLocked":
     "Поставља га SCRYER_PUBLIC_URL. Промените променљиву окружења да бисте га уредили.",
@@ -4739,7 +4739,7 @@ const sr: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Ова промена зауставља рад регистрованих приступних кључева. Потврдите је да бисте сачували.",
   "settings.publicUrlPasskeyRestart":
-    "Приступни кључеви примењују промену јавног URL-а после поновног покретања Scryer-а.",
+    "Приступни кључеви примењују промену јавног URL-а после поновног покретања PrimeScryer-а.",
   "settings.publicUrlClear": "Обриши јавни URL",
   "settings.publicUrlSaved": "Јавни URL је сачуван.",
   "settings.publicUrlLoadError": "Није могуће учитати јавни URL.",
@@ -4754,16 +4754,16 @@ const sr: LocaleDictionary = {
   "settings.publicUrlBindPending":
     "Адреса за ослушкивање после поновног покретања",
   "settings.networkGroupTitle": "Мрежа",
-  "settings.networkTitle": "Ко може да приступи Scryer-у",
+  "settings.networkTitle": "Ко може да приступи PrimeScryer-у",
   "settings.networkHelp":
-    "Изаберите да ли Scryer-у може да приступи само овај рачунар или и други рачунари у вашој мрежи. Промене важе после поновног покретања Scryer-а.",
+    "Изаберите да ли PrimeScryer-у може да приступи само овај рачунар или и други рачунари у вашој мрежи. Промене важе после поновног покретања PrimeScryer-а.",
   "settings.networkAdvanced": "Напредно",
   "settings.networkCustom": "Одређена адреса на овом рачунару",
   "settings.networkCustomLabel": "IP адреса",
   "settings.networkCustomHelp":
     "Унесите IP адресу која припада овом рачунару, нпр. његову адресу у вашој мрежи. PrimeScryer задржава свој тренутни порт.",
   "settings.networkPinnedEnvironment":
-    "Ове контроле су онемогућене јер SCRYER_BIND у конфигурацији покретања Scryer-а надјачава ово подешавање. Развојна покретања преко cargo xtask serve га постављају аутоматски. Промените адресу у конфигурацији покретања и поново покрените PrimeScryer или уклоните надјачавање да бисте њиме управљали овде.",
+    "Ове контроле су онемогућене јер SCRYER_BIND у конфигурацији покретања PrimeScryer-а надјачава ово подешавање. Развојна покретања преко cargo xtask serve га постављају аутоматски. Промените адресу у конфигурацији покретања и поново покрените PrimeScryer или уклоните надјачавање да бисте њиме управљали овде.",
   "settings.networkPinnedContainer":
     "Мрежни приступ одређују портови које ваш контејнер објављује, па не може да се промени овде.",
   "settings.networkClear": "Користи подразумевано",
@@ -4774,7 +4774,7 @@ const sr: LocaleDictionary = {
   "settings.networkRestartPending":
     "PrimeScryer ће после поновног покретања ослушкивати на {{address}}.",
   "settings.networkRestartNow": "Поново покрени сада",
-  "settings.networkRestarting": "Поновно покретање Scryer-а…",
+  "settings.networkRestarting": "Поновно покретање PrimeScryer-а…",
   "settings.networkRestartUnreachable":
     "PrimeScryer се не јавља већ 45 секунди. Ако сте променили ко му може приступити, отворите га на новој адреси ({{address}}) или проверите излаз сервера.",
   "settings.networkRestartFailed": "Није могуће поново покренути PrimeScryer.",
@@ -5258,7 +5258,7 @@ const sr: LocaleDictionary = {
   "settings.openMediaServers": "Отвори медијске сервере",
   "settings.securitySkipLocalIps": "Прескочи за локалне IP адресе",
   "settings.securitySkipLocalIpsHelp":
-    "Када је укључено, позиваоци са 10.0.0.0/8, 172.16.0.0/12 или 192.168.0.0/16 могу да приступе Scryer-у без пријаве.",
+    "Када је укључено, позиваоци са 10.0.0.0/8, 172.16.0.0/12 или 192.168.0.0/16 могу да приступе PrimeScryer-у без пријаве.",
   "settings.securityMcpEnabled": "Дозволи MCP сервер",
   "settings.securityMcpEnabledHelp":
     "Омогућава агентима за програмирање да користе PrimeScryer вештине преко MCP-а на /mcp уз API кључ. Када је искључено, сваки MCP захтев се одбија; API кључеви и даље раде са GraphQL API-јем.",
@@ -5289,7 +5289,7 @@ const sr: LocaleDictionary = {
   "settings.securityTotpJellyfinLoginHelp":
     "Када је укључено, пријава прослеђивањем Jellyfin лозинке захтева корисников регистровани PrimeScryer приступни кључ или фактор апликације за аутентификацију.",
   "settings.securityTotpEmbyLoginHelp":
-    "Када је укључено, пријава преко Emby-ја, локалним Emby налогом или преко Emby Connect-а, захтева кључ за приступ или фактор потврде идентитета корисника регистрован у Scryer-у.",
+    "Када је укључено, пријава преко Emby-ја, локалним Emby налогом или преко Emby Connect-а, захтева кључ за приступ или фактор потврде идентитета корисника регистрован у PrimeScryer-у.",
   "settings.securitySavedPreference": "Сачувани избор",
   "settings.securityEffectiveMode": "Важећи режим рада",
   "settings.securityOverrideTitle": "Активно је надјачавање из окружења",
@@ -5919,7 +5919,7 @@ const sr: LocaleDictionary = {
   "settings.acquisitionConvergence": "Распоред претраге",
   "settings.acquisitionPollIntervalSeconds": "Интервал провере преузимања",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "Колико често се клијенти за преузимање проверавају због неуспелих преузимања. Промена важи након поновног покретања Scryer-а.",
+    "Колико често се клијенти за преузимање проверавају због неуспелих преузимања. Промена важи након поновног покретања PrimeScryer-а.",
   "settings.acquisitionWalkIntervalSeconds": "Интервал претраге библиотеке",
   "settings.acquisitionWalkIntervalSecondsHelp":
     "Колико често PrimeScryer прегледа ставке које недостају или се могу побољшати и тражи неке од њих. Додавање наслова или измена профила квалитета одмах покреће претрагу.",
@@ -6189,7 +6189,7 @@ const sr: LocaleDictionary = {
   "settings.mediaServerSiloDetected": "Silo откривен",
   "settings.mediaServerPathMappings": "Мапирања путања",
   "settings.mediaServerPathMappingsHelp":
-    "Свако правило се чува као путања на серверу => путања у Scryer-у.",
+    "Свако правило се чува као путања на серверу => путања у PrimeScryer-у.",
   "settings.mediaServerValidation": "Име и основни URL су обавезни.",
   "settings.noMediaServersFound": "Нису пронађене везе са медијским серверима.",
   "settings.capabilities": "Могућности",
@@ -6876,15 +6876,15 @@ const sr: LocaleDictionary = {
   "pwa.installApp": "Инсталирај PrimeScryer",
   "pwa.iosInstallHint":
     "Додирните дугме за дељење и изаберите „Додај на почетни екран“ да бисте инсталирали.",
-  "smgUpgrade.deprecatedTitle": "Препоручује се ажурирање Scryer-а",
+  "smgUpgrade.deprecatedTitle": "Препоручује се ажурирање PrimeScryer-а",
   "smgUpgrade.deprecatedBody":
-    "Подршка за ову верзију Scryer-а се ускоро завршава. Ажурирајте ускоро да бисте наставили да користите PrimeScryer.",
-  "smgUpgrade.blockedTitle": "Потребно је ажурирање Scryer-а",
+    "Подршка за ову верзију PrimeScryer-а се ускоро завршава. Ажурирајте ускоро да бисте наставили да користите PrimeScryer.",
+  "smgUpgrade.blockedTitle": "Потребно је ажурирање PrimeScryer-а",
   "smgUpgrade.blockedBody":
-    "Ова верзија Scryer-а више није подржана. Ажурирајте сада да бисте наставили да користите PrimeScryer.",
+    "Ова верзија PrimeScryer-а више није подржана. Ажурирајте сада да бисте наставили да користите PrimeScryer.",
   "smgUpgrade.minimumVersion": "Најстарија подржана верзија: {{version}}",
   "smgUpgrade.deadline": "Крај подршке: {{date}}",
-  "smgUpdate.title": "Доступно је ажурирање Scryer-а",
+  "smgUpdate.title": "Доступно је ажурирање PrimeScryer-а",
   "smgUpdate.body": "Користите {{current}}. Најновија је {{latest}}.",
   "smgUpdate.releaseNotes": "Белешке о издању",
   "title.addAndQueue": "Додај наслов и стави у ред",
@@ -7310,12 +7310,12 @@ const sr: LocaleDictionary = {
   "activity.import": "Увоз",
   "activity.activity": "Активност",
   "activity.history": "Историја",
-  "activity.running.title": "Извршава се у Scryer-у",
+  "activity.running.title": "Извршава се у PrimeScryer-у",
   "activity.running.waiting": "Транскодирања на чекању: {{count}}",
   "activity.running.showAllFailures": "Прикажи све неуспехе ({{count}})",
   "activity.running.dismissAll": "Одбаци све",
   "activity.running.openRun": "Прикажи у Пословима",
-  "activity.jobs.runsInScryer": "Извршава се у Scryer-у",
+  "activity.jobs.runsInScryer": "Извршава се у PrimeScryer-у",
   "activity.jobs.runsOnWorker": "Извршава се на {{worker}}",
   "activity.jobs.finishesAt": "Очекивани завршетак {{value}}",
   "activity.jobs.pause": "Паузирај",
@@ -7353,7 +7353,8 @@ const sr: LocaleDictionary = {
   "activity.jobs.services.state.failing": "Не успева",
   "activity.jobs.services.lastActivity": "Последња активност {{value}}",
   "activity.jobs.services.nextWake": "Следеће буђење {{value}}",
-  "activity.jobs.services.noActivity": "Нема активности од покретања Scryer-а",
+  "activity.jobs.services.noActivity":
+    "Нема активности од покретања PrimeScryer-а",
   "activity.jobs.progress.items": "Ставке: {{done}} од {{total}}",
   "activity.jobs.progress.files": "Датотеке: {{done}} / {{total}}",
   "activity.jobs.progress.titles": "Наслови: {{done}} / {{total}}",
@@ -7395,7 +7396,7 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Кодирање стално не успева: ffmpeg предуго није напредовао.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Кодирање стално не успева: радник није могао да пошаље резултат Scryer-у.",
+    "Кодирање стално не успева: радник није могао да пошаље резултат PrimeScryer-у.",
   "transcoding.job.reason.passEnd.workerError":
     "Кодирање стално не успева: радник није могао да покрене или надгледа ffmpeg.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7489,7 +7490,7 @@ const sr: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Слој Dolby Vision није могао да се споји онако како је прочитан.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у.",
+    "Чекање на слободан простор у радној фасцикли за транскодирање у PrimeScryer-у.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодирање стално не успева: ffmpeg се није зауставио када му је наложено. Радник не преузима друго кодирање док се не заврши.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7505,7 +7506,7 @@ const sr: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "прво горње поље",
   "transcoding.job.fieldOrder.bottomFirst": "прво доње поље",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у: слободно {{available}}, потребно {{required}}.",
+    "Чекање на слободан простор у радној фасцикли за транскодирање у PrimeScryer-у: слободно {{available}}, потребно {{required}}.",
   "transcoding.job.reason.notFound": "Задатак транскодирања више не постоји.",
   "transcoding.job.reason.mediaFileNotFound":
     "Медијска датотека више не постоји.",
@@ -7550,7 +7551,7 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Задатак транскодирања је у стању које то не дозвољава.",
   "transcoding.job.reason.scratchPathOutside":
-    "Забележена радна путања је ван радне фасцикле за транскодирање у Scryer-у, па није обрисана.",
+    "Забележена радна путања је ван радне фасцикле за транскодирање у PrimeScryer-у, па није обрисана.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Копију увоза диска поново у ред ставља њен увоз, а не ова радња.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7648,7 +7649,7 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.diedWithScryerCounted":
     "PrimeScryer се зауставио {{count}} пута током овог корака који сам извршава ({{phase}}), па транскодирање није поново покренуто.",
   "transcoding.job.reason.runPanicked":
-    "Транскодирање се зауставило због интерне грешке у Scryer-у.",
+    "Транскодирање се зауставило због интерне грешке у PrimeScryer-у.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg се срушио током кодирања, па транскодирање није поново покушано. Оригинал је остао нетакнут.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -8013,7 +8014,7 @@ const sr: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Искључен до {{time}}",
   "settings.indexerCoolingDownUntil": "Хлађење · наставља {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Индексер је затражио од Scryer-а да успори. Претрага се аутоматски наставља.",
+    "Индексер је затражио од PrimeScryer-а да успори. Претрага се аутоматски наставља.",
   "settings.indexerLastError": "Грешка {{time}}",
   "settings.indexerLastSearched": "Претражено {{time}}",
   "settings.indexerNoActivity": "Нема активности",
@@ -8264,7 +8265,7 @@ const sr: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyLevelUnsupported":
     "Правило чита својство које PrimeScryer има само за другу врсту медија.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Поређење у правилу не може тачно да се изрази у Scryer-у.",
+    "Поређење у правилу не може тачно да се изрази у PrimeScryer-у.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Правило пореди датуме на једнакост, што зависи од временске зоне Maintainerr-а.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
@@ -9068,7 +9069,7 @@ const sr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Инсталирати локалну датотеку додатка?",
   "settings.pluginManualUploadConfirmDescription":
-    "Управо ћете покренути непроверени локални код додатка унутар Scryer-а. Инсталирајте само датотеке које сте сами направили или којима изричито верујете.",
+    "Управо ћете покренути непроверени локални код додатка унутар PrimeScryer-а. Инсталирајте само датотеке које сте сами направили или којима изричито верујете.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Разумем да ће овај додатак покретати прилагођени код са дозволама наведеним у његовом манифесту.",
   "settings.pluginManualUploadConfirmAction": "Инсталирај локални додатак",
@@ -9595,7 +9596,7 @@ const sr: LocaleDictionary = {
     "Чита сваку датотеку у овој библиотеци једном, ноћу, да забележи њен пуни хеш садржаја. Искључите ово за библиотеке на дисковима које држите заустављеним; хеш датотеке се тада чита само када је потребан за премештање, увоз или проверу.",
   "settings.libraryFullHashBackfillDisableTitle": "Искључити ноћно хеширање?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Искључивање ове опције смањује способност Scryer-а да обезбеди да одређена премештања датотека буду 100% безбедна.",
+    "Искључивање ове опције смањује способност PrimeScryer-а да обезбеди да одређена премештања датотека буду 100% безбедна.",
   "settings.libraryFullHashBackfillDisableConfirm": "Искључи",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Ноћно хеширање је укључено за ову библиотеку.",
@@ -9711,7 +9712,7 @@ const sr: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Сервис је одбио податке за пријаву. Проверите API кључ, корисничко име или лозинку.",
   "plugins.failure.rateLimited":
-    "Сервис је затражио од Scryer-а да успори. Покушајте поново за неко време.",
+    "Сервис је затражио од PrimeScryer-а да успори. Покушајте поново за неко време.",
   "plugins.failure.upstreamUnavailable":
     "Сервис није био доступан или није одговорио. Проверите адресу и покушајте поново.",
   "plugins.failure.unsupported": "Додатак ово не подржава.",
@@ -9820,7 +9821,8 @@ const sr: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Администратор је искључио ову врсту медија за све.",
   "profile.facetVisibilitySaved": "Преференција врсте медија је сачувана.",
-  "profile.appearanceDescription": "Прилагодите изглед Scryer-а за свој налог.",
+  "profile.appearanceDescription":
+    "Прилагодите изглед PrimeScryer-а за свој налог.",
   "profile.highlightColor": "Боја истицања",
   "profile.highlightColorHelp":
     "Користи се за избор, активну навигацију, значке и главне радње.",
@@ -10307,7 +10309,7 @@ const sr: LocaleDictionary = {
     "Пушта се свуда. H.264 уместо H.265, избегава Dolby Vision, широка подршка за уређаје.",
   "setup.pluginsTitle": "Инсталирајте добављаче које желите да користите",
   "setup.pluginsDescription":
-    "Неки сервиси, као што је qBittorrent, додају се као додаци пре него што могу да се подесе у Scryer-у.",
+    "Неки сервиси, као што је qBittorrent, додају се као додаци пре него што могу да се подесе у PrimeScryer-у.",
   "setup.pluginsBuiltInTitle": "Већ укључено",
   "setup.pluginsBuiltInDescription":
     "NZBGet и SABnzbd су спремни за подешавање без инсталирања ичега додатног.",
@@ -10333,7 +10335,7 @@ const sr: LocaleDictionary = {
     "Освежава ваш медијски сервер када PrimeScryer нешто увезе. Изаберите онај који користите.",
   "setup.rulePacksHeading": "Пакети правила",
   "setup.rulePacksHint":
-    "Правила бодовања заједнице која помажу Scryer-у да изабере најбоље издање. Можете их касније подесити у Подешавања → Правила.",
+    "Правила бодовања заједнице која помажу PrimeScryer-у да изабере најбоље издање. Можете их касније подесити у Подешавања → Правила.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Бодује издања према препорукама TRaSH Guides за групе издања, звук, HDR, величину и нежељена издања.",
@@ -10489,7 +10491,7 @@ const sr: LocaleDictionary = {
   "setup.invalidMappedPathsTitle":
     "PrimeScryer не може да приступи мапираним изворним путањама ({{count}})",
   "setup.invalidMappedPathsHelp":
-    "Ови корени су додељени, али њихове путање нису видљиве Scryer-у. Пре наставка поново мапирајте сваки на одговарајућу фасциклу на PrimeScryer хосту.",
+    "Ови корени су додељени, али њихове путање нису видљиве PrimeScryer-у. Пре наставка поново мапирајте сваки на одговарајућу фасциклу на PrimeScryer хосту.",
   "setup.remapInvalidRootAria": "Поново мапирај {{name}} са {{path}}",
   "setup.library": "Библиотека",
   "setup.qualityProfile": "Профил квалитета",
@@ -11115,7 +11117,7 @@ const sr: LocaleDictionary = {
   "settings.lifecycleRuleView": "Прикажи",
   "settings.lifecycleRuleViewTitle": "Приказ уграђеног правила",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Ово правило долази са Scryer-ом и не може да се уређује. Његово стање поставите из листе правила.",
+    "Ово правило долази са PrimeScryer-ом и не може да се уређује. Његово стање поставите из листе правила.",
   "settings.lifecycleSwitchEnabled": "Животни циклус",
   "settings.lifecycleSwitchEnabledHelp":
     "Процењује правила и приказује њихове кандидате на овој инстанци.",
@@ -13707,7 +13709,7 @@ const sr: LocaleDictionary = {
   "lists.detail.noCap": "Без ограничења",
   "lists.detail.openAtProvider": "Отвори код добављача",
   "lists.detail.pausedUntil":
-    "Добављач је затражио од Scryer-а да успори. Синхронизација се наставља после {{time}}.",
+    "Добављач је затражио од PrimeScryer-а да успори. Синхронизација се наставља после {{time}}.",
   "lists.detail.titles": "Наслови ({{count}})",
   "lists.detail.title": "Наслов",
   "lists.detail.state": "Стање",
@@ -13804,7 +13806,7 @@ const sr: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Добављач тренутно не одговара. Покушајте поново касније.",
   "lists.refusal.accountAuthRateLimited":
-    "Добављач је затражио од Scryer-а да успори. Сачекајте минут, па покушајте поново.",
+    "Добављач је затражио од PrimeScryer-а да успори. Сачекајте минут, па покушајте поново.",
   "lists.refusal.accountAuthReconnectRequired":
     "Добављач више не прихвата ову пријаву. Започните повезивање поново.",
   "lists.refusal.accountAuthRelayUnavailable":
@@ -13906,7 +13908,7 @@ const sr: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Одобрење тренутно није могло да се провери. Покушава се док сесија не истекне.",
   "lists.accounts.originNotAllowed":
-    "Повезивање налога није доступно са ове адресе. Ако се Scryer-у приступа преко објављеног порта контејнера, обрнутог проксија или имена хоста, замолите администратора да подеси јавни URL Scryer-а; у супротном отворите PrimeScryer на localhost или на адреси на којој слуша.",
+    "Повезивање налога није доступно са ове адресе. Ако се PrimeScryer-у приступа преко објављеног порта контејнера, обрнутог проксија или имена хоста, замолите администратора да подеси јавни URL PrimeScryer-а; у супротном отворите PrimeScryer на localhost или на адреси на којој слуша.",
   "lists.accounts.linkExpired":
     "Ова сесија повезивања налога је истекла. Започните ново повезивање из Листа.",
   "lists.accounts.popupBlocked":
@@ -14245,7 +14247,7 @@ const sr: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Ово правило је сачувано пре него што су правила декларисала сопствене радње, па се никада не покреће. Замените његов извор да би се поново покретало.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Да ли је било ко са налогом на повезаном медијском серверу пустио субјекат, повезан са Scryer-ом или не; никога не именује",
+    "Да ли је било ко са налогом на повезаном медијском серверу пустио субјекат, повезан са PrimeScryer-ом или не; никога не именује",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Када је било ко са налогом на повезаном медијском серверу последњи пут пустио субјекат",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
@@ -14349,7 +14351,7 @@ const sr: LocaleDictionary = {
     "Прикажи везу за спонзорство у подножју навигације.",
   "uiText.connectedApps": "Повезане апликације",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "OAuth интеграције овлашћене да приступају Scryer-у у ваше име.",
+    "OAuth интеграције овлашћене да приступају PrimeScryer-у у ваше име.",
   "uiText.noConnectedApps": "Нема повезаних апликација.",
   "uiText.authorized": "Овлашћено:",
   "uiText.lastUsed": "Последњи пут коришћено:",
@@ -14529,7 +14531,7 @@ const sr: LocaleDictionary = {
     "Ниједна ставка реда не одговара овим филтерима.",
   "requests.myTitle": "Моји захтеви",
   "requests.myCopy":
-    "Пратите наслове које сте затражили од Scryer-а. Добићете обавештење када постану доступни.",
+    "Пратите наслове које сте затражили од PrimeScryer-а. Добићете обавештење када постану доступни.",
   "requests.facetFilter.label": "Врсте медија",
   "requests.status.dismissed": "Одбачено",
   "label.movie": "Филм",
@@ -14576,7 +14578,7 @@ const sr: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Унесите јавни HTTPS URL да бисте извели тачан повратни позив.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Користи уграђену изворну политику повратног позива Scryer-а.",
+    "Користи уграђену изворну политику повратног позива PrimeScryer-а.",
   "oauth.ui.Register_an_application": "Региструј апликацију",
   "oauth.ui.Save_application": "Сачувај апликацију",
   "oauth.ui.Create_application": "Направи апликацију",
@@ -15014,7 +15016,7 @@ const sr: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Један код разлога по реду",
   "settings.proxyReachThrough": "Приступ преко",
   "settings.proxyReachThroughHelp":
-    "PrimeScryer шаље захтеве овом решавачу преко изабраног транспортног проксија или тунела. Директно приступа решавачу из Scryer-ове сопствене мреже.",
+    "PrimeScryer шаље захтеве овом решавачу преко изабраног транспортног проксија или тунела. Директно приступа решавачу из PrimeScryer-ове сопствене мреже.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Решавачу изазова не може да се приступи преко другог решавача изазова.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -15047,7 +15049,7 @@ const sr: LocaleDictionary = {
     "Преузимања и увози док се дешавају и све што захтева вашу одлуку.",
   "tours.onboarding.indexers.title": "Индексери и клијенти за преузимање",
   "tours.onboarding.indexers.body":
-    "Scryer-у је потребан бар један индексер да пронађе издања и клијент за преузимање да их преузме. Клијенти за преузимање су следећа ставка у менију.",
+    "PrimeScryer-у је потребан бар један индексер да пронађе издања и клијент за преузимање да их преузме. Клијенти за преузимање су следећа ставка у менију.",
   "tours.onboarding.qualityProfiles.title": "Профили квалитета",
   "tours.onboarding.qualityProfiles.body":
     "Профил квалитета одређује које квалитете наслов може имати и када PrimeScryer наставља да тражи боље издање.",
@@ -15338,7 +15340,7 @@ const sr: LocaleDictionary = {
     "Ова листа није потпуна: приказано је само првих 2.000 вредности.",
   "title.catalogFilters.unknownProfile": "Непознат профил",
   "savedFilters.unreadable":
-    "Сачувала га је новија верзија Scryer-а; овде не може да се примени.",
+    "Сачувала га је новија верзија PrimeScryer-а; овде не може да се примени.",
   "discovery.originalTitle": "Оригинални наслов",
   "savedFilters.openDiscoverWithThis": "Отвори Откривање са овим филтерима",
   "pageFilters.button": "Филтери",
@@ -15548,7 +15550,7 @@ const sr: LocaleDictionary = {
   "notifications.clearAll": "Очисти све",
   "transcoding.title": "Транскодирање",
   "transcoding.disabledByEnvironment":
-    "Домаћин овог сервера је искључио транскодирање помоћу {{variable}}. Не може да се укључи из Scryer-а.",
+    "Домаћин овог сервера је искључио транскодирање помоћу {{variable}}. Не може да се укључи из PrimeScryer-а.",
   "transcoding.refusal.disabledByEnvironment":
     "Транскодирање је на овом серверу искључио његов домаћин.",
   "transcoding.tab.settings": "Подешавања",
@@ -15572,11 +15574,11 @@ const sr: LocaleDictionary = {
     "Нагло је заустављен. Детаљи су у PrimeScryer дневнику.",
   "transcoding.localWorker.exit.startFailed":
     "Није могао да се покрене. Детаљи су у PrimeScryer дневнику.",
-  "transcoding.managedFfmpeg.title": "Scryer-ов ffmpeg",
+  "transcoding.managedFfmpeg.title": "PrimeScryer-ов ffmpeg",
   "transcoding.managedFfmpeg.help":
-    "PrimeScryer може да преузме сопствену верзију ffmpeg-а за транскодирање на овом рачунару. Инсталирају се само потписана Scryer-ова издања ffmpeg-а, и свако се проверава пре употребе.",
+    "PrimeScryer може да преузме сопствену верзију ffmpeg-а за транскодирање на овом рачунару. Инсталирају се само потписана PrimeScryer-ова издања ffmpeg-а, и свако се проверава пре употребе.",
   "transcoding.managedFfmpeg.unavailable":
-    "За ову платформу не постоји верзија Scryer-овог ffmpeg-а.",
+    "За ову платформу не постоји верзија PrimeScryer-овог ffmpeg-а.",
   "transcoding.managedFfmpeg.notInstalled": "Није инсталирано.",
   "transcoding.managedFfmpeg.installed": "Инсталирано: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15587,9 +15589,9 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Инсталирај ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Надогради на {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Scryer-ов ffmpeg се инсталира у позадини.",
+    "PrimeScryer-ов ffmpeg се инсталира у позадини.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Scryer-ов ffmpeg се ажурира у позадини.",
+    "PrimeScryer-ов ffmpeg се ажурира у позадини.",
   "transcoding.managedFfmpeg.phase.verifying": "Провера издања {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
     "Преузимање {{version}}: {{downloaded}} од {{total}}",
@@ -15598,24 +15600,24 @@ const sr: LocaleDictionary = {
     "Последњи покушај није успео ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Ажурирај аутоматски",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Инсталира новија издања Scryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
+    "Инсталира новија издања PrimeScryer-овог ffmpeg-а када буду објављена. Инсталирана верзија остаје у употреби док се нова не провери.",
   "transcoding.managedFfmpeg.enabled": "Транскодирај на овом рачунару",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Scryer-ов ffmpeg преузима послове транскодирања на овом рачунару. Подразумевано искључено.",
+    "PrimeScryer-ов ffmpeg преузима послове транскодирања на овом рачунару. Подразумевано искључено.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryer-ов ffmpeg ће преузимати послове транскодирања на овом рачунару када буде инсталиран. Инсталација ово не укључује.",
+    "PrimeScryer-ов ffmpeg ће преузимати послове транскодирања на овом рачунару када буде инсталиран. Инсталација ово не укључује.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Овај рачунар је мали хост, па транскодира само на удаљеним радницима и SSH хостовима.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Scryer-ов ffmpeg није инсталиран.",
+    "PrimeScryer-ов ffmpeg није инсталиран.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "За ову платформу не постоји верзија Scryer-овог ffmpeg-а.",
+    "За ову платформу не постоји верзија PrimeScryer-овог ffmpeg-а.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Инсталација или ажурирање Scryer-овог ffmpeg-а је већ у току.",
+    "Инсталација или ажурирање PrimeScryer-овог ffmpeg-а је већ у току.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryer-ов ffmpeg је већ инсталиран. Користите ажурирање да бисте га променили.",
+    "PrimeScryer-ов ffmpeg је већ инсталиран. Користите ажурирање да бисте га променили.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Није познато новије издање Scryer-овог ffmpeg-а.",
+    "Није познато новије издање PrimeScryer-овог ffmpeg-а.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "Издање ffmpeg-а није могло да се преузме. Покушајте поново касније.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
@@ -15629,24 +15631,24 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "ffmpeg у архиви не одговара свом издању, па ништа није инсталирано.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Scryer-ов ffmpeg није могао да се сачува на овом рачунару.",
+    "PrimeScryer-ов ffmpeg није могао да се сачува на овом рачунару.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Ова верзија Scryer-а не може да проверава издања ffmpeg-а, па их не инсталира.",
+    "Ова верзија PrimeScryer-а не може да проверава издања ffmpeg-а, па их не инсталира.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Извршна датотека за ово издање недостаје. Поново га инсталирајте да бисте опет користили Scryer-ов ffmpeg.",
+    "Извршна датотека за ово издање недостаје. Поново га инсталирајте да бисте опет користили PrimeScryer-ов ffmpeg.",
   "transcoding.managedFfmpeg.reinstall": "Поново инсталирај {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Овој верзији Scryer-овог ffmpeg-а потребан је glibc {{required}} или новији, а овај рачунар има glibc {{host}}, па ништа није инсталирано.",
+    "Овој верзији PrimeScryer-овог ffmpeg-а потребан је glibc {{required}} или новији, а овај рачунар има glibc {{host}}, па ништа није инсталирано.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryer-ов ffmpeg {{version}} је преузет, али није покренут, па није инсталиран.",
+    "PrimeScryer-ов ffmpeg {{version}} је преузет, али није покренут, па није инсталиран.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryer-ов ffmpeg {{version}} је преузет, али није покренут, па се не користи. И даље се користи {{kept}}.",
+    "PrimeScryer-ов ffmpeg {{version}} је преузет, али није покренут, па се не користи. И даље се користи {{kept}}.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што PrimeScryer захтева, па није инсталиран.",
+    "PrimeScryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што PrimeScryer захтева, па није инсталиран.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што PrimeScryer захтева, па се не користи. И даље се користи {{kept}}.",
+    "PrimeScryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што PrimeScryer захтева, па се не користи. И даље се користи {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
+    "PrimeScryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
   "transcoding.settings.addWindow": "Додај прозор",
   "transcoding.settings.allowedAlways": "Транскодирање сада може да ради.",
   "transcoding.settings.allowedUntil":
@@ -15727,9 +15729,9 @@ const sr: LocaleDictionary = {
   "transcoding.expert.commandLine": "Командна линија",
   "transcoding.expert.test": "Тестирај",
   "transcoding.expert.testMachine": "Тестирај на",
-  "transcoding.expert.scryerFfmpeg": "Scryer-ов ffmpeg",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryer-ов ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Нема машине за тест. Укључите Scryer-ов ffmpeg, додајте SSH хост или повежите радника.",
+    "Нема машине за тест. Укључите PrimeScryer-ов ffmpeg, додајте SSH хост или повежите радника.",
   "transcoding.expert.testPassed":
     "Успело на {{machine}}: кадрова: {{frames}}, време: {{seconds}} s",
   "transcoding.expert.testFailed": "Није успело на {{machine}}",
@@ -15806,7 +15808,7 @@ const sr: LocaleDictionary = {
   "transcoding.mediaInfo.kind": "Порекло",
   "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer транскодирање",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
-    "Кодирање направљено ван Scryer-а",
+    "Кодирање направљено ван PrimeScryer-а",
   "transcoding.queue.action": "Транскодирај",
   "transcoding.queue.title": "Транскодирај ову датотеку",
   "transcoding.queue.description":
@@ -15893,7 +15895,7 @@ const sr: LocaleDictionary = {
     "Ништа: тип садржаја наслова није познат",
   "transcoding.record.tuningSkipped": "{{setting}} изостављено: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "ffmpeg извршиоца није Scryer-ова верзија",
+    "ffmpeg извршиоца није PrimeScryer-ова верзија",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "извршилац не чита ово подешавање",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -15916,7 +15918,7 @@ const sr: LocaleDictionary = {
   "transcoding.record.refused":
     "PrimeScryer није могао да састави аргументе ({{code}}).",
   "transcoding.record.executor": "Покренуто на",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer-ов ffmpeg",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryer-ов ffmpeg",
   "transcoding.record.executor.SSH_HOST": "SSH хост",
   "transcoding.record.executor.REMOTE_WORKER": "Удаљени радник",
   "transcoding.record.encoderLibrary": "Библиотека кодера",
@@ -16121,13 +16123,13 @@ const sr: LocaleDictionary = {
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Радник је подешен да користи само хардвер, али ниједан хардверски кодер није прошао тест.",
   "transcoding.health.clockSkew":
-    "Сат радника се разликује од Scryer-овог више него што веза дозвољава.",
+    "Сат радника се разликује од PrimeScryer-овог више него што веза дозвољава.",
   "transcoding.health.sourceGuardUnavailable":
     "Радник није могао да обезбеди начин на који ffmpeg чита изворне датотеке, па не прима послове.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} радника је старији од {{minimum}}, најстаријег издања које PrimeScryer користи, па не добија послове.",
   "transcoding.health.ffmpegReleaseUnknown":
-    "ffmpeg радника не наводи број издања. Scryer-у је потребан ffmpeg {{minimum}} или новији, па радник не добија послове.",
+    "ffmpeg радника не наводи број издања. PrimeScryer-у је потребан ffmpeg {{minimum}} или новији, па радник не добија послове.",
   "transcoding.workers.title": "Радници",
   "transcoding.workers.help":
     "Радник је рачунар који покреће ffmpeg кодирања за PrimeScryer. Региструјте га овде, па му дајте његов токен.",
@@ -16139,7 +16141,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Дајте овај токен раднику да бисте га повезали. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.enrolmentHelp":
-    "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу Scryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
+    "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу PrimeScryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.linkNotListening":
     "Веза за раднике не ослушкује, па се приказује само токен. Подесите SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените PrimeScryer да бисте издавали низове за упис.",
   "transcoding.workers.disconnected": "Није повезан",
@@ -16351,7 +16353,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Радна фасцикла мора бити пуна путања на хосту, од највише {{max}} знакова.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Веза Scryer-а са радницима не ради, па радник који је покренуо не може да се повеже.",
+    "Веза PrimeScryer-а са радницима не ради, па радник који је покренуо не може да се повеже.",
   "transcoding.refusal.startedWorkerRevoked":
     "Овај радник је опозван, па се не покреће.",
   "transcoding.refusal.startedWorkerKeyMismatch":
@@ -16369,7 +16371,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Радник на тој путањи не може да се покрене на хосту: није пронађен или није извршан, или је направљен за другу архитектуру.",
   "transcoding.refusal.sshWorkerUsage":
-    "Радник није прихватио командну линију Scryer-а. Можда је превише стар да би радио преко SSH-а.",
+    "Радник није прихватио командну линију PrimeScryer-а. Можда је превише стар да би радио преко SSH-а.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Радник није могао да користи своју фасциклу стања у радној фасцикли.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16384,7 +16386,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshHostWorkerPathInvalid":
     "Путања радника мора бити пуна путања на хосту, од највише {{max}} знакова.",
   "transcoding.refusal.sshHostProxyUnusable":
-    "Проксију овог хоста недостаје подешавање потребно Scryer-у за повезивање. Проверите прокси.",
+    "Проксију овог хоста недостаје подешавање потребно PrimeScryer-у за повезивање. Проверите прокси.",
   "transcoding.refusal.sshHostKeyMismatch":
     "SSH кључ хоста не одговара кључу закаченом на његовом проксију.",
   "transcoding.refusal.sshHostConnectFailed":
@@ -16400,14 +16402,14 @@ const sr: LocaleDictionary = {
   "transcoding.mappings.open": "Мапирања складишта",
   "transcoding.mappings.title": "Мапирања складишта за {{name}}",
   "transcoding.mappings.help":
-    "Када овај рачунар има монтирано Scryer-ово медијско складиште, мапирајте сваку фасциклу како је PrimeScryer види на исту фасциклу како је овај рачунар види. Кодирања тада читају датотеку тамо уместо да се она шаље преко везе.",
+    "Када овај рачунар има монтирано PrimeScryer-ово медијско складиште, мапирајте сваку фасциклу како је PrimeScryer види на исту фасциклу како је овај рачунар види. Кодирања тада читају датотеку тамо уместо да се она шаље преко везе.",
   "transcoding.mappings.checkHelp":
     "Пре употребе мапиране датотеке, рачунар проверава да ли је то иста датотека коју PrimeScryer има. Ако се разликује или не може да се прочита, датотека се уместо тога шаље преко везе.",
   "transcoding.mappings.empty":
     "Нема мапирања складишта. Датотеке се шаљу преко везе.",
   "transcoding.mappings.add": "Додај мапирање",
   "transcoding.mappings.removeRow": "Уклони мапирање {{row}}",
-  "transcoding.mappings.scryerPath": "Путања у Scryer-у",
+  "transcoding.mappings.scryerPath": "Путања у PrimeScryer-у",
   "transcoding.mappings.hostPath": "Путања на овом рачунару",
   "transcoding.mappings.path": "Путања",
   "transcoding.threads.open": "CPU нити",

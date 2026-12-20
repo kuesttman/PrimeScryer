@@ -34,7 +34,7 @@ const fi: LocaleDictionary = {
   "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
     "Ristiriidan kansiopolku osoittaa tiedostoon eikä hakemistoon.",
   "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
-    "Scryerillä ei ole oikeutta lukea ristiriidan tiedostoa tai kansiota.",
+    "PrimeScryerillä ei ole oikeutta lukea ristiriidan tiedostoa tai kansiota.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Ristiriidan tiedostoa tai kansiota ei voitu lukea. Tarkista tallennustilan käyttöoikeus ja päivitä esikatselu.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
@@ -149,10 +149,10 @@ const fi: LocaleDictionary = {
     "Tämä kohde on nimikkeelleen huonoksi merkitty tiedosto. Vahvista palauttaaksesi sen ja poistaaksesi merkinnän.",
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "PrimeScryer ei voi muodostaa yhteyttä metatietoyhdyskäytävään, koska järjestelmän kello heittää yli 5 minuuttia. Synkronoi järjestelmän kello ja käynnistä PrimeScryer uudelleen.",
-  "initialAuth.title": "Määritä Scryerin käyttöoikeus",
+  "initialAuth.title": "Määritä PrimeScryerin käyttöoikeus",
   "initialAuth.description":
     "Valitse ennen jatkamista, vaatiiko tämä instanssi kirjautumisen.",
-  "initialAuth.choose": "Miten Scryeriä käytetään?",
+  "initialAuth.choose": "Miten PrimeScryeriä käytetään?",
   "initialAuth.passwordMode": "Vaadi ylläpitäjän salasana",
   "initialAuth.noAuthMode": "Jatka ilman tunnistautumista",
   "initialAuth.environment":
@@ -164,21 +164,21 @@ const fi: LocaleDictionary = {
   "initialAuth.mismatch": "Salasanat eivät täsmää.",
   "initialAuth.acknowledge":
     "Ymmärrän, että kuka tahansa, joka saa tavoittaa tämän tunnistautumattoman instanssin, voi toimia ylläpitäjänä. Olemassa olevat verkkorajoitukset ovat edelleen voimassa.",
-  "initialAuth.networkHeading": "Kuka voi tavoittaa Scryerin?",
+  "initialAuth.networkHeading": "Kuka voi tavoittaa PrimeScryerin?",
   "initialAuth.networkLocal": "Vain tämä tietokone",
   "initialAuth.networkLocalBody": "Tavoitettavissa osoitteessa localhost.",
-  "initialAuth.networkOther": "Muut tietokoneet voivat käyttää Scryeriä",
+  "initialAuth.networkOther": "Muut tietokoneet voivat käyttää PrimeScryeriä",
   "initialAuth.networkOtherBody":
-    "Verkkosi muut laitteet voivat tavoittaa Scryerin. Tulee voimaan uudelleenkäynnistyksen jälkeen.",
+    "Verkkosi muut laitteet voivat tavoittaa PrimeScryerin. Tulee voimaan uudelleenkäynnistyksen jälkeen.",
   "initialAuth.networkContainer":
     "Verkkokäytön määräävät kontin julkaisemat portit.",
   "initialAuth.networkEnvironment":
-    "Tämä asennus lukitsee Scryerin osoitteen muuttujalla SCRYER_BIND.",
+    "Tämä asennus lukitsee PrimeScryerin osoitteen muuttujalla SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
-    "Ilman tunnistautumista jokainen verkossasi, joka tavoittaa Scryerin, saa täydet ylläpito-oikeudet, ja tunnistautumaton käyttö muilta tietokoneilta on vanhentumassa. Jos muiden tietokoneiden pitäisi käyttää Scryeriä, valitse sen sijaan ”Vaadi ylläpitäjän salasana”.",
+    "Ilman tunnistautumista jokainen verkossasi, joka tavoittaa PrimeScryerin, saa täydet ylläpito-oikeudet, ja tunnistautumaton käyttö muilta tietokoneilta on vanhentumassa. Jos muiden tietokoneiden pitäisi käyttää PrimeScryeriä, valitse sen sijaan ”Vaadi ylläpitäjän salasana”.",
   "initialAuth.restartTitle": "Käynnistä PrimeScryer uudelleen",
   "initialAuth.restartBody":
-    "Määritys on tallennettu. Muut tietokoneet voivat tavoittaa Scryerin sen uudelleenkäynnistyksen jälkeen.",
+    "Määritys on tallennettu. Muut tietokoneet voivat tavoittaa PrimeScryerin sen uudelleenkäynnistyksen jälkeen.",
   "initialAuth.restartNow": "Käynnistä uudelleen nyt",
   "initialAuth.restartLater": "Käynnistä uudelleen myöhemmin",
   "initialAuth.restarting": "Käynnistetään PrimeScryer uudelleen…",
@@ -186,7 +186,7 @@ const fi: LocaleDictionary = {
     "PrimeScryer ei ole vastannut 45 sekuntiin. Tarkista palvelimen tuloste ja lataa tämä sivu uudelleen.",
   "initialAuth.code": "Määrityskoodi",
   "initialAuth.codeHelp":
-    "Kertakäyttöinen koodi löytyy palvelimen konsolista tai kontin/palvelun tulosteesta. Työpöytäversiossa avaa logs/console.log Scryerin datakansiossa. Scryerin uudelleenkäynnistys vaihtaa koodin.",
+    "Kertakäyttöinen koodi löytyy palvelimen konsolista tai kontin/palvelun tulosteesta. Työpöytäversiossa avaa logs/console.log PrimeScryerin datakansiossa. PrimeScryerin uudelleenkäynnistys vaihtaa koodin.",
   "initialAuth.continue": "Tallenna salasana ja jatka",
   "initialAuth.continueWithout": "Vahvista ilman tunnistautumista ja jatka",
   "initialAuth.saving": "Tallennetaan…",
@@ -201,7 +201,7 @@ const fi: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Kirjaudu väliaikaisella ylläpitäjän salasanalla ja vaihda se.",
   "initialAuth.invalidCode":
-    "Anna määrityskoodi palvelimen konsolista tai työpöytäversiossa tiedostosta logs/console.log Scryerin datakansiossa.",
+    "Anna määrityskoodi palvelimen konsolista tai työpöytäversiossa tiedostosta logs/console.log PrimeScryerin datakansiossa.",
   "initialAuth.rateLimited":
     "Liian monta väärää määrityskoodia. Odota minuutti ja yritä uudelleen.",
   "initialAuth.modeConflict":
@@ -221,7 +221,7 @@ const fi: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Anna IP-osoite ilman porttia, esimerkiksi 127.0.0.1 tai 192.168.1.20.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "SCRYER_BIND asettaa Scryerin osoitteen tässä asennuksessa, joten sitä ei voi muuttaa tässä.",
+    "SCRYER_BIND asettaa PrimeScryerin osoitteen tässä asennuksessa, joten sitä ei voi muuttaa tässä.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Valitse osoite tai oletus, ei molempia.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
@@ -247,7 +247,7 @@ const fi: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "API-avaimia ei tueta WebSocket-yhteyksissä.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Tunnistautumaton WebSocket-käyttö vaatii Scryerin verkkoasiakkaan todisteen.",
+    "Tunnistautumaton WebSocket-käyttö vaatii PrimeScryerin verkkoasiakkaan todisteen.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Sallittu isäntänimi on virheellinen. Anna enintään 64 isäntänimeä ilman skeemaa, porttia tai polkua.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -1079,11 +1079,11 @@ const fi: LocaleDictionary = {
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Tätä mukautettua muotoa ei voitu lukea, joten sääntöä ei tallennettu.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Laatuprofiilit pisteyttävät tämän muodon eri tavoin, eikä PrimeScryer voi kohdistaa kaikkia niistä yhteen Scryerin laatuprofiiliin. Säännön pisteet ovat 0, kunnes tarkastat sen.",
+    "Laatuprofiilit pisteyttävät tämän muodon eri tavoin, eikä PrimeScryer voi kohdistaa kaikkia niistä yhteen PrimeScryerin laatuprofiiliin. Säännön pisteet ovat 0, kunnes tarkastat sen.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
     "PrimeScryer ei voinut valmistella tuontia omista asetuksistaan. Sääntöjä ei tallennettu.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Pisteet noudattavat samannimistä Scryerin laatuprofiilia.",
+    "Pisteet noudattavat samannimistä PrimeScryerin laatuprofiilia.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Kaikki laatuprofiilit antavat tälle muodolle 0 pistettä, joten säännön pisteet ovat 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -1218,7 +1218,7 @@ const fi: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Ulkoista tiliä ei löytynyt.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Jellyfin-tilin on oltava ylläpitäjä, jotta sillä voi luoda Scryerin API-avaimen.",
+    "Jellyfin-tilin on oltava ylläpitäjä, jotta sillä voi luoda PrimeScryerin API-avaimen.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Virheelliset Jellyfinin ylläpitäjän tunnistetiedot.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1549,7 +1549,7 @@ const fi: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Manuaalisen tuonnin lähdejuureen ei ole pääsyä.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Manuaalisen tuonnin nimike ei vastaa Scryerin lähetystä, joka kaappasi tämän latauksen.",
+    "Manuaalisen tuonnin nimike ei vastaa PrimeScryerin lähetystä, joka kaappasi tämän latauksen.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Käsin valittu nimike ei ole se nimike, jolle tämä lataus lähetettiin.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1796,7 +1796,7 @@ const fi: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Manuaalisen tuonnin valinta ei ole käytettävissä; avaa tuontivalintaikkuna uudelleen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Manuaalisen tuonnin nimike ei vastaa Scryerin lähetystä, joka kaappasi tämän latauksen.",
+    "Manuaalisen tuonnin nimike ei vastaa PrimeScryerin lähetystä, joka kaappasi tämän latauksen.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Kohdistettua latauspalvelua ei ole enää olemassa.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -2553,11 +2553,11 @@ const fi: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_SET_NOT_FOUND":
     "Elinkaaren sääntöjoukkoa ei löytynyt.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_READ_ONLY":
-    "Tämä sääntö tulee Scryerin mukana, eikä sitä voi muokata. Sitä voi tarkastella ja sen tilaa voi muuttaa.",
+    "Tämä sääntö tulee PrimeScryerin mukana, eikä sitä voi muokata. Sitä voi tarkastella ja sen tilaa voi muuttaa.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED":
-    "Tämä sääntö tulee Scryerin mukana, eikä sitä voi poistaa. Aseta se sen sijaan tilaan Pois käytöstä.",
+    "Tämä sääntö tulee PrimeScryerin mukana, eikä sitä voi poistaa. Aseta se sen sijaan tilaan Pois käytöstä.",
   "error.reason.LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED":
-    "Tämä sääntö tulee Scryerin mukana, eikä sitä voi nimetä uudelleen.",
+    "Tämä sääntö tulee PrimeScryerin mukana, eikä sitä voi nimetä uudelleen.",
   "error.reason.LIFECYCLE_RULE_SOURCE_INVALID":
     "Elinkaarisäännön lähdekoodi on virheellinen.",
   "error.reason.LIFECYCLE_RULE_HAS_NO_EFFECT":
@@ -3067,7 +3067,7 @@ const fi: LocaleDictionary = {
   "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
     "Liitännäisen artefaktiin ei voitu luottaa.",
   "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
-    "Tämä liitännäinen on estetty tässä Scryerin versiossa, joten sitä ei voi testata.",
+    "Tämä liitännäinen on estetty tässä PrimeScryerin versiossa, joten sitä ei voi testata.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Liitännäisten brotli-purkua ei ole käännetty tähän kohteeseen.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
@@ -3216,7 +3216,7 @@ const fi: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Tämä liitännäinen ei ole saatavilla liitännäisluettelosta.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Liitännäisellä ei ole enää tämän Scryer-version kanssa yhteensopivaa julkaisua.",
+    "Liitännäisellä ei ole enää tämän PrimeScryer-version kanssa yhteensopivaa julkaisua.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Tämä liitännäinen ei ole enää asennettuna.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3571,9 +3571,9 @@ const fi: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
     "Varmuuskopiopakettia luodaan vielä.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
-    "Varmuuskopion taulut eivät vastaa sitä, mitä tämä Scryerin versio voi palauttaa.",
+    "Varmuuskopion taulut eivät vastaa sitä, mitä tämä PrimeScryerin versio voi palauttaa.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Tässä varmuuskopiossa on enemmän merkintöjä kuin Scryerin varmuuskopiossa on, joten sitä ei voi palauttaa.",
+    "Tässä varmuuskopiossa on enemmän merkintöjä kuin PrimeScryerin varmuuskopiossa on, joten sitä ei voi palauttaa.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Varmuuskopion tarkistussummaluettelo on keskeneräinen.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3655,7 +3655,7 @@ const fi: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Tätä kirjautumisyhteyttä ei ole määritetty ulkoista kirjautumista varten.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Ulkoiselle tilille ei voitu varata Scryer-käyttäjänimeä.",
+    "Ulkoiselle tilille ei voitu varata PrimeScryer-käyttäjänimeä.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Virheelliset tunnistetiedot.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Tunnistetiedot eivät ole käytettävissä.",
@@ -3699,7 +3699,7 @@ const fi: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Tätä salatun varmuuskopion versiota ei tueta.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Ulkoisesti hallitut käyttäjät eivät voi asettaa Scryer-salasanaa.",
+    "Ulkoisesti hallitut käyttäjät eivät voi asettaa PrimeScryer-salasanaa.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Ulkoinen tili on poistettu käytöstä.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -4215,7 +4215,7 @@ const fi: LocaleDictionary = {
   "error.ruleActionValueNotLiteral":
     "Anna tälle päälle pelkkä literaali: lainausmerkeissä oleva merkkijono, kokonaisluku kohteelle set_lease_days tai lista lainausmerkeissä olevia merkkijonoja tunniste- ja äänikielipäille.",
   "error.ruleActionValueInvalid":
-    "Tämän pään arvo ei ole kelvollinen: nimi ei voi olla tyhjä, tunnisteiden on oltava kelvollisia tunnistenimiä, varaus on 0–3650 päivää, ja valvonta- ja kieliarvojen on oltava Scryerin tarjoamia.",
+    "Tämän pään arvo ei ole kelvollinen: nimi ei voi olla tyhjä, tunnisteiden on oltava kelvollisia tunnistenimiä, varaus on 0–3650 päivää, ja valvonta- ja kieliarvojen on oltava PrimeScryerin tarjoamia.",
   "error.ruleActionUnknownQualityProfile":
     "Tämännimistä laatuprofiilia ei ole, joten sääntö ei voi käyttää sitä.",
   "error.ruleActionUndefinedTag":
@@ -4225,7 +4225,7 @@ const fi: LocaleDictionary = {
   "settings.regoSnippet.tagRequest":
     "Lisää pyydettyyn nimikkeeseen tunniste, kun ehto pätee.",
   "error.ruleHostHelperRedefined":
-    "days_since tulee Scryeriltä, eikä sitä voi määritellä uudelleen. Anna omalle apufunktiollesi toinen nimi.",
+    "days_since tulee PrimeScryeriltä, eikä sitä voi määritellä uudelleen. Anna omalle apufunktiollesi toinen nimi.",
   "error.ruleUnreferencedRule":
     "Tämä sääntö ei ole toiminto, eikä mikään muu lähdekoodissa käytä sitä. Tarkista kirjoitusasu, jos sen oli tarkoitus olla toiminto.",
   "error.ruleMatchRequired":
@@ -4584,7 +4584,7 @@ const fi: LocaleDictionary = {
   "palette.title": "Väripaletti",
   "palette.description":
     "Valitse tilillesi ulkoasu, joka on käytössä kaikilla laitteilla.",
-  "palette.scryerDefault": "Scryerin oletus",
+  "palette.scryerDefault": "PrimeScryerin oletus",
   "palette.slate": "Liuske",
   "palette.ocean": "Valtameri",
   "palette.forest": "Metsä",
@@ -4637,7 +4637,7 @@ const fi: LocaleDictionary = {
     "Roskakori ei ole käytössä, joten mitään ei poistettu. Esikatsele uudelleen.",
   "settings.downloadClientHttpDownloadDir": "Latauskansio",
   "settings.downloadClientHttpDownloadDirHelp":
-    "Mihin valmiit tiedostot ja niiden osittaiset tiedostot kirjoitetaan, Scryerin näkemänä. PrimeScryer pitää tämän lataajan jonon sen sisällä olevassa .scryer-http-kansiossa.",
+    "Mihin valmiit tiedostot ja niiden osittaiset tiedostot kirjoitetaan, PrimeScryerin näkemänä. PrimeScryer pitää tämän lataajan jonon sen sisällä olevassa .scryer-http-kansiossa.",
   "settings.downloadClientHttpMaxConcurrentDownloads":
     "Samanaikaiset lataukset",
   "settings.downloadClientHttpMaxConcurrentDownloadsHelp":
@@ -4650,7 +4650,7 @@ const fi: LocaleDictionary = {
     "Rajoittaa latausta tälle koneelle, jaettuna tämän palvelun kaikkien latausten kesken. Tyhjä tai 0 tarkoittaa rajoittamatonta.",
   "settings.downloadClientTorboxApiKey": "API-tunnus",
   "settings.downloadClientInfinidyskApiKeyHelp":
-    "Kopioi isäntä, portti ja API-avain InfiniDyskin kohdasta Asetukset → Latauspalvelu. Scryerin on nähtävä InfiniDyskin valmiiden latausten kansio ja sen liitos samoissa poluissa tai polun kohdistuksen kautta. Työn poistaminen InfiniDyskistä ei koskaan poista sen tiedostoja liitoksesta.",
+    "Kopioi isäntä, portti ja API-avain InfiniDyskin kohdasta Asetukset → Latauspalvelu. PrimeScryerin on nähtävä InfiniDyskin valmiiden latausten kansio ja sen liitos samoissa poluissa tai polun kohdistuksen kautta. Työn poistaminen InfiniDyskistä ei koskaan poista sen tiedostoja liitoksesta.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-tilin API-tunnus.",
   "settings.downloadClientTorboxCachedOnly": "Vain välimuistissa olevat",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -4716,7 +4716,7 @@ const fi: LocaleDictionary = {
     "TorBox-tilillä on enemmän kohteita kuin PrimeScryer tarkistaa uutta latausta vasten. Poista joitakin kohteita TorBoxissa.",
   "settings.publicUrlTitle": "Julkinen URL",
   "settings.publicUrlHelp":
-    "Osoite, jolla ihmiset ja palvelut tavoittavat Scryerin, esimerkiksi https://scryer.example.com. Tilien linkitys ja OAuth käyttävät muutosta heti; pääsyavaimet käyttävät sitä Scryerin uudelleenkäynnistyksen jälkeen.",
+    "Osoite, jolla ihmiset ja palvelut tavoittavat PrimeScryerin, esimerkiksi https://scryer.example.com. Tilien linkitys ja OAuth käyttävät muutosta heti; pääsyavaimet käyttävät sitä PrimeScryerin uudelleenkäynnistyksen jälkeen.",
   "settings.publicUrlLabel": "Julkinen URL",
   "settings.publicUrlEnvironmentLocked":
     "Asetettu muuttujalla SCRYER_PUBLIC_URL. Muuta ympäristömuuttujaa muokataksesi sitä.",
@@ -4741,7 +4741,7 @@ const fi: LocaleDictionary = {
   "settings.publicUrlError.passkey_acknowledgement_required":
     "Tämä muutos estää rekisteröityjä pääsyavaimia toimimasta. Vahvista se tallentaaksesi.",
   "settings.publicUrlPasskeyRestart":
-    "Pääsyavaimet ottavat julkisen URL:n muutoksen käyttöön Scryerin uudelleenkäynnistyksen jälkeen.",
+    "Pääsyavaimet ottavat julkisen URL:n muutoksen käyttöön PrimeScryerin uudelleenkäynnistyksen jälkeen.",
   "settings.publicUrlClear": "Tyhjennä julkinen URL",
   "settings.publicUrlSaved": "Julkinen URL tallennettu.",
   "settings.publicUrlLoadError": "Julkista URL:ää ei voitu ladata.",
@@ -4756,16 +4756,16 @@ const fi: LocaleDictionary = {
   "settings.publicUrlBindPending":
     "Kuunteluosoite uudelleenkäynnistyksen jälkeen",
   "settings.networkGroupTitle": "Verkko",
-  "settings.networkTitle": "Ketkä voivat tavoittaa Scryerin",
+  "settings.networkTitle": "Ketkä voivat tavoittaa PrimeScryerin",
   "settings.networkHelp":
-    "Valitse, voiko Scryerin avata vain tällä tietokoneella vai myös muilla verkkosi tietokoneilla. Muutokset tulevat voimaan Scryerin uudelleenkäynnistyksen jälkeen.",
+    "Valitse, voiko PrimeScryerin avata vain tällä tietokoneella vai myös muilla verkkosi tietokoneilla. Muutokset tulevat voimaan PrimeScryerin uudelleenkäynnistyksen jälkeen.",
   "settings.networkAdvanced": "Lisäasetukset",
   "settings.networkCustom": "Tietty tämän tietokoneen osoite",
   "settings.networkCustomLabel": "IP-osoite",
   "settings.networkCustomHelp":
     "Anna IP-osoite, joka kuuluu tälle tietokoneelle, esimerkiksi sen osoite verkossasi. PrimeScryer säilyttää nykyisen porttinsa.",
   "settings.networkPinnedEnvironment":
-    "Nämä säätimet eivät ole käytössä, koska Scryerin käynnistysmäärityksen SCRYER_BIND ohittaa tämän asetuksen. Komennolla cargo xtask serve käynnistetyt kehitysajot asettavat sen automaattisesti. Muuta osoite käynnistysmäärityksessä ja käynnistä PrimeScryer uudelleen, tai poista ohitus hallitaksesi asetusta täällä.",
+    "Nämä säätimet eivät ole käytössä, koska PrimeScryerin käynnistysmäärityksen SCRYER_BIND ohittaa tämän asetuksen. Komennolla cargo xtask serve käynnistetyt kehitysajot asettavat sen automaattisesti. Muuta osoite käynnistysmäärityksessä ja käynnistä PrimeScryer uudelleen, tai poista ohitus hallitaksesi asetusta täällä.",
   "settings.networkPinnedContainer":
     "Verkkokäyttö määräytyy säilön julkaisemien porttien mukaan, joten sitä ei voi muuttaa täällä.",
   "settings.networkClear": "Käytä oletusta",
@@ -4779,7 +4779,8 @@ const fi: LocaleDictionary = {
   "settings.networkRestarting": "Käynnistetään PrimeScryer uudelleen…",
   "settings.networkRestartUnreachable":
     "PrimeScryer ei ole vastannut 45 sekuntiin. Jos muutit, ketkä voivat tavoittaa sen, avaa se uudesta osoitteesta ({{address}}) tai tarkista palvelimen tuloste.",
-  "settings.networkRestartFailed": "Scryeria ei voitu käynnistää uudelleen.",
+  "settings.networkRestartFailed":
+    "PrimeScryeria ei voitu käynnistää uudelleen.",
   "settings.networkFallbackTitle":
     "PrimeScryer kuuntelee osoitetta {{address}} määritetyn osoitteen sijaan.",
   "settings.networkFallback.unbindable":
@@ -4956,11 +4957,11 @@ const fi: LocaleDictionary = {
   "folderBrowser.selectPath": "Valitse polku",
   "folderBrowser.go": "Siirry",
   "folderBrowser.descriptionFileOrFolder":
-    "Selaa Scryer-isännän polkuja ja valitse tiedosto tai kansio.",
+    "Selaa PrimeScryer-isännän polkuja ja valitse tiedosto tai kansio.",
   "folderBrowser.descriptionFile":
-    "Selaa Scryer-isännän polkuja ja valitse tiedosto.",
+    "Selaa PrimeScryer-isännän polkuja ja valitse tiedosto.",
   "folderBrowser.descriptionFolder":
-    "Selaa Scryer-isännän polkuja ja valitse kansio.",
+    "Selaa PrimeScryer-isännän polkuja ja valitse kansio.",
   "folderBrowser.loading": "Ladataan kansioita",
   "folderBrowser.emptyFilesAndFolders": "Ei tiedostoja eikä alikansioita",
   "folderBrowser.emptyFolders": "Ei alikansioita",
@@ -5028,8 +5029,8 @@ const fi: LocaleDictionary = {
   "nav.auditLogs": "Tarkastuslokit",
   "nav.users": "Käyttäjät",
   "nav.securityAccess": "Suojaus ja käyttö",
-  "nav.mobileTitle": "Scryer-navigointi",
-  "nav.mobileDescription": "Scryerin päänavigointi",
+  "nav.mobileTitle": "PrimeScryer-navigointi",
+  "nav.mobileDescription": "PrimeScryerin päänavigointi",
   "nav.mobileTrigger": "Avaa navigointi",
   "nav.group.overview": "Yleiskatsaus",
   "nav.group.catalogs": "Luettelot",
@@ -5255,10 +5256,10 @@ const fi: LocaleDictionary = {
   "settings.openMediaServers": "Avaa mediapalvelimet",
   "settings.securitySkipLocalIps": "Ohita paikallisille IP-osoitteille",
   "settings.securitySkipLocalIpsHelp":
-    "Kun tämä on käytössä, osoitteista 10.0.0.0/8, 172.16.0.0/12 tai 192.168.0.0/16 tulevat kutsujat voivat käyttää Scryeria kirjautumatta.",
+    "Kun tämä on käytössä, osoitteista 10.0.0.0/8, 172.16.0.0/12 tai 192.168.0.0/16 tulevat kutsujat voivat käyttää PrimeScryeria kirjautumatta.",
   "settings.securityMcpEnabled": "Salli MCP-palvelin",
   "settings.securityMcpEnabledHelp":
-    "Antaa koodausagenttien käyttää Scryerin taitoja MCP:n kautta osoitteessa /mcp API-avaimella. Kun asetus on pois, kaikki MCP-pyynnöt hylätään; API-avaimet toimivat edelleen GraphQL-rajapinnan kanssa.",
+    "Antaa koodausagenttien käyttää PrimeScryerin taitoja MCP:n kautta osoitteessa /mcp API-avaimella. Kun asetus on pois, kaikki MCP-pyynnöt hylätään; API-avaimet toimivat edelleen GraphQL-rajapinnan kanssa.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED on asetettu, ja se ratkaisee, vastaako MCP-palvelin. Tallennettu valinta tulee voimaan, kun muuttuja poistetaan.",
   "settings.securityLocalTrust": "Paikallisen verkon luottamus",
@@ -5281,12 +5282,12 @@ const fi: LocaleDictionary = {
     "Kun tämä on käytössä, järjestelmän ja mediatyyppien määritysmuutokset vaativat tuoreen MFA-vahvistuksen.",
   "settings.securityMfaPasswordLogin": "Vaadi MFA salasanakirjautumiseen",
   "settings.securityMfaPasswordLoginHelp":
-    "Kun tämä on käytössä, Scryerin käyttäjänimellä ja salasanalla kirjautuminen vaatii kertakäyttökoodin. Pääsyavaimet eivät muutu.",
+    "Kun tämä on käytössä, PrimeScryerin käyttäjänimellä ja salasanalla kirjautuminen vaatii kertakäyttökoodin. Pääsyavaimet eivät muutu.",
   "settings.securityTotpJellyfinLogin": "Vaadi MFA Jellyfin-kirjautumiseen",
   "settings.securityTotpJellyfinLoginHelp":
-    "Kun tämä on käytössä, Jellyfin-salasanan läpivientikirjautuminen vaatii käyttäjän käyttöön ottaman Scryer-pääsyavaimen tai todennussovellustekijän.",
+    "Kun tämä on käytössä, Jellyfin-salasanan läpivientikirjautuminen vaatii käyttäjän käyttöön ottaman PrimeScryer-pääsyavaimen tai todennussovellustekijän.",
   "settings.securityTotpEmbyLoginHelp":
-    "Kun asetus on käytössä, Emby-kirjautuminen, paikallisella Emby-tilillä tai Emby Connectin kautta, vaatii käyttäjän Scryeriin rekisteröidyn pääsyavaimen tai todennustekijän.",
+    "Kun asetus on käytössä, Emby-kirjautuminen, paikallisella Emby-tilillä tai Emby Connectin kautta, vaatii käyttäjän PrimeScryeriin rekisteröidyn pääsyavaimen tai todennustekijän.",
   "settings.securitySavedPreference": "Tallennettu valinta",
   "settings.securityEffectiveMode": "Voimassa oleva tila",
   "settings.securityOverrideTitle": "Käyttöönoton ohitus voimassa",
@@ -5471,7 +5472,7 @@ const fi: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Nouda tämä URL tallennetun välityspalvelimen kautta ja näytä päätepisteen ilmoittama julkinen IP.",
   "settings.proxyTestSolverDescription":
-    "Pyydä ratkaisijaa noutamaan tämä URL ja näytä sen lähtevä IP. Tämä tarkistaa noutamisen, mutta ei varmista haasteiden ratkaisua eikä Scryerin muun liikenteen käyttämää reittiä.",
+    "Pyydä ratkaisijaa noutamaan tämä URL ja näytä sen lähtevä IP. Tämä tarkistaa noutamisen, mutta ei varmista haasteiden ratkaisua eikä PrimeScryerin muun liikenteen käyttämää reittiä.",
   "settings.proxyTestRunning": "Testataan lähtevää yhteyttä…",
   "settings.proxyTestExitIp": "Välityspalvelimen lähtö-IP",
   "settings.proxyTestSolverIp": "Ratkaisijan lähtö-IP",
@@ -6028,7 +6029,7 @@ const fi: LocaleDictionary = {
   "settings.seedingProfiles": "Jakoprofiilit",
   "settings.seedingProfileExisting": "Olemassa olevat jakoprofiilit",
   "settings.seedingProfileNone":
-    "Jakoprofiileja ei ole määritetty. Torrentit kaapataan ilman Scryerin jakotavoitteita, ja ne noudattavat latauspalvelusi omia rajoja.",
+    "Jakoprofiileja ei ole määritetty. Torrentit kaapataan ilman PrimeScryerin jakotavoitteita, ja ne noudattavat latauspalvelusi omia rajoja.",
   "settings.seedingProfileCreate": "Luo profiili",
   "settings.seedingProfileCreateNew": "Luo uusi jakoprofiili",
   "settings.seedingProfileEdit": "Muokkaa profiilia",
@@ -6176,7 +6177,7 @@ const fi: LocaleDictionary = {
   "settings.mediaServerSiloDetected": "Silo havaittu",
   "settings.mediaServerPathMappings": "Polkujen kohdistukset",
   "settings.mediaServerPathMappingsHelp":
-    "Kukin sääntö tallennetaan muodossa palvelimen polku => Scryerin polku.",
+    "Kukin sääntö tallennetaan muodossa palvelimen polku => PrimeScryerin polku.",
   "settings.mediaServerValidation": "Nimi ja perus-URL vaaditaan.",
   "settings.noMediaServersFound": "Mediapalvelinyhteyksiä ei löytynyt.",
   "settings.capabilities": "Ominaisuudet",
@@ -6279,7 +6280,7 @@ const fi: LocaleDictionary = {
     "Latauspalvelun ilmoittama polku.",
   "settings.downloadClientRemotePathMappingsLocalLabel": "Paikallinen polku",
   "settings.downloadClientRemotePathMappingsLocalHelp":
-    "Polku, jota Scryerin tulee käyttää tällä koneella.",
+    "Polku, jota PrimeScryerin tulee käyttää tällä koneella.",
   "settings.downloadClientRemotePathMappingsAdd": "Lisää kohdistus",
   "settings.downloadClientRemotePathMappingsEmptyState":
     "Polkujen kohdistuksia ei ole vielä määritetty. Lisää sellainen vain, jos PrimeScryer ei voi lukea latauspalvelun ilmoittamaa polkua.",
@@ -6299,7 +6300,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClientQbittorrentDecypharrHelp":
     "Decypharria käyttävälle qBittorrentille käytä Arr-URL:ääsi käyttäjänimenä ja Arr-tunnustasi salasanana. Aseta vastaava Arr-nimi, kuten radarr tai sonarr, kyseisen mediatyypin latauspalvelujen reititykseen.",
   "settings.downloadClientDecypharrFilesystemHelp":
-    "Valmiiden latausten tuonti toimii vain poluista, joita PrimeScryer voi lukea paikallisesti. Decypharrin ja NzbDavin kanssa PrimeScryer tuo palvelun ilmoittamasta valmiiden symlinkkien kansiosta, joten liitä polku Scryeriin ja lisää etäpolkujen kohdistukset, jos ilmoitetut polut eroavat.",
+    "Valmiiden latausten tuonti toimii vain poluista, joita PrimeScryer voi lukea paikallisesti. Decypharrin ja NzbDavin kanssa PrimeScryer tuo palvelun ilmoittamasta valmiiden symlinkkien kansiosta, joten liitä polku PrimeScryeriin ja lisää etäpolkujen kohdistukset, jos ilmoitetut polut eroavat.",
   "settings.downloadClientNamePlaceholder": "Oma latauspalvelu",
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "esim. api",
@@ -6486,7 +6487,7 @@ const fi: LocaleDictionary = {
     "Määrää, miten päivämäärät ja ajat näytetään käyttöliittymässä.",
   "settings.historyRetentionTitle": "Historian säilytys",
   "settings.historyRetentionHelp":
-    "Tämä säilyttää Scryerin käyttäjille näkyvän historian ja tarkastuslokin. Muutokset tulevat voimaan seuraavassa ylläpitoajossa.",
+    "Tämä säilyttää PrimeScryerin käyttäjille näkyvän historian ja tarkastuslokin. Muutokset tulevat voimaan seuraavassa ylläpitoajossa.",
   "settings.historyRetentionExternalHelp":
     "Hankinnan väliaikaistietojen siivous jatkuu edelleen, eikä tämä määrää SABnzbd:n, NZBGetin tai Weaverin säilyttämää historiaa.",
   "settings.featuresHeader": "Ominaisuudet",
@@ -6847,15 +6848,15 @@ const fi: LocaleDictionary = {
   "pwa.installApp": "Asenna PrimeScryer",
   "pwa.iosInstallHint":
     "Asenna napauttamalla jakopainiketta ja valitsemalla ”Lisää Koti-valikkoon”.",
-  "smgUpgrade.deprecatedTitle": "Scryerin päivitystä suositellaan",
+  "smgUpgrade.deprecatedTitle": "PrimeScryerin päivitystä suositellaan",
   "smgUpgrade.deprecatedBody":
-    "Tämän Scryer-version tuki on päättymässä. Päivitä pian, jotta voit jatkaa Scryerin käyttöä.",
-  "smgUpgrade.blockedTitle": "Scryerin päivitys vaaditaan",
+    "Tämän PrimeScryer-version tuki on päättymässä. Päivitä pian, jotta voit jatkaa PrimeScryerin käyttöä.",
+  "smgUpgrade.blockedTitle": "PrimeScryerin päivitys vaaditaan",
   "smgUpgrade.blockedBody":
-    "Tätä Scryer-versiota ei enää tueta. Päivitä nyt, jotta voit jatkaa Scryerin käyttöä.",
+    "Tätä PrimeScryer-versiota ei enää tueta. Päivitä nyt, jotta voit jatkaa PrimeScryerin käyttöä.",
   "smgUpgrade.minimumVersion": "Vanhin tuettu versio: {{version}}",
   "smgUpgrade.deadline": "Tuki päättyy: {{date}}",
-  "smgUpdate.title": "Scryerin päivitys saatavilla",
+  "smgUpdate.title": "PrimeScryerin päivitys saatavilla",
   "smgUpdate.body": "Käytössäsi on {{current}}. Uusin on {{latest}}.",
   "smgUpdate.releaseNotes": "Julkaisutiedot",
   "title.addAndQueue": "Lisää nimike ja jonoon",
@@ -7277,12 +7278,12 @@ const fi: LocaleDictionary = {
   "activity.import": "Tuonti",
   "activity.activity": "Toiminta",
   "activity.history": "Historia",
-  "activity.running.title": "Käynnissä Scryerissä",
+  "activity.running.title": "Käynnissä PrimeScryerissä",
   "activity.running.waiting": "Odottavia transkoodauksia: {{count}}",
   "activity.running.showAllFailures": "Näytä kaikki epäonnistuneet ({{count}})",
   "activity.running.dismissAll": "Ohita kaikki",
   "activity.running.openRun": "Näytä Tehtävissä",
-  "activity.jobs.runsInScryer": "Ajetaan Scryerissä",
+  "activity.jobs.runsInScryer": "Ajetaan PrimeScryerissä",
   "activity.jobs.runsOnWorker": "Ajetaan työntekijällä {{worker}}",
   "activity.jobs.finishesAt": "Arvioitu valmistuminen {{value}}",
   "activity.jobs.pause": "Keskeytä",
@@ -7319,7 +7320,7 @@ const fi: LocaleDictionary = {
   "activity.jobs.services.lastActivity": "Viimeksi aktiivinen {{value}}",
   "activity.jobs.services.nextWake": "Seuraava herätys {{value}}",
   "activity.jobs.services.noActivity":
-    "Ei toimintaa Scryerin käynnistymisen jälkeen",
+    "Ei toimintaa PrimeScryerin käynnistymisen jälkeen",
   "activity.jobs.progress.items": "Kohteet: {{done}}/{{total}}",
   "activity.jobs.progress.files": "Tiedostot: {{done}}/{{total}}",
   "activity.jobs.progress.titles": "Nimikkeet: {{done}}/{{total}}",
@@ -7363,7 +7364,7 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stalled":
     "Koodaus epäonnistui toistuvasti: ffmpeg ei edistynyt liian pitkään aikaan.",
   "transcoding.job.reason.passEnd.uploadFailed":
-    "Koodaus epäonnistui toistuvasti: työntekijä ei voinut lähettää tulostaan Scryeriin.",
+    "Koodaus epäonnistui toistuvasti: työntekijä ei voinut lähettää tulostaan PrimeScryeriin.",
   "transcoding.job.reason.passEnd.workerError":
     "Koodaus epäonnistui toistuvasti: työntekijä ei voinut käynnistää tai valvoa ffmpegiä.",
   "transcoding.job.reason.passEnd.sourceFailed":
@@ -7458,7 +7459,7 @@ const fi: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Dolby Vision -kerrosta ei voitu yhdistää sellaisena kuin se luettiin.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa.",
+    "Odotetaan vapaata tilaa PrimeScryerin transkoodauksen työkansiossa.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Koodaus epäonnistui toistuvasti: ffmpeg ei pysähtynyt pyydettäessä. Työntekijä ei ota muuta koodausta ennen kuin se päättyy.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7474,7 +7475,7 @@ const fi: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "yläkenttä ensin",
   "transcoding.job.fieldOrder.bottomFirst": "alakenttä ensin",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa: vapaana {{available}}, tarvitaan {{required}}.",
+    "Odotetaan vapaata tilaa PrimeScryerin transkoodauksen työkansiossa: vapaana {{available}}, tarvitaan {{required}}.",
   "transcoding.job.reason.notFound": "Transkoodaustyötä ei enää ole.",
   "transcoding.job.reason.mediaFileNotFound": "Mediatiedostoa ei enää ole.",
   "transcoding.job.reason.profileNotFound":
@@ -7518,7 +7519,7 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Transkoodaustyö on tilassa, joka ei salli tätä.",
   "transcoding.job.reason.scratchPathOutside":
-    "Tallennettu työpolku on Scryerin transkoodauksen työkansion ulkopuolella, joten sitä ei poistettu.",
+    "Tallennettu työpolku on PrimeScryerin transkoodauksen työkansion ulkopuolella, joten sitä ei poistettu.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "Levytuonnin kopion jonottaa uudelleen sen tuonti, ei tämä toiminto.",
   "transcoding.job.reason.destinationTakenAt":
@@ -7618,7 +7619,7 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.diedWithScryerCounted":
     "PrimeScryer pysähtyi {{count}} kertaa tämän itse ajamansa vaiheen aikana ({{phase}}), joten transkoodausta ei käynnistetty uudelleen.",
   "transcoding.job.reason.runPanicked":
-    "Transkoodaus pysähtyi Scryerin sisäiseen virheeseen.",
+    "Transkoodaus pysähtyi PrimeScryerin sisäiseen virheeseen.",
   "transcoding.job.reason.ffmpegCrashed":
     "ffmpeg kaatui koodauksen aikana, joten transkoodausta ei yritetty uudelleen. Alkuperäinen jätettiin ennalleen.",
   "transcoding.job.reason.discSeamCheckFailed":
@@ -7690,7 +7691,7 @@ const fi: LocaleDictionary = {
   "activity.activityFilter.seeding": "Jaetaan",
   "activity.activityFilter.warning": "Varoitus",
   "activity.historyFilter.all": "Kaikki",
-  "activity.scryerSubmitted": "Scryerin lähettämä",
+  "activity.scryerSubmitted": "PrimeScryerin lähettämä",
   "activity.selectAllImportItems": "Valitse kaikki tuontikohteet",
   "activity.selectImportItem": "Valitse tuontikohde",
   "activity.selectedImportCount": "{{count}} valittu",
@@ -7810,7 +7811,7 @@ const fi: LocaleDictionary = {
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Vain estetyn tuonnin voi hylätä, ja vain hylätyn tuonnin seurantaa voi jatkaa. Päivitä jono ja yritä uudelleen.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
-    "Tällä latauksella ei ole varmennettua Scryerin kaappaushistoriaa. Sitä ei lisätty estolistalle eikä poistettu, eikä korvaavaa hakua pyydetty.",
+    "Tällä latauksella ei ole varmennettua PrimeScryerin kaappaushistoriaa. Sitä ei lisätty estolistalle eikä poistettu, eikä korvaavaa hakua pyydetty.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
     "Tämä palvelun kohde kuuluu nyt toiseen lataukseen. Päivitä jono ja yritä uudelleen.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
@@ -7835,7 +7836,7 @@ const fi: LocaleDictionary = {
   "queue.releaseHeldSourcesReasonArchiveExtractionFailed":
     "Arkiston purku epäonnistui tälle lataukselle, eikä sen purkamattomia arkistoja koskaan tuotu. Vapauttaminen merkitsee latauksen tuoduksi, jolloin latauspalvelu voi poistaa sen, vain jos jokaisen siihen kuuluvan tiedoston on todettu tulleen tuoduksi; kaikki tuomatta jäänyt poistetaan sen mukana.",
   "queue.releaseHeldSourcesReasonUnknown":
-    "Scryerillä ei ole tietoa siitä, miksi näitä lähteitä pidätetään. Vapauttaminen merkitsee latauksen tuoduksi, jolloin latauspalvelu voi poistaa sen, vain jos jokaisen siihen kuuluvan tiedoston on todettu tulleen tuoduksi; kaikki siinä oleva tuomatta jäänyt poistetaan sen mukana.",
+    "PrimeScryerillä ei ole tietoa siitä, miksi näitä lähteitä pidätetään. Vapauttaminen merkitsee latauksen tuoduksi, jolloin latauspalvelu voi poistaa sen, vain jos jokaisen siihen kuuluvan tiedoston on todettu tulleen tuoduksi; kaikki siinä oleva tuomatta jäänyt poistetaan sen mukana.",
   "queue.releaseHeldSourcesTitles": "Tämä julkaisu kattaa: {{titles}}",
   "queue.releaseHeldSourcesClientRemovesAfterSeeding":
     "{{client}} poistaa valmiit lataukset, kun niiden jakovaatimukset täyttyvät. Kun PrimeScryer vahvistaa tuonnin, tämä lataus ja sen tiedostot poistetaan jakamisen päätyttyä.",
@@ -7991,7 +7992,7 @@ const fi: LocaleDictionary = {
   "settings.indexerDisabledUntil": "Pois käytöstä {{time}} asti",
   "settings.indexerCoolingDownUntil": "Jäähdyttelee · jatkuu {{time}}",
   "settings.indexerCoolingDownHelp":
-    "Hakupalvelu pyysi Scryeriä hidastamaan. Haku jatkuu automaattisesti.",
+    "Hakupalvelu pyysi PrimeScryeriä hidastamaan. Haku jatkuu automaattisesti.",
   "settings.indexerLastError": "Virhe {{time}}",
   "settings.indexerLastSearched": "Haettu {{time}}",
   "settings.indexerNoActivity": "Ei toimintaa",
@@ -8066,7 +8067,7 @@ const fi: LocaleDictionary = {
     "Nollataanko käyttäjän {{name}} todennustekijät? Kaikki aktiiviset istunnot ja rekisteröidyt todennustekijät mitätöidään. Hän tarvitsee taas ensisijaiset tunnistetietonsa. Jos kirjautumiskäytäntö vaatii MFA:n, hänen on rekisteröitävä uusi pääsyavain tai todennussovellus; muuten seuraava salasanakirjautuminen onnistuu ilman rekisteröintiä.",
   "settings.loginEnabled": "Kirjautuminen sallittu",
   "settings.loginDisabled": "Kirjautuminen estetty",
-  "settings.accountOrigin.scryer": "Scryer-tili",
+  "settings.accountOrigin.scryer": "PrimeScryer-tili",
   "settings.accountOrigin.mediaServerLogin":
     "Luotu kirjautumisella: {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8192,7 +8193,7 @@ const fi: LocaleDictionary = {
   "settings.arrImportStatePending": "Odottaa",
   "settings.arrImportStateFailed": "Ei tuotu",
   "settings.arrImportUnmatchedProfiles":
-    "Laatuprofiilit, joille ei ole samannimistä Scryer-profiilia: {{names}}",
+    "Laatuprofiilit, joille ei ole samannimistä PrimeScryer-profiilia: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Laatuprofiilien nimet, jotka lähde toistaa eri pisteillä: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
@@ -8241,44 +8242,44 @@ const fi: LocaleDictionary = {
   "settings.maintainerrImportCode.propertyUnknown":
     "Sääntö lukee ominaisuutta, jota Maintainerr ei listaa.",
   "settings.maintainerrImportCode.propertyUnmapped":
-    "Sääntö lukee ominaisuutta, jolle Scryerillä ei ole vastaavaa tietoa.",
+    "Sääntö lukee ominaisuutta, jolle PrimeScryerillä ei ole vastaavaa tietoa.",
   "settings.maintainerrImportCode.propertyCollectionUnsupported":
     "Sääntö lukee mediapalvelimen kokoelmia, soittolistoja tai tunnisteita.",
   "settings.maintainerrImportCode.propertyLevelUnsupported":
-    "Sääntö lukee ominaisuutta, joka Scryerillä on vain toiselle mediatyypille.",
+    "Sääntö lukee ominaisuutta, joka PrimeScryerillä on vain toiselle mediatyypille.",
   "settings.maintainerrImportCode.comparatorUnsupported":
-    "Säännön vertailua ei voi ilmaista Scryerissä täsmälleen.",
+    "Säännön vertailua ei voi ilmaista PrimeScryerissä täsmälleen.",
   "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
     "Sääntö vertaa päivämäärien yhtäsuuruutta, mikä riippuu Maintainerrin aikavyöhykkeestä.",
   "settings.maintainerrImportCode.comparatorPartialListWidens":
-    "Sääntö lukee listaa, josta Scryerillä on vain osa, tavalla, joka voisi täsmätä nimikkeisiin, joihin Maintainerr ei täsmäisi.",
+    "Sääntö lukee listaa, josta PrimeScryerillä on vain osa, tavalla, joka voisi täsmätä nimikkeisiin, joihin Maintainerr ei täsmäisi.",
   "settings.maintainerrImportCode.comparatorAbsenceWidens":
-    "Sääntö täsmää arvon puuttumiseen, ja Scryeriltä arvo voi puuttua silloinkin, kun Maintainerrilla se on.",
+    "Sääntö täsmää arvon puuttumiseen, ja PrimeScryeriltä arvo voi puuttua silloinkin, kun Maintainerrilla se on.",
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
     "Sääntö vertaa päivämäärää, jonka PrimeScryer voi tallentaa eri tavalla kuin Maintainerr, suuntaan, joka voisi täsmätä nimikkeisiin, joihin Maintainerr ei täsmäisi.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Sääntö nimeää käyttäjän, jonka nimistä Scryer-käyttäjää ei ole, ja se täsmäisi jokaiseen nimikkeeseen, jota tämä käyttäjä ei ole toistanut.",
+    "Sääntö nimeää käyttäjän, jonka nimistä PrimeScryer-käyttäjää ei ole, ja se täsmäisi jokaiseen nimikkeeseen, jota tämä käyttäjä ei ole toistanut.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Ryhmä koskee Maintainerrissa yhtä mediapalvelimen kirjastoa; tuotu sääntö koskee jokaista Scryer-kirjastoa.",
+    "Ryhmä koskee Maintainerrissa yhtä mediapalvelimen kirjastoa; tuotu sääntö koskee jokaista PrimeScryer-kirjastoa.",
   "settings.maintainerrImportCode.customValueInvalid":
     "Säännön arvoa ei voi lukea samalla tavalla kuin Maintainerr sen lukee.",
   "settings.maintainerrImportCode.actionMissing": "Ryhmällä ei ole toimintoa.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "Ryhmän toiminnolle ei ole Scryerissä vastinetta sen mediatyypille.",
+    "Ryhmän toiminnolle ei ole PrimeScryerissä vastinetta sen mediatyypille.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Ryhmän laatuprofiili ei ole mikään Sonarrin tai Radarrin listaamista.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Millään Scryerin laatuprofiililla ei ole ryhmän laatuprofiilin nimeä.",
+    "Millään PrimeScryerin laatuprofiililla ei ole ryhmän laatuprofiilin nimeä.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "Käännetty sääntö on suurempi kuin elinkaarisääntö saa olla.",
   "settings.maintainerrImportCode.sourceInvalid":
     "Käännetty sääntö ei läpäissyt elinkaarisäännön tarkistusta.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Sääntö nimeää käyttäjän, jonka nimistä Scryer-käyttäjää ei ole, joten se ei täsmää mihinkään tämän käyttäjän osalta.",
+    "Sääntö nimeää käyttäjän, jonka nimistä PrimeScryer-käyttäjää ei ole, joten se ei täsmää mihinkään tämän käyttäjän osalta.",
   "settings.maintainerrImportCode.factApproximate":
-    "Sääntö lukee Scryerin tietoa, joka eroaa hieman Maintainerrin vastaavasta.",
+    "Sääntö lukee PrimeScryerin tietoa, joka eroaa hieman Maintainerrin vastaavasta.",
   "settings.maintainerrImportCode.actionApproximate":
-    "Ryhmän toiminto vastaa Scryerin toimintoja, jotka eroavat hieman Maintainerrin toiminnoista.",
+    "Ryhmän toiminto vastaa PrimeScryerin toimintoja, jotka eroavat hieman Maintainerrin toiminnoista.",
   "settings.arrImportDiagnosticAtCondition": "{{message}} (ehto {{number}})",
   "settings.refTitle": "Syötekontekstin viite",
   "settings.refSubtitle":
@@ -8307,7 +8308,7 @@ const fi: LocaleDictionary = {
   "settings.refReleaseAudioChannels":
     "Äänikanavien kokoonpano (esim. 5.1, 7.1, 2.0)",
   "settings.refReleaseLangsAudio":
-    "ISO 639-3 -äänikielikoodit (esim. eng, jpn). Sisältää hakupalvelun listauksen ilmoittamat kielet, jotka jäädytettiin julkaisun kaappaushetkellä, sekä Scryerin päättelemät kielet: dual-audio- tai MULTi-merkintä lisää nimikkeen alkuperäisen kielen (ja eng, jos kieltä ei mainita), ja merkitsemätön julkaisu lisää alkuperäisen kielen, kun profiili vaatii äänen kieliä. Tiedostot, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin, tuovat vain sen, mitä nimi ja tiedosto kertovat",
+    "ISO 639-3 -äänikielikoodit (esim. eng, jpn). Sisältää hakupalvelun listauksen ilmoittamat kielet, jotka jäädytettiin julkaisun kaappaushetkellä, sekä PrimeScryerin päättelemät kielet: dual-audio- tai MULTi-merkintä lisää nimikkeen alkuperäisen kielen (ja eng, jos kieltä ei mainita), ja merkitsemätön julkaisu lisää alkuperäisen kielen, kun profiili vaatii äänen kieliä. Tiedostot, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin, tuovat vain sen, mitä nimi ja tiedosto kertovat",
   "settings.refReleaseIndexerLanguages":
     "ISO 639-3 -äänikielikoodit, jotka hakupalvelun listaus itse ilmoitti, jäädytettynä julkaisun kaappaushetkellä. Ei koskaan päätelty nimestä tai nimikkeestä; tyhjä, jos hakupalvelu ei ilmoittanut mitään",
   "settings.refReleaseLangsSub": "ISO 639-3 -tekstityskielikoodit",
@@ -8480,7 +8481,7 @@ const fi: LocaleDictionary = {
   "settings.refCtxCoverageMemberCount": "Katettujen osien määrä, jos tiedossa",
   "settings.refSectionContext": "— Nimike- ja hakukonteksti",
   "settings.refCtxTitleId":
-    "Scryerin sisäinen nimiketunniste, kun konkreettinen nimike on jo tiedossa",
+    "PrimeScryerin sisäinen nimiketunniste, kun konkreettinen nimike on jo tiedossa",
   "settings.refCtxLibraryName":
     "Ratkaistu kirjaston nimi, kun arviointi on rajattu tiettyyn kirjastoon",
   "settings.refCtxMediaType":
@@ -8571,7 +8572,7 @@ const fi: LocaleDictionary = {
     "Tosi, kun tekstitysraita on merkitty pakotetuksi",
   "settings.refSubtitleStreamDefault":
     "Tosi, kun tekstitysraita on merkitty oletukseksi",
-  "settings.refSectionBuiltins": "Scryerin omat funktiot",
+  "settings.refSectionBuiltins": "PrimeScryerin omat funktiot",
   "settings.refBuiltinsIntro":
     "Nämä apufunktiot ovat käytettävissä Rego-säännöissäsi Regon perussisäänrakenteisten funktioiden, regexin ja timen lisäksi. Muut OPA:n sisäänrakennettujen funktioiden ryhmät, kuten encoding, glob, semver, net ja http, eivät ole käytettävissä.",
   "settings.refFnBlockScore":
@@ -8638,7 +8639,8 @@ const fi: LocaleDictionary = {
   "settings.overlays.pushFailedCount": "epäonnistui: {{count}}",
   "settings.overlays.pushItemSeasons": "Kausien julisteet:",
   "settings.overlays.pushItemEpisodes": "Jaksojen nimikortit:",
-  "settings.overlays.pushItemBadged": "Scryerin kuvitus näkyvissä: {{count}}",
+  "settings.overlays.pushItemBadged":
+    "PrimeScryerin kuvitus näkyvissä: {{count}}",
   "settings.overlays.pushItemUnsupported": "palvelin ei tue: {{count}}",
   "settings.overlays.pushItemSkipped": "ohitettu: {{count}}",
   "settings.overlays.pushUnavailable":
@@ -8965,7 +8967,7 @@ const fi: LocaleDictionary = {
     "Tulostetta ei tallennettu. Ota tämän skriptin vianetsintätila käyttöön nähdäksesi tulosteen.",
   "settings.pp.envHeading": "Ympäristömuuttujat",
   "settings.pp.envDescription":
-    "Skriptit saavat JSON-sisällön muuttujassa SCRYER_METADATA sekä alla näytetyt apumuuttujat. Arvot voivat olla null, jos Scryerillä ei ole niitä.",
+    "Skriptit saavat JSON-sisällön muuttujassa SCRYER_METADATA sekä alla näytetyt apumuuttujat. Arvot voivat olla null, jos PrimeScryerillä ei ole niitä.",
   "settings.pp.created": "Skripti luotu.",
   "settings.pp.updated": "Skripti päivitetty.",
   "settings.pp.deleted": "Skripti poistettu.",
@@ -9050,7 +9052,7 @@ const fi: LocaleDictionary = {
   "settings.pluginManualUploadConfirmTitle":
     "Asennetaanko paikallinen liitännäistiedosto?",
   "settings.pluginManualUploadConfirmDescription":
-    "Olet ajamassa varmentamatonta paikallista liitännäiskoodia Scryerissä. Asenna vain tiedostoja, jotka olet koostanut itse tai joihin nimenomaisesti luotat.",
+    "Olet ajamassa varmentamatonta paikallista liitännäiskoodia PrimeScryerissä. Asenna vain tiedostoja, jotka olet koostanut itse tai joihin nimenomaisesti luotat.",
   "settings.pluginManualUploadConfirmCheckbox":
     "Ymmärrän, että tämä liitännäinen ajaa mukautettua koodia manifestissaan ilmoitetuin oikeuksin.",
   "settings.pluginManualUploadConfirmAction": "Asenna paikallinen liitännäinen",
@@ -9094,7 +9096,7 @@ const fi: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Kaappauksia enintään kuukaudessa",
   "form.indexerMonthlyLimitPlaceholder": "Ei rajaa",
   "form.indexerMonthlyLimitHelp":
-    "Laskee vain tämän Scryer-instanssin havaitseman liikenteen. Kaappaus varataan ennen julkaisun hakemista, ja se pysyy laskettuna, jos sen lopputulos on epävarma. Rajat nollautuvat kunkin kuukauden ensimmäisenä päivänä klo 00.00 UTC.",
+    "Laskee vain tämän PrimeScryer-instanssin havaitseman liikenteen. Kaappaus varataan ennen julkaisun hakemista, ja se pysyy laskettuna, jos sen lopputulos on epävarma. Rajat nollautuvat kunkin kuukauden ensimmäisenä päivänä klo 00.00 UTC.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Kuukausikohtaisen pyyntörajan on oltava vähintään 1 oleva kokonaisluku, tai jätä tyhjäksi, jos rajaa ei haluta.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9579,7 +9581,7 @@ const fi: LocaleDictionary = {
   "settings.libraryFullHashBackfillDisableTitle":
     "Poistetaanko öinen tiivistys käytöstä?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Tämän poistaminen käytöstä heikentää Scryerin kykyä varmistaa, että tietyt tiedostosiirrot ovat sataprosenttisen turvallisia.",
+    "Tämän poistaminen käytöstä heikentää PrimeScryerin kykyä varmistaa, että tietyt tiedostosiirrot ovat sataprosenttisen turvallisia.",
   "settings.libraryFullHashBackfillDisableConfirm": "Poista käytöstä",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Öinen tiivistys otettu käyttöön tälle kirjastolle.",
@@ -9697,7 +9699,7 @@ const fi: LocaleDictionary = {
   "plugins.failure.authFailed":
     "Palvelu hylkäsi kirjautumistiedot. Tarkista API-avain, käyttäjätunnus tai salasana.",
   "plugins.failure.rateLimited":
-    "Palvelu pyysi Scryeriä hidastamaan. Yritä hetken kuluttua uudelleen.",
+    "Palvelu pyysi PrimeScryeriä hidastamaan. Yritä hetken kuluttua uudelleen.",
   "plugins.failure.upstreamUnavailable":
     "Palveluun ei saatu yhteyttä tai se ei vastannut. Tarkista osoite ja yritä uudelleen.",
   "plugins.failure.unsupported": "Liitännäinen ei tue tätä.",
@@ -9706,7 +9708,7 @@ const fi: LocaleDictionary = {
   "plugins.failure.permanent":
     "Pyyntöä ei voitu suorittaa. Uudelleenyritys ei auta ennen kuin jokin muuttuu.",
   "plugins.failure.hostFailure":
-    "Liitännäinen pysähtyi odottamatta. Lisätiedot ovat Scryerin lokissa.",
+    "Liitännäinen pysähtyi odottamatta. Lisätiedot ovat PrimeScryerin lokissa.",
   "plugins.failure.timedOut": "Liitännäinen vastasi liian hitaasti.",
   "plugins.failure.resourceLimit": "Liitännäiseltä loppui muisti.",
   "plugins.failure.withDetail": "{{reason}} Lisätiedot: {{detail}}",
@@ -9805,7 +9807,7 @@ const fi: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Ylläpitäjä on poistanut tämän mediatyypin käytöstä kaikilta.",
   "profile.facetVisibilitySaved": "Mediatyyppivalinta tallennettu.",
-  "profile.appearanceDescription": "Mukauta Scryerin ulkoasua tilillesi.",
+  "profile.appearanceDescription": "Mukauta PrimeScryerin ulkoasua tilillesi.",
   "profile.highlightColor": "Korostusväri",
   "profile.highlightColorHelp":
     "Käytetään valinnoissa, aktiivisessa navigoinnissa, merkeissä ja päätoiminnoissa.",
@@ -9884,7 +9886,7 @@ const fi: LocaleDictionary = {
   "profile.linkAccountAlreadyLinked": "{{username}} (jo linkitetty)",
   "profile.linkAccountPassword": "Salasana",
   "profile.linkAccountPasswordlessHint":
-    "Jätä tyhjäksi, jos tällä Jellyfin-tilillä ei ole salasanaa. Salasanattomia tilejä voi linkittää, mutta niillä ei voi kirjautua Scryeriin.",
+    "Jätä tyhjäksi, jos tällä Jellyfin-tilillä ei ole salasanaa. Salasanattomia tilejä voi linkittää, mutta niillä ei voi kirjautua PrimeScryeriin.",
   "profile.linkAccountSubmit": "Linkitä tili",
   "profile.linkAccountCancel": "Peruuta",
   "profile.linkAccountNoConnections": "Kelvollista yhteyttä ei ole saatavilla.",
@@ -9903,7 +9905,7 @@ const fi: LocaleDictionary = {
     "Kirjautuminen epäonnistui. Tarkista kirjautumistietosi ja yritä uudelleen.",
   "auth.signInRateLimited":
     "Liian monta kirjautumisyritystä. Odota hetki ja yritä uudelleen.",
-  "auth.signInWithScryerPassword": "Kirjaudu Scryer-salasanalla",
+  "auth.signInWithScryerPassword": "Kirjaudu PrimeScryer-salasanalla",
   "auth.signInWithJellyfin": "Kirjaudu Jellyfin / Silo -tilillä",
   "auth.jellyfinFailed": "Jellyfin-kirjautuminen epäonnistui.",
   "auth.signInWithPlex": "Kirjaudu Plexillä",
@@ -9913,10 +9915,10 @@ const fi: LocaleDictionary = {
   "auth.passkeyUnsupported": "Tämä selain ei tue pääsyavaimia.",
   "auth.passkeyCancelled": "Pääsyavainpyyntö peruttiin.",
   "auth.totpCodeRequired":
-    "Anna Scryerin kertakäyttökoodi viimeistelläksesi kirjautumisen.",
-  "auth.mfaSetupTitle": "Määritä Scryerin monivaiheinen tunnistautuminen",
+    "Anna PrimeScryerin kertakäyttökoodi viimeistelläksesi kirjautumisen.",
+  "auth.mfaSetupTitle": "Määritä PrimeScryerin monivaiheinen tunnistautuminen",
   "auth.mfaSetupDescription":
-    "Kirjautumisesi onnistui. Määritä nyt Scryerin kertakäyttökoodit, jotta tulevat kirjautumiset voidaan varmentaa.",
+    "Kirjautumisesi onnistui. Määritä nyt PrimeScryerin kertakäyttökoodit, jotta tulevat kirjautumiset voidaan varmentaa.",
   "auth.mfaSetupStartFailed":
     "Monivaiheisen tunnistautumisen määritystä ei voitu aloittaa.",
   "auth.mfaSetupCompleteFailed":
@@ -10200,17 +10202,17 @@ const fi: LocaleDictionary = {
   "pending.grabRejected":
     "Kaappaus hylättiin – julkaisu on estetty tai ei saatavilla.",
   "pending.dismissed": "Julkaisu hylätty.",
-  "setup.welcomeTitle": "Tervetuloa Scryeriin",
+  "setup.welcomeTitle": "Tervetuloa PrimeScryeriin",
   "setup.welcomeDescription":
     "Määritetään olennaiset asetukset alkuun pääsemiseksi.",
   "setup.freshSetup": "Määritä alusta",
   "setup.freshSetupDescription":
     "Määritä mediapolut, asenna palvelut kuten qBittorrent ja lisää latauspalvelut ja hakupalvelut vaihe vaiheelta.",
   "setup.importSetup": "Tuo Sonarrista / Radarrista",
-  "setup.importSetupDescription": "Tuo nykyiset määrityksesi Scryeriin.",
+  "setup.importSetupDescription": "Tuo nykyiset määrityksesi PrimeScryeriin.",
   "setup.restoreSetup": "Palauta varmuuskopiosta",
   "setup.restoreSetupDescription":
-    "Lähetä Scryerin varmuuskopiopaketti ja palauta tämä uusi instanssi.",
+    "Lähetä PrimeScryerin varmuuskopiopaketti ja palauta tämä uusi instanssi.",
   "setup.stepAppearance": "Ulkoasu",
   "setup.appearanceTitle": "Valitse ulkoasu",
   "setup.appearanceDescription":
@@ -10253,7 +10255,7 @@ const fi: LocaleDictionary = {
   "setup.restoreChooseAnother": "Valitse toinen paketti",
   "setup.restoreSummaryTitle": "Paketin sisältö",
   "setup.restoreConfirmDescription":
-    "Tämä korvaa uuden asennuksen tietokannan, kirjoittaa palautetun instanssin salaisuudet ja käynnistää Scryerin uudelleen palautettuna instanssina.",
+    "Tämä korvaa uuden asennuksen tietokannan, kirjoittaa palautetun instanssin salaisuudet ja käynnistää PrimeScryerin uudelleen palautettuna instanssina.",
   "setup.restoreRefusal.deadlineExceeded":
     "Palautus ylitti tunnin aikarajansa ja pysäytettiin turvallisesti. Yritä uudelleen.",
   "setup.restoreRefusal.maintenanceActive":
@@ -10291,7 +10293,7 @@ const fi: LocaleDictionary = {
     "Toistuu kaikessa. H.264 ennen H.265:tä, välttää Dolby Visionia, laaja laitetuki.",
   "setup.pluginsTitle": "Asenna käyttämäsi palvelut",
   "setup.pluginsDescription":
-    "Jotkin palvelut, kuten qBittorrent, lisätään liitännäisinä ennen kuin ne voidaan määrittää Scryerissä.",
+    "Jotkin palvelut, kuten qBittorrent, lisätään liitännäisinä ennen kuin ne voidaan määrittää PrimeScryerissä.",
   "setup.pluginsBuiltInTitle": "Valmiiksi mukana",
   "setup.pluginsBuiltInDescription":
     "NZBGet ja SABnzbd ovat valmiita määritettäviksi ilman lisäasennuksia.",
@@ -10301,7 +10303,7 @@ const fi: LocaleDictionary = {
     "Liitännäisiä ei löytynyt. Päivitä rekisteri tai jatka sisäänrakennetuilla palveluilla.",
   "setup.recommendedHeading": "Suositellut",
   "setup.recommendedHint":
-    "Liitännäiset, joita useimmat kokoonpanot tarvitsevat. Asenna ne, jotka sopivat tapaasi käyttää Scryeriä.",
+    "Liitännäiset, joita useimmat kokoonpanot tarvitsevat. Asenna ne, jotka sopivat tapaasi käyttää PrimeScryeriä.",
   "setup.recommendedArchiveTitle": "Arkistojen purku",
   "setup.recommendedArchiveReason":
     "Asenna, jos käytät torrenteja tai lataat tekstityksiä. Molemmat saapuvat usein RAR- tai ZIP-arkistoihin pakattuina.",
@@ -10317,7 +10319,7 @@ const fi: LocaleDictionary = {
     "Päivittää mediapalvelimesi, kun PrimeScryer tuo jotain. Valitse käyttämäsi.",
   "setup.rulePacksHeading": "Sääntöpaketit",
   "setup.rulePacksHint":
-    "Yhteisön pisteytyssääntöjä, jotka auttavat Scryeriä valitsemaan parhaan julkaisun. Voit säätää niitä myöhemmin kohdassa Asetukset → Säännöt.",
+    "Yhteisön pisteytyssääntöjä, jotka auttavat PrimeScryeriä valitsemaan parhaan julkaisun. Voit säätää niitä myöhemmin kohdassa Asetukset → Säännöt.",
   "setup.rulePackTrashTitle": "TRaSH Guides",
   "setup.rulePackTrashReason":
     "Pisteyttää julkaisut TRaSH Guidesin suositusten mukaan julkaisuryhmien, äänen, HDR:n, koon ja ei-toivottujen julkaisujen osalta.",
@@ -10407,7 +10409,7 @@ const fi: LocaleDictionary = {
   "setup.finishImport": "Viimeistele tuonti",
   "setup.connectMultiTitle": "Yhdistä Sonarriin, Radarriin ja Prowlarriin",
   "setup.connectMultiDescription":
-    "Lisää URL ja API-avain jokaiselle instanssille, josta Scryerin tulee hakea tietoja. Voit yhdistää useamman kutakin – vähintään yksi vaaditaan.",
+    "Lisää URL ja API-avain jokaiselle instanssille, josta PrimeScryerin tulee hakea tietoja. Voit yhdistää useamman kutakin – vähintään yksi vaaditaan.",
   "setup.librariesTitle": "Kirjastot ja kohdistus",
   "setup.librariesDescription":
     "Luo kirjasto jokaista tapaa varten, jolla haluat lajitella sisältöä, ja kohdista sitten jokainen lähteen juuri siihen.",
@@ -10461,9 +10463,9 @@ const fi: LocaleDictionary = {
   "setup.noPathSet": "(polkua ei asetettu)",
   "setup.remapTitle": "Kohdista polku uudelleen",
   "setup.remapExplain":
-    "PrimeScryer säilyttää instanssin {{instance}} ilmoittaman polun alkuperätietona, jotta se voi soveltaa valvontatilan oikein uudelleen. Jos nämä tiedostot sijaitsevat Scryer-isännässä eri polussa, aseta se alle.",
+    "PrimeScryer säilyttää instanssin {{instance}} ilmoittaman polun alkuperätietona, jotta se voi soveltaa valvontatilan oikein uudelleen. Jos nämä tiedostot sijaitsevat PrimeScryer-isännässä eri polussa, aseta se alle.",
   "setup.remapAsReported": "Lähteen ilmoittama",
-  "setup.remapScryerHostPath": "Polku Scryer-isännässä",
+  "setup.remapScryerHostPath": "Polku PrimeScryer-isännässä",
   "setup.remapResetToSource": "Palauta lähteen polkuun",
   "setup.remapSave": "Tallenna kohdistus",
   "setup.mappedPathValidationChecking":
@@ -10473,7 +10475,7 @@ const fi: LocaleDictionary = {
   "setup.invalidMappedPathsTitle":
     "PrimeScryer ei pääse kohdistettuihin lähdepolkuihin ({{count}} kpl)",
   "setup.invalidMappedPathsHelp":
-    "Nämä juuret on määritetty, mutta niiden polut eivät näy Scryerille. Kohdista kukin uudelleen vastaavaan kansioon Scryer-isännässä ennen jatkamista.",
+    "Nämä juuret on määritetty, mutta niiden polut eivät näy PrimeScryerille. Kohdista kukin uudelleen vastaavaan kansioon PrimeScryer-isännässä ennen jatkamista.",
   "setup.remapInvalidRootAria": "Kohdista {{name}} uudelleen polusta {{path}}",
   "setup.library": "Kirjasto",
   "setup.qualityProfile": "Laatuprofiili",
@@ -10504,7 +10506,7 @@ const fi: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "Sonarr: {{sonarr}} · Radarr: {{radarr}}",
   "setup.summaryRootsMapped": "Kohdistetut lähteen juuret",
-  "setup.summaryRootsMappedDetail": "Reititetty Scryer-kirjastoon",
+  "setup.summaryRootsMappedDetail": "Reititetty PrimeScryer-kirjastoon",
   "setup.summaryPathsRemapped": "Uudelleen kohdistetut polut",
   "setup.summaryPathsRemappedDetail":
     "Alkuperätieto säilytetty valvontatilaa varten",
@@ -10930,11 +10932,11 @@ const fi: LocaleDictionary = {
   "appUpgrade.eligibility.install_dir_not_writable":
     "Asennushakemistoon ei voi kirjoittaa.",
   "appUpgrade.eligibility.app_bundle_translocated":
-    "macOS suorittaa Scryeriä väliaikaisesta kopiosta. Siirrä PrimeScryer Ohjelmat-kansioon ja avaa se sieltä.",
+    "macOS suorittaa PrimeScryeriä väliaikaisesta kopiosta. Siirrä PrimeScryer Ohjelmat-kansioon ja avaa se sieltä.",
   "appUpgrade.eligibility.app_bundle_read_only_volume":
     "PrimeScryer suoritetaan vain luku -taltiolta. Vedä PrimeScryer Ohjelmat-kansioon ja avaa se sieltä.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Tätä sovellusta ei käynnistänyt Scryer-sovellus, joten sitä ei voi käynnistää uudelleen päivityksen jälkeen.",
+    "Tätä sovellusta ei käynnistänyt PrimeScryer-sovellus, joten sitä ei voi käynnistää uudelleen päivityksen jälkeen.",
   "appUpgrade.eligibility.unknown": "Päivityskelpoisuus ei ole saatavilla.",
   "appUpgrade.rebootRequired":
     "Käynnistä Windows uudelleen viimeistelläksesi tämän päivityksen.",
@@ -11087,7 +11089,7 @@ const fi: LocaleDictionary = {
   "settings.lifecycleRuleView": "Näytä",
   "settings.lifecycleRuleViewTitle": "Näytä sisäänrakennettu sääntö",
   "settings.lifecycleRuleSystemOwnedNote":
-    "Tämä sääntö tulee Scryerin mukana, eikä sitä voi muokata. Aseta sen tila sääntöluettelosta.",
+    "Tämä sääntö tulee PrimeScryerin mukana, eikä sitä voi muokata. Aseta sen tila sääntöluettelosta.",
   "settings.lifecycleSwitchEnabled": "Elinkaari",
   "settings.lifecycleSwitchEnabledHelp":
     "Arvioi säännöt ja näytä niiden ehdokkaat tässä instanssissa.",
@@ -11246,13 +11248,13 @@ const fi: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "Poistettu {{completed}} · jäljellä {{remaining}}",
   "settings.refLifecycleSubjectId":
-    "Valitun tason Scryer-nimikkeen, -kokoelman tai -jakson tunniste",
+    "Valitun tason PrimeScryer-nimikkeen, -kokoelman tai -jakson tunniste",
   "settings.refLifecycleCollectionId":
     "Omistavan kausikokoelman tunniste kausi- ja jaksokohteille, kun tiedossa",
   "settings.refLifecycleSubjectKind":
     "Arvioitava tarkkuustaso: title, season tai episode",
   "settings.refLifecycleSubjectTitleId":
-    "Sen nimikkeen Scryer-tunniste, johon kohde kuuluu",
+    "Sen nimikkeen PrimeScryer-tunniste, johon kohde kuuluu",
   "settings.refLifecycleSubjectSeasonNumber":
     "Kauden numero kausi- ja jaksokohteille, kun tiedossa",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11452,7 +11454,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Aina tuntematon syyllä not_yet_collected: lataustilaa ei vielä lueta, joten sitä lukeva sääntö pidätetään",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Kaikkien sen toistaneiden tunnisteet lajiteltuina ja ilman kaksoiskappaleita; tyhjä lista tarkoittaa, ettei kukaan ole toistanut. Kaudessa tai sarjassa henkilö lasketaan vasta, kun hän on katsonut sen jokaisen esitetyn jakson, myös puuttuvat tiedostot. Tulevat jaksot jätetään pois; puuttuva jaksohistoria tai ratkaisemattomat esityspäivät ovat tuntemattomia. Katselufaktat ovat tuntemattomia, kun mediapalvelinta ei ole yhdistetty (no_media_server_connection), kun yhteys ei ole koskaan synkronoitunut virheettömästi (signal_sync_never_succeeded), kun viimeisin virheetön synkronointi on yli 48 tuntia vanha (signals_stale), kun kenelläkään ei ole varmennettua linkitettyä mediapalvelintiliä (no_linked_participants), kun linkitettyjä tilejä on, mutta mikään synkronointi ei ole vielä lukenut niitä (participants_not_yet_swept), ja kun toistoa ei voida kohdistaa Scryer-käyttäjään (signal_identity_missing).",
+    "Kaikkien sen toistaneiden tunnisteet lajiteltuina ja ilman kaksoiskappaleita; tyhjä lista tarkoittaa, ettei kukaan ole toistanut. Kaudessa tai sarjassa henkilö lasketaan vasta, kun hän on katsonut sen jokaisen esitetyn jakson, myös puuttuvat tiedostot. Tulevat jaksot jätetään pois; puuttuva jaksohistoria tai ratkaisemattomat esityspäivät ovat tuntemattomia. Katselufaktat ovat tuntemattomia, kun mediapalvelinta ei ole yhdistetty (no_media_server_connection), kun yhteys ei ole koskaan synkronoitunut virheettömästi (signal_sync_never_succeeded), kun viimeisin virheetön synkronointi on yli 48 tuntia vanha (signals_stale), kun kenelläkään ei ole varmennettua linkitettyä mediapalvelintiliä (no_linked_participants), kun linkitettyjä tilejä on, mutta mikään synkronointi ei ole vielä lukenut niitä (participants_not_yet_swept), ja kun toistoa ei voida kohdistaa PrimeScryer-käyttäjään (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Kentän watched_by_user_ids käyttäjätunnukset samassa järjestyksessä; tuntematon aina, kun nuo tunnisteet ovat, ja tuntematon syyllä user_not_found, kun jokin näistä tileistä on poistettu",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11605,8 +11607,9 @@ const fi: LocaleDictionary = {
     "– Yksi merkintä kutakin katsojaa kohden kentässä input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "– Yksi merkintä kutakin katsojaa kohden kentässä input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "Scryer-käyttäjän tunniste.",
-  "settings.refLifecycleWatcherUsername": "Scryer-käyttäjän käyttäjätunnus",
+  "settings.refLifecycleWatcherUserId": "PrimeScryer-käyttäjän tunniste.",
+  "settings.refLifecycleWatcherUsername":
+    "PrimeScryer-käyttäjän käyttäjätunnus",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Milloin käyttäjä viimeksi toisti kohteen; null, kun jollakin hänen toistoistaan ei ole aikaa",
   "settings.refLifecycleWatcherPlayCount":
@@ -11628,9 +11631,9 @@ const fi: LocaleDictionary = {
     "Kauden korkein jakso, jonka yksi pyytäjä on toistanut tai toistaa nyt, esityspäivästä riippumatta; null, kun kukaan ei ole",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Kauden esitetyt jaksot, jotka joku linkitetty käyttäjä on toistanut; null, kun esitettyjen määrä on null",
-  "settings.refLifecycleWatchProgressUserId": "Scryer-käyttäjän tunniste.",
+  "settings.refLifecycleWatchProgressUserId": "PrimeScryer-käyttäjän tunniste.",
   "settings.refLifecycleWatchProgressUsername":
-    "Scryer-käyttäjän käyttäjätunnus",
+    "PrimeScryer-käyttäjän käyttäjätunnus",
   "settings.refLifecycleWatchProgressIsRequester": "Pyysikö käyttäjä nimikettä",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
     "Laajuuteen kuuluvat jaksot, jotka käyttäjä on toistanut, esitetyt tai ei",
@@ -11648,7 +11651,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Arvosana lähteen omalla asteikolla, kun lähde antaa sellaisen",
   "settings.refLifecycleRatingNormalized":
-    "Arvosana Scryerin yhteisellä asteikolla, vertailukelpoinen lähteiden välillä",
+    "Arvosana PrimeScryerin yhteisellä asteikolla, vertailukelpoinen lähteiden välillä",
   "settings.refLifecycleRatingVotes":
     "Arvosanan taustalla olevien äänien määrä, kun lähde antaa sen",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -11668,7 +11671,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleFactsPopularityValue":
     "Suosiopisteet; puuttuu, kun palvelu ei antanut arvoa",
   "settings.refLifecycleFactsReleaseDateValue":
-    "Julkaisupäivä (YYYY-MM-DD): aikaisin Scryerin tuntema elokuvan julkaisupäivä, mitä tahansa tyyppiä ja miltä tahansa markkinalta. Puuttuu sarjalta tai kun haetuissa julkaisupäivissä ei ole yhtään; tuntematon syyllä not_yet_collected niin kauan kuin elokuvalla ei ole päivämäärää eikä sen julkaisupäiviä ole haettu",
+    "Julkaisupäivä (YYYY-MM-DD): aikaisin PrimeScryerin tuntema elokuvan julkaisupäivä, mitä tahansa tyyppiä ja miltä tahansa markkinalta. Puuttuu sarjalta tai kun haetuissa julkaisupäivissä ei ole yhtään; tuntematon syyllä not_yet_collected niin kauan kuin elokuvalla ei ole päivämäärää eikä sen julkaisupäiviä ole haettu",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Kokonaiset päivät kohteen lisäämisestä arviointikellon mukaan laskettuna",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -11741,7 +11744,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work, kun nimike voitti sen, person, kun henkilö voitti sen nimikkeen puolesta",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Kaikkien tilien toistot kaikilla käytössä olevilla mediapalvelimilla yhteenlaskettuina, linkitetty Scryer-käyttäjään tai ei. Tuntematon syyllä audience_not_read, kunnes jokainen tili on luettu äskettäin, ja tavallisilla katselufaktojen syillä aina, kun katselufaktat ovat tuntemattomia.",
+    "Kaikkien tilien toistot kaikilla käytössä olevilla mediapalvelimilla yhteenlaskettuina, linkitetty PrimeScryer-käyttäjään tai ei. Tuntematon syyllä audience_not_read, kunnes jokainen tili on luettu äskettäin, ja tavallisilla katselufaktojen syillä aina, kun katselufaktat ovat tuntemattomia.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Niiden käyttäjien tunnisteet, joiden katselulistoilla nimike on. Katselulista on käyttäjän oma käytössä oleva ja sisäänkirjautunut Plex-, Trakt-, TMDb- tai MDBList-katselulista, Simklin tai MyAnimeListin plan-to-watch-lista tai AniListin planning-lista. Tuntematon syyllä watchlist_not_synced niin kauan kuin jokin katselulista ei ole koskaan synkronoitunut, epäonnistui viimeksi, on pois päältä, on asetettu olemaan synkronoimatta tai on menettänyt tilinsä, ja syyllä watchlist_stale niin kauan kuin jokin ei ole synkronoitunut äskettäin.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -11759,7 +11762,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Kohteen suosikiksi merkinneiden käyttäjien käyttäjätunnukset, laskettuna kuten favorited_by_user_ids; tuntematon syyllä user_not_found, kun joku heistä ei ole enää olemassa, ja samoista syistä kuin favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "Tosi, kun Jellyfinistä tai Embystä luettu suosikki kattaa kohteen, laskettuna kuten favorited_by_user_ids, riippumatta siitä, onko tili linkitetty Scryer-käyttäjään. Epätosi, kun jokaisen käytössä olevan Jellyfin- ja Emby-palvelimen jokaisen tilin suosikit on luettu kokonaan äskettäin eikä mikään kata kohdetta. Tuntematon syyllä audience_favorites_not_read niin kauan kuin jollakin tällaisen palvelimen tilillä ei ole tuoretta täydellistä lukua, syyllä audience_favorites_unsupported niin kauan kuin Plex-palvelin on käytössä, koska Plex-tileillä voi olla suosikkeja, joita PrimeScryer ei voi lukea, ja syyllä favorites_unsupported, favorite_member_unobservable tai favorites_unreadable kuten favorited_by_user_ids.",
+    "Tosi, kun Jellyfinistä tai Embystä luettu suosikki kattaa kohteen, laskettuna kuten favorited_by_user_ids, riippumatta siitä, onko tili linkitetty PrimeScryer-käyttäjään. Epätosi, kun jokaisen käytössä olevan Jellyfin- ja Emby-palvelimen jokaisen tilin suosikit on luettu kokonaan äskettäin eikä mikään kata kohdetta. Tuntematon syyllä audience_favorites_not_read niin kauan kuin jollakin tällaisen palvelimen tilillä ei ole tuoretta täydellistä lukua, syyllä audience_favorites_unsupported niin kauan kuin Plex-palvelin on käytössä, koska Plex-tileillä voi olla suosikkeja, joita PrimeScryer ei voi lukea, ja syyllä favorites_unsupported, favorite_member_unobservable tai favorites_unreadable kuten favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Tosi, kun pyytäjä merkitsi kohteen suosikiksi, laskettuna kuten favorited_by_user_ids; puuttuu syyllä title_not_requested, kun kukaan ei pyytänyt sitä, tuntematon syyllä requester_not_linked, kun pyytäjällä ei ole linkitettyä mediapalvelintiliä, syyllä favorites_member_not_read, kun pyytäjän suosikeilla ei ole tuoretta täydellistä lukua, ja syyllä favorites_unsupported, favorite_member_unobservable tai favorites_unreadable kuten favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -11857,7 +11860,7 @@ const fi: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Millään transkoodausprofiililla ei ole tämän säännön antamaa nimeä.",
   "settings.refLifecycleFileTranscoded":
-    "Tosi, kun Scryerin transkoodaus teki tämän tiedoston",
+    "Tosi, kun PrimeScryerin transkoodaus teki tämän tiedoston",
   "settings.refLifecycleFileTranscodeProfile":
     "Tämän tiedoston tehneen transkoodausprofiilin nimi; puuttuu, kun tiedostoa ei transkoodattu",
   "settings.refLifecycleFileSource":
@@ -12337,7 +12340,7 @@ const fi: LocaleDictionary = {
   "settings.refReqRequesterCreatedAt":
     "Milloin tili luotiin; puuttuu tililtä, joka luotiin ennen kuin PrimeScryer kirjasi sen",
   "settings.refReqRequesterLastLoginAt":
-    "Milloin tili viimeksi kirjautui; puuttuu, kun Scryerillä ei ole kirjausta kirjautumisesta",
+    "Milloin tili viimeksi kirjautui; puuttuu, kun PrimeScryerillä ei ole kirjausta kirjautumisesta",
   "settings.refReqRequesterAccountAgeDays":
     "Kokonaiset päivät tilin luomisesta; puuttuu, kun luontiaika puuttuu",
   "settings.refReqSectionLibrary": "– Kirjasto, johon pyyntö kohdistuu",
@@ -12413,7 +12416,7 @@ const fi: LocaleDictionary = {
     "Suositteleeko Common Sense Media nimikettä sen ikäryhmälle",
   "settings.refReqFactsGenres": "Nimikkeen lajityyppien nimet",
   "settings.refReqFactsCanonicalTagKeys":
-    "Scryerin kanoniset tunnisteavaimet nimikkeelle",
+    "PrimeScryerin kanoniset tunnisteavaimet nimikkeelle",
   "settings.refReqFactsThemes": "Nimikkeen teemojen nimet",
   "settings.refReqFactsIsAdult":
     "Merkitsevätkö metatiedot nimikkeen aikuissisällöksi",
@@ -13236,7 +13239,7 @@ const fi: LocaleDictionary = {
     "Tunniste {{label}} on {{count}} nimikkeessä. Poistaminen poistaa sen jokaisesta niistä ja jokaisesta viiveprofiilista, joka suodattaa sen mukaan. Sen nimeävät säännöt lakkaavat osumasta.",
   "settings.titleTagLabelRequired": "Anna tunnisteelle nimi.",
   "settings.titleTagLabelReserved":
-    "Nimi ei voi alkaa merkkijonolla scryer:, joka on varattu Scryerin itse kirjoittamille asetuksille.",
+    "Nimi ei voi alkaa merkkijonolla scryer:, joka on varattu PrimeScryerin itse kirjoittamille asetuksille.",
   "settings.titleTagLabelTooLong": "Nimessä voi olla enintään 64 merkkiä.",
   "settings.titleTagLabelInvalid": "Nimessä ei voi olla ohjausmerkkejä.",
   "settings.titleTagRenameSummary":
@@ -13633,7 +13636,7 @@ const fi: LocaleDictionary = {
   "settings.collectionPosters.logoUploadFailed":
     "Kuvan lähettäminen epäonnistui.",
   "settings.collectionPosters.noLogo":
-    "Scryerillä ei ole logoa tälle palvelulle.",
+    "PrimeScryerillä ei ole logoa tälle palvelulle.",
   "settings.collectionPosters.resetColour": "Palvelun väri",
   "settings.collectionPosters.save": "Tallenna juliste",
   "settings.collectionPosters.saved":
@@ -13646,7 +13649,7 @@ const fi: LocaleDictionary = {
   "lists.detail.noCap": "Ei rajaa",
   "lists.detail.openAtProvider": "Avaa palvelussa",
   "lists.detail.pausedUntil":
-    "Palvelu pyysi Scryeriä hidastamaan. Synkronointi jatkuu {{time}} jälkeen.",
+    "Palvelu pyysi PrimeScryeriä hidastamaan. Synkronointi jatkuu {{time}} jälkeen.",
   "lists.detail.titles": "Nimikkeet ({{count}})",
   "lists.detail.title": "Nimike",
   "lists.detail.state": "Tila",
@@ -13730,7 +13733,7 @@ const fi: LocaleDictionary = {
   "lists.refusal.accountAuthBusy":
     "PrimeScryer käsittelee juuri nyt liian monta tiliyhteyttä. Yritä hetken kuluttua uudelleen.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Scryerin kirjautumispalvelu ei voinut vahvistaa tätä palvelinta. Yritä muutaman minuutin kuluttua uudelleen. Jos tämä toistuu, ylläpitäjän tulisi tarkistaa, että palvelimen kello on oikeassa ja että se pääsee internetiin.",
+    "PrimeScryerin kirjautumispalvelu ei voinut vahvistaa tätä palvelinta. Yritä muutaman minuutin kuluttua uudelleen. Jos tämä toistuu, ylläpitäjän tulisi tarkistaa, että palvelimen kello on oikeassa ja että se pääsee internetiin.",
   "lists.refusal.accountAuthInvalidProviderApp":
     "Tämän palvelimen oman palvelusovelluksen paluuosoite ei vastaa osoitetta, josta PrimeScryer avataan. Ylläpitäjän on korjattava se palvelun asetuksissa.",
   "lists.refusal.accountAuthInvalidProviderResponse":
@@ -13744,11 +13747,11 @@ const fi: LocaleDictionary = {
   "lists.refusal.accountAuthProviderUnavailable":
     "Palvelu ei vastaa juuri nyt. Yritä myöhemmin uudelleen.",
   "lists.refusal.accountAuthRateLimited":
-    "Palvelu pyysi Scryeriä hidastamaan. Odota minuutti ja yritä sitten uudelleen.",
+    "Palvelu pyysi PrimeScryeriä hidastamaan. Odota minuutti ja yritä sitten uudelleen.",
   "lists.refusal.accountAuthReconnectRequired":
     "Palvelu ei enää hyväksy tätä kirjautumista. Aloita yhdistäminen uudelleen.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Scryerin kirjautumispalvelu ei vastaa juuri nyt. Yritä myöhemmin uudelleen.",
+    "PrimeScryerin kirjautumispalvelu ei vastaa juuri nyt. Yritä myöhemmin uudelleen.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Tämä palvelin ei tavoittanut palvelua. Tarkista sen internetyhteys ja yritä sitten uudelleen.",
   "lists.refusal.accountAuthUnsupported":
@@ -13848,7 +13851,7 @@ const fi: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Hyväksyntää ei voitu juuri nyt tarkistaa. Yritetään edelleen, kunnes istunto vanhenee.",
   "lists.accounts.originNotAllowed":
-    "Tilin yhdistäminen ei ole käytettävissä tästä osoitteesta. Jos Scryeriin päästään julkaistun konttiportin, käänteisen välityspalvelimen tai isäntänimen kautta, pyydä ylläpitäjää asettamaan Scryerin julkinen URL; muuten avaa PrimeScryer osoitteessa localhost tai osoitteessa, jota se kuuntelee.",
+    "Tilin yhdistäminen ei ole käytettävissä tästä osoitteesta. Jos PrimeScryeriin päästään julkaistun konttiportin, käänteisen välityspalvelimen tai isäntänimen kautta, pyydä ylläpitäjää asettamaan PrimeScryerin julkinen URL; muuten avaa PrimeScryer osoitteessa localhost tai osoitteessa, jota se kuuntelee.",
   "lists.accounts.linkExpired":
     "Tämä tilinyhdistämisistunto on vanhentunut. Aloita uusi yhdistäminen Listoista.",
   "lists.accounts.popupBlocked":
@@ -13890,7 +13893,7 @@ const fi: LocaleDictionary = {
     "Sisennä skripti uudelleen valitun kielen mukaan (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Space: ehdotukset · Tab: sisennys · Shift+Alt+F: muotoile sisennys",
-  "script.editor.injectedVariable": "Scryerin ympäristömuuttuja",
+  "script.editor.injectedVariable": "PrimeScryerin ympäristömuuttuja",
   "script.editor.snippet": "Kielen koodipätkä",
   "script.editor.env.SCRYER_METADATA":
     "JSON-metatiedot, jotka kuvaavat tämän tuonnin tai ajastetun tehtävän. Lue ne ympäristöstä ja jäsennä JSONina.",
@@ -13900,15 +13903,15 @@ const fi: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "Tuodun nimikkeen mediatyyppi: movie, series tai anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Tuodun nimikkeen nimi.",
-  "script.editor.env.SCRYER_TITLE_ID": "Tuodun nimikkeen Scryer-tunniste.",
-  "script.editor.env.SCRYER_JOB_ID": "Ajastetun tehtävän Scryer-tunniste.",
+  "script.editor.env.SCRYER_TITLE_ID": "Tuodun nimikkeen PrimeScryer-tunniste.",
+  "script.editor.env.SCRYER_JOB_ID": "Ajastetun tehtävän PrimeScryer-tunniste.",
   "script.editor.env.SCRYER_JOB_NAME": "Ajastetun tehtävän nimi.",
   "script.editor.env.SCRYER_RUN_ID": "Tämän ajastetun tehtävän ajon tunniste.",
   "script.editor.env.SCRYER_TRIGGER_SOURCE":
     "Miten tämä tehtävän ajo käynnistettiin, esimerkiksi manual, startup tai schedule.",
   "script.editor.inlineHelp": "Skripti ajetaan yllä valitulla kielellä.",
   "script.editor.filePathHelp":
-    "Absoluuttinen polku skriptiin Scryer-isännällä.",
+    "Absoluuttinen polku skriptiin PrimeScryer-isännällä.",
   "script.editor.selectFile": "Valitse skriptitiedosto",
   "script.editor.fileRequired": "Valitse skriptitiedosto ennen tallennusta.",
   "script.editor.required": "Nimi ja skripti vaaditaan.",
@@ -13930,7 +13933,7 @@ const fi: LocaleDictionary = {
   "script.schedule.kind.daily": "Päivittäin",
   "script.schedule.kind.weekly": "Viikoittain",
   "script.schedule.kind.cron": "Cron",
-  "script.schedule.runOnStartup": "Aja myös Scryerin käynnistyessä",
+  "script.schedule.runOnStartup": "Aja myös PrimeScryerin käynnistyessä",
   "script.schedule.manualHelp": "Tehtävä ajetaan vain, kun valitset Aja nyt.",
   "script.schedule.every": "Välein",
   "script.schedule.unit": "Yksikkö",
@@ -13970,7 +13973,7 @@ const fi: LocaleDictionary = {
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Scryerin konttikuvassa ei ole tulkkeja. Asenna tarvitsemasi ja osoita nämä polut niihin.",
+    "PrimeScryerin konttikuvassa ei ole tulkkeja. Asenna tarvitsemasi ja osoita nämä polut niihin.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-skriptit ajetaan pwsh-ohjelmalla, joka on PowerShell 7.",
   "settings.scriptInterpreters.statusAvailable": "Löytyi polusta {{path}}",
@@ -13981,7 +13984,7 @@ const fi: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Pythonin lisääminen konttiin",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Rakenna Scryerin levykuvan päälle levykuva, joka asentaa Pythonin, ja käytä sitä vakiolevykuvan sijaan:",
+    "Rakenna PrimeScryerin levykuvan päälle levykuva, joka asentaa Pythonin, ja käytä sitä vakiolevykuvan sijaan:",
   "settings.scriptInterpreters.containerPythonAfter":
     "Python löytyy sen jälkeen ilman, että polkua asetetaan tässä. Skriptiesi tuomat paketit on asennettava samaan levykuvaan.",
   "settings.scriptInterpreters.saved": "Tulkkien polut tallennettu",
@@ -14080,7 +14083,7 @@ const fi: LocaleDictionary = {
   "settings.lifecycleExecutionReason.actionFailed":
     "Toiminto epäonnistui eikä sitä yritetä uudelleen. Virhe on toimintohistoriassa.",
   "settings.lifecycleExecutionReason.leaseReclaimed":
-    "Toiminto pysähtyi ennen valmistumista, esimerkiksi Scryerin käynnistyessä uudelleen. Se vapautettiin ajettavaksi uudelleen.",
+    "Toiminto pysähtyi ennen valmistumista, esimerkiksi PrimeScryerin käynnistyessä uudelleen. Se vapautettiin ajettavaksi uudelleen.",
   "settings.lifecycleExecutionReason.ambiguousEpisodeFileCoverage":
     "Pidätetty: joitakin tiedostoja ei voi sijoittaa tämän kauden tai jakson jaksoihin, joten niiden poistaminen ei ole turvallista.",
   "settings.lifecycleExecutionReason.qualityProfileUnresolved":
@@ -14140,7 +14143,7 @@ const fi: LocaleDictionary = {
   "error.ruleWithTargetNotAllowed":
     "Tämä sääntö ei voi korvata kohdetta {{path}} with-avainsanalla. Sen päätöksen on perustuttava siihen, mitä PrimeScryer havaitsi.",
   "error.ruleHeadDefinedAsFunction":
-    "{{path}} merkitsee Scryerille jotain, eikä se voi olla funktio. Kirjoita se sen sijaan sääntönä.",
+    "{{path}} merkitsee PrimeScryerille jotain, eikä se voi olla funktio. Kirjoita se sen sijaan sääntönä.",
   "error.ruleQualityProfileUnknown":
     "Millään laatuprofiililla ei ole tätä nimeä, joten sääntö ei voi soveltaa sitä.",
   "error.ruleQualityProfileAmbiguous":
@@ -14175,11 +14178,11 @@ const fi: LocaleDictionary = {
   "error.reason.LIFECYCLE_RULE_ACTIONS_UNREADABLE":
     "Tämä sääntö tallennettiin ennen kuin säännöt ilmoittivat omat toimintonsa, joten sitä ei koskaan ajeta. Korvaa sen lähde ajaaksesi sen taas.",
   "settings.refLifecycleFactsWatchedByAnyone":
-    "Onko kukaan, jolla on tili yhdistetyllä mediapalvelimella, toistanut kohteen, linkitettynä Scryeriin tai ei; ei nimeä ketään",
+    "Onko kukaan, jolla on tili yhdistetyllä mediapalvelimella, toistanut kohteen, linkitettynä PrimeScryeriin tai ei; ei nimeä ketään",
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Milloin joku, jolla on tili yhdistetyllä mediapalvelimella, viimeksi toisti kohteen",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "Tosi, kun jokin käytössä olevan mediapalvelimen tili on toistanut sen, riippumatta siitä, onko tili linkitetty Scryer-käyttäjään; kausilla ja sarjoilla mikä tahansa esitetty jakso lasketaan. Tuntematon syyllä audience_not_read, kunnes viimeisten 48 tunnin aikana tehty synkronointi on lukenut jokaisen tilin jokaisesta käytössä olevasta yhteydestä, ja tavallisilla katselufaktojen syillä aina, kun katselufaktat ovat tuntemattomia.",
+    "Tosi, kun jokin käytössä olevan mediapalvelimen tili on toistanut sen, riippumatta siitä, onko tili linkitetty PrimeScryer-käyttäjään; kausilla ja sarjoilla mikä tahansa esitetty jakso lasketaan. Tuntematon syyllä audience_not_read, kunnes viimeisten 48 tunnin aikana tehty synkronointi on lukenut jokaisen tilin jokaisesta käytössä olevasta yhteydestä, ja tavallisilla katselufaktojen syillä aina, kun katselufaktat ovat tuntemattomia.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Minkä tahansa tilin viimeisimmän toiston RFC3339-aikaleima; puuttuu syyllä never_watched, kun kukaan ei ole toistanut sitä, ja tuntematon syyllä play_time_missing (kausilla ja sarjoilla episode_play_time_missing), kun toistolla ei ole kirjattua aikaa, tai syyllä audience_not_read, kun kaikkia tilejä ei ole luettu",
   "settings.lifecyclePreviewFacts": "Säännön lukemat faktat",
@@ -14241,7 +14244,7 @@ const fi: LocaleDictionary = {
     "Jellyfin-liitännäisen OAuth-asiakkaan täsmäytys odottaa",
   "uiText.retryClientList": "Yritä asiakasluetteloa uudelleen",
   "uiText.managedApplications": "Hallitut sovellukset",
-  "uiText.managedByScryer": "Scryerin hallitsema",
+  "uiText.managedByScryer": "PrimeScryerin hallitsema",
   "uiText.customApplications": "Mukautetut sovellukset",
   "uiText.noCustomOAuthApplicationsAreRegistered":
     "Mukautettuja OAuth-sovelluksia ei ole rekisteröity.",
@@ -14277,7 +14280,7 @@ const fi: LocaleDictionary = {
     "Näytä Tue-linkki navigoinnin alatunnisteessa.",
   "uiText.connectedApps": "Yhdistetyt sovellukset",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
-    "OAuth-integraatiot, joilla on valtuutus käyttää Scryeriä sinuna.",
+    "OAuth-integraatiot, joilla on valtuutus käyttää PrimeScryeriä sinuna.",
   "uiText.noConnectedApps": "Ei yhdistettyjä sovelluksia.",
   "uiText.authorized": "Valtuutettu:",
   "uiText.lastUsed": "Viimeksi käytetty:",
@@ -14304,7 +14307,7 @@ const fi: LocaleDictionary = {
   "uiText.migration": "Migraatio",
   "uiText.indexerStatsLast24h": "Hakupalveluiden tilastot (viim. 24 h)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
-    "Määrät kattavat Scryerin lähettämät pyynnöt. Prowlarrin alipalveluiden määrät eivät sisällä Prowlarrin sisäisesti tekemiä pyyntöjä.",
+    "Määrät kattavat PrimeScryerin lähettämät pyynnöt. Prowlarrin alipalveluiden määrät eivät sisällä Prowlarrin sisäisesti tekemiä pyyntöjä.",
   "uiText.lastQuery": "Viimeisin kysely:",
   "uiText.observedCallsToday": "Havaitut kutsut tänään:",
   "uiText.since": "(alkaen",
@@ -14457,7 +14460,7 @@ const fi: LocaleDictionary = {
     "Mikään jonon kohde ei vastaa näitä suodattimia.",
   "requests.myTitle": "Omat pyynnöt",
   "requests.myCopy":
-    "Seuraa nimikkeitä, joita olet pyytänyt Scryeria hakemaan. Saat ilmoituksen, kun ne ovat saatavilla.",
+    "Seuraa nimikkeitä, joita olet pyytänyt PrimeScryeria hakemaan. Saat ilmoituksen, kun ne ovat saatavilla.",
   "requests.facetFilter.label": "Mediatyypit",
   "requests.status.dismissed": "Ohitettu",
   "label.movie": "Elokuva",
@@ -14504,7 +14507,7 @@ const fi: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Anna julkinen HTTPS-URL tarkan paluuosoitteen johtamiseksi.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Käyttää Scryerin sisäänrakennettua natiivia paluuosoitekäytäntöä.",
+    "Käyttää PrimeScryerin sisäänrakennettua natiivia paluuosoitekäytäntöä.",
   "oauth.ui.Register_an_application": "Rekisteröi sovellus",
   "oauth.ui.Save_application": "Tallenna sovellus",
   "oauth.ui.Create_application": "Luo sovellus",
@@ -14942,7 +14945,7 @@ const fi: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Yksi syykoodi riviä kohden",
   "settings.proxyReachThrough": "Yhteys kautta",
   "settings.proxyReachThroughHelp":
-    "PrimeScryer lähettää pyyntönsä tälle ratkaisijalle valitun siirtovälityspalvelimen tai tunnelin kautta. Suora yhdistää ratkaisijaan Scryerin omasta verkosta.",
+    "PrimeScryer lähettää pyyntönsä tälle ratkaisijalle valitun siirtovälityspalvelimen tai tunnelin kautta. Suora yhdistää ratkaisijaan PrimeScryerin omasta verkosta.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "Haasteratkaisijaan ei voi yhdistää toisen haasteratkaisijan kautta.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -14955,7 +14958,7 @@ const fi: LocaleDictionary = {
     "Vain haasteratkaisijaan voi yhdistää toisen välityspalvelimen kautta.",
   "error.reason.INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS":
     "Yhteen tai useampaan haasteratkaisijaan yhdistetään tämän välityspalvelimen kautta. Muuta ne ensin.",
-  "tours.onboarding.welcome.title": "Tervetuloa Scryeriin",
+  "tours.onboarding.welcome.title": "Tervetuloa PrimeScryeriin",
   "tours.onboarding.welcome.body":
     "PrimeScryer löytää, lataa ja järjestää elokuvasi, sarjasi ja animesi. Tässä on nopea esittely; voit ohittaa sen milloin tahansa.",
   "tours.onboarding.search.title": "Hae kaikkea",
@@ -15264,7 +15267,7 @@ const fi: LocaleDictionary = {
     "Tämä luettelo on puutteellinen: vain ensimmäiset 2 000 arvoa näytetään.",
   "title.catalogFilters.unknownProfile": "Tuntematon profiili",
   "savedFilters.unreadable":
-    "Tallennettu Scryerin uudemmalla versiolla; sitä ei voi käyttää täällä.",
+    "Tallennettu PrimeScryerin uudemmalla versiolla; sitä ei voi käyttää täällä.",
   "discovery.originalTitle": "Alkuperäinen nimi",
   "savedFilters.openDiscoverWithThis": "Avaa Löydöt näillä suodattimilla",
   "pageFilters.button": "Suodattimet",
@@ -15476,7 +15479,7 @@ const fi: LocaleDictionary = {
   "notifications.clearAll": "Tyhjennä kaikki",
   "transcoding.title": "Transkoodaus",
   "transcoding.disabledByEnvironment":
-    "Tämän palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä muuttujalla {{variable}}. Sitä ei voi ottaa käyttöön Scryerissä.",
+    "Tämän palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä muuttujalla {{variable}}. Sitä ei voi ottaa käyttöön PrimeScryerissä.",
   "transcoding.refusal.disabledByEnvironment":
     "Palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä tällä palvelimella.",
   "transcoding.tab.settings": "Asetukset",
@@ -15495,16 +15498,16 @@ const fi: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Se pysähtyi: toinen työntekijäprosessi käyttää sen työkansiota.",
   "transcoding.localWorker.exit.failed":
-    "Se pysähtyi virheen jälkeen. Tiedot löytyvät Scryerin lokista.",
+    "Se pysähtyi virheen jälkeen. Tiedot löytyvät PrimeScryerin lokista.",
   "transcoding.localWorker.exit.killed":
-    "Se pysäytettiin äkillisesti. Tiedot löytyvät Scryerin lokista.",
+    "Se pysäytettiin äkillisesti. Tiedot löytyvät PrimeScryerin lokista.",
   "transcoding.localWorker.exit.startFailed":
-    "Sitä ei voitu käynnistää. Tiedot löytyvät Scryerin lokista.",
-  "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",
+    "Sitä ei voitu käynnistää. Tiedot löytyvät PrimeScryerin lokista.",
+  "transcoding.managedFfmpeg.title": "PrimeScryerin ffmpeg",
   "transcoding.managedFfmpeg.help":
-    "PrimeScryer voi ladata oman ffmpeg-koontiversionsa transkoodausten ajamiseen tällä koneella. Vain Scryerin allekirjoitetut ffmpeg-julkaisut asennetaan, ja jokainen tarkistetaan ennen käyttöä.",
+    "PrimeScryer voi ladata oman ffmpeg-koontiversionsa transkoodausten ajamiseen tällä koneella. Vain PrimeScryerin allekirjoitetut ffmpeg-julkaisut asennetaan, ja jokainen tarkistetaan ennen käyttöä.",
   "transcoding.managedFfmpeg.unavailable":
-    "Scryerin ffmpegistä ei tehdä koontiversiota tälle alustalle.",
+    "PrimeScryerin ffmpegistä ei tehdä koontiversiota tälle alustalle.",
   "transcoding.managedFfmpeg.notInstalled": "Ei asennettu.",
   "transcoding.managedFfmpeg.installed": "Asennettu: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15515,9 +15518,9 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Asenna ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Päivitä versioon {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Asennetaan Scryerin ffmpegiä taustalla.",
+    "Asennetaan PrimeScryerin ffmpegiä taustalla.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Päivitetään Scryerin ffmpegiä taustalla.",
+    "Päivitetään PrimeScryerin ffmpegiä taustalla.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Tarkistetaan julkaisua {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15527,24 +15530,24 @@ const fi: LocaleDictionary = {
     "Viimeisin yritys epäonnistui ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Päivitä automaattisesti",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Asenna Scryerin ffmpegin uudemmat julkaisut, kun ne julkaistaan. Asennettu koontiversio pysyy käytössä, kunnes uusi on tarkistettu.",
+    "Asenna PrimeScryerin ffmpegin uudemmat julkaisut, kun ne julkaistaan. Asennettu koontiversio pysyy käytössä, kunnes uusi on tarkistettu.",
   "transcoding.managedFfmpeg.enabled": "Transkoodaa tällä koneella",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella. Oletuksena pois päältä.",
+    "PrimeScryerin ffmpeg ottaa transkoodaustöitä tällä koneella. Oletuksena pois päältä.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryerin ffmpeg ottaa transkoodaustöitä tällä koneella, kun se on asennettu. Asentaminen ei ota tätä käyttöön.",
+    "PrimeScryerin ffmpeg ottaa transkoodaustöitä tällä koneella, kun se on asennettu. Asentaminen ei ota tätä käyttöön.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Tämä kone on pieni isäntä, joten se transkoodaa vain etätyöntekijöillä ja SSH-isännillä.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Scryerin ffmpegiä ei ole asennettu.",
+    "PrimeScryerin ffmpegiä ei ole asennettu.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Scryerin ffmpegistä ei tehdä koontiversiota tälle alustalle.",
+    "PrimeScryerin ffmpegistä ei tehdä koontiversiota tälle alustalle.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Scryerin ffmpegin asennus tai päivitys on jo käynnissä.",
+    "PrimeScryerin ffmpegin asennus tai päivitys on jo käynnissä.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryerin ffmpeg on jo asennettu. Muuta sitä päivityksellä.",
+    "PrimeScryerin ffmpeg on jo asennettu. Muuta sitä päivityksellä.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Scryerin ffmpegistä ei tunneta uudempaa julkaisua.",
+    "PrimeScryerin ffmpegistä ei tunneta uudempaa julkaisua.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "ffmpeg-julkaisua ei voitu ladata. Yritä myöhemmin uudelleen.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
@@ -15558,24 +15561,24 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "Arkiston ffmpeg ei vastaa julkaisuaan, joten mitään ei asennettu.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Scryerin ffmpegiä ei voitu tallentaa tälle koneelle.",
+    "PrimeScryerin ffmpegiä ei voitu tallentaa tälle koneelle.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
-    "Tämä Scryerin koontiversio ei voi tarkistaa ffmpeg-julkaisuja, joten se ei asenna yhtään.",
+    "Tämä PrimeScryerin koontiversio ei voi tarkistaa ffmpeg-julkaisuja, joten se ei asenna yhtään.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Tämän julkaisun ohjelmatiedosto puuttuu. Asenna se uudelleen käyttääksesi taas Scryerin ffmpegiä.",
+    "Tämän julkaisun ohjelmatiedosto puuttuu. Asenna se uudelleen käyttääksesi taas PrimeScryerin ffmpegiä.",
   "transcoding.managedFfmpeg.reinstall": "Asenna {{version}} uudelleen",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Tämä Scryerin ffmpeg-koontiversio vaatii glibc:n {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
+    "Tämä PrimeScryerin ffmpeg-koontiversio vaatii glibc:n {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryerin ffmpeg {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei asennettu.",
+    "PrimeScryerin ffmpeg {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei asennettu.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryerin ffmpeg {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
+    "PrimeScryerin ffmpeg {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin PrimeScryer tarvitsee, joten sitä ei asennettu.",
+    "PrimeScryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin PrimeScryer tarvitsee, joten sitä ei asennettu.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin PrimeScryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
+    "PrimeScryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin PrimeScryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
+    "PrimeScryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
   "transcoding.settings.addWindow": "Lisää aikaikkuna",
   "transcoding.settings.allowedAlways": "Transkoodaus voi olla käynnissä nyt.",
   "transcoding.settings.allowedUntil":
@@ -15657,9 +15660,9 @@ const fi: LocaleDictionary = {
   "transcoding.expert.commandLine": "Komentorivi",
   "transcoding.expert.test": "Testaa",
   "transcoding.expert.testMachine": "Testaa koneella",
-  "transcoding.expert.scryerFfmpeg": "Scryerin ffmpeg",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryerin ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Ei konetta, jolla testata. Ota Scryerin ffmpeg käyttöön, lisää SSH-isäntä tai yhdistä työntekijä.",
+    "Ei konetta, jolla testata. Ota PrimeScryerin ffmpeg käyttöön, lisää SSH-isäntä tai yhdistä työntekijä.",
   "transcoding.expert.testPassed":
     "Onnistui koneella {{machine}}: kuvia {{frames}}, aika {{seconds}} s",
   "transcoding.expert.testFailed": "Epäonnistui koneella {{machine}}",
@@ -15737,9 +15740,9 @@ const fi: LocaleDictionary = {
     "Kun koodaus on tarkistettu ja kirjastossa, alkuperäinen tiedosto poistetaan, roskakoriin, jos se on käytössä. Levyn kohdalla koko lataus lisämateriaaleineen poistetaan pysyvästi, kun ”Poista valmistuneet” on käytössä sen latausohjelmalle. Torrent jaetaan ensin loppuun.",
   "transcoding.mediaInfo.sectionSource": "Koodattu lähteestä",
   "transcoding.mediaInfo.kind": "Tekijä",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Scryerin transkoodaus",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryerin transkoodaus",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
-    "Scryerin ulkopuolella tehty koodaus",
+    "PrimeScryerin ulkopuolella tehty koodaus",
   "transcoding.queue.action": "Transkoodaa",
   "transcoding.queue.title": "Transkoodaa tämä tiedosto",
   "transcoding.queue.description":
@@ -15824,7 +15827,7 @@ const fi: LocaleDictionary = {
     "Ei mitään: nimikkeen sisältötyyppiä ei tiedetä",
   "transcoding.record.tuningSkipped": "{{setting}} jätetty pois: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "suorittajan ffmpeg ei ole Scryerin koontiversio",
+    "suorittajan ffmpeg ei ole PrimeScryerin koontiversio",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "suorittaja ei lue tätä asetusta",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -15847,7 +15850,7 @@ const fi: LocaleDictionary = {
   "transcoding.record.refused":
     "PrimeScryer ei voinut muodostaa argumentteja ({{code}}).",
   "transcoding.record.executor": "Suoritettu",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Scryerin ffmpeg",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryerin ffmpeg",
   "transcoding.record.executor.SSH_HOST": "SSH-isäntä",
   "transcoding.record.executor.REMOTE_WORKER": "Etätyöntekijä",
   "transcoding.record.encoderLibrary": "Kooderikirjasto",
@@ -15855,7 +15858,7 @@ const fi: LocaleDictionary = {
   "transcoding.record.ffmpegRelease": "ffmpeg-julkaisu",
   "transcoding.record.distribution": "ffmpeg-koontiversio",
   "transcoding.record.distribution.SCRYER_MANAGED":
-    "scryer-ffmpeg, Scryerin hallitsema",
+    "scryer-ffmpeg, PrimeScryerin hallitsema",
   "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
   "transcoding.record.forkReleaseTag": "scryer-ffmpeg-julkaisu",
   "transcoding.record.forkLevel": "Haaran taso",
@@ -16058,16 +16061,16 @@ const fi: LocaleDictionary = {
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Työntekijä on asetettu käyttämään vain laitteistoa, mutta yksikään laitteistokooderi ei läpäissyt testiään.",
   "transcoding.health.clockSkew":
-    "Työntekijän kello poikkeaa Scryerin kellosta enemmän kuin yhteys sallii.",
+    "Työntekijän kello poikkeaa PrimeScryerin kellosta enemmän kuin yhteys sallii.",
   "transcoding.health.sourceGuardUnavailable":
     "Työntekijä ei voinut suojata tapaa, jolla ffmpeg lukee lähdetiedostoja, joten se ei ota tehtäviä.",
   "transcoding.health.ffmpegTooOld":
-    "Työntekijän ffmpeg {{release}} on vanhempi kuin {{minimum}}, vanhin Scryerin käyttämä julkaisu, joten sille ei anneta tehtäviä.",
+    "Työntekijän ffmpeg {{release}} on vanhempi kuin {{minimum}}, vanhin PrimeScryerin käyttämä julkaisu, joten sille ei anneta tehtäviä.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Työntekijän ffmpeg ei ilmoita julkaisunumeroa. PrimeScryer vaatii ffmpegin {{minimum}} tai uudemman, joten sille ei anneta tehtäviä.",
   "transcoding.workers.title": "Työntekijät",
   "transcoding.workers.help":
-    "Työntekijä on kone, joka ajaa ffmpeg-koodauksia Scryerille. Rekisteröi työntekijä täällä ja anna sille sen tunnus.",
+    "Työntekijä on kone, joka ajaa ffmpeg-koodauksia PrimeScryerille. Rekisteröi työntekijä täällä ja anna sille sen tunnus.",
   "transcoding.workers.empty": "Työntekijöitä ei ole rekisteröity.",
   "transcoding.workers.register": "Rekisteröi työntekijä",
   "transcoding.workers.registerHelp":
@@ -16076,7 +16079,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Anna tämä tunnus työntekijälle sen yhdistämiseksi. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.enrolmentHelp":
-    "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
+    "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää PrimeScryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.linkNotListening":
     "Työntekijälinkki ei kuuntele, joten vain tunnus näytetään. Aseta SCRYER_TRANSCODE_LINK_BIND ja SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä PrimeScryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
   "transcoding.workers.disconnected": "Ei yhdistetty",
@@ -16125,7 +16128,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.standing.behindUnknown": "Päivitys saatavilla",
   "transcoding.workers.standing.refused": "Liian vanha yhdistämään; päivitä se",
   "transcoding.workers.standing.tooNew":
-    "Liian uusi tälle Scryerille; päivitä PrimeScryer",
+    "Liian uusi tälle PrimeScryerille; päivitä PrimeScryer",
   "transcoding.workers.standing.latestUnknown": "Uusin versio tuntematon",
   "transcoding.refusal.tooManyParkedJobs":
     "Ei anneta tehtäviä: tällä työntekijällä on liian monta sivuun pantua tehtävää. Vapauta ne, jotta se voi taas ottaa tehtäviä.",
@@ -16193,7 +16196,7 @@ const fi: LocaleDictionary = {
   "transcoding.capabilities.configuration": "Configure-liput ({{count}})",
   "transcoding.capabilities.videoEncoders": "Videokooderit",
   "transcoding.capabilities.videoEncodersEmpty":
-    "Tässä ffmpegissä ei ole yhtään Scryerin käyttämistä videokoodereista.",
+    "Tässä ffmpegissä ei ole yhtään PrimeScryerin käyttämistä videokoodereista.",
   "transcoding.capabilities.hardware": "Laitteisto",
   "transcoding.capabilities.software": "Ohjelmisto",
   "transcoding.capabilities.bitDepths": "Bittisyvyydet",
@@ -16271,7 +16274,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Kohdistus {{row}}, {{side}}: tätä polkua ei voi kohdistaa.",
   "transcoding.refusal.mappingDuplicate":
-    "Kohdistus {{row}} kohdistaa Scryer-polun, jonka toinen kohdistus jo kohdistaa.",
+    "Kohdistus {{row}} kohdistaa PrimeScryer-polun, jonka toinen kohdistus jo kohdistaa.",
   "transcoding.refusal.sshHostNameTaken":
     "Tämänniminen SSH-isäntä on jo olemassa.",
   "transcoding.refusal.sshHostNotFound":
@@ -16293,7 +16296,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Työkansion on oltava koko polku isännällä, enintään {{max}} merkkiä.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Scryerin työntekijäyhteys ei ole käynnissä, joten sen käynnistämä työntekijä ei voi muodostaa yhteyttä.",
+    "PrimeScryerin työntekijäyhteys ei ole käynnissä, joten sen käynnistämä työntekijä ei voi muodostaa yhteyttä.",
   "transcoding.refusal.startedWorkerRevoked":
     "Tämä työntekijä on peruttu, joten sitä ei käynnistetä.",
   "transcoding.refusal.startedWorkerKeyMismatch":
@@ -16311,7 +16314,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Tämän polun työntekijää ei voi ajaa isännällä: sitä ei löytynyt tai se ei ole suoritettava, tai se on käännetty toiselle arkkitehtuurille.",
   "transcoding.refusal.sshWorkerUsage":
-    "Työntekijä ei hyväksynyt Scryerin komentoriviä. Se voi olla liian vanha ajettavaksi SSH:n yli.",
+    "Työntekijä ei hyväksynyt PrimeScryerin komentoriviä. Se voi olla liian vanha ajettavaksi SSH:n yli.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Työntekijä ei voinut käyttää tilakansiotaan työkansiossa.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16343,14 +16346,14 @@ const fi: LocaleDictionary = {
   "transcoding.mappings.open": "Tallennustilan kohdistukset",
   "transcoding.mappings.title": "Tallennustilan kohdistukset: {{name}}",
   "transcoding.mappings.help":
-    "Kun tähän koneeseen on liitetty Scryerin mediatallennustila, kohdista kukin kansio sellaisena kuin PrimeScryer sen näkee samaan kansioon sellaisena kuin tämä kone sen näkee. Koodaukset lukevat silloin tiedoston sieltä sen sijaan, että se lähetettäisiin yhteyden yli.",
+    "Kun tähän koneeseen on liitetty PrimeScryerin mediatallennustila, kohdista kukin kansio sellaisena kuin PrimeScryer sen näkee samaan kansioon sellaisena kuin tämä kone sen näkee. Koodaukset lukevat silloin tiedoston sieltä sen sijaan, että se lähetettäisiin yhteyden yli.",
   "transcoding.mappings.checkHelp":
-    "Ennen kohdistetun tiedoston käyttöä kone tarkistaa, että se on sama tiedosto kuin Scryerillä. Jos se poikkeaa tai sitä ei voi lukea, tiedosto lähetetään sen sijaan yhteyden yli.",
+    "Ennen kohdistetun tiedoston käyttöä kone tarkistaa, että se on sama tiedosto kuin PrimeScryerillä. Jos se poikkeaa tai sitä ei voi lukea, tiedosto lähetetään sen sijaan yhteyden yli.",
   "transcoding.mappings.empty":
     "Ei tallennustilan kohdistuksia. Tiedostot lähetetään yhteyden yli.",
   "transcoding.mappings.add": "Lisää kohdistus",
   "transcoding.mappings.removeRow": "Poista kohdistus {{row}}",
-  "transcoding.mappings.scryerPath": "Polku Scryerissä",
+  "transcoding.mappings.scryerPath": "Polku PrimeScryerissä",
   "transcoding.mappings.hostPath": "Polku tällä koneella",
   "transcoding.mappings.path": "Polku",
   "transcoding.threads.open": "CPU-säikeet",

@@ -178,7 +178,7 @@ const da: LocaleDictionary = {
   "initialAuth.networkContainer":
     "Netværksadgangen bestemmes af de porte, din container udgiver.",
   "initialAuth.networkEnvironment":
-    "Denne installation fastlåser Scryers adresse med SCRYER_BIND.",
+    "Denne installation fastlåser PrimeScryers adresse med SCRYER_BIND.",
   "initialAuth.noAuthNetworkWarning":
     "Uden godkendelse får alle på dit netværk, der kan nå PrimeScryer, fuld administratoradgang, og adgang uden godkendelse fra andre computere er forældet. Hvis andre computere skal bruge PrimeScryer, så vælg »Kræv en administratoradgangskode« i stedet.",
   "initialAuth.restartTitle": "Genstart PrimeScryer",
@@ -191,7 +191,7 @@ const da: LocaleDictionary = {
     "PrimeScryer har ikke svaret i 45 sekunder. Kontrollér serverens output, og genindlæs derefter denne side.",
   "initialAuth.code": "Konfigurationskode",
   "initialAuth.codeHelp":
-    "Find engangskoden i serverkonsollen eller i output fra containeren/tjenesten. På desktop skal du åbne logs/console.log i Scryers datamappe. En genstart af PrimeScryer erstatter koden.",
+    "Find engangskoden i serverkonsollen eller i output fra containeren/tjenesten. På desktop skal du åbne logs/console.log i PrimeScryers datamappe. En genstart af PrimeScryer erstatter koden.",
   "initialAuth.continue": "Gem adgangskode og fortsæt",
   "initialAuth.continueWithout": "Bekræft uden godkendelse og fortsæt",
   "initialAuth.saving": "Gemmer…",
@@ -206,7 +206,7 @@ const da: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Log ind med den midlertidige administratoradgangskode, og erstat den.",
   "initialAuth.invalidCode":
-    "Indtast konfigurationskoden fra serverkonsollen eller, på desktop, fra logs/console.log i Scryers datamappe.",
+    "Indtast konfigurationskoden fra serverkonsollen eller, på desktop, fra logs/console.log i PrimeScryers datamappe.",
   "initialAuth.rateLimited":
     "For mange forkerte konfigurationskoder. Vent et minut, og prøv igen.",
   "initialAuth.modeConflict":
@@ -226,7 +226,7 @@ const da: LocaleDictionary = {
   "error.reason.NETWORK_BIND_HOST_INVALID":
     "Indtast en IP-adresse, f.eks. 127.0.0.1 eller 192.168.1.20, uden port.",
   "error.reason.NETWORK_BIND_ENV_PINNED":
-    "SCRYER_BIND angiver Scryers adresse på denne installation, så den kan ikke ændres her.",
+    "SCRYER_BIND angiver PrimeScryers adresse på denne installation, så den kan ikke ændres her.",
   "error.reason.NETWORK_BIND_SAVE_AND_RESET":
     "Vælg en adresse eller standarden, ikke begge.",
   "error.reason.NETWORK_RESTART_NOT_REQUIRED":
@@ -252,7 +252,7 @@ const da: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "API-nøgler understøttes ikke til WebSocket-forbindelser.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Bevis fra Scryers webklient kræves for WebSocket-adgang uden godkendelse.",
+    "Bevis fra PrimeScryers webklient kræves for WebSocket-adgang uden godkendelse.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Et tilladt værtsnavn er ugyldigt. Indtast op til 64 værtsnavne uden skema, port eller sti.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -1084,11 +1084,11 @@ const da: LocaleDictionary = {
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Dette brugerdefinerede format kunne ikke læses, så ingen regel blev gemt.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Kvalitetsprofilerne giver dette format forskellige point, og PrimeScryer kan ikke matche nogle af dem til én Scryer-kvalitetsprofil. Reglen giver 0 point, indtil du gennemgår den.",
+    "Kvalitetsprofilerne giver dette format forskellige point, og PrimeScryer kan ikke matche nogle af dem til én PrimeScryer-kvalitetsprofil. Reglen giver 0 point, indtil du gennemgår den.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
     "PrimeScryer kunne ikke forberede importen ud fra sine egne indstillinger. Ingen regler blev gemt.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "Pointene følger Scryer-kvalitetsprofilen med samme navn.",
+    "Pointene følger PrimeScryer-kvalitetsprofilen med samme navn.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Alle kvalitetsprofiler giver dette format 0 point, så reglen giver 0 point.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -1222,7 +1222,7 @@ const da: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Den eksterne konto blev ikke fundet.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Jellyfin-kontoen skal være administrator for at oprette en Scryer-API-nøgle.",
+    "Jellyfin-kontoen skal være administrator for at oprette en PrimeScryer-API-nøgle.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Ugyldige Jellyfin-administratorloginoplysninger.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1553,7 +1553,7 @@ const da: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "Kilderodmappen til manuel import er ikke tilgængelig.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Titlen for manuel import passer ikke til den Scryer-indsendelse, der hentede denne download.",
+    "Titlen for manuel import passer ikke til den PrimeScryer-indsendelse, der hentede denne download.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "Den manuelt valgte titel er ikke den titel, denne download blev indsendt for.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1800,7 +1800,7 @@ const da: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "Valget til manuel import er ikke tilgængeligt; åbn importdialogen igen.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "Titlen for manuel import passer ikke til den Scryer-indsendelse, der hentede denne download.",
+    "Titlen for manuel import passer ikke til den PrimeScryer-indsendelse, der hentede denne download.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "En tilknyttet downloadklient findes ikke længere.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -3223,7 +3223,7 @@ const da: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Dette plugin er ikke tilgængeligt i pluginkataloget.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "Pluginnet har ikke længere en udgivelse, der er kompatibel med denne Scryer-version.",
+    "Pluginnet har ikke længere en udgivelse, der er kompatibel med denne PrimeScryer-version.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Dette plugin er ikke længere installeret.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3575,7 +3575,7 @@ const da: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
     "Sikkerhedskopiens tabeller passer ikke til det, denne version af PrimeScryer kan gendanne.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Denne sikkerhedskopi indeholder flere poster, end en Scryer-sikkerhedskopi har, så den kan ikke gendannes.",
+    "Denne sikkerhedskopi indeholder flere poster, end en PrimeScryer-sikkerhedskopi har, så den kan ikke gendannes.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Sikkerhedskopiens kontrolsumsmanifest er ufuldstændigt.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3657,7 +3657,7 @@ const da: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Denne loginforbindelse er ikke konfigureret til eksternt login.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Kunne ikke tildele et Scryer-brugernavn til den eksterne konto.",
+    "Kunne ikke tildele et PrimeScryer-brugernavn til den eksterne konto.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Ugyldige loginoplysninger.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Loginoplysninger er ikke tilgængelige.",
@@ -3701,7 +3701,7 @@ const da: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Denne version af krypteret sikkerhedskopi understøttes ikke.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Eksternt administrerede brugere kan ikke angive en Scryer-adgangskode.",
+    "Eksternt administrerede brugere kan ikke angive en PrimeScryer-adgangskode.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Den eksterne konto er deaktiveret.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -4581,7 +4581,7 @@ const da: LocaleDictionary = {
     "Det eksisterende output kunne ikke verificeres mod denne download. Det blev bevaret til inspektion.",
   "palette.title": "Farvepalet",
   "palette.description": "Vælg et udseende for din konto på alle enheder.",
-  "palette.scryerDefault": "Scryer-standard",
+  "palette.scryerDefault": "PrimeScryer-standard",
   "palette.slate": "Skifer",
   "palette.ocean": "Hav",
   "palette.forest": "Skov",
@@ -4762,7 +4762,7 @@ const da: LocaleDictionary = {
   "settings.networkCustomHelp":
     "Angiv en IP-adresse, der tilhører denne computer, f.eks. dens adresse på dit netværk. PrimeScryer beholder sin nuværende port.",
   "settings.networkPinnedEnvironment":
-    "Disse kontroller er deaktiveret, fordi SCRYER_BIND i Scryers startkonfiguration tilsidesætter denne indstilling. Udviklingskørsler startet med cargo xtask serve angiver den automatisk. Ændr adressen i din startkonfiguration, og genstart PrimeScryer, eller fjern tilsidesættelsen for at administrere den her.",
+    "Disse kontroller er deaktiveret, fordi SCRYER_BIND i PrimeScryers startkonfiguration tilsidesætter denne indstilling. Udviklingskørsler startet med cargo xtask serve angiver den automatisk. Ændr adressen i din startkonfiguration, og genstart PrimeScryer, eller fjern tilsidesættelsen for at administrere den her.",
   "settings.networkPinnedContainer":
     "Netværksadgang bestemmes af de porte, din container udgiver, så den kan ikke ændres her.",
   "settings.networkClear": "Brug standarden",
@@ -4951,11 +4951,11 @@ const da: LocaleDictionary = {
   "folderBrowser.selectPath": "Vælg sti",
   "folderBrowser.go": "Gå",
   "folderBrowser.descriptionFileOrFolder":
-    "Gennemse stier på Scryer-værten, og vælg en fil eller mappe.",
+    "Gennemse stier på PrimeScryer-værten, og vælg en fil eller mappe.",
   "folderBrowser.descriptionFile":
-    "Gennemse stier på Scryer-værten, og vælg en fil.",
+    "Gennemse stier på PrimeScryer-værten, og vælg en fil.",
   "folderBrowser.descriptionFolder":
-    "Gennemse stier på Scryer-værten, og vælg en mappe.",
+    "Gennemse stier på PrimeScryer-værten, og vælg en mappe.",
   "folderBrowser.loading": "Indlæser mapper",
   "folderBrowser.emptyFilesAndFolders": "Ingen filer eller undermapper",
   "folderBrowser.emptyFolders": "Ingen undermapper",
@@ -5023,8 +5023,8 @@ const da: LocaleDictionary = {
   "nav.auditLogs": "Revisionslogge",
   "nav.users": "Brugere",
   "nav.securityAccess": "Sikkerhed og adgang",
-  "nav.mobileTitle": "Scryer-navigation",
-  "nav.mobileDescription": "Primær Scryer-navigation",
+  "nav.mobileTitle": "PrimeScryer-navigation",
+  "nav.mobileDescription": "Primær PrimeScryer-navigation",
   "nav.mobileTrigger": "Åbn navigation",
   "nav.group.overview": "Overblik",
   "nav.group.catalogs": "Kataloger",
@@ -5252,7 +5252,7 @@ const da: LocaleDictionary = {
     "Når det er slået til, kan klienter fra 10.0.0.0/8, 172.16.0.0/12 eller 192.168.0.0/16 få adgang til PrimeScryer uden at logge ind.",
   "settings.securityMcpEnabled": "Tillad MCP-serveren",
   "settings.securityMcpEnabledHelp":
-    "Lader kodeagenter bruge Scryers færdigheder over MCP på /mcp med en API-nøgle. Når det er slået fra, afvises alle MCP-anmodninger; API-nøgler virker fortsat med GraphQL-API'et.",
+    "Lader kodeagenter bruge PrimeScryers færdigheder over MCP på /mcp med en API-nøgle. Når det er slået fra, afvises alle MCP-anmodninger; API-nøgler virker fortsat med GraphQL-API'et.",
   "settings.securityMcpEnvOverride":
     "SCRYER_MCP_ENABLED er angivet og bestemmer, om MCP-serveren svarer. Det gemte valg gælder, når variablen er fjernet.",
   "settings.securityLocalTrust": "Tillid til lokalt netværk",
@@ -5275,12 +5275,12 @@ const da: LocaleDictionary = {
     "Når det er slået til, kræver ændringer af system- og facetkonfiguration en nylig MFA-verificering.",
   "settings.securityMfaPasswordLogin": "Kræv MFA ved login med adgangskode",
   "settings.securityMfaPasswordLoginHelp":
-    "Når det er slået til, kræver login med Scryer-brugernavn og adgangskode en engangskode. Adgangsnøgler er uændrede.",
+    "Når det er slået til, kræver login med PrimeScryer-brugernavn og adgangskode en engangskode. Adgangsnøgler er uændrede.",
   "settings.securityTotpJellyfinLogin": "Kræv MFA ved Jellyfin-login",
   "settings.securityTotpJellyfinLoginHelp":
-    "Når det er slået til, kræver login med videresendt Jellyfin-adgangskode brugerens tilmeldte Scryer-adgangsnøgle eller godkendelsesfaktor.",
+    "Når det er slået til, kræver login med videresendt Jellyfin-adgangskode brugerens tilmeldte PrimeScryer-adgangsnøgle eller godkendelsesfaktor.",
   "settings.securityTotpEmbyLoginHelp":
-    "Når det er slået til, kræver Emby-login, med en lokal Emby-konto eller Emby Connect, brugerens registrerede Scryer-passkey eller godkendelsesfaktor.",
+    "Når det er slået til, kræver Emby-login, med en lokal Emby-konto eller Emby Connect, brugerens registrerede PrimeScryer-passkey eller godkendelsesfaktor.",
   "settings.securitySavedPreference": "Gemt præference",
   "settings.securityEffectiveMode": "Gældende kørselstilstand",
   "settings.securityOverrideTitle": "Tilsidesættelse fra udrulningen er aktiv",
@@ -5463,7 +5463,7 @@ const da: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Hent denne URL gennem den gemte proxy, og vis den offentlige IP, som endepunktet rapporterer.",
   "settings.proxyTestSolverDescription":
-    "Bed løseren om at hente denne URL og vise dens udgående IP. Det kontrollerer hentningen, men verificerer ikke løsning af udfordringer eller den rute, anden Scryer-trafik bruger.",
+    "Bed løseren om at hente denne URL og vise dens udgående IP. Det kontrollerer hentningen, men verificerer ikke løsning af udfordringer eller den rute, anden PrimeScryer-trafik bruger.",
   "settings.proxyTestRunning": "Tester den udgående forbindelse…",
   "settings.proxyTestExitIp": "Proxyens udgangs-IP",
   "settings.proxyTestSolverIp": "Løserens udgangs-IP",
@@ -6163,7 +6163,7 @@ const da: LocaleDictionary = {
   "settings.mediaServerSiloDetected": "Silo fundet",
   "settings.mediaServerPathMappings": "Stitilknytninger",
   "settings.mediaServerPathMappingsHelp":
-    "Hver regel gemmes som serversti => Scryer-sti.",
+    "Hver regel gemmes som serversti => PrimeScryer-sti.",
   "settings.mediaServerValidation": "Navn og basis-URL er påkrævet.",
   "settings.noMediaServersFound": "Ingen medieserverforbindelser fundet.",
   "settings.capabilities": "Funktioner",
@@ -6471,7 +6471,7 @@ const da: LocaleDictionary = {
     "Styrer, hvordan datoer og tidspunkter vises i brugerfladen.",
   "settings.historyRetentionTitle": "Opbevaring af historik",
   "settings.historyRetentionHelp":
-    "Dette bevarer Scryers brugervendte historik og revisionsspor. Ændringer træder i kraft ved næste oprydningskørsel.",
+    "Dette bevarer PrimeScryers brugervendte historik og revisionsspor. Ændringer træder i kraft ved næste oprydningskørsel.",
   "settings.historyRetentionExternalHelp":
     "Driftsoprydning af anskaffelsens midlertidige data kører stadig, og dette styrer ikke historik, der opbevares af SABnzbd, NZBGet eller Weaver.",
   "settings.featuresHeader": "Funktioner",
@@ -6844,10 +6844,10 @@ const da: LocaleDictionary = {
     "Tryk på knappen Del, og vælg »Føj til hjemmeskærm« for at installere.",
   "smgUpgrade.deprecatedTitle": "Opdatering af PrimeScryer anbefales",
   "smgUpgrade.deprecatedBody":
-    "Denne Scryer-version nærmer sig slutningen af sin support. Opgrader snart for at fortsætte med at bruge PrimeScryer.",
+    "Denne PrimeScryer-version nærmer sig slutningen af sin support. Opgrader snart for at fortsætte med at bruge PrimeScryer.",
   "smgUpgrade.blockedTitle": "Opdatering af PrimeScryer påkrævet",
   "smgUpgrade.blockedBody":
-    "Denne Scryer-version understøttes ikke længere. Opgrader nu for at fortsætte med at bruge PrimeScryer.",
+    "Denne PrimeScryer-version understøttes ikke længere. Opgrader nu for at fortsætte med at bruge PrimeScryer.",
   "smgUpgrade.minimumVersion": "Mindste understøttede version: {{version}}",
   "smgUpgrade.deadline": "Support ophører: {{date}}",
   "smgUpdate.title": "Opdatering af PrimeScryer tilgængelig",
@@ -7478,7 +7478,7 @@ const da: LocaleDictionary = {
   "transcoding.join.reason.appendDvLayerMalformed":
     "Et Dolby Vision-lag kunne ikke flettes, som det blev læst.",
   "transcoding.job.reason.waitingForScratchSpace":
-    "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
+    "Venter på ledig plads i PrimeScryers midlertidige mappe til transkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen blev ved med at mislykkes: ffmpeg stoppede ikke, da den blev bedt om det. Arbejderen tager ingen anden kodning, før den er afsluttet.",
   "transcoding.job.reason.sourceInterlaced":
@@ -7494,7 +7494,7 @@ const da: LocaleDictionary = {
   "transcoding.job.fieldOrder.topFirst": "øverste felt først",
   "transcoding.job.fieldOrder.bottomFirst": "nederste felt først",
   "transcoding.job.reason.waitingForScratchSpaceBytes":
-    "Venter på ledig plads i Scryers midlertidige mappe til transkodning: {{available}} ledig, {{required}} nødvendig.",
+    "Venter på ledig plads i PrimeScryers midlertidige mappe til transkodning: {{available}} ledig, {{required}} nødvendig.",
   "transcoding.job.reason.notFound": "Transkodningsjobbet findes ikke længere.",
   "transcoding.job.reason.mediaFileNotFound": "Mediefilen findes ikke længere.",
   "transcoding.job.reason.profileNotFound":
@@ -7538,7 +7538,7 @@ const da: LocaleDictionary = {
   "transcoding.job.reason.stateConflict":
     "Transkodningsjobbet er i en tilstand, der ikke tillader dette.",
   "transcoding.job.reason.scratchPathOutside":
-    "En registreret midlertidig sti ligger uden for Scryers midlertidige mappe til transkodning, så den blev ikke slettet.",
+    "En registreret midlertidig sti ligger uden for PrimeScryers midlertidige mappe til transkodning, så den blev ikke slettet.",
   "transcoding.job.reason.retryUnsupportedSubject":
     "En diskimports kopi sættes i kø igen af dens import, ikke her.",
   "transcoding.job.reason.destinationTakenAt":
@@ -8091,7 +8091,7 @@ const da: LocaleDictionary = {
     "Nulstil godkendelsesfaktorer for {{name}}? Alle aktive sessioner og registrerede godkendelsesfaktorer tilbagekaldes. Brugeren skal bruge sine primære loginoplysninger igen. Hvis loginpolitikken kræver MFA, skal brugeren tilmelde en ny adgangsnøgle eller godkendelsesapp; ellers lykkes næste login med adgangskode uden tilmelding.",
   "settings.loginEnabled": "Login aktiveret",
   "settings.loginDisabled": "Login deaktiveret",
-  "settings.accountOrigin.scryer": "Scryer-konto",
+  "settings.accountOrigin.scryer": "PrimeScryer-konto",
   "settings.accountOrigin.mediaServerLogin":
     "Oprettet ved login med {{provider}}",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8217,7 +8217,7 @@ const da: LocaleDictionary = {
   "settings.arrImportStatePending": "Venter",
   "settings.arrImportStateFailed": "Ikke importeret",
   "settings.arrImportUnmatchedProfiles":
-    "Kvalitetsprofiler uden en Scryer-profil med samme navn: {{names}}",
+    "Kvalitetsprofiler uden en PrimeScryer-profil med samme navn: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Kvalitetsprofilnavne, som kilden gentager med forskellige point: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
@@ -8281,9 +8281,9 @@ const da: LocaleDictionary = {
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
     "En regel sammenligner en dato, som PrimeScryer kan registrere anderledes end Maintainerr, i en retning, der kan matche titler, Maintainerr ikke ville matche.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "En regel angiver en bruger, som ingen Scryer-bruger hedder, og den ville matche alle titler uden afspilninger fra vedkommende.",
+    "En regel angiver en bruger, som ingen PrimeScryer-bruger hedder, og den ville matche alle titler uden afspilninger fra vedkommende.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "Gruppen gælder ét medieserverbibliotek i Maintainerr; den importerede regel gælder alle Scryer-biblioteker.",
+    "Gruppen gælder ét medieserverbibliotek i Maintainerr; den importerede regel gælder alle PrimeScryer-biblioteker.",
   "settings.maintainerrImportCode.customValueInvalid":
     "En regels værdi kan ikke læses, som Maintainerr læser den.",
   "settings.maintainerrImportCode.actionMissing": "Gruppen har ingen handling.",
@@ -8298,7 +8298,7 @@ const da: LocaleDictionary = {
   "settings.maintainerrImportCode.sourceInvalid":
     "Den oversatte regel bestod ikke valideringen af livscyklusregler.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "En regel angiver en bruger, som ingen Scryer-bruger hedder, så den matcher intet for den bruger.",
+    "En regel angiver en bruger, som ingen PrimeScryer-bruger hedder, så den matcher intet for den bruger.",
   "settings.maintainerrImportCode.factApproximate":
     "En regel læser et faktum i PrimeScryer, der afviger lidt fra Maintainerrs.",
   "settings.maintainerrImportCode.actionApproximate":
@@ -8506,7 +8506,7 @@ const da: LocaleDictionary = {
     "Antal dækkede medlemmer, når det kendes",
   "settings.refSectionContext": "— Titel- og søgekontekst",
   "settings.refCtxTitleId":
-    "Internt Scryer-titel-id, når en konkret titel allerede kendes",
+    "Internt PrimeScryer-titel-id, når en konkret titel allerede kendes",
   "settings.refCtxLibraryName":
     "Fastlagt biblioteksnavn, når evalueringen er afgrænset til et bestemt bibliotek",
   "settings.refCtxMediaType":
@@ -8594,7 +8594,7 @@ const da: LocaleDictionary = {
     "true, når undertekststrømmen er markeret som tvungen",
   "settings.refSubtitleStreamDefault":
     "true, når undertekststrømmen er markeret som standard",
-  "settings.refSectionBuiltins": "Brugerdefinerede Scryer-funktioner",
+  "settings.refSectionBuiltins": "Brugerdefinerede PrimeScryer-funktioner",
   "settings.refBuiltinsIntro":
     "Disse hjælpefunktioner er tilgængelige i dine Rego-regler ud over de grundlæggende indbyggede Rego-funktioner, regex og time. Andre grupper af indbyggede OPA-funktioner, f.eks. encoding, glob, semver, net og http, er ikke tilgængelige.",
   "settings.refFnBlockScore":
@@ -9121,7 +9121,7 @@ const da: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Maks. hentninger pr. måned",
   "form.indexerMonthlyLimitPlaceholder": "Ingen grænse",
   "form.indexerMonthlyLimitHelp":
-    "Tæller kun trafik, som denne Scryer-instans har registreret. En hentning reserveres, før udgivelsen hentes, og tælles fortsat med, hvis resultatet er usikkert. Grænserne nulstilles kl. 00:00 UTC den første i hver måned.",
+    "Tæller kun trafik, som denne PrimeScryer-instans har registreret. En hentning reserveres, før udgivelsen hentes, og tælles fortsat med, hvis resultatet er usikkert. Grænserne nulstilles kl. 00:00 UTC den første i hver måned.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Maks. anmodninger pr. måned skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9609,7 +9609,7 @@ const da: LocaleDictionary = {
     "Læser hver fil i dette bibliotek én gang om natten for at registrere dens fulde indholdshash. Slå det fra for biblioteker på diske, du holder nedlukkede; en fils hash læses så kun, når en flytning, import eller kontrol kræver det.",
   "settings.libraryFullHashBackfillDisableTitle": "Slå natlig hashing fra?",
   "settings.libraryFullHashBackfillDisableWarning":
-    "Hvis du deaktiverer dette, mindskes Scryers mulighed for at sikre, at visse filflytninger er 100 % sikre.",
+    "Hvis du deaktiverer dette, mindskes PrimeScryers mulighed for at sikre, at visse filflytninger er 100 % sikre.",
   "settings.libraryFullHashBackfillDisableConfirm": "Slå fra",
   "settings.libraryFullHashBackfillEnabledStatus":
     "Natlig hashing er slået til for dette bibliotek.",
@@ -9743,7 +9743,7 @@ const da: LocaleDictionary = {
   "plugins.failure.permanent":
     "Anmodningen kunne ikke fuldføres. Et nyt forsøg hjælper ikke, før noget ændres.",
   "plugins.failure.hostFailure":
-    "Pluginnet stoppede uventet. Scryer-loggen har detaljerne.",
+    "Pluginnet stoppede uventet. PrimeScryer-loggen har detaljerne.",
   "plugins.failure.timedOut": "Pluginnet var for længe om at svare.",
   "plugins.failure.resourceLimit": "Pluginnet løb tør for hukommelse.",
   "plugins.failure.withDetail": "{{reason}} Detaljer: {{detail}}",
@@ -9951,7 +9951,7 @@ const da: LocaleDictionary = {
     "Login mislykkedes. Kontrollér dine loginoplysninger, og prøv igen.",
   "auth.signInRateLimited":
     "For mange loginforsøg. Vent et øjeblik, og prøv igen.",
-  "auth.signInWithScryerPassword": "Log ind med Scryer-adgangskode",
+  "auth.signInWithScryerPassword": "Log ind med PrimeScryer-adgangskode",
   "auth.signInWithJellyfin": "Log ind med Jellyfin/Silo",
   "auth.jellyfinFailed": "Login med Jellyfin mislykkedes.",
   "auth.signInWithPlex": "Log ind med Plex",
@@ -10264,7 +10264,7 @@ const da: LocaleDictionary = {
     "Overfør din eksisterende konfiguration til PrimeScryer.",
   "setup.restoreSetup": "Gendan fra sikkerhedskopi",
   "setup.restoreSetupDescription":
-    "Upload en Scryer-sikkerhedskopipakke, og gendan denne nye instans.",
+    "Upload en PrimeScryer-sikkerhedskopipakke, og gendan denne nye instans.",
   "setup.stepAppearance": "Udseende",
   "setup.appearanceTitle": "Vælg dit udseende",
   "setup.appearanceDescription":
@@ -10516,9 +10516,9 @@ const da: LocaleDictionary = {
   "setup.noPathSet": "(ingen sti angivet)",
   "setup.remapTitle": "Tilknyt sti igen",
   "setup.remapExplain":
-    "PrimeScryer beholder den sti, {{instance}} rapporterer, som oprindelse, så den kan genanvende overvågningsstatus korrekt. Hvis filerne ligger under en anden sti på Scryer-værten, så angiv den nedenfor.",
+    "PrimeScryer beholder den sti, {{instance}} rapporterer, som oprindelse, så den kan genanvende overvågningsstatus korrekt. Hvis filerne ligger under en anden sti på PrimeScryer-værten, så angiv den nedenfor.",
   "setup.remapAsReported": "Som rapporteret af kilden",
-  "setup.remapScryerHostPath": "Sti på Scryer-værten",
+  "setup.remapScryerHostPath": "Sti på PrimeScryer-værten",
   "setup.remapResetToSource": "Nulstil til kilde",
   "setup.remapSave": "Gem ny tilknytning",
   "setup.mappedPathValidationChecking":
@@ -10528,7 +10528,7 @@ const da: LocaleDictionary = {
   "setup.invalidMappedPathsTitle":
     "PrimeScryer kan ikke tilgå {{count}} tilknyttede kildestier",
   "setup.invalidMappedPathsHelp":
-    "Disse rødder er tildelt, men deres stier er ikke synlige for PrimeScryer. Knyt hver af dem til den tilsvarende mappe på Scryer-værten, før du fortsætter.",
+    "Disse rødder er tildelt, men deres stier er ikke synlige for PrimeScryer. Knyt hver af dem til den tilsvarende mappe på PrimeScryer-værten, før du fortsætter.",
   "setup.remapInvalidRootAria": "Tilknyt {{name}} igen fra {{path}}",
   "setup.library": "Bibliotek",
   "setup.qualityProfile": "Kvalitetsprofil",
@@ -10560,7 +10560,7 @@ const da: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} Sonarr · {{radarr}} Radarr",
   "setup.summaryRootsMapped": "Tilknyttede kilderødder",
-  "setup.summaryRootsMappedDetail": "Sendt til et Scryer-bibliotek",
+  "setup.summaryRootsMappedDetail": "Sendt til et PrimeScryer-bibliotek",
   "setup.summaryPathsRemapped": "Stier tilknyttet igen",
   "setup.summaryPathsRemappedDetail":
     "Oprindelse bevaret for overvågningsstatus",
@@ -10998,7 +10998,7 @@ const da: LocaleDictionary = {
   "appUpgrade.eligibility.app_bundle_read_only_volume":
     "PrimeScryer kører fra et skrivebeskyttet drev. Træk PrimeScryer til din Programmer-mappe, og åbn den derfra.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Denne app blev ikke startet af Scryer-appen, så den kan ikke genstartes efter en opgradering.",
+    "Denne app blev ikke startet af PrimeScryer-appen, så den kan ikke genstartes efter en opgradering.",
   "appUpgrade.eligibility.unknown": "Opgraderingsmulighed er ikke tilgængelig.",
   "appUpgrade.rebootRequired":
     "Genstart Windows for at afslutte denne opgradering.",
@@ -11307,13 +11307,13 @@ const da: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "{{completed}} slettet · {{remaining}} tilbage",
   "settings.refLifecycleSubjectId":
-    "Scryer-titel-, samlings- eller afsnits-id for det valgte omfang",
+    "PrimeScryer-titel-, samlings- eller afsnits-id for det valgte omfang",
   "settings.refLifecycleCollectionId":
     "Id for den ejende sæsonsamling for sæson- og afsnitsemner, når det kendes",
   "settings.refLifecycleSubjectKind":
     "Granularitet, der evalueres: title, season eller episode",
   "settings.refLifecycleSubjectTitleId":
-    "Scryer-id for den titel, emnet tilhører",
+    "PrimeScryer-id for den titel, emnet tilhører",
   "settings.refLifecycleSubjectSeasonNumber":
     "Sæsonnummer for sæson- og afsnitsemner, når det kendes",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11512,7 +11512,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Altid unknown med årsagen not_yet_collected: downloadtilstand læses endnu ikke, så en regel, der læser det, tilbageholdes",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Id'er for alle, der har afspillet det, sorteret og uden dubletter; en tom liste betyder, at ingen har. For en sæson eller serie tæller en person først, når vedkommende har set alle sendte afsnit i den, også manglende filer. Fremtidige afsnit er udeladt; manglende afsnitshistorik eller uafklarede sendedatoer er ukendte. Afspilningsfakta er ukendte, når ingen medieserver er forbundet (no_media_server_connection), når en forbindelse aldrig er synkroniseret fejlfrit (signal_sync_never_succeeded), når den seneste fejlfri synkronisering er over 48 timer gammel (signals_stale), når ingen har en verificeret tilknyttet medieserverkonto (no_linked_participants), når tilknyttede konti findes, men ingen synkronisering har læst dem endnu (participants_not_yet_swept), og når en afspilning ikke kan tilskrives en Scryer-bruger (signal_identity_missing).",
+    "Id'er for alle, der har afspillet det, sorteret og uden dubletter; en tom liste betyder, at ingen har. For en sæson eller serie tæller en person først, når vedkommende har set alle sendte afsnit i den, også manglende filer. Fremtidige afsnit er udeladt; manglende afsnitshistorik eller uafklarede sendedatoer er ukendte. Afspilningsfakta er ukendte, når ingen medieserver er forbundet (no_media_server_connection), når en forbindelse aldrig er synkroniseret fejlfrit (signal_sync_never_succeeded), når den seneste fejlfri synkronisering er over 48 timer gammel (signals_stale), når ingen har en verificeret tilknyttet medieserverkonto (no_linked_participants), når tilknyttede konti findes, men ingen synkronisering har læst dem endnu (participants_not_yet_swept), og når en afspilning ikke kan tilskrives en PrimeScryer-bruger (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Brugernavne for watched_by_user_ids i samme rækkefølge; unknown, når disse id'er er det, og unknown med årsagen user_not_found, når nogen af disse konti er væk",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11665,8 +11665,8 @@ const da: LocaleDictionary = {
     "– Én post pr. seer i input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "– Én post pr. seer i input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "Id for Scryer-brugeren.",
-  "settings.refLifecycleWatcherUsername": "Scryer-brugerens brugernavn",
+  "settings.refLifecycleWatcherUserId": "Id for PrimeScryer-brugeren.",
+  "settings.refLifecycleWatcherUsername": "PrimeScryer-brugerens brugernavn",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Hvornår vedkommende sidst afspillede emnet; null, når en af vedkommendes afspilninger ikke har et tidspunkt",
   "settings.refLifecycleWatcherPlayCount":
@@ -11688,8 +11688,9 @@ const da: LocaleDictionary = {
     "Det højeste afsnit i sæsonen, én anmoder har afspillet eller afspiller nu, uanset sendedato; null, når ingen har",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Sendte afsnit i sæsonen, som en tilknyttet bruger har afspillet; null, når antallet af sendte er null",
-  "settings.refLifecycleWatchProgressUserId": "Id for Scryer-brugeren.",
-  "settings.refLifecycleWatchProgressUsername": "Scryer-brugerens brugernavn",
+  "settings.refLifecycleWatchProgressUserId": "Id for PrimeScryer-brugeren.",
+  "settings.refLifecycleWatchProgressUsername":
+    "PrimeScryer-brugerens brugernavn",
   "settings.refLifecycleWatchProgressIsRequester":
     "Om brugeren anmodede om titlen",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -11708,7 +11709,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleRatingValue":
     "Vurderingen på kildens egen skala, når kilden angiver en",
   "settings.refLifecycleRatingNormalized":
-    "Vurderingen på Scryers fælles skala, sammenlignelig på tværs af kilder",
+    "Vurderingen på PrimeScryers fælles skala, sammenlignelig på tværs af kilder",
   "settings.refLifecycleRatingVotes":
     "Antal stemmer bag vurderingen, når kilden angiver det",
   "settings.refLifecycleFactsRuntimeMinutesValue":
@@ -11800,7 +11801,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work, når titlen vandt den, person, når en person vandt den for titlen",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Afspilninger fra alle konti på alle aktiverede medieservere, tilknyttet en Scryer-bruger eller ej, lagt sammen. unknown med årsagen audience_not_read, indtil alle konti er læst for nylig, og med de sædvanlige årsager for afspilningsfakta, når afspilningsfakta er ukendte.",
+    "Afspilninger fra alle konti på alle aktiverede medieservere, tilknyttet en PrimeScryer-bruger eller ej, lagt sammen. unknown med årsagen audience_not_read, indtil alle konti er læst for nylig, og med de sædvanlige årsager for afspilningsfakta, når afspilningsfakta er ukendte.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Id'er for de brugere, hvis ønskelister indeholder titlen. En ønskeliste er en brugers egen aktiverede, påloggede Plex-, Trakt-, TMDb- eller MDBList-ønskeliste, Simkl- eller MyAnimeList-»plan to watch«-liste eller AniList-planlægningsliste. unknown med årsagen watchlist_not_synced, så længe en ønskeliste aldrig er synkroniseret, sidst mislykkedes, er slået fra, er sat til ikke at synkronisere eller har mistet sin konto, og med årsagen watchlist_stale, så længe en ikke er synkroniseret for nylig.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -11818,7 +11819,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Brugernavne på de brugere, der har markeret emnet som favorit, talt som for favorited_by_user_ids; unknown med årsagen user_not_found, når en af dem ikke længere findes, og af de samme årsager som favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "true, når en favorit læst fra Jellyfin eller Emby dækker emnet, talt som for favorited_by_user_ids, uanset om kontoen er tilknyttet en Scryer-bruger. false, når alle konti på alle aktiverede Jellyfin- og Emby-servere har fået deres favoritter fuldt læst for nylig, og ingen dækker emnet. unknown med årsagen audience_favorites_not_read, så længe en konto på en sådan server ikke har en nylig fuldstændig læsning, med årsagen audience_favorites_unsupported, så længe en Plex-server er aktiveret, da Plex-konti kan have favoritter, som PrimeScryer ikke kan læse, og med årsagen favorites_unsupported, favorite_member_unobservable eller favorites_unreadable som for favorited_by_user_ids.",
+    "true, når en favorit læst fra Jellyfin eller Emby dækker emnet, talt som for favorited_by_user_ids, uanset om kontoen er tilknyttet en PrimeScryer-bruger. false, når alle konti på alle aktiverede Jellyfin- og Emby-servere har fået deres favoritter fuldt læst for nylig, og ingen dækker emnet. unknown med årsagen audience_favorites_not_read, så længe en konto på en sådan server ikke har en nylig fuldstændig læsning, med årsagen audience_favorites_unsupported, så længe en Plex-server er aktiveret, da Plex-konti kan have favoritter, som PrimeScryer ikke kan læse, og med årsagen favorites_unsupported, favorite_member_unobservable eller favorites_unreadable som for favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "true, når en anmoder har markeret emnet som favorit, talt som for favorited_by_user_ids; absent med årsagen title_not_requested, når ingen anmodede om det, unknown med årsagen requester_not_linked, når en anmoder ikke har en tilknyttet medieserverkonto, med årsagen favorites_member_not_read, når en anmoders favoritter ikke har en nylig fuldstændig læsning, og med årsagen favorites_unsupported, favorite_member_unobservable eller favorites_unreadable som for favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -11915,7 +11916,7 @@ const da: LocaleDictionary = {
   "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
     "Ingen transkodningsprofil har det navn, reglen angiver.",
   "settings.refLifecycleFileTranscoded":
-    "true, når Scryers transkodning har lavet denne fil",
+    "true, når PrimeScryers transkodning har lavet denne fil",
   "settings.refLifecycleFileTranscodeProfile":
     "Navn på den transkodningsprofil, der lavede denne fil; absent, når filen ikke er transkodet",
   "settings.refLifecycleFileSource":
@@ -12462,7 +12463,7 @@ const da: LocaleDictionary = {
     "Om Common Sense Media anbefaler titlen til dens aldersgruppe",
   "settings.refReqFactsGenres": "Titlens genrenavne",
   "settings.refReqFactsCanonicalTagKeys":
-    "Scryers kanoniske mærkenøgler for titlen",
+    "PrimeScryers kanoniske mærkenøgler for titlen",
   "settings.refReqFactsThemes": "Titlens temanavne",
   "settings.refReqFactsIsAdult":
     "Om metadataene markerer titlen som voksenindhold",
@@ -13774,7 +13775,7 @@ const da: LocaleDictionary = {
   "lists.refusal.accountAuthBusy":
     "PrimeScryer håndterer for mange kontotilslutninger lige nu. Prøv igen om et øjeblik.",
   "lists.refusal.accountAuthInstanceUnrecognized":
-    "Scryers login-tjeneste kunne ikke bekræfte denne server. Prøv igen om et par minutter. Hvis det bliver ved, bør en administrator kontrollere, at serverens ur går rigtigt, og at den kan nå internettet.",
+    "PrimeScryers login-tjeneste kunne ikke bekræfte denne server. Prøv igen om et par minutter. Hvis det bliver ved, bør en administrator kontrollere, at serverens ur går rigtigt, og at den kan nå internettet.",
   "lists.refusal.accountAuthInvalidProviderApp":
     "Denne servers egen app hos udbyderen har en callback-adresse, der ikke svarer til den adresse, PrimeScryer åbnes på. En administrator skal rette den i udbyderens indstillinger.",
   "lists.refusal.accountAuthInvalidProviderResponse":
@@ -13792,7 +13793,7 @@ const da: LocaleDictionary = {
   "lists.refusal.accountAuthReconnectRequired":
     "Udbyderen accepterer ikke længere dette login. Start tilslutningen igen.",
   "lists.refusal.accountAuthRelayUnavailable":
-    "Scryers login-tjeneste svarer ikke lige nu. Prøv igen senere.",
+    "PrimeScryers login-tjeneste svarer ikke lige nu. Prøv igen senere.",
   "lists.refusal.accountAuthTransportUnavailable":
     "Denne server kunne ikke nå udbyderen. Kontrollér dens internetforbindelse, og prøv igen.",
   "lists.refusal.accountAuthUnsupported":
@@ -13891,7 +13892,7 @@ const da: LocaleDictionary = {
   "lists.accounts.pollRetrying":
     "Kunne ikke kontrollere godkendelsen lige nu. Prøver fortsat, indtil sessionen udløber.",
   "lists.accounts.originNotAllowed":
-    "Kontotilknytning er ikke tilgængelig fra denne adresse. Hvis PrimeScryer nås via en publiceret containerport, en reverse proxy eller et værtsnavn, så bed en administrator om at angive Scryers offentlige URL; ellers skal du åbne PrimeScryer på localhost eller den adresse, den lytter på.",
+    "Kontotilknytning er ikke tilgængelig fra denne adresse. Hvis PrimeScryer nås via en publiceret containerport, en reverse proxy eller et værtsnavn, så bed en administrator om at angive PrimeScryers offentlige URL; ellers skal du åbne PrimeScryer på localhost eller den adresse, den lytter på.",
   "lists.accounts.linkExpired":
     "Denne session til kontotilknytning er udløbet. Start en ny tilslutning fra Lister.",
   "lists.accounts.popupBlocked":
@@ -13932,7 +13933,7 @@ const da: LocaleDictionary = {
     "Indryk scriptet igen efter det valgte sprog (Shift+Alt+F).",
   "script.editor.assistanceHint":
     "Ctrl+Mellemrum: forslag · Tab: indryk · Shift+Alt+F: formatér indrykning",
-  "script.editor.injectedVariable": "Scryer-miljøvariabel",
+  "script.editor.injectedVariable": "PrimeScryer-miljøvariabel",
   "script.editor.snippet": "Sprogstykke",
   "script.editor.env.SCRYER_METADATA":
     "JSON-metadata, der beskriver denne import eller det planlagte job. Læs dem fra miljøet, og fortolk dem som JSON.",
@@ -13943,8 +13944,9 @@ const da: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "Den importerede titels mediekategori: movie, series eller anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Navnet på den importerede titel.",
-  "script.editor.env.SCRYER_TITLE_ID": "Scryers id for den importerede titel.",
-  "script.editor.env.SCRYER_JOB_ID": "Scryers id for det planlagte job.",
+  "script.editor.env.SCRYER_TITLE_ID":
+    "PrimeScryers id for den importerede titel.",
+  "script.editor.env.SCRYER_JOB_ID": "PrimeScryers id for det planlagte job.",
   "script.editor.env.SCRYER_JOB_NAME": "Navnet på det planlagte job.",
   "script.editor.env.SCRYER_RUN_ID":
     "Id for denne kørsel af det planlagte job.",
@@ -13952,7 +13954,8 @@ const da: LocaleDictionary = {
     "Hvordan denne kørsel blev startet, f.eks. manual, startup eller schedule.",
   "script.editor.inlineHelp":
     "Scriptet kører med det sprog, der er valgt ovenfor.",
-  "script.editor.filePathHelp": "Absolut sti til et script på Scryer-værten.",
+  "script.editor.filePathHelp":
+    "Absolut sti til et script på PrimeScryer-værten.",
   "script.editor.selectFile": "Vælg scriptfil",
   "script.editor.fileRequired": "Vælg en scriptfil, før du gemmer.",
   "script.editor.required": "Et navn og et script er påkrævet.",
@@ -14014,7 +14017,7 @@ const da: LocaleDictionary = {
   "settings.scriptInterpreters.batch": "Batch",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
-    "Scryers container-image indeholder ingen fortolkere. Installer dem, du har brug for, og peg disse stier på dem.",
+    "PrimeScryers container-image indeholder ingen fortolkere. Installer dem, du har brug for, og peg disse stier på dem.",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell-scripts kører med pwsh, som er PowerShell 7.",
   "settings.scriptInterpreters.statusAvailable": "Fundet på {{path}}",
@@ -14025,7 +14028,7 @@ const da: LocaleDictionary = {
   "settings.scriptInterpreters.containerPythonTitle":
     "Tilføj Python til containeren",
   "settings.scriptInterpreters.containerPythonSteps":
-    "Byg et image oven på Scryers, som installerer Python, og kør det i stedet for standardimaget:",
+    "Byg et image oven på PrimeScryers, som installerer Python, og kør det i stedet for standardimaget:",
   "settings.scriptInterpreters.containerPythonAfter":
     "Python findes derefter uden at angive en sti her. Pakker, som dine scripts importerer, skal installeres i samme image.",
   "settings.scriptInterpreters.saved": "Fortolkerstier gemt",
@@ -14224,7 +14227,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Hvornår nogen med en konto på en tilsluttet medieserver sidst afspillede emnet",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "true, når en konto på en aktiveret medieserver har afspillet det, uanset om kontoen er knyttet til en Scryer-bruger; for sæsoner og serier tæller ethvert sendt afsnit. unknown med årsagen audience_not_read, indtil en synkronisering inden for de sidste 48 timer har læst alle konti på alle aktiverede forbindelser, og med de sædvanlige årsager for visningsfakta, når visningsfakta er ukendte.",
+    "true, når en konto på en aktiveret medieserver har afspillet det, uanset om kontoen er knyttet til en PrimeScryer-bruger; for sæsoner og serier tæller ethvert sendt afsnit. unknown med årsagen audience_not_read, indtil en synkronisering inden for de sidste 48 timer har læst alle konti på alle aktiverede forbindelser, og med de sædvanlige årsager for visningsfakta, når visningsfakta er ukendte.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "RFC3339-tidsstempel for den seneste afspilning fra en konto; absent med årsagen never_watched, når ingen har afspillet det, og unknown med årsagen play_time_missing (episode_play_time_missing for sæsoner og serier), når en afspilning ikke har noget registreret tidspunkt, eller audience_not_read, når ikke alle konti er læst",
   "settings.lifecyclePreviewFacts": "Fakta, reglen læste",
@@ -14551,7 +14554,7 @@ const da: LocaleDictionary = {
   "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
     "Angiv en offentlig HTTPS-URL for at udlede den præcise callback.",
   "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
-    "Bruger Scryers indbyggede politik for native callbacks.",
+    "Bruger PrimeScryers indbyggede politik for native callbacks.",
   "oauth.ui.Register_an_application": "Registrer en applikation",
   "oauth.ui.Save_application": "Gem applikation",
   "oauth.ui.Create_application": "Opret applikation",
@@ -14989,7 +14992,7 @@ const da: LocaleDictionary = {
   "ruleOutput.request.reasons.placeholder": "Én årsagskode pr. linje",
   "settings.proxyReachThrough": "Nå via",
   "settings.proxyReachThroughHelp":
-    "PrimeScryer sender sine anmodninger til denne løser via den valgte transportproxy eller tunnel. Direkte når løseren fra Scryers eget netværk.",
+    "PrimeScryer sender sine anmodninger til denne løser via den valgte transportproxy eller tunnel. Direkte når løseren fra PrimeScryers eget netværk.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER":
     "En udfordringsløser kan ikke nås via en anden udfordringsløser.",
   "error.reason.INTEGRATION_PROXY_REACH_THROUGH_SELF":
@@ -15539,16 +15542,16 @@ const da: LocaleDictionary = {
   "transcoding.localWorker.exit.scratchLocked":
     "Den stoppede: en anden worker-proces bruger dens arbejdsmappe.",
   "transcoding.localWorker.exit.failed":
-    "Den stoppede efter en fejl. Scryers log har detaljerne.",
+    "Den stoppede efter en fejl. PrimeScryers log har detaljerne.",
   "transcoding.localWorker.exit.killed":
-    "Den blev stoppet brat. Scryers log har detaljerne.",
+    "Den blev stoppet brat. PrimeScryers log har detaljerne.",
   "transcoding.localWorker.exit.startFailed":
-    "Den kunne ikke startes. Scryers log har detaljerne.",
-  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
+    "Den kunne ikke startes. PrimeScryers log har detaljerne.",
+  "transcoding.managedFfmpeg.title": "PrimeScryers ffmpeg",
   "transcoding.managedFfmpeg.help":
-    "PrimeScryer kan downloade sin egen ffmpeg-build til at køre transkodninger på denne maskine. Kun Scryers signerede ffmpeg-udgivelser installeres, og hver enkelt verificeres, før den bruges.",
+    "PrimeScryer kan downloade sin egen ffmpeg-build til at køre transkodninger på denne maskine. Kun PrimeScryers signerede ffmpeg-udgivelser installeres, og hver enkelt verificeres, før den bruges.",
   "transcoding.managedFfmpeg.unavailable":
-    "Der laves ingen build af Scryers ffmpeg til denne platform.",
+    "Der laves ingen build af PrimeScryers ffmpeg til denne platform.",
   "transcoding.managedFfmpeg.notInstalled": "Ikke installeret.",
   "transcoding.managedFfmpeg.installed": "Installeret: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15559,9 +15562,9 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Opgrader til {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Installerer Scryers ffmpeg i baggrunden.",
+    "Installerer PrimeScryers ffmpeg i baggrunden.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Opdaterer Scryers ffmpeg i baggrunden.",
+    "Opdaterer PrimeScryers ffmpeg i baggrunden.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Verificerer udgivelse {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15571,24 +15574,24 @@ const da: LocaleDictionary = {
     "Det seneste forsøg mislykkedes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Opdater automatisk",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Installer nyere udgivelser af Scryers ffmpeg, når de udgives. Den installerede build forbliver i brug, indtil den nye er verificeret.",
+    "Installer nyere udgivelser af PrimeScryers ffmpeg, når de udgives. Den installerede build forbliver i brug, indtil den nye er verificeret.",
   "transcoding.managedFfmpeg.enabled": "Transkod på denne maskine",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Lad Scryers ffmpeg tage transkodningsjobs her. Slået fra som standard.",
+    "Lad PrimeScryers ffmpeg tage transkodningsjobs her. Slået fra som standard.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Lad Scryers ffmpeg tage transkodningsjobs her, når den er installeret. Installationen slår ikke dette til.",
+    "Lad PrimeScryers ffmpeg tage transkodningsjobs her, når den er installeret. Installationen slår ikke dette til.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Denne maskine er en lille vært, så den transkoder kun på eksterne workers og SSH-værter.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Scryers ffmpeg er ikke installeret.",
+    "PrimeScryers ffmpeg er ikke installeret.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Der laves ingen build af Scryers ffmpeg til denne platform.",
+    "Der laves ingen build af PrimeScryers ffmpeg til denne platform.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "En installation eller opdatering af Scryers ffmpeg kører allerede.",
+    "En installation eller opdatering af PrimeScryers ffmpeg kører allerede.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryers ffmpeg er allerede installeret. Brug en opdatering for at ændre den.",
+    "PrimeScryers ffmpeg er allerede installeret. Brug en opdatering for at ændre den.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Der kendes ingen nyere udgivelse af Scryers ffmpeg.",
+    "Der kendes ingen nyere udgivelse af PrimeScryers ffmpeg.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "ffmpeg-udgivelsen kunne ikke downloades. Prøv igen senere.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
@@ -15602,24 +15605,24 @@ const da: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "ffmpeg i arkivet svarer ikke til sin udgivelse, så intet blev installeret.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Scryers ffmpeg kunne ikke gemmes på denne maskine.",
+    "PrimeScryers ffmpeg kunne ikke gemmes på denne maskine.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
     "Denne build af PrimeScryer kan ikke verificere ffmpeg-udgivelser, så den installerer ingen.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Den eksekverbare fil til denne udgivelse mangler. Geninstaller den for at bruge Scryers ffmpeg igen.",
+    "Den eksekverbare fil til denne udgivelse mangler. Geninstaller den for at bruge PrimeScryers ffmpeg igen.",
   "transcoding.managedFfmpeg.reinstall": "Geninstaller {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Denne build af Scryers ffmpeg kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
+    "Denne build af PrimeScryers ffmpeg kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryers ffmpeg {{version}} blev hentet, men kunne ikke køre, så den blev ikke installeret.",
+    "PrimeScryers ffmpeg {{version}} blev hentet, men kunne ikke køre, så den blev ikke installeret.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryers ffmpeg {{version}} blev hentet, men kunne ikke køre, så den blev ikke brugt. {{kept}} bruges fortsat.",
+    "PrimeScryers ffmpeg {{version}} blev hentet, men kunne ikke køre, så den blev ikke brugt. {{kept}} bruges fortsat.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end PrimeScryer kræver, så den blev ikke installeret.",
+    "PrimeScryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end PrimeScryer kræver, så den blev ikke installeret.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end PrimeScryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
+    "PrimeScryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end PrimeScryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Scryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
+    "PrimeScryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
   "transcoding.settings.addWindow": "Tilføj tidsrum",
   "transcoding.settings.allowedAlways": "Transkodning må køre nu.",
   "transcoding.settings.allowedUntil":
@@ -15700,9 +15703,9 @@ const da: LocaleDictionary = {
   "transcoding.expert.commandLine": "Kommandolinje",
   "transcoding.expert.test": "Test",
   "transcoding.expert.testMachine": "Test på",
-  "transcoding.expert.scryerFfmpeg": "Scryers ffmpeg",
+  "transcoding.expert.scryerFfmpeg": "PrimeScryers ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Ingen maskine at teste på. Slå Scryers ffmpeg til, tilføj en SSH-vært eller forbind en worker.",
+    "Ingen maskine at teste på. Slå PrimeScryers ffmpeg til, tilføj en SSH-vært eller forbind en worker.",
   "transcoding.expert.testPassed":
     "Bestået på {{machine}}: {{frames}} billeder på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Fejlede på {{machine}}",
@@ -15778,7 +15781,7 @@ const da: LocaleDictionary = {
     "Når dens kodning er verificeret og i biblioteket, fjernes originalfilen – til papirkurven, når den er slået til. For en disk slettes hele downloaden permanent, inklusive ekstramateriale, når “Fjern fuldførte” er slået til for dens downloadklient. En torrent bliver først færdig med at seede.",
   "transcoding.mediaInfo.sectionSource": "Kodet fra",
   "transcoding.mediaInfo.kind": "Lavet af",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transkodning",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer-transkodning",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Kodning lavet uden for PrimeScryer",
   "transcoding.queue.action": "Transkod",
@@ -15865,7 +15868,7 @@ const da: LocaleDictionary = {
     "Ingen: titlens indholdstype kendes ikke",
   "transcoding.record.tuningSkipped": "{{setting}} udeladt: {{reason}}",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
-    "udførerens ffmpeg er ikke Scryers build",
+    "udførerens ffmpeg er ikke PrimeScryers build",
   "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
     "udføreren læser ikke denne indstilling",
   "transcoding.record.tuningSetting.x265Tune": "x265 tune",
@@ -15888,7 +15891,7 @@ const da: LocaleDictionary = {
   "transcoding.record.refused":
     "PrimeScryer kunne ikke opbygge argumenterne ({{code}}).",
   "transcoding.record.executor": "Kørte på",
-  "transcoding.record.executor.SCRYER_FFMPEG": "Scryers ffmpeg",
+  "transcoding.record.executor.SCRYER_FFMPEG": "PrimeScryers ffmpeg",
   "transcoding.record.executor.SSH_HOST": "SSH-vært",
   "transcoding.record.executor.REMOTE_WORKER": "Ekstern worker",
   "transcoding.record.encoderLibrary": "Encoderbibliotek",
@@ -16097,7 +16100,7 @@ const da: LocaleDictionary = {
   "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
     "Workeren er sat til kun at bruge hardware, men ingen hardware-encoder bestod sin test.",
   "transcoding.health.clockSkew":
-    "Workerens ur afviger fra Scryers med mere, end forbindelsen tillader.",
+    "Workerens ur afviger fra PrimeScryers med mere, end forbindelsen tillader.",
   "transcoding.health.sourceGuardUnavailable":
     "Workeren kunne ikke sikre, hvordan ffmpeg læser kildefiler, så den tager ingen jobs.",
   "transcoding.health.ffmpegTooOld":
@@ -16115,7 +16118,7 @@ const da: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Giv dette token til workeren for at tilslutte den. Det vises kun nu, virker én gang og udløber, hvis det ikke bruges.",
   "transcoding.workers.enrolmentHelp":
-    "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers forbindelsesadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
+    "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder PrimeScryers forbindelsesadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
   "transcoding.workers.linkNotListening":
     "Worker-forbindelsen lytter ikke, så kun tokenet vises. Angiv SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS, og genstart PrimeScryer for at udstede tilmeldingsstrenge.",
   "transcoding.workers.disconnected": "Ikke tilsluttet",
@@ -16308,7 +16311,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Tilknytning {{row}}, {{side}}: dette er ikke en sti, der kan tilknyttes.",
   "transcoding.refusal.mappingDuplicate":
-    "Tilknytning {{row}} tilknytter en Scryer-sti, som en anden tilknytning allerede tilknytter.",
+    "Tilknytning {{row}} tilknytter en PrimeScryer-sti, som en anden tilknytning allerede tilknytter.",
   "transcoding.refusal.sshHostNameTaken":
     "Der findes allerede en SSH-vært med dette navn.",
   "transcoding.refusal.sshHostNotFound": "Denne SSH-vært findes ikke længere.",
@@ -16328,7 +16331,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.sshHostScratchDirInvalid":
     "Arbejdsmappen skal være en fuld sti på værten, højst {{max}} tegn.",
   "transcoding.refusal.startedWorkerLinkDown":
-    "Scryers worker-forbindelse kører ikke, så den worker, den startede, kan ikke forbinde.",
+    "PrimeScryers worker-forbindelse kører ikke, så den worker, den startede, kan ikke forbinde.",
   "transcoding.refusal.startedWorkerRevoked":
     "Denne worker er tilbagekaldt og startes derfor ikke.",
   "transcoding.refusal.startedWorkerKeyMismatch":
@@ -16346,7 +16349,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.sshWorkerNotExecutable":
     "Workeren på den sti kan ikke køre på værten: den blev ikke fundet eller er ikke eksekverbar, eller den er bygget til en anden arkitektur.",
   "transcoding.refusal.sshWorkerUsage":
-    "Workeren accepterede ikke Scryers kommandolinje. Den er måske for gammel til at køre over SSH.",
+    "Workeren accepterede ikke PrimeScryers kommandolinje. Den er måske for gammel til at køre over SSH.",
   "transcoding.refusal.sshWorkerStateUnusable":
     "Workeren kunne ikke bruge sin tilstandsmappe i arbejdsmappen.",
   "transcoding.refusal.sshWorkerScratchUnusable":
@@ -16379,7 +16382,7 @@ const da: LocaleDictionary = {
   "transcoding.mappings.open": "Lagertilknytninger",
   "transcoding.mappings.title": "Lagertilknytninger for {{name}}",
   "transcoding.mappings.help":
-    "Når denne maskine har Scryers medielager monteret, så tilknyt hver mappe, som PrimeScryer ser den, til den samme mappe, som denne maskine ser den. Kodninger læser så filen der i stedet for at sende den over forbindelsen.",
+    "Når denne maskine har PrimeScryers medielager monteret, så tilknyt hver mappe, som PrimeScryer ser den, til den samme mappe, som denne maskine ser den. Kodninger læser så filen der i stedet for at sende den over forbindelsen.",
   "transcoding.mappings.checkHelp":
     "Før en tilknyttet fil bruges, kontrollerer maskinen, at det er den samme fil, som PrimeScryer har. Hvis den afviger eller ikke kan læses, sendes filen over forbindelsen i stedet.",
   "transcoding.mappings.empty":

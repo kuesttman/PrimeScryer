@@ -555,11 +555,11 @@ const nl: LocaleDictionary = {
   "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
     "Dit custom format kon niet worden gelezen, dus er is geen regel opgeslagen.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
-    "Kwaliteitsprofielen geven dit format verschillende scores en PrimeScryer kan sommige ervan niet aan één Scryer-kwaliteitsprofiel koppelen. De regel scoort 0 tot je hem controleert.",
+    "Kwaliteitsprofielen geven dit format verschillende scores en PrimeScryer kan sommige ervan niet aan één PrimeScryer-kwaliteitsprofiel koppelen. De regel scoort 0 tot je hem controleert.",
   "error.reason.RULE_IMPORT_PLAN_FAILED":
     "PrimeScryer kon de import niet voorbereiden vanuit de eigen instellingen. Er zijn geen regels opgeslagen.",
   "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
-    "De score volgt het Scryer-kwaliteitsprofiel met dezelfde naam.",
+    "De score volgt het PrimeScryer-kwaliteitsprofiel met dezelfde naam.",
   "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
     "Elk kwaliteitsprofiel geeft dit format score 0, dus de regel scoort 0.",
   "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
@@ -694,7 +694,7 @@ const nl: LocaleDictionary = {
   "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
     "Het externe account is niet gevonden.",
   "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
-    "Het Jellyfin-account moet beheerder zijn om een Scryer-API-sleutel te maken.",
+    "Het Jellyfin-account moet beheerder zijn om een PrimeScryer-API-sleutel te maken.",
   "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
     "Ongeldige inloggegevens van de Jellyfin-beheerder.",
   "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
@@ -1026,7 +1026,7 @@ const nl: LocaleDictionary = {
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
     "De bronhoofdmap van de handmatige import is niet toegankelijk.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "De titel van de handmatige import komt niet overeen met de Scryer-inzending die deze download heeft opgehaald.",
+    "De titel van de handmatige import komt niet overeen met de PrimeScryer-inzending die deze download heeft opgehaald.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
     "De handmatig gekozen titel is niet de titel waarvoor deze download is ingezonden.",
   "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
@@ -1273,7 +1273,7 @@ const nl: LocaleDictionary = {
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
     "De selectie voor handmatige import is niet beschikbaar; open het importvenster opnieuw.",
   "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
-    "De titel van de handmatige import komt niet overeen met de Scryer-inzending die deze download heeft opgehaald.",
+    "De titel van de handmatige import komt niet overeen met de PrimeScryer-inzending die deze download heeft opgehaald.",
   "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
     "Een gekoppelde downloadclient bestaat niet meer.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
@@ -2710,7 +2710,7 @@ const nl: LocaleDictionary = {
   "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
     "Deze plugin is niet beschikbaar in de plugincatalogus.",
   "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
-    "De plugin heeft geen release meer die compatibel is met deze Scryer-versie.",
+    "De plugin heeft geen release meer die compatibel is met deze PrimeScryer-versie.",
   "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
     "Deze plugin is niet meer geïnstalleerd.",
   "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
@@ -3076,7 +3076,7 @@ const nl: LocaleDictionary = {
   "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
     "De tabellen van de back-up komen niet overeen met wat deze versie van PrimeScryer kan terugzetten.",
   "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
-    "Deze back-up bevat meer items dan een Scryer-back-up heeft, dus hij kan niet worden teruggezet.",
+    "Deze back-up bevat meer items dan een PrimeScryer-back-up heeft, dus hij kan niet worden teruggezet.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
     "Het checksummanifest van de back-up is onvolledig.",
   "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
@@ -3158,7 +3158,7 @@ const nl: LocaleDictionary = {
   "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
     "Deze inlogverbinding is niet ingesteld voor extern inloggen.",
   "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
-    "Kon geen Scryer-gebruikersnaam toewijzen aan het externe account.",
+    "Kon geen PrimeScryer-gebruikersnaam toewijzen aan het externe account.",
   "error.reason.SECURITY_CREDENTIALS_INVALID": "Ongeldige inloggegevens.",
   "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
     "Inloggegevens niet beschikbaar.",
@@ -3202,7 +3202,7 @@ const nl: LocaleDictionary = {
   "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
     "Deze versie van de versleutelde back-up wordt niet ondersteund.",
   "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
-    "Extern beheerde gebruikers kunnen geen Scryer-wachtwoord instellen.",
+    "Extern beheerde gebruikers kunnen geen PrimeScryer-wachtwoord instellen.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED":
     "Het externe account is uitgeschakeld.",
   "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
@@ -3689,7 +3689,7 @@ const nl: LocaleDictionary = {
   "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
     "API-sleutels worden niet ondersteund voor WebSocket-verbindingen.",
   "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
-    "Bewijs van de Scryer-webclient is vereist voor WebSocket-toegang zonder authenticatie.",
+    "Bewijs van de PrimeScryer-webclient is vereist voor WebSocket-toegang zonder authenticatie.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
     "Een toegestane hostnaam is ongeldig. Voer maximaal 64 hostnamen in zonder schema, poort of pad.",
   "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
@@ -4009,7 +4009,7 @@ const nl: LocaleDictionary = {
     "De bestaande uitvoer kon niet tegen deze download worden geverifieerd. Hij is bewaard voor inspectie.",
   "palette.title": "Kleurenpalet",
   "palette.description": "Kies een weergave voor je account op elk apparaat.",
-  "palette.scryerDefault": "Scryer-standaard",
+  "palette.scryerDefault": "PrimeScryer-standaard",
   "palette.slate": "Leisteen",
   "palette.ocean": "Oceaan",
   "palette.forest": "Bos",
@@ -4380,11 +4380,11 @@ const nl: LocaleDictionary = {
   "folderBrowser.selectPath": "Pad selecteren",
   "folderBrowser.go": "Ga",
   "folderBrowser.descriptionFileOrFolder":
-    "Blader door paden op de Scryer-host en selecteer een bestand of map.",
+    "Blader door paden op de PrimeScryer-host en selecteer een bestand of map.",
   "folderBrowser.descriptionFile":
-    "Blader door paden op de Scryer-host en selecteer een bestand.",
+    "Blader door paden op de PrimeScryer-host en selecteer een bestand.",
   "folderBrowser.descriptionFolder":
-    "Blader door paden op de Scryer-host en selecteer een map.",
+    "Blader door paden op de PrimeScryer-host en selecteer een map.",
   "folderBrowser.loading": "Mappen laden",
   "folderBrowser.emptyFilesAndFolders": "Geen bestanden of submappen",
   "folderBrowser.emptyFolders": "Geen submappen",
@@ -4698,8 +4698,8 @@ const nl: LocaleDictionary = {
   "nav.auditLogs": "Auditlogs",
   "nav.users": "Gebruikers",
   "nav.securityAccess": "Beveiliging & toegang",
-  "nav.mobileTitle": "Scryer-navigatie",
-  "nav.mobileDescription": "Primaire Scryer-navigatie",
+  "nav.mobileTitle": "PrimeScryer-navigatie",
+  "nav.mobileDescription": "Primaire PrimeScryer-navigatie",
   "nav.mobileTrigger": "Navigatie openen",
   "nav.group.overview": "Overzicht",
   "nav.group.catalogs": "Catalogi",
@@ -5020,12 +5020,12 @@ const nl: LocaleDictionary = {
     "Wanneer ingeschakeld, vereisen systeem- en facetconfiguratiewijzigingen een recente MFA-verificatie.",
   "settings.securityMfaPasswordLogin": "MFA vereisen voor wachtwoordlogin",
   "settings.securityMfaPasswordLoginHelp":
-    "Wanneer ingeschakeld, vereist Scryer-inloggen met gebruikersnaam en wachtwoord een eenmalige code. Passkeys blijven ongewijzigd.",
+    "Wanneer ingeschakeld, vereist PrimeScryer-inloggen met gebruikersnaam en wachtwoord een eenmalige code. Passkeys blijven ongewijzigd.",
   "settings.securityTotpJellyfinLogin": "MFA vereisen voor Jellyfin-login",
   "settings.securityTotpJellyfinLoginHelp":
-    "Wanneer ingeschakeld, vereist Jellyfin-wachtwoord-passthrough een ingeschreven Scryer-passkey of authenticatorfactor van de gebruiker.",
+    "Wanneer ingeschakeld, vereist Jellyfin-wachtwoord-passthrough een ingeschreven PrimeScryer-passkey of authenticatorfactor van de gebruiker.",
   "settings.securityTotpEmbyLoginHelp":
-    "Als dit aan staat, vereist aanmelden via Emby, met een lokaal Emby-account of via Emby Connect, de geregistreerde Scryer-passkey of authenticatorfactor van de gebruiker.",
+    "Als dit aan staat, vereist aanmelden via Emby, met een lokaal Emby-account of via Emby Connect, de geregistreerde PrimeScryer-passkey of authenticatorfactor van de gebruiker.",
   "settings.securitySavedPreference": "Opgeslagen voorkeur",
   "settings.securityEffectiveMode": "Effectieve runtimemodus",
   "settings.securityOverrideTitle": "Deployment-override actief",
@@ -5211,7 +5211,7 @@ const nl: LocaleDictionary = {
   "settings.proxyTestDescription":
     "Haal deze URL op via de opgeslagen proxy en toon het openbare IP-adres dat het endpoint meldt.",
   "settings.proxyTestSolverDescription":
-    "Laat de oplosser deze URL ophalen en toon het uitgaande IP-adres. Dit controleert het ophalen, maar niet het oplossen van challenges of de route van ander Scryer-verkeer.",
+    "Laat de oplosser deze URL ophalen en toon het uitgaande IP-adres. Dit controleert het ophalen, maar niet het oplossen van challenges of de route van ander PrimeScryer-verkeer.",
   "settings.proxyTestRunning": "De uitgaande verbinding wordt getest…",
   "settings.proxyTestExitIp": "Uitgangs-IP van de proxy",
   "settings.proxyTestSolverIp": "Uitgangs-IP van de oplosser",
@@ -5762,7 +5762,7 @@ const nl: LocaleDictionary = {
   "settings.seedingProfiles": "Seedingprofielen",
   "settings.seedingProfileExisting": "Bestaande seedingprofielen",
   "settings.seedingProfileNone":
-    "Geen seedingprofielen geconfigureerd. Torrents worden opgehaald zonder Scryer-seeddoelen en volgen de eigen limieten van je downloadclient.",
+    "Geen seedingprofielen geconfigureerd. Torrents worden opgehaald zonder PrimeScryer-seeddoelen en volgen de eigen limieten van je downloadclient.",
   "settings.seedingProfileCreate": "Profiel aanmaken",
   "settings.seedingProfileCreateNew": "Nieuw seedingprofiel aanmaken",
   "settings.seedingProfileEdit": "Profiel bewerken",
@@ -5905,7 +5905,7 @@ const nl: LocaleDictionary = {
     "Bibliotheekvernieuwing na imports heeft de meldingsplugin van deze server nodig, die niet is geïnstalleerd. Open om hem te installeren",
   "settings.mediaServerPathMappings": "Padmappings",
   "settings.mediaServerPathMappingsHelp":
-    "Elke regel wordt opgeslagen als serverpad => Scryer-pad.",
+    "Elke regel wordt opgeslagen als serverpad => PrimeScryer-pad.",
   "settings.mediaServerValidation": "Naam en basis-URL zijn verplicht.",
   "settings.noMediaServersFound": "Geen mediaserververbindingen gevonden.",
   "settings.capabilities": "Mogelijkheden",
@@ -6217,7 +6217,7 @@ const nl: LocaleDictionary = {
     "Bepaalt hoe datums en tijden in de interface worden getoond.",
   "settings.historyRetentionTitle": "Geschiedenisbehoud",
   "settings.historyRetentionHelp":
-    "Dit bewaart Scryers gebruikersgeschiedenis en audit trail. Wijzigingen worden toegepast bij de volgende opschoonrun.",
+    "Dit bewaart PrimeScryers gebruikersgeschiedenis en audit trail. Wijzigingen worden toegepast bij de volgende opschoonrun.",
   "settings.historyRetentionExternalHelp":
     "Operationele opschoning van acquisitie-tijdelijke data blijft lopen, en dit regelt niet de geschiedenis die SABnzbd, NZBGet of Weaver bewaren.",
   "settings.featuresHeader": "Functies",
@@ -6518,15 +6518,15 @@ const nl: LocaleDictionary = {
   "pwa.installApp": "PrimeScryer installeren",
   "pwa.iosInstallHint":
     'Tik op de deelknop en kies "Zet op beginscherm" om te installeren.',
-  "smgUpgrade.deprecatedTitle": "Scryer-update aanbevolen",
+  "smgUpgrade.deprecatedTitle": "PrimeScryer-update aanbevolen",
   "smgUpgrade.deprecatedBody":
-    "Deze Scryer-versie nadert het einde van de ondersteuning. Werk binnenkort bij om PrimeScryer te blijven gebruiken.",
-  "smgUpgrade.blockedTitle": "Scryer-update vereist",
+    "Deze PrimeScryer-versie nadert het einde van de ondersteuning. Werk binnenkort bij om PrimeScryer te blijven gebruiken.",
+  "smgUpgrade.blockedTitle": "PrimeScryer-update vereist",
   "smgUpgrade.blockedBody":
-    "Deze Scryer-versie wordt niet meer ondersteund. Werk nu bij om PrimeScryer te blijven gebruiken.",
+    "Deze PrimeScryer-versie wordt niet meer ondersteund. Werk nu bij om PrimeScryer te blijven gebruiken.",
   "smgUpgrade.minimumVersion": "Minimaal ondersteunde versie: {{version}}",
   "smgUpgrade.deadline": "Einde ondersteuning: {{date}}",
-  "smgUpdate.title": "Scryer-update beschikbaar",
+  "smgUpdate.title": "PrimeScryer-update beschikbaar",
   "smgUpdate.body": "Je draait {{current}}. Nieuwste is {{latest}}.",
   "smgUpdate.releaseNotes": "Uitgaveopmerkingen",
   "title.addAndQueue": "Titel toevoegen en in wachtrij zetten",
@@ -8307,7 +8307,7 @@ const nl: LocaleDictionary = {
     "Authenticatiefactoren resetten voor {{name}}? Alle actieve sessies en geregistreerde authenticatiefactoren worden ingetrokken. Ze hebben hun primaire credentials opnieuw nodig. Als het loginbeleid MFA vereist, moeten ze een nieuwe passkey of authenticator registreren; anders slaagt hun volgende wachtwoordlogin zonder registratie.",
   "settings.loginEnabled": "Login ingeschakeld",
   "settings.loginDisabled": "Login uitgeschakeld",
-  "settings.accountOrigin.scryer": "Scryer-account",
+  "settings.accountOrigin.scryer": "PrimeScryer-account",
   "settings.accountOrigin.mediaServerLogin":
     "Aangemaakt via {{provider}}-login",
   "settings.accountOrigin.mediaServerLoginUnknown":
@@ -8432,7 +8432,7 @@ const nl: LocaleDictionary = {
   "settings.arrImportStatePending": "In behandeling",
   "settings.arrImportStateFailed": "Niet geïmporteerd",
   "settings.arrImportUnmatchedProfiles":
-    "Kwaliteitsprofielen zonder Scryer-profiel met dezelfde naam: {{names}}",
+    "Kwaliteitsprofielen zonder PrimeScryer-profiel met dezelfde naam: {{names}}",
   "settings.arrImportDuplicateProfiles":
     "Namen van kwaliteitsprofielen die de bron herhaalt met verschillende scores: {{names}}",
   "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
@@ -8498,28 +8498,28 @@ const nl: LocaleDictionary = {
   "settings.maintainerrImportCode.comparatorDateDriftWidens":
     "Een regel vergelijkt een datum die PrimeScryer anders kan vastleggen dan Maintainerr, in een richting die titels kan matchen die Maintainerr niet zou matchen.",
   "settings.maintainerrImportCode.usernameUnknownWidens":
-    "Een regel noemt een gebruiker die geen enkele Scryer-gebruiker als naam heeft, en zou elke titel zonder weergaven door die gebruiker matchen.",
+    "Een regel noemt een gebruiker die geen enkele PrimeScryer-gebruiker als naam heeft, en zou elke titel zonder weergaven door die gebruiker matchen.",
   "settings.maintainerrImportCode.scopeAllLibraries":
-    "De groep geldt in Maintainerr voor één mediaserverbibliotheek; de geïmporteerde regel geldt voor elke Scryer-bibliotheek.",
+    "De groep geldt in Maintainerr voor één mediaserverbibliotheek; de geïmporteerde regel geldt voor elke PrimeScryer-bibliotheek.",
   "settings.maintainerrImportCode.customValueInvalid":
     "De waarde van een regel kan niet worden gelezen zoals Maintainerr die leest.",
   "settings.maintainerrImportCode.actionMissing": "De groep heeft geen actie.",
   "settings.maintainerrImportCode.actionUnsupported":
-    "De actie van de groep heeft geen Scryer-equivalent voor het mediatype.",
+    "De actie van de groep heeft geen PrimeScryer-equivalent voor het mediatype.",
   "settings.maintainerrImportCode.qualityProfileUnresolved":
     "Het kwaliteitsprofiel van de groep is er geen dat Sonarr of Radarr vermeldt.",
   "settings.maintainerrImportCode.qualityProfileNotInScryer":
-    "Geen enkel Scryer-kwaliteitsprofiel heeft de naam van het kwaliteitsprofiel van de groep.",
+    "Geen enkel PrimeScryer-kwaliteitsprofiel heeft de naam van het kwaliteitsprofiel van de groep.",
   "settings.maintainerrImportCode.sourceTooLarge":
     "De omgezette regel is groter dan een levenscyclusregel mag zijn.",
   "settings.maintainerrImportCode.sourceInvalid":
     "De omgezette regel heeft de validatie voor levenscyclusregels niet doorstaan.",
   "settings.maintainerrImportCode.usernameUnknown":
-    "Een regel noemt een gebruiker die geen enkele Scryer-gebruiker als naam heeft, dus hij matcht niets voor die gebruiker.",
+    "Een regel noemt een gebruiker die geen enkele PrimeScryer-gebruiker als naam heeft, dus hij matcht niets voor die gebruiker.",
   "settings.maintainerrImportCode.factApproximate":
-    "Een regel leest een Scryer-feit dat iets afwijkt van dat van Maintainerr.",
+    "Een regel leest een PrimeScryer-feit dat iets afwijkt van dat van Maintainerr.",
   "settings.maintainerrImportCode.actionApproximate":
-    "De actie van de groep komt overeen met Scryer-acties die iets afwijken van die van Maintainerr.",
+    "De actie van de groep komt overeen met PrimeScryer-acties die iets afwijken van die van Maintainerr.",
   "settings.arrImportDiagnosticAtCondition":
     "{{message}} (voorwaarde {{number}})",
   "settings.refTitle": "Referentie voor de input-context",
@@ -8726,7 +8726,7 @@ const nl: LocaleDictionary = {
     "Aantal gedekte onderdelen, indien bekend",
   "settings.refSectionContext": "— Titel- en zoekcontext",
   "settings.refCtxTitleId":
-    "Interne Scryer-titel-id wanneer een concrete titel al bekend is",
+    "Interne PrimeScryer-titel-id wanneer een concrete titel al bekend is",
   "settings.refCtxLibraryName":
     "Opgeloste bibliotheeknaam wanneer evaluatie op een specifieke bibliotheek is begrensd",
   "settings.refCtxMediaType":
@@ -8817,7 +8817,7 @@ const nl: LocaleDictionary = {
     "True wanneer de ondertitelstroom als forced is gemarkeerd",
   "settings.refSubtitleStreamDefault":
     "True wanneer de ondertitelstroom als default is gemarkeerd",
-  "settings.refSectionBuiltins": "Aangepaste Scryer-functies",
+  "settings.refSectionBuiltins": "Aangepaste PrimeScryer-functies",
   "settings.refBuiltinsIntro":
     "Deze helperfuncties zijn beschikbaar in je Rego-regels naast de kern-builtins van Rego, regex en time. Andere OPA-builtingroepen, zoals encoding, glob, semver, net en http, zijn niet beschikbaar.",
   "settings.refFnBlockScore":
@@ -9079,7 +9079,7 @@ const nl: LocaleDictionary = {
   "form.indexerMaxGrabsPerMonth": "Max. ophaalacties per maand",
   "form.indexerMonthlyLimitPlaceholder": "Geen limiet",
   "form.indexerMonthlyLimitHelp":
-    "Telt alleen verkeer dat deze Scryer-instantie ziet. Een ophaalactie wordt gereserveerd voordat de release wordt opgehaald en blijft meetellen als de uitkomst onzeker is. Limieten worden op de eerste van elke maand om 00:00 UTC teruggezet.",
+    "Telt alleen verkeer dat deze PrimeScryer-instantie ziet. Een ophaalactie wordt gereserveerd voordat de release wordt opgehaald en blijft meetellen als de uitkomst onzeker is. Limieten worden op de eerste van elke maand om 00:00 UTC teruggezet.",
   "form.indexerMaxRequestsPerMonthInvalid":
     "Het maximumaantal aanvragen per maand moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
   "form.indexerMaxGrabsPerMonthInvalid":
@@ -9690,7 +9690,7 @@ const nl: LocaleDictionary = {
   "plugins.failure.permanent":
     "De plugin kon dit verzoek niet uitvoeren. Opnieuw proberen helpt pas als er iets verandert.",
   "plugins.failure.hostFailure":
-    "De plugin is onverwacht gestopt. Het Scryer-logboek bevat de details.",
+    "De plugin is onverwacht gestopt. Het PrimeScryer-logboek bevat de details.",
   "plugins.failure.timedOut":
     "De plugin deed er te lang over om te antwoorden.",
   "plugins.failure.resourceLimit": "De plugin had onvoldoende geheugen.",
@@ -9892,7 +9892,7 @@ const nl: LocaleDictionary = {
     "Inloggen mislukt. Controleer je inloggegevens en probeer het opnieuw.",
   "auth.signInRateLimited":
     "Te veel inlogpogingen. Wacht even en probeer het opnieuw.",
-  "auth.signInWithScryerPassword": "Inloggen met Scryer-wachtwoord",
+  "auth.signInWithScryerPassword": "Inloggen met PrimeScryer-wachtwoord",
   "auth.signInWithJellyfin": "Inloggen met Jellyfin / Silo",
   "auth.jellyfinFailed": "Jellyfin-inloggen mislukt.",
   "auth.signInWithPlex": "Inloggen met Plex",
@@ -10180,7 +10180,7 @@ const nl: LocaleDictionary = {
     "Breng je bestaande configuratie over naar PrimeScryer.",
   "setup.restoreSetup": "Herstellen vanuit backup",
   "setup.restoreSetupDescription":
-    "Upload een Scryer-backupbundle en herstel deze nieuwe instantie.",
+    "Upload een PrimeScryer-backupbundle en herstel deze nieuwe instantie.",
   "setup.stepAppearance": "Weergave",
   "setup.appearanceTitle": "Kies je weergave",
   "setup.appearanceDescription":
@@ -10432,9 +10432,9 @@ const nl: LocaleDictionary = {
   "setup.noPathSet": "(geen pad ingesteld)",
   "setup.remapTitle": "Pad opnieuw koppelen",
   "setup.remapExplain":
-    "PrimeScryer behoudt het pad dat {{instance}} rapporteert als provenance, zodat de gevolgde status correct opnieuw kan worden toegepast. Als die bestanden op een ander pad op de Scryer-host staan, stel dat hieronder in.",
+    "PrimeScryer behoudt het pad dat {{instance}} rapporteert als provenance, zodat de gevolgde status correct opnieuw kan worden toegepast. Als die bestanden op een ander pad op de PrimeScryer-host staan, stel dat hieronder in.",
   "setup.remapAsReported": "Zo gerapporteerd door bron",
-  "setup.remapScryerHostPath": "Pad op Scryer-host",
+  "setup.remapScryerHostPath": "Pad op PrimeScryer-host",
   "setup.remapResetToSource": "Opnieuw koppelen aan bron",
   "setup.remapSave": "Nieuwe koppeling opslaan",
   "setup.mappedPathValidationChecking":
@@ -10444,7 +10444,7 @@ const nl: LocaleDictionary = {
   "setup.invalidMappedPathsTitle":
     "PrimeScryer kan {{count}} toegewezen bronpaden niet bereiken",
   "setup.invalidMappedPathsHelp":
-    "Deze roots zijn toegewezen, maar hun paden zijn niet zichtbaar voor PrimeScryer. Koppel elk pad opnieuw aan de equivalente map op de Scryer-host voordat je doorgaat.",
+    "Deze roots zijn toegewezen, maar hun paden zijn niet zichtbaar voor PrimeScryer. Koppel elk pad opnieuw aan de equivalente map op de PrimeScryer-host voordat je doorgaat.",
   "setup.remapInvalidRootAria": "{{name}} remappen van {{path}}",
   "setup.library": "Bibliotheek",
   "setup.qualityProfile": "Kwaliteitsprofiel",
@@ -10477,7 +10477,8 @@ const nl: LocaleDictionary = {
   "setup.summaryInstancesConnectedDetail":
     "{{sonarr}} Sonarr · {{radarr}} Radarr",
   "setup.summaryRootsMapped": "Bronroots gemapt",
-  "setup.summaryRootsMappedDetail": "Doorgestuurd naar een Scryer-bibliotheek",
+  "setup.summaryRootsMappedDetail":
+    "Doorgestuurd naar een PrimeScryer-bibliotheek",
   "setup.summaryPathsRemapped": "Paden geremapt",
   "setup.summaryPathsRemappedDetail":
     "Provenance behouden voor gemonitorde status",
@@ -10870,7 +10871,7 @@ const nl: LocaleDictionary = {
   "appUpgrade.eligibility.app_bundle_read_only_volume":
     "PrimeScryer draait vanaf een alleen-lezen volume. Sleep PrimeScryer naar de map Programma's en open het daarvandaan.",
   "appUpgrade.eligibility.app_bundle_not_tray_supervised":
-    "Deze app is niet gestart door de Scryer-app en kan daarom niet opnieuw starten na een update.",
+    "Deze app is niet gestart door de PrimeScryer-app en kan daarom niet opnieuw starten na een update.",
   "appUpgrade.eligibility.unknown": "Upgradegeschiktheid is niet beschikbaar.",
   "appUpgrade.rebootRequired":
     "Start Windows opnieuw om deze upgrade te voltooien.",
@@ -11180,13 +11181,13 @@ const nl: LocaleDictionary = {
   "settings.lifecycleFileProgress":
     "{{completed}} verwijderd · {{remaining}} resterend",
   "settings.refLifecycleSubjectId":
-    "Scryer-id van de titel, collectie of aflevering voor het gekozen bereik",
+    "PrimeScryer-id van de titel, collectie of aflevering voor het gekozen bereik",
   "settings.refLifecycleCollectionId":
     "Id van de bijbehorende seizoenscollectie voor seizoen- en afleveringsonderwerpen, indien bekend",
   "settings.refLifecycleSubjectKind":
     "Niveau dat wordt geëvalueerd: title, season of episode",
   "settings.refLifecycleSubjectTitleId":
-    "Scryer-id van de titel waartoe het onderwerp behoort",
+    "PrimeScryer-id van de titel waartoe het onderwerp behoort",
   "settings.refLifecycleSubjectSeasonNumber":
     "Seizoensnummer voor seizoen- en afleveringsonderwerpen, indien bekend",
   "settings.refLifecycleSubjectEpisodeId":
@@ -11767,7 +11768,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleFactsActiveDownloadsValue":
     "Altijd unknown met reden not_yet_collected: de downloadstatus wordt nog niet gelezen, dus een regel die dit leest, wordt aangehouden",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
-    "Id's van iedereen die het heeft afgespeeld, gesorteerd en ontdubbeld; een lege lijst betekent dat niemand dat heeft gedaan. Voor een seizoen of serie telt iemand pas mee na het bekijken van elke uitgezonden aflevering daarin, inclusief ontbrekende bestanden. Toekomstige afleveringen zijn uitgesloten; ontbrekende afleveringsgeschiedenis of onbepaalde uitzenddatums zijn onbekend. Kijkfeiten zijn onbekend wanneer er geen mediaserver is verbonden (no_media_server_connection), wanneer een verbinding nooit foutloos heeft gesynchroniseerd (signal_sync_never_succeeded), wanneer de laatste foutloze synchronisatie meer dan 48 uur oud is (signals_stale), wanneer niemand een geverifieerd gekoppeld mediaserveraccount heeft (no_linked_participants), wanneer gekoppelde accounts bestaan maar nog door geen synchronisatie zijn gelezen (participants_not_yet_swept), en wanneer een weergave niet aan een Scryer-gebruiker kan worden toegeschreven (signal_identity_missing).",
+    "Id's van iedereen die het heeft afgespeeld, gesorteerd en ontdubbeld; een lege lijst betekent dat niemand dat heeft gedaan. Voor een seizoen of serie telt iemand pas mee na het bekijken van elke uitgezonden aflevering daarin, inclusief ontbrekende bestanden. Toekomstige afleveringen zijn uitgesloten; ontbrekende afleveringsgeschiedenis of onbepaalde uitzenddatums zijn onbekend. Kijkfeiten zijn onbekend wanneer er geen mediaserver is verbonden (no_media_server_connection), wanneer een verbinding nooit foutloos heeft gesynchroniseerd (signal_sync_never_succeeded), wanneer de laatste foutloze synchronisatie meer dan 48 uur oud is (signals_stale), wanneer niemand een geverifieerd gekoppeld mediaserveraccount heeft (no_linked_participants), wanneer gekoppelde accounts bestaan maar nog door geen synchronisatie zijn gelezen (participants_not_yet_swept), en wanneer een weergave niet aan een PrimeScryer-gebruiker kan worden toegeschreven (signal_identity_missing).",
   "settings.refLifecycleFactsWatchedByUsernamesValue":
     "Gebruikersnamen van watched_by_user_ids, in dezelfde volgorde; unknown wanneer die id's dat zijn, en unknown met reden user_not_found als een van die accounts niet meer bestaat",
   "settings.refLifecycleFactsWatchedByUsersValue":
@@ -11924,9 +11925,9 @@ const nl: LocaleDictionary = {
     "— Eén item per kijker in input.facts.watched_by_users",
   "settings.refLifecycleSectionObsWatchedByUsers":
     "— Eén item per kijker in input.observations.watched_by_users.value",
-  "settings.refLifecycleWatcherUserId": "ID van de Scryer-gebruiker.",
+  "settings.refLifecycleWatcherUserId": "ID van de PrimeScryer-gebruiker.",
   "settings.refLifecycleWatcherUsername":
-    "Gebruikersnaam van de Scryer-gebruiker",
+    "Gebruikersnaam van de PrimeScryer-gebruiker",
   "settings.refLifecycleWatcherLastPlayedAt":
     "Wanneer de gebruiker het onderwerp voor het laatst heeft afgespeeld; null als een van de weergaven geen tijdstip heeft",
   "settings.refLifecycleWatcherPlayCount":
@@ -11948,9 +11949,10 @@ const nl: LocaleDictionary = {
     "De hoogste aflevering van het seizoen die één aanvrager heeft afgespeeld of nu afspeelt, ongeacht de uitzenddatum; null als geen aanvrager dat heeft gedaan",
   "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
     "Uitgezonden afleveringen van het seizoen die een gekoppelde gebruiker heeft afgespeeld; null als het aantal uitgezonden afleveringen null is",
-  "settings.refLifecycleWatchProgressUserId": "ID van de Scryer-gebruiker.",
+  "settings.refLifecycleWatchProgressUserId":
+    "ID van de PrimeScryer-gebruiker.",
   "settings.refLifecycleWatchProgressUsername":
-    "Gebruikersnaam van de Scryer-gebruiker",
+    "Gebruikersnaam van de PrimeScryer-gebruiker",
   "settings.refLifecycleWatchProgressIsRequester":
     "Of de gebruiker de titel heeft aangevraagd",
   "settings.refLifecycleWatchProgressWatchedEpisodeCount":
@@ -12064,7 +12066,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleAwardGivenTo":
     "work als de titel hem heeft gewonnen, person als een persoon hem voor de titel heeft gewonnen",
   "settings.refLifecycleFactsPlayCountTotalValue":
-    "Weergaven door elk account op elke ingeschakelde mediaserver, al dan niet gekoppeld aan een Scryer-gebruiker, opgeteld. Unknown met reden audience_not_read tot elk account recent is gelezen, en met de gebruikelijke redenen voor kijkfeiten wanneer kijkfeiten onbekend zijn.",
+    "Weergaven door elk account op elke ingeschakelde mediaserver, al dan niet gekoppeld aan een PrimeScryer-gebruiker, opgeteld. Unknown met reden audience_not_read tot elk account recent is gelezen, en met de gebruikelijke redenen voor kijkfeiten wanneer kijkfeiten onbekend zijn.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
     "Id's van de gebruikers op wier watchlist de titel staat. Een watchlist is een eigen ingeschakelde, aangemelde watchlist van Plex, Trakt, TMDb of MDBList, een plan-to-watch-lijst van Simkl of MyAnimeList, of een planninglijst van AniList. Unknown met reden watchlist_not_synced zolang een watchlist nog nooit is gesynchroniseerd, de laatste keer mislukte, is uitgeschakeld, is ingesteld om niet te synchroniseren of zijn account kwijt is, en met reden watchlist_stale zolang een watchlist niet recent is gesynchroniseerd.",
   "settings.refLifecycleFactsWatchlistedByUsernamesValue":
@@ -12082,7 +12084,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleFactsFavoritedByUsernamesValue":
     "Gebruikersnamen van de gebruikers die het onderwerp als favoriet hebben gemarkeerd, geteld zoals bij favorited_by_user_ids; unknown met reden user_not_found als een van hen niet meer bestaat, en om dezelfde redenen als favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyoneValue":
-    "True als een favoriet die uit Jellyfin of Emby is gelezen het onderwerp dekt, geteld zoals bij favorited_by_user_ids, ongeacht of het account aan een Scryer-gebruiker is gekoppeld. False zodra van elk account op elke ingeschakelde Jellyfin- en Emby-server de favorieten recent volledig zijn gelezen en geen enkele het onderwerp dekt. Unknown met reden audience_favorites_not_read zolang een account op zo'n server niet recent volledig is gelezen, met reden audience_favorites_unsupported zolang er een Plex-server is ingeschakeld, omdat Plex-accounts favorieten kunnen hebben die PrimeScryer niet kan lezen, en met reden favorites_unsupported, favorite_member_unobservable of favorites_unreadable zoals bij favorited_by_user_ids.",
+    "True als een favoriet die uit Jellyfin of Emby is gelezen het onderwerp dekt, geteld zoals bij favorited_by_user_ids, ongeacht of het account aan een PrimeScryer-gebruiker is gekoppeld. False zodra van elk account op elke ingeschakelde Jellyfin- en Emby-server de favorieten recent volledig zijn gelezen en geen enkele het onderwerp dekt. Unknown met reden audience_favorites_not_read zolang een account op zo'n server niet recent volledig is gelezen, met reden audience_favorites_unsupported zolang er een Plex-server is ingeschakeld, omdat Plex-accounts favorieten kunnen hebben die PrimeScryer niet kan lezen, en met reden favorites_unsupported, favorite_member_unobservable of favorites_unreadable zoals bij favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "True als een aanvrager het onderwerp als favoriet heeft gemarkeerd, geteld zoals bij favorited_by_user_ids; absent met reden title_not_requested als niemand het heeft aangevraagd, unknown met reden requester_not_linked als een aanvrager geen gekoppeld mediaserveraccount heeft, met reden favorites_member_not_read als de favorieten van een aanvrager niet recent volledig zijn gelezen, en met reden favorites_unsupported, favorite_member_unobservable of favorites_unreadable zoals bij favorited_by_user_ids.",
   "settings.refLifecycleFactsSeasonProgressValue":
@@ -13376,8 +13378,9 @@ const nl: LocaleDictionary = {
   "script.editor.env.SCRYER_FACET":
     "De mediacategorie van de geïmporteerde titel: movie, series of anime.",
   "script.editor.env.SCRYER_TITLE_NAME": "Naam van de geïmporteerde titel.",
-  "script.editor.env.SCRYER_TITLE_ID": "Scryer-id van de geïmporteerde titel.",
-  "script.editor.env.SCRYER_JOB_ID": "Scryer-id van de geplande taak.",
+  "script.editor.env.SCRYER_TITLE_ID":
+    "PrimeScryer-id van de geïmporteerde titel.",
+  "script.editor.env.SCRYER_JOB_ID": "PrimeScryer-id van de geplande taak.",
   "script.editor.env.SCRYER_JOB_NAME": "Naam van de geplande taak.",
   "script.editor.env.SCRYER_RUN_ID": "Id van deze run van de geplande taak.",
   "script.editor.env.SCRYER_TRIGGER_SOURCE":
@@ -13385,7 +13388,7 @@ const nl: LocaleDictionary = {
   "script.editor.inlineHelp":
     "Het script wordt uitgevoerd met de taal die hierboven is geselecteerd.",
   "script.editor.filePathHelp":
-    "Absoluut pad naar een script op de Scryer-host.",
+    "Absoluut pad naar een script op de PrimeScryer-host.",
   "script.editor.selectFile": "Scriptbestand selecteren",
   "script.editor.fileRequired":
     "Selecteer een scriptbestand voordat je opslaat.",
@@ -13874,7 +13877,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAt":
     "Wanneer iemand met een account op een verbonden mediaserver het voor het laatst heeft afgespeeld",
   "settings.refLifecycleFactsWatchedByAnyoneValue":
-    "True wanneer een willekeurig account op een ingeschakelde mediaserver het heeft afgespeeld, ongeacht of het account aan een Scryer-gebruiker is gekoppeld; bij seizoenen en series telt elke uitgezonden aflevering. Onbekend met reden audience_not_read totdat een synchronisatie in de afgelopen 48 uur elk account op elke ingeschakelde verbinding heeft gelezen, en met de gebruikelijke redenen wanneer kijkfeiten onbekend zijn.",
+    "True wanneer een willekeurig account op een ingeschakelde mediaserver het heeft afgespeeld, ongeacht of het account aan een PrimeScryer-gebruiker is gekoppeld; bij seizoenen en series telt elke uitgezonden aflevering. Onbekend met reden audience_not_read totdat een synchronisatie in de afgelopen 48 uur elk account op elke ingeschakelde verbinding heeft gelezen, en met de gebruikelijke redenen wanneer kijkfeiten onbekend zijn.",
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "RFC3339-tijdstempel van de meest recente weergave door een willekeurig account; afwezig met reden never_watched wanneer niemand het heeft afgespeeld, en onbekend met reden play_time_missing (episode_play_time_missing bij seizoenen en series) wanneer een weergave geen vastgelegde tijd heeft, of audience_not_read wanneer niet alle accounts zijn gelezen",
   "settings.lifecyclePreviewFacts": "Feiten die de regel las",
@@ -15612,11 +15615,11 @@ const nl: LocaleDictionary = {
     "Hij werd abrupt gestopt. Het logboek van PrimeScryer bevat de details.",
   "transcoding.localWorker.exit.startFailed":
     "Hij kon niet worden gestart. Het logboek van PrimeScryer bevat de details.",
-  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
+  "transcoding.managedFfmpeg.title": "PrimeScryers ffmpeg",
   "transcoding.managedFfmpeg.help":
     "PrimeScryer kan een eigen ffmpeg-build downloaden om transcodes op deze machine uit te voeren. Alleen ondertekende ffmpeg-releases van PrimeScryer worden geïnstalleerd, en elke release wordt gecontroleerd voordat hij wordt gebruikt.",
   "transcoding.managedFfmpeg.unavailable":
-    "Er bestaat geen build van Scryers ffmpeg voor dit platform.",
+    "Er bestaat geen build van PrimeScryers ffmpeg voor dit platform.",
   "transcoding.managedFfmpeg.notInstalled": "Niet geïnstalleerd.",
   "transcoding.managedFfmpeg.installed": "Geïnstalleerd: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable":
@@ -15627,9 +15630,9 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installeren",
   "transcoding.managedFfmpeg.update": "Upgraden naar {{version}}",
   "transcoding.managedFfmpeg.installStarted":
-    "Scryers ffmpeg wordt op de achtergrond geïnstalleerd.",
+    "PrimeScryers ffmpeg wordt op de achtergrond geïnstalleerd.",
   "transcoding.managedFfmpeg.updateStarted":
-    "Scryers ffmpeg wordt op de achtergrond bijgewerkt.",
+    "PrimeScryers ffmpeg wordt op de achtergrond bijgewerkt.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Release {{version}} controleren…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15639,24 +15642,24 @@ const nl: LocaleDictionary = {
     "De laatste poging is mislukt ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Automatisch bijwerken",
   "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Nieuwere releases van Scryers ffmpeg installeren zodra ze verschijnen. De geïnstalleerde build blijft in gebruik tot de nieuwe is gecontroleerd.",
+    "Nieuwere releases van PrimeScryers ffmpeg installeren zodra ze verschijnen. De geïnstalleerde build blijft in gebruik tot de nieuwe is gecontroleerd.",
   "transcoding.managedFfmpeg.enabled": "Op deze machine transcoderen",
   "transcoding.managedFfmpeg.enabledHelp":
-    "Scryers ffmpeg neemt transcodeertaken aan op deze machine. Standaard uit.",
+    "PrimeScryers ffmpeg neemt transcodeertaken aan op deze machine. Standaard uit.",
   "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Scryers ffmpeg neemt transcodeertaken aan op deze machine zodra hij is geïnstalleerd. Installeren zet dit niet aan.",
+    "PrimeScryers ffmpeg neemt transcodeertaken aan op deze machine zodra hij is geïnstalleerd. Installeren zet dit niet aan.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Deze machine is een kleine host en transcodeert dus alleen op externe workers en SSH-hosts.",
   "transcoding.refusal.managedFfmpegNotInstalled":
-    "Scryers ffmpeg is niet geïnstalleerd.",
+    "PrimeScryers ffmpeg is niet geïnstalleerd.",
   "transcoding.refusal.managedFfmpegPlatformUnsupported":
-    "Er bestaat geen build van Scryers ffmpeg voor dit platform.",
+    "Er bestaat geen build van PrimeScryers ffmpeg voor dit platform.",
   "transcoding.refusal.managedFfmpegInstallInProgress":
-    "Er loopt al een installatie of update van Scryers ffmpeg.",
+    "Er loopt al een installatie of update van PrimeScryers ffmpeg.",
   "transcoding.refusal.managedFfmpegAlreadyInstalled":
-    "Scryers ffmpeg is al geïnstalleerd. Gebruik een update om het te wijzigen.",
+    "PrimeScryers ffmpeg is al geïnstalleerd. Gebruik een update om het te wijzigen.",
   "transcoding.refusal.managedFfmpegNoUpdate":
-    "Er is geen nieuwere release van Scryers ffmpeg bekend.",
+    "Er is geen nieuwere release van PrimeScryers ffmpeg bekend.",
   "transcoding.refusal.managedFfmpegReleaseUnreachable":
     "De ffmpeg-release kon niet worden gedownload. Probeer het later opnieuw.",
   "transcoding.refusal.managedFfmpegSignatureInvalid":
@@ -15670,24 +15673,24 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.managedFfmpegBinaryMismatch":
     "De ffmpeg in het archief komt niet overeen met de release, dus er is niets geïnstalleerd.",
   "transcoding.refusal.managedFfmpegWriteFailed":
-    "Scryers ffmpeg kon niet op deze machine worden opgeslagen.",
+    "PrimeScryers ffmpeg kon niet op deze machine worden opgeslagen.",
   "transcoding.refusal.managedFfmpegVerificationNotCompiled":
     "Deze build van PrimeScryer kan ffmpeg-releases niet controleren en installeert er dus geen.",
   "transcoding.managedFfmpeg.binaryMissing":
-    "Het programmabestand van deze release ontbreekt. Installeer het opnieuw om Scryers ffmpeg weer te gebruiken.",
+    "Het programmabestand van deze release ontbreekt. Installeer het opnieuw om PrimeScryers ffmpeg weer te gebruiken.",
   "transcoding.managedFfmpeg.reinstall": "{{version}} opnieuw installeren",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
-    "Deze build van Scryers ffmpeg heeft glibc {{required}} of nieuwer nodig en dit systeem heeft glibc {{host}}, dus er is niets geïnstalleerd.",
+    "Deze build van PrimeScryers ffmpeg heeft glibc {{required}} of nieuwer nodig en dit systeem heeft glibc {{host}}, dus er is niets geïnstalleerd.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
-    "Scryers ffmpeg {{version}} is gedownload maar startte niet, dus is niet geïnstalleerd.",
+    "PrimeScryers ffmpeg {{version}} is gedownload maar startte niet, dus is niet geïnstalleerd.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
-    "Scryers ffmpeg {{version}} is gedownload maar startte niet, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
+    "PrimeScryers ffmpeg {{version}} is gedownload maar startte niet, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOld":
-    "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan PrimeScryer nodig heeft, dus is niet geïnstalleerd.",
+    "PrimeScryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan PrimeScryer nodig heeft, dus is niet geïnstalleerd.",
   "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
-    "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan PrimeScryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
+    "PrimeScryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan PrimeScryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
   "transcoding.refusal.managedFfmpegInstallFailed":
-    "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
+    "PrimeScryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",
   "transcoding.settings.allowedAlways": "Transcoderen mag nu draaien.",
   "transcoding.settings.allowedUntil":
@@ -15849,7 +15852,7 @@ const nl: LocaleDictionary = {
     "Zodra de encode gecontroleerd is en in de bibliotheek staat, wordt het originele bestand verwijderd, naar de prullenbak als die aan staat. Bij een schijf wordt de hele download definitief verwijderd, inclusief extra's, als ‘Voltooide verwijderen’ aan staat voor de downloadclient. Een torrent wordt eerst uitgeseed.",
   "transcoding.mediaInfo.sectionSource": "Geëncodeerd uit",
   "transcoding.mediaInfo.kind": "Gemaakt door",
-  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer-transcodering",
+  "transcoding.mediaInfo.kind.TRANSCODE": "PrimeScryer-transcodering",
   "transcoding.mediaInfo.kind.EXTERNAL_ENCODE":
     "Encode gemaakt buiten PrimeScryer",
   "transcoding.queue.action": "Transcoderen",
@@ -16385,7 +16388,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.mappingPathInvalid":
     "Koppeling {{row}}, {{side}}: dit pad kan niet gekoppeld worden.",
   "transcoding.refusal.mappingDuplicate":
-    "Koppeling {{row}} koppelt een Scryer-pad dat een andere koppeling al koppelt.",
+    "Koppeling {{row}} koppelt een PrimeScryer-pad dat een andere koppeling al koppelt.",
   "transcoding.refusal.sshHostNameTaken":
     "Er bestaat al een SSH-host met deze naam.",
   "transcoding.refusal.sshHostNotFound": "Deze SSH-host bestaat niet meer.",
