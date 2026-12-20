@@ -142,8 +142,8 @@ mod tests {
     fn the_fork_build_turns_off_upstream_updates_and_keeps_the_plugin_catalog() {
         assert_eq!(DistributionPolicy::BUILD, DistributionPolicy::FORK);
         assert_eq!(DistributionPolicy::default(), DistributionPolicy::FORK);
-        assert!(!DistributionPolicy::BUILD.upstream_updates);
-        assert!(DistributionPolicy::BUILD.upstream_plugin_catalog);
+        const { assert!(!DistributionPolicy::BUILD.upstream_updates) };
+        const { assert!(DistributionPolicy::BUILD.upstream_plugin_catalog) };
         assert_eq!(
             DistributionPolicy::BUILD.upstream_updates_disabled_reason(),
             Some(refusal::UPSTREAM_UPDATES_DISABLED)

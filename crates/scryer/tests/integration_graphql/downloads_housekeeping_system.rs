@@ -1186,7 +1186,7 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
     let denied = schema_exec(&ctx, query, Some(denied_actor)).await;
     assert_graphql_field_denied(&denied, "applicationUpgradeStatus");
 
-    let allowed = schema_exec(&ctx, query, Some(system_actor)).await;
+    let allowed = schema_exec(&ctx, query, Some(system_actor.clone())).await;
     assert_no_errors(&allowed);
     let status = &allowed["data"]["applicationUpgradeStatus"];
     assert!(
@@ -1229,7 +1229,7 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
 
     ctx.app
         .set_distribution_policy(scryer_application::distribution::DistributionPolicy::UPSTREAM);
-    let upstream = schema_exec(&ctx, query, Some(system_actor.clone())).await;
+    let upstream = schema_exec(&ctx, query, Some(system_actor)).await;
     assert_no_errors(&upstream);
     assert!(
         upstream["data"]["applicationUpgradeStatus"]["distributionReason"].is_null(),
