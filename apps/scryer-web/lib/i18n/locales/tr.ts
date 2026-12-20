@@ -8924,7 +8924,7 @@ const tr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Yerel eklentiyi yükle",
   "settings.pluginManualRepoTitle": "GitHub deposundan yükleme",
   "settings.pluginManualRepoHelp":
-    "PrimeScryer eklenti kataloğu biçimini yayımlayan bir GitHub eklenti deposundan doğrudan doğrulanmamış bir eklenti yükleyin.",
+    "Scryer eklenti kataloğu biçimini yayımlayan bir GitHub eklenti deposundan doğrudan doğrulanmamış bir eklenti yükleyin.",
   "settings.pluginManualRepoUrl": "GitHub eklenti deposu",
   "settings.pluginInspectManual": "Depoyu incele",
   "settings.pluginOverride": "Geçersiz kılma",
@@ -10085,7 +10085,7 @@ const tr: LocaleDictionary = {
     "Medya dosyalarınız sunucunuzda kalır. Bu seçimler, PrimeScryer'ın diğer hizmetlere ne gönderdiğini belirler. Üç seçeneğin tamamı daha sonra Ayarlar'dan değiştirilebilir.",
   "setup.privacyPolicyLink": "Scryer gizlilik politikasını okuyun",
   "setup.privacyDiscoveryIs":
-    "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için PrimeScryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
+    "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için Scryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
   "setup.privacyDiscoveryIsNot":
     "Veriler anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
   "setup.privacySrrdbIs":

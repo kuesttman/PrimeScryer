@@ -9251,7 +9251,7 @@ const ro: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Instalează pluginul local",
   "settings.pluginManualRepoTitle": "Instalare din depozit GitHub",
   "settings.pluginManualRepoHelp":
-    "Instalați un plugin neverificat direct dintr-un depozit GitHub de pluginuri care publică formatul de catalog de pluginuri PrimeScryer.",
+    "Instalați un plugin neverificat direct dintr-un depozit GitHub de pluginuri care publică formatul de catalog de pluginuri Scryer.",
   "settings.pluginManualRepoUrl": "Depozit GitHub de pluginuri",
   "settings.pluginInspectManual": "Inspectează depozitul",
   "settings.pluginOverride": "Suprascriere",
@@ -10455,7 +10455,7 @@ const ro: LocaleDictionary = {
     "Fișierele dvs. media rămân pe serverul dvs. Aceste opțiuni stabilesc ce trimite PrimeScryer către alte servicii. Toate trei pot fi modificate ulterior din Setări.",
   "setup.privacyPolicyLink": "Citiți politica de confidențialitate Scryer",
   "setup.privacyDiscoveryIs":
-    "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate PrimeScryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
+    "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
   "setup.privacyDiscoveryIsNot":
     "Datele sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
   "setup.privacySrrdbIs":

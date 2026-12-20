@@ -5920,7 +5920,7 @@ const cs: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Nainstalovat lokální plugin",
   "settings.pluginManualRepoTitle": "Instalace z GitHub repozitáře",
   "settings.pluginManualRepoHelp":
-    "Nainstalujte neověřený plugin přímo z GitHub repozitáře pluginů, který publikuje formát katalogu pluginů PrimeScryer.",
+    "Nainstalujte neověřený plugin přímo z GitHub repozitáře pluginů, který publikuje formát katalogu pluginů Scryer.",
   "settings.pluginManualRepoUrl": "GitHub repozitář pluginu",
   "settings.pluginInspectManual": "Prozkoumat repozitář",
   "settings.pluginOverride": "Přepsat",
@@ -7271,7 +7271,7 @@ const cs: LocaleDictionary = {
     "Vaše mediální soubory zůstávají na vašem serveru. Tyto volby určují, co PrimeScryer posílá jiným službám. Všechny tři možnosti můžete později změnit v Nastavení.",
   "setup.privacyPolicyLink": "Přečtěte si zásady ochrany soukromí Scryer",
   "setup.privacyDiscoveryIs":
-    "Posílá do brány metadat PrimeScryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
+    "Posílá do brány metadat Scryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
   "setup.privacyDiscoveryIsNot":
     "Data se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
   "setup.privacySrrdbIs":

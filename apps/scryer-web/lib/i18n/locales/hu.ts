@@ -9112,7 +9112,7 @@ const hu: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Helyi bővítmény telepítése",
   "settings.pluginManualRepoTitle": "Telepítés GitHub-tárolóból",
   "settings.pluginManualRepoHelp":
-    "Nem ellenőrzött bővítmény telepítése közvetlenül egy olyan GitHub-bővítménytárolóból, amely a PrimeScryer bővítménykatalógus-formátumában publikál.",
+    "Nem ellenőrzött bővítmény telepítése közvetlenül egy olyan GitHub-bővítménytárolóból, amely a Scryer bővítménykatalógus-formátumában publikál.",
   "settings.pluginManualRepoUrl": "GitHub-bővítménytároló",
   "settings.pluginInspectManual": "Tároló vizsgálata",
   "settings.pluginOverride": "Felülírás",
@@ -10282,7 +10282,7 @@ const hu: LocaleDictionary = {
     "A médiafájljai a szerverén maradnak. Ezek a beállítások határozzák meg, mit küld a PrimeScryer más szolgáltatásoknak. Mindhárom később módosítható a Beállításokban.",
   "setup.privacyPolicyLink": "A Scryer adatvédelmi irányelveinek elolvasása",
   "setup.privacyDiscoveryIs":
-    "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a PrimeScryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
+    "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
   "setup.privacyDiscoveryIsNot":
     "Az adatok feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
   "setup.privacySrrdbIs":

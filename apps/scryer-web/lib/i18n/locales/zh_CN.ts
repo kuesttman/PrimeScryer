@@ -4952,7 +4952,7 @@ const zh_CN: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "安装本地插件",
   "settings.pluginManualRepoTitle": "从 GitHub 存放库安装",
   "settings.pluginManualRepoHelp":
-    "直接从发布 PrimeScryer 插件目录格式的 GitHub 插件存放库安装未验证的插件。",
+    "直接从发布 Scryer 插件目录格式的 GitHub 插件存放库安装未验证的插件。",
   "settings.pluginManualRepoUrl": "GitHub 插件存放库",
   "settings.pluginInspectManual": "检查存放库",
   "settings.proxies": "代理",
@@ -9046,7 +9046,7 @@ const zh_CN: LocaleDictionary = {
     "您的媒体文件始终保留在您的服务器上。这些选项决定 PrimeScryer 会向其他服务发送什么。三个选项之后都可以在设置中更改。",
   "setup.privacyPolicyLink": "阅读 Scryer 隐私政策",
   "setup.privacyDiscoveryIs":
-    "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 PrimeScryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
+    "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
   "setup.privacyDiscoveryIsNot":
     "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
   "setup.privacySrrdbIs":

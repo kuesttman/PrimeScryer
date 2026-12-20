@@ -5520,7 +5520,7 @@ const zh_TW: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "安裝本機外掛程式",
   "settings.pluginManualRepoTitle": "從 GitHub 存放庫安裝",
   "settings.pluginManualRepoHelp":
-    "直接從發布 PrimeScryer 外掛程式目錄格式的 GitHub 外掛程式存放庫安裝未驗證的外掛程式。",
+    "直接從發布 Scryer 外掛程式目錄格式的 GitHub 外掛程式存放庫安裝未驗證的外掛程式。",
   "settings.pluginManualRepoUrl": "GitHub 外掛程式存放庫",
   "settings.pluginInspectManual": "檢查存放庫",
   "settings.pluginOverride": "覆蓋",
@@ -6754,7 +6754,7 @@ const zh_TW: LocaleDictionary = {
     "您的媒體檔案始終保留在您的伺服器上。這些選項決定 PrimeScryer 會向其他服務傳送什麼。三個選項之後都可以在設定中變更。",
   "setup.privacyPolicyLink": "閱讀 Scryer 隱私權政策",
   "setup.privacyDiscoveryIs":
-    "僅將您媒體庫中條目的後設資料 ID（TMDB、TVDB、AniDB 等）傳送到 PrimeScryer 後設資料閘道器，讓發現頁可以推薦與您擁有的內容相似的條目。",
+    "僅將您媒體庫中條目的後設資料 ID（TMDB、TVDB、AniDB 等）傳送到 Scryer 後設資料閘道器，讓發現頁可以推薦與您擁有的內容相似的條目。",
   "setup.privacyDiscoveryIsNot":
     "這些資料以匿名方式處理，不會被保存。閘道器只在產生推薦期間保留資料，之後即刪除。資料絕不包含個人識別資訊。",
   "setup.privacySrrdbIs":

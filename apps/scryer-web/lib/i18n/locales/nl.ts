@@ -9040,7 +9040,7 @@ const nl: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Lokale plugin installeren",
   "settings.pluginManualRepoTitle": "GitHub repo installatie",
   "settings.pluginManualRepoHelp":
-    "Installeer een niet-geverifieerde plugin direct vanuit een GitHub plugin repository die het PrimeScryer plugincatalogusformaat publiceert.",
+    "Installeer een niet-geverifieerde plugin direct vanuit een GitHub plugin repository die het Scryer plugincatalogusformaat publiceert.",
   "settings.pluginManualRepoUrl": "GitHub-repository van plugin",
   "settings.pluginInspectManual": "Repo inspecteren",
   "settings.pluginOverride": "Overschrijven",
@@ -10191,7 +10191,7 @@ const nl: LocaleDictionary = {
     "Je mediabestanden blijven op je server. Deze keuzes bepalen wat PrimeScryer naar andere diensten stuurt. Alle drie de opties kun je later wijzigen in Instellingen.",
   "setup.privacyPolicyLink": "Lees het privacybeleid van Scryer",
   "setup.privacyDiscoveryIs":
-    "Stuurt alleen metadata-ID's (TMDB, TVDB, AniDB en vergelijkbare) van de titels in je bibliotheken naar de metadatagateway van PrimeScryer, zodat Ontdekken titels kan aanbevelen die lijken op wat je hebt.",
+    "Stuurt alleen metadata-ID's (TMDB, TVDB, AniDB en vergelijkbare) van de titels in je bibliotheken naar de metadatagateway van Scryer, zodat Ontdekken titels kan aanbevelen die lijken op wat je hebt.",
   "setup.privacyDiscoveryIsNot":
     "De gegevens worden anoniem verwerkt en niet bewaard. De gateway houdt ze alleen vast terwijl hij je aanbevelingen maakt en verwijdert ze daarna. Ze bevatten nooit persoonlijk identificeerbare informatie.",
   "setup.privacySrrdbIs":

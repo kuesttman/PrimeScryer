@@ -10346,7 +10346,7 @@ const pl: LocaleDictionary = {
     "Twoje pliki multimedialne zostają na twoim serwerze. Te wybory określają, co PrimeScryer wysyła do innych usług. Wszystkie trzy opcje możesz później zmienić w Ustawieniach.",
   "setup.privacyPolicyLink": "Przeczytaj politykę prywatności Scryer",
   "setup.privacyDiscoveryIs":
-    "Wysyła do bramy metadanych PrimeScryer tylko identyfikatory metadanych (TMDB, TVDB, AniDB i podobne) tytułów z twoich bibliotek, aby Odkrywanie mogło polecać tytuły podobne do tych, które masz.",
+    "Wysyła do bramy metadanych Scryer tylko identyfikatory metadanych (TMDB, TVDB, AniDB i podobne) tytułów z twoich bibliotek, aby Odkrywanie mogło polecać tytuły podobne do tych, które masz.",
   "setup.privacyDiscoveryIsNot":
     "Dane są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
   "setup.privacySrrdbIs":

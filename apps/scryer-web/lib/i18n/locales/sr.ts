@@ -9074,7 +9074,7 @@ const sr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Инсталирај локални додатак",
   "settings.pluginManualRepoTitle": "Инсталирање из GitHub репозиторијума",
   "settings.pluginManualRepoHelp":
-    "Инсталирајте непроверени додатак директно из GitHub репозиторијума додатака који објављује каталог у PrimeScryer формату.",
+    "Инсталирајте непроверени додатак директно из GitHub репозиторијума додатака који објављује каталог у Scryer формату.",
   "settings.pluginManualRepoUrl": "GitHub репозиторијум додатка",
   "settings.pluginInspectManual": "Прегледај репозиторијум",
   "settings.pluginOverride": "Замена",

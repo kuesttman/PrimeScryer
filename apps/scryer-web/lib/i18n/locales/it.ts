@@ -5220,7 +5220,7 @@ const it: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Installa plugin locale",
   "settings.pluginManualRepoTitle": "Installazione da repository GitHub",
   "settings.pluginManualRepoHelp":
-    "Installa un plugin non verificato direttamente da un repository GitHub di plugin che pubblica il formato del catalogo plugin di PrimeScryer.",
+    "Installa un plugin non verificato direttamente da un repository GitHub di plugin che pubblica il formato del catalogo plugin di Scryer.",
   "settings.pluginManualRepoUrl": "Repository GitHub del plugin",
   "settings.pluginInspectManual": "Ispeziona repository",
   "settings.proxies": "Proxy",
@@ -10257,7 +10257,7 @@ const it: LocaleDictionary = {
     "I tuoi file multimediali restano sul tuo server. Queste scelte determinano cosa PrimeScryer invia ad altri servizi. Puoi cambiare tutte e tre le opzioni in seguito in Impostazioni.",
   "setup.privacyPolicyLink": "Leggi l'informativa sulla privacy di Scryer",
   "setup.privacyDiscoveryIs":
-    "Invia solo gli ID dei metadati (TMDB, TVDB, AniDB e simili) dei titoli nelle tue librerie al gateway dei metadati di PrimeScryer, così Scoperta può consigliare titoli simili a quelli che hai.",
+    "Invia solo gli ID dei metadati (TMDB, TVDB, AniDB e simili) dei titoli nelle tue librerie al gateway dei metadati di Scryer, così Scoperta può consigliare titoli simili a quelli che hai.",
   "setup.privacyDiscoveryIsNot":
     "I dati sono elaborati in forma anonima e non vengono conservati. Il gateway li tiene solo mentre prepara i tuoi consigli, poi li elimina. Non contengono mai informazioni che ti identificano personalmente.",
   "setup.privacySrrdbIs":

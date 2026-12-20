@@ -5219,7 +5219,7 @@ const ja: LocaleDictionary = {
     "ローカルプラグインをインストール",
   "settings.pluginManualRepoTitle": "GitHub リポジトリからインストール",
   "settings.pluginManualRepoHelp":
-    "PrimeScryer のプラグインカタログ形式を公開している GitHub のプラグインリポジトリから、未検証のプラグインを直接インストールします。",
+    "Scryer のプラグインカタログ形式を公開している GitHub のプラグインリポジトリから、未検証のプラグインを直接インストールします。",
   "settings.pluginManualRepoUrl": "GitHub のプラグインリポジトリ",
   "settings.pluginInspectManual": "リポジトリを検査",
   "settings.proxies": "プロキシ",
@@ -10160,7 +10160,7 @@ const ja: LocaleDictionary = {
     "メディアファイルはサーバー上に残ります。これらの設定で、PrimeScryer が他のサービスに送信する内容が決まります。3 つとも後から設定で変更できます。",
   "setup.privacyPolicyLink": "Scryer のプライバシーポリシーを読む",
   "setup.privacyDiscoveryIs":
-    "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを PrimeScryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
+    "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
   "setup.privacyDiscoveryIsNot":
     "データは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
   "setup.privacySrrdbIs":

@@ -5129,7 +5129,7 @@ const ko: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "로컬 플러그인 설치",
   "settings.pluginManualRepoTitle": "GitHub 저장소에서 설치",
   "settings.pluginManualRepoHelp":
-    "PrimeScryer 플러그인 카탈로그 형식을 게시하는 GitHub 플러그인 저장소에서 검증되지 않은 플러그인을 직접 설치합니다.",
+    "Scryer 플러그인 카탈로그 형식을 게시하는 GitHub 플러그인 저장소에서 검증되지 않은 플러그인을 직접 설치합니다.",
   "settings.pluginManualRepoUrl": "GitHub 플러그인 저장소",
   "settings.pluginInspectManual": "저장소 검사",
   "settings.proxies": "프록시",
@@ -9908,7 +9908,7 @@ const ko: LocaleDictionary = {
     "미디어 파일은 서버에 그대로 남아 있습니다. 이 선택으로 PrimeScryer가 다른 서비스에 보내는 내용이 정해집니다. 세 옵션 모두 나중에 설정에서 바꿀 수 있습니다.",
   "setup.privacyPolicyLink": "Scryer 개인정보 처리방침 읽기",
   "setup.privacyDiscoveryIs":
-    "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 PrimeScryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
+    "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 Scryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
   "setup.privacyDiscoveryIsNot":
     "데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
   "setup.privacySrrdbIs":

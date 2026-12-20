@@ -8916,7 +8916,7 @@ const en: LocaleDictionary = {
   "settings.pluginManualUploadConfirmAction": "Install local plugin",
   "settings.pluginManualRepoTitle": "GitHub repo install",
   "settings.pluginManualRepoHelp":
-    "Install an unverified plugin directly from a GitHub plugin repository that publishes the PrimeScryer plugin catalog format.",
+    "Install an unverified plugin directly from a GitHub plugin repository that publishes the Scryer plugin catalog format.",
   "settings.pluginManualRepoUrl": "GitHub plugin repo",
   "settings.pluginInspectManual": "Inspect Repo",
   "settings.pluginOverride": "Override",
@@ -10060,7 +10060,7 @@ const en: LocaleDictionary = {
     "Your media files stay on your server. These choices control what PrimeScryer sends to other services. All three options can be changed later in Settings.",
   "setup.privacyPolicyLink": "Read the Scryer privacy policy",
   "setup.privacyDiscoveryIs":
-    "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the PrimeScryer metadata gateway, so Discovery can recommend titles like the ones you have.",
+    "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the Scryer metadata gateway, so Discovery can recommend titles like the ones you have.",
   "setup.privacyDiscoveryIsNot":
     "The data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
   "setup.privacySrrdbIs":
