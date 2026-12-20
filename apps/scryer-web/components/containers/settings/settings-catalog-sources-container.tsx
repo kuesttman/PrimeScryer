@@ -329,9 +329,12 @@ export function SettingsCatalogSourcesContainer() {
 
   // One probe runs at a time and a second caller shares it; a probe that
   // never answers stops holding the reads at its deadline.
-  // Each probe calls the latest `runProbe` the screen rendered with.
+  // Each probe calls the latest `runProbe` the screen rendered with; the
+  // effect below sets it before any effect that probes runs.
   const [{ latestProbe, probeSyncs }] = React.useState(() => {
-    const latestProbe: { run: typeof runProbe } = { run: runProbe };
+    const latestProbe: { run: typeof runProbe } = {
+      run: () => Promise.resolve({ read: false, historyTouched: false }),
+    };
     return {
       latestProbe,
       probeSyncs: createSharedCatalogProbe((isCurrent) =>
