@@ -22,6 +22,12 @@ import {
   smgScryerUpdateSnoozeRemainingMs,
   type SmgScryerUpdateDismissal,
 } from "@/lib/utils/smg-update-snooze";
+import {
+  SMG_NOTICE_REFRESH_INTERVAL_MS,
+  parseSmgNoticeSessionCache,
+  smgNoticeSessionCacheValue,
+  type SmgNoticeSessionCache,
+} from "@/lib/utils/smg-notice-session";
 
 const CLOCK_SKEW_REASON = "METADATA_GATEWAY_CLOCK_SKEW";
 const CLOCK_SKEW_TOAST_ID = "metadata-gateway-clock-skew";
@@ -30,13 +36,6 @@ const SMG_VERSION_COMPATIBILITY_NOTICE_KEY = "smg.version_compatibility_notice";
 const SMG_SCRYER_UPDATE_NOTICE_KEY = "smg.scryer_update_notice";
 const SMG_SCRYER_UPDATE_DISMISSED_KEY = "scryer.smgUpdate.dismissed";
 const SMG_NOTICE_SESSION_CACHE_KEY = "scryer.smgNotices.session.v1";
-const SMG_NOTICE_REFRESH_INTERVAL_MS = 5 * 60 * 1_000;
-
-type SmgNoticeSessionCache = {
-  refreshedAt: number;
-  versionCompatibilityNotice: SmgVersionCompatibilityNotice | null;
-  scryerUpdateNotice: SmgScryerUpdateNotice | null;
-};
 
 function readSmgNoticeSessionCache(): SmgNoticeSessionCache | null {
   if (typeof window === "undefined") {
@@ -44,24 +43,12 @@ function readSmgNoticeSessionCache(): SmgNoticeSessionCache | null {
   }
   try {
     const raw = window.sessionStorage.getItem(SMG_NOTICE_SESSION_CACHE_KEY);
-    if (!raw) {
-      return null;
-    }
-    const parsed = JSON.parse(raw) as Partial<SmgNoticeSessionCache>;
-    if (
-      typeof parsed.refreshedAt !== "number" ||
-      Date.now() - parsed.refreshedAt >= SMG_NOTICE_REFRESH_INTERVAL_MS
-    ) {
+    const cache = parseSmgNoticeSessionCache(raw, Date.now());
+    if (!cache && raw) {
       window.sessionStorage.removeItem(SMG_NOTICE_SESSION_CACHE_KEY);
-      return null;
     }
-    return {
-      refreshedAt: parsed.refreshedAt,
-      versionCompatibilityNotice: parsed.versionCompatibilityNotice ?? null,
-      scryerUpdateNotice: parsed.scryerUpdateNotice ?? null,
-    };
+    return cache;
   } catch {
-    window.sessionStorage.removeItem(SMG_NOTICE_SESSION_CACHE_KEY);
     return null;
   }
 }
@@ -73,7 +60,7 @@ function writeSmgNoticeSessionCache(cache: SmgNoticeSessionCache) {
   try {
     window.sessionStorage.setItem(
       SMG_NOTICE_SESSION_CACHE_KEY,
-      JSON.stringify(cache),
+      smgNoticeSessionCacheValue(cache),
     );
   } catch {
     // Best effort only; notice checks are allowed to fall back to network.
@@ -132,10 +119,11 @@ export function useSmgNotices({
     useState<SmgVersionCompatibilityNotice | null>(
       () => initialSessionCache?.versionCompatibilityNotice ?? null,
     );
+  // Only the current instance's own answer shows a release offer; the
+  // session cache never holds one.
   const [smgScryerUpdateNotice, setSmgScryerUpdateNotice] =
-    useState<SmgScryerUpdateNotice | null>(
-      () => initialSessionCache?.scryerUpdateNotice ?? null,
-    );
+    useState<SmgScryerUpdateNotice | null>(null);
+  const smgScryerUpdateAnsweredRef = useRef(false);
   const lastRoutineSmgNoticeRefreshAtRef = useRef(
     initialSessionCache?.refreshedAt ?? 0,
   );
@@ -210,6 +198,7 @@ export function useSmgNotices({
         throw error;
       }
       const notice = data?.smgScryerUpdateNotice ?? null;
+      smgScryerUpdateAnsweredRef.current = true;
       setSmgScryerUpdateNotice(notice);
       return notice;
     } catch (error) {
@@ -228,7 +217,11 @@ export function useSmgNotices({
           setSmgVersionCompatibilityNotice(
             sessionCache.versionCompatibilityNotice,
           );
-          setSmgScryerUpdateNotice(sessionCache.scryerUpdateNotice);
+          // The cache never holds the release offer, so a new page asks the
+          // instance for it once.
+          if (!smgScryerUpdateAnsweredRef.current) {
+            void refreshSmgScryerUpdateNotice();
+          }
           return;
         }
       }
@@ -240,15 +233,13 @@ export function useSmgNotices({
         return;
       }
       lastRoutineSmgNoticeRefreshAtRef.current = now;
-      const [versionCompatibilityNotice, scryerUpdateNotice] =
-        await Promise.all([
-          refreshSmgVersionCompatibilityNotice(),
-          refreshSmgScryerUpdateNotice(),
-        ]);
+      const [versionCompatibilityNotice] = await Promise.all([
+        refreshSmgVersionCompatibilityNotice(),
+        refreshSmgScryerUpdateNotice(),
+      ]);
       writeSmgNoticeSessionCache({
         refreshedAt: now,
         versionCompatibilityNotice,
-        scryerUpdateNotice,
       });
     },
     [refreshSmgScryerUpdateNotice, refreshSmgVersionCompatibilityNotice],
