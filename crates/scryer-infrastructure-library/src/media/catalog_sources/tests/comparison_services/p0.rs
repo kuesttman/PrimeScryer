@@ -4,13 +4,13 @@ use std::time::{Duration, Instant};
 use scryer_application::catalog_sources::comparison_ports::{ComparisonCursor, ComparisonRow};
 use scryer_application::catalog_sources::{
     CatalogSourcesRuntime, ComparisonStatus, FetchLimits, HttpCatalogListFetcher, NewSourceInput,
-    NewSourceOrigin, SnapshotStatus, SyncTrigger,
+    NewSourceOrigin, NullCatalogSourceEvents, SnapshotStatus, SyncTrigger,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::super::now;
-use super::super::services::{FixedClock, RecordedEvents};
+use super::super::services::FixedClock;
 use super::*;
 use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::KeyedSourceUrlCipher;
@@ -22,7 +22,7 @@ const ANIME: &str = "Estação Celeste";
 /// Each group adds one version difference, one owned episode, one missing
 /// anime episode, one unmatched movie and one ambiguous episode range.
 /// The first ten offers give the review actions fixed, identifiable targets.
-fn playlist(seed: u64, offers: usize) -> Vec<u8> {
+fn playlist_chunks(seed: u64, offers: usize) -> impl Iterator<Item = String> {
     assert!(offers >= 10 && (offers - 10).is_multiple_of(5));
     let mut list = String::from("#EXTM3U x-tvg-url=\"https://fixture.invalid/guide.xml\"\r\n");
     for (ordinal, (group, title)) in [
@@ -47,36 +47,44 @@ fn playlist(seed: u64, offers: usize) -> Vec<u8> {
         .unwrap();
     }
 
-    for group in 0..(offers - 10) / 5 {
-        // A seeded, one-to-one numbering of the synthetic groups.
-        let serial = seed.wrapping_add(group as u64);
-        for (slot, (category, title)) in [
-            ("Movies", "Amber Coast (2002) 1080p".into()),
-            ("Series", "Signal Fire S01E01".into()),
-            ("Anime", "Estação Celeste S01E01".into()),
-            ("Movies", format!("À Deriva Épica {serial:012x} (2010)")),
-            ("Series", format!("Crônicas do Céu {serial:012x} S01E01E02")),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            writeln!(
-                list,
-                "#EXTINF:-1 tvg-id=\"Fixture-{serial:x}-{slot}\" tvg-name=\"Prévia {slot}\" \
-                 tvg-logo=\"https://fixture.invalid/art/{slot}.png\" group-title=\"{category}\",{title}\r\n\
-                 https://fixture.invalid/vod/{serial}-{slot}.mkv\r"
-            )
-            .unwrap();
+    const GROUPS_PER_CHUNK: usize = 32;
+    let groups = (offers - 10) / 5;
+    let batches = (0..groups).step_by(GROUPS_PER_CHUNK).map(move |start| {
+        let mut chunk = String::with_capacity(32 * 1024);
+        for group in start..(start + GROUPS_PER_CHUNK).min(groups) {
+            // A seeded, one-to-one numbering of the synthetic groups.
+            let serial = seed.wrapping_add(group as u64);
+            let movie = format!("À Deriva Épica {serial:012x} (2010)");
+            let range = format!("Crônicas do Céu {serial:012x} S01E01E02");
+            for (slot, (category, title)) in [
+                ("Movies", "Amber Coast (2002) 1080p"),
+                ("Series", "Signal Fire S01E01"),
+                ("Anime", "Estação Celeste S01E01"),
+                ("Movies", &movie),
+                ("Series", &range),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                writeln!(
+                    chunk,
+                    "#EXTINF:-1 tvg-id=\"Fixture-{serial:x}-{slot}\" tvg-name=\"Prévia {slot}\" \
+                     tvg-logo=\"https://fixture.invalid/art/{slot}.png\" group-title=\"{category}\",{title}\r\n\
+                     https://fixture.invalid/vod/{serial}-{slot}.mkv\r"
+                )
+                .unwrap();
+            }
         }
-    }
-    list.push_str(
-        "#EXTINF:-1,\r\nhttps://fixture.invalid/vod/no-title.mkv\r\n\
-         #EXTINF:-1,Live fixture\r\nhttps://fixture.invalid/vod/live.m3u8\r\n",
-    );
-    list.into_bytes()
+        chunk
+    });
+    let invalid = "#EXTINF:-1,\r\nhttps://fixture.invalid/vod/no-title.mkv\r\n\
+                   #EXTINF:-1,Live fixture\r\nhttps://fixture.invalid/vod/live.m3u8\r\n";
+    std::iter::once(list)
+        .chain(batches)
+        .chain(std::iter::once(invalid.to_owned()))
 }
 
-async fn serve_playlist(listener: TcpListener, playlist: Vec<u8>) {
+async fn serve_playlist(listener: TcpListener, offers: usize) -> i64 {
     let (mut stream, _) = listener.accept().await.expect("accept fixture connection");
     let mut request = Vec::new();
     let mut chunk = [0; 512];
@@ -86,15 +94,22 @@ async fn serve_playlist(listener: TcpListener, playlist: Vec<u8>) {
         request.extend_from_slice(&chunk[..size]);
     }
     assert!(request.starts_with(b"GET /fixture.m3u8 HTTP/1.1\r\n"));
-    let header = format!(
-        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        playlist.len()
-    );
+    // EOF delimits the body, so the fixture can stream without retaining it
+    // or generating it twice to compute Content-Length.
     stream
-        .write_all(header.as_bytes())
+        .write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n")
         .await
         .expect("write header");
-    stream.write_all(&playlist).await.expect("write playlist");
+    let mut bytes = 0;
+    for chunk in playlist_chunks(SEED, offers) {
+        stream
+            .write_all(chunk.as_bytes())
+            .await
+            .expect("write playlist chunk");
+        bytes += chunk.len() as i64;
+    }
+    stream.shutdown().await.expect("finish playlist response");
+    bytes
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -187,13 +202,11 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     let before = upstream_counts(harness).await;
     assert_eq!(&before[4..], &[0, 0, 0]);
 
-    let list = playlist(SEED, offers);
-    let bytes = list.len() as i64;
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind HTTP fixture");
     let address = listener.local_addr().expect("fixture address");
-    let server = tokio::spawn(serve_playlist(listener, list));
+    let server = tokio::spawn(serve_playlist(listener, offers));
     let runtime = CatalogSourcesRuntime::new(
         Arc::new(harness.store.clone()),
         Arc::new(KeyedSourceUrlCipher::new(Arc::new(std::sync::RwLock::new(
@@ -203,7 +216,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
             FetchLimits::default(),
             &[address.port()],
         )),
-        Arc::new(RecordedEvents::default()),
+        Arc::new(NullCatalogSourceEvents),
         Arc::new(FixedClock(Mutex::new(now()))),
         Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone())),
     );
@@ -227,7 +240,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     let groups = ((offers - 10) / 5) as i64;
     let elapsed = Instant::now();
     tick(&runtime, offers as u64, 1).await;
-    server.await.expect("HTTP fixture served the playlist");
+    let bytes = server.await.expect("HTTP fixture served the playlist");
     let snapshots = runtime
         .sources
         .snapshots(&source, None, None)
@@ -400,9 +413,10 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
 async fn matches_backend_p0_between_sqlite_and_postgres() {
     tokio::time::timeout(BOUND, async {
         let sqlite = Harness::sqlite_with_catalog().await;
-        let expected = scenario(&sqlite, 610, true).await;
+        let expected = scenario(&sqlite, 2_000, true).await;
+        sqlite.finish().await;
         if let Some(postgres) = Harness::postgres_with_catalog("backend_p0_parity").await {
-            let actual = scenario(&postgres, 610, true).await;
+            let actual = scenario(&postgres, 2_000, true).await;
             postgres.finish().await;
             assert_eq!(actual, expected);
         }
