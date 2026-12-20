@@ -1098,13 +1098,20 @@ async fn graphql_smg_scryer_update_notice_reads_persisted_notice() {
         )
         .await
         .expect("update notice should persist");
+    let query = r#"{ smgScryerUpdateNotice { available currentVersion latestVersion latestTag releaseUrl publishedAt checkedAt } }"#;
 
-    let body = gql(
-        &ctx,
-        r#"{ smgScryerUpdateNotice { available currentVersion latestVersion latestTag releaseUrl publishedAt checkedAt } }"#,
-        json!({}),
-    )
-    .await;
+    // The fork build does not offer an upstream release: the stored notice
+    // is kept but not returned.
+    let hidden = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&hidden);
+    assert!(
+        hidden["data"]["smgScryerUpdateNotice"].is_null(),
+        "the fork build must not offer an upstream release: {hidden}"
+    );
+
+    ctx.app
+        .set_distribution_policy(scryer_application::distribution::DistributionPolicy::UPSTREAM);
+    let body = gql(&ctx, query, json!({})).await;
 
     assert_no_errors(&body);
     assert_eq!(body["data"]["smgScryerUpdateNotice"]["available"], true);
