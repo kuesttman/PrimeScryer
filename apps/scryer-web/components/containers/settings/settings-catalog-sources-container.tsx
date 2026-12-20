@@ -2,6 +2,7 @@ import * as React from "react";
 import { useClient } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { CatalogComparisonDialog } from "@/components/containers/settings/catalog-comparison-container";
 import { CatalogSourceEditorDialog } from "@/components/views/settings/catalog-sources/catalog-source-editor-dialog";
 import { CatalogSourceSnapshotsDialog } from "@/components/views/settings/catalog-sources/catalog-source-snapshots-dialog";
 import { CatalogSourcesSection } from "@/components/views/settings/catalog-sources/catalog-sources-section";
@@ -19,6 +20,7 @@ import {
   uploadCatalogSourceMutation,
 } from "@/lib/graphql/catalog-sources";
 import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
+import { useCatalogSourceSnapshots } from "@/lib/hooks/use-catalog-source-snapshots";
 import {
   type DomainEvent,
   forEventTypes,
@@ -27,8 +29,8 @@ import {
   type CatalogPageReadRequest,
   type CatalogProbeResult,
   createCatalogPageRefresher,
+  createSharedCatalogProbe,
   documentHidden,
-  runCatalogRefreshCycle,
 } from "@/lib/utils/catalog-page-refresher";
 import {
   catalogSourceErrorMessage,
@@ -63,6 +65,7 @@ import {
   nextCatalogPage,
   previousCatalogPage,
 } from "@/lib/utils/catalog-sources";
+import { createCatalogSourcesRefresh } from "@/lib/utils/catalog-sources-refresh";
 
 type SyncStartedPayload = { snapshotId: string };
 
@@ -117,13 +120,13 @@ export function SettingsCatalogSourcesContainer() {
   const [archiving, setArchiving] = React.useState(false);
   const [historySource, setHistorySource] =
     React.useState<CatalogSource | null>(null);
-  const [historyVersion, setHistoryVersion] = React.useState(0);
+  const [comparisonSource, setComparisonSource] =
+    React.useState<CatalogSource | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   // The ref is what callbacks read; the state mirrors it for rendering.
   const watchRef = React.useRef(EMPTY_CATALOG_SYNC_WATCH);
   const [watch, setWatch] = React.useState(EMPTY_CATALOG_SYNC_WATCH);
   const historySourceIdRef = React.useRef<string | null>(null);
-  const probeRef = React.useRef<Promise<CatalogProbeResult> | null>(null);
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const uploadTargetRef = React.useRef<CatalogSource | null>(null);
   const readTicket = React.useRef(0);
@@ -202,30 +205,20 @@ export function SettingsCatalogSourcesContainer() {
     latest.read = readPage;
   }, [latest, readPage]);
 
-  // Asks for one more read of the open history. Held like the page while a
-  // refresh cycle probes the syncs, so the asks of one cycle make one read;
-  // the history itself joins asks made while a read runs and holds them
-  // while the tab is hidden.
-  const [historyAsks] = React.useState(() =>
-    createCatalogPageRefresher({
-      read: () => {
-        setHistoryVersion((current) => current + 1);
-        return Promise.resolve();
-      },
-      isHidden: () => false,
-    }),
-  );
+  // The open history. Its refresher is the one that starts the query, and a
+  // refresh cycle holds it like the page while it probes the syncs, so the
+  // asks of one cycle, and one queued before the tab was hidden, make one
+  // read; it also joins asks made while a read runs and holds them while the
+  // tab is hidden.
+  const history = useCatalogSourceSnapshots(historySource?.id ?? null);
+  const historyReads = history.refresher;
 
   // Nothing is read once the screen is gone. Declared before the first read,
   // so a screen mounted again reads.
   React.useEffect(() => {
     refresher.start();
-    historyAsks.start();
-    return () => {
-      refresher.stop();
-      historyAsks.stop();
-    };
-  }, [historyAsks, refresher]);
+    return () => refresher.stop();
+  }, [refresher]);
 
   React.useEffect(() => {
     paramsRef.current = { cursor, pageNumber, includeArchived };
@@ -235,11 +228,6 @@ export function SettingsCatalogSourcesContainer() {
   React.useEffect(() => {
     historySourceIdRef.current = historySource?.id ?? null;
   }, [historySource]);
-
-  /** Asks the open history for one more read. */
-  const refreshHistory = React.useCallback(() => {
-    historyAsks.request();
-  }, [historyAsks]);
 
   const setSyncWatch = React.useCallback((next: CatalogSyncWatch) => {
     watchRef.current = next;
@@ -275,12 +263,12 @@ export function SettingsCatalogSourcesContainer() {
 
   /**
    * Asks how the newest snapshot of each source this page waits on stands,
-   * by the snapshot each one waits on. One probe runs at a time; a second
-   * caller shares it. Resolves what it found; the refresh cycle reads.
+   * by the snapshot each one waits on. Resolves what it found; the refresh
+   * cycle reads. An answer that comes after the probe's deadline changes
+   * nothing, so the next probe finds the same end again.
    */
-  const probeSyncs = React.useCallback((): Promise<CatalogProbeResult> => {
-    if (probeRef.current) return probeRef.current;
-    const probe = (async (): Promise<CatalogProbeResult> => {
+  const runProbe = React.useCallback(
+    async (isCurrent: () => boolean): Promise<CatalogProbeResult> => {
       const waiting = [...watchRef.current.bySource.values()];
       if (waiting.length === 0) return { read: false, historyTouched: false };
       const answers = await Promise.all(
@@ -306,6 +294,7 @@ export function SettingsCatalogSourcesContainer() {
           };
         }),
       );
+      if (!isCurrent()) return { read: false, historyTouched: false };
       let read = false;
       let historyTouched = false;
       for (const answer of answers) {
@@ -329,47 +318,51 @@ export function SettingsCatalogSourcesContainer() {
         read ||= step.read;
       }
       return { read, historyTouched };
-    })().finally(() => {
-      probeRef.current = null;
-    });
-    probeRef.current = probe;
-    return probe;
-  }, [announceEnd, client, setSyncWatch]);
+    },
+    [announceEnd, client, setSyncWatch],
+  );
+
+  // One probe runs at a time and a second caller shares it; a probe that
+  // never answers stops holding the reads at its deadline.
+  // Each probe calls the latest `runProbe` the screen rendered with; the
+  // effect below sets it before any effect that probes runs.
+  const [{ latestProbe, probeSyncs }] = React.useState(() => {
+    const latestProbe: { run: typeof runProbe } = {
+      run: () => Promise.resolve({ read: false, historyTouched: false }),
+    };
+    return {
+      latestProbe,
+      probeSyncs: createSharedCatalogProbe((isCurrent) =>
+        latestProbe.run(isCurrent),
+      ),
+    };
+  });
+  React.useEffect(() => {
+    latestProbe.run = runProbe;
+  }, [latestProbe, runProbe]);
+
+  // The page, the open history and the refresh cycles, wired so that every
+  // cycle holds the refresher that runs each query.
+  const [sourcesRefresh] = React.useState(() =>
+    createCatalogSourcesRefresh({
+      page: refresher,
+      history: historyReads,
+      probe: probeSyncs,
+      isHidden: documentHidden,
+    }),
+  );
+  const { refreshAll, refreshHistory } = sourcesRefresh;
 
   /**
    * The backstop poll: reads the page and the open history once when a probe
    * saw a sync end. A screen that is gone runs nothing and stops polling.
    */
   const pollSyncs = React.useCallback(async (): Promise<boolean> => {
-    const ran = await runCatalogRefreshCycle({
-      page: refresher,
-      history: historyAsks,
-      probe: probeSyncs,
-      everything: false,
-    });
+    const ran = await sourcesRefresh.poll();
     return ran && watchRef.current.bySource.size > 0;
-  }, [historyAsks, probeSyncs, refresher]);
+  }, [sourcesRefresh]);
 
   const syncPoller = useBackoffPoller(SYNC_BACKSTOP_DELAYS_MS, pollSyncs);
-
-  /**
-   * Brings the page, the waiting syncs and the open history up to date, the
-   * page and the history read once each when the probe closes: for a feed
-   * that lost track of what changed, and for a tab shown again. Nothing is
-   * read while the tab is hidden; the return reads once.
-   */
-  const refreshAll = React.useCallback(async () => {
-    if (documentHidden()) {
-      refresher.request();
-      return;
-    }
-    await runCatalogRefreshCycle({
-      page: refresher,
-      history: historyAsks,
-      probe: probeSyncs,
-      everything: true,
-    });
-  }, [historyAsks, probeSyncs, refresher]);
 
   const refreshAllRef = React.useRef(refreshAll);
   React.useEffect(() => {
@@ -750,6 +743,7 @@ export function SettingsCatalogSourcesContainer() {
         onSync={(source) => void handleSync(source)}
         onUpload={handleUploadRequest}
         onShowHistory={setHistorySource}
+        onShowComparison={setComparisonSource}
       />
       <input
         ref={uploadInputRef}
@@ -770,8 +764,12 @@ export function SettingsCatalogSourcesContainer() {
       />
       <CatalogSourceSnapshotsDialog
         source={historySource}
-        refreshVersion={historyVersion}
+        snapshots={history}
         onClose={() => setHistorySource(null)}
+      />
+      <CatalogComparisonDialog
+        source={comparisonSource}
+        onClose={() => setComparisonSource(null)}
       />
       <ConfirmDialog
         open={archiveTarget !== null}

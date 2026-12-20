@@ -16752,6 +16752,112 @@ const nl: LocaleDictionary = {
   "catalogSources.showUrl": "URL tonen",
   "catalogSources.historyEmptyPage":
     "Deze pagina bevat geen momentopnamen. Ga terug naar de vorige pagina.",
+  "catalogComparison.reason.ambiguous":
+    "Meer dan één lokale titel past even goed.",
+  "catalogComparison.reason.lowConfidence":
+    "Geen lokale titel past goed genoeg voor een automatische koppeling.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Te veel lokale titels hebben deze naam.",
+  "catalogComparison.reason.episodeUnknown":
+    "De serie staat in de bibliotheek, maar deze aflevering niet.",
+  "catalogComparison.reason.kindUnknown":
+    "De lijst zegt niet of dit een film of een aflevering is.",
+  "catalogComparison.reason.targetRemoved":
+    "De geaccepteerde lokale titel bestaat niet meer.",
+  "catalogComparison.reason.possessionUnknown":
+    "Of de bibliotheek er een bestand voor heeft, kon niet worden bevestigd.",
+  "catalogComparison.evidence.imdb": "Zelfde IMDb-ID",
+  "catalogComparison.evidence.titleYear": "Zelfde naam en jaar",
+  "catalogComparison.evidence.titleYearMissing":
+    "Zelfde naam, jaar ontbreekt aan één kant",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Zelfde naam, één jaar verschil",
+  "catalogComparison.evidence.seriesEpisode": "Serie met deze aflevering",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Serie zonder deze aflevering",
+  "catalogComparison.open": "Vergelijking en beoordeling",
+  "catalogComparison.title": "Vergelijking: {{name}}",
+  "catalogComparison.help":
+    "Hoe de actieve lijst van deze bron zich verhoudt tot de bibliotheek. Hier wordt niets gezocht of gedownload.",
+  "catalogComparison.tabComparison": "Vergelijking",
+  "catalogComparison.tabReview": "Beoordeling",
+  "catalogComparison.tabDecisions": "Beslissingen",
+  "catalogComparison.tabPlan": "Plan (proefrun)",
+  "catalogComparison.statusPending": "Vergelijking in afwachting",
+  "catalogComparison.statusRunning": "Bezig met vergelijken",
+  "catalogComparison.statusComplete": "Vergelijking voltooid",
+  "catalogComparison.statusFailed": "Vergelijking mislukt",
+  "catalogComparison.roundCompleted": "Ronde {{run}}, voltooid op {{date}}",
+  "catalogComparison.roundNotCompleted": "Ronde {{run}}, nog niet voltooid",
+  "catalogComparison.partial":
+    "Sommige rijen komen uit een eerdere ronde en veranderen zodra de huidige ronde voltooid is.",
+  "catalogComparison.recompute": "Opnieuw vergelijken",
+  "catalogComparison.recomputeRequested":
+    "Een nieuwe vergelijking van {{name}} staat in de wachtrij.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} heeft geen actieve lijst om te vergelijken.",
+  "catalogComparison.recomputeError":
+    "Kan geen nieuwe vergelijking in de wachtrij zetten.",
+  "catalogComparison.noSnapshot":
+    "Deze bron heeft nog geen actieve lijst. Synchroniseer hem eerst.",
+  "catalogComparison.loadError": "Kan de vergelijking niet laden.",
+  "catalogComparison.emptyPage":
+    "Deze pagina heeft geen rijen. Ga terug naar de vorige pagina.",
+  "catalogComparison.verdictOwned": "In bibliotheek",
+  "catalogComparison.verdictMissing": "Ontbreekt",
+  "catalogComparison.verdictVersionDiffers": "Betere versie",
+  "catalogComparison.verdictNotInCatalog": "Niet in bibliotheek",
+  "catalogComparison.verdictUncertain": "Onzeker",
+  "catalogComparison.filterVerdict": "Resultaat",
+  "catalogComparison.verdictEmpty": "Geen aanbod heeft dit resultaat.",
+  "catalogComparison.columnOffer": "Aanbod",
+  "catalogComparison.columnLocalTitle": "Lokale titel",
+  "catalogComparison.columnResult": "Resultaat",
+  "catalogComparison.columnEvidence": "Kandidaten en bewijs",
+  "catalogComparison.columnDecision": "Beslissing",
+  "catalogComparison.columnDecidedAt": "Besloten",
+  "catalogComparison.confidence": "Betrouwbaarheid {{value}}%",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Aflevering",
+  "catalogComparison.kindUnknown": "Type onbekend",
+  "catalogComparison.noLocalTitle": "Geen lokale titel",
+  "catalogComparison.unknownTitle": "Titel niet beschikbaar ({{id}})",
+  "catalogComparison.candidateScore": "Score {{score}}",
+  "catalogComparison.noCandidates": "Geen kandidaten",
+  "catalogComparison.decisionAccept": "Geaccepteerd",
+  "catalogComparison.decisionReject": "Afgewezen",
+  "catalogComparison.decisionIgnore": "Genegeerd",
+  "catalogComparison.staleRow": "Uit een eerdere ronde",
+  "catalogComparison.reviewHelp":
+    "Aanbod dat de vergelijking niet kon beslechten. Accepteer een kandidaat, wijs het aanbod af of negeer het. Een beslissing geldt voor elk aanbod met dezelfde sleutel en wordt toegepast in de volgende vergelijkingsronde.",
+  "catalogComparison.reviewEmpty": "Niets te beoordelen.",
+  "catalogComparison.accept": "Accepteren",
+  "catalogComparison.reject": "Afwijzen",
+  "catalogComparison.ignore": "Negeren",
+  "catalogComparison.decided":
+    "Beslissing over {{title}} opgeslagen. Die wordt toegepast in de volgende vergelijkingsronde.",
+  "catalogComparison.decisionError": "Kan de beslissing niet opslaan.",
+  "catalogComparison.decisionsHelp":
+    "Beslissingen over het aanbod van deze bron, nieuwste eerst. Als je er een ongedaan maakt, gaat het aanbod in de volgende ronde terug naar de vergelijking.",
+  "catalogComparison.decisionsEmpty": "Nog geen beslissingen.",
+  "catalogComparison.decisionsLoadError": "Kan de beslissingen niet laden.",
+  "catalogComparison.undo": "Ongedaan maken",
+  "catalogComparison.cleared": "Beslissing over {{title}} ongedaan gemaakt.",
+  "catalogComparison.nothingToClear":
+    "{{title}} had geen beslissing om ongedaan te maken.",
+  "catalogComparison.clearError": "Kan de beslissing niet ongedaan maken.",
+  "catalogComparison.planDryRun":
+    "Proefrun: alleen een simulatie. Er wordt niets gezocht of gedownload.",
+  "catalogComparison.planHelp":
+    "Ontbrekend aanbod en betere versies van wat de bibliotheek al heeft, per titel.",
+  "catalogComparison.planIncomplete":
+    "Het plan toont pas items als de vergelijking voltooid is.",
+  "catalogComparison.planEmpty": "Niets te verkrijgen.",
+  "catalogComparison.planHiddenByFacets":
+    "Verborgen op deze pagina omdat je hun mediatype hebt verborgen: {{count}}",
+  "catalogComparison.planLoadError": "Kan het plan niet laden.",
+  "catalogComparison.candidatesWithheld":
+    "Kandidaten die hier niet worden aangeboden (verborgen mediatype of titel niet beschikbaar): {{count}}",
 };
 
 export default nl;

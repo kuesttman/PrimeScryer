@@ -21,8 +21,8 @@ import {
  * (CATALOG_SOURCE_ENTRY_*), the comparison verdict reasons
  * (CATALOG_SOURCE_COMPARE_*) and the candidate evidence
  * (CATALOG_SOURCE_EVIDENCE_*) describe the list and the comparison, never a
- * refused request or a failed sync, so the screens that show them carry their
- * own labels.
+ * refused request or a failed sync. The comparison screens label the last
+ * two with `CATALOG_COMPARE_REASON_KEYS` and `CATALOG_EVIDENCE_KEYS` below.
  *
  * The facts some refusals carry (the HTTP status of a failed fetch, the line
  * of an overlong entry) travel only with a refusal raised while the request
@@ -182,4 +182,73 @@ const PAGE_CURSOR_REASONS = new Set([
 export function catalogSourcePageCursorRefused(error: unknown): boolean {
   const reason = graphQlErrorExtension(error, VALIDATION_ERROR, "reason");
   return reason !== null && PAGE_CURSOR_REASONS.has(reason);
+}
+
+const COMPARISON_CURSOR_REASONS = new Set([
+  ...PAGE_CURSOR_REASONS,
+  "CATALOG_COMPARISON_CURSOR_STALE",
+]);
+
+/**
+ * Whether the server refused the cursor of a comparison page, as it does
+ * once a later round or a new list replaced the one the cursor walked, so
+ * the view starts over from its first page.
+ */
+export function catalogComparisonCursorRefused(error: unknown): boolean {
+  const reason = graphQlErrorExtension(error, VALIDATION_ERROR, "reason");
+  return reason !== null && COMPARISON_CURSOR_REASONS.has(reason);
+}
+
+/**
+ * Why the comparison left an offer uncertain (a row's `reasonCode`), said in
+ * the viewer's language.
+ */
+export const CATALOG_COMPARE_REASON_KEYS: Readonly<Record<string, string>> = {
+  CATALOG_SOURCE_COMPARE_AMBIGUOUS: "catalogComparison.reason.ambiguous",
+  CATALOG_SOURCE_COMPARE_LOW_CONFIDENCE:
+    "catalogComparison.reason.lowConfidence",
+  CATALOG_SOURCE_COMPARE_TOO_MANY_CANDIDATES:
+    "catalogComparison.reason.tooManyCandidates",
+  CATALOG_SOURCE_COMPARE_EPISODE_UNKNOWN:
+    "catalogComparison.reason.episodeUnknown",
+  CATALOG_SOURCE_COMPARE_KIND_UNKNOWN: "catalogComparison.reason.kindUnknown",
+  CATALOG_SOURCE_COMPARE_TARGET_REMOVED:
+    "catalogComparison.reason.targetRemoved",
+  CATALOG_SOURCE_COMPARE_POSSESSION_UNKNOWN:
+    "catalogComparison.reason.possessionUnknown",
+};
+
+/** What made a local title a candidate for an offer (a candidate's `reason`). */
+export const CATALOG_EVIDENCE_KEYS: Readonly<Record<string, string>> = {
+  CATALOG_SOURCE_EVIDENCE_IMDB: "catalogComparison.evidence.imdb",
+  CATALOG_SOURCE_EVIDENCE_TITLE_YEAR: "catalogComparison.evidence.titleYear",
+  CATALOG_SOURCE_EVIDENCE_TITLE_YEAR_MISSING:
+    "catalogComparison.evidence.titleYearMissing",
+  CATALOG_SOURCE_EVIDENCE_TITLE_YEAR_ADJACENT:
+    "catalogComparison.evidence.titleYearAdjacent",
+  CATALOG_SOURCE_EVIDENCE_SERIES_EPISODE:
+    "catalogComparison.evidence.seriesEpisode",
+  CATALOG_SOURCE_EVIDENCE_SERIES_WITHOUT_EPISODE:
+    "catalogComparison.evidence.seriesWithoutEpisode",
+};
+
+function labelOf(
+  keys: Readonly<Record<string, string>>,
+  code: string,
+  t: Translate,
+): string {
+  return Object.hasOwn(keys, code) ? t(keys[code]) : code;
+}
+
+/**
+ * A row's reason code in translation; a code this client does not know is
+ * shown as itself, which is stable and names the condition.
+ */
+export function catalogCompareReasonText(code: string, t: Translate): string {
+  return labelOf(CATALOG_COMPARE_REASON_KEYS, code, t);
+}
+
+/** A candidate's evidence code in translation, or the code itself. */
+export function catalogEvidenceText(code: string, t: Translate): string {
+  return labelOf(CATALOG_EVIDENCE_KEYS, code, t);
 }

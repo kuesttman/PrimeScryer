@@ -4,8 +4,13 @@ import test from "node:test";
 
 import en from "../i18n/locales/en.ts";
 import {
+  CATALOG_COMPARE_REASON_KEYS,
+  CATALOG_EVIDENCE_KEYS,
   CATALOG_SOURCE_REASON_ERROR_CODES,
   CATALOG_SOURCE_REFUSAL_KEYS,
+  catalogCompareReasonText,
+  catalogComparisonCursorRefused,
+  catalogEvidenceText,
   catalogSourceErrorMessage,
   catalogSourcePageCursorRefused,
   catalogSourceReasonText,
@@ -20,12 +25,12 @@ function refusal(message: string, extensions: Record<string, unknown>) {
 }
 
 /**
- * Every code the server's catalog sources module can name: the values of its
- * canonical `ALL` list. Each name in the list is resolved to its constant,
+ * The codes of one canonical list of the server's catalog sources module
+ * (`ALL` by default). Each name in the list is resolved to its constant,
  * which may be written over several lines, so a constant this reader cannot
  * resolve fails the test instead of going unseen.
  */
-function serverCodes(): string[] {
+function serverCodes(list = "ALL"): string[] {
   const source = readFileSync(
     new URL(
       "../../../../crates/scryer-application/src/catalog_sources/refusal.rs",
@@ -38,15 +43,21 @@ function serverCodes(): string[] {
       (match) => [match[1], match[2]] as const,
     ),
   );
-  const list = /pub const ALL\s*:\s*&\[&str\]\s*=\s*&\[([^\]]*)\]/.exec(source);
-  assert.ok(list, "refusal.rs has no ALL list");
-  const names = list[1]
+  const listMatch = new RegExp(
+    `pub const ${list}\\s*:\\s*&\\[&str\\]\\s*=\\s*&\\[([^\\]]*)\\]`,
+  ).exec(source);
+  assert.ok(listMatch, `refusal.rs has no ${list} list`);
+  const names = listMatch[1]
     .replace(/\/\/[^\n]*/g, "")
     .split(",")
     .map((name) => name.trim())
     .filter((name) => name !== "");
   const unresolved = names.filter((name) => !constants.has(name));
-  assert.deepEqual(unresolved, [], "names in ALL without a readable constant");
+  assert.deepEqual(
+    unresolved,
+    [],
+    "names in the list without a readable constant",
+  );
   return names.map((name) => constants.get(name) as string);
 }
 
@@ -180,4 +191,96 @@ test("a refused page cursor is told apart from other refusals", () => {
     false,
   );
   assert.equal(catalogSourcePageCursorRefused({}), false);
+});
+
+test("every comparison reason the server can write has a translation", () => {
+  assert.deepEqual(
+    Object.keys(CATALOG_COMPARE_REASON_KEYS).sort(),
+    serverCodes("COMPARE_REASONS").sort(),
+  );
+});
+
+test("every candidate evidence the server can write has a translation", () => {
+  assert.deepEqual(
+    Object.keys(CATALOG_EVIDENCE_KEYS).sort(),
+    serverCodes("EVIDENCE").sort(),
+  );
+});
+
+test("the comparison lists hold every reason and evidence code the server names", () => {
+  const all = serverCodes();
+  const compare = all.filter((code) =>
+    code.startsWith("CATALOG_SOURCE_COMPARE_"),
+  );
+  const evidence = all.filter((code) =>
+    code.startsWith("CATALOG_SOURCE_EVIDENCE_"),
+  );
+  assert.deepEqual(
+    compare.sort(),
+    Object.keys(CATALOG_COMPARE_REASON_KEYS).sort(),
+  );
+  assert.deepEqual(evidence.sort(), Object.keys(CATALOG_EVIDENCE_KEYS).sort());
+});
+
+test("every comparison label key exists in English", () => {
+  const missing = [
+    ...Object.values(CATALOG_COMPARE_REASON_KEYS),
+    ...Object.values(CATALOG_EVIDENCE_KEYS),
+  ].filter((key) => !dictionary[key]?.trim());
+  assert.deepEqual(missing, []);
+});
+
+test("a known reason and evidence are translated, and unknown ones stay as the code", () => {
+  assert.equal(
+    catalogCompareReasonText("CATALOG_SOURCE_COMPARE_AMBIGUOUS", t),
+    dictionary["catalogComparison.reason.ambiguous"],
+  );
+  assert.equal(
+    catalogEvidenceText("CATALOG_SOURCE_EVIDENCE_IMDB", t),
+    dictionary["catalogComparison.evidence.imdb"],
+  );
+  assert.equal(
+    catalogCompareReasonText("CATALOG_SOURCE_COMPARE_SOMETHING_NEW", t),
+    "CATALOG_SOURCE_COMPARE_SOMETHING_NEW",
+  );
+  assert.equal(
+    catalogEvidenceText("CATALOG_SOURCE_EVIDENCE_SOMETHING_NEW", t),
+    "CATALOG_SOURCE_EVIDENCE_SOMETHING_NEW",
+  );
+});
+
+test("a refused comparison cursor starts the view over, and other refusals do not", () => {
+  for (const reason of [
+    "CATALOG_COMPARISON_CURSOR_STALE",
+    "CATALOG_SOURCE_PAGE_CURSOR_INVALID",
+    "CATALOG_SOURCE_PAGE_CURSOR_STALE",
+  ]) {
+    assert.equal(
+      catalogComparisonCursorRefused(
+        refusal("validation: cursor", { code: "VALIDATION_ERROR", reason }),
+      ),
+      true,
+      reason,
+    );
+  }
+  assert.equal(
+    catalogComparisonCursorRefused(
+      refusal("validation: offer", {
+        code: "VALIDATION_ERROR",
+        reason: "CATALOG_SOURCE_DECISION_OFFER_NOT_ACTIVE",
+      }),
+    ),
+    false,
+  );
+  assert.equal(
+    catalogComparisonCursorRefused(
+      refusal("not found", {
+        code: "NOT_FOUND",
+        reason: "CATALOG_COMPARISON_CURSOR_STALE",
+      }),
+    ),
+    false,
+    "only under the error code it travels with",
+  );
+  assert.equal(catalogComparisonCursorRefused({}), false);
 });

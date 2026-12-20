@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
-import { useCatalogSourceSnapshots } from "@/lib/hooks/use-catalog-source-snapshots";
+import type { CatalogSourceSnapshots } from "@/lib/hooks/use-catalog-source-snapshots";
 import { catalogSourceReasonText } from "@/lib/utils/catalog-source-error-message";
 import {
   type CatalogSnapshotStatus,
@@ -57,20 +57,19 @@ const TRIGGER_KEY: Record<CatalogSyncTrigger, string> = {
 type CatalogSourceSnapshotsDialogProps = {
   /** The source whose history is open, or null when the dialog is closed. */
   source: CatalogSource | null;
-  /** Moves on when a sync of the source ends, to read the page again. */
-  refreshVersion: number;
+  /** The source's snapshots, read by the screen that owns the dialog. */
+  snapshots: CatalogSourceSnapshots;
   onClose: () => void;
 };
 
 export function CatalogSourceSnapshotsDialog({
   source,
-  refreshVersion,
+  snapshots,
   onClose,
 }: CatalogSourceSnapshotsDialogProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
-  const { load, pageNumber, goNext, goPrevious, restart } =
-    useCatalogSourceSnapshots(source?.id ?? null, refreshVersion);
+  const { load, pageNumber, goNext, goPrevious, restart } = snapshots;
   const view = catalogListView(load);
 
   return (

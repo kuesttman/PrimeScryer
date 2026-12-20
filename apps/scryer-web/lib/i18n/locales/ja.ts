@@ -16678,6 +16678,110 @@ const ja: LocaleDictionary = {
   "catalogSources.showUrl": "URL を表示",
   "catalogSources.historyEmptyPage":
     "このページにはスナップショットがありません。前のページに戻ってください。",
+  "catalogComparison.reason.ambiguous":
+    "同じ程度に一致するローカルのタイトルが複数あります。",
+  "catalogComparison.reason.lowConfidence":
+    "自動で一致させられるほど近いローカルのタイトルがありません。",
+  "catalogComparison.reason.tooManyCandidates":
+    "この名前のローカルのタイトルが多すぎます。",
+  "catalogComparison.reason.episodeUnknown":
+    "シリーズはライブラリにありますが、このエピソードはありません。",
+  "catalogComparison.reason.kindUnknown":
+    "リストに映画かエピソードかの記載がありません。",
+  "catalogComparison.reason.targetRemoved":
+    "承認したローカルのタイトルはもう存在しません。",
+  "catalogComparison.reason.possessionUnknown":
+    "ライブラリにファイルがあるか確認できませんでした。",
+  "catalogComparison.evidence.imdb": "IMDb ID が一致",
+  "catalogComparison.evidence.titleYear": "名前と年が一致",
+  "catalogComparison.evidence.titleYearMissing": "名前が一致、片方に年なし",
+  "catalogComparison.evidence.titleYearAdjacent": "名前が一致、年が 1 年違い",
+  "catalogComparison.evidence.seriesEpisode": "このエピソードがあるシリーズ",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "このエピソードがないシリーズ",
+  "catalogComparison.open": "比較とレビュー",
+  "catalogComparison.title": "比較: {{name}}",
+  "catalogComparison.help":
+    "このソースの有効なリストとライブラリの比較です。ここでは検索もダウンロードも行いません。",
+  "catalogComparison.tabComparison": "比較",
+  "catalogComparison.tabReview": "レビュー",
+  "catalogComparison.tabDecisions": "決定",
+  "catalogComparison.tabPlan": "計画 (ドライラン)",
+  "catalogComparison.statusPending": "比較待ち",
+  "catalogComparison.statusRunning": "比較中",
+  "catalogComparison.statusComplete": "比較完了",
+  "catalogComparison.statusFailed": "比較に失敗しました",
+  "catalogComparison.roundCompleted": "ラウンド {{run}}、{{date}} に完了",
+  "catalogComparison.roundNotCompleted": "ラウンド {{run}}、未完了",
+  "catalogComparison.partial":
+    "一部の行は前のラウンドのもので、現在のラウンドが完了すると更新されます。",
+  "catalogComparison.recompute": "再比較",
+  "catalogComparison.recomputeRequested":
+    "{{name}} の新しい比較をキューに追加しました。",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} には比較する有効なリストがありません。",
+  "catalogComparison.recomputeError":
+    "新しい比較をキューに追加できませんでした。",
+  "catalogComparison.noSnapshot":
+    "このソースにはまだ有効なリストがありません。先に同期してください。",
+  "catalogComparison.loadError": "比較を読み込めませんでした。",
+  "catalogComparison.emptyPage":
+    "このページには行がありません。前のページに戻ってください。",
+  "catalogComparison.verdictOwned": "ライブラリにあり",
+  "catalogComparison.verdictMissing": "未取得",
+  "catalogComparison.verdictVersionDiffers": "より良いバージョン",
+  "catalogComparison.verdictNotInCatalog": "ライブラリになし",
+  "catalogComparison.verdictUncertain": "不確定",
+  "catalogComparison.filterVerdict": "結果",
+  "catalogComparison.verdictEmpty": "この結果のオファーはありません。",
+  "catalogComparison.columnOffer": "オファー",
+  "catalogComparison.columnLocalTitle": "ローカルのタイトル",
+  "catalogComparison.columnResult": "結果",
+  "catalogComparison.columnEvidence": "候補と根拠",
+  "catalogComparison.columnDecision": "決定",
+  "catalogComparison.columnDecidedAt": "決定日時",
+  "catalogComparison.confidence": "信頼度 {{value}}%",
+  "catalogComparison.kindMovie": "映画",
+  "catalogComparison.kindEpisode": "エピソード",
+  "catalogComparison.kindUnknown": "種類不明",
+  "catalogComparison.noLocalTitle": "ローカルのタイトルなし",
+  "catalogComparison.unknownTitle": "タイトルを取得できません ({{id}})",
+  "catalogComparison.candidateScore": "スコア {{score}}",
+  "catalogComparison.noCandidates": "候補なし",
+  "catalogComparison.decisionAccept": "承認済み",
+  "catalogComparison.decisionReject": "却下済み",
+  "catalogComparison.decisionIgnore": "無視済み",
+  "catalogComparison.staleRow": "前のラウンドのもの",
+  "catalogComparison.reviewHelp":
+    "比較で判定できなかったオファーです。候補を承認するか、オファーを却下するか、無視してください。決定は同じキーを持つすべてのオファーに適用され、次の比較ラウンドで反映されます。",
+  "catalogComparison.reviewEmpty": "レビューするものはありません。",
+  "catalogComparison.accept": "承認",
+  "catalogComparison.reject": "却下",
+  "catalogComparison.ignore": "無視",
+  "catalogComparison.decided":
+    "{{title}} の決定を保存しました。次の比較ラウンドで反映されます。",
+  "catalogComparison.decisionError": "決定を保存できませんでした。",
+  "catalogComparison.decisionsHelp":
+    "このソースのオファーに対する決定です (新しい順)。決定を取り消すと、そのオファーは次のラウンドで比較に戻ります。",
+  "catalogComparison.decisionsEmpty": "まだ決定はありません。",
+  "catalogComparison.decisionsLoadError": "決定を読み込めませんでした。",
+  "catalogComparison.undo": "取り消す",
+  "catalogComparison.cleared": "{{title}} の決定を取り消しました。",
+  "catalogComparison.nothingToClear":
+    "{{title}} には取り消す決定がありませんでした。",
+  "catalogComparison.clearError": "決定を取り消せませんでした。",
+  "catalogComparison.planDryRun":
+    "ドライラン: シミュレーションのみです。検索もダウンロードも行いません。",
+  "catalogComparison.planHelp":
+    "ライブラリにないオファーと、ライブラリにあるもののより良いバージョン (タイトル別)。",
+  "catalogComparison.planIncomplete":
+    "計画は比較が完了してから項目を表示します。",
+  "catalogComparison.planEmpty": "取得するものはありません。",
+  "catalogComparison.planHiddenByFacets":
+    "メディアタイプを非表示にしているため、このページで非表示: {{count}}",
+  "catalogComparison.planLoadError": "計画を読み込めませんでした。",
+  "catalogComparison.candidatesWithheld":
+    "ここでは選択できない候補（非表示のメディアタイプ、または利用できないタイトル）: {{count}}",
 };
 
 export default ja;

@@ -16414,6 +16414,108 @@ const tr: LocaleDictionary = {
   "catalogSources.showUrl": "URL’yi göster",
   "catalogSources.historyEmptyPage":
     "Bu sayfada anlık görüntü yok. Önceki sayfaya dönün.",
+  "catalogComparison.reason.ambiguous":
+    "Birden fazla yerel başlık aynı derecede uyuyor.",
+  "catalogComparison.reason.lowConfidence":
+    "Otomatik eşleştirme için yeterince uyan yerel başlık yok.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Bu adı taşıyan çok fazla yerel başlık var.",
+  "catalogComparison.reason.episodeUnknown":
+    "Dizi kitaplıkta var, ancak bu bölüm yok.",
+  "catalogComparison.reason.kindUnknown":
+    "Liste bunun bir film mi yoksa bölüm mü olduğunu belirtmiyor.",
+  "catalogComparison.reason.targetRemoved":
+    "Kabul edilen yerel başlık artık yok.",
+  "catalogComparison.reason.possessionUnknown":
+    "Kitaplıkta bunun için bir dosya olup olmadığı doğrulanamadı.",
+  "catalogComparison.evidence.imdb": "Aynı IMDb kimliği",
+  "catalogComparison.evidence.titleYear": "Aynı ad ve yıl",
+  "catalogComparison.evidence.titleYearMissing": "Aynı ad, bir tarafta yıl yok",
+  "catalogComparison.evidence.titleYearAdjacent": "Aynı ad, bir yıl fark",
+  "catalogComparison.evidence.seriesEpisode": "Bu bölümü olan dizi",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Bu bölümü olmayan dizi",
+  "catalogComparison.open": "Karşılaştırma ve inceleme",
+  "catalogComparison.title": "Karşılaştırma: {{name}}",
+  "catalogComparison.help":
+    "Bu kaynağın etkin listesinin kitaplıkla karşılaştırması. Burada hiçbir şey aranmaz veya indirilmez.",
+  "catalogComparison.tabComparison": "Karşılaştırma",
+  "catalogComparison.tabReview": "İnceleme",
+  "catalogComparison.tabDecisions": "Kararlar",
+  "catalogComparison.tabPlan": "Plan (deneme çalıştırması)",
+  "catalogComparison.statusPending": "Karşılaştırma bekliyor",
+  "catalogComparison.statusRunning": "Karşılaştırılıyor",
+  "catalogComparison.statusComplete": "Karşılaştırma tamamlandı",
+  "catalogComparison.statusFailed": "Karşılaştırma başarısız oldu",
+  "catalogComparison.roundCompleted":
+    "{{run}}. tur, {{date}} tarihinde tamamlandı",
+  "catalogComparison.roundNotCompleted": "{{run}}. tur, henüz tamamlanmadı",
+  "catalogComparison.partial":
+    "Bazı satırlar önceki bir turdan geliyor ve geçerli tur tamamlandığında değişecek.",
+  "catalogComparison.recompute": "Yeniden karşılaştır",
+  "catalogComparison.recomputeRequested":
+    "{{name}} için yeni bir karşılaştırma sıraya alındı.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} için karşılaştırılacak etkin liste yok.",
+  "catalogComparison.recomputeError": "Yeni karşılaştırma sıraya alınamadı.",
+  "catalogComparison.noSnapshot":
+    "Bu kaynağın henüz etkin listesi yok. Önce eşitleyin.",
+  "catalogComparison.loadError": "Karşılaştırma yüklenemedi.",
+  "catalogComparison.emptyPage": "Bu sayfada satır yok. Önceki sayfaya dönün.",
+  "catalogComparison.verdictOwned": "Kitaplıkta",
+  "catalogComparison.verdictMissing": "Eksik",
+  "catalogComparison.verdictVersionDiffers": "Daha iyi sürüm",
+  "catalogComparison.verdictNotInCatalog": "Kitaplıkta yok",
+  "catalogComparison.verdictUncertain": "Belirsiz",
+  "catalogComparison.filterVerdict": "Sonuç",
+  "catalogComparison.verdictEmpty": "Bu sonuca sahip teklif yok.",
+  "catalogComparison.columnOffer": "Teklif",
+  "catalogComparison.columnLocalTitle": "Yerel başlık",
+  "catalogComparison.columnResult": "Sonuç",
+  "catalogComparison.columnEvidence": "Adaylar ve kanıtlar",
+  "catalogComparison.columnDecision": "Karar",
+  "catalogComparison.columnDecidedAt": "Karar tarihi",
+  "catalogComparison.confidence": "Güven %{{value}}",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Bölüm",
+  "catalogComparison.kindUnknown": "Tür bilinmiyor",
+  "catalogComparison.noLocalTitle": "Yerel başlık yok",
+  "catalogComparison.unknownTitle": "Başlık kullanılamıyor ({{id}})",
+  "catalogComparison.candidateScore": "Puan {{score}}",
+  "catalogComparison.noCandidates": "Aday yok",
+  "catalogComparison.decisionAccept": "Kabul edildi",
+  "catalogComparison.decisionReject": "Reddedildi",
+  "catalogComparison.decisionIgnore": "Yok sayıldı",
+  "catalogComparison.staleRow": "Önceki bir turdan",
+  "catalogComparison.reviewHelp":
+    "Karşılaştırmanın karara bağlayamadığı teklifler. Bir adayı kabul edin, teklifi reddedin veya yok sayın. Karar aynı anahtara sahip tüm teklifler için geçerlidir ve bir sonraki karşılaştırma turunda uygulanır.",
+  "catalogComparison.reviewEmpty": "İncelenecek bir şey yok.",
+  "catalogComparison.accept": "Kabul et",
+  "catalogComparison.reject": "Reddet",
+  "catalogComparison.ignore": "Yok say",
+  "catalogComparison.decided":
+    "{{title}} için karar kaydedildi. Bir sonraki karşılaştırma turunda uygulanır.",
+  "catalogComparison.decisionError": "Karar kaydedilemedi.",
+  "catalogComparison.decisionsHelp":
+    "Bu kaynağın teklifleriyle ilgili kararlar, en yeniden başlayarak. Bir kararı geri aldığınızda teklif bir sonraki turda karşılaştırmaya döner.",
+  "catalogComparison.decisionsEmpty": "Henüz karar yok.",
+  "catalogComparison.decisionsLoadError": "Kararlar yüklenemedi.",
+  "catalogComparison.undo": "Geri al",
+  "catalogComparison.cleared": "{{title}} için karar geri alındı.",
+  "catalogComparison.nothingToClear":
+    "{{title}} için geri alınacak karar yoktu.",
+  "catalogComparison.clearError": "Karar geri alınamadı.",
+  "catalogComparison.planDryRun":
+    "Deneme çalıştırması: yalnızca bir simülasyon. Hiçbir şey aranmaz veya indirilmez.",
+  "catalogComparison.planHelp":
+    "Eksik teklifler ve kitaplıkta olanların daha iyi sürümleri, başlığa göre.",
+  "catalogComparison.planIncomplete":
+    "Plan, öğeleri yalnızca karşılaştırma tamamlandıktan sonra listeler.",
+  "catalogComparison.planEmpty": "Edinilecek bir şey yok.",
+  "catalogComparison.planHiddenByFacets":
+    "Medya türlerini gizlediğiniz için bu sayfada gizlenenler: {{count}}",
+  "catalogComparison.planLoadError": "Plan yüklenemedi.",
+  "catalogComparison.candidatesWithheld":
+    "Burada sunulmayan adaylar (gizli medya türü veya kullanılamayan başlık): {{count}}",
 };
 
 export default tr;

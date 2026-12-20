@@ -16910,6 +16910,116 @@ const de: LocaleDictionary = {
   "catalogSources.showUrl": "URL anzeigen",
   "catalogSources.historyEmptyPage":
     "Auf dieser Seite gibt es keine Snapshots. Geh zur vorherigen Seite zurück.",
+  "catalogComparison.reason.ambiguous":
+    "Mehr als ein lokaler Titel passt gleich gut.",
+  "catalogComparison.reason.lowConfidence":
+    "Kein lokaler Titel passt gut genug für eine automatische Zuordnung.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Zu viele lokale Titel tragen diesen Namen.",
+  "catalogComparison.reason.episodeUnknown":
+    "Die Serie ist in der Bibliothek, diese Folge aber nicht.",
+  "catalogComparison.reason.kindUnknown":
+    "Die Liste gibt nicht an, ob es ein Film oder eine Folge ist.",
+  "catalogComparison.reason.targetRemoved":
+    "Der angenommene lokale Titel existiert nicht mehr.",
+  "catalogComparison.reason.possessionUnknown":
+    "Ob die Bibliothek eine Datei dafür hat, ließ sich nicht bestätigen.",
+  "catalogComparison.evidence.imdb": "Gleiche IMDb-ID",
+  "catalogComparison.evidence.titleYear": "Gleicher Name und gleiches Jahr",
+  "catalogComparison.evidence.titleYearMissing":
+    "Gleicher Name, Jahr fehlt auf einer Seite",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Gleicher Name, ein Jahr Abstand",
+  "catalogComparison.evidence.seriesEpisode": "Serie mit dieser Folge",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Serie ohne diese Folge",
+  "catalogComparison.open": "Abgleich und Prüfung",
+  "catalogComparison.title": "Abgleich: {{name}}",
+  "catalogComparison.help":
+    "Wie die aktive Liste dieser Quelle im Vergleich zur Bibliothek steht. Hier wird nichts gesucht oder heruntergeladen.",
+  "catalogComparison.tabComparison": "Abgleich",
+  "catalogComparison.tabReview": "Prüfung",
+  "catalogComparison.tabDecisions": "Entscheidungen",
+  "catalogComparison.tabPlan": "Plan (Probelauf)",
+  "catalogComparison.statusPending": "Abgleich ausstehend",
+  "catalogComparison.statusRunning": "Abgleich läuft",
+  "catalogComparison.statusComplete": "Abgleich abgeschlossen",
+  "catalogComparison.statusFailed": "Abgleich fehlgeschlagen",
+  "catalogComparison.roundCompleted":
+    "Durchlauf {{run}}, abgeschlossen am {{date}}",
+  "catalogComparison.roundNotCompleted":
+    "Durchlauf {{run}}, noch nicht abgeschlossen",
+  "catalogComparison.partial":
+    "Einige Zeilen stammen aus einem früheren Durchlauf und ändern sich, sobald der aktuelle Durchlauf abgeschlossen ist.",
+  "catalogComparison.recompute": "Erneut abgleichen",
+  "catalogComparison.recomputeRequested":
+    "Ein neuer Abgleich von {{name}} ist eingeplant.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} hat keine aktive Liste zum Abgleichen.",
+  "catalogComparison.recomputeError":
+    "Ein neuer Abgleich konnte nicht eingeplant werden.",
+  "catalogComparison.noSnapshot":
+    "Diese Quelle hat noch keine aktive Liste. Synchronisiere sie zuerst.",
+  "catalogComparison.loadError": "Der Abgleich konnte nicht geladen werden.",
+  "catalogComparison.emptyPage":
+    "Diese Seite hat keine Zeilen. Geh zur vorherigen Seite zurück.",
+  "catalogComparison.verdictOwned": "In der Bibliothek",
+  "catalogComparison.verdictMissing": "Fehlend",
+  "catalogComparison.verdictVersionDiffers": "Bessere Version",
+  "catalogComparison.verdictNotInCatalog": "Nicht in der Bibliothek",
+  "catalogComparison.verdictUncertain": "Unsicher",
+  "catalogComparison.filterVerdict": "Ergebnis",
+  "catalogComparison.verdictEmpty": "Kein Angebot hat dieses Ergebnis.",
+  "catalogComparison.columnOffer": "Angebot",
+  "catalogComparison.columnLocalTitle": "Lokaler Titel",
+  "catalogComparison.columnResult": "Ergebnis",
+  "catalogComparison.columnEvidence": "Kandidaten und Belege",
+  "catalogComparison.columnDecision": "Entscheidung",
+  "catalogComparison.columnDecidedAt": "Entschieden",
+  "catalogComparison.confidence": "Sicherheit {{value}} %",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Folge",
+  "catalogComparison.kindUnknown": "Typ unbekannt",
+  "catalogComparison.noLocalTitle": "Kein lokaler Titel",
+  "catalogComparison.unknownTitle": "Titel nicht verfügbar ({{id}})",
+  "catalogComparison.candidateScore": "Wertung {{score}}",
+  "catalogComparison.noCandidates": "Keine Kandidaten",
+  "catalogComparison.decisionAccept": "Angenommen",
+  "catalogComparison.decisionReject": "Abgelehnt",
+  "catalogComparison.decisionIgnore": "Ignoriert",
+  "catalogComparison.staleRow": "Aus einem früheren Durchlauf",
+  "catalogComparison.reviewHelp":
+    "Angebote, die der Abgleich nicht klären konnte. Nimm einen Kandidaten an, lehne das Angebot ab oder ignoriere es. Eine Entscheidung gilt für jedes Angebot mit demselben Schlüssel und greift im nächsten Abgleichsdurchlauf.",
+  "catalogComparison.reviewEmpty": "Nichts zu prüfen.",
+  "catalogComparison.accept": "Annehmen",
+  "catalogComparison.reject": "Ablehnen",
+  "catalogComparison.ignore": "Ignorieren",
+  "catalogComparison.decided":
+    "Entscheidung zu {{title}} gespeichert. Sie greift im nächsten Abgleichsdurchlauf.",
+  "catalogComparison.decisionError":
+    "Die Entscheidung konnte nicht gespeichert werden.",
+  "catalogComparison.decisionsHelp":
+    "Entscheidungen zu den Angeboten dieser Quelle, neueste zuerst. Wird eine rückgängig gemacht, kommt das Angebot im nächsten Durchlauf wieder in den Abgleich.",
+  "catalogComparison.decisionsEmpty": "Noch keine Entscheidungen.",
+  "catalogComparison.decisionsLoadError":
+    "Die Entscheidungen konnten nicht geladen werden.",
+  "catalogComparison.undo": "Rückgängig",
+  "catalogComparison.cleared": "Entscheidung zu {{title}} rückgängig gemacht.",
+  "catalogComparison.nothingToClear":
+    "{{title}} hatte keine Entscheidung zum Rückgängigmachen.",
+  "catalogComparison.clearError":
+    "Die Entscheidung konnte nicht rückgängig gemacht werden.",
+  "catalogComparison.planDryRun":
+    "Probelauf: nur eine Simulation. Es wird nichts gesucht oder heruntergeladen.",
+  "catalogComparison.planHelp":
+    "Fehlende Angebote und bessere Versionen dessen, was die Bibliothek hat, nach Titel.",
+  "catalogComparison.planIncomplete":
+    "Der Plan listet erst Einträge, wenn der Abgleich abgeschlossen ist.",
+  "catalogComparison.planEmpty": "Nichts zu beschaffen.",
+  "catalogComparison.planHiddenByFacets":
+    "Auf dieser Seite ausgeblendet, weil du ihren Medientyp ausgeblendet hast: {{count}}",
+  "catalogComparison.planLoadError": "Der Plan konnte nicht geladen werden.",
+  "catalogComparison.candidatesWithheld":
+    "Hier nicht angebotene Kandidaten (Medientyp ausgeblendet oder Titel nicht verfügbar): {{count}}",
 };
 
 export default de;

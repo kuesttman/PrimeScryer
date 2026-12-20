@@ -16277,6 +16277,108 @@ const ko: LocaleDictionary = {
   "catalogSources.showUrl": "URL 표시",
   "catalogSources.historyEmptyPage":
     "이 페이지에는 스냅샷이 없습니다. 이전 페이지로 돌아가세요.",
+  "catalogComparison.reason.ambiguous":
+    "똑같이 잘 맞는 로컬 타이틀이 여러 개 있습니다.",
+  "catalogComparison.reason.lowConfidence":
+    "자동으로 연결할 만큼 잘 맞는 로컬 타이틀이 없습니다.",
+  "catalogComparison.reason.tooManyCandidates":
+    "이 이름을 가진 로컬 타이틀이 너무 많습니다.",
+  "catalogComparison.reason.episodeUnknown":
+    "시리즈는 라이브러리에 있지만 이 에피소드는 없습니다.",
+  "catalogComparison.reason.kindUnknown":
+    "목록에 영화인지 에피소드인지 나와 있지 않습니다.",
+  "catalogComparison.reason.targetRemoved":
+    "수락한 로컬 타이틀이 더 이상 존재하지 않습니다.",
+  "catalogComparison.reason.possessionUnknown":
+    "라이브러리에 파일이 있는지 확인할 수 없습니다.",
+  "catalogComparison.evidence.imdb": "IMDb ID 일치",
+  "catalogComparison.evidence.titleYear": "이름과 연도 일치",
+  "catalogComparison.evidence.titleYearMissing": "이름 일치, 한쪽에 연도 없음",
+  "catalogComparison.evidence.titleYearAdjacent": "이름 일치, 연도 1년 차이",
+  "catalogComparison.evidence.seriesEpisode": "이 에피소드가 있는 시리즈",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "이 에피소드가 없는 시리즈",
+  "catalogComparison.open": "비교 및 검토",
+  "catalogComparison.title": "비교: {{name}}",
+  "catalogComparison.help":
+    "이 소스의 활성 목록을 라이브러리와 비교한 결과입니다. 여기서는 아무것도 검색하거나 다운로드하지 않습니다.",
+  "catalogComparison.tabComparison": "비교",
+  "catalogComparison.tabReview": "검토",
+  "catalogComparison.tabDecisions": "결정",
+  "catalogComparison.tabPlan": "계획(시험 실행)",
+  "catalogComparison.statusPending": "비교 대기 중",
+  "catalogComparison.statusRunning": "비교 중",
+  "catalogComparison.statusComplete": "비교 완료",
+  "catalogComparison.statusFailed": "비교 실패",
+  "catalogComparison.roundCompleted": "{{run}}회차, {{date}} 완료",
+  "catalogComparison.roundNotCompleted": "{{run}}회차, 아직 완료되지 않음",
+  "catalogComparison.partial":
+    "일부 행은 이전 회차의 결과이며 현재 회차가 완료되면 바뀝니다.",
+  "catalogComparison.recompute": "다시 비교",
+  "catalogComparison.recomputeRequested":
+    "{{name}}의 새 비교가 대기열에 추가되었습니다.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}}에는 비교할 활성 목록이 없습니다.",
+  "catalogComparison.recomputeError": "새 비교를 대기열에 추가할 수 없습니다.",
+  "catalogComparison.noSnapshot":
+    "이 소스에는 아직 활성 목록이 없습니다. 먼저 동기화하세요.",
+  "catalogComparison.loadError": "비교를 불러올 수 없습니다.",
+  "catalogComparison.emptyPage":
+    "이 페이지에는 행이 없습니다. 이전 페이지로 돌아가세요.",
+  "catalogComparison.verdictOwned": "라이브러리에 있음",
+  "catalogComparison.verdictMissing": "누락됨",
+  "catalogComparison.verdictVersionDiffers": "더 나은 버전",
+  "catalogComparison.verdictNotInCatalog": "라이브러리에 없음",
+  "catalogComparison.verdictUncertain": "불확실",
+  "catalogComparison.filterVerdict": "결과",
+  "catalogComparison.verdictEmpty": "이 결과인 제공 항목이 없습니다.",
+  "catalogComparison.columnOffer": "제공 항목",
+  "catalogComparison.columnLocalTitle": "로컬 타이틀",
+  "catalogComparison.columnResult": "결과",
+  "catalogComparison.columnEvidence": "후보 및 근거",
+  "catalogComparison.columnDecision": "결정",
+  "catalogComparison.columnDecidedAt": "결정 일시",
+  "catalogComparison.confidence": "신뢰도 {{value}}%",
+  "catalogComparison.kindMovie": "영화",
+  "catalogComparison.kindEpisode": "에피소드",
+  "catalogComparison.kindUnknown": "유형 알 수 없음",
+  "catalogComparison.noLocalTitle": "로컬 타이틀 없음",
+  "catalogComparison.unknownTitle": "타이틀을 사용할 수 없음({{id}})",
+  "catalogComparison.candidateScore": "점수 {{score}}",
+  "catalogComparison.noCandidates": "후보 없음",
+  "catalogComparison.decisionAccept": "수락됨",
+  "catalogComparison.decisionReject": "거부됨",
+  "catalogComparison.decisionIgnore": "무시됨",
+  "catalogComparison.staleRow": "이전 회차 결과",
+  "catalogComparison.reviewHelp":
+    "비교에서 판단하지 못한 제공 항목입니다. 후보를 수락하거나, 제공 항목을 거부하거나, 무시하세요. 결정은 같은 키를 가진 모든 제공 항목에 적용되며 다음 비교 회차에 반영됩니다.",
+  "catalogComparison.reviewEmpty": "검토할 항목이 없습니다.",
+  "catalogComparison.accept": "수락",
+  "catalogComparison.reject": "거부",
+  "catalogComparison.ignore": "무시",
+  "catalogComparison.decided":
+    "{{title}}에 대한 결정을 저장했습니다. 다음 비교 회차에 반영됩니다.",
+  "catalogComparison.decisionError": "결정을 저장할 수 없습니다.",
+  "catalogComparison.decisionsHelp":
+    "이 소스의 제공 항목에 대한 결정으로, 최신순입니다. 결정을 취소하면 다음 회차에 해당 제공 항목이 다시 비교됩니다.",
+  "catalogComparison.decisionsEmpty": "아직 결정이 없습니다.",
+  "catalogComparison.decisionsLoadError": "결정을 불러올 수 없습니다.",
+  "catalogComparison.undo": "취소",
+  "catalogComparison.cleared": "{{title}}에 대한 결정을 취소했습니다.",
+  "catalogComparison.nothingToClear": "{{title}}에는 취소할 결정이 없었습니다.",
+  "catalogComparison.clearError": "결정을 취소할 수 없습니다.",
+  "catalogComparison.planDryRun":
+    "시험 실행: 시뮬레이션일 뿐이며 아무것도 검색하거나 다운로드하지 않습니다.",
+  "catalogComparison.planHelp":
+    "라이브러리에 없는 제공 항목과 이미 있는 항목의 더 나은 버전을 타이틀별로 보여 줍니다.",
+  "catalogComparison.planIncomplete":
+    "계획은 비교가 완료된 후에만 항목을 표시합니다.",
+  "catalogComparison.planEmpty": "확보할 항목이 없습니다.",
+  "catalogComparison.planHiddenByFacets":
+    "미디어 유형을 숨겨서 이 페이지에서 숨겨진 항목: {{count}}",
+  "catalogComparison.planLoadError": "계획을 불러올 수 없습니다.",
+  "catalogComparison.candidatesWithheld":
+    "여기서 제공되지 않는 후보(숨겨진 미디어 유형 또는 사용할 수 없는 타이틀): {{count}}",
 };
 
 export default ko;

@@ -16961,6 +16961,112 @@ const es: LocaleDictionary = {
   "catalogSources.showUrl": "Mostrar URL",
   "catalogSources.historyEmptyPage":
     "Esta página no tiene instantáneas. Vuelve a la página anterior.",
+  "catalogComparison.reason.ambiguous":
+    "Más de un título local encaja igual de bien.",
+  "catalogComparison.reason.lowConfidence":
+    "Ningún título local encaja lo bastante para asociarlo automáticamente.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Demasiados títulos locales comparten este nombre.",
+  "catalogComparison.reason.episodeUnknown":
+    "La serie está en la biblioteca, pero este episodio no.",
+  "catalogComparison.reason.kindUnknown":
+    "La lista no indica si es una película o un episodio.",
+  "catalogComparison.reason.targetRemoved":
+    "El título local aceptado ya no existe.",
+  "catalogComparison.reason.possessionUnknown":
+    "No se pudo confirmar si la biblioteca tiene un archivo para él.",
+  "catalogComparison.evidence.imdb": "Mismo ID de IMDb",
+  "catalogComparison.evidence.titleYear": "Mismo nombre y año",
+  "catalogComparison.evidence.titleYearMissing":
+    "Mismo nombre, sin año en un lado",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Mismo nombre, años con uno de diferencia",
+  "catalogComparison.evidence.seriesEpisode": "Serie con este episodio",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Serie sin este episodio",
+  "catalogComparison.open": "Comparación y revisión",
+  "catalogComparison.title": "Comparación: {{name}}",
+  "catalogComparison.help":
+    "Cómo se compara la lista activa de esta fuente con la biblioteca. Nada aquí busca ni descarga.",
+  "catalogComparison.tabComparison": "Comparación",
+  "catalogComparison.tabReview": "Revisión",
+  "catalogComparison.tabDecisions": "Decisiones",
+  "catalogComparison.tabPlan": "Plan (simulación)",
+  "catalogComparison.statusPending": "Comparación pendiente",
+  "catalogComparison.statusRunning": "Comparando",
+  "catalogComparison.statusComplete": "Comparación completada",
+  "catalogComparison.statusFailed": "La comparación falló",
+  "catalogComparison.roundCompleted": "Ronda {{run}}, completada el {{date}}",
+  "catalogComparison.roundNotCompleted": "Ronda {{run}}, aún sin completar",
+  "catalogComparison.partial":
+    "Algunas filas proceden de una ronda anterior y cambiarán cuando termine la ronda actual.",
+  "catalogComparison.recompute": "Comparar de nuevo",
+  "catalogComparison.recomputeRequested":
+    "Se puso en cola una nueva comparación de {{name}}.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} no tiene una lista activa que comparar.",
+  "catalogComparison.recomputeError":
+    "No se pudo poner en cola una nueva comparación.",
+  "catalogComparison.noSnapshot":
+    "Esta fuente aún no tiene una lista activa. Sincronízala primero.",
+  "catalogComparison.loadError": "No se pudo cargar la comparación.",
+  "catalogComparison.emptyPage":
+    "Esta página no tiene filas. Vuelve a la página anterior.",
+  "catalogComparison.verdictOwned": "En la biblioteca",
+  "catalogComparison.verdictMissing": "Faltante",
+  "catalogComparison.verdictVersionDiffers": "Mejor versión",
+  "catalogComparison.verdictNotInCatalog": "Fuera de la biblioteca",
+  "catalogComparison.verdictUncertain": "Incierto",
+  "catalogComparison.filterVerdict": "Resultado",
+  "catalogComparison.verdictEmpty": "Ninguna oferta tiene este resultado.",
+  "catalogComparison.columnOffer": "Oferta",
+  "catalogComparison.columnLocalTitle": "Título local",
+  "catalogComparison.columnResult": "Resultado",
+  "catalogComparison.columnEvidence": "Candidatos y pruebas",
+  "catalogComparison.columnDecision": "Decisión",
+  "catalogComparison.columnDecidedAt": "Decidido",
+  "catalogComparison.confidence": "Confianza {{value}} %",
+  "catalogComparison.kindMovie": "Película",
+  "catalogComparison.kindEpisode": "Episodio",
+  "catalogComparison.kindUnknown": "Tipo desconocido",
+  "catalogComparison.noLocalTitle": "Sin título local",
+  "catalogComparison.unknownTitle": "Título no disponible ({{id}})",
+  "catalogComparison.candidateScore": "Puntuación {{score}}",
+  "catalogComparison.noCandidates": "Sin candidatos",
+  "catalogComparison.decisionAccept": "Aceptada",
+  "catalogComparison.decisionReject": "Rechazada",
+  "catalogComparison.decisionIgnore": "Ignorada",
+  "catalogComparison.staleRow": "De una ronda anterior",
+  "catalogComparison.reviewHelp":
+    "Ofertas que la comparación no pudo resolver. Acepta un candidato, rechaza la oferta o ignórala. Una decisión vale para todas las ofertas con la misma clave y se aplica en la siguiente ronda de comparación.",
+  "catalogComparison.reviewEmpty": "Nada que revisar.",
+  "catalogComparison.accept": "Aceptar",
+  "catalogComparison.reject": "Rechazar",
+  "catalogComparison.ignore": "Ignorar",
+  "catalogComparison.decided":
+    "Decisión sobre {{title}} guardada. Se aplica en la siguiente ronda de comparación.",
+  "catalogComparison.decisionError": "No se pudo guardar la decisión.",
+  "catalogComparison.decisionsHelp":
+    "Decisiones sobre las ofertas de esta fuente, de la más reciente a la más antigua. Deshacer una devuelve la oferta a la comparación en la siguiente ronda.",
+  "catalogComparison.decisionsEmpty": "Aún no hay decisiones.",
+  "catalogComparison.decisionsLoadError":
+    "No se pudieron cargar las decisiones.",
+  "catalogComparison.undo": "Deshacer",
+  "catalogComparison.cleared": "Decisión sobre {{title}} deshecha.",
+  "catalogComparison.nothingToClear":
+    "{{title}} no tenía ninguna decisión que deshacer.",
+  "catalogComparison.clearError": "No se pudo deshacer la decisión.",
+  "catalogComparison.planDryRun":
+    "Simulación: no se busca ni se descarga nada.",
+  "catalogComparison.planHelp":
+    "Ofertas faltantes y mejores versiones de lo que ya tiene la biblioteca, por título.",
+  "catalogComparison.planIncomplete":
+    "El plan solo muestra elementos cuando la comparación ha terminado.",
+  "catalogComparison.planEmpty": "Nada que adquirir.",
+  "catalogComparison.planHiddenByFacets":
+    "Ocultos en esta página porque ocultaste su tipo de medio: {{count}}",
+  "catalogComparison.planLoadError": "No se pudo cargar el plan.",
+  "catalogComparison.candidatesWithheld":
+    "Candidatos no ofrecidos aquí (tipo de medio oculto o título no disponible): {{count}}",
 };
 
 export default es;

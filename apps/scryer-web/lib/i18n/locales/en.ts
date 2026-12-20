@@ -16364,6 +16364,109 @@ const en: LocaleDictionary = {
   "catalogSources.showUrl": "Show URL",
   "catalogSources.historyEmptyPage":
     "This page has no snapshots. Go back to the previous page.",
+  "catalogComparison.reason.ambiguous":
+    "More than one local title fits equally well.",
+  "catalogComparison.reason.lowConfidence":
+    "No local title fits closely enough to match automatically.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Too many local titles share this name.",
+  "catalogComparison.reason.episodeUnknown":
+    "The series is in the library, but this episode is not.",
+  "catalogComparison.reason.kindUnknown":
+    "The list does not say whether this is a film or an episode.",
+  "catalogComparison.reason.targetRemoved":
+    "The accepted local title no longer exists.",
+  "catalogComparison.reason.possessionUnknown":
+    "Whether the library has a file for it could not be confirmed.",
+  "catalogComparison.evidence.imdb": "Same IMDb ID",
+  "catalogComparison.evidence.titleYear": "Same name and year",
+  "catalogComparison.evidence.titleYearMissing":
+    "Same name, year missing on one side",
+  "catalogComparison.evidence.titleYearAdjacent": "Same name, years one apart",
+  "catalogComparison.evidence.seriesEpisode": "Series with this episode",
+  "catalogComparison.evidence.seriesWithoutEpisode":
+    "Series without this episode",
+  "catalogComparison.open": "Comparison and review",
+  "catalogComparison.title": "Comparison: {{name}}",
+  "catalogComparison.help":
+    "How the active list of this source compares with the library. Nothing here searches or downloads.",
+  "catalogComparison.tabComparison": "Comparison",
+  "catalogComparison.tabReview": "Review",
+  "catalogComparison.tabDecisions": "Decisions",
+  "catalogComparison.tabPlan": "Plan (dry run)",
+  "catalogComparison.statusPending": "Comparison pending",
+  "catalogComparison.statusRunning": "Comparing",
+  "catalogComparison.statusComplete": "Comparison complete",
+  "catalogComparison.statusFailed": "Comparison failed",
+  "catalogComparison.roundCompleted": "Round {{run}}, completed {{date}}",
+  "catalogComparison.roundNotCompleted": "Round {{run}}, not completed yet",
+  "catalogComparison.partial":
+    "Some rows come from an earlier round and change when the current round completes.",
+  "catalogComparison.recompute": "Compare again",
+  "catalogComparison.recomputeRequested":
+    "A new comparison of {{name}} is queued.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} has no active list to compare.",
+  "catalogComparison.recomputeError": "Could not queue a new comparison.",
+  "catalogComparison.noSnapshot":
+    "This source has no active list yet. Sync it first.",
+  "catalogComparison.loadError": "Could not load the comparison.",
+  "catalogComparison.emptyPage":
+    "This page has no rows. Go back to the previous page.",
+  "catalogComparison.verdictOwned": "In library",
+  "catalogComparison.verdictMissing": "Missing",
+  "catalogComparison.verdictVersionDiffers": "Better version",
+  "catalogComparison.verdictNotInCatalog": "Not in library",
+  "catalogComparison.verdictUncertain": "Uncertain",
+  "catalogComparison.filterVerdict": "Result",
+  "catalogComparison.verdictEmpty": "No offers have this result.",
+  "catalogComparison.columnOffer": "Offer",
+  "catalogComparison.columnLocalTitle": "Local title",
+  "catalogComparison.columnResult": "Result",
+  "catalogComparison.columnEvidence": "Candidates and evidence",
+  "catalogComparison.columnDecision": "Decision",
+  "catalogComparison.columnDecidedAt": "Decided",
+  "catalogComparison.confidence": "Confidence {{value}}%",
+  "catalogComparison.kindMovie": "Movie",
+  "catalogComparison.kindEpisode": "Episode",
+  "catalogComparison.kindUnknown": "Type unknown",
+  "catalogComparison.noLocalTitle": "No local title",
+  "catalogComparison.unknownTitle": "Title not available ({{id}})",
+  "catalogComparison.candidateScore": "Score {{score}}",
+  "catalogComparison.noCandidates": "No candidates",
+  "catalogComparison.decisionAccept": "Accepted",
+  "catalogComparison.decisionReject": "Rejected",
+  "catalogComparison.decisionIgnore": "Ignored",
+  "catalogComparison.staleRow": "From an earlier round",
+  "catalogComparison.reviewHelp":
+    "Offers the comparison could not settle. Accept a candidate, reject the offer or ignore it. A decision holds for every offer with the same key and applies in the next comparison round.",
+  "catalogComparison.reviewEmpty": "Nothing to review.",
+  "catalogComparison.accept": "Accept",
+  "catalogComparison.reject": "Reject",
+  "catalogComparison.ignore": "Ignore",
+  "catalogComparison.decided":
+    "Decision on {{title}} saved. It applies in the next comparison round.",
+  "catalogComparison.decisionError": "Could not save the decision.",
+  "catalogComparison.decisionsHelp":
+    "Decisions on this source's offers, newest first. Undoing one puts the offer back into the comparison in the next round.",
+  "catalogComparison.decisionsEmpty": "No decisions yet.",
+  "catalogComparison.decisionsLoadError": "Could not load the decisions.",
+  "catalogComparison.undo": "Undo",
+  "catalogComparison.cleared": "Decision on {{title}} undone.",
+  "catalogComparison.nothingToClear": "{{title}} had no decision to undo.",
+  "catalogComparison.clearError": "Could not undo the decision.",
+  "catalogComparison.planDryRun":
+    "Dry run: a simulation only. Nothing is searched or downloaded.",
+  "catalogComparison.planHelp":
+    "Missing offers and better versions of what the library has, by title.",
+  "catalogComparison.planIncomplete":
+    "The plan lists items only once the comparison is complete.",
+  "catalogComparison.planEmpty": "Nothing to acquire.",
+  "catalogComparison.planHiddenByFacets":
+    "Hidden on this page because you hid their media type: {{count}}",
+  "catalogComparison.planLoadError": "Could not load the plan.",
+  "catalogComparison.candidatesWithheld":
+    "Candidates not offered here (hidden media type or title not available): {{count}}",
 };
 
 export default en;

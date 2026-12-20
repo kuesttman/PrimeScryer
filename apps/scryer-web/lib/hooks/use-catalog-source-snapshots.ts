@@ -21,20 +21,17 @@ import {
 } from "@/lib/utils/catalog-sources";
 
 /**
- * One source's snapshots, newest first, a page at a time. `refreshVersion`
- * moving on reads the page shown again, for a sync that ended meanwhile.
- * Nothing is read while `sourceId` is null.
+ * One source's snapshots, newest first, a page at a time. Nothing is read
+ * while `sourceId` is null.
  *
  * Reads go through the same refresher as the source list: one at a time,
  * asks made while one runs join one read after it, and whether the tab is
- * hidden is checked when the query is about to start. Asks made while it is
- * hidden wait for the next ask; the screen asks once when the tab is shown
- * again, after it probed the syncs it waits on, so the return reads once.
+ * hidden is checked when the query is about to start. The screen holds this
+ * refresher, the one that starts the query, while a refresh cycle probes the
+ * syncs it waits on, so a read asked for before the tab was hidden and the
+ * read the return asks for become one read after the probe.
  */
-export function useCatalogSourceSnapshots(
-  sourceId: string | null,
-  refreshVersion: number,
-) {
+export function useCatalogSourceSnapshots(sourceId: string | null) {
   const client = useClient();
   const t = useTranslate();
   const [paging, setPaging] = React.useState(firstCatalogPage);
@@ -126,18 +123,11 @@ export function useCatalogSourceSnapshots(
     }
   }, [cursor, refresher, retryVersion, sourceId]);
 
-  // A newer `refreshVersion` asks for one more read; the first render's
-  // version is already covered by the read above.
-  const seenVersionRef = React.useRef(refreshVersion);
-  React.useEffect(() => {
-    if (seenVersionRef.current === refreshVersion) return;
-    seenVersionRef.current = refreshVersion;
-    if (paramsRef.current.sourceId !== null) refresher.request();
-  }, [refreshVersion, refresher]);
-
   const nextCursor = load.page?.nextCursor ?? null;
   return {
     load,
+    /** Asks for one more read of the page shown; held by refresh cycles. */
+    refresher,
     pageNumber: catalogPageNumber(paging),
     goNext: React.useCallback(
       () => setPaging((current) => nextCatalogPage(current, nextCursor)),
@@ -154,3 +144,7 @@ export function useCatalogSourceSnapshots(
     }, []),
   };
 }
+
+export type CatalogSourceSnapshots = ReturnType<
+  typeof useCatalogSourceSnapshots
+>;

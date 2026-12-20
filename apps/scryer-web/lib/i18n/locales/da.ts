@@ -16670,6 +16670,110 @@ const da: LocaleDictionary = {
   "catalogSources.showUrl": "Vis URL",
   "catalogSources.historyEmptyPage":
     "Der er ingen snapshots på denne side. Gå tilbage til forrige side.",
+  "catalogComparison.reason.ambiguous":
+    "Mere end én lokal titel passer lige godt.",
+  "catalogComparison.reason.lowConfidence":
+    "Ingen lokal titel passer godt nok til automatisk match.",
+  "catalogComparison.reason.tooManyCandidates":
+    "For mange lokale titler deler dette navn.",
+  "catalogComparison.reason.episodeUnknown":
+    "Serien er i biblioteket, men det er dette afsnit ikke.",
+  "catalogComparison.reason.kindUnknown":
+    "Listen angiver ikke, om det er en film eller et afsnit.",
+  "catalogComparison.reason.targetRemoved":
+    "Den accepterede lokale titel findes ikke længere.",
+  "catalogComparison.reason.possessionUnknown":
+    "Det kunne ikke bekræftes, om biblioteket har en fil til den.",
+  "catalogComparison.evidence.imdb": "Samme IMDb-id",
+  "catalogComparison.evidence.titleYear": "Samme navn og år",
+  "catalogComparison.evidence.titleYearMissing":
+    "Samme navn, år mangler på den ene side",
+  "catalogComparison.evidence.titleYearAdjacent": "Samme navn, ét års forskel",
+  "catalogComparison.evidence.seriesEpisode": "Serie med dette afsnit",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Serie uden dette afsnit",
+  "catalogComparison.open": "Sammenligning og gennemgang",
+  "catalogComparison.title": "Sammenligning: {{name}}",
+  "catalogComparison.help":
+    "Hvordan denne kildes aktive liste sammenlignes med biblioteket. Intet her søger eller downloader.",
+  "catalogComparison.tabComparison": "Sammenligning",
+  "catalogComparison.tabReview": "Gennemgang",
+  "catalogComparison.tabDecisions": "Beslutninger",
+  "catalogComparison.tabPlan": "Plan (prøvekørsel)",
+  "catalogComparison.statusPending": "Sammenligning afventer",
+  "catalogComparison.statusRunning": "Sammenligner",
+  "catalogComparison.statusComplete": "Sammenligning fuldført",
+  "catalogComparison.statusFailed": "Sammenligning mislykkedes",
+  "catalogComparison.roundCompleted": "Runde {{run}}, fuldført {{date}}",
+  "catalogComparison.roundNotCompleted": "Runde {{run}}, endnu ikke fuldført",
+  "catalogComparison.partial":
+    "Nogle rækker stammer fra en tidligere runde og ændres, når den aktuelle runde er fuldført.",
+  "catalogComparison.recompute": "Sammenlign igen",
+  "catalogComparison.recomputeRequested":
+    "En ny sammenligning af {{name}} er sat i kø.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} har ingen aktiv liste at sammenligne.",
+  "catalogComparison.recomputeError":
+    "Kunne ikke sætte en ny sammenligning i kø.",
+  "catalogComparison.noSnapshot":
+    "Denne kilde har endnu ingen aktiv liste. Synkroniser den først.",
+  "catalogComparison.loadError": "Kunne ikke indlæse sammenligningen.",
+  "catalogComparison.emptyPage":
+    "Denne side har ingen rækker. Gå tilbage til forrige side.",
+  "catalogComparison.verdictOwned": "I biblioteket",
+  "catalogComparison.verdictMissing": "Mangler",
+  "catalogComparison.verdictVersionDiffers": "Bedre version",
+  "catalogComparison.verdictNotInCatalog": "Ikke i biblioteket",
+  "catalogComparison.verdictUncertain": "Usikker",
+  "catalogComparison.filterVerdict": "Resultat",
+  "catalogComparison.verdictEmpty": "Ingen tilbud har dette resultat.",
+  "catalogComparison.columnOffer": "Tilbud",
+  "catalogComparison.columnLocalTitle": "Lokal titel",
+  "catalogComparison.columnResult": "Resultat",
+  "catalogComparison.columnEvidence": "Kandidater og beviser",
+  "catalogComparison.columnDecision": "Beslutning",
+  "catalogComparison.columnDecidedAt": "Besluttet",
+  "catalogComparison.confidence": "Sikkerhed {{value}} %",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Afsnit",
+  "catalogComparison.kindUnknown": "Ukendt type",
+  "catalogComparison.noLocalTitle": "Ingen lokal titel",
+  "catalogComparison.unknownTitle": "Titel ikke tilgængelig ({{id}})",
+  "catalogComparison.candidateScore": "Score {{score}}",
+  "catalogComparison.noCandidates": "Ingen kandidater",
+  "catalogComparison.decisionAccept": "Accepteret",
+  "catalogComparison.decisionReject": "Afvist",
+  "catalogComparison.decisionIgnore": "Ignoreret",
+  "catalogComparison.staleRow": "Fra en tidligere runde",
+  "catalogComparison.reviewHelp":
+    "Tilbud, som sammenligningen ikke kunne afgøre. Acceptér en kandidat, afvis tilbuddet, eller ignorer det. En beslutning gælder for alle tilbud med samme nøgle og træder i kraft i næste sammenligningsrunde.",
+  "catalogComparison.reviewEmpty": "Intet at gennemgå.",
+  "catalogComparison.accept": "Acceptér",
+  "catalogComparison.reject": "Afvis",
+  "catalogComparison.ignore": "Ignorer",
+  "catalogComparison.decided":
+    "Beslutning om {{title}} gemt. Den træder i kraft i næste sammenligningsrunde.",
+  "catalogComparison.decisionError": "Kunne ikke gemme beslutningen.",
+  "catalogComparison.decisionsHelp":
+    "Beslutninger om denne kildes tilbud, nyeste først. Fortryder du en, kommer tilbuddet tilbage i sammenligningen i næste runde.",
+  "catalogComparison.decisionsEmpty": "Ingen beslutninger endnu.",
+  "catalogComparison.decisionsLoadError": "Kunne ikke indlæse beslutningerne.",
+  "catalogComparison.undo": "Fortryd",
+  "catalogComparison.cleared": "Beslutning om {{title}} fortrudt.",
+  "catalogComparison.nothingToClear":
+    "{{title}} havde ingen beslutning at fortryde.",
+  "catalogComparison.clearError": "Kunne ikke fortryde beslutningen.",
+  "catalogComparison.planDryRun":
+    "Prøvekørsel: kun en simulering. Intet søges eller downloades.",
+  "catalogComparison.planHelp":
+    "Manglende tilbud og bedre versioner af det, biblioteket har, efter titel.",
+  "catalogComparison.planIncomplete":
+    "Planen viser først elementer, når sammenligningen er fuldført.",
+  "catalogComparison.planEmpty": "Intet at anskaffe.",
+  "catalogComparison.planHiddenByFacets":
+    "Skjult på denne side, fordi du har skjult deres medietype: {{count}}",
+  "catalogComparison.planLoadError": "Kunne ikke indlæse planen.",
+  "catalogComparison.candidatesWithheld":
+    "Kandidater, der ikke tilbydes her (skjult medietype eller titel ikke tilgængelig): {{count}}",
 };
 
 export default da;

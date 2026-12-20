@@ -17002,6 +17002,111 @@ const ro: LocaleDictionary = {
   "catalogSources.showUrl": "Afișează adresa URL",
   "catalogSources.historyEmptyPage":
     "Nu există instantanee pe această pagină. Revino la pagina anterioară.",
+  "catalogComparison.reason.ambiguous":
+    "Mai multe titluri locale se potrivesc la fel de bine.",
+  "catalogComparison.reason.lowConfidence":
+    "Niciun titlu local nu se potrivește suficient pentru o asociere automată.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Prea multe titluri locale au acest nume.",
+  "catalogComparison.reason.episodeUnknown":
+    "Serialul este în bibliotecă, dar acest episod nu.",
+  "catalogComparison.reason.kindUnknown":
+    "Lista nu spune dacă este un film sau un episod.",
+  "catalogComparison.reason.targetRemoved":
+    "Titlul local acceptat nu mai există.",
+  "catalogComparison.reason.possessionUnknown":
+    "Nu s-a putut confirma dacă biblioteca are un fișier pentru el.",
+  "catalogComparison.evidence.imdb": "Același ID IMDb",
+  "catalogComparison.evidence.titleYear": "Același nume și an",
+  "catalogComparison.evidence.titleYearMissing":
+    "Același nume, anul lipsește pe o parte",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Același nume, un an diferență",
+  "catalogComparison.evidence.seriesEpisode": "Serial cu acest episod",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Serial fără acest episod",
+  "catalogComparison.open": "Comparație și revizuire",
+  "catalogComparison.title": "Comparație: {{name}}",
+  "catalogComparison.help":
+    "Cum se compară lista activă a acestei surse cu biblioteca. Nimic de aici nu caută și nu descarcă.",
+  "catalogComparison.tabComparison": "Comparație",
+  "catalogComparison.tabReview": "Revizuire",
+  "catalogComparison.tabDecisions": "Decizii",
+  "catalogComparison.tabPlan": "Plan (simulare)",
+  "catalogComparison.statusPending": "Comparație în așteptare",
+  "catalogComparison.statusRunning": "Se compară",
+  "catalogComparison.statusComplete": "Comparație finalizată",
+  "catalogComparison.statusFailed": "Comparația a eșuat",
+  "catalogComparison.roundCompleted": "Runda {{run}}, finalizată la {{date}}",
+  "catalogComparison.roundNotCompleted": "Runda {{run}}, încă nefinalizată",
+  "catalogComparison.partial":
+    "Unele rânduri provin dintr-o rundă anterioară și se schimbă când runda curentă se finalizează.",
+  "catalogComparison.recompute": "Compară din nou",
+  "catalogComparison.recomputeRequested":
+    "O nouă comparație pentru {{name}} a fost pusă în coadă.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} nu are o listă activă de comparat.",
+  "catalogComparison.recomputeError":
+    "Nu s-a putut pune în coadă o nouă comparație.",
+  "catalogComparison.noSnapshot":
+    "Această sursă nu are încă o listă activă. Sincronizeaz-o mai întâi.",
+  "catalogComparison.loadError": "Nu s-a putut încărca comparația.",
+  "catalogComparison.emptyPage":
+    "Această pagină nu are rânduri. Revino la pagina anterioară.",
+  "catalogComparison.verdictOwned": "În bibliotecă",
+  "catalogComparison.verdictMissing": "Lipsă",
+  "catalogComparison.verdictVersionDiffers": "Versiune mai bună",
+  "catalogComparison.verdictNotInCatalog": "Nu este în bibliotecă",
+  "catalogComparison.verdictUncertain": "Incert",
+  "catalogComparison.filterVerdict": "Rezultat",
+  "catalogComparison.verdictEmpty": "Nicio ofertă nu are acest rezultat.",
+  "catalogComparison.columnOffer": "Ofertă",
+  "catalogComparison.columnLocalTitle": "Titlu local",
+  "catalogComparison.columnResult": "Rezultat",
+  "catalogComparison.columnEvidence": "Candidați și dovezi",
+  "catalogComparison.columnDecision": "Decizie",
+  "catalogComparison.columnDecidedAt": "Decis la",
+  "catalogComparison.confidence": "Încredere {{value}}%",
+  "catalogComparison.kindMovie": "Film",
+  "catalogComparison.kindEpisode": "Episod",
+  "catalogComparison.kindUnknown": "Tip necunoscut",
+  "catalogComparison.noLocalTitle": "Niciun titlu local",
+  "catalogComparison.unknownTitle": "Titlu indisponibil ({{id}})",
+  "catalogComparison.candidateScore": "Scor {{score}}",
+  "catalogComparison.noCandidates": "Niciun candidat",
+  "catalogComparison.decisionAccept": "Acceptată",
+  "catalogComparison.decisionReject": "Respinsă",
+  "catalogComparison.decisionIgnore": "Ignorată",
+  "catalogComparison.staleRow": "Dintr-o rundă anterioară",
+  "catalogComparison.reviewHelp":
+    "Oferte pe care comparația nu le-a putut decide. Acceptă un candidat, respinge oferta sau ignor-o. O decizie se aplică tuturor ofertelor cu aceeași cheie și intră în vigoare în următoarea rundă de comparație.",
+  "catalogComparison.reviewEmpty": "Nimic de revizuit.",
+  "catalogComparison.accept": "Acceptă",
+  "catalogComparison.reject": "Respinge",
+  "catalogComparison.ignore": "Ignoră",
+  "catalogComparison.decided":
+    "Decizia pentru {{title}} a fost salvată. Se aplică în următoarea rundă de comparație.",
+  "catalogComparison.decisionError": "Nu s-a putut salva decizia.",
+  "catalogComparison.decisionsHelp":
+    "Deciziile privind ofertele acestei surse, cele mai noi primele. Anularea unei decizii readuce oferta în comparație la runda următoare.",
+  "catalogComparison.decisionsEmpty": "Încă nu există decizii.",
+  "catalogComparison.decisionsLoadError": "Nu s-au putut încărca deciziile.",
+  "catalogComparison.undo": "Anulează",
+  "catalogComparison.cleared": "Decizia pentru {{title}} a fost anulată.",
+  "catalogComparison.nothingToClear":
+    "{{title}} nu avea nicio decizie de anulat.",
+  "catalogComparison.clearError": "Nu s-a putut anula decizia.",
+  "catalogComparison.planDryRun":
+    "Simulare: nimic nu este căutat sau descărcat.",
+  "catalogComparison.planHelp":
+    "Oferte lipsă și versiuni mai bune ale celor din bibliotecă, după titlu.",
+  "catalogComparison.planIncomplete":
+    "Planul listează elemente doar după finalizarea comparației.",
+  "catalogComparison.planEmpty": "Nimic de achiziționat.",
+  "catalogComparison.planHiddenByFacets":
+    "Ascunse pe această pagină pentru că ai ascuns tipul lor media: {{count}}",
+  "catalogComparison.planLoadError": "Nu s-a putut încărca planul.",
+  "catalogComparison.candidatesWithheld":
+    "Candidați neoferiți aici (tip media ascuns sau titlu indisponibil): {{count}}",
 };
 
 export default ro;

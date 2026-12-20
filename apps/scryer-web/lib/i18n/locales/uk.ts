@@ -16712,6 +16712,111 @@ const uk: LocaleDictionary = {
   "catalogSources.showUrl": "Показати URL-адресу",
   "catalogSources.historyEmptyPage":
     "На цій сторінці немає знімків. Поверніться на попередню сторінку.",
+  "catalogComparison.reason.ambiguous":
+    "Кілька локальних тайтлів підходять однаково добре.",
+  "catalogComparison.reason.lowConfidence":
+    "Жоден локальний тайтл не підходить достатньо точно для автоматичного зіставлення.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Цю назву мають забагато локальних тайтлів.",
+  "catalogComparison.reason.episodeUnknown":
+    "Серіал є в бібліотеці, а цього епізоду немає.",
+  "catalogComparison.reason.kindUnknown":
+    "У списку не вказано, фільм це чи епізод.",
+  "catalogComparison.reason.targetRemoved":
+    "Прийнятого локального тайтла більше не існує.",
+  "catalogComparison.reason.possessionUnknown":
+    "Не вдалося підтвердити, чи є для нього файл у бібліотеці.",
+  "catalogComparison.evidence.imdb": "Той самий IMDb ID",
+  "catalogComparison.evidence.titleYear": "Та сама назва й рік",
+  "catalogComparison.evidence.titleYearMissing":
+    "Та сама назва, рік не вказано з одного боку",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "Та сама назва, різниця в один рік",
+  "catalogComparison.evidence.seriesEpisode": "Серіал із цим епізодом",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Серіал без цього епізоду",
+  "catalogComparison.open": "Порівняння й перевірка",
+  "catalogComparison.title": "Порівняння: {{name}}",
+  "catalogComparison.help":
+    "Як активний список цього джерела співвідноситься з бібліотекою. Тут нічого не шукається й не завантажується.",
+  "catalogComparison.tabComparison": "Порівняння",
+  "catalogComparison.tabReview": "Перевірка",
+  "catalogComparison.tabDecisions": "Рішення",
+  "catalogComparison.tabPlan": "План (пробний запуск)",
+  "catalogComparison.statusPending": "Порівняння очікує",
+  "catalogComparison.statusRunning": "Триває порівняння",
+  "catalogComparison.statusComplete": "Порівняння завершено",
+  "catalogComparison.statusFailed": "Порівняння не вдалося",
+  "catalogComparison.roundCompleted": "Раунд {{run}}, завершено {{date}}",
+  "catalogComparison.roundNotCompleted": "Раунд {{run}}, ще не завершено",
+  "catalogComparison.partial":
+    "Деякі рядки отримано в попередньому раунді, і вони зміняться, коли поточний раунд завершиться.",
+  "catalogComparison.recompute": "Порівняти знову",
+  "catalogComparison.recomputeRequested":
+    "Нове порівняння для {{name}} додано до черги.",
+  "catalogComparison.recomputeNoSnapshot":
+    "{{name}} не має активного списку для порівняння.",
+  "catalogComparison.recomputeError":
+    "Не вдалося додати нове порівняння до черги.",
+  "catalogComparison.noSnapshot":
+    "Це джерело ще не має активного списку. Спершу синхронізуйте його.",
+  "catalogComparison.loadError": "Не вдалося завантажити порівняння.",
+  "catalogComparison.emptyPage":
+    "На цій сторінці немає рядків. Поверніться на попередню сторінку.",
+  "catalogComparison.verdictOwned": "У бібліотеці",
+  "catalogComparison.verdictMissing": "Відсутній",
+  "catalogComparison.verdictVersionDiffers": "Краща версія",
+  "catalogComparison.verdictNotInCatalog": "Немає в бібліотеці",
+  "catalogComparison.verdictUncertain": "Неясно",
+  "catalogComparison.filterVerdict": "Результат",
+  "catalogComparison.verdictEmpty": "Немає пропозицій із цим результатом.",
+  "catalogComparison.columnOffer": "Пропозиція",
+  "catalogComparison.columnLocalTitle": "Локальний тайтл",
+  "catalogComparison.columnResult": "Результат",
+  "catalogComparison.columnEvidence": "Кандидати й ознаки",
+  "catalogComparison.columnDecision": "Рішення",
+  "catalogComparison.columnDecidedAt": "Дата рішення",
+  "catalogComparison.confidence": "Упевненість {{value}}%",
+  "catalogComparison.kindMovie": "Фільм",
+  "catalogComparison.kindEpisode": "Епізод",
+  "catalogComparison.kindUnknown": "Тип невідомий",
+  "catalogComparison.noLocalTitle": "Немає локального тайтла",
+  "catalogComparison.unknownTitle": "Тайтл недоступний ({{id}})",
+  "catalogComparison.candidateScore": "Оцінка {{score}}",
+  "catalogComparison.noCandidates": "Немає кандидатів",
+  "catalogComparison.decisionAccept": "Прийнято",
+  "catalogComparison.decisionReject": "Відхилено",
+  "catalogComparison.decisionIgnore": "Ігнорується",
+  "catalogComparison.staleRow": "З попереднього раунду",
+  "catalogComparison.reviewHelp":
+    "Пропозиції, які порівняння не змогло визначити. Прийміть кандидата, відхиліть пропозицію або ігноруйте її. Рішення діє для всіх пропозицій із тим самим ключем і застосовується в наступному раунді порівняння.",
+  "catalogComparison.reviewEmpty": "Перевіряти нічого.",
+  "catalogComparison.accept": "Прийняти",
+  "catalogComparison.reject": "Відхилити",
+  "catalogComparison.ignore": "Ігнорувати",
+  "catalogComparison.decided":
+    "Рішення щодо {{title}} збережено. Його буде застосовано в наступному раунді порівняння.",
+  "catalogComparison.decisionError": "Не вдалося зберегти рішення.",
+  "catalogComparison.decisionsHelp":
+    "Рішення щодо пропозицій цього джерела, спершу нові. Якщо скасувати рішення, пропозиція повернеться до порівняння в наступному раунді.",
+  "catalogComparison.decisionsEmpty": "Рішень поки немає.",
+  "catalogComparison.decisionsLoadError": "Не вдалося завантажити рішення.",
+  "catalogComparison.undo": "Скасувати",
+  "catalogComparison.cleared": "Рішення щодо {{title}} скасовано.",
+  "catalogComparison.nothingToClear":
+    "{{title}} не мав рішення для скасування.",
+  "catalogComparison.clearError": "Не вдалося скасувати рішення.",
+  "catalogComparison.planDryRun":
+    "Пробний запуск: лише симуляція. Нічого не шукається й не завантажується.",
+  "catalogComparison.planHelp":
+    "Відсутні пропозиції та кращі версії того, що є в бібліотеці, за тайтлами.",
+  "catalogComparison.planIncomplete":
+    "План показує елементи лише після завершення порівняння.",
+  "catalogComparison.planEmpty": "Отримувати нічого.",
+  "catalogComparison.planHiddenByFacets":
+    "Приховано на цій сторінці, бо ви приховали їхній тип медіа: {{count}}",
+  "catalogComparison.planLoadError": "Не вдалося завантажити план.",
+  "catalogComparison.candidatesWithheld":
+    "Кандидати, яких тут не пропонують (прихований тип медіа або недоступний тайтл): {{count}}",
 };
 
 export default uk;

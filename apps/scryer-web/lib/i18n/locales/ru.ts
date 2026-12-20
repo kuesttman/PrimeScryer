@@ -16842,6 +16842,110 @@ const ru: LocaleDictionary = {
   "catalogSources.showUrl": "Показать URL",
   "catalogSources.historyEmptyPage":
     "На этой странице нет снимков. Вернитесь на предыдущую страницу.",
+  "catalogComparison.reason.ambiguous":
+    "Несколько локальных тайтлов подходят одинаково хорошо.",
+  "catalogComparison.reason.lowConfidence":
+    "Ни один локальный тайтл не подходит достаточно точно для автоматического сопоставления.",
+  "catalogComparison.reason.tooManyCandidates":
+    "Это название носит слишком много локальных тайтлов.",
+  "catalogComparison.reason.episodeUnknown":
+    "Сериал есть в библиотеке, а этого эпизода нет.",
+  "catalogComparison.reason.kindUnknown":
+    "В списке не указано, фильм это или эпизод.",
+  "catalogComparison.reason.targetRemoved":
+    "Принятого локального тайтла больше нет.",
+  "catalogComparison.reason.possessionUnknown":
+    "Не удалось подтвердить, есть ли для него файл в библиотеке.",
+  "catalogComparison.evidence.imdb": "Тот же IMDb ID",
+  "catalogComparison.evidence.titleYear": "То же название и год",
+  "catalogComparison.evidence.titleYearMissing":
+    "То же название, год не указан с одной стороны",
+  "catalogComparison.evidence.titleYearAdjacent":
+    "То же название, разница в один год",
+  "catalogComparison.evidence.seriesEpisode": "Сериал с этим эпизодом",
+  "catalogComparison.evidence.seriesWithoutEpisode": "Сериал без этого эпизода",
+  "catalogComparison.open": "Сравнение и проверка",
+  "catalogComparison.title": "Сравнение: {{name}}",
+  "catalogComparison.help":
+    "Как активный список этого источника соотносится с библиотекой. Здесь ничего не ищется и не загружается.",
+  "catalogComparison.tabComparison": "Сравнение",
+  "catalogComparison.tabReview": "Проверка",
+  "catalogComparison.tabDecisions": "Решения",
+  "catalogComparison.tabPlan": "План (пробный запуск)",
+  "catalogComparison.statusPending": "Сравнение ожидает",
+  "catalogComparison.statusRunning": "Идёт сравнение",
+  "catalogComparison.statusComplete": "Сравнение завершено",
+  "catalogComparison.statusFailed": "Сравнение не удалось",
+  "catalogComparison.roundCompleted": "Раунд {{run}}, завершён {{date}}",
+  "catalogComparison.roundNotCompleted": "Раунд {{run}}, ещё не завершён",
+  "catalogComparison.partial":
+    "Некоторые строки получены в предыдущем раунде и изменятся, когда текущий раунд завершится.",
+  "catalogComparison.recompute": "Сравнить заново",
+  "catalogComparison.recomputeRequested":
+    "Новое сравнение для {{name}} поставлено в очередь.",
+  "catalogComparison.recomputeNoSnapshot":
+    "У {{name}} нет активного списка для сравнения.",
+  "catalogComparison.recomputeError":
+    "Не удалось поставить новое сравнение в очередь.",
+  "catalogComparison.noSnapshot":
+    "У этого источника ещё нет активного списка. Сначала синхронизируйте его.",
+  "catalogComparison.loadError": "Не удалось загрузить сравнение.",
+  "catalogComparison.emptyPage":
+    "На этой странице нет строк. Вернитесь на предыдущую страницу.",
+  "catalogComparison.verdictOwned": "В библиотеке",
+  "catalogComparison.verdictMissing": "Отсутствует",
+  "catalogComparison.verdictVersionDiffers": "Лучшая версия",
+  "catalogComparison.verdictNotInCatalog": "Нет в библиотеке",
+  "catalogComparison.verdictUncertain": "Неясно",
+  "catalogComparison.filterVerdict": "Результат",
+  "catalogComparison.verdictEmpty": "Нет предложений с этим результатом.",
+  "catalogComparison.columnOffer": "Предложение",
+  "catalogComparison.columnLocalTitle": "Локальный тайтл",
+  "catalogComparison.columnResult": "Результат",
+  "catalogComparison.columnEvidence": "Кандидаты и признаки",
+  "catalogComparison.columnDecision": "Решение",
+  "catalogComparison.columnDecidedAt": "Дата решения",
+  "catalogComparison.confidence": "Уверенность {{value}}%",
+  "catalogComparison.kindMovie": "Фильм",
+  "catalogComparison.kindEpisode": "Эпизод",
+  "catalogComparison.kindUnknown": "Тип неизвестен",
+  "catalogComparison.noLocalTitle": "Нет локального тайтла",
+  "catalogComparison.unknownTitle": "Тайтл недоступен ({{id}})",
+  "catalogComparison.candidateScore": "Оценка {{score}}",
+  "catalogComparison.noCandidates": "Нет кандидатов",
+  "catalogComparison.decisionAccept": "Принято",
+  "catalogComparison.decisionReject": "Отклонено",
+  "catalogComparison.decisionIgnore": "Игнорируется",
+  "catalogComparison.staleRow": "Из предыдущего раунда",
+  "catalogComparison.reviewHelp":
+    "Предложения, которые сравнение не смогло определить. Примите кандидата, отклоните предложение или игнорируйте его. Решение действует для всех предложений с тем же ключом и применяется в следующем раунде сравнения.",
+  "catalogComparison.reviewEmpty": "Проверять нечего.",
+  "catalogComparison.accept": "Принять",
+  "catalogComparison.reject": "Отклонить",
+  "catalogComparison.ignore": "Игнорировать",
+  "catalogComparison.decided":
+    "Решение по {{title}} сохранено. Оно применится в следующем раунде сравнения.",
+  "catalogComparison.decisionError": "Не удалось сохранить решение.",
+  "catalogComparison.decisionsHelp":
+    "Решения по предложениям этого источника, сначала новые. Если отменить решение, предложение вернётся в сравнение в следующем раунде.",
+  "catalogComparison.decisionsEmpty": "Решений пока нет.",
+  "catalogComparison.decisionsLoadError": "Не удалось загрузить решения.",
+  "catalogComparison.undo": "Отменить",
+  "catalogComparison.cleared": "Решение по {{title}} отменено.",
+  "catalogComparison.nothingToClear": "У {{title}} не было решения для отмены.",
+  "catalogComparison.clearError": "Не удалось отменить решение.",
+  "catalogComparison.planDryRun":
+    "Пробный запуск: только симуляция. Ничего не ищется и не загружается.",
+  "catalogComparison.planHelp":
+    "Отсутствующие предложения и лучшие версии того, что есть в библиотеке, по тайтлам.",
+  "catalogComparison.planIncomplete":
+    "План показывает элементы только после завершения сравнения.",
+  "catalogComparison.planEmpty": "Получать нечего.",
+  "catalogComparison.planHiddenByFacets":
+    "Скрыто на этой странице, потому что вы скрыли их тип медиа: {{count}}",
+  "catalogComparison.planLoadError": "Не удалось загрузить план.",
+  "catalogComparison.candidatesWithheld":
+    "Кандидаты, не предлагаемые здесь (скрытый тип медиа или недоступный тайтл): {{count}}",
 };
 
 export default ru;
