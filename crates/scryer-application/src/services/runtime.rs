@@ -2701,7 +2701,7 @@ pub struct AppRuntimeLibraryState {
 #[derive(Clone)]
 pub struct AppRuntimeJobState {
     pub(crate) last_scheduled_dormant_lease_activation:
-        Arc<tokio::sync::Mutex<Option<tokio::time::Instant>>>,
+        Arc<tokio::sync::Mutex<Option<DateTime<Utc>>>>,
     pub(crate) score_refresh: Arc<crate::quality::evaluations::ScoreRefreshRuntime>,
     pub job_run_tracker: JobRunTracker,
     /// The loops that run for the life of the process, in memory.

@@ -1210,15 +1210,15 @@ pub(crate) enum LifecycleEvaluationScope<'a> {
 
 /// Activating a dormant claim can expose an already expired lease to a rule.
 fn scheduled_lease_recovery_due(
-    last: Option<tokio::time::Instant>,
-    now: tokio::time::Instant,
+    last: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
 ) -> bool {
-    last.is_none_or(|previous| now.duration_since(previous) >= std::time::Duration::from_hours(8))
+    last.is_none_or(|previous| now.signed_duration_since(previous) >= chrono::Duration::hours(8))
 }
 
 fn claim_scheduled_dormant_lease_activation(
-    last: &mut Option<tokio::time::Instant>,
-    now: tokio::time::Instant,
+    last: &mut Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
 ) -> bool {
     if !scheduled_lease_recovery_due(*last, now) {
         return false;
@@ -1230,18 +1230,18 @@ fn claim_scheduled_dormant_lease_activation(
 #[cfg(test)]
 #[test]
 fn frequent_lease_ticks_preserve_the_dormant_activation_floor() {
-    let first = tokio::time::Instant::now();
+    let first = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
     let mut last = None;
     assert!(claim_scheduled_dormant_lease_activation(&mut last, first));
     for hours in 1..8 {
         assert!(!claim_scheduled_dormant_lease_activation(
             &mut last,
-            first + std::time::Duration::from_hours(hours),
+            first + chrono::Duration::hours(hours),
         ));
     }
     assert!(claim_scheduled_dormant_lease_activation(
         &mut last,
-        first + std::time::Duration::from_hours(8),
+        first + chrono::Duration::hours(8),
     ));
 }
 
@@ -1279,14 +1279,14 @@ impl AppUseCase {
 
     pub(crate) async fn lifecycle_lease_tick_has_work(&self) -> bool {
         let state = &self.runtime.jobs.last_scheduled_dormant_lease_activation;
-        let now = tokio::time::Instant::now();
+        let now = self.runtime.environment.now();
         let recover = scheduled_lease_recovery_due(*state.lock().await, now);
         let has_work = self
             .services
             .catalog
             .lifecycle_claims
             .has_scheduled_reconciliation_work(
-                Utc::now(),
+                now,
                 recover,
                 crate::lifecycle_claims::LIFECYCLE_CLAIM_DORMANT_SWEEP_LIMIT,
             )
@@ -1304,6 +1304,7 @@ impl AppUseCase {
     /// on their own schedules, so the instance-wide tick keeps only the lease
     /// clock; an explicit run still evaluates every rule.
     pub(crate) async fn run_lifecycle_lease_reconciliation_job(&self) -> LifecycleEvaluationReport {
+        let now = self.runtime.environment.now();
         let activate_dormant = {
             let mut last = self
                 .runtime
@@ -1311,10 +1312,10 @@ impl AppUseCase {
                 .last_scheduled_dormant_lease_activation
                 .lock()
                 .await;
-            claim_scheduled_dormant_lease_activation(&mut last, tokio::time::Instant::now())
+            claim_scheduled_dormant_lease_activation(&mut last, now)
         };
         let (leases_expired, leases_activated) = self
-            .reconcile_lifecycle_claims(Utc::now(), activate_dormant)
+            .reconcile_lifecycle_claims(now, activate_dormant)
             .await;
         LifecycleEvaluationReport {
             leases_expired,
