@@ -55,6 +55,25 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(sorted(flattened, key=lambda lane: lane["id"]), matrix(data)["include"])
         self.assertEqual(groups, runner_matrix(data)["include"])
 
+    def test_rebalanced_groups_compile_each_target_once(self):
+        acquisition = "scryer-infrastructure-acquisition"
+        metadata = "scryer-infrastructure-metadata"
+        data = document(
+            package("scryer-application"),
+            package("scryer-infrastructure-runtime"),
+            package("scryer-infrastructure-library"),
+            package(acquisition),
+            package(metadata),
+            package("scryer-infrastructure-identity"),
+        )
+        groups = runner_matrix(data, rebalance=True)["include"]
+        self.assertEqual(groups, runner_matrix(data, rebalance=True)["include"])
+        flattened = [lane for group in groups for lane in group["targets"]]
+        self.assertEqual(sorted(flattened, key=lambda lane: lane["id"]), matrix(data)["include"])
+        by_group = {group["id"]: {lane["package"] for lane in group["targets"]} for group in groups}
+        self.assertEqual(by_group["infrastructure-adapters-acquisition-metadata"], {acquisition, metadata})
+        self.assertEqual(by_group["infrastructure-adapters"], {"scryer-infrastructure-identity"})
+
     def test_group_continues_after_a_target_failure(self):
         data = document(package("a"), package("b"))
         with patch("nextest_matrix.metadata", return_value=data), patch(

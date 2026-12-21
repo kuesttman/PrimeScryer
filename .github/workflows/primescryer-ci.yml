@@ -2,8 +2,9 @@
 # releases or packages, uses no secrets and runs on GitHub-hosted runners.
 #
 # Triggers
-#   pull_request -> develop   task branches (main path)
-#   push develop              validates integration and saves the Rust cache
+#   pull_request -> develop   draft: fmt, affected Rust checks and changed web
+#                             ready: integration gate, including on ready_for_review
+#   push develop              fmt and a small Cargo check to warm the Rust cache
 #   push ci/**                validation without a PR: git push origin HEAD:ci/<name>
 #   workflow_dispatch         same switches as the commit directives below
 #   schedule                  nightly on develop (default branch): workspace
@@ -13,8 +14,7 @@
 # as the workflow_dispatch inputs). The commit body is never interpreted, so a
 # squashed PR description can quote a directive safely:
 #   [ci:full]          full Rust suite (nextest_matrix.py lanes)
-#   [ci:clippy]        workspace Clippy (always on in a pull request that
-#                      changes a crate, and when a root file changes)
+#   [ci:clippy]        workspace Clippy (also required on ready PRs with Rust changes)
 #   [ci:web]           force the frontend job
 #   [ci:pkgs=a,b]      extra packages for nextest, added to the diff-detected set
 #   [ci:psc30-bench]   measure the P0 catalog flow in a dedicated job (standalone, ci/** only)
@@ -27,7 +27,10 @@
 # workflow_dispatch are never narrowed: a directive can add work to the
 # integration gate but never remove it.
 #
-# Changing this workflow, .github/scripts/nextest_matrix.py or
+# Draft PRs and develop pushes skip implicit Nextest, Clippy and CI smoke jobs.
+# Each directive still enables its requested work on those events.
+#
+# In the integration gate, changing this workflow, .github/scripts/nextest_matrix.py or
 # .github/actions/** runs a smoke set (workspace check, two small crates with
 # PostgreSQL up, web).
 #
@@ -47,6 +50,7 @@ name: primescryer-ci
 on:
   pull_request:
     branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - develop
@@ -77,10 +81,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Pull requests group by number; everything else by event and ref, so a
-  # push, a dispatch and the nightly run on develop never cancel each other.
-  group: primescryer-ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.event_name, github.ref) }}
-  cancel-in-progress: true
+  # Keep superseding PR and ci/** runs. Give develop pushes, dispatches and
+  # schedules unique groups so GitHub cannot replace their pending runs.
+  group: primescryer-ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/') && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/')) }}
 
 env:
   LANG: C.UTF-8
@@ -110,6 +114,7 @@ jobs:
       pg_expected: ${{ steps.classify.outputs.pg_expected }}
       smoke: ${{ steps.classify.outputs.smoke }}
       rust_changed: ${{ steps.classify.outputs.rust_changed }}
+      fast: ${{ steps.classify.outputs.fast }}
       web: ${{ steps.classify.outputs.web }}
       full: ${{ steps.classify.outputs.full }}
       clippy: ${{ steps.classify.outputs.clippy }}
@@ -192,6 +197,7 @@ jobs:
           # Free text never reaches the shell through ${{ }}: inputs and the
           # commit message are read from the environment and from files.
           EVENT_NAME: ${{ github.event_name }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
           INPUT_PACKAGES: ${{ inputs.packages }}
           INPUT_FULL: ${{ inputs.full_nextest }}
           INPUT_CLIPPY: ${{ inputs.clippy }}
@@ -337,7 +343,10 @@ jobs:
           # CI files changed. Everywhere else a directive only adds work.
           ci_push = event == "push" and ref.startswith("refs/heads/ci/")
           narrowed = ci_push and bool(explicit)
-          implicit = not narrowed
+          develop_push = event == "push" and ref == "refs/heads/develop"
+          draft = event == "pull_request" and os.environ.get("PR_DRAFT") == "true"
+          fast = draft or develop_push
+          implicit = not (narrowed or fast)
           selector = (bool(explicit) or directive_full or directive_clippy or directive_web
                       or any(os.environ.get(k) == "true" for k in ("INPUT_FULL", "INPUT_CLIPPY", "INPUT_WEB")))
           psc30_bench = ci_push and not selector and "[ci:psc30-bench]" in message
@@ -353,14 +362,17 @@ jobs:
           clippy = (directive_clippy or os.environ.get("INPUT_CLIPPY") == "true" or nightly
                     or (implicit and (root_hit or (event == "pull_request" and bool(direct)))))
           web = (directive_web or os.environ.get("INPUT_WEB") == "true" or full
-                 or (implicit and smoke) or any(p.startswith(WEB_PREFIXES) for p in changed))
+                 or (implicit and smoke)
+                 or (not develop_push and any(p.startswith(WEB_PREFIXES) for p in changed)))
 
           if narrowed:
               check, check_packages = "packages", closure(explicit)
-          elif root_hit or smoke or develop_dispatch or nightly:
+          elif develop_push:
+              check, check_packages = "packages", SMOKE_PACKAGES
+          elif root_hit or (implicit and smoke) or develop_dispatch or nightly:
               check, check_packages = "workspace", set()
-          elif direct:
-              check, check_packages = "packages", closure(direct)
+          elif direct or (draft and smoke):
+              check, check_packages = "packages", closure(direct | (SMOKE_PACKAGES if draft and smoke else set()))
           else:
               check, check_packages = "none", set()
 
@@ -369,7 +381,7 @@ jobs:
           # crates from the tests.
           if full:
               test_packages = set()
-          elif narrowed:
+          elif narrowed or fast:
               test_packages = explicit
           else:
               test_packages = set(direct) | explicit | (SMOKE_PACKAGES if smoke else set())
@@ -417,7 +429,8 @@ jobs:
               "web": str(web).lower(),
               "full": str(full).lower(),
               "clippy": str(clippy).lower(),
-              "smoke": str(smoke).lower(),
+              "smoke": str(not fast and smoke).lower(),
+              "fast": str(fast).lower(),
               "rust_changed": str(rust_changed).lower(),
               "psc30_bench": str(psc30_bench).lower(),
           }
@@ -765,7 +778,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s .github/scripts -p 'test_nextest_matrix.py'
-          python3 .github/scripts/nextest_matrix.py matrix >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/nextest_matrix.py matrix --rebalance >> "$GITHUB_OUTPUT"
 
   nextest-full:
     name: nextest (${{ matrix.id }})
@@ -775,7 +788,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix: ${{ fromJSON(needs.nextest-matrix.outputs.matrix) }}
     services:
       postgres:
@@ -822,7 +835,7 @@ jobs:
         with:
           toolchain: "1.99.1"
           targets: wasm32-wasip2
-      # Lanes restore the focused-test cache and never save, so 15 lanes do
+      # Lanes restore the focused-test cache and never save, so matrix jobs do
       # not compete for the repository's 10 GB cache budget.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
@@ -847,10 +860,14 @@ jobs:
       - name: Run lane
         env:
           NEXTEST_LANE: ${{ matrix.id }}
+          # Runner loss was observed while compiling this unit-test binary.
+          # Bound Cargo concurrency on this lane and retain the default elsewhere.
+          CARGO_BUILD_JOBS: ${{ matrix.id == 'application-unit' && '2' || '' }}
         run: |
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
-          python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE"
+          if [ -z "$CARGO_BUILD_JOBS" ]; then unset CARGO_BUILD_JOBS; fi
+          python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE" --rebalance
       # Report only: not every lane holds parity tests.
       - name: PostgreSQL activity after lane
         if: always()
@@ -1027,6 +1044,8 @@ jobs:
           P_CLIPPY: ${{ needs.changes.outputs.clippy }}
           P_SMOKE: ${{ needs.changes.outputs.smoke }}
           P_RUST_CHANGED: ${{ needs.changes.outputs.rust_changed }}
+          P_FAST: ${{ needs.changes.outputs.fast }}
+          MUST_BE_FAST: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) || (github.event_name == 'push' && github.ref == 'refs/heads/develop') }}
           P_CHECK_PACKAGES: ${{ needs.changes.outputs.check_packages }}
           P_PG_IGNORED_EXPECTED: ${{ needs.changes.outputs.pg_ignored_expected }}
           P_PSC30_BENCH: ${{ needs.changes.outputs.psc30_bench }}
@@ -1037,7 +1056,7 @@ jobs:
           [ "$R_CHANGES" = success ] || problem "changes: $R_CHANGES (required)"
           [ "$R_FMT" = success ] || problem "fmt: $R_FMT (required)"
           if [ "$R_CHANGES" != success ]; then exit 1; fi
-          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE P_RUST_CHANGED P_PSC30_BENCH; do
+          for flag in P_RUST P_WEB P_FULL P_CLIPPY P_SMOKE P_RUST_CHANGED P_FAST P_PSC30_BENCH; do
             case "${!flag}" in true|false) ;; *) problem "plan $flag='${!flag}' is not true or false" ;; esac
           done
           case "$P_CHECK" in none|packages|workspace) ;; *) problem "plan check='$P_CHECK' is out of domain" ;; esac
@@ -1046,8 +1065,9 @@ jobs:
           fi
           if [ "$errors" -ne 0 ]; then exit 1; fi
           # Coherence of the plan itself.
+          [ "$P_FAST" = "$MUST_BE_FAST" ] || problem "plan fast=$P_FAST disagrees with the event"
           if [ "$P_RUST_CHANGED" = true ]; then
-            if [ "$P_FULL" != true ] && [ -z "$P_TEST_PACKAGES" ]; then
+            if [ "$P_FAST" = false ] && [ "$P_FULL" != true ] && [ -z "$P_TEST_PACKAGES" ]; then
               problem "plan is incoherent: Rust changed but full=false and test_packages is empty"
             fi
             [ "$P_CHECK" != none ] || problem "plan is incoherent: Rust changed but check=none"

@@ -194,7 +194,7 @@ def target_args(lane):
     return ["--locked", "-p", lane["package"], *selector]
 
 
-def runner_matrix(document):
+def runner_matrix(document, rebalance=False):
     groups = {}
     integration_index = 0
     for lane in matrix(document)["include"]:
@@ -226,8 +226,14 @@ def runner_matrix(document):
             group = "domain-parsing-rules"
         else:
             group = "support-media"
+        # Separate the two slow adapter targets from the remaining adapters
+        # while keeping the acquisition crate's targets on the same runner.
+        if rebalance and group == "infrastructure-adapters" and package in {
+            "scryer-infrastructure-acquisition", "scryer-infrastructure-metadata",
+        }:
+            group += "-acquisition-metadata"
         groups.setdefault(group, []).append(lane)
-    if len(groups) > 15:
+    if len(groups) > (16 if rebalance else 15):
         raise ValueError("Nextest runner budget exceeded")
     return {"include": [{"id": key, "targets": targets} for key, targets in sorted(groups.items())]}
 
@@ -256,9 +262,9 @@ def run_lane(document, lane):
         (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
-def run_group(group_id):
+def run_group(group_id, rebalance=False):
     document = metadata()
-    group = next(item for item in runner_matrix(document)["include"] if item["id"] == group_id)
+    group = next(item for item in runner_matrix(document, rebalance)["include"] if item["id"] == group_id)
     failed = []
     for lane in group["targets"]:
         try:
@@ -334,15 +340,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["matrix", "run", "verify"])
     parser.add_argument("value", nargs="?")
+    parser.add_argument("--rebalance", action="store_true")
     args = parser.parse_args()
     if args.command == "matrix":
         document = metadata()
-        generated = runner_matrix(document)
+        generated = runner_matrix(document, args.rebalance)
         for lane in matrix(document)["include"]:
             feature_args(document, lane)
         print("matrix=" + json.dumps(generated, separators=(",", ":")))
     elif args.command == "run":
-        run_group(args.value)
+        run_group(args.value, args.rebalance)
     else:
         summarize(json.loads(os.environ["EXPECTED_MATRIX"]), args.value)
 
