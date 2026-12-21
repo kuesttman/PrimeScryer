@@ -8843,6 +8843,57 @@ mod task_runner_tests {
             .collect()
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn maintenance_setting_reschedules_timer_and_advertised_next_run() {
+        use crate::lib_tests::{StoredSettingsRepo, bootstrap};
+        use crate::maintenance_settings::{MaintenanceSettingsPatch, PROWLARR_SYNC_INTERVAL_MINUTES};
+
+        let (app, actor) = bootstrap();
+        let app = app.with_test_overrides(|services| {
+            services.with_settings(std::sync::Arc::new(StoredSettingsRepo::default()))
+        });
+        let now = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
+        app.runtime.environment.set_fixed_now_for_tests(Some(now));
+        let start = tokio::time::Instant::now();
+        let mut changed = app.runtime.events.settings_changed_broadcast.subscribe();
+        let mut timer = AdjustableJobTimer::new(
+            &app,
+            JobKey::ProwlarrSync,
+            &PROWLARR_SYNC_INTERVAL_MINUTES,
+            std::time::Duration::from_mins(1),
+            None,
+        )
+        .await;
+
+        assert_eq!(timer.timer.deadline(), start + std::time::Duration::from_mins(5));
+        assert_eq!(
+            app.runtime.jobs.job_run_tracker.next_run_at(JobKey::ProwlarrSync).await,
+            Some(now + chrono::Duration::minutes(5)),
+        );
+
+        tokio::time::advance(std::time::Duration::from_mins(1)).await;
+        let changed_at = now + chrono::Duration::minutes(1);
+        app.runtime.environment.set_fixed_now_for_tests(Some(changed_at));
+        app.update_maintenance_settings(
+            &actor,
+            MaintenanceSettingsPatch {
+                prowlarr_sync_interval_minutes: Some(12),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+        let change = changed.try_recv();
+        let keys = change.expect("saved settings notify the scheduler");
+        timer.reload(&app, &Ok(keys)).await;
+        assert_eq!(timer.timer.deadline(), start + std::time::Duration::from_mins(13));
+        assert_eq!(
+            app.runtime.jobs.job_run_tracker.next_run_at(JobKey::ProwlarrSync).await,
+            Some(changed_at + chrono::Duration::minutes(12)),
+        );
+    }
+
     #[test]
     fn maintenance_fixtures_keep_file_work_on_the_legacy_housekeeping_cadence() {
         use crate::jobs::housekeeping::HousekeepingPass;
