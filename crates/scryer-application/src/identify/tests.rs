@@ -431,3 +431,50 @@ fn level_zero_limits_neighbors_and_clears_truncated_candidate_links() {
     );
     assert!(!dossier.payload().contains("rtsp:"));
 }
+
+#[test]
+fn known_hostnames_only_redact_in_host_context() {
+    let redactor = Redactor::with_hostnames(["apollo"]);
+    for (text, expected) in [
+        ("Apollo 13", "Apollo 13"),
+        ("Apollo.mkv", "Apollo.mkv"),
+        ("rtsp://apollo/feed", "[redacted]"),
+        (r"\\apollo\share", "[redacted]"),
+        ("operator@apollo", "[redacted]"),
+        ("Apollo:443", "[redacted]"),
+        ("apollo.example.invalid", "[redacted]"),
+        ("/library/apollo/title.mkv", "[redacted]"),
+    ] {
+        let mut value = json!(text);
+        redactor.apply(&mut value, "title");
+        assert_eq!(value, expected, "{text}");
+    }
+}
+
+#[test]
+fn absent_candidate_metadata_is_omitted_even_during_compression() {
+    let mut draft = v0();
+    let mut entry = candidate(1);
+    entry.title = "界".repeat(256);
+    entry.aliases = (0..5).map(|i| format!("{i}{}", "界".repeat(255))).collect();
+    draft.candidates = vec![entry];
+    draft.folder_context.file_sample = (0..30)
+        .map(|i| format!("{i}{}", "界".repeat(510)))
+        .collect();
+    let reduced = vec!["A.mkv".to_owned()];
+    let redactor = Redactor::default();
+    let dossier =
+        Dossier::build(draft, ServerEnvelope::default(), &redactor, Some(&reduced)).unwrap();
+    let value: Value = serde_json::from_str(dossier.payload()).unwrap();
+    for key in [
+        "overview_short",
+        "original_language",
+        "seasons_summary",
+        "community_bridge",
+        "episode_groups",
+        "specials_window",
+    ] {
+        assert!(value["candidates"][0].get(key).is_none(), "{key}");
+    }
+    validate_payload(dossier.payload(), &redactor).unwrap();
+}

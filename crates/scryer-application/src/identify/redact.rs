@@ -64,7 +64,7 @@ fn protocol_field(parent: &str, key: &str) -> bool {
 }
 
 /// Redacts known hostnames supplied by the operator or the local environment,
-/// including single-label hosts that cannot be distinguished from media titles.
+/// when the surrounding syntax identifies them as hosts.
 #[derive(Default)]
 pub struct Redactor {
     hosts: Option<Regex>,
@@ -83,8 +83,8 @@ impl Redactor {
         } else {
             Some(
                 Regex::new(&format!(
-                    r"(?i)(?:^|[^a-z0-9-])(?:{})(?:$|[^a-z0-9-])",
-                    hosts.join("|")
+                    r"(?i)(?:@|\\\\)(?:{names})(?:$|[^a-z0-9-])|(?:^|[^a-z0-9.-])(?:{names}):[0-9]{{1,5}}(?:$|[^a-z0-9:])|(?:^|[^a-z0-9.-])(?P<dns>(?:{names})(?:\.[a-z0-9-]+)+)(?:$|[^a-z0-9.-])",
+                    names = hosts.join("|")
                 ))
                 .expect("escaped hostname patterns"),
             )
@@ -94,10 +94,16 @@ impl Redactor {
 
     fn sensitive(&self, text: &str) -> bool {
         sensitive_content(text)
-            || self
-                .hosts
-                .as_ref()
-                .is_some_and(|hosts| hosts.is_match(text))
+            || self.hosts.as_ref().is_some_and(|hosts| {
+                hosts.captures_iter(text).any(|found| {
+                    found.name("dns").is_none_or(|dns| {
+                        scryer_media_types::formats::media_format_for_path(std::path::Path::new(
+                            dns.as_str(),
+                        ))
+                        .is_none()
+                    })
+                })
+            })
     }
 
     pub(super) fn apply(&self, value: &mut Value, field: &str) {

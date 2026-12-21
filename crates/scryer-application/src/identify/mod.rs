@@ -100,12 +100,8 @@ impl Dossier {
 
         if serialized_size(&value)? > MAX_DOSSIER_BYTES {
             for candidate in array_mut(&mut value["candidates"])? {
-                shorten(&mut candidate["overview_short"], 160);
-                if candidate["overview_short"].is_null() {
-                    candidate
-                        .as_object_mut()
-                        .expect("candidate object")
-                        .remove("overview_short");
+                if let Some(overview) = candidate.get_mut("overview_short") {
+                    shorten(overview, 160);
                 }
             }
         }
@@ -206,7 +202,14 @@ pub fn validate_payload(payload: &str, redactor: &Redactor) -> Result<(), Dossie
         .ok_or(DossierError::Schema)?;
     for candidate in array_mut(&mut value["candidates"])? {
         let fields = candidate.as_object_mut().ok_or(DossierError::Schema)?;
-        for key in ["overview_short", "original_language"] {
+        for key in [
+            "overview_short",
+            "original_language",
+            "seasons_summary",
+            "community_bridge",
+            "episode_groups",
+            "specials_window",
+        ] {
             if fields.get(key).is_some_and(Value::is_null) {
                 return Err(DossierError::Schema);
             }
