@@ -197,6 +197,18 @@ async fn restore_bundle_parts_into_sqlite_pool(
                 ))
             })?;
 
+        // The reservation table is excluded from backups. Retire local
+        // reservations before replacing their budget rows in this transaction.
+        if row_counts.contains_key("ps_identify_budgets") {
+            sqlx::query("DELETE FROM ps_identify_budget_reservations")
+                .execute(&mut *conn)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to clear identification reservations: {error}"
+                    ))
+                })?;
+        }
         for table in restore_tables.iter().rev() {
             let sql = format!("DELETE FROM {}", quote_identifier(table));
             sqlx::query(sqlx::AssertSqlSafe(&*sql))

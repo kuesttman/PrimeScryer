@@ -25,6 +25,7 @@ use crate::error_reasons::{
 use crate::sqlite::SqliteServices;
 
 mod catalog_sources;
+mod identify;
 
 /// One `ps_schema_migrations` row as `(checksum, checksum_algo, description)`.
 type LedgerRow = (Vec<u8>, String, String);
@@ -70,10 +71,16 @@ const TEST_TRACK: &[PsMigration] = &[TEST_WIDGETS, TEST_GADGETS];
 /// Checksums of released migrations, `(version, BLAKE3 hex)`. A released
 /// migration is immutable: editing its SQL or description breaks every
 /// installed ledger. Append the checksum when a migration ships.
-const RELEASED_CHECKSUMS: &[(i64, &str)] = &[(
-    1,
-    "d396fbc8deb2dce5f4275364ad9dd087615e8f5c01e932f3fa634f95a5ce0e5a",
-)];
+const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
+    (
+        1,
+        "d396fbc8deb2dce5f4275364ad9dd087615e8f5c01e932f3fa634f95a5ce0e5a",
+    ),
+    (
+        2,
+        "2f3ed3d4c5f884046c09483e1b1ba035b265100b7402de60053dfe98aee71075",
+    ),
+];
 
 // ---------------------------------------------------------------------------
 // Helpers
