@@ -179,12 +179,21 @@ async fn exercise(db: &StoreDatastore) {
         );
     }
 
-    exec(db, "ANALYZE ps_identify_suggestions", vec![])
-        .await
-        .unwrap();
+    let postgres = matches!(db, StoreDatastore::Postgres { .. });
+    if let StoreDatastore::Postgres { pool } = db {
+        // Model a maintained queue: the covering indexes can answer from the
+        // visibility map once the fixture's freshly inserted rows are visible.
+        sqlx::query("VACUUM ANALYZE ps_identify_suggestions")
+            .execute(pool)
+            .await
+            .unwrap();
+    } else {
+        exec(db, "ANALYZE ps_identify_suggestions", vec![])
+            .await
+            .unwrap();
+    }
     let library_filter =
         "library_id = 'lib0' AND operator_decision = 'pending' AND status = 'suggested_high'";
-    let postgres = matches!(db, StoreDatastore::Postgres { .. });
     for (filter, idx) in [
         (library_filter, "ps_idx_identify_suggestions_lib_queue"),
         (

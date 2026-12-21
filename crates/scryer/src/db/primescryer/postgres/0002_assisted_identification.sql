@@ -158,13 +158,13 @@ CREATE INDEX ps_idx_identify_budget_res_budget
     ON ps_identify_budget_reservations (budget_id);
 
 CREATE INDEX ps_idx_identify_budget_res_open
-    ON ps_identify_budget_reservations (budget_id, status, created_at, reservation_id) WHERE status IN ('reserved', 'uncertain_pending_reconcile');
+    ON ps_identify_budget_reservations (budget_id, status, created_at, reservation_id COLLATE "C") WHERE status IN ('reserved', 'uncertain_pending_reconcile');
 
 CREATE INDEX ps_idx_identify_runs_budget
     ON ps_identify_runs (budget_id);
 
 CREATE INDEX ps_idx_identify_runs_status
-    ON ps_identify_runs (status, started_at DESC, id);
+    ON ps_identify_runs (status, started_at DESC, id COLLATE "C");
 
 CREATE INDEX ps_idx_identify_dossiers_run
     ON ps_identify_dossiers (run_id);
@@ -173,19 +173,21 @@ CREATE INDEX ps_idx_identify_dossiers_hash
     ON ps_identify_dossiers (dossier_hash);
 
 CREATE INDEX ps_idx_identify_dossiers_item
-    ON ps_identify_dossiers (item_key, created_at DESC, id);
+    ON ps_identify_dossiers (item_key, created_at DESC, id COLLATE "C");
 
 CREATE INDEX ps_idx_identify_payloads_expires
-    ON ps_identify_dossier_payloads (expires_at, dossier_id);
+    ON ps_identify_dossier_payloads (expires_at, dossier_id COLLATE "C");
 
 CREATE INDEX ps_idx_identify_suggestions_dossier
     ON ps_identify_suggestions (dossier_id);
 
 CREATE INDEX ps_idx_identify_suggestions_queue
-    ON ps_identify_suggestions (operator_decision, status, confidence_bp DESC, id);
+    ON ps_identify_suggestions (operator_decision, status, confidence_bp DESC, id COLLATE "C")
+    INCLUDE (dossier_id, library_id, verifier_reason_code);
 
 CREATE INDEX ps_idx_identify_suggestions_lib_queue
-    ON ps_identify_suggestions (library_id, operator_decision, status, confidence_bp DESC, id);
+    ON ps_identify_suggestions (library_id, operator_decision, status, confidence_bp DESC, id COLLATE "C")
+    INCLUDE (dossier_id, verifier_reason_code);
 
 CREATE INDEX ps_idx_identify_suggestions_pending_import
     ON ps_identify_suggestions (pending_import_id) WHERE pending_import_id IS NOT NULL;
@@ -194,25 +196,25 @@ CREATE INDEX ps_idx_identify_suggestions_s00_claim
     ON ps_identify_suggestions (library_id, proposed_tmdb_id, proposed_season) WHERE operator_decision IN ('pending', 'accepted') AND proposed_season = 0;
 
 CREATE INDEX ps_idx_identify_suggestions_item
-    ON ps_identify_suggestions (item_key, created_at DESC, id);
+    ON ps_identify_suggestions (item_key, created_at DESC, id COLLATE "C");
 
 CREATE INDEX ps_idx_identify_suggestions_history
-    ON ps_identify_suggestions (operator_decision, decided_at, id);
+    ON ps_identify_suggestions (operator_decision, decided_at, id COLLATE "C");
 
 CREATE INDEX ps_idx_identify_series_locks_expires
     ON ps_identify_series_locks (lease_expires_at, tmdb_id);
 
 CREATE INDEX ps_idx_identify_llm_cache_expires
-    ON ps_identify_llm_cache (expires_at, cache_key);
+    ON ps_identify_llm_cache (expires_at, cache_key COLLATE "C");
 
 CREATE INDEX ps_idx_identify_artifact_refs_blob
     ON ps_identify_artifact_refs (blob_id, released_at, expires_at);
 
 CREATE INDEX ps_idx_identify_artifact_refs_exp
-    ON ps_identify_artifact_refs (expires_at, id) WHERE released_at IS NULL;
+    ON ps_identify_artifact_refs (expires_at, id COLLATE "C") WHERE released_at IS NULL;
 
 CREATE UNIQUE INDEX ps_idx_identify_blobs_sha256
     ON ps_identify_working_blobs (producer, sha256) WHERE state <> 'purged';
 
 CREATE INDEX ps_idx_identify_blobs_state
-    ON ps_identify_working_blobs (state, blob_id) WHERE state IN ('active', 'purging');
+    ON ps_identify_working_blobs (state, blob_id COLLATE "C") WHERE state IN ('active', 'purging');
