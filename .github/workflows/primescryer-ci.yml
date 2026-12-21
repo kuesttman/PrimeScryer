@@ -860,9 +860,13 @@ jobs:
       - name: Run lane
         env:
           NEXTEST_LANE: ${{ matrix.id }}
+          # Runner loss was observed while compiling this unit-test binary.
+          # Bound Cargo concurrency on this lane and retain the default elsewhere.
+          CARGO_BUILD_JOBS: ${{ matrix.id == 'application-unit' && '2' || '' }}
         run: |
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
+          if [ -z "$CARGO_BUILD_JOBS" ]; then unset CARGO_BUILD_JOBS; fi
           python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE" --rebalance
       # Report only: not every lane holds parity tests.
       - name: PostgreSQL activity after lane

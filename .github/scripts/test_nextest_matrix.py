@@ -55,38 +55,24 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(sorted(flattened, key=lambda lane: lane["id"]), matrix(data)["include"])
         self.assertEqual(groups, runner_matrix(data)["include"])
 
-    def test_rebalanced_groups_keep_all_targets_and_partition_heavy_binaries(self):
+    def test_rebalanced_groups_compile_each_target_once(self):
+        acquisition = "scryer-infrastructure-acquisition"
+        metadata = "scryer-infrastructure-metadata"
         data = document(
-            package("scryer", [
-                {"name": name, "kind": ["test"], "test": True}
-                for name in ["integration_graphql", *(f"integration_{i}" for i in range(12))]
-            ]),
             package("scryer-application"),
             package("scryer-infrastructure-runtime"),
             package("scryer-infrastructure-library"),
-            package("scryer-interface"),
-            package("scryer-infrastructure-acquisition"),
-            package("scryer-infrastructure-workflow"),
+            package(acquisition),
+            package(metadata),
             package("scryer-infrastructure-identity"),
         )
         groups = runner_matrix(data, rebalance=True)["include"]
         self.assertEqual(groups, runner_matrix(data, rebalance=True)["include"])
-        seen = {}
-        for group in groups:
-            for lane in group["targets"]:
-                base_id = lane["id"].split("--part-")[0]
-                seen.setdefault(base_id, []).append(lane.get("partition"))
-        self.assertEqual(set(seen), {lane["id"] for lane in matrix(data)["include"]})
-        split = {
-            "scryer--test--integration_graphql": 3,
-            "scryer-infrastructure-runtime--lib--scryer_infrastructure_runtime": 3,
-            "scryer-infrastructure-library--lib--scryer_infrastructure_library": 2,
-            "scryer-application--lib--scryer_application": 2,
-        }
-        for lane_id, partitions in seen.items():
-            count = split.get(lane_id)
-            expected = [f"count:{index}/{count}" for index in range(1, count + 1)] if count else [None]
-            self.assertEqual(sorted(partitions), expected)
+        flattened = [lane for group in groups for lane in group["targets"]]
+        self.assertEqual(sorted(flattened, key=lambda lane: lane["id"]), matrix(data)["include"])
+        by_group = {group["id"]: {lane["package"] for lane in group["targets"]} for group in groups}
+        self.assertEqual(by_group["infrastructure-adapters-acquisition-metadata"], {acquisition, metadata})
+        self.assertEqual(by_group["infrastructure-adapters"], {"scryer-infrastructure-identity"})
 
     def test_group_continues_after_a_target_failure(self):
         data = document(package("a"), package("b"))

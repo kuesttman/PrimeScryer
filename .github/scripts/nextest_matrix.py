@@ -205,7 +205,7 @@ def runner_matrix(document, rebalance=False):
             elif lane["target"] == "integration_graphql":
                 group = "scryer-graphql"
             else:
-                group = f"scryer-integration-{integration_index % (5 if rebalance else 3) + 1}"
+                group = f"scryer-integration-{integration_index % 3 + 1}"
                 integration_index += 1
         elif package == "scryer-application":
             group = "application-unit" if lane["kind"] == "lib" else "application-integration"
@@ -226,44 +226,20 @@ def runner_matrix(document, rebalance=False):
             group = "domain-parsing-rules"
         else:
             group = "support-media"
-        if rebalance:
-            if group == "infrastructure-adapters":
-                if package in {"scryer-infrastructure-acquisition", "scryer-infrastructure-notifications"}:
-                    group += "-acquisition"
-                elif package in {"scryer-infrastructure-metadata", "scryer-infrastructure-identity"}:
-                    group += "-metadata"
-                else:
-                    group += "-workflow"
-            elif group == "datastore" and package != "scryer-infrastructure-datastore":
-                group += "-dependencies"
-            elif group == "interfaces" and lane["kind"] == "bin":
-                group += "-schema"
-            elif group == "infrastructure-library" and lane["kind"] != "lib":
-                group += "-integration"
-
-            # Based on the build/test receipts from run 50749965772. Split
-            # test-heavy binaries only: partitions each rebuild the target.
-            partitions = {
-                "application-unit": 2,
-                "infrastructure-library": 2,
-                "infrastructure-runtime": 3,
-                "scryer-graphql": 3,
-            }.get(group, 1)
-            if partitions > 1:
-                for index in range(1, partitions + 1):
-                    part = {**lane, "id": f"{lane['id']}--part-{index}",
-                            "partition": f"count:{index}/{partitions}"}
-                    groups.setdefault(f"{group}-{index}", []).append(part)
-                continue
+        # Separate the two slow adapter targets from the remaining adapters
+        # while keeping the acquisition crate's targets on the same runner.
+        if rebalance and group == "infrastructure-adapters" and package in {
+            "scryer-infrastructure-acquisition", "scryer-infrastructure-metadata",
+        }:
+            group += "-acquisition-metadata"
         groups.setdefault(group, []).append(lane)
-    if len(groups) > (29 if rebalance else 15):
+    if len(groups) > (16 if rebalance else 15):
         raise ValueError("Nextest runner budget exceeded")
     return {"include": [{"id": key, "targets": targets} for key, targets in sorted(groups.items())]}
 
 
 def run_lane(document, lane):
     args = target_args(lane) + feature_args(document, lane)
-    partition = ["--partition", lane["partition"]] if "partition" in lane else []
     output = Path("nextest-results") / lane["id"]
     output.mkdir(parents=True, exist_ok=True)
     receipt = {"lane": lane, "args": args, "success": False,
@@ -273,11 +249,11 @@ def run_lane(document, lane):
         subprocess.run(["cargo", "nextest", "run", *args, "--no-run", "--timings"], check=True)
         receipt["build_seconds"] = round(time.monotonic() - start, 3)
         with (output / "inventory.json").open("w") as handle:
-            subprocess.run(["cargo", "nextest", "list", *args, *partition, "--message-format", "json"],
+            subprocess.run(["cargo", "nextest", "list", *args, "--message-format", "json"],
                            stdout=handle, check=True)
         test_start = time.monotonic()
         # Empty platform-gated targets remain represented and successfully built.
-        subprocess.run(["cargo", "nextest", "run", *args, *partition, "--no-fail-fast", "--no-tests", "warn"],
+        subprocess.run(["cargo", "nextest", "run", *args, "--no-fail-fast", "--no-tests", "warn"],
                        check=True)
         receipt["test_seconds"] = round(time.monotonic() - test_start, 3)
         receipt["success"] = True
@@ -344,9 +320,7 @@ def summarize(expected, directory):
                 lane["package"], lane["target"], lane["kind"]
             ):
                 raise ValueError(f"Unexpected test binary in {lane['id']}: {suite_id}")
-            for test, details in suite["testcases"].items():
-                if "partition" in lane and details["filter-match"]["status"] != "matches":
-                    continue
+            for test in suite["testcases"]:
                 identity = (suite_id, test)
                 if identity in tests:
                     raise ValueError(f"Duplicate test across lanes: {identity}")
