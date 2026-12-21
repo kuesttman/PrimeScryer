@@ -16,6 +16,9 @@
 //! and leaves its files in place; partial files from an untrusted resume stay
 //! on disk and the next attempt writes a fresh `.part` name.
 
+mod queue_limits;
+pub use queue_limits::{HttpQueueLimitsConfigError, initialize_http_queue_limits};
+
 mod engine;
 mod job_folder;
 mod linked;

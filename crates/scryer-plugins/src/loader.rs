@@ -1769,7 +1769,7 @@ impl WasmDownloadClientPluginProvider {
             command_config,
             allowed_hosts,
             egress_policy,
-            crate::download_client_adapter::DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
+            scryer_outbound_http::download_client_plugin_timeout(),
             None,
             archive_provider,
             proxy_config.map(|proxy_config| crate::plugin_http_host::ProxyPolicy {

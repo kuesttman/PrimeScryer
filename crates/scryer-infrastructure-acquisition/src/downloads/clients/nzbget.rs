@@ -31,7 +31,6 @@ use super::{
 
 // NZBGet can take a while to serialize large queue and history responses. Safe reads may make
 // three attempts, so 90 seconds per attempt still fits beneath the default 300-second client gate.
-const NZBGET_HTTP_REQUEST_TIMEOUT: Duration = scryer_outbound_http::DOWNLOAD_CLIENT_HTTP_TIMEOUT;
 
 #[derive(Clone)]
 pub struct NzbgetDownloadClient {
@@ -147,7 +146,7 @@ impl NzbgetDownloadClient {
                     .outbound_http
                     .client()
                     .post(&endpoint)
-                    .timeout(NZBGET_HTTP_REQUEST_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
                     .header("Content-Type", "application/json")
                     .json(&payload);
 
@@ -217,7 +216,7 @@ impl NzbgetDownloadClient {
                     .outbound_http
                     .client()
                     .post(&endpoint)
-                    .timeout(NZBGET_HTTP_REQUEST_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
                     .header("Content-Type", "application/json")
                     .json(&payload);
 
@@ -396,7 +395,7 @@ impl NzbgetDownloadClient {
                         .outbound_http
                         .client()
                         .post(&endpoint)
-                        .timeout(NZBGET_HTTP_REQUEST_TIMEOUT)
+                        .timeout(scryer_outbound_http::download_client_http_timeout())
                         .header("Content-Type", "application/json")
                         .header(reqwest::header::CONTENT_LENGTH, content_length.to_string())
                         .body(reqwest::Body::wrap_stream(

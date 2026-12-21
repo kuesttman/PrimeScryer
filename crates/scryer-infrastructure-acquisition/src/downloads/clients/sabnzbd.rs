@@ -163,8 +163,6 @@ enum SabApiAuth {
 const SAB_ADDFILE_UPLOAD_FIELD: &str = "name";
 // Safe reads may make three attempts. Ninety seconds per attempt plus the
 // bounded retry backoff remains below the default 300-second feedback gate.
-const SABNZBD_HTTP_REQUEST_TIMEOUT: std::time::Duration =
-    scryer_outbound_http::DOWNLOAD_CLIENT_HTTP_TIMEOUT;
 const SAB_SECRET_QUERY_KEYS: &[&str] = &["apikey", "api_key", "ma_password", "password"];
 
 #[derive(Clone)]
@@ -387,7 +385,7 @@ impl SabnzbdDownloadClient {
                                 .client()
                                 .get(url)
                                 .query(&form_or_query)
-                                .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT)
+                                .timeout(scryer_outbound_http::download_client_http_timeout())
                         })
                         .await
                 }
@@ -409,7 +407,7 @@ impl SabnzbdDownloadClient {
                                 .post(url)
                                 .header("Content-Type", "application/x-www-form-urlencoded")
                                 .body(encoded_form.clone())
-                                .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT)
+                                .timeout(scryer_outbound_http::download_client_http_timeout())
                         })
                         .await
                 }
@@ -989,7 +987,7 @@ impl SabnzbdDownloadClient {
                     Ok::<_, AppError>(
                         request_builder
                             .multipart(form)
-                            .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT),
+                            .timeout(scryer_outbound_http::download_client_http_timeout()),
                     )
                 }
             })
@@ -1562,7 +1560,7 @@ impl DownloadClient for SabnzbdDownloadClient {
                     .post(&url)
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .body(body.clone())
-                    .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
             })
             .await
         {

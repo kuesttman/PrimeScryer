@@ -86,6 +86,7 @@ pub(crate) struct HttpEngine {
     pub(crate) client_id: String,
     pub(crate) download_dir: PathBuf,
     store: HttpStateStore,
+    queue_limits: super::queue_limits::QueueLimits,
     limits: std::sync::Mutex<HttpEngineLimits>,
     egress: std::sync::Mutex<Egress>,
     /// What the egress was built from; an unchanged key keeps the client and
@@ -164,6 +165,7 @@ impl HttpEngine {
             client_id,
             download_dir,
             store,
+            queue_limits: super::queue_limits::queue_limits(),
             host_limiter: super::transfer::HostLimiter::new(limits.max_connections_per_host),
             limiter: Arc::new(BandwidthLimiter::new(bytes_per_second(
                 limits.bandwidth_limit_kbps,
@@ -434,9 +436,10 @@ impl HttpEngine {
                 .iter()
                 .filter(|job| !job.state.is_terminal())
                 .count();
-            if active >= MAX_ACTIVE_JOBS {
+            if active >= self.queue_limits.active {
                 return Err(AppError::download_submit_unavailable(format!(
-                    "the HTTP downloader already holds {MAX_ACTIVE_JOBS} unfinished downloads"
+                    "the HTTP downloader already holds {} unfinished downloads",
+                    self.queue_limits.active
                 )));
             }
             if inner.document.jobs.iter().any(|existing| {
@@ -448,7 +451,7 @@ impl HttpEngine {
                 ));
             }
             inner.document.jobs.push(job);
-            prune_finished(&mut inner.document)
+            prune_finished(&mut inner.document, self.queue_limits.retained)
         };
         self.persist().await?;
         self.forget_progress(&pruned).await;
@@ -480,7 +483,10 @@ impl HttpEngine {
             if adopted == 0 {
                 return Ok(0);
             }
-            (adopted, prune_finished(&mut inner.document))
+            (
+                adopted,
+                prune_finished(&mut inner.document, self.queue_limits.retained),
+            )
         };
         self.persist().await?;
         self.forget_progress(&pruned).await;
@@ -1289,16 +1295,16 @@ fn find_job_mut<'a>(document: &'a mut HttpQueueDocument, id: &str) -> AppResult<
 
 /// Keep the newest finished jobs within the retention bound and return the
 /// ids dropped. Dropping a job from the document leaves its files untouched.
-fn prune_finished(document: &mut HttpQueueDocument) -> Vec<String> {
+fn prune_finished(document: &mut HttpQueueDocument, retained: usize) -> Vec<String> {
     let finished = document
         .jobs
         .iter()
         .filter(|job| job.state.is_terminal())
         .count();
-    if finished <= MAX_RETAINED_FINISHED_JOBS {
+    if finished <= retained {
         return Vec::new();
     }
-    let excess = finished - MAX_RETAINED_FINISHED_JOBS;
+    let excess = finished - retained;
     let mut by_age: Vec<(chrono::DateTime<Utc>, String)> = document
         .jobs
         .iter()

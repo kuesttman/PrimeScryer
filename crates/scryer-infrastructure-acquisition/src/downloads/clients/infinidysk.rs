@@ -80,8 +80,6 @@ const MAX_REPLY_BYTES: usize = 4 * 1024 * 1024;
 /// few megabytes; a reply past this is not one.
 const MAX_LIST_REPLY_BYTES: usize = 64 * 1024 * 1024;
 
-const HTTP_TIMEOUT: std::time::Duration = scryer_outbound_http::DOWNLOAD_CLIENT_HTTP_TIMEOUT;
-
 #[derive(Clone)]
 pub struct InfinidyskDownloadClient {
     base_url: String,
@@ -165,7 +163,7 @@ impl InfinidyskDownloadClient {
                     .get(&self.api_url)
                     .query(&query)
                     .header(API_KEY_HEADER, &self.api_key)
-                    .timeout(HTTP_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
             })
             .await
             .map_err(|error| map_outbound_error(operation, error))?;
@@ -320,7 +318,7 @@ impl InfinidyskDownloadClient {
                     .query(&query)
                     .header(API_KEY_HEADER, &self.api_key)
                     .multipart(multipart::Form::new().part(NZB_UPLOAD_FIELD, part))
-                    .timeout(HTTP_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
             })
             .await
             .map_err(map_add_send_error)?;
@@ -358,7 +356,7 @@ impl InfinidyskDownloadClient {
                     .header(API_KEY_HEADER, &self.api_key)
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .body(body.clone())
-                    .timeout(HTTP_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
             })
             .await
             .map_err(map_add_send_error)?;
@@ -732,7 +730,7 @@ impl DownloadClient for InfinidyskDownloadClient {
                     .header(API_KEY_HEADER, &self.api_key)
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .body(body.clone())
-                    .timeout(HTTP_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
             })
             .await
         {

@@ -40,20 +40,9 @@ use super::{
 
 const DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY: &str = "download_client.routing";
 const LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY: &str = "nzbget.client_routing";
-const DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS_ENV: &str =
-    "SCRYER_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS";
 const DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY: usize = 4;
 
-pub fn download_client_feedback_timeout() -> Duration {
-    static CACHED: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
-    *CACHED.get_or_init(|| {
-        let raw = std::env::var(DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS_ENV).ok();
-        parse_download_client_feedback_timeout(
-            raw.as_deref(),
-            scryer_outbound_http::DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT,
-        )
-    })
-}
+pub use scryer_outbound_http::download_client_feedback_timeout;
 
 /// Read a staged NZB back out of its zstd frame, for handing to a browser.
 pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResult<Vec<u8>> {
@@ -110,15 +99,6 @@ async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<Grab
     })
     .await
     .unwrap_or_default()
-}
-
-fn parse_download_client_feedback_timeout(raw: Option<&str>, default: Duration) -> Duration {
-    raw.map(str::trim)
-        .filter(|value| !value.is_empty())
-        .and_then(|value| value.parse::<u64>().ok())
-        .filter(|seconds| *seconds > 0)
-        .map(Duration::from_secs)
-        .unwrap_or(default)
 }
 
 fn download_feedback_timeout_message(timeout: Duration) -> String {
@@ -10090,28 +10070,6 @@ mod tests {
         assert_eq!(
             status.remote_output_roots,
             vec!["/Volumes/downloads/complete".to_string()]
-        );
-    }
-
-    #[test]
-    fn download_client_feedback_timeout_configuration_uses_positive_seconds() {
-        let default = scryer_outbound_http::DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT;
-
-        assert_eq!(
-            parse_download_client_feedback_timeout(None, default),
-            default
-        );
-        assert_eq!(
-            parse_download_client_feedback_timeout(Some(" 600 "), default),
-            Duration::from_secs(600)
-        );
-        assert_eq!(
-            parse_download_client_feedback_timeout(Some("0"), default),
-            default
-        );
-        assert_eq!(
-            parse_download_client_feedback_timeout(Some("invalid"), default),
-            default
         );
     }
 

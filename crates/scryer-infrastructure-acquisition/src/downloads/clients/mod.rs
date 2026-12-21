@@ -1,4 +1,5 @@
 mod http;
+pub use http::{HttpQueueLimitsConfigError, initialize_http_queue_limits};
 mod infinidysk;
 mod nzbget;
 mod router;

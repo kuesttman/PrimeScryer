@@ -42,8 +42,6 @@ use crate::wasmtime_host::{DownloadClientComponentInvocation, process_download_c
 
 // Keep plugin work below the outer download-feedback gate while leaving enough
 // room for large client responses on slower hosts.
-pub(crate) const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: std::time::Duration =
-    scryer_outbound_http::DOWNLOAD_CLIENT_PLUGIN_TIMEOUT;
 /// Which runtime serves this client's operations.
 ///
 /// The legacy reactor is instantiated once and re-entered under a mutex. The
@@ -253,7 +251,7 @@ impl WasmDownloadClient {
             // This family has never been granted filesystem authority on any
             // runtime; see the world docs.
             preopens: Vec::new(),
-            timeout: DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
+            timeout: scryer_outbound_http::download_client_plugin_timeout(),
             memory_max_bytes: None,
             command_host: client.command_host.clone(),
         };
@@ -3184,7 +3182,7 @@ mod component_routing_tests {
             std::collections::BTreeMap::new(),
             Vec::new(),
             scryer_outbound_http::PluginEgressPolicy::default(),
-            DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
+            scryer_outbound_http::download_client_plugin_timeout(),
             None,
             None,
         )
