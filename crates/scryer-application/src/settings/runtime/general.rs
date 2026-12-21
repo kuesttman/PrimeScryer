@@ -630,6 +630,7 @@ impl AppUseCase {
     }
 
     pub async fn sync_image_cache_runtime_limit(&self) -> AppResult<()> {
+        self.sync_image_proxy_policy().await?;
         let settings = self.load_general_settings().await?;
         self.services
             .library

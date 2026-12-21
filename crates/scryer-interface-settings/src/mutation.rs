@@ -1245,6 +1245,10 @@ impl SettingsMutations {
                 download_enrichment_negative_ttl_seconds: input
                     .download_enrichment_negative_ttl_seconds,
                 housekeeping_delete_batch: input.housekeeping_delete_batch,
+                image_proxy_fresh_days: input.image_proxy_fresh_days,
+                image_proxy_stale_days: input.image_proxy_stale_days,
+                image_proxy_host_rps: input.image_proxy_host_rps,
+                image_proxy_host_burst: input.image_proxy_host_burst,
                 full_hash_backfill_page_size: input.full_hash_backfill_page_size,
                 full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
                 full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,

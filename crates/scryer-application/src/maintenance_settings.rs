@@ -82,6 +82,34 @@ pub const HOUSEKEEPING_DELETE_BATCH: AcquisitionIntegerSetting = AcquisitionInte
     maximum: 5000,
     reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
 };
+pub const IMAGE_PROXY_FRESH_DAYS: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.image_proxy_fresh_days",
+    default: 7,
+    minimum: 1,
+    maximum: 14,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const IMAGE_PROXY_STALE_DAYS: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.image_proxy_stale_days",
+    default: 30,
+    minimum: 7,
+    maximum: 60,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const IMAGE_PROXY_HOST_RPS: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.image_proxy_host_rps",
+    default: 100,
+    minimum: 5,
+    maximum: 100,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const IMAGE_PROXY_HOST_BURST: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.image_proxy_host_burst",
+    default: 100,
+    minimum: 5,
+    maximum: 100,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -121,6 +149,38 @@ pub const DISCOVERY_SECTION_CACHE_TTL_MINUTES: AcquisitionIntegerSetting =
         reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
     };
 
+/// In-memory policy for image cache reads and upstream fetches.
+#[derive(Clone, Copy)]
+pub struct ImageProxyPolicy {
+    pub fresh_days: i64,
+    pub stale_days: i64,
+    pub requests_per_second: u32,
+    pub burst: u32,
+}
+
+impl Default for ImageProxyPolicy {
+    fn default() -> Self {
+        Self {
+            fresh_days: i64::from(IMAGE_PROXY_FRESH_DAYS.default),
+            stale_days: i64::from(IMAGE_PROXY_STALE_DAYS.default),
+            requests_per_second: IMAGE_PROXY_HOST_RPS.default as u32,
+            burst: IMAGE_PROXY_HOST_BURST.default as u32,
+        }
+    }
+}
+
+impl ImageProxyPolicy {
+    async fn load(repository: Option<&dyn crate::SettingsRepository>) -> AppResult<Self> {
+        let fresh_days = i64::from(IMAGE_PROXY_FRESH_DAYS.load(repository).await?);
+        Ok(Self {
+            fresh_days,
+            stale_days: i64::from(IMAGE_PROXY_STALE_DAYS.load(repository).await?).max(fresh_days),
+            requests_per_second: IMAGE_PROXY_HOST_RPS.load(repository).await? as u32,
+            burst: IMAGE_PROXY_HOST_BURST.load(repository).await? as u32,
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct MaintenanceSettings {
     pub prowlarr_sync_interval_minutes: i32,
@@ -133,6 +193,10 @@ pub struct MaintenanceSettings {
     pub download_enrichment_positive_ttl_seconds: i32,
     pub download_enrichment_negative_ttl_seconds: i32,
     pub housekeeping_delete_batch: i32,
+    pub image_proxy_fresh_days: i32,
+    pub image_proxy_stale_days: i32,
+    pub image_proxy_host_rps: i32,
+    pub image_proxy_host_burst: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -152,6 +216,10 @@ pub struct MaintenanceSettingsPatch {
     pub download_enrichment_positive_ttl_seconds: Option<i32>,
     pub download_enrichment_negative_ttl_seconds: Option<i32>,
     pub housekeeping_delete_batch: Option<i32>,
+    pub image_proxy_fresh_days: Option<i32>,
+    pub image_proxy_stale_days: Option<i32>,
+    pub image_proxy_host_rps: Option<i32>,
+    pub image_proxy_host_burst: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -160,6 +228,15 @@ pub struct MaintenanceSettingsPatch {
 }
 
 impl AppUseCase {
+    pub(crate) async fn sync_image_proxy_policy(&self) -> AppResult<()> {
+        let policy = ImageProxyPolicy::load(Some(self.services.config.settings.as_ref())).await?;
+        self.services
+            .library
+            .image_proxy_cache_control
+            .set_runtime_policy(policy);
+        Ok(())
+    }
+
     pub async fn get_maintenance_settings(&self, actor: &User) -> AppResult<MaintenanceSettings> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
@@ -193,6 +270,10 @@ impl AppUseCase {
                 .load(repository)
                 .await?,
             housekeeping_delete_batch: HOUSEKEEPING_DELETE_BATCH.load(repository).await?,
+            image_proxy_fresh_days: IMAGE_PROXY_FRESH_DAYS.load(repository).await?,
+            image_proxy_stale_days: IMAGE_PROXY_STALE_DAYS.load(repository).await?,
+            image_proxy_host_rps: IMAGE_PROXY_HOST_RPS.load(repository).await?,
+            image_proxy_host_burst: IMAGE_PROXY_HOST_BURST.load(repository).await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -255,6 +336,10 @@ impl AppUseCase {
                 patch.download_enrichment_negative_ttl_seconds,
             ),
             (&HOUSEKEEPING_DELETE_BATCH, patch.housekeeping_delete_batch),
+            (&IMAGE_PROXY_FRESH_DAYS, patch.image_proxy_fresh_days),
+            (&IMAGE_PROXY_STALE_DAYS, patch.image_proxy_stale_days),
+            (&IMAGE_PROXY_HOST_RPS, patch.image_proxy_host_rps),
+            (&IMAGE_PROXY_HOST_BURST, patch.image_proxy_host_burst),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
                 patch.full_hash_backfill_page_size,
@@ -310,6 +395,37 @@ impl AppUseCase {
                 ));
             }
         }
+        let image_settings_changed = patch.image_proxy_fresh_days.is_some()
+            || patch.image_proxy_stale_days.is_some()
+            || patch.image_proxy_host_rps.is_some()
+            || patch.image_proxy_host_burst.is_some();
+        let image_policy = if image_settings_changed {
+            let current =
+                ImageProxyPolicy::load(Some(self.services.config.settings.as_ref())).await?;
+            let policy = ImageProxyPolicy {
+                fresh_days: patch
+                    .image_proxy_fresh_days
+                    .map_or(current.fresh_days, i64::from),
+                stale_days: patch
+                    .image_proxy_stale_days
+                    .map_or(current.stale_days, i64::from),
+                requests_per_second: patch
+                    .image_proxy_host_rps
+                    .map_or(current.requests_per_second, |value| value as u32),
+                burst: patch
+                    .image_proxy_host_burst
+                    .map_or(current.burst, |value| value as u32),
+            };
+            if policy.stale_days < policy.fresh_days {
+                return Err(crate::AppError::validation_refused(
+                    MAINTENANCE_SETTING_OUT_OF_RANGE,
+                    "Stale image lifetime must cover fresh image lifetime",
+                ));
+            }
+            Some(policy)
+        } else {
+            None
+        };
         if !values.is_empty() {
             self.services
                 .config
@@ -321,6 +437,12 @@ impl AppUseCase {
                     Some(actor.id.clone()),
                 )
                 .await?;
+            if let Some(policy) = image_policy {
+                self.services
+                    .library
+                    .image_proxy_cache_control
+                    .set_runtime_policy(policy);
+            }
             self.emit_configuration_changed_event(
                 actor,
                 "maintenance_settings",

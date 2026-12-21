@@ -103,6 +103,14 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Days a cached image remains fresh. Default 7, range 1–14.
+    pub image_proxy_fresh_days: i32,
+    /// Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+    pub image_proxy_stale_days: i32,
+    /// Maximum upstream image requests per second per host. Default 100, range 5–100.
+    pub image_proxy_host_rps: i32,
+    /// Maximum burst of upstream image requests per host. Default 100, range 5–100.
+    pub image_proxy_host_burst: i32,
     /// Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
     pub housekeeping_delete_batch: i32,
     /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
@@ -137,6 +145,14 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Days a cached image remains fresh. Default 7, range 1–14.
+    pub image_proxy_fresh_days: Option<i32>,
+    /// Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+    pub image_proxy_stale_days: Option<i32>,
+    /// Maximum upstream image requests per second per host. Default 100, range 5–100.
+    pub image_proxy_host_rps: Option<i32>,
+    /// Maximum burst of upstream image requests per host. Default 100, range 5–100.
+    pub image_proxy_host_burst: Option<i32>,
     /// Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
     pub housekeeping_delete_batch: Option<i32>,
     /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.

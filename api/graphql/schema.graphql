@@ -19186,6 +19186,22 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Days a cached image remains fresh. Default 7, range 1–14.
+	"""
+	imageProxyFreshDays: Int!
+	"""
+	Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+	"""
+	imageProxyStaleDays: Int!
+	"""
+	Maximum upstream image requests per second per host. Default 100, range 5–100.
+	"""
+	imageProxyHostRps: Int!
+	"""
+	Maximum burst of upstream image requests per host. Default 100, range 5–100.
+	"""
+	imageProxyHostBurst: Int!
+	"""
 	Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
 	"""
 	housekeepingDeleteBatch: Int!
@@ -46597,6 +46613,22 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Days a cached image remains fresh. Default 7, range 1–14.
+	"""
+	imageProxyFreshDays: Int
+	"""
+	Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+	"""
+	imageProxyStaleDays: Int
+	"""
+	Maximum upstream image requests per second per host. Default 100, range 5–100.
+	"""
+	imageProxyHostRps: Int
+	"""
+	Maximum burst of upstream image requests per host. Default 100, range 5–100.
+	"""
+	imageProxyHostBurst: Int
 	"""
 	Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
 	"""

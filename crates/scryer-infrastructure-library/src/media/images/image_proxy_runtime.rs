@@ -26,14 +26,11 @@ use super::MAX_SOURCE_BYTES;
 use super::image_proxy_store::approved_upstream_url;
 
 const DEFAULT_CACHE_BYTES: u64 = 256 * 1024 * 1024;
-const FRESH_DAYS: i64 = 7;
-const STALE_DAYS: i64 = 30;
+use scryer_application::maintenance_settings::ImageProxyPolicy;
 const ACCESS_TOUCH_MINUTES: i64 = 60;
 /// Least-recently-used rows fetched per eviction round while the cache is
 /// over budget; keeps enforcement bounded instead of loading the whole table.
 const EVICTION_BATCH: u32 = 64;
-const IMAGE_PROXY_HOST_RPS: f64 = 100.0;
-const IMAGE_PROXY_HOST_RPS_BURST: u32 = 100;
 const IMAGE_PROXY_HOST_RPS_LANE: &str = "image_proxy";
 const IMAGE_PROXY_ACCEPT: &str = "image/webp,image/jpeg;q=0.9,image/png;q=0.8";
 
@@ -61,6 +58,7 @@ pub struct ImageProxyRuntime {
     cache_dir: PathBuf,
     outbound_http: OutboundHttpClient,
     configured_cache_bytes: Arc<AtomicU64>,
+    policy: Arc<std::sync::RwLock<ImageProxyPolicy>>,
     environment_override_bytes: Option<u64>,
     inflight: Arc<Mutex<HashMap<String, Weak<InflightFetch>>>>,
     source_flush: Arc<Mutex<()>>,
@@ -156,6 +154,7 @@ impl ImageProxyRuntime {
             cache_dir: data_dir.as_ref().join("cache").join("images"),
             outbound_http: image_outbound_http_client(),
             configured_cache_bytes: Arc::new(AtomicU64::new(DEFAULT_CACHE_BYTES)),
+            policy: Default::default(),
             environment_override_bytes,
             inflight: Arc::new(Mutex::new(HashMap::new())),
             source_flush: Arc::new(Mutex::new(())),
@@ -291,9 +290,16 @@ impl ImageProxyRuntime {
         Ok(())
     }
 
+    fn runtime_policy(&self) -> ImageProxyPolicy {
+        *self
+            .policy
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     pub async fn prune(&self) -> AppResult<()> {
         let _lifecycle_guard = self.cache_lifecycle.write().await;
-        let cutoff = Utc::now() - chrono::Duration::days(STALE_DAYS);
+        let cutoff = Utc::now() - chrono::Duration::days(self.runtime_policy().stale_days);
         self.repository
             .prune_image_proxy_sources_before(cutoff)
             .await?;
@@ -375,9 +381,10 @@ impl ImageProxyRuntime {
             }
         };
         let age = Utc::now().signed_duration_since(entry.fetched_at);
-        let freshness = if age <= chrono::Duration::days(FRESH_DAYS) {
+        let policy = self.runtime_policy();
+        let freshness = if age <= chrono::Duration::days(policy.fresh_days) {
             CacheFreshness::Fresh
-        } else if age <= chrono::Duration::days(STALE_DAYS) {
+        } else if age <= chrono::Duration::days(policy.stale_days) {
             CacheFreshness::Stale
         } else {
             CacheFreshness::Expired
@@ -503,7 +510,7 @@ impl ImageProxyRuntime {
             })?;
         let mut response = self
             .outbound_http
-            .send(image_fetch_policy(), || {
+            .send(image_fetch_policy(self.runtime_policy()), || {
                 let mut request = self
                     .outbound_http
                     .client()
@@ -1033,6 +1040,13 @@ impl ImageProxyRuntime {
 
 #[async_trait]
 impl ImageProxyCacheControl for ImageProxyRuntime {
+    fn set_runtime_policy(&self, policy: ImageProxyPolicy) {
+        *self
+            .policy
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = policy;
+    }
+
     async fn list_cached_jpegs(
         &self,
         limit: usize,
@@ -1191,13 +1205,16 @@ fn image_outbound_http_client() -> OutboundHttpClient {
     OutboundHttpClient::new(no_redirect_reqwest_client(), RateLimitRegistry::isolated())
 }
 
-fn image_fetch_policy() -> RequestPolicy {
+fn image_fetch_policy(policy: ImageProxyPolicy) -> RequestPolicy {
     RequestPolicy::safe_read("image_proxy", "image_proxy_fetch")
         .with_max_retries(1)
         .with_backoff(Duration::from_millis(250), Duration::from_secs(3))
         .with_host_rps_limit(
             IMAGE_PROXY_HOST_RPS_LANE,
-            HostRpsProfile::limited(IMAGE_PROXY_HOST_RPS, IMAGE_PROXY_HOST_RPS_BURST),
+            HostRpsProfile::limited(
+                f64::from(policy.requests_per_second.clamp(5, 100)),
+                policy.burst.clamp(5, 100),
+            ),
         )
 }
 
@@ -1397,10 +1414,9 @@ mod tests {
     }
 
     use super::{
-        DEFAULT_CACHE_BYTES, IMAGE_PROXY_HOST_RPS, IMAGE_PROXY_HOST_RPS_BURST,
-        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, conversion_width, image_fetch_policy,
-        image_outbound_http_client, image_upstream_variant_url, valid_raster_bytes, valid_token,
-        variant_allowed,
+        DEFAULT_CACHE_BYTES, IMAGE_PROXY_HOST_RPS_LANE, ImageProxyPolicy, ImageProxyRuntime,
+        conversion_width, image_fetch_policy, image_outbound_http_client,
+        image_upstream_variant_url, valid_raster_bytes, valid_token, variant_allowed,
     };
     use super::{approved_upstream_url, gone_title_artwork};
     use async_trait::async_trait;
@@ -2355,16 +2371,23 @@ mod tests {
             HostRpsProfileSource::ExplicitRegistration
         );
 
-        let policy = image_fetch_policy();
+        let policy = image_fetch_policy(ImageProxyPolicy::default());
         let image_limit = policy
             .host_rps_override
             .expect("image fetches use a dedicated governor lane");
         assert_eq!(image_limit.lane.as_ref(), IMAGE_PROXY_HOST_RPS_LANE);
-        assert_eq!(
-            image_limit.profile.requests_per_second,
-            IMAGE_PROXY_HOST_RPS
-        );
-        assert_eq!(image_limit.profile.burst, IMAGE_PROXY_HOST_RPS_BURST);
+        assert_eq!(image_limit.profile.requests_per_second, 100.0);
+        assert_eq!(image_limit.profile.burst, 100);
+
+        let configured = image_fetch_policy(ImageProxyPolicy {
+            requests_per_second: 12,
+            burst: 8,
+            ..ImageProxyPolicy::default()
+        })
+        .host_rps_override
+        .expect("configured image governor policy");
+        assert_eq!(configured.profile.requests_per_second, 12.0);
+        assert_eq!(configured.profile.burst, 8);
     }
 
     #[tokio::test]

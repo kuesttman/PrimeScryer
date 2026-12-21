@@ -4885,6 +4885,8 @@ pub trait ImageProxyRepository: Send + Sync {
 
 #[async_trait]
 pub trait ImageProxyCacheControl: Send + Sync {
+    fn set_runtime_policy(&self, _policy: crate::maintenance_settings::ImageProxyPolicy) {}
+
     async fn clear_cache(&self) -> AppResult<()>;
     async fn set_configured_max_bytes(&self, value: u64) -> AppResult<()>;
 
