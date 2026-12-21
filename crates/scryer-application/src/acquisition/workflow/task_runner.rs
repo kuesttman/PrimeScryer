@@ -7568,6 +7568,75 @@ where
         .then_some((trigger, pass))
 }
 
+struct HousekeepingSchedule {
+    period: std::time::Duration,
+    database_due: tokio::time::Instant,
+    file_due: tokio::time::Instant,
+}
+
+impl HousekeepingSchedule {
+    fn new(now: tokio::time::Instant, period: std::time::Duration) -> Self {
+        Self {
+            period,
+            database_due: now + period,
+            file_due: now + Self::file_period(period),
+        }
+    }
+
+    fn file_period(period: std::time::Duration) -> std::time::Duration {
+        period.max(std::time::Duration::from_hours(24))
+    }
+
+    fn next_due(&self) -> tokio::time::Instant {
+        self.database_due.min(self.file_due)
+    }
+
+    fn reload(&mut self, now: tokio::time::Instant, period: std::time::Duration) {
+        if self.period != period {
+            self.database_due = now + period;
+            if Self::file_period(self.period) != Self::file_period(period) {
+                self.file_due = now + Self::file_period(period);
+            }
+            self.period = period;
+        }
+    }
+
+    fn advance(
+        &mut self,
+        now: tokio::time::Instant,
+    ) -> Option<crate::jobs::housekeeping::HousekeepingPass> {
+        use crate::jobs::housekeeping::HousekeepingPass;
+        let database_due = now >= self.database_due;
+        let file_due = now >= self.file_due;
+        if database_due {
+            self.database_due = now + self.period;
+        }
+        if file_due {
+            self.file_due = now + Self::file_period(self.period);
+        }
+        match (database_due, file_due) {
+            (true, true) => Some(HousekeepingPass::All),
+            (true, false) => Some(HousekeepingPass::Database),
+            (false, true) => Some(HousekeepingPass::Files),
+            (false, false) => None,
+        }
+    }
+
+    async fn advertise(&self, app: &AppUseCase) {
+        let wait = self.next_due().saturating_duration_since(tokio::time::Instant::now());
+        let delay = chrono::Duration::from_std(wait).expect("bounded housekeeping delay");
+        app.advertise_job_next_run_at(JobKey::Housekeeping, app.runtime.environment.now() + delay)
+            .await;
+    }
+}
+
+async fn read_housekeeping_period(app: &AppUseCase) -> std::time::Duration {
+    use crate::maintenance_settings::HOUSEKEEPING_INTERVAL_HOURS;
+    let hours = HOUSEKEEPING_INTERVAL_HOURS.load(Some(app.services.config.settings.as_ref()))
+        .await.unwrap_or(HOUSEKEEPING_INTERVAL_HOURS.default);
+    std::time::Duration::from_hours(hours as u64)
+}
+
 struct AdjustableJobTimer {
     key: JobKey,
     setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
@@ -7640,7 +7709,7 @@ pub async fn start_background_acquisition_poller(
     token: tokio_util::sync::CancellationToken,
 ) {
     use crate::maintenance_settings::{
-        CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, LIST_SYNC_INTERVAL_MINUTES,
+        CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, HOUSEKEEPING_INTERVAL_HOURS, LIST_SYNC_INTERVAL_MINUTES,
         PROWLARR_SYNC_INTERVAL_MINUTES,
     };
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
@@ -7770,11 +7839,11 @@ pub async fn start_background_acquisition_poller(
         Utc::now() + chrono::Duration::hours(1),
     )
     .await;
-    app.advertise_job_next_run_at(
-        JobKey::Housekeeping,
-        Utc::now() + chrono::Duration::hours(24),
-    )
-    .await;
+    let housekeeping_period = read_housekeeping_period(&app).await;
+    let mut housekeeping = HousekeepingSchedule::new(
+        tokio::time::Instant::now(), housekeeping_period,
+    );
+    housekeeping.advertise(&app).await;
     let mut prowlarr_sync_interval = AdjustableJobTimer::new(
         &app, JobKey::ProwlarrSync, &PROWLARR_SYNC_INTERVAL_MINUTES, None,
     ).await;
@@ -7877,7 +7946,6 @@ pub async fn start_background_acquisition_poller(
     let mut registry_refresh_interval = tokio::time::interval(std::time::Duration::from_hours(1));
     let mut health_check_interval = tokio::time::interval(std::time::Duration::from_hours(6));
     let mut staged_nzb_prune_interval = tokio::time::interval(std::time::Duration::from_hours(1));
-    let mut housekeeping_interval = tokio::time::interval(std::time::Duration::from_hours(24));
 
     let mut direct_indexer_caps_interval =
         tokio::time::interval(std::time::Duration::from_hours(24));
@@ -7905,7 +7973,6 @@ pub async fn start_background_acquisition_poller(
     registry_refresh_interval.tick().await;
     health_check_interval.tick().await;
     staged_nzb_prune_interval.tick().await;
-    housekeeping_interval.tick().await;
     direct_indexer_caps_interval.tick().await;
     rss_sync_interval.tick().await;
     pending_release_interval.tick().await;
@@ -8155,6 +8222,11 @@ pub async fn start_background_acquisition_poller(
                 );
             }
             changed = settings_changed.recv() => {
+                if settings_change_may_touch(&changed, HOUSEKEEPING_INTERVAL_HOURS.key) {
+                    let period = read_housekeeping_period(&app).await;
+                    housekeeping.reload(tokio::time::Instant::now(), period);
+                    housekeeping.advertise(&app).await;
+                }
                 prowlarr_sync_interval.reload(&app, &changed).await;
                 list_sync_interval.reload(&app, &changed).await;
                 catalog_source_interval.reload(&app, &changed).await;
@@ -8251,17 +8323,18 @@ pub async fn start_background_acquisition_poller(
                     }
                 }).await;
             }
-            _ = housekeeping_interval.tick() => {
-                admit_scheduled_job(&app, &mut supervisor, "housekeeping", std::time::Duration::from_hours(24), Some((JobKey::Housekeeping, chrono::Duration::hours(24))), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::Housekeeping,
-                        Utc::now() + chrono::Duration::hours(24),
-                    ).await;
-                    if let Err(e) = app.run_scheduled_job_now(JobKey::Housekeeping, JobTriggerSource::ScheduledInterval).await {
-                        warn!(error = %e, "periodic housekeeping failed");
-                        metrics::counter!("scryer_task_errors_total", "task" => "housekeeping").increment(1);
-                    }
-                }).await;
+            _ = tokio::time::sleep_until(housekeeping.next_due()) => {
+                if let Some(pass) = housekeeping.advance(tokio::time::Instant::now()) {
+                    housekeeping.advertise(&app).await;
+                    admit_scheduled_job(&app, &mut supervisor, "housekeeping", housekeeping.period, None, move |app| async move {
+                        if let Err(e) = app.run_scheduled_job_with_housekeeping(
+                            JobKey::Housekeeping, JobTriggerSource::ScheduledInterval, pass,
+                        ).await {
+                            warn!(error = %e, "periodic housekeeping failed");
+                            metrics::counter!("scryer_task_errors_total", "task" => "housekeeping").increment(1);
+                        }
+                    }).await;
+                }
             }
             _ = pending_release_interval.tick(), if acquisition_enabled => {
                 admit_scheduled_job(&app, &mut supervisor, "pending_releases", std::time::Duration::from_mins(1), Some((JobKey::PendingReleaseProcessing, chrono::Duration::minutes(1))), move |app| async move {
@@ -8782,6 +8855,30 @@ mod task_runner_tests {
                 pass
             })
             .collect()
+    }
+
+    #[test]
+    fn maintenance_fixtures_keep_file_work_on_the_legacy_housekeeping_cadence() {
+        use crate::jobs::housekeeping::HousekeepingPass;
+        use std::time::Duration;
+
+        let start = tokio::time::Instant::now();
+        let at = |hours| start + Duration::from_hours(hours);
+        let mut schedule = HousekeepingSchedule::new(start, Duration::from_hours(7));
+        for hour in [7, 14, 21] {
+            assert_eq!(schedule.next_due(), at(hour));
+            assert_eq!(schedule.advance(at(hour)), Some(HousekeepingPass::Database));
+        }
+        schedule.reload(at(22), Duration::from_hours(6));
+        assert_eq!(schedule.advance(at(23)), None);
+        assert_eq!(schedule.next_due(), at(24));
+        assert_eq!(schedule.advance(at(24)), Some(HousekeepingPass::Files));
+        assert_eq!(schedule.advance(at(28)), Some(HousekeepingPass::Database));
+        assert_eq!(schedule.file_due, at(48));
+
+        let mut slower = HousekeepingSchedule::new(start, Duration::from_hours(36));
+        assert_eq!(slower.advance(at(24)), None);
+        assert_eq!(slower.advance(at(36)), Some(HousekeepingPass::All));
     }
 
     #[test]

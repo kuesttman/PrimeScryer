@@ -103,6 +103,8 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
+    pub housekeeping_interval_hours: i32,
     /// Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
     pub search_candidate_retention_days: i32,
     /// Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
@@ -149,6 +151,8 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
+    pub housekeeping_interval_hours: Option<i32>,
     /// Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
     pub search_candidate_retention_days: Option<i32>,
     /// Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.

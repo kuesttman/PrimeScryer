@@ -14,6 +14,15 @@ use tracing::{info, warn};
 
 pub(crate) mod free_space;
 
+/// Scheduled housekeeping can run database maintenance more often while
+/// leaving recovery and removal of files on the legacy schedule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HousekeepingPass {
+    Database,
+    Files,
+    All,
+}
+
 const RELEASE_DECISION_RETENTION_DAYS: i64 = 30;
 const RELEASE_ATTEMPT_RETENTION_DAYS: i64 = 90;
 pub const INDEXER_ERROR_RETENTION_DAYS: i64 = 30;
@@ -1171,7 +1180,8 @@ impl AppUseCase {
     }
 
     pub(crate) async fn run_scheduled_housekeeping(&self) -> AppResult<HousekeepingReport> {
-        self.run_scheduled_housekeeping_until(None).await
+        self.run_scheduled_housekeeping_until(None, HousekeepingPass::All)
+            .await
     }
 
     /// Housekeeping that stops early when `stop` is cancelled. It stops only
@@ -1181,6 +1191,7 @@ impl AppUseCase {
     pub(crate) async fn run_scheduled_housekeeping_until(
         &self,
         stop: Option<&tokio_util::sync::CancellationToken>,
+        pass: HousekeepingPass,
     ) -> AppResult<HousekeepingReport> {
         let stopped = || stop.is_some_and(|stop| stop.is_cancelled());
         let batch_size = crate::maintenance_settings::HOUSEKEEPING_DELETE_BATCH
@@ -1204,7 +1215,9 @@ impl AppUseCase {
             discovery_pruned_runs: 0,
             ran_at: String::new(),
         };
-        let orphaned_media_files = {
+        let orphaned_media_files = if pass == HousekeepingPass::Database {
+            0
+        } else {
             let _same_path_upgrade_guard = self
                 .runtime
                 .imports
@@ -1293,6 +1306,18 @@ impl AppUseCase {
         report.orphaned_media_files = orphaned_media_files;
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
+        }
+
+        if pass == HousekeepingPass::Files {
+            let settings = self.general_settings().await?;
+            self.housekeeping_recycle_files(&settings, &mut report)
+                .await;
+            if stopped() {
+                return Ok(self.stopped_housekeeping_report(report));
+            }
+            self.housekeeping_file_workspaces().await;
+            report.ran_at = self.runtime.environment.now().to_rfc3339();
+            return Ok(report);
         }
 
         use crate::maintenance_settings::{
@@ -1459,31 +1484,12 @@ impl AppUseCase {
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
         }
-        // 4. Purge expired recycle bin entries, and the entries of deleted
-        // titles (per media root)
-        let recycled_purged = self
-            .purge_recycle_bins_with_record_retention(recycle_purge_record_retention_days(
-                &general_settings,
-            ))
-            .await;
-
-        // 5. Commit stale pending recycle entries orphaned by interrupted move
-        // transactions (per media root). This deliberately runs after the
-        // expiry purge: an entry committed here stays restorable for at least
-        // one housekeeping interval before any sweep can expire it.
-        let mut recycled_pending_reconciled = 0u32;
-        for (media_root, config) in self.resolve_all_recycle_configs().await {
-            match crate::recycle_bin::reconcile_stale_pending_entries(&config).await {
-                Ok(n) => recycled_pending_reconciled += n,
-                Err(e) => info!(
-                    error = %e,
-                    media_root = %media_root,
-                    "recycle bin pending reconciliation failed"
-                ),
-            }
+        if pass == HousekeepingPass::All {
+            self.housekeeping_recycle_files(&general_settings, &mut report)
+                .await;
         }
-        report.recycled_purged = recycled_purged;
-        report.recycled_pending_reconciled = recycled_pending_reconciled;
+        let recycled_purged = report.recycled_purged;
+        let recycled_pending_reconciled = report.recycled_pending_reconciled;
 
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
@@ -1514,44 +1520,8 @@ impl AppUseCase {
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
         }
-        // 7. Archive workspaces: downloads no longer tracked settle, settled
-        // downloads' workspaces go, and so do orphaned and stale ones.
-        let workspaces =
-            crate::import::archive_extraction::archive_workspace_housekeeping(self).await;
-        if workspaces != Default::default() {
-            info!(
-                untracked_settled = workspaces.untracked_settled,
-                settled_removed = workspaces.settled.removed,
-                settled_left_foreign = workspaces.settled.left_foreign,
-                settled_deferred = workspaces.settled.deferred,
-                orphans_removed = workspaces.orphans.removed,
-                orphans_waiting = workspaces.orphans.waiting,
-                unmarked = workspaces.orphans.unmarked,
-                pass_workspaces_removed = workspaces.pass_workspaces_removed,
-                noted_pass_workspaces_removed = workspaces.noted_pass_workspaces_removed,
-                "archive workspace upkeep"
-            );
-        }
-
-        // 8. Poster masters and rendered copies of titles whose library had
-        // overlays turned off, once nothing needs them.
-        if let Some(overlays) = self.poster_overlays()
-            && let Err(error) = overlays.purge_marked_posters().await
-        {
-            warn!(
-                error = %error,
-                "failed to remove unused poster overlay files during housekeeping"
-            );
-        }
-        // Episode masters and their copies in libraries whose episode
-        // overlays were turned off.
-        if let Some(overlays) = self.poster_overlays()
-            && let Err(error) = overlays.purge_marked_episode_masters().await
-        {
-            warn!(
-                error = %error,
-                "failed to remove unused episode overlay files during housekeeping"
-            );
+        if pass == HousekeepingPass::All {
+            self.housekeeping_file_workspaces().await;
         }
 
         {
@@ -1625,6 +1595,80 @@ impl AppUseCase {
     /// preview. They explain no request, so they are junk rather than
     /// history and go whatever the history retention says. Each batch is its
     /// own transaction; a batch that finds none ends the pass without a write.
+    async fn housekeeping_recycle_files(
+        &self,
+        general_settings: &crate::GeneralSettings,
+        report: &mut HousekeepingReport,
+    ) {
+        // 4. Purge expired recycle bin entries, and the entries of deleted
+        // titles (per media root)
+        let recycled_purged = self
+            .purge_recycle_bins_with_record_retention(recycle_purge_record_retention_days(
+                general_settings,
+            ))
+            .await;
+
+        // 5. Commit stale pending recycle entries orphaned by interrupted move
+        // transactions (per media root). This deliberately runs after the
+        // expiry purge: an entry committed here stays restorable for at least
+        // one housekeeping interval before any sweep can expire it.
+        let mut recycled_pending_reconciled = 0u32;
+        for (media_root, config) in self.resolve_all_recycle_configs().await {
+            match crate::recycle_bin::reconcile_stale_pending_entries(&config).await {
+                Ok(n) => recycled_pending_reconciled += n,
+                Err(e) => info!(
+                    error = %e,
+                    media_root = %media_root,
+                    "recycle bin pending reconciliation failed"
+                ),
+            }
+        }
+        report.recycled_purged = recycled_purged;
+        report.recycled_pending_reconciled = recycled_pending_reconciled;
+    }
+
+    async fn housekeeping_file_workspaces(&self) {
+        // 7. Archive workspaces: downloads no longer tracked settle, settled
+        // downloads' workspaces go, and so do orphaned and stale ones.
+        let workspaces =
+            crate::import::archive_extraction::archive_workspace_housekeeping(self).await;
+        if workspaces != Default::default() {
+            info!(
+                untracked_settled = workspaces.untracked_settled,
+                settled_removed = workspaces.settled.removed,
+                settled_left_foreign = workspaces.settled.left_foreign,
+                settled_deferred = workspaces.settled.deferred,
+                orphans_removed = workspaces.orphans.removed,
+                orphans_waiting = workspaces.orphans.waiting,
+                unmarked = workspaces.orphans.unmarked,
+                pass_workspaces_removed = workspaces.pass_workspaces_removed,
+                noted_pass_workspaces_removed = workspaces.noted_pass_workspaces_removed,
+                "archive workspace upkeep"
+            );
+        }
+
+        // 8. Poster masters and rendered copies of titles whose library had
+        // overlays turned off, once nothing needs them.
+        if let Some(overlays) = self.poster_overlays()
+            && let Err(error) = overlays.purge_marked_posters().await
+        {
+            warn!(
+                error = %error,
+                "failed to remove unused poster overlay files during housekeeping"
+            );
+        }
+        // Episode masters and their copies in libraries whose episode
+        // overlays were turned off.
+        if let Some(overlays) = self.poster_overlays()
+            && let Err(error) = overlays.purge_marked_episode_masters().await
+        {
+            warn!(
+                error = %error,
+                "failed to remove unused episode overlay files during housekeeping"
+            );
+        }
+    }
+
     pub(crate) async fn purge_preflight_request_rule_traces(&self) -> usize {
         let store = &self.services.customization.request_rule_decisions;
         let mut purged = 0usize;

@@ -864,19 +864,24 @@ impl AppUseCase {
         for job in &mut definitions {
             job.schedule.last_idle_check_at = idle_checks.get(&job.key).copied();
             use crate::maintenance_settings::{
-                CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, LIST_SYNC_INTERVAL_MINUTES,
-                PROWLARR_SYNC_INTERVAL_MINUTES,
+                CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, HOUSEKEEPING_INTERVAL_HOURS,
+                LIST_SYNC_INTERVAL_MINUTES, PROWLARR_SYNC_INTERVAL_MINUTES,
             };
             let setting = match job.key {
                 JobKey::ProwlarrSync => &PROWLARR_SYNC_INTERVAL_MINUTES,
                 JobKey::ListSync => &LIST_SYNC_INTERVAL_MINUTES,
                 JobKey::CatalogSourceSync => &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
+                JobKey::Housekeeping => &HOUSEKEEPING_INTERVAL_HOURS,
                 _ => continue,
             };
             let minutes = setting
                 .load(Some(self.services.config.settings.as_ref()))
                 .await?;
-            job.schedule.interval_seconds = Some(i64::from(minutes) * 60);
+            job.schedule.interval_seconds = Some(if job.key == JobKey::Housekeeping {
+                i64::from(minutes) * 3600
+            } else {
+                i64::from(minutes) * 60
+            });
         }
         if let Some(job) = definitions
             .iter_mut()
@@ -1629,6 +1634,20 @@ impl AppUseCase {
         job_key: JobKey,
         trigger_source: JobTriggerSource,
     ) -> AppResult<()> {
+        self.run_scheduled_job_with_housekeeping(
+            job_key,
+            trigger_source,
+            super::housekeeping::HousekeepingPass::All,
+        )
+        .await
+    }
+
+    pub(crate) async fn run_scheduled_job_with_housekeeping(
+        &self,
+        job_key: JobKey,
+        trigger_source: JobTriggerSource,
+        housekeeping_pass: super::housekeeping::HousekeepingPass,
+    ) -> AppResult<()> {
         if !self.scheduled_tick_has_work(job_key, trigger_source).await {
             debug!(
                 job_key = job_key.as_str(),
@@ -1696,9 +1715,10 @@ impl AppUseCase {
         drop(hash_start);
         let system_actor = User::system_execution_actor();
         let log_span = job_log_span(handle.record(), &system_actor);
-        self.run_job_run(handle, JobExecutionPrincipal::System)
+        self.execute_registered_job(handle, Some(system_actor), housekeeping_pass)
             .instrument(log_span)
             .await
+            .map(|_| ())
     }
 
     pub async fn run_scheduled_auto_backup_job_now(
@@ -1998,6 +2018,16 @@ impl AppUseCase {
         handle: JobRunHandle,
         actor: Option<User>,
     ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
+        self.execute_registered_job(handle, actor, super::housekeeping::HousekeepingPass::All)
+            .await
+    }
+
+    async fn execute_registered_job(
+        &self,
+        handle: JobRunHandle,
+        actor: Option<User>,
+        housekeeping_pass: super::housekeeping::HousekeepingPass,
+    ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
         let run = handle.record().clone();
         let token = handle.cancellation();
         let library_scan = is_library_scan_job(run.job_key);
@@ -2011,7 +2041,9 @@ impl AppUseCase {
                 .await
                 .insert(run.id.clone(), token.clone());
         }
-        let result = self.execute_job_body(&run, actor, &token).await;
+        let result = self
+            .execute_job_body(&run, actor, &token, housekeeping_pass)
+            .await;
         if library_scan {
             self.clear_library_scan_cancellation_token(&run.id).await;
         }
@@ -2111,6 +2143,7 @@ impl AppUseCase {
         run: &JobRunRecord,
         actor: Option<User>,
         cancellation: &tokio_util::sync::CancellationToken,
+        housekeeping_pass: super::housekeeping::HousekeepingPass,
     ) -> AppResult<JobExecutionOutcome> {
         let job_key = run.job_key;
         let run_id = run.id.as_str();
@@ -2235,7 +2268,7 @@ impl AppUseCase {
             }
             JobKey::Housekeeping => {
                 let report = self
-                    .run_scheduled_housekeeping_until(Some(cancellation))
+                    .run_scheduled_housekeeping_until(Some(cancellation), housekeeping_pass)
                     .await?;
                 Ok(JobExecutionOutcome::new(
                     Some(format!(

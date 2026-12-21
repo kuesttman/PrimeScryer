@@ -124,6 +124,13 @@ pub const SEARCH_RUN_RETENTION_DAYS: AcquisitionIntegerSetting = AcquisitionInte
     maximum: 180,
     reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
 };
+pub const HOUSEKEEPING_INTERVAL_HOURS: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.housekeeping_interval_hours",
+    default: 24,
+    minimum: 6,
+    maximum: 72,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -213,6 +220,7 @@ pub struct MaintenanceSettings {
     pub image_proxy_host_burst: i32,
     pub search_candidate_retention_days: i32,
     pub search_run_retention_days: i32,
+    pub housekeeping_interval_hours: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -238,6 +246,7 @@ pub struct MaintenanceSettingsPatch {
     pub image_proxy_host_burst: Option<i32>,
     pub search_candidate_retention_days: Option<i32>,
     pub search_run_retention_days: Option<i32>,
+    pub housekeeping_interval_hours: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -296,6 +305,7 @@ impl AppUseCase {
                 .load(repository)
                 .await?,
             search_run_retention_days: SEARCH_RUN_RETENTION_DAYS.load(repository).await?,
+            housekeeping_interval_hours: HOUSEKEEPING_INTERVAL_HOURS.load(repository).await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -367,6 +377,10 @@ impl AppUseCase {
                 patch.search_candidate_retention_days,
             ),
             (&SEARCH_RUN_RETENTION_DAYS, patch.search_run_retention_days),
+            (
+                &HOUSEKEEPING_INTERVAL_HOURS,
+                patch.housekeeping_interval_hours,
+            ),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
                 patch.full_hash_backfill_page_size,
