@@ -4486,8 +4486,8 @@ async fn movie_full_scan_uses_configured_evidence_and_title_walk_windows() {
 #[tokio::test]
 async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
     timeout(std::time::Duration::from_secs(120), async {
-        // Each run places the workload beyond one previous admission limit.
-        for (titles, files_per_title) in [(25, 1), (1, 2)] {
+        // Exercise title groups, files per group, and a shared budget smaller than both groups combined.
+        for (titles, files_per_title, global) in [(25, 1, 32), (1, 2, 32), (2, 2, 3)] {
             let temp = tempfile::tempdir().expect("movie root");
             let root = temp.path();
             let scanner = Arc::new(PerDirectoryBlockingLibraryScanner::default());
@@ -4501,7 +4501,7 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
                 bootstrap_movie_scan_app(root, Vec::new(), Arc::new(EmptySearchMetadataGateway))
                     .await;
             let analysis = LibraryScanAnalysisConfig::from_lookup(|name| match name {
-                "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY" => Ok("32".into()),
+                "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY" => Ok(global.to_string()),
                 "SCRYER_LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY" => {
                     Ok(titles.to_string())
                 }
@@ -4536,12 +4536,14 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
                 create_movie_title_with_folder(&app, &user, &name, &folder).await;
             }
 
+            let analysis_limit = app.runtime.library.library_scan_analysis_limit.clone();
             let mut scan =
                 tokio::spawn(async move { app.scan_library(&user, MediaFacet::Movie).await });
             let expected = expected_paths.len();
+            let active_limit = expected.min(global);
             let mut pending = expected_paths;
             let wait = async {
-                while !pending.is_empty() {
+                for _ in 0..active_limit {
                     let path = entries.recv().await.expect("probe entry channel");
                     assert!(pending.remove(&path), "unexpected probe: {path:?}");
                 }
@@ -4552,11 +4554,13 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
                 }
                 result = &mut scan => panic!("scan finished before all probes entered: {result:?}"),
             }
-            assert_eq!(analyzer.active_calls.load(Ordering::SeqCst), expected);
-            assert_eq!(analyzer.max_active_calls(), expected);
+            assert_eq!(analyzer.active_calls.load(Ordering::SeqCst), active_limit);
+            assert_eq!(analysis_limit.available_permits(), global - active_limit);
             analyzer.release();
             let summary = scan.await.expect("join scan").expect("full movie scan");
             assert_eq!(summary.scanned, titles);
+            assert_eq!(analyzer.max_active_calls(), active_limit);
+            assert_eq!(analysis_limit.available_permits(), global);
             assert_eq!(analyzer.analyze_calls.load(Ordering::SeqCst), expected);
         }
     })

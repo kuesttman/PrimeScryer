@@ -176,6 +176,8 @@ pub trait AppUseCaseTestExt {
     where
         F: FnOnce(AppServicesBuilder) -> AppServicesBuilder;
 
+    /// Waits for admission held before the start call returned to be released.
+    /// Queued single-item searches can take admission after start returns.
     fn wait_for_acquisition_search_admission(&self)
     -> impl std::future::Future<Output = ()> + Send;
 

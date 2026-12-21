@@ -1025,6 +1025,19 @@ impl PreparedMovieScanFile {
         if !self.should_analyze {
             return None;
         }
+        // The scan drops this future on cancellation, including while it
+        // waits for a permit or holds one during analysis.
+        let _permit = match app
+            .runtime
+            .library
+            .library_scan_analysis_limit
+            .clone()
+            .acquire_owned()
+            .await
+        {
+            Ok(permit) => permit,
+            Err(error) => return Some(Err(AppError::Repository(error.to_string()))),
+        };
         Some(
             app.analyze_catalogued_media_file(
                 Some(&self.persisted_file.file_id),
