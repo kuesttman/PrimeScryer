@@ -778,7 +778,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s .github/scripts -p 'test_nextest_matrix.py'
-          python3 .github/scripts/nextest_matrix.py matrix >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/nextest_matrix.py matrix --rebalance >> "$GITHUB_OUTPUT"
 
   nextest-full:
     name: nextest (${{ matrix.id }})
@@ -788,7 +788,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix: ${{ fromJSON(needs.nextest-matrix.outputs.matrix) }}
     services:
       postgres:
@@ -835,7 +835,7 @@ jobs:
         with:
           toolchain: "1.99.1"
           targets: wasm32-wasip2
-      # Lanes restore the focused-test cache and never save, so 15 lanes do
+      # Lanes restore the focused-test cache and never save, so matrix jobs do
       # not compete for the repository's 10 GB cache budget.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
@@ -863,7 +863,7 @@ jobs:
         run: |
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
-          python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE"
+          python3 .github/scripts/nextest_matrix.py run "$NEXTEST_LANE" --rebalance
       # Report only: not every lane holds parity tests.
       - name: PostgreSQL activity after lane
         if: always()
