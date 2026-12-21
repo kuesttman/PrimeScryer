@@ -92,5 +92,7 @@ is shown to the operator first and waits for a yes.
 - When the request needs something not covered: removals, proxy setup,
   seeding profiles, indexer-manager sync, movie availability, release scoring
   rules (`scryer-write-rules`). Give the UI area instead.
-- Acquisition worker settings are internal, not operator-configurable; if
-  they look wrong, route to the maintainer via `scryer-report-bug`.
+- Acquisition worker tuning is available through `acquisitionSettings`.
+  The Prowlarr sync interval and download enrichment cache lifetimes are
+  system settings under `maintenanceSettings`. Confirm any requested
+  setting change with the operator before saving it.
