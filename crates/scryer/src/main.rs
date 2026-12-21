@@ -1057,7 +1057,7 @@ async fn run_application() {
     });
     let library_scan_analysis_config = scryer_application::LibraryScanAnalysisConfig::from_env()
         .unwrap_or_else(|error| {
-            tracing::error!(%error, "invalid library scan analysis configuration");
+            eprintln!("invalid {error}");
             std::process::exit(1);
         });
     let base_path = BasePath::from_env();

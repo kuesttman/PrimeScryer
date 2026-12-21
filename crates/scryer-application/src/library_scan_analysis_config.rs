@@ -17,10 +17,11 @@ pub struct LibraryScanAnalysisConfig {
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
-#[error("{variable} must be an integer from 1 to {maximum}")]
-pub struct LibraryScanAnalysisConfigError {
-    variable: &'static str,
-    maximum: usize,
+pub enum LibraryScanAnalysisConfigError {
+    #[error("{GLOBAL_ENV}: expected an integer from 1 to {maximum}")]
+    Global { maximum: usize },
+    #[error("{EPISODIC_ENV}: expected a positive integer")]
+    Episodic,
 }
 
 impl Default for LibraryScanAnalysisConfig {
@@ -42,25 +43,22 @@ impl LibraryScanAnalysisConfig {
     ) -> Result<Self, LibraryScanAnalysisConfigError> {
         let defaults = Self::default();
         Ok(Self {
-            global: read_limit(GLOBAL_ENV, defaults.global, Semaphore::MAX_PERMITS, &lookup)?,
-            episodic: read_limit(EPISODIC_ENV, defaults.episodic, usize::MAX, &lookup)?,
+            global: read_limit(lookup(GLOBAL_ENV), defaults.global)
+                .filter(|limit| *limit <= Semaphore::MAX_PERMITS)
+                .ok_or(LibraryScanAnalysisConfigError::Global {
+                    maximum: Semaphore::MAX_PERMITS,
+                })?,
+            episodic: read_limit(lookup(EPISODIC_ENV), defaults.episodic)
+                .ok_or(LibraryScanAnalysisConfigError::Episodic)?,
         })
     }
 }
 
-fn read_limit(
-    variable: &'static str,
-    default: usize,
-    maximum: usize,
-    lookup: impl FnOnce(&'static str) -> Result<String, VarError>,
-) -> Result<usize, LibraryScanAnalysisConfigError> {
-    match lookup(variable) {
-        Err(VarError::NotPresent) => Ok(default),
-        value => value
-            .ok()
-            .and_then(|raw| raw.trim().parse::<usize>().ok())
-            .filter(|limit| (1..=maximum).contains(limit))
-            .ok_or(LibraryScanAnalysisConfigError { variable, maximum }),
+fn read_limit(value: Result<String, VarError>, default: usize) -> Option<usize> {
+    match value {
+        Err(VarError::NotPresent) => Some(default),
+        Err(VarError::NotUnicode(_)) => None,
+        Ok(raw) => raw.trim().parse::<usize>().ok().filter(|limit| *limit > 0),
     }
 }
 
@@ -70,9 +68,14 @@ mod tests {
 
     #[test]
     fn rejects_invalid_library_scan_analysis_limits() {
-        for (variable, maximum) in [
-            (GLOBAL_ENV, Semaphore::MAX_PERMITS),
-            (EPISODIC_ENV, usize::MAX),
+        for (variable, expected) in [
+            (
+                GLOBAL_ENV,
+                LibraryScanAnalysisConfigError::Global {
+                    maximum: Semaphore::MAX_PERMITS,
+                },
+            ),
+            (EPISODIC_ENV, LibraryScanAnalysisConfigError::Episodic),
         ] {
             for invalid in ["0", "-1", "invalid", ""] {
                 let error = LibraryScanAnalysisConfig::from_lookup(|name| {
@@ -83,7 +86,7 @@ mod tests {
                     }
                 })
                 .unwrap_err();
-                assert_eq!(error, LibraryScanAnalysisConfigError { variable, maximum });
+                assert_eq!(error, expected);
             }
         }
 
@@ -98,8 +101,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error,
-            LibraryScanAnalysisConfigError {
-                variable: GLOBAL_ENV,
+            LibraryScanAnalysisConfigError::Global {
                 maximum: Semaphore::MAX_PERMITS,
             }
         );
