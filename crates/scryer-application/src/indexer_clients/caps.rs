@@ -49,6 +49,8 @@ impl AppUseCase {
         configs.sort_by(|left, right| left.id.cmp(&right.id));
         let mut caps = empty_caps();
         let mut categories = BTreeMap::new();
+        let caps_ttl = self.indexer_caps_ttl().await?;
+        let now = self.runtime.environment.now();
         for config in configs {
             let Some(grant) = authenticated
                 .client
@@ -76,7 +78,7 @@ impl AppUseCase {
             {
                 continue;
             }
-            let cached = crate::cached_indexer_caps(&config, self.runtime.environment.now());
+            let cached = crate::cached_indexer_caps(&config, now, caps_ttl);
             merge_source(
                 &mut caps,
                 &mut categories,

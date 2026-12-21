@@ -1771,7 +1771,7 @@ impl DatastoreAssembly {
                     .await?
             }
         };
-        Ok(Arc::new(scheduler))
+        Ok(Arc::new(scheduler.with_indexer_settings(self.settings())))
     }
 
     pub fn metadata_gateway_client(

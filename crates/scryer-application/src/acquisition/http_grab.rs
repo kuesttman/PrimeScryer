@@ -421,10 +421,11 @@ impl AppUseCase {
             })?;
         let proxy = self.assigned_indexer_proxy(&config).await?;
         let client = provider
-            .client_for_provider_with_accounting(
+            .client_for_provider_with_accounting_and_caps_ttl(
                 &config,
                 proxy.as_ref(),
                 crate::IndexerAccountingContext::for_config(&config).as_ref(),
+                self.indexer_caps_ttl().await?,
             )
             .ok_or_else(|| {
                 AppError::download_submit_unavailable(format!(

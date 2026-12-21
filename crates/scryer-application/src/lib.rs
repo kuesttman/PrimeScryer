@@ -108,7 +108,9 @@ pub use indexer_category::{
     indexer_category_contradicts_facet, indexer_category_family, nzb_head_category,
 };
 pub mod episode_file_reassign_refusal;
+mod indexer_runtime_settings;
 mod integration;
+mod interactive_indexer_search_config;
 mod jobs;
 mod library;
 #[path = "library/scan/scanner.rs"]
@@ -322,14 +324,24 @@ pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
 pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
 pub use import::workflow::held_download_recheck_max_seconds;
+pub use indexer_runtime_settings::{
+    BACKGROUND_INDEXER_REQUEST_INTERVAL_SECONDS, INDEXER_CAPS_TTL_DAYS,
+    INTERACTIVE_PACING_MAX_WAIT_SECONDS, LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS,
+    PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY,
+};
 pub use integration::dynamic_config_fields::{
     download_client_stored_config_fallback_fields, stored_config_keys_as_secrets,
 };
 pub use integration::indexer_caps_cache::{
-    CapsRequestCache, IndexerCapsDiagnostic, IndexerCapsRefreshContext, IndexerCapsSource,
-    ResolvedIndexerCaps, cached_indexer_caps,
+    CapsRequestCache, DEFAULT_INDEXER_CAPS_TTL, IndexerCapsDiagnostic, IndexerCapsRefreshContext,
+    IndexerCapsSource, ResolvedIndexerCaps, cached_indexer_caps,
 };
 pub use integration::tracked_downloads;
+pub use interactive_indexer_search_config::{
+    DEFAULT_INTERACTIVE_INDEXER_SEARCH_CONCURRENCY_LIMIT,
+    InteractiveIndexerSearchConcurrencyConfigError,
+    interactive_indexer_search_concurrency_from_env,
+};
 pub use library::filesystem_walk;
 pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
 pub use library::pending_imports::{
@@ -965,7 +977,9 @@ pub use settings::keys::{
     TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY, USE_SEASON_FOLDERS_KEY,
     VERIFICATION_DEPTH_KEY,
 };
-pub use settings::runtime::{is_bootstrap_default_library_root_set, mcp_enabled_env_override};
+pub use settings::runtime::{
+    IndexerSettingsPatch, is_bootstrap_default_library_root_set, mcp_enabled_env_override,
+};
 pub use types::DeleteLibraryJobAccepted;
 pub(crate) use types::JwtClaims;
 pub use types::MetadataFieldUpdate;

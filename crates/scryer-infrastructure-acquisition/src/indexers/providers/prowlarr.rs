@@ -39,7 +39,6 @@ use tracing::{debug, warn};
 pub const PROWLARR_PROVIDER_TYPE: &str = "prowlarr";
 
 const USER_AGENT: &str = "scryer-prowlarr/0.1";
-const PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY: usize = 8;
 /// Keep Prowlarr diagnostics aligned with the plugin host's accepted-response limit.
 const PROWLARR_RESPONSE_MAX_BYTES: usize = 50 * 1024 * 1024;
 
@@ -643,6 +642,7 @@ impl RoutingScope {
 /// Prowlarr as a host-native indexer provider: a management-only parent
 /// that syncs child Newznab and Torznab indexers.
 pub struct NativeProwlarrIndexerProvider {
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
     indexer_errors: Arc<dyn IndexerErrorRepository>,
     indexer_stats: Arc<dyn IndexerStatsTracker>,
 }
@@ -662,9 +662,18 @@ impl NativeProwlarrIndexerProvider {
         indexer_errors: Arc<dyn IndexerErrorRepository>,
     ) -> Self {
         Self {
+            settings: None,
             indexer_errors,
             indexer_stats: Arc::new(NullIndexerStatsTracker),
         }
+    }
+
+    pub fn with_indexer_settings(
+        mut self,
+        settings: Arc<dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
     }
 
     /// Attach the tracker that counts requests to Prowlarr's own API.
@@ -678,6 +687,7 @@ impl NativeProwlarrIndexerProvider {
 }
 
 pub struct ProwlarrManagementClient {
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
     parent_config_id: String,
     parent_indexer_name: String,
     config: Result<ProwlarrConfig, String>,
@@ -856,6 +866,7 @@ impl ProwlarrManagementClient {
     ) -> Self {
         let http_client = indexer_reqwest_client();
         Self {
+            settings: None,
             parent_config_id: config.id.clone(),
             parent_indexer_name: config.name.clone(),
             config: ProwlarrConfig::from_indexer_config(config),
@@ -906,6 +917,7 @@ impl ProwlarrManagementClient {
         child: &IndexerConfig,
         request_client: reqwest::Client,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
+        caps_ttl: chrono::Duration,
     ) -> AppResult<DomainCapsSnapshot> {
         let indexer_id = child
             .managed_child_key
@@ -931,7 +943,7 @@ impl ProwlarrManagementClient {
         // Parent management learned the category tree from the child resource;
         // a caps-only refresh must retain it without resyncing every child.
         if let Some(previous) =
-            scryer_application::cached_indexer_caps(child, chrono::Utc::now()).snapshot
+            scryer_application::cached_indexer_caps(child, chrono::Utc::now(), caps_ttl).snapshot
         {
             snapshot.categories = previous.categories;
         }
@@ -1291,6 +1303,13 @@ impl ProwlarrManagementClient {
         &self,
         caps_due: Option<&HashSet<String>>,
     ) -> AppResult<IndexerSyncPlan> {
+        let caps_concurrency = if caps_due.is_some_and(|due| !due.is_empty()) {
+            scryer_application::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY
+                .load(self.settings.as_deref())
+                .await? as usize
+        } else {
+            scryer_application::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY.default as usize
+        };
         let config = self.config()?.clone();
         let generation = self
             .resolve_api(IndexerErrorOperation::ManagementSync)
@@ -1381,7 +1400,7 @@ impl ProwlarrManagementClient {
                     (position, indexer, caps_snapshot)
                 }
             })
-            .buffer_unordered(PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY)
+            .buffer_unordered(caps_concurrency)
             .collect::<Vec<_>>()
             .await;
         planned_children.sort_by_key(|(position, _, _)| *position);
@@ -1551,14 +1570,14 @@ impl NativeIndexerProvider for NativeProwlarrIndexerProvider {
         config: &IndexerConfig,
         accounting: Option<&IndexerAccountingContext>,
     ) -> Option<Arc<dyn IndexerManagementClient>> {
-        Some(Arc::new(
-            ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
-                config,
-                Arc::clone(&self.indexer_errors),
-                Arc::clone(&self.indexer_stats),
-            )
-            .with_accounting(accounting),
-        ))
+        let mut client = ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
+            config,
+            Arc::clone(&self.indexer_errors),
+            Arc::clone(&self.indexer_stats),
+        )
+        .with_accounting(accounting);
+        client.settings = self.settings.clone();
+        Some(Arc::new(client))
     }
 }
 
@@ -3557,6 +3576,15 @@ mod tests {
 
     #[tokio::test]
     async fn enrichment_sync_plan_fetches_caps_concurrently_and_preserves_child_order() {
+        assert_enrichment_concurrency(None, 4).await;
+    }
+
+    #[tokio::test]
+    async fn enrichment_sync_plan_applies_configured_caps_concurrency() {
+        assert_enrichment_concurrency(Some(1), 1).await;
+    }
+
+    async fn assert_enrichment_concurrency(configured_limit: Option<i32>, expected_peak: usize) {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path(SYSTEM_STATUS_PATH))
@@ -3649,7 +3677,16 @@ mod tests {
                 .await;
         }
 
-        let client = ProwlarrManagementClient::new(&test_indexer_config(&server.uri()));
+        let mut client = ProwlarrManagementClient::new(&test_indexer_config(&server.uri()));
+        let setting = configured_limit.map(|limit| {
+            Arc::new(crate::indexer_setting_fixture::IndexerSettingFixture::new(
+                scryer_application::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY.key,
+                limit,
+            ))
+        });
+        if let Some(setting) = &setting {
+            client.settings = Some(setting.clone());
+        }
         let plan = client
             .enrichment_sync_plan(
                 "parent",
@@ -3666,10 +3703,10 @@ mod tests {
         // whole plan took is a proxy that a loaded machine can push past any
         // budget while the fetches were perfectly concurrent all along.
         let peak = peak_in_flight(&caps_windows.lock().expect("caps windows"));
-        assert_eq!(
-            peak, 4,
-            "every caps fetch should be in flight at once, not issued one at a time"
-        );
+        assert_eq!(peak, expected_peak);
+        if let Some(setting) = setting {
+            assert_eq!(setting.reads(), 1);
+        }
         let child_ids = plan
             .children
             .iter()

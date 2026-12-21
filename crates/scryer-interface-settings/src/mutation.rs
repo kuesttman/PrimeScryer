@@ -95,6 +95,12 @@ fn from_acquisition_settings(
     movie_availability: scryer_application::MovieAvailabilitySettings,
 ) -> AcquisitionSettingsPayload {
     AcquisitionSettingsPayload {
+        background_indexer_request_interval_seconds: settings
+            .background_indexer_request_interval_seconds,
+        interactive_pacing_max_wait_seconds: settings.interactive_pacing_max_wait_seconds,
+        low_quota_rss_target_interval_seconds: settings.low_quota_rss_target_interval_seconds,
+        prowlarr_child_caps_fetch_concurrency: settings.prowlarr_child_caps_fetch_concurrency,
+        indexer_caps_ttl_days: settings.indexer_caps_ttl_days,
         enabled: settings.enabled,
         // Deprecated no-op fields: nothing backs them, so they report 0.
         upgrade_cooldown_hours: 0,
@@ -1161,6 +1167,17 @@ impl SettingsMutations {
                     long_tail_backfill_max_scopes_per_cycle: input
                         .long_tail_backfill_max_scopes_per_cycle,
                     long_tail_reconverge_days: input.long_tail_reconverge_days,
+                    ..current
+                },
+                scryer_application::IndexerSettingsPatch {
+                    background_indexer_request_interval_seconds: input
+                        .background_indexer_request_interval_seconds,
+                    interactive_pacing_max_wait_seconds: input.interactive_pacing_max_wait_seconds,
+                    low_quota_rss_target_interval_seconds: input
+                        .low_quota_rss_target_interval_seconds,
+                    prowlarr_child_caps_fetch_concurrency: input
+                        .prowlarr_child_caps_fetch_concurrency,
+                    indexer_caps_ttl_days: input.indexer_caps_ttl_days,
                 },
             )
             .await

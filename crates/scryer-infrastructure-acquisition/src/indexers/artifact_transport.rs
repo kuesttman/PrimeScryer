@@ -49,6 +49,7 @@ pub struct IndexerArtifactTransport {
     /// artifacts ahead of the host's direct, transport-proxy, and
     /// challenge-solver fetches.
     indexer_plugin_provider: Option<Arc<dyn IndexerPluginProvider>>,
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
 }
 
 const MAX_ARTIFACT_PROXY_CLIENTS: usize = 32;
@@ -107,6 +108,7 @@ impl IndexerArtifactTransport {
             proxy_configs,
             indexer_stats: Arc::new(NullIndexerStatsTracker),
             indexer_plugin_provider: None,
+            settings: None,
         }
     }
 
@@ -123,6 +125,14 @@ impl IndexerArtifactTransport {
         indexer_plugin_provider: Arc<dyn IndexerPluginProvider>,
     ) -> Self {
         self.indexer_plugin_provider = Some(indexer_plugin_provider);
+        self
+    }
+
+    pub fn with_indexer_settings(
+        mut self,
+        settings: Arc<dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        self.settings = Some(settings);
         self
     }
 
@@ -182,7 +192,13 @@ impl IndexerArtifactTransport {
         let Some(provider) = self.indexer_plugin_provider.as_ref() else {
             return Ok(None);
         };
-        let Some(client) = provider.client_for_provider_with_proxy(config, proxy) else {
+        let caps_ttl = chrono::Duration::days(i64::from(
+            scryer_application::INDEXER_CAPS_TTL_DAYS
+                .load(self.settings.as_deref())
+                .await?,
+        ));
+        let Some(client) = provider.client_for_provider_with_caps_ttl(config, proxy, caps_ttl)
+        else {
             return Ok(None);
         };
         client.resolve_download(download_url).await

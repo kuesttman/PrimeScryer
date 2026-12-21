@@ -211,6 +211,7 @@ impl WasmIndexerClient {
         indexer_error_recorder: Arc<dyn IndexerErrorRecorder>,
         settings: &BTreeMap<String, String>,
         now: chrono::DateTime<chrono::Utc>,
+        caps_ttl: chrono::Duration,
     ) -> Result<Self, AppError> {
         let inputs = build_runtime_inputs(&descriptor, &indexer_name, &config, proxy_config);
         let indexer_base_url = resolve_connection_url(&descriptor, Some(&inputs.config_entries))
@@ -304,7 +305,7 @@ impl WasmIndexerClient {
         );
 
         let host_caps = if config.is_direct_nab() || config.is_prowlarr_nab_proxy() {
-            let snapshot = scryer_application::cached_indexer_caps(&config, now)
+            let snapshot = scryer_application::cached_indexer_caps(&config, now, caps_ttl)
                 .snapshot
                 .unwrap_or_default();
             Some(
@@ -4987,6 +4988,7 @@ mod tests {
                 Arc::new(scryer_application::NullIndexerErrorRecorder),
                 &BTreeMap::new(),
                 chrono::Utc::now(),
+                scryer_application::DEFAULT_INDEXER_CAPS_TTL,
             )
             .expect("bundled client");
             let mut cursor = None;
@@ -5088,6 +5090,7 @@ mod tests {
             Arc::new(scryer_application::NullIndexerErrorRecorder),
             &BTreeMap::new(),
             chrono::Utc::now(),
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
         )
         .expect("bundled Newznab client");
         Arc::get_mut(&mut client.component)

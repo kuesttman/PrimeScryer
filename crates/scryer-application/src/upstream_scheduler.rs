@@ -209,6 +209,8 @@ pub struct SchedulerLease {
     pub operation: SchedulerOperation,
     pub intent: SchedulerIntent,
     pub issued_at: DateTime<Utc>,
+    /// Low-quota RSS cadence captured at admission for feedback processing.
+    pub low_quota_rss_interval: Option<Duration>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

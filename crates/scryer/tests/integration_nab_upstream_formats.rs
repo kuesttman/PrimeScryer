@@ -488,7 +488,11 @@ async fn typed_json_search_refreshes_missing_or_stale_host_caps_once_before_wasm
             assert_eq!(response.results[0].title, "Typed JSON release");
         }
         let stored = store.get_by_id(&id).await.unwrap().unwrap();
-        let resolved = scryer_application::cached_indexer_caps(&stored, chrono::Utc::now());
+        let resolved = scryer_application::cached_indexer_caps(
+            &stored,
+            chrono::Utc::now(),
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+        );
         assert_eq!(
             resolved.source,
             scryer_application::IndexerCapsSource::Fresh

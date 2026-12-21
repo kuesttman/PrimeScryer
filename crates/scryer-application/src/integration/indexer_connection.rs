@@ -133,11 +133,13 @@ impl AppUseCase {
             });
         }
 
+        let ttl = self.indexer_caps_ttl().await?;
         let client = provider
-            .client_for_provider_with_accounting(
+            .client_for_provider_with_accounting_and_caps_ttl(
                 &temp_config,
                 proxy_config.as_ref(),
                 accounting.as_ref(),
+                ttl,
             )
             .ok_or_else(|| {
                 AppError::validation_refused(
@@ -206,6 +208,7 @@ impl AppUseCase {
                 &caps_config,
                 proxy_config.as_ref(),
                 accounting.as_ref(),
+                ttl,
             )
             .await
             .map_err(map_error)?;
@@ -256,11 +259,15 @@ impl AppUseCase {
         if management.supports_validate_config || management.supports_managed_children_sync {
             return Ok(None);
         }
-        let Some(client) = prepared.provider.client_for_provider_with_accounting(
-            &prepared.temp_config,
-            prepared.proxy_config.as_ref(),
-            prepared.accounting.as_ref(),
-        ) else {
+        let Some(client) = prepared
+            .provider
+            .client_for_provider_with_accounting_and_caps_ttl(
+                &prepared.temp_config,
+                prepared.proxy_config.as_ref(),
+                prepared.accounting.as_ref(),
+                self.indexer_caps_ttl().await?,
+            )
+        else {
             return Ok(None);
         };
         client

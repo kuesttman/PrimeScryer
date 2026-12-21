@@ -1150,6 +1150,42 @@ pub const STANDARD_HTTP_TIMEOUT: Duration = Duration::from_mins(1);
 pub const DOWNLOAD_CLIENT_HTTP_TIMEOUT: Duration = Duration::from_secs(90);
 /// Base wall-clock budget for indexer HTTP and plugin search operations.
 pub const INDEXER_HTTP_TIMEOUT: Duration = Duration::from_mins(2);
+
+const INDEXER_HTTP_TIMEOUT_ENV: &str = "SCRYER_INDEXER_HTTP_TIMEOUT_SECONDS";
+static CONFIGURED_INDEXER_HTTP_TIMEOUT: OnceLock<Duration> = OnceLock::new();
+
+#[derive(Debug, PartialEq, Eq, Error)]
+pub enum IndexerHttpTimeoutConfigError {
+    #[error("{INDEXER_HTTP_TIMEOUT_ENV}: expected an integer from 30 to 180")]
+    OutOfRange,
+    #[error("{INDEXER_HTTP_TIMEOUT_ENV}: the indexer HTTP timeout has already been selected")]
+    AlreadySelected,
+}
+
+fn parse_indexer_http_timeout(
+    value: Result<String, std::env::VarError>,
+) -> Result<Duration, IndexerHttpTimeoutConfigError> {
+    match value {
+        Err(std::env::VarError::NotPresent) => Ok(INDEXER_HTTP_TIMEOUT),
+        Ok(raw) => raw
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .filter(|seconds| (30..=180).contains(seconds))
+            .map(Duration::from_secs)
+            .ok_or(IndexerHttpTimeoutConfigError::OutOfRange),
+        Err(std::env::VarError::NotUnicode(_)) => Err(IndexerHttpTimeoutConfigError::OutOfRange),
+    }
+}
+
+/// Load the process budget before constructing any indexer HTTP clients.
+pub fn initialize_indexer_http_timeout() -> Result<(), IndexerHttpTimeoutConfigError> {
+    let timeout = parse_indexer_http_timeout(std::env::var(INDEXER_HTTP_TIMEOUT_ENV))?;
+    CONFIGURED_INDEXER_HTTP_TIMEOUT
+        .set(timeout)
+        .map_err(|_| IndexerHttpTimeoutConfigError::AlreadySelected)
+}
+
 /// Total invocation budget for download-client plugin operations.
 pub const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: Duration = Duration::from_mins(4);
 /// Default workflow deadline for reading download-client feedback.
@@ -1165,7 +1201,10 @@ pub const LONG_RUNNING_HTTP_OPERATION_TIMEOUT: Duration = Duration::from_secs(31
 ///
 /// Proxies do not extend this budget; all indexer paths share the same ceiling.
 pub fn effective_indexer_timeout(_proxy_request_timeout_seconds: Option<u32>) -> Duration {
-    INDEXER_HTTP_TIMEOUT
+    CONFIGURED_INDEXER_HTTP_TIMEOUT
+        .get()
+        .copied()
+        .unwrap_or(INDEXER_HTTP_TIMEOUT)
 }
 
 /// Return the bounded request budget for a solver or proxy-health request.
@@ -1174,7 +1213,7 @@ pub fn effective_proxy_request_timeout(request_timeout_seconds: u32) -> Duration
         request_timeout_seconds.clamp(1, MAX_PROXY_TIMEOUT_SECONDS),
     ))
     .saturating_add(PROXY_TIMEOUT_GRACE)
-    .min(INDEXER_HTTP_TIMEOUT)
+    .min(effective_indexer_timeout(None))
 }
 
 /// Why [`read_body_bounded`] gave up on a response body.
@@ -2188,7 +2227,7 @@ pub fn generic_reqwest_client() -> Client {
 pub fn indexer_reqwest_client() -> Client {
     static CLIENT: LazyLock<Client> = LazyLock::new(|| {
         reqwest_client_builder()
-            .timeout(INDEXER_HTTP_TIMEOUT)
+            .timeout(*CONFIGURED_INDEXER_HTTP_TIMEOUT.get_or_init(|| INDEXER_HTTP_TIMEOUT))
             .build()
             .expect("indexer reqwest client should build")
     });
@@ -3958,6 +3997,64 @@ mod tests {
             .await
             .expect_err("a silent proxy must time the request out");
         assert!(error.is_timeout(), "unexpected error: {error}");
+    }
+
+    #[test]
+    fn the_indexer_http_timeout_override_validates_the_transport_budget() {
+        assert_eq!(
+            parse_indexer_http_timeout(Err(std::env::VarError::NotPresent)),
+            Ok(INDEXER_HTTP_TIMEOUT)
+        );
+        assert_eq!(
+            parse_indexer_http_timeout(Ok(" 180 ".into())),
+            Ok(Duration::from_secs(180))
+        );
+        for invalid in ["", "-1", "29", "181", "invalid"] {
+            assert_eq!(
+                parse_indexer_http_timeout(Ok(invalid.into())),
+                Err(IndexerHttpTimeoutConfigError::OutOfRange)
+            );
+        }
+    }
+
+    #[test]
+    fn configured_proxy_budget_and_late_indexer_http_initialization() {
+        const CASE: &str = "SCRYER_TEST_INDEXER_HTTP_CASE";
+        match std::env::var(CASE).as_deref() {
+            Ok("proxy") => {
+                initialize_indexer_http_timeout().unwrap();
+                assert_eq!(
+                    effective_proxy_request_timeout(120),
+                    Duration::from_secs(30)
+                );
+                assert_eq!(effective_proxy_request_timeout(10), Duration::from_secs(15));
+            }
+            Ok("late") => {
+                let _ = indexer_reqwest_client();
+                assert_eq!(
+                    initialize_indexer_http_timeout(),
+                    Err(IndexerHttpTimeoutConfigError::AlreadySelected)
+                );
+            }
+            _ => {
+                for case in ["proxy", "late"] {
+                    let output = std::process::Command::new(std::env::current_exe().unwrap())
+                        .args([
+                            "--exact",
+                            "tests::configured_proxy_budget_and_late_indexer_http_initialization",
+                        ])
+                        .env(CASE, case)
+                        .env(INDEXER_HTTP_TIMEOUT_ENV, "30")
+                        .output()
+                        .unwrap();
+                    assert!(
+                        output.status.success(),
+                        "{case}: {}",
+                        String::from_utf8_lossy(&output.stdout)
+                    );
+                }
+            }
+        }
     }
 
     #[test]

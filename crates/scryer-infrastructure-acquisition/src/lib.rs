@@ -31,3 +31,6 @@ pub mod queries {
 }
 
 mod error_reasons;
+
+#[cfg(test)]
+mod indexer_setting_fixture;

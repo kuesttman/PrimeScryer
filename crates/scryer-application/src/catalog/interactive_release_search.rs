@@ -35,9 +35,6 @@ use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use tracing::{Instrument, debug, info};
 
-/// Overall deadline for a job; stragglers past this are marked failed.
-const INTERACTIVE_RELEASE_SEARCH_DEADLINE: std::time::Duration =
-    scryer_outbound_http::INDEXER_HTTP_TIMEOUT;
 /// Terminal jobs are evicted this long after completion.
 const COMPLETED_JOB_TTL_MINUTES: i64 = 5;
 /// Defensive cap: running jobs older than this are cancelled and evicted.
@@ -1466,9 +1463,10 @@ impl AppUseCase {
                 }
             }
         };
-        let timed_out = tokio::time::timeout(INTERACTIVE_RELEASE_SEARCH_DEADLINE, drain)
-            .await
-            .is_err();
+        let timed_out =
+            tokio::time::timeout(scryer_outbound_http::effective_indexer_timeout(None), drain)
+                .await
+                .is_err();
         if timed_out {
             cancel.cancel();
             set.abort_all();

@@ -104,6 +104,16 @@ pub struct PluginAutoUpdateSettingsPayload {
 #[derive(SimpleObject, Clone)]
 /// Acquisition worker enablement and polling or convergence limits.
 pub struct AcquisitionSettingsPayload {
+    /// Minimum background indexer request spacing, in seconds.
+    pub background_indexer_request_interval_seconds: i32,
+    /// Maximum wait for an interactive indexer pacing slot, in seconds.
+    pub interactive_pacing_max_wait_seconds: i32,
+    /// RSS interval in seconds under low quota, floored at the normal RSS interval.
+    pub low_quota_rss_target_interval_seconds: i32,
+    /// Maximum concurrent Prowlarr child capability requests per sync.
+    pub prowlarr_child_caps_fetch_concurrency: i32,
+    /// Number of days an indexer capability snapshot stays fresh.
+    pub indexer_caps_ttl_days: i32,
     /// Whether automatic acquisition is enabled.
     pub enabled: bool,
     /// Deprecated and inert. There is no upgrade cooldown; this always
@@ -1875,6 +1885,16 @@ pub struct UpdatePluginAutoUpdateSettingsInput {
 #[derive(InputObject, Clone)]
 /// Acquisition scheduler timing and scoring thresholds.
 pub struct UpdateAcquisitionSettingsInput {
+    /// Minimum background indexer request spacing, in seconds.
+    pub background_indexer_request_interval_seconds: Option<i32>,
+    /// Maximum wait for an interactive indexer pacing slot, in seconds.
+    pub interactive_pacing_max_wait_seconds: Option<i32>,
+    /// RSS interval in seconds under low quota, floored at the normal RSS interval.
+    pub low_quota_rss_target_interval_seconds: Option<i32>,
+    /// Maximum concurrent Prowlarr child capability requests per sync.
+    pub prowlarr_child_caps_fetch_concurrency: Option<i32>,
+    /// Number of days an indexer capability snapshot stays fresh.
+    pub indexer_caps_ttl_days: Option<i32>,
     /// Whether acquisition scheduling is enabled.
     pub enabled: bool,
     /// Deprecated and inert: accepted and ignored; nothing is read or stored.

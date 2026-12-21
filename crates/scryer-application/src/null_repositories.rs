@@ -2920,6 +2920,7 @@ impl UpstreamScheduler for NullUpstreamScheduler {
             .map(|candidate| SchedulerAdmission::Admit {
                 candidate_id: candidate.candidate_id.clone(),
                 lease: SchedulerLease {
+                    low_quota_rss_interval: None,
                     lease_id: candidate.candidate_id.to_string(),
                     candidate_id: candidate.candidate_id,
                     host_key: candidate.host_key,

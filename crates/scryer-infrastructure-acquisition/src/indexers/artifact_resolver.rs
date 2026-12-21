@@ -64,6 +64,14 @@ impl AcquisitionIndexerArtifactResolver {
         self
     }
 
+    pub fn with_indexer_settings(
+        mut self,
+        settings: Arc<dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        self.artifact_transport = self.artifact_transport.with_indexer_settings(settings);
+        self
+    }
+
     async fn prepare_http_artifact(
         &self,
         response: ArtifactHttpResponse,

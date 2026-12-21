@@ -1013,9 +1013,42 @@ impl IndexerPluginProvider for WasmIndexerPluginProvider {
         proxy_config: Option<&ProxyConfig>,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
     ) -> Option<Arc<dyn IndexerClient>> {
-        // The bare provider has no environment clock; `DynamicPluginProvider`
-        // supplies its injected clock through `client_for_provider_at`.
-        self.client_for_provider_at(config, proxy_config, accounting, chrono::Utc::now())
+        self.client_for_provider_with_accounting_and_caps_ttl(
+            config,
+            proxy_config,
+            accounting,
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+        )
+    }
+
+    fn client_for_provider_with_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&ProxyConfig>,
+        caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
+        self.client_for_provider_with_accounting_and_caps_ttl(
+            config,
+            proxy_config,
+            scryer_application::IndexerAccountingContext::for_config(config).as_ref(),
+            caps_ttl,
+        )
+    }
+
+    fn client_for_provider_with_accounting_and_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&ProxyConfig>,
+        accounting: Option<&scryer_application::IndexerAccountingContext>,
+        caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
+        self.client_for_provider_at(
+            config,
+            proxy_config,
+            accounting,
+            chrono::Utc::now(),
+            caps_ttl,
+        )
     }
 }
 
@@ -1028,6 +1061,7 @@ impl WasmIndexerPluginProvider {
         proxy_config: Option<&ProxyConfig>,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
         now: chrono::DateTime<chrono::Utc>,
+        caps_ttl: chrono::Duration,
     ) -> Option<Arc<dyn IndexerClient>> {
         let provider = config.provider_type.trim().to_ascii_lowercase();
         let loaded = self.get_loaded(&provider)?;
@@ -1085,6 +1119,7 @@ impl WasmIndexerPluginProvider {
                 Arc::clone(&self.indexer_error_recorder),
                 &loaded.settings,
                 now,
+                caps_ttl,
             ),
             other => Err(AppError::Repository(format!(
                 "runtime {other:?} is not valid for an indexer descriptor"
@@ -1253,6 +1288,19 @@ impl IndexerPluginProvider for DynamicPluginProvider {
         config: &IndexerConfig,
         proxy_config: Option<&ProxyConfig>,
     ) -> Option<Arc<dyn IndexerClient>> {
+        self.client_for_provider_with_caps_ttl(
+            config,
+            proxy_config,
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+        )
+    }
+
+    fn client_for_provider_with_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&ProxyConfig>,
+        caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
         let provider_key = config.provider_type.trim().to_ascii_lowercase();
         let (proxy_id, proxy_revision) = proxy_config
             .map(|config| {
@@ -1266,7 +1314,7 @@ impl IndexerPluginProvider for DynamicPluginProvider {
         let cache_key = (
             provider_key.clone(),
             config.id.clone(),
-            indexer_client_revision(config, now),
+            indexer_client_revision(config, now, caps_ttl),
             proxy_id,
             proxy_revision,
         );
@@ -1288,6 +1336,7 @@ impl IndexerPluginProvider for DynamicPluginProvider {
             proxy_config,
             scryer_application::IndexerAccountingContext::for_config(config).as_ref(),
             now,
+            caps_ttl,
         )?;
 
         if let Ok(mut cache) = self.client_cache.lock() {
@@ -1307,12 +1356,27 @@ impl IndexerPluginProvider for DynamicPluginProvider {
         proxy_config: Option<&ProxyConfig>,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
     ) -> Option<Arc<dyn IndexerClient>> {
+        self.client_for_provider_with_accounting_and_caps_ttl(
+            config,
+            proxy_config,
+            accounting,
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+        )
+    }
+
+    fn client_for_provider_with_accounting_and_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&ProxyConfig>,
+        accounting: Option<&scryer_application::IndexerAccountingContext>,
+        caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
         // Probes carry submitted settings and a separately selected accounting
         // identity; never reuse a client cached for a persisted configuration.
         self.inner
             .read()
             .expect("DynamicPluginProvider lock poisoned")
-            .client_for_provider_at(config, proxy_config, accounting, (self.clock)())
+            .client_for_provider_at(config, proxy_config, accounting, (self.clock)(), caps_ttl)
     }
 
     fn available_provider_types(&self) -> Vec<String> {
@@ -3345,8 +3409,12 @@ fn cache_fingerprint(value: &str) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-fn indexer_client_revision(config: &IndexerConfig, now: chrono::DateTime<chrono::Utc>) -> String {
-    let caps = scryer_application::cached_indexer_caps(config, now).snapshot;
+fn indexer_client_revision(
+    config: &IndexerConfig,
+    now: chrono::DateTime<chrono::Utc>,
+    caps_ttl: chrono::Duration,
+) -> String {
+    let caps = scryer_application::cached_indexer_caps(config, now, caps_ttl).snapshot;
     let caps = serde_json::to_string(&caps).expect("capabilities are JSON serializable");
     // Caps write-back deliberately leaves updated_at unchanged. Replace a
     // retained client only when its capability content changes, not its TTL.
@@ -5403,22 +5471,30 @@ mod tests {
         let now = chrono::DateTime::parse_from_rfc3339("2026-02-01T12:00:00Z")
             .unwrap()
             .with_timezone(&chrono::Utc);
-        let missing = indexer_client_revision(&config, now);
+        let missing =
+            indexer_client_revision(&config, now, scryer_application::DEFAULT_INDEXER_CAPS_TTL);
         let mut caps = serde_json::json!({
             "parser_version": scryer_domain::INDEXER_CAPS_PARSER_VERSION,
             "searching_present": true, "search": { "available": true, "supported_params": ["q"] },
             "cache_fetched_at": now.to_rfc3339(),
         });
         config.caps_snapshot_json = Some(caps.to_string());
-        let fresh = indexer_client_revision(&config, now);
+        let fresh =
+            indexer_client_revision(&config, now, scryer_application::DEFAULT_INDEXER_CAPS_TTL);
         assert_ne!(missing, fresh);
         caps["cache_fetched_at"] =
             serde_json::json!((now - chrono::Duration::hours(1)).to_rfc3339());
         config.caps_snapshot_json = Some(caps.to_string());
-        assert_eq!(fresh, indexer_client_revision(&config, now));
+        assert_eq!(
+            fresh,
+            indexer_client_revision(&config, now, scryer_application::DEFAULT_INDEXER_CAPS_TTL)
+        );
         caps["search"]["available"] = serde_json::json!(false);
         config.caps_snapshot_json = Some(caps.to_string());
-        assert_ne!(fresh, indexer_client_revision(&config, now));
+        assert_ne!(
+            fresh,
+            indexer_client_revision(&config, now, scryer_application::DEFAULT_INDEXER_CAPS_TTL)
+        );
     }
 
     #[test]

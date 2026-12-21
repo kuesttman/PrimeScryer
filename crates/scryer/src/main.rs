@@ -1068,6 +1068,17 @@ async fn run_application() {
             eprintln!("invalid {error}");
             std::process::exit(1);
         });
+    if let Err(error) = scryer_outbound_http::initialize_indexer_http_timeout() {
+        eprintln!("invalid {error}");
+        std::process::exit(1);
+    }
+    let interactive_indexer_search_concurrency =
+        scryer_application::interactive_indexer_search_concurrency_from_env().unwrap_or_else(
+            |error| {
+                eprintln!("invalid {error}");
+                std::process::exit(1);
+            },
+        );
     let base_path = BasePath::from_env();
     scryer_infrastructure_library::images::install_base_path(base_path.prefix());
 
@@ -1257,6 +1268,7 @@ async fn run_application() {
                     bootstrap_bind,
                     bootstrap_development_mode,
                     library_scan_analysis_config,
+                    interactive_indexer_search_concurrency,
                     cors,
                     bootstrap_shutdown,
                     bootstrap_indexer_accounting_shutdown,
@@ -1437,6 +1449,7 @@ async fn bootstrap_application(
     bind: scryer_application::network_bind::BindState,
     development_mode: bool,
     library_scan_analysis_config: scryer_application::LibraryScanAnalysisConfig,
+    interactive_indexer_search_concurrency: usize,
     cors: CorsConfig,
     shutdown_token: CancellationToken,
     indexer_accounting_shutdown: IndexerAccountingShutdown,
@@ -1743,7 +1756,8 @@ async fn bootstrap_application(
             NativeProwlarrIndexerProvider::new_with_indexer_error_repository(
                 indexer_errors.clone(),
             )
-            .with_indexer_stats_tracker(indexer_stats.clone()),
+            .with_indexer_stats_tracker(indexer_stats.clone())
+            .with_indexer_settings(datastore.settings()),
         )),
     );
 
@@ -1758,7 +1772,8 @@ async fn bootstrap_application(
             staged_nzb_pipeline_limit.clone(),
         )
         .with_indexer_stats_tracker(indexer_stats.clone())
-        .with_indexer_plugin_provider(plugin_provider.clone()),
+        .with_indexer_plugin_provider(plugin_provider.clone())
+        .with_indexer_settings(settings_for_router.clone()),
     );
 
     let download_client = Arc::new(
@@ -1802,6 +1817,8 @@ async fn bootstrap_application(
         indexer_stats.clone(),
         plugin_provider.clone(),
     )
+    .with_interactive_search_concurrency(interactive_indexer_search_concurrency)
+    .with_indexer_settings(datastore.settings())
     .with_proxy_config_repository(datastore.proxy_configs())
     .with_search_learning_repository(indexer_learning)
     .with_indexer_error_repository(indexer_errors.clone())
