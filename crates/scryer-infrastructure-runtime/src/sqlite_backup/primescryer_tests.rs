@@ -534,7 +534,7 @@ fn identification_backup_classifies_every_identification_table() {
         actual,
         BTreeMap::from([
             ("ps_identify_artifact_refs", ResetOnRestore),
-            ("ps_identify_budget_reservations", Export),
+            ("ps_identify_budget_reservations", Ignore),
             ("ps_identify_budgets", Export),
             ("ps_identify_dossier_payloads", ResetOnRestore),
             ("ps_identify_dossiers", Export),
@@ -1061,5 +1061,50 @@ async fn sqlite_restore_refuses_an_invalid_instant_and_writes_nothing() {
     assert!(!error.to_string().contains("not-an-instant"));
     assert_eq!(catalog_rows(&pool).await, catalog_before);
     assert_eq!(user_ids(&pool).await, users_before);
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_restore_keeps_uncertain_cost_without_restoring_live_reservations() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(
+        "INSERT INTO ps_identify_budgets
+         (budget_id, cap_usd_micros, spent_usd_micros, reserved_usd_micros, uncertain_usd_micros, updated_at)
+         VALUES ('budget', 100, 5, 15, 20, '2026-01-01T00:00:00.000Z');
+         INSERT INTO ps_identify_budget_reservations
+         (reservation_id, budget_id, run_id, dossier_hash, model_id, attempt_kind, max_cost_usd_micros, status, created_at)
+         VALUES ('reservation', 'budget', 'run', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+                 'fixture', 'primary', 15, 'reserved', '2026-01-01T00:00:00.000Z');"
+    ).execute(&pool).await.unwrap();
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+    assert_eq!(counts.get("ps_identify_budgets"), Some(&1));
+    assert!(!counts.contains_key("ps_identify_budget_reservations"));
+
+    restore_bundle_parts_into_sqlite_pool(
+        &pool,
+        &counts,
+        None,
+        &staging.shared_tables_dir().path(),
+        BackupCatalog::CURRENT,
+    )
+    .await
+    .unwrap();
+
+    let accounting: (i64, i64, i64) = sqlx::query_as(
+        "SELECT spent_usd_micros, reserved_usd_micros, uncertain_usd_micros
+         FROM ps_identify_budgets WHERE budget_id = 'budget'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(accounting, (5, 0, 20));
+    let reservations: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ps_identify_budget_reservations")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(reservations, 0);
     pool.close().await;
 }

@@ -443,7 +443,7 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     BackupTableCatalogEntry {
         table: "ps_identify_budget_reservations",
-        classification: BackupTableClassification::Export,
+        classification: BackupTableClassification::Ignore,
     },
     BackupTableCatalogEntry {
         table: "ps_identify_dossiers",
@@ -2128,7 +2128,7 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_identify_budget_reservations",
         references: &["ps_identify_budgets"],
-        instants: &["created_at", "settled_at"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_identify_dossiers",

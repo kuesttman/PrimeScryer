@@ -136,6 +136,9 @@ fn normalize_import_object(
         "settings_definitions" => normalize_settings_definition_import_object(object, now),
         "settings_values" => normalize_settings_value_import_object(object, now),
         "titles" => normalize_title_import_object(object, now),
+        "ps_identify_budgets" => {
+            object.insert("reserved_usd_micros".into(), JsonValue::from(0));
+        }
         "domain_events" => normalize_domain_event_import_object(object, &mut encoders.events)?,
         "release_decisions" => {
             normalize_release_decision_import_object(object, &mut encoders.explanations)?
