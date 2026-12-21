@@ -4,9 +4,9 @@
 //! runner (`ps_migrations`) on a fresh database: an in-memory SQLite database,
 //! or an isolated schema of the PostgreSQL test database named by
 //! `SCRYER_TEST_POSTGRES_URL`. Without that URL the PostgreSQL half returns
-//! early. Standalone catalog tests seed only the upstream tables required by
-//! the fork's index migrations. Integration scenarios replay the upstream
-//! catalog. Every value is synthetic, and the clock is fixed.
+//! early. The catalog tables reference no upstream table, so the upstream
+//! catalog is not replayed. Every value is synthetic, and the clock is a fixed
+//! instant passed to the store.
 
 use chrono::{DateTime, TimeDelta, Utc};
 use primescryer_m3u::M3uParser;
@@ -90,11 +90,6 @@ mod services;
 mod sources;
 mod sync;
 
-const UPSTREAM_INDEX_TARGETS: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../scryer-infrastructure-datastore/src/ps_migrations/tests/upstream_index_targets.sql"
-));
-
 /// One fresh database with the catalog tables, and the store over it.
 pub(super) struct Harness {
     pub(super) store: CatalogSourceStore,
@@ -127,11 +122,6 @@ impl Harness {
             )
             .await
             .expect("the upstream catalog applies");
-        } else {
-            sqlx::raw_sql(UPSTREAM_INDEX_TARGETS)
-                .execute(&pool)
-                .await
-                .expect("upstream index target fixtures apply");
         }
         ps_migrations::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
             .await
@@ -184,11 +174,6 @@ impl Harness {
             )
             .await
             .expect("the upstream catalog applies");
-        } else {
-            sqlx::raw_sql(UPSTREAM_INDEX_TARGETS)
-                .execute(&pool)
-                .await
-                .expect("upstream index target fixtures apply");
         }
         ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
             .await

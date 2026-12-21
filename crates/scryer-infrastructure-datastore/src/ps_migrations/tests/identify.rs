@@ -266,10 +266,6 @@ async fn exercise(db: &StoreDatastore) {
 #[tokio::test]
 async fn sqlite_identification_schema_store_and_retention() {
     let pool = memory_pool().await;
-    sqlx::raw_sql(include_str!("upstream_index_targets.sql"))
-        .execute(&pool)
-        .await
-        .expect("upstream index target fixtures apply");
     super::super::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
         .await
         .unwrap();
@@ -292,10 +288,6 @@ async fn postgres_identification_schema_store_and_retention() {
         return;
     };
     let pool = scratch.pool().await;
-    sqlx::raw_sql(include_str!("upstream_index_targets.sql"))
-        .execute(&pool)
-        .await
-        .expect("upstream index target fixtures apply");
     super::super::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
         .await
         .unwrap();
