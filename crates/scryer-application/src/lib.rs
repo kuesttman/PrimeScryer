@@ -112,6 +112,7 @@ mod jobs;
 mod library;
 #[path = "library/scan/scanner.rs"]
 mod library_scan;
+mod library_scan_analysis_config;
 #[path = "library/scan/coordinator.rs"]
 mod library_scan_coordinator;
 #[path = "library/scan/helpers.rs"]
@@ -335,6 +336,7 @@ pub use library::pending_imports::{
     pending_import_item_requires_action,
 };
 pub use library::recycle_bin;
+pub use library_scan_analysis_config::{LibraryScanAnalysisConfig, LibraryScanAnalysisConfigError};
 pub use metrics_support::describe_freshness_and_health_metrics;
 pub use notifications::runtime::{
     NotificationSubscriptionTargetCreate, NotificationSubscriptionTargetUpdate,

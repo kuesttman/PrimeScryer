@@ -191,6 +191,12 @@ impl AppServicesBuilder {
         self
     }
 
+    /// Apply the startup scan limits after configuring the runtime environment.
+    pub fn with_library_scan_analysis_config(mut self, config: LibraryScanAnalysisConfig) -> Self {
+        self.runtime.library.configure_scan_analysis(config);
+        self
+    }
+
     /// Turn transcoding off for the instance, as `SCRYER_DISABLE_TRANSCODING`
     /// asks. Set after [`Self::with_runtime_environment`], which starts from
     /// transcoding allowed.

@@ -2664,6 +2664,13 @@ pub struct AppRuntimeImportState {
     pub(crate) archive_workspace_upkeep: crate::import::archive_extraction::ArchiveWorkspaceUpkeep,
 }
 
+impl AppRuntimeLibraryState {
+    pub(crate) fn configure_scan_analysis(&mut self, config: LibraryScanAnalysisConfig) {
+        self.library_scan_analysis_limit = Arc::new(Semaphore::new(config.global));
+        self.library_scan_analysis_config = config;
+    }
+}
+
 #[derive(Clone)]
 pub struct AppRuntimeLibraryState {
     pub library_scan_tracker: LibraryScanTracker,
@@ -2671,6 +2678,7 @@ pub struct AppRuntimeLibraryState {
         Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
     pub library_scan_title_walk_limit: Arc<Semaphore>,
     pub library_scan_analysis_limit: Arc<Semaphore>,
+    pub(crate) library_scan_analysis_config: LibraryScanAnalysisConfig,
     pub(crate) media_analysis_refresh_lock: Arc<tokio::sync::Mutex<()>>,
     /// In-process fast path for the location ownership guard (FR-084, D7).
     pub location_ownership: crate::location::ownership_guard::LocationOwnershipRegistry,
@@ -3012,6 +3020,7 @@ impl AppRuntimeState {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
+        let library_scan_analysis_config = LibraryScanAnalysisConfig::default();
         let (domain_event_tx, _domain_event_rx) = broadcast::channel(256);
         // Match the main domain-event buffer so short notification bursts can queue wake hints
         // while the dispatcher catches up from persisted offsets.
@@ -3136,8 +3145,9 @@ impl AppRuntimeState {
                     LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY,
                 )),
                 library_scan_analysis_limit: Arc::new(Semaphore::new(
-                    GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY,
+                    library_scan_analysis_config.global,
                 )),
+                library_scan_analysis_config,
                 media_analysis_refresh_lock: Arc::new(tokio::sync::Mutex::new(())),
                 location_ownership:
                     crate::location::ownership_guard::LocationOwnershipRegistry::new(),

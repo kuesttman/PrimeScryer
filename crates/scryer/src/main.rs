@@ -1055,6 +1055,11 @@ async fn run_application() {
         eprintln!("invalid {DEVELOPMENT_MODE_ENV}: {error}");
         std::process::exit(1);
     });
+    let library_scan_analysis_config = scryer_application::LibraryScanAnalysisConfig::from_env()
+        .unwrap_or_else(|error| {
+            tracing::error!(%error, "invalid library scan analysis configuration");
+            std::process::exit(1);
+        });
     let base_path = BasePath::from_env();
     scryer_infrastructure_library::images::install_base_path(base_path.prefix());
 
@@ -1243,6 +1248,7 @@ async fn run_application() {
                     jwt_issuer,
                     bootstrap_bind,
                     bootstrap_development_mode,
+                    library_scan_analysis_config,
                     cors,
                     bootstrap_shutdown,
                     bootstrap_indexer_accounting_shutdown,
@@ -1422,6 +1428,7 @@ async fn bootstrap_application(
     jwt_issuer: String,
     bind: scryer_application::network_bind::BindState,
     development_mode: bool,
+    library_scan_analysis_config: scryer_application::LibraryScanAnalysisConfig,
     cors: CorsConfig,
     shutdown_token: CancellationToken,
     indexer_accounting_shutdown: IndexerAccountingShutdown,
@@ -1941,6 +1948,7 @@ async fn bootstrap_application(
             data_dir.clone(),
             scryer_plugins::detect_plugin_runtime_capabilities(),
         )
+        .with_library_scan_analysis_config(library_scan_analysis_config)
         .with_transcoding_disabled_by_environment(transcoding_disabled)
         .with_download_client_category_snapshot_store(download_client_category_snapshot_store)
         .with_smg_registration_secret(
