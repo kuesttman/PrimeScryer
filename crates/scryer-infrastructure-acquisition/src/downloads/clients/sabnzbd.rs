@@ -26,13 +26,6 @@ use super::{
     extract_f64_value, extract_i64_value, parse_duration_seconds, resolve_staged_nzb_for_request,
 };
 
-/// Rows requested when this adapter reads history on its own account.
-///
-/// The poller reads one history page per tick and both projections (the queue
-/// view's rows and the recent-completed lookup's rows) come out of it, so the
-/// page size is the whole recent window Scryer sees between direct per-item
-/// lookups. Sonarr's equivalent bound is 60.
-
 /// Largest reply read for a call whose answer does not grow with the queue or
 /// the history: an add, a status, the config, the categories, a mutation.
 /// Those answer in kilobytes; a reply past this is not one and is treated as
