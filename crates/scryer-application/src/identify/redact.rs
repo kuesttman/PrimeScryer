@@ -1,3 +1,4 @@
+use std::net::Ipv6Addr;
 use std::sync::LazyLock;
 
 use regex::{Regex, RegexSet};
@@ -8,10 +9,9 @@ use unicode_normalization::UnicodeNormalization;
 // escaped paths and config lines cannot leave secret suffixes behind.
 static SENSITIVE: LazyLock<RegexSet> = LazyLock::new(|| {
     RegexSet::new([
-        r"(?i)\b(?:https?|ftp|smb|sftp|file)\s*:",
+        r"(?i)\b[a-z][a-z0-9+.-]*://",
         r"(?i)\b[^\s@/]+@[^\s@/]+\.[a-z]{2,}\b",
         r"(?:^|[^\d])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?:[^\d]|$)",
-        r"(?i)(?:^|[^a-z0-9:])(?:[a-f0-9]{0,4}:){2,}[a-f0-9:]+",
         r"(?i)(?:^|\s)(?:/|[a-z]:[/\\]|\\\\)\S",
         r#"(?i)(?:["'=(]|\s)/(?:[^/\s]+/)+[^\s]+"#,
         r"(?i)\b(?:[a-z0-9-]+\.)+(?:local|lan|internal|localhost|home\.arpa)\b|\blocalhost\b",
@@ -20,11 +20,48 @@ static SENSITIVE: LazyLock<RegexSet> = LazyLock::new(|| {
         r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
         r"(?i)\b(?:sk[-_](?:or-v1-|proj-)?|gh[pousr]_|github_pat_|xox[baprs]-|akia|asia)[a-z0-9_-]{12,}",
         r"(?i)-----BEGIN [A-Z ]+-----|\b(?:\.env(?:\.[\w-]+)?|[^\s/]+\.(?:ini|conf|cfg|toml|ya?ml|properties))\b",
-        r"(?m)^\s*(?:\[[\w.-]+\]|[A-Za-z_][A-Za-z_0-9.-]*\s*=\s*\S.*)\s*$",
-        r#"(?m)^\s*(?:\{|[\w.-]+:\s*\S+\s*\n\s*[\w.-]+:)"#,
+        r"(?m)^[ \t]*\[[\w.-]+\][ \t]*\n[ \t]*[A-Za-z_][A-Za-z_0-9.-]*[ \t]*=[ \t]*\S",
+        r#"(?m)^[ \t]*\{\s*"[^"]+"\s*:|^---[ \t]*\n[ \t]*[\w.-]+:[ \t]+"#,
     ])
     .expect("static sensitive-value patterns")
 });
+
+pub(super) fn sensitive_content(text: &str) -> bool {
+    SENSITIVE.is_match(text)
+        || text
+            .split(|c: char| !c.is_ascii_hexdigit() && !matches!(c, ':' | '.'))
+            .any(|token| {
+                let token = token.trim_matches('.');
+                token.contains(':')
+                    && (token != "::" || text.trim() == "::")
+                    && token.parse::<Ipv6Addr>().is_ok()
+            })
+}
+
+fn protocol_field(parent: &str, key: &str) -> bool {
+    matches!(
+        key,
+        "schema_version"
+            | "scope"
+            | "facet_hint"
+            | "parse_family"
+            | "special_kind"
+            | "relation"
+            | "kind"
+            | "origin"
+            | "source_kind"
+            | "dominant_bucket"
+            | "frame_id"
+            | "file_ref"
+            | "candidate_key"
+            | "key"
+            | "heuristic_leader_key"
+            | "reason_code"
+            | "sha256"
+            | "release_key"
+            | "anidb_type"
+    ) || (key == "source" && parent == "known_neighbors")
+}
 
 /// Redacts known hostnames supplied by the operator or the local environment,
 /// including single-label hosts that cannot be distinguished from media titles.
@@ -56,7 +93,7 @@ impl Redactor {
     }
 
     fn sensitive(&self, text: &str) -> bool {
-        SENSITIVE.is_match(text)
+        sensitive_content(text)
             || self
                 .hosts
                 .as_ref()
@@ -67,7 +104,9 @@ impl Redactor {
         match value {
             Value::Object(fields) => {
                 for (key, value) in fields {
-                    self.apply(value, key);
+                    if !protocol_field(field, key) {
+                        self.apply(value, key);
+                    }
                 }
             }
             Value::Array(items) => {

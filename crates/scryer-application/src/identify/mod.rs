@@ -196,6 +196,9 @@ pub fn validate_payload(payload: &str, redactor: &Redactor) -> Result<(), Dossie
     check_size(payload.len())?;
     let mut value: Value = serde_json::from_str(payload).map_err(|_| DossierError::Schema)?;
     validate_schema(&value, payload.len())?;
+    if value.get("subtitle_excerpt").is_some_and(Value::is_null) {
+        return Err(DossierError::Schema);
+    }
     let hash = value
         .as_object_mut()
         .ok_or(DossierError::Schema)?
@@ -308,8 +311,7 @@ fn order_lists(value: &mut Value) -> Result<(), DossierError> {
                 };
         }
     }
-    array_mut(&mut folder["batch_files"])?
-        .sort_by(|a, b| a["file_ref"].as_str().cmp(&b["file_ref"].as_str()));
+    array_mut(&mut folder["batch_files"])?.sort_by_key(batch_file_index);
     array_mut(&mut value["known_neighbors"])?.sort_by(|a, b| {
         let keys = ["relation", "folder_name", "title"];
         keys.map(|key| a[key].as_str())
@@ -337,6 +339,10 @@ fn update_excerpt_chars(excerpt: &mut Value) {
     }
 }
 
+fn batch_file_index(file: &Value) -> Option<usize> {
+    file["file_ref"].as_str()?.strip_prefix('v')?.parse().ok()
+}
+
 fn validate_references(value: &Value) -> Result<(), DossierError> {
     let candidates = value["candidates"].as_array().ok_or(DossierError::Schema)?;
     for (i, candidate) in candidates.iter().enumerate() {
@@ -361,11 +367,13 @@ fn validate_references(value: &Value) -> Result<(), DossierError> {
     let folder = &value["folder_context"];
     let mut release_keys = BTreeSet::new();
     for release in folder["releases"].as_array().ok_or(DossierError::Schema)? {
-        if !release_keys.insert(
-            release["release_key"]
-                .as_str()
-                .ok_or(DossierError::Schema)?,
-        ) {
+        let key = release["release_key"]
+            .as_str()
+            .ok_or(DossierError::Schema)?;
+        if key.chars().any(char::is_control)
+            || redact::sensitive_content(key)
+            || !release_keys.insert(key)
+        {
             return Err(DossierError::Reference);
         }
     }
@@ -377,11 +385,7 @@ fn validate_references(value: &Value) -> Result<(), DossierError> {
     }
     let mut indices = BTreeSet::new();
     for file in files {
-        let reference = file["file_ref"].as_str().ok_or(DossierError::Schema)?;
-        let index = reference
-            .strip_prefix('v')
-            .and_then(|i| i.parse::<usize>().ok())
-            .ok_or(DossierError::Reference)?;
+        let index = batch_file_index(file).ok_or(DossierError::Reference)?;
         if index >= files.len()
             || !indices.insert(index)
             || !file["release_key"]

@@ -273,3 +273,161 @@ fn level_zero_uses_existing_scan_sizes_and_fills_sample_after_overlap() {
     assert_eq!(dossier.envelope().files["v0"], paths[9]);
     assert!(value.get("probe").is_none());
 }
+
+#[test]
+fn redaction_preserves_media_markers_and_protocol_tokens() {
+    let mut draft = vector(include_str!("vector-v1.json"));
+    draft.level = 2;
+    draft.subject.parsed.release_group = Some("[SubsPlease]".into());
+    draft.folder_context.sibling_folders = vec![
+        "rtsp://stream.example.invalid/feed".into(),
+        "Server [2001:db8::42]".into(),
+    ];
+    draft.candidates = vec![candidate(1)];
+    draft.candidates[0].overview_short = Some("Starts at 01:23:45".into());
+    draft.known_neighbors = vec![neighbor(1)];
+    draft.subtitle_excerpt = Some(SubtitleExcerpt {
+        origin: "embedded_stream".into(),
+        language: None,
+        window_s: [0, 3],
+        chars: 0,
+        text: "[Music]\n[Sighs]\n01:23:45\nAlice: Look.\nBob: I see it.".into(),
+    });
+    let redactor = Redactor::with_hostnames(["file", "movie", "c1", "r0"]);
+    let dossier = Dossier::build(draft, ServerEnvelope::default(), &redactor, None).unwrap();
+    let value: Value = serde_json::from_str(dossier.payload()).unwrap();
+    assert_eq!(value["scope"], "file");
+    assert_eq!(value["facet_hint"], "movie");
+    assert_eq!(value["subject"]["parsed"]["release_group"], "[SubsPlease]");
+    assert_eq!(
+        value["folder_context"]["sibling_folders"],
+        json!(["[redacted]"])
+    );
+    assert_eq!(
+        value["folder_context"]["batch_files"][0]["release_key"],
+        "r0"
+    );
+    assert_eq!(
+        value["candidates"][0]["overview_short"],
+        "Starts at 01:23:45"
+    );
+    assert_eq!(value["known_neighbors"][0]["candidate_key"], "c1");
+    assert_eq!(
+        value["subtitle_excerpt"]["text"],
+        "[Music]\n[Sighs]\n01:23:45\nAlice: Look.\nBob: I see it."
+    );
+    validate_payload(dossier.payload(), &redactor).unwrap();
+}
+
+#[test]
+fn file_references_use_numeric_order() {
+    let mut draft = v0();
+    draft.scope = "folder".into();
+    draft
+        .folder_context
+        .batch_files
+        .extend((1..=10).rev().map(|i| BatchFile {
+            file_ref: format!("v{i}"),
+            name: format!("Clip-{i}.mkv"),
+            release_key: "r0".into(),
+        }));
+    let dossier =
+        Dossier::build(draft, ServerEnvelope::default(), &Redactor::default(), None).unwrap();
+    let value: Value = serde_json::from_str(dossier.payload()).unwrap();
+    for (i, file) in value["folder_context"]["batch_files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(file["file_ref"], format!("v{i}"));
+    }
+}
+
+#[test]
+fn rejects_explicit_null_excerpt_even_with_matching_hash() {
+    let mut value: Value = serde_json::from_str(include_str!("vector-v1.json")).unwrap();
+    value["level"] = json!(2);
+    value["subtitle_excerpt"] = Value::Null;
+    let hash = blake3::hash(canonical_json(&mut value).unwrap().as_bytes())
+        .to_hex()
+        .to_string();
+    value["dossier_hash"] = json!(hash);
+    let payload = canonical_json(&mut value).unwrap();
+    assert!(matches!(
+        validate_payload(&payload, &Redactor::default()),
+        Err(DossierError::Schema)
+    ));
+}
+
+#[test]
+fn level_zero_limits_neighbors_and_clears_truncated_candidate_links() {
+    let mut draft = v0();
+    draft.deterministic_attempt.heuristic_leader_key = Some("c9".into());
+    let videos = [ScanVideo {
+        relative_path: "Folder/A.mkv",
+        size_bytes: 1000,
+        parsed: &draft.subject.parsed,
+        release_key: "rtsp://stream.example.invalid/feed",
+        release_label: "Release",
+    }];
+    let neighbors = (0..12)
+        .rev()
+        .map(|i| {
+            let mut value = neighbor(1);
+            value.folder_name = format!("Folder {i:02}");
+            value.candidate_key = Some(if i % 2 == 0 { "c9" } else { "c1" }.into());
+            value
+        })
+        .collect::<Vec<_>>();
+    let envelope = ServerEnvelope {
+        neighbors: neighbors
+            .iter()
+            .map(|n| NeighborIdentity {
+                candidate_key: n.candidate_key.clone(),
+                relative_path: n.folder_name.clone(),
+                external_ids: vec![],
+            })
+            .collect(),
+        ..ServerEnvelope::default()
+    };
+    let dossier = LevelZero {
+        target_path: videos[0].relative_path,
+        folder_videos: &videos,
+        folder_scope: true,
+        facet_hint: "movie".into(),
+        sidecar_subtitles: vec![],
+        sibling_folders: vec![],
+        known_neighbors: neighbors,
+        deterministic_attempt: draft.deterministic_attempt,
+        candidates: (1..=9).map(|i| (candidate(i), vec![])).collect(),
+        server_envelope: envelope,
+    }
+    .generate(&Redactor::default())
+    .unwrap();
+    let value: Value = serde_json::from_str(dossier.payload()).unwrap();
+    assert_eq!(value["candidates"].as_array().unwrap().len(), 8);
+    assert_eq!(value["known_neighbors"].as_array().unwrap().len(), 10);
+    assert_eq!(dossier.envelope().neighbors.len(), 10);
+    for (i, (neighbor, internal)) in value["known_neighbors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(&dossier.envelope().neighbors)
+        .enumerate()
+    {
+        assert_eq!(neighbor["folder_name"], format!("Folder {i:02}"));
+        assert_eq!(neighbor["folder_name"], internal.relative_path);
+        assert_eq!(neighbor["candidate_key"], json!(internal.candidate_key));
+        assert_eq!(
+            internal.candidate_key.as_deref(),
+            (i % 2 != 0).then_some("c1")
+        );
+    }
+    assert!(value["deterministic_attempt"]["heuristic_leader_key"].is_null());
+    assert_eq!(
+        value["folder_context"]["batch_files"][0]["release_key"],
+        "r0"
+    );
+    assert!(!dossier.payload().contains("rtsp:"));
+}

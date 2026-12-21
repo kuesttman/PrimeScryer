@@ -138,6 +138,11 @@ impl LevelZero<'_> {
             )
             .take(12)
             .collect::<BTreeSet<_>>();
+        let release_keys: BTreeMap<_, _> = eligible_keys
+            .iter()
+            .enumerate()
+            .map(|(index, &key)| (key, format!("r{index}")))
+            .collect();
         let mut release_facts: BTreeMap<&str, (&str, ReleaseFacts)> = BTreeMap::new();
         let mut all_episodes = BTreeSet::new();
         for file in &videos {
@@ -181,7 +186,7 @@ impl LevelZero<'_> {
             batch.push(BatchFile {
                 file_ref,
                 name: file.name().to_owned(),
-                release_key: file.release_key.to_owned(),
+                release_key: release_keys[file.release_key].clone(),
             });
         }
 
@@ -190,6 +195,47 @@ impl LevelZero<'_> {
         let mut parents: Vec<_> = components.take(8).map(str::to_owned).collect();
         parents.reverse();
         let sample = sample_sixteen(&videos);
+        let candidate_count = self.candidates.len();
+        let clear_discarded = |key: &mut Option<String>| {
+            if key
+                .as_deref()
+                .and_then(|key| key.strip_prefix('c'))
+                .and_then(|number| number.parse::<usize>().ok())
+                .is_some_and(|number| number > 8 && number <= candidate_count)
+            {
+                *key = None;
+            }
+        };
+        let mut attempt = self.deterministic_attempt;
+        clear_discarded(&mut attempt.heuristic_leader_key);
+        let has_internal_neighbors = !envelope.neighbors.is_empty();
+        if has_internal_neighbors && envelope.neighbors.len() != self.known_neighbors.len() {
+            return Err(DossierError::Reference);
+        }
+        let mut internal_neighbors = std::mem::take(&mut envelope.neighbors).into_iter();
+        let mut neighbors = Vec::with_capacity(self.known_neighbors.len());
+        for mut neighbor in self.known_neighbors {
+            let mut internal = internal_neighbors.next();
+            clear_discarded(&mut neighbor.candidate_key);
+            if let Some(internal) = &mut internal {
+                internal.candidate_key.clone_from(&neighbor.candidate_key);
+            }
+            // Select by the same fields and text that order the final payload.
+            let mut projection =
+                serde_json::to_value(&neighbor).map_err(|_| DossierError::Schema)?;
+            redactor.apply(&mut projection, "known_neighbors");
+            let order = ["relation", "folder_name", "title"]
+                .map(|key| projection[key].as_str().unwrap_or_default().to_owned());
+            neighbors.push((order, neighbor, internal));
+        }
+        neighbors.sort_by(|a, b| a.0.cmp(&b.0));
+        neighbors.truncate(10);
+        let mut known_neighbors = Vec::with_capacity(neighbors.len());
+        for (_, neighbor, internal) in neighbors {
+            known_neighbors.push(neighbor);
+            envelope.neighbors.extend(internal);
+        }
+
         let candidates = self
             .candidates
             .into_iter()
@@ -204,7 +250,7 @@ impl LevelZero<'_> {
         let releases = release_facts
             .into_iter()
             .map(|(key, (label, mut facts))| Release {
-                release_key: key.to_owned(),
+                release_key: release_keys[key].clone(),
                 label: label.to_owned(),
                 video_count: facts.sizes.len() as u64,
                 regular_episodes: facts.episodes.into_iter().take(500).collect(),
@@ -235,8 +281,8 @@ impl LevelZero<'_> {
                 file_sample: sample.clone(),
                 batch_files: batch,
             },
-            known_neighbors: self.known_neighbors,
-            deterministic_attempt: self.deterministic_attempt,
+            known_neighbors,
+            deterministic_attempt: attempt,
             candidates,
             probe: None,
             subtitle_excerpt: None,
