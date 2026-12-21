@@ -13,6 +13,7 @@ fn maintenance_ddl_only_creates_the_approved_indexes() {
         "ps_idx_search_listings_advanced_at ON indexer_search_listings (advanced_at)",
         "ps_idx_lifecycle_claims_active_expiry ON lifecycle_claims (state, expires_at)",
         "ps_idx_lifecycle_claims_sweep ON lifecycle_claims (state, created_at, id)",
+        "ps_idx_lifecycle_claims_live_sweep ON lifecycle_claims (created_at, id) WHERE state IN ('dormant', 'active')",
     ];
     let actual: Vec<_> = INDEXES.iter().map(|index| index.ddl()).collect();
     assert_eq!(
@@ -31,12 +32,31 @@ const PLAN_CASES: &[(&str, &str)] = &[
         "ps_idx_search_runs_created_at",
     ),
     (
+        "DELETE FROM indexer_search_listing_runs WHERE created_at < '2026-01-01'",
+        "ps_idx_search_listing_runs_created_at",
+    ),
+    (
+        "DELETE FROM indexer_search_listing_readers WHERE observed_at < '2026-01-01'",
+        "ps_idx_search_listing_readers_observed_at",
+    ),
+    (
+        "DELETE FROM indexer_search_listings WHERE advanced_at < '2026-01-01'",
+        "ps_idx_search_listings_advanced_at",
+    ),
+    (
         "SELECT 1 FROM lifecycle_claims WHERE state = 'active' AND expires_at <= '2026-01-01' ORDER BY expires_at LIMIT 1",
         "ps_idx_lifecycle_claims_active_expiry",
     ),
     (
         "SELECT title_id FROM lifecycle_claims WHERE state = 'dormant' ORDER BY created_at, id LIMIT 500",
         "ps_idx_lifecycle_claims_sweep",
+    ),
+    (
+        "SELECT 1 FROM lifecycle_claims AS claim
+         WHERE claim.state IN ('dormant', 'active')
+           AND NOT EXISTS (SELECT 1 FROM titles WHERE titles.id = claim.title_id)
+         ORDER BY claim.created_at, claim.id LIMIT 1",
+        "ps_idx_lifecycle_claims_live_sweep",
     ),
 ];
 
@@ -64,6 +84,10 @@ async fn sqlite_maintenance_index_reconciliation_and_query_plans() {
             .await
             .unwrap();
         assert!(rows.iter().any(|row| row.3.contains(index)), "{rows:?}");
+        assert!(
+            !rows.iter().any(|row| row.3.contains("TEMP B-TREE")),
+            "{rows:?}"
+        );
     }
 }
 
@@ -123,6 +147,7 @@ async fn postgres_maintenance_index_reconciliation_and_query_plans() {
             .await
             .unwrap();
         assert!(rows.iter().any(|row| row.contains(index)), "{rows:?}");
+        assert!(!rows.iter().any(|row| row.contains("Sort")), "{rows:?}");
     }
     tx.rollback().await.unwrap();
     pool.close().await;
