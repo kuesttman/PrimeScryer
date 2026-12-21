@@ -948,6 +948,7 @@ impl LibraryScanner for PerDirectoryBlockingLibraryScanner {
 
 #[derive(Clone, Default)]
 struct BlockingMediaAnalyzer {
+    entered: Option<tokio::sync::mpsc::UnboundedSender<PathBuf>>,
     analyze_calls: Arc<AtomicUsize>,
     active_calls: Arc<AtomicUsize>,
     max_active_calls: Arc<AtomicUsize>,
@@ -1007,11 +1008,14 @@ impl BlockingMediaAnalyzer {
 
 #[async_trait]
 impl MediaAnalyzer for BlockingMediaAnalyzer {
-    async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+    async fn analyze_file(&self, path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
         self.analyze_calls.fetch_add(1, Ordering::SeqCst);
         let active = self.active_calls.fetch_add(1, Ordering::SeqCst) + 1;
         self.max_active_calls.fetch_max(active, Ordering::SeqCst);
         self.analyze_started.notify_waiters();
+        if let Some(entered) = &self.entered {
+            let _ = entered.send(path);
+        }
         loop {
             let notified = self.release_analysis.notified();
             if self.block_analysis.load(Ordering::SeqCst) == 0 {
@@ -4487,7 +4491,11 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
             let temp = tempfile::tempdir().expect("movie root");
             let root = temp.path();
             let scanner = Arc::new(PerDirectoryBlockingLibraryScanner::default());
-            let analyzer = Arc::new(BlockingMediaAnalyzer::default());
+            let (entered, mut entries) = tokio::sync::mpsc::unbounded_channel();
+            let analyzer = Arc::new(BlockingMediaAnalyzer {
+                entered: Some(entered),
+                ..Default::default()
+            });
             analyzer.block();
             let (app, user, _) =
                 bootstrap_movie_scan_app(root, Vec::new(), Arc::new(EmptySearchMetadataGateway))
@@ -4509,8 +4517,10 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
                     .with_media_analyzer(analyzer.clone())
                     .with_library_scan_analysis_config(analysis)
             });
+            let mut expected_paths = std::collections::HashSet::new();
             for index in 0..titles {
-                let name = format!("Analysis Movie {index:03}");
+                let suffix = char::from(b'A' + index as u8);
+                let name = format!("Analysis Movie {suffix}");
                 let folder = root.join(&name);
                 std::fs::create_dir(&folder).expect("movie folder");
                 let mut files = Vec::new();
@@ -4519,16 +4529,30 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
                     let file = folder.join(format!("{name} {resolution} WEB-DL.mkv"));
                     std::fs::write(&file, vec![version as u8; 128 + version])
                         .expect("movie version");
+                    expected_paths.insert(file.clone());
                     files.push(build_test_library_file(file.to_string_lossy().as_ref()));
                 }
                 scanner.set_directory_files(&folder, files).await;
                 create_movie_title_with_folder(&app, &user, &name, &folder).await;
             }
 
-            let scan =
+            let mut scan =
                 tokio::spawn(async move { app.scan_library(&user, MediaFacet::Movie).await });
-            let expected = titles * files_per_title;
-            analyzer.wait_for_active_analysis(expected).await;
+            let expected = expected_paths.len();
+            let mut pending = expected_paths;
+            let wait = async {
+                while !pending.is_empty() {
+                    let path = entries.recv().await.expect("probe entry channel");
+                    assert!(pending.remove(&path), "unexpected probe: {path:?}");
+                }
+            };
+            tokio::select! {
+                result = timeout(TEST_WAIT_DEADLINE, wait) => {
+                    assert!(result.is_ok(), "missing blocked probes: {pending:?}");
+                }
+                result = &mut scan => panic!("scan finished before all probes entered: {result:?}"),
+            }
+            assert_eq!(analyzer.active_calls.load(Ordering::SeqCst), expected);
             assert_eq!(analyzer.max_active_calls(), expected);
             analyzer.release();
             let summary = scan.await.expect("join scan").expect("full movie scan");
