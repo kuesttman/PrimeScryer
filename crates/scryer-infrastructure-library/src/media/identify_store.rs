@@ -232,7 +232,7 @@ impl IdentifyStore {
             Box::pin(async move {
                 let lock = if matches!(tx, SqlTx::Postgres(_)) { " FOR UPDATE SKIP LOCKED" } else { "" };
                 let sql = format!("SELECT {key} FROM {table} WHERE expires_at <= {{}}                      ORDER BY expires_at, {key} LIMIT {PRUNE_BATCH}{lock}");
-                let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &[now.clone()]).await?;
+                let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, std::slice::from_ref(&now)).await?;
                 if rows.is_empty() {
                     return Ok(0);
                 }
