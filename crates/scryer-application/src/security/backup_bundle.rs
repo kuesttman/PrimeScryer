@@ -404,7 +404,7 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     // PrimeScryer: begin. Every table of the fork's migration track sits in
-    // this one block, classified Export or Ignore, and is listed again with
+    // this one block and is listed again with
     // its foreign keys in `PRIMESCRYER_BACKUP_TABLES`. A restore leaves a fork
     // table the bundle does not carry as it is: neither cleared nor imported.
     // The ledger is ignored like `_sqlx_migrations`, because the restore
@@ -432,6 +432,46 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "ps_catalog_review_decisions",
         classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_budgets",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_runs",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_budget_reservations",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_dossiers",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_dossier_payloads",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_suggestions",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_series_locks",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_llm_cache",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_working_blobs",
+        classification: BackupTableClassification::Ignore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_identify_artifact_refs",
+        classification: BackupTableClassification::ResetOnRestore,
     },
     // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
@@ -1877,7 +1917,7 @@ fn preserved_primescryer_tables(
     expected_tables: &BTreeSet<String>,
     catalog: BackupCatalog<'_>,
 ) -> BTreeSet<String> {
-    expected_tables
+    let mut preserved: BTreeSet<String> = expected_tables
         .difference(manifest_tables)
         .filter(|table| {
             catalog
@@ -1886,7 +1926,26 @@ fn preserved_primescryer_tables(
                 .any(|fork| fork.table == table.as_str())
         })
         .cloned()
-        .collect()
+        .collect();
+    // A pre-identification bundle keeps the local dossier headers and their
+    // expirables. A bundle carrying the headers resets the expirables before
+    // the headers are removed, without touching the local blob manifest.
+    let preserved_dependents: Vec<_> = catalog
+        .primescryer_tables
+        .iter()
+        .filter(|fork| {
+            fork.references
+                .iter()
+                .any(|parent| preserved.contains(*parent))
+                && catalog.tables.iter().any(|entry| {
+                    entry.table == fork.table
+                        && entry.classification == BackupTableClassification::ResetOnRestore
+                })
+        })
+        .map(|fork| fork.table.to_owned())
+        .collect();
+    preserved.extend(preserved_dependents);
+    preserved
 }
 
 /// Fact naming the fork tables a refused restore would have kept.
@@ -2055,6 +2114,56 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_catalog_review_decisions",
         references: &["ps_catalog_sources"],
         instants: &["decided_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_budgets",
+        references: &["ps_identify_budgets"],
+        instants: &["updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_runs",
+        references: &["ps_identify_budgets"],
+        instants: &["started_at", "completed_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_budget_reservations",
+        references: &["ps_identify_budgets"],
+        instants: &["created_at", "settled_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_dossiers",
+        references: &["ps_identify_runs"],
+        instants: &["created_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_dossier_payloads",
+        references: &["ps_identify_dossiers"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_suggestions",
+        references: &["ps_identify_dossiers"],
+        instants: &["decided_at", "created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_series_locks",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_llm_cache",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_working_blobs",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_identify_artifact_refs",
+        references: &["ps_identify_working_blobs", "ps_identify_dossiers"],
+        instants: &[],
     },
 ];
 // PrimeScryer: end.
@@ -4842,9 +4951,11 @@ mod restore_gate_tests {
             assert!(
                 matches!(
                     entry.classification,
-                    BackupTableClassification::Export | BackupTableClassification::Ignore
+                    BackupTableClassification::Export
+                        | BackupTableClassification::Ignore
+                        | BackupTableClassification::ResetOnRestore
                 ),
-                "fork tables are exported or ignored, never reset or rebuilt: {}",
+                "fork table has an unsupported backup classification: {}",
                 entry.table
             );
         }
