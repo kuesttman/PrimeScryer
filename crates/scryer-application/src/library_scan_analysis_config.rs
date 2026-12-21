@@ -14,6 +14,9 @@ const EPISODIC_TITLE_GROUPS_ENV: &str = "SCRYER_LIBRARY_SCAN_EPISODIC_TITLE_GROU
 
 #[derive(Clone, Copy, Debug)]
 pub struct LibraryScanAnalysisConfig {
+    pub(crate) title_walk: usize,
+    pub(crate) movie_title_groups: usize,
+    pub(crate) movie_files: usize,
     pub(crate) global: usize,
     pub(crate) episodic: usize,
     pub(crate) episodic_title_groups: usize,
@@ -27,11 +30,16 @@ pub enum LibraryScanAnalysisConfigError {
     Episodic,
     #[error("{EPISODIC_TITLE_GROUPS_ENV}: expected a positive integer")]
     EpisodicTitleGroups,
+    #[error(transparent)]
+    Bounded(#[from] OperationalConcurrencyEnvError),
 }
 
 impl Default for LibraryScanAnalysisConfig {
     fn default() -> Self {
         Self {
+            title_walk: 4,
+            movie_title_groups: 24,
+            movie_files: 1,
             global: GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY,
             episodic: LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
             episodic_title_groups: LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY,
@@ -49,6 +57,24 @@ impl LibraryScanAnalysisConfig {
     ) -> Result<Self, LibraryScanAnalysisConfigError> {
         let defaults = Self::default();
         Ok(Self {
+            title_walk: bounded_env(
+                &lookup,
+                "SCRYER_LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY",
+                defaults.title_walk,
+                16,
+            )?,
+            movie_title_groups: bounded_env(
+                &lookup,
+                "SCRYER_LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY",
+                defaults.movie_title_groups,
+                48,
+            )?,
+            movie_files: bounded_env(
+                &lookup,
+                "SCRYER_LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK",
+                defaults.movie_files,
+                4,
+            )?,
             global: read_limit(lookup(GLOBAL_ENV), defaults.global)
                 .filter(|limit| *limit <= Semaphore::MAX_PERMITS)
                 .ok_or(LibraryScanAnalysisConfigError::Global {
@@ -61,6 +87,59 @@ impl LibraryScanAnalysisConfig {
                 defaults.episodic_title_groups,
             )
             .ok_or(LibraryScanAnalysisConfigError::EpisodicTitleGroups)?,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{name}: expected an integer from 1 to {maximum}")]
+pub struct OperationalConcurrencyEnvError {
+    name: &'static str,
+    maximum: usize,
+}
+
+fn bounded_env(
+    lookup: &impl Fn(&'static str) -> Result<String, VarError>,
+    name: &'static str,
+    default: usize,
+    maximum: usize,
+) -> Result<usize, OperationalConcurrencyEnvError> {
+    read_limit(lookup(name), default)
+        .filter(|value| *value <= maximum)
+        .ok_or(OperationalConcurrencyEnvError { name, maximum })
+}
+
+const COPY_ENV: &str = "SCRYER_IMPORT_COPY_WORKERS_PER_VOLUME";
+const TRANSFER_ENV: &str = "SCRYER_FILE_TRANSFER_WORKERS_PER_VOLUME";
+const FAST_ENV: &str = "SCRYER_IMPORT_FAST_WORKERS_PER_CLIENT";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImportWorkerConfig {
+    pub copy_workers_per_volume: usize,
+    pub fast_workers_per_client: usize,
+}
+
+impl ImportWorkerConfig {
+    pub fn from_env() -> Result<Self, OperationalConcurrencyEnvError> {
+        static CONFIG: std::sync::OnceLock<
+            Result<ImportWorkerConfig, OperationalConcurrencyEnvError>,
+        > = std::sync::OnceLock::new();
+        *CONFIG.get_or_init(|| Self::from_lookup(env::var))
+    }
+
+    fn from_lookup(
+        lookup: impl Fn(&'static str) -> Result<String, VarError>,
+    ) -> Result<Self, OperationalConcurrencyEnvError> {
+        let import_copy = bounded_env(&lookup, COPY_ENV, 2, 8)?;
+        let transfer = lookup(TRANSFER_ENV);
+        let copy_workers_per_volume = if matches!(transfer, Err(VarError::NotPresent)) {
+            import_copy
+        } else {
+            bounded_env(&|_| transfer.clone(), TRANSFER_ENV, 2, 8)?
+        };
+        Ok(Self {
+            copy_workers_per_volume,
+            fast_workers_per_client: bounded_env(&lookup, FAST_ENV, 1, 8)?,
         })
     }
 }
@@ -161,6 +240,87 @@ fn read_unsigned(value: Result<String, VarError>, default: usize) -> Option<usiz
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_scan_env_rejects_limits_outside_their_ranges() {
+        for (key, maximum) in [
+            ("SCRYER_LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY", 16),
+            (
+                "SCRYER_LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY",
+                48,
+            ),
+            (
+                "SCRYER_LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK",
+                4,
+            ),
+        ] {
+            for value in ["0".to_string(), (maximum + 1).to_string(), "bad".into()] {
+                let result = LibraryScanAnalysisConfig::from_lookup(|name| {
+                    if name == key {
+                        Ok(value.clone())
+                    } else {
+                        Err(VarError::NotPresent)
+                    }
+                });
+                assert_eq!(
+                    result.unwrap_err(),
+                    LibraryScanAnalysisConfigError::Bounded(OperationalConcurrencyEnvError {
+                        name: key,
+                        maximum,
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn import_worker_limits_default_validate_and_respect_transfer_precedence() {
+        let defaults = ImportWorkerConfig::from_lookup(|_| Err(VarError::NotPresent)).unwrap();
+        assert_eq!(defaults.copy_workers_per_volume, 2);
+        assert_eq!(defaults.fast_workers_per_client, 1);
+
+        let configured = ImportWorkerConfig::from_lookup(|name| match name {
+            FAST_ENV => Ok("8".into()),
+            TRANSFER_ENV => Ok("3".into()),
+            COPY_ENV => Ok("7".into()),
+            _ => Err(VarError::NotPresent),
+        })
+        .unwrap();
+        assert_eq!(configured.copy_workers_per_volume, 3);
+        assert_eq!(configured.fast_workers_per_client, 8);
+
+        let invalid_shadowed_limit = ImportWorkerConfig::from_lookup(|name| match name {
+            TRANSFER_ENV => Ok("3".into()),
+            COPY_ENV => Ok("0".into()),
+            _ => Err(VarError::NotPresent),
+        })
+        .unwrap_err();
+        assert_eq!(
+            invalid_shadowed_limit,
+            OperationalConcurrencyEnvError {
+                name: COPY_ENV,
+                maximum: 8
+            }
+        );
+
+        for key in [FAST_ENV, COPY_ENV, TRANSFER_ENV] {
+            let error = ImportWorkerConfig::from_lookup(|name| {
+                if name == key {
+                    Ok("9".into())
+                } else {
+                    Err(VarError::NotPresent)
+                }
+            })
+            .unwrap_err();
+            assert_eq!(
+                error,
+                OperationalConcurrencyEnvError {
+                    name: key,
+                    maximum: 8
+                }
+            );
+        }
+    }
 
     fn media_config(
         slots: Option<&str>,

@@ -2666,6 +2666,7 @@ pub struct AppRuntimeImportState {
 
 impl AppRuntimeLibraryState {
     pub(crate) fn configure_scan_analysis(&mut self, config: LibraryScanAnalysisConfig) {
+        self.library_scan_title_walk_limit = Arc::new(Semaphore::new(config.title_walk));
         self.library_scan_analysis_limit = Arc::new(Semaphore::new(config.global));
         self.library_scan_analysis_config = config;
     }
@@ -3142,7 +3143,7 @@ impl AppRuntimeState {
                 library_scan_tracker: LibraryScanTracker::new(),
                 library_scan_cancellation_tokens: Arc::new(Mutex::new(HashMap::new())),
                 library_scan_title_walk_limit: Arc::new(Semaphore::new(
-                    LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY,
+                    library_scan_analysis_config.title_walk,
                 )),
                 library_scan_analysis_limit: Arc::new(Semaphore::new(
                     library_scan_analysis_config.global,

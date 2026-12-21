@@ -9773,6 +9773,22 @@ General service settings, including effective image-cache limits and trusted cer
 """
 type GeneralSettingsPayload {
 	"""
+	Concurrent indexer checks per source import attempt.
+	"""
+	sourceImportProbeConcurrency: Int!
+	"""
+	Concurrent evidence jobs per full library scan.
+	"""
+	libraryScanEvidenceConcurrency: Int!
+	"""
+	Concurrent metadata matching batches per full library scan.
+	"""
+	libraryScanMetadataInFlightBatches: Int!
+	"""
+	Concurrent hydration batches per full library scan.
+	"""
+	libraryScanHydrationInFlightBatches: Int!
+	"""
 	Whether administrators may use the API explorer.
 	"""
 	apiExplorerEnabled: Boolean!
@@ -46174,6 +46190,22 @@ input UpdateDownloadClientRoutingInput {
 General retention, cache, and plugin trust settings.
 """
 input UpdateGeneralSettingsInput {
+	"""
+	Concurrent indexer checks per source import attempt.
+	"""
+	sourceImportProbeConcurrency: Int
+	"""
+	Concurrent evidence jobs per full library scan.
+	"""
+	libraryScanEvidenceConcurrency: Int
+	"""
+	Concurrent metadata matching batches per full library scan.
+	"""
+	libraryScanMetadataInFlightBatches: Int
+	"""
+	Concurrent hydration batches per full library scan.
+	"""
+	libraryScanHydrationInFlightBatches: Int
 	"""
 	Whether administrators may use the API explorer. Omission preserves the saved setting.
 	"""

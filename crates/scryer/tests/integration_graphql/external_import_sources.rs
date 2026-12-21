@@ -677,6 +677,73 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
 }
 
 #[tokio::test]
+async fn source_import_uses_saved_probe_concurrency_for_a_new_attempt() {
+    const LIMIT: usize = 24;
+    timeout(Duration::from_mins(3), async {
+        let (events, mut observed) = mpsc::unbounded_channel();
+        let releases: Vec<_> = Vec::from_fn(LIMIT, |_| Arc::new(Semaphore::new(0)));
+        let ctx = TestContext::new_with_indexer_provider(Arc::new(BarrierProvider {
+            events,
+            releases: releases.clone(),
+            base: Arc::new(scryer_plugins::build_indexer_plugin_provider(&[], &[])),
+        }))
+        .await;
+        seed_typed_settings_definitions(&ctx).await;
+        let saved = gql(
+            &ctx,
+            "mutation { updateGeneralSettings(input: {sourceImportProbeConcurrency: 24}) {
+                sourceImportProbeConcurrency
+            } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&saved);
+        assert_eq!(
+            saved["data"]["updateGeneralSettings"]["sourceImportProbeConcurrency"],
+            LIMIT
+        );
+
+        let actor = ctx
+            .users
+            .create(User::new_admin("source-limit-operator"))
+            .await
+            .expect("operator");
+        let run = ctx
+            .app
+            .start_source_import(
+                &actor,
+                "source-configured-probe-limit",
+                Vec::from_fn(LIMIT, |index| selection(index, true)),
+            )
+            .await
+            .expect("start source import");
+
+        let mut entered = std::collections::HashSet::new();
+        for _ in 0..LIMIT {
+            assert!(entered.insert(observed.recv().await.expect("a blocked probe")));
+        }
+        // Holding every probe proves the configured attempt exceeds the old window of 15.
+        for permit in releases {
+            permit.add_permits(1);
+        }
+        let progress = ctx
+            .app
+            .wait_source_import(&actor, &run.id)
+            .await
+            .expect("progress");
+        assert_eq!(progress.items.len(), LIMIT);
+        assert!(
+            progress
+                .items
+                .iter()
+                .all(|item| item.state == SourceImportState::Succeeded)
+        );
+    })
+    .await
+    .expect("the configured probe window must fill and drain");
+}
+
+#[tokio::test]
 async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
     timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;

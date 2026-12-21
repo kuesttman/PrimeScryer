@@ -3780,6 +3780,8 @@ pub mod download_client_config {
 }
 
 pub mod settings {
+    /// An operational concurrency limit is outside its supported range.
+    pub const CONCURRENCY_OUT_OF_RANGE: &str = "SETTINGS_CONCURRENCY_OUT_OF_RANGE";
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
     /// A catalog sort key is not one the catalog can sort by.
@@ -4123,6 +4125,7 @@ pub mod settings {
         UI_TOUR_ID_INVALID,
         UI_ALL_FACETS_HIDDEN,
         ALL_FACETS_DISABLED,
+        CONCURRENCY_OUT_OF_RANGE,
         FACET_DISABLED,
         UI_TOUR_COUNT_OUT_OF_RANGE,
         MUST_RRGGBB_HEX_COLOR,

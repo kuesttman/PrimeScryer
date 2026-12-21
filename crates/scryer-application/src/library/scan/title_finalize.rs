@@ -1007,14 +1007,53 @@ async fn persist_ignored_movie_scan_file_metadata_error(
     }
 }
 
-/// Register a discovered movie file the same way episodic title scans do:
-/// persist or reuse a media-file row, run media analysis when needed, and
-/// ensure a movie collection points at the file path for overview UI.
+pub(super) struct PreparedMovieScanFile {
+    file_path: PathBuf,
+    parsed: crate::ParsedReleaseMetadata,
+    persisted_file: PersistedScannedMediaFile,
+    prior: Option<TitleMediaFile>,
+    movie_covered: bool,
+    file_profile_slot: scryer_domain::ProfileSlot,
+    should_analyze: bool,
+}
+
+impl PreparedMovieScanFile {
+    pub(super) async fn analyze(
+        &self,
+        app: &AppUseCase,
+    ) -> Option<AppResult<crate::media::discs::CataloguedMediaAnalysis>> {
+        if !self.should_analyze {
+            return None;
+        }
+        // The scan drops this future on cancellation, including while it
+        // waits for a permit or holds one during analysis.
+        let _permit = match app
+            .runtime
+            .library
+            .library_scan_analysis_limit
+            .clone()
+            .acquire_owned()
+            .await
+        {
+            Ok(permit) => permit,
+            Err(error) => return Some(Err(AppError::Repository(error.to_string()))),
+        };
+        Some(
+            app.analyze_catalogued_media_file(
+                Some(&self.persisted_file.file_id),
+                self.file_path.clone(),
+            )
+            .await,
+        )
+    }
+}
+
+/// Register a movie file and reconcile its subtitles before probing it.
 #[expect(
     clippy::too_many_arguments,
     reason = "movie-scan finalization coordinates persistence, analysis, and summary accounting together"
 )]
-pub(super) async fn finalize_movie_scan_file(
+pub(super) async fn prepare_movie_scan_file(
     app: &AppUseCase,
     title: &Title,
     file: &LibraryFile,
@@ -1026,7 +1065,7 @@ pub(super) async fn finalize_movie_scan_file(
     arr_match: Option<ArrSnapshotFileMatch>,
     arr_adoptions: &mut ScannedArrAdoptions,
     reads: &mut MovieScanReads,
-) -> AppResult<()> {
+) -> AppResult<Option<PreparedMovieScanFile>> {
     let file_path = stored_path_to_path_buf(&file.path);
     let file_stem = file_path
         .file_stem()
@@ -1048,7 +1087,7 @@ pub(super) async fn finalize_movie_scan_file(
             // that hides links shows as a file. The cleanup judges it.
             Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
                 reads.gone.insert(file.path.clone());
-                return Ok(());
+                return Ok(None);
             }
             Err(super::scan_title_files::FileSourceReadError { error, .. }) => {
                 warn!(
@@ -1067,7 +1106,7 @@ pub(super) async fn finalize_movie_scan_file(
                 )
                 .await;
                 summary.skipped += 1;
-                return Ok(());
+                return Ok(None);
             }
         }
     };
@@ -1087,7 +1126,7 @@ pub(super) async fn finalize_movie_scan_file(
                 file_path = %file.path,
                 "failed to list media files during movie library scan"
             );
-            return Ok(());
+            return Ok(None);
         }
     };
 
@@ -1152,7 +1191,7 @@ pub(super) async fn finalize_movie_scan_file(
     )
     .await?
     else {
-        return Ok(());
+        return Ok(None);
     };
     let file_role = persisted_file.inserted_role.unwrap_or_else(|| {
         existing_files
@@ -1183,7 +1222,7 @@ pub(super) async fn finalize_movie_scan_file(
     {
         warn!(%error, "failed to clear stale movie analysis during folder reconciliation");
         summary.skipped += 1;
-        return Ok(());
+        return Ok(None);
     }
     drop(destination_permit);
 
@@ -1213,14 +1252,43 @@ pub(super) async fn finalize_movie_scan_file(
     }
 
     if library_scan_cancel_requested(cancel_token) {
+        return Ok(None);
+    }
+
+    Ok(Some(PreparedMovieScanFile {
+        file_path,
+        parsed,
+        should_analyze: persisted_file.should_analyze
+            && mode != LibraryScanTitleWalkMode::FolderReconciliation,
+        persisted_file,
+        prior: prior.cloned(),
+        movie_covered,
+        file_profile_slot,
+    }))
+}
+
+pub(super) async fn finalize_movie_scan_file(
+    app: &AppUseCase,
+    title: &Title,
+    file: &LibraryFile,
+    prepared: PreparedMovieScanFile,
+    analysis: Option<AppResult<crate::media::discs::CataloguedMediaAnalysis>>,
+    cancel_token: Option<&CancellationToken>,
+) -> AppResult<()> {
+    let PreparedMovieScanFile {
+        parsed,
+        mut persisted_file,
+        prior,
+        movie_covered,
+        file_profile_slot,
+        ..
+    } = prepared;
+    if library_scan_cancel_requested(cancel_token) {
         return Ok(());
     }
 
-    if persisted_file.should_analyze && mode != LibraryScanTitleWalkMode::FolderReconciliation {
-        let analysis_outcome = match app
-            .analyze_catalogued_media_file(Some(&persisted_file.file_id), file_path.clone())
-            .await
-        {
+    if let Some(analysis) = analysis {
+        let analysis_outcome = match analysis {
             Ok(outcome) => outcome,
             Err(error) => {
                 // The file stays catalogued; only its analysis failed. Flag
@@ -1258,7 +1326,7 @@ pub(super) async fn finalize_movie_scan_file(
             title,
             &persisted_file.file_id,
             analysis_outcome,
-            prior,
+            prior.as_ref(),
         )
         .await;
         if analysis_persisted {

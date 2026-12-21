@@ -92,14 +92,7 @@ const IMPORT_FILE_STALL_TIMEOUT_ENV: &str = "SCRYER_IMPORT_FILE_STALL_TIMEOUT_SE
 const DEFAULT_IMPORT_FILE_STALL_TIMEOUT_SECONDS: u64 = 30 * 60;
 const MIN_IMPORT_FILE_STALL_TIMEOUT_SECONDS: u64 = 5 * 60;
 const MAX_IMPORT_FILE_STALL_TIMEOUT_SECONDS: u64 = 24 * 60 * 60;
-const IMPORT_COPY_WORKERS_PER_VOLUME_ENV: &str = "SCRYER_IMPORT_COPY_WORKERS_PER_VOLUME";
-const IMPORT_FAST_WORKERS_PER_CLIENT_ENV: &str = "SCRYER_IMPORT_FAST_WORKERS_PER_CLIENT";
-const DEFAULT_IMPORT_COPY_WORKERS_PER_VOLUME: usize = 2;
-const MAX_IMPORT_COPY_WORKERS_PER_VOLUME: usize = 8;
-const DEFAULT_IMPORT_FAST_WORKERS_PER_CLIENT: usize = 1;
-const MAX_IMPORT_FAST_WORKERS_PER_CLIENT: usize = 4;
 const IMPORT_PREPARATION_WORKERS: usize = 8;
-static IMPORT_PLACEMENT_LIMITS: OnceLock<(usize, usize)> = OnceLock::new();
 
 #[derive(Clone)]
 struct KeyedImportPermitTable {
@@ -202,26 +195,28 @@ struct ImportPlacementCoordinator {
 
 impl ImportPlacementCoordinator {
     fn from_environment() -> Self {
-        let (fast_workers, copy_workers) = *IMPORT_PLACEMENT_LIMITS.get_or_init(|| {
-            (
-                import_worker_limit_from_environment(
-                    IMPORT_FAST_WORKERS_PER_CLIENT_ENV,
-                    DEFAULT_IMPORT_FAST_WORKERS_PER_CLIENT,
-                    MAX_IMPORT_FAST_WORKERS_PER_CLIENT,
-                ),
-                import_worker_limit_from_environment(
-                    IMPORT_COPY_WORKERS_PER_VOLUME_ENV,
-                    DEFAULT_IMPORT_COPY_WORKERS_PER_VOLUME,
-                    MAX_IMPORT_COPY_WORKERS_PER_VOLUME,
-                ),
-            )
-        });
-        let mut coordinator = Self::new(fast_workers, copy_workers);
-        coordinator.copy = scryer_application::location::transfer::shared();
-        coordinator.unverifiable_hard_link_volumes = UnverifiableHardLinkVolumes::shared();
-        coordinator
+        let config = scryer_application::ImportWorkerConfig::from_env()
+            .expect("validated import worker limits");
+        Self::with_config(config, |limit| {
+            let disk = Disk::process();
+            disk.install_copy_workers(limit);
+            disk.copy_admission()
+        })
     }
 
+    fn with_config(
+        config: scryer_application::ImportWorkerConfig,
+        copy_admission: impl FnOnce(usize) -> scryer_application::location::transfer::CopyCoordinator,
+    ) -> Self {
+        Self {
+            preparation: Arc::new(tokio::sync::Semaphore::new(IMPORT_PREPARATION_WORKERS)),
+            fast: KeyedImportPermitTable::new(config.fast_workers_per_client),
+            copy: copy_admission(config.copy_workers_per_volume),
+            unverifiable_hard_link_volumes: UnverifiableHardLinkVolumes::shared(),
+        }
+    }
+
+    #[cfg(test)]
     fn new(fast_workers_per_client: usize, copy_workers_per_volume: usize) -> Self {
         Self {
             preparation: Arc::new(tokio::sync::Semaphore::new(IMPORT_PREPARATION_WORKERS)),
@@ -343,44 +338,6 @@ impl FsFileImporter {
             placement: ImportPlacementCoordinator::from_environment(),
             worker_executable: Some(worker_executable),
         }
-    }
-}
-
-fn import_worker_limit_from_environment(key: &str, default: usize, maximum: usize) -> usize {
-    let Ok(raw) = std::env::var(key) else {
-        return default;
-    };
-    let value = raw.trim();
-    let parsed = parse_import_worker_limit(Some(value), default, maximum);
-    match value.parse::<usize>() {
-        Ok(0) | Err(_) => {
-            tracing::warn!(
-                key,
-                value,
-                default,
-                "invalid import worker limit; using default"
-            );
-        }
-        Ok(requested) if requested > maximum => {
-            tracing::warn!(
-                key,
-                requested,
-                maximum,
-                "import worker limit exceeds maximum; clamping"
-            );
-        }
-        Ok(_) => {}
-    }
-    parsed
-}
-
-fn parse_import_worker_limit(value: Option<&str>, default: usize, maximum: usize) -> usize {
-    match value
-        .map(str::trim)
-        .and_then(|value| value.parse::<usize>().ok())
-    {
-        Some(parsed) if parsed > 0 => parsed.min(maximum),
-        _ => default,
     }
 }
 
@@ -6000,16 +5957,6 @@ mod tests {
     use std::os::unix::fs::MetadataExt;
 
     #[test]
-    fn import_worker_limits_default_validate_and_clamp() {
-        assert_eq!(parse_import_worker_limit(None, 2, 8), 2);
-        assert_eq!(parse_import_worker_limit(Some(""), 2, 8), 2);
-        assert_eq!(parse_import_worker_limit(Some("invalid"), 2, 8), 2);
-        assert_eq!(parse_import_worker_limit(Some("0"), 2, 8), 2);
-        assert_eq!(parse_import_worker_limit(Some(" 3 "), 2, 8), 3);
-        assert_eq!(parse_import_worker_limit(Some("99"), 2, 8), 8);
-    }
-
-    #[test]
     fn import_file_stall_timeout_is_generous_and_clamped() {
         assert_eq!(
             parse_import_file_stall_timeout(None),
@@ -6039,6 +5986,51 @@ mod tests {
     /// this sleep cannot complete while a spawned waiter still has work.
     async fn run_until_idle() {
         tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+
+    #[tokio::test]
+    async fn import_worker_config_sets_the_live_copy_and_fast_lanes() {
+        use std::future::Future;
+        use std::task::{Context, Waker};
+
+        let config = scryer_application::ImportWorkerConfig {
+            copy_workers_per_volume: 3,
+            fast_workers_per_client: 5,
+        };
+        let coordinator = ImportPlacementCoordinator::with_config(
+            config,
+            scryer_application::location::transfer::CopyCoordinator::new,
+        );
+        let volume = tempfile::tempdir().expect("volume");
+        let lane = Disk::process()
+            .landing_volume_blocking(volume.path())
+            .expect("volume mark");
+        let mut context = Context::from_waker(Waker::noop());
+        let mut copies = Vec::new();
+        let mut fast = Vec::new();
+        for _ in 0..3 {
+            let turn = std::pin::pin!(coordinator.copy.acquire_on(&lane));
+            let std::task::Poll::Ready(permit) = turn.poll(&mut context) else {
+                panic!("configured copy slot should be available");
+            };
+            copies.push(permit);
+        }
+        for _ in 0..5 {
+            let turn = std::pin::pin!(coordinator.fast.acquire("client", "fast"));
+            let std::task::Poll::Ready(permit) = turn.poll(&mut context) else {
+                panic!("configured fast slot should be available");
+            };
+            fast.push(permit);
+        }
+
+        let mut pending_copy = std::pin::pin!(coordinator.copy.acquire_on(&lane));
+        let mut pending_fast = std::pin::pin!(coordinator.fast.acquire("client", "fast"));
+        assert!(pending_copy.as_mut().poll(&mut context).is_pending());
+        assert!(pending_fast.as_mut().poll(&mut context).is_pending());
+        drop(copies.pop());
+        drop(fast.pop());
+        assert!(pending_copy.poll(&mut context).is_ready());
+        assert!(pending_fast.poll(&mut context).is_ready());
     }
 
     #[tokio::test(start_paused = true)]

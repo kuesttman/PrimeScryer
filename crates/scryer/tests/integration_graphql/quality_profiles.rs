@@ -807,23 +807,23 @@ async fn an_automatic_search_acts_on_the_quality_profile_it_names() {
         assert_no_errors(body);
         let job = &body["data"]["triggerAcquisitionSearch"];
         let id = job["id"].as_str().expect("job id").to_string();
-        tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
-            loop {
-                let polled = fixture
-                    .run(
-                        "query($id: ID!) { acquisitionSearchJob(id: $id) { state } }",
-                        json!({"id": id}),
-                    )
-                    .await;
-                assert_no_errors(&polled);
-                if polled["data"]["acquisitionSearchJob"]["state"] != "RUNNING" {
-                    break;
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-            }
+        // The search publishes terminal state before dropping its admission guard.
+        let polled = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+            fixture.app.wait_for_acquisition_search_admission().await;
+            fixture
+                .run(
+                    "query($id: ID!) { acquisitionSearchJob(id: $id) { finishedAt } }",
+                    json!({"id": id}),
+                )
+                .await
         })
         .await
-        .expect("search should finish");
+        .expect("search should release admission");
+        assert_no_errors(&polled);
+        assert!(
+            polled["data"]["acquisitionSearchJob"]["finishedAt"].is_string(),
+            "{polled}"
+        );
         job["total"].as_i64().expect("total")
     };
     let every = fixture

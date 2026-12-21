@@ -1356,6 +1356,133 @@ async fn graphql_retired_acquisition_fields_are_accepted_and_ignored() {
 }
 
 #[tokio::test]
+async fn graphql_typed_scan_and_import_limits_validate_and_round_trip() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let read = r#"
+        { generalSettings {
+            sourceImportProbeConcurrency
+            libraryScanEvidenceConcurrency
+            libraryScanMetadataInFlightBatches
+            libraryScanHydrationInFlightBatches
+        } }
+    "#;
+    let update = r#"
+        mutation($input: UpdateGeneralSettingsInput!) {
+            updateGeneralSettings(input: $input) {
+                sourceImportProbeConcurrency
+                libraryScanEvidenceConcurrency
+                libraryScanMetadataInFlightBatches
+                libraryScanHydrationInFlightBatches
+            }
+        }
+    "#;
+    let defaults = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"],
+        json!({
+            "sourceImportProbeConcurrency": 15,
+            "libraryScanEvidenceConcurrency": 32,
+            "libraryScanMetadataInFlightBatches": 2,
+            "libraryScanHydrationInFlightBatches": 2,
+        })
+    );
+
+    for (field, invalid) in [
+        ("sourceImportProbeConcurrency", 25),
+        ("libraryScanEvidenceConcurrency", 3),
+        ("libraryScanMetadataInFlightBatches", 0),
+        ("libraryScanHydrationInFlightBatches", 5),
+    ] {
+        let rejected = gql(&ctx, update, json!({"input": {(field): invalid}})).await;
+        assert_eq!(
+            rejected["errors"][0]["extensions"]["reason"],
+            "SETTINGS_CONCURRENCY_OUT_OF_RANGE"
+        );
+    }
+    let wrong_type = gql(
+        &ctx,
+        update,
+        json!({"input": {"sourceImportProbeConcurrency": "5"}}),
+    )
+    .await;
+    assert!(
+        wrong_type["errors"]
+            .as_array()
+            .is_some_and(|errors| !errors.is_empty())
+    );
+
+    let configured = json!({
+        "sourceImportProbeConcurrency": 24,
+        "libraryScanEvidenceConcurrency": 4,
+        "libraryScanMetadataInFlightBatches": 1,
+        "libraryScanHydrationInFlightBatches": 4,
+    });
+    let saved = gql(&ctx, update, json!({"input": configured.clone()})).await;
+    assert_no_errors(&saved);
+    assert_eq!(saved["data"]["updateGeneralSettings"], configured);
+
+    let reread = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&reread);
+    assert_eq!(reread["data"]["generalSettings"], configured);
+}
+
+#[tokio::test]
+async fn graphql_can_repair_invalid_saved_scan_concurrency() {
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        let ctx = TestContext::new().await;
+        seed_typed_settings_definitions(&ctx).await;
+        let key = scryer_application::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY;
+        use scryer_application::SettingsRepository;
+        ctx.settings_store
+            .upsert_setting_json("system", key, None, "4".into(), "fixture", None)
+            .await
+            .expect("create saved limit");
+        let rows = sqlx::query(
+            "UPDATE settings_values SET value_json = '0' WHERE setting_definition_id IN
+         (SELECT id FROM settings_definitions WHERE scope = 'system' AND key_name = ?)",
+        )
+        .bind(key)
+        .execute(&ctx.db.pool)
+        .await
+        .expect("corrupt saved value");
+        assert_eq!(rows.rows_affected(), 1);
+        ctx.settings_store.invalidate_cache();
+
+        let read = "{ generalSettings { libraryScanEvidenceConcurrency } }";
+        let defaults = gql(&ctx, read, json!({})).await;
+        assert_no_errors(&defaults);
+        assert_eq!(
+            defaults["data"]["generalSettings"]["libraryScanEvidenceConcurrency"],
+            32
+        );
+
+        let fixed = gql(
+            &ctx,
+            "mutation { updateGeneralSettings(input: {libraryScanEvidenceConcurrency: 6}) {
+            libraryScanEvidenceConcurrency
+        } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&fixed);
+        assert_eq!(
+            fixed["data"]["updateGeneralSettings"]["libraryScanEvidenceConcurrency"],
+            6
+        );
+        let reread = gql(&ctx, read, json!({})).await;
+        assert_no_errors(&reread);
+        assert_eq!(
+            reread["data"]["generalSettings"]["libraryScanEvidenceConcurrency"],
+            6
+        );
+    })
+    .await
+    .expect("settings repair completes");
+}
+
+#[tokio::test]
 async fn graphql_typed_general_settings_defaults() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;

@@ -14,8 +14,10 @@ pub(super) async fn scan_library_movies(
     mark_discovery_complete_on_drain: bool,
     cancel_token: Option<CancellationToken>,
     scan_hints: Option<&LibraryScanHintSet>,
+    concurrency: LibraryScanConcurrency,
 ) -> AppResult<LibraryScanSummary> {
     run_library_scan_pipeline(LibraryScanPipelineRequest {
+        concurrency,
         app,
         actor,
         facet,
@@ -44,8 +46,10 @@ pub(super) async fn scan_library_series(
     mark_discovery_complete_on_drain: bool,
     cancel_token: Option<CancellationToken>,
     scan_hints: Option<&LibraryScanHintSet>,
+    concurrency: LibraryScanConcurrency,
 ) -> AppResult<LibraryScanSummary> {
     run_library_scan_pipeline(LibraryScanPipelineRequest {
+        concurrency,
         app,
         actor,
         facet,

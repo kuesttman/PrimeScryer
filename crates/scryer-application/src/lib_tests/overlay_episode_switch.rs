@@ -439,6 +439,11 @@ async fn a_library_chooses_an_episode_template_of_the_episode_shape_and_it_is_dr
 
 fn disabled_facets(facets: Vec<MediaFacet>) -> crate::UpdateGeneralSettings {
     crate::UpdateGeneralSettings {
+        source_import_probe_concurrency: None,
+        library_scan_evidence_concurrency: None,
+        library_scan_metadata_in_flight_batches: None,
+        library_scan_hydration_in_flight_batches: None,
+
         api_explorer_enabled: None,
         experimental_features_enabled: None,
         disabled_facets: Some(facets),

@@ -575,12 +575,13 @@ impl BlockingBatchMetadataGateway {
             return;
         }
 
-        tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::time::timeout(crate::test_wait::TEST_WAIT_DEADLINE, async {
             loop {
+                let started = self.batch_search_started.notified();
                 if self.batch_search_calls.load(Ordering::SeqCst) >= expected_calls {
                     break;
                 }
-                self.batch_search_started.notified().await;
+                started.await;
             }
         })
         .await
@@ -623,8 +624,12 @@ impl MetadataGateway for BlockingBatchMetadataGateway {
         self.batch_search_started.notify_waiters();
 
         if self.blocked_calls.contains(&call_number) {
-            while self.released_through.load(Ordering::SeqCst) < call_number {
-                self.release_notify.notified().await;
+            loop {
+                let released = self.release_notify.notified();
+                if self.released_through.load(Ordering::SeqCst) >= call_number {
+                    break;
+                }
+                released.await;
             }
         }
 

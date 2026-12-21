@@ -369,6 +369,11 @@ fn from_acquisition_settings(
 
 fn from_general_settings(settings: scryer_application::GeneralSettings) -> GeneralSettingsPayload {
     GeneralSettingsPayload {
+        source_import_probe_concurrency: settings.source_import_probe_concurrency,
+        library_scan_evidence_concurrency: settings.library_scan_evidence_concurrency,
+        library_scan_metadata_in_flight_batches: settings.library_scan_metadata_in_flight_batches,
+        library_scan_hydration_in_flight_batches: settings.library_scan_hydration_in_flight_batches,
+
         api_explorer_enabled: settings.api_explorer_enabled,
         experimental_features_enabled: settings.experimental_features_enabled,
         disabled_facets: settings

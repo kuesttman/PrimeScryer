@@ -1474,6 +1474,42 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
             SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: scryer_application::SOURCE_IMPORT_PROBE_CONCURRENCY_KEY.into(),
+                data_type: "integer".into(),
+                default_value_json: "15".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: scryer_application::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY.into(),
+                data_type: "integer".into(),
+                default_value_json: "32".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: scryer_application::LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY.into(),
+                data_type: "integer".into(),
+                default_value_json: "2".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: scryer_application::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY.into(),
+                data_type: "integer".into(),
+                default_value_json: "2".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),
                 key_name: "subtitles.enabled".into(),

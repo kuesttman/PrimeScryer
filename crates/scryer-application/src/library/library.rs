@@ -101,7 +101,8 @@ use scan_candidates::{
 };
 use scan_full::{scan_library_movies, scan_library_series};
 use scan_pipeline::{
-    LibraryScanPipelineKind, LibraryScanPipelineRequest, run_library_scan_pipeline,
+    LibraryScanConcurrency, LibraryScanPipelineKind, LibraryScanPipelineRequest,
+    run_library_scan_pipeline,
 };
 use scan_refresh::{
     background_refresh_movies, background_refresh_series,
@@ -116,7 +117,6 @@ use scan_title_files::{
     merge_title_scan_option_tags, title_media_file_matches_snapshot,
     title_media_file_quick_proof_changed,
 };
-use scan_title_finalize::finalize_movie_scan_file;
 pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
 #[cfg(test)]
 pub(crate) use scan_title_scan::movie_role_scoring_context;
@@ -2204,6 +2204,11 @@ impl AppUseCase {
             coordinator.publish_progress().await;
         }
 
+        let concurrency = if mode == LibraryScanMode::Full {
+            Some(LibraryScanConcurrency::load(self).await?)
+        } else {
+            None
+        };
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
 
@@ -2228,6 +2233,7 @@ impl AppUseCase {
                                 finalize_discovery_on_drain,
                                 cancel_token.clone(),
                                 scan_hints.as_ref(),
+                                concurrency.expect("full scan concurrency was loaded"),
                             )
                             .await?
                         }
@@ -2247,6 +2253,7 @@ impl AppUseCase {
                                 finalize_discovery_on_drain,
                                 cancel_token.clone(),
                                 scan_hints.as_ref(),
+                                concurrency.expect("full scan concurrency was loaded"),
                             )
                             .await?
                         }

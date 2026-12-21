@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use super::scan_title_finalize::{MovieScanReads, ScannedArrAdoptions};
+use super::scan_title_finalize::{
+    MovieScanReads, ScannedArrAdoptions, finalize_movie_scan_file, prepare_movie_scan_file,
+};
 use super::*;
 use crate::arr_file_snapshot::{
     ArrFileSnapshot, ArrSnapshotEpisode, ArrSnapshotFileMatch, ArrSnapshotFileOwner,
@@ -1497,9 +1499,8 @@ impl LibraryScanMediaAnalysisProfile {
     fn for_facet(facet: &MediaFacet, config: crate::LibraryScanAnalysisConfig) -> Self {
         match facet {
             MediaFacet::Movie => Self {
-                title_group_concurrency: crate::LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY,
-                file_analysis_concurrency_per_title:
-                    crate::LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
+                title_group_concurrency: config.movie_title_groups,
+                file_analysis_concurrency_per_title: config.movie_files,
             },
             MediaFacet::Series | MediaFacet::Anime => Self {
                 title_group_concurrency: config.episodic_title_groups,
@@ -3104,6 +3105,8 @@ impl AppUseCase {
         cleanup: LibraryScanMovieCleanupContext,
         options: LibraryScanTitleWalkOptions<'_>,
     ) -> AppResult<LibraryTitleWalkResult> {
+        use futures_util::StreamExt;
+
         let LibraryScanTitleWalkOptions {
             session_id,
             pre_scanned_files,
@@ -3111,7 +3114,7 @@ impl AppUseCase {
             cancel_token,
             file_total_mode,
             full_folder_scan,
-            file_analysis_concurrency: _,
+            file_analysis_concurrency,
             judge_library_layout: _,
             mut arr_files,
             mut linked_folders,
@@ -3211,33 +3214,70 @@ impl AppUseCase {
         // can tell whether all of its files are new.
         let mut newly_imported_paths = HashSet::new();
         let mut reads = MovieScanReads::default();
-        for file in &discovered_files {
-            if library_scan_cancel_requested(cancel_token.as_ref()) {
-                break;
+        // Keep other movie walks serial. Full scans use the movie-specific
+        // profile. Only the probes overlap within each bounded window.
+        let file_analysis_concurrency = if matches!(mode, LibraryScanTitleWalkMode::Full) {
+            file_analysis_concurrency
+        } else {
+            1
+        };
+        'windows: for window in discovered_files.chunks(file_analysis_concurrency) {
+            let mut prepared_files = Vec::with_capacity(window.len());
+            for file in window {
+                if library_scan_cancel_requested(cancel_token.as_ref()) {
+                    break 'windows;
+                }
+                let imported_before = summary.imported;
+                let prepared = prepare_movie_scan_file(
+                    self,
+                    &title,
+                    file,
+                    &mut summary,
+                    session_id,
+                    title_scan_root,
+                    cancel_token.as_ref(),
+                    mode,
+                    arr_files.remove(&file.path),
+                    &mut arr_adoptions,
+                    &mut reads,
+                )
+                .await?;
+                if summary.imported > imported_before {
+                    newly_imported_paths.insert(file.path.clone());
+                }
+                prepared_files.push((file, prepared));
             }
-            let imported_before = summary.imported;
-            finalize_movie_scan_file(
-                self,
-                &title,
-                file,
-                &mut summary,
-                session_id,
-                title_scan_root,
-                cancel_token.as_ref(),
-                mode,
-                arr_files.remove(&file.path),
-                &mut arr_adoptions,
-                &mut reads,
-            )
-            .await?;
-            if summary.imported > imported_before {
-                newly_imported_paths.insert(file.path.clone());
+
+            let mut probes = futures_util::stream::FuturesOrdered::new();
+            for (file, prepared) in prepared_files {
+                probes.push_back(async move {
+                    let analysis = match &prepared {
+                        Some(prepared) => prepared.analyze(self).await,
+                        None => None,
+                    };
+                    (file, prepared, analysis)
+                });
             }
-            if let Some(coordinator) = session_coordinator.as_ref() {
-                coordinator.mark_file_completed(1).await;
-            }
-            if library_scan_cancel_requested(cancel_token.as_ref()) {
-                break;
+            while let Some(Some((file, prepared, analysis))) =
+                await_cancellable(cancel_token.as_ref(), probes.next()).await
+            {
+                if let Some(prepared) = prepared {
+                    finalize_movie_scan_file(
+                        self,
+                        &title,
+                        file,
+                        prepared,
+                        analysis,
+                        cancel_token.as_ref(),
+                    )
+                    .await?;
+                }
+                if let Some(coordinator) = session_coordinator.as_ref() {
+                    coordinator.mark_file_completed(1).await;
+                }
+                if library_scan_cancel_requested(cancel_token.as_ref()) {
+                    break 'windows;
+                }
             }
         }
 
@@ -4671,7 +4711,13 @@ mod tests {
         use std::env::VarError;
 
         let mut runtime = AppRuntimeState::default();
-        let assert_limits = |runtime: &AppRuntimeState, global, episodic, title_groups| {
+        let assert_limits = |runtime: &AppRuntimeState,
+                             global,
+                             episodic,
+                             title_groups,
+                             walk,
+                             movie_groups,
+                             movie_files| {
             let library = &runtime.library;
             let permits = library
                 .library_scan_analysis_limit
@@ -4680,17 +4726,22 @@ mod tests {
             assert!(library.library_scan_analysis_limit.try_acquire().is_err());
             drop(permits);
 
+            let walk_permits = library
+                .library_scan_title_walk_limit
+                .try_acquire_many(walk)
+                .unwrap();
+            assert!(library.library_scan_title_walk_limit.try_acquire().is_err());
+            drop(walk_permits);
+
             let config = library.library_scan_analysis_config;
             for facet in [MediaFacet::Series, MediaFacet::Anime] {
                 let profile = LibraryScanMediaAnalysisProfile::for_facet(&facet, config);
                 assert_eq!(profile.file_analysis_concurrency_per_title, episodic);
                 assert_eq!(profile.title_group_concurrency, title_groups);
             }
-            assert_eq!(
-                LibraryScanMediaAnalysisProfile::for_facet(&MediaFacet::Movie, config)
-                    .file_analysis_concurrency_per_title,
-                1
-            );
+            let movie = LibraryScanMediaAnalysisProfile::for_facet(&MediaFacet::Movie, config);
+            assert_eq!(movie.file_analysis_concurrency_per_title, movie_files);
+            assert_eq!(movie.title_group_concurrency, movie_groups);
             assert_eq!(
                 LibraryScanMediaAnalysisProfile::one_off(config)
                     .file_analysis_concurrency_per_title,
@@ -4698,16 +4749,19 @@ mod tests {
             );
         };
 
-        assert_limits(&runtime, 24, 6, 4);
+        assert_limits(&runtime, 24, 6, 4, 4, 24, 1);
         let config = LibraryScanAnalysisConfig::from_lookup(|name| match name {
             "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY" => Ok("3".into()),
             "SCRYER_LIBRARY_SCAN_EPISODIC_ANALYSIS_CONCURRENCY" => Ok("2".into()),
             "SCRYER_LIBRARY_SCAN_EPISODIC_TITLE_GROUP_CONCURRENCY" => Ok("5".into()),
+            "SCRYER_LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY" => Ok("7".into()),
+            "SCRYER_LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY" => Ok("12".into()),
+            "SCRYER_LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK" => Ok("3".into()),
             _ => Err(VarError::NotPresent),
         })
         .expect("valid startup limits");
         runtime.library.configure_scan_analysis(config);
-        assert_limits(&runtime, 3, 2, 5);
+        assert_limits(&runtime, 3, 2, 5, 7, 12, 3);
     }
 
     fn numeric_series_title() -> Title {
