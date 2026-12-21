@@ -5,15 +5,18 @@ use tokio::sync::Semaphore;
 use crate::{
     GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY,
     LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
+    LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY,
 };
 
 const GLOBAL_ENV: &str = "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY";
 const EPISODIC_ENV: &str = "SCRYER_LIBRARY_SCAN_EPISODIC_ANALYSIS_CONCURRENCY";
+const EPISODIC_TITLE_GROUPS_ENV: &str = "SCRYER_LIBRARY_SCAN_EPISODIC_TITLE_GROUP_CONCURRENCY";
 
 #[derive(Clone, Copy, Debug)]
 pub struct LibraryScanAnalysisConfig {
     pub(crate) global: usize,
     pub(crate) episodic: usize,
+    pub(crate) episodic_title_groups: usize,
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -22,6 +25,8 @@ pub enum LibraryScanAnalysisConfigError {
     Global { maximum: usize },
     #[error("{EPISODIC_ENV}: expected a positive integer")]
     Episodic,
+    #[error("{EPISODIC_TITLE_GROUPS_ENV}: expected a positive integer")]
+    EpisodicTitleGroups,
 }
 
 impl Default for LibraryScanAnalysisConfig {
@@ -29,6 +34,7 @@ impl Default for LibraryScanAnalysisConfig {
         Self {
             global: GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY,
             episodic: LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
+            episodic_title_groups: LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY,
         }
     }
 }
@@ -50,6 +56,11 @@ impl LibraryScanAnalysisConfig {
                 })?,
             episodic: read_limit(lookup(EPISODIC_ENV), defaults.episodic)
                 .ok_or(LibraryScanAnalysisConfigError::Episodic)?,
+            episodic_title_groups: read_limit(
+                lookup(EPISODIC_TITLE_GROUPS_ENV),
+                defaults.episodic_title_groups,
+            )
+            .ok_or(LibraryScanAnalysisConfigError::EpisodicTitleGroups)?,
         })
     }
 }
@@ -76,6 +87,10 @@ mod tests {
                 },
             ),
             (EPISODIC_ENV, LibraryScanAnalysisConfigError::Episodic),
+            (
+                EPISODIC_TITLE_GROUPS_ENV,
+                LibraryScanAnalysisConfigError::EpisodicTitleGroups,
+            ),
         ] {
             for invalid in ["0", "-1", "invalid", ""] {
                 let error = LibraryScanAnalysisConfig::from_lookup(|name| {
