@@ -758,8 +758,37 @@ impl MetadataGateway for CountingRecommendationMetadataGateway {
     }
 }
 
+struct ScanDirectoryGate {
+    entered: tokio::sync::Semaphore,
+    release: tokio::sync::Semaphore,
+}
+
+impl ScanDirectoryGate {
+    fn new() -> Self {
+        Self {
+            entered: tokio::sync::Semaphore::new(0),
+            release: tokio::sync::Semaphore::new(0),
+        }
+    }
+
+    async fn enter(&self) {
+        self.entered.add_permits(1);
+        let _ = self.release.acquire().await;
+    }
+
+    async fn wait_for_calls(&self, count: u32) {
+        timeout(TEST_WAIT_DEADLINE, self.entered.acquire_many(count))
+            .await
+            .expect("configured scan window should fill")
+            .expect("fixture gate")
+            .forget();
+    }
+}
+
 #[derive(Clone, Default)]
 struct PerDirectoryBlockingLibraryScanner {
+    evidence_gate: Option<Arc<ScanDirectoryGate>>,
+    inventory_gate: Option<Arc<ScanDirectoryGate>>,
     library_files: Arc<Mutex<Vec<LibraryFile>>>,
     directory_files: Arc<Mutex<std::collections::HashMap<String, Vec<LibraryFile>>>>,
     scanned_directories: Arc<Mutex<Vec<String>>>,
@@ -847,6 +876,9 @@ impl LibraryScanner for PerDirectoryBlockingLibraryScanner {
     }
 
     async fn scan_directory(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        if let Some(gate) = &self.inventory_gate {
+            gate.enter().await;
+        }
         loop {
             let should_block = self.blocked_directories.lock().await.contains(root);
             if !should_block {
@@ -865,9 +897,10 @@ impl LibraryScanner for PerDirectoryBlockingLibraryScanner {
             .unwrap_or_default())
     }
 
-    // The shallow evidence listing never blocks: it models the real
-    // scanner's single readdir, while the recursive walk above can be held.
     async fn scan_directory_children(&self, root: &str) -> AppResult<Vec<LibraryFile>> {
+        if let Some(gate) = &self.evidence_gate {
+            gate.enter().await;
+        }
         self.scanned_directories.lock().await.push(root.to_string());
         let root_path = std::path::Path::new(root).to_path_buf();
         Ok(self
@@ -1378,8 +1411,12 @@ impl MetadataGateway for BlockingBulkHydrationMetadataGateway {
     ) -> AppResult<BulkMetadataResult> {
         let call_number = self.bulk_calls.fetch_add(1, Ordering::SeqCst) + 1;
         self.bulk_started.notify_waiters();
-        while self.released_through.load(Ordering::SeqCst) < call_number {
-            self.release_notify.notified().await;
+        loop {
+            let released = self.release_notify.notified();
+            if self.released_through.load(Ordering::SeqCst) >= call_number {
+                break;
+            }
+            released.await;
         }
         Ok(BulkMetadataResult {
             movies: movie_tvdb_ids
@@ -4368,6 +4405,187 @@ const REGULAR_EPISODE_FILES: [&str; 2] = [
     "Lantern Vale - 1x01 - Pilot Bluray-1080p.mkv",
     "Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv",
 ];
+
+#[tokio::test]
+async fn movie_full_scan_uses_configured_evidence_and_title_walk_windows() {
+    const TITLES: usize = 40;
+    const WALKS: u32 = 5;
+    timeout(std::time::Duration::from_secs(120), async {
+        let temp = tempfile::tempdir().expect("movie roots");
+        let root = temp.path();
+        let evidence = Arc::new(ScanDirectoryGate::new());
+        let inventory = Arc::new(ScanDirectoryGate::new());
+        let scanner = Arc::new(PerDirectoryBlockingLibraryScanner {
+            evidence_gate: Some(evidence.clone()),
+            inventory_gate: Some(inventory.clone()),
+            ..Default::default()
+        });
+        let (app, user, _) =
+            bootstrap_movie_scan_app(root, Vec::new(), Arc::new(EmptySearchMetadataGateway)).await;
+        app.services
+            .config
+            .settings
+            .upsert_setting_json(
+                SETTINGS_SCOPE_SYSTEM,
+                crate::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY,
+                None,
+                TITLES.to_string(),
+                "fixture",
+                None,
+            )
+            .await
+            .expect("save evidence limit");
+        let analysis = LibraryScanAnalysisConfig::from_lookup(|name| match name {
+            "SCRYER_LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY" => Ok(WALKS.to_string()),
+            _ => Err(std::env::VarError::NotPresent),
+        })
+        .expect("title walk setting");
+        let app = app.with_test_overrides(|builder| {
+            builder
+                .with_library_scanner(scanner.clone())
+                .with_library_scan_analysis_config(analysis)
+        });
+        for index in 0..TITLES {
+            let name = format!("Window Movie {index:03}");
+            let folder = root.join(&name);
+            std::fs::create_dir(&folder).expect("movie folder");
+            let file = folder.join(format!("{name}.mkv"));
+            std::fs::write(&file, [index as u8; 128]).expect("movie");
+            scanner
+                .set_directory_files(&folder, build_test_library_files(&[file.as_path()]))
+                .await;
+            create_movie_title_with_folder(&app, &user, &name, &folder).await;
+        }
+
+        let scan_app = app.clone();
+        let scan =
+            tokio::spawn(async move { scan_app.scan_library(&user, MediaFacet::Movie).await });
+        // Neither wave can fill with the former 32 evidence slots and 4 walk permits.
+        evidence.wait_for_calls(TITLES as u32).await;
+        evidence.release.close();
+        inventory.wait_for_calls(WALKS).await;
+        assert_eq!(
+            app.runtime
+                .library
+                .library_scan_title_walk_limit
+                .available_permits(),
+            0
+        );
+        inventory.release.close();
+        let summary = scan.await.expect("join scan").expect("full scan");
+        assert_eq!(summary.scanned, TITLES);
+    })
+    .await
+    .expect("configured evidence and walk windows drain");
+}
+
+#[tokio::test]
+async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
+    timeout(std::time::Duration::from_secs(120), async {
+        // Each run places the workload beyond one previous admission limit.
+        for (titles, files_per_title) in [(25, 1), (1, 2)] {
+            let temp = tempfile::tempdir().expect("movie root");
+            let root = temp.path();
+            let scanner = Arc::new(PerDirectoryBlockingLibraryScanner::default());
+            let analyzer = Arc::new(BlockingMediaAnalyzer::default());
+            analyzer.block();
+            let (app, user, _) =
+                bootstrap_movie_scan_app(root, Vec::new(), Arc::new(EmptySearchMetadataGateway))
+                    .await;
+            let analysis = LibraryScanAnalysisConfig::from_lookup(|name| match name {
+                "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY" => Ok("32".into()),
+                "SCRYER_LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY" => {
+                    Ok(titles.to_string())
+                }
+                "SCRYER_LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK" => {
+                    Ok(files_per_title.to_string())
+                }
+                _ => Err(std::env::VarError::NotPresent),
+            })
+            .expect("movie scan configuration");
+            let app = app.with_test_overrides(|builder| {
+                builder
+                    .with_library_scanner(scanner.clone())
+                    .with_media_analyzer(analyzer.clone())
+                    .with_library_scan_analysis_config(analysis)
+            });
+            for index in 0..titles {
+                let name = format!("Analysis Movie {index:03}");
+                let folder = root.join(&name);
+                std::fs::create_dir(&folder).expect("movie folder");
+                let mut files = Vec::new();
+                for version in 0..files_per_title {
+                    let resolution = if version == 0 { "720p" } else { "1080p" };
+                    let file = folder.join(format!("{name} {resolution} WEB-DL.mkv"));
+                    std::fs::write(&file, [version as u8; 128 + version]).expect("movie version");
+                    files.push(build_test_library_file(file.to_string_lossy().as_ref()));
+                }
+                scanner.set_directory_files(&folder, files).await;
+                create_movie_title_with_folder(&app, &user, &name, &folder).await;
+            }
+
+            let scan =
+                tokio::spawn(async move { app.scan_library(&user, MediaFacet::Movie).await });
+            let expected = titles * files_per_title;
+            analyzer.wait_for_active_analysis(expected).await;
+            assert_eq!(analyzer.max_active_calls(), expected);
+            analyzer.release();
+            let summary = scan.await.expect("join scan").expect("full movie scan");
+            assert_eq!(summary.scanned, titles);
+            assert_eq!(analyzer.analyze_calls.load(Ordering::SeqCst), expected);
+        }
+    })
+    .await
+    .expect("configured movie analysis windows drain");
+}
+
+#[tokio::test]
+async fn series_full_scan_uses_configured_in_flight_metadata_batches() {
+    const BATCHES: usize = 4;
+    const TITLES: usize = 160;
+    timeout(std::time::Duration::from_secs(120), async {
+        let temp = tempfile::tempdir().expect("series root");
+        for index in 0..TITLES {
+            let folder = temp
+                .path()
+                .join(format!("Unmatched Series {index:03} (2020)"));
+            std::fs::create_dir(&folder).expect("series folder");
+            std::fs::write(folder.join("Episode.S01E01.mkv"), b"episode").expect("episode");
+        }
+        let settings = Arc::new(StoredSettingsRepo::default());
+        settings
+            .set_value(
+                SETTINGS_SCOPE_MEDIA,
+                "series.path",
+                temp.path().to_str().unwrap(),
+            )
+            .await;
+        settings
+            .set_value(
+                SETTINGS_SCOPE_SYSTEM,
+                crate::LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY,
+                "4",
+            )
+            .await;
+        let gateway = Arc::new(BlockingBatchMetadataGateway::blocking_calls(&[1, 2, 3, 4]));
+        let (app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+            settings,
+            Arc::new(MutableLibraryScanner::default()),
+            Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+            gateway.clone(),
+        );
+        app.reconcile_default_library_roots()
+            .await
+            .expect("reconcile series root");
+        let scan = tokio::spawn(async move { app.scan_library(&user, MediaFacet::Series).await });
+        gateway.wait_for_batch_search_calls(BATCHES).await;
+        gateway.release();
+        let summary = scan.await.expect("join scan").expect("full series scan");
+        assert_eq!(summary.unmatched, TITLES);
+    })
+    .await
+    .expect("four metadata batches remain in flight before release");
+}
 
 #[tokio::test]
 async fn full_series_scan_respects_configured_analysis_limits_in_flight() {
@@ -7381,7 +7599,9 @@ async fn movie_full_scan_marks_exact_media_total_before_blocked_analysis_finishe
 
 #[tokio::test]
 async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis() {
-    const ITEM_COUNT: usize = 25;
+    timeout(std::time::Duration::from_secs(120), async {
+    const BATCHES: usize = 4;
+    const ITEM_COUNT: usize = BATCHES * crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE;
 
     let tempdir = tempfile::tempdir().expect("tempdir");
     let scan_root = tempdir.path().join("scan-root");
@@ -7391,6 +7611,14 @@ async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis(
     let metadata_gateway = Arc::new(BlockingBulkHydrationMetadataGateway::default());
     let (base_app, user, _) =
         bootstrap_movie_scan_app(&scan_root, Vec::new(), metadata_gateway.clone()).await;
+    timeout(TEST_WAIT_DEADLINE, base_app.services.config.settings.upsert_setting_json(
+        SETTINGS_SCOPE_SYSTEM,
+        crate::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
+        None,
+        BATCHES.to_string(),
+        "fixture",
+        None,
+    )).await.expect("save timeout").expect("save hydration concurrency");
     let blocking_analyzer = Arc::new(BlockingMediaAnalyzer::default());
     blocking_analyzer.block();
     let app = base_app.with_test_overrides(|builder| {
@@ -7450,7 +7678,7 @@ async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis(
             .await
     });
 
-    metadata_gateway.wait_for_bulk_calls(2).await;
+    metadata_gateway.wait_for_bulk_calls(BATCHES).await;
     let projected = wait_for_projected_library_scan_session_matching(&app, session_id, |session| {
         session.file_total_known && session.file_progress.total == ITEM_COUNT
     })
@@ -7468,12 +7696,14 @@ async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis(
 
     metadata_gateway.release_all();
     blocking_analyzer.release();
-    let summary = handle
+    let summary = timeout(TEST_WAIT_DEADLINE, handle)
         .await
+        .expect("scan should drain")
         .expect("join movie full scan task")
         .expect("movie full scan should complete");
     assert_eq!(summary.scanned, ITEM_COUNT);
     assert_eq!(summary.matched, ITEM_COUNT);
+    }).await.expect("four hydration batches fill and then drain");
 }
 
 #[tokio::test]
