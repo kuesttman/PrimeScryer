@@ -27,7 +27,6 @@ use serde_json::{Map, Value};
 /// TorBox's public API host.
 pub const TORBOX_API_BASE_URL: &str = "https://api.torbox.app";
 const TORBOX_API_PREFIX: &str = "/v1/api";
-const TORBOX_REQUEST_TIMEOUT: Duration = scryer_outbound_http::DOWNLOAD_CLIENT_HTTP_TIMEOUT;
 /// The wait suggested after a 429 that names none. TorBox counts its
 /// per-token limit per minute.
 pub const TORBOX_DEFAULT_RATE_LIMIT_RETRY: Duration = Duration::from_secs(60);
@@ -1263,7 +1262,7 @@ impl TorboxApi {
         request: RequestBuilder,
     ) -> Result<Answer, TorboxError> {
         let response = request
-            .timeout(TORBOX_REQUEST_TIMEOUT)
+            .timeout(scryer_outbound_http::download_client_http_timeout())
             .send()
             .await
             .map_err(|error| self.transport_error(operation, error))?;

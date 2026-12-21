@@ -16,6 +16,9 @@
 //! and leaves its files in place; partial files from an untrusted resume stay
 //! on disk and the next attempt writes a fresh `.part` name.
 
+mod queue_limits;
+pub use queue_limits::{HttpQueueLimitsConfigError, initialize_http_queue_limits};
+
 mod engine;
 mod job_folder;
 mod linked;
@@ -33,7 +36,9 @@ mod tests;
 /// [`linked::LinkSource`], and report them with [`queue_item_for`] and
 /// [`completed_download_for`].
 pub(crate) mod owned {
-    pub(crate) use super::engine::{HttpEngine, LiveSnapshot, MAX_RETAINED_FINISHED_JOBS};
+    #[cfg(test)]
+    pub(crate) use super::engine::MAX_RETAINED_FINISHED_JOBS;
+    pub(crate) use super::engine::{HttpEngine, LiveSnapshot};
     #[cfg(test)]
     pub(crate) use super::job_folder::unique_job_folder;
     pub(crate) use super::job_folder::unused_job_folder;
@@ -299,9 +304,13 @@ impl HttpDownloadClient {
         // itself, which would hide them from the transfer's own redirect
         // checks; the proxied egress builds its own client instead.
         _http_client: reqwest::Client,
+        repository: Option<Arc<dyn scryer_application::SettingsRepository>>,
     ) -> AppResult<Self> {
         let settings = HttpClientSettings::from_config_json(&config.config_json)?;
         let engine = engine_for(&config.id, &settings, proxy_config)?;
+        if let Some(repository) = repository {
+            engine.bind_settings(repository);
+        }
         engine.set_enabled(config.is_enabled);
         Ok(Self { engine })
     }

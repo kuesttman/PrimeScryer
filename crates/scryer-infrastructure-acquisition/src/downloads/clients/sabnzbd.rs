@@ -26,14 +26,6 @@ use super::{
     extract_f64_value, extract_i64_value, parse_duration_seconds, resolve_staged_nzb_for_request,
 };
 
-/// Rows requested when this adapter reads history on its own account.
-///
-/// The poller reads one history page per tick and both projections (the queue
-/// view's rows and the recent-completed lookup's rows) come out of it, so the
-/// page size is the whole recent window Scryer sees between direct per-item
-/// lookups. Sonarr's equivalent bound is 60.
-const SABNZBD_HISTORY_PAGE_SIZE: usize = 100;
-
 /// Largest reply read for a call whose answer does not grow with the queue or
 /// the history: an add, a status, the config, the categories, a mutation.
 /// Those answer in kilobytes; a reply past this is not one and is treated as
@@ -75,6 +67,7 @@ pub struct SabnzbdDownloadClient {
     username: Option<String>,
     password: Option<String>,
     outbound_http: OutboundHttpClient,
+    history_page_size: usize,
     staged_nzb_store: Arc<dyn StagedNzbStore>,
     staged_nzb_pipeline_limit: Arc<Semaphore>,
     /// The SAB API path that answered a read for this backend, cached so
@@ -163,8 +156,6 @@ enum SabApiAuth {
 const SAB_ADDFILE_UPLOAD_FIELD: &str = "name";
 // Safe reads may make three attempts. Ninety seconds per attempt plus the
 // bounded retry backoff remains below the default 300-second feedback gate.
-const SABNZBD_HTTP_REQUEST_TIMEOUT: std::time::Duration =
-    scryer_outbound_http::DOWNLOAD_CLIENT_HTTP_TIMEOUT;
 const SAB_SECRET_QUERY_KEYS: &[&str] = &["apikey", "api_key", "ma_password", "password"];
 
 #[derive(Clone)]
@@ -277,6 +268,7 @@ impl SabnzbdDownloadClient {
             outbound_http: OutboundHttpClient::new(http_client.clone(), RateLimitRegistry::new()),
             staged_nzb_store,
             staged_nzb_pipeline_limit,
+            history_page_size: scryer_application::SABNZBD_HISTORY_PAGE_SIZE.default as usize,
             resolved_api_url: Arc::new(OnceCell::new()),
         }
     }
@@ -287,6 +279,13 @@ impl SabnzbdDownloadClient {
     /// proxy is assigned.
     pub fn with_http_client(mut self, http_client: reqwest::Client) -> Self {
         self.outbound_http = OutboundHttpClient::new(http_client, RateLimitRegistry::new());
+        self
+    }
+
+    pub(super) fn with_history_page_size(mut self, page_size: Option<usize>) -> Self {
+        if let Some(page_size) = page_size {
+            self.history_page_size = page_size;
+        }
         self
     }
 
@@ -387,7 +386,7 @@ impl SabnzbdDownloadClient {
                                 .client()
                                 .get(url)
                                 .query(&form_or_query)
-                                .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT)
+                                .timeout(scryer_outbound_http::download_client_http_timeout())
                         })
                         .await
                 }
@@ -409,7 +408,7 @@ impl SabnzbdDownloadClient {
                                 .post(url)
                                 .header("Content-Type", "application/x-www-form-urlencoded")
                                 .body(encoded_form.clone())
-                                .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT)
+                                .timeout(scryer_outbound_http::download_client_http_timeout())
                         })
                         .await
                 }
@@ -989,7 +988,7 @@ impl SabnzbdDownloadClient {
                     Ok::<_, AppError>(
                         request_builder
                             .multipart(form)
-                            .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT),
+                            .timeout(scryer_outbound_http::download_client_http_timeout()),
                     )
                 }
             })
@@ -1447,8 +1446,7 @@ impl DownloadClient for SabnzbdDownloadClient {
     }
 
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
-        self.completed_downloads_page(SABNZBD_HISTORY_PAGE_SIZE)
-            .await
+        self.completed_downloads_page(self.history_page_size).await
     }
 
     async fn list_completed_downloads_with_feedback_scope(
@@ -1456,7 +1454,7 @@ impl DownloadClient for SabnzbdDownloadClient {
         scope: &scryer_application::DownloadClientFeedbackScope,
     ) -> AppResult<Vec<CompletedDownload>> {
         self.completed_downloads_page_in_category(
-            SABNZBD_HISTORY_PAGE_SIZE,
+            self.history_page_size,
             sole_feedback_category(scope).as_deref(),
         )
         .await
@@ -1562,7 +1560,7 @@ impl DownloadClient for SabnzbdDownloadClient {
                     .post(&url)
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .body(body.clone())
-                    .timeout(SABNZBD_HTTP_REQUEST_TIMEOUT)
+                    .timeout(scryer_outbound_http::download_client_http_timeout())
             })
             .await
         {

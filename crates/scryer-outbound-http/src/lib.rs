@@ -1151,6 +1151,12 @@ pub const DOWNLOAD_CLIENT_HTTP_TIMEOUT: Duration = Duration::from_secs(90);
 /// Base wall-clock budget for indexer HTTP and plugin search operations.
 pub const INDEXER_HTTP_TIMEOUT: Duration = Duration::from_mins(2);
 
+mod download_client_budgets;
+pub use download_client_budgets::{
+    DownloadClientBudgetError, download_client_feedback_timeout, download_client_http_timeout,
+    download_client_plugin_timeout, initialize_download_client_budgets,
+};
+
 const INDEXER_HTTP_TIMEOUT_ENV: &str = "SCRYER_INDEXER_HTTP_TIMEOUT_SECONDS";
 static CONFIGURED_INDEXER_HTTP_TIMEOUT: OnceLock<Duration> = OnceLock::new();
 

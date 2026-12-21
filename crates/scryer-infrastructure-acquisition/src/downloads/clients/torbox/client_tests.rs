@@ -3465,7 +3465,7 @@ fn only_failed_jobs_holding_nothing_on_torbox_are_pruned_past_the_retention() {
     records.extend(holding.iter().cloned());
     records.push(remote.clone());
 
-    prune_finished_records(&mut records);
+    prune_finished_records(&mut records, MAX_RETAINED_FINISHED_JOBS);
     assert_eq!(
         records.len(),
         MAX_RETAINED_FINISHED_JOBS + holding.len() + 1

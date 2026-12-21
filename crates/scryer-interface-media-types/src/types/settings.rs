@@ -114,6 +114,18 @@ pub struct AcquisitionSettingsPayload {
     pub prowlarr_child_caps_fetch_concurrency: i32,
     /// Number of days an indexer capability snapshot stays fresh.
     pub indexer_caps_ttl_days: i32,
+    /// Maximum concurrent client reads per download feedback round.
+    pub download_client_feedback_poll_concurrency: i32,
+    /// Initial delay in seconds after a download client feedback failure.
+    pub download_client_feedback_backoff_initial_seconds: i32,
+    /// Backoff ceiling in seconds. Values below the feedback timeout have no effect.
+    pub download_client_feedback_backoff_max_seconds: i32,
+    /// Seconds to wait for HTTP download response headers.
+    pub http_download_response_headers_timeout_seconds: i32,
+    /// Seconds without data before an HTTP download body stalls.
+    pub http_download_body_idle_timeout_seconds: i32,
+    /// Default page size for SABnzbd completed download history.
+    pub sabnzbd_history_page_size: i32,
     /// Whether automatic acquisition is enabled.
     pub enabled: bool,
     /// Deprecated and inert. There is no upgrade cooldown; this always
@@ -1913,6 +1925,18 @@ pub struct UpdateAcquisitionSettingsInput {
     pub prowlarr_child_caps_fetch_concurrency: Option<i32>,
     /// Number of days an indexer capability snapshot stays fresh.
     pub indexer_caps_ttl_days: Option<i32>,
+    /// Maximum concurrent client reads per download feedback round.
+    pub download_client_feedback_poll_concurrency: Option<i32>,
+    /// Initial delay in seconds after a download client feedback failure.
+    pub download_client_feedback_backoff_initial_seconds: Option<i32>,
+    /// Backoff ceiling in seconds. Values below the feedback timeout have no effect.
+    pub download_client_feedback_backoff_max_seconds: Option<i32>,
+    /// Seconds to wait for HTTP download response headers.
+    pub http_download_response_headers_timeout_seconds: Option<i32>,
+    /// Seconds without data before an HTTP download body stalls.
+    pub http_download_body_idle_timeout_seconds: Option<i32>,
+    /// Default page size for SABnzbd completed download history.
+    pub sabnzbd_history_page_size: Option<i32>,
     /// Whether acquisition scheduling is enabled.
     pub enabled: bool,
     /// Deprecated and inert: accepted and ignored; nothing is read or stored.

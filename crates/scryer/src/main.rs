@@ -1076,6 +1076,16 @@ async fn run_application() {
         eprintln!("invalid {error}");
         std::process::exit(1);
     }
+    if let Err(error) = scryer_outbound_http::initialize_download_client_budgets() {
+        eprintln!("invalid {error}");
+        std::process::exit(1);
+    }
+    if let Err(error) =
+        scryer_infrastructure_acquisition::downloads::clients::initialize_http_queue_limits()
+    {
+        eprintln!("invalid {error}");
+        std::process::exit(1);
+    }
     let interactive_indexer_search_concurrency =
         scryer_application::interactive_indexer_search_concurrency_from_env().unwrap_or_else(
             |error| {
@@ -1794,7 +1804,9 @@ async fn bootstrap_application(
             download_client_category_snapshot_store.clone(),
         )
         .with_seed_goal_resolution(datastore.seeding_profiles())
-        .with_download_client_status(datastore.download_client_status()),
+        .with_download_client_status(datastore.download_client_status())
+        .with_loaded_feedback_settings()
+        .await,
     );
     let upstream_scheduler = datastore
         .upstream_scheduler()

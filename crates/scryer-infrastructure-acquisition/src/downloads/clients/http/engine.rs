@@ -35,8 +35,8 @@ use super::state::{
 };
 use super::transfer::{
     BandwidthLimiter, CHECKPOINT_BYTES, CHECKPOINT_INTERVAL, Checkpoint, CheckpointCadence, Clock,
-    Egress, MediaCheck, MediaProbe, NativeMediaProbe, TransferContext, TransferError, system_clock,
-    transfer_file, transfer_file_from,
+    Egress, MediaCheck, MediaProbe, NativeMediaProbe, TransferContext, TransferError,
+    TransferTimeouts, system_clock, transfer_file, transfer_file_from,
 };
 
 /// Jobs that may wait or run at once. Submissions past this are refused.
@@ -86,6 +86,8 @@ pub(crate) struct HttpEngine {
     pub(crate) client_id: String,
     pub(crate) download_dir: PathBuf,
     store: HttpStateStore,
+    queue_limits: super::queue_limits::QueueLimits,
+    settings: std::sync::OnceLock<Arc<dyn scryer_application::SettingsRepository>>,
     limits: std::sync::Mutex<HttpEngineLimits>,
     egress: std::sync::Mutex<Egress>,
     /// What the egress was built from; an unchanged key keeps the client and
@@ -164,6 +166,8 @@ impl HttpEngine {
             client_id,
             download_dir,
             store,
+            queue_limits: super::queue_limits::queue_limits(),
+            settings: std::sync::OnceLock::new(),
             host_limiter: super::transfer::HostLimiter::new(limits.max_connections_per_host),
             limiter: Arc::new(BandwidthLimiter::new(bytes_per_second(
                 limits.bandwidth_limit_kbps,
@@ -209,6 +213,14 @@ impl HttpEngine {
     }
 
     /// Apply new limits to transfers that start from now on.
+    pub(crate) fn retained_finished_jobs(&self) -> usize {
+        self.queue_limits.retained
+    }
+
+    pub(crate) fn bind_settings(&self, settings: Arc<dyn scryer_application::SettingsRepository>) {
+        self.settings.get_or_init(|| settings);
+    }
+
     pub(crate) fn set_limits(&self, limits: HttpEngineLimits) {
         *self.limits.lock().unwrap_or_else(|p| p.into_inner()) = limits;
         self.host_limiter.set_limit(limits.max_connections_per_host);
@@ -434,9 +446,10 @@ impl HttpEngine {
                 .iter()
                 .filter(|job| !job.state.is_terminal())
                 .count();
-            if active >= MAX_ACTIVE_JOBS {
+            if active >= self.queue_limits.active {
                 return Err(AppError::download_submit_unavailable(format!(
-                    "the HTTP downloader already holds {MAX_ACTIVE_JOBS} unfinished downloads"
+                    "the HTTP downloader already holds {} unfinished downloads",
+                    self.queue_limits.active
                 )));
             }
             if inner.document.jobs.iter().any(|existing| {
@@ -448,7 +461,7 @@ impl HttpEngine {
                 ));
             }
             inner.document.jobs.push(job);
-            prune_finished(&mut inner.document)
+            prune_finished(&mut inner.document, self.queue_limits.retained)
         };
         self.persist().await?;
         self.forget_progress(&pruned).await;
@@ -480,7 +493,10 @@ impl HttpEngine {
             if adopted == 0 {
                 return Ok(0);
             }
-            (adopted, prune_finished(&mut inner.document))
+            (
+                adopted,
+                prune_finished(&mut inner.document, self.queue_limits.retained),
+            )
         };
         self.persist().await?;
         self.forget_progress(&pruned).await;
@@ -815,6 +831,7 @@ impl HttpEngine {
         cancel: &CancellationToken,
         live: &Arc<LiveProgress>,
     ) -> Result<(), TransferError> {
+        let timeouts = TransferTimeouts::load(self.settings.get().map(Arc::as_ref)).await;
         let (file_count, output_dir) = {
             let inner = self.inner.lock().await;
             let job = inner
@@ -881,6 +898,7 @@ impl HttpEngine {
                 limiter: Some(self.limiter.as_ref()),
                 host_limiter: Some(&self.host_limiter),
                 backoff_unit: self.backoff_unit(),
+                timeouts,
                 cadence: self.checkpoint_cadence(),
                 clock: self.clock(),
                 media_check: (file.role == HttpFileRole::Media).then(|| MediaCheck {
@@ -1289,16 +1307,16 @@ fn find_job_mut<'a>(document: &'a mut HttpQueueDocument, id: &str) -> AppResult<
 
 /// Keep the newest finished jobs within the retention bound and return the
 /// ids dropped. Dropping a job from the document leaves its files untouched.
-fn prune_finished(document: &mut HttpQueueDocument) -> Vec<String> {
+fn prune_finished(document: &mut HttpQueueDocument, retained: usize) -> Vec<String> {
     let finished = document
         .jobs
         .iter()
         .filter(|job| job.state.is_terminal())
         .count();
-    if finished <= MAX_RETAINED_FINISHED_JOBS {
+    if finished <= retained {
         return Vec::new();
     }
-    let excess = finished - MAX_RETAINED_FINISHED_JOBS;
+    let excess = finished - retained;
     let mut by_age: Vec<(chrono::DateTime<Utc>, String)> = document
         .jobs
         .iter()

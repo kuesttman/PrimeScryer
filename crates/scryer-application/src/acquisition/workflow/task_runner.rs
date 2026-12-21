@@ -7597,6 +7597,12 @@ pub async fn start_background_acquisition_poller(
                 low_quota_rss_target_interval_seconds: crate::LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS.default,
                 prowlarr_child_caps_fetch_concurrency: crate::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY.default,
                 indexer_caps_ttl_days: crate::INDEXER_CAPS_TTL_DAYS.default,
+                download_client_feedback_poll_concurrency: crate::DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY.default,
+                download_client_feedback_backoff_initial_seconds: crate::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS.default,
+                download_client_feedback_backoff_max_seconds: crate::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS.default,
+                http_download_response_headers_timeout_seconds: crate::HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS.default,
+                http_download_body_idle_timeout_seconds: crate::HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS.default,
+                sabnzbd_history_page_size: crate::SABNZBD_HISTORY_PAGE_SIZE.default,
 
                 enabled: true,
                 poll_interval_seconds:

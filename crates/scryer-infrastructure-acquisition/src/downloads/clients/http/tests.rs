@@ -176,8 +176,13 @@ fn config(download_dir: &Path, extra: serde_json::Value) -> DownloadClientConfig
 }
 
 fn client(config: &DownloadClientConfig) -> HttpDownloadClient {
-    HttpDownloadClient::for_config(config, None, scryer_outbound_http::generic_reqwest_client())
-        .expect("client builds")
+    HttpDownloadClient::for_config(
+        config,
+        None,
+        scryer_outbound_http::generic_reqwest_client(),
+        None,
+    )
+    .expect("client builds")
 }
 
 /// Wait until the job satisfies `done`, re-checking on every queue change.
@@ -2020,6 +2025,76 @@ async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops(
 }
 
 #[tokio::test]
+async fn configured_http_queue_capacity_changes_admission_and_retention() {
+    const CHILD: &str = "SCRYER_TEST_HTTP_QUEUE_CAPACITY";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "downloads::clients::http::tests::configured_http_queue_capacity_changes_admission_and_retention"])
+            .env(CHILD, "1")
+            .env("SCRYER_HTTP_MAX_ACTIVE_JOBS", "100")
+            .env("SCRYER_HTTP_MAX_RETAINED_FINISHED_JOBS", "2001")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+        return;
+    }
+
+    super::initialize_http_queue_limits().unwrap();
+    tokio::time::timeout(WAIT_BOUND, async {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = config(dir.path(), serde_json::json!({}));
+        config.is_enabled = false;
+        let template = seeded_job(dir.path(), "https://media.invalid/a.mp4", 0);
+        let jobs = (0..2101)
+            .map(|index| {
+                let mut job = template.clone();
+                job.id = format!("seeded-{index}");
+                job.download_id = None;
+                job.state = if index < 2002 {
+                    HttpJobState::Completed
+                } else {
+                    HttpJobState::Paused
+                };
+                job.updated_at = template.updated_at + chrono::Duration::seconds(index);
+                job
+            })
+            .collect();
+        HttpStateStore::for_client(dir.path(), &config.id)
+            .save(&HttpQueueDocument { version: 1, jobs })
+            .await
+            .unwrap();
+        let client = client(&config);
+        let mut job = template;
+        job.state = HttpJobState::Paused;
+        client.engine().add_job(job.clone()).await.unwrap();
+        assert!(client.engine().job("seeded-0").await.unwrap().is_none());
+        assert!(client.engine().job("seeded-1").await.unwrap().is_some());
+
+        job.id = "over-capacity".into();
+        job.download_id = None;
+        assert!(matches!(
+            client.engine().add_job(job).await,
+            Err(scryer_application::AppError::DownloadSubmitUnavailable(_))
+        ));
+        assert!(
+            client
+                .engine()
+                .job("over-capacity")
+                .await
+                .unwrap()
+                .is_none()
+        );
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn pruning_a_finished_job_removes_only_its_own_progress_file() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -2759,24 +2834,24 @@ async fn the_egress_client_is_rebuilt_only_when_its_proxy_changes() {
     let http = scryer_outbound_http::generic_reqwest_client;
     let mut proxy = transport_proxy("http://127.0.0.1:3128");
 
-    let first = HttpDownloadClient::for_config(&config, Some(&proxy), http()).unwrap();
+    let first = HttpDownloadClient::for_config(&config, Some(&proxy), http(), None).unwrap();
     let engine = Arc::clone(first.engine());
     assert_eq!(engine.egress_builds(), 1);
     for _ in 0..3 {
-        let again = HttpDownloadClient::for_config(&config, Some(&proxy), http()).unwrap();
+        let again = HttpDownloadClient::for_config(&config, Some(&proxy), http(), None).unwrap();
         assert!(Arc::ptr_eq(again.engine(), &engine));
     }
     assert_eq!(engine.egress_builds(), 1);
 
     // An edited proxy gets a new client; the same edit seen again does not.
     proxy.updated_at += chrono::Duration::seconds(1);
-    HttpDownloadClient::for_config(&config, Some(&proxy), http()).unwrap();
-    HttpDownloadClient::for_config(&config, Some(&proxy), http()).unwrap();
+    HttpDownloadClient::for_config(&config, Some(&proxy), http(), None).unwrap();
+    HttpDownloadClient::for_config(&config, Some(&proxy), http(), None).unwrap();
     assert_eq!(engine.egress_builds(), 2);
 
     // Dropping the proxy moves to the direct path once.
-    HttpDownloadClient::for_config(&config, None, http()).unwrap();
-    HttpDownloadClient::for_config(&config, None, http()).unwrap();
+    HttpDownloadClient::for_config(&config, None, http(), None).unwrap();
+    HttpDownloadClient::for_config(&config, None, http(), None).unwrap();
     assert_eq!(engine.egress_builds(), 3);
 }
 
@@ -2839,6 +2914,7 @@ async fn transfer_once(
         limiter,
         host_limiter: None,
         backoff_unit: Duration::from_millis(1),
+        timeouts: Default::default(),
         cadence: super::transfer::CheckpointCadence {
             bytes: u64::MAX,
             interval: Duration::from_hours(1),
@@ -3493,6 +3569,7 @@ async fn http_redirect_waits_for_destination_host_and_releases_source_host() {
             limiter: None,
             host_limiter: Some(&limiter),
             backoff_unit: Duration::from_millis(1),
+            timeouts: Default::default(),
             cadence: super::transfer::CheckpointCadence {
                 bytes: u64::MAX,
                 interval: WAIT_BOUND,
@@ -3579,6 +3656,7 @@ async fn http_interrupted_extension_checkpoint_keeps_actual_partial_path() {
             limiter: None,
             host_limiter: None,
             backoff_unit: Duration::from_millis(1),
+            timeouts: Default::default(),
             cadence: super::transfer::CheckpointCadence {
                 bytes: u64::MAX,
                 interval: WAIT_BOUND,

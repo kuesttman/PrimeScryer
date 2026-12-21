@@ -120,6 +120,30 @@ type AcquisitionSettingsPayload {
 	"""
 	indexerCapsTtlDays: Int!
 	"""
+	Maximum concurrent client reads per download feedback round.
+	"""
+	downloadClientFeedbackPollConcurrency: Int!
+	"""
+	Initial delay in seconds after a download client feedback failure.
+	"""
+	downloadClientFeedbackBackoffInitialSeconds: Int!
+	"""
+	Backoff ceiling in seconds. Values below the feedback timeout have no effect.
+	"""
+	downloadClientFeedbackBackoffMaxSeconds: Int!
+	"""
+	Seconds to wait for HTTP download response headers.
+	"""
+	httpDownloadResponseHeadersTimeoutSeconds: Int!
+	"""
+	Seconds without data before an HTTP download body stalls.
+	"""
+	httpDownloadBodyIdleTimeoutSeconds: Int!
+	"""
+	Default page size for SABnzbd completed download history.
+	"""
+	sabnzbdHistoryPageSize: Int!
+	"""
 	Whether automatic acquisition is enabled.
 	"""
 	enabled: Boolean!
@@ -46019,6 +46043,30 @@ input UpdateAcquisitionSettingsInput {
 	Number of days an indexer capability snapshot stays fresh.
 	"""
 	indexerCapsTtlDays: Int
+	"""
+	Maximum concurrent client reads per download feedback round.
+	"""
+	downloadClientFeedbackPollConcurrency: Int
+	"""
+	Initial delay in seconds after a download client feedback failure.
+	"""
+	downloadClientFeedbackBackoffInitialSeconds: Int
+	"""
+	Backoff ceiling in seconds. Values below the feedback timeout have no effect.
+	"""
+	downloadClientFeedbackBackoffMaxSeconds: Int
+	"""
+	Seconds to wait for HTTP download response headers.
+	"""
+	httpDownloadResponseHeadersTimeoutSeconds: Int
+	"""
+	Seconds without data before an HTTP download body stalls.
+	"""
+	httpDownloadBodyIdleTimeoutSeconds: Int
+	"""
+	Default page size for SABnzbd completed download history.
+	"""
+	sabnzbdHistoryPageSize: Int
 	"""
 	Whether acquisition scheduling is enabled.
 	"""
