@@ -32,7 +32,6 @@ use super::{
 /// view's rows and the recent-completed lookup's rows) come out of it, so the
 /// page size is the whole recent window Scryer sees between direct per-item
 /// lookups. Sonarr's equivalent bound is 60.
-const SABNZBD_HISTORY_PAGE_SIZE: usize = 100;
 
 /// Largest reply read for a call whose answer does not grow with the queue or
 /// the history: an add, a status, the config, the categories, a mutation.
@@ -75,6 +74,7 @@ pub struct SabnzbdDownloadClient {
     username: Option<String>,
     password: Option<String>,
     outbound_http: OutboundHttpClient,
+    history_page_size: usize,
     staged_nzb_store: Arc<dyn StagedNzbStore>,
     staged_nzb_pipeline_limit: Arc<Semaphore>,
     /// The SAB API path that answered a read for this backend, cached so
@@ -275,6 +275,7 @@ impl SabnzbdDownloadClient {
             outbound_http: OutboundHttpClient::new(http_client.clone(), RateLimitRegistry::new()),
             staged_nzb_store,
             staged_nzb_pipeline_limit,
+            history_page_size: scryer_application::SABNZBD_HISTORY_PAGE_SIZE.default as usize,
             resolved_api_url: Arc::new(OnceCell::new()),
         }
     }
@@ -285,6 +286,13 @@ impl SabnzbdDownloadClient {
     /// proxy is assigned.
     pub fn with_http_client(mut self, http_client: reqwest::Client) -> Self {
         self.outbound_http = OutboundHttpClient::new(http_client, RateLimitRegistry::new());
+        self
+    }
+
+    pub(super) fn with_history_page_size(mut self, page_size: Option<usize>) -> Self {
+        if let Some(page_size) = page_size {
+            self.history_page_size = page_size;
+        }
         self
     }
 
@@ -1445,8 +1453,7 @@ impl DownloadClient for SabnzbdDownloadClient {
     }
 
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
-        self.completed_downloads_page(SABNZBD_HISTORY_PAGE_SIZE)
-            .await
+        self.completed_downloads_page(self.history_page_size).await
     }
 
     async fn list_completed_downloads_with_feedback_scope(
@@ -1454,7 +1461,7 @@ impl DownloadClient for SabnzbdDownloadClient {
         scope: &scryer_application::DownloadClientFeedbackScope,
     ) -> AppResult<Vec<CompletedDownload>> {
         self.completed_downloads_page_in_category(
-            SABNZBD_HISTORY_PAGE_SIZE,
+            self.history_page_size,
             sole_feedback_category(scope).as_deref(),
         )
         .await

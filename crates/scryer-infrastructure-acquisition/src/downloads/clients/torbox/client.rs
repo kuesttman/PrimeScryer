@@ -56,9 +56,9 @@ use super::state::TorboxRemoteState;
 use crate::downloads::clients::http::owned::{
     CONNECTIONS_PER_LINK, HttpClientSettings, HttpEngine, HttpJob, HttpJobState, HttpQueueDocument,
     HttpStateStore, LinkOutcome, LinkRequest, LinkSource, LinkedJobRequest, LiveSnapshot,
-    MAX_RETAINED_FINISHED_JOBS, ResolvedLink, STATE_DIR_NAME, check_download_dir,
-    completed_download_for, egress_for, egress_key, queue_item_for, remove_empty_dir,
-    remove_job_partials, remove_regular_file, unused_job_folder,
+    ResolvedLink, STATE_DIR_NAME, check_download_dir, completed_download_for, egress_for,
+    egress_key, queue_item_for, remove_empty_dir, remove_job_partials, remove_regular_file,
+    unused_job_folder,
 };
 use crate::downloads::clients::{
     MAX_NZB_BYTES, parse_download_client_config_json, read_config_bool, read_config_string,
@@ -810,7 +810,7 @@ impl TorboxRuntime {
         let _turn = self.save_lock.lock().await;
         let snapshot = {
             let mut state = self.state.lock().await;
-            prune_finished_records(&mut state.records);
+            prune_finished_records(&mut state.records, self.engine.retained_finished_jobs());
             state.records.clone()
         };
         self.store.save(&snapshot).await?;
@@ -1533,7 +1533,7 @@ impl TorboxRuntime {
 /// retention the HTTP engine applies to its finished jobs. A job whose
 /// TorBox item may still exist is never dropped here: only its removal
 /// deletes that item and forgets the job.
-pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
+pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>, retained: usize) {
     let holds_nothing = |record: &TorboxJobRecord| {
         record.phase == TorboxJobPhase::Failed
             && (record.torbox_id.is_none()
@@ -1543,7 +1543,7 @@ pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
         .iter()
         .filter(|record| holds_nothing(record))
         .count();
-    if finished <= MAX_RETAINED_FINISHED_JOBS {
+    if finished <= retained {
         return;
     }
     let mut by_age: Vec<(DateTime<Utc>, String)> = records
@@ -1554,7 +1554,7 @@ pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
     by_age.sort();
     let drop: HashSet<String> = by_age
         .into_iter()
-        .take(finished - MAX_RETAINED_FINISHED_JOBS)
+        .take(finished - retained)
         .map(|(_, id)| id)
         .collect();
     records.retain(|record| !drop.contains(&record.id));
@@ -1782,9 +1782,11 @@ impl TorboxDownloadClient {
         config: &DownloadClientConfig,
         proxy_config: Option<&ProxyConfig>,
         http_client: reqwest::Client,
+        repository: Arc<dyn scryer_application::SettingsRepository>,
     ) -> AppResult<Self> {
         let settings = TorboxSettings::from_config_json(&config.config_json)?;
         let runtime = runtime_for(&config.id, &settings, proxy_config, http_client)?;
+        runtime.engine.bind_settings(repository);
         runtime.set_enabled(config.is_enabled);
         Ok(Self { runtime })
     }

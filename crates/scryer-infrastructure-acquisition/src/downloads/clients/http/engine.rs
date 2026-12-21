@@ -35,8 +35,8 @@ use super::state::{
 };
 use super::transfer::{
     BandwidthLimiter, CHECKPOINT_BYTES, CHECKPOINT_INTERVAL, Checkpoint, CheckpointCadence, Clock,
-    Egress, MediaCheck, MediaProbe, NativeMediaProbe, TransferContext, TransferError, system_clock,
-    transfer_file, transfer_file_from,
+    Egress, MediaCheck, MediaProbe, NativeMediaProbe, TransferContext, TransferError,
+    TransferTimeouts, system_clock, transfer_file, transfer_file_from,
 };
 
 /// Jobs that may wait or run at once. Submissions past this are refused.
@@ -87,6 +87,7 @@ pub(crate) struct HttpEngine {
     pub(crate) download_dir: PathBuf,
     store: HttpStateStore,
     queue_limits: super::queue_limits::QueueLimits,
+    settings: std::sync::OnceLock<Arc<dyn scryer_application::SettingsRepository>>,
     limits: std::sync::Mutex<HttpEngineLimits>,
     egress: std::sync::Mutex<Egress>,
     /// What the egress was built from; an unchanged key keeps the client and
@@ -166,6 +167,7 @@ impl HttpEngine {
             download_dir,
             store,
             queue_limits: super::queue_limits::queue_limits(),
+            settings: std::sync::OnceLock::new(),
             host_limiter: super::transfer::HostLimiter::new(limits.max_connections_per_host),
             limiter: Arc::new(BandwidthLimiter::new(bytes_per_second(
                 limits.bandwidth_limit_kbps,
@@ -211,6 +213,14 @@ impl HttpEngine {
     }
 
     /// Apply new limits to transfers that start from now on.
+    pub(crate) fn retained_finished_jobs(&self) -> usize {
+        self.queue_limits.retained
+    }
+
+    pub(crate) fn bind_settings(&self, settings: Arc<dyn scryer_application::SettingsRepository>) {
+        self.settings.get_or_init(|| settings);
+    }
+
     pub(crate) fn set_limits(&self, limits: HttpEngineLimits) {
         *self.limits.lock().unwrap_or_else(|p| p.into_inner()) = limits;
         self.host_limiter.set_limit(limits.max_connections_per_host);
@@ -821,6 +831,7 @@ impl HttpEngine {
         cancel: &CancellationToken,
         live: &Arc<LiveProgress>,
     ) -> Result<(), TransferError> {
+        let timeouts = TransferTimeouts::load(self.settings.get().map(Arc::as_ref)).await;
         let (file_count, output_dir) = {
             let inner = self.inner.lock().await;
             let job = inner
@@ -887,6 +898,7 @@ impl HttpEngine {
                 limiter: Some(self.limiter.as_ref()),
                 host_limiter: Some(&self.host_limiter),
                 backoff_unit: self.backoff_unit(),
+                timeouts,
                 cadence: self.checkpoint_cadence(),
                 clock: self.clock(),
                 media_check: (file.role == HttpFileRole::Media).then(|| MediaCheck {

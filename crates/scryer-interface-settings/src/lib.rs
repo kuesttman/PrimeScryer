@@ -349,6 +349,16 @@ fn from_acquisition_settings(
         low_quota_rss_target_interval_seconds: settings.low_quota_rss_target_interval_seconds,
         prowlarr_child_caps_fetch_concurrency: settings.prowlarr_child_caps_fetch_concurrency,
         indexer_caps_ttl_days: settings.indexer_caps_ttl_days,
+        download_client_feedback_poll_concurrency: settings
+            .download_client_feedback_poll_concurrency,
+        download_client_feedback_backoff_initial_seconds: settings
+            .download_client_feedback_backoff_initial_seconds,
+        download_client_feedback_backoff_max_seconds: settings
+            .download_client_feedback_backoff_max_seconds,
+        http_download_response_headers_timeout_seconds: settings
+            .http_download_response_headers_timeout_seconds,
+        http_download_body_idle_timeout_seconds: settings.http_download_body_idle_timeout_seconds,
+        sabnzbd_history_page_size: settings.sabnzbd_history_page_size,
         enabled: settings.enabled,
         // Deprecated no-op fields: nothing backs them, so they report 0.
         upgrade_cooldown_hours: 0,

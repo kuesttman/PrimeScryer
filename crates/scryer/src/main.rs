@@ -1800,7 +1800,9 @@ async fn bootstrap_application(
             download_client_category_snapshot_store.clone(),
         )
         .with_seed_goal_resolution(datastore.seeding_profiles())
-        .with_download_client_status(datastore.download_client_status()),
+        .with_download_client_status(datastore.download_client_status())
+        .with_loaded_feedback_settings()
+        .await,
     );
     let upstream_scheduler = datastore
         .upstream_scheduler()

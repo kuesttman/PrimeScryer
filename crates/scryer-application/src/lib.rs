@@ -107,7 +107,14 @@ pub use indexer_category::{
     CATEGORY_MISMATCH_CODE, IndexerCategoryFamily, NZB_HEAD_PROBE_BYTES, enforce_nzb_category_gate,
     indexer_category_contradicts_facet, indexer_category_family, nzb_head_category,
 };
+mod download_client_settings;
 pub mod episode_file_reassign_refusal;
+pub use download_client_settings::{
+    DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS, DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS,
+    DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY, DownloadFeedbackSettings,
+    HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS, HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS,
+    SABNZBD_HISTORY_PAGE_SIZE,
+};
 mod indexer_runtime_settings;
 mod integration;
 mod interactive_indexer_search_config;
@@ -978,7 +985,7 @@ pub use settings::keys::{
     VERIFICATION_DEPTH_KEY,
 };
 pub use settings::runtime::{
-    IndexerSettingsPatch, is_bootstrap_default_library_root_set, mcp_enabled_env_override,
+    AcquisitionSettingsPatch, is_bootstrap_default_library_root_set, mcp_enabled_env_override,
 };
 pub use types::DeleteLibraryJobAccepted;
 pub(crate) use types::JwtClaims;

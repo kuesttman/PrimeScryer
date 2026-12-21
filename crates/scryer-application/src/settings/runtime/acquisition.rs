@@ -25,6 +25,12 @@ pub struct AcquisitionSettings {
     pub prowlarr_child_caps_fetch_concurrency: i32,
     /// Number of days an indexer capability snapshot stays fresh.
     pub indexer_caps_ttl_days: i32,
+    pub download_client_feedback_poll_concurrency: i32,
+    pub download_client_feedback_backoff_initial_seconds: i32,
+    pub download_client_feedback_backoff_max_seconds: i32,
+    pub http_download_response_headers_timeout_seconds: i32,
+    pub http_download_body_idle_timeout_seconds: i32,
+    pub sabnzbd_history_page_size: i32,
 
     pub enabled: bool,
     /// How often the download clients are read and failed grabs are handled.
@@ -41,14 +47,20 @@ pub struct AcquisitionSettings {
     /// this many days re-converges. `0` = off, the intended steady state.
     pub long_tail_reconverge_days: i32,
 }
-/// Optional indexer settings supplied in an acquisition settings update.
+/// Optional runtime settings supplied in an acquisition settings update.
 #[derive(Debug, Default)]
-pub struct IndexerSettingsPatch {
+pub struct AcquisitionSettingsPatch {
     pub background_indexer_request_interval_seconds: Option<i32>,
     pub interactive_pacing_max_wait_seconds: Option<i32>,
     pub low_quota_rss_target_interval_seconds: Option<i32>,
     pub prowlarr_child_caps_fetch_concurrency: Option<i32>,
     pub indexer_caps_ttl_days: Option<i32>,
+    pub download_client_feedback_poll_concurrency: Option<i32>,
+    pub download_client_feedback_backoff_initial_seconds: Option<i32>,
+    pub download_client_feedback_backoff_max_seconds: Option<i32>,
+    pub http_download_response_headers_timeout_seconds: Option<i32>,
+    pub http_download_body_idle_timeout_seconds: Option<i32>,
+    pub sabnzbd_history_page_size: Option<i32>,
 }
 
 // Rows left behind by earlier releases under
@@ -82,6 +94,12 @@ impl AppUseCase {
                 .load(Some(settings))
                 .await?,
             indexer_caps_ttl_days: crate::INDEXER_CAPS_TTL_DAYS.load(Some(settings)).await?,
+            download_client_feedback_poll_concurrency: crate::DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY.load(Some(settings)).await?,
+            download_client_feedback_backoff_initial_seconds: crate::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS.load(Some(settings)).await?,
+            download_client_feedback_backoff_max_seconds: crate::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS.load(Some(settings)).await?,
+            http_download_response_headers_timeout_seconds: crate::HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS.load(Some(settings)).await?,
+            http_download_body_idle_timeout_seconds: crate::HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS.load(Some(settings)).await?,
+            sabnzbd_history_page_size: crate::SABNZBD_HISTORY_PAGE_SIZE.load(Some(settings)).await?,
 
             enabled: self
                 .read_setting_bool_value(ACQUISITION_ENABLED_KEY, None)
@@ -144,7 +162,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         settings: AcquisitionSettings,
-        indexer_patch: IndexerSettingsPatch,
+        runtime_patch: AcquisitionSettingsPatch,
     ) -> AppResult<AcquisitionSettings> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
@@ -174,29 +192,35 @@ impl AppUseCase {
             ));
         }
 
-        let indexer_settings = [
+        let runtime_settings = [
             (
                 &crate::BACKGROUND_INDEXER_REQUEST_INTERVAL_SECONDS,
-                indexer_patch.background_indexer_request_interval_seconds,
+                runtime_patch.background_indexer_request_interval_seconds,
             ),
             (
                 &crate::INTERACTIVE_PACING_MAX_WAIT_SECONDS,
-                indexer_patch.interactive_pacing_max_wait_seconds,
+                runtime_patch.interactive_pacing_max_wait_seconds,
             ),
             (
                 &crate::LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS,
-                indexer_patch.low_quota_rss_target_interval_seconds,
+                runtime_patch.low_quota_rss_target_interval_seconds,
             ),
             (
                 &crate::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY,
-                indexer_patch.prowlarr_child_caps_fetch_concurrency,
+                runtime_patch.prowlarr_child_caps_fetch_concurrency,
             ),
             (
                 &crate::INDEXER_CAPS_TTL_DAYS,
-                indexer_patch.indexer_caps_ttl_days,
+                runtime_patch.indexer_caps_ttl_days,
             ),
+            (&crate::DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY, runtime_patch.download_client_feedback_poll_concurrency),
+            (&crate::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS, runtime_patch.download_client_feedback_backoff_initial_seconds),
+            (&crate::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS, runtime_patch.download_client_feedback_backoff_max_seconds),
+            (&crate::HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS, runtime_patch.http_download_response_headers_timeout_seconds),
+            (&crate::HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS, runtime_patch.http_download_body_idle_timeout_seconds),
+            (&crate::SABNZBD_HISTORY_PAGE_SIZE, runtime_patch.sabnzbd_history_page_size),
         ];
-        for (definition, value) in indexer_settings {
+        for (definition, value) in runtime_settings {
             if let Some(value) = value {
                 definition.validate(value)?;
             }
@@ -225,7 +249,7 @@ impl AppUseCase {
             ),
         ];
         values.extend(
-            indexer_settings
+            runtime_settings
                 .into_iter()
                 .filter_map(|(definition, value)| {
                     value.map(|value| (definition.key.to_string(), value.to_string()))

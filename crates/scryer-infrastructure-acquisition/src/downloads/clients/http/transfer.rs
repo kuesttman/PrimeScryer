@@ -29,10 +29,6 @@ use super::state::{HttpJobFile, PublicationCheckpoint, RecordedValidator};
 
 /// Redirect hops followed for one request before giving up.
 const MAX_REDIRECT_HOPS: usize = scryer_outbound_http::DEFAULT_TRUSTED_REDIRECT_HOPS;
-/// How long the server may take to answer with headers.
-const RESPONSE_HEADERS_TIMEOUT: Duration = Duration::from_secs(60);
-/// How long a body may stall between chunks.
-const BODY_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 /// Bytes buffered in memory before they are handed to the operating system.
 /// The buffer is flushed and synced only at a checkpoint, never per chunk.
 const WRITE_BUFFER_BYTES: usize = 1024 * 1024;
@@ -785,6 +781,54 @@ impl Drop for HostPermit<'_> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct TransferTimeouts {
+    response_headers: Duration,
+    body_idle: Duration,
+}
+
+impl Default for TransferTimeouts {
+    fn default() -> Self {
+        Self {
+            response_headers: Duration::from_secs(
+                scryer_application::HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS.default as u64,
+            ),
+            body_idle: Duration::from_secs(
+                scryer_application::HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS.default as u64,
+            ),
+        }
+    }
+}
+
+impl TransferTimeouts {
+    fn wait_for_headers<F: std::future::Future>(self, request: F) -> tokio::time::Timeout<F> {
+        tokio::time::timeout(self.response_headers, request)
+    }
+
+    fn wait_for_body_chunk<F: std::future::Future>(self, read: F) -> tokio::time::Timeout<F> {
+        tokio::time::timeout(self.body_idle, read)
+    }
+
+    pub(crate) async fn load(
+        settings: Option<&dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        let loaded = tokio::try_join!(
+            scryer_application::HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS.load(settings),
+            scryer_application::HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS.load(settings),
+        );
+        match loaded {
+            Ok((response_headers, body_idle)) => Self {
+                response_headers: Duration::from_secs(response_headers as u64),
+                body_idle: Duration::from_secs(body_idle as u64),
+            },
+            Err(error) => {
+                tracing::warn!(%error, "could not load HTTP download transfer timeouts");
+                Self::default()
+            }
+        }
+    }
+}
+
 /// Everything one file transfer needs from its job and engine.
 pub(crate) struct TransferContext<'a> {
     pub egress: Egress,
@@ -795,6 +839,7 @@ pub(crate) struct TransferContext<'a> {
     pub host_limiter: Option<&'a HostLimiter>,
     /// The first retry's wait; each further retry doubles it, up to a cap.
     pub backoff_unit: Duration,
+    pub timeouts: TransferTimeouts,
     pub cadence: CheckpointCadence,
     pub clock: Clock,
     /// Set for the job's media file only; sidecars are not probed.
@@ -1253,7 +1298,7 @@ async fn open_resource<'a>(
         }
         let response = tokio::select! {
             () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
-            result = tokio::time::timeout(RESPONSE_HEADERS_TIMEOUT, request.send()) => match result {
+            result = context.timeouts.wait_for_headers(request.send()) => match result {
                 Err(_) => return Err(TransferError::Transient("the server did not answer in time".into())),
                 Ok(Err(error)) => return Err(TransferError::Transient(describe_request_error("request failed", error))),
                 Ok(Ok(response)) => response,
@@ -1353,7 +1398,7 @@ async fn stream_body(
                 checkpoint_written(context, file, &mut output, &part_path, written).await?;
                 return Err(StreamError::Cancelled);
             }
-            next = tokio::time::timeout(BODY_IDLE_TIMEOUT, response.chunk()) => match next {
+            next = context.timeouts.wait_for_body_chunk(response.chunk()) => match next {
                 Err(_) => {
                     checkpoint_written(context, file, &mut output, &part_path, written).await?;
                     return Err(StreamError::Transient("the transfer stalled".into()));
@@ -1838,5 +1883,34 @@ mod disk_error_tests {
             disk_error(path, &denied),
             StreamError::Permanent(_)
         ));
+    }
+}
+
+#[cfg(test)]
+mod timeout_tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn configured_http_transfer_deadlines_apply_to_headers_and_body_independently() {
+        let timeouts = TransferTimeouts {
+            response_headers: Duration::from_secs(23),
+            body_idle: Duration::from_secs(45),
+        };
+        let started = tokio::time::Instant::now();
+        assert!(
+            timeouts
+                .wait_for_headers(std::future::pending::<()>())
+                .await
+                .is_err()
+        );
+        assert_eq!(started.elapsed().as_secs(), 23);
+        let started = tokio::time::Instant::now();
+        assert!(
+            timeouts
+                .wait_for_body_chunk(std::future::pending::<()>())
+                .await
+                .is_err()
+        );
+        assert_eq!(started.elapsed().as_secs(), 45);
     }
 }

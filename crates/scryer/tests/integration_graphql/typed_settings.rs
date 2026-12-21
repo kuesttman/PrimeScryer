@@ -822,6 +822,60 @@ async fn graphql_typed_acquisition_settings_round_trip() {
 }
 
 #[tokio::test]
+async fn graphql_acquisition_download_client_settings_validate_and_persist() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let fields = [
+        ("downloadClientFeedbackPollConcurrency", 4, 2, 0),
+        ("downloadClientFeedbackBackoffInitialSeconds", 15, 25, 61),
+        ("downloadClientFeedbackBackoffMaxSeconds", 120, 480, 59),
+        ("httpDownloadResponseHeadersTimeoutSeconds", 60, 23, 14),
+        ("httpDownloadBodyIdleTimeoutSeconds", 60, 45, 181),
+        ("sabnzbdHistoryPageSize", 100, 150, 201),
+    ];
+    let selection = fields.map(|(field, ..)| field).join(" ");
+    let query = format!("{{ acquisitionSettings {{ {selection} }} }}");
+    let update = format!(
+        "mutation ($input: UpdateAcquisitionSettingsInput!) {{ updateAcquisitionSettings(input: $input) {{ {selection} }} }}"
+    );
+    let defaults = gql(&ctx, &query, json!({})).await;
+    assert_no_errors(&defaults);
+    for (field, default, ..) in fields {
+        assert_eq!(defaults["data"]["acquisitionSettings"][field], default);
+    }
+
+    let input = json!({
+        "enabled": true,
+        "pollIntervalSeconds": 60,
+        "longTailBackfillMaxScopesPerCycle": 500,
+        "longTailReconvergeDays": 0,
+    });
+    let mut tuned = input.clone();
+    for (field, _, value, _) in fields {
+        tuned[field] = json!(value);
+    }
+    let saved = gql(&ctx, &update, json!({"input": tuned})).await;
+    assert_no_errors(&saved);
+    for (field, _, value, invalid) in fields {
+        assert_eq!(saved["data"]["updateAcquisitionSettings"][field], value);
+        let mut patch = input.clone();
+        patch[field] = json!(invalid);
+        let rejected = gql(&ctx, &update, json!({"input": patch})).await;
+        assert_eq!(
+            rejected["errors"][0]["extensions"]["reason"],
+            "SETTINGS_ACQUISITION_DOWNLOAD_CLIENT_SETTING_OUT_OF_RANGE",
+            "{field}: {rejected}"
+        );
+    }
+    let read = gql(&ctx, &query, json!({})).await;
+    assert_no_errors(&read);
+    assert_eq!(
+        read["data"]["acquisitionSettings"],
+        saved["data"]["updateAcquisitionSettings"]
+    );
+}
+
+#[tokio::test]
 async fn graphql_acquisition_indexer_settings_default_validate_and_persist() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
