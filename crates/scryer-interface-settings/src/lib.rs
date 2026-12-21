@@ -390,6 +390,7 @@ pub(crate) fn from_maintenance_settings(
         acquisition_telemetry_retention_days: settings.acquisition_telemetry_retention_days,
         download_enrichment_positive_ttl_seconds: settings.download_enrichment_positive_ttl_seconds,
         download_enrichment_negative_ttl_seconds: settings.download_enrichment_negative_ttl_seconds,
+        housekeeping_delete_batch: settings.housekeeping_delete_batch,
         full_hash_backfill_page_size: settings.full_hash_backfill_page_size,
         full_hash_backfill_files_per_run: settings.full_hash_backfill_files_per_run,
         full_hash_backfill_interval_minutes: settings.full_hash_backfill_interval_minutes,

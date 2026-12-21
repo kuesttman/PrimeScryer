@@ -103,6 +103,8 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+    pub housekeeping_delete_batch: i32,
     /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
     pub download_enrichment_positive_ttl_seconds: i32,
     /// Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
@@ -135,6 +137,8 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+    pub housekeeping_delete_batch: Option<i32>,
     /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
     pub download_enrichment_positive_ttl_seconds: Option<i32>,
     /// Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.

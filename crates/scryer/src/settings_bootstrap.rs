@@ -143,6 +143,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_GENERAL,
             scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::maintenance_settings::HOUSEKEEPING_DELETE_BATCH.key,
+            data_type: "number",
+            default_value_json: "5000",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::maintenance_settings::FULL_HASH_BACKFILL_PAGE_SIZE.key,
             data_type: "number",
             default_value_json: "32",

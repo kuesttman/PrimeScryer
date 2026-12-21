@@ -1244,6 +1244,7 @@ impl SettingsMutations {
                     .download_enrichment_positive_ttl_seconds,
                 download_enrichment_negative_ttl_seconds: input
                     .download_enrichment_negative_ttl_seconds,
+                housekeeping_delete_batch: input.housekeeping_delete_batch,
                 full_hash_backfill_page_size: input.full_hash_backfill_page_size,
                 full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
                 full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,

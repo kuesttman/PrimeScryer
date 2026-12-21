@@ -7345,6 +7345,11 @@ pub trait LogicalBackupExporter: Send + Sync {
 
 #[async_trait]
 pub trait HousekeepingRepository: Send + Sync {
+    /// Bind the validated delete batch size for this pass.
+    fn with_delete_batch(&self, _size: i32) -> Option<Box<dyn HousekeepingRepository>> {
+        None
+    }
+
     async fn delete_stale_workflow_operations(
         &self,
         completed_days: i64,

@@ -75,6 +75,13 @@ pub const DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS: AcquisitionIntegerSetting =
         maximum: 120,
         reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
     };
+pub const HOUSEKEEPING_DELETE_BATCH: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.housekeeping_delete_batch",
+    default: 5000,
+    minimum: 500,
+    maximum: 5000,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -125,6 +132,7 @@ pub struct MaintenanceSettings {
     pub acquisition_telemetry_retention_days: i32,
     pub download_enrichment_positive_ttl_seconds: i32,
     pub download_enrichment_negative_ttl_seconds: i32,
+    pub housekeeping_delete_batch: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -143,6 +151,7 @@ pub struct MaintenanceSettingsPatch {
     pub acquisition_telemetry_retention_days: Option<i32>,
     pub download_enrichment_positive_ttl_seconds: Option<i32>,
     pub download_enrichment_negative_ttl_seconds: Option<i32>,
+    pub housekeeping_delete_batch: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -183,6 +192,7 @@ impl AppUseCase {
             download_enrichment_negative_ttl_seconds: DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS
                 .load(repository)
                 .await?,
+            housekeeping_delete_batch: HOUSEKEEPING_DELETE_BATCH.load(repository).await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -244,6 +254,7 @@ impl AppUseCase {
                 &DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS,
                 patch.download_enrichment_negative_ttl_seconds,
             ),
+            (&HOUSEKEEPING_DELETE_BATCH, patch.housekeeping_delete_batch),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
                 patch.full_hash_backfill_page_size,

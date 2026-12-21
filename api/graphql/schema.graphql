@@ -19186,6 +19186,10 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+	"""
+	housekeepingDeleteBatch: Int!
+	"""
 	Seconds a successful download enrichment is reused. Default 600, range 300–1800.
 	"""
 	downloadEnrichmentPositiveTtlSeconds: Int!
@@ -46593,6 +46597,10 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+	"""
+	housekeepingDeleteBatch: Int
 	"""
 	Seconds a successful download enrichment is reused. Default 600, range 300–1800.
 	"""

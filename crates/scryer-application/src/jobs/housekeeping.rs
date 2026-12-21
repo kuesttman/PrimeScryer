@@ -1183,6 +1183,13 @@ impl AppUseCase {
         stop: Option<&tokio_util::sync::CancellationToken>,
     ) -> AppResult<HousekeepingReport> {
         let stopped = || stop.is_some_and(|stop| stop.is_cancelled());
+        let batch_size = crate::maintenance_settings::HOUSEKEEPING_DELETE_BATCH
+            .load(Some(self.services.config.settings.as_ref()))
+            .await?;
+        let store = self.services.workflow.housekeeping.as_ref();
+        let batch_store = store.with_delete_batch(batch_size);
+        let housekeeping = batch_store.as_deref().unwrap_or(store);
+
         info!("starting housekeeping");
         let mut report = HousekeepingReport {
             orphaned_media_files: 0,
@@ -1232,12 +1239,7 @@ impl AppUseCase {
             // 1. Orphaned media files (file_path no longer exists on disk).
             // Root availability is checked before probing the file path so a
             // disconnected media root cannot make every row look orphaned.
-            let all_files = self
-                .services
-                .workflow
-                .housekeeping
-                .list_media_files_with_roots()
-                .await?;
+            let all_files = housekeeping.list_media_files_with_roots().await?;
             let mut orphaned_media_files = 0u32;
             let mut unprobed = all_files
                 .into_iter()
@@ -1312,10 +1314,7 @@ impl AppUseCase {
         let user_facing_domain_event_types = user_facing_domain_event_types();
         let operational_domain_event_types = operational_domain_event_types();
 
-        let stale_workflow_operations = self
-            .services
-            .workflow
-            .housekeeping
+        let stale_workflow_operations = housekeeping
             .delete_stale_workflow_operations(
                 i64::from(completed_days),
                 i64::from(warning_failed_days),
@@ -1324,16 +1323,10 @@ impl AppUseCase {
         if let Err(error) = self.prune_arr_compat_queue_ids().await {
             tracing::warn!(%error, "dropping compatibility ids of finished downloads failed");
         }
-        let stale_release_decisions = self
-            .services
-            .workflow
-            .housekeeping
+        let stale_release_decisions = housekeeping
             .delete_release_decisions_older_than(RELEASE_DECISION_RETENTION_DAYS)
             .await?;
-        let stale_release_attempts = self
-            .services
-            .workflow
-            .housekeeping
+        let stale_release_attempts = housekeeping
             .delete_release_attempts_older_than(RELEASE_ATTEMPT_RETENTION_DAYS)
             .await?;
         let stale_indexer_errors = self
@@ -1389,66 +1382,44 @@ impl AppUseCase {
             (0, 0, 0, 0, 0, 0, 0, 0)
         } else {
             (
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_history_events_older_than(history_retention_days)
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_domain_events_older_than_for_types(
                         history_retention_days,
                         &user_facing_domain_event_types,
                     )
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_download_import_artifacts_older_than(history_retention_days)
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_terminal_imports_older_than(history_retention_days)
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_terminal_download_queue_commands_older_than(
                         DOWNLOAD_DELETE_RETENTION_DAYS,
                     )
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_rule_set_history_older_than(history_retention_days)
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_lifecycle_evaluation_runs_older_than(history_retention_days)
                     .await?,
-                self.services
-                    .workflow
-                    .housekeeping
+                housekeeping
                     .delete_held_lifecycle_action_runs_older_than(history_retention_days)
                     .await?,
             )
         };
-        let stale_operational_domain_events = self
-            .services
-            .workflow
-            .housekeeping
+        let stale_operational_domain_events = housekeeping
             .delete_domain_events_older_than_for_types(
                 i64::from(operational_days),
                 &operational_domain_event_types,
             )
             .await?;
-        let stale_acquisition_telemetry = self
-            .services
-            .workflow
-            .housekeeping
+        let stale_acquisition_telemetry = housekeeping
             .delete_domain_events_older_than_for_types(
                 i64::from(telemetry_days),
                 &acquisition_telemetry_domain_event_types(),
@@ -1591,10 +1562,7 @@ impl AppUseCase {
                 .write()
                 .await;
             for _ in 0..TITLE_IMAGE_BLOB_GC_MAX_BATCHES {
-                let pruned = self
-                    .services
-                    .workflow
-                    .housekeeping
+                let pruned = housekeeping
                     .prune_unreferenced_title_image_blobs(TITLE_IMAGE_BLOB_GC_BATCH_SIZE)
                     .await?;
                 if pruned < TITLE_IMAGE_BLOB_GC_BATCH_SIZE {
@@ -1606,11 +1574,7 @@ impl AppUseCase {
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
         }
-        self.services
-            .workflow
-            .housekeeping
-            .run_database_maintenance()
-            .await?;
+        housekeeping.run_database_maintenance().await?;
 
         report.ran_at = self.runtime.environment.now().to_rfc3339();
 

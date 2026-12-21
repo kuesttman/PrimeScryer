@@ -2718,6 +2718,8 @@ async fn graphql_maintenance_settings_validate_ranges_before_saving() {
     }
 
     for input in [
+        json!({"housekeepingDeleteBatch": 499}),
+        json!({"housekeepingDeleteBatch": 5001}),
         json!({"workflowCompletedRetentionDays": 6}),
         json!({"workflowWarningFailedRetentionDays": 29}),
         json!({"workflowCompletedRetentionDays": 45, "workflowWarningFailedRetentionDays": 30}),
