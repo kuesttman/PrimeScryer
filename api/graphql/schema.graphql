@@ -128,7 +128,7 @@ type AcquisitionSettingsPayload {
 	"""
 	downloadClientFeedbackBackoffInitialSeconds: Int!
 	"""
-	Base ceiling in seconds for download feedback backoff, floored at the feedback timeout.
+	Backoff ceiling in seconds. Values below the feedback timeout have no effect.
 	"""
 	downloadClientFeedbackBackoffMaxSeconds: Int!
 	"""
@@ -46036,7 +46036,7 @@ input UpdateAcquisitionSettingsInput {
 	"""
 	downloadClientFeedbackBackoffInitialSeconds: Int
 	"""
-	Base ceiling in seconds for download feedback backoff, floored at the feedback timeout.
+	Backoff ceiling in seconds. Values below the feedback timeout have no effect.
 	"""
 	downloadClientFeedbackBackoffMaxSeconds: Int
 	"""

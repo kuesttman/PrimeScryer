@@ -118,7 +118,7 @@ pub struct AcquisitionSettingsPayload {
     pub download_client_feedback_poll_concurrency: i32,
     /// Initial delay in seconds after a download client feedback failure.
     pub download_client_feedback_backoff_initial_seconds: i32,
-    /// Base ceiling in seconds for download feedback backoff, floored at the feedback timeout.
+    /// Backoff ceiling in seconds. Values below the feedback timeout have no effect.
     pub download_client_feedback_backoff_max_seconds: i32,
     /// Seconds to wait for HTTP download response headers.
     pub http_download_response_headers_timeout_seconds: i32,
@@ -1911,7 +1911,7 @@ pub struct UpdateAcquisitionSettingsInput {
     pub download_client_feedback_poll_concurrency: Option<i32>,
     /// Initial delay in seconds after a download client feedback failure.
     pub download_client_feedback_backoff_initial_seconds: Option<i32>,
-    /// Base ceiling in seconds for download feedback backoff, floored at the feedback timeout.
+    /// Backoff ceiling in seconds. Values below the feedback timeout have no effect.
     pub download_client_feedback_backoff_max_seconds: Option<i32>,
     /// Seconds to wait for HTTP download response headers.
     pub http_download_response_headers_timeout_seconds: Option<i32>,
