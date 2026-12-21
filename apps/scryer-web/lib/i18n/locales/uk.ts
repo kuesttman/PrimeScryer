@@ -4023,6 +4023,8 @@ const uk: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Бібліотеку не знайдено.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Обмеження обов'язкове й має бути більшим за нуль.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Значення параметра обслуговування поза дозволеним діапазоном.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Потрібна принаймні одна зміна параметрів медіа.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

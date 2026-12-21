@@ -4056,6 +4056,8 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limit je povinný a musí být větší než nula.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Hodnota nastavení údržby je mimo povolený rozsah.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Je nutná alespoň jedna změna nastavení médií.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

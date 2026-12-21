@@ -3986,6 +3986,8 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Library was not found.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limit is required and must be greater than zero.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "The maintenance setting is outside the allowed range.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "At least one media setting change is required.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

@@ -8,7 +8,7 @@ use std::time::Duration;
 use tracing::{debug, info, warn};
 
 const TITLE_HYDRATION_MAX_BATCH: usize = HYDRATION_BULK_BATCH_SIZE;
-const TITLE_HYDRATION_IDLE_POLL_INTERVAL: Duration = Duration::from_secs(30);
+use crate::maintenance_settings::TITLE_HYDRATION_IDLE_POLL_SECONDS;
 const TITLE_HYDRATION_RETRY_BASE: Duration = Duration::from_secs(10);
 const TITLE_HYDRATION_RETRY_MAX: Duration = Duration::from_mins(5);
 const TITLE_HYDRATION_MAX_ATTEMPTS: i64 = 12;
@@ -422,7 +422,6 @@ async fn title_hydration_loop(
     let mut movie_smg_identity_backfill_schedule = MovieSmgIdentityBackfillSchedule::default();
     info!(
         max_batch = TITLE_HYDRATION_MAX_BATCH,
-        idle_poll_secs = TITLE_HYDRATION_IDLE_POLL_INTERVAL.as_secs(),
         retry_base_secs = TITLE_HYDRATION_RETRY_BASE.as_secs(),
         retry_max_secs = TITLE_HYDRATION_RETRY_MAX.as_secs(),
         max_attempts = TITLE_HYDRATION_MAX_ATTEMPTS,
@@ -474,6 +473,12 @@ async fn title_hydration_loop(
         metrics::gauge!("scryer_title_metadata_hydration_pending").set(due_titles.len() as f64);
 
         if due_titles.is_empty() {
+            let idle_poll = Duration::from_secs(
+                TITLE_HYDRATION_IDLE_POLL_SECONDS
+                    .load(Some(app.services.config.settings.as_ref()))
+                    .await
+                    .unwrap_or(TITLE_HYDRATION_IDLE_POLL_SECONDS.default) as u64,
+            );
             let pending_retry = burst.pending_retry(app.runtime.environment.now());
             if pending_retry.is_none() {
                 burst.end(&app).await;
@@ -494,10 +499,7 @@ async fn title_hydration_loop(
                     None => services.idle(ServiceKey::TitleHydration, None),
                 }
                 if !worker
-                    .wait_for_wake_or_timeout(
-                        &app.runtime.catalog.title_hydration_wake,
-                        TITLE_HYDRATION_IDLE_POLL_INTERVAL,
-                    )
+                    .wait_for_wake_or_timeout(&app.runtime.catalog.title_hydration_wake, idle_poll)
                     .await
                 {
                     return;
@@ -522,7 +524,7 @@ async fn title_hydration_loop(
                             .library
                             .library_scan_tracker
                             .wait_for_active_facets_change(&blocked_facets),
-                        TITLE_HYDRATION_IDLE_POLL_INTERVAL,
+                        idle_poll,
                     )
                     .await
                 {

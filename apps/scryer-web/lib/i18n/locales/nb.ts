@@ -4032,6 +4032,8 @@ const nb: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Biblioteket ble ikke funnet.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Grense kreves og må være større enn null.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Vedlikeholdsinnstillingen er utenfor det tillatte området.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Minst én endring i medieinnstillingene kreves.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

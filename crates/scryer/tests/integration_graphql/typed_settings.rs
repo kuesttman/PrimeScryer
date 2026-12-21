@@ -2653,3 +2653,89 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     );
     assert_eq!(read().await["enabled"], json!(false));
 }
+
+#[tokio::test]
+async fn graphql_maintenance_settings_validate_ranges_before_saving() {
+    use scryer_application::maintenance_settings::{
+        FULL_HASH_BACKFILL_PAGE_SIZE, TITLE_HYDRATION_IDLE_POLL_SECONDS,
+    };
+
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(
+            [
+                FULL_HASH_BACKFILL_PAGE_SIZE,
+                TITLE_HYDRATION_IDLE_POLL_SECONDS,
+            ]
+            .into_iter()
+            .map(|definition| SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: definition.key.into(),
+                data_type: "number".into(),
+                default_value_json: definition.default.to_string(),
+                is_sensitive: false,
+                validation_json: None,
+            })
+            .collect(),
+        )
+        .await
+        .unwrap();
+
+    let query =
+        "{ maintenanceSettings { fullHashBackfillPageSize titleHydrationIdlePollSeconds } }";
+    let mutation = "mutation Update($input: UpdateMaintenanceSettingsInput!) {
+        updateMaintenanceSettings(input: $input) { fullHashBackfillPageSize titleHydrationIdlePollSeconds }
+    }";
+    let defaults = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["maintenanceSettings"]["fullHashBackfillPageSize"],
+        32
+    );
+    assert_eq!(
+        defaults["data"]["maintenanceSettings"]["titleHydrationIdlePollSeconds"],
+        30
+    );
+
+    for page_size in [3, 65] {
+        let rejected = gql(
+            &ctx,
+            mutation,
+            json!({"input": {
+                "fullHashBackfillPageSize": page_size,
+                "titleHydrationIdlePollSeconds": 15,
+            }}),
+        )
+        .await;
+        assert_eq!(
+            rejected["errors"][0]["extensions"]["reason"],
+            "SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE"
+        );
+        let after = gql(&ctx, query, json!({})).await;
+        assert_eq!(after["data"], defaults["data"]);
+    }
+
+    let updated = gql(
+        &ctx,
+        mutation,
+        json!({"input": {
+            "fullHashBackfillPageSize": 64,
+            "titleHydrationIdlePollSeconds": 15,
+        }}),
+    )
+    .await;
+    assert_no_errors(&updated);
+    assert_eq!(
+        updated["data"]["updateMaintenanceSettings"],
+        json!({
+            "fullHashBackfillPageSize": 64,
+            "titleHydrationIdlePollSeconds": 15,
+        })
+    );
+    let persisted = gql(&ctx, query, json!({})).await;
+    assert_eq!(
+        persisted["data"]["maintenanceSettings"],
+        updated["data"]["updateMaintenanceSettings"]
+    );
+}

@@ -4048,6 +4048,8 @@ const hu: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "A könyvtár nem található.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "A korlát kötelező, és nullánál nagyobbnak kell lennie.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "A karbantartási beállítás értéke kívül esik a megengedett tartományon.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Legalább egy médiabeállítást módosítani kell.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

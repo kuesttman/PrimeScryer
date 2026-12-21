@@ -19184,6 +19184,29 @@ Signed 64-bit integer scalar for counts, sizes, sequences, and other values that
 """
 scalar Long
 
+type MaintenanceSettingsPayload {
+	"""
+	Rows fetched per full-hash backfill page. Default 32, range 4–64.
+	"""
+	fullHashBackfillPageSize: Int!
+	"""
+	Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+	"""
+	fullHashBackfillFilesPerRun: Int!
+	"""
+	Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+	"""
+	fullHashBackfillIntervalMinutes: Int!
+	"""
+	Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+	"""
+	titleHydrationIdlePollSeconds: Int!
+	"""
+	Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+	"""
+	discoverySectionCacheTtlMinutes: Int!
+}
+
 """
 Maps a persisted manual-import candidate to an episode, series-movie link, or title-level movie target.
 """
@@ -23704,6 +23727,10 @@ type MutationRoot {
 		"""
 		input: UpdateAcquisitionSettingsInput!
 	): AcquisitionSettingsPayload!
+	"""
+	Saves the supplied background maintenance and cache settings.
+	"""
+	updateMaintenanceSettings(input: UpdateMaintenanceSettingsInput!): MaintenanceSettingsPayload!
 	"""
 	Saves general system settings after checking the system-settings permission.
 	"""
@@ -31688,6 +31715,10 @@ type QueryRoot {
 	Returns acquisition thresholds and polling settings for the authenticated actor.
 	"""
 	acquisitionSettings: AcquisitionSettingsPayload!
+	"""
+	Returns the settings that control background maintenance and caches.
+	"""
+	maintenanceSettings: MaintenanceSettingsPayload!
 	"""
 	Returns system settings, effective image-cache limits, and trusted plugin certificates.
 	"""
@@ -46523,6 +46554,29 @@ input UpdateListSubscriptionInput {
 	What happens to a title the list added when it leaves the list.
 	"""
 	onLeave: ListOnLeave
+}
+
+input UpdateMaintenanceSettingsInput {
+	"""
+	Rows fetched per full-hash backfill page. Default 32, range 4–64.
+	"""
+	fullHashBackfillPageSize: Int
+	"""
+	Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+	"""
+	fullHashBackfillFilesPerRun: Int
+	"""
+	Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+	"""
+	fullHashBackfillIntervalMinutes: Int
+	"""
+	Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+	"""
+	titleHydrationIdlePollSeconds: Int
+	"""
+	Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+	"""
+	discoverySectionCacheTtlMinutes: Int
 }
 
 """

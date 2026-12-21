@@ -6876,6 +6876,8 @@ const ko: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "라이브러리를 찾을 수 없습니다.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "제한값은 필수이며 0보다 커야 합니다.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "유지 관리 설정 값이 허용 범위를 벗어났습니다.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "미디어 설정 변경이 하나 이상 필요합니다.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

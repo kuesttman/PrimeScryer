@@ -4029,6 +4029,8 @@ const fi: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Kirjastoa ei löytynyt.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Raja vaaditaan, ja sen on oltava suurempi kuin nolla.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Ylläpitoasetuksen arvo on sallitun alueen ulkopuolella.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Vähintään yksi median asetuksen muutos vaaditaan.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

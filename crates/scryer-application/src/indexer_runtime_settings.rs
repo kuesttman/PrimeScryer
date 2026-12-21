@@ -3,7 +3,7 @@ use crate::{
     error_reasons::settings::ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE,
 };
 
-/// A bounded integer setting used by acquisition operations.
+/// A bounded integer setting used by runtime operations.
 pub struct AcquisitionIntegerSetting {
     pub key: &'static str,
     pub default: i32,
@@ -32,7 +32,7 @@ impl AcquisitionIntegerSetting {
         tracing::warn!(
             setting = self.key,
             default = self.default,
-            "invalid persisted acquisition setting; using its default"
+            "invalid persisted runtime setting; using its default"
         );
         Ok(self.default)
     }

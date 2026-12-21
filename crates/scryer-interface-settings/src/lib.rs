@@ -377,6 +377,18 @@ fn from_acquisition_settings(
     }
 }
 
+pub(crate) fn from_maintenance_settings(
+    settings: scryer_application::maintenance_settings::MaintenanceSettings,
+) -> MaintenanceSettingsPayload {
+    MaintenanceSettingsPayload {
+        full_hash_backfill_page_size: settings.full_hash_backfill_page_size,
+        full_hash_backfill_files_per_run: settings.full_hash_backfill_files_per_run,
+        full_hash_backfill_interval_minutes: settings.full_hash_backfill_interval_minutes,
+        title_hydration_idle_poll_seconds: settings.title_hydration_idle_poll_seconds,
+        discovery_section_cache_ttl_minutes: settings.discovery_section_cache_ttl_minutes,
+    }
+}
+
 fn from_general_settings(settings: scryer_application::GeneralSettings) -> GeneralSettingsPayload {
     GeneralSettingsPayload {
         source_import_probe_concurrency: settings.source_import_probe_concurrency,
@@ -1153,6 +1165,19 @@ impl SettingsQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_acquisition_settings(settings, movie_availability))
+    }
+
+    /// Returns the settings that control background maintenance and caches.
+    async fn maintenance_settings(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<MaintenanceSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.get_maintenance_settings(&actor)
+            .await
+            .map(from_maintenance_settings)
+            .map_err(to_gql_error)
     }
 
     /// Returns system settings, effective image-cache limits, and trusted plugin certificates.

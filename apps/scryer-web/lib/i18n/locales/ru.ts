@@ -11132,6 +11132,8 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Библиотека не найдена.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Необходимо указать лимит больше нуля.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Значение настройки обслуживания выходит за допустимый диапазон.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Необходимо изменить хотя бы одну настройку медиаконтента.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

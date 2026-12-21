@@ -3959,6 +3959,8 @@ const tr: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Kitaplık bulunamadı.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Sınır gerekli ve sıfırdan büyük olmalıdır.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Bakım ayarının değeri izin verilen aralığın dışında.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "En az bir medya ayarı değişikliği gerekli.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

@@ -7076,6 +7076,8 @@ const pt_BR: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "A biblioteca não foi encontrada.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "O limite é obrigatório e deve ser maior que zero.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "O valor da configuração de manutenção está fora da faixa permitida.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "É necessária pelo menos uma alteração de configuração de mídia.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

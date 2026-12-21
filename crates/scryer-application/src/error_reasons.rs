@@ -3945,6 +3945,8 @@ pub mod settings {
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
+    /// A maintenance setting is outside its supported integer range.
+    pub const MAINTENANCE_SETTING_OUT_OF_RANGE: &str = "SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE";
     /// A download client setting is outside its supported integer range.
     pub const ACQUISITION_DOWNLOAD_CLIENT_SETTING_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_DOWNLOAD_CLIENT_SETTING_OUT_OF_RANGE";
@@ -4178,6 +4180,7 @@ pub mod settings {
         IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE,
         ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE,
         ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE,
+        MAINTENANCE_SETTING_OUT_OF_RANGE,
         ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE,
         ACQUISITION_DOWNLOAD_CLIENT_SETTING_OUT_OF_RANGE,
         ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE,

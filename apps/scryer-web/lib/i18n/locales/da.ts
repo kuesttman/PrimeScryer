@@ -4031,6 +4031,8 @@ const da: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Biblioteket blev ikke fundet.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Grænsen er påkrævet og skal være større end nul.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Vedligeholdelsesindstillingen ligger uden for det tilladte interval.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Mindst én ændring af en medieindstilling er påkrævet.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

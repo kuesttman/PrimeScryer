@@ -6592,6 +6592,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "找不到媒体库。",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "上限为必填，且必须大于零。",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "维护设置的值超出允许范围。",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "至少需要变更一项媒体设置。",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

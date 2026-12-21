@@ -4022,6 +4022,8 @@ const sr: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Библиотека није пронађена.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Ограничење је обавезно и мора бити веће од нуле.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Вредност подешавања одржавања је ван дозвољеног опсега.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Потребна је бар једна промена медијских подешавања.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

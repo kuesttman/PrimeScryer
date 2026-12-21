@@ -4098,6 +4098,8 @@ const el: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Δεν βρέθηκε η βιβλιοθήκη.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Το όριο είναι υποχρεωτικό και πρέπει να είναι μεγαλύτερο από μηδέν.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Η ρύθμιση συντήρησης είναι εκτός του επιτρεπόμενου εύρους.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Απαιτείται τουλάχιστον μία αλλαγή ρύθμισης πολυμέσων.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

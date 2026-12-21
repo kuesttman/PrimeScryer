@@ -7699,11 +7699,6 @@ pub async fn start_background_acquisition_poller(
     )
     .await;
     app.advertise_job_next_run_at(
-        JobKey::FullHashBackfill,
-        Utc::now() + chrono::Duration::minutes(15),
-    )
-    .await;
-    app.advertise_job_next_run_at(
         JobKey::Housekeeping,
         Utc::now() + chrono::Duration::hours(24),
     )

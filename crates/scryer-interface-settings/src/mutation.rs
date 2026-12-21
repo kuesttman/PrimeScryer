@@ -1218,6 +1218,31 @@ impl SettingsMutations {
         Ok(from_acquisition_settings(settings, movie_availability))
     }
 
+    /// Saves the supplied background maintenance and cache settings.
+    async fn update_maintenance_settings(
+        &self,
+        ctx: &Context<'_>,
+        input: UpdateMaintenanceSettingsInput,
+    ) -> GqlResult<MaintenanceSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageSystemSettings)
+                .await?;
+        app.update_maintenance_settings(
+            &actor,
+            scryer_application::maintenance_settings::MaintenanceSettingsPatch {
+                full_hash_backfill_page_size: input.full_hash_backfill_page_size,
+                full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
+                full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,
+                title_hydration_idle_poll_seconds: input.title_hydration_idle_poll_seconds,
+                discovery_section_cache_ttl_minutes: input.discovery_section_cache_ttl_minutes,
+            },
+        )
+        .await
+        .map(crate::from_maintenance_settings)
+        .map_err(to_gql_error)
+    }
+
     /// Saves general system settings after checking the system-settings permission.
     async fn update_general_settings(
         &self,

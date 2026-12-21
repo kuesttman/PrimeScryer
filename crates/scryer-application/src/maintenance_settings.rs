@@ -1,0 +1,169 @@
+use crate::{
+    AppResult, AppUseCase, SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL,
+    error_reasons::settings::MAINTENANCE_SETTING_OUT_OF_RANGE,
+    indexer_runtime_settings::AcquisitionIntegerSetting,
+};
+use scryer_domain::{AppPermission, ConfigurationChangeAction, User};
+
+pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.full_hash_backfill_page_size",
+    default: 32,
+    minimum: 4,
+    maximum: 64,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const FULL_HASH_BACKFILL_FILES_PER_RUN: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.full_hash_backfill_files_per_run",
+    default: 250,
+    minimum: 50,
+    maximum: 500,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const FULL_HASH_BACKFILL_INTERVAL_MINUTES: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.full_hash_backfill_interval_minutes",
+        default: 30,
+        minimum: 15,
+        maximum: 240,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const TITLE_HYDRATION_IDLE_POLL_SECONDS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.title_hydration_idle_poll_seconds",
+        default: 30,
+        minimum: 15,
+        maximum: 120,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const DISCOVERY_SECTION_CACHE_TTL_MINUTES: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.discovery_section_cache_ttl_minutes",
+        default: 5,
+        minimum: 2,
+        maximum: 30,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+
+#[derive(Clone, Debug)]
+pub struct MaintenanceSettings {
+    pub full_hash_backfill_page_size: i32,
+    pub full_hash_backfill_files_per_run: i32,
+    pub full_hash_backfill_interval_minutes: i32,
+    pub title_hydration_idle_poll_seconds: i32,
+    pub discovery_section_cache_ttl_minutes: i32,
+}
+
+#[derive(Default)]
+pub struct MaintenanceSettingsPatch {
+    pub full_hash_backfill_page_size: Option<i32>,
+    pub full_hash_backfill_files_per_run: Option<i32>,
+    pub full_hash_backfill_interval_minutes: Option<i32>,
+    pub title_hydration_idle_poll_seconds: Option<i32>,
+    pub discovery_section_cache_ttl_minutes: Option<i32>,
+}
+
+impl AppUseCase {
+    pub async fn get_maintenance_settings(&self, actor: &User) -> AppResult<MaintenanceSettings> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        self.load_maintenance_settings().await
+    }
+
+    async fn load_maintenance_settings(&self) -> AppResult<MaintenanceSettings> {
+        let repository = Some(self.services.config.settings.as_ref());
+        Ok(MaintenanceSettings {
+            full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
+            full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
+                .load(repository)
+                .await?,
+            full_hash_backfill_interval_minutes: FULL_HASH_BACKFILL_INTERVAL_MINUTES
+                .load(repository)
+                .await?,
+            title_hydration_idle_poll_seconds: TITLE_HYDRATION_IDLE_POLL_SECONDS
+                .load(repository)
+                .await?,
+            discovery_section_cache_ttl_minutes: DISCOVERY_SECTION_CACHE_TTL_MINUTES
+                .load(repository)
+                .await?,
+        })
+    }
+
+    pub async fn update_maintenance_settings(
+        &self,
+        actor: &User,
+        patch: MaintenanceSettingsPatch,
+    ) -> AppResult<MaintenanceSettings> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        let mut values = Vec::new();
+        for (definition, value) in [
+            (
+                &FULL_HASH_BACKFILL_PAGE_SIZE,
+                patch.full_hash_backfill_page_size,
+            ),
+            (
+                &FULL_HASH_BACKFILL_FILES_PER_RUN,
+                patch.full_hash_backfill_files_per_run,
+            ),
+            (
+                &FULL_HASH_BACKFILL_INTERVAL_MINUTES,
+                patch.full_hash_backfill_interval_minutes,
+            ),
+            (
+                &TITLE_HYDRATION_IDLE_POLL_SECONDS,
+                patch.title_hydration_idle_poll_seconds,
+            ),
+            (
+                &DISCOVERY_SECTION_CACHE_TTL_MINUTES,
+                patch.discovery_section_cache_ttl_minutes,
+            ),
+        ] {
+            if let Some(value) = value {
+                definition.validate(value)?;
+                values.push((definition.key.to_owned(), value.to_string()));
+            }
+        }
+        if !values.is_empty() {
+            self.services
+                .config
+                .settings
+                .upsert_global_settings_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    &values,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            self.emit_configuration_changed_event(
+                actor,
+                "maintenance_settings",
+                None,
+                ConfigurationChangeAction::Updated,
+            )
+            .await;
+            if patch.title_hydration_idle_poll_seconds.is_some() {
+                self.runtime.catalog.title_hydration_wake.notify_one();
+            }
+            let _ = self
+                .runtime
+                .events
+                .settings_changed_broadcast
+                .send(values.into_iter().map(|(key, _)| key).collect());
+        }
+        self.load_maintenance_settings().await
+    }
+}
+
+/// An empty notification requests a full refresh. A lagged subscriber must
+/// also reload since the missed notifications may include this setting.
+pub(crate) fn setting_changed(
+    result: Result<Vec<String>, tokio::sync::broadcast::error::RecvError>,
+    key: &str,
+) -> bool {
+    use tokio::sync::broadcast::error::RecvError;
+    match result {
+        Ok(keys) => keys.is_empty() || keys.iter().any(|changed| changed == key),
+        Err(RecvError::Lagged(_)) => true,
+        Err(RecvError::Closed) => false,
+    }
+}

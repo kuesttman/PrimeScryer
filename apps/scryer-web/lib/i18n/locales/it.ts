@@ -7062,6 +7062,8 @@ const it: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Libreria non trovata.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Il limite è obbligatorio e deve essere maggiore di zero.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Il valore dell’impostazione di manutenzione è fuori dall’intervallo consentito.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "È necessaria almeno una modifica alle impostazioni dei media.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

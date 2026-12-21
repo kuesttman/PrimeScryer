@@ -4070,6 +4070,8 @@ const pl: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Nie znaleziono biblioteki.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limit jest wymagany i musi być większy od zera.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Wartość ustawienia konserwacji wykracza poza dozwolony zakres.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Wymagana jest co najmniej jedna zmiana ustawień mediów.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

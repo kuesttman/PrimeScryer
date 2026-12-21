@@ -6961,6 +6961,8 @@ const nl: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "De bibliotheek is niet gevonden.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Een limiet is vereist en moet groter dan nul zijn.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "De onderhoudsinstelling valt buiten het toegestane bereik.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Er is minstens één wijziging in een media-instelling vereist.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

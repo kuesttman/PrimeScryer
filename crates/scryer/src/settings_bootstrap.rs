@@ -69,6 +69,46 @@ pub(crate) struct ServiceSettingSeed {
 pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
     &[
         ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::maintenance_settings::FULL_HASH_BACKFILL_PAGE_SIZE.key,
+            data_type: "number",
+            default_value_json: "32",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::maintenance_settings::FULL_HASH_BACKFILL_FILES_PER_RUN.key,
+            data_type: "number",
+            default_value_json: "250",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::maintenance_settings::FULL_HASH_BACKFILL_INTERVAL_MINUTES.key,
+            data_type: "number",
+            default_value_json: "30",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::maintenance_settings::TITLE_HYDRATION_IDLE_POLL_SECONDS.key,
+            data_type: "number",
+            default_value_json: "30",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::maintenance_settings::DISCOVERY_SECTION_CACHE_TTL_MINUTES.key,
+            data_type: "number",
+            default_value_json: "5",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::FULL_HASH_BACKFILL_CURSOR_KEY,

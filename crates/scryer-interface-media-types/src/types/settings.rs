@@ -101,6 +101,34 @@ pub struct PluginAutoUpdateSettingsPayload {
     pub enabled: bool,
 }
 
+#[derive(SimpleObject)]
+pub struct MaintenanceSettingsPayload {
+    /// Rows fetched per full-hash backfill page. Default 32, range 4–64.
+    pub full_hash_backfill_page_size: i32,
+    /// Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+    pub full_hash_backfill_files_per_run: i32,
+    /// Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+    pub full_hash_backfill_interval_minutes: i32,
+    /// Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+    pub title_hydration_idle_poll_seconds: i32,
+    /// Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+    pub discovery_section_cache_ttl_minutes: i32,
+}
+
+#[derive(InputObject)]
+pub struct UpdateMaintenanceSettingsInput {
+    /// Rows fetched per full-hash backfill page. Default 32, range 4–64.
+    pub full_hash_backfill_page_size: Option<i32>,
+    /// Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+    pub full_hash_backfill_files_per_run: Option<i32>,
+    /// Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+    pub full_hash_backfill_interval_minutes: Option<i32>,
+    /// Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+    pub title_hydration_idle_poll_seconds: Option<i32>,
+    /// Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+    pub discovery_section_cache_ttl_minutes: Option<i32>,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Acquisition worker enablement and polling or convergence limits.
 pub struct AcquisitionSettingsPayload {
