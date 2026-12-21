@@ -77,8 +77,11 @@ fn neighbor(i: usize) -> KnownNeighbor {
 fn redacts_recursively_before_hashing() {
     let mut draft = vector(include_str!("vector-v1.json"));
     draft.level = 2;
-    draft.folder_context.sibling_folders =
-        vec!["machine-fixture".into(), "user@machine-fixture".into()];
+    draft.folder_context.sibling_folders = vec![
+        "Access http://catalog.example.invalid/item?token=fake".into(),
+        "machine-fixture".into(),
+        "user@machine-fixture".into(),
+    ];
     draft.known_neighbors = vec![neighbor(1)];
     draft.known_neighbors[0].title = "seen at 192.0.2.1".into();
     draft.subject.parsed.title_clean = "Cafe\u{301}\u{0}".into();
@@ -487,7 +490,14 @@ fn absent_candidate_metadata_is_omitted_even_during_compression() {
 
 #[test]
 fn redacts_dotenv_filenames_at_path_and_text_boundaries() {
-    for text in [".env", "cat .env.local", "config/.env"] {
+    for text in [
+        ".env",
+        "cat .env.local",
+        "config/.env",
+        ".env.production",
+        ".env.prod.bak",
+        "cat .env.prod.bak",
+    ] {
         let mut value = json!(text);
         Redactor::default().apply(&mut value, "text");
         assert_eq!(value, "[redacted]", "{text}");

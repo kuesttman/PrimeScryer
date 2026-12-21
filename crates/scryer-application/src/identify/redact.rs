@@ -19,7 +19,7 @@ static SENSITIVE: LazyLock<RegexSet> = LazyLock::new(|| {
         r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9+/=_-]{8,}",
         r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
         r"(?i)\b(?:sk[-_](?:or-v1-|proj-)?|gh[pousr]_|github_pat_|xox[baprs]-|akia|asia)[a-z0-9_-]{12,}",
-        r#"(?i)(?:^|[\s/\\"'=(])\.env(?:\.[\w-]+)?(?:$|[^\w.-])"#,
+        r#"(?i)(?:^|[\s/\\"'=(])\.env(?:\.[\w-]+)*(?:$|[^\w.-])"#,
         r"(?i)-----BEGIN [A-Z ]+-----|\b[^\s/]+\.(?:ini|conf|cfg|toml|ya?ml|properties)\b",
         r"(?m)^[ \t]*\[[\w.-]+\][ \t]*\n[ \t]*[A-Za-z_][A-Za-z_0-9.-]*[ \t]*=[ \t]*\S",
         r#"(?m)^[ \t]*\{\s*"[^"]+"\s*:|^---[ \t]*\n[ \t]*[\w.-]+:[ \t]+"#,
