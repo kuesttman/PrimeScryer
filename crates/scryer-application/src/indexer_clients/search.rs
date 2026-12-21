@@ -57,8 +57,9 @@ impl AppUseCase {
                 "Transport and authentication parameters cannot be search constraints",
             ));
         }
+        let caps_ttl = self.indexer_caps_ttl().await?;
         let resolved = self
-            .resolve_indexer_client_search(authenticated, &request)
+            .resolve_indexer_client_search(authenticated, &request, caps_ttl)
             .await?;
         let identity = resolved.identity.clone();
         let response = self
@@ -74,7 +75,7 @@ impl AppUseCase {
         // key or source change while waiting cannot leak an old scoped page.
         self.revalidate_indexer_client(authenticated).await?;
         if self
-            .resolve_indexer_client_search(authenticated, &request)
+            .resolve_indexer_client_search(authenticated, &request, caps_ttl)
             .await?
             .identity
             != identity
@@ -91,6 +92,7 @@ impl AppUseCase {
         &self,
         authenticated: &AuthenticatedIndexerClient,
         request: &IndexerClientSearchRequest,
+        caps_ttl: chrono::Duration,
     ) -> AppResult<ResolvedSearch> {
         let provider = self
             .services
@@ -113,6 +115,7 @@ impl AppUseCase {
         let mut sources = Vec::new();
         let mut identities = Vec::new();
         let mut compatible = false;
+        let now = self.runtime.environment.now();
         for grant in &authenticated.client.configuration.grants {
             let Some(config) = configs.iter().find(|config| config.id == grant.indexer_id) else {
                 continue;
@@ -147,7 +150,7 @@ impl AppUseCase {
             // Capability discoveries are not connection edits. Include the
             // granted source in the identity even when its current caps exclude
             // this operation; a refresh must not split an existing page walk.
-            let caps = crate::cached_indexer_caps(config, self.runtime.environment.now());
+            let caps = crate::cached_indexer_caps(config, now, caps_ttl);
             let Some(mut raw_request) = source_request(request, &capabilities, &caps) else {
                 continue;
             };

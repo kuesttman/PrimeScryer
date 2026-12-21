@@ -332,8 +332,8 @@ pub use integration::dynamic_config_fields::{
     download_client_stored_config_fallback_fields, stored_config_keys_as_secrets,
 };
 pub use integration::indexer_caps_cache::{
-    CapsRequestCache, IndexerCapsDiagnostic, IndexerCapsRefreshContext, IndexerCapsSource,
-    ResolvedIndexerCaps, cached_indexer_caps, cached_indexer_caps_with_ttl,
+    CapsRequestCache, DEFAULT_INDEXER_CAPS_TTL, IndexerCapsDiagnostic, IndexerCapsRefreshContext,
+    IndexerCapsSource, ResolvedIndexerCaps, cached_indexer_caps,
 };
 pub use integration::tracked_downloads;
 pub use interactive_indexer_search_config::{

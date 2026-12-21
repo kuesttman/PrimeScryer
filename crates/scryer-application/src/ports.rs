@@ -6891,6 +6891,7 @@ pub trait IndexerCapsSnapshotRefresher: Send + Sync {
         proxy: Option<&scryer_domain::ProxyConfig>,
         accounting: Option<&IndexerAccountingContext>,
         _intent: crate::SchedulerIntent,
+        _caps_ttl: chrono::Duration,
     ) -> AppResult<Option<IndexerCapsSnapshot>> {
         self.fetch_for_config_with_accounting(config, proxy, accounting)
             .await
@@ -15075,6 +15076,24 @@ pub trait IndexerPluginProvider: Send + Sync {
         _proxy_config: Option<&scryer_domain::ProxyConfig>,
     ) -> Option<Arc<dyn IndexerClient>> {
         self.client_for_provider(config)
+    }
+    /// Construct a search client with the freshness policy captured for this operation.
+    fn client_for_provider_with_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+        _caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
+        self.client_for_provider_with_proxy(config, proxy_config)
+    }
+    fn client_for_provider_with_accounting_and_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+        accounting: Option<&IndexerAccountingContext>,
+        _caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
+        self.client_for_provider_with_accounting(config, proxy_config, accounting)
     }
     fn management_client_for_provider(
         &self,

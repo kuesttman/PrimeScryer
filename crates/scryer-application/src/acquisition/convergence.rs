@@ -801,6 +801,7 @@ pub(crate) struct ConvergenceInputMemo {
         std::collections::HashMap<TitleAudioContextKey, crate::AudioLanguagePreferences>,
     >,
     routed_indexer_ids: std::sync::Mutex<std::collections::HashMap<RoutedIndexersKey, Vec<String>>>,
+    indexer_caps_ttl: tokio::sync::OnceCell<chrono::Duration>,
     /// Coverage rows by scope key, read once when the walk starts. A key the
     /// walk did not load is absent, never an empty list.
     coverage_rows:
@@ -1376,7 +1377,13 @@ impl AppUseCase {
         let scope_id = self.quality_profile_scope_id(lookup);
         let Some(memo) = memo else {
             return self
-                .routed_indexer_ids_for_routing_scope(&title.library_id, scope_id.as_deref())
+                .routed_indexer_ids_for_routing_scope(
+                    &title.library_id,
+                    scope_id.as_deref(),
+                    self.indexer_caps_ttl()
+                        .await
+                        .unwrap_or(crate::DEFAULT_INDEXER_CAPS_TTL),
+                )
                 .await
                 .0;
         };
@@ -1384,8 +1391,16 @@ impl AppUseCase {
         if let Some(hit) = memo_lock(&memo.routed_indexer_ids).get(&key) {
             return hit.clone();
         }
+        let caps_ttl = *memo
+            .indexer_caps_ttl
+            .get_or_init(|| async {
+                self.indexer_caps_ttl()
+                    .await
+                    .unwrap_or(crate::DEFAULT_INDEXER_CAPS_TTL)
+            })
+            .await;
         let (routed, complete) = self
-            .routed_indexer_ids_for_routing_scope(&title.library_id, key.1.as_deref())
+            .routed_indexer_ids_for_routing_scope(&title.library_id, key.1.as_deref(), caps_ttl)
             .await;
         // An answer built on a failed read is a fallback, not the stored
         // routing; keep it for this stage only, as the unmemoized path would.
@@ -1411,6 +1426,7 @@ impl AppUseCase {
         &self,
         library_id: &str,
         scope_id: Option<&str>,
+        caps_ttl: chrono::Duration,
     ) -> (Vec<String>, bool) {
         let routing = self
             .resolve_indexer_routing_observed(Some(library_id), scope_id)
@@ -1423,7 +1439,9 @@ impl AppUseCase {
                     if config.is_enabled
                         && config.enable_auto_search
                         && !crate::integration::indexer_caps_cache::awaits_managed_caps(&config)
-                        && self.indexer_client_buildable(&config, &mut proxies).await
+                        && self
+                            .indexer_client_buildable(&config, &mut proxies, caps_ttl)
+                            .await
                     {
                         searchable.push(config.id);
                     }
@@ -1465,6 +1483,7 @@ impl AppUseCase {
         &self,
         config: &IndexerConfig,
         proxies: &mut std::collections::HashMap<String, Option<Option<scryer_domain::ProxyConfig>>>,
+        caps_ttl: chrono::Duration,
     ) -> bool {
         let Some(provider) = self.services.integrations.plugin_provider.available() else {
             return true;
@@ -1503,7 +1522,7 @@ impl AppUseCase {
             }
         };
         provider
-            .client_for_provider_with_proxy(config, proxy.as_ref())
+            .client_for_provider_with_caps_ttl(config, proxy.as_ref(), caps_ttl)
             .is_some()
     }
 

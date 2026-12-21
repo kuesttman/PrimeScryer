@@ -377,8 +377,14 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         proxy: Option<&ProxyConfig>,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
     ) -> AppResult<Option<IndexerCapsSnapshot>> {
-        self.fetch_for_config_with_intent(config, proxy, accounting, SchedulerIntent::Maintenance)
-            .await
+        self.fetch_for_config_with_intent(
+            config,
+            proxy,
+            accounting,
+            SchedulerIntent::Maintenance,
+            scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+        )
+        .await
     }
 
     async fn fetch_for_config_with_intent(
@@ -387,6 +393,7 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         proxy: Option<&ProxyConfig>,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
         intent: SchedulerIntent,
+        caps_ttl: chrono::Duration,
     ) -> AppResult<Option<IndexerCapsSnapshot>> {
         if !config.is_direct_nab() && !config.is_prowlarr_nab_proxy() {
             return Ok(None);
@@ -484,7 +491,7 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         if let Some(parent) = parent {
             let response = super::providers::prowlarr::ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
                 &parent, self.indexer_errors.clone(), self.indexer_stats.clone(),
-            ).refresh_configured_child_caps(config, request_client, accounting).await;
+            ).refresh_configured_child_caps(config, request_client, accounting, caps_ttl).await;
             let (outcome, retry_after, cooldown_action) = match &response {
                 Ok(_) => (
                     SchedulerFeedbackOutcome::Success,
@@ -1340,7 +1347,13 @@ mod tests {
             Arc::new(scryer_application::NullIndexerErrorRepository),
         );
         let snapshot = refresher
-            .fetch_for_config_with_intent(&child, None, None, SchedulerIntent::InteractiveSearch)
+            .fetch_for_config_with_intent(
+                &child,
+                None,
+                None,
+                SchedulerIntent::InteractiveSearch,
+                scryer_application::DEFAULT_INDEXER_CAPS_TTL,
+            )
             .await
             .unwrap()
             .unwrap();

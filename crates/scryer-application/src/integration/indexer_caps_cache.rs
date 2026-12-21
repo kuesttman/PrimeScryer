@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, Weak};
 
-const CAPS_TTL: chrono::Duration =
+pub const DEFAULT_INDEXER_CAPS_TTL: chrono::Duration =
     chrono::Duration::days(crate::INDEXER_CAPS_TTL_DAYS.default as i64);
 const FETCHED_AT: &str = "cache_fetched_at";
 
@@ -80,12 +80,7 @@ impl ResolvedIndexerCaps {
 
 /// Read-only capability resolution. External caps requests use this path without
 /// granting permission to discover capabilities on the network.
-pub fn cached_indexer_caps(config: &IndexerConfig, now: DateTime<Utc>) -> ResolvedIndexerCaps {
-    cached_indexer_caps_with_ttl(config, now, CAPS_TTL)
-}
-
-/// Read cached capabilities under the operation's freshness policy.
-pub fn cached_indexer_caps_with_ttl(
+pub fn cached_indexer_caps(
     config: &IndexerConfig,
     now: DateTime<Utc>,
     ttl: chrono::Duration,
@@ -162,7 +157,7 @@ pub(crate) fn connection_identity(config: &IndexerConfig) -> serde_json::Value {
 
 #[cfg(test)]
 pub(crate) fn fresh_snapshot(config: &IndexerConfig, now: DateTime<Utc>) -> Option<String> {
-    fresh_snapshot_with_ttl(config, now, CAPS_TTL)
+    fresh_snapshot_with_ttl(config, now, DEFAULT_INDEXER_CAPS_TTL)
 }
 
 pub(crate) fn fresh_snapshot_with_ttl(
@@ -409,6 +404,7 @@ impl CapsRequestCache {
                     context.proxy,
                     context.accounting,
                     context.intent,
+                    context.ttl,
                 )
                 .await?
             else {
@@ -435,7 +431,7 @@ impl CapsRequestCache {
         config: &IndexerConfig,
         context: IndexerCapsRefreshContext<'_>,
     ) -> ResolvedIndexerCaps {
-        let mut resolved = cached_indexer_caps_with_ttl(config, context.now, context.ttl);
+        let mut resolved = cached_indexer_caps(config, context.now, context.ttl);
         if matches!(
             resolved.source,
             IndexerCapsSource::Fresh
@@ -579,7 +575,7 @@ mod tests {
             accounting: None,
             intent: crate::SchedulerIntent::InteractiveSearch,
             now: config.updated_at,
-            ttl: CAPS_TTL,
+            ttl: DEFAULT_INDEXER_CAPS_TTL,
         };
         let first = cache.refresh(&config, context()).await.unwrap().unwrap();
         assert_eq!(
@@ -668,6 +664,27 @@ mod tests {
     }
 
     #[test]
+    fn extended_ttl_keeps_managed_child_snapshot_ahead_of_management_metadata() {
+        let mut child = config();
+        child.managed_parent_config_id = Some("parent".into());
+        child.managed_child_key = Some("1".into());
+        let snapshot = scryer_domain::IndexerCapsSnapshot::default();
+        let fetched = child.created_at;
+        child.caps_snapshot_json = Some(serialize_snapshot(&snapshot, fetched).unwrap());
+        child.managed_metadata_json =
+            Some(serde_json::json!({ "caps_snapshot": snapshot }).to_string());
+        let now = fetched + chrono::Duration::days(8);
+        assert_eq!(
+            cached_indexer_caps(&child, now, chrono::Duration::days(14)).source,
+            IndexerCapsSource::Fresh
+        );
+        assert_ne!(
+            cached_indexer_caps(&child, now, DEFAULT_INDEXER_CAPS_TTL).source,
+            IndexerCapsSource::Fresh
+        );
+    }
+
+    #[test]
     fn configured_ttl_changes_capability_freshness() {
         let mut config = config();
         let fetched = config.created_at;
@@ -676,11 +693,11 @@ mod tests {
         );
         let now = fetched + chrono::Duration::days(8);
         assert_eq!(
-            cached_indexer_caps(&config, now).source,
+            cached_indexer_caps(&config, now, DEFAULT_INDEXER_CAPS_TTL).source,
             IndexerCapsSource::Stale
         );
         assert_eq!(
-            cached_indexer_caps_with_ttl(&config, now, chrono::Duration::days(14)).source,
+            cached_indexer_caps(&config, now, chrono::Duration::days(14)).source,
             IndexerCapsSource::Fresh,
         );
         assert!(
@@ -706,11 +723,11 @@ mod tests {
         assert!(
             fresh_snapshot(
                 &restored,
-                fetched + CAPS_TTL - chrono::Duration::nanoseconds(1)
+                fetched + DEFAULT_INDEXER_CAPS_TTL - chrono::Duration::nanoseconds(1)
             )
             .is_some()
         );
-        assert!(fresh_snapshot(&restored, fetched + CAPS_TTL).is_none());
+        assert!(fresh_snapshot(&restored, fetched + DEFAULT_INDEXER_CAPS_TTL).is_none());
         assert!(fresh_snapshot(&restored, fetched - chrono::Duration::nanoseconds(1)).is_none());
         for raw in ["{}", "invalid", r#"{"cache_fetched_at":"invalid"}"#] {
             config.caps_snapshot_json = Some(raw.into());
@@ -788,7 +805,7 @@ mod tests {
         later.caps_snapshot_json = Some(
             serialize_snapshot(
                 &scryer_domain::IndexerCapsSnapshot::default(),
-                updated.created_at + CAPS_TTL,
+                updated.created_at + DEFAULT_INDEXER_CAPS_TTL,
             )
             .unwrap(),
         );
@@ -954,7 +971,7 @@ mod tests {
                         accounting: None,
                         intent: crate::SchedulerIntent::BackgroundRss,
                         now,
-                        ttl: CAPS_TTL,
+                        ttl: DEFAULT_INDEXER_CAPS_TTL,
                     },
                 )
                 .await

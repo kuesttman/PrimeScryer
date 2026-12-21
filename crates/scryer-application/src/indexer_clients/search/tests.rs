@@ -374,7 +374,11 @@ async fn client_search_uses_shared_raw_dispatch_and_rechecks_grants_before_deliv
                 let mut query = request();
                 query.categories = requested;
                 let resolved = app
-                    .resolve_indexer_client_search(&principal, &query)
+                    .resolve_indexer_client_search(
+                        &principal,
+                        &query,
+                        crate::DEFAULT_INDEXER_CAPS_TTL,
+                    )
                     .await
                     .unwrap();
                 assert_eq!(resolved.sources.len(), 1);
@@ -383,11 +387,15 @@ async fn client_search_uses_shared_raw_dispatch_and_rechecks_grants_before_deliv
             let mut principal = authenticated.clone();
             principal.client.configuration.grants[0].categories = Some(Vec::new());
             assert!(
-                app.resolve_indexer_client_search(&principal, &request())
-                    .await
-                    .unwrap()
-                    .sources
-                    .is_empty()
+                app.resolve_indexer_client_search(
+                    &principal,
+                    &request(),
+                    crate::DEFAULT_INDEXER_CAPS_TTL
+                )
+                .await
+                .unwrap()
+                .sources
+                .is_empty()
             );
         }
         let (send, mut reads) = tokio::sync::mpsc::unbounded_channel();

@@ -16,13 +16,16 @@ impl IndexerSetting {
         let Some(repository) = repository else {
             return Ok(self.default);
         };
-        match repository
+        let value = repository
             .get_setting_json(SETTINGS_SCOPE_SYSTEM, self.key, None)
-            .await?
+            .await?;
+        match value
+            .as_deref()
+            .and_then(crate::catalog::release_search::normalize_setting_string_value)
         {
             None => Ok(self.default),
             Some(raw) => {
-                let value = serde_json::from_str::<i32>(&raw).map_err(|_| self.refusal())?;
+                let value = raw.parse::<i32>().map_err(|_| self.refusal())?;
                 self.validate(value)?;
                 Ok(value)
             }

@@ -1764,7 +1764,8 @@ async fn bootstrap_application(
             staged_nzb_pipeline_limit.clone(),
         )
         .with_indexer_stats_tracker(indexer_stats.clone())
-        .with_indexer_plugin_provider(plugin_provider.clone()),
+        .with_indexer_plugin_provider(plugin_provider.clone())
+        .with_indexer_settings(settings_for_router.clone()),
     );
 
     let download_client = Arc::new(

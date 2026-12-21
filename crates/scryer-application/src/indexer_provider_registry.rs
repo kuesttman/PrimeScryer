@@ -204,6 +204,44 @@ impl IndexerPluginProvider for IndexerProviderRegistry {
         }
     }
 
+    fn client_for_provider_with_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+        caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
+        match self.native_for(&config.provider_type) {
+            Some(native) => native.client(
+                config,
+                proxy_config,
+                IndexerAccountingContext::for_config(config).as_ref(),
+            ),
+            None => self
+                .plugins
+                .client_for_provider_with_caps_ttl(config, proxy_config, caps_ttl),
+        }
+    }
+
+    fn client_for_provider_with_accounting_and_caps_ttl(
+        &self,
+        config: &IndexerConfig,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+        accounting: Option<&IndexerAccountingContext>,
+        caps_ttl: chrono::Duration,
+    ) -> Option<Arc<dyn IndexerClient>> {
+        match self.native_for(&config.provider_type) {
+            Some(native) => native.client(config, proxy_config, accounting),
+            None => self
+                .plugins
+                .client_for_provider_with_accounting_and_caps_ttl(
+                    config,
+                    proxy_config,
+                    accounting,
+                    caps_ttl,
+                ),
+        }
+    }
+
     fn management_client_for_provider_with_accounting(
         &self,
         config: &IndexerConfig,

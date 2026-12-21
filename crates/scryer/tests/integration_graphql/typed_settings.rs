@@ -848,9 +848,32 @@ async fn graphql_acquisition_indexer_settings_default_validate_and_persist() {
             "indexerCapsTtlDays": 7,
         })
     );
+    ctx.settings_store
+        .upsert_setting_json(
+            "system",
+            "acquisition.indexer_caps_ttl_days",
+            None,
+            r#""10""#.into(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    let legacy_read = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&legacy_read);
+    assert_eq!(
+        legacy_read["data"]["acquisitionSettings"]["indexerCapsTtlDays"],
+        10
+    );
     let mutation = r#"
         mutation ($input: UpdateAcquisitionSettingsInput!) {
-          updateAcquisitionSettings(input: $input) { enabled }
+          updateAcquisitionSettings(input: $input) {
+            backgroundIndexerRequestIntervalSeconds
+            interactivePacingMaxWaitSeconds
+            lowQuotaRssTargetIntervalSeconds
+            prowlarrChildCapsFetchConcurrency
+            indexerCapsTtlDays
+          }
         }
     "#;
     let old_input = json!({
@@ -873,8 +896,10 @@ async fn graphql_acquisition_indexer_settings_default_validate_and_persist() {
         .extend(tuned.as_object().unwrap().clone());
     let result = gql(&ctx, mutation, json!({"input": input})).await;
     assert_no_errors(&result);
+    assert_eq!(result["data"]["updateAcquisitionSettings"], tuned);
     let result = gql(&ctx, mutation, json!({"input": old_input.clone()})).await;
     assert_no_errors(&result);
+    assert_eq!(result["data"]["updateAcquisitionSettings"], tuned);
 
     for (field, invalid) in [
         ("backgroundIndexerRequestIntervalSeconds", 0),

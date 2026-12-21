@@ -917,6 +917,7 @@ impl ProwlarrManagementClient {
         child: &IndexerConfig,
         request_client: reqwest::Client,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
+        caps_ttl: chrono::Duration,
     ) -> AppResult<DomainCapsSnapshot> {
         let indexer_id = child
             .managed_child_key
@@ -942,7 +943,7 @@ impl ProwlarrManagementClient {
         // Parent management learned the category tree from the child resource;
         // a caps-only refresh must retain it without resyncing every child.
         if let Some(previous) =
-            scryer_application::cached_indexer_caps(child, chrono::Utc::now()).snapshot
+            scryer_application::cached_indexer_caps(child, chrono::Utc::now(), caps_ttl).snapshot
         {
             snapshot.categories = previous.categories;
         }
@@ -3575,6 +3576,15 @@ mod tests {
 
     #[tokio::test]
     async fn enrichment_sync_plan_fetches_caps_concurrently_and_preserves_child_order() {
+        assert_enrichment_concurrency(None, 4).await;
+    }
+
+    #[tokio::test]
+    async fn enrichment_sync_plan_applies_configured_caps_concurrency() {
+        assert_enrichment_concurrency(Some(1), 1).await;
+    }
+
+    async fn assert_enrichment_concurrency(configured_limit: Option<i32>, expected_peak: usize) {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path(SYSTEM_STATUS_PATH))
@@ -3667,7 +3677,16 @@ mod tests {
                 .await;
         }
 
-        let client = ProwlarrManagementClient::new(&test_indexer_config(&server.uri()));
+        let mut client = ProwlarrManagementClient::new(&test_indexer_config(&server.uri()));
+        let setting = configured_limit.map(|limit| {
+            Arc::new(crate::indexer_setting_fixture::IndexerSettingFixture::new(
+                scryer_application::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY.key,
+                limit,
+            ))
+        });
+        if let Some(setting) = &setting {
+            client.settings = Some(setting.clone());
+        }
         let plan = client
             .enrichment_sync_plan(
                 "parent",
@@ -3684,10 +3703,10 @@ mod tests {
         // whole plan took is a proxy that a loaded machine can push past any
         // budget while the fetches were perfectly concurrent all along.
         let peak = peak_in_flight(&caps_windows.lock().expect("caps windows"));
-        assert_eq!(
-            peak, 4,
-            "every caps fetch should be in flight at once, not issued one at a time"
-        );
+        assert_eq!(peak, expected_peak);
+        if let Some(setting) = setting {
+            assert_eq!(setting.reads(), 1);
+        }
         let child_ids = plan
             .children
             .iter()
