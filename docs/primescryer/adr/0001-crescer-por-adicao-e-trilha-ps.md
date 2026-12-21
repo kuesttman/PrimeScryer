@@ -13,7 +13,7 @@ Se as tabelas do fork entrassem na sequência do upstream, cada versão nova tra
 
 ## Decisão
 
-1. **Só adição.** O P0 não altera colunas, índices nem `CHECK` de tabelas do upstream. Toda tabela nova tem prefixo `ps_`, e todo índice, `ps_idx_`.
+1. **Só adição.** O P0 não altera colunas, índices nem `CHECK` de tabelas do upstream. Toda tabela nova tem prefixo `ps_`, e todo índice, `ps_idx_`. Índices aditivos `ps_idx_*` sobre tabelas do upstream são permitidos exclusivamente pela lista constante do módulo [`maintenance_indexes`](../../../crates/scryer-infrastructure-datastore/src/maintenance_indexes.rs). A reconciliação roda no boot, após as duas trilhas e fora dos dois ledgers. A trilha `ps_` nunca cria esses índices por migration.
 2. **Trilha própria.** As migrations ficam em `crates/scryer/src/db/primescryer/{sqlite,postgres}/NNNN_*.sql` e são aplicadas por `ps_migrations` depois das do upstream. O ledger é `ps_schema_migrations`, com checksum e imutabilidade. A numeração é própria e começa em `0001`.
 3. **Sem FK para o upstream.** `target_title_id` e `target_episode_id` são `TEXT` simples. Um alvo que sumiu vira `uncertain` na próxima comparação, e a decisão do operador fica.
 4. **FK só entre tabelas `ps_*`, sem ciclo nem autorreferência.** O grafo é snapshots → fontes, ofertas → snapshots, comparações → ofertas e decisões → fontes. Não há ponteiro de snapshot ativo na fonte: o ativo é o snapshot com `status = 'active'`, único por índice parcial.

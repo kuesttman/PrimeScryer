@@ -19185,6 +19185,104 @@ Signed 64-bit integer scalar for counts, sizes, sequences, and other values that
 scalar Long
 
 """
+Effective background maintenance and cache settings.
+"""
+type MaintenanceSettingsPayload {
+	"""
+	Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
+	"""
+	lifecycleLeaseReconciliationIntervalHours: Int!
+	"""
+	Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
+	"""
+	housekeepingIntervalHours: Int!
+	"""
+	Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+	"""
+	searchCandidateRetentionDays: Int!
+	"""
+	Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+	"""
+	searchRunRetentionDays: Int!
+	"""
+	Days a cached image remains fresh. Default 7, range 1–14.
+	"""
+	imageProxyFreshDays: Int!
+	"""
+	Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+	"""
+	imageProxyStaleDays: Int!
+	"""
+	Maximum upstream image requests per second per host. Default 100, range 5–100.
+	"""
+	imageProxyHostRps: Int!
+	"""
+	Maximum burst of upstream image requests per host. Default 100, range 5–100.
+	"""
+	imageProxyHostBurst: Int!
+	"""
+	Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+	"""
+	housekeepingDeleteBatch: Int!
+	"""
+	Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+	"""
+	downloadEnrichmentPositiveTtlSeconds: Int!
+	"""
+	Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+	"""
+	downloadEnrichmentNegativeTtlSeconds: Int!
+	"""
+	Retention in days for completed workflow operations. Default 7, range 7–60.
+	"""
+	workflowCompletedRetentionDays: Int!
+	"""
+	Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+	"""
+	workflowWarningFailedRetentionDays: Int!
+	"""
+	Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+	"""
+	operationalDomainEventRetentionDays: Int!
+	"""
+	Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+	"""
+	acquisitionTelemetryRetentionDays: Int!
+	"""
+	Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+	"""
+	prowlarrSyncIntervalMinutes: Int!
+	"""
+	Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	listSyncIntervalMinutes: Int!
+	"""
+	Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	catalogSourceSyncIntervalMinutes: Int!
+	"""
+	Rows fetched per full-hash backfill page. Default 32, range 4–64.
+	"""
+	fullHashBackfillPageSize: Int!
+	"""
+	Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+	"""
+	fullHashBackfillFilesPerRun: Int!
+	"""
+	Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+	"""
+	fullHashBackfillIntervalMinutes: Int!
+	"""
+	Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+	"""
+	titleHydrationIdlePollSeconds: Int!
+	"""
+	Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+	"""
+	discoverySectionCacheTtlMinutes: Int!
+}
+
+"""
 Maps a persisted manual-import candidate to an episode, series-movie link, or title-level movie target.
 """
 input ManualImportCandidateMappingInput {
@@ -23704,6 +23802,15 @@ type MutationRoot {
 		"""
 		input: UpdateAcquisitionSettingsInput!
 	): AcquisitionSettingsPayload!
+	"""
+	Saves the supplied background maintenance and cache settings.
+	"""
+	updateMaintenanceSettings(
+		"""
+		Maintenance settings to update.
+		"""
+		input: UpdateMaintenanceSettingsInput!
+	): MaintenanceSettingsPayload!
 	"""
 	Saves general system settings after checking the system-settings permission.
 	"""
@@ -31688,6 +31795,10 @@ type QueryRoot {
 	Returns acquisition thresholds and polling settings for the authenticated actor.
 	"""
 	acquisitionSettings: AcquisitionSettingsPayload!
+	"""
+	Returns the settings that control background maintenance and caches.
+	"""
+	maintenanceSettings: MaintenanceSettingsPayload!
 	"""
 	Returns system settings, effective image-cache limits, and trusted plugin certificates.
 	"""
@@ -46523,6 +46634,104 @@ input UpdateListSubscriptionInput {
 	What happens to a title the list added when it leaves the list.
 	"""
 	onLeave: ListOnLeave
+}
+
+"""
+Maintenance settings to update. Omitted values keep their current settings.
+"""
+input UpdateMaintenanceSettingsInput {
+	"""
+	Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
+	"""
+	lifecycleLeaseReconciliationIntervalHours: Int
+	"""
+	Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
+	"""
+	housekeepingIntervalHours: Int
+	"""
+	Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+	"""
+	searchCandidateRetentionDays: Int
+	"""
+	Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+	"""
+	searchRunRetentionDays: Int
+	"""
+	Days a cached image remains fresh. Default 7, range 1–14.
+	"""
+	imageProxyFreshDays: Int
+	"""
+	Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+	"""
+	imageProxyStaleDays: Int
+	"""
+	Maximum upstream image requests per second per host. Default 100, range 5–100.
+	"""
+	imageProxyHostRps: Int
+	"""
+	Maximum burst of upstream image requests per host. Default 100, range 5–100.
+	"""
+	imageProxyHostBurst: Int
+	"""
+	Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+	"""
+	housekeepingDeleteBatch: Int
+	"""
+	Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+	"""
+	downloadEnrichmentPositiveTtlSeconds: Int
+	"""
+	Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+	"""
+	downloadEnrichmentNegativeTtlSeconds: Int
+	"""
+	Retention in days for completed workflow operations. Default 7, range 7–60.
+	"""
+	workflowCompletedRetentionDays: Int
+	"""
+	Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+	"""
+	workflowWarningFailedRetentionDays: Int
+	"""
+	Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+	"""
+	operationalDomainEventRetentionDays: Int
+	"""
+	Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+	"""
+	acquisitionTelemetryRetentionDays: Int
+	"""
+	Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+	"""
+	prowlarrSyncIntervalMinutes: Int
+	"""
+	Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	listSyncIntervalMinutes: Int
+	"""
+	Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	catalogSourceSyncIntervalMinutes: Int
+	"""
+	Rows fetched per full-hash backfill page. Default 32, range 4–64.
+	"""
+	fullHashBackfillPageSize: Int
+	"""
+	Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+	"""
+	fullHashBackfillFilesPerRun: Int
+	"""
+	Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+	"""
+	fullHashBackfillIntervalMinutes: Int
+	"""
+	Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+	"""
+	titleHydrationIdlePollSeconds: Int
+	"""
+	Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+	"""
+	discoverySectionCacheTtlMinutes: Int
 }
 
 """

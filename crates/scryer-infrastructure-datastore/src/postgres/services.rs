@@ -91,6 +91,11 @@ impl PostgresServices {
         .await?;
         // PrimeScryer: the fork's own migration track runs after upstream.
         crate::ps_migrations::postgres::run_ps_migrations(&pool, migration_mode).await?;
+        crate::maintenance_indexes::reconcile(
+            &crate::queries::sql_runtime::StoreDatastore::Postgres { pool: pool.clone() },
+            migration_mode,
+        )
+        .await?;
         if matches!(migration_mode, MigrationMode::Apply) {
             // Same contract as SQLite: rebuild when the projection is empty or
             // was stamped with different collation data than this build

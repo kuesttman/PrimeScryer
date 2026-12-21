@@ -4885,6 +4885,8 @@ pub trait ImageProxyRepository: Send + Sync {
 
 #[async_trait]
 pub trait ImageProxyCacheControl: Send + Sync {
+    fn set_runtime_policy(&self, _policy: crate::maintenance_settings::ImageProxyPolicy) {}
+
     async fn clear_cache(&self) -> AppResult<()>;
     async fn set_configured_max_bytes(&self, value: u64) -> AppResult<()>;
 
@@ -7345,6 +7347,11 @@ pub trait LogicalBackupExporter: Send + Sync {
 
 #[async_trait]
 pub trait HousekeepingRepository: Send + Sync {
+    /// Bind the validated delete batch size for this pass.
+    fn with_delete_batch(&self, _size: i32) -> Option<Box<dyn HousekeepingRepository>> {
+        None
+    }
+
     async fn delete_stale_workflow_operations(
         &self,
         completed_days: i64,
@@ -14343,6 +14350,16 @@ pub trait RequestRuleDecisionRepository: Send + Sync {
 /// operator can still read (constitution C3).
 #[async_trait]
 pub trait LifecycleClaimRepository: Send + Sync {
+    /// Whether a scheduled visit can expire a claim or perform the legacy recovery sweep.
+    async fn has_scheduled_reconciliation_work(
+        &self,
+        _now: DateTime<Utc>,
+        _recover: bool,
+        _dormant_limit: usize,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
     async fn create(&self, claim: &scryer_domain::LifecycleClaim) -> AppResult<()>;
 
     async fn get(&self, id: &str) -> AppResult<Option<scryer_domain::LifecycleClaim>>;

@@ -738,7 +738,7 @@ pub(crate) async fn enrich_download_queue_items_from_submissions_with_original_i
             continue;
         }
 
-        match find_submission_for_queue_item_by_download_id(app, item, original, &adoption_scope)
+        match find_submission_for_queue_item_by_download_id(app, item, original, &adoption_scope, pass.ttls.unwrap_or_default())
             .await
         {
             Ok(Some(submission)) => apply_submission_projection(item, &submission),
@@ -787,6 +787,7 @@ async fn find_submission_for_queue_item_by_download_id(
     adoption_scope: &Option<
         std::sync::Arc<crate::services::DownloadClientCategoryAdmissionSnapshot>,
     >,
+    ttls: crate::integration::download_enrichment::EnrichmentTtls,
 ) -> Result<Option<std::sync::Arc<SubmissionProjection>>, ()> {
     let Some(download_id) = item.download_id.as_deref().map(str::trim) else {
         return Ok(None);
@@ -884,7 +885,7 @@ async fn find_submission_for_queue_item_by_download_id(
                     .state
                     .lock()
                     .await
-                    .get(generation, key, tokio::time::Instant::now())
+                    .get(generation, key, tokio::time::Instant::now(), ttls)
             && generation == app.runtime.acquisition.download_registry_generation()
         {
             return Ok(Some(projection));

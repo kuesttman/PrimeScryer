@@ -26,6 +26,7 @@ use crate::sqlite::SqliteServices;
 
 mod catalog_sources;
 mod identify;
+mod maintenance_indexes;
 
 /// One `ps_schema_migrations` row as `(checksum, checksum_algo, description)`.
 type LedgerRow = (Vec<u8>, String, String);

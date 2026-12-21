@@ -41,6 +41,7 @@ pub struct AppRuntimeEventState {
     pub indexers_changed_broadcast: broadcast::Sender<()>,
     pub provider_catalog_changed_broadcast: broadcast::Sender<Vec<ProviderCatalogFamily>>,
     pub settings_changed_broadcast: broadcast::Sender<Vec<String>>,
+    pub(crate) maintenance_settings_write_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Clone)]
@@ -2699,6 +2700,8 @@ pub struct AppRuntimeLibraryState {
 
 #[derive(Clone)]
 pub struct AppRuntimeJobState {
+    pub(crate) last_scheduled_dormant_lease_activation:
+        Arc<tokio::sync::Mutex<Option<DateTime<Utc>>>>,
     pub(crate) score_refresh: Arc<crate::quality::evaluations::ScoreRefreshRuntime>,
     pub job_run_tracker: JobRunTracker,
     /// The loops that run for the life of the process, in memory.
@@ -3052,6 +3055,7 @@ impl AppRuntimeState {
                 indexers_changed_broadcast: indexers_changed_tx,
                 provider_catalog_changed_broadcast: provider_catalog_changed_tx,
                 settings_changed_broadcast: settings_changed_tx,
+                maintenance_settings_write_lock: Default::default(),
             },
             catalog: AppRuntimeCatalogState {
                 quality_profile_reference_lock: Arc::new(tokio::sync::Mutex::new(())),
@@ -3157,6 +3161,7 @@ impl AppRuntimeState {
                 location_plan_cache: Arc::default(),
             },
             jobs: AppRuntimeJobState {
+                last_scheduled_dormant_lease_activation: Default::default(),
                 job_run_tracker: JobRunTracker::new(),
                 service_tracker: crate::ServiceTracker::new(),
                 full_hash_start_lock: Arc::new(tokio::sync::Mutex::new(())),

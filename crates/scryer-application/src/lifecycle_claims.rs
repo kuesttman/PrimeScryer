@@ -124,15 +124,20 @@ impl AppUseCase {
     /// this runs at the head of the lifecycle evaluation job, and a claim
     /// store that is down must not stop rules from evaluating (their claim
     /// facts go unknown on their own, which holds any rule that reads one).
-    pub(crate) async fn reconcile_lifecycle_claims(&self, now: DateTime<Utc>) -> (u64, u64) {
+    pub(crate) async fn reconcile_lifecycle_claims(
+        &self,
+        now: DateTime<Utc>,
+        activate_dormant: bool,
+    ) -> (u64, u64) {
         let claims = &self.services.catalog.lifecycle_claims;
-        if let Err(error) = claims
-            .release_orphaned(
-                LIFECYCLE_CLAIM_ORPHAN_SWEEP_LIMIT,
-                CLAIM_RELEASE_TITLE_DELETED,
-                now,
-            )
-            .await
+        if activate_dormant
+            && let Err(error) = claims
+                .release_orphaned(
+                    LIFECYCLE_CLAIM_ORPHAN_SWEEP_LIMIT,
+                    CLAIM_RELEASE_TITLE_DELETED,
+                    now,
+                )
+                .await
         {
             warn!(error = %error, "could not release orphaned lifecycle claims; the next lifecycle pass will retry");
         }
@@ -143,6 +148,10 @@ impl AppUseCase {
                 0
             }
         };
+
+        if !activate_dormant {
+            return (expired, 0);
+        }
 
         let dormant = match claims
             .list_dormant(LIFECYCLE_CLAIM_DORMANT_SWEEP_LIMIT)

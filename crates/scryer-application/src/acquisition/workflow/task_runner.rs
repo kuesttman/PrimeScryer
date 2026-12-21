@@ -7568,10 +7568,155 @@ where
         .then_some((trigger, pass))
 }
 
+struct HousekeepingSchedule {
+    period: std::time::Duration,
+    database_due: tokio::time::Instant,
+    file_due: tokio::time::Instant,
+}
+
+impl HousekeepingSchedule {
+    fn new(now: tokio::time::Instant, period: std::time::Duration) -> Self {
+        Self {
+            period,
+            database_due: now + period,
+            file_due: now + Self::file_period(period),
+        }
+    }
+
+    fn file_period(period: std::time::Duration) -> std::time::Duration {
+        period.max(std::time::Duration::from_hours(24))
+    }
+
+    fn next_due(&self) -> tokio::time::Instant {
+        self.database_due.min(self.file_due)
+    }
+
+    fn reload(&mut self, now: tokio::time::Instant, period: std::time::Duration) {
+        if self.period != period {
+            self.database_due = now + period;
+            if Self::file_period(self.period) != Self::file_period(period) {
+                self.file_due = now + Self::file_period(period);
+            }
+            self.period = period;
+        }
+    }
+
+    fn advance(
+        &mut self,
+        now: tokio::time::Instant,
+    ) -> Option<crate::jobs::housekeeping::HousekeepingPass> {
+        use crate::jobs::housekeeping::HousekeepingPass;
+        let database_due = now >= self.database_due;
+        let file_due = now >= self.file_due;
+        if database_due {
+            self.database_due = now + self.period;
+        }
+        if file_due {
+            self.file_due = now + Self::file_period(self.period);
+        }
+        match (database_due, file_due) {
+            (true, true) => Some(HousekeepingPass::All),
+            (true, false) => Some(HousekeepingPass::Database),
+            (false, true) => Some(HousekeepingPass::Files),
+            (false, false) => None,
+        }
+    }
+
+    async fn advertise(&self, app: &AppUseCase) {
+        let wait = self.next_due().saturating_duration_since(tokio::time::Instant::now());
+        let delay = chrono::Duration::from_std(wait).expect("bounded housekeeping delay");
+        app.advertise_job_next_run_at(JobKey::Housekeeping, app.runtime.environment.now() + delay)
+            .await;
+    }
+}
+
+async fn read_housekeeping_period(app: &AppUseCase) -> std::time::Duration {
+    use crate::maintenance_settings::HOUSEKEEPING_INTERVAL_HOURS;
+    let hours = HOUSEKEEPING_INTERVAL_HOURS.load(Some(app.services.config.settings.as_ref()))
+        .await.unwrap_or(HOUSEKEEPING_INTERVAL_HOURS.default);
+    std::time::Duration::from_hours(hours as u64)
+}
+
+struct AdjustableJobTimer {
+    key: JobKey,
+    setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+    period: std::time::Duration,
+    unit: std::time::Duration,
+    timer: std::pin::Pin<Box<tokio::time::Sleep>>,
+}
+
+impl AdjustableJobTimer {
+    async fn new(
+        app: &AppUseCase,
+        key: JobKey,
+        setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+        unit: std::time::Duration,
+        first_delay: Option<std::time::Duration>,
+    ) -> Self {
+        let period = Self::read_period(app, setting, unit).await;
+        let delay = first_delay.unwrap_or(period);
+        let timer = Self {
+            key,
+            setting,
+            period,
+            unit,
+            timer: Box::pin(tokio::time::sleep(delay)),
+        };
+        timer.advertise(app, delay).await;
+        timer
+    }
+
+    async fn read_period(
+        app: &AppUseCase,
+        setting: &crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+        unit: std::time::Duration,
+    ) -> std::time::Duration {
+        let value = setting
+            .load(Some(app.services.config.settings.as_ref()))
+            .await
+            .unwrap_or(setting.default);
+        unit * (value as u32)
+    }
+
+    async fn advertise(&self, app: &AppUseCase, delay: std::time::Duration) {
+        let delta = chrono::Duration::from_std(delay).expect("bounded maintenance job delay");
+        app.advertise_job_next_run_at(self.key, app.runtime.environment.now() + delta)
+            .await;
+    }
+
+    async fn reset(&mut self, app: &AppUseCase) {
+        self.timer.as_mut().reset(tokio::time::Instant::now() + self.period);
+        self.advertise(app, self.period).await;
+    }
+
+    async fn reload(
+        &mut self,
+        app: &AppUseCase,
+        changed: &Result<Vec<String>, tokio::sync::broadcast::error::RecvError>,
+    ) {
+        if settings_change_may_touch(changed, self.setting.key) {
+            let period = Self::read_period(app, self.setting, self.unit).await;
+            if self.period != period {
+                self.period = period;
+                self.reset(app).await;
+            }
+        }
+    }
+
+    async fn tick(&mut self) {
+        self.timer.as_mut().await;
+    }
+}
+
 pub async fn start_background_acquisition_poller(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
 ) {
+    use crate::maintenance_settings::{
+        CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, HOUSEKEEPING_INTERVAL_HOURS, LIST_SYNC_INTERVAL_MINUTES,
+        LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS, PROWLARR_SYNC_INTERVAL_MINUTES,
+    };
+    let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
     // Both switches turn off acquisition only. This loop also owns the
     // maintenance jobs (plugin catalog refresh, staged NZB prune,
     // housekeeping, health checks, Prowlarr sync, list sync and the rest), so
@@ -7698,21 +7843,15 @@ pub async fn start_background_acquisition_poller(
         Utc::now() + chrono::Duration::hours(1),
     )
     .await;
-    app.advertise_job_next_run_at(
-        JobKey::FullHashBackfill,
-        Utc::now() + chrono::Duration::minutes(15),
-    )
-    .await;
-    app.advertise_job_next_run_at(
-        JobKey::Housekeeping,
-        Utc::now() + chrono::Duration::hours(24),
-    )
-    .await;
-    app.advertise_job_next_run_at(
-        JobKey::ProwlarrSync,
-        Utc::now() + chrono::Duration::minutes(5),
-    )
-    .await;
+    let housekeeping_period = read_housekeeping_period(&app).await;
+    let mut housekeeping = HousekeepingSchedule::new(
+        tokio::time::Instant::now(), housekeeping_period,
+    );
+    housekeeping.advertise(&app).await;
+    let mut prowlarr_sync_interval = AdjustableJobTimer::new(
+        &app, JobKey::ProwlarrSync, &PROWLARR_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1), None,
+    ).await;
     // The advertised next run has to follow the worker tick: a fixed minute
     // here made the jobs view promise a sweep four minutes before the worker
     // would actually wake for it.
@@ -7721,16 +7860,7 @@ pub async fn start_background_acquisition_poller(
         advertise_acquisition_job_schedule(&app, true, rss_sync_tick).await;
     }
 
-    // Lifecycle evaluation runs on an eight-hour
-    // cadence, offset by a per-instance jitter so a fleet of instances does not
-    // sweep their libraries in lockstep. The jitter window is deliberately much
-    // smaller than the cadence: it exists to spread load, not to delay the
-    // first pass by most of a working day. The job itself re-reads the instance
-    // gate at the start of every run, so an operator arming or disarming
-    // evaluation never has to restart Scryer.
-    let lifecycle_evaluation_cadence = std::time::Duration::from_secs(
-        crate::jobs::LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS as u64,
-    );
+    // Preserve the startup jitter for the global lease reconciliation tick.
     let lifecycle_evaluation_offset = match app.discovery_scheduler_seed().await {
         Ok(seed) => crate::scheduler::stable_jitter_offset(
             &seed,
@@ -7744,13 +7874,10 @@ pub async fn start_background_acquisition_poller(
             std::time::Duration::ZERO
         }
     };
-    app.advertise_job_next_run_at(
-        JobKey::LifecycleRuleEvaluation,
-        Utc::now()
-            + chrono::Duration::from_std(lifecycle_evaluation_offset)
-                .unwrap_or_else(|_| chrono::Duration::zero()),
-    )
-    .await;
+    let mut lifecycle_evaluation_interval = AdjustableJobTimer::new(
+        &app, JobKey::LifecycleRuleEvaluation, &LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS,
+        std::time::Duration::from_hours(1), Some(lifecycle_evaluation_offset),
+    ).await;
 
     let media_server_signal_cadence = std::time::Duration::from_secs(
         crate::jobs::MEDIA_SERVER_SIGNAL_SYNC_INTERVAL_SECONDS as u64,
@@ -7775,8 +7902,7 @@ pub async fn start_background_acquisition_poller(
     )
     .await;
 
-    let list_sync_cadence =
-        std::time::Duration::from_secs(crate::jobs::LIST_SYNC_INTERVAL_SECONDS as u64);
+
     let list_sync_offset = std::time::Duration::from_secs(
         crate::jobs::LIST_SYNC_INITIAL_DELAY_SECONDS as u64,
     ) + match app.discovery_scheduler_seed().await {
@@ -7791,27 +7917,19 @@ pub async fn start_background_acquisition_poller(
             std::time::Duration::ZERO
         }
     };
-    app.advertise_job_next_run_at(
-        JobKey::ListSync,
-        Utc::now()
-            + chrono::Duration::from_std(list_sync_offset)
-                .unwrap_or_else(|_| chrono::Duration::zero()),
-    )
-    .await;
+    let mut list_sync_interval = AdjustableJobTimer::new(
+        &app, JobKey::ListSync, &LIST_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1), Some(list_sync_offset),
+    ).await;
 
-    let catalog_source_cadence = std::time::Duration::from_secs(
-        crate::jobs::CATALOG_SOURCE_SYNC_INTERVAL_SECONDS.unsigned_abs(),
-    );
+
     let catalog_source_offset = std::time::Duration::from_secs(
         crate::jobs::CATALOG_SOURCE_SYNC_INITIAL_DELAY_SECONDS.unsigned_abs(),
     );
-    app.advertise_job_next_run_at(
-        JobKey::CatalogSourceSync,
-        Utc::now()
-            + chrono::Duration::from_std(catalog_source_offset)
-                .unwrap_or_else(|_| chrono::Duration::zero()),
-    )
-    .await;
+    let mut catalog_source_interval = AdjustableJobTimer::new(
+        &app, JobKey::CatalogSourceSync, &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1), Some(catalog_source_offset),
+    ).await;
 
     let acquisition_poll_period =
         std::time::Duration::from_secs(settings.poll_interval_seconds.max(1) as u64);
@@ -7823,8 +7941,7 @@ pub async fn start_background_acquisition_poller(
     let mut registry_refresh_interval = tokio::time::interval(std::time::Duration::from_hours(1));
     let mut health_check_interval = tokio::time::interval(std::time::Duration::from_hours(6));
     let mut staged_nzb_prune_interval = tokio::time::interval(std::time::Duration::from_hours(1));
-    let mut housekeeping_interval = tokio::time::interval(std::time::Duration::from_hours(24));
-    let mut prowlarr_sync_interval = tokio::time::interval(std::time::Duration::from_mins(5));
+
     let mut direct_indexer_caps_interval =
         tokio::time::interval(std::time::Duration::from_hours(24));
     // Not a fixed period: the worker only *considers* RSS on a tick, so a
@@ -7833,25 +7950,13 @@ pub async fn start_background_acquisition_poller(
     // directly.
     let mut rss_sync_interval = tokio::time::interval(rss_sync_tick);
     let mut pending_release_interval = tokio::time::interval(std::time::Duration::from_mins(1));
-    let mut lifecycle_evaluation_interval = tokio::time::interval_at(
-        tokio::time::Instant::now() + lifecycle_evaluation_offset,
-        lifecycle_evaluation_cadence,
-    );
-    lifecycle_evaluation_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
     let mut media_server_signal_interval = tokio::time::interval_at(
         tokio::time::Instant::now() + media_server_signal_offset,
         media_server_signal_cadence,
     );
-    let mut list_sync_interval = tokio::time::interval_at(
-        tokio::time::Instant::now() + list_sync_offset,
-        list_sync_cadence,
-    );
-    list_sync_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut catalog_source_interval = tokio::time::interval_at(
-        tokio::time::Instant::now() + catalog_source_offset,
-        catalog_source_cadence,
-    );
-    catalog_source_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+
     let mut watchdog_interval = new_skip_interval(SCHEDULED_TASK_WATCHDOG_PERIOD);
 
     // Consume immediate intervals.
@@ -7859,8 +7964,6 @@ pub async fn start_background_acquisition_poller(
     registry_refresh_interval.tick().await;
     health_check_interval.tick().await;
     staged_nzb_prune_interval.tick().await;
-    housekeeping_interval.tick().await;
-    prowlarr_sync_interval.tick().await;
     direct_indexer_caps_interval.tick().await;
     rss_sync_interval.tick().await;
     pending_release_interval.tick().await;
@@ -7897,7 +8000,6 @@ pub async fn start_background_acquisition_poller(
     // The walk interval and the stored acquisition switch apply without a
     // restart. The poll interval, and so the failure check's cadence, is
     // still read once at startup.
-    let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
 
     /// Run a scheduled task inside a spawned task to isolate panics.
     /// If the task panics, the error is logged, the scheduler loop continues,
@@ -8111,6 +8213,15 @@ pub async fn start_background_acquisition_poller(
                 );
             }
             changed = settings_changed.recv() => {
+                if settings_change_may_touch(&changed, HOUSEKEEPING_INTERVAL_HOURS.key) {
+                    let period = read_housekeeping_period(&app).await;
+                    housekeeping.reload(tokio::time::Instant::now(), period);
+                    housekeeping.advertise(&app).await;
+                }
+                lifecycle_evaluation_interval.reload(&app, &changed).await;
+                prowlarr_sync_interval.reload(&app, &changed).await;
+                list_sync_interval.reload(&app, &changed).await;
+                catalog_source_interval.reload(&app, &changed).await;
                 // Every settings writer reaches this broadcast, including the
                 // ones that do not go through `publish_settings_changed`.
                 if crate::acquisition::target_cache::settings_change_may_move_targets(&changed) {
@@ -8204,17 +8315,18 @@ pub async fn start_background_acquisition_poller(
                     }
                 }).await;
             }
-            _ = housekeeping_interval.tick() => {
-                admit_scheduled_job(&app, &mut supervisor, "housekeeping", std::time::Duration::from_hours(24), Some((JobKey::Housekeeping, chrono::Duration::hours(24))), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::Housekeeping,
-                        Utc::now() + chrono::Duration::hours(24),
-                    ).await;
-                    if let Err(e) = app.run_scheduled_job_now(JobKey::Housekeeping, JobTriggerSource::ScheduledInterval).await {
-                        warn!(error = %e, "periodic housekeeping failed");
-                        metrics::counter!("scryer_task_errors_total", "task" => "housekeeping").increment(1);
-                    }
-                }).await;
+            _ = tokio::time::sleep_until(housekeeping.next_due()) => {
+                if let Some(pass) = housekeeping.advance(tokio::time::Instant::now()) {
+                    housekeeping.advertise(&app).await;
+                    admit_scheduled_job(&app, &mut supervisor, "housekeeping", housekeeping.period, None, move |app| async move {
+                        if let Err(e) = app.run_scheduled_job_with_housekeeping(
+                            JobKey::Housekeeping, JobTriggerSource::ScheduledInterval, pass,
+                        ).await {
+                            warn!(error = %e, "periodic housekeeping failed");
+                            metrics::counter!("scryer_task_errors_total", "task" => "housekeeping").increment(1);
+                        }
+                    }).await;
+                }
             }
             _ = pending_release_interval.tick(), if acquisition_enabled => {
                 admit_scheduled_job(&app, &mut supervisor, "pending_releases", std::time::Duration::from_mins(1), Some((JobKey::PendingReleaseProcessing, chrono::Duration::minutes(1))), move |app| async move {
@@ -8229,11 +8341,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = prowlarr_sync_interval.tick() => {
-                admit_scheduled_job(&app, &mut supervisor, "prowlarr_sync", std::time::Duration::from_mins(5), Some((JobKey::ProwlarrSync, chrono::Duration::minutes(5))), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::ProwlarrSync,
-                        Utc::now() + chrono::Duration::minutes(5),
-                    ).await;
+                prowlarr_sync_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "prowlarr_sync", prowlarr_sync_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::ProwlarrSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "periodic Prowlarr sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "prowlarr_sync").increment(1);
@@ -8250,14 +8359,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = lifecycle_evaluation_interval.tick() => {
-                let cadence = lifecycle_evaluation_cadence;
-                let next_run_in =
-                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::hours(8));
-                admit_scheduled_job(&app, &mut supervisor, "lifecycle_rule_evaluation", cadence, Some((JobKey::LifecycleRuleEvaluation, next_run_in)), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::LifecycleRuleEvaluation,
-                        Utc::now() + next_run_in,
-                    ).await;
+                lifecycle_evaluation_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "lifecycle_rule_evaluation", lifecycle_evaluation_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::LifecycleRuleEvaluation, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "scheduled lifecycle rule evaluation failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "lifecycle_rule_evaluation").increment(1);
@@ -8280,14 +8383,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = list_sync_interval.tick() => {
-                let cadence = list_sync_cadence;
-                let next_run_in =
-                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::minutes(15));
-                admit_scheduled_job(&app, &mut supervisor, "list_sync", cadence, Some((JobKey::ListSync, next_run_in)), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::ListSync,
-                        Utc::now() + next_run_in,
-                    ).await;
+                list_sync_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "list_sync", list_sync_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::ListSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "scheduled list sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "list_sync").increment(1);
@@ -8295,14 +8392,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = catalog_source_interval.tick() => {
-                let cadence = catalog_source_cadence;
-                let next_run_in =
-                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::minutes(15));
-                admit_scheduled_job(&app, &mut supervisor, "catalog_source_sync", cadence, Some((JobKey::CatalogSourceSync, next_run_in)), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::CatalogSourceSync,
-                        Utc::now() + next_run_in,
-                    ).await;
+                catalog_source_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "catalog_source_sync", catalog_source_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::CatalogSourceSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"), "scheduled catalog source sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "catalog_source_sync").increment(1);
@@ -8750,6 +8841,81 @@ mod task_runner_tests {
                 pass
             })
             .collect()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn maintenance_setting_reschedules_timer_and_advertised_next_run() {
+        use crate::lib_tests::{StoredSettingsRepo, bootstrap};
+        use crate::maintenance_settings::{MaintenanceSettingsPatch, PROWLARR_SYNC_INTERVAL_MINUTES};
+
+        let (app, actor) = bootstrap();
+        let app = app.with_test_overrides(|services| {
+            services.with_settings(std::sync::Arc::new(StoredSettingsRepo::default()))
+        });
+        let now = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
+        app.runtime.environment.set_fixed_now_for_tests(Some(now));
+        let start = tokio::time::Instant::now();
+        let mut changed = app.runtime.events.settings_changed_broadcast.subscribe();
+        let mut timer = AdjustableJobTimer::new(
+            &app,
+            JobKey::ProwlarrSync,
+            &PROWLARR_SYNC_INTERVAL_MINUTES,
+            std::time::Duration::from_mins(1),
+            None,
+        )
+        .await;
+
+        assert_eq!(timer.timer.deadline(), start + std::time::Duration::from_mins(5));
+        assert_eq!(
+            app.runtime.jobs.job_run_tracker.next_run_at(JobKey::ProwlarrSync).await,
+            Some(now + chrono::Duration::minutes(5)),
+        );
+
+        tokio::time::advance(std::time::Duration::from_mins(1)).await;
+        let changed_at = now + chrono::Duration::minutes(1);
+        app.runtime.environment.set_fixed_now_for_tests(Some(changed_at));
+        app.update_maintenance_settings(
+            &actor,
+            MaintenanceSettingsPatch {
+                prowlarr_sync_interval_minutes: Some(12),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+        let change = changed.try_recv();
+        let keys = change.expect("saved settings notify the scheduler");
+        timer.reload(&app, &Ok(keys)).await;
+        assert_eq!(timer.timer.deadline(), start + std::time::Duration::from_mins(13));
+        assert_eq!(
+            app.runtime.jobs.job_run_tracker.next_run_at(JobKey::ProwlarrSync).await,
+            Some(changed_at + chrono::Duration::minutes(12)),
+        );
+    }
+
+    #[test]
+    fn maintenance_fixtures_keep_file_work_on_the_legacy_housekeeping_cadence() {
+        use crate::jobs::housekeeping::HousekeepingPass;
+        use std::time::Duration;
+
+        let start = tokio::time::Instant::now();
+        let at = |hours| start + Duration::from_hours(hours);
+        let mut schedule = HousekeepingSchedule::new(start, Duration::from_hours(7));
+        for hour in [7, 14, 21] {
+            assert_eq!(schedule.next_due(), at(hour));
+            assert_eq!(schedule.advance(at(hour)), Some(HousekeepingPass::Database));
+        }
+        schedule.reload(at(22), Duration::from_hours(6));
+        assert_eq!(schedule.advance(at(23)), None);
+        assert_eq!(schedule.next_due(), at(24));
+        assert_eq!(schedule.advance(at(24)), Some(HousekeepingPass::Files));
+        assert_eq!(schedule.advance(at(28)), Some(HousekeepingPass::Database));
+        assert_eq!(schedule.file_due, at(48));
+
+        let mut slower = HousekeepingSchedule::new(start, Duration::from_hours(36));
+        assert_eq!(slower.advance(at(24)), None);
+        assert_eq!(slower.advance(at(36)), Some(HousekeepingPass::All));
     }
 
     #[test]

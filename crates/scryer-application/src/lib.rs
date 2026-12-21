@@ -137,6 +137,7 @@ mod library_scan_titles;
 mod library_scan_unmatched;
 pub mod lifecycle_claims;
 pub mod lists;
+pub mod maintenance_settings;
 pub mod media_file_profile_move_refusal;
 pub mod media_file_source;
 pub use lists::{ListPluginProvider, ListProviderClient, NullListPluginProvider};

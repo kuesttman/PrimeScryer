@@ -30,6 +30,61 @@ impl LifecycleClaimStore {
 
 #[async_trait]
 impl LifecycleClaimRepository for LifecycleClaimStore {
+    async fn has_scheduled_reconciliation_work(
+        &self,
+        now: DateTime<Utc>,
+        recover: bool,
+        dormant_limit: usize,
+    ) -> AppResult<bool> {
+        let due = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 AS present FROM lifecycle_claims
+              WHERE state = 'active' AND expires_at <= {} ORDER BY expires_at LIMIT 1",
+            &[SqlArg::Timestamp(now)],
+        )
+        .await?
+        .is_some();
+        if due || !recover {
+            return Ok(due);
+        }
+
+        // Each probe has one state, so the sweep index also supplies the order.
+        // The scalar title lookup keeps the probe on that ordered path.
+        let orphan = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 AS present WHERE EXISTS (
+                 SELECT 1 FROM (SELECT 1 FROM lifecycle_claims AS claim
+                  WHERE claim.state = 'dormant'
+                    AND (SELECT titles.id FROM titles WHERE titles.id = claim.title_id) IS NULL
+                  ORDER BY claim.created_at, claim.id LIMIT 1) AS dormant_orphan
+             ) OR EXISTS (
+                 SELECT 1 FROM (SELECT 1 FROM lifecycle_claims AS claim
+                  WHERE claim.state = 'active'
+                    AND (SELECT titles.id FROM titles WHERE titles.id = claim.title_id) IS NULL
+                  ORDER BY claim.created_at, claim.id LIMIT 1) AS active_orphan
+             )",
+            &[],
+        )
+        .await?
+        .is_some();
+        if orphan {
+            return Ok(true);
+        }
+
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 AS present FROM (
+                 SELECT title_id FROM lifecycle_claims
+                  WHERE state = 'dormant' ORDER BY created_at, id LIMIT {}
+             ) AS pending
+             WHERE EXISTS (SELECT 1 FROM media_files WHERE media_files.title_id = pending.title_id)
+             LIMIT 1",
+            &[SqlArg::I64(dormant_limit as i64)],
+        )
+        .await?
+        .is_some())
+    }
+
     async fn create(&self, claim: &LifecycleClaim) -> AppResult<()> {
         let args = claim_args(claim);
         SqlRuntime::run_in_transaction(&self.datastore, "create_lifecycle_claim", move |tx| {
@@ -185,17 +240,14 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
         let sql = format!(
             "SELECT {CLAIM_COLUMNS}
                FROM lifecycle_claims
-              WHERE state = {{}}
+              WHERE state = 'dormant'
               ORDER BY created_at ASC, id ASC
               LIMIT {{}}"
         );
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &sql,
-            &[
-                SqlArg::Text(LifecycleClaimState::Dormant.as_storage_str().to_string()),
-                SqlArg::I64(limit.min(i64::MAX as usize) as i64),
-            ],
+            &[SqlArg::I64(limit.min(i64::MAX as usize) as i64)],
         )
         .await?
         .iter()
@@ -240,13 +292,12 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
             "expire_due_lifecycle_claims",
             "UPDATE lifecycle_claims
                 SET state = {}, updated_at = {}
-              WHERE state = {}
+              WHERE state = 'active'
                 AND expires_at IS NOT NULL
                 AND expires_at <= {}",
             vec![
                 SqlArg::Text(LifecycleClaimState::Expired.as_storage_str().to_string()),
                 SqlArg::Timestamp(now),
-                SqlArg::Text(LifecycleClaimState::Active.as_storage_str().to_string()),
                 SqlArg::Timestamp(now),
             ],
         )

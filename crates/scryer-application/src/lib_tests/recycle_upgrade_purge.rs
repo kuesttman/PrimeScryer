@@ -929,7 +929,22 @@ async fn housekeeping_purges_an_expired_quarantined_entry_once_the_library_cover
     let live = fixture
         .live_file("synthetic-file-c", &title_id, "Lanternfall.2160p.mkv")
         .await;
-    assert_eq!(fixture.app.purge_recycle_bins_for_housekeeping().await, 1);
+    use crate::jobs::housekeeping::HousekeepingPass;
+    let database = fixture
+        .app
+        .run_scheduled_housekeeping_until(None, HousekeepingPass::Database)
+        .await
+        .unwrap();
+    assert_eq!(database.recycled_purged, 0);
+    assert_eq!(database.recycled_pending_reconciled, 0);
+    assert_quarantined_and_kept(&entry);
+
+    let files = fixture
+        .app
+        .run_scheduled_housekeeping_until(None, HousekeepingPass::Files)
+        .await
+        .unwrap();
+    assert_eq!(files.recycled_purged, 1);
     assert!(!entry.exists(), "the covered entry is purged");
     assert!(live.exists(), "the live file is untouched");
 }

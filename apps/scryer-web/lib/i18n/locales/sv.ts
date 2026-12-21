@@ -4025,6 +4025,12 @@ const sv: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Biblioteket hittades inte.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "En gräns krävs och måste vara större än noll.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Misslyckade arbetsflöden måste sparas minst lika länge som slutförda arbetsflöden.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Inaktuella bilder måste kunna användas minst lika länge som bilder betraktas som aktuella.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Underhållsinställningen ligger utanför det tillåtna intervallet.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Minst en ändring av medieinställningar krävs.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

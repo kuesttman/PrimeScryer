@@ -7076,6 +7076,12 @@ const pt_BR: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "A biblioteca não foi encontrada.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "O limite é obrigatório e deve ser maior que zero.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "A retenção dos workflows com falha deve ser igual ou maior que a dos concluídos.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "O prazo de uso das imagens desatualizadas deve ser igual ou maior que o prazo de frescor.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "O valor da configuração de manutenção está fora da faixa permitida.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "É necessária pelo menos uma alteração de configuração de mídia.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

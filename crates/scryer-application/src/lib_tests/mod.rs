@@ -153,6 +153,7 @@ use support_imports::*;
 use support_indexers_metadata::*;
 use support_library_show::*;
 pub(crate) use support_library_show::{replace_library_roots, with_stored_root_ids};
+pub(crate) use support_settings_scan::StoredSettingsRepo;
 use support_settings_scan::*;
 
 /// An isolated writable acquisition ledger for fixtures that record grabs.

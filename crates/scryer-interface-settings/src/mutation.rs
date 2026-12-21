@@ -1218,6 +1218,54 @@ impl SettingsMutations {
         Ok(from_acquisition_settings(settings, movie_availability))
     }
 
+    /// Saves the supplied background maintenance and cache settings.
+    async fn update_maintenance_settings(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Maintenance settings to update.")] input: UpdateMaintenanceSettingsInput,
+    ) -> GqlResult<MaintenanceSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageSystemSettings)
+                .await?;
+        app.update_maintenance_settings(
+            &actor,
+            scryer_application::maintenance_settings::MaintenanceSettingsPatch {
+                prowlarr_sync_interval_minutes: input.prowlarr_sync_interval_minutes,
+                list_sync_interval_minutes: input.list_sync_interval_minutes,
+                catalog_source_sync_interval_minutes: input.catalog_source_sync_interval_minutes,
+                workflow_completed_retention_days: input.workflow_completed_retention_days,
+                workflow_warning_failed_retention_days: input
+                    .workflow_warning_failed_retention_days,
+                operational_domain_event_retention_days: input
+                    .operational_domain_event_retention_days,
+                acquisition_telemetry_retention_days: input.acquisition_telemetry_retention_days,
+                download_enrichment_positive_ttl_seconds: input
+                    .download_enrichment_positive_ttl_seconds,
+                download_enrichment_negative_ttl_seconds: input
+                    .download_enrichment_negative_ttl_seconds,
+                housekeeping_delete_batch: input.housekeeping_delete_batch,
+                image_proxy_fresh_days: input.image_proxy_fresh_days,
+                image_proxy_stale_days: input.image_proxy_stale_days,
+                image_proxy_host_rps: input.image_proxy_host_rps,
+                image_proxy_host_burst: input.image_proxy_host_burst,
+                search_candidate_retention_days: input.search_candidate_retention_days,
+                search_run_retention_days: input.search_run_retention_days,
+                housekeeping_interval_hours: input.housekeeping_interval_hours,
+                lifecycle_lease_reconciliation_interval_hours: input
+                    .lifecycle_lease_reconciliation_interval_hours,
+                full_hash_backfill_page_size: input.full_hash_backfill_page_size,
+                full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
+                full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,
+                title_hydration_idle_poll_seconds: input.title_hydration_idle_poll_seconds,
+                discovery_section_cache_ttl_minutes: input.discovery_section_cache_ttl_minutes,
+            },
+        )
+        .await
+        .map(crate::from_maintenance_settings)
+        .map_err(to_gql_error)
+    }
+
     /// Saves general system settings after checking the system-settings permission.
     async fn update_general_settings(
         &self,

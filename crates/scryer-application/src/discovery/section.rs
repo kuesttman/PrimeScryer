@@ -99,7 +99,7 @@ pub(super) const DISCOVERY_MIN_PUBLIC_RAIL_ITEMS: usize = 3;
 
 /// Composed section lists kept so later pages only slice and hydrate.
 const DISCOVERY_SECTION_CACHE_ENTRIES: usize = 8;
-const DISCOVERY_SECTION_CACHE_TTL: Duration = Duration::from_mins(5);
+use crate::maintenance_settings::DISCOVERY_SECTION_CACHE_TTL_MINUTES;
 
 #[derive(Debug)]
 pub(super) enum DiscoverySectionTarget {
@@ -793,8 +793,8 @@ pub(crate) struct DiscoverySectionCache {
     entries: Mutex<HashMap<DiscoverySectionCacheKey, (Instant, Arc<DiscoverySectionPages>)>>,
 }
 
-fn discovery_section_cache_entry_live(stored_at: Instant, now: Instant) -> bool {
-    now.saturating_duration_since(stored_at) < DISCOVERY_SECTION_CACHE_TTL
+fn discovery_section_cache_entry_live(stored_at: Instant, now: Instant, ttl: Duration) -> bool {
+    now.saturating_duration_since(stored_at) < ttl
 }
 
 impl DiscoverySectionCache {
@@ -805,12 +805,14 @@ impl DiscoverySectionCache {
         key: &DiscoverySectionCacheKey,
         offset: usize,
         now: Instant,
+        ttl: Duration,
     ) -> Option<Arc<DiscoverySectionPages>> {
         if offset == 0 {
             return None;
         }
         let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-        entries.retain(|_, (stored_at, _)| discovery_section_cache_entry_live(*stored_at, now));
+        entries
+            .retain(|_, (stored_at, _)| discovery_section_cache_entry_live(*stored_at, now, ttl));
         entries.get(key).map(|(_, pages)| Arc::clone(pages))
     }
 
@@ -819,9 +821,11 @@ impl DiscoverySectionCache {
         key: DiscoverySectionCacheKey,
         pages: Arc<DiscoverySectionPages>,
         now: Instant,
+        ttl: Duration,
     ) {
         let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-        entries.retain(|_, (stored_at, _)| discovery_section_cache_entry_live(*stored_at, now));
+        entries
+            .retain(|_, (stored_at, _)| discovery_section_cache_entry_live(*stored_at, now, ttl));
         if entries.len() >= DISCOVERY_SECTION_CACHE_ENTRIES
             && !entries.contains_key(&key)
             && let Some(oldest) = entries
@@ -1057,8 +1061,14 @@ impl AppUseCase {
             hide_requested: section_query.hide_requested,
             rail_limit: discovery_section_limit(section_query.rail_limit),
         };
+        let ttl = Duration::from_mins(
+            DISCOVERY_SECTION_CACHE_TTL_MINUTES
+                .load(Some(self.services.config.settings.as_ref()))
+                .await
+                .unwrap_or(DISCOVERY_SECTION_CACHE_TTL_MINUTES.default) as u64,
+        );
         let cache = &self.runtime.library.discovery_section_cache;
-        let cached = cache.pages_for_offset(&cache_key, query.offset, Instant::now());
+        let cached = cache.pages_for_offset(&cache_key, query.offset, Instant::now(), ttl);
         let pages = match cached {
             Some(pages) => Some(pages),
             None => {
@@ -1104,7 +1114,7 @@ impl AppUseCase {
                 }
                 let pages = DiscoverySectionPages::from_members(members).map(Arc::new);
                 if let Some(pages) = &pages {
-                    cache.insert(cache_key, Arc::clone(pages), Instant::now());
+                    cache.insert(cache_key, Arc::clone(pages), Instant::now(), ttl);
                 }
                 pages
             }
@@ -1701,34 +1711,39 @@ mod cache_tests {
     fn later_pages_reuse_the_composed_section_and_page_one_replaces_it() {
         let cache = DiscoverySectionCache::default();
         let start = Instant::now();
+        let ttl = Duration::from_mins(2);
         let first = pages("Synthetic First");
-        cache.insert(key("viewer-a"), Arc::clone(&first), start);
+        cache.insert(key("viewer-a"), Arc::clone(&first), start, ttl);
 
         let second_page = cache
-            .pages_for_offset(&key("viewer-a"), 40, start)
+            .pages_for_offset(&key("viewer-a"), 40, start, ttl)
             .expect("a later page is served from the cache");
         assert!(Arc::ptr_eq(&second_page, &first));
 
         // Page one never reads the cache; its recomposed section replaces
         // the entry.
-        assert!(cache.pages_for_offset(&key("viewer-a"), 0, start).is_none());
+        assert!(
+            cache
+                .pages_for_offset(&key("viewer-a"), 0, start, ttl)
+                .is_none()
+        );
         let recomposed = pages("Synthetic Recomposed");
-        cache.insert(key("viewer-a"), Arc::clone(&recomposed), start);
+        cache.insert(key("viewer-a"), Arc::clone(&recomposed), start, ttl);
         let after = cache
-            .pages_for_offset(&key("viewer-a"), 40, start)
+            .pages_for_offset(&key("viewer-a"), 40, start, ttl)
             .expect("the replaced entry is served");
         assert!(Arc::ptr_eq(&after, &recomposed));
 
         assert!(
             cache
-                .pages_for_offset(&key("viewer-b"), 40, start)
+                .pages_for_offset(&key("viewer-b"), 40, start, ttl)
                 .is_none()
         );
 
-        let expired_at = start + DISCOVERY_SECTION_CACHE_TTL;
+        let expired_at = start + ttl;
         assert!(
             cache
-                .pages_for_offset(&key("viewer-a"), 40, expired_at)
+                .pages_for_offset(&key("viewer-a"), 40, expired_at, ttl)
                 .is_none()
         );
         let entries = cache.entries.lock().unwrap_or_else(PoisonError::into_inner);

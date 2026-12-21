@@ -3541,6 +3541,12 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "找不到媒體庫。",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "上限為必填，且必須大於零。",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "失敗工作流程的保留期不得短於已完成工作流程的保留期。",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "過時圖片的可用期限不得短於圖片的有效期。",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "維護設定的數值超出允許範圍。",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "至少需要變更一項媒體設定。",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

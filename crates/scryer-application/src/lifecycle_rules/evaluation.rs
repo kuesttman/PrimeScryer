@@ -1208,6 +1208,40 @@ pub(crate) enum LifecycleEvaluationScope<'a> {
     Titles(&'a [Title]),
 }
 
+/// Activating a dormant claim can expose an already expired lease to a rule.
+fn scheduled_lease_recovery_due(last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    last.is_none_or(|previous| now.signed_duration_since(previous) >= chrono::Duration::hours(8))
+}
+
+fn claim_scheduled_dormant_lease_activation(
+    last: &mut Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> bool {
+    if !scheduled_lease_recovery_due(*last, now) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+#[cfg(test)]
+#[test]
+fn frequent_lease_ticks_preserve_the_dormant_activation_floor() {
+    let first = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
+    let mut last = None;
+    assert!(claim_scheduled_dormant_lease_activation(&mut last, first));
+    for hours in 1..8 {
+        assert!(!claim_scheduled_dormant_lease_activation(
+            &mut last,
+            first + chrono::Duration::hours(hours),
+        ));
+    }
+    assert!(claim_scheduled_dormant_lease_activation(
+        &mut last,
+        first + chrono::Duration::hours(8),
+    ));
+}
+
 impl AppUseCase {
     /// Job body for [`JobKey::LifecycleRuleEvaluation`].
     ///
@@ -1219,7 +1253,8 @@ impl AppUseCase {
     pub(crate) async fn run_lifecycle_rule_evaluation_job(
         &self,
     ) -> AppResult<LifecycleEvaluationReport> {
-        let (leases_expired, leases_activated) = self.reconcile_lifecycle_claims(Utc::now()).await;
+        let (leases_expired, leases_activated) =
+            self.reconcile_lifecycle_claims(Utc::now(), true).await;
         let mut report = self.evaluate_lifecycle_rules(None).await?;
         report.leases_expired = leases_expired;
         report.leases_activated = leases_activated;
@@ -1239,11 +1274,45 @@ impl AppUseCase {
             .begin_lifecycle_rule_fire(rule_set_id)
     }
 
+    pub(crate) async fn lifecycle_lease_tick_has_work(&self) -> bool {
+        let state = &self.runtime.jobs.last_scheduled_dormant_lease_activation;
+        let now = self.runtime.environment.now();
+        let recover = scheduled_lease_recovery_due(*state.lock().await, now);
+        let has_work = self
+            .services
+            .catalog
+            .lifecycle_claims
+            .has_scheduled_reconciliation_work(
+                now,
+                recover,
+                crate::lifecycle_claims::LIFECYCLE_CLAIM_DORMANT_SWEEP_LIMIT,
+            )
+            .await
+            .unwrap_or(true);
+        if recover && !has_work {
+            // Keep the legacy phase even when there is nothing to record.
+            let mut last = state.lock().await;
+            claim_scheduled_dormant_lease_activation(&mut last, now);
+        }
+        has_work
+    }
+
     /// The scheduled pass of [`JobKey::LifecycleRuleEvaluation`]. Rules run
     /// on their own schedules, so the instance-wide tick keeps only the lease
     /// clock; an explicit run still evaluates every rule.
     pub(crate) async fn run_lifecycle_lease_reconciliation_job(&self) -> LifecycleEvaluationReport {
-        let (leases_expired, leases_activated) = self.reconcile_lifecycle_claims(Utc::now()).await;
+        let now = self.runtime.environment.now();
+        let activate_dormant = {
+            let mut last = self
+                .runtime
+                .jobs
+                .last_scheduled_dormant_lease_activation
+                .lock()
+                .await;
+            claim_scheduled_dormant_lease_activation(&mut last, now)
+        };
+        let (leases_expired, leases_activated) =
+            self.reconcile_lifecycle_claims(now, activate_dormant).await;
         LifecycleEvaluationReport {
             leases_expired,
             leases_activated,

@@ -92,6 +92,13 @@ Bulk data to files; read only counts, jq extracts and capped searches.
    For each fix say who does it: a setting change you can make after a yes, a
    UI path, or a host-side action the operator takes.
 
+A housekeeping next run can be a database pass. The
+`maintenanceSettings.housekeepingIntervalHours` setting defaults to 24 hours
+and accepts 6–72 hours. Scheduled recycle-bin purge, pending-entry
+reconciliation and other file maintenance run at least 24 hours apart.
+`housekeepingDeleteBatch` limits only the number of database rows deleted per
+retention transaction (default 5,000, range 500–5,000).
+
 ## Stop and ask
 
 - Before any settings change: show field, current value, proposed value;

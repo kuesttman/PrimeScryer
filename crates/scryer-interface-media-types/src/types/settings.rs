@@ -101,6 +101,108 @@ pub struct PluginAutoUpdateSettingsPayload {
     pub enabled: bool,
 }
 
+#[derive(SimpleObject)]
+/// Effective background maintenance and cache settings.
+pub struct MaintenanceSettingsPayload {
+    /// Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
+    pub lifecycle_lease_reconciliation_interval_hours: i32,
+    /// Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
+    pub housekeeping_interval_hours: i32,
+    /// Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+    pub search_candidate_retention_days: i32,
+    /// Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+    pub search_run_retention_days: i32,
+    /// Days a cached image remains fresh. Default 7, range 1–14.
+    pub image_proxy_fresh_days: i32,
+    /// Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+    pub image_proxy_stale_days: i32,
+    /// Maximum upstream image requests per second per host. Default 100, range 5–100.
+    pub image_proxy_host_rps: i32,
+    /// Maximum burst of upstream image requests per host. Default 100, range 5–100.
+    pub image_proxy_host_burst: i32,
+    /// Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+    pub housekeeping_delete_batch: i32,
+    /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+    pub download_enrichment_positive_ttl_seconds: i32,
+    /// Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+    pub download_enrichment_negative_ttl_seconds: i32,
+    /// Retention in days for completed workflow operations. Default 7, range 7–60.
+    pub workflow_completed_retention_days: i32,
+    /// Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+    pub workflow_warning_failed_retention_days: i32,
+    /// Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+    pub operational_domain_event_retention_days: i32,
+    /// Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+    pub acquisition_telemetry_retention_days: i32,
+    /// Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+    pub prowlarr_sync_interval_minutes: i32,
+    /// Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+    pub list_sync_interval_minutes: i32,
+    /// Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+    pub catalog_source_sync_interval_minutes: i32,
+    /// Rows fetched per full-hash backfill page. Default 32, range 4–64.
+    pub full_hash_backfill_page_size: i32,
+    /// Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+    pub full_hash_backfill_files_per_run: i32,
+    /// Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+    pub full_hash_backfill_interval_minutes: i32,
+    /// Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+    pub title_hydration_idle_poll_seconds: i32,
+    /// Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+    pub discovery_section_cache_ttl_minutes: i32,
+}
+
+#[derive(InputObject)]
+/// Maintenance settings to update. Omitted values keep their current settings.
+pub struct UpdateMaintenanceSettingsInput {
+    /// Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
+    pub lifecycle_lease_reconciliation_interval_hours: Option<i32>,
+    /// Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
+    pub housekeeping_interval_hours: Option<i32>,
+    /// Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+    pub search_candidate_retention_days: Option<i32>,
+    /// Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+    pub search_run_retention_days: Option<i32>,
+    /// Days a cached image remains fresh. Default 7, range 1–14.
+    pub image_proxy_fresh_days: Option<i32>,
+    /// Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
+    pub image_proxy_stale_days: Option<i32>,
+    /// Maximum upstream image requests per second per host. Default 100, range 5–100.
+    pub image_proxy_host_rps: Option<i32>,
+    /// Maximum burst of upstream image requests per host. Default 100, range 5–100.
+    pub image_proxy_host_burst: Option<i32>,
+    /// Maximum database rows deleted in one housekeeping retention transaction. Default 5000, range 500–5000.
+    pub housekeeping_delete_batch: Option<i32>,
+    /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+    pub download_enrichment_positive_ttl_seconds: Option<i32>,
+    /// Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+    pub download_enrichment_negative_ttl_seconds: Option<i32>,
+    /// Retention in days for completed workflow operations. Default 7, range 7–60.
+    pub workflow_completed_retention_days: Option<i32>,
+    /// Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+    pub workflow_warning_failed_retention_days: Option<i32>,
+    /// Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+    pub operational_domain_event_retention_days: Option<i32>,
+    /// Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+    pub acquisition_telemetry_retention_days: Option<i32>,
+    /// Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+    pub prowlarr_sync_interval_minutes: Option<i32>,
+    /// Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+    pub list_sync_interval_minutes: Option<i32>,
+    /// Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+    pub catalog_source_sync_interval_minutes: Option<i32>,
+    /// Rows fetched per full-hash backfill page. Default 32, range 4–64.
+    pub full_hash_backfill_page_size: Option<i32>,
+    /// Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
+    pub full_hash_backfill_files_per_run: Option<i32>,
+    /// Minutes between full-hash backfill starts within the overnight window. Default 30, range 15–240.
+    pub full_hash_backfill_interval_minutes: Option<i32>,
+    /// Fallback title hydration polling interval in seconds. New work still wakes the worker. Default 30, range 15–120.
+    pub title_hydration_idle_poll_seconds: Option<i32>,
+    /// Minutes a composed Discovery section can be reused for later pages. Default 5, range 2–30.
+    pub discovery_section_cache_ttl_minutes: Option<i32>,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Acquisition worker enablement and polling or convergence limits.
 pub struct AcquisitionSettingsPayload {

@@ -4098,6 +4098,12 @@ const el: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Δεν βρέθηκε η βιβλιοθήκη.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Το όριο είναι υποχρεωτικό και πρέπει να είναι μεγαλύτερο από μηδέν.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Οι αποτυχημένες ροές εργασίας πρέπει να διατηρούνται τουλάχιστον όσο οι ολοκληρωμένες.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Η διάρκεια χρήσης παλιών εικόνων πρέπει να είναι τουλάχιστον ίση με τη διάρκεια ισχύος των ενημερωμένων εικόνων.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Η ρύθμιση συντήρησης είναι εκτός του επιτρεπόμενου εύρους.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Απαιτείται τουλάχιστον μία αλλαγή ρύθμισης πολυμέσων.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

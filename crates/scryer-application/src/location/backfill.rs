@@ -61,7 +61,12 @@ use crate::{AppError, AppResult, AppUseCase, MediaFileHashCandidate};
 
 /// Hashing has its own cadence and lifetime; acquisition, RSS and pending
 /// releases never await this worker.
-const FULL_HASH_BACKFILL_INTERVAL: Duration = Duration::from_mins(30);
+use crate::maintenance_settings::{
+    FULL_HASH_BACKFILL_FILES_PER_RUN as FILES_PER_RUN_SETTING, FULL_HASH_BACKFILL_INTERVAL_MINUTES,
+    FULL_HASH_BACKFILL_PAGE_SIZE as PAGE_SIZE_SETTING,
+};
+
+const FULL_HASH_BACKFILL_MAX_DURATION: Duration = Duration::from_mins(30);
 const FULL_HASH_BACKFILL_WINDOW_START_HOUR: u32 = 2;
 const FULL_HASH_BACKFILL_WINDOW_END_HOUR: u32 = 6;
 
@@ -104,14 +109,21 @@ pub(crate) fn next_full_hash_backfill_window<T: TimeZone>(
     None
 }
 
-pub(crate) fn next_full_hash_backfill_run<T: TimeZone>(now: &DateTime<T>) -> Option<DateTime<Utc>> {
-    // Stay on local half-hour ticks instead of delaying from completion or
-    // immediately catching up on a tick missed while the previous batch ran.
-    let elapsed = chrono::Duration::seconds(
-        i64::from(now.minute() * 60 + now.second()) % FULL_HASH_BACKFILL_INTERVAL.as_secs() as i64,
-    ) + chrono::Duration::nanoseconds(i64::from(now.nanosecond()));
+fn next_full_hash_backfill_run<T: TimeZone>(
+    now: &DateTime<T>,
+    interval: Duration,
+) -> Option<DateTime<Utc>> {
+    if !full_hash_backfill_window_open(now) {
+        return next_full_hash_backfill_window(now, false);
+    }
+    // Anchor the interval to the local window opening, skipping missed ticks.
+    let window_seconds = (now.hour() - FULL_HASH_BACKFILL_WINDOW_START_HOUR) * 3600
+        + now.minute() * 60
+        + now.second();
+    let elapsed = chrono::Duration::seconds(i64::from(window_seconds) % interval.as_secs() as i64)
+        + chrono::Duration::nanoseconds(i64::from(now.nanosecond()));
     let next_tick = now.with_timezone(&Utc)
-        + chrono::Duration::from_std(FULL_HASH_BACKFILL_INTERVAL)
+        + chrono::Duration::from_std(interval)
             .expect("full-hash backfill interval fits chrono duration")
         - elapsed;
     if full_hash_backfill_window_open(&next_tick.with_timezone(&now.timezone())) {
@@ -125,6 +137,8 @@ pub async fn start_full_hash_backfill_worker(
     app: AppUseCase,
     shutdown: tokio_util::sync::CancellationToken,
 ) {
+    let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
+    let mut interval = app.full_hash_backfill_interval().await;
     let mut next_run =
         next_full_hash_backfill_window(&app.runtime.environment.now().with_timezone(&Local), true)
             .expect("a future full-hash backfill window must be available");
@@ -143,7 +157,22 @@ pub async fn start_full_hash_backfill_worker(
         tokio::select! {
             biased;
             _ = shutdown.cancelled() => break,
+            changed = settings_changed.recv() => {
+                if crate::maintenance_settings::setting_changed(
+                    changed, FULL_HASH_BACKFILL_INTERVAL_MINUTES.key,
+                ) {
+                    let new_interval = app.full_hash_backfill_interval().await;
+                    if interval != new_interval {
+                        interval = new_interval;
+                        next_run = next_full_hash_backfill_run(
+                            &app.runtime.environment.now().with_timezone(&Local), interval,
+                        ).expect("a future full-hash backfill run must be available");
+                    }
+                }
+                continue;
+            }
             _ = tokio::time::sleep(wait) => {},
+
         }
 
         let now = app.runtime.environment.now().with_timezone(&Local);
@@ -171,9 +200,12 @@ pub async fn start_full_hash_backfill_worker(
                 run.await
             },
         };
-        next_run =
-            next_full_hash_backfill_run(&app.runtime.environment.now().with_timezone(&Local))
-                .expect("a future full-hash backfill run must be available");
+        interval = app.full_hash_backfill_interval().await;
+        next_run = next_full_hash_backfill_run(
+            &app.runtime.environment.now().with_timezone(&Local),
+            interval,
+        )
+        .expect("a future full-hash backfill run must be available");
         let key = crate::ServiceKey::FullHashBackfill;
         match outcome {
             Ok(Ok(())) => services.finished(key, None),
@@ -218,7 +250,7 @@ impl Default for FullHashBackfillOptions {
         Self {
             page_size: FULL_HASH_BACKFILL_PAGE_SIZE,
             files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN,
-            max_duration: FULL_HASH_BACKFILL_INTERVAL,
+            max_duration: FULL_HASH_BACKFILL_MAX_DURATION,
             scheduled: false,
             #[cfg(test)]
             after_file: None,
@@ -404,6 +436,14 @@ impl OwnedScope {
 }
 
 impl AppUseCase {
+    async fn full_hash_backfill_interval(&self) -> Duration {
+        let minutes = FULL_HASH_BACKFILL_INTERVAL_MINUTES
+            .load(Some(self.services.config.settings.as_ref()))
+            .await
+            .unwrap_or(FULL_HASH_BACKFILL_INTERVAL_MINUTES.default);
+        Duration::from_mins(minutes as u64)
+    }
+
     /// One bounded pass over the full-hash backfill queue.
     ///
     /// Never returns an error for a file it could not read: an unreachable
@@ -414,7 +454,10 @@ impl AppUseCase {
         &self,
         trigger: crate::JobTriggerSource,
     ) -> AppResult<FullHashBackfillSummary> {
+        let repository = Some(self.services.config.settings.as_ref());
         self.run_full_hash_backfill_with_options(FullHashBackfillOptions {
+            page_size: PAGE_SIZE_SETTING.load(repository).await? as u32,
+            files_per_run: FILES_PER_RUN_SETTING.load(repository).await? as usize,
             scheduled: trigger != crate::JobTriggerSource::Manual,
             ..Default::default()
         })
@@ -1069,7 +1112,7 @@ mod tests {
             [(5, 2, 30), (30, 3, 0), (45, 3, 0), (95, 4, 0)]
         {
             let completed = started + chrono::Duration::minutes(duration_minutes);
-            let next = next_full_hash_backfill_run(&completed)
+            let next = next_full_hash_backfill_run(&completed, Duration::from_mins(30))
                 .unwrap()
                 .with_timezone(&zone);
             assert_eq!(
@@ -1089,10 +1132,20 @@ mod tests {
             .with_nanosecond(123_456_789)
             .unwrap();
         assert_eq!(
-            next_full_hash_backfill_run(&completed)
+            next_full_hash_backfill_run(&completed, Duration::from_mins(30))
                 .unwrap()
                 .with_timezone(&zone),
             zone.with_ymd_and_hms(2026, 9, 12, 3, 0, 0).unwrap()
+        );
+    }
+
+    #[test]
+    fn full_hash_backfill_uses_the_configured_interval_within_the_window() {
+        let zone = FixedOffset::east_opt(0).unwrap();
+        let now = zone.with_ymd_and_hms(2026, 9, 12, 3, 1, 0).unwrap();
+        assert_eq!(
+            next_full_hash_backfill_run(&now, Duration::from_mins(45)),
+            Utc.with_ymd_and_hms(2026, 9, 12, 3, 30, 0).single(),
         );
     }
 
@@ -1101,7 +1154,7 @@ mod tests {
         let zone = FixedOffset::west_opt(6 * 60 * 60).unwrap();
         let inside_window = zone.with_ymd_and_hms(2026, 9, 12, 2, 0, 0).unwrap();
         assert_eq!(
-            next_full_hash_backfill_run(&inside_window)
+            next_full_hash_backfill_run(&inside_window, Duration::from_mins(30))
                 .unwrap()
                 .with_timezone(&zone),
             zone.with_ymd_and_hms(2026, 9, 12, 2, 30, 0).unwrap()
@@ -1110,7 +1163,7 @@ mod tests {
         for (hour, minute) in [(5, 45), (6, 0), (7, 15)] {
             let completed = zone.with_ymd_and_hms(2026, 9, 12, hour, minute, 0).unwrap();
             assert_eq!(
-                next_full_hash_backfill_run(&completed)
+                next_full_hash_backfill_run(&completed, Duration::from_mins(30))
                     .unwrap()
                     .with_timezone(&zone),
                 zone.with_ymd_and_hms(2026, 9, 13, 2, 0, 0).unwrap()

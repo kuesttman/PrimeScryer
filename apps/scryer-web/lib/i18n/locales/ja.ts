@@ -7014,6 +7014,12 @@ const ja: LocaleDictionary = {
     "ライブラリが見つかりませんでした。",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "上限は必須で、0 より大きい値である必要があります。",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "失敗したワークフローの保持期間は、完了したワークフローの保持期間以上にしてください。",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "古い画像を使用できる期間は、画像を新しいとみなす期間以上にしてください。",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "メンテナンス設定の値が許容範囲外です。",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "メディア設定の変更が少なくとも 1 つ必要です。",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

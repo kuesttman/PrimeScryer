@@ -1346,3 +1346,140 @@ async fn graphql_start_application_upgrade_requires_mfa_step_up() {
     .await;
     assert_mfa_step_up_required(&body);
 }
+
+#[tokio::test]
+async fn housekeeping_retains_workflows_and_events_until_the_configured_cutoffs() {
+    use scryer_application::maintenance_settings::{
+        ACQUISITION_TELEMETRY_RETENTION_DAYS, MaintenanceSettingsPatch,
+        OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS, WORKFLOW_COMPLETED_RETENTION_DAYS,
+        WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+    };
+
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    ctx.settings_store
+        .batch_ensure_setting_definitions(
+            [
+                WORKFLOW_COMPLETED_RETENTION_DAYS,
+                WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+                OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS,
+                ACQUISITION_TELEMETRY_RETENTION_DAYS,
+            ]
+            .into_iter()
+            .map(|definition| SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: definition.key.into(),
+                data_type: "number".into(),
+                default_value_json: definition.default.to_string(),
+                is_sensitive: false,
+                validation_json: None,
+            })
+            .collect(),
+        )
+        .await
+        .unwrap();
+    ctx.app
+        .update_maintenance_settings(
+            &admin,
+            MaintenanceSettingsPatch {
+                workflow_completed_retention_days: Some(14),
+                workflow_warning_failed_retention_days: Some(45),
+                operational_domain_event_retention_days: Some(7),
+                acquisition_telemetry_retention_days: Some(5),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+    let now = Utc::now();
+    for (id, status, age) in [
+        ("psc99-retention-completed-keep", "completed", 10),
+        ("psc99-retention-completed-expired", "completed", 20),
+        ("psc99-retention-failed-keep", "failed", 35),
+        ("psc99-retention-failed-expired", "failed", 60),
+        ("psc99-retention-latest", "completed", 0),
+    ] {
+        let at = (now - Duration::days(age)).to_rfc3339();
+        sqlx::query(
+            "INSERT INTO workflow_operations (
+                id, operation_type, job_key, status, started_at, completed_at, created_at, updated_at
+             ) VALUES (?, 'housekeeping', 'housekeeping', ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(status)
+        .bind(&at)
+        .bind(&at)
+        .bind(&at)
+        .bind(&at)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    }
+
+    for (id, event_type, age) in [
+        (
+            "psc99-retention-operational-keep",
+            "library_scan_progressed",
+            5,
+        ),
+        (
+            "psc99-retention-operational-expired",
+            "library_scan_progressed",
+            10,
+        ),
+        (
+            "psc99-retention-telemetry-keep",
+            "acquisition_search_completed",
+            3,
+        ),
+        (
+            "psc99-retention-telemetry-expired",
+            "acquisition_search_completed",
+            8,
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO domain_events (
+                event_id, occurred_at, schema_version, stream_kind, event_type, payload_json
+             ) VALUES (?, ?, 1, 'test', ?, '{}')",
+        )
+        .bind(id)
+        .bind((now - Duration::days(age)).to_rfc3339())
+        .bind(event_type)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    }
+
+    ctx.app.run_housekeeping(&admin).await.unwrap();
+
+    let workflows: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM workflow_operations WHERE id LIKE 'psc99-retention-%' ORDER BY id",
+    )
+    .fetch_all(ctx.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        workflows,
+        [
+            "psc99-retention-completed-keep",
+            "psc99-retention-failed-keep",
+            "psc99-retention-latest",
+        ],
+    );
+    let events: Vec<String> = sqlx::query_scalar(
+        "SELECT event_id FROM domain_events WHERE event_id LIKE 'psc99-retention-%' ORDER BY event_id",
+    )
+    .fetch_all(ctx.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        events,
+        [
+            "psc99-retention-operational-keep",
+            "psc99-retention-telemetry-keep"
+        ],
+    );
+}

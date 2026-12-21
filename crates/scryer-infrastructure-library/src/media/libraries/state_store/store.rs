@@ -148,6 +148,7 @@ pub struct SubtitleDownloadStore {
 #[derive(Clone)]
 pub struct HousekeepingStore {
     datastore: StoreDatastore,
+    delete_batch: i64,
 }
 
 macro_rules! impl_store_new {
@@ -163,7 +164,16 @@ macro_rules! impl_store_new {
 impl_store_new!(LibraryProbeStore);
 impl_store_new!(BlocklistStore);
 impl_store_new!(SubtitleDownloadStore);
-impl_store_new!(HousekeepingStore);
+impl HousekeepingStore {
+    pub fn new(datastore: StoreDatastore) -> Self {
+        Self {
+            datastore,
+            delete_batch: i64::from(
+                scryer_application::maintenance_settings::HOUSEKEEPING_DELETE_BATCH.default,
+            ),
+        }
+    }
+}
 
 impl PendingReleaseStore {
     pub fn new(
@@ -2084,20 +2094,17 @@ async fn execute_housekeeping_delete(
     Ok(rows_affected as u32)
 }
 
-/// Most rows one retention batch deletes, so a large backlog never holds the
-/// single SQLite writer for one long statement.
-const HOUSEKEEPING_DELETE_BATCH: i64 = 5_000;
-
 /// Ids per statement when a title id list is too long for one statement.
 const HOUSEKEEPING_TITLE_ID_CHUNK: usize = 900;
 
 /// Deletes every `table` row matching `predicate`, the same rows one
 /// unbounded `DELETE ... WHERE predicate` removes, in batches of at most
-/// [`HOUSEKEEPING_DELETE_BATCH`] keyed by `key`, one write transaction each.
+/// `batch_size` keyed by `key`, one write transaction each.
 ///
 /// A read asks first whether any row matches, so a prune with nothing to do
 /// takes no write transaction. `predicate` binds `args` with `{}`.
 async fn execute_housekeeping_delete_batched(
+    batch_size: i64,
     datastore: &StoreDatastore,
     op_name: &'static str,
     table: &'static str,
@@ -2111,7 +2118,7 @@ async fn execute_housekeeping_delete_batched(
           WHERE {key} IN (SELECT {key} FROM {table} WHERE {predicate} LIMIT {{}})"
     );
     let mut delete_args = args.clone();
-    delete_args.push(SqlArg::I64(HOUSEKEEPING_DELETE_BATCH));
+    delete_args.push(SqlArg::I64(batch_size));
     let mut deleted_total = 0u64;
     loop {
         if SqlRuntime::fetch_optional(datastore.read_exec(), &probe_sql, &args)
@@ -2127,7 +2134,7 @@ async fn execute_housekeeping_delete_batched(
         })
         .await?;
         deleted_total = deleted_total.saturating_add(deleted);
-        if deleted < HOUSEKEEPING_DELETE_BATCH as u64 {
+        if deleted < batch_size as u64 {
             break;
         }
     }
@@ -2207,6 +2214,13 @@ async fn delete_media_files_by_ids_shared(
 
 #[async_trait]
 impl HousekeepingRepository for HousekeepingStore {
+    fn with_delete_batch(&self, size: i32) -> Option<Box<dyn HousekeepingRepository>> {
+        Some(Box::new(Self {
+            datastore: self.datastore.clone(),
+            delete_batch: i64::from(size.clamp(500, 5000)),
+        }))
+    }
+
     async fn delete_stale_workflow_operations(
         &self,
         completed_days: i64,
@@ -2217,6 +2231,7 @@ impl HousekeepingRepository for HousekeepingStore {
         // user-defined job shares the `custom_job` key, so those runs keep
         // one per operation type (one per script) instead of one in total.
         let deleted = execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_stale_workflow_operations",
             "workflow_operations",
@@ -2253,6 +2268,7 @@ impl HousekeepingRepository for HousekeepingStore {
         .await?;
         // A request receipt whose run is gone can no longer resolve a replay.
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_orphaned_workflow_private_inputs",
             "workflow_private_inputs",
@@ -2267,6 +2283,7 @@ impl HousekeepingRepository for HousekeepingStore {
         // A compatibility-API command is kept as long as any of its runs is,
         // and its run rows go with it.
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_orphaned_arr_compat_commands",
             "arr_compat_commands",
@@ -2276,6 +2293,7 @@ impl HousekeepingRepository for HousekeepingStore {
         )
         .await?;
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_orphaned_arr_compat_command_runs",
             "arr_compat_command_runs",
@@ -2287,6 +2305,7 @@ impl HousekeepingRepository for HousekeepingStore {
         // A compatibility-API history id goes once the grab or import it
         // names is gone.
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_orphaned_arr_compat_submission_history_ids",
             "arr_compat_ids",
@@ -2296,6 +2315,7 @@ impl HousekeepingRepository for HousekeepingStore {
         )
         .await?;
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_orphaned_arr_compat_import_history_ids",
             "arr_compat_ids",
@@ -2309,6 +2329,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_release_decisions_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_release_decisions_older_than",
             "release_decisions",
@@ -2326,6 +2347,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_release_attempts_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_release_attempts_older_than",
             "release_download_attempts",
@@ -2344,6 +2366,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_history_events_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_history_events_older_than",
             "history_events",
@@ -2375,6 +2398,7 @@ impl HousekeepingRepository for HousekeepingStore {
                 .map(|event_type| SqlArg::Text(event_type.as_str().to_string())),
         );
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_domain_events_older_than_for_types",
             "domain_events",
@@ -2387,6 +2411,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_download_import_artifacts_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_download_import_artifacts_older_than",
             "download_import_artifacts",
@@ -2413,6 +2438,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_terminal_imports_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_terminal_imports_older_than",
             "imports",
@@ -2429,6 +2455,7 @@ impl HousekeepingRepository for HousekeepingStore {
         days: i64,
     ) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_terminal_download_queue_commands_older_than",
             "download_queue_commands",
@@ -2443,6 +2470,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_rule_set_history_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_rule_set_history_older_than",
             "rule_set_history",
@@ -2455,6 +2483,7 @@ impl HousekeepingRepository for HousekeepingStore {
 
     async fn delete_lifecycle_evaluation_runs_older_than(&self, days: i64) -> AppResult<u32> {
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_lifecycle_evaluation_runs_older_than",
             "lifecycle_evaluation_runs",
@@ -2472,6 +2501,7 @@ impl HousekeepingRepository for HousekeepingStore {
         // newest run of each candidate generation is kept whatever it is:
         // a newer run of the same generation must exist for a row to go.
         execute_housekeeping_delete_batched(
+            self.delete_batch,
             &self.datastore,
             "delete_held_lifecycle_action_runs_older_than",
             "lifecycle_action_runs",

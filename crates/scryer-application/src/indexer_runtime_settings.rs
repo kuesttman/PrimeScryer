@@ -1,9 +1,9 @@
 use crate::{
-    AppError, AppResult, SETTINGS_SCOPE_SYSTEM, SettingsRepository,
+    AppError, AppResult, RefusalFact, SETTINGS_SCOPE_SYSTEM, SettingsRepository,
     error_reasons::settings::ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE,
 };
 
-/// A bounded integer setting used by acquisition operations.
+/// A bounded integer setting used by runtime operations.
 pub struct AcquisitionIntegerSetting {
     pub key: &'static str,
     pub default: i32,
@@ -32,7 +32,7 @@ impl AcquisitionIntegerSetting {
         tracing::warn!(
             setting = self.key,
             default = self.default,
-            "invalid persisted acquisition setting; using its default"
+            "invalid persisted runtime setting; using its default"
         );
         Ok(self.default)
     }
@@ -46,12 +46,17 @@ impl AcquisitionIntegerSetting {
     }
 
     fn refusal(&self) -> AppError {
-        AppError::validation_refused(
+        AppError::validation_refused_with_facts(
             self.reason,
             format!(
                 "{} must be an integer from {} to {}",
                 self.key, self.minimum, self.maximum
             ),
+            vec![
+                RefusalFact::new("setting", self.key),
+                RefusalFact::new("minimum", self.minimum.to_string()),
+                RefusalFact::new("maximum", self.maximum.to_string()),
+            ],
         )
     }
 }

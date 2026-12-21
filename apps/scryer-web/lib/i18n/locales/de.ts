@@ -7063,6 +7063,12 @@ const de: LocaleDictionary = {
     "Die Bibliothek wurde nicht gefunden.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Ein Limit ist erforderlich und muss größer als null sein.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Fehlgeschlagene Workflows müssen mindestens so lange aufbewahrt werden wie abgeschlossene.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Die Nutzungsdauer veralteter Bilder muss mindestens der Gültigkeitsdauer frischer Bilder entsprechen.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "Die Wartungseinstellung liegt außerhalb des zulässigen Bereichs.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Mindestens eine Änderung an den Medieneinstellungen ist erforderlich.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

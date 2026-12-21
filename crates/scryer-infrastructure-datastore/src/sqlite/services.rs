@@ -283,6 +283,12 @@ impl SqliteServices {
         .map_err(|err| AppError::Repository(err.to_string()))?;
         // PrimeScryer: the fork's own migration track runs after upstream.
         crate::ps_migrations::sqlite::run_ps_migrations(&pool, migration_mode).await?;
+        let writer_gate = new_writer_gate();
+        crate::maintenance_indexes::reconcile(
+            &StoreDatastore::sqlite(pool.clone(), writer_gate.clone()),
+            migration_mode,
+        )
+        .await?;
         if matches!(migration_mode, MigrationMode::Apply) {
             crate::queries::title_search::seed_title_search_projection_if_stale(&pool).await?;
             if !is_memory {
@@ -293,7 +299,7 @@ impl SqliteServices {
         Ok(Self {
             pool,
             encryption_key: Arc::new(RwLock::new(None)),
-            writer_gate: new_writer_gate(),
+            writer_gate,
         })
     }
 

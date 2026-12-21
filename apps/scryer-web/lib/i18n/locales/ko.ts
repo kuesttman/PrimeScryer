@@ -6876,6 +6876,12 @@ const ko: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "라이브러리를 찾을 수 없습니다.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "제한값은 필수이며 0보다 커야 합니다.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "실패한 워크플로의 보관 기간은 완료된 워크플로의 보관 기간 이상이어야 합니다.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "오래된 이미지의 사용 가능 기간은 이미지를 최신으로 간주하는 기간 이상이어야 합니다.",
+  "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
+    "유지 관리 설정 값이 허용 범위를 벗어났습니다.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "미디어 설정 변경이 하나 이상 필요합니다.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":

@@ -201,7 +201,12 @@ gql "$O/CreateLifecycleRule.graphql" c.json | jq -c '.data.createLifecycleRuleSe
 ```
 
 `maxTitlesPerRun` is required for a rule that deletes. Omitting `schedule`
-means every 8 hours.
+means every 8 hours. The API setting
+`maintenanceSettings.lifecycleLeaseReconciliationIntervalHours` controls
+global lease reconciliation only (default 8 hours, range 1–24). Scheduled
+activation of dormant leases is at least 8 hours apart because an already
+expired lease can make a title eligible for removal. Each rule evaluates and
+acts on the schedule saved for that rule.
 
 ### 6. Dry run and watch (side effects: confirm each)
 

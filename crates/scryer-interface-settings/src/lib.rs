@@ -377,6 +377,37 @@ fn from_acquisition_settings(
     }
 }
 
+pub(crate) fn from_maintenance_settings(
+    settings: scryer_application::maintenance_settings::MaintenanceSettings,
+) -> MaintenanceSettingsPayload {
+    MaintenanceSettingsPayload {
+        prowlarr_sync_interval_minutes: settings.prowlarr_sync_interval_minutes,
+        list_sync_interval_minutes: settings.list_sync_interval_minutes,
+        catalog_source_sync_interval_minutes: settings.catalog_source_sync_interval_minutes,
+        workflow_completed_retention_days: settings.workflow_completed_retention_days,
+        workflow_warning_failed_retention_days: settings.workflow_warning_failed_retention_days,
+        operational_domain_event_retention_days: settings.operational_domain_event_retention_days,
+        acquisition_telemetry_retention_days: settings.acquisition_telemetry_retention_days,
+        download_enrichment_positive_ttl_seconds: settings.download_enrichment_positive_ttl_seconds,
+        download_enrichment_negative_ttl_seconds: settings.download_enrichment_negative_ttl_seconds,
+        housekeeping_delete_batch: settings.housekeeping_delete_batch,
+        image_proxy_fresh_days: settings.image_proxy_fresh_days,
+        image_proxy_stale_days: settings.image_proxy_stale_days,
+        image_proxy_host_rps: settings.image_proxy_host_rps,
+        image_proxy_host_burst: settings.image_proxy_host_burst,
+        search_candidate_retention_days: settings.search_candidate_retention_days,
+        search_run_retention_days: settings.search_run_retention_days,
+        housekeeping_interval_hours: settings.housekeeping_interval_hours,
+        lifecycle_lease_reconciliation_interval_hours: settings
+            .lifecycle_lease_reconciliation_interval_hours,
+        full_hash_backfill_page_size: settings.full_hash_backfill_page_size,
+        full_hash_backfill_files_per_run: settings.full_hash_backfill_files_per_run,
+        full_hash_backfill_interval_minutes: settings.full_hash_backfill_interval_minutes,
+        title_hydration_idle_poll_seconds: settings.title_hydration_idle_poll_seconds,
+        discovery_section_cache_ttl_minutes: settings.discovery_section_cache_ttl_minutes,
+    }
+}
+
 fn from_general_settings(settings: scryer_application::GeneralSettings) -> GeneralSettingsPayload {
     GeneralSettingsPayload {
         source_import_probe_concurrency: settings.source_import_probe_concurrency,
@@ -1153,6 +1184,19 @@ impl SettingsQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_acquisition_settings(settings, movie_availability))
+    }
+
+    /// Returns the settings that control background maintenance and caches.
+    async fn maintenance_settings(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<MaintenanceSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.get_maintenance_settings(&actor)
+            .await
+            .map(from_maintenance_settings)
+            .map_err(to_gql_error)
     }
 
     /// Returns system settings, effective image-cache limits, and trusted plugin certificates.
