@@ -57,7 +57,7 @@ fn parse_budgets(
         .filter(|seconds| *seconds > 0)
         .map_or(feedback_default, Duration::from_secs);
 
-    if http >= plugin || plugin >= feedback_default || plugin >= feedback {
+    if http >= plugin || plugin >= feedback {
         return Err(DownloadClientBudgetError::InvalidOrder);
     }
     Ok(Budgets {
@@ -107,6 +107,15 @@ mod tests {
         assert_eq!(configured.http, Duration::from_secs(40));
         assert_eq!(configured.plugin, Duration::from_secs(200));
         assert_eq!(configured.feedback, Duration::from_secs(600));
+
+        let legacy_only = parse_budgets(|key| match key {
+            PLUGIN => Ok("300".into()),
+            LEGACY_FEEDBACK => Ok("600".into()),
+            _ => Err(VarError::NotPresent),
+        })
+        .unwrap();
+        assert_eq!(legacy_only.plugin, Duration::from_secs(300));
+        assert_eq!(legacy_only.feedback, Duration::from_secs(600));
 
         assert!(matches!(
             parse_budgets(|key| if key == HTTP {
