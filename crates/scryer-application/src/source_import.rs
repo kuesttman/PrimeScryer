@@ -83,7 +83,7 @@ impl SourceProbeAdmission {
             released.as_mut().enable();
             if self
                 .active
-                .fetch_update(Relaxed, Relaxed, |active| {
+                .try_update(Relaxed, Relaxed, |active| {
                     (active < limit).then_some(active + 1)
                 })
                 .is_ok()
