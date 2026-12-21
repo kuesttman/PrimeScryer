@@ -19184,6 +19184,9 @@ Signed 64-bit integer scalar for counts, sizes, sequences, and other values that
 """
 scalar Long
 
+"""
+Effective background maintenance and cache settings.
+"""
 type MaintenanceSettingsPayload {
 	"""
 	Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
@@ -23802,7 +23805,12 @@ type MutationRoot {
 	"""
 	Saves the supplied background maintenance and cache settings.
 	"""
-	updateMaintenanceSettings(input: UpdateMaintenanceSettingsInput!): MaintenanceSettingsPayload!
+	updateMaintenanceSettings(
+		"""
+		Maintenance settings to update.
+		"""
+		input: UpdateMaintenanceSettingsInput!
+	): MaintenanceSettingsPayload!
 	"""
 	Saves general system settings after checking the system-settings permission.
 	"""
@@ -46628,6 +46636,9 @@ input UpdateListSubscriptionInput {
 	onLeave: ListOnLeave
 }
 
+"""
+Maintenance settings to update. Omitted values keep their current settings.
+"""
 input UpdateMaintenanceSettingsInput {
 	"""
 	Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.

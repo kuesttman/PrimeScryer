@@ -102,6 +102,7 @@ pub struct PluginAutoUpdateSettingsPayload {
 }
 
 #[derive(SimpleObject)]
+/// Effective background maintenance and cache settings.
 pub struct MaintenanceSettingsPayload {
     /// Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
     pub lifecycle_lease_reconciliation_interval_hours: i32,
@@ -152,6 +153,7 @@ pub struct MaintenanceSettingsPayload {
 }
 
 #[derive(InputObject)]
+/// Maintenance settings to update. Omitted values keep their current settings.
 pub struct UpdateMaintenanceSettingsInput {
     /// Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
     pub lifecycle_lease_reconciliation_interval_hours: Option<i32>,

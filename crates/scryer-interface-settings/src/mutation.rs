@@ -1222,7 +1222,7 @@ impl SettingsMutations {
     async fn update_maintenance_settings(
         &self,
         ctx: &Context<'_>,
-        input: UpdateMaintenanceSettingsInput,
+        #[graphql(desc = "Maintenance settings to update.")] input: UpdateMaintenanceSettingsInput,
     ) -> GqlResult<MaintenanceSettingsPayload> {
         let app = app_from_ctx(ctx)?;
         let actor =
