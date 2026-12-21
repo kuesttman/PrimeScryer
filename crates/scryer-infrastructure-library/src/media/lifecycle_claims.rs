@@ -39,7 +39,7 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
         let due = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT 1 AS present FROM lifecycle_claims
-              WHERE state = 'active' AND expires_at <= {} LIMIT 1",
+              WHERE state = 'active' AND expires_at <= {} ORDER BY expires_at LIMIT 1",
             &[SqlArg::Timestamp(now)],
         )
         .await?

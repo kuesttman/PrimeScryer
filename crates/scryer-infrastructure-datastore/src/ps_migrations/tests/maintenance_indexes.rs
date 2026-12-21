@@ -31,7 +31,7 @@ const PLAN_CASES: &[(&str, &str)] = &[
         "ps_idx_search_runs_created_at",
     ),
     (
-        "SELECT 1 FROM lifecycle_claims WHERE state = 'active' AND expires_at <= '2026-01-01' LIMIT 1",
+        "SELECT 1 FROM lifecycle_claims WHERE state = 'active' AND expires_at <= '2026-01-01' ORDER BY expires_at LIMIT 1",
         "ps_idx_lifecycle_claims_active_expiry",
     ),
     (
@@ -91,8 +91,23 @@ async fn postgres_maintenance_index_reconciliation_and_query_plans() {
     reconcile(&db, MigrationMode::Apply).await.unwrap();
     assert!(index_exists(&db, &INDEXES[0]).await.unwrap());
 
+    sqlx::query(
+        "INSERT INTO lifecycle_claims (id, title_id, producer, state, expires_at)
+         SELECT 'synthetic-lease-' || n, 'synthetic-title', 'system',
+                'active', CASE WHEN n = 1 THEN TIMESTAMPTZ '2025-01-01 00:00:00+00'
+                               ELSE TIMESTAMPTZ '2027-01-01 00:00:00+00' END
+         FROM generate_series(1, 3000) AS sample(n)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("ANALYZE lifecycle_claims")
+        .execute(&pool)
+        .await
+        .unwrap();
+
     let mut tx = pool.begin().await.unwrap();
-    // On empty fixtures, ask whether each query has the intended index path.
+    // Search tables are empty in this fixture. Check whether they have an index path.
     sqlx::query("SET LOCAL enable_seqscan = off")
         .execute(&mut *tx)
         .await
