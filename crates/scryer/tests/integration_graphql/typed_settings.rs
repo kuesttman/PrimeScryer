@@ -2658,6 +2658,7 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
 async fn graphql_maintenance_settings_validate_ranges_before_saving() {
     use scryer_application::maintenance_settings::{
         FULL_HASH_BACKFILL_PAGE_SIZE, TITLE_HYDRATION_IDLE_POLL_SECONDS,
+        WORKFLOW_COMPLETED_RETENTION_DAYS, WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
     };
 
     let ctx = TestContext::new().await;
@@ -2714,6 +2715,18 @@ async fn graphql_maintenance_settings_validate_ranges_before_saving() {
         );
         let after = gql(&ctx, query, json!({})).await;
         assert_eq!(after["data"], defaults["data"]);
+    }
+
+    for input in [
+        json!({"workflowCompletedRetentionDays": 6}),
+        json!({"workflowWarningFailedRetentionDays": 29}),
+        json!({"workflowCompletedRetentionDays": 45, "workflowWarningFailedRetentionDays": 30}),
+    ] {
+        let rejected = gql(&ctx, mutation, json!({"input": input})).await;
+        assert_eq!(
+            rejected["errors"][0]["extensions"]["reason"],
+            "SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE"
+        );
     }
 
     let updated = gql(

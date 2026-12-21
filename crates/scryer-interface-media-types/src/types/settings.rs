@@ -103,6 +103,14 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Retention in days for completed workflow operations. Default 7, range 7–60.
+    pub workflow_completed_retention_days: i32,
+    /// Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+    pub workflow_warning_failed_retention_days: i32,
+    /// Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+    pub operational_domain_event_retention_days: i32,
+    /// Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+    pub acquisition_telemetry_retention_days: i32,
     /// Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
     pub prowlarr_sync_interval_minutes: i32,
     /// Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
@@ -123,6 +131,14 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Retention in days for completed workflow operations. Default 7, range 7–60.
+    pub workflow_completed_retention_days: Option<i32>,
+    /// Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+    pub workflow_warning_failed_retention_days: Option<i32>,
+    /// Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+    pub operational_domain_event_retention_days: Option<i32>,
+    /// Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+    pub acquisition_telemetry_retention_days: Option<i32>,
     /// Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
     pub prowlarr_sync_interval_minutes: Option<i32>,
     /// Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.

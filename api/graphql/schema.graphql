@@ -19186,6 +19186,22 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Retention in days for completed workflow operations. Default 7, range 7–60.
+	"""
+	workflowCompletedRetentionDays: Int!
+	"""
+	Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+	"""
+	workflowWarningFailedRetentionDays: Int!
+	"""
+	Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+	"""
+	operationalDomainEventRetentionDays: Int!
+	"""
+	Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+	"""
+	acquisitionTelemetryRetentionDays: Int!
+	"""
 	Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
 	"""
 	prowlarrSyncIntervalMinutes: Int!
@@ -46569,6 +46585,22 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Retention in days for completed workflow operations. Default 7, range 7–60.
+	"""
+	workflowCompletedRetentionDays: Int
+	"""
+	Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
+	"""
+	workflowWarningFailedRetentionDays: Int
+	"""
+	Retention in days for operational domain events, independent of general history. Default 3, range 3–30.
+	"""
+	operationalDomainEventRetentionDays: Int
+	"""
+	Retention in days for acquisition telemetry, independent of general history. Default 1, range 1–14.
+	"""
+	acquisitionTelemetryRetentionDays: Int
 	"""
 	Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
 	"""

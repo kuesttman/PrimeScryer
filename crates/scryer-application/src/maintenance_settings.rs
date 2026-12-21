@@ -19,13 +19,46 @@ pub const LIST_SYNC_INTERVAL_MINUTES: AcquisitionIntegerSetting = AcquisitionInt
     maximum: 60,
     reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
 };
-pub const CATALOG_SOURCE_SYNC_INTERVAL_MINUTES: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
-    key: "maintenance.catalog_source_sync_interval_minutes",
-    default: 15,
-    minimum: 5,
-    maximum: 60,
-    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
-};
+pub const CATALOG_SOURCE_SYNC_INTERVAL_MINUTES: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.catalog_source_sync_interval_minutes",
+        default: 15,
+        minimum: 5,
+        maximum: 60,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const WORKFLOW_COMPLETED_RETENTION_DAYS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.workflow_completed_retention_days",
+        default: 7,
+        minimum: 7,
+        maximum: 60,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const WORKFLOW_WARNING_FAILED_RETENTION_DAYS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.workflow_warning_failed_retention_days",
+        default: 30,
+        minimum: 30,
+        maximum: 180,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.operational_domain_event_retention_days",
+        default: 3,
+        minimum: 3,
+        maximum: 30,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const ACQUISITION_TELEMETRY_RETENTION_DAYS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.acquisition_telemetry_retention_days",
+        default: 1,
+        minimum: 1,
+        maximum: 14,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -70,6 +103,10 @@ pub struct MaintenanceSettings {
     pub prowlarr_sync_interval_minutes: i32,
     pub list_sync_interval_minutes: i32,
     pub catalog_source_sync_interval_minutes: i32,
+    pub workflow_completed_retention_days: i32,
+    pub workflow_warning_failed_retention_days: i32,
+    pub operational_domain_event_retention_days: i32,
+    pub acquisition_telemetry_retention_days: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -82,6 +119,10 @@ pub struct MaintenanceSettingsPatch {
     pub prowlarr_sync_interval_minutes: Option<i32>,
     pub list_sync_interval_minutes: Option<i32>,
     pub catalog_source_sync_interval_minutes: Option<i32>,
+    pub workflow_completed_retention_days: Option<i32>,
+    pub workflow_warning_failed_retention_days: Option<i32>,
+    pub operational_domain_event_retention_days: Option<i32>,
+    pub acquisition_telemetry_retention_days: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -101,7 +142,21 @@ impl AppUseCase {
         Ok(MaintenanceSettings {
             prowlarr_sync_interval_minutes: PROWLARR_SYNC_INTERVAL_MINUTES.load(repository).await?,
             list_sync_interval_minutes: LIST_SYNC_INTERVAL_MINUTES.load(repository).await?,
-            catalog_source_sync_interval_minutes: CATALOG_SOURCE_SYNC_INTERVAL_MINUTES.load(repository).await?,
+            catalog_source_sync_interval_minutes: CATALOG_SOURCE_SYNC_INTERVAL_MINUTES
+                .load(repository)
+                .await?,
+            workflow_completed_retention_days: WORKFLOW_COMPLETED_RETENTION_DAYS
+                .load(repository)
+                .await?,
+            workflow_warning_failed_retention_days: WORKFLOW_WARNING_FAILED_RETENTION_DAYS
+                .load(repository)
+                .await?,
+            operational_domain_event_retention_days: OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS
+                .load(repository)
+                .await?,
+            acquisition_telemetry_retention_days: ACQUISITION_TELEMETRY_RETENTION_DAYS
+                .load(repository)
+                .await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -127,9 +182,34 @@ impl AppUseCase {
             .await?;
         let mut values = Vec::new();
         for (definition, value) in [
-            (&PROWLARR_SYNC_INTERVAL_MINUTES, patch.prowlarr_sync_interval_minutes),
-            (&LIST_SYNC_INTERVAL_MINUTES, patch.list_sync_interval_minutes),
-            (&CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, patch.catalog_source_sync_interval_minutes),
+            (
+                &PROWLARR_SYNC_INTERVAL_MINUTES,
+                patch.prowlarr_sync_interval_minutes,
+            ),
+            (
+                &LIST_SYNC_INTERVAL_MINUTES,
+                patch.list_sync_interval_minutes,
+            ),
+            (
+                &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
+                patch.catalog_source_sync_interval_minutes,
+            ),
+            (
+                &WORKFLOW_COMPLETED_RETENTION_DAYS,
+                patch.workflow_completed_retention_days,
+            ),
+            (
+                &WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+                patch.workflow_warning_failed_retention_days,
+            ),
+            (
+                &OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS,
+                patch.operational_domain_event_retention_days,
+            ),
+            (
+                &ACQUISITION_TELEMETRY_RETENTION_DAYS,
+                patch.acquisition_telemetry_retention_days,
+            ),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
                 patch.full_hash_backfill_page_size,
@@ -154,6 +234,35 @@ impl AppUseCase {
             if let Some(value) = value {
                 definition.validate(value)?;
                 values.push((definition.key.to_owned(), value.to_string()));
+            }
+        }
+        let _guard = self
+            .runtime
+            .events
+            .maintenance_settings_write_lock
+            .lock()
+            .await;
+        if patch.workflow_completed_retention_days.is_some()
+            || patch.workflow_warning_failed_retention_days.is_some()
+        {
+            let repository = Some(self.services.config.settings.as_ref());
+            let completed = match patch.workflow_completed_retention_days {
+                Some(value) => value,
+                None => WORKFLOW_COMPLETED_RETENTION_DAYS.load(repository).await?,
+            };
+            let failed = match patch.workflow_warning_failed_retention_days {
+                Some(value) => value,
+                None => {
+                    WORKFLOW_WARNING_FAILED_RETENTION_DAYS
+                        .load(repository)
+                        .await?
+                }
+            };
+            if failed < completed {
+                return Err(crate::AppError::validation_refused(
+                    MAINTENANCE_SETTING_OUT_OF_RANGE,
+                    "Failed workflow retention must cover completed workflow retention",
+                ));
             }
         }
         if !values.is_empty() {

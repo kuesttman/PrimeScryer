@@ -5,7 +5,6 @@ use crate::domain_events::{
     title_context_snapshot,
 };
 use crate::events::retention::{
-    ACQUISITION_TELEMETRY_RETENTION_DAYS, OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS,
     acquisition_telemetry_domain_event_types, operational_domain_event_types,
     user_facing_domain_event_types,
 };
@@ -16,8 +15,6 @@ use tracing::{info, warn};
 pub(crate) mod free_space;
 
 const RELEASE_DECISION_RETENTION_DAYS: i64 = 30;
-const WORKFLOW_COMPLETED_RETENTION_DAYS: i64 = 7;
-const WORKFLOW_WARNING_FAILED_RETENTION_DAYS: i64 = 30;
 const RELEASE_ATTEMPT_RETENTION_DAYS: i64 = 90;
 pub const INDEXER_ERROR_RETENTION_DAYS: i64 = 30;
 const LIST_SYNC_RUN_RETENTION_DAYS: i64 = 7;
@@ -1296,6 +1293,20 @@ impl AppUseCase {
             return Ok(self.stopped_housekeeping_report(report));
         }
 
+        use crate::maintenance_settings::{
+            ACQUISITION_TELEMETRY_RETENTION_DAYS, OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS,
+            WORKFLOW_COMPLETED_RETENTION_DAYS, WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+        };
+        let settings = Some(self.services.config.settings.as_ref());
+        let completed_days = WORKFLOW_COMPLETED_RETENTION_DAYS.load(settings).await?;
+        let warning_failed_days = WORKFLOW_WARNING_FAILED_RETENTION_DAYS
+            .load(settings)
+            .await?
+            .max(completed_days);
+        let operational_days = OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS
+            .load(settings)
+            .await?;
+        let telemetry_days = ACQUISITION_TELEMETRY_RETENTION_DAYS.load(settings).await?;
         let general_settings = self.general_settings().await?;
         let history_retention_days = general_settings.history_retention_days as i64;
         let user_facing_domain_event_types = user_facing_domain_event_types();
@@ -1306,8 +1317,8 @@ impl AppUseCase {
             .workflow
             .housekeeping
             .delete_stale_workflow_operations(
-                WORKFLOW_COMPLETED_RETENTION_DAYS,
-                WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+                i64::from(completed_days),
+                i64::from(warning_failed_days),
             )
             .await?;
         if let Err(error) = self.prune_arr_compat_queue_ids().await {
@@ -1430,7 +1441,7 @@ impl AppUseCase {
             .workflow
             .housekeeping
             .delete_domain_events_older_than_for_types(
-                OPERATIONAL_DOMAIN_EVENT_RETENTION_DAYS,
+                i64::from(operational_days),
                 &operational_domain_event_types,
             )
             .await?;
@@ -1439,7 +1450,7 @@ impl AppUseCase {
             .workflow
             .housekeeping
             .delete_domain_events_older_than_for_types(
-                ACQUISITION_TELEMETRY_RETENTION_DAYS,
+                i64::from(telemetry_days),
                 &acquisition_telemetry_domain_event_types(),
             )
             .await?;
