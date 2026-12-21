@@ -104,7 +104,7 @@ async fn exercise(db: &StoreDatastore) {
     ) INSERT INTO ps_identify_suggestions (
         id, dossier_id, library_id, item_key, logical_item_key, dossier_hash, source_manifest_hash,
         status, operator_decision, agent_tier, confidence_bp, verifier_status, created_at, updated_at
-    ) SELECT 'suggestion-' || CAST(n AS TEXT), 'dossier', 'lib' || CAST(n % 6 AS TEXT),
+    ) SELECT 'suggestion-' || CAST(n AS TEXT), 'dossier', 'lib' || CAST(n % 53 AS TEXT),
         {}, 'movie-a', {}, {},
         CASE WHEN n % 5 = 0 THEN 'suggested_review' ELSE 'suggested_high' END,
         CASE WHEN n % 7 = 0 THEN 'accepted' ELSE 'pending' END,
