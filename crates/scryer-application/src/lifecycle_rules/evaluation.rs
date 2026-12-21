@@ -1294,7 +1294,8 @@ impl AppUseCase {
             .unwrap_or(true);
         if recover && !has_work {
             // Keep the legacy phase even when there is nothing to record.
-            claim_scheduled_dormant_lease_activation(&mut state.lock().await, now);
+            let mut last = state.lock().await;
+            claim_scheduled_dormant_lease_activation(&mut last, now);
         }
         has_work
     }

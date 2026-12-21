@@ -1145,7 +1145,7 @@ mod tests {
         let now = zone.with_ymd_and_hms(2026, 9, 12, 3, 1, 0).unwrap();
         assert_eq!(
             next_full_hash_backfill_run(&now, Duration::from_mins(45)),
-            zone.with_ymd_and_hms(2026, 9, 12, 3, 30, 0).single(),
+            Utc.with_ymd_and_hms(2026, 9, 12, 3, 30, 0).single(),
         );
     }
 
