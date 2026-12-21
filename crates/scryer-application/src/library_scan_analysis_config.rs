@@ -130,9 +130,10 @@ impl ImportWorkerConfig {
     fn from_lookup(
         lookup: impl Fn(&'static str) -> Result<String, VarError>,
     ) -> Result<Self, OperationalConcurrencyEnvError> {
+        let import_copy = bounded_env(&lookup, COPY_ENV, 2, 8)?;
         let transfer = lookup(TRANSFER_ENV);
         let copy_workers_per_volume = if matches!(transfer, Err(VarError::NotPresent)) {
-            bounded_env(&lookup, COPY_ENV, 2, 8)?
+            import_copy
         } else {
             bounded_env(&|_| transfer.clone(), TRANSFER_ENV, 2, 8)?
         };
@@ -287,6 +288,20 @@ mod tests {
         .unwrap();
         assert_eq!(configured.copy_workers_per_volume, 3);
         assert_eq!(configured.fast_workers_per_client, 8);
+
+        let invalid_shadowed_limit = ImportWorkerConfig::from_lookup(|name| match name {
+            TRANSFER_ENV => Ok("3".into()),
+            COPY_ENV => Ok("0".into()),
+            _ => Err(VarError::NotPresent),
+        })
+        .unwrap_err();
+        assert_eq!(
+            invalid_shadowed_limit,
+            OperationalConcurrencyEnvError {
+                name: COPY_ENV,
+                maximum: 8
+            }
+        );
 
         for key in [FAST_ENV, COPY_ENV, TRANSFER_ENV] {
             let error = ImportWorkerConfig::from_lookup(|name| {

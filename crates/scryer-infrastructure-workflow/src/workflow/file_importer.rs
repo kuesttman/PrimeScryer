@@ -197,10 +197,21 @@ impl ImportPlacementCoordinator {
     fn from_environment() -> Self {
         let config = scryer_application::ImportWorkerConfig::from_env()
             .expect("validated import worker limits");
+        Self::with_config(config, |limit| {
+            let disk = Disk::process();
+            disk.install_copy_workers(limit);
+            disk.copy_admission()
+        })
+    }
+
+    fn with_config(
+        config: scryer_application::ImportWorkerConfig,
+        copy_admission: impl FnOnce(usize) -> scryer_application::location::transfer::CopyCoordinator,
+    ) -> Self {
         Self {
             preparation: Arc::new(tokio::sync::Semaphore::new(IMPORT_PREPARATION_WORKERS)),
             fast: KeyedImportPermitTable::new(config.fast_workers_per_client),
-            copy: scryer_application::location::transfer::shared(),
+            copy: copy_admission(config.copy_workers_per_volume),
             unverifiable_hard_link_volumes: UnverifiableHardLinkVolumes::shared(),
         }
     }
@@ -5975,6 +5986,51 @@ mod tests {
     /// this sleep cannot complete while a spawned waiter still has work.
     async fn run_until_idle() {
         tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+
+    #[tokio::test]
+    async fn import_worker_config_sets_the_live_copy_and_fast_lanes() {
+        use std::future::Future;
+        use std::task::{Context, Waker};
+
+        let config = scryer_application::ImportWorkerConfig {
+            copy_workers_per_volume: 3,
+            fast_workers_per_client: 5,
+        };
+        let coordinator = ImportPlacementCoordinator::with_config(
+            config,
+            scryer_application::location::transfer::CopyCoordinator::new,
+        );
+        let volume = tempfile::tempdir().expect("volume");
+        let lane = Disk::process()
+            .landing_volume_blocking(volume.path())
+            .expect("volume mark");
+        let mut context = Context::from_waker(Waker::noop());
+        let mut copies = Vec::new();
+        let mut fast = Vec::new();
+        for _ in 0..3 {
+            let turn = std::pin::pin!(coordinator.copy.acquire_on(&lane));
+            let std::task::Poll::Ready(permit) = turn.poll(&mut context) else {
+                panic!("configured copy slot should be available");
+            };
+            copies.push(permit);
+        }
+        for _ in 0..5 {
+            let turn = std::pin::pin!(coordinator.fast.acquire("client", "fast"));
+            let std::task::Poll::Ready(permit) = turn.poll(&mut context) else {
+                panic!("configured fast slot should be available");
+            };
+            fast.push(permit);
+        }
+
+        let mut pending_copy = std::pin::pin!(coordinator.copy.acquire_on(&lane));
+        let mut pending_fast = std::pin::pin!(coordinator.fast.acquire("client", "fast"));
+        assert!(pending_copy.as_mut().poll(&mut context).is_pending());
+        assert!(pending_fast.as_mut().poll(&mut context).is_pending());
+        drop(copies.pop());
+        drop(fast.pop());
+        assert!(pending_copy.poll(&mut context).is_ready());
+        assert!(pending_fast.poll(&mut context).is_ready());
     }
 
     #[tokio::test(start_paused = true)]
