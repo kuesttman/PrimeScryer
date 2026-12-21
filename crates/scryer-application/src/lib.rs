@@ -108,6 +108,7 @@ pub use indexer_category::{
 };
 pub mod episode_file_reassign_refusal;
 mod integration;
+mod interactive_indexer_search_config;
 mod jobs;
 mod library;
 #[path = "library/scan/scanner.rs"]
@@ -329,6 +330,11 @@ pub use integration::indexer_caps_cache::{
     ResolvedIndexerCaps, cached_indexer_caps,
 };
 pub use integration::tracked_downloads;
+pub use interactive_indexer_search_config::{
+    DEFAULT_INTERACTIVE_INDEXER_SEARCH_CONCURRENCY_LIMIT,
+    InteractiveIndexerSearchConcurrencyConfigError,
+    interactive_indexer_search_concurrency_from_env,
+};
 pub use library::filesystem_walk;
 pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
 pub use library::pending_imports::{

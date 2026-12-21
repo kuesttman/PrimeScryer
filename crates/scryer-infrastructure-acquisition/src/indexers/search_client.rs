@@ -2601,7 +2601,8 @@ impl StrategyBatchHealth {
 /// convergence lanes are deliberately unbounded here; the upstream scheduler's
 /// per-destination pacing is their only throttle. RSS has its own lane, see
 /// [`DEFAULT_RSS_INDEXER_POLL_CONCURRENCY`].
-const INTERACTIVE_INDEXER_SEARCH_CONCURRENCY_LIMIT: usize = 24;
+const INTERACTIVE_INDEXER_SEARCH_CONCURRENCY_LIMIT: usize =
+    scryer_application::DEFAULT_INTERACTIVE_INDEXER_SEARCH_CONCURRENCY_LIMIT;
 
 /// Maximum simultaneous RSS polls, including feeds waiting for hand-off.
 /// Completion of any poll frees a slot for the next due indexer; there is no
@@ -4798,6 +4799,11 @@ impl MultiIndexerSearchClient {
             rss_hand_off: Arc::new(Semaphore::new(*RSS_INDEXER_POLL_CONCURRENCY)),
             rss_poll_page_budget: *RSS_POLL_PAGE_BUDGET,
         }
+    }
+
+    pub fn with_interactive_search_concurrency(mut self, limit: usize) -> Self {
+        self.interactive_search_limit = Arc::new(Semaphore::new(limit));
+        self
     }
 
     pub fn with_proxy_config_repository(
@@ -24344,6 +24350,26 @@ mod tests {
             max_wait: Some(INTERACTIVE_PACING_MAX_WAIT),
             ..budgeted_pacing(domain_key, 0, per_minute)
         }
+    }
+
+    #[test]
+    fn configured_interactive_limit_is_shared_by_client_clones() {
+        let multi = MultiIndexerSearchClient::new(
+            Arc::new(MockIndexerConfigRepository { configs: vec![] }),
+            Arc::new(MockIndexerStatsTracker),
+            Arc::new(ScriptedIndexerPluginProvider {
+                client: Arc::new(BlockingIndexerClient::silent(StdArc::new(
+                    SearchConcurrencyProbe::default(),
+                ))),
+                caps: movie_caps(),
+            }),
+        )
+        .with_interactive_search_concurrency(4);
+        let clone = multi.clone();
+        let permits = multi.interactive_search_limit.try_acquire_many(4).unwrap();
+        assert!(clone.interactive_search_limit.try_acquire().is_err());
+        drop(permits);
+        assert_eq!(clone.interactive_search_limit.available_permits(), 4);
     }
 
     #[test]
