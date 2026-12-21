@@ -4082,6 +4082,10 @@ const ro: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Biblioteca nu a fost găsită.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limita este obligatorie și trebuie să fie mai mare decât zero.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Fluxurile de lucru eșuate trebuie păstrate cel puțin la fel de mult ca cele finalizate.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Durata de utilizare a imaginilor vechi trebuie să fie cel puțin egală cu durata în care imaginile sunt actuale.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Valoarea setării de întreținere este în afara intervalului permis.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

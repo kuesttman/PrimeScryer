@@ -4070,6 +4070,10 @@ const pl: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Nie znaleziono biblioteki.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limit jest wymagany i musi być większy od zera.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Nieudane przepływy pracy trzeba przechowywać co najmniej tak długo jak zakończone.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Okres używania nieaktualnych obrazów musi być co najmniej tak długi jak okres ich aktualności.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Wartość ustawienia konserwacji wykracza poza dozwolony zakres.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

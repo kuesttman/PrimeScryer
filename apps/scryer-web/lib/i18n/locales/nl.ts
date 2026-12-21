@@ -6961,6 +6961,10 @@ const nl: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "De bibliotheek is niet gevonden.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Een limiet is vereist en moet groter dan nul zijn.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Mislukte workflows moeten minstens zo lang worden bewaard als voltooide workflows.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Verouderde afbeeldingen moeten minstens zo lang bruikbaar blijven als afbeeldingen als actueel gelden.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "De onderhoudsinstelling valt buiten het toegestane bereik.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

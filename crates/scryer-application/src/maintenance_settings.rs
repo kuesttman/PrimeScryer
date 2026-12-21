@@ -1,6 +1,9 @@
 use crate::{
-    AppResult, AppUseCase, SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL,
-    error_reasons::settings::MAINTENANCE_SETTING_OUT_OF_RANGE,
+    AppResult, AppUseCase, RefusalFact, SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL,
+    error_reasons::settings::{
+        MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED, MAINTENANCE_IMAGE_STALE_BELOW_FRESH,
+        MAINTENANCE_SETTING_OUT_OF_RANGE,
+    },
     indexer_runtime_settings::AcquisitionIntegerSetting,
 };
 use scryer_domain::{AppPermission, ConfigurationChangeAction, User};
@@ -448,9 +451,13 @@ impl AppUseCase {
                 }
             };
             if failed < completed {
-                return Err(crate::AppError::validation_refused(
-                    MAINTENANCE_SETTING_OUT_OF_RANGE,
+                return Err(crate::AppError::validation_refused_with_facts(
+                    MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED,
                     "Failed workflow retention must cover completed workflow retention",
+                    vec![
+                        RefusalFact::new("completedRetentionDays", completed.to_string()),
+                        RefusalFact::new("failedRetentionDays", failed.to_string()),
+                    ],
                 ));
             }
         }
@@ -476,9 +483,13 @@ impl AppUseCase {
                     .map_or(current.burst, |value| value as u32),
             };
             if policy.stale_days < policy.fresh_days {
-                return Err(crate::AppError::validation_refused(
-                    MAINTENANCE_SETTING_OUT_OF_RANGE,
+                return Err(crate::AppError::validation_refused_with_facts(
+                    MAINTENANCE_IMAGE_STALE_BELOW_FRESH,
                     "Stale image lifetime must cover fresh image lifetime",
+                    vec![
+                        RefusalFact::new("freshDays", policy.fresh_days.to_string()),
+                        RefusalFact::new("staleDays", policy.stale_days.to_string()),
+                    ],
                 ));
             }
             Some(policy)

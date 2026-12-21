@@ -3986,6 +3986,10 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Library was not found.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limit is required and must be greater than zero.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Failed workflow retention must be at least as long as completed workflow retention.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "The stale image lifetime must be at least as long as the fresh image lifetime.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "The maintenance setting is outside the allowed range.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

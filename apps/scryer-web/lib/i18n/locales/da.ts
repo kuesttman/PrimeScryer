@@ -4031,6 +4031,10 @@ const da: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Biblioteket blev ikke fundet.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Grænsen er påkrævet og skal være større end nul.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Mislykkede arbejdsgange skal bevares mindst lige så længe som fuldførte arbejdsgange.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Forældede billeder skal kunne bruges mindst lige så længe, som billeder regnes for nye.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Vedligeholdelsesindstillingen ligger uden for det tilladte interval.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

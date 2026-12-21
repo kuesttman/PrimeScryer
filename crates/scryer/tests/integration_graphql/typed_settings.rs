@@ -2713,6 +2713,10 @@ async fn graphql_maintenance_settings_validate_ranges_before_saving() {
             rejected["errors"][0]["extensions"]["reason"],
             "SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE"
         );
+        let facts = &rejected["errors"][0]["extensions"];
+        assert_eq!(facts["setting"], "maintenance.full_hash_backfill_page_size");
+        assert_eq!(facts["minimum"], "4");
+        assert_eq!(facts["maximum"], "64");
         let after = gql(&ctx, query, json!({})).await;
         assert_eq!(after["data"], defaults["data"]);
     }
@@ -2722,13 +2726,32 @@ async fn graphql_maintenance_settings_validate_ranges_before_saving() {
         json!({"housekeepingDeleteBatch": 5001}),
         json!({"workflowCompletedRetentionDays": 6}),
         json!({"workflowWarningFailedRetentionDays": 29}),
-        json!({"workflowCompletedRetentionDays": 45, "workflowWarningFailedRetentionDays": 30}),
     ] {
         let rejected = gql(&ctx, mutation, json!({"input": input})).await;
         assert_eq!(
             rejected["errors"][0]["extensions"]["reason"],
             "SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE"
         );
+    }
+
+    for (input, reason, minimum_field, minimum) in [
+        (
+            json!({"workflowCompletedRetentionDays": 45, "workflowWarningFailedRetentionDays": 30}),
+            "SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED",
+            "completedRetentionDays",
+            "45",
+        ),
+        (
+            json!({"imageProxyFreshDays": 14, "imageProxyStaleDays": 7}),
+            "SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH",
+            "freshDays",
+            "14",
+        ),
+    ] {
+        let rejected = gql(&ctx, mutation, json!({"input": input})).await;
+        let facts = &rejected["errors"][0]["extensions"];
+        assert_eq!(facts["reason"], reason);
+        assert_eq!(facts[minimum_field], minimum);
     }
 
     let updated = gql(

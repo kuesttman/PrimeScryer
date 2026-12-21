@@ -6592,6 +6592,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "找不到媒体库。",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "上限为必填，且必须大于零。",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "失败工作流的保留期不得短于已完成工作流的保留期。",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "旧图片的可用期限不得短于图片的有效期。",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "维护设置的值超出允许范围。",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

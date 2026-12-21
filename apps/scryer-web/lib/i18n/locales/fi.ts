@@ -4029,6 +4029,10 @@ const fi: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Kirjastoa ei löytynyt.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Raja vaaditaan, ja sen on oltava suurempi kuin nolla.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Epäonnistuneita työnkulkuja on säilytettävä vähintään yhtä kauan kuin valmistuneita työnkulkuja.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Vanhentuneen kuvan käyttöajan on oltava vähintään yhtä pitkä kuin kuvan tuoreusaika.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Ylläpitoasetuksen arvo on sallitun alueen ulkopuolella.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

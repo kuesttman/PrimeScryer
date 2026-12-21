@@ -4056,6 +4056,10 @@ const cs: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Limit je povinný a musí být větší než nula.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Neúspěšné pracovní postupy je nutné uchovávat alespoň stejně dlouho jako dokončené.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Doba použitelnosti zastaralého obrázku musí být alespoň stejně dlouhá jako doba jeho aktuálnosti.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Hodnota nastavení údržby je mimo povolený rozsah.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

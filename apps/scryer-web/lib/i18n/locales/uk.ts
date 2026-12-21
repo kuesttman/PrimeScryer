@@ -4023,6 +4023,10 @@ const uk: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Бібліотеку не знайдено.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Обмеження обов'язкове й має бути більшим за нуль.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Невдалі робочі процеси потрібно зберігати щонайменше стільки ж, скільки завершені.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Застарілі зображення мають залишатися доступними щонайменше протягом строку, коли вони вважаються актуальними.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Значення параметра обслуговування поза дозволеним діапазоном.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

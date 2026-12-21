@@ -3945,6 +3945,12 @@ pub mod settings {
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
+    /// Warning and failed workflows would be retained for less time than completed workflows.
+    pub const MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED: &str =
+        "SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED";
+    /// The stale image lifetime ends before the fresh image lifetime.
+    pub const MAINTENANCE_IMAGE_STALE_BELOW_FRESH: &str =
+        "SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH";
     /// A maintenance setting is outside its supported integer range.
     pub const MAINTENANCE_SETTING_OUT_OF_RANGE: &str = "SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE";
     /// A download client setting is outside its supported integer range.
@@ -4180,6 +4186,8 @@ pub mod settings {
         IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE,
         ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE,
         ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE,
+        MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED,
+        MAINTENANCE_IMAGE_STALE_BELOW_FRESH,
         MAINTENANCE_SETTING_OUT_OF_RANGE,
         ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE,
         ACQUISITION_DOWNLOAD_CLIENT_SETTING_OUT_OF_RANGE,

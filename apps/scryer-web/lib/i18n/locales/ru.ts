@@ -11132,6 +11132,10 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Библиотека не найдена.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Необходимо указать лимит больше нуля.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Неудачные рабочие процессы нужно хранить не меньше, чем завершённые.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Устаревшие изображения должны оставаться доступными не меньше срока, в течение которого они считаются актуальными.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Значение настройки обслуживания выходит за допустимый диапазон.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

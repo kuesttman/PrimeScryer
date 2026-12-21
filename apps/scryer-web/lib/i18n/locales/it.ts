@@ -7062,6 +7062,10 @@ const it: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Libreria non trovata.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "Il limite è obbligatorio e deve essere maggiore di zero.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "I flussi di lavoro non riusciti devono essere conservati almeno quanto quelli completati.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "Le immagini non aggiornate devono essere utilizzabili almeno per la durata della validità delle immagini aggiornate.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Il valore dell’impostazione di manutenzione è fuori dall’intervallo consentito.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":

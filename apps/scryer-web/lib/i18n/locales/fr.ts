@@ -7113,6 +7113,10 @@ const fr: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "La bibliothèque est introuvable.",
   "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
     "La limite est requise et doit être supérieure à zéro.",
+  "error.reason.SETTINGS_MAINTENANCE_FAILED_RETENTION_BELOW_COMPLETED":
+    "Les opérations en échec doivent être conservées au moins aussi longtemps que les opérations terminées.",
+  "error.reason.SETTINGS_MAINTENANCE_IMAGE_STALE_BELOW_FRESH":
+    "La durée d’utilisation d’une image périmée doit être au moins égale à sa durée de fraîcheur.",
   "error.reason.SETTINGS_MAINTENANCE_SETTING_OUT_OF_RANGE":
     "Le paramètre de maintenance est hors de la plage autorisée.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
