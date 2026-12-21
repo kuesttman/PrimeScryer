@@ -429,7 +429,7 @@ jobs:
               "web": str(web).lower(),
               "full": str(full).lower(),
               "clippy": str(clippy).lower(),
-              "smoke": str(implicit and smoke).lower(),
+              "smoke": str(not fast and smoke).lower(),
               "fast": str(fast).lower(),
               "rust_changed": str(rust_changed).lower(),
               "psc30_bench": str(psc30_bench).lower(),
