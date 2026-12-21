@@ -1748,7 +1748,8 @@ async fn bootstrap_application(
             NativeProwlarrIndexerProvider::new_with_indexer_error_repository(
                 indexer_errors.clone(),
             )
-            .with_indexer_stats_tracker(indexer_stats.clone()),
+            .with_indexer_stats_tracker(indexer_stats.clone())
+            .with_indexer_settings(datastore.settings()),
         )),
     );
 
@@ -1808,6 +1809,7 @@ async fn bootstrap_application(
         plugin_provider.clone(),
     )
     .with_interactive_search_concurrency(interactive_indexer_search_concurrency)
+    .with_indexer_settings(datastore.settings())
     .with_proxy_config_repository(datastore.proxy_configs())
     .with_search_learning_repository(indexer_learning)
     .with_indexer_error_repository(indexer_errors.clone())

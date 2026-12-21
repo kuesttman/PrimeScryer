@@ -141,12 +141,13 @@ impl AppUseCase {
             .collect::<HashMap<_, _>>();
         let system_backoffs = indexer_configs.list_system_backoffs().await?;
         let now = Utc::now();
+        let ttl = self.indexer_caps_ttl().await?;
         let unanswered = &self.runtime.integrations.managed_caps_unanswered;
         let caps_due = existing_by_key
             .iter()
             .filter(|(_, child)| child.is_enabled)
             .filter(|(_, child)| {
-                crate::integration::indexer_caps_cache::fresh_snapshot(child, now).is_none()
+                crate::integration::indexer_caps_cache::fresh_snapshot_with_ttl(child, now, ttl).is_none()
             })
             .filter(|(_, child)| {
                 let backed_off = child

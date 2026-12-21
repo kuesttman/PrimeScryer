@@ -100,6 +100,26 @@ Acquisition worker enablement and polling or convergence limits.
 """
 type AcquisitionSettingsPayload {
 	"""
+	Minimum background indexer request spacing, in seconds.
+	"""
+	backgroundIndexerRequestIntervalSeconds: Int!
+	"""
+	Maximum wait for an interactive indexer pacing slot, in seconds.
+	"""
+	interactivePacingMaxWaitSeconds: Int!
+	"""
+	RSS interval in seconds under low quota, floored at the normal RSS interval.
+	"""
+	lowQuotaRssTargetIntervalSeconds: Int!
+	"""
+	Maximum concurrent Prowlarr child capability requests per sync.
+	"""
+	prowlarrChildCapsFetchConcurrency: Int!
+	"""
+	Number of days an indexer capability snapshot stays fresh.
+	"""
+	indexerCapsTtlDays: Int!
+	"""
 	Whether automatic acquisition is enabled.
 	"""
 	enabled: Boolean!
@@ -45963,6 +45983,26 @@ input UnlinkSameFilmFilesInput {
 Acquisition scheduler timing and scoring thresholds.
 """
 input UpdateAcquisitionSettingsInput {
+	"""
+	Minimum background indexer request spacing, in seconds.
+	"""
+	backgroundIndexerRequestIntervalSeconds: Int
+	"""
+	Maximum wait for an interactive indexer pacing slot, in seconds.
+	"""
+	interactivePacingMaxWaitSeconds: Int
+	"""
+	RSS interval in seconds under low quota, floored at the normal RSS interval.
+	"""
+	lowQuotaRssTargetIntervalSeconds: Int
+	"""
+	Maximum concurrent Prowlarr child capability requests per sync.
+	"""
+	prowlarrChildCapsFetchConcurrency: Int
+	"""
+	Number of days an indexer capability snapshot stays fresh.
+	"""
+	indexerCapsTtlDays: Int
 	"""
 	Whether acquisition scheduling is enabled.
 	"""

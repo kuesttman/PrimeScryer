@@ -7592,6 +7592,12 @@ pub async fn start_background_acquisition_poller(
         Err(err) => {
             warn!(error = %err, "failed to load acquisition settings, using defaults");
             crate::AcquisitionSettings {
+                background_indexer_request_interval_seconds: crate::BACKGROUND_INDEXER_REQUEST_INTERVAL_SECONDS.default,
+                interactive_pacing_max_wait_seconds: crate::INTERACTIVE_PACING_MAX_WAIT_SECONDS.default,
+                low_quota_rss_target_interval_seconds: crate::LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS.default,
+                prowlarr_child_caps_fetch_concurrency: crate::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY.default,
+                indexer_caps_ttl_days: crate::INDEXER_CAPS_TTL_DAYS.default,
+
                 enabled: true,
                 poll_interval_seconds:
                     crate::settings::runtime::DEFAULT_ACQUISITION_POLL_INTERVAL_SECONDS,
@@ -8149,6 +8155,12 @@ pub async fn start_background_acquisition_poller(
                             warn!(error = %error, "failed to reload the acquisition settings");
                         }
                     }
+                }
+                if acquisition_enabled && settings_change_may_touch(&changed, crate::LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS.key) {
+                    // Recheck the per-indexer due times with the new policy on
+                    // the next supervisor turn, then resume its normal tick.
+                    rss_sync_interval.reset_immediately();
+                    app.advertise_job_next_run_at(JobKey::RssSync, Utc::now()).await;
                 }
             }
             _ = registry_refresh_interval.tick() => {

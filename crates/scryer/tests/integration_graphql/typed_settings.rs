@@ -821,6 +821,83 @@ async fn graphql_typed_acquisition_settings_round_trip() {
     assert_eq!(settings["longTailReconvergeDays"], 30);
 }
 
+#[tokio::test]
+async fn graphql_acquisition_indexer_settings_default_validate_and_persist() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let query = r#"
+        query {
+          acquisitionSettings {
+            backgroundIndexerRequestIntervalSeconds
+            interactivePacingMaxWaitSeconds
+            lowQuotaRssTargetIntervalSeconds
+            prowlarrChildCapsFetchConcurrency
+            indexerCapsTtlDays
+          }
+        }
+    "#;
+    let defaults = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["acquisitionSettings"],
+        json!({
+            "backgroundIndexerRequestIntervalSeconds": 2,
+            "interactivePacingMaxWaitSeconds": 30,
+            "lowQuotaRssTargetIntervalSeconds": 3600,
+            "prowlarrChildCapsFetchConcurrency": 8,
+            "indexerCapsTtlDays": 7,
+        })
+    );
+    let mutation = r#"
+        mutation ($input: UpdateAcquisitionSettingsInput!) {
+          updateAcquisitionSettings(input: $input) { enabled }
+        }
+    "#;
+    let old_input = json!({
+        "enabled": true,
+        "pollIntervalSeconds": 60,
+        "longTailBackfillMaxScopesPerCycle": 500,
+        "longTailReconvergeDays": 0,
+    });
+    let tuned = json!({
+        "backgroundIndexerRequestIntervalSeconds": 9,
+        "interactivePacingMaxWaitSeconds": 12,
+        "lowQuotaRssTargetIntervalSeconds": 7200,
+        "prowlarrChildCapsFetchConcurrency": 3,
+        "indexerCapsTtlDays": 11,
+    });
+    let mut input = old_input.clone();
+    input
+        .as_object_mut()
+        .unwrap()
+        .extend(tuned.as_object().unwrap().clone());
+    let result = gql(&ctx, mutation, json!({"input": input})).await;
+    assert_no_errors(&result);
+    let result = gql(&ctx, mutation, json!({"input": old_input.clone()})).await;
+    assert_no_errors(&result);
+
+    for (field, invalid) in [
+        ("backgroundIndexerRequestIntervalSeconds", 0),
+        ("interactivePacingMaxWaitSeconds", 61),
+        ("lowQuotaRssTargetIntervalSeconds", 1799),
+        ("prowlarrChildCapsFetchConcurrency", 17),
+        ("indexerCapsTtlDays", 15),
+    ] {
+        let mut invalid_input = old_input.clone();
+        invalid_input["backgroundIndexerRequestIntervalSeconds"] = json!(25);
+        invalid_input[field] = json!(invalid);
+        let result = gql(&ctx, mutation, json!({"input": invalid_input})).await;
+        assert_eq!(
+            result["errors"][0]["extensions"]["reason"],
+            "SETTINGS_ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE",
+            "{field}: {result}"
+        );
+    }
+    let read = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&read);
+    assert_eq!(read["data"]["acquisitionSettings"], tuned);
+}
+
 /// The walk interval defaults to five minutes, and a client that predates it
 /// (so never sends it) keeps whatever is stored instead of resetting it.
 #[tokio::test]

@@ -4137,7 +4137,10 @@ fn is_romanized_alias(alias: &str) -> bool {
 /// backfill that walks the whole library across several strategies per indexer
 /// — has no deadline to defend. It is a trickle by design, so it pays the
 /// slower rate and leaves the fast lane to searches a user is waiting on.
-const BACKGROUND_INDEXER_REQUEST_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(test)]
+const BACKGROUND_INDEXER_REQUEST_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
+    scryer_application::BACKGROUND_INDEXER_REQUEST_INTERVAL_SECONDS.default as u64,
+);
 
 /// Resolved request spacing for one indexer, keyed by the rate-limit domain so
 /// Prowlarr children pace independently of each other and of their parent.
@@ -4145,6 +4148,7 @@ const BACKGROUND_INDEXER_REQUEST_INTERVAL: std::time::Duration = std::time::Dura
 struct IndexerPacing {
     domain_key: String,
     interval: std::time::Duration,
+    recovery_interval: std::time::Duration,
     /// The provider's sustained query budget. It belongs to the provider, not
     /// to a lane, so every intent draws on it.
     max_queries_per_minute: Option<u32>,
@@ -4156,7 +4160,10 @@ struct IndexerPacing {
 }
 
 /// The longest an interactive search waits for one indexer's pacing slot.
-const INTERACTIVE_PACING_MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+#[cfg(test)]
+const INTERACTIVE_PACING_MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(
+    scryer_application::INTERACTIVE_PACING_MAX_WAIT_SECONDS.default as u64,
+);
 
 /// An indexer's next pacing slot lies further out than the request may wait.
 /// Nothing was reserved: the skipped request spends none of the budget.
@@ -4165,12 +4172,62 @@ struct PacingWaitExceeded {
     wait: std::time::Duration,
 }
 
+#[derive(Clone, Copy)]
+struct IndexerSearchSettings {
+    background_spacing: std::time::Duration,
+    interactive_max_wait: std::time::Duration,
+    caps_ttl: chrono::Duration,
+}
+
+impl IndexerSearchSettings {
+    async fn load(
+        repository: Option<&dyn scryer_application::SettingsRepository>,
+    ) -> AppResult<Self> {
+        Ok(Self {
+            background_spacing: std::time::Duration::from_secs(
+                scryer_application::BACKGROUND_INDEXER_REQUEST_INTERVAL_SECONDS
+                    .load(repository)
+                    .await? as u64,
+            ),
+            interactive_max_wait: std::time::Duration::from_secs(
+                scryer_application::INTERACTIVE_PACING_MAX_WAIT_SECONDS
+                    .load(repository)
+                    .await? as u64,
+            ),
+            caps_ttl: chrono::Duration::days(i64::from(
+                scryer_application::INDEXER_CAPS_TTL_DAYS
+                    .load(repository)
+                    .await?,
+            )),
+        })
+    }
+}
+
 impl IndexerPacing {
     /// The configured interval always applies. Background intents additionally
     /// obey the trickle floor, so a provider that declares a *slower* limit
     /// keeps it while one that declares a faster one (or none) still trickles.
     /// Interactive searches and RSS cap how long they wait for a slot.
+    #[cfg(test)]
     fn resolve(config: &IndexerConfig, intent: SchedulerIntent) -> Self {
+        Self::with_settings(
+            config,
+            intent,
+            IndexerSearchSettings {
+                background_spacing: BACKGROUND_INDEXER_REQUEST_INTERVAL,
+                interactive_max_wait: INTERACTIVE_PACING_MAX_WAIT,
+                caps_ttl: chrono::Duration::days(i64::from(
+                    scryer_application::INDEXER_CAPS_TTL_DAYS.default,
+                )),
+            },
+        )
+    }
+
+    fn with_settings(
+        config: &IndexerConfig,
+        intent: SchedulerIntent,
+        settings: IndexerSearchSettings,
+    ) -> Self {
         let configured = std::time::Duration::from_secs(
             config.rate_limit_seconds.unwrap_or_default().max(0) as u64,
         );
@@ -4178,17 +4235,18 @@ impl IndexerPacing {
         let interval = if interactive {
             configured
         } else {
-            configured.max(BACKGROUND_INDEXER_REQUEST_INTERVAL)
+            configured.max(settings.background_spacing)
         };
         Self {
             domain_key: config.rate_limit_domain_key(),
             interval,
+            recovery_interval: settings.background_spacing,
             max_queries_per_minute: config
                 .max_queries_per_minute
                 .filter(|budget| *budget >= 1)
                 .map(|budget| u32::try_from(budget).unwrap_or(u32::MAX)),
             max_wait: match intent {
-                SchedulerIntent::InteractiveSearch => Some(INTERACTIVE_PACING_MAX_WAIT),
+                SchedulerIntent::InteractiveSearch => Some(settings.interactive_max_wait),
                 SchedulerIntent::BackgroundRss => {
                     Some(crate::upstream_scheduler::rss_target_interval() / 2)
                 }
@@ -4413,7 +4471,7 @@ impl IndexerRateLimiter {
             .destination_recovering(&DestinationKey::from(pacing.domain_key.as_str()));
         let interval = match (recovering, pacing.interval.is_zero()) {
             (false, _) => pacing.interval,
-            (true, true) => BACKGROUND_INDEXER_REQUEST_INTERVAL,
+            (true, true) => pacing.recovery_interval,
             (true, false) => pacing.interval.saturating_mul(2),
         };
         if recovering {
@@ -4744,6 +4802,7 @@ pub struct MultiIndexerSearchClient {
     indexer_configs: Arc<dyn IndexerConfigRepository>,
     proxy_configs: Arc<dyn ProxyConfigRepository>,
     stats_tracker: Arc<dyn IndexerStatsTracker>,
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
     search_learning: Arc<dyn IndexerSearchLearningRepository>,
     indexer_errors: Arc<dyn IndexerErrorRepository>,
     plugin_provider: Arc<dyn IndexerPluginProvider>,
@@ -4782,6 +4841,7 @@ impl MultiIndexerSearchClient {
             indexer_configs,
             proxy_configs: Arc::new(NullProxyConfigRepository),
             stats_tracker,
+            settings: None,
             search_learning: Arc::new(NullIndexerSearchLearningRepository),
             indexer_errors: Arc::new(NullIndexerErrorRepository),
             plugin_provider,
@@ -4799,6 +4859,14 @@ impl MultiIndexerSearchClient {
             rss_hand_off: Arc::new(Semaphore::new(*RSS_INDEXER_POLL_CONCURRENCY)),
             rss_poll_page_budget: *RSS_POLL_PAGE_BUDGET,
         }
+    }
+
+    pub fn with_indexer_settings(
+        mut self,
+        settings: Arc<dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
     }
 
     pub fn with_interactive_search_concurrency(mut self, limit: usize) -> Self {
@@ -4867,11 +4935,13 @@ impl MultiIndexerSearchClient {
         &self,
         config: &IndexerConfig,
         proxies: &HashMap<String, Option<scryer_domain::ProxyConfig>>,
+        caps_ttl: chrono::Duration,
     ) -> (IndexerConfig, scryer_application::IndexerCapsDiagnostic) {
         let mut resolved_config = config.clone();
         let Some(refresher) = self.caps_refresher.as_ref() else {
             let diagnostic =
-                scryer_application::cached_indexer_caps(config, Utc::now()).diagnostic();
+                scryer_application::cached_indexer_caps_with_ttl(config, Utc::now(), caps_ttl)
+                    .diagnostic();
             return (resolved_config, diagnostic);
         };
         let proxy = config
@@ -4891,6 +4961,7 @@ impl MultiIndexerSearchClient {
                     accounting: accounting.as_ref(),
                     intent: SchedulerIntent::InteractiveSearch,
                     now: Utc::now(),
+                    ttl: caps_ttl,
                 },
             )
             .await;
@@ -6534,6 +6605,7 @@ impl IndexerClient for MultiIndexerSearchClient {
         if cancel_token.is_cancelled() {
             return Err(AppError::canceled("indexer search canceled"));
         }
+        let indexer_settings = IndexerSearchSettings::load(self.settings.as_deref()).await?;
         let query = queries.first().cloned().unwrap_or_default();
         let is_rss_request = Self::is_rss_sync_request(
             &query,
@@ -6798,9 +6870,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                     ),
                     IndexerSearchEligibility::Eligible
                 ) {
-                    self.resolved_caps_config(config, &proxy_configs_by_id)
-                        .await
-                        .0
+                    self.resolved_caps_config(
+                        config,
+                        &proxy_configs_by_id,
+                        indexer_settings.caps_ttl,
+                    )
+                    .await
+                    .0
                 } else {
                     (*config).clone()
                 }
@@ -7483,7 +7559,11 @@ impl IndexerClient for MultiIndexerSearchClient {
                 let indexer_id = config.id.clone();
                 let indexer_name = config.name.clone();
                 let rate_limiter = self.rate_limiter.clone();
-                let pacing = IndexerPacing::resolve(config, SchedulerIntent::BackgroundRss);
+                let pacing = IndexerPacing::with_settings(
+                    config,
+                    SchedulerIntent::BackgroundRss,
+                    indexer_settings,
+                );
                 let stats_tracker = self.stats_tracker.clone();
                 let backoff_tracker = self.backoff_tracker.clone();
                 let indexer_configs = self.indexer_configs.clone();
@@ -8074,9 +8154,10 @@ impl IndexerClient for MultiIndexerSearchClient {
             let fallback_strategies = fallback_strategies.clone();
             let search_limit = search_limit.clone();
             let rate_limiter = self.rate_limiter.clone();
-            let pacing = IndexerPacing::resolve(
+            let pacing = IndexerPacing::with_settings(
                 config,
                 Self::pacing_intent(mode, is_rss_request, learning_context.as_ref()),
+                indexer_settings,
             );
             let task_cancel_token = cancel_token.child_token();
             let scheduler_lease_for_task = scheduler_lease.clone();
@@ -9603,6 +9684,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             indexer_ids: None,
             ..request
         };
+        let indexer_settings = IndexerSearchSettings::load(self.settings.as_deref()).await?;
         let answers = futures_util::future::join_all(selected.iter().map(|config| {
             self.raw_text_search_one(
                 config,
@@ -9610,6 +9692,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 &proxy_configs_by_id,
                 request.clone(),
                 &cancel_token,
+                indexer_settings,
             )
         }))
         .await;
@@ -9818,6 +9901,7 @@ impl MultiIndexerSearchClient {
         proxy_configs_by_id: &HashMap<String, Option<scryer_domain::ProxyConfig>>,
         request: RawTextSearchRequest,
         cancel_token: &CancellationToken,
+        indexer_settings: IndexerSearchSettings,
     ) -> AppResult<(
         Option<IndexerSearchResponse>,
         IndexerSearchOutcome,
@@ -9861,8 +9945,9 @@ impl MultiIndexerSearchClient {
         {
             return Ok((None, IndexerSearchOutcome::Unsupported, None));
         }
-        let (resolved_config, caps_diagnostic) =
-            self.resolved_caps_config(config, proxy_configs_by_id).await;
+        let (resolved_config, caps_diagnostic) = self
+            .resolved_caps_config(config, proxy_configs_by_id, indexer_settings.caps_ttl)
+            .await;
         let config = &resolved_config;
         let (client, _, search_timeout) =
             match Self::client_from_config(config, &self.plugin_provider, proxy_configs_by_id) {
@@ -9872,7 +9957,11 @@ impl MultiIndexerSearchClient {
                     return Ok((None, IndexerSearchOutcome::Errored, Some(caps_diagnostic)));
                 }
             };
-        let pacing = IndexerPacing::resolve(config, SchedulerIntent::InteractiveSearch);
+        let pacing = IndexerPacing::with_settings(
+            config,
+            SchedulerIntent::InteractiveSearch,
+            indexer_settings,
+        );
         match within_search_window(self.rate_limiter.acquire(&pacing), cancel_token, None).await {
             Ok(Ok(())) => {}
             Ok(Err(PacingWaitExceeded { wait })) => {
@@ -11341,6 +11430,7 @@ mod tests {
                         SchedulerAdmission::Admit {
                             candidate_id: candidate.candidate_id.clone(),
                             lease: SchedulerLease {
+                                low_quota_rss_interval: None,
                                 lease_id: format!("lease-{}", candidate.candidate_id),
                                 candidate_id: candidate.candidate_id,
                                 host_key: candidate.host_key,
@@ -11737,6 +11827,7 @@ mod tests {
         let last_successful_poll_at = now - target_interval_chrono - Duration::minutes(5);
         let expected_latest_safe_poll_at = now + target_interval_chrono;
         let lease = |issued_at| SchedulerLease {
+            low_quota_rss_interval: None,
             lease_id: uuid::Uuid::new_v4().to_string(),
             candidate_id: SchedulerCandidateId::new(),
             host_key: host_key.clone(),
@@ -11906,6 +11997,7 @@ mod tests {
         scheduler
             .record_feedback(SchedulerFeedback {
                 lease: Some(SchedulerLease {
+                    low_quota_rss_interval: None,
                     lease_id: uuid::Uuid::new_v4().to_string(),
                     candidate_id: SchedulerCandidateId::new(),
                     host_key: host_key.clone(),
@@ -12046,6 +12138,7 @@ mod tests {
             scheduler
                 .record_feedback(SchedulerFeedback {
                     lease: Some(SchedulerLease {
+                        low_quota_rss_interval: None,
                         lease_id: uuid::Uuid::new_v4().to_string(),
                         candidate_id: SchedulerCandidateId::new(),
                         host_key: host_key.clone(),
@@ -17171,6 +17264,7 @@ mod tests {
         scheduler
             .record_feedback(SchedulerFeedback {
                 lease: Some(SchedulerLease {
+                    low_quota_rss_interval: None,
                     lease_id: uuid::Uuid::new_v4().to_string(),
                     candidate_id: SchedulerCandidateId::new(),
                     host_key: host_key.clone(),
@@ -20532,7 +20626,9 @@ mod tests {
                 Arc::new(RecordingCaps(observed.clone())),
             );
             for _ in 0..2 {
-                multi.resolved_caps_config(&config, &HashMap::new()).await;
+                multi
+                    .resolved_caps_config(&config, &HashMap::new(), chrono::Duration::days(7))
+                    .await;
             }
             assert_eq!(
                 *observed.lock().unwrap(),
@@ -23918,6 +24014,7 @@ mod tests {
 
     fn unpaced_tier_pacing() -> IndexerPacing {
         IndexerPacing {
+            recovery_interval: BACKGROUND_INDEXER_REQUEST_INTERVAL,
             domain_key: "indexer-1".into(),
             interval: std::time::Duration::ZERO,
             max_queries_per_minute: None,
@@ -23927,6 +24024,7 @@ mod tests {
 
     fn test_pacing(domain_key: &str, interval_secs: u64) -> IndexerPacing {
         IndexerPacing {
+            recovery_interval: BACKGROUND_INDEXER_REQUEST_INTERVAL,
             domain_key: domain_key.into(),
             interval: std::time::Duration::from_secs(interval_secs),
             max_queries_per_minute: None,
@@ -24350,6 +24448,29 @@ mod tests {
             max_wait: Some(INTERACTIVE_PACING_MAX_WAIT),
             ..budgeted_pacing(domain_key, 0, per_minute)
         }
+    }
+
+    #[test]
+    fn indexer_pacing_uses_operation_settings_and_keeps_slower_provider_spacing() {
+        use std::time::Duration;
+        let settings = IndexerSearchSettings {
+            background_spacing: Duration::from_secs(9),
+            interactive_max_wait: Duration::from_secs(12),
+            caps_ttl: chrono::Duration::days(7),
+        };
+        let mut config = mock_indexer_config();
+        config.rate_limit_seconds = Some(3);
+        let background =
+            IndexerPacing::with_settings(&config, SchedulerIntent::BackgroundRss, settings);
+        assert_eq!(background.interval, Duration::from_secs(9));
+        let interactive =
+            IndexerPacing::with_settings(&config, SchedulerIntent::InteractiveSearch, settings);
+        assert_eq!(interactive.interval, Duration::from_secs(3));
+        assert_eq!(interactive.max_wait, Some(Duration::from_secs(12)));
+        config.rate_limit_seconds = Some(20);
+        let background =
+            IndexerPacing::with_settings(&config, SchedulerIntent::BackgroundRss, settings);
+        assert_eq!(background.interval, Duration::from_secs(20));
     }
 
     #[test]
@@ -25982,6 +26103,7 @@ mod absolute_only_text_strategy_tests {
             rate_limiter: IndexerRateLimiter::new(),
             search_timeout: std::time::Duration::from_secs(120),
             pacing: IndexerPacing {
+                recovery_interval: BACKGROUND_INDEXER_REQUEST_INTERVAL,
                 domain_key: "absolute-only".into(),
                 interval: std::time::Duration::from_secs(interval_secs),
                 max_queries_per_minute: None,

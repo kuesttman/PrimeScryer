@@ -39,7 +39,6 @@ use tracing::{debug, warn};
 pub const PROWLARR_PROVIDER_TYPE: &str = "prowlarr";
 
 const USER_AGENT: &str = "scryer-prowlarr/0.1";
-const PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY: usize = 8;
 /// Keep Prowlarr diagnostics aligned with the plugin host's accepted-response limit.
 const PROWLARR_RESPONSE_MAX_BYTES: usize = 50 * 1024 * 1024;
 
@@ -643,6 +642,7 @@ impl RoutingScope {
 /// Prowlarr as a host-native indexer provider: a management-only parent
 /// that syncs child Newznab and Torznab indexers.
 pub struct NativeProwlarrIndexerProvider {
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
     indexer_errors: Arc<dyn IndexerErrorRepository>,
     indexer_stats: Arc<dyn IndexerStatsTracker>,
 }
@@ -662,9 +662,18 @@ impl NativeProwlarrIndexerProvider {
         indexer_errors: Arc<dyn IndexerErrorRepository>,
     ) -> Self {
         Self {
+            settings: None,
             indexer_errors,
             indexer_stats: Arc::new(NullIndexerStatsTracker),
         }
+    }
+
+    pub fn with_indexer_settings(
+        mut self,
+        settings: Arc<dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
     }
 
     /// Attach the tracker that counts requests to Prowlarr's own API.
@@ -678,6 +687,7 @@ impl NativeProwlarrIndexerProvider {
 }
 
 pub struct ProwlarrManagementClient {
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
     parent_config_id: String,
     parent_indexer_name: String,
     config: Result<ProwlarrConfig, String>,
@@ -856,6 +866,7 @@ impl ProwlarrManagementClient {
     ) -> Self {
         let http_client = indexer_reqwest_client();
         Self {
+            settings: None,
             parent_config_id: config.id.clone(),
             parent_indexer_name: config.name.clone(),
             config: ProwlarrConfig::from_indexer_config(config),
@@ -1291,6 +1302,13 @@ impl ProwlarrManagementClient {
         &self,
         caps_due: Option<&HashSet<String>>,
     ) -> AppResult<IndexerSyncPlan> {
+        let caps_concurrency = if caps_due.is_some_and(|due| !due.is_empty()) {
+            scryer_application::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY
+                .load(self.settings.as_deref())
+                .await? as usize
+        } else {
+            scryer_application::PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY.default as usize
+        };
         let config = self.config()?.clone();
         let generation = self
             .resolve_api(IndexerErrorOperation::ManagementSync)
@@ -1381,7 +1399,7 @@ impl ProwlarrManagementClient {
                     (position, indexer, caps_snapshot)
                 }
             })
-            .buffer_unordered(PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY)
+            .buffer_unordered(caps_concurrency)
             .collect::<Vec<_>>()
             .await;
         planned_children.sort_by_key(|(position, _, _)| *position);
@@ -1551,14 +1569,14 @@ impl NativeIndexerProvider for NativeProwlarrIndexerProvider {
         config: &IndexerConfig,
         accounting: Option<&IndexerAccountingContext>,
     ) -> Option<Arc<dyn IndexerManagementClient>> {
-        Some(Arc::new(
-            ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
-                config,
-                Arc::clone(&self.indexer_errors),
-                Arc::clone(&self.indexer_stats),
-            )
-            .with_accounting(accounting),
-        ))
+        let mut client = ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
+            config,
+            Arc::clone(&self.indexer_errors),
+            Arc::clone(&self.indexer_stats),
+        )
+        .with_accounting(accounting);
+        client.settings = self.settings.clone();
+        Some(Arc::new(client))
     }
 }
 

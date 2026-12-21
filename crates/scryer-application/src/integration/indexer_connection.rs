@@ -201,11 +201,13 @@ impl AppUseCase {
             .indexer_caps_refresher
             .available()
             .is_some();
+        let ttl = self.indexer_caps_ttl().await.map_err(map_error)?;
         let caps_snapshot = self
             .fetch_caps_snapshot_json_for_config_with_accounting(
                 &caps_config,
                 proxy_config.as_ref(),
                 accounting.as_ref(),
+                ttl,
             )
             .await
             .map_err(map_error)?;

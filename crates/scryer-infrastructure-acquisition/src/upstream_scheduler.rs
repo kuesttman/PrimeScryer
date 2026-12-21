@@ -41,7 +41,8 @@ pub(crate) use scryer_application::rss_poll_is_due;
 /// The scheduler honours that one value rather than parsing the env a second
 /// time and risking two answers in one process.
 pub(crate) use scryer_application::rss_target_interval;
-const LOW_QUOTA_RSS_TARGET_INTERVAL: Duration = Duration::from_hours(1);
+const LOW_QUOTA_RSS_TARGET_INTERVAL: Duration =
+    Duration::from_secs(scryer_application::LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS.default as u64);
 const QUOTA_OBSERVATION_STALE_AFTER: Duration = Duration::from_hours(24);
 const EXHAUSTED_QUOTA_PROBE_AFTER: Duration = Duration::from_hours(6);
 const SCHEDULER_STATE_RETENTION: Duration = Duration::from_hours(24 * 30);
@@ -49,6 +50,7 @@ const SCHEDULER_PRUNE_INTERVAL: Duration = Duration::from_hours(24);
 
 #[derive(Clone, Default)]
 pub struct InMemoryUpstreamScheduler {
+    settings: Option<Arc<dyn scryer_application::SettingsRepository>>,
     state: Arc<Mutex<SchedulerState>>,
     persistence: Option<Arc<SqlUpstreamSchedulerStore>>,
 }
@@ -126,9 +128,25 @@ impl InMemoryUpstreamScheduler {
                 dirty_rss_cadence: HashSet::new(),
             })),
             persistence: Some(store),
+            settings: None,
         };
         scheduler.spawn_flush_task();
         Ok(scheduler)
+    }
+
+    pub fn with_indexer_settings(
+        mut self,
+        settings: Arc<dyn scryer_application::SettingsRepository>,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
+    async fn low_quota_rss_interval(&self) -> AppResult<Duration> {
+        let seconds = scryer_application::LOW_QUOTA_RSS_TARGET_INTERVAL_SECONDS
+            .load(self.settings.as_deref())
+            .await?;
+        Ok(Duration::from_secs(seconds as u64))
     }
 
     fn spawn_flush_task(&self) {
@@ -168,6 +186,14 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
         &self,
         request: SchedulerBatchRequest,
     ) -> AppResult<SchedulerBatchDecision> {
+        let low_quota_rss_interval = if request.candidates.iter().any(|candidate| {
+            candidate.operation == SchedulerOperation::Rss
+                || candidate.intent == SchedulerIntent::BackgroundRss
+        }) {
+            Some(self.low_quota_rss_interval().await?)
+        } else {
+            None
+        };
         let mut scored = request
             .candidates
             .into_iter()
@@ -192,8 +218,14 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
                     .account_quota_key
                     .as_ref()
                     .and_then(|account| state.quota_by_account.get(account));
-                let decision =
+                let mut decision =
                     decide_candidate(candidate, request.now, state.entries.get(&key), quota_entry);
+                if let SchedulerAdmission::Admit { lease, .. } = &mut decision
+                    && (operation == SchedulerOperation::Rss
+                        || intent == SchedulerIntent::BackgroundRss)
+                {
+                    lease.low_quota_rss_interval = low_quota_rss_interval;
+                }
                 record_decision_in_state(
                     &mut state,
                     key,
@@ -217,6 +249,11 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
             lease.operation == SchedulerOperation::Rss
                 || lease.intent == SchedulerIntent::BackgroundRss
         });
+        let low_quota_interval = feedback
+            .lease
+            .as_ref()
+            .and_then(|lease| lease.low_quota_rss_interval)
+            .unwrap_or(LOW_QUOTA_RSS_TARGET_INTERVAL);
         let key = SchedulerStateKey {
             host_key: feedback.host_key.clone(),
             destination_key: feedback.destination_key.clone(),
@@ -283,7 +320,9 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
             if is_rss_feedback {
                 let cadence = state.rss_cadence.entry(key.clone()).or_default();
                 cadence.last_attempt_at = Some(feedback.observed_at);
-                cadence.target_interval = Some(rss_target_interval_for_quota(
+                cadence.target_interval = Some(rss_interval_for_quota(
+                    rss_target_interval(),
+                    low_quota_interval,
                     api_remaining,
                     quota_exhausted,
                 ));
@@ -375,6 +414,11 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
     }
 
     async fn snapshot(&self, filter: SchedulerSnapshotFilter) -> AppResult<SchedulerSnapshot> {
+        let low_quota_interval = if self.settings.is_some() {
+            Some(self.low_quota_rss_interval().await?)
+        } else {
+            None
+        };
         let state = self.state.lock().expect("upstream scheduler lock poisoned");
         let entries = state
             .entries
@@ -401,6 +445,31 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
                     .and_then(|account| state.quota_by_account.get(account))
                     .unwrap_or(entry);
                 let now = Utc::now();
+                let quota_stale = quota_is_stale(quota_entry, now);
+                let stored_interval = cadence.and_then(|entry| entry.target_interval);
+                let mut latest_safe_poll_at = cadence.and_then(|entry| entry.latest_safe_poll_at);
+                let mut target_interval = stored_interval;
+                // Re-evaluate existing low-quota cadence in the projection.
+                // This also repairs the due time after a restart without writing idle rows.
+                if let Some(low_quota_interval) = low_quota_interval
+                    && let Some(last_attempt) = cadence.and_then(|entry| entry.last_attempt_at)
+                    && !quota_stale
+                    && (stored_interval.is_some_and(|interval| interval > rss_target_interval())
+                        || quota_entry
+                            .quota_observed_at
+                            .is_some_and(|observed| observed <= last_attempt))
+                    && !observed_quota_exhausted(quota_entry)
+                    && api_remaining_fraction(quota_entry)
+                        .is_some_and(|remaining| remaining <= LOW_ACCOUNT_QUOTA_REMAINING_FRACTION)
+                {
+                    let interval = low_quota_interval.max(rss_target_interval());
+                    if stored_interval != Some(interval) {
+                        target_interval = Some(interval);
+                        latest_safe_poll_at = chrono::Duration::from_std(interval)
+                            .ok()
+                            .map(|interval| last_attempt + interval);
+                    }
+                }
                 SchedulerSnapshotEntry {
                     host_key: key.host_key.clone(),
                     destination_key: key.destination_key.clone(),
@@ -416,12 +485,12 @@ impl UpstreamScheduler for InMemoryUpstreamScheduler {
                     quota_probe_after: quota_entry.quota_probe_after,
                     quota_reset_at: quota_entry.quota_reset_at,
                     quota_source: quota_entry.quota_source.clone(),
-                    quota_stale: quota_is_stale(quota_entry, now),
+                    quota_stale,
                     rss_last_successful_poll_at: cadence
                         .and_then(|entry| entry.last_successful_poll_at),
                     rss_last_attempt_at: cadence.and_then(|entry| entry.last_attempt_at),
-                    rss_target_interval: cadence.and_then(|entry| entry.target_interval),
-                    rss_latest_safe_poll_at: cadence.and_then(|entry| entry.latest_safe_poll_at),
+                    rss_target_interval: target_interval,
+                    rss_latest_safe_poll_at: latest_safe_poll_at,
                     rss_estimated_feed_depth: cadence.and_then(|entry| entry.estimated_feed_depth),
                     rss_freshness_risk: cadence.map(|entry| entry.freshness_risk),
                     rss_destination_recent_activity_at: cadence
@@ -1209,6 +1278,7 @@ fn decide_candidate(
     SchedulerAdmission::Admit {
         candidate_id: candidate.candidate_id.clone(),
         lease: SchedulerLease {
+            low_quota_rss_interval: None,
             lease_id: Uuid::new_v4().to_string(),
             candidate_id: candidate.candidate_id,
             host_key: candidate.host_key,
@@ -1315,6 +1385,7 @@ fn account_quota_under_pressure(
         .is_some_and(|remaining| remaining < BACKGROUND_QUOTA_PRESSURE_REMAINING_FRACTION)
 }
 
+#[cfg(test)]
 fn rss_target_interval_for_quota(api_remaining: Option<f64>, quota_exhausted: bool) -> Duration {
     rss_target_interval_for_quota_with_default(
         rss_target_interval(),
@@ -1328,8 +1399,23 @@ fn rss_target_interval_for_quota(api_remaining: Option<f64>, quota_exhausted: bo
 /// low-quota or exhausted account must never be polled *more* often than a
 /// healthy one, which is exactly what an override longer than an hour would
 /// otherwise produce.
+#[cfg(test)]
 fn rss_target_interval_for_quota_with_default(
     default_interval: Duration,
+    api_remaining: Option<f64>,
+    quota_exhausted: bool,
+) -> Duration {
+    rss_interval_for_quota(
+        default_interval,
+        LOW_QUOTA_RSS_TARGET_INTERVAL,
+        api_remaining,
+        quota_exhausted,
+    )
+}
+
+fn rss_interval_for_quota(
+    default_interval: Duration,
+    low_quota_interval: Duration,
     api_remaining: Option<f64>,
     quota_exhausted: bool,
 ) -> Duration {
@@ -1338,7 +1424,7 @@ fn rss_target_interval_for_quota_with_default(
     }
 
     if api_remaining.is_some_and(|remaining| remaining <= LOW_ACCOUNT_QUOTA_REMAINING_FRACTION) {
-        return LOW_QUOTA_RSS_TARGET_INTERVAL.max(default_interval);
+        return low_quota_interval.max(default_interval);
     }
 
     default_interval
@@ -1720,6 +1806,7 @@ mod tests {
 
     fn lease_for(candidate: &SchedulerCandidate, issued_at: DateTime<Utc>) -> SchedulerLease {
         SchedulerLease {
+            low_quota_rss_interval: None,
             lease_id: format!("lease-{}", candidate.candidate_id),
             candidate_id: candidate.candidate_id.clone(),
             host_key: candidate.host_key.clone(),
@@ -3052,6 +3139,29 @@ mod tests {
         assert_eq!(
             movie_entry.rss_last_seen_release_identity.as_deref(),
             Some("movie-old")
+        );
+    }
+
+    #[test]
+    fn configured_low_quota_cadence_preserves_normal_and_exhausted_floors() {
+        let normal = Duration::from_mins(45);
+        let configured = Duration::from_mins(30);
+        let increased = Duration::from_hours(2);
+        assert_eq!(
+            rss_interval_for_quota(normal, configured, Some(0.1), false),
+            normal
+        );
+        assert_eq!(
+            rss_interval_for_quota(normal, increased, Some(0.1), false),
+            increased
+        );
+        assert_eq!(
+            rss_interval_for_quota(normal, increased, Some(0.9), false),
+            normal
+        );
+        assert_eq!(
+            rss_interval_for_quota(normal, increased, None, true),
+            EXHAUSTED_QUOTA_PROBE_AFTER
         );
     }
 

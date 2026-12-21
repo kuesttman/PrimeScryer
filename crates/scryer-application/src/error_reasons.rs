@@ -3943,6 +3943,9 @@ pub mod settings {
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
+    /// An acquisition indexer tuning value is outside its allowed integer range.
+    pub const ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE: &str =
+        "SETTINGS_ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE";
     /// Acquisition walk interval must be at least 1 second.
     pub const ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE";
@@ -4169,6 +4172,7 @@ pub mod settings {
         IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE,
         ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE,
         ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE,
+        ACQUISITION_INDEXER_SETTING_OUT_OF_RANGE,
         ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE,
         CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE,
         RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE,

@@ -432,6 +432,7 @@ impl AppUseCase {
     pub(crate) async fn fetch_caps_snapshot_json_for_config(
         &self,
         config: &IndexerConfig,
+        ttl: chrono::Duration,
     ) -> AppResult<Option<String>> {
         if self
             .services
@@ -454,6 +455,7 @@ impl AppUseCase {
             config,
             proxy.as_ref(),
             crate::IndexerAccountingContext::for_config(config).as_ref(),
+            ttl,
         )
         .await
     }
@@ -497,6 +499,7 @@ impl AppUseCase {
         config: &IndexerConfig,
         proxy: Option<&scryer_domain::ProxyConfig>,
         accounting: Option<&crate::IndexerAccountingContext>,
+        ttl: chrono::Duration,
     ) -> AppResult<Option<String>> {
         let Some(refresher) = self
             .services
@@ -518,6 +521,7 @@ impl AppUseCase {
                     accounting,
                     intent: crate::SchedulerIntent::Maintenance,
                     now: self.runtime.environment.now(),
+                    ttl,
                 },
             )
             .await
@@ -624,13 +628,17 @@ impl AppUseCase {
         // keeps its last known snapshot until the next pass.
         let system_backoffs = indexer_configs.list_system_backoffs().await?;
         let now = Utc::now();
+        let ttl = self.indexer_caps_ttl().await?;
         let mut refreshed = 0_u32;
         let mut failures = Vec::new();
 
         for config in configs {
             if !config.is_enabled
                 || !config.is_direct_nab()
-                || crate::integration::indexer_caps_cache::fresh_snapshot(&config, now).is_some()
+                || crate::integration::indexer_caps_cache::fresh_snapshot_with_ttl(
+                    &config, now, ttl,
+                )
+                .is_some()
             {
                 continue;
             }
@@ -654,7 +662,7 @@ impl AppUseCase {
                 continue;
             }
 
-            match self.fetch_caps_snapshot_json_for_config(&config).await {
+            match self.fetch_caps_snapshot_json_for_config(&config, ttl).await {
                 Ok(Some(snapshot_json)) => {
                     let Some(updated) = indexer_configs.get_by_id(&config.id).await? else {
                         continue;
