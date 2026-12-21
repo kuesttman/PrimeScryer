@@ -122,11 +122,11 @@ impl Dossier {
                 return Err(DossierError::SampleEvidenceRequired);
             }
         }
-        if serialized_size(&value)? > MAX_DOSSIER_BYTES {
-            if let Some(excerpt) = value.get_mut("subtitle_excerpt").filter(|v| v.is_object()) {
-                shorten(&mut excerpt["text"], 800);
-                update_excerpt_chars(excerpt);
-            }
+        if serialized_size(&value)? > MAX_DOSSIER_BYTES
+            && let Some(excerpt) = value.get_mut("subtitle_excerpt").filter(|v| v.is_object())
+        {
+            shorten(&mut excerpt["text"], 800);
+            update_excerpt_chars(excerpt);
         }
         if serialized_size(&value)? > MAX_DOSSIER_BYTES {
             reduce_candidates(&mut value, &mut envelope)?;
