@@ -25,6 +25,7 @@ use crate::error_reasons::{
 use crate::sqlite::SqliteServices;
 
 mod catalog_sources;
+mod identify;
 
 /// One `ps_schema_migrations` row as `(checksum, checksum_algo, description)`.
 type LedgerRow = (Vec<u8>, String, String);
