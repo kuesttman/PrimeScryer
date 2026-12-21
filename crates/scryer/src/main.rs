@@ -1063,6 +1063,10 @@ async fn run_application() {
         eprintln!("invalid {DEVELOPMENT_MODE_ENV}: {error}");
         std::process::exit(1);
     });
+    scryer_application::ImportWorkerConfig::from_env().unwrap_or_else(|error| {
+        eprintln!("invalid {error}");
+        std::process::exit(1);
+    });
     let library_scan_analysis_config = scryer_application::LibraryScanAnalysisConfig::from_env()
         .unwrap_or_else(|error| {
             eprintln!("invalid {error}");

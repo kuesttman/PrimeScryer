@@ -1497,9 +1497,8 @@ impl LibraryScanMediaAnalysisProfile {
     fn for_facet(facet: &MediaFacet, config: crate::LibraryScanAnalysisConfig) -> Self {
         match facet {
             MediaFacet::Movie => Self {
-                title_group_concurrency: crate::LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY,
-                file_analysis_concurrency_per_title:
-                    crate::LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
+                title_group_concurrency: config.movie_title_groups,
+                file_analysis_concurrency_per_title: config.movie_files,
             },
             MediaFacet::Series | MediaFacet::Anime => Self {
                 title_group_concurrency: config.episodic_title_groups,
@@ -4671,7 +4670,13 @@ mod tests {
         use std::env::VarError;
 
         let mut runtime = AppRuntimeState::default();
-        let assert_limits = |runtime: &AppRuntimeState, global, episodic, title_groups| {
+        let assert_limits = |runtime: &AppRuntimeState,
+                             global,
+                             episodic,
+                             title_groups,
+                             walk,
+                             movie_groups,
+                             movie_files| {
             let library = &runtime.library;
             let permits = library
                 .library_scan_analysis_limit
@@ -4680,17 +4685,22 @@ mod tests {
             assert!(library.library_scan_analysis_limit.try_acquire().is_err());
             drop(permits);
 
+            let walk_permits = library
+                .library_scan_title_walk_limit
+                .try_acquire_many(walk)
+                .unwrap();
+            assert!(library.library_scan_title_walk_limit.try_acquire().is_err());
+            drop(walk_permits);
+
             let config = library.library_scan_analysis_config;
             for facet in [MediaFacet::Series, MediaFacet::Anime] {
                 let profile = LibraryScanMediaAnalysisProfile::for_facet(&facet, config);
                 assert_eq!(profile.file_analysis_concurrency_per_title, episodic);
                 assert_eq!(profile.title_group_concurrency, title_groups);
             }
-            assert_eq!(
-                LibraryScanMediaAnalysisProfile::for_facet(&MediaFacet::Movie, config)
-                    .file_analysis_concurrency_per_title,
-                1
-            );
+            let movie = LibraryScanMediaAnalysisProfile::for_facet(&MediaFacet::Movie, config);
+            assert_eq!(movie.file_analysis_concurrency_per_title, movie_files);
+            assert_eq!(movie.title_group_concurrency, movie_groups);
             assert_eq!(
                 LibraryScanMediaAnalysisProfile::one_off(config)
                     .file_analysis_concurrency_per_title,
@@ -4698,16 +4708,19 @@ mod tests {
             );
         };
 
-        assert_limits(&runtime, 24, 6, 4);
+        assert_limits(&runtime, 24, 6, 4, 4, 24, 1);
         let config = LibraryScanAnalysisConfig::from_lookup(|name| match name {
             "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY" => Ok("3".into()),
             "SCRYER_LIBRARY_SCAN_EPISODIC_ANALYSIS_CONCURRENCY" => Ok("2".into()),
             "SCRYER_LIBRARY_SCAN_EPISODIC_TITLE_GROUP_CONCURRENCY" => Ok("5".into()),
+            "SCRYER_LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY" => Ok("7".into()),
+            "SCRYER_LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY" => Ok("12".into()),
+            "SCRYER_LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK" => Ok("3".into()),
             _ => Err(VarError::NotPresent),
         })
         .expect("valid startup limits");
         runtime.library.configure_scan_analysis(config);
-        assert_limits(&runtime, 3, 2, 5);
+        assert_limits(&runtime, 3, 2, 5, 7, 12, 3);
     }
 
     fn numeric_series_title() -> Title {

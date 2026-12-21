@@ -4463,6 +4463,7 @@ async fn full_series_scan_runs_five_title_groups_in_parallel() {
                 global: GROUPS,
                 episodic: 1,
                 episodic_title_groups: GROUPS,
+                ..Default::default()
             })
             .with_media_analyzer(analyzer.clone())
     });
@@ -8815,7 +8816,7 @@ async fn cancel_full_library_scan_with_in_flight_title_walk_drains_executor_perm
             .library
             .library_scan_title_walk_limit
             .available_permits(),
-        LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY
+        LibraryScanAnalysisConfig::default().title_walk
     );
     assert_eq!(
         app.runtime

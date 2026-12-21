@@ -338,8 +338,8 @@ pub use library::pending_imports::{
 };
 pub use library::recycle_bin;
 pub use library_scan_analysis_config::{
-    LibraryScanAnalysisConfig, LibraryScanAnalysisConfigError, MediaAnalysisConfig,
-    MediaAnalysisConfigError,
+    ImportWorkerConfig, LibraryScanAnalysisConfig, LibraryScanAnalysisConfigError,
+    MediaAnalysisConfig, MediaAnalysisConfigError, OperationalConcurrencyEnvError,
 };
 pub use metrics_support::describe_freshness_and_health_metrics;
 pub use notifications::runtime::{
@@ -674,10 +674,7 @@ pub use subtitles::orchestration::{
     SubtitleSearchStatus, spawn_subtitle_search_for_file, start_background_subtitle_poller,
 };
 
-pub(crate) const LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY: usize = 4;
-pub(crate) const LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize = 24;
 pub(crate) const LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize = 4;
-pub(crate) const LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 1;
 pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 6;
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
 pub use acquisition::release_search::release_strategy_kind_for_label;

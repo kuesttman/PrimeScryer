@@ -19,31 +19,7 @@ pub fn shared() -> CopyCoordinator {
 pub(crate) fn install_copy_workers() {
     static INSTALLED: Once = Once::new();
     INSTALLED.call_once(|| {
-        let value = std::env::var("SCRYER_FILE_TRANSFER_WORKERS_PER_VOLUME")
-            .or_else(|_| std::env::var("SCRYER_IMPORT_COPY_WORKERS_PER_VOLUME"))
-            .ok();
-        crate::disk::Disk::process().install_copy_workers(worker_limit(value.as_deref()));
+        let config = crate::ImportWorkerConfig::from_env().expect("validated import worker limits");
+        crate::disk::Disk::process().install_copy_workers(config.copy_workers_per_volume);
     });
-}
-
-fn worker_limit(value: Option<&str>) -> usize {
-    value
-        .and_then(|value| value.trim().parse::<usize>().ok())
-        .filter(|value| *value > 0)
-        .unwrap_or(2)
-        .min(8)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn copy_worker_setting_is_bounded() {
-        assert_eq!(worker_limit(None), 2);
-        assert_eq!(worker_limit(Some("0")), 2);
-        assert_eq!(worker_limit(Some("bad")), 2);
-        assert_eq!(worker_limit(Some("1")), 1);
-        assert_eq!(worker_limit(Some("100")), 8);
-    }
 }
