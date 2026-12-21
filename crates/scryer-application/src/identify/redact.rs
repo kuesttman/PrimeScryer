@@ -19,7 +19,8 @@ static SENSITIVE: LazyLock<RegexSet> = LazyLock::new(|| {
         r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9+/=_-]{8,}",
         r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
         r"(?i)\b(?:sk[-_](?:or-v1-|proj-)?|gh[pousr]_|github_pat_|xox[baprs]-|akia|asia)[a-z0-9_-]{12,}",
-        r"(?i)-----BEGIN [A-Z ]+-----|\b(?:\.env(?:\.[\w-]+)?|[^\s/]+\.(?:ini|conf|cfg|toml|ya?ml|properties))\b",
+        r#"(?i)(?:^|[\s/\\"'=(])\.env(?:\.[\w-]+)?(?:$|[^\w.-])"#,
+        r"(?i)-----BEGIN [A-Z ]+-----|\b[^\s/]+\.(?:ini|conf|cfg|toml|ya?ml|properties)\b",
         r"(?m)^[ \t]*\[[\w.-]+\][ \t]*\n[ \t]*[A-Za-z_][A-Za-z_0-9.-]*[ \t]*=[ \t]*\S",
         r#"(?m)^[ \t]*\{\s*"[^"]+"\s*:|^---[ \t]*\n[ \t]*[\w.-]+:[ \t]+"#,
     ])
@@ -72,38 +73,43 @@ pub struct Redactor {
 
 impl Redactor {
     pub fn with_hostnames<'a>(hosts: impl IntoIterator<Item = &'a str>) -> Self {
-        let hosts = hosts
+        let mut names = Vec::new();
+        let mut exact_dns = Vec::new();
+        for host in hosts
             .into_iter()
             .map(str::trim)
             .filter(|host| !host.is_empty())
-            .map(regex::escape)
-            .collect::<Vec<_>>();
-        let hosts = if hosts.is_empty() {
+        {
+            let escaped = regex::escape(host);
+            if host.contains('.') {
+                exact_dns.push(escaped.clone());
+            }
+            names.push(escaped);
+        }
+        let hosts = if names.is_empty() {
             None
         } else {
-            Some(
-                Regex::new(&format!(
-                    r"(?i)(?:@|\\\\)(?:{names})(?:$|[^a-z0-9-])|(?:^|[^a-z0-9.-])(?:{names}):[0-9]{{1,5}}(?:$|[^a-z0-9:])|(?:^|[^a-z0-9.-])(?P<dns>(?:{names})(?:\.[a-z0-9-]+)+)(?:$|[^a-z0-9.-])",
-                    names = hosts.join("|")
-                ))
-                .expect("escaped hostname patterns"),
-            )
+            let names = names.join("|");
+            let mut pattern = format!(
+                r"(?i)(?:@|\\\\)(?:{names})(?:$|[^a-z0-9.-])|(?:^|[^a-z0-9.-])(?:{names}):[0-9]{{1,5}}(?:$|[^a-z0-9:])"
+            );
+            if !exact_dns.is_empty() {
+                pattern.push_str(&format!(
+                    r"|(?:^|[^a-z0-9.-])(?:{})(?:$|[^a-z0-9.-])",
+                    exact_dns.join("|")
+                ));
+            }
+            Some(Regex::new(&pattern).expect("escaped hostname patterns"))
         };
         Self { hosts }
     }
 
     fn sensitive(&self, text: &str) -> bool {
         sensitive_content(text)
-            || self.hosts.as_ref().is_some_and(|hosts| {
-                hosts.captures_iter(text).any(|found| {
-                    found.name("dns").is_none_or(|dns| {
-                        scryer_media_types::formats::media_format_for_path(std::path::Path::new(
-                            dns.as_str(),
-                        ))
-                        .is_none()
-                    })
-                })
-            })
+            || self
+                .hosts
+                .as_ref()
+                .is_some_and(|hosts| hosts.is_match(text))
     }
 
     pub(super) fn apply(&self, value: &mut Value, field: &str) {

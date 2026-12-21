@@ -77,10 +77,8 @@ fn neighbor(i: usize) -> KnownNeighbor {
 fn redacts_recursively_before_hashing() {
     let mut draft = vector(include_str!("vector-v1.json"));
     draft.level = 2;
-    draft.folder_context.sibling_folders = vec![
-        "Access http://catalog.example.invalid/item?token=fake".into(),
-        "machine-fixture".into(),
-    ];
+    draft.folder_context.sibling_folders =
+        vec!["machine-fixture".into(), "user@machine-fixture".into()];
     draft.known_neighbors = vec![neighbor(1)];
     draft.known_neighbors[0].title = "seen at 192.0.2.1".into();
     draft.subject.parsed.title_clean = "Cafe\u{301}\u{0}".into();
@@ -102,7 +100,7 @@ fn redacts_recursively_before_hashing() {
     let value: Value = serde_json::from_str(dossier.payload()).unwrap();
     assert_eq!(
         value["folder_context"]["sibling_folders"],
-        json!(["[redacted]"])
+        json!(["[redacted]", "machine-fixture"])
     );
     assert_eq!(value["known_neighbors"][0]["title"], "[redacted]");
     assert_eq!(value["subject"]["parsed"]["title_clean"], "Café");
@@ -434,15 +432,23 @@ fn level_zero_limits_neighbors_and_clears_truncated_candidate_links() {
 
 #[test]
 fn known_hostnames_only_redact_in_host_context() {
-    let redactor = Redactor::with_hostnames(["apollo"]);
+    let redactor = Redactor::with_hostnames(["apollo", "apollo.exemplo.invalid"]);
     for (text, expected) in [
         ("Apollo 13", "Apollo 13"),
         ("Apollo.mkv", "Apollo.mkv"),
+        ("Apollo.srt", "Apollo.srt"),
+        ("Apollo.1080p.WEB-DL", "Apollo.1080p.WEB-DL"),
         ("rtsp://apollo/feed", "[redacted]"),
         (r"\\apollo\share", "[redacted]"),
         ("operator@apollo", "[redacted]"),
         ("Apollo:443", "[redacted]"),
-        ("apollo.example.invalid", "[redacted]"),
+        ("apollo.example.invalid", "apollo.example.invalid"),
+        ("Server apollo.exemplo.invalid", "[redacted]"),
+        ("sub.apollo.exemplo.invalid", "sub.apollo.exemplo.invalid"),
+        (
+            "apollo.exemplo.invalid.other",
+            "apollo.exemplo.invalid.other",
+        ),
         ("/library/apollo/title.mkv", "[redacted]"),
     ] {
         let mut value = json!(text);
@@ -477,4 +483,13 @@ fn absent_candidate_metadata_is_omitted_even_during_compression() {
         assert!(value["candidates"][0].get(key).is_none(), "{key}");
     }
     validate_payload(dossier.payload(), &redactor).unwrap();
+}
+
+#[test]
+fn redacts_dotenv_filenames_at_path_and_text_boundaries() {
+    for text in [".env", "cat .env.local", "config/.env"] {
+        let mut value = json!(text);
+        Redactor::default().apply(&mut value, "text");
+        assert_eq!(value, "[redacted]", "{text}");
+    }
 }
