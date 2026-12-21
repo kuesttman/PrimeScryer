@@ -846,6 +846,14 @@ async fn run_application() {
         }
     }
 
+    // Catalog scans, imports and download probes share one process-wide limiter.
+    scryer_application::MediaAnalysisConfig::from_env()
+        .and_then(scryer_application::MediaAnalysisConfig::install)
+        .unwrap_or_else(|error| {
+            eprintln!("{}: {error}", error.reason());
+            std::process::exit(1);
+        });
+
     let data_dir = resolve_data_dir(data_dir_override.as_deref());
     let wasmtime_cache_dir = resolve_wasmtime_cache_dir(data_dir_override.as_deref(), &data_dir);
 

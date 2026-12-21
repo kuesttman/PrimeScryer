@@ -337,7 +337,10 @@ pub use library::pending_imports::{
     pending_import_item_requires_action,
 };
 pub use library::recycle_bin;
-pub use library_scan_analysis_config::{LibraryScanAnalysisConfig, LibraryScanAnalysisConfigError};
+pub use library_scan_analysis_config::{
+    LibraryScanAnalysisConfig, LibraryScanAnalysisConfigError, MediaAnalysisConfig,
+    MediaAnalysisConfigError,
+};
 pub use metrics_support::describe_freshness_and_health_metrics;
 pub use notifications::runtime::{
     NotificationSubscriptionTargetCreate, NotificationSubscriptionTargetUpdate,
