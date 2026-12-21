@@ -1240,6 +1240,10 @@ impl SettingsMutations {
                 operational_domain_event_retention_days: input
                     .operational_domain_event_retention_days,
                 acquisition_telemetry_retention_days: input.acquisition_telemetry_retention_days,
+                download_enrichment_positive_ttl_seconds: input
+                    .download_enrichment_positive_ttl_seconds,
+                download_enrichment_negative_ttl_seconds: input
+                    .download_enrichment_negative_ttl_seconds,
                 full_hash_backfill_page_size: input.full_hash_backfill_page_size,
                 full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
                 full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,

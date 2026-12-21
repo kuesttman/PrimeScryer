@@ -59,6 +59,22 @@ pub const ACQUISITION_TELEMETRY_RETENTION_DAYS: AcquisitionIntegerSetting =
         maximum: 14,
         reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
     };
+pub const DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.download_enrichment_positive_ttl_seconds",
+        default: 600,
+        minimum: 300,
+        maximum: 1800,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
+pub const DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.download_enrichment_negative_ttl_seconds",
+        default: 60,
+        minimum: 15,
+        maximum: 120,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -107,6 +123,8 @@ pub struct MaintenanceSettings {
     pub workflow_warning_failed_retention_days: i32,
     pub operational_domain_event_retention_days: i32,
     pub acquisition_telemetry_retention_days: i32,
+    pub download_enrichment_positive_ttl_seconds: i32,
+    pub download_enrichment_negative_ttl_seconds: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -123,6 +141,8 @@ pub struct MaintenanceSettingsPatch {
     pub workflow_warning_failed_retention_days: Option<i32>,
     pub operational_domain_event_retention_days: Option<i32>,
     pub acquisition_telemetry_retention_days: Option<i32>,
+    pub download_enrichment_positive_ttl_seconds: Option<i32>,
+    pub download_enrichment_negative_ttl_seconds: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -155,6 +175,12 @@ impl AppUseCase {
                 .load(repository)
                 .await?,
             acquisition_telemetry_retention_days: ACQUISITION_TELEMETRY_RETENTION_DAYS
+                .load(repository)
+                .await?,
+            download_enrichment_positive_ttl_seconds: DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS
+                .load(repository)
+                .await?,
+            download_enrichment_negative_ttl_seconds: DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS
                 .load(repository)
                 .await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
@@ -209,6 +235,14 @@ impl AppUseCase {
             (
                 &ACQUISITION_TELEMETRY_RETENTION_DAYS,
                 patch.acquisition_telemetry_retention_days,
+            ),
+            (
+                &DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS,
+                patch.download_enrichment_positive_ttl_seconds,
+            ),
+            (
+                &DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS,
+                patch.download_enrichment_negative_ttl_seconds,
             ),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,

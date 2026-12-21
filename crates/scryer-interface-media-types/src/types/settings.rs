@@ -103,6 +103,10 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+    pub download_enrichment_positive_ttl_seconds: i32,
+    /// Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+    pub download_enrichment_negative_ttl_seconds: i32,
     /// Retention in days for completed workflow operations. Default 7, range 7–60.
     pub workflow_completed_retention_days: i32,
     /// Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.
@@ -131,6 +135,10 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+    pub download_enrichment_positive_ttl_seconds: Option<i32>,
+    /// Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+    pub download_enrichment_negative_ttl_seconds: Option<i32>,
     /// Retention in days for completed workflow operations. Default 7, range 7–60.
     pub workflow_completed_retention_days: Option<i32>,
     /// Retention in days for workflow operations that warned or failed. Must cover completed workflow retention. Default 30, range 30–180.

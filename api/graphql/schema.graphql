@@ -19186,6 +19186,14 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+	"""
+	downloadEnrichmentPositiveTtlSeconds: Int!
+	"""
+	Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+	"""
+	downloadEnrichmentNegativeTtlSeconds: Int!
+	"""
 	Retention in days for completed workflow operations. Default 7, range 7–60.
 	"""
 	workflowCompletedRetentionDays: Int!
@@ -46585,6 +46593,14 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Seconds a successful download enrichment is reused. Default 600, range 300–1800.
+	"""
+	downloadEnrichmentPositiveTtlSeconds: Int
+	"""
+	Seconds a confirmed absence of download enrichment is reused. Default 60, range 15–120.
+	"""
+	downloadEnrichmentNegativeTtlSeconds: Int
 	"""
 	Retention in days for completed workflow operations. Default 7, range 7–60.
 	"""

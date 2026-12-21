@@ -9,8 +9,42 @@ use tokio::time::Instant;
 
 const MAX_ENTRIES: usize = 8_192;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
-const POSITIVE_TTL: Duration = Duration::from_mins(10);
-const NEGATIVE_TTL: Duration = Duration::from_mins(1);
+use crate::maintenance_settings::{
+    DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS, DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS,
+};
+
+#[derive(Clone, Copy)]
+pub(crate) struct EnrichmentTtls {
+    positive: Duration,
+    negative: Duration,
+}
+
+impl Default for EnrichmentTtls {
+    fn default() -> Self {
+        Self {
+            positive: Duration::from_secs(DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS.default as u64),
+            negative: Duration::from_secs(DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS.default as u64),
+        }
+    }
+}
+
+impl EnrichmentTtls {
+    async fn load(app: &AppUseCase) -> Self {
+        let repository = Some(app.services.config.settings.as_ref());
+        let positive = DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS
+            .load(repository)
+            .await
+            .unwrap_or(DOWNLOAD_ENRICHMENT_POSITIVE_TTL_SECONDS.default);
+        let negative = DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS
+            .load(repository)
+            .await
+            .unwrap_or(DOWNLOAD_ENRICHMENT_NEGATIVE_TTL_SECONDS.default);
+        Self {
+            positive: Duration::from_secs(positive as u64),
+            negative: Duration::from_secs(negative as u64),
+        }
+    }
+}
 
 /// Only fields used by the queue projection, never listing payloads or secrets.
 #[derive(Clone, Debug)]
@@ -154,14 +188,15 @@ impl CacheState {
         generation: u64,
         key: &CacheKey,
         now: Instant,
+        ttls: EnrichmentTtls,
     ) -> Option<CacheValue> {
         self.generation(generation);
         if self.entries.get(key).is_some_and(|e| {
             now.duration_since(e.loaded)
                 >= if e.value.negative() {
-                    NEGATIVE_TTL
+                    ttls.negative
                 } else {
-                    POSITIVE_TTL
+                    ttls.positive
                 }
         }) {
             self.remove(key);
@@ -306,6 +341,7 @@ fn applied_key(item: &crate::DownloadQueueItem) -> (ClientJobLocator, Option<Str
 #[derive(Default)]
 pub(crate) struct DownloadEnrichmentPass {
     generation: Option<u64>,
+    pub(crate) ttls: Option<EnrichmentTtls>,
     applied: HashMap<(ClientJobLocator, Option<String>), AppliedAttribution>,
     pub(crate) submissions: HashMap<ClientJobLocator, Option<Arc<SubmissionProjection>>>,
     pub(crate) goals: HashMap<ClientJobLocator, Option<PersistedSeedGoals>>,
@@ -361,6 +397,11 @@ impl DownloadEnrichmentPass {
     }
     /// Two generation-fenced attempts, then a non-retained read under sustained churn.
     pub(crate) async fn load(&mut self, app: &AppUseCase, locators: &[ClientJobLocator]) {
+        let ttls = match self.ttls {
+            Some(ttls) => ttls,
+            None => EnrichmentTtls::load(app).await,
+        };
+        self.ttls = Some(ttls);
         let cache = &app.runtime.acquisition.download_enrichment;
         let _fill = cache.fill.lock().await;
         self.submission_lookup_failed.clear();
@@ -370,6 +411,7 @@ impl DownloadEnrichmentPass {
                 let applied = std::mem::take(&mut self.applied);
                 *self = Self {
                     generation: Some(generation),
+                    ttls: Some(ttls),
                     applied,
                     ..Self::default()
                 };
@@ -382,13 +424,18 @@ impl DownloadEnrichmentPass {
                             generation,
                             &CacheKey::Submission(key.clone()),
                             Instant::now(),
+                            ttls,
                         )
                     {
                         self.submissions.insert(key.clone(), value);
                     }
                     if !self.goals.contains_key(key)
-                        && let Some(CacheValue::Goals(value)) =
-                            shared.get(generation, &CacheKey::Goals(key.clone()), Instant::now())
+                        && let Some(CacheValue::Goals(value)) = shared.get(
+                            generation,
+                            &CacheKey::Goals(key.clone()),
+                            Instant::now(),
+                            ttls,
+                        )
                     {
                         self.goals.insert(key.clone(), value);
                     }
@@ -548,6 +595,21 @@ mod download_enrichment_tests {
         })))
     }
     #[test]
+    fn configured_ttls_expire_positive_and_negative_entries_independently() {
+        let now = Instant::now();
+        let ttls = EnrichmentTtls {
+            positive: Duration::from_secs(300),
+            negative: Duration::from_secs(15),
+        };
+        let mut cache = CacheState::default();
+        cache.insert(1, key(0), positive(), now);
+        cache.insert(1, key(1), CacheValue::Submission(None), now);
+        assert!(cache.get(1, &key(1), now + ttls.negative, ttls).is_none());
+        assert!(cache.get(1, &key(0), now + ttls.negative, ttls).is_some());
+        assert!(cache.get(1, &key(0), now + ttls.positive, ttls).is_none());
+    }
+
+    #[test]
     fn download_enrichment_expiration_is_from_fill_not_last_hit() {
         let now = Instant::now();
         let mut cache = CacheState::default();
@@ -555,16 +617,44 @@ mod download_enrichment_tests {
         cache.insert(1, key(1), CacheValue::Submission(None), now);
         assert!(
             cache
-                .get(1, &key(1), now + Duration::from_secs(59))
+                .get(
+                    1,
+                    &key(1),
+                    now + Duration::from_secs(59),
+                    EnrichmentTtls::default()
+                )
                 .is_some()
         );
-        assert!(cache.get(1, &key(1), now + NEGATIVE_TTL).is_none());
         assert!(
             cache
-                .get(1, &key(0), now + Duration::from_secs(599))
+                .get(
+                    1,
+                    &key(1),
+                    now + EnrichmentTtls::default().negative,
+                    EnrichmentTtls::default()
+                )
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(
+                    1,
+                    &key(0),
+                    now + Duration::from_secs(599),
+                    EnrichmentTtls::default()
+                )
                 .is_some()
         );
-        assert!(cache.get(1, &key(0), now + POSITIVE_TTL).is_none());
+        assert!(
+            cache
+                .get(
+                    1,
+                    &key(0),
+                    now + EnrichmentTtls::default().positive,
+                    EnrichmentTtls::default()
+                )
+                .is_none()
+        );
         assert_eq!(cache.bytes, 0);
     }
     #[test]
@@ -574,13 +664,29 @@ mod download_enrichment_tests {
         for n in 0..MAX_ENTRIES {
             cache.insert(1, key(n), CacheValue::Submission(None), now);
         }
-        assert!(cache.get(1, &key(0), now).is_some());
+        assert!(
+            cache
+                .get(1, &key(0), now, EnrichmentTtls::default())
+                .is_some()
+        );
         cache.insert(1, key(MAX_ENTRIES), positive(), now);
         assert_eq!(cache.entries.len(), MAX_ENTRIES);
         assert!(cache.bytes <= MAX_BYTES);
-        assert!(cache.get(1, &key(0), now).is_some());
-        assert!(cache.get(1, &key(1), now).is_none());
-        assert!(cache.get(1, &key(2), now).is_some());
+        assert!(
+            cache
+                .get(1, &key(0), now, EnrichmentTtls::default())
+                .is_some()
+        );
+        assert!(
+            cache
+                .get(1, &key(1), now, EnrichmentTtls::default())
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(1, &key(2), now, EnrichmentTtls::default())
+                .is_some()
+        );
         assert_eq!(cache.entries.len(), cache.lru.len());
     }
     #[test]
@@ -601,8 +707,16 @@ mod download_enrichment_tests {
         };
         Arc::make_mut(&mut projection).source_title = Some("x".repeat(MAX_BYTES));
         cache.insert(1, key(50), CacheValue::Submission(Some(projection)), now);
-        assert!(cache.get(1, &key(50), now).is_none());
-        assert!(cache.get(1, &key(39), now).is_some());
+        assert!(
+            cache
+                .get(1, &key(50), now, EnrichmentTtls::default())
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(1, &key(39), now, EnrichmentTtls::default())
+                .is_some()
+        );
     }
     #[test]
     fn download_enrichment_generation_and_restart_drop_all_old_results() {
@@ -610,10 +724,22 @@ mod download_enrichment_tests {
         let mut cache = CacheState::default();
         cache.insert(1, key(0), positive(), now);
         cache.insert(1, key(1), CacheValue::Submission(None), now);
-        assert!(cache.get(2, &key(0), now).is_none());
-        assert!(cache.get(2, &key(1), now).is_none());
+        assert!(
+            cache
+                .get(2, &key(0), now, EnrichmentTtls::default())
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(2, &key(1), now, EnrichmentTtls::default())
+                .is_none()
+        );
         assert_eq!(cache.bytes, 0);
         assert!(cache.lru.is_empty());
-        assert!(CacheState::default().get(2, &key(0), now).is_none());
+        assert!(
+            CacheState::default()
+                .get(2, &key(0), now, EnrichmentTtls::default())
+                .is_none()
+        );
     }
 }
