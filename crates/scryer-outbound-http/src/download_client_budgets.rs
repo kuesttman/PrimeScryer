@@ -51,14 +51,22 @@ fn parse_budgets(
     let http = seconds(HTTP, DEFAULTS.http, 30, 120)?;
     let plugin = seconds(PLUGIN, DEFAULTS.plugin, 120, 300)?;
     let feedback_default = seconds(FEEDBACK, DEFAULTS.feedback, 180, 480)?;
+    if http >= plugin || plugin >= feedback_default {
+        return Err(DownloadClientBudgetError::InvalidOrder);
+    }
+
     let feedback = read(LEGACY_FEEDBACK)
         .ok()
         .and_then(|raw| raw.trim().parse::<u64>().ok())
         .filter(|seconds| *seconds > 0)
         .map_or(feedback_default, Duration::from_secs);
-
-    if http >= plugin || plugin >= feedback {
-        return Err(DownloadClientBudgetError::InvalidOrder);
+    if feedback <= plugin {
+        tracing::warn!(
+            variable = LEGACY_FEEDBACK,
+            feedback_seconds = feedback.as_secs(),
+            plugin_seconds = plugin.as_secs(),
+            "legacy download feedback timeout can expire before the plugin budget"
+        );
     }
     Ok(Budgets {
         http,
@@ -108,14 +116,12 @@ mod tests {
         assert_eq!(configured.plugin, Duration::from_secs(200));
         assert_eq!(configured.feedback, Duration::from_secs(600));
 
-        let legacy_only = parse_budgets(|key| match key {
-            PLUGIN => Ok("300".into()),
-            LEGACY_FEEDBACK => Ok("600".into()),
+        let short_legacy = parse_budgets(|key| match key {
+            LEGACY_FEEDBACK => Ok("200".into()),
             _ => Err(VarError::NotPresent),
         })
         .unwrap();
-        assert_eq!(legacy_only.plugin, Duration::from_secs(300));
-        assert_eq!(legacy_only.feedback, Duration::from_secs(600));
+        assert_eq!(short_legacy.feedback, Duration::from_secs(200));
 
         assert!(matches!(
             parse_budgets(|key| if key == HTTP {
@@ -126,12 +132,30 @@ mod tests {
             Err(DownloadClientBudgetError::OutOfRange { key: HTTP, .. })
         ));
         assert!(matches!(
-            parse_budgets(|key| if key == FEEDBACK {
-                Ok("240".into())
-            } else {
-                Err(VarError::NotPresent)
+            parse_budgets(|key| match key {
+                FEEDBACK => Ok("240".into()),
+                LEGACY_FEEDBACK => Ok("600".into()),
+                _ => Err(VarError::NotPresent),
             }),
             Err(DownloadClientBudgetError::InvalidOrder)
+        ));
+    }
+    #[test]
+    fn download_client_budgets_apply_the_standalone_feedback_timeout() {
+        let parse_feedback = |value: &str| {
+            parse_budgets(|key| match key {
+                FEEDBACK => Ok(value.into()),
+                _ => Err(VarError::NotPresent),
+            })
+        };
+
+        assert_eq!(
+            parse_feedback("400").unwrap().feedback,
+            Duration::from_secs(400)
+        );
+        assert!(matches!(
+            parse_feedback("170"),
+            Err(DownloadClientBudgetError::OutOfRange { key: FEEDBACK, .. })
         ));
     }
 }
