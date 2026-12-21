@@ -2143,7 +2143,11 @@ async fn bootstrap_application(
         );
     }
     if let Err(error) = app_use_case.sync_image_cache_runtime_limit().await {
-        tracing::warn!(error = %error, "failed to apply configured image cache limit");
+        tracing::warn!(
+            reason = error.reason().unwrap_or("SETTINGS_IMAGE_CACHE_LIMIT_SYNC_FAILED"),
+            error = %error,
+            "failed to apply configured image cache limit",
+        );
     }
     {
         let source_repository = app_use_case.image_proxy_repository();

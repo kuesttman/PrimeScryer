@@ -630,7 +630,13 @@ impl AppUseCase {
     }
 
     pub async fn sync_image_cache_runtime_limit(&self) -> AppResult<()> {
-        self.sync_image_proxy_policy().await?;
+        if let Err(error) = self.sync_image_proxy_policy().await {
+            tracing::warn!(
+                reason = error.reason().unwrap_or("SETTINGS_IMAGE_PROXY_POLICY_SYNC_FAILED"),
+                error = %error,
+                "failed to synchronize the image proxy policy",
+            );
+        }
         let settings = self.load_general_settings().await?;
         self.services
             .library
