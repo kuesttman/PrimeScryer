@@ -64,14 +64,54 @@ pub mod refusal {
 }
 
 const MAX_ITEMS: usize = 500;
-pub const PROBE_CONCURRENCY: usize = 15;
+
+// All attempts share the active count. Each waiter uses the limit read when
+// its own attempt started. Releasing a permit wakes waiters with either limit.
+#[derive(Default)]
+struct SourceProbeAdmission {
+    active: std::sync::atomic::AtomicUsize,
+    released: tokio::sync::Notify,
+}
+
+impl SourceProbeAdmission {
+    async fn acquire(&self, limit: usize) -> SourceProbePermit<'_> {
+        use std::sync::atomic::Ordering::Relaxed;
+
+        loop {
+            let released = self.released.notified();
+            tokio::pin!(released);
+            released.as_mut().enable();
+            if self
+                .active
+                .fetch_update(Relaxed, Relaxed, |active| {
+                    (active < limit).then_some(active + 1)
+                })
+                .is_ok()
+            {
+                return SourceProbePermit(self);
+            }
+            released.await;
+        }
+    }
+}
+
+struct SourceProbePermit<'a>(&'a SourceProbeAdmission);
+
+impl Drop for SourceProbePermit<'_> {
+    fn drop(&mut self) {
+        self.0
+            .active
+            .fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        self.0.released.notify_waiters();
+    }
+}
 
 pub(crate) struct SourceImportRuntime {
     submission: Mutex<()>,
     active: Mutex<std::collections::HashMap<String, String>>,
     plugin_install: Mutex<()>,
     download_clients: Mutex<()>,
-    probes: std::sync::Arc<tokio::sync::Semaphore>,
+    probes: SourceProbeAdmission,
     changed: tokio::sync::Notify,
 }
 
@@ -82,7 +122,7 @@ impl Default for SourceImportRuntime {
             active: Mutex::new(std::collections::HashMap::new()),
             plugin_install: Mutex::new(()),
             download_clients: Mutex::new(()),
-            probes: std::sync::Arc::new(tokio::sync::Semaphore::new(PROBE_CONCURRENCY)),
+            probes: SourceProbeAdmission::default(),
             changed: tokio::sync::Notify::new(),
         }
     }
@@ -755,6 +795,13 @@ impl AppUseCase {
         mut run: JobRunRecord,
         private: Vec<PrivateItem>,
     ) -> AppResult<()> {
+        let probe_concurrency = crate::settings::runtime::read_concurrency_limit(
+            self,
+            crate::SOURCE_IMPORT_PROBE_CONCURRENCY_KEY,
+            15,
+            1..=24,
+        )
+        .await? as usize;
         let mut progress: SourceImportProgress =
             decode(run.progress_json.as_deref().unwrap_or("{}"))?;
         let shutdown = self.restore_coordinator().shutdown_workers.clone();
@@ -763,7 +810,7 @@ impl AppUseCase {
             String,
             &'static str,
         >::new()));
-        let (states, mut state_events) = tokio::sync::mpsc::channel(PROBE_CONCURRENCY);
+        let (states, mut state_events) = tokio::sync::mpsc::channel(probe_concurrency);
         let (clients, indexers): (Vec<_>, Vec<_>) = private
             .into_iter()
             .enumerate()
@@ -818,7 +865,7 @@ impl AppUseCase {
         let mut pending = indexers.into_iter();
         let mut indexer_workers = 0usize;
         loop {
-            while indexer_workers < PROBE_CONCURRENCY && !shutdown.is_cancelled() {
+            while indexer_workers < probe_concurrency && !shutdown.is_cancelled() {
                 let Some((index, item)) = pending.next() else {
                     break;
                 };
@@ -829,7 +876,7 @@ impl AppUseCase {
                 let failed_providers = failed_providers.clone();
                 workers.spawn(async move {
                     let result = async {
-                        let _permit = tokio::select! { permit = app.runtime.imports.source_import.probes.clone().acquire_owned() => permit.map_err(|_| AppError::Repository("source workers closed".into()))?, _ = shutdown.cancelled() => return Err(refusal(crate::source_import::refusal::INTERRUPTED, "source import interrupted")) };
+                        let _permit = tokio::select! { permit = app.runtime.imports.source_import.probes.acquire(probe_concurrency) => permit, _ = shutdown.cancelled() => return Err(refusal(crate::source_import::refusal::INTERRUPTED, "source import interrupted")) };
                         let provider = match &item.selection.input {
                             SourceImportInput::Indexer(input) => &input.provider_type,
                             SourceImportInput::ImportedIndexer { provider_type, .. } => provider_type,
@@ -1216,6 +1263,28 @@ pub fn imported_indexer_config_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn source_import_admission_uses_attempt_limit_and_shares_active_workers() {
+        let admission = SourceProbeAdmission::default();
+        use futures_util::FutureExt;
+
+        let first = admission.acquire(1).now_or_never().expect("first slot");
+        let second = admission.acquire(1);
+        tokio::pin!(second);
+        assert!(futures_util::poll!(second.as_mut()).is_pending());
+
+        let higher_limit = admission.acquire(2);
+        tokio::pin!(higher_limit);
+        let permit = match futures_util::poll!(higher_limit.as_mut()) {
+            std::task::Poll::Ready(permit) => permit,
+            std::task::Poll::Pending => panic!("the second slot should be available"),
+        };
+        drop(first);
+        assert!(futures_util::poll!(second.as_mut()).is_pending());
+        drop(permit);
+        assert!(futures_util::poll!(second.as_mut()).is_ready());
+    }
 
     #[test]
     fn stored_config_base_url_reads_both_key_spellings() {

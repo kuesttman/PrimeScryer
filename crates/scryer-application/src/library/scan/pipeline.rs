@@ -15,12 +15,6 @@ use std::collections::VecDeque;
 
 use super::scan_title_scan::{LibraryScanMediaWorkReservation, title_requires_scan_hydration};
 
-/// Concurrent sidecar/evidence reads per scan root. Evidence is cheap (one
-/// readdir plus at most two sidecar reads), so this can run much wider than
-/// the recursive inventory walks without hammering SMB mounts.
-const LIBRARY_SCAN_EVIDENCE_CONCURRENCY: usize = 32;
-/// SMG match batches allowed in flight at once for a scan root.
-const LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES: usize = 2;
 /// Timer flush for the match batcher: a partial batch is dispatched this long
 /// after its first candidate arrived.
 const LIBRARY_SCAN_MATCH_FLUSH_INTERVAL: Duration = Duration::from_millis(50);
@@ -36,9 +30,6 @@ const LIBRARY_SCAN_MATCH_PENDING_HIGH_WATER: usize = 4 * LIBRARY_SCAN_METADATA_S
 /// Resolved candidates can perform storage/progress work. Keep this burst
 /// small so finalization cannot starve SMG dispatch and completion handling.
 const LIBRARY_SCAN_MATCH_RESOLUTION_BURST_SIZE: usize = 4;
-/// Hydration runs downstream of matching in bulk batches so a fresh episodic
-/// library does not degrade into one SMG metadata call per title.
-const LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES: usize = 2;
 const LIBRARY_SCAN_DIAGNOSTIC_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(2);
 const LIBRARY_SCAN_DIAGNOSTIC_ITEM_INTERVAL: usize = 20;
 
@@ -232,7 +223,45 @@ impl CandidateRuntime {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct LibraryScanConcurrency {
+    evidence: usize,
+    metadata: usize,
+    hydration: usize,
+}
+
+impl LibraryScanConcurrency {
+    pub(super) async fn load(app: &AppUseCase) -> AppResult<Self> {
+        use crate::settings::runtime::read_concurrency_limit;
+
+        Ok(Self {
+            evidence: read_concurrency_limit(
+                app,
+                crate::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY,
+                32,
+                4..=64,
+            )
+            .await? as usize,
+            metadata: read_concurrency_limit(
+                app,
+                crate::LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY,
+                2,
+                1..=4,
+            )
+            .await? as usize,
+            hydration: read_concurrency_limit(
+                app,
+                crate::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
+                2,
+                1..=4,
+            )
+            .await? as usize,
+        })
+    }
+}
+
 pub(super) struct LibraryScanPipelineRequest<'a> {
+    pub(super) concurrency: LibraryScanConcurrency,
     pub(super) app: &'a AppUseCase,
     pub(super) actor: &'a User,
     pub(super) facet: &'a MediaFacet,
@@ -259,6 +288,7 @@ async fn run_library_scan_pipeline_with_discovery(
     discovered: Option<TitleBoundaryBatchReceiver>,
 ) -> AppResult<LibraryScanSummary> {
     let LibraryScanPipelineRequest {
+        concurrency,
         app,
         actor,
         facet,
@@ -287,6 +317,7 @@ async fn run_library_scan_pipeline_with_discovery(
 
     let jobs_handle = spawn_candidate_jobs(
         CandidateJobContext {
+            evidence_concurrency: concurrency.evidence,
             app: app.clone(),
             session_id: session_id.to_string(),
             library_path: library_path.to_string(),
@@ -311,6 +342,7 @@ async fn run_library_scan_pipeline_with_discovery(
                 crate::folder_ownership::ScanOwnershipContext::current(),
                 run_scan_match_worker(
                     ScanMatchWorkerContext {
+                        in_flight_batches: concurrency.metadata,
                         final_root: mark_discovery_complete_on_drain,
                         app: app.clone(),
                         actor: actor.clone(),
@@ -381,7 +413,8 @@ async fn run_library_scan_pipeline_with_discovery(
     let mut hydration_batches_completed = 0usize;
     let mut last_diagnostic_heartbeat = Instant::now();
 
-    let mut hydration = ScanHydrationBatcher::new(app.clone(), cancel_token.clone());
+    let mut hydration =
+        ScanHydrationBatcher::new(app.clone(), cancel_token.clone(), concurrency.hydration);
 
     loop {
         if evidence_done && match_done && inventory_done && forward_queue.is_empty() {
@@ -907,7 +940,7 @@ async fn run_library_scan_pipeline_with_discovery(
             metadata_lookup_requests_executed = report.stats.executed_requests,
             metadata_lookup_requests_coalesced = report.stats.coalesced_requests,
             match_batch_size = LIBRARY_SCAN_METADATA_SEARCH_BATCH_SIZE,
-            match_in_flight_batches = LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES,
+            match_in_flight_batches = concurrency.metadata,
             elapsed_ms = elapsed_ms_u64(started_at),
             "{} library scan completed",
             facet.as_str()
@@ -1663,6 +1696,7 @@ enum ScanHydrationSubmission {
 }
 
 struct ScanHydrationBatcher {
+    in_flight_batches: usize,
     app: AppUseCase,
     cancel_token: Option<CancellationToken>,
     pending: VecDeque<LibraryScanMediaWorkReservation>,
@@ -1672,8 +1706,13 @@ struct ScanHydrationBatcher {
 }
 
 impl ScanHydrationBatcher {
-    fn new(app: AppUseCase, cancel_token: Option<CancellationToken>) -> Self {
+    fn new(
+        app: AppUseCase,
+        cancel_token: Option<CancellationToken>,
+        in_flight_batches: usize,
+    ) -> Self {
         Self {
+            in_flight_batches,
             app,
             cancel_token,
             pending: VecDeque::new(),
@@ -1708,9 +1747,7 @@ impl ScanHydrationBatcher {
     }
 
     fn deadline_instant(&self) -> Option<tokio::time::Instant> {
-        if self.pending.is_empty()
-            || self.in_flight.len() >= LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES
-        {
+        if self.pending.is_empty() || self.in_flight.len() >= self.in_flight_batches {
             // A full in-flight window wakes via join_next; arming the timer
             // too would spin on an already-expired deadline.
             return None;
@@ -1726,7 +1763,7 @@ impl ScanHydrationBatcher {
     fn maybe_flush(&mut self) {
         while self.flush_requested
             && !self.pending.is_empty()
-            && self.in_flight.len() < LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES
+            && self.in_flight.len() < self.in_flight_batches
         {
             let batch_len = self
                 .pending
@@ -1843,6 +1880,7 @@ async fn hydrate_library_scan_title_works(
 }
 
 struct CandidateJobContext {
+    evidence_concurrency: usize,
     app: AppUseCase,
     session_id: String,
     library_path: String,
@@ -2322,7 +2360,7 @@ async fn run_movie_candidate_jobs_from_discovery(
             break;
         }
 
-        while runner.evidence_set.len() < LIBRARY_SCAN_EVIDENCE_CONCURRENCY {
+        while runner.evidence_set.len() < ctx.evidence_concurrency {
             let Some(entry) = pending_entries.pop_front() else {
                 break;
             };
@@ -2512,7 +2550,7 @@ async fn run_series_candidate_jobs_from_discovery(
             break;
         }
 
-        while runner.evidence_set.len() < LIBRARY_SCAN_EVIDENCE_CONCURRENCY {
+        while runner.evidence_set.len() < ctx.evidence_concurrency {
             let Some(folder) = pending_folders.pop_front() else {
                 break;
             };
@@ -2659,6 +2697,7 @@ async fn series_evidence_job(
 }
 
 struct ScanMatchWorkerContext {
+    in_flight_batches: usize,
     final_root: bool,
     app: AppUseCase,
     actor: User,
@@ -3002,14 +3041,14 @@ async fn run_scan_match_worker(
                     Some(deadline) => tokio::time::sleep_until(deadline).await,
                     None => std::future::pending::<()>().await,
                 }
-            }, if flush_deadline.is_some() && search_set.len() < LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES => {
+            }, if flush_deadline.is_some() && search_set.len() < ctx.in_flight_batches => {
                 // Timer flush below.
             }
             _ = std::future::ready(()), if !ready_resolution.is_empty() => {}
         }
 
         // Flush policy: full batch, timer expiry, or closed intake.
-        while search_set.len() < LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES && !pending.is_empty() {
+        while search_set.len() < ctx.in_flight_batches && !pending.is_empty() {
             if !state.search_results.is_empty() {
                 stage_ready_candidates(&state.search_results, &mut pending, &mut ready_resolution)?;
             }
@@ -3756,6 +3795,7 @@ mod tests {
                         observer,
                         run_library_scan_pipeline_with_discovery(
                             LibraryScanPipelineRequest {
+                                concurrency: LibraryScanConcurrency::load(&scan_app).await.unwrap(),
                                 app: &scan_app,
                                 actor: &scan_actor,
                                 facet: &scan_facet,
@@ -3839,7 +3879,8 @@ mod tests {
             LibraryScanPipelineKind::Series,
         ] {
             let root = tempfile::tempdir().unwrap();
-            let count = LIBRARY_SCAN_EVIDENCE_CONCURRENCY + 1;
+            let evidence_concurrency = 4;
+            let count = evidence_concurrency + 1;
             let expected: HashSet<_> = (0..count)
                 .map(|index| path_to_stored_string(root.path().join(format!("Fixture {index}"))))
                 .collect();
@@ -3886,6 +3927,7 @@ mod tests {
                 LibraryScanPipelineKind::Series => MediaFacet::Series,
             };
             let ctx = CandidateJobContext {
+                evidence_concurrency,
                 app,
                 session_id: "fixture-session".into(),
                 library_path: path_to_stored_string(root.path()),

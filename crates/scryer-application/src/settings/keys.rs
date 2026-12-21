@@ -272,3 +272,10 @@ mod tests {
         );
     }
 }
+
+pub const SOURCE_IMPORT_PROBE_CONCURRENCY_KEY: &str = "source.import_probe_concurrency";
+pub const LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY: &str = "library.scan_evidence_concurrency";
+pub const LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY: &str =
+    "library.scan_metadata_in_flight_batches";
+pub const LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY: &str =
+    "library.scan_hydration_in_flight_batches";

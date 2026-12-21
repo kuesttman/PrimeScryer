@@ -161,6 +161,11 @@ fn summarize_plugin_http_trusted_certificates(
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeneralSettings {
+    pub source_import_probe_concurrency: i32,
+    pub library_scan_evidence_concurrency: i32,
+    pub library_scan_metadata_in_flight_batches: i32,
+    pub library_scan_hydration_in_flight_batches: i32,
+
     pub api_explorer_enabled: bool,
     pub experimental_features_enabled: bool,
     /// Facets turned off for the whole instance, in facet order.
@@ -201,6 +206,11 @@ pub struct BackupSettings {
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateGeneralSettings {
+    pub source_import_probe_concurrency: Option<i32>,
+    pub library_scan_evidence_concurrency: Option<i32>,
+    pub library_scan_metadata_in_flight_batches: Option<i32>,
+    pub library_scan_hydration_in_flight_batches: Option<i32>,
+
     pub api_explorer_enabled: Option<bool>,
     pub experimental_features_enabled: Option<bool>,
     /// Replaces the disabled facets; `None` keeps the saved list.
@@ -410,8 +420,55 @@ impl AppUseCase {
     }
 }
 
+pub(crate) async fn read_concurrency_limit(
+    app: &AppUseCase,
+    key: &str,
+    default: i32,
+    range: std::ops::RangeInclusive<i32>,
+) -> AppResult<i32> {
+    let value = app
+        .read_setting_json_value::<i32>(key, None)
+        .await?
+        .unwrap_or(default);
+    validate_concurrency_limit(key, value, range)?;
+    Ok(value)
+}
+
+fn validate_concurrency_limit(
+    key: &str,
+    value: i32,
+    range: std::ops::RangeInclusive<i32>,
+) -> AppResult<()> {
+    if !range.contains(&value) {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::settings::CONCURRENCY_OUT_OF_RANGE,
+            format!("{key} must be between {} and {}", range.start(), range.end()),
+        ));
+    }
+    Ok(())
+}
+
 impl AppUseCase {
     async fn load_general_settings(&self) -> AppResult<GeneralSettings> {
+        let source_import_probe_concurrency =
+            read_concurrency_limit(self, crate::SOURCE_IMPORT_PROBE_CONCURRENCY_KEY, 15, 1..=24).await?;
+        let library_scan_evidence_concurrency =
+            read_concurrency_limit(self, crate::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY, 32, 4..=64).await?;
+        let library_scan_metadata_in_flight_batches = read_concurrency_limit(
+            self,
+            crate::LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY,
+            2,
+            1..=4,
+        )
+        .await?;
+        let library_scan_hydration_in_flight_batches = read_concurrency_limit(
+            self,
+            crate::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
+            2,
+            1..=4,
+        )
+        .await?;
+
         let api_explorer_enabled = self.api_explorer_enabled().await?;
         let experimental_features_enabled = self.experimental_features_enabled().await?;
         let disabled_facets = self.disabled_facets().await?;
@@ -459,6 +516,11 @@ impl AppUseCase {
             };
 
         Ok(GeneralSettings {
+            source_import_probe_concurrency,
+            library_scan_evidence_concurrency,
+            library_scan_metadata_in_flight_batches,
+            library_scan_hydration_in_flight_batches,
+
             api_explorer_enabled,
             experimental_features_enabled,
             disabled_facets,
@@ -662,7 +724,63 @@ impl AppUseCase {
         let plugin_http_trusted_certificates =
             summarize_plugin_http_trusted_certificates(&plugin_http_ca_bundle_pem)?;
 
+        let source_import_probe_concurrency = input
+            .source_import_probe_concurrency
+            .unwrap_or(current.source_import_probe_concurrency);
+        let library_scan_evidence_concurrency = input
+            .library_scan_evidence_concurrency
+            .unwrap_or(current.library_scan_evidence_concurrency);
+        let library_scan_metadata_in_flight_batches = input
+            .library_scan_metadata_in_flight_batches
+            .unwrap_or(current.library_scan_metadata_in_flight_batches);
+        let library_scan_hydration_in_flight_batches = input
+            .library_scan_hydration_in_flight_batches
+            .unwrap_or(current.library_scan_hydration_in_flight_batches);
+        let concurrency_updates = [
+            (
+                crate::SOURCE_IMPORT_PROBE_CONCURRENCY_KEY,
+                input.source_import_probe_concurrency,
+                1..=24,
+            ),
+            (
+                crate::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY,
+                input.library_scan_evidence_concurrency,
+                4..=64,
+            ),
+            (
+                crate::LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY,
+                input.library_scan_metadata_in_flight_batches,
+                1..=4,
+            ),
+            (
+                crate::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
+                input.library_scan_hydration_in_flight_batches,
+                1..=4,
+            ),
+        ];
+        let mut concurrency_patch = Vec::new();
+        for (key, value, range) in concurrency_updates {
+            if let Some(value) = value {
+                validate_concurrency_limit(key, value, range)?;
+                concurrency_patch.push((key.to_string(), value.to_string()));
+            }
+        }
+
         let mut changed_keys = Vec::new();
+        if !concurrency_patch.is_empty() {
+            self.services
+                .config
+                .settings
+                .upsert_global_settings_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    &concurrency_patch,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.extend(concurrency_patch.into_iter().map(|(key, _)| key));
+        }
+
         if input.api_explorer_enabled.is_some() {
             self.upsert_system_setting_json(
                 API_EXPLORER_ENABLED_KEY,
@@ -799,6 +917,11 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
         ) = effective_image_cache_limit(image_cache_max_size_mb);
         Ok(GeneralSettings {
+            source_import_probe_concurrency,
+            library_scan_evidence_concurrency,
+            library_scan_metadata_in_flight_batches,
+            library_scan_hydration_in_flight_batches,
+
             api_explorer_enabled,
             experimental_features_enabled,
             disabled_facets,

@@ -175,6 +175,15 @@ pub struct PluginHttpTrustedCertificatePayload {
 #[derive(SimpleObject, Clone)]
 /// General service settings, including effective image-cache limits and trusted certificate data.
 pub struct GeneralSettingsPayload {
+    /// Concurrent indexer checks per source import attempt.
+    pub source_import_probe_concurrency: i32,
+    /// Concurrent evidence jobs per full library scan.
+    pub library_scan_evidence_concurrency: i32,
+    /// Concurrent metadata matching batches per full library scan.
+    pub library_scan_metadata_in_flight_batches: i32,
+    /// Concurrent hydration batches per full library scan.
+    pub library_scan_hydration_in_flight_batches: i32,
+
     /// Whether administrators may use the API explorer.
     pub api_explorer_enabled: bool,
     /// Whether surfaces that are still being finished are shown on this instance.
@@ -1681,6 +1690,15 @@ pub struct UpdateServiceSettingsInput {
 #[derive(InputObject, Clone)]
 /// General retention, cache, and plugin trust settings.
 pub struct UpdateGeneralSettingsInput {
+    /// Concurrent indexer checks per source import attempt.
+    pub source_import_probe_concurrency: Option<i32>,
+    /// Concurrent evidence jobs per full library scan.
+    pub library_scan_evidence_concurrency: Option<i32>,
+    /// Concurrent metadata matching batches per full library scan.
+    pub library_scan_metadata_in_flight_batches: Option<i32>,
+    /// Concurrent hydration batches per full library scan.
+    pub library_scan_hydration_in_flight_batches: Option<i32>,
+
     /// Whether administrators may use the API explorer. Omission preserves the saved setting.
     pub api_explorer_enabled: Option<bool>,
     /// Whether surfaces that are still being finished are shown on this instance. Omission preserves the saved setting.

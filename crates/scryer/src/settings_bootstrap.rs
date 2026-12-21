@@ -314,6 +314,38 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::SOURCE_IMPORT_PROBE_CONCURRENCY_KEY,
+            data_type: "integer",
+            default_value_json: "15",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY,
+            data_type: "integer",
+            default_value_json: "32",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY,
+            data_type: "integer",
+            default_value_json: "2",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
+            data_type: "integer",
+            default_value_json: "2",
+            is_sensitive: false,
+        },
         // Facets turned off for the whole instance. Seeded empty so every
         // facet stays on.
         ServiceSettingSeed {

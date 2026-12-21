@@ -101,7 +101,8 @@ use scan_candidates::{
 };
 use scan_full::{scan_library_movies, scan_library_series};
 use scan_pipeline::{
-    LibraryScanPipelineKind, LibraryScanPipelineRequest, run_library_scan_pipeline,
+    LibraryScanConcurrency, LibraryScanPipelineKind, LibraryScanPipelineRequest,
+    run_library_scan_pipeline,
 };
 use scan_refresh::{
     background_refresh_movies, background_refresh_series,
@@ -2204,6 +2205,11 @@ impl AppUseCase {
             coordinator.publish_progress().await;
         }
 
+        let concurrency = if mode == LibraryScanMode::Full {
+            Some(LibraryScanConcurrency::load(self).await?)
+        } else {
+            None
+        };
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
 
@@ -2228,6 +2234,7 @@ impl AppUseCase {
                                 finalize_discovery_on_drain,
                                 cancel_token.clone(),
                                 scan_hints.as_ref(),
+                                concurrency.expect("full scan concurrency was loaded"),
                             )
                             .await?
                         }
@@ -2247,6 +2254,7 @@ impl AppUseCase {
                                 finalize_discovery_on_drain,
                                 cancel_token.clone(),
                                 scan_hints.as_ref(),
+                                concurrency.expect("full scan concurrency was loaded"),
                             )
                             .await?
                         }
