@@ -398,6 +398,8 @@ pub(crate) fn from_maintenance_settings(
         search_candidate_retention_days: settings.search_candidate_retention_days,
         search_run_retention_days: settings.search_run_retention_days,
         housekeeping_interval_hours: settings.housekeeping_interval_hours,
+        lifecycle_lease_reconciliation_interval_hours: settings
+            .lifecycle_lease_reconciliation_interval_hours,
         full_hash_backfill_page_size: settings.full_hash_backfill_page_size,
         full_hash_backfill_files_per_run: settings.full_hash_backfill_files_per_run,
         full_hash_backfill_interval_minutes: settings.full_hash_backfill_interval_minutes,

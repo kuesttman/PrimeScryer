@@ -1252,6 +1252,8 @@ impl SettingsMutations {
                 search_candidate_retention_days: input.search_candidate_retention_days,
                 search_run_retention_days: input.search_run_retention_days,
                 housekeeping_interval_hours: input.housekeeping_interval_hours,
+                lifecycle_lease_reconciliation_interval_hours: input
+                    .lifecycle_lease_reconciliation_interval_hours,
                 full_hash_backfill_page_size: input.full_hash_backfill_page_size,
                 full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
                 full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,

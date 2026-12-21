@@ -7641,6 +7641,7 @@ struct AdjustableJobTimer {
     key: JobKey,
     setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
     period: std::time::Duration,
+    unit: std::time::Duration,
     timer: std::pin::Pin<Box<tokio::time::Sleep>>,
 }
 
@@ -7649,14 +7650,16 @@ impl AdjustableJobTimer {
         app: &AppUseCase,
         key: JobKey,
         setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+        unit: std::time::Duration,
         first_delay: Option<std::time::Duration>,
     ) -> Self {
-        let period = Self::read_period(app, setting).await;
+        let period = Self::read_period(app, setting, unit).await;
         let delay = first_delay.unwrap_or(period);
         let timer = Self {
             key,
             setting,
             period,
+            unit,
             timer: Box::pin(tokio::time::sleep(delay)),
         };
         timer.advertise(app, delay).await;
@@ -7666,12 +7669,13 @@ impl AdjustableJobTimer {
     async fn read_period(
         app: &AppUseCase,
         setting: &crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+        unit: std::time::Duration,
     ) -> std::time::Duration {
-        let minutes = setting
+        let value = setting
             .load(Some(app.services.config.settings.as_ref()))
             .await
             .unwrap_or(setting.default);
-        std::time::Duration::from_mins(minutes as u64)
+        unit * (value as u32)
     }
 
     async fn advertise(&self, app: &AppUseCase, delay: std::time::Duration) {
@@ -7691,7 +7695,7 @@ impl AdjustableJobTimer {
         changed: &Result<Vec<String>, tokio::sync::broadcast::error::RecvError>,
     ) {
         if settings_change_may_touch(changed, self.setting.key) {
-            let period = Self::read_period(app, self.setting).await;
+            let period = Self::read_period(app, self.setting, self.unit).await;
             if self.period != period {
                 self.period = period;
                 self.reset(app).await;
@@ -7710,7 +7714,7 @@ pub async fn start_background_acquisition_poller(
 ) {
     use crate::maintenance_settings::{
         CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, HOUSEKEEPING_INTERVAL_HOURS, LIST_SYNC_INTERVAL_MINUTES,
-        PROWLARR_SYNC_INTERVAL_MINUTES,
+        LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS, PROWLARR_SYNC_INTERVAL_MINUTES,
     };
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
     // Both switches turn off acquisition only. This loop also owns the
@@ -7845,7 +7849,8 @@ pub async fn start_background_acquisition_poller(
     );
     housekeeping.advertise(&app).await;
     let mut prowlarr_sync_interval = AdjustableJobTimer::new(
-        &app, JobKey::ProwlarrSync, &PROWLARR_SYNC_INTERVAL_MINUTES, None,
+        &app, JobKey::ProwlarrSync, &PROWLARR_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1), None,
     ).await;
     // The advertised next run has to follow the worker tick: a fixed minute
     // here made the jobs view promise a sweep four minutes before the worker
@@ -7855,16 +7860,7 @@ pub async fn start_background_acquisition_poller(
         advertise_acquisition_job_schedule(&app, true, rss_sync_tick).await;
     }
 
-    // Lifecycle evaluation runs on an eight-hour
-    // cadence, offset by a per-instance jitter so a fleet of instances does not
-    // sweep their libraries in lockstep. The jitter window is deliberately much
-    // smaller than the cadence: it exists to spread load, not to delay the
-    // first pass by most of a working day. The job itself re-reads the instance
-    // gate at the start of every run, so an operator arming or disarming
-    // evaluation never has to restart Scryer.
-    let lifecycle_evaluation_cadence = std::time::Duration::from_secs(
-        crate::jobs::LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS as u64,
-    );
+    // Preserve the startup jitter for the global lease reconciliation tick.
     let lifecycle_evaluation_offset = match app.discovery_scheduler_seed().await {
         Ok(seed) => crate::scheduler::stable_jitter_offset(
             &seed,
@@ -7878,13 +7874,10 @@ pub async fn start_background_acquisition_poller(
             std::time::Duration::ZERO
         }
     };
-    app.advertise_job_next_run_at(
-        JobKey::LifecycleRuleEvaluation,
-        Utc::now()
-            + chrono::Duration::from_std(lifecycle_evaluation_offset)
-                .unwrap_or_else(|_| chrono::Duration::zero()),
-    )
-    .await;
+    let mut lifecycle_evaluation_interval = AdjustableJobTimer::new(
+        &app, JobKey::LifecycleRuleEvaluation, &LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS,
+        std::time::Duration::from_hours(1), Some(lifecycle_evaluation_offset),
+    ).await;
 
     let media_server_signal_cadence = std::time::Duration::from_secs(
         crate::jobs::MEDIA_SERVER_SIGNAL_SYNC_INTERVAL_SECONDS as u64,
@@ -7925,7 +7918,8 @@ pub async fn start_background_acquisition_poller(
         }
     };
     let mut list_sync_interval = AdjustableJobTimer::new(
-        &app, JobKey::ListSync, &LIST_SYNC_INTERVAL_MINUTES, Some(list_sync_offset),
+        &app, JobKey::ListSync, &LIST_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1), Some(list_sync_offset),
     ).await;
 
 
@@ -7933,7 +7927,8 @@ pub async fn start_background_acquisition_poller(
         crate::jobs::CATALOG_SOURCE_SYNC_INITIAL_DELAY_SECONDS.unsigned_abs(),
     );
     let mut catalog_source_interval = AdjustableJobTimer::new(
-        &app, JobKey::CatalogSourceSync, &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, Some(catalog_source_offset),
+        &app, JobKey::CatalogSourceSync, &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1), Some(catalog_source_offset),
     ).await;
 
     let acquisition_poll_period =
@@ -7955,11 +7950,7 @@ pub async fn start_background_acquisition_poller(
     // directly.
     let mut rss_sync_interval = tokio::time::interval(rss_sync_tick);
     let mut pending_release_interval = tokio::time::interval(std::time::Duration::from_mins(1));
-    let mut lifecycle_evaluation_interval = tokio::time::interval_at(
-        tokio::time::Instant::now() + lifecycle_evaluation_offset,
-        lifecycle_evaluation_cadence,
-    );
-    lifecycle_evaluation_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
     let mut media_server_signal_interval = tokio::time::interval_at(
         tokio::time::Instant::now() + media_server_signal_offset,
         media_server_signal_cadence,
@@ -8227,6 +8218,7 @@ pub async fn start_background_acquisition_poller(
                     housekeeping.reload(tokio::time::Instant::now(), period);
                     housekeeping.advertise(&app).await;
                 }
+                lifecycle_evaluation_interval.reload(&app, &changed).await;
                 prowlarr_sync_interval.reload(&app, &changed).await;
                 list_sync_interval.reload(&app, &changed).await;
                 catalog_source_interval.reload(&app, &changed).await;
@@ -8367,14 +8359,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = lifecycle_evaluation_interval.tick() => {
-                let cadence = lifecycle_evaluation_cadence;
-                let next_run_in =
-                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::hours(8));
-                admit_scheduled_job(&app, &mut supervisor, "lifecycle_rule_evaluation", cadence, Some((JobKey::LifecycleRuleEvaluation, next_run_in)), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::LifecycleRuleEvaluation,
-                        Utc::now() + next_run_in,
-                    ).await;
+                lifecycle_evaluation_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "lifecycle_rule_evaluation", lifecycle_evaluation_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::LifecycleRuleEvaluation, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "scheduled lifecycle rule evaluation failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "lifecycle_rule_evaluation").increment(1);

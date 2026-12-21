@@ -865,21 +865,25 @@ impl AppUseCase {
             job.schedule.last_idle_check_at = idle_checks.get(&job.key).copied();
             use crate::maintenance_settings::{
                 CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, FULL_HASH_BACKFILL_INTERVAL_MINUTES,
-                HOUSEKEEPING_INTERVAL_HOURS, LIST_SYNC_INTERVAL_MINUTES,
-                PROWLARR_SYNC_INTERVAL_MINUTES,
+                HOUSEKEEPING_INTERVAL_HOURS, LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS,
+                LIST_SYNC_INTERVAL_MINUTES, PROWLARR_SYNC_INTERVAL_MINUTES,
             };
             let setting = match job.key {
                 JobKey::ProwlarrSync => &PROWLARR_SYNC_INTERVAL_MINUTES,
                 JobKey::ListSync => &LIST_SYNC_INTERVAL_MINUTES,
                 JobKey::CatalogSourceSync => &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
                 JobKey::Housekeeping => &HOUSEKEEPING_INTERVAL_HOURS,
+                JobKey::LifecycleRuleEvaluation => &LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS,
                 JobKey::FullHashBackfill => &FULL_HASH_BACKFILL_INTERVAL_MINUTES,
                 _ => continue,
             };
             let interval = setting
                 .load(Some(self.services.config.settings.as_ref()))
                 .await?;
-            let seconds_per_unit = if job.key == JobKey::Housekeeping {
+            let seconds_per_unit = if matches!(
+                job.key,
+                JobKey::Housekeeping | JobKey::LifecycleRuleEvaluation
+            ) {
                 3600
             } else {
                 60
@@ -890,6 +894,9 @@ impl AppUseCase {
                     JobKey::Housekeeping => format!(
                         "Database maintenance every {interval} hours; file maintenance every {} hours",
                         interval.max(HOUSEKEEPING_INTERVAL_HOURS.default),
+                    ),
+                    JobKey::LifecycleRuleEvaluation => format!(
+                        "Lease reconciliation every {interval} hours; dormant activation at least 8 hours apart",
                     ),
                     JobKey::FullHashBackfill => {
                         format!("Every {interval} minutes, 02:00–06:00 host local time",)
@@ -1574,6 +1581,7 @@ impl AppUseCase {
             JobKey::ListSync => self.list_sync_tick_has_work().await,
             JobKey::CatalogSourceSync => self.catalog_source_sync_tick_has_work().await,
             JobKey::FullHashBackfill => self.full_hash_backfill_tick_has_work().await,
+            JobKey::LifecycleRuleEvaluation => self.lifecycle_lease_tick_has_work().await,
             _ => return true,
         };
         if !has_work {

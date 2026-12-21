@@ -14350,6 +14350,16 @@ pub trait RequestRuleDecisionRepository: Send + Sync {
 /// operator can still read (constitution C3).
 #[async_trait]
 pub trait LifecycleClaimRepository: Send + Sync {
+    /// Whether a scheduled visit can expire a claim or perform the legacy recovery sweep.
+    async fn has_scheduled_reconciliation_work(
+        &self,
+        _now: DateTime<Utc>,
+        _recover: bool,
+        _dormant_limit: usize,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
     async fn create(&self, claim: &scryer_domain::LifecycleClaim) -> AppResult<()>;
 
     async fn get(&self, id: &str) -> AppResult<Option<scryer_domain::LifecycleClaim>>;

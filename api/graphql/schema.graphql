@@ -19186,6 +19186,10 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
+	"""
+	lifecycleLeaseReconciliationIntervalHours: Int!
+	"""
 	Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
 	"""
 	housekeepingIntervalHours: Int!
@@ -46625,6 +46629,10 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Hours between global lifecycle lease reconciliation checks. Scheduled activation of dormant leases is at least 8 hours apart. Individual rules use their own schedules. Default 8, range 1–24.
+	"""
+	lifecycleLeaseReconciliationIntervalHours: Int
 	"""
 	Hours between housekeeping database passes. Scheduled file maintenance, including recycle purge and reconciliation, runs at least 24 hours apart. Default 24, range 6–72.
 	"""

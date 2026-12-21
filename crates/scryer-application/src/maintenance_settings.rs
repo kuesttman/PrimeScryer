@@ -131,6 +131,14 @@ pub const HOUSEKEEPING_INTERVAL_HOURS: AcquisitionIntegerSetting = AcquisitionIn
     maximum: 72,
     reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
 };
+pub const LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS: AcquisitionIntegerSetting =
+    AcquisitionIntegerSetting {
+        key: "maintenance.lifecycle_lease_reconciliation_interval_hours",
+        default: 8,
+        minimum: 1,
+        maximum: 24,
+        reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+    };
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -221,6 +229,7 @@ pub struct MaintenanceSettings {
     pub search_candidate_retention_days: i32,
     pub search_run_retention_days: i32,
     pub housekeeping_interval_hours: i32,
+    pub lifecycle_lease_reconciliation_interval_hours: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -247,6 +256,7 @@ pub struct MaintenanceSettingsPatch {
     pub search_candidate_retention_days: Option<i32>,
     pub search_run_retention_days: Option<i32>,
     pub housekeeping_interval_hours: Option<i32>,
+    pub lifecycle_lease_reconciliation_interval_hours: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -306,6 +316,10 @@ impl AppUseCase {
                 .await?,
             search_run_retention_days: SEARCH_RUN_RETENTION_DAYS.load(repository).await?,
             housekeeping_interval_hours: HOUSEKEEPING_INTERVAL_HOURS.load(repository).await?,
+            lifecycle_lease_reconciliation_interval_hours:
+                LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS
+                    .load(repository)
+                    .await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -380,6 +394,10 @@ impl AppUseCase {
             (
                 &HOUSEKEEPING_INTERVAL_HOURS,
                 patch.housekeeping_interval_hours,
+            ),
+            (
+                &LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS,
+                patch.lifecycle_lease_reconciliation_interval_hours,
             ),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
