@@ -850,6 +850,24 @@ async fn graphql_acquisition_download_client_settings_validate_and_persist() {
         "longTailBackfillMaxScopesPerCycle": 500,
         "longTailReconvergeDays": 0,
     });
+    ctx.settings_store
+        .upsert_setting_json(
+            "system",
+            scryer_application::DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY.key,
+            None,
+            "99".into(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    let invalid_stored = gql(&ctx, &query, json!({})).await;
+    assert_no_errors(&invalid_stored);
+    assert_eq!(
+        invalid_stored["data"]["acquisitionSettings"]["downloadClientFeedbackPollConcurrency"],
+        4
+    );
+
     let mut tuned = input.clone();
     for (field, _, value, _) in fields {
         tuned[field] = json!(value);

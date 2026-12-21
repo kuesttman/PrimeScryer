@@ -20,17 +20,21 @@ impl AcquisitionIntegerSetting {
         let value = repository
             .get_setting_json(SETTINGS_SCOPE_SYSTEM, self.key, None)
             .await?;
-        match value
-            .as_deref()
-            .and_then(crate::catalog::release_search::normalize_setting_string_value)
-        {
-            None => Ok(self.default),
-            Some(raw) => {
-                let value = raw.parse::<i32>().map_err(|_| self.refusal())?;
-                self.validate(value)?;
-                Ok(value)
-            }
+        let Some(raw) = value else {
+            return Ok(self.default);
+        };
+        let parsed = crate::catalog::release_search::normalize_setting_string_value(&raw)
+            .and_then(|value| value.parse::<i32>().ok())
+            .filter(|value| (self.minimum..=self.maximum).contains(value));
+        if let Some(value) = parsed {
+            return Ok(value);
         }
+        tracing::warn!(
+            setting = self.key,
+            default = self.default,
+            "invalid persisted acquisition setting; using its default"
+        );
+        Ok(self.default)
     }
 
     pub(crate) fn validate(&self, value: i32) -> AppResult<()> {
