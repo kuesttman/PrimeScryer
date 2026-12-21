@@ -2667,6 +2667,8 @@ async fn graphql_maintenance_settings_validate_ranges_before_saving() {
             [
                 FULL_HASH_BACKFILL_PAGE_SIZE,
                 TITLE_HYDRATION_IDLE_POLL_SECONDS,
+                WORKFLOW_COMPLETED_RETENTION_DAYS,
+                WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
             ]
             .into_iter()
             .map(|definition| SettingDefinitionSeed {
