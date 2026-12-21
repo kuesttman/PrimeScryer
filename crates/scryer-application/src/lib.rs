@@ -8,13 +8,13 @@ pub mod arr_compat;
 mod authorization;
 mod catalog;
 pub mod catalog_sources;
-pub mod identify;
 pub mod challenge_solver;
 pub mod child_process;
 mod contracts;
 pub mod delete_refusal;
 #[cfg(feature = "runtime-diagnostics")]
 pub mod diagnostics;
+pub mod identify;
 /// Read a media file's analysis with the probe Scryer analyses files with.
 #[cfg(feature = "runtime-media-analysis")]
 pub use mediaprobe::probe as probe_media_file;
