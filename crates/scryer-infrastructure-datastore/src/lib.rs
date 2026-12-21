@@ -52,6 +52,7 @@ pub mod sql {
 }
 
 mod error_reasons;
+mod maintenance_indexes;
 
 #[cfg(test)]
 pub(crate) mod postgres_history_test_support {

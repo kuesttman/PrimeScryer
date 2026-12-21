@@ -23,6 +23,9 @@ pub const DATASTORE_MIGRATION_LEDGER_GAP: &str = "DATASTORE_MIGRATION_LEDGER_GAP
 /// A migration failed while it was applied; its changes were rolled back.
 pub const DATASTORE_MIGRATION_APPLY_FAILED: &str = "DATASTORE_MIGRATION_APPLY_FAILED";
 
+/// A validate-only startup found a missing optional maintenance index.
+pub const DATASTORE_MAINTENANCE_INDEX_MISSING: &str = "DATASTORE_MAINTENANCE_INDEX_MISSING";
+
 #[cfg(test)]
 const ALL: &[&str] = &[
     DATASTORE_DATABASE_MIGRATION_CHECK_FAILED,
@@ -31,6 +34,7 @@ const ALL: &[&str] = &[
     DATASTORE_MIGRATION_VERSION_TOO_NEW,
     DATASTORE_MIGRATION_LEDGER_GAP,
     DATASTORE_MIGRATION_APPLY_FAILED,
+    DATASTORE_MAINTENANCE_INDEX_MISSING,
 ];
 
 #[cfg(test)]

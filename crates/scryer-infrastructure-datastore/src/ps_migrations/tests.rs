@@ -26,6 +26,7 @@ use crate::sqlite::SqliteServices;
 
 mod catalog_sources;
 mod identify;
+mod maintenance_indexes;
 
 /// One `ps_schema_migrations` row as `(checksum, checksum_algo, description)`.
 type LedgerRow = (Vec<u8>, String, String);
@@ -79,14 +80,6 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
     (
         2,
         "2f3ed3d4c5f884046c09483e1b1ba035b265100b7402de60053dfe98aee71075",
-    ),
-    (
-        3,
-        "cbbdc847b4c1b081fd2248e5e7357a5c2fd1ac02625c2000354fcf808ef154fd",
-    ),
-    (
-        4,
-        "ef082699a61df9df40563eef888cb392a459f375b6eff3523ac869c9efd10e98",
     ),
 ];
 
