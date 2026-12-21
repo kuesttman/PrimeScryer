@@ -364,6 +364,13 @@ mod tests {
     use super::*;
     use std::assert_matches;
 
+    #[test]
+    fn default_probe_flights_have_four_total_and_three_catalog_slots() {
+        let flights = AnalysisFlights::<()>::default();
+        assert_eq!(flights.slots.available_permits(), 4);
+        assert_eq!(flights.catalog_slots.available_permits(), 3);
+    }
+
     #[tokio::test]
     async fn configured_catalog_probes_leave_a_foreground_slot() {
         use crate::test_wait::TEST_WAIT_DEADLINE;
