@@ -665,8 +665,35 @@ fn candidate_reuse_permitted(
     mode == SearchMode::Auto
         && learning_context.is_some_and(|context| context.candidate_reuse_allowed)
 }
-const SEARCH_CANDIDATE_RETENTION_DAYS: i64 = 1;
-const SEARCH_RUN_RETENTION_DAYS: i64 = 90;
+use scryer_application::maintenance_settings::{
+    SEARCH_CANDIDATE_RETENTION_DAYS, SEARCH_RUN_RETENTION_DAYS,
+};
+
+#[derive(Clone, Copy)]
+struct SearchDiagnosticsRetention {
+    candidate_days: i64,
+    run_days: i64,
+}
+
+impl Default for SearchDiagnosticsRetention {
+    fn default() -> Self {
+        Self {
+            candidate_days: i64::from(SEARCH_CANDIDATE_RETENTION_DAYS.default),
+            run_days: i64::from(SEARCH_RUN_RETENTION_DAYS.default),
+        }
+    }
+}
+
+impl SearchDiagnosticsRetention {
+    async fn load(
+        settings: Option<&dyn scryer_application::SettingsRepository>,
+    ) -> AppResult<Self> {
+        Ok(Self {
+            candidate_days: i64::from(SEARCH_CANDIDATE_RETENTION_DAYS.load(settings).await?),
+            run_days: i64::from(SEARCH_RUN_RETENTION_DAYS.load(settings).await?),
+        })
+    }
+}
 const SEARCH_DIAGNOSTIC_CLEANUP_LIMIT: u32 = 500;
 const SEARCH_DIAGNOSTIC_CLEANUP_RETRY_SECONDS: i64 = 3_600;
 static LAST_SEARCH_DIAGNOSTIC_CLEANUP_DAY: AtomicI64 = AtomicI64::new(i64::MIN);
@@ -1755,6 +1782,7 @@ fn reusable_strategy_provenance(branch: &str) -> ReleaseCandidateProvenance {
 
 #[derive(Clone)]
 struct SearchDiagnosticsContext {
+    retention: SearchDiagnosticsRetention,
     repository: Arc<dyn IndexerSearchLearningRepository>,
     indexer_id: String,
     provider_type: String,
@@ -1799,6 +1827,7 @@ impl SearchDiagnosticsContext {
         );
 
         Some(Self {
+            retention: SearchDiagnosticsRetention::default(),
             repository,
             indexer_id: config.id.clone(),
             provider_type: config.provider_type.clone(),
@@ -1867,7 +1896,7 @@ impl SearchDiagnosticsContext {
                 ),
                 created_at: now,
                 reusable_until: candidate_reusable_until(candidate, now),
-                expires_at: now + Duration::days(SEARCH_CANDIDATE_RETENTION_DAYS),
+                expires_at: now + Duration::days(self.retention.candidate_days),
             })
             .collect::<Vec<_>>();
         let run = IndexerSearchRunWrite {
@@ -1912,7 +1941,7 @@ impl SearchDiagnosticsContext {
         self.repository
             .record_search_diagnostics(&run, &candidates)
             .await?;
-        maybe_cleanup_search_diagnostics(&self.repository, run.created_at);
+        maybe_cleanup_search_diagnostics(&self.repository, run.created_at, self.retention);
         Ok(run_id)
     }
 
@@ -2118,7 +2147,7 @@ impl SearchDiagnosticsContext {
                 "failed to persist indexer search diagnostics"
             );
         }
-        maybe_cleanup_search_diagnostics(&self.repository, run.created_at);
+        maybe_cleanup_search_diagnostics(&self.repository, run.created_at, self.retention);
     }
 }
 
@@ -2361,13 +2390,14 @@ fn reusable_candidate_from_record(
 async fn drain_search_diagnostics(
     repository: &Arc<dyn IndexerSearchLearningRepository>,
     now: DateTime<Utc>,
+    retention: SearchDiagnosticsRetention,
 ) -> AppResult<u32> {
     let mut deleted_total = 0_u32;
     loop {
         let deleted = repository
             .cleanup_search_diagnostics(
-                now - Duration::days(SEARCH_CANDIDATE_RETENTION_DAYS),
-                now - Duration::days(SEARCH_RUN_RETENTION_DAYS),
+                now - Duration::days(retention.candidate_days),
+                now - Duration::days(retention.run_days),
                 SEARCH_DIAGNOSTIC_CLEANUP_LIMIT,
             )
             .await?;
@@ -2392,6 +2422,7 @@ async fn drain_search_diagnostics(
 fn maybe_cleanup_search_diagnostics(
     repository: &Arc<dyn IndexerSearchLearningRepository>,
     now: DateTime<Utc>,
+    retention: SearchDiagnosticsRetention,
 ) {
     let day = now.timestamp().div_euclid(86_400);
     if LAST_SEARCH_DIAGNOSTIC_CLEANUP_DAY.load(Ordering::Relaxed) == day
@@ -2405,7 +2436,7 @@ fn maybe_cleanup_search_diagnostics(
     let repository = repository.clone();
     tokio::spawn(async move {
         let _running_guard = SearchDiagnosticCleanupGuard;
-        match drain_search_diagnostics(&repository, now).await {
+        match drain_search_diagnostics(&repository, now, retention).await {
             Ok(deleted) => {
                 LAST_SEARCH_DIAGNOSTIC_CLEANUP_DAY.store(day, Ordering::Relaxed);
                 NEXT_SEARCH_DIAGNOSTIC_CLEANUP_RETRY_AT.store(i64::MIN, Ordering::Relaxed);
@@ -6617,6 +6648,11 @@ impl IndexerClient for MultiIndexerSearchClient {
             return Err(AppError::canceled("indexer search canceled"));
         }
         let indexer_settings = IndexerSearchSettings::load(self.settings.as_deref()).await?;
+        let diagnostics_retention = if learning_context.is_some() {
+            SearchDiagnosticsRetention::load(self.settings.as_deref()).await?
+        } else {
+            SearchDiagnosticsRetention::default()
+        };
         let query = queries.first().cloned().unwrap_or_default();
         let is_rss_request = Self::is_rss_sync_request(
             &query,
@@ -8117,7 +8153,11 @@ impl IndexerClient for MultiIndexerSearchClient {
                 learning_context.as_ref(),
                 (season, episode, absolute_episode),
                 candidate_reuse_permitted(mode, learning_context.as_ref()),
-            );
+            )
+            .map(|mut context| {
+                context.retention = diagnostics_retention;
+                context
+            });
             // Corpus reuse is opt-in per pass: only the background convergence
             // lanes mark their learning context reusable. An operator-triggered
             // Auto search (queue-best-release, the UI search buttons) fires the
@@ -13156,6 +13196,7 @@ mod tests {
         let repo_impl = InMemorySearchLearningRepository::default();
         let diagnostics = repo_impl.diagnostics.clone();
         let context = SearchDiagnosticsContext {
+            retention: SearchDiagnosticsRetention::default(),
             repository: StdArc::new(repo_impl),
             indexer_id: "indexer-alpha".into(),
             provider_type: "synthetic".into(),
@@ -13230,6 +13271,7 @@ mod tests {
         let repo_impl = InMemorySearchLearningRepository::default();
         let diagnostics = repo_impl.diagnostics.clone();
         let context = SearchDiagnosticsContext {
+            retention: SearchDiagnosticsRetention::default(),
             repository: StdArc::new(repo_impl),
             indexer_id: "indexer-http".into(),
             provider_type: "synthetic".into(),
@@ -13575,6 +13617,7 @@ mod tests {
     ) -> CandidateReplay {
         CandidateReplay {
             context: SearchDiagnosticsContext {
+                retention: SearchDiagnosticsRetention::default(),
                 repository,
                 indexer_id: "idx-1".into(),
                 provider_type: "mock".into(),
@@ -21336,6 +21379,7 @@ mod tests {
             StdArc<StdMutex<Vec<(IndexerSearchRunWrite, Vec<IndexerSearchCandidateWrite>)>>>,
         cleanup_batches: StdArc<StdMutex<std::collections::VecDeque<u32>>>,
         cleanup_limits: StdArc<StdMutex<Vec<u32>>>,
+        cleanup_cutoffs: StdArc<StdMutex<Vec<(DateTime<Utc>, DateTime<Utc>)>>>,
         facets: StdArc<StdMutex<HashMap<(String, String), IndexerFacetLearningState>>>,
         /// The learning reads and writes made through the repository, by
         /// method name, in call order.
@@ -21621,10 +21665,14 @@ mod tests {
 
         async fn cleanup_search_diagnostics(
             &self,
-            _candidate_cutoff: DateTime<Utc>,
-            _run_cutoff: DateTime<Utc>,
+            candidate_cutoff: DateTime<Utc>,
+            run_cutoff: DateTime<Utc>,
             limit: u32,
         ) -> AppResult<u32> {
+            self.cleanup_cutoffs
+                .lock()
+                .unwrap()
+                .push((candidate_cutoff, run_cutoff));
             self.cleanup_limits
                 .lock()
                 .expect("cleanup limits mutex")
@@ -22252,9 +22300,15 @@ mod tests {
             .expect("cleanup batches mutex")
             .extend([500, 500, 37, 0]);
         let limits = repo_impl.cleanup_limits.clone();
+        let cutoffs = repo_impl.cleanup_cutoffs.clone();
         let repo: StdArc<dyn IndexerSearchLearningRepository> = StdArc::new(repo_impl);
+        let now = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
+        let retention = SearchDiagnosticsRetention {
+            candidate_days: 7,
+            run_days: 120,
+        };
 
-        let deleted = drain_search_diagnostics(&repo, Utc::now())
+        let deleted = drain_search_diagnostics(&repo, now, retention)
             .await
             .expect("cleanup should drain all batches");
 
@@ -22262,6 +22316,10 @@ mod tests {
         assert_eq!(
             limits.lock().expect("cleanup limits mutex").as_slice(),
             &[500, 500, 500, 500]
+        );
+        assert_eq!(
+            cutoffs.lock().unwrap().as_slice(),
+            &[(now - Duration::days(7), now - Duration::days(120)); 4],
         );
     }
 

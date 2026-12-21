@@ -110,6 +110,20 @@ pub const IMAGE_PROXY_HOST_BURST: AcquisitionIntegerSetting = AcquisitionInteger
     maximum: 100,
     reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
 };
+pub const SEARCH_CANDIDATE_RETENTION_DAYS: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.search_candidate_retention_days",
+    default: 1,
+    minimum: 1,
+    maximum: 7,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const SEARCH_RUN_RETENTION_DAYS: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.search_run_retention_days",
+    default: 90,
+    minimum: 90,
+    maximum: 180,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -197,6 +211,8 @@ pub struct MaintenanceSettings {
     pub image_proxy_stale_days: i32,
     pub image_proxy_host_rps: i32,
     pub image_proxy_host_burst: i32,
+    pub search_candidate_retention_days: i32,
+    pub search_run_retention_days: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -220,6 +236,8 @@ pub struct MaintenanceSettingsPatch {
     pub image_proxy_stale_days: Option<i32>,
     pub image_proxy_host_rps: Option<i32>,
     pub image_proxy_host_burst: Option<i32>,
+    pub search_candidate_retention_days: Option<i32>,
+    pub search_run_retention_days: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -274,6 +292,10 @@ impl AppUseCase {
             image_proxy_stale_days: IMAGE_PROXY_STALE_DAYS.load(repository).await?,
             image_proxy_host_rps: IMAGE_PROXY_HOST_RPS.load(repository).await?,
             image_proxy_host_burst: IMAGE_PROXY_HOST_BURST.load(repository).await?,
+            search_candidate_retention_days: SEARCH_CANDIDATE_RETENTION_DAYS
+                .load(repository)
+                .await?,
+            search_run_retention_days: SEARCH_RUN_RETENTION_DAYS.load(repository).await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -340,6 +362,11 @@ impl AppUseCase {
             (&IMAGE_PROXY_STALE_DAYS, patch.image_proxy_stale_days),
             (&IMAGE_PROXY_HOST_RPS, patch.image_proxy_host_rps),
             (&IMAGE_PROXY_HOST_BURST, patch.image_proxy_host_burst),
+            (
+                &SEARCH_CANDIDATE_RETENTION_DAYS,
+                patch.search_candidate_retention_days,
+            ),
+            (&SEARCH_RUN_RETENTION_DAYS, patch.search_run_retention_days),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
                 patch.full_hash_backfill_page_size,

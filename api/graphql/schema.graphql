@@ -19186,6 +19186,14 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+	"""
+	searchCandidateRetentionDays: Int!
+	"""
+	Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+	"""
+	searchRunRetentionDays: Int!
+	"""
 	Days a cached image remains fresh. Default 7, range 1–14.
 	"""
 	imageProxyFreshDays: Int!
@@ -46613,6 +46621,14 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+	"""
+	searchCandidateRetentionDays: Int
+	"""
+	Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+	"""
+	searchRunRetentionDays: Int
 	"""
 	Days a cached image remains fresh. Default 7, range 1–14.
 	"""

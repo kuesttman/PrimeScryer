@@ -1371,14 +1371,10 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
             "cleanup_indexer_search_candidates",
             "DELETE FROM indexer_search_candidate_sources WHERE id IN (
                 SELECT id FROM indexer_search_candidate_sources
-                WHERE expires_at < {} OR first_seen_at < {}
+                WHERE first_seen_at < {}
                 ORDER BY first_seen_at ASC LIMIT {}
              )",
-            vec![
-                SqlArg::Timestamp(Utc::now()),
-                SqlArg::Timestamp(candidate_cutoff),
-                SqlArg::I64(limit),
-            ],
+            vec![SqlArg::Timestamp(candidate_cutoff), SqlArg::I64(limit)],
         )
         .await?;
         // A listing whose pages can no longer be replayed is read afresh.

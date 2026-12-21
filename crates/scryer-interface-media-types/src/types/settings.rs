@@ -103,6 +103,10 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+    pub search_candidate_retention_days: i32,
+    /// Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+    pub search_run_retention_days: i32,
     /// Days a cached image remains fresh. Default 7, range 1–14.
     pub image_proxy_fresh_days: i32,
     /// Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.
@@ -145,6 +149,10 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Retention in days for diagnostic search candidates, independent of general history. Default 1, range 1–7.
+    pub search_candidate_retention_days: Option<i32>,
+    /// Retention in days for diagnostic search runs, independent of general history. Default 90, range 90–180.
+    pub search_run_retention_days: Option<i32>,
     /// Days a cached image remains fresh. Default 7, range 1–14.
     pub image_proxy_fresh_days: Option<i32>,
     /// Maximum age in days for serving an image while refreshing it. Must cover fresh image lifetime. Default 30, range 7–60.

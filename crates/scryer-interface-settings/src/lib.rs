@@ -395,6 +395,8 @@ pub(crate) fn from_maintenance_settings(
         image_proxy_stale_days: settings.image_proxy_stale_days,
         image_proxy_host_rps: settings.image_proxy_host_rps,
         image_proxy_host_burst: settings.image_proxy_host_burst,
+        search_candidate_retention_days: settings.search_candidate_retention_days,
+        search_run_retention_days: settings.search_run_retention_days,
         full_hash_backfill_page_size: settings.full_hash_backfill_page_size,
         full_hash_backfill_files_per_run: settings.full_hash_backfill_files_per_run,
         full_hash_backfill_interval_minutes: settings.full_hash_backfill_interval_minutes,
