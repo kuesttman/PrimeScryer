@@ -65,17 +65,156 @@ impl LibraryScanAnalysisConfig {
     }
 }
 
+const MEDIA_SLOTS_ENV: &str = "SCRYER_MEDIA_ANALYSIS_SLOTS";
+const FOREGROUND_RESERVE_ENV: &str = "SCRYER_MEDIA_ANALYSIS_FOREGROUND_RESERVE";
+
+#[derive(Clone, Copy, Debug)]
+pub struct MediaAnalysisConfig {
+    slots: usize,
+    foreground_reserve: usize,
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum MediaAnalysisConfigError {
+    #[error("{MEDIA_SLOTS_ENV}: expected an integer from 1 to {maximum}")]
+    Slots { maximum: usize },
+    #[error("{FOREGROUND_RESERVE_ENV}: expected an integer from 0 to {maximum}")]
+    ForegroundReserve { maximum: usize },
+    #[error("native media analysis was already initialized")]
+    AlreadyInitialized,
+}
+
+impl MediaAnalysisConfigError {
+    pub fn reason(&self) -> &'static str {
+        use crate::error_reasons::media;
+        match self {
+            Self::Slots { .. } => media::ANALYSIS_SLOTS_INVALID,
+            Self::ForegroundReserve { .. } => media::ANALYSIS_FOREGROUND_RESERVE_INVALID,
+            Self::AlreadyInitialized => media::ANALYSIS_ALREADY_INITIALIZED,
+        }
+    }
+}
+
+impl Default for MediaAnalysisConfig {
+    fn default() -> Self {
+        Self {
+            slots: 4,
+            foreground_reserve: 1,
+        }
+    }
+}
+
+impl MediaAnalysisConfig {
+    /// Set the process-wide limits at runtime startup, before any native probe.
+    pub fn install(self) -> Result<(), MediaAnalysisConfigError> {
+        #[cfg(feature = "runtime-media-analysis")]
+        crate::media::analyzer::install_native_probe_config(self)?;
+        Ok(())
+    }
+
+    pub fn from_env() -> Result<Self, MediaAnalysisConfigError> {
+        Self::from_lookup(env::var)
+    }
+
+    pub(crate) fn from_lookup(
+        lookup: impl Fn(&'static str) -> Result<String, VarError>,
+    ) -> Result<Self, MediaAnalysisConfigError> {
+        let defaults = Self::default();
+        let slots = read_limit(lookup(MEDIA_SLOTS_ENV), defaults.slots)
+            .filter(|limit| *limit <= Semaphore::MAX_PERMITS)
+            .ok_or(MediaAnalysisConfigError::Slots {
+                maximum: Semaphore::MAX_PERMITS,
+            })?;
+        let foreground_reserve =
+            read_unsigned(lookup(FOREGROUND_RESERVE_ENV), defaults.foreground_reserve)
+                .filter(|reserve| *reserve < slots)
+                .ok_or(MediaAnalysisConfigError::ForegroundReserve { maximum: slots - 1 })?;
+        Ok(Self {
+            slots,
+            foreground_reserve,
+        })
+    }
+
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    pub(crate) fn slots(self) -> usize {
+        self.slots
+    }
+
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    pub(crate) fn catalog_slots(self) -> usize {
+        self.slots - self.foreground_reserve
+    }
+}
+
 fn read_limit(value: Result<String, VarError>, default: usize) -> Option<usize> {
+    read_unsigned(value, default).filter(|limit| *limit > 0)
+}
+
+fn read_unsigned(value: Result<String, VarError>, default: usize) -> Option<usize> {
     match value {
         Err(VarError::NotPresent) => Some(default),
         Err(VarError::NotUnicode(_)) => None,
-        Ok(raw) => raw.trim().parse::<usize>().ok().filter(|limit| *limit > 0),
+        Ok(raw) => raw.trim().parse().ok(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn media_config(
+        slots: Option<&str>,
+        reserve: Option<&str>,
+    ) -> Result<MediaAnalysisConfig, MediaAnalysisConfigError> {
+        MediaAnalysisConfig::from_lookup(|name| {
+            match name {
+                MEDIA_SLOTS_ENV => slots,
+                FOREGROUND_RESERVE_ENV => reserve,
+                _ => unreachable!(),
+            }
+            .map(str::to_owned)
+            .ok_or(VarError::NotPresent)
+        })
+    }
+
+    #[test]
+    fn media_analysis_limits_default_to_four_total_and_three_catalog() {
+        let limits = media_config(None, None).unwrap();
+        assert_eq!(limits.slots(), 4);
+        assert_eq!(limits.catalog_slots(), 3);
+    }
+
+    #[test]
+    fn rejects_invalid_media_analysis_limits() {
+        let too_many = (Semaphore::MAX_PERMITS + 1).to_string();
+        for invalid in ["0", "-1", "invalid", "", &too_many] {
+            assert_eq!(
+                media_config(Some(invalid), None).unwrap_err(),
+                MediaAnalysisConfigError::Slots {
+                    maximum: Semaphore::MAX_PERMITS
+                },
+            );
+        }
+        for invalid in ["4", "5", "-1", "invalid", ""] {
+            assert_eq!(
+                media_config(Some("4"), Some(invalid)).unwrap_err(),
+                MediaAnalysisConfigError::ForegroundReserve { maximum: 3 },
+            );
+        }
+        assert_eq!(
+            media_config(Some("1"), None).unwrap_err(),
+            MediaAnalysisConfigError::ForegroundReserve { maximum: 0 },
+        );
+        let max = Semaphore::MAX_PERMITS.to_string();
+        assert_eq!(
+            media_config(Some(&max), Some("0")).unwrap().catalog_slots(),
+            Semaphore::MAX_PERMITS
+        );
+        assert_eq!(
+            media_config(Some("1"), Some("0")).unwrap().catalog_slots(),
+            1
+        );
+    }
 
     #[test]
     fn rejects_invalid_library_scan_analysis_limits() {

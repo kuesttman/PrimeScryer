@@ -6766,6 +6766,13 @@ pub mod services {
 }
 
 pub mod media {
+    /// The startup setting for total native media analysis slots is invalid.
+    pub const ANALYSIS_SLOTS_INVALID: &str = "MEDIA_ANALYSIS_SLOTS_INVALID";
+    /// The startup setting for reserved foreground analysis slots is invalid.
+    pub const ANALYSIS_FOREGROUND_RESERVE_INVALID: &str =
+        "MEDIA_ANALYSIS_FOREGROUND_RESERVE_INVALID";
+    /// The native media analysis limiter was already initialized.
+    pub const ANALYSIS_ALREADY_INITIALIZED: &str = "MEDIA_ANALYSIS_ALREADY_INITIALIZED";
     /// The file's content matches one of the title's bad-file blocklist entries.
     pub const IMPORT_MATCHES_BAD_FILE: &str = "MEDIA_IMPORT_MATCHES_BAD_FILE";
     /// The title's bad-file entries could not be read, so the import waits for review.
@@ -6886,6 +6893,9 @@ pub mod media {
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         IMAGE_SOURCE_GONE,
+        ANALYSIS_SLOTS_INVALID,
+        ANALYSIS_FOREGROUND_RESERVE_INVALID,
+        ANALYSIS_ALREADY_INITIALIZED,
         IMPORT_MATCHES_BAD_FILE,
         BAD_FILE_LOOKUP_FAILED,
         UPGRADE_REPLACES_BAD_FILE,

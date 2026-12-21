@@ -2,9 +2,11 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 
-#[cfg(feature = "runtime-media-analysis")]
-use crate::nice_thread;
+#[cfg(any(feature = "runtime-media-analysis", test))]
+use crate::MediaAnalysisConfig;
 use crate::{AppError, AppResult, MediaAnalysisOutcome, MediaAnalyzer};
+#[cfg(feature = "runtime-media-analysis")]
+use crate::{MediaAnalysisConfigError, nice_thread};
 
 pub struct NativeMediaAnalyzer;
 
@@ -32,11 +34,18 @@ struct AnalysisFlights<T> {
 #[cfg(any(feature = "runtime-media-analysis", test))]
 impl<T> Default for AnalysisFlights<T> {
     fn default() -> Self {
+        Self::new(MediaAnalysisConfig::default())
+    }
+}
+
+#[cfg(any(feature = "runtime-media-analysis", test))]
+impl<T> AnalysisFlights<T> {
+    fn new(config: MediaAnalysisConfig) -> Self {
         Self {
             active: std::sync::Mutex::new(Vec::new()),
-            slots: std::sync::Arc::new(tokio::sync::Semaphore::new(4)),
-            // Reserve capacity for a foreground import while scans are queued.
-            catalog_slots: std::sync::Arc::new(tokio::sync::Semaphore::new(3)),
+            slots: std::sync::Arc::new(tokio::sync::Semaphore::new(config.slots())),
+            // Keep the foreground reserve available while catalog work is queued.
+            catalog_slots: std::sync::Arc::new(tokio::sync::Semaphore::new(config.catalog_slots())),
         }
     }
 }
@@ -125,9 +134,25 @@ impl<T: Clone> AnalysisFlight<T> {
 }
 
 #[cfg(feature = "runtime-media-analysis")]
-static NATIVE_PROBE_FLIGHTS: std::sync::LazyLock<
-    AnalysisFlights<Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>>,
-> = std::sync::LazyLock::new(AnalysisFlights::default);
+type NativeProbeFlights =
+    AnalysisFlights<Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>>;
+
+#[cfg(feature = "runtime-media-analysis")]
+static NATIVE_PROBE_FLIGHTS: std::sync::OnceLock<NativeProbeFlights> = std::sync::OnceLock::new();
+
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) fn install_native_probe_config(
+    config: MediaAnalysisConfig,
+) -> Result<(), MediaAnalysisConfigError> {
+    NATIVE_PROBE_FLIGHTS
+        .set(AnalysisFlights::new(config))
+        .map_err(|_| MediaAnalysisConfigError::AlreadyInitialized)
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+fn native_probe_flights() -> &'static NativeProbeFlights {
+    NATIVE_PROBE_FLIGHTS.get_or_init(AnalysisFlights::default)
+}
 
 #[cfg(feature = "runtime-media-analysis")]
 fn permits_unavailable_probe(path: &std::path::Path) -> bool {
@@ -169,7 +194,7 @@ pub(crate) async fn probe_native_catalog(
         source: Some(source_before),
         selection: selection.clone(),
     };
-    let flight = NATIVE_PROBE_FLIGHTS.start_with_priority(
+    let flight = native_probe_flights().start_with_priority(
         key.clone(),
         matches!(operation, super::metrics::ProbeOperation::Catalog),
         move || {
@@ -226,7 +251,7 @@ pub(crate) async fn hold_native_probe_for_test(
         selection: Default::default(),
     };
     let (release, held) = std::sync::mpsc::channel();
-    let flight = NATIVE_PROBE_FLIGHTS.start(key, move || {
+    let flight = native_probe_flights().start(key, move || {
         // No deadline: the test releases the probe, and a test that fails
         // first drops the sender, which ends the wait too.
         held.recv()
@@ -339,13 +364,30 @@ mod tests {
     use super::*;
     use std::assert_matches;
 
+    #[test]
+    fn default_probe_flights_have_four_total_and_three_catalog_slots() {
+        let flights = AnalysisFlights::<()>::default();
+        assert_eq!(flights.slots.available_permits(), 4);
+        assert_eq!(flights.catalog_slots.available_permits(), 3);
+    }
+
     #[tokio::test]
-    async fn catalog_readers_are_globally_limited_with_foreground_capacity() {
-        let flights = AnalysisFlights::default();
+    async fn configured_catalog_probes_leave_a_foreground_slot() {
+        use crate::test_wait::TEST_WAIT_DEADLINE;
+        use tokio::time::timeout;
+
+        const SLOTS: usize = 6;
+        let config = MediaAnalysisConfig::from_lookup(|name| match name {
+            "SCRYER_MEDIA_ANALYSIS_SLOTS" => Ok(SLOTS.to_string()),
+            "SCRYER_MEDIA_ANALYSIS_FOREGROUND_RESERVE" => Ok("1".to_owned()),
+            _ => unreachable!(),
+        })
+        .unwrap();
+        let flights = AnalysisFlights::new(config);
         let (entered, mut entries) = tokio::sync::mpsc::unbounded_channel();
         let (release, _) = tokio::sync::watch::channel(false);
         let mut jobs = Vec::new();
-        for id in 0..24 {
+        for id in 0..SLOTS {
             let entered = entered.clone();
             let mut released = release.subscribe();
             jobs.push(flights.start_with_priority(
@@ -358,14 +400,18 @@ mod tests {
                 move || {
                     entered.send(id).unwrap();
                     // Sender drop also releases workers if an assertion fails.
-                    let _ = tokio::runtime::Handle::current()
-                        .block_on(released.wait_for(|released| *released));
+                    tokio::runtime::Handle::current().block_on(async {
+                        let _ =
+                            timeout(TEST_WAIT_DEADLINE, released.wait_for(|released| *released))
+                                .await
+                                .expect("catalog probe released by the test");
+                    });
                     Ok(id)
                 },
             ));
         }
-        for _ in 0..3 {
-            tokio::time::timeout(crate::test_wait::TEST_WAIT_DEADLINE, entries.recv())
+        for _ in 0..SLOTS - 1 {
+            timeout(TEST_WAIT_DEADLINE, entries.recv())
                 .await
                 .unwrap()
                 .unwrap();
@@ -382,7 +428,7 @@ mod tests {
             || Ok(99),
         );
         assert_eq!(
-            tokio::time::timeout(crate::test_wait::TEST_WAIT_DEADLINE, foreground.outcome())
+            timeout(TEST_WAIT_DEADLINE, foreground.outcome())
                 .await
                 .unwrap()
                 .unwrap(),
@@ -390,9 +436,12 @@ mod tests {
         );
         release.send(true).unwrap();
         for job in jobs {
-            job.outcome().await.unwrap();
+            timeout(TEST_WAIT_DEADLINE, job.outcome())
+                .await
+                .unwrap()
+                .unwrap();
         }
-        assert_eq!(flights.slots.available_permits(), 4);
+        assert_eq!(flights.slots.available_permits(), SLOTS);
     }
 
     #[tokio::test]
