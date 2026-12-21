@@ -4517,7 +4517,8 @@ async fn movie_full_scan_applies_env_group_and_file_analysis_limits() {
                 for version in 0..files_per_title {
                     let resolution = if version == 0 { "720p" } else { "1080p" };
                     let file = folder.join(format!("{name} {resolution} WEB-DL.mkv"));
-                    std::fs::write(&file, [version as u8; 128 + version]).expect("movie version");
+                    std::fs::write(&file, vec![version as u8; 128 + version])
+                        .expect("movie version");
                     files.push(build_test_library_file(file.to_string_lossy().as_ref()));
                 }
                 scanner.set_directory_files(&folder, files).await;
@@ -7599,111 +7600,121 @@ async fn movie_full_scan_marks_exact_media_total_before_blocked_analysis_finishe
 
 #[tokio::test]
 async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis() {
-    timeout(std::time::Duration::from_secs(120), async {
-    const BATCHES: usize = 4;
-    const ITEM_COUNT: usize = BATCHES * crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE;
+    let scenario = async {
+        const BATCHES: usize = 4;
+        const ITEM_COUNT: usize = BATCHES * crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE;
 
-    let tempdir = tempfile::tempdir().expect("tempdir");
-    let scan_root = tempdir.path().join("scan-root");
-    std::fs::create_dir_all(&scan_root).expect("create scan root");
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let scan_root = tempdir.path().join("scan-root");
+        std::fs::create_dir_all(&scan_root).expect("create scan root");
 
-    let scanner = Arc::new(PerDirectoryBlockingLibraryScanner::default());
-    let metadata_gateway = Arc::new(BlockingBulkHydrationMetadataGateway::default());
-    let (base_app, user, _) =
-        bootstrap_movie_scan_app(&scan_root, Vec::new(), metadata_gateway.clone()).await;
-    timeout(TEST_WAIT_DEADLINE, base_app.services.config.settings.upsert_setting_json(
-        SETTINGS_SCOPE_SYSTEM,
-        crate::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
-        None,
-        BATCHES.to_string(),
-        "fixture",
-        None,
-    )).await.expect("save timeout").expect("save hydration concurrency");
-    let blocking_analyzer = Arc::new(BlockingMediaAnalyzer::default());
-    blocking_analyzer.block();
-    let app = base_app.with_test_overrides(|builder| {
-        builder
-            .with_library_scanner(scanner.clone())
-            .with_media_analyzer(blocking_analyzer.clone())
-    });
-
-    for index in 0..ITEM_COUNT {
-        let item_label = format!("scan-item-{index:03}");
-        let item_folder = scan_root.join(&item_label);
-        std::fs::create_dir_all(&item_folder).expect("create scan item folder");
-        let item_file = item_folder.join(format!("{item_label}.mkv"));
-        std::fs::write(&item_file, b"scan").expect("write scan item file");
-        scanner
-            .set_directory_files(
-                &item_folder,
-                vec![build_test_library_file(
-                    item_file.to_string_lossy().as_ref(),
-                )],
-            )
-            .await;
-
-        let mut title = make_due_hydration_title(
-            &format!("scan-title-{index:03}"),
-            MediaFacet::Movie,
-            90_000 + index as i64,
-        );
-        title.name = item_label;
-        title.folder_path = Some(item_folder.to_string_lossy().to_string());
-        let title = app
-            .services
-            .catalog
-            .titles
-            .create(title)
-            .await
-            .expect("seed due-hydration movie title");
-        app.services
-            .catalog
-            .titles
-            .set_folder_path(&title.id, item_folder.to_string_lossy().as_ref())
-            .await
-            .expect("set movie folder path");
-    }
-
-    let session_id = "scan-final-hydration-streams-to-analysis";
-    let app_for_scan = app.clone();
-    let user_for_scan = user.clone();
-    let handle = tokio::spawn(async move {
-        app_for_scan
-            .scan_library_with_tracking(
-                &user_for_scan,
-                MediaFacet::Movie,
-                Some(session_id.to_string()),
-                LibraryScanMode::Full,
-            )
-            .await
-    });
-
-    metadata_gateway.wait_for_bulk_calls(BATCHES).await;
-    let projected = wait_for_projected_library_scan_session_matching(&app, session_id, |session| {
-        session.file_total_known && session.file_progress.total == ITEM_COUNT
-    })
-    .await;
-    assert_eq!(projected.file_progress.completed, 0);
-    assert_eq!(projected.file_progress.failed, 0);
-    assert!(!projected.status.is_terminal());
-
-    metadata_gateway.release_through(1);
-    blocking_analyzer.wait_for_analysis().await;
-    assert!(
-        blocking_analyzer.max_active_calls() > 0,
-        "first completed hydration chunk should stream into media analysis before later chunks finish"
-    );
-
-    metadata_gateway.release_all();
-    blocking_analyzer.release();
-    let summary = timeout(TEST_WAIT_DEADLINE, handle)
+        let scanner = Arc::new(PerDirectoryBlockingLibraryScanner::default());
+        let metadata_gateway = Arc::new(BlockingBulkHydrationMetadataGateway::default());
+        let (base_app, user, _) =
+            bootstrap_movie_scan_app(&scan_root, Vec::new(), metadata_gateway.clone()).await;
+        timeout(
+            TEST_WAIT_DEADLINE,
+            base_app.services.config.settings.upsert_setting_json(
+                SETTINGS_SCOPE_SYSTEM,
+                crate::LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY,
+                None,
+                BATCHES.to_string(),
+                "fixture",
+                None,
+            ),
+        )
         .await
-        .expect("scan should drain")
-        .expect("join movie full scan task")
-        .expect("movie full scan should complete");
-    assert_eq!(summary.scanned, ITEM_COUNT);
-    assert_eq!(summary.matched, ITEM_COUNT);
-    }).await.expect("four hydration batches fill and then drain");
+        .expect("save timeout")
+        .expect("save hydration concurrency");
+        let blocking_analyzer = Arc::new(BlockingMediaAnalyzer::default());
+        blocking_analyzer.block();
+        let app = base_app.with_test_overrides(|builder| {
+            builder
+                .with_library_scanner(scanner.clone())
+                .with_media_analyzer(blocking_analyzer.clone())
+        });
+
+        for index in 0..ITEM_COUNT {
+            let item_label = format!("scan-item-{index:03}");
+            let item_folder = scan_root.join(&item_label);
+            std::fs::create_dir_all(&item_folder).expect("create scan item folder");
+            let item_file = item_folder.join(format!("{item_label}.mkv"));
+            std::fs::write(&item_file, b"scan").expect("write scan item file");
+            scanner
+                .set_directory_files(
+                    &item_folder,
+                    vec![build_test_library_file(
+                        item_file.to_string_lossy().as_ref(),
+                    )],
+                )
+                .await;
+
+            let mut title = make_due_hydration_title(
+                &format!("scan-title-{index:03}"),
+                MediaFacet::Movie,
+                90_000 + index as i64,
+            );
+            title.name = item_label;
+            title.folder_path = Some(item_folder.to_string_lossy().to_string());
+            let title = app
+                .services
+                .catalog
+                .titles
+                .create(title)
+                .await
+                .expect("seed due-hydration movie title");
+            app.services
+                .catalog
+                .titles
+                .set_folder_path(&title.id, item_folder.to_string_lossy().as_ref())
+                .await
+                .expect("set movie folder path");
+        }
+
+        let session_id = "scan-final-hydration-streams-to-analysis";
+        let app_for_scan = app.clone();
+        let user_for_scan = user.clone();
+        let handle = tokio::spawn(async move {
+            app_for_scan
+                .scan_library_with_tracking(
+                    &user_for_scan,
+                    MediaFacet::Movie,
+                    Some(session_id.to_string()),
+                    LibraryScanMode::Full,
+                )
+                .await
+        });
+
+        metadata_gateway.wait_for_bulk_calls(BATCHES).await;
+        let projected =
+            wait_for_projected_library_scan_session_matching(&app, session_id, |session| {
+                session.file_total_known && session.file_progress.total == ITEM_COUNT
+            })
+            .await;
+        assert_eq!(projected.file_progress.completed, 0);
+        assert_eq!(projected.file_progress.failed, 0);
+        assert!(!projected.status.is_terminal());
+
+        metadata_gateway.release_through(1);
+        blocking_analyzer.wait_for_analysis().await;
+        assert!(
+            blocking_analyzer.max_active_calls() > 0,
+            "first completed hydration chunk should stream into media analysis before later chunks finish"
+        );
+
+        metadata_gateway.release_all();
+        blocking_analyzer.release();
+        let summary = timeout(TEST_WAIT_DEADLINE, handle)
+            .await
+            .expect("scan should drain")
+            .expect("join movie full scan task")
+            .expect("movie full scan should complete");
+        assert_eq!(summary.scanned, ITEM_COUNT);
+        assert_eq!(summary.matched, ITEM_COUNT);
+    };
+    timeout(Duration::from_secs(120), scenario)
+        .await
+        .expect("four hydration batches fill and then drain");
 }
 
 #[tokio::test]
