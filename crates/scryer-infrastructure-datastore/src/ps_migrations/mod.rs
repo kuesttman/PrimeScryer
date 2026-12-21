@@ -115,6 +115,12 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0003_search_diagnostic_retention_indexes.sql"
         ),
     },
+    PsMigration {
+        version: 4,
+        description: "lifecycle_lease_tick_indexes",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0004_lifecycle_lease_tick_indexes.sql"),
+        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0004_lifecycle_lease_tick_indexes.sql"),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.
