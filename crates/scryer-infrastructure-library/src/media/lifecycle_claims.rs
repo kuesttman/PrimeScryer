@@ -48,12 +48,21 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
             return Ok(due);
         }
 
+        // Each probe has one state, so the sweep index also supplies the order.
+        // The scalar title lookup keeps the probe on that ordered path.
         let orphan = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT 1 AS present FROM lifecycle_claims AS claim
-              WHERE claim.state IN ('dormant', 'active')
-                AND NOT EXISTS (SELECT 1 FROM titles WHERE titles.id = claim.title_id)
-              ORDER BY claim.created_at, claim.id LIMIT 1",
+            "SELECT 1 AS present WHERE EXISTS (
+                 SELECT 1 FROM (SELECT 1 FROM lifecycle_claims AS claim
+                  WHERE claim.state = 'dormant'
+                    AND (SELECT titles.id FROM titles WHERE titles.id = claim.title_id) IS NULL
+                  ORDER BY claim.created_at, claim.id LIMIT 1) AS dormant_orphan
+             ) OR EXISTS (
+                 SELECT 1 FROM (SELECT 1 FROM lifecycle_claims AS claim
+                  WHERE claim.state = 'active'
+                    AND (SELECT titles.id FROM titles WHERE titles.id = claim.title_id) IS NULL
+                  ORDER BY claim.created_at, claim.id LIMIT 1) AS active_orphan
+             )",
             &[],
         )
         .await?

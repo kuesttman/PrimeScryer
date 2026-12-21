@@ -13,7 +13,6 @@ fn maintenance_ddl_only_creates_the_approved_indexes() {
         "ps_idx_search_listings_advanced_at ON indexer_search_listings (advanced_at)",
         "ps_idx_lifecycle_claims_active_expiry ON lifecycle_claims (state, expires_at)",
         "ps_idx_lifecycle_claims_sweep ON lifecycle_claims (state, created_at, id)",
-        "ps_idx_lifecycle_claims_live_sweep ON lifecycle_claims (created_at, id) WHERE state IN ('dormant', 'active')",
     ];
     let actual: Vec<_> = INDEXES.iter().map(|index| index.ddl()).collect();
     assert_eq!(
@@ -53,10 +52,17 @@ const PLAN_CASES: &[(&str, &str)] = &[
     ),
     (
         "SELECT 1 FROM lifecycle_claims AS claim
-         WHERE claim.state IN ('dormant', 'active')
-           AND NOT EXISTS (SELECT 1 FROM titles WHERE titles.id = claim.title_id)
+         WHERE claim.state = 'dormant'
+           AND (SELECT titles.id FROM titles WHERE titles.id = claim.title_id) IS NULL
          ORDER BY claim.created_at, claim.id LIMIT 1",
-        "ps_idx_lifecycle_claims_live_sweep",
+        "ps_idx_lifecycle_claims_sweep",
+    ),
+    (
+        "SELECT 1 FROM lifecycle_claims AS claim
+         WHERE claim.state = 'active'
+           AND (SELECT titles.id FROM titles WHERE titles.id = claim.title_id) IS NULL
+         ORDER BY claim.created_at, claim.id LIMIT 1",
+        "ps_idx_lifecycle_claims_sweep",
     ),
 ];
 
