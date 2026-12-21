@@ -4353,6 +4353,50 @@ const REGULAR_EPISODE_FILES: [&str; 2] = [
     "Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv",
 ];
 
+#[tokio::test]
+async fn full_series_scan_respects_configured_analysis_limits_in_flight() {
+    const FILES: [(&str, usize); 4] = [
+        (REGULAR_EPISODE_FILES[0], 1024),
+        (REGULAR_EPISODE_FILES[1], 512),
+        (SERIES_MOVIE_FILES[0], 768),
+        (SERIES_MOVIE_FILES[1], 256),
+    ];
+
+    // Make each limit the bottleneck in its own scan.
+    for (global, episodic) in [(2, 3), (3, 2)] {
+        let series = timeout(TEST_WAIT_DEADLINE, lantern_vale_series(&FILES))
+            .await
+            .expect("prepare series fixture");
+        let analyzer = Arc::new(BlockingMediaAnalyzer::default());
+        analyzer.block();
+        let app = series.app.with_test_overrides(|builder| {
+            builder
+                .with_library_scan_analysis_config(LibraryScanAnalysisConfig { global, episodic })
+                .with_media_analyzer(analyzer.clone())
+        });
+        let analysis_limit = &app.runtime.library.library_scan_analysis_limit;
+        assert_eq!(analysis_limit.available_permits(), global);
+
+        let scan_app = app.clone();
+        let user = series.user.clone();
+        let scan =
+            tokio::spawn(async move { scan_app.scan_library(&user, MediaFacet::Series).await });
+        let expected = global.min(episodic);
+        analyzer.wait_for_active_analysis(expected).await;
+        assert_eq!(analysis_limit.available_permits(), global - expected);
+
+        analyzer.release();
+        timeout(TEST_WAIT_DEADLINE, scan)
+            .await
+            .expect("series scan should drain")
+            .expect("join series scan")
+            .expect("series scan should complete");
+        assert_eq!(analyzer.analyze_calls.load(Ordering::SeqCst), FILES.len());
+        assert_eq!(analyzer.max_active_calls(), expected);
+        assert_eq!(analysis_limit.available_permits(), global);
+    }
+}
+
 /// The losing file of a series movie's election keeps its title role
 /// Primary, but no later scan of any mode makes it the episode's Primary.
 #[tokio::test]

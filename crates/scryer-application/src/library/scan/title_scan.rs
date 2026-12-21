@@ -1494,7 +1494,7 @@ pub(super) struct LibraryScanMediaAnalysisProfile {
 }
 
 impl LibraryScanMediaAnalysisProfile {
-    fn for_facet(facet: &MediaFacet) -> Self {
+    fn for_facet(facet: &MediaFacet, config: crate::LibraryScanAnalysisConfig) -> Self {
         match facet {
             MediaFacet::Movie => Self {
                 title_group_concurrency: crate::LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY,
@@ -1504,17 +1504,15 @@ impl LibraryScanMediaAnalysisProfile {
             MediaFacet::Series | MediaFacet::Anime => Self {
                 title_group_concurrency:
                     crate::LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY,
-                file_analysis_concurrency_per_title:
-                    crate::LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
+                file_analysis_concurrency_per_title: config.episodic,
             },
         }
     }
 
-    fn one_off() -> Self {
+    fn one_off(config: crate::LibraryScanAnalysisConfig) -> Self {
         Self {
             title_group_concurrency: 1,
-            file_analysis_concurrency_per_title:
-                crate::LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
+            file_analysis_concurrency_per_title: config.episodic,
         }
     }
 }
@@ -1698,7 +1696,10 @@ impl LibraryScanMediaAnalysisPolicy {
             cancel_token,
             hydration_source,
             LibraryScanFileTotalMode::FullScanAggregate,
-            LibraryScanMediaAnalysisProfile::for_facet(facet),
+            LibraryScanMediaAnalysisProfile::for_facet(
+                facet,
+                app.runtime.library.library_scan_analysis_config,
+            ),
         )
     }
 
@@ -1713,10 +1714,11 @@ impl LibraryScanMediaAnalysisPolicy {
             .library_scan_tracker
             .get_session(session_id)
             .await;
+        let config = app.runtime.library.library_scan_analysis_config;
         let analysis_profile = session
             .as_ref()
-            .map(|session| LibraryScanMediaAnalysisProfile::for_facet(&session.facet))
-            .unwrap_or_else(LibraryScanMediaAnalysisProfile::one_off);
+            .map(|session| LibraryScanMediaAnalysisProfile::for_facet(&session.facet, config))
+            .unwrap_or_else(|| LibraryScanMediaAnalysisProfile::one_off(config));
         let hydration_source = session
             .map(|session| hydration_source_for_scan_mode(session.mode))
             .unwrap_or(crate::catalog_workflow::HydrationSource::LibraryScanFull);
@@ -1730,7 +1732,7 @@ impl LibraryScanMediaAnalysisPolicy {
         )
     }
 
-    fn one_off() -> Self {
+    fn one_off(app: &AppUseCase) -> Self {
         Self {
             session_id: None,
             coordinator: None,
@@ -1738,16 +1740,18 @@ impl LibraryScanMediaAnalysisPolicy {
             hydration_source: crate::catalog_workflow::HydrationSource::Interactive,
             file_total_mode: LibraryScanFileTotalMode::MarkKnownAfterThisWalk,
             summary_mode: LibraryScanTitleWorkSummaryMode::OneOff,
-            analysis_profile: LibraryScanMediaAnalysisProfile::one_off(),
+            analysis_profile: LibraryScanMediaAnalysisProfile::one_off(
+                app.runtime.library.library_scan_analysis_config,
+            ),
         }
     }
 
-    pub(super) fn user_title_refresh() -> Self {
-        Self::one_off()
+    pub(super) fn user_title_refresh(app: &AppUseCase) -> Self {
+        Self::one_off(app)
     }
 
-    pub(super) fn scoped_media_scan() -> Self {
-        Self::one_off()
+    pub(super) fn scoped_media_scan(app: &AppUseCase) -> Self {
+        Self::one_off(app)
     }
 }
 
@@ -2658,7 +2662,7 @@ impl AppUseCase {
         self.execute_title_scan_work_with_policy(
             actor,
             work,
-            LibraryScanMediaAnalysisPolicy::user_title_refresh(),
+            LibraryScanMediaAnalysisPolicy::user_title_refresh(self),
         )
         .await
     }
@@ -2695,7 +2699,7 @@ impl AppUseCase {
         self.execute_title_scan_work_with_policy(
             actor,
             work,
-            LibraryScanMediaAnalysisPolicy::scoped_media_scan(),
+            LibraryScanMediaAnalysisPolicy::scoped_media_scan(self),
         )
         .await
     }
@@ -4661,6 +4665,52 @@ mod tests {
     use chrono::Utc;
     use scryer_domain::{Episode, ExternalId, MediaFacet, Title};
     use std::path::Path;
+
+    #[test]
+    fn scan_analysis_concurrency_uses_startup_limits() {
+        use crate::{LibraryScanAnalysisConfig, services::AppRuntimeState};
+        use std::env::VarError;
+
+        let mut runtime = AppRuntimeState::default();
+        let assert_limits = |runtime: &AppRuntimeState, global, episodic| {
+            let library = &runtime.library;
+            let permits = library
+                .library_scan_analysis_limit
+                .try_acquire_many(global)
+                .expect("configured global analysis permits should be available");
+            assert!(library.library_scan_analysis_limit.try_acquire().is_err());
+            drop(permits);
+
+            let config = library.library_scan_analysis_config;
+            for facet in [MediaFacet::Series, MediaFacet::Anime] {
+                assert_eq!(
+                    LibraryScanMediaAnalysisProfile::for_facet(&facet, config)
+                        .file_analysis_concurrency_per_title,
+                    episodic
+                );
+            }
+            assert_eq!(
+                LibraryScanMediaAnalysisProfile::for_facet(&MediaFacet::Movie, config)
+                    .file_analysis_concurrency_per_title,
+                1
+            );
+            assert_eq!(
+                LibraryScanMediaAnalysisProfile::one_off(config)
+                    .file_analysis_concurrency_per_title,
+                episodic
+            );
+        };
+
+        assert_limits(&runtime, 24, 6);
+        let config = LibraryScanAnalysisConfig::from_lookup(|name| match name {
+            "SCRYER_LIBRARY_SCAN_ANALYSIS_CONCURRENCY" => Ok("3".into()),
+            "SCRYER_LIBRARY_SCAN_EPISODIC_ANALYSIS_CONCURRENCY" => Ok("2".into()),
+            _ => Err(VarError::NotPresent),
+        })
+        .expect("valid startup limits");
+        runtime.library.configure_scan_analysis(config);
+        assert_limits(&runtime, 3, 2);
+    }
 
     fn numeric_series_title() -> Title {
         Title {
