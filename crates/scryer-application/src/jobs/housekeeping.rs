@@ -1591,10 +1591,6 @@ impl AppUseCase {
         report
     }
 
-    /// Remove the request rule traces older builds wrote for every pre-flight
-    /// preview. They explain no request, so they are junk rather than
-    /// history and go whatever the history retention says. Each batch is its
-    /// own transaction; a batch that finds none ends the pass without a write.
     async fn housekeeping_recycle_files(
         &self,
         general_settings: &crate::GeneralSettings,
@@ -1669,6 +1665,10 @@ impl AppUseCase {
         }
     }
 
+    /// Remove the request rule traces older builds wrote for every pre-flight
+    /// preview. They explain no request, so they are junk rather than
+    /// history and go whatever the history retention says. Each batch is its
+    /// own transaction; a batch that finds none ends the pass without a write.
     pub(crate) async fn purge_preflight_request_rule_traces(&self) -> usize {
         let store = &self.services.customization.request_rule_decisions;
         let mut purged = 0usize;

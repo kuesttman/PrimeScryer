@@ -864,24 +864,39 @@ impl AppUseCase {
         for job in &mut definitions {
             job.schedule.last_idle_check_at = idle_checks.get(&job.key).copied();
             use crate::maintenance_settings::{
-                CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, HOUSEKEEPING_INTERVAL_HOURS,
-                LIST_SYNC_INTERVAL_MINUTES, PROWLARR_SYNC_INTERVAL_MINUTES,
+                CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, FULL_HASH_BACKFILL_INTERVAL_MINUTES,
+                HOUSEKEEPING_INTERVAL_HOURS, LIST_SYNC_INTERVAL_MINUTES,
+                PROWLARR_SYNC_INTERVAL_MINUTES,
             };
             let setting = match job.key {
                 JobKey::ProwlarrSync => &PROWLARR_SYNC_INTERVAL_MINUTES,
                 JobKey::ListSync => &LIST_SYNC_INTERVAL_MINUTES,
                 JobKey::CatalogSourceSync => &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
                 JobKey::Housekeeping => &HOUSEKEEPING_INTERVAL_HOURS,
+                JobKey::FullHashBackfill => &FULL_HASH_BACKFILL_INTERVAL_MINUTES,
                 _ => continue,
             };
-            let minutes = setting
+            let interval = setting
                 .load(Some(self.services.config.settings.as_ref()))
                 .await?;
-            job.schedule.interval_seconds = Some(if job.key == JobKey::Housekeeping {
-                i64::from(minutes) * 3600
+            let seconds_per_unit = if job.key == JobKey::Housekeeping {
+                3600
             } else {
-                i64::from(minutes) * 60
-            });
+                60
+            };
+            job.schedule.interval_seconds = Some(i64::from(interval) * seconds_per_unit);
+            if interval != setting.default {
+                job.schedule.description = match job.key {
+                    JobKey::Housekeeping => format!(
+                        "Database maintenance every {interval} hours; file maintenance every {} hours",
+                        interval.max(HOUSEKEEPING_INTERVAL_HOURS.default),
+                    ),
+                    JobKey::FullHashBackfill => {
+                        format!("Every {interval} minutes, 02:00–06:00 host local time",)
+                    }
+                    _ => format!("Every {interval} minutes"),
+                };
+            }
         }
         if let Some(job) = definitions
             .iter_mut()
