@@ -176,6 +176,9 @@ pub trait AppUseCaseTestExt {
     where
         F: FnOnce(AppServicesBuilder) -> AppServicesBuilder;
 
+    fn wait_for_acquisition_search_admission(&self)
+    -> impl std::future::Future<Output = ()> + Send;
+
     fn notification_wake_receiver(&self) -> tokio::sync::broadcast::Receiver<i64>;
 
     fn with_indexer_client_for_test(
@@ -190,6 +193,10 @@ impl AppUseCaseTestExt for AppUseCase {
         F: FnOnce(AppServicesBuilder) -> AppServicesBuilder,
     {
         AppUseCase::with_test_overrides(self, configure)
+    }
+
+    async fn wait_for_acquisition_search_admission(&self) {
+        let _guard = self.runtime.jobs.acquisition_search_lock.lock().await;
     }
 
     fn notification_wake_receiver(&self) -> tokio::sync::broadcast::Receiver<i64> {
