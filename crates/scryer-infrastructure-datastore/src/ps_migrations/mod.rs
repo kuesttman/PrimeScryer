@@ -108,8 +108,12 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
     PsMigration {
         version: 3,
         description: "search_diagnostic_retention_indexes",
-        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0003_search_diagnostic_retention_indexes.sql"),
-        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0003_search_diagnostic_retention_indexes.sql"),
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0003_search_diagnostic_retention_indexes.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0003_search_diagnostic_retention_indexes.sql"
+        ),
     },
 ];
 
