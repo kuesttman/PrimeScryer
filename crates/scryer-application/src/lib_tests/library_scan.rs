@@ -4072,11 +4072,30 @@ async fn lantern_vale_series(names: &[(&str, usize)]) -> LanternValeSeries {
     app.reconcile_default_library_roots()
         .await
         .expect("reconcile series root");
+    let (title, episode_ids) = seed_scan_series(&app, &user, "Lantern Vale", &title_dir).await;
+
+    LanternValeSeries {
+        _tempdir: tempdir,
+        app,
+        user,
+        title,
+        library_scanner,
+        paths,
+        episode_ids,
+    }
+}
+
+async fn seed_scan_series(
+    app: &AppUseCase,
+    user: &User,
+    name: &str,
+    title_dir: &Path,
+) -> (Title, Vec<String>) {
     let title = app
         .add_title(
-            &user,
+            user,
             NewTitle {
-                name: "Lantern Vale".into(),
+                name: name.into(),
                 facet: MediaFacet::Series,
                 monitored: true,
                 year: Some(2026),
@@ -4148,8 +4167,13 @@ async fn lantern_vale_series(names: &[(&str, usize)]) -> LanternValeSeries {
             .expect("create episode");
         episode_ids.push(episode.id);
     }
-    let mut link =
-        test_series_movie_link(&title.id, "Lantern Vale Feature", Some(2026), None, None);
+    let mut link = test_series_movie_link(
+        &title.id,
+        &format!("{name} Feature"),
+        Some(2026),
+        None,
+        None,
+    );
     link.linked_episode_id = Some(episode_ids[0].clone());
     app.services
         .catalog
@@ -4158,15 +4182,7 @@ async fn lantern_vale_series(names: &[(&str, usize)]) -> LanternValeSeries {
         .await
         .expect("record series movie link");
 
-    LanternValeSeries {
-        _tempdir: tempdir,
-        app,
-        user,
-        title,
-        library_scanner,
-        paths,
-        episode_ids,
-    }
+    (title, episode_ids)
 }
 
 /// Scans new files into the Lantern Vale series and returns each file's
@@ -4371,7 +4387,11 @@ async fn full_series_scan_respects_configured_analysis_limits_in_flight() {
         analyzer.block();
         let app = series.app.with_test_overrides(|builder| {
             builder
-                .with_library_scan_analysis_config(LibraryScanAnalysisConfig { global, episodic })
+                .with_library_scan_analysis_config(LibraryScanAnalysisConfig {
+                    global,
+                    episodic,
+                    ..Default::default()
+                })
                 .with_media_analyzer(analyzer.clone())
         });
         let analysis_limit = &app.runtime.library.library_scan_analysis_limit;
@@ -4395,6 +4415,78 @@ async fn full_series_scan_respects_configured_analysis_limits_in_flight() {
         assert_eq!(analyzer.max_active_calls(), expected);
         assert_eq!(analysis_limit.available_permits(), global);
     }
+}
+
+#[tokio::test]
+async fn full_series_scan_runs_five_title_groups_in_parallel() {
+    const GROUPS: usize = 5;
+    let series = timeout(
+        TEST_WAIT_DEADLINE,
+        lantern_vale_series(&[(REGULAR_EPISODE_FILES[0], 1024)]),
+    )
+    .await
+    .expect("prepare first series fixture");
+    let scanner = Arc::new(PerDirectoryBlockingLibraryScanner::default());
+    let mut paths = series.paths.clone();
+    timeout(TEST_WAIT_DEADLINE, async {
+        for name in ["Silver Lake", "Copper Hill", "Willow Creek", "Cedar Ridge"] {
+            let folder = series._tempdir.path().join(format!("{name} (2026)"));
+            std::fs::create_dir(&folder).expect("create series folder");
+            let file = folder.join(format!("{name} - S01E01.mkv"));
+            std::fs::write(&file, b"episode").expect("write episode");
+            seed_scan_series(&series.app, &series.user, name, &folder).await;
+            paths.push(file);
+        }
+        for path in &paths {
+            scanner
+                .set_directory_files(
+                    path.parent().expect("series folder"),
+                    build_test_library_files(&[path.as_path()]),
+                )
+                .await;
+        }
+        scanner
+            .set_library_files(build_test_library_files(
+                &paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+            ))
+            .await;
+    })
+    .await
+    .expect("prepare the other series fixtures");
+
+    let analyzer = Arc::new(BlockingMediaAnalyzer::default());
+    analyzer.block();
+    let app = series.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(scanner)
+            .with_library_scan_analysis_config(LibraryScanAnalysisConfig {
+                global: GROUPS,
+                episodic: 1,
+                episodic_title_groups: GROUPS,
+            })
+            .with_media_analyzer(analyzer.clone())
+    });
+    let scan_app = app.clone();
+    let user = series.user.clone();
+    let scan = tokio::spawn(async move { scan_app.scan_library(&user, MediaFacet::Series).await });
+
+    analyzer.wait_for_active_analysis(GROUPS).await;
+    assert_eq!(
+        app.runtime
+            .library
+            .library_scan_analysis_limit
+            .available_permits(),
+        0
+    );
+
+    analyzer.release();
+    timeout(TEST_WAIT_DEADLINE, scan)
+        .await
+        .expect("series scan should drain")
+        .expect("join series scan")
+        .expect("series scan should complete");
+    assert_eq!(analyzer.analyze_calls.load(Ordering::SeqCst), GROUPS);
+    assert_eq!(analyzer.max_active_calls(), GROUPS);
 }
 
 /// The losing file of a series movie's election keeps its title role
