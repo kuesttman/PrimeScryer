@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://primescryer.local/schemas/identify-dossier-v1.json",
+  "title": "IdentifyDossierV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dossier_hash",
+    "level",
+    "scope",
+    "facet_hint",
+    "subject",
+    "folder_context",
+    "known_neighbors",
+    "deterministic_attempt",
+    "candidates"
+  ],
+  "properties": {
+    "schema_version": { "const": "identify-dossier-v1" },
+    "dossier_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "level": { "type": "integer", "enum": [0, 1, 2] },
+    "scope": { "type": "string", "enum": ["file", "folder"] },
+    "facet_hint": { "type": "string", "enum": ["movie", "series", "anime", "unknown"] },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relative_dir", "target_file", "parsed", "file_size_bytes", "sidecar_subtitles"],
+      "properties": {
+        "relative_dir": { "type": "string", "maxLength": 512 },
+        "target_file": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "parsed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title_clean", "year", "parse_family", "season", "episode_numbers",
+            "absolute_episode", "special_kind", "source", "resolution", "video_codec", "release_group"
+          ],
+          "properties": {
+            "title_clean": { "type": "string", "maxLength": 256 },
+            "year": { "type": ["integer", "null"], "minimum": 1870, "maximum": 2200 },
+            "parse_family": {
+              "type": "string",
+              "enum": ["movie", "standard_episode", "daily_episode", "anime_absolute", "season_pack", "episode_range_pack", "special", "unknown"]
+            },
+            "season": { "type": ["integer", "null"], "minimum": 0, "maximum": 9999 },
+            "episode_numbers": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "maxItems": 32 },
+            "absolute_episode": { "type": ["integer", "null"], "minimum": 0 },
+            "special_kind": { "type": ["string", "null"], "enum": ["special", "ova", "oad", "ncop", "nced", "extra", null] },
+            "source": { "type": ["string", "null"], "maxLength": 32 },
+            "resolution": { "type": ["string", "null"], "maxLength": 16 },
+            "video_codec": { "type": ["string", "null"], "maxLength": 16 },
+            "release_group": { "type": ["string", "null"], "maxLength": 64 }
+          }
+        },
+        "file_size_bytes": { "type": "integer", "minimum": 0 },
+        "sidecar_subtitles": { "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 256 }, "maxItems": 16 }
+      }
+    },
+    "folder_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parent_folders", "folder_name", "sibling_folders", "total_video_files",
+        "unique_episode_numbers", "releases", "duration_summary", "file_sample", "batch_files"
+      ],
+      "properties": {
+        "parent_folders": { "type": "array", "items": { "type": "string", "maxLength": 256 }, "maxItems": 8 },
+        "folder_name": { "type": "string", "maxLength": 256 },
+        "sibling_folders": { "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 256 }, "maxItems": 16 },
+        "total_video_files": { "type": "integer", "minimum": 0 },
+        "unique_episode_numbers": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 0 }, "maxItems": 500 },
+        "releases": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["release_key", "label", "video_count", "regular_episodes", "special_or_overflow_files", "median_size_bytes"],
+            "properties": {
+              "release_key": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "label": { "type": "string", "maxLength": 256 },
+              "video_count": { "type": "integer", "minimum": 1 },
+              "regular_episodes": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 0 }, "maxItems": 500 },
+              "special_or_overflow_files": { "type": "integer", "minimum": 0 },
+              "median_size_bytes": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "duration_summary": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["probed_count", "median_s", "min_s", "max_s", "dominant_bucket", "outlier_files"],
+          "properties": {
+            "probed_count": { "type": "integer", "minimum": 0 },
+            "median_s": { "type": ["integer", "null"], "minimum": 0 },
+            "min_s": { "type": ["integer", "null"], "minimum": 0 },
+            "max_s": { "type": ["integer", "null"], "minimum": 0 },
+            "dominant_bucket": { "type": ["string", "null"], "enum": ["short", "episode", "long", "movie", null] },
+            "outlier_files": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "duration_s", "ratio_to_median"],
+                "properties": {
+                  "name": { "type": "string", "maxLength": 512 },
+                  "duration_s": { "type": "integer", "minimum": 0 },
+                  "ratio_to_median": { "type": "number", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "file_sample": { "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 512 }, "maxItems": 30 },
+        "batch_files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file_ref", "name", "release_key"],
+            "properties": {
+              "file_ref": { "type": "string", "pattern": "^v([0-9]|[1-5][0-9]|6[0-3])$" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "release_key": { "type": "string", "minLength": 1, "maxLength": 128 }
+            }
+          }
+        }
+      }
+    },
+    "known_neighbors": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["relation", "folder_name", "title", "year", "kind", "candidate_key", "mapped_season_range", "source"],
+        "properties": {
+          "relation": { "type": "string", "enum": ["sibling_folder_confirmed", "same_franchise_sibling", "parent_folder_confirmed"] },
+          "folder_name": { "type": "string", "maxLength": 256 },
+          "title": { "type": "string", "maxLength": 256 },
+          "year": { "type": ["integer", "null"], "minimum": 1870, "maximum": 2200 },
+          "kind": { "type": "string", "enum": ["movie", "series"] },
+          "candidate_key": { "type": ["string", "null"], "pattern": "^c[1-8]$" },
+          "mapped_season_range": { "type": ["string", "null"], "maxLength": 64 },
+          "source": { "type": "string", "enum": ["catalog_confirmed", "operator_accepted", "same_franchise_sibling"] }
+        }
+      }
+    },
+    "probe": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "source_kind", "bytes_read", "container", "duration_s", "width", "height",
+        "video_codec", "audio_languages", "subtitle_languages", "chapter_count", "container_title"
+      ],
+      "properties": {
+        "source_kind": { "type": "string", "enum": ["local_file", "remote_http_range"] },
+        "bytes_read": { "type": "integer", "minimum": 0 },
+        "container": { "type": ["string", "null"], "maxLength": 32 },
+        "duration_s": { "type": ["integer", "null"], "minimum": 0 },
+        "width": { "type": ["integer", "null"], "minimum": 0 },
+        "height": { "type": ["integer", "null"], "minimum": 0 },
+        "video_codec": { "type": ["string", "null"], "maxLength": 32 },
+        "audio_languages": { "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 16 }, "maxItems": 16 },
+        "subtitle_languages": { "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 16 }, "maxItems": 32 },
+        "chapter_count": { "type": ["integer", "null"], "minimum": 0 },
+        "container_title": { "type": ["string", "null"], "maxLength": 128 }
+      }
+    },
+    "subtitle_excerpt": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["origin", "language", "window_s", "chars", "text"],
+      "properties": {
+        "origin": { "type": "string", "enum": ["sidecar_file", "embedded_stream"] },
+        "language": { "type": ["string", "null"], "maxLength": 16 },
+        "window_s": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
+        "chars": { "type": "integer", "minimum": 0, "maximum": 1500 },
+        "text": { "type": "string", "maxLength": 1500 }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["frame_id", "position_pct", "timestamp_s", "width", "height", "sha256", "byte_size"],
+        "properties": {
+          "frame_id": { "type": "string", "enum": ["f0", "f1", "f2"] },
+          "position_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "timestamp_s": { "type": "integer", "minimum": 0 },
+          "width": { "type": "integer", "minimum": 1, "maximum": 640 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 640 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "byte_size": { "type": "integer", "minimum": 1, "maximum": 81920 }
+        }
+      }
+    },
+    "deterministic_attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason_code", "heuristic_leader_key", "heuristic_score", "notes"],
+      "properties": {
+        "reason_code": { "type": "string", "pattern": "^IDENTIFY_[A-Z0-9_]+$" },
+        "heuristic_leader_key": { "type": ["string", "null"], "pattern": "^c[1-8]$" },
+        "heuristic_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "notes": { "type": "array", "items": { "type": "string", "maxLength": 300 }, "maxItems": 12 }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "origin", "kind", "title", "original_title", "aliases", "year", "runtime_minutes"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^c[1-8]$" },
+          "origin": { "type": "string", "enum": ["pmd_crosswalk", "pmd_search", "known_neighbor"] },
+          "kind": { "type": "string", "enum": ["movie", "series"] },
+          "title": { "type": "string", "maxLength": 256 },
+          "original_title": { "type": ["string", "null"], "maxLength": 256 },
+          "aliases": { "type": "array", "items": { "type": "string", "maxLength": 256 }, "maxItems": 5 },
+          "year": { "type": ["integer", "null"], "minimum": 1870, "maximum": 2200 },
+          "runtime_minutes": { "type": ["integer", "null"], "minimum": 1 },
+          "original_language": { "type": ["string", "null"], "maxLength": 16 },
+          "overview_short": { "type": ["string", "null"], "maxLength": 400 },
+          "seasons_summary": {
+            "type": "array",
+            "maxItems": 15,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["season", "episode_count", "label"],
+              "properties": {
+                "season": { "type": "integer", "minimum": 0 },
+                "episode_count": { "type": "integer", "minimum": 0 },
+                "label": { "type": "string", "maxLength": 128 }
+              }
+            }
+          },
+          "community_bridge": {
+            "type": "array",
+            "maxItems": 15,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["community_season", "tmdb_season", "tmdb_start", "tmdb_end"],
+              "properties": {
+                "community_season": { "type": "integer", "minimum": 1 },
+                "tmdb_season": { "type": "integer", "minimum": 0 },
+                "tmdb_start": { "type": "integer", "minimum": 1 },
+                "tmdb_end": { "type": "integer", "minimum": 1 }
+              }
+            }
+          },
+          "episode_groups": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["group_name", "group_type", "group_count", "episode_count"],
+              "properties": {
+                "group_name": { "type": "string", "maxLength": 128 },
+                "group_type": { "type": "string", "maxLength": 32 },
+                "group_count": { "type": "integer", "minimum": 1 },
+                "episode_count": { "type": "integer", "minimum": 1 }
+              }
+            }
+          },
+          "specials_window": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["season", "episode", "name", "aired", "runtime_minutes", "anidb_type"],
+              "properties": {
+                "season": { "const": 0 },
+                "episode": { "type": "integer", "minimum": 1 },
+                "name": { "type": "string", "maxLength": 256 },
+                "aired": { "type": ["string", "null"], "maxLength": 16 },
+                "runtime_minutes": { "type": ["integer", "null"], "minimum": 1 },
+                "anidb_type": { "type": ["string", "null"], "enum": ["S", "C", "T", "O", null] }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "level": { "const": 0 } } },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["probe"] },
+            { "required": ["subtitle_excerpt"] },
+            { "required": ["frames"] }
+          ]
+        }
+      }
+    },
+    {
+      "if": { "properties": { "level": { "const": 1 } } },
+      "then": {
+        "required": ["probe"],
+        "properties": { "probe": { "type": "object" } },
+        "not": {
+          "anyOf": [
+            { "required": ["subtitle_excerpt"] },
+            { "required": ["frames"] }
+          ]
+        }
+      }
+    },
+    {
+      "if": { "properties": { "level": { "const": 2 } } },
+      "then": {
+        "required": ["probe"],
+        "properties": { "probe": { "type": "object" } }
+      }
+    }
+  ]
+}

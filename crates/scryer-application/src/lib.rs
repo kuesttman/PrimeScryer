@@ -8,6 +8,7 @@ pub mod arr_compat;
 mod authorization;
 mod catalog;
 pub mod catalog_sources;
+pub mod identify;
 pub mod challenge_solver;
 pub mod child_process;
 mod contracts;
