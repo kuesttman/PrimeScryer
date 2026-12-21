@@ -863,6 +863,20 @@ impl AppUseCase {
         let mut definitions = crate::jobs::all_job_definitions(&next_runs);
         for job in &mut definitions {
             job.schedule.last_idle_check_at = idle_checks.get(&job.key).copied();
+            use crate::maintenance_settings::{
+                CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, LIST_SYNC_INTERVAL_MINUTES,
+                PROWLARR_SYNC_INTERVAL_MINUTES,
+            };
+            let setting = match job.key {
+                JobKey::ProwlarrSync => &PROWLARR_SYNC_INTERVAL_MINUTES,
+                JobKey::ListSync => &LIST_SYNC_INTERVAL_MINUTES,
+                JobKey::CatalogSourceSync => &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
+                _ => continue,
+            };
+            let minutes = setting
+                .load(Some(self.services.config.settings.as_ref()))
+                .await?;
+            job.schedule.interval_seconds = Some(i64::from(minutes) * 60);
         }
         if let Some(job) = definitions
             .iter_mut()

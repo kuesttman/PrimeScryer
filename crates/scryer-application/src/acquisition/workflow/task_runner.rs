@@ -7568,10 +7568,82 @@ where
         .then_some((trigger, pass))
 }
 
+struct AdjustableJobTimer {
+    key: JobKey,
+    setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+    period: std::time::Duration,
+    timer: std::pin::Pin<Box<tokio::time::Sleep>>,
+}
+
+impl AdjustableJobTimer {
+    async fn new(
+        app: &AppUseCase,
+        key: JobKey,
+        setting: &'static crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+        first_delay: Option<std::time::Duration>,
+    ) -> Self {
+        let period = Self::read_period(app, setting).await;
+        let delay = first_delay.unwrap_or(period);
+        let timer = Self {
+            key,
+            setting,
+            period,
+            timer: Box::pin(tokio::time::sleep(delay)),
+        };
+        timer.advertise(app, delay).await;
+        timer
+    }
+
+    async fn read_period(
+        app: &AppUseCase,
+        setting: &crate::indexer_runtime_settings::AcquisitionIntegerSetting,
+    ) -> std::time::Duration {
+        let minutes = setting
+            .load(Some(app.services.config.settings.as_ref()))
+            .await
+            .unwrap_or(setting.default);
+        std::time::Duration::from_mins(minutes as u64)
+    }
+
+    async fn advertise(&self, app: &AppUseCase, delay: std::time::Duration) {
+        let delta = chrono::Duration::from_std(delay).expect("bounded maintenance job delay");
+        app.advertise_job_next_run_at(self.key, app.runtime.environment.now() + delta)
+            .await;
+    }
+
+    async fn reset(&mut self, app: &AppUseCase) {
+        self.timer.as_mut().reset(tokio::time::Instant::now() + self.period);
+        self.advertise(app, self.period).await;
+    }
+
+    async fn reload(
+        &mut self,
+        app: &AppUseCase,
+        changed: &Result<Vec<String>, tokio::sync::broadcast::error::RecvError>,
+    ) {
+        if settings_change_may_touch(changed, self.setting.key) {
+            let period = Self::read_period(app, self.setting).await;
+            if self.period != period {
+                self.period = period;
+                self.reset(app).await;
+            }
+        }
+    }
+
+    async fn tick(&mut self) {
+        self.timer.as_mut().await;
+    }
+}
+
 pub async fn start_background_acquisition_poller(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
 ) {
+    use crate::maintenance_settings::{
+        CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, LIST_SYNC_INTERVAL_MINUTES,
+        PROWLARR_SYNC_INTERVAL_MINUTES,
+    };
+    let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
     // Both switches turn off acquisition only. This loop also owns the
     // maintenance jobs (plugin catalog refresh, staged NZB prune,
     // housekeeping, health checks, Prowlarr sync, list sync and the rest), so
@@ -7703,11 +7775,9 @@ pub async fn start_background_acquisition_poller(
         Utc::now() + chrono::Duration::hours(24),
     )
     .await;
-    app.advertise_job_next_run_at(
-        JobKey::ProwlarrSync,
-        Utc::now() + chrono::Duration::minutes(5),
-    )
-    .await;
+    let mut prowlarr_sync_interval = AdjustableJobTimer::new(
+        &app, JobKey::ProwlarrSync, &PROWLARR_SYNC_INTERVAL_MINUTES, None,
+    ).await;
     // The advertised next run has to follow the worker tick: a fixed minute
     // here made the jobs view promise a sweep four minutes before the worker
     // would actually wake for it.
@@ -7770,8 +7840,7 @@ pub async fn start_background_acquisition_poller(
     )
     .await;
 
-    let list_sync_cadence =
-        std::time::Duration::from_secs(crate::jobs::LIST_SYNC_INTERVAL_SECONDS as u64);
+
     let list_sync_offset = std::time::Duration::from_secs(
         crate::jobs::LIST_SYNC_INITIAL_DELAY_SECONDS as u64,
     ) + match app.discovery_scheduler_seed().await {
@@ -7786,27 +7855,17 @@ pub async fn start_background_acquisition_poller(
             std::time::Duration::ZERO
         }
     };
-    app.advertise_job_next_run_at(
-        JobKey::ListSync,
-        Utc::now()
-            + chrono::Duration::from_std(list_sync_offset)
-                .unwrap_or_else(|_| chrono::Duration::zero()),
-    )
-    .await;
+    let mut list_sync_interval = AdjustableJobTimer::new(
+        &app, JobKey::ListSync, &LIST_SYNC_INTERVAL_MINUTES, Some(list_sync_offset),
+    ).await;
 
-    let catalog_source_cadence = std::time::Duration::from_secs(
-        crate::jobs::CATALOG_SOURCE_SYNC_INTERVAL_SECONDS.unsigned_abs(),
-    );
+
     let catalog_source_offset = std::time::Duration::from_secs(
         crate::jobs::CATALOG_SOURCE_SYNC_INITIAL_DELAY_SECONDS.unsigned_abs(),
     );
-    app.advertise_job_next_run_at(
-        JobKey::CatalogSourceSync,
-        Utc::now()
-            + chrono::Duration::from_std(catalog_source_offset)
-                .unwrap_or_else(|_| chrono::Duration::zero()),
-    )
-    .await;
+    let mut catalog_source_interval = AdjustableJobTimer::new(
+        &app, JobKey::CatalogSourceSync, &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, Some(catalog_source_offset),
+    ).await;
 
     let acquisition_poll_period =
         std::time::Duration::from_secs(settings.poll_interval_seconds.max(1) as u64);
@@ -7819,7 +7878,7 @@ pub async fn start_background_acquisition_poller(
     let mut health_check_interval = tokio::time::interval(std::time::Duration::from_hours(6));
     let mut staged_nzb_prune_interval = tokio::time::interval(std::time::Duration::from_hours(1));
     let mut housekeeping_interval = tokio::time::interval(std::time::Duration::from_hours(24));
-    let mut prowlarr_sync_interval = tokio::time::interval(std::time::Duration::from_mins(5));
+
     let mut direct_indexer_caps_interval =
         tokio::time::interval(std::time::Duration::from_hours(24));
     // Not a fixed period: the worker only *considers* RSS on a tick, so a
@@ -7837,16 +7896,8 @@ pub async fn start_background_acquisition_poller(
         tokio::time::Instant::now() + media_server_signal_offset,
         media_server_signal_cadence,
     );
-    let mut list_sync_interval = tokio::time::interval_at(
-        tokio::time::Instant::now() + list_sync_offset,
-        list_sync_cadence,
-    );
-    list_sync_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut catalog_source_interval = tokio::time::interval_at(
-        tokio::time::Instant::now() + catalog_source_offset,
-        catalog_source_cadence,
-    );
-    catalog_source_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+
     let mut watchdog_interval = new_skip_interval(SCHEDULED_TASK_WATCHDOG_PERIOD);
 
     // Consume immediate intervals.
@@ -7855,7 +7906,6 @@ pub async fn start_background_acquisition_poller(
     health_check_interval.tick().await;
     staged_nzb_prune_interval.tick().await;
     housekeeping_interval.tick().await;
-    prowlarr_sync_interval.tick().await;
     direct_indexer_caps_interval.tick().await;
     rss_sync_interval.tick().await;
     pending_release_interval.tick().await;
@@ -7892,7 +7942,6 @@ pub async fn start_background_acquisition_poller(
     // The walk interval and the stored acquisition switch apply without a
     // restart. The poll interval, and so the failure check's cadence, is
     // still read once at startup.
-    let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
 
     /// Run a scheduled task inside a spawned task to isolate panics.
     /// If the task panics, the error is logged, the scheduler loop continues,
@@ -8106,6 +8155,9 @@ pub async fn start_background_acquisition_poller(
                 );
             }
             changed = settings_changed.recv() => {
+                prowlarr_sync_interval.reload(&app, &changed).await;
+                list_sync_interval.reload(&app, &changed).await;
+                catalog_source_interval.reload(&app, &changed).await;
                 // Every settings writer reaches this broadcast, including the
                 // ones that do not go through `publish_settings_changed`.
                 if crate::acquisition::target_cache::settings_change_may_move_targets(&changed) {
@@ -8224,11 +8276,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = prowlarr_sync_interval.tick() => {
-                admit_scheduled_job(&app, &mut supervisor, "prowlarr_sync", std::time::Duration::from_mins(5), Some((JobKey::ProwlarrSync, chrono::Duration::minutes(5))), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::ProwlarrSync,
-                        Utc::now() + chrono::Duration::minutes(5),
-                    ).await;
+                prowlarr_sync_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "prowlarr_sync", prowlarr_sync_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::ProwlarrSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "periodic Prowlarr sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "prowlarr_sync").increment(1);
@@ -8275,14 +8324,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = list_sync_interval.tick() => {
-                let cadence = list_sync_cadence;
-                let next_run_in =
-                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::minutes(15));
-                admit_scheduled_job(&app, &mut supervisor, "list_sync", cadence, Some((JobKey::ListSync, next_run_in)), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::ListSync,
-                        Utc::now() + next_run_in,
-                    ).await;
+                list_sync_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "list_sync", list_sync_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::ListSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "scheduled list sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "list_sync").increment(1);
@@ -8290,14 +8333,8 @@ pub async fn start_background_acquisition_poller(
                 }).await;
             }
             _ = catalog_source_interval.tick() => {
-                let cadence = catalog_source_cadence;
-                let next_run_in =
-                    chrono::Duration::from_std(cadence).unwrap_or_else(|_| chrono::Duration::minutes(15));
-                admit_scheduled_job(&app, &mut supervisor, "catalog_source_sync", cadence, Some((JobKey::CatalogSourceSync, next_run_in)), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::CatalogSourceSync,
-                        Utc::now() + next_run_in,
-                    ).await;
+                catalog_source_interval.reset(&app).await;
+                admit_scheduled_job(&app, &mut supervisor, "catalog_source_sync", catalog_source_interval.period, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::CatalogSourceSync, JobTriggerSource::ScheduledInterval).await {
                         warn!(reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"), "scheduled catalog source sync failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "catalog_source_sync").increment(1);

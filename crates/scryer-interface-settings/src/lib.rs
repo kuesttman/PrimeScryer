@@ -381,6 +381,9 @@ pub(crate) fn from_maintenance_settings(
     settings: scryer_application::maintenance_settings::MaintenanceSettings,
 ) -> MaintenanceSettingsPayload {
     MaintenanceSettingsPayload {
+        prowlarr_sync_interval_minutes: settings.prowlarr_sync_interval_minutes,
+        list_sync_interval_minutes: settings.list_sync_interval_minutes,
+        catalog_source_sync_interval_minutes: settings.catalog_source_sync_interval_minutes,
         full_hash_backfill_page_size: settings.full_hash_backfill_page_size,
         full_hash_backfill_files_per_run: settings.full_hash_backfill_files_per_run,
         full_hash_backfill_interval_minutes: settings.full_hash_backfill_interval_minutes,

@@ -103,6 +103,12 @@ pub struct PluginAutoUpdateSettingsPayload {
 
 #[derive(SimpleObject)]
 pub struct MaintenanceSettingsPayload {
+    /// Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+    pub prowlarr_sync_interval_minutes: i32,
+    /// Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+    pub list_sync_interval_minutes: i32,
+    /// Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+    pub catalog_source_sync_interval_minutes: i32,
     /// Rows fetched per full-hash backfill page. Default 32, range 4–64.
     pub full_hash_backfill_page_size: i32,
     /// Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.
@@ -117,6 +123,12 @@ pub struct MaintenanceSettingsPayload {
 
 #[derive(InputObject)]
 pub struct UpdateMaintenanceSettingsInput {
+    /// Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+    pub prowlarr_sync_interval_minutes: Option<i32>,
+    /// Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+    pub list_sync_interval_minutes: Option<i32>,
+    /// Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+    pub catalog_source_sync_interval_minutes: Option<i32>,
     /// Rows fetched per full-hash backfill page. Default 32, range 4–64.
     pub full_hash_backfill_page_size: Option<i32>,
     /// Maximum files considered in one full-hash backfill pass. Default 250, range 50–500.

@@ -5,6 +5,27 @@ use crate::{
 };
 use scryer_domain::{AppPermission, ConfigurationChangeAction, User};
 
+pub const PROWLARR_SYNC_INTERVAL_MINUTES: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.prowlarr_sync_interval_minutes",
+    default: 5,
+    minimum: 2,
+    maximum: 60,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const LIST_SYNC_INTERVAL_MINUTES: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.list_sync_interval_minutes",
+    default: 15,
+    minimum: 5,
+    maximum: 60,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
+pub const CATALOG_SOURCE_SYNC_INTERVAL_MINUTES: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
+    key: "maintenance.catalog_source_sync_interval_minutes",
+    default: 15,
+    minimum: 5,
+    maximum: 60,
+    reason: MAINTENANCE_SETTING_OUT_OF_RANGE,
+};
 pub const FULL_HASH_BACKFILL_PAGE_SIZE: AcquisitionIntegerSetting = AcquisitionIntegerSetting {
     key: "maintenance.full_hash_backfill_page_size",
     default: 32,
@@ -46,6 +67,9 @@ pub const DISCOVERY_SECTION_CACHE_TTL_MINUTES: AcquisitionIntegerSetting =
 
 #[derive(Clone, Debug)]
 pub struct MaintenanceSettings {
+    pub prowlarr_sync_interval_minutes: i32,
+    pub list_sync_interval_minutes: i32,
+    pub catalog_source_sync_interval_minutes: i32,
     pub full_hash_backfill_page_size: i32,
     pub full_hash_backfill_files_per_run: i32,
     pub full_hash_backfill_interval_minutes: i32,
@@ -55,6 +79,9 @@ pub struct MaintenanceSettings {
 
 #[derive(Default)]
 pub struct MaintenanceSettingsPatch {
+    pub prowlarr_sync_interval_minutes: Option<i32>,
+    pub list_sync_interval_minutes: Option<i32>,
+    pub catalog_source_sync_interval_minutes: Option<i32>,
     pub full_hash_backfill_page_size: Option<i32>,
     pub full_hash_backfill_files_per_run: Option<i32>,
     pub full_hash_backfill_interval_minutes: Option<i32>,
@@ -72,6 +99,9 @@ impl AppUseCase {
     async fn load_maintenance_settings(&self) -> AppResult<MaintenanceSettings> {
         let repository = Some(self.services.config.settings.as_ref());
         Ok(MaintenanceSettings {
+            prowlarr_sync_interval_minutes: PROWLARR_SYNC_INTERVAL_MINUTES.load(repository).await?,
+            list_sync_interval_minutes: LIST_SYNC_INTERVAL_MINUTES.load(repository).await?,
+            catalog_source_sync_interval_minutes: CATALOG_SOURCE_SYNC_INTERVAL_MINUTES.load(repository).await?,
             full_hash_backfill_page_size: FULL_HASH_BACKFILL_PAGE_SIZE.load(repository).await?,
             full_hash_backfill_files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN
                 .load(repository)
@@ -97,6 +127,9 @@ impl AppUseCase {
             .await?;
         let mut values = Vec::new();
         for (definition, value) in [
+            (&PROWLARR_SYNC_INTERVAL_MINUTES, patch.prowlarr_sync_interval_minutes),
+            (&LIST_SYNC_INTERVAL_MINUTES, patch.list_sync_interval_minutes),
+            (&CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, patch.catalog_source_sync_interval_minutes),
             (
                 &FULL_HASH_BACKFILL_PAGE_SIZE,
                 patch.full_hash_backfill_page_size,

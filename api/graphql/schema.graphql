@@ -19186,6 +19186,18 @@ scalar Long
 
 type MaintenanceSettingsPayload {
 	"""
+	Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+	"""
+	prowlarrSyncIntervalMinutes: Int!
+	"""
+	Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	listSyncIntervalMinutes: Int!
+	"""
+	Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	catalogSourceSyncIntervalMinutes: Int!
+	"""
 	Rows fetched per full-hash backfill page. Default 32, range 4–64.
 	"""
 	fullHashBackfillPageSize: Int!
@@ -46557,6 +46569,18 @@ input UpdateListSubscriptionInput {
 }
 
 input UpdateMaintenanceSettingsInput {
+	"""
+	Minutes between Prowlarr parent sync checks. Default 5, range 2–60.
+	"""
+	prowlarrSyncIntervalMinutes: Int
+	"""
+	Minutes between list sync checks. Each list still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	listSyncIntervalMinutes: Int
+	"""
+	Minutes between catalog source sync checks. Each source still has its own eligibility interval. Default 15, range 5–60.
+	"""
+	catalogSourceSyncIntervalMinutes: Int
 	"""
 	Rows fetched per full-hash backfill page. Default 32, range 4–64.
 	"""

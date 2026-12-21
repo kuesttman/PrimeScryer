@@ -1231,6 +1231,9 @@ impl SettingsMutations {
         app.update_maintenance_settings(
             &actor,
             scryer_application::maintenance_settings::MaintenanceSettingsPatch {
+                prowlarr_sync_interval_minutes: input.prowlarr_sync_interval_minutes,
+                list_sync_interval_minutes: input.list_sync_interval_minutes,
+                catalog_source_sync_interval_minutes: input.catalog_source_sync_interval_minutes,
                 full_hash_backfill_page_size: input.full_hash_backfill_page_size,
                 full_hash_backfill_files_per_run: input.full_hash_backfill_files_per_run,
                 full_hash_backfill_interval_minutes: input.full_hash_backfill_interval_minutes,
