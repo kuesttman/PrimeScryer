@@ -145,6 +145,17 @@ async fn exercise(db: &StoreDatastore) {
     exec(db, "INSERT INTO ps_identify_artifact_refs (id, blob_id, dossier_id, frame_id, position_pct, expires_at)
         VALUES ('ref', 'blob', 'dossier', 'f0', 12, {})", vec![time()]).await.unwrap();
 
+    if let StoreDatastore::Sqlite { writer_gate, .. } = db {
+        let _writer = writer_gate.lock().await;
+        // With the writer gate held, an idle prune must complete using reads only.
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            assert_eq!(store.prune_payloads(now).await.unwrap(), 0);
+            assert_eq!(store.prune_cache(now).await.unwrap(), 0);
+        })
+        .await
+        .expect("idle prune does not acquire the writer gate");
+    }
+
     let due = now.checked_add_days(Days::new(90)).unwrap();
     assert_eq!(store.prune_payloads(now).await.unwrap(), 0);
     assert_eq!(store.prune_payloads(due).await.unwrap(), 1);

@@ -220,6 +220,13 @@ impl IdentifyStore {
         key: &'static str,
     ) -> AppResult<u64> {
         let now = self.instant(now)?;
+        let due = format!("SELECT 1 FROM {table} WHERE expires_at <= {{}} LIMIT 1");
+        if SqlRuntime::fetch_optional(self.datastore.read_exec(), &due, std::slice::from_ref(&now))
+            .await?
+            .is_none()
+        {
+            return Ok(0);
+        }
         SqlRuntime::run_in_transaction(&self.datastore, "prune_identify_rows", move |tx| {
             let now = now.clone();
             Box::pin(async move {
