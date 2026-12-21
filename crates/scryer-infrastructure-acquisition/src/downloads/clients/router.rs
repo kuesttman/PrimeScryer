@@ -4615,13 +4615,10 @@ mod tests {
         async fn get_setting_json(
             &self,
             _scope: &str,
-            key_name: &str,
+            _key_name: &str,
             scope_id: Option<String>,
         ) -> AppResult<Option<String>> {
-            Ok(self
-                .routing_by_scope
-                .get(scope_id.as_deref().unwrap_or(key_name))
-                .cloned())
+            Ok(scope_id.and_then(|id| self.routing_by_scope.get(&id).cloned()))
         }
 
         async fn get_setting_json_explicit(
@@ -10014,6 +10011,18 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn configured_feedback_concurrency_and_backoff_apply_to_the_round() {
+        use crate::downloads::clients::settings_fixture::DownloadSettingsFixture;
+        use scryer_application::{
+            DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS,
+            DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS,
+            DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY,
+        };
+
+        let settings = Arc::new(DownloadSettingsFixture::new([
+            (DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY.key, 1),
+            (DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS.key, 45),
+            (DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS.key, 480),
+        ]));
         let configs = vec![
             test_config("first-tuned", "First", "qbittorrent", 0),
             test_config("second-tuned", "Second", "qbittorrent", 1),
@@ -10032,28 +10041,7 @@ mod tests {
             Arc::new(MockDownloadClientConfigRepository {
                 configs: configs.clone(),
             }),
-            Arc::new(MockSettingsRepository {
-                routing_by_scope: HashMap::from([
-                    (
-                        scryer_application::DOWNLOAD_CLIENT_FEEDBACK_POLL_CONCURRENCY
-                            .key
-                            .into(),
-                        "1".into(),
-                    ),
-                    (
-                        scryer_application::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS
-                            .key
-                            .into(),
-                        "45".into(),
-                    ),
-                    (
-                        scryer_application::DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS
-                            .key
-                            .into(),
-                        "480".into(),
-                    ),
-                ]),
-            }),
+            settings.clone(),
             null_staged_nzb_store(),
             test_pipeline_limit(),
             Some(Arc::new(provider)),
@@ -10091,6 +10079,24 @@ mod tests {
             ),
             Duration::from_secs(480),
         );
+        settings.set(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECONDS.key, 10);
+        settings.set(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECONDS.key, 120);
+        let reads = timeout(
+            Duration::from_secs(60),
+            router.poll_feedback_clients(
+                configs.clone(),
+                kind,
+                "feedback after setting change",
+                |_, _| async { Ok::<(), AppError>(()) },
+            ),
+        )
+        .await
+        .unwrap();
+        assert!(reads.is_empty());
+        assert_eq!(
+            router.current_feedback_settings().backoff_initial,
+            Duration::from_secs(10)
+        );
         assert_eq!(
             router.feedback_read_backoff.lock().unwrap()[&key].blocked_until,
             scheduled
@@ -10099,6 +10105,7 @@ mod tests {
 
     #[tokio::test]
     async fn configured_sabnzbd_history_page_is_requested_on_the_wire() {
+        use crate::downloads::clients::settings_fixture::DownloadSettingsFixture;
         use wiremock::{
             Mock, MockServer, ResponseTemplate,
             matchers::{method, query_param},
@@ -10128,12 +10135,10 @@ mod tests {
                 Arc::new(MockDownloadClientConfigRepository {
                     configs: vec![config],
                 }),
-                Arc::new(MockSettingsRepository {
-                    routing_by_scope: HashMap::from([(
-                        scryer_application::SABNZBD_HISTORY_PAGE_SIZE.key.into(),
-                        "150".into(),
-                    )]),
-                }),
+                Arc::new(DownloadSettingsFixture::new([(
+                    scryer_application::SABNZBD_HISTORY_PAGE_SIZE.key,
+                    150,
+                )])),
                 null_staged_nzb_store(),
                 test_pipeline_limit(),
                 None,
@@ -10267,6 +10272,42 @@ mod tests {
             ),
             Duration::from_secs(120)
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn configured_feedback_timeout_applies_to_a_stalled_client() {
+        const CHILD: &str = "SCRYER_TEST_FEEDBACK_TIMEOUT";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "downloads::clients::router::tests::configured_feedback_timeout_applies_to_a_stalled_client"])
+                .env(CHILD, "1")
+                .env("SCRYER_DOWNLOAD_CLIENT_HTTP_TIMEOUT_SECONDS", "90")
+                .env("SCRYER_DOWNLOAD_CLIENT_PLUGIN_TIMEOUT_SECONDS", "240")
+                .env("SCRYER_DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECONDS", "340")
+                .env("SCRYER_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS", "370")
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stdout)
+            );
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+            return;
+        }
+
+        scryer_outbound_http::initialize_download_client_budgets().unwrap();
+        let router = no_client_router();
+        let wrapped = PrioritizedDownloadClientRouter::wrap_feedback_client(
+            Arc::new(StalledQueueDownloadClient),
+            router.feedback_read_timeout,
+        );
+        let started = Instant::now();
+        assert!(matches!(
+            wrapped.list_queue().await,
+            Err(AppError::DownloadFeedbackTimeout(_))
+        ));
+        assert_eq!(started.elapsed().as_secs(), 370);
     }
 
     #[tokio::test]

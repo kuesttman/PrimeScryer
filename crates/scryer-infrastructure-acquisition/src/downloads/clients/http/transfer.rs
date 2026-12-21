@@ -1892,25 +1892,39 @@ mod timeout_tests {
 
     #[tokio::test(start_paused = true)]
     async fn configured_http_transfer_deadlines_apply_to_headers_and_body_independently() {
-        let timeouts = TransferTimeouts {
-            response_headers: Duration::from_secs(23),
-            body_idle: Duration::from_secs(45),
+        use crate::downloads::clients::settings_fixture::DownloadSettingsFixture;
+        use scryer_application::{
+            HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS, HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS,
         };
-        let started = tokio::time::Instant::now();
-        assert!(
-            timeouts
-                .wait_for_headers(std::future::pending::<()>())
-                .await
-                .is_err()
-        );
-        assert_eq!(started.elapsed().as_secs(), 23);
-        let started = tokio::time::Instant::now();
-        assert!(
-            timeouts
-                .wait_for_body_chunk(std::future::pending::<()>())
-                .await
-                .is_err()
-        );
-        assert_eq!(started.elapsed().as_secs(), 45);
+
+        let settings = DownloadSettingsFixture::new([
+            (HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS.key, 23),
+            (HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS.key, 45),
+        ]);
+        let snapshot = TransferTimeouts::load(Some(&settings)).await;
+        settings.set(HTTP_DOWNLOAD_RESPONSE_HEADERS_TIMEOUT_SECONDS.key, 35);
+        settings.set(HTTP_DOWNLOAD_BODY_IDLE_TIMEOUT_SECONDS.key, 70);
+        for (timeouts, headers, body) in [
+            (snapshot, 23, 45),
+            (TransferTimeouts::load(Some(&settings)).await, 35, 70),
+            (TransferTimeouts::load(None).await, 60, 60),
+        ] {
+            let started = tokio::time::Instant::now();
+            assert!(
+                timeouts
+                    .wait_for_headers(std::future::pending::<()>())
+                    .await
+                    .is_err()
+            );
+            assert_eq!(started.elapsed().as_secs(), headers);
+            let started = tokio::time::Instant::now();
+            assert!(
+                timeouts
+                    .wait_for_body_chunk(std::future::pending::<()>())
+                    .await
+                    .is_err()
+            );
+            assert_eq!(started.elapsed().as_secs(), body);
+        }
     }
 }

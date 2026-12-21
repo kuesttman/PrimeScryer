@@ -1,4 +1,6 @@
 mod http;
+#[cfg(test)]
+mod settings_fixture;
 pub use http::{HttpQueueLimitsConfigError, initialize_http_queue_limits};
 mod infinidysk;
 mod nzbget;

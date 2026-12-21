@@ -125,6 +125,20 @@ impl NzbgetDownloadClient {
         .await
     }
 
+    fn rpc_request(&self, endpoint: &str) -> reqwest::RequestBuilder {
+        let request = self
+            .outbound_http
+            .client()
+            .post(endpoint)
+            .timeout(scryer_outbound_http::download_client_http_timeout())
+            .header("Content-Type", "application/json");
+
+        match self.username.as_ref() {
+            Some(username) => request.basic_auth(username, self.password.as_deref()),
+            None => request,
+        }
+    }
+
     async fn rpc_call_with_policy(
         &self,
         method: &str,
@@ -141,21 +155,7 @@ impl NzbgetDownloadClient {
         let endpoint = self.endpoint();
         let response = self
             .outbound_http
-            .send(policy, || {
-                let mut request = self
-                    .outbound_http
-                    .client()
-                    .post(&endpoint)
-                    .timeout(scryer_outbound_http::download_client_http_timeout())
-                    .header("Content-Type", "application/json")
-                    .json(&payload);
-
-                if let Some(username) = self.username.as_ref() {
-                    request = request.basic_auth(username, self.password.as_deref());
-                }
-
-                request
-            })
+            .send(policy, || self.rpc_request(&endpoint).json(&payload))
             .await
             .map_err(|error| {
                 map_nzbget_outbound_error(&format!("nzbget rpc call {method}"), error)
@@ -212,19 +212,7 @@ impl NzbgetDownloadClient {
         let response = self
             .outbound_http
             .send(self.read_policy("nzbget_test_connection"), || {
-                let mut request = self
-                    .outbound_http
-                    .client()
-                    .post(&endpoint)
-                    .timeout(scryer_outbound_http::download_client_http_timeout())
-                    .header("Content-Type", "application/json")
-                    .json(&payload);
-
-                if let Some(username) = self.username.as_ref() {
-                    request = request.basic_auth(username, self.password.as_deref());
-                }
-
-                request
+                self.rpc_request(&endpoint).json(&payload)
             })
             .await
             .map_err(|error| map_nzbget_outbound_error("nzbget test call", error))?;
@@ -391,20 +379,12 @@ impl NzbgetDownloadClient {
                                 error.words()
                             ))
                         })?;
-                    let mut request = self
-                        .outbound_http
-                        .client()
-                        .post(&endpoint)
-                        .timeout(scryer_outbound_http::download_client_http_timeout())
-                        .header("Content-Type", "application/json")
+                    let request = self
+                        .rpc_request(&endpoint)
                         .header(reqwest::header::CONTENT_LENGTH, content_length.to_string())
                         .body(reqwest::Body::wrap_stream(
                             Self::build_streaming_append_body(staged_file, prefix, suffix),
                         ));
-
-                    if let Some(username) = self.username.as_ref() {
-                        request = request.basic_auth(username, self.password.as_deref());
-                    }
 
                     Ok::<reqwest::RequestBuilder, AppError>(request)
                 }
@@ -2855,6 +2835,35 @@ mod state_tests;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn configured_http_timeout_reaches_the_nzbget_request() {
+        const CHILD: &str = "SCRYER_TEST_DOWNLOAD_HTTP_TIMEOUT";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "downloads::clients::nzbget::tests::configured_http_timeout_reaches_the_nzbget_request"])
+                .env(CHILD, "1")
+                .env("SCRYER_DOWNLOAD_CLIENT_HTTP_TIMEOUT_SECONDS", "38")
+                .env("SCRYER_DOWNLOAD_CLIENT_PLUGIN_TIMEOUT_SECONDS", "240")
+                .env("SCRYER_DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECONDS", "300")
+                .env_remove("SCRYER_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS")
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stdout)
+            );
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+            return;
+        }
+
+        scryer_outbound_http::initialize_download_client_budgets().unwrap();
+        let client =
+            NzbgetDownloadClient::new("http://nzbget.invalid".into(), None, None, "SCORE".into());
+        let request = client.rpc_request(&client.endpoint()).build().unwrap();
+        assert_eq!(request.timeout(), Some(&Duration::from_secs(38)));
+    }
+
     #[test]
     fn invalid_rpc_procedure_is_classified_once_before_downstream_routing() {
         let numeric = super::nzbget_rpc_failure(-32601, "wording may change", "opaque".into());

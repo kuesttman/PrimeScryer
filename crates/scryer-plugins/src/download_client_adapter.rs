@@ -236,6 +236,18 @@ impl WasmDownloadClient {
         items
     }
 
+    fn instance_spec(&self) -> PluginInstanceSpec {
+        PluginInstanceSpec {
+            wasm: Arc::clone(&self.runtime.wasm),
+            // This family has never been granted filesystem authority on any
+            // runtime; see the world docs.
+            preopens: Vec::new(),
+            timeout: scryer_outbound_http::download_client_plugin_timeout(),
+            memory_max_bytes: None,
+            command_host: self.runtime.command_host.clone(),
+        }
+    }
+
     async fn invoke_command(
         &self,
         command: PluginDownloadClientCommand,
@@ -246,15 +258,7 @@ impl WasmDownloadClient {
         // the client's `CommandHost` state map — where it keeps the session
         // cookie it re-uses between calls — is not.
         let _guard = client.invocation_lock.lock().await;
-        let spec = PluginInstanceSpec {
-            wasm: Arc::clone(&client.wasm),
-            // This family has never been granted filesystem authority on any
-            // runtime; see the world docs.
-            preopens: Vec::new(),
-            timeout: scryer_outbound_http::download_client_plugin_timeout(),
-            memory_max_bytes: None,
-            command_host: client.command_host.clone(),
-        };
+        let spec = self.instance_spec();
         let request = PluginCommandRequest::new(PluginCommand::DownloadClient(command));
         let response = process_download_client_component(
             &spec,
@@ -3196,6 +3200,36 @@ mod component_routing_tests {
             "Fixture".to_string(),
             command_host(),
         )
+    }
+
+    #[test]
+    fn configured_plugin_timeout_reaches_the_component_instance() {
+        const CHILD: &str = "SCRYER_TEST_DOWNLOAD_PLUGIN_TIMEOUT";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "download_client_adapter::component_routing_tests::configured_plugin_timeout_reaches_the_component_instance"])
+                .env(CHILD, "1")
+                .env("SCRYER_DOWNLOAD_CLIENT_HTTP_TIMEOUT_SECONDS", "90")
+                .env("SCRYER_DOWNLOAD_CLIENT_PLUGIN_TIMEOUT_SECONDS", "175")
+                .env("SCRYER_DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECONDS", "300")
+                .env_remove("SCRYER_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS")
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stdout)
+            );
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+            return;
+        }
+
+        scryer_outbound_http::initialize_download_client_budgets().unwrap();
+        let client = component_client(fixture_component());
+        assert_eq!(
+            client.instance_spec().timeout,
+            std::time::Duration::from_secs(175)
+        );
     }
 
     /// A component client answers a real `DownloadClient` trait call through
