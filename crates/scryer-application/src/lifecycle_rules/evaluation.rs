@@ -1209,10 +1209,7 @@ pub(crate) enum LifecycleEvaluationScope<'a> {
 }
 
 /// Activating a dormant claim can expose an already expired lease to a rule.
-fn scheduled_lease_recovery_due(
-    last: Option<DateTime<Utc>>,
-    now: DateTime<Utc>,
-) -> bool {
+fn scheduled_lease_recovery_due(last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
     last.is_none_or(|previous| now.signed_duration_since(previous) >= chrono::Duration::hours(8))
 }
 
@@ -1314,9 +1311,8 @@ impl AppUseCase {
                 .await;
             claim_scheduled_dormant_lease_activation(&mut last, now)
         };
-        let (leases_expired, leases_activated) = self
-            .reconcile_lifecycle_claims(now, activate_dormant)
-            .await;
+        let (leases_expired, leases_activated) =
+            self.reconcile_lifecycle_claims(now, activate_dormant).await;
         LifecycleEvaluationReport {
             leases_expired,
             leases_activated,
