@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sqlx::Row;
 use sqlx::error::ErrorKind;
 
-use super::{PgScratch, memory_pool, registered_tables};
+use super::{PgScratch, memory_pool, ps_sql_check};
 use crate::MigrationMode;
 use crate::ps_migrations::PS_MIGRATIONS;
 
@@ -53,13 +53,14 @@ const NAMED_INDEXES: [(&str, Option<&str>); 10] = [
 fn migration_0001_creates_the_five_catalog_tables() {
     let first = PS_MIGRATIONS.first().expect("migration 0001 is registered");
     assert_eq!(first.key(), "ps_0001_catalog_sources");
-    assert_eq!(
-        registered_tables(),
-        CATALOG_TABLES
-            .iter()
-            .map(|table| table.to_string())
-            .collect::<BTreeSet<_>>()
-    );
+    let expected = CATALOG_TABLES
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    for ddl in [first.sqlite, first.postgres] {
+        let (_, tables) = ps_sql_check(ddl);
+        assert_eq!(tables.into_iter().collect::<BTreeSet<_>>(), expected);
+    }
 }
 
 // ---------------------------------------------------------------------------

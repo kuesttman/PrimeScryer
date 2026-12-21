@@ -502,11 +502,11 @@ async fn catalog_rows(pool: &sqlx::SqlitePool) -> BTreeMap<String, Vec<String>> 
 }
 
 #[test]
-fn catalog_tables_are_the_declared_fork_exports() {
+fn catalog_tables_are_the_declared_catalog_exports() {
     let declared = PRIMESCRYER_BACKUP_TABLES
         .iter()
         .map(|table| table.table)
-        .filter(|table| *table != scryer_infrastructure_datastore::ps_migrations::LEDGER_TABLE)
+        .filter(|table| table.starts_with("ps_catalog_"))
         .collect::<BTreeSet<_>>();
     assert_eq!(
         declared,
@@ -519,6 +519,32 @@ fn catalog_tables_are_the_declared_fork_exports() {
             "{table} is exported"
         );
     }
+}
+
+#[test]
+fn identification_backup_classifies_every_identification_table() {
+    use BackupTableClassification::{Export, Ignore, ResetOnRestore};
+
+    let actual = BACKUP_TABLE_CATALOG
+        .iter()
+        .filter(|entry| entry.table.starts_with("ps_identify_"))
+        .map(|entry| (entry.table, entry.classification))
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(
+        actual,
+        BTreeMap::from([
+            ("ps_identify_artifact_refs", ResetOnRestore),
+            ("ps_identify_budget_reservations", Export),
+            ("ps_identify_budgets", Export),
+            ("ps_identify_dossier_payloads", ResetOnRestore),
+            ("ps_identify_dossiers", Export),
+            ("ps_identify_llm_cache", ResetOnRestore),
+            ("ps_identify_runs", Export),
+            ("ps_identify_series_locks", ResetOnRestore),
+            ("ps_identify_suggestions", Export),
+            ("ps_identify_working_blobs", Ignore),
+        ])
+    );
 }
 
 #[tokio::test]

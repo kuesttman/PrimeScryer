@@ -71,10 +71,16 @@ const TEST_TRACK: &[PsMigration] = &[TEST_WIDGETS, TEST_GADGETS];
 /// Checksums of released migrations, `(version, BLAKE3 hex)`. A released
 /// migration is immutable: editing its SQL or description breaks every
 /// installed ledger. Append the checksum when a migration ships.
-const RELEASED_CHECKSUMS: &[(i64, &str)] = &[(
-    1,
-    "d396fbc8deb2dce5f4275364ad9dd087615e8f5c01e932f3fa634f95a5ce0e5a",
-)];
+const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
+    (
+        1,
+        "d396fbc8deb2dce5f4275364ad9dd087615e8f5c01e932f3fa634f95a5ce0e5a",
+    ),
+    (
+        2,
+        "ae942fa5d17180dd43854dec75136fd7836dfbd972453b132467da0af9e647c7",
+    ),
+];
 
 // ---------------------------------------------------------------------------
 // Helpers
