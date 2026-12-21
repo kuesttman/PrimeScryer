@@ -257,6 +257,13 @@ pub const DEFAULT_FILLER_POLICY: &str = "download_all";
 pub const DEFAULT_RECAP_POLICY: &str = "download_all";
 pub const DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL: &str = "03:00";
 
+pub const SOURCE_IMPORT_PROBE_CONCURRENCY_KEY: &str = "source.import_probe_concurrency";
+pub const LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY: &str = "library.scan_evidence_concurrency";
+pub const LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY: &str =
+    "library.scan_metadata_in_flight_batches";
+pub const LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY: &str =
+    "library.scan_hydration_in_flight_batches";
+
 #[cfg(test)]
 mod tests {
     use super::{MINIMUM_SEEDERS_FLOOR_DEFAULT, MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON};
@@ -272,10 +279,3 @@ mod tests {
         );
     }
 }
-
-pub const SOURCE_IMPORT_PROBE_CONCURRENCY_KEY: &str = "source.import_probe_concurrency";
-pub const LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY: &str = "library.scan_evidence_concurrency";
-pub const LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY: &str =
-    "library.scan_metadata_in_flight_batches";
-pub const LIBRARY_SCAN_HYDRATION_IN_FLIGHT_BATCHES_KEY: &str =
-    "library.scan_hydration_in_flight_batches";

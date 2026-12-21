@@ -426,12 +426,22 @@ pub(crate) async fn read_concurrency_limit(
     default: i32,
     range: std::ops::RangeInclusive<i32>,
 ) -> AppResult<i32> {
-    let value = app
-        .read_setting_json_value::<i32>(key, None)
+    let Some(raw) = app
+        .services
+        .config
+        .settings
+        .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
         .await?
-        .unwrap_or(default);
-    validate_concurrency_limit(key, value, range)?;
-    Ok(value)
+    else {
+        return Ok(default);
+    };
+    if let Ok(value) = serde_json::from_str::<i32>(&raw)
+        && range.contains(&value)
+    {
+        return Ok(value);
+    }
+    warn!(setting = key, default, "invalid saved concurrency limit; using default");
+    Ok(default)
 }
 
 fn validate_concurrency_limit(
