@@ -1013,6 +1013,8 @@ fn cases() -> Vec<Case> {
             },
         )
         .decided(accept(A)),
+        // A series is no candidate of an unknown offer without numbers, so the
+        // stored acceptance stays out of the review queue.
         case(
             "accept a series on an offer of unknown kind",
             offer(OfferKind::Unknown, SHOW),
@@ -1022,7 +1024,6 @@ fn cases() -> Vec<Case> {
                 confidence: 100,
                 target: Some(S),
                 facet: Some(MediaFacet::Series),
-                candidates: &[(S, 85, EVIDENCE_TITLE_YEAR_MISSING)],
                 ..EXPECT
             },
         )
