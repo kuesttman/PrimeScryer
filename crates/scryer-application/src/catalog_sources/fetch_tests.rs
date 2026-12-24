@@ -677,7 +677,12 @@ async fn a_redirect_to_a_destination_the_source_may_not_use_is_refused_at_the_ho
 
     for (from, _) in &targets {
         let refusal = open_refusal(&fetcher, &format!("{}{from}", server.uri())).await;
-        assert_eq!(refusal.reason(), refusal::REDIRECT_INVALID, "{from}");
+        let expected = if *from == "/to-unresolved" {
+            refusal::DESTINATION_UNRESOLVED
+        } else {
+            refusal::REDIRECT_INVALID
+        };
+        assert_eq!(refusal.reason(), expected, "{from}");
     }
     // Only the first hop of each case reached the fixture.
     let requests = server.received_requests().await.expect("captured");

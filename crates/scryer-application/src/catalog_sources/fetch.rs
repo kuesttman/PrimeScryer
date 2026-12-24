@@ -243,10 +243,7 @@ impl HttpCatalogListFetcher {
         )
         .await
         .map_err(|_| CatalogRefusal::new(refusal::FETCH_TIMEOUT))?
-        .map_err(|error| match error {
-            GuardFailure::Unresolved => CatalogRefusal::new(refusal::DESTINATION_UNRESOLVED),
-            other => guard_refusal(other, hop),
-        })
+        .map_err(|error| guard_refusal(error, hop))
     }
     /// A fetcher with the default limits.
     pub fn new() -> Self {
@@ -331,15 +328,14 @@ fn destination_refusal(error: &OutboundDestinationError, hop: Hop) -> CatalogRef
     CatalogRefusal::new(reason)
 }
 
-/// The code of a destination the guard refused. From the second hop on,
-/// every destination the source may not use, unresolved included, is
-/// `CATALOG_SOURCE_REDIRECT_INVALID`.
+/// Keep DNS failures retryable on every hop. A redirect to a target
+/// forbidden by policy is a permanent refusal.
 fn guard_refusal(failure: GuardFailure, hop: Hop) -> CatalogRefusal {
     let reason = match (failure, hop) {
         (GuardFailure::Build, _) => refusal::FETCH_FAILED,
+        (GuardFailure::Unresolved, _) => refusal::DESTINATION_UNRESOLVED,
         (_, Hop::Redirect) => refusal::REDIRECT_INVALID,
         (GuardFailure::Forbidden, Hop::First) => refusal::DESTINATION_PRIVATE,
-        (GuardFailure::Unresolved, Hop::First) => refusal::DESTINATION_UNRESOLVED,
         (GuardFailure::Invalid, Hop::First) => refusal::URL_INVALID,
     };
     CatalogRefusal::new(reason)

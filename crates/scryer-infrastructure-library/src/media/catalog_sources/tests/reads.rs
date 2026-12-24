@@ -301,7 +301,7 @@ async fn postgres_offer_download_closing_waits_for_the_reservation_source_lock()
         .pop()
         .unwrap();
 
-    for reconcile in [false, true] {
+    for close_mode in ["single", "batch", "reconcile"] {
         let reserve = || {
             OfferDownloadReservation::new(
                 offer.clone(),
@@ -331,12 +331,21 @@ async fn postgres_offer_download_closing_waits_for_the_reservation_source_lock()
 
         let store = harness.store.clone();
         let close = tokio::spawn(async move {
-            if reconcile {
-                store
-                    .reconcile_offer_downloads(&Default::default(), later(20))
-                    .await
-            } else {
-                store.finish_offer_download(id, None, later(20)).await
+            match close_mode {
+                "reconcile" => {
+                    store
+                        .reconcile_offer_downloads(&Default::default(), later(20))
+                        .await
+                }
+                "batch" => {
+                    store
+                        .finish_offer_download_batch(
+                            vec![(id, Some(refusal::SYNC_ABORTED))],
+                            later(20),
+                        )
+                        .await
+                }
+                _ => store.finish_offer_download(id, None, later(20)).await,
             }
         });
         tokio::time::timeout(BOUND, async {
