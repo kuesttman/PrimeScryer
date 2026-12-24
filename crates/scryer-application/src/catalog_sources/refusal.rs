@@ -78,6 +78,10 @@ pub const BODY_TOO_LARGE: &str = "CATALOG_SOURCE_BODY_TOO_LARGE";
 pub const NOT_M3U: &str = "CATALOG_SOURCE_NOT_M3U";
 /// The content is an HLS manifest, not a catalog.
 pub const HLS_MANIFEST: &str = "CATALOG_SOURCE_HLS_MANIFEST";
+/// A requested key no longer exists in the current playlist.
+pub const OFFER_URL_MISSING: &str = "CATALOG_SOURCE_OFFER_URL_MISSING";
+/// Multiple distinct URLs match the same requested key.
+pub const OFFER_URL_AMBIGUOUS: &str = "CATALOG_SOURCE_OFFER_URL_AMBIGUOUS";
 /// A line of the list is longer than 64 KiB.
 pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
 /// The list has more entries than one snapshot keeps.
@@ -224,6 +228,8 @@ pub const ALL: &[&str] = &[
     BODY_TOO_LARGE,
     NOT_M3U,
     HLS_MANIFEST,
+    OFFER_URL_MISSING,
+    OFFER_URL_AMBIGUOUS,
     LINE_TOO_LONG,
     TOO_MANY_ENTRIES,
     TOO_MANY_CREDENTIALS,
@@ -457,6 +463,8 @@ pub fn describe(reason: &str) -> &'static str {
         BODY_TOO_LARGE => "the catalog list is larger than a sync reads",
         NOT_M3U => "the catalog source is not an M3U playlist",
         HLS_MANIFEST => "the catalog source is an HLS manifest, not a catalog",
+        OFFER_URL_MISSING => "the offer is missing from the current playlist",
+        OFFER_URL_AMBIGUOUS => "the offer matches multiple URLs in the current playlist",
         LINE_TOO_LONG => "a line of the catalog list is too long",
         TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
         TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",

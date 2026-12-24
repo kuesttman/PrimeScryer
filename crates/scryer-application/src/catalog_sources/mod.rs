@@ -22,6 +22,7 @@ pub mod job;
 pub mod key;
 pub mod local_facts;
 pub mod offer;
+pub mod offer_resolution;
 pub mod ports;
 pub mod refusal;
 pub mod runtime;
