@@ -1620,10 +1620,9 @@ async fn stream_body(
                 .await
             {
                 Ok(opened) if verified_catalog_partial(file, &opened).await => {
-                    opened
-                        .set_len(0)
+                    disk.resize_through(&part_path, &opened, 0)
                         .await
-                        .map_err(|error| disk_error(&part_path, &error))?;
+                        .map_err(|error| disk_error(&part_path, &error.into()))?;
                     opened
                 }
                 Ok(_) => {
@@ -1750,20 +1749,10 @@ async fn verified_catalog_partial(file: &HttpJobFile, opened: &tokio::fs::File) 
 }
 
 async fn catalog_partial_identity(opened: &tokio::fs::File) -> Option<CatalogPartialIdentity> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        let metadata = opened.metadata().await.ok()?;
-        (metadata.ino() != 0 && metadata.nlink() == 1).then_some(CatalogPartialIdentity {
-            device: metadata.dev(),
-            inode: metadata.ino(),
-        })
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = opened;
-        None
-    }
+    let (device, inode) = Disk::process()
+        .opened_single_link_file_number(opened)
+        .await?;
+    Some(CatalogPartialIdentity { device, inode })
 }
 
 /// Create the partial a fresh attempt writes. Only a name no file holds is
