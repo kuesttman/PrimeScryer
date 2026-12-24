@@ -599,16 +599,18 @@ mod tests {
             }
 
             resolver.invalidate_source("source-a");
-            let resumed = resolver.resolve(request(other_key.clone(), false));
+            let resumed = resolver.resolve(request(missing_key.clone(), false));
             tokio::pin!(resumed);
             assert!(poll!(&mut resumed).is_pending());
             assert_eq!(starts.recv().await, Some(()));
-            let third = resolver.resolve(request(other_key.clone(), false));
+            let third = resolver.resolve(request(missing_key.clone(), false));
             tokio::pin!(third);
             assert!(poll!(&mut third).is_pending());
             assert!(starts.try_recv().is_err());
             fetcher.release.add_permits(1);
-            assert_eq!(resumed.await.unwrap(), third.await.unwrap());
+            for result in [resumed.await, third.await] {
+                assert_eq!(result.unwrap_err().reason(), refusal::OFFER_URL_MISSING);
+            }
             assert!(starts.try_recv().is_err());
         })
         .await
