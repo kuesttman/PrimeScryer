@@ -478,10 +478,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         .as_array()
         .expect("query fields")
         .len();
-    let mutation_field_count = body["data"]["__schema"]["mutationType"]["fields"]
+    let mutation_fields = body["data"]["__schema"]["mutationType"]["fields"]
         .as_array()
-        .expect("mutation fields")
-        .len();
+        .expect("mutation fields");
+    let offer_download_mutations = mutation_fields
+        .iter()
+        .filter(|field| field["name"] == "downloadCatalogOffers")
+        .count();
+    assert_eq!(
+        offer_download_mutations, 1,
+        "catalog offer download mutation"
+    );
+    // Match the base schema's census separately from the explicit download mutation.
+    let mutation_field_count = mutation_fields.len() - offer_download_mutations;
     let subscription_field_count = body["data"]["__schema"]["subscriptionType"]["fields"]
         .as_array()
         .expect("subscription fields")
@@ -1300,9 +1309,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the nine catalog source and review
     // mutations on top of its 375 make 384. PSC-99 adds one mutation.
     assert!(mutation_field_names.contains(&"configureCatalogSourceAcquisition"));
-    assert!(mutation_field_names.contains(&"downloadCatalogOffers"));
     assert_eq!(
-        mutation_field_count, 387,
+        mutation_field_count, 386,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
