@@ -1141,7 +1141,7 @@ async fn catalog_disk_resume_checks_the_validator_and_preserves_foreign_partials
         file.validator = Some(RecordedValidator {
             etag: Some(scryer_application::blake3_identity_hex(
                 scryer_application::HashDomain::CatalogHttpValidator,
-                ETAG.to_owned(),
+                ETAG,
             )),
             last_modified: None,
         });
