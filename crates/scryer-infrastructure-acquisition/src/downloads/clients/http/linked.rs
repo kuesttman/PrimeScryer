@@ -370,6 +370,8 @@ pub(crate) fn plan_linked_job(
             resource: linked_resource(file.role, file.size_bytes),
             final_path,
             partial_path: None,
+
+            catalog_partial_owned: false,
             publication: None,
             attempt: 1,
             bytes_done: 0,

@@ -168,57 +168,47 @@ impl AppUseCase {
             let runtime = app.catalog_source_runtime()?;
             let _submission = runtime.offer_submission_lock.lock().await;
             let admissions = repository.reserve_offer_downloads(reservations, Utc::now()).await?;
-            let mut existing_jobs = None;
-
+            let mut existing = Vec::new();
             for ((index, title, reservation), admission) in originals.into_iter().zip(admissions) {
-            let outcome = match admission {
-                OfferDownloadAdmission::Created(download_id) => {
-                    let outcome = app
-                        .submit_catalog_offer(&title, &reservation, download_id)
-                        .await;
-                    if let CatalogOfferDownloadResult::Refused(reason) = outcome
-                        && repository
-                            .finish_offer_download(download_id, Some(reason), Utc::now())
-                            .await.is_err()
-                    {
-                        tracing::warn!(%download_id, "could not close a refused catalog offer request");
+                results[index] = match admission {
+                    OfferDownloadAdmission::Created(download_id) => {
+                        let outcome = app.submit_catalog_offer(&title, &reservation, download_id).await;
+                        if let CatalogOfferDownloadResult::Refused(reason) = outcome
+                            && repository.finish_offer_download(download_id, Some(reason), Utc::now()).await.is_err()
+                        {
+                            tracing::warn!(%download_id, "could not close a refused catalog offer request");
+                        }
+                        outcome
                     }
-                    outcome
-                }
-                OfferDownloadAdmission::Existing(id) => {
-                    if existing_jobs.is_none() {
-                        existing_jobs = app.services.integrations.download_client.catalog_offer_jobs().await?;
+                    OfferDownloadAdmission::Existing(id) => {
+                        existing.push((index, id));
+                        continue;
                     }
-                    if existing_jobs.as_ref().is_some_and(|jobs| jobs.contains_key(&id)) {
+                    OfferDownloadAdmission::Withdrawn => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_WITHDRAWN),
+                    OfferDownloadAdmission::PlaylistUnavailable => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_UPLOAD_UNAVAILABLE),
+                    OfferDownloadAdmission::Unauthorized => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_DISABLED),
+                    OfferDownloadAdmission::Divergent => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_DIVERGENT),
+                };
+            }
+            if !existing.is_empty() {
+                let jobs = app.services.integrations.download_client.catalog_offer_jobs().await?;
+                for (index, id) in existing {
+                    results[index] = if jobs.as_ref().is_some_and(|jobs| jobs.contains_key(&id)) {
                         CatalogOfferDownloadResult::Existing(id)
                     } else {
-                        if existing_jobs.is_some() {
+                        if jobs.is_some() {
                             repository.finish_offer_download(id, Some(refusal::SYNC_ABORTED), Utc::now()).await?;
                         }
                         CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE)
-                    }
-                },
-                OfferDownloadAdmission::Withdrawn => {
-                    CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_WITHDRAWN)
+                    };
                 }
-                OfferDownloadAdmission::PlaylistUnavailable => {
-                    CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_UPLOAD_UNAVAILABLE)
-                }
-                OfferDownloadAdmission::Unauthorized => {
-                    CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_DISABLED)
-                }
-                OfferDownloadAdmission::Divergent => {
-                    CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_DIVERGENT)
-                }
-            };
-            results[index] = outcome;
-        }
-        for (index, first) in duplicates {
-            results[index] = match results[first] {
-                CatalogOfferDownloadResult::Created(id) => CatalogOfferDownloadResult::Existing(id),
-                other => other,
-            };
-        }
+            }
+            for (index, first) in duplicates {
+                results[index] = match results[first] {
+                    CatalogOfferDownloadResult::Created(id) => CatalogOfferDownloadResult::Existing(id),
+                    other => other,
+                };
+            }
             Ok(results)
         })
         .await

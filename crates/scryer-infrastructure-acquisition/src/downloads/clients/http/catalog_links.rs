@@ -244,6 +244,160 @@ mod tests {
     use super::*;
     use futures_util::poll;
 
+    use std::collections::HashSet;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use chrono::{DateTime, Utc};
+    use scryer_application::{
+        AppResult,
+        catalog_sources::{
+            HttpCatalogListFetcher, OfferKey, SourceUrl, SourceUrlCipher, SyncLimits,
+            offer_downloads::{
+                CatalogOfferJobs, OfferDownloadAdmission, OfferDownloadCandidate,
+                OfferDownloadReservation, OfferTransferTicket, offer_download_link_key,
+            },
+            ports::EncryptedSourceUrl,
+        },
+    };
+    use scryer_domain::download_identity::DownloadId;
+    use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
+
+    struct FixtureTicket {
+        id: DownloadId,
+        allowed: AtomicBool,
+    }
+
+    fn fixture_key() -> OfferKey {
+        OfferKey::parse(&"a".repeat(64)).unwrap()
+    }
+
+    #[async_trait]
+    impl CatalogOfferDownloadRepository for FixtureTicket {
+        async fn offer_download_candidates(
+            &self,
+            _: &[String],
+        ) -> AppResult<Vec<OfferDownloadCandidate>> {
+            unreachable!("not a submission fixture")
+        }
+        async fn reserve_offer_downloads(
+            &self,
+            _: Vec<OfferDownloadReservation>,
+            _: DateTime<Utc>,
+        ) -> AppResult<Vec<OfferDownloadAdmission>> {
+            unreachable!("not a submission fixture")
+        }
+        async fn offer_transfer_ticket(
+            &self,
+            id: DownloadId,
+        ) -> AppResult<Option<OfferTransferTicket>> {
+            assert_eq!(id, self.id);
+            if !self.allowed.load(Ordering::Relaxed) {
+                return Err(scryer_application::catalog_sources::CatalogRefusal::new(
+                    refusal::ACQUISITION_DISABLED,
+                )
+                .into_app_error());
+            }
+            Ok(Some(OfferTransferTicket {
+                source_id: "fixture-source".into(),
+                revision: 1,
+                encrypted_playlist: EncryptedSourceUrl::parse(
+                    "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into(),
+                )
+                .unwrap(),
+                offer_key: fixture_key(),
+                connection_limit: 1,
+            }))
+        }
+        async fn pending_offer_transfer_keys(
+            &self,
+            _: &str,
+            _: i64,
+        ) -> AppResult<HashSet<OfferKey>> {
+            Ok(HashSet::from([fixture_key()]))
+        }
+        async fn reconcile_offer_downloads(
+            &self,
+            _: &CatalogOfferJobs,
+            _: DateTime<Utc>,
+        ) -> AppResult<()> {
+            unreachable!("not a recovery fixture")
+        }
+        async fn finish_offer_download(
+            &self,
+            _: DownloadId,
+            _: Option<&'static str>,
+            _: DateTime<Utc>,
+        ) -> AppResult<()> {
+            unreachable!("not a recovery fixture")
+        }
+    }
+
+    struct FixtureCipher(String);
+
+    impl SourceUrlCipher for FixtureCipher {
+        fn encrypt(
+            &self,
+            _: &SourceUrl,
+        ) -> Result<EncryptedSourceUrl, scryer_application::catalog_sources::CatalogRefusal>
+        {
+            unreachable!("only the reader is in use")
+        }
+        fn decrypt(
+            &self,
+            _: &EncryptedSourceUrl,
+        ) -> Result<SourceUrl, scryer_application::catalog_sources::CatalogRefusal> {
+            SourceUrl::parse(&self.0)
+        }
+    }
+
+    #[tokio::test]
+    async fn catalog_link_honors_playlist_retry_after_and_rechecks_authorization() {
+        tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(503).insert_header("Retry-After", "9"))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let id = DownloadId::new();
+            let repository = Arc::new(FixtureTicket {
+                id,
+                allowed: AtomicBool::new(true),
+            });
+            let fetcher = Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                Default::default(),
+                &[server.address().port()],
+            ));
+            let resolver = Arc::new(OfferUrlResolver::new(
+                fetcher,
+                Arc::new(FixtureCipher(server.uri())),
+                SyncLimits::default(),
+            ));
+            let links = CatalogLinks::new(repository.clone(), resolver);
+            let key = offer_download_link_key(id);
+            let request = LinkRequest {
+                job_id: "fixture-job",
+                key: &key,
+                purpose: LinkPurpose::Start,
+            };
+            let _permit = links.admit(&key).await.unwrap().unwrap();
+            assert!(
+                matches!(links.resolve(&request).await, LinkOutcome::RetryAfter { wait, .. }
+                if wait == std::time::Duration::from_secs(9))
+            );
+            repository.allowed.store(false, Ordering::Relaxed);
+            assert!(matches!(
+                links.resolve(&request).await,
+                LinkOutcome::Refused {
+                    reason: refusal::ACQUISITION_DISABLED,
+                    ..
+                }
+            ));
+        })
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn a_source_permit_limits_parallel_transfers_and_wakes_waiters() {
         let source = Arc::new(CatalogConnections::new(1));

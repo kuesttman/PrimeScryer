@@ -626,6 +626,8 @@ impl DownloadClient for HttpDownloadClient {
                     resource: file.resource,
                     final_path: file.final_path,
                     partial_path: None,
+
+                    catalog_partial_owned: false,
                     publication: None,
                     attempt: 1,
                     bytes_done: 0,

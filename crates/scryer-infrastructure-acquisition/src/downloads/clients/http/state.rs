@@ -85,6 +85,9 @@ pub(crate) struct HttpJobFile {
     /// The actual partial name, independent of a probed final extension.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partial_path: Option<PathBuf>,
+    /// Set only when this catalog job created the partial exclusively.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub catalog_partial_owned: bool,
     /// Durable identity recorded before publishing the verified bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publication: Option<PublicationCheckpoint>,

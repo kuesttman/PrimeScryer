@@ -223,6 +223,8 @@ fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
             resource: muxed(url, 720),
             final_path: output_dir.join("Synthetic.Show.S01E01.mp4"),
             partial_path: None,
+
+            catalog_partial_owned: false,
             publication: None,
             attempt: 1,
             bytes_done,

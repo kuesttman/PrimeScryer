@@ -291,7 +291,6 @@ pub struct OfferTransferTicket {
     pub connection_limit: usize,
 }
 
-/// Persistence boundary for the offer-to-download link.
 /// The durable native queue state of an offer request.
 #[derive(Clone, Copy)]
 pub enum CatalogOfferJobState {
@@ -303,6 +302,7 @@ pub enum CatalogOfferJobState {
 /// An authoritative snapshot of the configured native HTTP queues.
 pub type CatalogOfferJobs = HashMap<DownloadId, CatalogOfferJobState>;
 
+/// Persistence boundary for the offer-to-download link.
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
     /// Current offers and effective comparison targets, read in one batch.

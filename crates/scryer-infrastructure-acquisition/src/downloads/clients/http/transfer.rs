@@ -358,6 +358,41 @@ mod catalog_response_tests {
     use super::*;
 
     #[test]
+    fn catalog_resume_requires_the_same_validator_and_content_range() {
+        let now = chrono::Utc::now();
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ETAG, HeaderValue::from_static(""original""));
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("20"));
+        let ResponseVerdict::Fresh { validator: Some(validator), .. } =
+            judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true)
+        else { panic!("a strong validator is required"); };
+
+        let request = RangeRequest::From { offset: 10, total: 20, validator };
+        headers.insert(header::CONTENT_RANGE, HeaderValue::from_static("bytes 10-19/20"));
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("10"));
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Continue,
+        ));
+        headers.remove(header::ETAG);
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Restart(_),
+        ));
+        headers.insert(header::ETAG, HeaderValue::from_static(""changed""));
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Restart(_),
+        ));
+        headers.insert(header::ETAG, HeaderValue::from_static(""original""));
+        headers.insert(header::CONTENT_RANGE, HeaderValue::from_static("bytes 10-20/21"));
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Restart(_),
+        ));
+    }
+
+    #[test]
     fn catalog_response_hashes_validators_and_uses_the_transfer_clock() {
         let now = chrono::DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z")
             .unwrap()
@@ -1317,12 +1352,13 @@ pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
 }
 
 fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
-    let owned_partial = if catalog_offer {
+    let owned_partial = if catalog_offer && file.catalog_partial_owned {
         file.partial_path.clone()
     } else {
         None
     };
     start_new_attempt(file);
+    file.catalog_partial_owned = owned_partial.is_some();
     file.partial_path = owned_partial;
 }
 
@@ -1331,6 +1367,7 @@ fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
 pub(crate) fn start_new_attempt(file: &mut HttpJobFile) {
     file.attempt = file.attempt.saturating_add(1);
     file.partial_path = None;
+    file.catalog_partial_owned = false;
     file.publication = None;
     file.bytes_done = 0;
     file.total_bytes = None;
@@ -1561,7 +1598,7 @@ async fn stream_body(
             .map_err(|error| disk_error(parent, &error.into()))?;
     }
     let mut opened = if offset == 0 {
-        if is_catalog_offer(file) && file.partial_path.is_some() {
+        if is_catalog_offer(file) && file.catalog_partial_owned && file.partial_path.is_some() {
             match disk
                 .open(&part_path, Open::write_existing().without_following_links())
                 .await
@@ -1575,6 +1612,7 @@ async fn stream_body(
                 }
                 Err(error) if error.reason() == reason::DISK_PATH_MISSING => {
                     file.partial_path = None;
+                    file.catalog_partial_owned = false;
                     open_fresh_part(context, file).await?
                 }
                 Err(error) => return Err(disk_error(&part_path, &error.into())),
@@ -1682,6 +1720,7 @@ async fn open_fresh_part(
         match Disk::process().open(&part_path, Open::create_new()).await {
             Ok(opened) => {
                 file.partial_path = Some(part_path);
+                file.catalog_partial_owned = is_catalog_offer(file);
                 context
                     .checkpoint
                     .record(file)
@@ -1692,6 +1731,7 @@ async fn open_fresh_part(
             Err(error) if error.reason() == reason::DISK_DESTINATION_EXISTS => {
                 file.attempt = file.attempt.saturating_add(1);
                 file.partial_path = None;
+                file.catalog_partial_owned = false;
                 file.publication = None;
                 context
                     .checkpoint

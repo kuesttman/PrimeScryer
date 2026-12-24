@@ -4622,7 +4622,7 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
             .get_all()
             .into_iter()
             .filter(|tracked| {
-                tracked.state.is_import_settled() && !tracked.retained_in_client_after_cleanup
+                tracked.state.is_import_settled() && tracked.state != TrackedDownloadState::CompletedWithoutImport && !tracked.retained_in_client_after_cleanup
             })
             .map(|tracked| (tracked.download_id, tracked.state))
             .collect();
@@ -4654,7 +4654,7 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
         .get_all()
         .into_iter()
         .filter(|tracked| {
-            tracked.state.is_import_settled() && !tracked.retained_in_client_after_cleanup
+            tracked.state.is_import_settled() && tracked.state != TrackedDownloadState::CompletedWithoutImport && !tracked.retained_in_client_after_cleanup
         })
         .collect();
     if settled.is_empty() {
