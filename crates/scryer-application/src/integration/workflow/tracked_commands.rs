@@ -336,6 +336,12 @@ fn apply_tracked_download_activity_projection(
                 item.imported_at = item.last_updated_at.clone();
             }
         }
+        TrackedDownloadState::CompletedWithoutImport => {
+            item.state = DownloadQueueState::Completed;
+            item.progress_percent = 100;
+            item.remaining_seconds = Some(0);
+            item.import_status = None;
+        }
         TrackedDownloadState::Failed => {
             item.state = DownloadQueueState::Failed;
             item.progress_percent = 100;
