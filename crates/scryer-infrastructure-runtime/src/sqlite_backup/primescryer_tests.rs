@@ -594,21 +594,43 @@ async fn sqlite_restore_from_before_offer_downloads_clears_local_links() {
     let temp = tempfile::tempdir().unwrap();
     let pool = migrated_pool(&temp).await;
     sqlx::raw_sql(CATALOG_ROWS).execute(&pool).await.unwrap();
-    assert_eq!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM ps_catalog_offer_downloads").fetch_one(&pool).await.unwrap(), 1);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM ps_catalog_offer_downloads")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
     let staging = BackupBundleStaging::new().unwrap();
     let counts = export_parts(
         &pool,
         BACKUP_TABLE_CATALOG,
         &["ps_catalog_offer_downloads"],
         &staging,
-    ).await;
-    sqlx::raw_sql(LATER_CATALOG_ROWS).execute(&pool).await.unwrap();
+    )
+    .await;
+    sqlx::raw_sql(LATER_CATALOG_ROWS)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     restore_bundle_parts_into_sqlite_pool(
-        &pool, &counts, None, &staging.shared_tables_dir().path(), BackupCatalog::CURRENT,
-    ).await.expect("a backup from before offer downloads restores its sources");
+        &pool,
+        &counts,
+        None,
+        &staging.shared_tables_dir().path(),
+        BackupCatalog::CURRENT,
+    )
+    .await
+    .expect("a backup from before offer downloads restores its sources");
 
-    assert_eq!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM ps_catalog_offer_downloads").fetch_one(&pool).await.unwrap(), 0);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM ps_catalog_offer_downloads")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
     assert_eq!(ids(&pool, "ps_catalog_sources").await, ["source-a"]);
     pool.close().await;
 }

@@ -52,7 +52,10 @@ const NAMED_INDEXES: [(&str, Option<&str>); 13] = [
         "ps_idx_offer_downloads_open_target",
         Some("closed_at IS NULL"),
     ),
-    ("ps_idx_offer_downloads_closed_history", Some("closed_at IS NOT NULL")),
+    (
+        "ps_idx_offer_downloads_closed_history",
+        Some("closed_at IS NOT NULL"),
+    ),
     (
         "ps_idx_offer_downloads_open_source",
         Some("closed_at IS NULL"),

@@ -141,7 +141,10 @@ async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
     assert_eq!(refreshed.offer_key, offer.offer_key);
     assert_eq!(
         store
-            .reserve_offer_download(OfferDownloadReservation::new(refreshed, target).unwrap(), now())
+            .reserve_offer_download(
+                OfferDownloadReservation::new(refreshed, target).unwrap(),
+                now()
+            )
             .await
             .unwrap(),
         OfferDownloadAdmission::Existing(download_id)
@@ -152,28 +155,71 @@ async fn history_prunes_only_old_closed_offer_requests(harness: &Harness) {
     let source = harness.source("src-a", "Synthetic source").await;
     active_with(harness, &source.id, "snapshot-a", &["Example Film (2024)"]).await;
     let offer = page(harness, request(&source.id, None, None, 1))
-        .await.unwrap().offers.pop().unwrap();
-    harness.store.configure_source_acquisition(&source.id, true, 1, now()).await.unwrap();
-    for (title, closed_at) in [("closed-old", Some(later(10))), ("closed-recent", Some(later(30))), ("open", None)] {
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    harness
+        .store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    for (title, closed_at) in [
+        ("closed-old", Some(later(10))),
+        ("closed-recent", Some(later(30))),
+        ("open", None),
+    ] {
         let target = OfferDownloadTarget::new(title.into(), Vec::new()).unwrap();
         let reservation = OfferDownloadReservation::new(offer.clone(), target).unwrap();
-        let OfferDownloadAdmission::Created(id) =
-            harness.store.reserve_offer_download(reservation, now()).await.unwrap()
-        else { panic!("expected an isolated request") };
+        let OfferDownloadAdmission::Created(id) = harness
+            .store
+            .reserve_offer_download(reservation, now())
+            .await
+            .unwrap()
+        else {
+            panic!("expected an isolated request")
+        };
         if let Some(closed_at) = closed_at {
-            harness.exec(
-                "UPDATE ps_catalog_offer_downloads SET closed_at = {} WHERE download_id = {}",
-                vec![super::super::time_arg(harness.store.postgres(), closed_at), SqlArg::Text(id.as_str())],
-            ).await;
+            harness
+                .exec(
+                    "UPDATE ps_catalog_offer_downloads SET closed_at = {} WHERE download_id = {}",
+                    vec![
+                        super::super::time_arg(harness.store.postgres(), closed_at),
+                        SqlArg::Text(id.as_str()),
+                    ],
+                )
+                .await;
         }
     }
-    assert_eq!(harness.store.prune_closed_offer_downloads(later(20)).await.unwrap(), 1);
-    let rows = harness.rows("SELECT target_title_id FROM ps_catalog_offer_downloads ORDER BY target_title_id", &[]).await;
     assert_eq!(
-        rows.iter().map(|row| row.text("target_title_id").unwrap()).collect::<Vec<_>>(),
+        harness
+            .store
+            .prune_closed_offer_downloads(later(20))
+            .await
+            .unwrap(),
+        1
+    );
+    let rows = harness
+        .rows(
+            "SELECT target_title_id FROM ps_catalog_offer_downloads ORDER BY target_title_id",
+            &[],
+        )
+        .await;
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.text("target_title_id").unwrap())
+            .collect::<Vec<_>>(),
         ["closed-recent", "open"]
     );
-    assert_eq!(harness.store.prune_closed_offer_downloads(later(20)).await.unwrap(), 0);
+    assert_eq!(
+        harness
+            .store
+            .prune_closed_offer_downloads(later(20))
+            .await
+            .unwrap(),
+        0
+    );
 }
 
 /// Every offer of the active snapshot, a page of `limit` at a time:
