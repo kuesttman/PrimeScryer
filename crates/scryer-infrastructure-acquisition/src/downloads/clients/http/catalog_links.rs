@@ -120,7 +120,7 @@ impl LinkSource for CatalogLinks {
             Err(error) => {
                 return error
                     .validation_reason()
-                    .map_or_else(unavailable, refusal_outcome);
+                    .map_or_else(retry_link, refusal_outcome);
             }
         };
         // Resume and link replacement bypass the cache even if another file
@@ -131,7 +131,7 @@ impl LinkSource for CatalogLinks {
             .await
         {
             Ok(keys) => keys,
-            Err(_) => return unavailable(),
+            Err(_) => return retry_link(),
         };
         let connections = self.source(ticket.source_id.clone(), ticket.connection_limit);
         let result = self
@@ -152,6 +152,15 @@ impl LinkSource for CatalogLinks {
                 ),
                 Err(_) => refusal_outcome(refusal::URL_INVALID),
             },
+            Err(error)
+                if matches!(
+                    error.reason(),
+                    refusal::FETCH_TIMEOUT | refusal::TRUNCATED | refusal::DESTINATION_UNRESOLVED
+                ) || (error.reason() == refusal::FETCH_FAILED
+                    && matches!(error.status(), None | Some(429 | 503))) =>
+            {
+                retry_link()
+            }
             Err(error) => refusal_outcome(error.reason()),
         }
     }
@@ -174,6 +183,13 @@ fn refusal_outcome(reason: &'static str) -> LinkOutcome {
     LinkOutcome::Refused {
         reason,
         message: refusal::describe(reason).into(),
+    }
+}
+
+fn retry_link() -> LinkOutcome {
+    LinkOutcome::RetryAfter {
+        wait: std::time::Duration::from_secs(5),
+        message: "the catalog source is temporarily unavailable".into(),
     }
 }
 

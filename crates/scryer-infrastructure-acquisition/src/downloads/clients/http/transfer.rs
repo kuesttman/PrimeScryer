@@ -277,11 +277,13 @@ fn judge_response_at(
     }
 
     let content_length = header_u64(headers, header::CONTENT_LENGTH);
-    let response_validator = if catalog_offer {
-        None
-    } else {
-        response_validator(headers)
-    };
+    let response_validator = response_validator(headers).map(|validator| {
+        if catalog_offer {
+            catalog_validator(validator)
+        } else {
+            validator
+        }
+    });
     match (status, request) {
         (StatusCode::OK, RangeRequest::Whole) => ResponseVerdict::Fresh {
             total: content_length,
@@ -330,7 +332,12 @@ fn judge_response_at(
                     "the resume answer's Content-Length disagrees with its Content-Range".into(),
                 );
             }
-            if validator_changed(validator, response_validator.as_ref()) {
+            let changed = if catalog_offer {
+                response_validator.as_ref() != Some(validator)
+            } else {
+                validator_changed(validator, response_validator.as_ref())
+            };
+            if changed {
                 return ResponseVerdict::Restart(
                     "the file changed on the server since the partial was written".into(),
                 );
@@ -351,7 +358,7 @@ mod catalog_response_tests {
     use super::*;
 
     #[test]
-    fn catalog_response_ignores_untrusted_validators_and_uses_the_transfer_clock() {
+    fn catalog_response_hashes_validators_and_uses_the_transfer_clock() {
         let now = chrono::DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z")
             .unwrap()
             .with_timezone(&chrono::Utc);
@@ -363,9 +370,9 @@ mod catalog_response_tests {
         assert!(matches!(
             judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true),
             ResponseVerdict::Fresh {
-                validator: None,
+                validator: Some(RecordedValidator { etag: Some(hash), last_modified: None }),
                 ..
-            }
+            } if hash.len() == 64 && !hash.contains("synthetic-secret")
         ));
         headers.insert(
             header::RETRY_AFTER,
@@ -396,6 +403,29 @@ fn validator_changed(recorded: &RecordedValidator, response: Option<&RecordedVal
         return recorded != current;
     }
     false
+}
+
+// Catalog requests do not send these persisted digests as If-Range.
+fn catalog_validator(validator: RecordedValidator) -> RecordedValidator {
+    let hash = |value: String| {
+        let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, value.as_bytes());
+        use std::fmt::Write as _;
+        let mut encoded = String::with_capacity(64);
+        for byte in digest.as_ref() {
+            let _ = write!(encoded, "{byte:02x}");
+        }
+        encoded
+    };
+    match validator.etag {
+        Some(etag) => RecordedValidator {
+            etag: Some(hash(etag)),
+            last_modified: None,
+        },
+        None => RecordedValidator {
+            etag: None,
+            last_modified: validator.last_modified.map(hash),
+        },
+    }
 }
 
 /// The strong validators a response carries; weak entity tags are dropped.
@@ -1021,7 +1051,7 @@ pub(crate) async fn transfer_file_from(
 
         let range = resume_range(file, part_len);
         if range == RangeRequest::Whole && (file.bytes_done > 0 || part_len > 0) {
-            start_new_attempt(file);
+            restart_transfer(file, catalog_offer);
             record(context, file).await?;
         }
 
@@ -1093,7 +1123,7 @@ pub(crate) async fn transfer_file_from(
                         "gave up after {MAX_RESTARTS} fresh attempts: {reason}"
                     )));
                 }
-                start_new_attempt(file);
+                restart_transfer(file, catalog_offer);
                 record(context, file).await?;
                 continue;
             }
@@ -1154,7 +1184,7 @@ pub(crate) async fn transfer_file_from(
                         "gave up after {MAX_RESTARTS} fresh attempts: {reason}"
                     )));
                 }
-                start_new_attempt(file);
+                restart_transfer(file, catalog_offer);
                 record(context, file).await?;
             }
             Err(StreamError::Transient(message)) => {
@@ -1290,6 +1320,16 @@ pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
         }
         _ => RangeRequest::Whole,
     }
+}
+
+fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
+    let owned_partial = if catalog_offer {
+        file.partial_path.clone()
+    } else {
+        None
+    };
+    start_new_attempt(file);
+    file.partial_path = owned_partial;
 }
 
 /// Leave the current partial where it is and write the next attempt to a
@@ -1442,7 +1482,7 @@ async fn open_resource<'a>(
         } = range
         {
             request = request.header(header::RANGE, format!("bytes={offset}-"));
-            if let Some(value) = validator.if_range_value() {
+            if !catalog_offer && let Some(value) = validator.if_range_value() {
                 request = request.header(header::IF_RANGE, value);
             }
         }
@@ -1527,7 +1567,27 @@ async fn stream_body(
             .map_err(|error| disk_error(parent, &error.into()))?;
     }
     let mut opened = if offset == 0 {
-        open_fresh_part(context, file).await?
+        if is_catalog_offer(file) && file.partial_path.is_some() {
+            match disk
+                .open(&part_path, Open::write_existing().without_following_links())
+                .await
+            {
+                Ok(opened) => {
+                    opened
+                        .set_len(0)
+                        .await
+                        .map_err(|error| disk_error(&part_path, &error))?;
+                    opened
+                }
+                Err(error) if error.reason() == reason::DISK_PATH_MISSING => {
+                    file.partial_path = None;
+                    open_fresh_part(context, file).await?
+                }
+                Err(error) => return Err(disk_error(&part_path, &error.into())),
+            }
+        } else {
+            open_fresh_part(context, file).await?
+        }
     } else {
         // A continuation writes on from the recorded offset of the partial
         // it was judged against; it never creates or truncates one.
@@ -1717,7 +1777,13 @@ async fn finish_file(
     }
     // Checked under the partial's name, so a file that fails never appears
     // under its final one.
-    if is_catalog_offer(file) && !names_video_container(&file.final_path) {
+    if is_catalog_offer(file) {
+        if total == 0 {
+            return Err(TransferError::Refused(
+                http_release_refusal::UNKNOWN_CONTAINER,
+                "the catalog response contained no video bytes".into(),
+            ));
+        }
         let opened = Disk::process()
             .open(&part_path, Open::read())
             .await
@@ -1736,8 +1802,10 @@ async fn finish_file(
                 "the payload could not be identified as a supported video container; the partial was preserved".into(),
             )
         })?;
-        file.partial_path = Some(part_path.clone());
-        file.final_path.set_extension(extension);
+        if !names_video_container(&file.final_path) {
+            file.partial_path = Some(part_path.clone());
+            file.final_path.set_extension(extension);
+        }
     }
     if let Some(check) = &context.media_check {
         let outcome = verify_media(check, &part_path).await?;

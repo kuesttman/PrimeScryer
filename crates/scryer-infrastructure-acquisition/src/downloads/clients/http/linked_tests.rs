@@ -857,7 +857,13 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
             file.final_path.file_name().unwrap(),
             format!("{stem}.avi").as_str()
         );
-        assert!(file.validator.is_none());
+        assert_eq!(
+            file.validator
+                .as_ref()
+                .and_then(|value| value.etag.as_ref())
+                .map(String::len),
+            Some(64)
+        );
         assert!(client.list_completed_downloads().await.unwrap().is_empty());
         assert_eq!(client.list_history().await.unwrap().len(), index + 1);
         assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);

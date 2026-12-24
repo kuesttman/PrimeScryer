@@ -653,16 +653,18 @@ impl HttpEngine {
     /// job's own progress file under the state directory goes with it.
     pub(crate) async fn remove(self: &Arc<Self>, id: &str, remove_data: bool) -> AppResult<()> {
         self.ensure_started().await?;
-        let (removed, running) = {
+        let (removed, running, link) = {
             let mut inner = self.inner.lock().await;
             let running = inner.running.get(id);
             if let Some(running) = running {
                 running.cancel.cancel();
             }
             let running = running.is_some();
-            let before = inner.document.jobs.len();
+            let job = inner.document.jobs.iter().find(|job| job.id == id);
+            let link = job.and_then(|job| job.files.iter().find_map(|file| file.link_key.clone()));
+            let removed = job.is_some();
             inner.document.jobs.retain(|job| job.id != id);
-            (before != inner.document.jobs.len(), running)
+            (removed, running, link)
         };
         if !removed {
             return Err(AppError::not_found_reason(
@@ -678,6 +680,16 @@ impl HttpEngine {
             );
         }
         self.persist().await?;
+        if let Some(source) = self.link_source.get()
+            && let Some(link) = link
+        {
+            source
+                .finish(
+                    &link,
+                    Some(scryer_application::catalog_sources::refusal::SYNC_ABORTED),
+                )
+                .await?;
+        }
         // A running worker may still checkpoint; it forgets the progress
         // itself once it has stopped and finds the job gone.
         if !running {
