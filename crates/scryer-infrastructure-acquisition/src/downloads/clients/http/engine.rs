@@ -66,7 +66,6 @@ pub(crate) struct HttpEngineLimits {
 struct EngineInner {
     document: HttpQueueDocument,
     running: HashMap<String, RunningJob>,
-    catalog_admissions: HashMap<String, CatalogAdmission>,
 }
 
 enum CatalogAdmission {
@@ -109,6 +108,7 @@ pub(crate) struct HttpEngine {
     checkpoint_cadence: std::sync::Mutex<CheckpointCadence>,
     clock: std::sync::Mutex<Clock>,
     inner: Mutex<EngineInner>,
+    catalog_admissions: std::sync::Mutex<HashMap<String, CatalogAdmission>>,
     /// Document writes requested so far. A write covers every request made
     /// before its snapshot was taken.
     persist_requests: AtomicU64,
@@ -193,6 +193,7 @@ impl HttpEngine {
             clock: std::sync::Mutex::new(system_clock()),
             inner: Mutex::new(EngineInner::default()),
             persist_requests: AtomicU64::new(0),
+            catalog_admissions: std::sync::Mutex::default(),
             save_lock: Mutex::new(0),
             #[cfg(test)]
             document_writes: AtomicU64::new(0),
@@ -333,6 +334,7 @@ impl HttpEngine {
         self.shutdown.cancel();
         self.tasks.close();
     }
+        self.clear_catalog_admissions();
 
     /// The engine's workers, for a successor to wait on.
     pub(crate) fn workers(&self) -> TaskTracker {
@@ -350,6 +352,9 @@ impl HttpEngine {
         let was = self.enabled.swap(enabled, Ordering::AcqRel);
         if enabled
             && !was
+        if !enabled {
+            self.clear_catalog_admissions();
+        }
             && !self.shutdown.is_cancelled()
             && tokio::runtime::Handle::try_current().is_ok()
         {
@@ -623,7 +628,7 @@ impl HttpEngine {
                     ));
                 }
             }
-            if let Some(CatalogAdmission::Waiting(cancel)) = inner.catalog_admissions.remove(id) {
+            if let Some(CatalogAdmission::Waiting(cancel)) = self.catalog_admissions().remove(id) {
                 cancel.cancel();
             }
             if let Some(running) = inner.running.get(id) {
@@ -664,7 +669,7 @@ impl HttpEngine {
         self.ensure_started().await?;
         let (removed, running, link) = {
             let mut inner = self.inner.lock().await;
-            if let Some(CatalogAdmission::Waiting(cancel)) = inner.catalog_admissions.remove(id) {
+            if let Some(CatalogAdmission::Waiting(cancel)) = self.catalog_admissions().remove(id) {
                 cancel.cancel();
             }
             let running = inner.running.get(id);
@@ -692,7 +697,7 @@ impl HttpEngine {
             );
         }
         self.persist().await?;
-        if let Some(source) = self.link_source.get()
+        let finished = if let Some(source) = self.link_source.get()
             && let Some(link) = link
         {
             source
@@ -700,15 +705,17 @@ impl HttpEngine {
                     &link,
                     Some(scryer_application::catalog_sources::refusal::SYNC_ABORTED),
                 )
-                .await?;
-        }
+                .await
+        } else {
+            Ok(())
+        };
         // A running worker may still checkpoint; it forgets the progress
         // itself once it has stopped and finds the job gone.
         if !running {
             self.forget_progress(&[id.to_owned()]).await;
         }
         self.schedule().await;
-        Ok(())
+        finished
     }
 
     /// Remove the progress files of jobs that have left the queue, each by
@@ -745,6 +752,20 @@ impl HttpEngine {
     }
 
     async fn schedule_inner(self: &Arc<Self>) {
+    fn catalog_admissions(&self) -> std::sync::MutexGuard<'_, HashMap<String, CatalogAdmission>> {
+        self.catalog_admissions
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn clear_catalog_admissions(&self) {
+        for (_, admission) in self.catalog_admissions().drain() {
+            if let CatalogAdmission::Waiting(cancel) = admission {
+                cancel.cancel();
+            }
+        }
+    }
+
         if self.shutdown.is_cancelled() || self.started.get().is_none() || !self.is_enabled() {
             return;
         }
@@ -765,13 +786,15 @@ impl HttpEngine {
         for (id, catalog_key) in candidates {
             let has_slot = inner.running.len() < limits.max_concurrent_downloads.max(1);
             let admission = match (catalog_key, self.link_source.get()) {
-                (Some(key), Some(source)) => match inner.catalog_admissions.get(&id) {
+                (Some(key), Some(source)) => match admissions.get(&id) {
                     None if has_slot => {
                         let cancel = self.shutdown.child_token();
-                        inner
-                            .catalog_admissions
-                            .insert(id.clone(), CatalogAdmission::Waiting(cancel.clone()));
+                        admissions.insert(id.clone(), CatalogAdmission::Waiting(cancel.clone()));
                         let engine = Arc::clone(self);
+        let mut admissions = self.catalog_admissions();
+        if self.shutdown.is_cancelled() || !self.is_enabled() {
+            return;
+        }
                         let source = Arc::clone(source);
                         self.tasks.spawn(async move {
                             let permit = tokio::select! {
@@ -779,23 +802,30 @@ impl HttpEngine {
                                 permit = source.admit(&key) => permit,
                             };
                             {
-                                let mut inner = engine.inner.lock().await;
-                                if cancel.is_cancelled() {
+                                let inner = engine.inner.lock().await;
+                                let mut admissions = engine.catalog_admissions();
+                                if cancel.is_cancelled() || !engine.is_enabled() {
                                     return;
                                 }
-                                inner
-                                    .catalog_admissions
-                                    .insert(id, CatalogAdmission::Ready(permit));
+                                if inner.running.len()
+                                    >= engine.limits().max_concurrent_downloads.max(1)
+                                {
+                                    admissions.remove(&id);
+                                    return;
+                                }
+                                admissions.insert(id, CatalogAdmission::Ready(permit));
                             }
                             engine.schedule().await;
                         });
                         continue;
                     }
-                    Some(CatalogAdmission::Ready(_)) if has_slot => {
-                        match inner.catalog_admissions.remove(&id) {
-                            Some(CatalogAdmission::Ready(permit)) => permit,
-                            _ => unreachable!("admission was ready under the queue lock"),
-                        }
+                    Some(CatalogAdmission::Ready(_)) if has_slot => match admissions.remove(&id) {
+                        Some(CatalogAdmission::Ready(permit)) => permit,
+                        _ => unreachable!("admission was ready under the queue lock"),
+                    },
+                    Some(CatalogAdmission::Ready(_)) => {
+                        admissions.remove(&id);
+                        continue;
                     }
                     _ => continue,
                 },
@@ -1158,6 +1188,14 @@ impl HttpEngine {
                 LinkOutcome::Ready(link) => return Ok(link),
                 LinkOutcome::Refused { reason, message } => {
                     return Err(TransferError::Refused(reason, message));
+        let catalog =
+            scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
+                key,
+            )
+            .is_some();
+        let clock = self.clock();
+        let started = clock();
+        let mut waited = Duration::ZERO;
                 }
                 LinkOutcome::RetryAfter { wait, message } => {
                     waits += 1;
@@ -1201,14 +1239,6 @@ impl HttpEngine {
                         "HTTP download waiting for a download link"
                     );
                     #[cfg(test)]
-        let catalog =
-            scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
-                key,
-            )
-            .is_some();
-        let clock = self.clock();
-        let started = clock();
-        let mut waited = Duration::ZERO;
                     self.link_waits
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
