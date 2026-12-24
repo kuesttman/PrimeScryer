@@ -160,8 +160,8 @@ impl LinkSource for CatalogLinks {
                     .map_or_else(retry_link, refusal_outcome);
             }
         };
-        // Resume and link replacement bypass the cache even if another file
-        // for the source has just resolved successfully.
+        // A refused URL invalidates the playlist snapshot. A resume may
+        // use a URL already read for this pending job.
         let pending_keys = match self
             .repository
             .pending_offer_transfer_keys(&ticket.source_id, MAX_ACTIVE_JOBS as i64)
@@ -178,7 +178,7 @@ impl LinkSource for CatalogLinks {
                 encrypted_playlist: ticket.encrypted_playlist,
                 requested_key: ticket.offer_key,
                 pending_keys,
-                fresh: request.purpose != LinkPurpose::Start,
+                fresh: request.purpose == LinkPurpose::Refused,
             })
             .await;
         match result {

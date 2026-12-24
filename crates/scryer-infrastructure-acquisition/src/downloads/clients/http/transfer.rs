@@ -269,6 +269,17 @@ fn judge_response_at(
             "the server answered {status}"
         )));
     }
+    if catalog_offer
+        && status.is_client_error()
+        && !matches!(
+            status,
+            StatusCode::UNAUTHORIZED | StatusCode::NOT_FOUND | StatusCode::GONE
+        )
+    {
+        return ResponseVerdict::Failed(TransferError::Permanent(format!(
+            "the server answered {status}"
+        )));
+    }
     if status.is_client_error() {
         return ResponseVerdict::Failed(TransferError::Rejected(format!(
             "the server answered {status}"
