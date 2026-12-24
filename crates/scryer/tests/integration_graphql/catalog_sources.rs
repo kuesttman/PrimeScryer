@@ -2007,3 +2007,51 @@ async fn a_credential_spelled_like_a_technical_value_reaches_no_api_field() {
         assert!(!seen.contains(secret), "{secret} reached a response");
     }
 }
+
+#[tokio::test]
+async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads() {
+    let harness = Harness::new(films(1), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    let source = harness
+        .create(json!({"name": "Retention fixture", "origin": "UPLOAD"}))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    let old = "2001-01-01T00:00:00.000Z";
+    let recent = chrono::Utc::now()
+        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+        .to_string();
+    let pool = harness.ctx.db.pool();
+    for (id, closed_at) in [
+        ("closed-old", Some(old)),
+        ("closed-recent", Some(recent.as_str())),
+        ("open", None),
+    ] {
+        sqlx::query(
+            "INSERT INTO ps_catalog_offer_downloads
+             (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
+              target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at, closed_at)
+             VALUES (?, ?, 'snapshot-a', 'offer-a', ?, 1, ?, '[]', ?, 'synthetic', ?, ?)"
+        )
+        .bind(id).bind(source_id).bind("a".repeat(64)).bind(id).bind("b".repeat(64))
+        .bind(old).bind(closed_at).execute(pool).await.unwrap();
+    }
+    for (keep, expected) in [
+        (true, &["closed-old", "closed-recent", "open"][..]),
+        (false, &["closed-recent", "open"][..]),
+    ] {
+        harness.data(
+            "mutation($input: UpdateGeneralSettingsInput!) {
+                updateGeneralSettings(input: $input) { keepHistoryForever }
+            }",
+            json!({"input": {"keepHistoryForever": keep, "historyRetentionDays": 30, "pluginHttpCaBundlePem": ""}}),
+        ).await;
+        harness.app.run_housekeeping(&harness.actor).await.unwrap();
+        let ids = sqlx::query_scalar::<_, String>(
+            "SELECT download_id FROM ps_catalog_offer_downloads ORDER BY download_id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(ids, expected);
+    }
+}

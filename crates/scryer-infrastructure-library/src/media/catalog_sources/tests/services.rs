@@ -324,6 +324,10 @@ impl RecordingStore {
 
 #[async_trait]
 impl CatalogSourceRepository for RecordingStore {
+    async fn prune_closed_offer_downloads(&self, cutoff: DateTime<Utc>) -> AppResult<u32> {
+        self.inner.prune_closed_offer_downloads(cutoff).await
+    }
+
     async fn create_source(
         &self,
         source: NewCatalogSource,
