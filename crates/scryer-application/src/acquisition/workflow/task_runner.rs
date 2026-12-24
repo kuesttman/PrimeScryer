@@ -8460,8 +8460,11 @@ pub(crate) async fn run_catalog_source_sync_worker(
                 interval.reload(&app, &changed).await;
                 continue;
             }
-            _ = wake.notified() => Trigger::FollowUp,
+            // Ahead of the wake: a long backlog must not postpone the due
+            // syncs, pruning and retries of the full pass. The wake keeps its
+            // permit, so the backlog resumes right after.
             _ = interval.tick() => Trigger::Interval,
+            _ = wake.notified() => Trigger::FollowUp,
         };
 
         match trigger {

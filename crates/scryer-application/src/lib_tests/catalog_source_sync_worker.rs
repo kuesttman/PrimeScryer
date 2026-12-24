@@ -1,7 +1,12 @@
 //! Controlled-clock tests for the `CatalogSourceSync` background worker
 //! (PSC-80): consecutive comparison rounds after a full budget, zero-write
 //! idle ticks, non-looping persistent failures after partial progress,
-//! per-source error isolation, and mid-batch shutdown.
+//! per-source error isolation, mid-batch shutdown and the scheduled pass
+//! falling due during a backlog.
+//!
+//! The clock is paused, so it advances by itself to the next timer once the
+//! runtime is idle. Every wait is for an event of the worker; the timeouts are
+//! failure bounds only.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -43,6 +48,9 @@ const SOURCE_A: &str = "11111111-1111-4111-8111-111111111111";
 const SNAPSHOT_A: &str = "22222222-2222-4222-8222-222222222222";
 const SOURCE_B: &str = "33333333-3333-4333-8333-333333333333";
 const SNAPSHOT_B: &str = "44444444-4444-4444-8444-444444444444";
+
+/// Failure bound of every wait, in virtual time: far past any scheduled pass.
+const WAIT_BOUND: Duration = Duration::from_secs(3_600);
 
 struct FixedClock;
 
@@ -90,16 +98,19 @@ impl LocalFactsCollector for EmptyFactsCollector {
     }
 }
 
+/// Holds the `gate_on`th call (from zero) until released.
 struct GatedFactsCollector {
-    armed: AtomicBool,
+    gate_on: usize,
+    calls: AtomicUsize,
     entered: Notify,
     release: Notify,
 }
 
 impl GatedFactsCollector {
-    fn new() -> Arc<Self> {
+    fn new(gate_on: usize) -> Arc<Self> {
         Arc::new(Self {
-            armed: AtomicBool::new(true),
+            gate_on,
+            calls: AtomicUsize::new(0),
             entered: Notify::new(),
             release: Notify::new(),
         })
@@ -112,9 +123,9 @@ impl LocalFactsCollector for GatedFactsCollector {
         &self,
         requests: &[LocalFactsRequest<'a>],
     ) -> Result<Vec<LocalFacts>, LocalFactsCollectError> {
-        if self.armed.swap(false, Ordering::SeqCst) {
+        if self.calls.fetch_add(1, Ordering::SeqCst) == self.gate_on {
             self.entered.notify_one();
-            tokio::time::timeout(Duration::from_secs(60), self.release.notified())
+            tokio::time::timeout(WAIT_BOUND, self.release.notified())
                 .await
                 .expect("collector gate should be released");
         }
@@ -163,6 +174,9 @@ impl FakeSourceState {
 struct FakeCatalogStore {
     sources: StdMutex<BTreeMap<String, FakeSourceState>>,
     write_calls: AtomicUsize,
+    /// Calls of the pruning read, which only a full pass makes while a
+    /// comparison is pending.
+    prune_reads: AtomicUsize,
     track_idle: AtomicBool,
     idle_tick_notify: Notify,
 }
@@ -186,6 +200,7 @@ impl FakeCatalogStore {
         Arc::new(Self {
             sources: StdMutex::new(sources),
             write_calls: AtomicUsize::new(0),
+            prune_reads: AtomicUsize::new(0),
             track_idle: AtomicBool::new(false),
             idle_tick_notify: Notify::new(),
         })
@@ -335,6 +350,7 @@ impl CatalogSnapshotPruneRepository for FakeCatalogStore {
         &self,
         _after_source_id: Option<String>,
     ) -> AppResult<Option<PurgeTarget>> {
+        self.prune_reads.fetch_add(1, Ordering::SeqCst);
         Ok(None)
     }
 
@@ -646,30 +662,9 @@ async fn app_with_fake_catalog_store(
     (app, job_runs)
 }
 
-/// Waits until the worker has registered its initial timer (advertised via
-/// `next_run_at`) and yields so it parks on `select!`.
-async fn wait_until_worker_armed(app: &AppUseCase) {
-    for _ in 0..200 {
-        if app
-            .runtime
-            .jobs
-            .job_run_tracker
-            .next_run_at(JobKey::CatalogSourceSync)
-            .await
-            .is_some()
-        {
-            tokio::task::yield_now().await;
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-    panic!("catalog source sync worker did not arm its timer");
-}
-
-/// Waits for the next terminal `CatalogSourceSync` run event on the tracker
-/// and yields so the worker completes `run_task` and returns to its `select!`.
+/// Waits for the next terminal `CatalogSourceSync` run event on the tracker.
 async fn wait_for_terminal_run(events: &mut broadcast::Receiver<JobRun>) -> JobRun {
-    let run = tokio::time::timeout(Duration::from_secs(30), async {
+    tokio::time::timeout(WAIT_BOUND, async {
         loop {
             let event = events.recv().await.expect("job run event stream open");
             if event.job_key == JobKey::CatalogSourceSync && event.status.is_terminal() {
@@ -678,32 +673,23 @@ async fn wait_for_terminal_run(events: &mut broadcast::Receiver<JobRun>) -> JobR
         }
     })
     .await
-    .expect("expected a terminal CatalogSourceSync job run");
-    // Let `run_catalog_source_sync_wake.notify_one()` and the worker loop
-    // settle back onto its timer/select before advancing virtual time.
-    for _ in 0..8 {
-        tokio::task::yield_now().await;
-    }
-    run
+    .expect("expected a terminal CatalogSourceSync job run")
 }
 
-/// Waits until the tracker records the idle check for `CatalogSourceSync`.
-async fn wait_for_idle_check(app: &AppUseCase) {
-    for _ in 0..200 {
-        if app
-            .runtime
-            .jobs
-            .job_run_tracker
-            .all_idle_checks()
-            .await
-            .contains_key(&JobKey::CatalogSourceSync)
-        {
-            tokio::task::yield_now().await;
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-    panic!("idle check for CatalogSourceSync was not recorded");
+/// Waits for the next scheduled check of a pass that may find nothing to do.
+async fn wait_for_idle_tick(store: &FakeCatalogStore) {
+    store.track_idle.store(true, Ordering::SeqCst);
+    tokio::time::timeout(WAIT_BOUND, store.idle_tick_notify.notified())
+        .await
+        .expect("scheduled idle tick should check for work");
+}
+
+async fn stop_worker(token: CancellationToken, worker: tokio::task::JoinHandle<()>) {
+    token.cancel();
+    tokio::time::timeout(WAIT_BOUND, worker)
+        .await
+        .expect("worker exits on shutdown")
+        .expect("worker task did not panic");
 }
 
 #[tokio::test(start_paused = true)]
@@ -715,24 +701,20 @@ async fn three_consecutive_batches_finish_without_waiting_interval_and_idle_roun
     let token = CancellationToken::new();
     let started = tokio::time::Instant::now();
     let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
-    wait_until_worker_armed(&app).await;
 
     // Initial 5-minute startup offset triggers batch 1.
-    tokio::time::advance(Duration::from_secs(300)).await;
     let first = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(first.status, JobRunStatus::Completed);
     assert_eq!(store.batches_written(SOURCE_A), 1);
     assert_eq!(store.cursor(SOURCE_A), 1_000);
 
-    // Explicit 1-second follow-up advance triggers batch 2 without waiting 15 minutes.
-    tokio::time::advance(Duration::from_secs(1)).await;
+    // The follow-up triggers batch 2 without waiting 15 minutes.
     let second = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(second.status, JobRunStatus::Completed);
     assert_eq!(store.batches_written(SOURCE_A), 2);
     assert_eq!(store.cursor(SOURCE_A), 2_000);
 
-    // Second 1-second follow-up advance completes batch 3.
-    tokio::time::advance(Duration::from_secs(1)).await;
+    // The second follow-up completes batch 3.
     let third = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(third.status, JobRunStatus::Completed);
     assert_eq!(store.batches_written(SOURCE_A), 3);
@@ -757,15 +739,19 @@ async fn three_consecutive_batches_finish_without_waiting_interval_and_idle_roun
             .all(|run| run.status == JobRunStatus::Completed)
     );
 
-    // Advance explicitly to the next 15-minute scheduled tick and verify zero writes.
+    // Two scheduled ticks: the second one starting proves the first one ran to
+    // its end, idle check included.
     let writes_before_idle = store.write_calls();
-    store.track_idle.store(true, Ordering::SeqCst);
-    tokio::time::advance(Duration::from_secs(900)).await;
-    tokio::time::timeout(Duration::from_secs(5), store.idle_tick_notify.notified())
-        .await
-        .expect("scheduled idle tick should check for work");
-    wait_for_idle_check(&app).await;
-
+    wait_for_idle_tick(&store).await;
+    wait_for_idle_tick(&store).await;
+    assert!(
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .all_idle_checks()
+            .await
+            .contains_key(&JobKey::CatalogSourceSync)
+    );
     assert_eq!(
         store.write_calls(),
         writes_before_idle,
@@ -777,56 +763,49 @@ async fn three_consecutive_batches_finish_without_waiting_interval_and_idle_roun
         "an idle round records no job run"
     );
 
-    token.cancel();
-    tokio::time::timeout(Duration::from_secs(10), worker)
-        .await
-        .expect("worker exits promptly on shutdown")
-        .expect("worker task did not panic");
+    stop_worker(token, worker).await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn persistent_comparison_failure_after_partial_progress_does_not_loop() {
-    // Budget of 2 000 offers: batch 1 writes 1 000 offers cleanly (partial
-    // progress), then batch 2 fails persistently on read.
-    let store = FakeCatalogStore::single(2_500, Some(1));
-    let (app, job_runs) =
+    // Source A writes 1 000 offers, then fails persistently on read with 1 500
+    // left. Source B takes the rest of the budget, so a follow-up round runs.
+    let store = FakeCatalogStore::with_sources([
+        (SOURCE_A, FakeSourceState::new(SNAPSHOT_A, 2_500, Some(1))),
+        (SOURCE_B, FakeSourceState::new(SNAPSHOT_B, 2_500, None)),
+    ]);
+    let (app, _job_runs) =
         app_with_fake_catalog_store(store.clone(), Arc::new(EmptyFactsCollector), 2_000).await;
     let mut run_events = app.runtime.jobs.job_run_tracker.subscribe();
     let token = CancellationToken::new();
+    let started = tokio::time::Instant::now();
     let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
-    wait_until_worker_armed(&app).await;
 
-    tokio::time::advance(Duration::from_secs(300)).await;
     let first = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(first.status, JobRunStatus::Warning);
-    assert_eq!(store.batches_written(SOURCE_A), 1);
+    assert_eq!(store.cursor(SOURCE_A), 1_000);
+    assert_eq!(store.status(SOURCE_A), ComparisonStatus::Running);
     assert_eq!(store.read_batch_calls(SOURCE_A), 2);
+    assert_eq!(store.batches_written(SOURCE_B), 1);
 
-    // Advance well past the 1s follow-up delay while staying inside the 15-minute interval.
-    tokio::time::advance(Duration::from_secs(300)).await;
-    for _ in 0..8 {
-        tokio::task::yield_now().await;
-    }
-
+    // The follow-up round finishes source B and leaves source A alone.
+    let second = wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(second.status, JobRunStatus::Completed);
+    assert_eq!(store.status(SOURCE_B), ComparisonStatus::Complete);
     assert_eq!(
         store.read_batch_calls(SOURCE_A),
         2,
-        "a persistent store failure after partial progress must not trigger follow-up rounds"
+        "a follow-up round must not retry a source that failed after partial progress"
     );
-    assert_eq!(store.batches_written(SOURCE_A), 1);
-    let runs = job_runs.recorded_runs().await;
-    let sync_runs: Vec<_> = runs
-        .iter()
-        .filter(|run| run.job_key == JobKey::CatalogSourceSync)
-        .collect();
-    assert_eq!(sync_runs.len(), 1);
-    assert_eq!(sync_runs[0].status, JobRunStatus::Warning);
 
-    token.cancel();
-    tokio::time::timeout(Duration::from_secs(10), worker)
-        .await
-        .expect("worker exits promptly on shutdown")
-        .expect("worker task did not panic");
+    // The next run is the scheduled one: nothing looped in between.
+    let third = wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(third.status, JobRunStatus::Warning);
+    assert!(started.elapsed() >= Duration::from_secs(300 + 900));
+    assert_eq!(store.read_batch_calls(SOURCE_A), 3);
+    assert_eq!(store.batches_written(SOURCE_A), 1);
+
+    stop_worker(token, worker).await;
 }
 
 #[tokio::test(start_paused = true)]
@@ -839,64 +818,48 @@ async fn error_on_one_source_does_not_block_healthy_sources_and_waits_for_interv
         app_with_fake_catalog_store(store.clone(), Arc::new(EmptyFactsCollector), 1_000).await;
     let mut run_events = app.runtime.jobs.job_run_tracker.subscribe();
     let token = CancellationToken::new();
+    let started = tokio::time::Instant::now();
     let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
-    wait_until_worker_armed(&app).await;
 
     // Initial scheduled tick: SOURCE_A fails once, SOURCE_B writes batch 1 and wakes follow-up.
-    tokio::time::advance(Duration::from_secs(300)).await;
     let first = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(first.status, JobRunStatus::Warning);
     assert_eq!(store.read_batch_calls(SOURCE_A), 1);
     assert_eq!(store.batches_written(SOURCE_B), 1);
 
     // Follow-up round 1: SOURCE_B continues; errored SOURCE_A is skipped.
-    tokio::time::advance(Duration::from_secs(1)).await;
     let second = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(second.status, JobRunStatus::Completed);
     assert_eq!(store.read_batch_calls(SOURCE_A), 1);
     assert_eq!(store.batches_written(SOURCE_B), 2);
 
     // Follow-up round 2: SOURCE_B finishes; SOURCE_A still waits for interval.
-    tokio::time::advance(Duration::from_secs(1)).await;
     let third = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(third.status, JobRunStatus::Completed);
     assert_eq!(store.read_batch_calls(SOURCE_A), 1);
     assert_eq!(store.batches_written(SOURCE_B), 3);
     assert_eq!(store.status(SOURCE_B), ComparisonStatus::Complete);
 
-    // Inside the interval, SOURCE_A is not retried.
-    tokio::time::advance(Duration::from_secs(300)).await;
-    for _ in 0..8 {
-        tokio::task::yield_now().await;
-    }
-    assert_eq!(store.read_batch_calls(SOURCE_A), 1);
-
-    // Once the 15-minute interval arrives, SOURCE_A is retried.
-    tokio::time::advance(Duration::from_secs(600)).await;
+    // The next run is the one of the 15-minute interval, which retries SOURCE_A.
     let fourth = wait_for_terminal_run(&mut run_events).await;
     assert_eq!(fourth.status, JobRunStatus::Warning);
+    assert!(started.elapsed() >= Duration::from_secs(300 + 900));
     assert_eq!(store.read_batch_calls(SOURCE_A), 2);
 
-    token.cancel();
-    tokio::time::timeout(Duration::from_secs(10), worker)
-        .await
-        .expect("worker exits promptly on shutdown")
-        .expect("worker task did not panic");
+    stop_worker(token, worker).await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn shutdown_mid_batch_cancels_and_does_not_start_follow_up_rounds() {
     let store = FakeCatalogStore::single(2_500, None);
-    let collector = GatedFactsCollector::new();
+    let collector = GatedFactsCollector::new(0);
     let (app, _job_runs) =
         app_with_fake_catalog_store(store.clone(), collector.clone(), 1_000).await;
     let shutdown_token = app.runtime.jobs.catalog_source_sync_shutdown.clone();
     let token = CancellationToken::new();
     let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
-    wait_until_worker_armed(&app).await;
 
-    tokio::time::advance(Duration::from_secs(300)).await;
-    tokio::time::timeout(Duration::from_secs(10), collector.entered.notified())
+    tokio::time::timeout(WAIT_BOUND, collector.entered.notified())
         .await
         .expect("first batch should reach the collector");
 
@@ -917,4 +880,39 @@ async fn shutdown_mid_batch_cancels_and_does_not_start_follow_up_rounds() {
         "shutdown mid-batch must not start follow-up batches"
     );
     assert_eq!(store.status(SOURCE_A), ComparisonStatus::Running);
+}
+
+#[tokio::test(start_paused = true)]
+async fn scheduled_pass_due_during_a_backlog_runs_before_the_backlog_ends() {
+    let store = FakeCatalogStore::single(3_500, None);
+    // Holds the batch of the first follow-up round.
+    let collector = GatedFactsCollector::new(1);
+    let (app, _job_runs) =
+        app_with_fake_catalog_store(store.clone(), collector.clone(), 1_000).await;
+    let mut run_events = app.runtime.jobs.job_run_tracker.subscribe();
+    let token = CancellationToken::new();
+    let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
+
+    wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(store.prune_reads.load(Ordering::SeqCst), 1);
+
+    tokio::time::timeout(WAIT_BOUND, collector.entered.notified())
+        .await
+        .expect("follow-up round should reach the collector");
+    // The 15-minute interval falls due while the follow-up round runs.
+    tokio::time::advance(Duration::from_secs(900)).await;
+    collector.release.notify_one();
+    wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(store.prune_reads.load(Ordering::SeqCst), 1);
+
+    wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(
+        store.prune_reads.load(Ordering::SeqCst),
+        2,
+        "the due scheduled pass must run ahead of the pending wake"
+    );
+    assert_eq!(store.cursor(SOURCE_A), 3_000);
+    assert_eq!(store.status(SOURCE_A), ComparisonStatus::Running);
+
+    stop_worker(token, worker).await;
 }
