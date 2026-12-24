@@ -479,6 +479,11 @@ pub trait CatalogSourceRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<SourceWriteOutcome>;
 
+    /// Drops closed offer requests older than the history cutoff.
+    async fn prune_closed_offer_downloads(&self, _cutoff: DateTime<Utc>) -> AppResult<u32> {
+        Ok(0)
+    }
+
     /// Sources by name, after `after_name`, at most `limit` (1 to 100);
     /// archived ones only when `include_archived`.
     async fn list_sources(

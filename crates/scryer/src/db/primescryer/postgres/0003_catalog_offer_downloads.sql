@@ -6,15 +6,15 @@ ALTER TABLE ps_catalog_sources ADD COLUMN acquisition_connections INTEGER NOT NU
 -- The link survives snapshot pruning and the upstream catalog's migrations.
 -- Only the source is a foreign key. No playlist URL or URL component is kept.
 CREATE TABLE ps_catalog_offer_downloads (
-    download_id TEXT PRIMARY KEY NOT NULL,
-    source_id TEXT NOT NULL REFERENCES ps_catalog_sources (id),
-    snapshot_id TEXT NOT NULL,
-    offer_id TEXT NOT NULL,
-    offer_key TEXT NOT NULL CHECK (length(offer_key) = 64),
+    download_id TEXT COLLATE "C" PRIMARY KEY NOT NULL,
+    source_id TEXT COLLATE "C" NOT NULL REFERENCES ps_catalog_sources (id),
+    snapshot_id TEXT COLLATE "C" NOT NULL,
+    offer_id TEXT COLLATE "C" NOT NULL,
+    offer_key TEXT COLLATE "C" NOT NULL CHECK (length(offer_key) = 64),
     offer_key_version BIGINT NOT NULL CHECK (offer_key_version > 0),
-    target_title_id TEXT NOT NULL,
+    target_title_id TEXT COLLATE "C" NOT NULL,
     target_episode_ids TEXT NOT NULL,
-    target_scope_key TEXT NOT NULL CHECK (length(target_scope_key) = 64),
+    target_scope_key TEXT COLLATE "C" NOT NULL CHECK (length(target_scope_key) = 64),
     output_stem TEXT NOT NULL CHECK (length(output_stem) BETWEEN 1 AND 160),
     requested_at TIMESTAMPTZ NOT NULL,
     closed_at TIMESTAMPTZ,
@@ -23,10 +23,12 @@ CREATE TABLE ps_catalog_offer_downloads (
 );
 
 CREATE UNIQUE INDEX ps_idx_offer_downloads_open_target
-    ON ps_catalog_offer_downloads (offer_id, target_title_id, target_scope_key)
+    ON ps_catalog_offer_downloads (source_id, offer_key_version, offer_key, target_title_id, target_scope_key)
     WHERE closed_at IS NULL;
-CREATE INDEX ps_idx_offer_downloads_source
-    ON ps_catalog_offer_downloads (source_id, requested_at, download_id);
 CREATE INDEX ps_idx_offer_downloads_open_source
     ON ps_catalog_offer_downloads (source_id, requested_at, download_id)
     WHERE closed_at IS NULL;
+-- Closed requests follow history retention. Open requests are never pruned.
+CREATE INDEX ps_idx_offer_downloads_closed_history
+    ON ps_catalog_offer_downloads (closed_at, download_id)
+    WHERE closed_at IS NOT NULL;

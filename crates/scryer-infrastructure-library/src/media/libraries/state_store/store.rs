@@ -2103,7 +2103,7 @@ const HOUSEKEEPING_TITLE_ID_CHUNK: usize = 900;
 ///
 /// A read asks first whether any row matches, so a prune with nothing to do
 /// takes no write transaction. `predicate` binds `args` with `{}`.
-async fn execute_housekeeping_delete_batched(
+pub(crate) async fn execute_housekeeping_delete_batched(
     batch_size: i64,
     datastore: &StoreDatastore,
     op_name: &'static str,

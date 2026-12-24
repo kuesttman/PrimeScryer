@@ -60,6 +60,19 @@ fn source_missing() -> AppError {
 
 #[async_trait]
 impl CatalogSourceRepository for CatalogSourceStore {
+    async fn prune_closed_offer_downloads(&self, cutoff: DateTime<Utc>) -> AppResult<u32> {
+        crate::media::libraries::state_store::execute_housekeeping_delete_batched(
+            scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE as i64,
+            &self.datastore,
+            "prune_closed_offer_downloads",
+            "ps_catalog_offer_downloads",
+            "download_id",
+            "closed_at IS NOT NULL AND closed_at < {}",
+            vec![time_arg(self.postgres(), cutoff)],
+        )
+        .await
+    }
+
     async fn create_source(
         &self,
         source: NewCatalogSource,

@@ -20,11 +20,12 @@ const INSERT_REQUEST: &str = "INSERT INTO ps_catalog_offer_downloads
     (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
      target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at)
     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-    ON CONFLICT (offer_id, target_title_id, target_scope_key) WHERE closed_at IS NULL
+    ON CONFLICT (source_id, offer_key_version, offer_key, target_title_id, target_scope_key) WHERE closed_at IS NULL
     DO NOTHING RETURNING download_id";
 
 const OPEN_REQUEST: &str = "SELECT download_id, target_episode_ids FROM ps_catalog_offer_downloads
-    WHERE offer_id = {} AND target_title_id = {} AND target_scope_key = {} AND closed_at IS NULL";
+    WHERE source_id = {} AND offer_key_version = {} AND offer_key = {}
+      AND target_title_id = {} AND target_scope_key = {} AND closed_at IS NULL";
 
 #[async_trait]
 impl CatalogOfferDownloadRepository for CatalogSourceStore {
@@ -105,7 +106,9 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                         SqlExec::Tx(tx),
                         OPEN_REQUEST,
                         &[
-                            SqlArg::Text(offer.id.clone()),
+                            SqlArg::Text(offer.source_id.clone()),
+                            SqlArg::I64(offer.key_version),
+                            SqlArg::Text(offer.offer_key.as_str().to_owned()),
                             SqlArg::Text(title_id),
                             SqlArg::Text(scope_key),
                         ],

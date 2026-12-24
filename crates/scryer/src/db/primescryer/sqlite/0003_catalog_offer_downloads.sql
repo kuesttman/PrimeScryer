@@ -23,10 +23,12 @@ CREATE TABLE ps_catalog_offer_downloads (
 );
 
 CREATE UNIQUE INDEX ps_idx_offer_downloads_open_target
-    ON ps_catalog_offer_downloads (offer_id, target_title_id, target_scope_key)
+    ON ps_catalog_offer_downloads (source_id, offer_key_version, offer_key, target_title_id, target_scope_key)
     WHERE closed_at IS NULL;
-CREATE INDEX ps_idx_offer_downloads_source
-    ON ps_catalog_offer_downloads (source_id, requested_at, download_id);
 CREATE INDEX ps_idx_offer_downloads_open_source
     ON ps_catalog_offer_downloads (source_id, requested_at, download_id)
     WHERE closed_at IS NULL;
+-- Closed requests follow history retention. Open requests are never pruned.
+CREATE INDEX ps_idx_offer_downloads_closed_history
+    ON ps_catalog_offer_downloads (closed_at, download_id)
+    WHERE closed_at IS NOT NULL;
