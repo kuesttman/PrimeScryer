@@ -258,7 +258,10 @@ test("a catalog download can complete without importing", () => {
     translate,
   );
 
-  assert.equal(row.statusLabel, translations["queue.state.completedWithoutImport"]);
+  assert.equal(
+    row.statusLabel,
+    translations["queue.state.completedWithoutImport"],
+  );
 });
 
 test("a disc title a disc job is copying reads as importing, not failed", () => {
