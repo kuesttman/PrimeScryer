@@ -4,8 +4,8 @@
 //! hands back a [`CatalogListBody`] read in chunks, so a sync never holds the
 //! whole list. [`HttpCatalogListFetcher`] is the adapter over the upstream
 //! HTTP client:
-//! - only globally routable unicast destinations (`is_public_http_ip`, which
-//!   judges an IPv4-mapped IPv6 address as its IPv4 address), each one
+//! - only public unicast destinations (`is_public_http_ip`, which checks the
+//!   embedded IPv4 address in IPv4-mapped and well-known NAT64 addresses), each one
 //!   resolved within the fetch deadline, checked and pinned before it is
 //!   contacted, by a client that connects directly and never through a proxy;
 //! - redirects (301, 302, 303, 307 and 308 with a usable `Location`) followed

@@ -1474,9 +1474,19 @@ fn parse_host_ip_literal(host: &str) -> Option<IpAddr> {
 }
 
 /// Destination policy for untrusted public HTTP requests. IPv4-mapped IPv6
-/// (RFC 4291) is classified using the embedded IPv4 address.
+/// (RFC 4291) and the well-known NAT64 prefix (RFC 6052) are classified
+/// using the embedded IPv4 address.
 pub fn is_public_http_ip(ip: IpAddr) -> bool {
-    match ip.to_canonical() {
+    let ip = match ip.to_canonical() {
+        IpAddr::V6(ip) => match ip.segments() {
+            [0x64, 0xff9b, 0, 0, 0, 0, high, low] => IpAddr::V4(std::net::Ipv4Addr::from_bits(
+                (u32::from(high) << 16) | u32::from(low),
+            )),
+            _ => IpAddr::V6(ip),
+        },
+        ip => ip,
+    };
+    match ip {
         IpAddr::V4(ip) => {
             let [a, b, c, _] = ip.octets();
             !matches!(
@@ -1496,8 +1506,8 @@ pub fn is_public_http_ip(ip: IpAddr) -> bool {
         IpAddr::V6(ip) => {
             let [first, second, ..] = ip.segments();
             // Only 2000::/3 global unicast. This excludes IPv4-compatible,
-            // loopback and unspecified (RFC 4291), both NAT64 prefixes
-            // (RFC 6052 / RFC 8215), ULA (RFC 4193), link-local and multicast
+            // loopback and unspecified (RFC 4291), local-use NAT64
+            // (RFC 8215), ULA (RFC 4193), link-local and multicast
             // (RFC 4291). Deny transition ranges even with a public IPv4.
             first & 0xe000 == 0x2000
                 && !matches!(
@@ -3964,6 +3974,110 @@ mod tests {
         (format!("http://{address}"), seen)
     }
 
+    const PINNED_PROXY_TEST_ORIGIN: &str = "SCRYER_PINNED_PROXY_TEST_ORIGIN";
+
+    #[tokio::test]
+    async fn pinned_clients_ignore_environment_proxies() {
+        let (proxy, proxy_requests) = spawn_recording_http_proxy().await;
+        let (origin, origin_requests) = spawn_recording_http_proxy().await;
+        let mut command = tokio::process::Command::new(std::env::current_exe().unwrap());
+        command
+            .args(["tests::pinned_proxy_test_child", "--exact", "--ignored"])
+            .env(PINNED_PROXY_TEST_ORIGIN, origin)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .kill_on_drop(true);
+        for name in [
+            "HTTP_PROXY",
+            "http_proxy",
+            "HTTPS_PROXY",
+            "https_proxy",
+            "ALL_PROXY",
+            "all_proxy",
+        ] {
+            command.env(name, &proxy);
+        }
+        let output = tokio::time::timeout(Duration::from_secs(60), command.output())
+            .await
+            .expect("child finished within the test deadline")
+            .expect("child ran");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "child failed:\n{stdout}\n{stderr}");
+        assert!(stdout.contains("1 passed"), "child test ran: {stdout}");
+
+        let proxy_requests = proxy_requests.lock().unwrap();
+        assert_eq!(proxy_requests.len(), 2, "{proxy_requests:?}");
+        assert!(proxy_requests[0].contains("/control-literal "));
+        assert!(proxy_requests[1].contains("/control-name "));
+        assert_eq!(
+            *origin_requests.lock().unwrap(),
+            [
+                "GET /public HTTP/1.1",
+                "GET /plugin-extra-ca HTTP/1.1",
+                "GET /plugin-from-url HTTP/1.1",
+                "GET /plugin-blocking HTTP/1.1",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "run with an isolated proxy environment by pinned_clients_ignore_environment_proxies"]
+    async fn pinned_proxy_test_child() {
+        let Ok(origin) = std::env::var(PINNED_PROXY_TEST_ORIGIN) else {
+            return;
+        };
+        let origin = reqwest::Url::parse(&origin).unwrap();
+        let addr = SocketAddr::from(([127, 0, 0, 1], origin.port().unwrap()));
+        let wait = Duration::from_secs(10);
+        let mut named = origin.clone();
+        named.set_host(Some("example.invalid")).unwrap();
+        let control = generic_reqwest_client();
+        for url in [
+            origin.join("/control-literal").unwrap(),
+            named.join("/control-name").unwrap(),
+        ] {
+            let response = control.get(url).timeout(wait).send().await.unwrap();
+            assert_eq!(response.text().await.unwrap(), "proxied");
+        }
+
+        // Public validation rejects loopback. Exercise the same constructor
+        // the public target uses, pinning the synthetic name to our listener.
+        let direct = direct_pinned_reqwest_client("example.invalid", &[addr]).unwrap();
+        let policy = PluginEgressPolicy::default();
+        let with_ca = prepare_plugin_http_target_with_extra_ca(
+            origin.join("/plugin-extra-ca").unwrap().as_str(),
+            "",
+            "test",
+            &policy,
+        )
+        .await
+        .unwrap();
+        let from_url = prepare_plugin_http_target_from_url(
+            origin.join("/plugin-from-url").unwrap(),
+            "test",
+            &policy,
+        )
+        .await
+        .unwrap();
+        for (client, url) in [
+            (&direct, named.join("/public").unwrap()),
+            (with_ca.client(), with_ca.url().clone()),
+            (from_url.client(), from_url.url().clone()),
+        ] {
+            let response = client.get(url).timeout(wait).send().await.unwrap();
+            assert_eq!(response.text().await.unwrap(), "proxied");
+        }
+        tokio::task::spawn_blocking(move || {
+            let url = origin.join("/plugin-blocking").unwrap();
+            let target = prepare_plugin_blocking_http_target(url.as_str(), "", "test").unwrap();
+            let response = target.client().get(url).timeout(wait).send().unwrap();
+            assert_eq!(response.text().unwrap(), "proxied");
+        })
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn transport_proxy_client_egresses_through_the_proxy_with_basic_auth() {
         let (proxy_url, seen) = spawn_recording_http_proxy().await;
@@ -4212,7 +4326,6 @@ mod tests {
         // Outside 2000::/3 the control is in global unicast space.
         for (first, last, public) in [
             ("::", "::ffff:ffff", "2000::"),
-            ("64:ff9b::", "64:ff9b::ffff:ffff", "2000::"),
             (
                 "64:ff9b:1::",
                 "64:ff9b:1:ffff:ffff:ffff:ffff:ffff",
@@ -4269,18 +4382,57 @@ mod tests {
         }
     }
 
+    #[test]
+    fn public_http_nat64_checks_the_embedded_ipv4_in_the_well_known_prefix() {
+        for (address, allowed) in [
+            ("64:ff9b::", false),
+            ("64:ff9b::ffff:ffff", false),
+            ("64:ff9b::808:808", true),
+            ("64:ff9b::a00:1", false),
+            ("64:ff9b::7f00:1", false),
+            ("64:ff9b::a9fe:a9fe", false),
+            ("64:ff9b::6440:0", false),
+            ("64:ff9b::1:808:808", false),
+        ] {
+            assert_eq!(
+                is_public_http_ip(address.parse().unwrap()),
+                allowed,
+                "{address}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn untrusted_public_http_targets_reject_private_and_local_addresses() {
         for raw in [
             "http://127.0.0.1/",
+            "http://2130706433/",
+            "http://0177.0.0.1/",
+            "http://0x7f000001/",
+            "http://[::ffff:127.0.0.1]/",
             "http://10.0.0.1/",
             "http://172.16.0.1/",
             "http://192.168.1.1/",
             "http://169.254.1.1/",
             "http://0.0.0.0/",
+            "http://0.255.255.255/",
+            "http://100.64.0.0/",
+            "http://192.0.0.0/",
+            "http://192.0.2.0/",
+            "http://198.18.0.0/",
+            "http://198.51.100.0/",
+            "http://203.0.113.0/",
+            "http://240.0.0.0/",
             "http://255.255.255.255/",
             "http://224.0.0.1/",
             "http://[::1]/",
+            "http://[::7f00:1]/",
+            "http://[64:ff9b::7f00:1]/",
+            "http://[64:ff9b:1::]/",
+            "http://[2001::]/",
+            "http://[2001:db8::]/",
+            "http://[2002::]/",
+            "http://[3fff::]/",
             "http://[fc00::1]/",
             "http://[fe80::1]/",
             "http://[ff02::1]/",
