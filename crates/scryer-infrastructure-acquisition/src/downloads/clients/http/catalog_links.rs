@@ -190,21 +190,10 @@ impl LinkSource for CatalogLinks {
                 Ok(url) => LinkOutcome::Ready(ResolvedLink::for_catalog(url)),
                 Err(_) => refusal_outcome(refusal::URL_INVALID),
             },
-            Err(error)
-                if matches!(
-                    error.reason(),
-                    refusal::FETCH_TIMEOUT | refusal::TRUNCATED | refusal::DESTINATION_UNRESOLVED
-                ) || (error.reason() == refusal::FETCH_FAILED
-                    && matches!(
-                        error.status(),
-                        None | Some(408 | 429 | 500 | 502 | 503 | 504)
-                    )) =>
-            {
-                LinkOutcome::RetryAfter {
-                    wait: error.retry_after(),
-                    message: refusal::describe(error.reason()).into(),
-                }
-            }
+            Err(error) if retryable_playlist_refusal(error) => LinkOutcome::RetryAfter {
+                wait: error.retry_after(),
+                message: refusal::describe(error.reason()).into(),
+            },
             Err(error) => refusal_outcome(error.reason()),
         }
     }
@@ -224,6 +213,19 @@ impl LinkSource for CatalogLinks {
         }
         Ok(())
     }
+}
+
+fn retryable_playlist_refusal(
+    error: scryer_application::catalog_sources::refusal::CatalogRefusal,
+) -> bool {
+    matches!(
+        error.reason(),
+        refusal::FETCH_TIMEOUT | refusal::TRUNCATED | refusal::DESTINATION_UNRESOLVED
+    ) || (error.reason() == refusal::FETCH_FAILED
+        && matches!(
+            error.status(),
+            None | Some(408 | 429 | 500 | 502 | 503 | 504)
+        ))
 }
 
 fn refusal_outcome(reason: &'static str) -> LinkOutcome {
@@ -362,6 +364,22 @@ mod tests {
             _: &EncryptedSourceUrl,
         ) -> Result<SourceUrl, scryer_application::catalog_sources::CatalogRefusal> {
             SourceUrl::parse(&self.0)
+        }
+    }
+
+    #[test]
+    fn playlist_refusals_retry_dns_and_timeouts_but_stop_on_policy() {
+        use scryer_application::catalog_sources::refusal::CatalogRefusal;
+
+        for reason in [refusal::DESTINATION_UNRESOLVED, refusal::FETCH_TIMEOUT] {
+            assert!(retryable_playlist_refusal(CatalogRefusal::new(reason)));
+        }
+        for reason in [
+            refusal::DESTINATION_PRIVATE,
+            refusal::URL_SCHEME_UNSUPPORTED,
+            refusal::REDIRECT_INVALID,
+        ] {
+            assert!(!retryable_playlist_refusal(CatalogRefusal::new(reason)));
         }
     }
 
