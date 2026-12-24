@@ -16880,6 +16880,10 @@ const fr: LocaleDictionary = {
     "La limite de transferts de la source doit être comprise entre 1 et 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "La source téléversée ne dispose d’aucune liste de lecture pour les téléchargements.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Sélectionnez jusqu’à 50 offres par demande.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Sélectionnez jusqu’à 50 épisodes par cible.",
   "catalogSources.refusal.hlsManifest":
     "L’adresse pointe vers un manifeste de flux, pas vers une liste de catalogue.",
   "catalogSources.refusal.idInvalid":

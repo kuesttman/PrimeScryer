@@ -16568,6 +16568,10 @@ const hu: LocaleDictionary = {
     "A forrás átviteli korlátja 1 és 50 közötti érték lehet.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "A feltöltött forráshoz nincs letöltésre használható lejátszási lista.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Kérésenként legfeljebb 50 ajánlatot válasszon.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Célonként legfeljebb 50 epizódot válasszon.",
   "catalogSources.refusal.hlsManifest":
     "A cím katalóguslista helyett egy közvetítés leírófájljára mutat.",
   "catalogSources.refusal.idInvalid":

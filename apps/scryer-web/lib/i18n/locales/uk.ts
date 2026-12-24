@@ -16570,6 +16570,10 @@ const uk: LocaleDictionary = {
     "Ліміт передавань для джерела має становити від 1 до 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Завантажене джерело не має списку відтворення для завантажень.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Виберіть до 50 пропозицій на запит.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Виберіть до 50 епізодів на ціль.",
   "catalogSources.refusal.hlsManifest":
     "Адреса вказує на маніфест потоку, а не на список каталогу.",
   "catalogSources.refusal.idInvalid":

@@ -16859,6 +16859,10 @@ const ro: LocaleDictionary = {
     "Limita de transferuri a sursei trebuie să fie între 1 și 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Sursa încărcată nu are o listă de redare disponibilă pentru descărcări.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Selectează cel mult 50 de oferte per cerere.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Selectează cel mult 50 de episoade per țintă.",
   "catalogSources.refusal.hlsManifest":
     "Adresa indică un manifest de streaming, nu o listă de catalog.",
   "catalogSources.refusal.idInvalid": "ID-ul sursei de catalog nu este valid.",

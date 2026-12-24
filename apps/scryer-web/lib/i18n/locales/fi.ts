@@ -16498,6 +16498,10 @@ const fi: LocaleDictionary = {
     "Lähteen siirtorajan on oltava 1–50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Lähetetyllä lähteellä ei ole soittolistaa latauksia varten.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Valitse enintään 50 tarjousta pyyntöä kohti.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Valitse enintään 50 jaksoa kohdetta kohti.",
   "catalogSources.refusal.hlsManifest":
     "Osoite viittaa suoratoistomanifestiin eikä luetteloon.",
   "catalogSources.refusal.idInvalid":

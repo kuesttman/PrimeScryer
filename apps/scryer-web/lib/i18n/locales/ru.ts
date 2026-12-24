@@ -16701,6 +16701,10 @@ const ru: LocaleDictionary = {
     "Лимит передач для источника должен быть от 1 до 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "У загруженного источника нет плейлиста для скачивания.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Выберите до 50 предложений на запрос.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Выберите до 50 эпизодов на цель.",
   "catalogSources.refusal.hlsManifest":
     "Адрес указывает на манифест потока, а не на список каталога.",
   "catalogSources.refusal.idInvalid": "Недопустимый ID источника каталога.",

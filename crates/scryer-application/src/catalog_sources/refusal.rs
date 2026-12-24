@@ -88,6 +88,10 @@ pub const OFFER_FILENAME_INVALID: &str = "CATALOG_SOURCE_OFFER_FILENAME_INVALID"
 pub const ACQUISITION_CONNECTIONS_INVALID: &str = "CATALOG_SOURCE_ACQUISITION_CONNECTIONS_INVALID";
 /// The source has no recoverable playlist to resolve an offer at transfer time.
 pub const ACQUISITION_UPLOAD_UNAVAILABLE: &str = "CATALOG_SOURCE_ACQUISITION_UPLOAD_UNAVAILABLE";
+/// The number of offers exceeds the acquisition batch limit.
+pub const ACQUISITION_OFFER_LIMIT: &str = "CATALOG_SOURCE_ACQUISITION_OFFER_LIMIT";
+/// An acquisition target contains more episodes than the limit.
+pub const ACQUISITION_EPISODE_LIMIT: &str = "CATALOG_SOURCE_ACQUISITION_EPISODE_LIMIT";
 /// A line of the list is longer than 64 KiB.
 pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
 /// The list has more entries than one snapshot keeps.
@@ -239,6 +243,8 @@ pub const ALL: &[&str] = &[
     OFFER_FILENAME_INVALID,
     ACQUISITION_CONNECTIONS_INVALID,
     ACQUISITION_UPLOAD_UNAVAILABLE,
+    ACQUISITION_OFFER_LIMIT,
+    ACQUISITION_EPISODE_LIMIT,
     LINE_TOO_LONG,
     TOO_MANY_ENTRIES,
     TOO_MANY_CREDENTIALS,
@@ -482,6 +488,8 @@ pub fn describe(reason: &str) -> &'static str {
             "the uploaded source has no recoverable playlist for acquisition"
         }
         LINE_TOO_LONG => "a line of the catalog list is too long",
+        ACQUISITION_OFFER_LIMIT => "the request contains too many offers",
+        ACQUISITION_EPISODE_LIMIT => "an acquisition target contains too many episodes",
         TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
         TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",
         TRUNCATED => "the catalog list ended before it was complete",

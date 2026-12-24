@@ -16229,6 +16229,10 @@ const en: LocaleDictionary = {
     "The source transfer limit must be between 1 and 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "The uploaded source has no playlist available for downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Select up to 50 offers per request.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Select up to 50 episodes per target.",
   "catalogSources.refusal.hlsManifest":
     "The address points to a stream manifest, not a catalog list.",
   "catalogSources.refusal.idInvalid": "The catalog source ID is not valid.",

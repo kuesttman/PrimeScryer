@@ -14892,11 +14892,17 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "无法下载列表。",
   "catalogSources.refusal.fetchTimeout": "下载列表耗时过长。",
   "catalogSources.refusal.offerUrlMissing": "当前播放列表中没有此条目。",
-  "catalogSources.refusal.offerUrlAmbiguous": "此条目在当前播放列表中匹配多个网址。",
-  "catalogSources.refusal.offerFilenameInvalid": "无法从此条目生成安全的文件名。",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "此条目在当前播放列表中匹配多个网址。",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "无法从此条目生成安全的文件名。",
   "catalogSources.refusal.acquisitionConnectionsInvalid":
     "来源的传输上限必须介于 1 和 50 之间。",
-  "catalogSources.refusal.acquisitionUploadUnavailable": "已上传的来源没有可用于下载的播放列表。",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "已上传的来源没有可用于下载的播放列表。",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "每个请求最多选择 50 个条目。",
+  "catalogSources.refusal.acquisitionEpisodeLimit": "每个目标最多选择 50 集。",
   "catalogSources.refusal.hlsManifest": "该地址指向流清单，而不是目录列表。",
   "catalogSources.refusal.idInvalid": "目录源 ID 无效。",
   "catalogSources.refusal.intervalInvalid":

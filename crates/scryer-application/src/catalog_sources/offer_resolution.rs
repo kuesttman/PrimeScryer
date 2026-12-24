@@ -97,7 +97,7 @@ fn scan(
             SanitizeOutcome::Clean(offer) | SanitizeOutcome::Redacted { offer, .. } => offer,
             SanitizeOutcome::Rejected(_) => continue,
         };
-        if let Some(result) = results.get_mut(&offer_key(&offer)) {
+        if let Some(result) = results.get_mut(&offer_key(offer.offer())) {
             match result {
                 Ok(url) if url.0 != entry.url => {
                     *result = Err(ambiguous);

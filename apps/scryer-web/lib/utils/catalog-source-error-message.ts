@@ -62,6 +62,10 @@ export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   CATALOG_SOURCE_BODY_TOO_LARGE: "catalogSources.refusal.bodyTooLarge",
   CATALOG_SOURCE_NOT_M3U: "catalogSources.refusal.notM3u",
   CATALOG_SOURCE_HLS_MANIFEST: "catalogSources.refusal.hlsManifest",
+  CATALOG_SOURCE_ACQUISITION_OFFER_LIMIT:
+    "catalogSources.refusal.acquisitionOfferLimit",
+  CATALOG_SOURCE_ACQUISITION_EPISODE_LIMIT:
+    "catalogSources.refusal.acquisitionEpisodeLimit",
   CATALOG_SOURCE_OFFER_URL_MISSING: "catalogSources.refusal.offerUrlMissing",
   CATALOG_SOURCE_OFFER_URL_AMBIGUOUS:
     "catalogSources.refusal.offerUrlAmbiguous",

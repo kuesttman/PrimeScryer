@@ -16329,6 +16329,10 @@ const cs: LocaleDictionary = {
     "Limit přenosů zdroje musí být od 1 do 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Nahraný zdroj nemá seznam dostupný ke stahování.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Vyberte nejvýše 50 nabídek na požadavek.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Vyberte nejvýše 50 epizod na cíl.",
   "catalogSources.refusal.hlsManifest":
     "Adresa vede na manifest streamu, ne na seznam katalogu.",
   "catalogSources.refusal.idInvalid": "ID zdroje katalogu není platné.",

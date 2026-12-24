@@ -16549,6 +16549,10 @@ const sr: LocaleDictionary = {
     "Ограничење преноса за извор мора бити од 1 до 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Отпремљени извор нема листу за репродукцију доступну за преузимање.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Изаберите највише 50 понуда по захтеву.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Изаберите највише 50 епизода по циљу.",
   "catalogSources.refusal.hlsManifest":
     "Адреса упућује на манифест стрима, а не на листу каталога.",
   "catalogSources.refusal.idInvalid":

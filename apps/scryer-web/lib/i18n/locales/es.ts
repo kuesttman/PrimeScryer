@@ -16816,6 +16816,10 @@ const es: LocaleDictionary = {
     "El límite de transferencias de la fuente debe estar entre 1 y 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "La fuente subida no tiene una lista de reproducción disponible para descargas.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Selecciona hasta 50 ofertas por solicitud.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Selecciona hasta 50 episodios por destino.",
   "catalogSources.refusal.hlsManifest":
     "La dirección apunta a un manifiesto de transmisión, no a una lista de catálogo.",
   "catalogSources.refusal.idInvalid":

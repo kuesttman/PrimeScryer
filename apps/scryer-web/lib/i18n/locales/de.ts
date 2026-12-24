@@ -16760,6 +16760,10 @@ const de: LocaleDictionary = {
     "Das Übertragungslimit der Quelle muss zwischen 1 und 50 liegen.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Für die hochgeladene Quelle ist keine Wiedergabeliste für Downloads verfügbar.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Wählen Sie bis zu 50 Angebote pro Anfrage aus.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Wählen Sie bis zu 50 Episoden pro Ziel aus.",
   "catalogSources.refusal.hlsManifest":
     "Die Adresse zeigt auf ein Stream-Manifest, nicht auf eine Katalogliste.",
   "catalogSources.refusal.idInvalid": "Die ID der Katalogquelle ist ungültig.",

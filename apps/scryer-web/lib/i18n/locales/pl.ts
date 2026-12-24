@@ -16669,6 +16669,10 @@ const pl: LocaleDictionary = {
     "Limit transferów źródła musi wynosić od 1 do 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Przesłane źródło nie ma listy odtwarzania dostępnej do pobierania.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Wybierz do 50 ofert na żądanie.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Wybierz do 50 odcinków na cel.",
   "catalogSources.refusal.hlsManifest":
     "Adres wskazuje na manifest strumienia, a nie na listę katalogu.",
   "catalogSources.refusal.idInvalid":

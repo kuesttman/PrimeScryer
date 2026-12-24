@@ -16132,12 +16132,18 @@ const ko: LocaleDictionary = {
   "catalogSources.refusal.fetchTimeout":
     "목록 다운로드가 너무 오래 걸렸습니다.",
   "catalogSources.refusal.offerUrlMissing": "현재 재생 목록에 오퍼가 없습니다.",
-  "catalogSources.refusal.offerUrlAmbiguous": "현재 재생 목록에서 여러 URL이 오퍼와 일치합니다.",
-  "catalogSources.refusal.offerFilenameInvalid": "오퍼에서 안전한 파일 이름을 만들 수 없습니다.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "현재 재생 목록에서 여러 URL이 오퍼와 일치합니다.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "오퍼에서 안전한 파일 이름을 만들 수 없습니다.",
   "catalogSources.refusal.acquisitionConnectionsInvalid":
     "소스의 전송 한도는 1~50이어야 합니다.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "업로드한 소스에 다운로드에 사용할 재생 목록이 없습니다.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "요청당 오퍼를 최대 50개 선택할 수 있습니다.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "대상당 에피소드를 최대 50개 선택할 수 있습니다.",
   "catalogSources.refusal.hlsManifest":
     "주소가 카탈로그 목록이 아닌 스트림 매니페스트를 가리킵니다.",
   "catalogSources.refusal.idInvalid": "카탈로그 소스 ID가 올바르지 않습니다.",

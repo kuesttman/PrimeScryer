@@ -16608,6 +16608,10 @@ const nl: LocaleDictionary = {
     "De overdrachtslimiet van de bron moet tussen 1 en 50 liggen.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "De geüploade bron heeft geen afspeellijst beschikbaar voor downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Selecteer maximaal 50 aanbiedingen per aanvraag.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Selecteer maximaal 50 afleveringen per doel.",
   "catalogSources.refusal.hlsManifest":
     "Het adres verwijst naar een streammanifest, niet naar een cataloguslijst.",
   "catalogSources.refusal.idInvalid": "De ID van de catalogusbron is ongeldig.",

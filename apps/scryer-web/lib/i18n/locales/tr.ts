@@ -16280,6 +16280,10 @@ const tr: LocaleDictionary = {
     "Kaynağın aktarım sınırı 1 ile 50 arasında olmalıdır.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Yüklenen kaynağın indirmeler için kullanılabilir bir oynatma listesi yok.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "İstek başına en fazla 50 teklif seçin.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Hedef başına en fazla 50 bölüm seçin.",
   "catalogSources.refusal.hlsManifest":
     "Adres katalog listesi yerine bir akış bildirim dosyasına işaret ediyor.",
   "catalogSources.refusal.idInvalid": "Katalog kaynağının kimliği geçersiz.",

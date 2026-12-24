@@ -16531,6 +16531,10 @@ const da: LocaleDictionary = {
     "Kildens grænse for overførsler skal være mellem 1 og 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Den uploadede kilde har ingen afspilningsliste til downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Vælg højst 50 tilbud pr. anmodning.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Vælg højst 50 episoder pr. mål.",
   "catalogSources.refusal.hlsManifest":
     "Adressen peger på et streamingmanifest, ikke på en katalogliste.",
   "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldigt.",

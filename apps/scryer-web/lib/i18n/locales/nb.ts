@@ -16561,6 +16561,10 @@ const nb: LocaleDictionary = {
     "Kildens overføringsgrense må være mellom 1 og 50.",
   "catalogSources.refusal.acquisitionUploadUnavailable":
     "Den opplastede kilden har ingen spilleliste tilgjengelig for nedlasting.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Velg opptil 50 tilbud per forespørsel.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Velg opptil 50 episoder per mål.",
   "catalogSources.refusal.hlsManifest":
     "Adressen peker til et strømmemanifest, ikke en katalogliste.",
   "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldig.",
