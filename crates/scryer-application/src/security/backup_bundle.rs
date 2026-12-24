@@ -1846,8 +1846,8 @@ fn validate_upstream_table_set(
     let missing = expected_tables
         .difference(manifest_tables)
         .filter(|table| {
-            !preserved.contains(*table)
-                && !(table.as_str() == "ps_catalog_offer_downloads"
+            !(preserved.contains(*table)
+                || table.as_str() == "ps_catalog_offer_downloads"
                     && manifest_tables.contains("ps_catalog_sources"))
         })
         .cloned()

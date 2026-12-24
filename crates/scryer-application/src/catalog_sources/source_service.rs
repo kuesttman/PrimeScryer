@@ -13,6 +13,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
+
 use super::comparison_service::{checked_id, checked_limit};
 use super::domain::{
     CatalogSnapshot, CatalogSource, DEFAULT_SYNC_INTERVAL_SECONDS, MAX_SOURCE_NAME_CHARS,
