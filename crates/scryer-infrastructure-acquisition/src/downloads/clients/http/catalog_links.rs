@@ -323,6 +323,13 @@ mod tests {
         ) -> AppResult<()> {
             unreachable!("not a recovery fixture")
         }
+        async fn finish_offer_download_batch(
+            &self,
+            _: Vec<(DownloadId, Option<&'static str>)>,
+            _: DateTime<Utc>,
+        ) -> AppResult<()> {
+            unreachable!("not a submission fixture")
+        }
         async fn finish_offer_download(
             &self,
             _: DownloadId,

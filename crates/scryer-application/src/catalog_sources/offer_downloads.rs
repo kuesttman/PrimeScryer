@@ -352,6 +352,13 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<()>;
 
+    /// Closes a submission batch of up to `MAX_OFFER_DOWNLOAD_BATCH` open reservations.
+    async fn finish_offer_download_batch(
+        &self,
+        entries: Vec<(DownloadId, Option<&'static str>)>,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+
     /// Closes an open reservation while preserving the offer's durable link.
     async fn finish_offer_download(
         &self,

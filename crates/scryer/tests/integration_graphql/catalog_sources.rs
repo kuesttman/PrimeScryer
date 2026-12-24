@@ -2210,6 +2210,31 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     .unwrap();
     assert_eq!(offers.len(), 2);
 
+    let mut candidates = repository
+        .offer_download_candidates(&offers[1..])
+        .await
+        .unwrap();
+    let reservation = OfferDownloadReservation::new(
+        candidates.pop().unwrap().offer,
+        OfferDownloadTarget::new("second-film".into(), Vec::new()).unwrap(),
+    )
+    .unwrap();
+    let OfferDownloadAdmission::Created(orphan) = repository
+        .reserve_offer_download(reservation, now)
+        .await
+        .unwrap()
+    else {
+        panic!("the orphan fixture must have an open reservation");
+    };
+    harness.app.recover_catalog_offer_downloads().await.unwrap();
+    let still_open = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM ps_catalog_offer_downloads WHERE download_id = ? AND closed_at IS NULL)"
+    ).bind(orphan.as_str()).fetch_one(harness.ctx.db.pool()).await.unwrap();
+    assert!(
+        still_open,
+        "a missing queue file must not close reservations"
+    );
+
     // Hold the synthetic playlist response after the synchronization.
     // A queued job remains active while the next request checks its ID.
     harness.list_server.set_open(false);
@@ -2232,22 +2257,6 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     assert_eq!(existing["status"], "EXISTING", "{existing}");
     assert_eq!(existing["downloadId"], created["downloadId"]);
 
-    let mut candidates = repository
-        .offer_download_candidates(&offers[1..])
-        .await
-        .unwrap();
-    let reservation = OfferDownloadReservation::new(
-        candidates.pop().unwrap().offer,
-        OfferDownloadTarget::new("second-film".into(), Vec::new()).unwrap(),
-    )
-    .unwrap();
-    let OfferDownloadAdmission::Created(orphan) = repository
-        .reserve_offer_download(reservation, now)
-        .await
-        .unwrap()
-    else {
-        panic!("the orphan fixture must have an open reservation");
-    };
     let replacement = harness
         .data(DOWNLOAD, input(&offers[1], "second-film"))
         .await;

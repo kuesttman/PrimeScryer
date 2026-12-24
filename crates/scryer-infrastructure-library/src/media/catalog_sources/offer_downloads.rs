@@ -510,6 +510,69 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         }
     }
 
+    async fn finish_offer_download_batch(
+        &self,
+        entries: Vec<(DownloadId, Option<&'static str>)>,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        if entries.len() > MAX_OFFER_DOWNLOAD_BATCH {
+            return Err(AppError::Repository(
+                "catalog download close batch exceeds its limit".into(),
+            ));
+        }
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "finish_catalog_offer_download_batch",
+            |tx| {
+                let postgres = is_postgres_tx(tx);
+                let ids = entries
+                    .iter()
+                    .map(|(id, _)| SqlArg::Text(id.as_str()))
+                    .collect::<Vec<_>>();
+                let locks = format!(
+                    "SELECT id FROM ps_catalog_sources WHERE id IN (
+                     SELECT source_id FROM ps_catalog_offer_downloads
+                     WHERE closed_at IS NULL AND download_id IN ({})
+                 ) ORDER BY id FOR UPDATE",
+                    bind_slots(ids.len()),
+                );
+                let mut args = entries
+                    .iter()
+                    .flat_map(|(id, reason)| {
+                        [
+                            SqlArg::Text(id.as_str()),
+                            SqlArg::OptText(reason.map(str::to_owned)),
+                        ]
+                    })
+                    .collect::<Vec<_>>();
+                args.push(time_arg(postgres, now));
+                let (id, reason) = if postgres {
+                    ("r.id::text", "r.reason::text")
+                } else {
+                    ("r.id", "r.reason")
+                };
+                let update = format!(
+                    "WITH retired(id, reason) AS (VALUES {})
+                 UPDATE ps_catalog_offer_downloads AS d
+                 SET closed_at = {{}}, failure_reason = {reason}
+                 FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL",
+                    value_rows(entries.len(), 2),
+                );
+                Box::pin(async move {
+                    if postgres {
+                        SqlRuntime::execute(SqlExec::Tx(tx), &locks, &ids).await?;
+                    }
+                    SqlRuntime::execute(SqlExec::Tx(tx), &update, &args).await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn finish_offer_download(
         &self,
         download_id: DownloadId,
