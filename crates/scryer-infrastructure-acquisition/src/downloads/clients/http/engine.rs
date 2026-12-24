@@ -120,6 +120,7 @@ pub(crate) struct HttpEngine {
     #[cfg(test)]
     progress_writes: AtomicU64,
     started: OnceCell<()>,
+    has_queue_document: AtomicBool,
     /// Whether the client is enabled. A disabled engine starts no transfer,
     /// and a running one stops after the file it is on.
     enabled: AtomicBool,
@@ -192,14 +193,15 @@ impl HttpEngine {
             }),
             clock: std::sync::Mutex::new(system_clock()),
             inner: Mutex::new(EngineInner::default()),
-            persist_requests: AtomicU64::new(0),
             catalog_admissions: std::sync::Mutex::default(),
+            persist_requests: AtomicU64::new(0),
             save_lock: Mutex::new(0),
             #[cfg(test)]
             document_writes: AtomicU64::new(0),
             #[cfg(test)]
             progress_writes: AtomicU64::new(0),
             started: OnceCell::new(),
+            has_queue_document: AtomicBool::new(false),
             enabled: AtomicBool::new(true),
             predecessor: std::sync::Mutex::new(predecessor),
             shutdown: CancellationToken::new(),
@@ -332,9 +334,9 @@ impl HttpEngine {
     /// jobs stay recorded as they were, for the successor to resume.
     pub(crate) fn begin_shutdown(&self) {
         self.shutdown.cancel();
+        self.clear_catalog_admissions();
         self.tasks.close();
     }
-        self.clear_catalog_admissions();
 
     /// The engine's workers, for a successor to wait on.
     pub(crate) fn workers(&self) -> TaskTracker {
@@ -350,11 +352,11 @@ impl HttpEngine {
     /// to the queue. Enabling schedules the queue again.
     pub(crate) fn set_enabled(self: &Arc<Self>, enabled: bool) {
         let was = self.enabled.swap(enabled, Ordering::AcqRel);
-        if enabled
-            && !was
         if !enabled {
             self.clear_catalog_admissions();
         }
+        if enabled
+            && !was
             && !self.shutdown.is_cancelled()
             && tokio::runtime::Handle::try_current().is_ok()
         {
@@ -395,7 +397,10 @@ impl HttpEngine {
                 // Once per start, before anything writes: no current writer
                 // uses these names, so this cannot race a save.
                 self.store.remove_legacy_staging().await;
-                let mut document = self.store.load().await?;
+                let stored = self.store.load_if_present().await?;
+                self.has_queue_document
+                    .store(stored.is_some(), Ordering::Release);
+                let mut document = stored.unwrap_or_else(HttpStateStore::empty_document);
                 let mut changed = false;
                 for job in &mut document.jobs {
                     if job.state.is_terminal() {
@@ -442,6 +447,7 @@ impl HttpEngine {
         // Copy under the lock, serialize and write after releasing it.
         let snapshot = self.inner.lock().await.document.clone();
         self.store.save(&snapshot).await?;
+        self.has_queue_document.store(true, Ordering::Release);
         drop(snapshot);
         *covered = covers;
         #[cfg(test)]
@@ -584,6 +590,10 @@ impl HttpEngine {
             .iter()
             .find(|job| job.id == id)
             .map(|job| (job.clone(), live_of(&inner, job))))
+    }
+
+    pub(crate) fn has_queue_document(&self) -> bool {
+        self.has_queue_document.load(Ordering::Acquire)
     }
 
     /// The jobs `matches` accepts, with live progress for those running.
@@ -742,16 +752,6 @@ impl HttpEngine {
         }
     }
 
-    /// Start queued jobs up to the concurrency and per-host limits.
-    ///
-    /// Boxed with an explicit `Send` bound: a finishing worker calls back in
-    /// here, and the recursion through the spawned worker would otherwise
-    /// leave the compiler unable to prove the future `Send`.
-    fn schedule(self: &Arc<Self>) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(self.schedule_inner())
-    }
-
-    async fn schedule_inner(self: &Arc<Self>) {
     fn catalog_admissions(&self) -> std::sync::MutexGuard<'_, HashMap<String, CatalogAdmission>> {
         self.catalog_admissions
             .lock()
@@ -766,6 +766,16 @@ impl HttpEngine {
         }
     }
 
+    /// Start queued jobs up to the concurrency and per-host limits.
+    ///
+    /// Boxed with an explicit `Send` bound: a finishing worker calls back in
+    /// here, and the recursion through the spawned worker would otherwise
+    /// leave the compiler unable to prove the future `Send`.
+    fn schedule(self: &Arc<Self>) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(self.schedule_inner())
+    }
+
+    async fn schedule_inner(self: &Arc<Self>) {
         if self.shutdown.is_cancelled() || self.started.get().is_none() || !self.is_enabled() {
             return;
         }
@@ -783,6 +793,10 @@ impl HttpEngine {
                 (job.id.clone(), key.map(str::to_owned))
             })
             .collect::<Vec<_>>();
+        let mut admissions = self.catalog_admissions();
+        if self.shutdown.is_cancelled() || !self.is_enabled() {
+            return;
+        }
         for (id, catalog_key) in candidates {
             let has_slot = inner.running.len() < limits.max_concurrent_downloads.max(1);
             let admission = match (catalog_key, self.link_source.get()) {
@@ -791,10 +805,6 @@ impl HttpEngine {
                         let cancel = self.shutdown.child_token();
                         admissions.insert(id.clone(), CatalogAdmission::Waiting(cancel.clone()));
                         let engine = Arc::clone(self);
-        let mut admissions = self.catalog_admissions();
-        if self.shutdown.is_cancelled() || !self.is_enabled() {
-            return;
-        }
                         let source = Arc::clone(source);
                         self.tasks.spawn(async move {
                             let permit = tokio::select! {
@@ -1178,6 +1188,14 @@ impl HttpEngine {
             key,
             purpose,
         };
+        let catalog =
+            scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
+                key,
+            )
+            .is_some();
+        let clock = self.clock();
+        let started = clock();
+        let mut waited = Duration::ZERO;
         let mut waits = 0u32;
         loop {
             let outcome = tokio::select! {
@@ -1188,14 +1206,6 @@ impl HttpEngine {
                 LinkOutcome::Ready(link) => return Ok(link),
                 LinkOutcome::Refused { reason, message } => {
                     return Err(TransferError::Refused(reason, message));
-        let catalog =
-            scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
-                key,
-            )
-            .is_some();
-        let clock = self.clock();
-        let started = clock();
-        let mut waited = Duration::ZERO;
                 }
                 LinkOutcome::RetryAfter { wait, message } => {
                     waits += 1;

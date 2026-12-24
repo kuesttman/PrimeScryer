@@ -2415,7 +2415,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 Some(self.settings.clone()),
                 Some(links.clone()),
             )?;
-            for (job, _) in client.engine().jobs_where(super::http::catalog_job).await? {
+            let engine = client.engine();
+            let catalog_jobs = engine.jobs_where(super::http::catalog_job).await?;
+            if !engine.has_queue_document() {
+                tracing::warn!(client_id = %config.id, "catalog offer reconciliation skipped because the HTTP queue document is missing");
+                return Ok(None);
+            }
+            for (job, _) in catalog_jobs {
                 if let Some(id) = job
                     .files
                     .iter()
