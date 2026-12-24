@@ -457,13 +457,10 @@ fn validator_changed(recorded: &RecordedValidator, response: Option<&RecordedVal
 // Catalog requests do not send these persisted digests as If-Range.
 fn catalog_validator(validator: RecordedValidator) -> RecordedValidator {
     let hash = |value: String| {
-        let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, value.as_bytes());
-        use std::fmt::Write as _;
-        let mut encoded = String::with_capacity(64);
-        for byte in digest.as_ref() {
-            let _ = write!(encoded, "{byte:02x}");
-        }
-        encoded
+        scryer_application::blake3_identity_hex(
+            scryer_application::HashDomain::CatalogHttpValidator,
+            value,
+        )
     };
     match validator.etag {
         Some(etag) => RecordedValidator {

@@ -410,6 +410,8 @@ pub enum HashDomain {
     McpConfirmationBinding,
     /// PrimeScryer catalog offer key (weak identity, `key_version` 1).
     CatalogSourceOfferKey,
+    /// Identity of an HTTP representation validator for a catalog transfer.
+    CatalogHttpValidator,
     /// PrimeScryer snapshot fingerprint over offer keys and multiplicities.
     CatalogSourceKeyFingerprint,
     /// PrimeScryer identity of one credential seen in a sync (in memory only).
@@ -468,6 +470,7 @@ impl HashDomain {
             Self::GatewayCompatibilityPollPhase => "scryer.metadata-gateway.poll-phase.v1",
             Self::McpConfirmationToken => "scryer.mcp.confirmation-token.v1",
             Self::McpConfirmationBinding => "scryer.mcp.confirmation-binding.v1",
+            Self::CatalogHttpValidator => "primescryer.catalog-source.http-validator.v1",
             Self::CatalogSourceOfferKey => "primescryer.catalog-source.offer-key.v1",
             Self::CatalogSourceKeyFingerprint => "primescryer.catalog-source.key-fingerprint.v1",
             Self::CatalogSourceCredentialIdentity => {

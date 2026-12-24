@@ -2415,11 +2415,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 Some(self.settings.clone()),
                 Some(links.clone()),
             )?;
-            for (job, _) in client
-                .engine()
-                .jobs_where(|job| super::http::catalog_job(job))
-                .await?
-            {
+            for (job, _) in client.engine().jobs_where(super::http::catalog_job).await? {
                 if let Some(id) = job
                     .files
                     .iter()
