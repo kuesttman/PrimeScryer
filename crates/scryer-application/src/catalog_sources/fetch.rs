@@ -289,15 +289,13 @@ impl HttpCatalogListFetcher {
 /// Parses HTTP delay-seconds or an HTTP date relative to a supplied clock.
 pub fn retry_after(raw: &str, now: chrono::DateTime<chrono::Utc>) -> Option<Duration> {
     let raw = raw.trim();
-    if let Ok(seconds) = raw.parse::<u64>() {
-        return Some(Duration::from_secs(seconds));
-    }
-    let at = chrono::DateTime::parse_from_rfc2822(raw).ok()?;
-    Some(
-        (at.with_timezone(&chrono::Utc) - now)
-            .to_std()
-            .unwrap_or(Duration::ZERO),
-    )
+    let delay = if let Ok(seconds) = raw.parse::<u64>() {
+        Duration::from_secs(seconds)
+    } else {
+        let at = chrono::DateTime::parse_from_rfc2822(raw).ok()?;
+        (at.with_timezone(&chrono::Utc) - now).to_std().ok()?
+    };
+    (!delay.is_zero()).then_some(delay)
 }
 
 /// Which hop a destination refusal is about.

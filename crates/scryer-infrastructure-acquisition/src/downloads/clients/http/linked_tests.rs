@@ -760,10 +760,14 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
     let first_id = DownloadId::new();
     let first_key = offer_download_link_key(first_id);
     let url = server.uri();
-    let links = ScriptedLinks::new(move |request, _| {
+    let links = ScriptedLinks::new(move |request, earlier| {
         if request.key == first_key {
             LinkOutcome::RetryAfter {
-                wait: None,
+                wait: if earlier == 0 {
+                    Some(Duration::ZERO)
+                } else {
+                    None
+                },
                 message: "synthetic unavailable source".into(),
             }
         } else {
@@ -789,10 +793,7 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
     let request = |name: &str, id: DownloadId| {
         let mut request = job_request(
             name,
-            vec![media(
-                &format!("{name}.avi"),
-                &offer_download_link_key(id),
-            )],
+            vec![media(&format!("{name}.avi"), &offer_download_link_key(id))],
         );
         request.download_id = Some(id.to_wire());
         request.verify.require_video = false;

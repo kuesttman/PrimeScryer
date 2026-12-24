@@ -387,11 +387,21 @@ mod tests {
     async fn catalog_link_honors_playlist_retry_after_and_rechecks_authorization() {
         tokio::time::timeout(std::time::Duration::from_secs(30), async {
             let server = MockServer::start().await;
-            Mock::given(method("GET"))
-                .respond_with(ResponseTemplate::new(503).insert_header("Retry-After", "9"))
-                .expect(1)
-                .mount(&server)
-                .await;
+            let cases = [
+                ("9", Some(std::time::Duration::from_secs(9))),
+                ("0", None),
+                ("Sat, 01 Jan 2000 00:00:00 GMT", None),
+                ("invalid", None),
+            ];
+            for (index, (header, _)) in cases.iter().enumerate() {
+                Mock::given(method("GET"))
+                    .respond_with(ResponseTemplate::new(503).insert_header("Retry-After", *header))
+                    .with_priority(u8::try_from(index + 1).unwrap())
+                    .up_to_n_times(1)
+                    .expect(1)
+                    .mount(&server)
+                    .await;
+            }
             let id = DownloadId::new();
             let repository = Arc::new(FixtureTicket {
                 id,
@@ -414,10 +424,15 @@ mod tests {
                 purpose: LinkPurpose::Start,
             };
             let _permit = links.admit(&key).await.unwrap().unwrap();
-            assert!(
-                matches!(links.resolve(&request).await, LinkOutcome::RetryAfter { wait, .. }
-                if wait == Some(std::time::Duration::from_secs(9)))
-            );
+            for (header, expected) in cases {
+                assert!(
+                    matches!(
+                        links.resolve(&request).await,
+                        LinkOutcome::RetryAfter { wait, .. } if wait == expected
+                    ),
+                    "{header}"
+                );
+            }
             repository.allowed.store(false, Ordering::Relaxed);
             assert!(matches!(
                 links.resolve(&request).await,

@@ -1247,6 +1247,20 @@ impl HttpEngine {
             .is_some();
         let clock = self.clock();
         let started = tokio::time::Instant::now();
+        if catalog
+            && self
+                .inner
+                .lock()
+                .await
+                .catalog_retries
+                .get(job_id)
+                .is_some_and(|retry| retry.deadline <= started)
+        {
+            return Err(TransferError::Refused(
+                scryer_application::http_release_refusal::LINK_UNAVAILABLE,
+                "no download link within the retry window".into(),
+            ));
+        }
         let mut waits = 0u32;
         loop {
             let outcome = tokio::select! {
@@ -1283,7 +1297,9 @@ impl HttpEngine {
                         }
                         retry.waits += 1;
                         return Err(TransferError::DeferCatalogLink(
-                            link_wait(wait, retry.waits).min(remaining),
+                            link_wait(wait.filter(|delay| !delay.is_zero()), retry.waits)
+                                .max(Duration::from_secs(5))
+                                .min(remaining),
                         ));
                     }
                     waits += 1;
