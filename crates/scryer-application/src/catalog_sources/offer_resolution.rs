@@ -616,9 +616,9 @@ mod tests {
                 assert!(starts.try_recv().is_err());
             }
 
-            for key in [other_key, third_key] {
+            for key in [&other_key, &third_key] {
                 tokio::time::advance(MISSING_CACHE_VALIDITY + Duration::from_secs(1)).await;
-                let queued = resolver.resolve(request(key, false));
+                let queued = resolver.resolve(request(key.clone(), false));
                 tokio::pin!(queued);
                 assert!(matches!(poll!(&mut queued), std::task::Poll::Ready(Ok(_))));
                 assert!(starts.try_recv().is_err());
