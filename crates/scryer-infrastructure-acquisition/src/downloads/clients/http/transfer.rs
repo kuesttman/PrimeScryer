@@ -1684,6 +1684,8 @@ async fn stream_body(
         .map_err(|error| disk_error(&part_path, &error))?;
     let mut output = BufWriter::with_capacity(WRITE_BUFFER_BYTES, opened);
 
+    let mut signature = (offset == 0 && is_catalog_offer(file))
+        .then(|| Vec::with_capacity(OFFER_CONTAINER_PREFIX_BYTES));
     let mut written = offset;
     let mut unrecorded = 0u64;
     let mut last_checkpoint = tokio::time::Instant::now();
@@ -1726,6 +1728,18 @@ async fn stream_body(
         {
             checkpoint_written(context, file, &mut output, &part_path, written).await?;
             return Err(StreamError::Cancelled);
+        }
+        if let Some(prefix) = &mut signature {
+            let take = chunk.len().min(OFFER_CONTAINER_PREFIX_BYTES - prefix.len());
+            prefix.extend_from_slice(&chunk[..take]);
+            if offer_video_extension(None, None, prefix).is_some() {
+                signature = None;
+            } else if prefix.len() == OFFER_CONTAINER_PREFIX_BYTES {
+                return Err(StreamError::Refused(
+                    http_release_refusal::UNKNOWN_CONTAINER,
+                    "the payload could not be identified as a supported video container; the partial was preserved".into(),
+                ));
+            }
         }
         output
             .write_all(&chunk)
@@ -1883,9 +1897,14 @@ async fn finish_file(
             ));
         }
         let opened = Disk::process()
-            .open(&part_path, Open::read())
+            .open(&part_path, Open::read().without_following_links())
             .await
             .map_err(|_| TransferError::Permanent("could not read the completed partial".into()))?;
+        if !verified_catalog_partial(file, &opened).await {
+            return Err(TransferError::Permanent(
+                "the original catalog partial could not be verified".into(),
+            ));
+        }
         let mut prefix = Vec::with_capacity(OFFER_CONTAINER_PREFIX_BYTES);
         opened
             .take(OFFER_CONTAINER_PREFIX_BYTES as u64)

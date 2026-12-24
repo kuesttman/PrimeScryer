@@ -893,6 +893,204 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
 }
 
 #[tokio::test]
+async fn cancelling_a_catalog_job_keeps_the_checkpointed_partial() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    const PREFIX: &[u8] = b"RIFF\x10\0\0\0AVI ";
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        tokio::time::timeout(WAIT_BOUND, async {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                request.push(stream.read_u8().await.unwrap());
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            stream.write_all(PREFIX).await.unwrap();
+            let mut eof = [0_u8; 1];
+            assert_eq!(stream.read(&mut eof).await.unwrap(), 0);
+        })
+        .await
+        .unwrap();
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!("http://{address}/catalog-body");
+    let engine = HttpEngine::new_with_link_source(
+        "catalog-cancel".into(),
+        dir.path().to_path_buf(),
+        HttpEngineLimits {
+            max_concurrent_downloads: 1,
+            max_connections_per_host: 1,
+            bandwidth_limit_kbps: None,
+        },
+        Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            Default::default(),
+            &[address.port()],
+        ))),
+        "catalog-cancel".into(),
+        None,
+        Some(ScriptedLinks::new(move |_, _| ready(&url))),
+    );
+    engine.set_checkpoint_cadence(1, Duration::from_hours(1));
+    let download_id = DownloadId::new();
+    let key = offer_download_link_key(download_id);
+    let mut request = job_request("catalog-cancel", vec![media("fixture.avi", &key)]);
+    request.download_id = Some(download_id.to_wire());
+    request.verify.require_video = false;
+    let id = engine.add_linked_job(request).await.unwrap();
+    let checkpointed = wait_for(&engine, &id, |job| {
+        job.files[0].bytes_done == PREFIX.len() as u64
+    })
+    .await;
+    engine.remove(&id, false).await.unwrap();
+    tokio::time::timeout(WAIT_BOUND, server)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(engine.job(&id).await.unwrap().is_none());
+    assert_eq!(
+        tokio::fs::read(checkpointed.files[0].part_path())
+            .await
+            .unwrap(),
+        PREFIX
+    );
+    assert!(!checkpointed.files[0].final_path.exists());
+}
+
+#[tokio::test]
+async fn catalog_disk_resume_checks_the_validator_and_preserves_foreign_partials() {
+    use scryer_application::disk::{Disk, Open};
+
+    const AVI: &[u8] = b"RIFF\x10\0\0\0AVI synthetic data";
+    const OFFSET: usize = 12;
+    let server = MockServer::start().await;
+    for path_suffix in ["range", "truncate", "foreign"] {
+        let route = format!("/{path_suffix}");
+        let response = if path_suffix == "range" {
+            ResponseTemplate::new(206)
+                .insert_header(
+                    "Content-Range",
+                    format!("bytes {OFFSET}-{}/{}", AVI.len() - 1, AVI.len()),
+                )
+                .insert_header("ETag", ETAG)
+                .set_body_bytes(&AVI[OFFSET..])
+        } else {
+            ResponseTemplate::new(200)
+                .insert_header("ETag", "\"replacement\"")
+                .set_body_bytes(AVI)
+        };
+        Mock::given(method("GET"))
+            .and(path(route.as_str()))
+            .and(header("range", format!("bytes={OFFSET}-").as_str()))
+            .respond_with(response)
+            .with_priority(1)
+            .expect(1)
+            .mount(&server)
+            .await;
+        if path_suffix != "range" {
+            Mock::given(method("GET"))
+                .and(path(route.as_str()))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI))
+                .with_priority(2)
+                .expect(1)
+                .mount(&server)
+                .await;
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let download_id = DownloadId::new();
+        let key = offer_download_link_key(download_id);
+        let mut request = job_request("catalog-resume", vec![media("fixture.avi", &key)]);
+        request.download_id = Some(download_id.to_wire());
+        request.verify.require_video = false;
+        let mut job = plan_linked_job(
+            request,
+            dir.path(),
+            "catalog-resume".into(),
+            chrono::Utc::now(),
+        )
+        .unwrap();
+        job.state = HttpJobState::Downloading;
+        let file = &mut job.files[0];
+        let part = part_path_for(&file.final_path, 1);
+        tokio::fs::create_dir_all(part.parent().unwrap())
+            .await
+            .unwrap();
+        tokio::fs::write(&part, &AVI[..OFFSET]).await.unwrap();
+        let opened = Disk::process().open(&part, Open::read()).await.unwrap();
+        let (device, inode) = Disk::process()
+            .opened_single_link_file_number(&opened)
+            .await
+            .unwrap();
+        drop(opened);
+        let neighbor = part.with_extension("other-job.part");
+        if path_suffix == "foreign" {
+            tokio::fs::rename(&part, &neighbor).await.unwrap();
+            tokio::fs::write(&part, b"foreign data").await.unwrap();
+        }
+        file.partial_path = Some(part.clone());
+        file.catalog_partial_identity =
+            Some(super::state::CatalogPartialIdentity { device, inode });
+        file.bytes_done = OFFSET as u64;
+        file.total_bytes = Some(AVI.len() as u64);
+        file.validator = Some(RecordedValidator {
+            etag: Some(scryer_application::blake3_identity_hex(
+                scryer_application::HashDomain::CatalogHttpValidator,
+                ETAG.to_owned(),
+            )),
+            last_modified: None,
+        });
+        let client_id = "catalog-resume-test";
+        HttpStateStore::for_client(dir.path(), client_id)
+            .save(&HttpQueueDocument {
+                version: 1,
+                jobs: vec![job.clone()],
+            })
+            .await
+            .unwrap();
+        let url = format!("{}{route}", server.uri());
+        let engine = HttpEngine::new_with_link_source(
+            client_id.into(),
+            dir.path().to_path_buf(),
+            HttpEngineLimits {
+                max_concurrent_downloads: 1,
+                max_connections_per_host: 1,
+                bandwidth_limit_kbps: None,
+            },
+            Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                Default::default(),
+                &[server.address().port()],
+            ))),
+            "catalog-resume-test".into(),
+            None,
+            Some(ScriptedLinks::new(move |_, _| ready(&url))),
+        );
+        engine.ensure_started().await.unwrap();
+        let done = wait_for(&engine, &job.id, |job| job.state.is_terminal()).await;
+        assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+        assert_eq!(
+            tokio::fs::read(&done.files[0].final_path).await.unwrap(),
+            AVI
+        );
+        assert_eq!(
+            done.files[0].attempt,
+            if path_suffix == "range" { 1 } else { 2 }
+        );
+        if path_suffix == "foreign" {
+            assert_eq!(tokio::fs::read(&part).await.unwrap(), b"foreign data");
+            assert_eq!(tokio::fs::read(&neighbor).await.unwrap(), &AVI[..OFFSET]);
+        } else {
+            assert_eq!(done.files[0].partial_path.as_ref(), Some(&part));
+        }
+    }
+}
+
+#[tokio::test]
 async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
     let server = MockServer::start().await;
     let forbidden = MockServer::start().await;

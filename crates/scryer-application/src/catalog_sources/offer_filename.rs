@@ -80,13 +80,15 @@ fn signature_video_extension(prefix: &[u8]) -> Option<&'static str> {
     if prefix.starts_with(b"RIFF") && prefix.get(8..12) == Some(b"AVI ") {
         return Some("avi");
     }
-    if prefix.get(4..8) == Some(b"ftyp")
-        && matches!(
-            prefix.get(8..12),
-            Some(b"isom" | b"iso2" | b"iso5" | b"iso6" | b"mp41" | b"mp42" | b"avc1" | b"M4V ")
-        )
-    {
-        return Some("mp4");
+    if prefix.get(4..8) == Some(b"ftyp") {
+        return match prefix.get(8..12) {
+            Some(b"qt  ") => Some("mov"),
+            Some(
+                b"isom" | b"iso2" | b"iso4" | b"iso5" | b"iso6" | b"mp41" | b"mp42" | b"avc1"
+                | b"M4V " | b"dash" | b"MSNV",
+            ) => Some("mp4"),
+            _ => None,
+        };
     }
     if prefix.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
         // The EBML document type element encodes these short strings with
@@ -238,6 +240,10 @@ mod tests {
         for (prefix, expected) in [
             (b"RIFF\0\0\0\0AVI ".as_slice(), "avi"),
             (b"\0\0\0\x18ftypisom".as_slice(), "mp4"),
+            (b"\0\0\0\x18ftypiso4".as_slice(), "mp4"),
+            (b"\0\0\0\x18ftypdash".as_slice(), "mp4"),
+            (b"\0\0\0\x18ftypMSNV".as_slice(), "mp4"),
+            (b"\0\0\0\x18ftypqt  ".as_slice(), "mov"),
             (b"\x1a\x45\xdf\xa3\x42\x82\x84webm".as_slice(), "webm"),
             (b"\x1a\x45\xdf\xa3\x42\x82\x88matroska".as_slice(), "mkv"),
         ] {
