@@ -1383,6 +1383,16 @@ impl AppUseCase {
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
         }
+        if !general_settings.keep_history_forever
+            && let Some(catalog) = self.catalog_sources()
+        {
+            catalog
+                .sources
+                .prune_closed_offer_downloads(
+                    Utc::now() - chrono::Duration::days(history_retention_days),
+                )
+                .await?;
+        }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
         self.purge_ended_transcode_jobs(

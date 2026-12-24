@@ -144,7 +144,7 @@ async fn reserve_batch(
          (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
           target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at)
          VALUES {}
-         ON CONFLICT (offer_id, target_title_id, target_scope_key) WHERE closed_at IS NULL
+         ON CONFLICT (source_id, offer_key_version, offer_key, target_title_id, target_scope_key) WHERE closed_at IS NULL
          DO NOTHING RETURNING download_id",
         value_rows(eligible.len(), 11),
     );
@@ -178,17 +178,26 @@ async fn reserve_batch(
         .map(|(_, row)| request_key(row))
         .collect::<HashSet<_>>();
     let lookup = format!(
-        "WITH requested(offer_id, title_id, scope_key) AS (VALUES {})
-         SELECT d.offer_id, d.target_title_id, d.target_scope_key, d.target_episode_ids, d.download_id
+        "WITH requested(source_id, key_version, offer_key, title_id, scope_key) AS (VALUES {})
+         SELECT d.source_id, d.offer_key_version, d.offer_key, d.target_title_id, d.target_scope_key, d.target_episode_ids, d.download_id
          FROM requested r JOIN ps_catalog_offer_downloads d
-            ON d.offer_id = r.offer_id AND d.target_title_id = r.title_id
+            ON d.source_id = r.source_id AND d.offer_key_version = r.key_version
+            AND d.offer_key = r.offer_key AND d.target_title_id = r.title_id
             AND d.target_scope_key = r.scope_key
          WHERE d.closed_at IS NULL",
-        value_rows(requests.len(), 3),
+        value_rows(requests.len(), 5),
     );
     let args = requests
         .into_iter()
-        .flat_map(|(offer, title, scope)| [offer, title, scope].map(SqlArg::Text))
+        .flat_map(|(source, version, offer, title, scope)| {
+            [
+                SqlArg::Text(source),
+                SqlArg::I64(version),
+                SqlArg::Text(offer),
+                SqlArg::Text(title),
+                SqlArg::Text(scope),
+            ]
+        })
         .collect::<Vec<_>>();
     let open = SqlRuntime::fetch_all(SqlExec::Tx(tx), &lookup, &args)
         .await?
@@ -196,7 +205,9 @@ async fn reserve_batch(
         .map(|row| {
             Ok((
                 (
-                    row.text("offer_id")?,
+                    row.text("source_id")?,
+                    row.i64("offer_key_version")?,
+                    row.text("offer_key")?,
                     row.text("target_title_id")?,
                     row.text("target_scope_key")?,
                 ),
@@ -224,9 +235,11 @@ async fn reserve_batch(
     Ok(results)
 }
 
-fn request_key(row: &RequestRow) -> (String, String, String) {
+fn request_key(row: &RequestRow) -> (String, i64, String, String, String) {
     (
-        row.reservation.offer().id.clone(),
+        row.reservation.offer().source_id.clone(),
+        row.reservation.offer().key_version,
+        row.reservation.offer().offer_key.as_str().to_owned(),
         row.reservation.target().title_id().to_owned(),
         row.scope_key.clone(),
     )

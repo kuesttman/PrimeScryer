@@ -13,6 +13,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
+
 use super::comparison_service::{checked_id, checked_limit};
 use super::domain::{
     CatalogSnapshot, CatalogSource, DEFAULT_SYNC_INTERVAL_SECONDS, MAX_SOURCE_NAME_CHARS,
@@ -136,6 +138,14 @@ fn stored_url(source: &CatalogSource) -> AppResult<Option<EncryptedSourceUrl>> {
 }
 
 impl CatalogSourceService {
+    /// Applies the history cutoff to closed catalog offer requests.
+    pub(crate) async fn prune_closed_offer_downloads(
+        &self,
+        cutoff: DateTime<Utc>,
+    ) -> AppResult<u32> {
+        self.sources.prune_closed_offer_downloads(cutoff).await
+    }
+
     /// The service over its ports.
     pub fn new(
         sources: Arc<dyn CatalogSourceRepository>,
