@@ -1777,6 +1777,36 @@ async fn verified_catalog_partial(file: &HttpJobFile, opened: &tokio::fs::File) 
         && file.catalog_partial_identity == catalog_partial_identity(opened).await
 }
 
+/// A publication interrupted after linking can leave exactly two names.
+async fn verified_catalog_publication(file: &HttpJobFile, opened: &tokio::fs::File) -> bool {
+    let Some(proof) = &file.publication else {
+        return false;
+    };
+    let Some(identity) = &file.catalog_partial_identity else {
+        return false;
+    };
+    if proof.attempt != file.attempt
+        || proof.partial_path != file.part_path()
+        || proof.final_path != file.final_path
+    {
+        return false;
+    }
+    let disk = Disk::process();
+    let expected = Some((identity.device, identity.inode));
+    if disk.opened_file_number_with_link_count(opened, 2).await != expected {
+        return false;
+    }
+    let Ok(final_file) = disk
+        .open(&proof.final_path, Open::read().without_following_links())
+        .await
+    else {
+        return false;
+    };
+    disk.opened_file_number_with_link_count(&final_file, 2)
+        .await
+        == expected
+}
+
 async fn catalog_partial_identity(opened: &tokio::fs::File) -> Option<CatalogPartialIdentity> {
     let (device, inode) = Disk::process()
         .opened_single_link_file_number(opened)
@@ -1900,7 +1930,9 @@ async fn finish_file(
             .open(&part_path, Open::read().without_following_links())
             .await
             .map_err(|_| TransferError::Permanent("could not read the completed partial".into()))?;
-        if !verified_catalog_partial(file, &opened).await {
+        if !verified_catalog_partial(file, &opened).await
+            && !verified_catalog_publication(file, &opened).await
+        {
             return Err(TransferError::Permanent(
                 "the original catalog partial could not be verified".into(),
             ));

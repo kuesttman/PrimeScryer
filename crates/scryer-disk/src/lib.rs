@@ -1967,16 +1967,25 @@ impl Disk {
         &self,
         file: &tokio::fs::File,
     ) -> Option<(u64, u64)> {
+        self.opened_file_number_with_link_count(file, 1).await
+    }
+
+    /// Identity of an open regular file with the expected number of names.
+    pub async fn opened_file_number_with_link_count(
+        &self,
+        file: &tokio::fs::File,
+        link_count: u64,
+    ) -> Option<(u64, u64)> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
             let metadata = file.metadata().await.ok()?;
-            (metadata.is_file() && metadata.ino() != 0 && metadata.nlink() == 1)
+            (metadata.is_file() && metadata.ino() != 0 && metadata.nlink() == link_count)
                 .then_some((metadata.dev(), metadata.ino()))
         }
         #[cfg(not(unix))]
         {
-            let _ = file;
+            let _ = (file, link_count);
             None
         }
     }

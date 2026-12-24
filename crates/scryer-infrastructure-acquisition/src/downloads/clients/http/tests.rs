@@ -2963,6 +2963,68 @@ async fn whole_file_server() -> MockServer {
     server
 }
 
+#[cfg(unix)]
+#[tokio::test]
+#[allow(clippy::disallowed_methods)] // Build the synthetic checkpoint checksum.
+async fn catalog_publication_recovers_two_names_and_preserves_a_foreign_partial() {
+    use scryer_application::disk::{Disk, Open};
+
+    tokio::time::timeout(WAIT_BOUND, async {
+        const AVI: &[u8] = b"RIFF\x10\0\0\0AVI synthetic data";
+        for foreign in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut file = fresh_file(dir.path(), "https://fixture.invalid/media");
+            file.final_path = dir.path().join("synthetic.avi");
+            file.link_key = Some(
+                scryer_application::catalog_sources::offer_downloads::offer_download_link_key(
+                    scryer_domain::download_identity::DownloadId::new(),
+                ),
+            );
+            let part = file.part_path();
+            std::fs::write(&part, AVI).unwrap();
+            let opened = Disk::process().open(&part, Open::read()).await.unwrap();
+            let (device, inode) = Disk::process()
+                .opened_single_link_file_number(&opened)
+                .await
+                .unwrap();
+            file.catalog_partial_identity =
+                Some(super::state::CatalogPartialIdentity { device, inode });
+            file.total_bytes = Some(AVI.len() as u64);
+            file.bytes_done = AVI.len() as u64;
+            file.publication = Some(super::state::PublicationCheckpoint {
+                attempt: file.attempt,
+                partial_path: part.clone(),
+                final_path: file.final_path.clone(),
+                size: AVI.len() as u64,
+                sha256: aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, AVI)
+                    .as_ref()
+                    .to_vec(),
+            });
+            if foreign {
+                std::fs::rename(&part, dir.path().join("original.part")).unwrap();
+                std::fs::write(&part, AVI).unwrap();
+            } else {
+                std::fs::hard_link(&part, &file.final_path).unwrap();
+            }
+            let checkpoint = RecordingCheckpoint::default();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let result = transfer_once(&checkpoint, &mut file, None, &cancel).await;
+            if foreign {
+                assert!(result.is_err());
+                assert!(!file.final_path.exists());
+                assert_eq!(std::fs::read(part).unwrap(), AVI);
+            } else {
+                result.unwrap();
+                assert!(file.complete);
+                assert!(!part.exists());
+                assert_eq!(std::fs::read(file.final_path).unwrap(), AVI);
+            }
+        }
+    })
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 async fn publishing_never_replaces_a_file_already_under_the_final_name() {
     let dir = tempfile::tempdir().unwrap();
