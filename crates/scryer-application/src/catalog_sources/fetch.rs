@@ -243,7 +243,10 @@ impl HttpCatalogListFetcher {
         )
         .await
         .map_err(|_| CatalogRefusal::new(refusal::FETCH_TIMEOUT))?
-        .map_err(|error| guard_refusal(error, hop))
+        .map_err(|error| match error {
+            GuardFailure::Unresolved => CatalogRefusal::new(refusal::DESTINATION_UNRESOLVED),
+            other => guard_refusal(other, hop),
+        })
     }
     /// A fetcher with the default limits.
     pub fn new() -> Self {
@@ -445,7 +448,7 @@ impl CatalogListFetcher for HttpCatalogListFetcher {
             if !status.is_success() {
                 let mut error =
                     CatalogRefusal::new(refusal::FETCH_FAILED).with_status(status.as_u16());
-                if matches!(status.as_u16(), 429 | 503)
+                if matches!(status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504)
                     && let Some(raw) = response
                         .headers()
                         .get(reqwest::header::RETRY_AFTER)

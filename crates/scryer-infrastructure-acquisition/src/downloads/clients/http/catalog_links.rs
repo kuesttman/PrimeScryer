@@ -191,12 +191,13 @@ impl LinkSource for CatalogLinks {
                     error.reason(),
                     refusal::FETCH_TIMEOUT | refusal::TRUNCATED | refusal::DESTINATION_UNRESOLVED
                 ) || (error.reason() == refusal::FETCH_FAILED
-                    && matches!(error.status(), None | Some(429 | 503))) =>
+                    && matches!(
+                        error.status(),
+                        None | Some(408 | 429 | 500 | 502 | 503 | 504)
+                    )) =>
             {
                 LinkOutcome::RetryAfter {
-                    wait: error
-                        .retry_after()
-                        .unwrap_or(std::time::Duration::from_secs(5)),
+                    wait: error.retry_after(),
                     message: refusal::describe(error.reason()).into(),
                 }
             }
@@ -227,7 +228,7 @@ fn refusal_outcome(reason: &'static str) -> LinkOutcome {
 
 fn retry_link() -> LinkOutcome {
     LinkOutcome::RetryAfter {
-        wait: std::time::Duration::from_secs(5),
+        wait: None,
         message: "the catalog source is temporarily unavailable".into(),
     }
 }
@@ -383,7 +384,7 @@ mod tests {
             let _permit = links.admit(&key).await.unwrap().unwrap();
             assert!(
                 matches!(links.resolve(&request).await, LinkOutcome::RetryAfter { wait, .. }
-                if wait == std::time::Duration::from_secs(9))
+                if wait == Some(std::time::Duration::from_secs(9)))
             );
             repository.allowed.store(false, Ordering::Relaxed);
             assert!(matches!(

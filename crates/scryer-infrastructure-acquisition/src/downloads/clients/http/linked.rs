@@ -113,7 +113,7 @@ pub(crate) enum LinkOutcome {
     /// No link can be had yet; ask again after `wait`. The engine waits and
     /// asks again instead of failing the file.
     RetryAfter {
-        wait: Duration,
+        wait: Option<Duration>,
         message: String,
     },
     /// No link will be had; the file fails with this reason.

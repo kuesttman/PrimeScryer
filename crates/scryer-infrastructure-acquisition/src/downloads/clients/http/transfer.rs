@@ -138,10 +138,14 @@ impl Egress {
             .prepare_offer_download_hop(url, is_redirect)
             .await
             .map_err(|error| {
-                TransferError::Refused(
-                    error.reason(),
-                    catalog_refusal::describe(error.reason()).into(),
-                )
+                let code = error.reason();
+                let message = catalog_refusal::describe(code).into();
+                match code {
+                    catalog_refusal::DESTINATION_UNRESOLVED | catalog_refusal::FETCH_TIMEOUT => {
+                        TransferError::Transient(message)
+                    }
+                    _ => TransferError::Refused(code, message),
+                }
             })
     }
 }

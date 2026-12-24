@@ -1161,13 +1161,26 @@ impl HttpEngine {
                 }
                 LinkOutcome::RetryAfter { wait, message } => {
                     waits += 1;
-                    if waits > MAX_LINK_WAITS {
+                    let mut wait = wait
+                        .unwrap_or_else(|| Duration::from_secs(5 << waits.saturating_sub(1).min(7)))
+                        .min(MAX_LINK_WAIT);
+                    if catalog {
+                        let elapsed = (clock() - started).to_std().unwrap_or_default().max(waited);
+                        let remaining = Duration::from_hours(2).saturating_sub(elapsed);
+                        if remaining.is_zero() {
+                            return Err(TransferError::Refused(
+                                scryer_application::http_release_refusal::LINK_UNAVAILABLE,
+                                format!("no download link within the retry window: {message}"),
+                            ));
+                        }
+                        wait = wait.min(remaining);
+                        waited += wait;
+                    } else if waits > MAX_LINK_WAITS {
                         return Err(TransferError::Refused(
                             scryer_application::http_release_refusal::LINK_UNAVAILABLE,
                             format!("no download link after {MAX_LINK_WAITS} waits: {message}"),
                         ));
                     }
-                    let wait = wait.min(MAX_LINK_WAIT);
                     let live = self
                         .inner
                         .lock()
@@ -1176,7 +1189,7 @@ impl HttpEngine {
                         .get(job_id)
                         .map(|running| Arc::clone(&running.live));
                     if let Some(live) = &live {
-                        let until = Utc::now().timestamp().saturating_add(wait.as_secs() as i64);
+                        let until = clock().timestamp().saturating_add(wait.as_secs() as i64);
                         live.retry_at.store(until, Ordering::Relaxed);
                         self.revision.send_modify(|revision| *revision += 1);
                     }
@@ -1188,6 +1201,14 @@ impl HttpEngine {
                         "HTTP download waiting for a download link"
                     );
                     #[cfg(test)]
+        let catalog =
+            scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
+                key,
+            )
+            .is_some();
+        let clock = self.clock();
+        let started = clock();
+        let mut waited = Duration::ZERO;
                     self.link_waits
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())

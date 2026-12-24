@@ -721,7 +721,7 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
     let uri = server.uri();
     let links = ScriptedLinks::new(move |_, earlier| match earlier {
         0 => LinkOutcome::RetryAfter {
-            wait: Duration::from_millis(5),
+            wait: Some(Duration::from_millis(5)),
             message: "the file is still being prepared".into(),
         },
         _ => ready(&format!("{uri}/dl/one?token=late")),
