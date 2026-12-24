@@ -261,7 +261,7 @@ fn only_globally_routable_unicast_is_public() {
         "2a00:1450::1",
     ] {
         let ip = public.parse::<IpAddr>().expect("an address");
-        assert!(is_public_ip(ip), "{public}");
+        assert!(PublicAddresses.allows(SocketAddr::new(ip, 80)), "{public}");
     }
     for private in [
         "100.100.100.200",
@@ -275,7 +275,10 @@ fn only_globally_routable_unicast_is_public() {
         "3fff:fff::1",
     ] {
         let ip = private.parse::<IpAddr>().expect("an address");
-        assert!(!is_public_ip(ip), "{private}");
+        assert!(
+            !PublicAddresses.allows(SocketAddr::new(ip, 80)),
+            "{private}"
+        );
     }
 }
 

@@ -4,7 +4,7 @@
 //! hands back a [`CatalogListBody`] read in chunks, so a sync never holds the
 //! whole list. [`HttpCatalogListFetcher`] is the adapter over the upstream
 //! HTTP client:
-//! - only globally routable unicast destinations (`is_public_ip`, which
+//! - only globally routable unicast destinations (`is_public_http_ip`, which
 //!   judges an IPv4-mapped IPv6 address as its IPv4 address), each one
 //!   resolved within the fetch deadline, checked and pinned before it is
 //!   contacted, by a client that connects directly and never through a proxy;
@@ -23,12 +23,12 @@
 //! a `Location`, ever reaches a log, an error or a value this module returns.
 
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use scryer_outbound_http::OutboundDestinationError;
+use scryer_outbound_http::{OutboundDestinationError, is_public_http_ip};
 use tokio::time::Instant;
 
 use super::refusal::{self, CatalogRefusal};
@@ -115,57 +115,8 @@ struct PublicAddresses;
 
 impl AddressPolicy for PublicAddresses {
     fn allows(&self, address: SocketAddr) -> bool {
-        is_public_ip(address.ip())
+        is_public_http_ip(address.ip())
     }
-}
-
-/// Whether `ip` is a globally routable unicast address. An IPv4 address
-/// mapped into IPv6 is judged as the IPv4 address it carries.
-///
-/// IPv4 refuses this network (0/8), private space (10/8, 172.16/12,
-/// 192.168/16), shared address space (100.64/10, which holds cloud metadata
-/// endpoints such as 100.100.100.200), loopback, link-local (169.254/16),
-/// IETF protocol assignments (192.0.0/24), documentation, benchmarking
-/// (198.18/15), multicast, reserved space (240/4) and broadcast.
-///
-/// IPv6 allows global unicast (2000::/3) only, without the IETF protocol
-/// assignments (2001::/23, Teredo included), documentation (2001:db8::/32,
-/// 3fff::/20) and 6to4 (2002::/16), which embeds an IPv4 address of any kind.
-/// Everything outside 2000::/3 (loopback, unspecified, IPv4-compatible,
-/// NAT64, unique local, link-local, multicast) is refused.
-fn is_public_ip(ip: IpAddr) -> bool {
-    match ip.to_canonical() {
-        IpAddr::V4(ip) => is_public_ipv4(ip),
-        IpAddr::V6(ip) => is_public_ipv6(ip),
-    }
-}
-
-fn is_public_ipv4(ip: Ipv4Addr) -> bool {
-    let [a, b, c, _] = ip.octets();
-    let this_network = a == 0;
-    let shared = a == 100 && b & 0xC0 == 64;
-    let protocol_assignments = a == 192 && b == 0 && c == 0;
-    let benchmarking = a == 198 && b & 0xFE == 18;
-    // 224/4 multicast, 240/4 reserved and the broadcast address.
-    let multicast_or_reserved = a >= 224;
-    !(this_network
-        || ip.is_private()
-        || shared
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || protocol_assignments
-        || ip.is_documentation()
-        || benchmarking
-        || multicast_or_reserved)
-}
-
-fn is_public_ipv6(ip: Ipv6Addr) -> bool {
-    let [s0, s1, _, _, _, _, _, _] = ip.segments();
-    let global_unicast = s0 & 0xE000 == 0x2000;
-    let protocol_assignments = s0 == 0x2001 && s1 & 0xFE00 == 0;
-    let documentation = (s0 == 0x2001 && s1 == 0x0DB8) || (s0 == 0x3FFF && s1 & 0xF000 == 0);
-    let six_to_four = s0 == 0x2002;
-    global_unicast && !protocol_assignments && !documentation && !six_to_four
 }
 
 /// Loopback IPv4 on the fixture ports, and what the production policy

@@ -1374,15 +1374,13 @@ pub async fn prepare_untrusted_public_http_target_from_url(
         .host_str()
         .ok_or(OutboundDestinationError::MissingHost { label })?
         .to_string();
-    let client = reqwest_client_builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .resolve_to_addrs(&host, &resolved_addrs)
-        .build()
-        .map_err(|source| OutboundDestinationError::ClientBuild {
+    let client = direct_pinned_reqwest_client(&host, &resolved_addrs).map_err(|source| {
+        OutboundDestinationError::ClientBuild {
             label,
             host: host.clone(),
             source,
-        })?;
+        }
+    })?;
 
     Ok(PinnedPublicHttpTarget {
         url,
@@ -1457,7 +1455,7 @@ fn validate_public_ip(
     host: &str,
     label: &'static str,
 ) -> Result<(), OutboundDestinationError> {
-    if public_http_ip_is_forbidden(ip) {
+    if !is_public_http_ip(ip) {
         return Err(OutboundDestinationError::ForbiddenAddress {
             label,
             host: host.to_string(),
@@ -1475,22 +1473,40 @@ fn parse_host_ip_literal(host: &str) -> Option<IpAddr> {
     })
 }
 
-fn public_http_ip_is_forbidden(ip: IpAddr) -> bool {
-    match ip {
+/// Destination policy for untrusted public HTTP requests. IPv4-mapped IPv6
+/// (RFC 4291) is classified using the embedded IPv4 address.
+pub fn is_public_http_ip(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
         IpAddr::V4(ip) => {
-            ip.is_private()
-                || ip.is_loopback()
-                || ip.is_link_local()
-                || ip.is_broadcast()
-                || ip.is_multicast()
-                || ip.is_unspecified()
+            let [a, b, c, _] = ip.octets();
+            !matches!(
+                (a, b, c),
+                (0, _, _) // RFC 791: this network.
+                | (10, _, _) | (172, 16..=31, _) | (192, 168, _) // RFC 1918: private.
+                | (100, 64..=127, _) // RFC 6598: shared address space.
+                | (127, _, _) // RFC 1122: loopback.
+                | (169, 254, _) // RFC 3927: link-local.
+                | (192, 0, 0) // RFC 6890: IETF protocol assignments.
+                | (192, 0, 2) | (198, 51, 100) | (203, 0, 113) // RFC 5737: documentation.
+                | (198, 18..=19, _) // RFC 2544: benchmarking.
+                | (224..=239, _, _) // RFC 1112: multicast.
+                | (240..=255, _, _) // RFC 1112 / RFC 919: reserved and broadcast.
+            )
         }
         IpAddr::V6(ip) => {
-            ip.is_loopback()
-                || ip.is_unspecified()
-                || ip.is_unique_local()
-                || ip.is_unicast_link_local()
-                || ip.is_multicast()
+            let [first, second, ..] = ip.segments();
+            // Only 2000::/3 global unicast. This excludes IPv4-compatible,
+            // loopback and unspecified (RFC 4291), both NAT64 prefixes
+            // (RFC 6052 / RFC 8215), ULA (RFC 4193), link-local and multicast
+            // (RFC 4291). Deny transition ranges even with a public IPv4.
+            first & 0xe000 == 0x2000
+                && !matches!(
+                    (first, second),
+                    (0x2001, 0..=0x01ff) // RFC 2928: IETF assignments, including Teredo (RFC 4380).
+                    | (0x2001, 0x0db8) // RFC 3849: documentation.
+                    | (0x2002, _) // RFC 3056: 6to4.
+                    | (0x3fff, 0..=0x0fff) // RFC 9637: documentation.
+                )
         }
     }
 }
@@ -1503,7 +1519,7 @@ fn public_http_ip_is_forbidden(ip: IpAddr) -> bool {
 // destinations, so their egress needs a destination guard in addition to the
 // per-plugin `allowed_hosts` allowlist (which stays the primary boundary).
 //
-// Scryer is self-hosted, so — unlike `public_http_ip_is_forbidden` — this
+// Scryer is self-hosted, so — unlike `is_public_http_ip` — this
 // policy deliberately ALLOWS RFC1918, loopback and IPv6 ULA: reaching a LAN or
 // on-box companion service is a legitimate plugin use. Link-local space is
 // blocked only for destinations the PLUGIN chose. An origin the operator typed
@@ -1850,6 +1866,7 @@ async fn prepare_plugin_http_target_with_extra_ca_inner(
     let builder = reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)
         .map_err(|message| OutboundDestinationError::TrustBundle { label, message })?
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .resolve_to_addrs(&host, &resolved_addrs);
     let client = with_body_decoding(builder, key.decode_bodies)
         .build()
@@ -1930,6 +1947,7 @@ pub async fn prepare_plugin_http_target_from_url(
         .to_string();
     let builder = reqwest_client_builder()
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .resolve_to_addrs(&host, &resolved_addrs);
     let client = with_body_decoding(builder, !policy.raw_bodies)
         .build()
@@ -2011,6 +2029,7 @@ pub fn prepare_plugin_blocking_http_target_with_policy(
     let builder = blocking_reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)
         .map_err(|message| OutboundDestinationError::TrustBundle { label, message })?
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .resolve_to_addrs(&host, &resolved_addrs);
     let client = builder
         .build()
@@ -4158,6 +4177,96 @@ mod tests {
             validate_operator_http_url("https://user:secret@example.test", "operator integration"),
             Err(OutboundDestinationError::EmbeddedCredentials { .. })
         );
+    }
+
+    #[test]
+    fn public_http_ipv4_policy_checks_range_boundaries_and_mapped_addresses() {
+        // The public control is an adjacent address where one exists.
+        for (first, last, public) in [
+            ("0.0.0.0", "0.255.255.255", "1.0.0.0"),
+            ("10.0.0.0", "10.255.255.255", "9.255.255.255"),
+            ("100.64.0.0", "100.127.255.255", "100.63.255.255"),
+            ("127.0.0.0", "127.255.255.255", "128.0.0.0"),
+            ("169.254.0.0", "169.254.255.255", "169.253.255.255"),
+            ("172.16.0.0", "172.31.255.255", "172.32.0.0"),
+            ("192.0.0.0", "192.0.0.255", "192.0.1.0"),
+            ("192.0.2.0", "192.0.2.255", "192.0.3.0"),
+            ("192.168.0.0", "192.168.255.255", "192.167.255.255"),
+            ("198.18.0.0", "198.19.255.255", "198.20.0.0"),
+            ("198.51.100.0", "198.51.100.255", "198.51.101.0"),
+            ("203.0.113.0", "203.0.113.255", "203.0.112.255"),
+            ("224.0.0.0", "239.255.255.255", "223.255.255.255"),
+            ("240.0.0.0", "255.255.255.255", "223.255.255.255"),
+        ] {
+            for (address, allowed) in [(first, false), (last, false), (public, true)] {
+                let ip = address.parse::<std::net::Ipv4Addr>().unwrap();
+                assert_eq!(is_public_http_ip(ip.into()), allowed, "{ip}");
+                let mapped = ip.to_ipv6_mapped();
+                assert_eq!(is_public_http_ip(mapped.into()), allowed, "{mapped}");
+            }
+        }
+    }
+
+    #[test]
+    fn public_http_ipv6_policy_checks_range_boundaries() {
+        // Outside 2000::/3 the control is in global unicast space.
+        for (first, last, public) in [
+            ("::", "::ffff:ffff", "2000::"),
+            ("64:ff9b::", "64:ff9b::ffff:ffff", "2000::"),
+            (
+                "64:ff9b:1::",
+                "64:ff9b:1:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+            (
+                "2001::",
+                "2001:0:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:200::",
+            ),
+            (
+                "2001::",
+                "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:200::",
+            ),
+            (
+                "2001:db8::",
+                "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:db9::",
+            ),
+            (
+                "2002::",
+                "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2003::",
+            ),
+            (
+                "3fff::",
+                "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "3fff:1000::",
+            ),
+            (
+                "fc00::",
+                "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+            (
+                "fe80::",
+                "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+            (
+                "ff00::",
+                "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+        ] {
+            for (address, allowed) in [(first, false), (last, false), (public, true)] {
+                assert_eq!(
+                    is_public_http_ip(address.parse().unwrap()),
+                    allowed,
+                    "{address}"
+                );
+            }
+        }
     }
 
     #[tokio::test]
