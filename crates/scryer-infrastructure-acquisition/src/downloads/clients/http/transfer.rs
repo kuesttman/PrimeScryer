@@ -593,6 +593,11 @@ pub(crate) fn scoped_headers(
 pub(crate) trait Checkpoint: Send + Sync {
     async fn record(&self, file: &HttpJobFile) -> AppResult<()>;
 
+    /// Records progress after the partial has been flushed and synced.
+    async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
+        self.record(file).await
+    }
+
     fn set_retry_until(&self, _retry_until: Option<chrono::DateTime<chrono::Utc>>) {}
 
     /// Record a `403 Forbidden` answer: the file carries its own count, and
@@ -1887,7 +1892,7 @@ async fn checkpoint_written(
     file.bytes_done = written;
     context
         .checkpoint
-        .record(file)
+        .record_written(file)
         .await
         .map_err(|error| StreamError::Permanent(error.to_string()))
 }

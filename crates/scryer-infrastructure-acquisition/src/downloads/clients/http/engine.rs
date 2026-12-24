@@ -1266,8 +1266,16 @@ impl HttpEngine {
             };
             match outcome {
                 LinkOutcome::Ready(link) => {
-                    if catalog {
-                        self.inner.lock().await.catalog_retries.remove(job_id);
+                    if catalog
+                        && let Some(retry) = self.inner.lock().await.catalog_retries.get_mut(job_id)
+                    {
+                        retry.spent += started
+                            .min(retry.next_attempt)
+                            .saturating_duration_since(retry.wait_started);
+                        let now = tokio::time::Instant::now();
+                        retry.wait_started = now;
+                        retry.next_attempt = now;
+                        retry.retry_at = 0;
                     }
                     return Ok(link);
                 }
@@ -1559,6 +1567,26 @@ impl Checkpoint for JobCheckpoint<'_> {
             .await
     }
 
+    async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
+        self.record(file).await?;
+        if file.bytes_done > 0
+            && file.link_key.as_deref().is_some_and(|key| {
+                scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
+                    key,
+                )
+                .is_some()
+            })
+        {
+            self.engine
+                .inner
+                .lock()
+                .await
+                .catalog_retries
+                .remove(self.job_id);
+        }
+        Ok(())
+    }
+
     async fn record_forbidden(&self, file: &HttpJobFile) -> AppResult<()> {
         self.engine
             .record_forbidden(self.job_id, self.file_index, file)
@@ -1723,6 +1751,26 @@ mod catalog_retry_tests {
         ));
         tokio::time::advance(Duration::from_secs(5)).await;
         assert!(resolve(LinkPurpose::Start).await.is_ok());
+        assert!(!engine.inner.lock().await.catalog_retries.is_empty());
+        let live = LiveProgress {
+            file_index: AtomicU64::new(0),
+            current_file_bytes: Arc::new(AtomicU64::new(0)),
+            started_at: Instant::now(),
+            started_bytes: AtomicU64::new(0),
+            retry_at: std::sync::atomic::AtomicI64::new(0),
+        };
+        let checkpoint = JobCheckpoint {
+            engine: &engine,
+            job_id: "fixture-job",
+            file_index: 0,
+            live: &live,
+        };
+        let mut file = super::super::tests::fresh_file(dir.path(), "https://fixture.invalid/media");
+        file.link_key = Some(key.clone());
+        checkpoint.record(&file).await.unwrap();
+        assert!(!engine.inner.lock().await.catalog_retries.is_empty());
+        file.bytes_done = 12;
+        checkpoint.record_written(&file).await.unwrap();
         assert!(engine.inner.lock().await.catalog_retries.is_empty());
 
         // The media transfer runs outside link resolution until it refuses

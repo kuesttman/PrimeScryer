@@ -774,6 +774,12 @@ async fn catalog_link_retry_scenario(scenario: RetryScenario) {
     const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
     let server = MockServer::start().await;
     Mock::given(method("GET"))
+        .and(path("/dead"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/healthy"))
         .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI))
         .expect(if matches!(scenario, RetryScenario::Exhausted) {
             1
@@ -787,7 +793,13 @@ async fn catalog_link_retry_scenario(scenario: RetryScenario) {
     let first_key = offer_download_link_key(first_id);
     let url = server.uri();
     let links = ScriptedLinks::new(move |request, earlier| {
-        if request.key == first_key && (earlier < 2 || matches!(scenario, RetryScenario::Exhausted))
+        if request.key == first_key
+            && matches!(scenario, RetryScenario::Exhausted)
+            && request.purpose != LinkPurpose::Refused
+        {
+            ready(&format!("{url}/dead"))
+        } else if request.key == first_key
+            && (earlier < 2 || matches!(scenario, RetryScenario::Exhausted))
         {
             LinkOutcome::RetryAfter {
                 wait: if earlier == 0 {
@@ -798,7 +810,7 @@ async fn catalog_link_retry_scenario(scenario: RetryScenario) {
                 message: "synthetic unavailable source".into(),
             }
         } else {
-            ready(&url)
+            ready(&format!("{url}/healthy"))
         }
     });
     let engine = HttpEngine::new_with_link_source(

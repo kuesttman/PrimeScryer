@@ -2942,7 +2942,7 @@ async fn transfer_once(
     super::transfer::transfer_file(&context, file).await
 }
 
-fn fresh_file(download_dir: &Path, url: &str) -> HttpJobFile {
+pub(super) fn fresh_file(download_dir: &Path, url: &str) -> HttpJobFile {
     let mut file = seeded_job(download_dir, url, 0).files.remove(0);
     file.total_bytes = None;
     file.validator = None;
