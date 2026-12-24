@@ -85,9 +85,9 @@ pub(crate) struct HttpJobFile {
     /// The actual partial name, independent of a probed final extension.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partial_path: Option<PathBuf>,
-    /// Set only when this catalog job created the partial exclusively.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub catalog_partial_owned: bool,
+    /// Identity read through the handle of a partial this catalog job created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_partial_identity: Option<CatalogPartialIdentity>,
     /// Durable identity recorded before publishing the verified bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publication: Option<PublicationCheckpoint>,
@@ -125,6 +125,12 @@ pub(crate) struct HttpJobFile {
 
 fn is_zero(value: &u32) -> bool {
     *value == 0
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CatalogPartialIdentity {
+    pub device: u64,
+    pub inode: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

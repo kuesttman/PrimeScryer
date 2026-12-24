@@ -1290,7 +1290,7 @@ impl HttpEngine {
                         final_path,
                         partial_path: None,
 
-                        catalog_partial_owned: false,
+                        catalog_partial_identity: None,
                         publication: None,
                         attempt,
                         bytes_done: 0,
@@ -1335,7 +1335,7 @@ impl HttpEngine {
             let renamed = job.files.get(index).is_some_and(|slot| {
                 slot.final_path != file.final_path
                     || slot.partial_path != file.partial_path
-                    || slot.catalog_partial_owned != file.catalog_partial_owned
+                    || slot.catalog_partial_identity != file.catalog_partial_identity
                     || slot.publication != file.publication
             });
             if let Some(slot) = job.files.get_mut(index) {

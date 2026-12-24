@@ -31,7 +31,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
-use super::state::{HttpJobFile, PublicationCheckpoint, RecordedValidator};
+use super::state::{CatalogPartialIdentity, HttpJobFile, PublicationCheckpoint, RecordedValidator};
 
 /// Redirect hops followed for one request before giving up.
 const MAX_REDIRECT_HOPS: usize = scryer_outbound_http::DEFAULT_TRUSTED_REDIRECT_HOPS;
@@ -1344,6 +1344,7 @@ fn cannot_inspect(path: &Path) -> TransferError {
 /// strong validator, and the indexer has not said the server ignores ranges.
 pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
     if file.bytes_done == 0
+        || (is_catalog_offer(file) && file.catalog_partial_identity.is_none())
         || file.resource.range_support == scryer_plugin_sdk::HttpRangeSupport::KnownNo
     {
         return RangeRequest::Whole;
@@ -1366,13 +1367,14 @@ pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
 }
 
 fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
-    let owned_partial = if catalog_offer && file.catalog_partial_owned {
+    let owned_partial = if catalog_offer && file.catalog_partial_identity.is_some() {
         file.partial_path.clone()
     } else {
         None
     };
+    let identity = file.catalog_partial_identity;
     start_new_attempt(file);
-    file.catalog_partial_owned = owned_partial.is_some();
+    file.catalog_partial_identity = identity.filter(|_| owned_partial.is_some());
     file.partial_path = owned_partial;
 }
 
@@ -1381,7 +1383,7 @@ fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
 pub(crate) fn start_new_attempt(file: &mut HttpJobFile) {
     file.attempt = file.attempt.saturating_add(1);
     file.partial_path = None;
-    file.catalog_partial_owned = false;
+    file.catalog_partial_identity = None;
     file.publication = None;
     file.bytes_done = 0;
     file.total_bytes = None;
@@ -1612,21 +1614,29 @@ async fn stream_body(
             .map_err(|error| disk_error(parent, &error.into()))?;
     }
     let mut opened = if offset == 0 {
-        if is_catalog_offer(file) && file.catalog_partial_owned && file.partial_path.is_some() {
+        if is_catalog_offer(file)
+            && file.catalog_partial_identity.is_some()
+            && file.partial_path.is_some()
+        {
             match disk
                 .open(&part_path, Open::write_existing().without_following_links())
                 .await
             {
-                Ok(opened) => {
+                Ok(opened) if verified_catalog_partial(file, &opened).await => {
                     opened
                         .set_len(0)
                         .await
                         .map_err(|error| disk_error(&part_path, &error))?;
                     opened
                 }
+                Ok(_) => {
+                    file.partial_path = None;
+                    file.catalog_partial_identity = None;
+                    open_fresh_part(context, file).await?
+                }
                 Err(error) if error.reason() == reason::DISK_PATH_MISSING => {
                     file.partial_path = None;
-                    file.catalog_partial_owned = false;
+                    file.catalog_partial_identity = None;
                     open_fresh_part(context, file).await?
                 }
                 Err(error) => return Err(disk_error(&part_path, &error.into())),
@@ -1637,9 +1647,24 @@ async fn stream_body(
     } else {
         // A continuation writes on from the recorded offset of the partial
         // it was judged against; it never creates or truncates one.
-        disk.open(&part_path, Open::write_existing())
+        let catalog = is_catalog_offer(file);
+        let options = if catalog {
+            Open::write_existing().without_following_links()
+        } else {
+            Open::write_existing()
+        };
+        let opened = disk
+            .open(&part_path, options)
             .await
-            .map_err(|error| disk_error(&part_path, &error.into()))?
+            .map_err(|error| disk_error(&part_path, &error.into()))?;
+        if catalog && !verified_catalog_partial(file, &opened).await {
+            file.partial_path = None;
+            file.catalog_partial_identity = None;
+            return Err(StreamError::Restart(
+                "the original catalog partial could not be verified".into(),
+            ));
+        }
+        opened
     };
     let part_path = file.part_path();
     opened
@@ -1722,6 +1747,28 @@ async fn stream_body(
     }
 }
 
+async fn verified_catalog_partial(file: &HttpJobFile, opened: &tokio::fs::File) -> bool {
+    file.catalog_partial_identity.is_some()
+        && file.catalog_partial_identity == catalog_partial_identity(opened).await
+}
+
+async fn catalog_partial_identity(opened: &tokio::fs::File) -> Option<CatalogPartialIdentity> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let metadata = opened.metadata().await.ok()?;
+        (metadata.ino() != 0 && metadata.nlink() == 1).then_some(CatalogPartialIdentity {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = opened;
+        None
+    }
+}
+
 /// Create the partial a fresh attempt writes. Only a name no file holds is
 /// used: an existing file under the attempt's name (an earlier attempt's
 /// partial, or anything else) is left as it is and the next name is tried.
@@ -1734,7 +1781,9 @@ async fn open_fresh_part(
         match Disk::process().open(&part_path, Open::create_new()).await {
             Ok(opened) => {
                 file.partial_path = Some(part_path);
-                file.catalog_partial_owned = is_catalog_offer(file);
+                if is_catalog_offer(file) {
+                    file.catalog_partial_identity = catalog_partial_identity(&opened).await;
+                }
                 context
                     .checkpoint
                     .record(file)
@@ -1745,7 +1794,7 @@ async fn open_fresh_part(
             Err(error) if error.reason() == reason::DISK_DESTINATION_EXISTS => {
                 file.attempt = file.attempt.saturating_add(1);
                 file.partial_path = None;
-                file.catalog_partial_owned = false;
+                file.catalog_partial_identity = None;
                 file.publication = None;
                 context
                     .checkpoint
