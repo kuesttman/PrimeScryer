@@ -1298,9 +1298,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     // Merged with release 0.24.0: the nine catalog source and review
-    // mutations on top of its 375 make 384.
+    // mutations on top of its 375 make 384. PSC-99 adds one mutation.
+    assert!(mutation_field_names.contains(&"configureCatalogSourceAcquisition"));
+    assert!(mutation_field_names.contains(&"downloadCatalogOffers"));
     assert_eq!(
-        mutation_field_count, 385,
+        mutation_field_count, 387,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2219,9 +2221,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // PSC-99 adds one query, one mutation, one object and one input.
     // Merged with release 0.24.0: the 27 catalog source and comparison
     // types on top of its 1335 make 1362.
+    // Catalog offer downloads add one payload, two inputs, and one enum.
     assert_eq!(
         public_types.len(),
-        1364,
+        1368,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2388,7 +2391,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // decision and decision page objects: OBJECT 599->606.
     // Merged with release 0.24.0: the 13 catalog objects on top of its 702
     // make 715.
-    assert_eq!(kind_count("OBJECT"), 716);
+    assert_eq!(kind_count("OBJECT"), 717);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2434,7 +2437,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 263->265.
     // Merged with release 0.24.0: the two catalog source inputs on top of
     // its 309 make 311.
-    assert_eq!(kind_count("INPUT_OBJECT"), 312);
+    assert_eq!(kind_count("INPUT_OBJECT"), 314);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2517,7 +2520,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // page warning, clear result and recompute result enums: ENUM 234->241.
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
-    assert_eq!(kind_count("ENUM"), 323);
+    assert_eq!(kind_count("ENUM"), 324);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);

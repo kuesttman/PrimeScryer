@@ -95,30 +95,45 @@ async fn start_sync(
 #[derive(Default)]
 pub struct CatalogSourceMutations;
 
+/// Local title and episodes that an offer download is intended for.
 #[derive(InputObject)]
 pub struct CatalogOfferTargetInput {
+    /// ID of the local title.
     pub title_id: ID,
+    /// IDs of the local episodes. Empty for a movie.
     pub episode_ids: Vec<ID>,
 }
 
+/// One explicit download request for an active catalog offer.
 #[derive(InputObject)]
 pub struct CatalogOfferDownloadInput {
+    /// ID of the offer in the source's active snapshot.
     pub offer_id: ID,
+    /// Local target. Omit to use the target linked by comparison.
     pub target: Option<CatalogOfferTargetInput>,
 }
 
+/// Outcome of an explicit catalog offer download request.
 #[derive(Clone, Copy, PartialEq, Eq, Enum)]
 pub enum CatalogOfferDownloadStatus {
+    /// The download was queued.
     Created,
+    /// An open request already exists for the same offer and target.
     Existing,
+    /// The request was refused.
     Refused,
 }
 
+/// Result for one item of a catalog offer download batch.
 #[derive(SimpleObject)]
 pub struct CatalogOfferDownloadPayload {
+    /// ID of the requested offer.
     pub offer_id: ID,
+    /// Whether the download was queued, already open, or refused.
     pub status: CatalogOfferDownloadStatus,
+    /// ID of the new or existing download, when available.
     pub download_id: Option<ID>,
+    /// Stable reason code when the request was refused.
     pub reason: Option<String>,
 }
 
@@ -128,7 +143,9 @@ impl CatalogSourceMutations {
     async fn download_catalog_offers(
         &self,
         ctx: &Context<'_>,
-        input: Vec<CatalogOfferDownloadInput>,
+        #[graphql(desc = "Up to 50 explicit download requests.")] input: Vec<
+            CatalogOfferDownloadInput,
+        >,
     ) -> GqlResult<Vec<CatalogOfferDownloadPayload>> {
         let actor = require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
@@ -249,9 +266,9 @@ impl CatalogSourceMutations {
     async fn configure_catalog_source_acquisition(
         &self,
         ctx: &Context<'_>,
-        id: ID,
-        enabled: bool,
-        connections: i64,
+        #[graphql(desc = "ID of the source.")] id: ID,
+        #[graphql(desc = "Whether the source may supply explicit downloads.")] enabled: bool,
+        #[graphql(desc = "Maximum simultaneous transfers from this source.")] connections: i64,
     ) -> GqlResult<CatalogSourcePayload> {
         require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;

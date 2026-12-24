@@ -2426,21 +2426,57 @@ type CatalogOfferDecisionPayload {
 	decidedAt: DateTime!
 }
 
+"""
+One explicit download request for an active catalog offer.
+"""
 input CatalogOfferDownloadInput {
+	"""
+	ID of the offer in the source's active snapshot.
+	"""
 	offerId: ID!
+	"""
+	Local target. Omit to use the target linked by comparison.
+	"""
 	target: CatalogOfferTargetInput
 }
 
+"""
+Result for one item of a catalog offer download batch.
+"""
 type CatalogOfferDownloadPayload {
+	"""
+	ID of the requested offer.
+	"""
 	offerId: ID!
+	"""
+	Whether the download was queued, already open, or refused.
+	"""
 	status: CatalogOfferDownloadStatus!
+	"""
+	ID of the new or existing download, when available.
+	"""
 	downloadId: ID
+	"""
+	Stable reason code when the request was refused.
+	"""
 	reason: String
 }
 
+"""
+Outcome of an explicit catalog offer download request.
+"""
 enum CatalogOfferDownloadStatus {
+	"""
+	The download was queued.
+	"""
 	CREATED
+	"""
+	An open request already exists for the same offer and target.
+	"""
 	EXISTING
+	"""
+	The request was refused.
+	"""
 	REFUSED
 }
 
@@ -2462,8 +2498,17 @@ enum CatalogOfferKind {
 	UNKNOWN
 }
 
+"""
+Local title and episodes that an offer download is intended for.
+"""
 input CatalogOfferTargetInput {
+	"""
+	ID of the local title.
+	"""
 	titleId: ID!
+	"""
+	IDs of the local episodes. Empty for a movie.
+	"""
 	episodeIds: [ID!]!
 }
 
@@ -26719,7 +26764,12 @@ type MutationRoot {
 	"""
 	Requests explicit downloads from active offers, with results in input order.
 	"""
-	downloadCatalogOffers(input: [CatalogOfferDownloadInput!]!): [CatalogOfferDownloadPayload!]!
+	downloadCatalogOffers(
+		"""
+		Up to 50 explicit download requests.
+		"""
+		input: [CatalogOfferDownloadInput!]!
+	): [CatalogOfferDownloadPayload!]!
 	"""
 	Create a catalog source.
 	"""
@@ -26741,7 +26791,20 @@ type MutationRoot {
 	"""
 	Configure acquisition authorization and concurrency for a catalog source.
 	"""
-	configureCatalogSourceAcquisition(id: ID!, enabled: Boolean!, connections: Int!): CatalogSourcePayload!
+	configureCatalogSourceAcquisition(
+		"""
+		ID of the source.
+		"""
+		id: ID!,
+		"""
+		Whether the source may supply explicit downloads.
+		"""
+		enabled: Boolean!,
+		"""
+		Maximum simultaneous transfers from this source.
+		"""
+		connections: Int!
+	): CatalogSourcePayload!
 	"""
 	Archive a catalog source: it stops syncing at once and its decisions stay.
 	"""
