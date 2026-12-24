@@ -70,7 +70,8 @@ struct EngineInner {
 }
 
 struct CatalogLinkRetry {
-    deadline: tokio::time::Instant,
+    spent: Duration,
+    wait_started: tokio::time::Instant,
     next_attempt: tokio::time::Instant,
     retry_at: i64,
     waits: u32,
@@ -646,6 +647,15 @@ impl HttpEngine {
                     ));
                 }
             }
+            if let Some(retry) = inner.catalog_retries.get_mut(id) {
+                let now = tokio::time::Instant::now();
+                retry.spent += now
+                    .min(retry.next_attempt)
+                    .saturating_duration_since(retry.wait_started);
+                retry.wait_started = now;
+                retry.next_attempt = now;
+                retry.retry_at = 0;
+            }
             if let Some(CatalogAdmission::Waiting(cancel)) = self.catalog_admissions().remove(id) {
                 cancel.cancel();
             }
@@ -940,6 +950,7 @@ impl HttpEngine {
                     job.state = HttpJobState::Queued;
                     inner.running.remove(&id);
                     if let Some(retry) = inner.catalog_retries.get_mut(&id) {
+                        retry.wait_started = retry_at - *wait;
                         retry.next_attempt = retry_at;
                         retry.retry_at = (self.clock()())
                             .timestamp()
@@ -1247,20 +1258,6 @@ impl HttpEngine {
             .is_some();
         let clock = self.clock();
         let started = tokio::time::Instant::now();
-        if catalog
-            && self
-                .inner
-                .lock()
-                .await
-                .catalog_retries
-                .get(job_id)
-                .is_some_and(|retry| retry.deadline <= started)
-        {
-            return Err(TransferError::Refused(
-                scryer_application::http_release_refusal::LINK_UNAVAILABLE,
-                "no download link within the retry window".into(),
-            ));
-        }
         let mut waits = 0u32;
         loop {
             let outcome = tokio::select! {
@@ -1268,7 +1265,12 @@ impl HttpEngine {
                 outcome = source.resolve(&request) => outcome,
             };
             match outcome {
-                LinkOutcome::Ready(link) => return Ok(link),
+                LinkOutcome::Ready(link) => {
+                    if catalog {
+                        self.inner.lock().await.catalog_retries.remove(job_id);
+                    }
+                    return Ok(link);
+                }
                 LinkOutcome::Refused { reason, message } => {
                     return Err(TransferError::Refused(reason, message));
                 }
@@ -1280,15 +1282,20 @@ impl HttpEngine {
                         }
                         let retry = inner.catalog_retries.entry(job_id.to_owned()).or_insert(
                             CatalogLinkRetry {
-                                deadline: started + Duration::from_hours(2),
+                                spent: Duration::ZERO,
+                                wait_started: started,
                                 next_attempt: started,
                                 retry_at: 0,
                                 waits: 0,
                             },
                         );
-                        let remaining = retry
-                            .deadline
-                            .saturating_duration_since(tokio::time::Instant::now());
+                        // Charge the scheduled cooldown and this lookup. Queue time
+                        // after the cooldown ends does not spend the source budget.
+                        retry.spent += started
+                            .min(retry.next_attempt)
+                            .saturating_duration_since(retry.wait_started);
+                        retry.spent += started.elapsed();
+                        let remaining = Duration::from_hours(2).saturating_sub(retry.spent);
                         if remaining.is_zero() {
                             return Err(TransferError::Refused(
                                 scryer_application::http_release_refusal::LINK_UNAVAILABLE,
@@ -1659,5 +1666,71 @@ pub(crate) fn state_label(state: HttpJobState) -> &'static str {
         HttpJobState::Paused => "paused",
         HttpJobState::Completed => "completed",
         HttpJobState::Failed => "failed",
+    }
+}
+
+#[cfg(test)]
+mod catalog_retry_tests {
+    use super::*;
+
+    struct LinkAnswers(AtomicU64);
+
+    #[async_trait]
+    impl LinkSource for LinkAnswers {
+        async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome {
+            match self.0.fetch_add(1, Ordering::Relaxed) {
+                1 => LinkOutcome::Ready(ResolvedLink::new(
+                    reqwest::Url::parse("https://fixture.invalid/video").unwrap(),
+                )),
+                call => {
+                    if call == 2 {
+                        assert_eq!(request.purpose, LinkPurpose::Refused);
+                    }
+                    LinkOutcome::RetryAfter {
+                        wait: None,
+                        message: "fixture offline".into(),
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn catalog_link_refresh_after_long_transfer_gets_a_fresh_retry_budget() {
+        use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
+        use scryer_domain::download_identity::DownloadId;
+
+        let dir = tempfile::tempdir().unwrap();
+        let engine = HttpEngine::new(
+            "long-transfer-fixture".into(),
+            dir.path().to_path_buf(),
+            HttpEngineLimits {
+                max_concurrent_downloads: 1,
+                max_connections_per_host: 1,
+                bandwidth_limit_kbps: None,
+            },
+            Egress::Direct,
+            "direct".into(),
+            None,
+        );
+        let source = LinkAnswers(AtomicU64::new(0));
+        let key = offer_download_link_key(DownloadId::new());
+        let cancel = CancellationToken::new();
+        let resolve = |purpose| engine.resolve_link(&source, &cancel, "fixture-job", &key, purpose);
+        assert!(matches!(
+            resolve(LinkPurpose::Start).await,
+            Err(TransferError::DeferCatalogLink(_))
+        ));
+        tokio::time::advance(Duration::from_secs(5)).await;
+        assert!(resolve(LinkPurpose::Start).await.is_ok());
+        assert!(engine.inner.lock().await.catalog_retries.is_empty());
+
+        // The media transfer runs outside link resolution until it refuses
+        // the link. The next lookup starts its own failure window.
+        tokio::time::advance(Duration::from_hours(3)).await;
+        assert!(matches!(
+            resolve(LinkPurpose::Refused).await,
+            Err(TransferError::DeferCatalogLink(wait)) if wait == Duration::from_secs(5)
+        ));
     }
 }

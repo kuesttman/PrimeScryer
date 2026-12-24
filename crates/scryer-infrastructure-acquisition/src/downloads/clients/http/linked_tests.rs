@@ -750,11 +750,36 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
 
 #[tokio::test]
 async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
+    catalog_link_retry_scenario(RetryScenario::Exhausted).await;
+}
+
+#[tokio::test]
+async fn catalog_link_retry_ignores_time_queued_after_cooldown() {
+    catalog_link_retry_scenario(RetryScenario::Queued).await;
+}
+
+#[tokio::test]
+async fn catalog_link_retry_ignores_time_paused() {
+    catalog_link_retry_scenario(RetryScenario::Paused).await;
+}
+
+#[derive(Clone, Copy)]
+enum RetryScenario {
+    Exhausted,
+    Queued,
+    Paused,
+}
+
+async fn catalog_link_retry_scenario(scenario: RetryScenario) {
     const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI))
-        .expect(1)
+        .expect(if matches!(scenario, RetryScenario::Exhausted) {
+            1
+        } else {
+            2
+        })
         .mount(&server)
         .await;
     let dir = tempfile::tempdir().unwrap();
@@ -762,7 +787,8 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
     let first_key = offer_download_link_key(first_id);
     let url = server.uri();
     let links = ScriptedLinks::new(move |request, earlier| {
-        if request.key == first_key {
+        if request.key == first_key && (earlier < 2 || matches!(scenario, RetryScenario::Exhausted))
+        {
             LinkOutcome::RetryAfter {
                 wait: if earlier == 0 {
                     Some(Duration::ZERO)
@@ -844,15 +870,49 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
         .await
         .unwrap();
     assert_eq!(observe(healthy, None).await.state, HttpJobState::Completed);
-    tokio::time::advance(Duration::from_secs(5)).await;
-    observe(waiting.clone(), Some(wall.timestamp() + 15)).await;
-    tokio::time::advance(Duration::from_hours(2) - Duration::from_secs(5)).await;
-    let failed = observe(waiting, None).await;
-    assert_eq!(failed.state, HttpJobState::Failed);
-    assert_eq!(
-        failed.error_reason.as_deref(),
-        Some(http_release_refusal::LINK_UNAVAILABLE)
-    );
+    match scenario {
+        RetryScenario::Queued => {
+            engine.set_enabled(false);
+            tokio::time::advance(Duration::from_hours(3)).await;
+            engine.set_enabled(true);
+            observe(waiting.clone(), Some(wall.timestamp() + 3 * 3600 + 10)).await;
+            tokio::time::advance(Duration::from_secs(10)).await;
+            assert_eq!(observe(waiting, None).await.state, HttpJobState::Completed);
+        }
+        RetryScenario::Paused => {
+            engine.pause(&waiting).await.unwrap();
+            tokio::time::advance(Duration::from_hours(3)).await;
+            engine.resume(&waiting).await.unwrap();
+            observe(waiting.clone(), Some(wall.timestamp() + 3 * 3600 + 10)).await;
+            tokio::time::advance(Duration::from_secs(10)).await;
+            assert_eq!(observe(waiting, None).await.state, HttpJobState::Completed);
+        }
+        RetryScenario::Exhausted => {
+            let mut elapsed = Duration::ZERO;
+            let mut cooldown = Duration::from_secs(5);
+            let limit = Duration::from_hours(2);
+            while elapsed < limit {
+                tokio::time::advance(cooldown).await;
+                elapsed += cooldown;
+                if elapsed < limit {
+                    cooldown = (cooldown * 2)
+                        .min(Duration::from_mins(10))
+                        .min(limit - elapsed);
+                    observe(
+                        waiting.clone(),
+                        Some(wall.timestamp() + (elapsed + cooldown).as_secs() as i64),
+                    )
+                    .await;
+                }
+            }
+            let failed = observe(waiting, None).await;
+            assert_eq!(failed.state, HttpJobState::Failed);
+            assert_eq!(
+                failed.error_reason.as_deref(),
+                Some(http_release_refusal::LINK_UNAVAILABLE)
+            );
+        }
+    }
 }
 
 #[derive(Clone, Default)]
