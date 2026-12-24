@@ -43,7 +43,7 @@ impl fmt::Debug for OfferUrl {
 }
 
 const MAX_CACHED_URLS_PER_SOURCE: usize = 1_000;
-const CACHE_VALIDITY: Duration = Duration::from_mins(1);
+const MISSING_CACHE_VALIDITY: Duration = Duration::from_mins(1);
 
 type ResolveResult = Result<OfferUrl, CatalogRefusal>;
 
@@ -74,7 +74,7 @@ struct ActiveRead {
 
 struct CachedRead {
     revision: i64,
-    expires_at: Instant,
+    missing_expires_at: Instant,
     urls: OfferUrls,
 }
 
@@ -94,7 +94,7 @@ struct SourceReadQueue {
 
 /// Keeps one playlist read in flight per source. A normal request for a key
 /// already being read can join that pass. Cached hits are consumed on use.
-/// Hits and misses expire together or when the source is invalidated.
+/// Misses expire after a minute. Source invalidation clears both.
 pub struct OfferUrlResolver {
     queues: Mutex<HashMap<String, Arc<SourceReadQueue>>>,
     fetcher: Arc<dyn CatalogListFetcher>,
@@ -191,17 +191,21 @@ impl OfferUrlResolver {
             }
             state.revision = Some(request.revision);
             if request.fresh
-                || state.cache.as_ref().is_some_and(|cache| {
-                    cache.revision != request.revision || cache.expires_at <= Instant::now()
-                })
+                || state
+                    .cache
+                    .as_ref()
+                    .is_some_and(|cache| cache.revision != request.revision)
             {
                 state.cache = None;
             }
             if let Some(cached) = &mut state.cache {
+                let missing_is_current = Instant::now() < cached.missing_expires_at;
                 cached.urls.retain(|key, result| {
-                    result.is_err()
-                        || request.pending_keys.contains(key)
-                        || key == &request.requested_key
+                    if result.is_err() {
+                        missing_is_current
+                    } else {
+                        request.pending_keys.contains(key) || key == &request.requested_key
+                    }
                 });
                 if let Some(result) = cached.urls.get(&request.requested_key) {
                     if result.is_err() {
@@ -324,7 +328,7 @@ impl OfferUrlResolver {
             {
                 state.cache = Some(CachedRead {
                     revision,
-                    expires_at: Instant::now() + CACHE_VALIDITY,
+                    missing_expires_at: Instant::now() + MISSING_CACHE_VALIDITY,
                     urls: urls
                         .into_iter()
                         .filter(|(key, result)| {
@@ -544,17 +548,21 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn pending_jobs_share_reads_and_cache_missing_keys_until_invalidation() {
-        tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::time::timeout(Duration::from_mins(5), async {
             let (opened, mut starts) = mpsc::unbounded_channel();
             let second_offer = SINGLE
                 .replace("Example Film", "Other Film")
                 .replace("/1.mkv", "/2.mkv");
+            let third_offer = SINGLE
+                .replace("Example Film", "Third Film")
+                .replace("/1.mkv", "/3.mkv");
             let fetcher = Arc::new(ControlledFetcher {
                 playlist: format!(
-                    "{SINGLE}{}",
-                    second_offer.strip_prefix("#EXTM3U\n").unwrap()
+                    "{SINGLE}{}{}",
+                    second_offer.strip_prefix("#EXTM3U\n").unwrap(),
+                    third_offer.strip_prefix("#EXTM3U\n").unwrap(),
                 ),
                 opened,
                 release: Semaphore::new(0),
@@ -568,13 +576,19 @@ mod tests {
             ));
             let key = fixture_key(SINGLE);
             let other_key = fixture_key(&second_offer);
+            let third_key = fixture_key(&third_offer);
             let missing_key = fixture_key(&SINGLE.replace("Example Film", "Missing Film"));
             let request = |requested_key, fresh| OfferUrlRequest {
                 source_id: "source-a".into(),
                 revision: 1,
                 encrypted_playlist: encrypted_playlist.clone(),
                 requested_key,
-                pending_keys: HashSet::from([key.clone(), other_key.clone(), missing_key.clone()]),
+                pending_keys: HashSet::from([
+                    key.clone(),
+                    other_key.clone(),
+                    third_key.clone(),
+                    missing_key.clone(),
+                ]),
                 fresh,
             };
             let first = resolver.resolve(request(key.clone(), false));
@@ -589,11 +603,6 @@ mod tests {
             fetcher.release.add_permits(1);
             assert_eq!(first.await.unwrap(), second.await.unwrap());
 
-            let queued = resolver.resolve(request(other_key.clone(), false));
-            tokio::pin!(queued);
-            assert!(matches!(poll!(&mut queued), std::task::Poll::Ready(Ok(_))));
-            assert!(starts.try_recv().is_err());
-
             for _ in 0..2 {
                 resolver.forget_offer("source-a", &missing_key);
                 assert_eq!(
@@ -606,6 +615,24 @@ mod tests {
                 );
                 assert!(starts.try_recv().is_err());
             }
+
+            for key in [other_key, third_key] {
+                tokio::time::advance(MISSING_CACHE_VALIDITY + Duration::from_secs(1)).await;
+                let queued = resolver.resolve(request(key, false));
+                tokio::pin!(queued);
+                assert!(matches!(poll!(&mut queued), std::task::Poll::Ready(Ok(_))));
+                assert!(starts.try_recv().is_err());
+            }
+
+            let expired = resolver.resolve(request(missing_key.clone(), false));
+            tokio::pin!(expired);
+            assert!(poll!(&mut expired).is_pending());
+            assert_eq!(starts.recv().await, Some(()));
+            fetcher.release.add_permits(1);
+            assert_eq!(
+                expired.await.unwrap_err().reason(),
+                refusal::OFFER_URL_MISSING
+            );
 
             resolver.invalidate_source("source-a");
             let resumed = resolver.resolve(request(missing_key.clone(), false));
