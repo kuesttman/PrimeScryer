@@ -205,9 +205,10 @@ impl CatalogComparisonPhase {
 
     /// One pass of the phase, stopping between batches once `stop` is
     /// cancelled. Nothing due: one read, no write. Sets
-    /// [`CatalogSourceJobReport::comparisons_more_work`] when at least one
-    /// healthy source made progress and healthy comparison work remains; only
-    /// sources that hit an error wait for the next scheduled interval.
+    /// [`CatalogSourceJobReport::comparisons_more_work`] when healthy
+    /// comparison work remains and the pass advanced a healthy source or
+    /// deferred one on error; only sources that hit an error wait for the next
+    /// scheduled interval.
     pub(super) async fn run_until(
         &self,
         report: &mut CatalogSourceJobReport,
@@ -311,10 +312,14 @@ impl CatalogComparisonPhase {
         });
         let cancelled = cancelled || stop.is_some_and(CancellationToken::is_cancelled);
         *self.cursor.lock().unwrap_or_else(PoisonError::into_inner) = next;
-        // Wake a follow-up round whenever at least one healthy source made
-        // progress and healthy comparison work remains; errored sources stay
-        // deferred until the next scheduled interval.
-        if !cancelled && healthy_progress && has_healthy_remaining {
+        // Wake a follow-up round while healthy work remains and this pass got
+        // somewhere: a healthy source made progress, or a source was newly
+        // deferred on error, which may have spent the budget the others need.
+        // Errored sources stay deferred until the next scheduled interval, so
+        // the rounds end: each source is deferred at most once per interval,
+        // and a pass with neither asks for nothing.
+        let advanced = healthy_progress || !deferred_now.is_empty();
+        if !cancelled && advanced && has_healthy_remaining {
             report.comparisons_more_work = true;
         }
     }

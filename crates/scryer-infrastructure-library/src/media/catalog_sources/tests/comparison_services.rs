@@ -1290,8 +1290,8 @@ async fn the_budget_charges_offers_whose_write_failed(harness: &Harness) {
     assert_eq!(report.errors, 1, "{report:?}");
     assert_eq!(report.offers_compared, 0, "nothing was written: {report:?}");
     assert!(
-        !report.comparisons_more_work,
-        "a failed batch must not wake a follow-up loop: {report:?}"
+        report.comparisons_more_work,
+        "the deferred source leaves a healthy one for a follow-up round: {report:?}"
     );
     // The five offers read and compared were charged: no batch fits in what
     // is left, so the second source waits for the next tick.

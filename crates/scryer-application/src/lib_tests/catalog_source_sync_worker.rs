@@ -146,6 +146,9 @@ struct FakeSourceState {
     /// When `Some(n)`, `read_comparison_batch` succeeds for the first `n`
     /// calls on this source and fails persistently afterward.
     fail_reads_after: Option<usize>,
+    /// When `Some(n)`, `write_comparison_batch` fails persistently once `n`
+    /// batches of this source are written.
+    fail_writes_after: Option<usize>,
     read_batch_calls: usize,
     batches_written: usize,
 }
@@ -165,9 +168,15 @@ impl FakeSourceState {
             cursor: 0,
             counts: VerdictCounts::default(),
             fail_reads_after,
+            fail_writes_after: None,
             read_batch_calls: 0,
             batches_written: 0,
         }
+    }
+
+    fn failing_writes_after(mut self, batches: usize) -> Self {
+        self.fail_writes_after = Some(batches);
+        self
     }
 }
 
@@ -513,6 +522,14 @@ impl CatalogComparisonRepository for FakeCatalogStore {
         {
             return Ok(BatchWriteOutcome::RoundEnded);
         }
+        if state
+            .fail_writes_after
+            .is_some_and(|limit| state.batches_written >= limit)
+        {
+            return Err(AppError::Repository(
+                "synthetic persistent comparison write failure".to_owned(),
+            ));
+        }
         let delta = VerdictCounts::of_rows(&batch.rows);
         state.cursor = batch.last_ordinal;
         state.counts.owned += delta.owned;
@@ -804,6 +821,70 @@ async fn persistent_comparison_failure_after_partial_progress_does_not_loop() {
     assert!(started.elapsed() >= Duration::from_secs(300 + 900));
     assert_eq!(store.read_batch_calls(SOURCE_A), 3);
     assert_eq!(store.batches_written(SOURCE_A), 1);
+
+    stop_worker(token, worker).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn failure_that_spends_the_budget_still_continues_the_healthy_source() {
+    // Source A spends the whole budget and fails on its last batch, so source B
+    // is not served in that pass.
+    let store = FakeCatalogStore::with_sources([
+        (
+            SOURCE_A,
+            FakeSourceState::new(SNAPSHOT_A, 2_500, None).failing_writes_after(1),
+        ),
+        (SOURCE_B, FakeSourceState::new(SNAPSHOT_B, 1_500, None)),
+    ]);
+    let (app, _job_runs) =
+        app_with_fake_catalog_store(store.clone(), Arc::new(EmptyFactsCollector), 2_000).await;
+    let mut run_events = app.runtime.jobs.job_run_tracker.subscribe();
+    let token = CancellationToken::new();
+    let started = tokio::time::Instant::now();
+    let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
+
+    let first = wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(first.status, JobRunStatus::Warning);
+    assert_eq!(store.read_batch_calls(SOURCE_A), 2);
+    assert_eq!(store.read_batch_calls(SOURCE_B), 0);
+
+    // The follow-up compares B without waiting for the interval, and not A.
+    let second = wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(second.status, JobRunStatus::Completed);
+    assert!(started.elapsed() < Duration::from_secs(300 + 900));
+    assert_eq!(store.status(SOURCE_B), ComparisonStatus::Complete);
+    assert_eq!(store.read_batch_calls(SOURCE_A), 2);
+
+    stop_worker(token, worker).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn follow_up_rounds_stop_when_every_source_fails() {
+    let failing = |snapshot| FakeSourceState::new(snapshot, 2_500, None).failing_writes_after(0);
+    let store = FakeCatalogStore::with_sources([
+        (SOURCE_A, failing(SNAPSHOT_A)),
+        (SOURCE_B, failing(SNAPSHOT_B)),
+    ]);
+    let (app, _job_runs) =
+        app_with_fake_catalog_store(store.clone(), Arc::new(EmptyFactsCollector), 1_000).await;
+    let mut run_events = app.runtime.jobs.job_run_tracker.subscribe();
+    let token = CancellationToken::new();
+    let started = tokio::time::Instant::now();
+    let worker = tokio::spawn(run_catalog_source_sync_worker(app.clone(), token.clone()));
+
+    // A fails and spends the budget; one follow-up reaches B, which fails too.
+    let first = wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(first.status, JobRunStatus::Warning);
+    let second = wait_for_terminal_run(&mut run_events).await;
+    assert_eq!(second.status, JobRunStatus::Warning);
+    assert_eq!(store.read_batch_calls(SOURCE_A), 1);
+    assert_eq!(store.read_batch_calls(SOURCE_B), 1);
+
+    // No healthy source is left: the next run is the scheduled one.
+    wait_for_terminal_run(&mut run_events).await;
+    assert!(started.elapsed() >= Duration::from_secs(300 + 900));
+    assert_eq!(store.read_batch_calls(SOURCE_A), 2);
+    assert_eq!(store.read_batch_calls(SOURCE_B), 1);
 
     stop_worker(token, worker).await;
 }
