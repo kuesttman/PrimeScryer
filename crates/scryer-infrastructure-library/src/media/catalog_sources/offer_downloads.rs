@@ -431,6 +431,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 &args,
             ).await?;
             let mut closed = Vec::new();
+            let mut sources = BTreeSet::new();
             for row in &rows {
                 let raw = row.text("download_id")?;
                 let id = DownloadId::parse(&raw).ok_or_else(|| unreadable("download_id"))?;
@@ -439,6 +440,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                     Some(CatalogOfferJobState::Completed) => None,
                     _ => Some(refusal::SYNC_ABORTED.to_owned()),
                 };
+                sources.insert(row.text("source_id")?);
                 closed.push((raw, reason));
             }
             if !closed.is_empty() {
@@ -470,7 +472,25 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                          FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL",
                             value_rows(closed.len(), 2),
                         );
+                        // Match reservation's source lock and ordering before closing
+                        // any link in the page. SQLite already serializes writers.
+                        let locks = is_postgres_tx(tx).then(|| {
+                            let sql = format!(
+                                "SELECT id FROM ps_catalog_sources WHERE id IN ({})
+                                 ORDER BY id FOR UPDATE",
+                                bind_slots(sources.len()),
+                            );
+                            let args = sources
+                                .iter()
+                                .cloned()
+                                .map(SqlArg::Text)
+                                .collect::<Vec<_>>();
+                            (sql, args)
+                        });
                         Box::pin(async move {
+                            if let Some((lock, source_args)) = locks {
+                                SqlRuntime::execute(SqlExec::Tx(tx), &lock, &source_args).await?;
+                            }
                             SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                             Ok(())
                         })
