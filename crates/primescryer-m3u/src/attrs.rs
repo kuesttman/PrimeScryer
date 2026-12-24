@@ -116,10 +116,14 @@ enum Mode {
 /// - an unquoted value ends at whitespace or a comma;
 /// - a first token that is not a number is not a duration and is scanned as an
 ///   attribute instead;
-/// - when a comma sits right after the duration (before any attribute) and
-///   what follows it starts with a quoted `key="value"` pair, that comma is
+/// - when a comma sits right after the duration (before any attribute) and the
+///   entire block between that comma and the next unquoted comma consists of
+///   quoted `key="value"` pairs containing at least one recognized M3U key
+///   (`tvg-id`, `tvg-name`, `tvg-logo`, `group-title`), that first comma is
 ///   tolerated, the attributes are read as usual, the title starts after the
-///   comma that closes them, and `tolerated_comma` is set.
+///   closing comma, and `tolerated_comma` is set. Otherwise the first comma
+///   starts the title as usual, preserving any title that happens to begin
+///   with `key="value"`.
 pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     let bytes = body.as_bytes();
     let mut pos = skip_whitespace(bytes, 0);
@@ -132,7 +136,7 @@ pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     let after_duration = skip_whitespace(bytes, pos);
     if bytes.get(after_duration) == Some(&b',') {
         let after_comma = skip_whitespace(bytes, after_duration.saturating_add(1));
-        if starts_quoted_attribute(bytes, after_comma) {
+        if has_tolerated_attribute_block(body, after_comma) {
             pos = after_comma;
             tolerated_comma = true;
         }
@@ -359,11 +363,57 @@ fn starts_attribute(bytes: &[u8], from: usize) -> bool {
     attribute_name_end(bytes, from).is_some()
 }
 
-/// Whether a valid attribute name followed by `="` starts at `from`. Bounded by
-/// `MAX_KEY_BYTES`, so it costs a constant per `#EXTINF` line.
-fn starts_quoted_attribute(bytes: &[u8], from: usize) -> bool {
-    attribute_name_end(bytes, from)
-        .is_some_and(|eq_at| bytes.get(eq_at.saturating_add(1)) == Some(&b'"'))
+/// Whether `key` is one of the `#EXTINF` attribute names the parser recognizes
+/// directly (`tvg-id`, `tvg-name`, `tvg-logo`, `group-title`).
+fn is_known_extinf_key(key: &str) -> bool {
+    key.eq_ignore_ascii_case("tvg-id")
+        || key.eq_ignore_ascii_case("tvg-name")
+        || key.eq_ignore_ascii_case("tvg-logo")
+        || key.eq_ignore_ascii_case("group-title")
+}
+
+/// Whether `body[start..]` is a complete sequence of quoted `key="value"`
+/// attributes containing at least one known `#EXTINF` key and closed by an
+/// unquoted comma. Mirrors `scan`'s quote-closing and unclosed-quote recovery
+/// in one linear pass (`quotes_exhausted` ensures `find_closing_quote` scans
+/// to the end of the line at most once).
+fn has_tolerated_attribute_block(body: &str, start: usize) -> bool {
+    let bytes = body.as_bytes();
+    let mut pos = start;
+    let mut saw_pair = false;
+    let mut saw_known_key = false;
+    let mut quotes_exhausted = false;
+    loop {
+        pos = skip_whitespace(bytes, pos);
+        match bytes.get(pos) {
+            None => return false,
+            Some(b',') => return saw_pair && saw_known_key,
+            Some(_) => {}
+        }
+        let Some(eq_at) = attribute_name_end(bytes, pos) else {
+            return false;
+        };
+        let quote_at = eq_at.saturating_add(1);
+        if bytes.get(quote_at) != Some(&b'"') {
+            return false;
+        }
+        if is_known_extinf_key(text(body, pos, eq_at)) {
+            saw_known_key = true;
+        }
+        let inner_start = quote_at.saturating_add(1);
+        let close = if quotes_exhausted {
+            None
+        } else {
+            let found = find_closing_quote(bytes, inner_start);
+            quotes_exhausted = found.is_none();
+            found
+        };
+        pos = match close {
+            Some(close) => close.saturating_add(1),
+            None => find_from(bytes, inner_start, |b| is_value_end(b, Mode::Extinf)),
+        };
+        saw_pair = true;
+    }
 }
 
 /// Index of the `=` that ends a valid attribute name at `from`.

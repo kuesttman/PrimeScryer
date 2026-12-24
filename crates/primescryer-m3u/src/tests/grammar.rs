@@ -145,6 +145,8 @@ fn attribute_scanning_is_linear_in_the_line_length() {
         "=\"x ",
         "a=\"x,",
         "a=\"\"a ",
+        "tvg-name=\"x ",
+        "tvg-name=\"x\" ",
     ] {
         for prefix in ["-1 ", "-1,"] {
             let body = full_line(prefix, unit);
@@ -169,10 +171,15 @@ fn work_grows_with_the_line_not_with_its_square() {
     // Whole units only, so both lines have the same shape and differ in
     // length alone: doubling the line may at most double the work.
     for prefix in ["-1 ", "-1,"] {
-        let units = |count: usize| format!("{prefix}{}", "a=\"x ".repeat(count));
-        let small = examined_by_extinf(&units(6_000));
-        let large = examined_by_extinf(&units(12_000));
-        assert!(large * 10 <= small * 23, "{prefix:?}: {small} -> {large}");
+        for unit in ["a=\"x ", "tvg-name=\"x "] {
+            let units = |count: usize| format!("{prefix}{}", unit.repeat(count));
+            let small = examined_by_extinf(&units(6_000));
+            let large = examined_by_extinf(&units(12_000));
+            assert!(
+                large * 10 <= small * 23,
+                "{prefix:?} {unit:?}: {small} -> {large}"
+            );
+        }
     }
 }
 
@@ -245,40 +252,57 @@ fn comma_before_quoted_attributes_is_tolerated_and_counted_separately() {
 
     // Unclosed quote inside the tolerated form still recovers attributes and title,
     // counting both tolerated_extinf and malformed_extinf without rejecting.
-    let parsed =
-        parse(format!("#EXTINF:-1,tvg-name=\"Broken group-title=\"G\",Title\n{URL}\n").as_bytes());
+    let parsed = parse(format!("#EXTINF:-1,tvg-name=\"Broken,Title\n{URL}\n").as_bytes());
     let entries = parsed.entries();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].tvg_name.as_deref(), Some("Broken"));
-    assert_eq!(entries[0].group_title.as_deref(), Some("G"));
     assert_eq!(entries[0].title, "Title");
     assert_eq!(parsed.stats.tolerated_extinf, 1);
     assert_eq!(parsed.stats.malformed_extinf, 1);
     assert_eq!(parsed.stats.entries_rejected, 0);
 
-    // Missing closing comma after tolerated attributes marks malformed but does not reject.
+    // Unclosed quote followed by plain title words is NOT tolerated; the full
+    // original title after the first comma is preserved.
+    let parsed = parse(format!("#EXTINF:-1,tvg-name=\"Broken words, Parte 2\n{URL}\n").as_bytes());
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].tvg_name, None);
+    assert_eq!(entries[0].title, "tvg-name=\"Broken words, Parte 2");
+    assert_eq!(parsed.stats.tolerated_extinf, 0);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
+
+    // Missing closing comma after attributes is NOT tolerated: preserve original title.
     let parsed = parse(format!("#EXTINF:-1,tvg-name=\"X\" group-title=\"G\"\n{URL}\n").as_bytes());
     let entries = parsed.entries();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].tvg_name.as_deref(), Some("X"));
-    assert_eq!(entries[0].group_title.as_deref(), Some("G"));
-    assert_eq!(entries[0].title, "");
-    assert_eq!(parsed.stats.tolerated_extinf, 1);
-    assert_eq!(parsed.stats.malformed_extinf, 1);
+    assert_eq!(entries[0].tvg_name, None);
+    assert_eq!(entries[0].group_title, None);
+    assert_eq!(entries[0].title, "tvg-name=\"X\" group-title=\"G\"");
+    assert_eq!(parsed.stats.tolerated_extinf, 0);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
 
-    // Existing forms stay untouched and are not counted as tolerated.
+    // Titles that start with key="value" followed by plain words or without a
+    // recognized M3U key stay intact as already accepted in v1.
     let parsed = parse(
         format!(
-            "#EXTINF:-1,a=b, Plain\n{URL}\n\
+            "#EXTINF:-1,code=\"blue\" A História\n{URL}\n\
+             #EXTINF:-1,code=\"blue\" A História, Parte 2\n{URL}\n\
+             #EXTINF:-1,code=\"blue\", Parte 2\n{URL}\n\
+             #EXTINF:-1,tvg-name=\"X\" A História, Parte 2\n{URL}\n\
+             #EXTINF:-1,a=b, Plain\n{URL}\n\
              #EXTINF:-1 tvg-id=\"1\",k=\"v\", Kept Title\n{URL}\n"
         )
         .as_bytes(),
     );
     let entries = parsed.entries();
-    assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0].title, "a=b, Plain");
-    assert_eq!(entries[1].tvg_id.as_deref(), Some("1"));
-    assert_eq!(entries[1].title, "k=\"v\", Kept Title");
+    assert_eq!(entries.len(), 6);
+    assert_eq!(entries[0].title, "code=\"blue\" A História");
+    assert_eq!(entries[1].title, "code=\"blue\" A História, Parte 2");
+    assert_eq!(entries[2].title, "code=\"blue\", Parte 2");
+    assert_eq!(entries[3].title, "tvg-name=\"X\" A História, Parte 2");
+    assert_eq!(entries[4].title, "a=b, Plain");
+    assert_eq!(entries[5].tvg_id.as_deref(), Some("1"));
+    assert_eq!(entries[5].title, "k=\"v\", Kept Title");
     assert_eq!(parsed.stats.tolerated_extinf, 0);
     assert_eq!(parsed.stats.malformed_extinf, 0);
 }
