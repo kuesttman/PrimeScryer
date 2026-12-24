@@ -410,15 +410,26 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         now: DateTime<Utc>,
     ) -> AppResult<()> {
         const PAGE_SIZE: usize = 500;
-        let mut after = String::new();
+        let mut cursor = None;
         loop {
+            let mut args = Vec::with_capacity(4);
+            let after = if let Some((source, requested, id)) = cursor.take() {
+                args.extend([
+                    SqlArg::Text(source),
+                    time_arg(self.postgres(), requested),
+                    SqlArg::Text(id),
+                ]);
+                "AND (source_id, requested_at, download_id) > ({}, {}, {})"
+            } else {
+                ""
+            };
+            args.push(SqlArg::I64(PAGE_SIZE as i64));
             let rows = SqlRuntime::fetch_all(
                 self.datastore.read_exec(),
-                "SELECT download_id FROM ps_catalog_offer_downloads
-                 WHERE closed_at IS NULL AND download_id > {} ORDER BY download_id LIMIT {}",
-                &[SqlArg::Text(after), SqlArg::I64(PAGE_SIZE as i64)],
-            )
-            .await?;
+                &format!("SELECT source_id, requested_at, download_id FROM ps_catalog_offer_downloads
+                 WHERE closed_at IS NULL {after} ORDER BY source_id, requested_at, download_id LIMIT {{}}"),
+                &args,
+            ).await?;
             let mut closed = Vec::new();
             for row in &rows {
                 let raw = row.text("download_id")?;
@@ -470,10 +481,12 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
             if rows.len() < PAGE_SIZE {
                 return Ok(());
             }
-            after = rows
-                .last()
-                .expect("a full page has a final row")
-                .text("download_id")?;
+            let last = rows.last().expect("a full page has a final row");
+            cursor = Some((
+                last.text("source_id")?,
+                last.timestamp("requested_at")?,
+                last.text("download_id")?,
+            ));
         }
     }
 

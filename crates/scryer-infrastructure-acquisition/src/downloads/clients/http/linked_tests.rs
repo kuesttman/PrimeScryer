@@ -965,6 +965,85 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
     }
 }
 
+struct GatedCatalogAdmission {
+    entered: tokio::sync::Semaphore,
+    release: tokio::sync::Semaphore,
+    url: String,
+}
+
+#[async_trait]
+impl LinkSource for GatedCatalogAdmission {
+    async fn admit(
+        &self,
+        _: &str,
+    ) -> Result<Option<super::catalog_links::CatalogTransferPermit>, super::transfer::TransferError>
+    {
+        self.entered.add_permits(1);
+        self.release.acquire().await.unwrap().forget();
+        Ok(None)
+    }
+
+    async fn resolve(&self, _: &LinkRequest<'_>) -> LinkOutcome {
+        ready(&self.url)
+    }
+}
+
+#[tokio::test]
+async fn a_job_waiting_for_catalog_admission_leaves_the_global_slot_free() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/body"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(BODY.to_vec()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let links = Arc::new(GatedCatalogAdmission {
+        entered: tokio::sync::Semaphore::new(0),
+        release: tokio::sync::Semaphore::new(0),
+        url: format!("{}/body", server.uri()),
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let engine = HttpEngine::new_with_link_source(
+        "synthetic-admission".into(),
+        dir.path().to_path_buf(),
+        HttpEngineLimits {
+            max_concurrent_downloads: 1,
+            max_connections_per_host: 1,
+            bandwidth_limit_kbps: None,
+        },
+        Egress::Direct,
+        "direct".into(),
+        None,
+        Some(links.clone()),
+    );
+    let catalog_id = DownloadId::new();
+    let mut catalog = job_request(
+        "catalog-waiting",
+        vec![media("fixture.avi", &offer_download_link_key(catalog_id))],
+    );
+    catalog.download_id = Some(catalog_id.to_wire());
+    let waiting = engine.add_linked_job(catalog).await.unwrap();
+    tokio::time::timeout(WAIT_BOUND, links.entered.acquire())
+        .await
+        .unwrap()
+        .unwrap()
+        .forget();
+
+    let mut independent = job_request(
+        "independent-source",
+        vec![media("fixture.avi", "ordinary-link")],
+    );
+    independent.verify.require_video = false;
+    let id = engine.add_linked_job(independent).await.unwrap();
+    let done = wait_for(&engine, &id, |job| job.state.is_terminal()).await;
+    assert_eq!(done.state, HttpJobState::Completed);
+    assert_eq!(
+        engine.job(&waiting).await.unwrap().unwrap().state,
+        HttpJobState::Queued
+    );
+    engine.remove(&waiting, false).await.unwrap();
+}
+
 #[tokio::test]
 async fn removing_a_waiting_catalog_download_closes_its_link_and_keeps_its_payload() {
     let links = ScriptedLinks::new(|_, _| panic!("a disabled engine must not fetch"));
