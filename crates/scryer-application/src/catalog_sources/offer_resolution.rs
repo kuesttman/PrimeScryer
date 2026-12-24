@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::BufRead;
 
-use primescryer_m3u::{M3uItem, M3uLimits, M3uParser, SecretUrl};
+use primescryer_m3u::{M3uItem, M3uLimits, M3uParser, RejectReason, SecretUrl};
 use tokio::runtime::Handle;
 
 use super::domain::OfferKey;
@@ -88,6 +88,11 @@ fn scan(
                 continue;
             }
             M3uItem::Entry(entry) => entry,
+            // The sync refuses such a list as a whole, so its offers cannot
+            // be told missing here.
+            M3uItem::Rejected(rejection) if rejection.reason == RejectReason::LineTooLong => {
+                return Err(CatalogRefusal::new(refusal::LINE_TOO_LONG).at_line(rejection.line));
+            }
             _ => continue,
         };
         let own = sanitizer.observe(&entry)?;
@@ -172,10 +177,15 @@ mod tests {
                 .reason(),
             refusal::OFFER_URL_MISSING
         );
+        let too_long = format!(
+            "{SINGLE}{}\n",
+            "x".repeat(M3uLimits::default().max_line_bytes + 1)
+        );
         for (playlist, reason) in [
             ("", refusal::EMPTY),
             ("#EXTM3U\n", refusal::EMPTY),
             ("<html>error</html>\n", refusal::NOT_M3U),
+            (too_long.as_str(), refusal::LINE_TOO_LONG),
         ] {
             assert_eq!(
                 scan(
