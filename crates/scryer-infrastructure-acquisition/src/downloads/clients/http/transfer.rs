@@ -16,12 +16,18 @@ use std::time::Duration;
 use async_trait::async_trait;
 use reqwest::StatusCode;
 use reqwest::header::{self, HeaderMap, HeaderName, HeaderValue};
+use scryer_application::catalog_sources::fetch::MAX_REDIRECTS as CATALOG_REDIRECTS;
+use scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key;
+use scryer_application::catalog_sources::offer_filename::{
+    OFFER_CONTAINER_PREFIX_BYTES, offer_video_extension,
+};
+use scryer_application::catalog_sources::{HttpCatalogListFetcher, refusal as catalog_refusal};
 use scryer_application::disk::{
     Disk, EntryKind, Link, LinkOutcome, Open, Parents, PathReading, Removal, Remove, reason,
 };
 use scryer_application::{AppResult, http_release_refusal};
 use scryer_plugin_sdk::{PluginHttpResource, PluginHttpVerify};
-use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
@@ -177,17 +183,28 @@ pub(crate) enum ResponseVerdict {
 }
 
 /// Judge a response before any of its body is written.
+#[cfg(test)]
 pub(crate) fn judge_response(
     status: StatusCode,
     headers: &HeaderMap,
     request: &RangeRequest,
+) -> ResponseVerdict {
+    judge_response_at(status, headers, request, chrono::Utc::now(), false)
+}
+
+fn judge_response_at(
+    status: StatusCode,
+    headers: &HeaderMap,
+    request: &RangeRequest,
+    now: chrono::DateTime<chrono::Utc>,
+    catalog_offer: bool,
 ) -> ResponseVerdict {
     if status == StatusCode::TOO_MANY_REQUESTS || status == StatusCode::SERVICE_UNAVAILABLE {
         let message = format!("the server answered {status}");
         return match headers
             .get(header::RETRY_AFTER)
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| parse_retry_after(value, chrono::Utc::now()))
+            .and_then(|value| parse_retry_after(value, now))
         {
             Some(wait) if wait <= MAX_RETRY_AFTER => {
                 ResponseVerdict::Failed(TransferError::RetryAfter(wait, message))
@@ -231,7 +248,11 @@ pub(crate) fn judge_response(
     }
 
     let content_length = header_u64(headers, header::CONTENT_LENGTH);
-    let response_validator = response_validator(headers);
+    let response_validator = if catalog_offer {
+        None
+    } else {
+        response_validator(headers)
+    };
     match (status, request) {
         (StatusCode::OK, RangeRequest::Whole) => ResponseVerdict::Fresh {
             total: content_length,
@@ -293,6 +314,44 @@ pub(crate) fn judge_response(
         _ => ResponseVerdict::Failed(TransferError::Permanent(format!(
             "the server answered {status}"
         ))),
+    }
+}
+
+#[cfg(test)]
+mod catalog_response_tests {
+    use super::*;
+
+    #[test]
+    fn catalog_response_ignores_untrusted_validators_and_uses_the_transfer_clock() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ETAG,
+            HeaderValue::from_static("\"synthetic-secret\""),
+        );
+        assert!(matches!(
+            judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true),
+            ResponseVerdict::Fresh {
+                validator: None,
+                ..
+            }
+        ));
+        headers.insert(
+            header::RETRY_AFTER,
+            HeaderValue::from_static("Thu, 01 Jan 2026 12:00:05 GMT"),
+        );
+        for status in [
+            StatusCode::TOO_MANY_REQUESTS,
+            StatusCode::SERVICE_UNAVAILABLE,
+        ] {
+            assert!(matches!(
+                judge_response_at(status, &headers, &RangeRequest::Whole, now, true),
+                ResponseVerdict::Failed(TransferError::RetryAfter(wait, _))
+                    if wait == Duration::from_secs(5)
+            ));
+        }
     }
 }
 
@@ -875,6 +934,7 @@ pub(crate) async fn transfer_file_from(
     file: &mut HttpJobFile,
     link: Option<&reqwest::Url>,
 ) -> Result<(), TransferError> {
+    let catalog_offer = is_catalog_offer(file);
     if file.complete {
         return Ok(());
     }
@@ -934,22 +994,50 @@ pub(crate) async fn transfer_file_from(
             record(context, file).await?;
         }
 
-        let (response, permit) =
-            match open_resource(context, &file.resource, &resource_url, &range).await {
-                Ok(response) => response,
-                Err(TransferError::Cancelled) => return Err(TransferError::Cancelled),
-                Err(TransferError::Permanent(message)) => {
-                    return Err(TransferError::Permanent(message));
-                }
-                Err(error) => {
-                    transient_failures += 1;
-                    wait_before_retry(context, &error, transient_failures).await?;
-                    continue;
-                }
-            };
+        let (response, permit) = match open_resource(
+            context,
+            &file.resource,
+            &resource_url,
+            &range,
+            catalog_offer,
+        )
+        .await
+        {
+            Ok(response) => response,
+            Err(TransferError::Cancelled) => return Err(TransferError::Cancelled),
+            Err(TransferError::Permanent(message)) => {
+                return Err(TransferError::Permanent(message));
+            }
+            Err(error) => {
+                transient_failures += 1;
+                wait_before_retry(context, &error, transient_failures).await?;
+                continue;
+            }
+        };
 
-        let offset = match judge_response(response.status(), response.headers(), &range) {
+        let offset = match judge_response_at(
+            response.status(),
+            response.headers(),
+            &range,
+            (context.clock)(),
+            catalog_offer,
+        ) {
             ResponseVerdict::Fresh { total, validator } => {
+                if catalog_offer && !names_video_container(&file.final_path) {
+                    let headers = response.headers();
+                    if let Some(extension) = offer_video_extension(
+                        headers
+                            .get(header::CONTENT_DISPOSITION)
+                            .and_then(|value| value.to_str().ok()),
+                        headers
+                            .get(header::CONTENT_TYPE)
+                            .and_then(|value| value.to_str().ok()),
+                        &[],
+                    ) {
+                        file.partial_path = Some(file.part_path());
+                        file.final_path.set_extension(extension);
+                    }
+                }
                 file.total_bytes = total;
                 file.validator = validator;
                 file.bytes_done = 0;
@@ -960,7 +1048,11 @@ pub(crate) async fn transfer_file_from(
             ResponseVerdict::Restart(reason) => {
                 restarts += 1;
                 info!(
-                    url_host = resource_url.host_str().unwrap_or_default(),
+                    url_host = if catalog_offer {
+                        ""
+                    } else {
+                        resource_url.host_str().unwrap_or_default()
+                    },
                     attempt = file.attempt,
                     reason = reason.as_str(),
                     "HTTP download starting a new attempt"
@@ -1271,22 +1363,39 @@ async fn open_resource<'a>(
     resource: &PluginHttpResource,
     resource_url: &reqwest::Url,
     range: &RangeRequest,
+    catalog_offer: bool,
 ) -> Result<(reqwest::Response, Option<HostPermit<'a>>), TransferError> {
     let mut url = resource_url.clone();
-    for _ in 0..=MAX_REDIRECT_HOPS {
+    let max_redirects = if catalog_offer {
+        CATALOG_REDIRECTS
+    } else {
+        MAX_REDIRECT_HOPS
+    };
+    let catalog = catalog_offer.then(HttpCatalogListFetcher::new);
+    for hop in 0..=max_redirects {
         let permit = match context.host_limiter {
             Some(limiter) => Some(limiter.acquire(&url, context.cancel).await?),
             None => None,
         };
         let client = tokio::select! {
             () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
-            client = context.egress.client_for(&url) => client?,
+            client = async {
+                if let Some(catalog) = &catalog {
+                    catalog.prepare_offer_download_hop(&url, hop != 0).await.map_err(|error| {
+                        TransferError::Refused(error.reason(), catalog_refusal::describe(error.reason()).into())
+                    })
+                } else {
+                    context.egress.client_for(&url).await
+                }
+            } => client?,
         };
         let mut request = client
             .get(url.clone())
-            .headers(scoped_headers(resource, resource_url, &url))
             .header(header::ACCEPT_ENCODING, "identity")
             .timeout(WHOLE_REQUEST_TIMEOUT);
+        if !catalog_offer {
+            request = request.headers(scoped_headers(resource, resource_url, &url));
+        }
         if let RangeRequest::From {
             offset, validator, ..
         } = range
@@ -1300,7 +1409,11 @@ async fn open_resource<'a>(
             () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
             result = context.timeouts.wait_for_headers(request.send()) => match result {
                 Err(_) => return Err(TransferError::Transient("the server did not answer in time".into())),
-                Ok(Err(error)) => return Err(TransferError::Transient(describe_request_error("request failed", error))),
+                Ok(Err(error)) => return Err(TransferError::Transient(if catalog_offer {
+                    "the server request failed".into()
+                } else {
+                    describe_request_error("request failed", error)
+                })),
                 Ok(Ok(response)) => response,
             },
         };
@@ -1328,7 +1441,7 @@ async fn open_resource<'a>(
         url = next;
     }
     Err(TransferError::Permanent(format!(
-        "more than {MAX_REDIRECT_HOPS} redirects"
+        "more than {max_redirects} redirects"
     )))
 }
 
@@ -1405,7 +1518,11 @@ async fn stream_body(
                 }
                 Ok(Err(error)) => {
                     checkpoint_written(context, file, &mut output, &part_path, written).await?;
-                    return Err(StreamError::Transient(describe_request_error("the transfer broke off", error)));
+                    return Err(StreamError::Transient(if is_catalog_offer(file) {
+                        "the transfer broke off".into()
+                    } else {
+                        describe_request_error("the transfer broke off", error)
+                    }));
                 }
                 Ok(Ok(chunk)) => chunk,
             },
@@ -1559,6 +1676,28 @@ async fn finish_file(
     }
     // Checked under the partial's name, so a file that fails never appears
     // under its final one.
+    if is_catalog_offer(file) && !names_video_container(&file.final_path) {
+        let opened = Disk::process()
+            .open(&part_path, Open::read())
+            .await
+            .map_err(|_| TransferError::Permanent("could not read the completed partial".into()))?;
+        let mut prefix = Vec::with_capacity(OFFER_CONTAINER_PREFIX_BYTES);
+        opened
+            .take(OFFER_CONTAINER_PREFIX_BYTES as u64)
+            .read_to_end(&mut prefix)
+            .await
+            .map_err(|_| {
+                TransferError::Permanent("could not identify the completed partial".into())
+            })?;
+        let extension = offer_video_extension(None, None, &prefix).ok_or_else(|| {
+            TransferError::Refused(
+                http_release_refusal::UNKNOWN_CONTAINER,
+                "the payload could not be identified as a supported video container; the partial was preserved".into(),
+            )
+        })?;
+        file.partial_path = Some(part_path.clone());
+        file.final_path.set_extension(extension);
+    }
     if let Some(check) = &context.media_check {
         let outcome = verify_media(check, &part_path).await?;
         file.partial_path = Some(part_path.clone());
@@ -1601,6 +1740,13 @@ async fn finish_file(
     publish_part(&part_path, &file.final_path).await?;
     file.complete = true;
     record(context, file).await
+}
+
+fn is_catalog_offer(file: &HttpJobFile) -> bool {
+    file.link_key
+        .as_deref()
+        .and_then(parse_offer_download_link_key)
+        .is_some()
 }
 
 fn destination_exists(final_path: &Path) -> TransferError {

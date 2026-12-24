@@ -1400,11 +1400,21 @@ pub fn direct_pinned_reqwest_client(
     host: &str,
     resolved_addrs: &[SocketAddr],
 ) -> Result<Client, reqwest::Error> {
-    reqwest_client_builder()
+    direct_pinned_reqwest_client_with_decoding(host, resolved_addrs, true)
+}
+
+/// Builds a pinned client with proxying and redirects disabled. Callers
+/// storing a response verbatim can also turn off automatic decoding.
+pub fn direct_pinned_reqwest_client_with_decoding(
+    host: &str,
+    resolved_addrs: &[SocketAddr],
+    decode_bodies: bool,
+) -> Result<Client, reqwest::Error> {
+    let builder = reqwest_client_builder()
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
-        .resolve_to_addrs(host, resolved_addrs)
-        .build()
+        .resolve_to_addrs(host, resolved_addrs);
+    with_body_decoding(builder, decode_bodies).build()
 }
 
 pub async fn validate_public_http_destination(

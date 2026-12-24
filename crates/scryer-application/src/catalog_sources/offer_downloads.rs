@@ -15,6 +15,17 @@ use crate::AppResult;
 pub const MAX_OFFER_TARGET_EPISODES: usize = 50;
 /// Maximum number of offers in a single acquisition call.
 pub const MAX_OFFER_DOWNLOAD_BATCH: usize = 50;
+const OFFER_DOWNLOAD_LINK_PREFIX: &str = "ps:catalog-offer:";
+
+/// A queue link identifier that can be persisted without the offer URL.
+pub fn offer_download_link_key(download_id: DownloadId) -> String {
+    format!("{OFFER_DOWNLOAD_LINK_PREFIX}{download_id}")
+}
+
+/// Reads the catalog download identity from its queue link identifier.
+pub fn parse_offer_download_link_key(key: &str) -> Option<DownloadId> {
+    DownloadId::parse(key.strip_prefix(OFFER_DOWNLOAD_LINK_PREFIX)?)
+}
 
 /// One batch item as provided by the caller.
 pub struct OfferDownloadInput {

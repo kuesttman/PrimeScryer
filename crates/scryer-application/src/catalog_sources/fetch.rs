@@ -213,6 +213,14 @@ impl DestinationGuard {
     }
 
     async fn client_for(&self, url: &reqwest::Url) -> Result<reqwest::Client, GuardFailure> {
+        self.client_for_with_decoding(url, true).await
+    }
+
+    async fn client_for_with_decoding(
+        &self,
+        url: &reqwest::Url,
+        decode_bodies: bool,
+    ) -> Result<reqwest::Client, GuardFailure> {
         let host = url.host_str().ok_or(GuardFailure::Invalid)?;
         let port = url.port_or_known_default().ok_or(GuardFailure::Invalid)?;
         let literal = host
@@ -234,8 +242,12 @@ impl DestinationGuard {
         if !addresses.iter().all(|address| self.policy.allows(*address)) {
             return Err(GuardFailure::Forbidden);
         }
-        scryer_outbound_http::direct_pinned_reqwest_client(host, &addresses)
-            .map_err(|_| GuardFailure::Build)
+        scryer_outbound_http::direct_pinned_reqwest_client_with_decoding(
+            host,
+            &addresses,
+            decode_bodies,
+        )
+        .map_err(|_| GuardFailure::Build)
     }
 }
 
@@ -260,6 +272,28 @@ impl Default for HttpCatalogListFetcher {
 }
 
 impl HttpCatalogListFetcher {
+    /// The source's strict egress policy for one download hop. The HTTP
+    /// transfer engine calls this for the first request and each redirect.
+    pub async fn prepare_offer_download_hop(
+        &self,
+        url: &reqwest::Url,
+        is_redirect: bool,
+    ) -> Result<reqwest::Client, CatalogRefusal> {
+        let hop = if is_redirect {
+            Hop::Redirect
+        } else {
+            Hop::First
+        };
+        let checked = scryer_outbound_http::validate_untrusted_public_http_url(url.as_str(), LABEL)
+            .map_err(|error| destination_refusal(&error, hop))?;
+        tokio::time::timeout(
+            self.limits.response_timeout,
+            self.guard.client_for_with_decoding(&checked, false),
+        )
+        .await
+        .map_err(|_| CatalogRefusal::new(refusal::FETCH_TIMEOUT))?
+        .map_err(|error| guard_refusal(error, hop))
+    }
     /// A fetcher with the default limits.
     pub fn new() -> Self {
         Self::with_limits(FetchLimits::default())
