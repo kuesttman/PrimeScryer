@@ -24,6 +24,11 @@ use scryer_application::catalog_sources::comparison_ports::{
     RoundFailure, RoundStart,
 };
 use scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE;
+use scryer_application::catalog_sources::offer_downloads::{
+    CatalogOfferDownloadRepository, OfferDownloadAdmission, OfferDownloadReservation,
+    OfferDownloadTarget,
+};
+use scryer_application::catalog_sources::offer_resolution::{OfferUrlRequest, OfferUrlResolver};
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository,
     CatalogSourceEdit, CatalogSourceReadRepository, CatalogSourceRepository, ClaimOutcome,
@@ -2262,7 +2267,8 @@ async fn secrets_never_leave(harness: &Harness) {
     let logs = LogCapture::default();
     let mut seen = String::new();
     async {
-        let area = Area::new(harness).recovered().await;
+        let key = EncryptionKey::generate();
+        let area = Area::with_key(harness, Some(key.clone())).recovered().await;
         let source = area.source("Fixture list").await;
         let _ = write!(seen, "{source:?}");
         let mut list = String::from_utf8(films("Alpha", 20)).expect("utf-8");
@@ -2271,8 +2277,69 @@ async fn secrets_never_leave(harness: &Harness) {
             "#EXTINF:-1 tvg-name=\"{PASS}\" group-title=\"Movies\",Leaked {USER} Film (2002)\n\
              https://example.invalid/movie/{USER}/{PASS}/99.mkv\n"
         );
-        let outcome = area.sync(&source.id, list.into_bytes(), false).await;
+        let list = list.into_bytes();
+        let outcome = area.sync(&source.id, list.clone(), false).await;
         let _ = write!(seen, "{outcome:?}");
+        area.runtime
+            .sources
+            .configure_acquisition(&source.id, true, 1)
+            .await
+            .unwrap();
+        let offer = area
+            .store
+            .active_offer_page(OfferPageRequest {
+                source_id: source.id.clone(),
+                after: None,
+                title_prefix: None,
+                limit: Some(1),
+            })
+            .await
+            .unwrap()
+            .offers
+            .pop()
+            .unwrap();
+        let target = OfferDownloadTarget::new("synthetic-target".into(), Vec::new()).unwrap();
+        let reservation = OfferDownloadReservation::new(offer, target).unwrap();
+        let store = &harness.store;
+        let admission = store
+            .reserve_offer_download(reservation, later(60))
+            .await
+            .unwrap();
+        let OfferDownloadAdmission::Created(download_id) = admission else {
+            panic!("expected an acquisition reservation, got {admission:?}");
+        };
+        let ticket = store
+            .offer_transfer_ticket(download_id)
+            .await
+            .unwrap()
+            .unwrap();
+        let pending = store
+            .pending_offer_transfer_keys(&source.id, 50)
+            .await
+            .unwrap();
+        let resolver = Arc::new(OfferUrlResolver::new(
+            area.fetcher.clone(),
+            Arc::new(KeyedSourceUrlCipher::new(Arc::new(RwLock::new(Some(key))))),
+            SyncLimits::default(),
+        ));
+        area.fetcher.push(Reply::Body(chunked(&list, 16)));
+        let url = resolver
+            .resolve(OfferUrlRequest {
+                source_id: ticket.source_id,
+                revision: ticket.revision,
+                encrypted_playlist: ticket.encrypted_playlist,
+                requested_key: ticket.offer_key,
+                pending_keys: pending,
+                fresh: true,
+            })
+            .await
+            .unwrap();
+        assert!(url.expose_raw().contains(PASS));
+        let _ = write!(seen, "{url:?}");
+        store
+            .finish_offer_download(download_id, None, later(61))
+            .await
+            .unwrap();
         area.fetcher.push(Reply::Refuse(
             CatalogRefusal::new(refusal::FETCH_FAILED).with_status(403),
         ));
@@ -2309,6 +2376,17 @@ async fn secrets_never_leave(harness: &Harness) {
     assert_clean("an outcome, error, event or debug form", &seen);
     assert_clean("a log line", &logs.0.lock().expect("lock"));
     assert_database_clean(harness).await;
+    let rows = harness
+        .rows(
+            "SELECT download_id || '|' || source_id || '|' || snapshot_id || '|' ||
+           offer_id || '|' || offer_key || '|' || target_title_id || '|' ||
+           target_episode_ids || '|' || target_scope_key || '|' || output_stem || '|' ||
+           COALESCE(failure_reason, '') AS v FROM ps_catalog_offer_downloads",
+            &[],
+        )
+        .await;
+    assert_eq!(rows.len(), 1);
+    assert_clean("catalog acquisition rows", &rows[0].text("v").unwrap());
 }
 
 async fn idle_tick_writes_nothing(harness: &Harness) {
