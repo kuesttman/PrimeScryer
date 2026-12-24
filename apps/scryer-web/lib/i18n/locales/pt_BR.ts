@@ -16703,6 +16703,20 @@ const pt_BR: LocaleDictionary = {
     "Não há chave de criptografia disponível para guardar a URL da fonte.",
   "catalogSources.refusal.fetchFailed": "Não foi possível baixar a lista.",
   "catalogSources.refusal.fetchTimeout": "O download da lista demorou demais.",
+  "catalogSources.refusal.offerUrlMissing":
+    "A oferta não está na playlist atual.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "A oferta corresponde a mais de uma URL na playlist atual.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "A oferta não fornece um nome de arquivo seguro.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "O limite de transferências da fonte deve estar entre 1 e 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "A fonte enviada não tem uma playlist disponível para downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Selecione até 50 ofertas por pedido.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Selecione até 50 episódios por alvo.",
   "catalogSources.refusal.hlsManifest":
     "O endereço aponta para um manifesto de stream, não para uma lista de catálogo.",
   "catalogSources.refusal.idInvalid": "O ID da fonte de catálogo não é válido.",

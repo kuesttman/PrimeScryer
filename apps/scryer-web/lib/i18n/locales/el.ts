@@ -16892,6 +16892,20 @@ const el: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Δεν ήταν δυνατή η λήψη της λίστας.",
   "catalogSources.refusal.fetchTimeout":
     "Η λήψη της λίστας διήρκεσε υπερβολικά πολύ.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Η προσφορά λείπει από την τρέχουσα λίστα αναπαραγωγής.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Στην τρέχουσα λίστα αναπαραγωγής αντιστοιχούν πολλές διευθύνσεις URL στην προσφορά.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Η προσφορά δεν παρέχει ασφαλές όνομα αρχείου.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Το όριο μεταφορών της πηγής πρέπει να είναι από 1 έως 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Η μεταφορτωμένη πηγή δεν έχει διαθέσιμη λίστα αναπαραγωγής για λήψεις.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Επιλέξτε έως 50 προσφορές ανά αίτημα.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Επιλέξτε έως 50 επεισόδια ανά στόχο.",
   "catalogSources.refusal.hlsManifest":
     "Η διεύθυνση παραπέμπει σε δηλωτικό ροής και όχι σε λίστα καταλόγου.",
   "catalogSources.refusal.idInvalid":

@@ -16319,6 +16319,20 @@ const cs: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Seznam se nepodařilo stáhnout.",
   "catalogSources.refusal.fetchTimeout":
     "Stahování seznamu trvalo příliš dlouho.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Nabídka v aktuálním seznamu chybí.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Nabídce v aktuálním seznamu odpovídá více adres URL.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Z nabídky nelze vytvořit bezpečný název souboru.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Limit přenosů zdroje musí být od 1 do 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Nahraný zdroj nemá seznam dostupný ke stahování.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Vyberte nejvýše 50 nabídek na požadavek.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Vyberte nejvýše 50 epizod na cíl.",
   "catalogSources.refusal.hlsManifest":
     "Adresa vede na manifest streamu, ne na seznam katalogu.",
   "catalogSources.refusal.idInvalid": "ID zdroje katalogu není platné.",

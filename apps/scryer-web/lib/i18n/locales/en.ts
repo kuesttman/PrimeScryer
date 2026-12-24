@@ -16219,6 +16219,20 @@ const en: LocaleDictionary = {
     "No encryption key is available to store the source URL.",
   "catalogSources.refusal.fetchFailed": "The list could not be downloaded.",
   "catalogSources.refusal.fetchTimeout": "Downloading the list took too long.",
+  "catalogSources.refusal.offerUrlMissing":
+    "The offer is missing from the current playlist.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "The offer matches multiple URLs in the current playlist.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "The offer does not supply a safe filename.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "The source transfer limit must be between 1 and 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "The uploaded source has no playlist available for downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Select up to 50 offers per request.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Select up to 50 episodes per target.",
   "catalogSources.refusal.hlsManifest":
     "The address points to a stream manifest, not a catalog list.",
   "catalogSources.refusal.idInvalid": "The catalog source ID is not valid.",

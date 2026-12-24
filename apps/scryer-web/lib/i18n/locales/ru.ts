@@ -16691,6 +16691,20 @@ const ru: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Не удалось скачать список.",
   "catalogSources.refusal.fetchTimeout":
     "Скачивание списка заняло слишком много времени.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Предложение отсутствует в текущем плейлисте.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Предложению соответствует несколько URL в текущем плейлисте.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Из предложения нельзя получить безопасное имя файла.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Лимит передач для источника должен быть от 1 до 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "У загруженного источника нет плейлиста для скачивания.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Выберите до 50 предложений на запрос.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Выберите до 50 эпизодов на цель.",
   "catalogSources.refusal.hlsManifest":
     "Адрес указывает на манифест потока, а не на список каталога.",
   "catalogSources.refusal.idInvalid": "Недопустимый ID источника каталога.",

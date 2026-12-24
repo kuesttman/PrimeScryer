@@ -16539,6 +16539,20 @@ const sr: LocaleDictionary = {
     "Нема кључа за шифровање којим би се сачувао URL извора.",
   "catalogSources.refusal.fetchFailed": "Није могуће преузети листу.",
   "catalogSources.refusal.fetchTimeout": "Преузимање листе је трајало предуго.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Понуда недостаје на тренутној листи за репродукцију.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Понуди одговара више URL адреса на тренутној листи за репродукцију.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Из понуде није могуће добити безбедан назив датотеке.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Ограничење преноса за извор мора бити од 1 до 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Отпремљени извор нема листу за репродукцију доступну за преузимање.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Изаберите највише 50 понуда по захтеву.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Изаберите највише 50 епизода по циљу.",
   "catalogSources.refusal.hlsManifest":
     "Адреса упућује на манифест стрима, а не на листу каталога.",
   "catalogSources.refusal.idInvalid":

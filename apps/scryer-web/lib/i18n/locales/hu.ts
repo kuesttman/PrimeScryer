@@ -16558,6 +16558,20 @@ const hu: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "A listát nem sikerült letölteni.",
   "catalogSources.refusal.fetchTimeout":
     "A lista letöltése túl sokáig tartott.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Az ajánlat hiányzik a jelenlegi lejátszási listáról.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "A jelenlegi lejátszási listán több URL is megfelel az ajánlatnak.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Az ajánlatból nem képezhető biztonságos fájlnév.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "A forrás átviteli korlátja 1 és 50 közötti érték lehet.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "A feltöltött forráshoz nincs letöltésre használható lejátszási lista.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Kérésenként legfeljebb 50 ajánlatot válasszon.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Célonként legfeljebb 50 epizódot válasszon.",
   "catalogSources.refusal.hlsManifest":
     "A cím katalóguslista helyett egy közvetítés leírófájljára mutat.",
   "catalogSources.refusal.idInvalid":

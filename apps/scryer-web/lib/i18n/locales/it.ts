@@ -16745,6 +16745,20 @@ const it: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Impossibile scaricare la lista.",
   "catalogSources.refusal.fetchTimeout":
     "Il download della lista ha richiesto troppo tempo.",
+  "catalogSources.refusal.offerUrlMissing":
+    "L’offerta non compare nella playlist attuale.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "L’offerta corrisponde a più URL nella playlist attuale.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "L’offerta non fornisce un nome file sicuro.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Il limite di trasferimenti della fonte deve essere compreso tra 1 e 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "La fonte caricata non ha una playlist disponibile per i download.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Seleziona fino a 50 offerte per richiesta.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Seleziona fino a 50 episodi per destinazione.",
   "catalogSources.refusal.hlsManifest":
     "L’indirizzo punta a un manifest di streaming, non a una lista del catalogo.",
   "catalogSources.refusal.idInvalid":

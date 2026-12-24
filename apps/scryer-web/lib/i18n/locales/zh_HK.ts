@@ -14909,6 +14909,18 @@ const zh_HK: LocaleDictionary = {
     "沒有可用於儲存來源網址的加密金鑰。",
   "catalogSources.refusal.fetchFailed": "無法下載清單。",
   "catalogSources.refusal.fetchTimeout": "下載清單耗時過長。",
+  "catalogSources.refusal.offerUrlMissing": "目前的播放清單沒有此項目。",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "此項目在目前的播放清單中配對到多個網址。",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "無法從此項目產生安全的檔案名稱。",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "來源的傳輸上限必須介乎 1 至 50。",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "已上載的來源沒有可供下載使用的播放清單。",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "每個請求最多選取 50 個項目。",
+  "catalogSources.refusal.acquisitionEpisodeLimit": "每個目標最多選取 50 集。",
   "catalogSources.refusal.hlsManifest":
     "該位址指向串流清單檔，而不是目錄清單。",
   "catalogSources.refusal.idInvalid": "目錄來源 ID 無效。",

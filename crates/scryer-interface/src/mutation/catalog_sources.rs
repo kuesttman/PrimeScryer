@@ -151,6 +151,25 @@ impl CatalogSourceMutations {
         Ok(CatalogSourcePayload::from_domain(source))
     }
 
+    /// Configure acquisition authorization and concurrency for a catalog source.
+    async fn configure_catalog_source_acquisition(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] id: ID,
+        #[graphql(desc = "Whether the source may supply explicit downloads.")] enabled: bool,
+        #[graphql(desc = "Maximum simultaneous transfers from this source.")] connections: i64,
+    ) -> GqlResult<CatalogSourcePayload> {
+        require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let source = runtime
+            .sources
+            .configure_acquisition(id.as_str(), enabled, connections)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(CatalogSourcePayload::from_domain(source))
+    }
+
     /// Archive a catalog source: it stops syncing at once and its decisions stay.
     async fn archive_catalog_source(
         &self,

@@ -158,6 +158,10 @@ pub struct CatalogSourcePayload {
     pub has_url: bool,
     /// Whether the schedule syncs the source; always false for an uploaded source.
     pub enabled: bool,
+    /// Whether acquisition is authorized for this source.
+    pub acquisition_enabled: bool,
+    /// Maximum simultaneous transfers from this source.
+    pub acquisition_connections: i64,
     /// How often the schedule syncs the source, in seconds.
     pub sync_interval_seconds: i64,
     /// When the schedule next syncs the source, or null.
@@ -190,6 +194,8 @@ impl CatalogSourcePayload {
             origin: CatalogSourceOriginValue::from_domain(source.origin),
             has_url: source.url_encrypted.is_some(),
             enabled: source.enabled,
+            acquisition_enabled: source.acquisition_enabled,
+            acquisition_connections: source.acquisition_connections,
             sync_interval_seconds: source.sync_interval.seconds(),
             next_sync_at: source.next_sync_at,
             last_sync_at: source.last_sync_at,

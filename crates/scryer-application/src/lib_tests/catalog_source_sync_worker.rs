@@ -278,6 +278,16 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
+    async fn configure_source_acquisition(
+        &self,
+        _id: &str,
+        _enabled: bool,
+        _connections: i64,
+        _now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
     async fn list_sources(
         &self,
         _after_name: Option<String>,

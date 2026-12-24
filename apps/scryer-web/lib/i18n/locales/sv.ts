@@ -16574,6 +16574,20 @@ const sv: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Listan kunde inte hämtas.",
   "catalogSources.refusal.fetchTimeout":
     "Det tog för lång tid att hämta listan.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Erbjudandet saknas i den aktuella spellistan.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Erbjudandet matchar flera webbadresser i den aktuella spellistan.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Erbjudandet ger inget säkert filnamn.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Källans överföringsgräns måste vara mellan 1 och 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Den uppladdade källan har ingen spellista tillgänglig för nedladdningar.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Välj upp till 50 erbjudanden per begäran.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Välj upp till 50 avsnitt per mål.",
   "catalogSources.refusal.hlsManifest":
     "Adressen pekar på ett strömningsmanifest, inte en kataloglista.",
   "catalogSources.refusal.idInvalid": "Katalogkällans ID är ogiltigt.",

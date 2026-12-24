@@ -889,7 +889,7 @@ impl SyncWork {
 /// The refusal behind a parser failure: the body's own refusal when the
 /// reader carried one (read from the typed error, never its text), a list
 /// past the byte limit, or a list cut short.
-fn read_refusal(error: &M3uError) -> CatalogRefusal {
+pub(super) fn read_refusal(error: &M3uError) -> CatalogRefusal {
     match error {
         M3uError::TotalBytesExceeded { .. } => CatalogRefusal::new(refusal::BODY_TOO_LARGE),
         M3uError::Read(io) => io
@@ -998,7 +998,7 @@ fn flush(
 
 /// A list body as a blocking [`BufRead`], for the parser on the blocking
 /// pool. A refusal of the body travels inside the I/O error, typed.
-struct BodyReader {
+pub(super) struct BodyReader {
     body: Box<dyn CatalogListBody>,
     handle: Handle,
     stop: Option<CancellationToken>,
@@ -1008,7 +1008,7 @@ struct BodyReader {
 }
 
 impl BodyReader {
-    fn new(
+    pub(super) fn new(
         body: Box<dyn CatalogListBody>,
         handle: Handle,
         stop: Option<CancellationToken>,

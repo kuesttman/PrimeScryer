@@ -1298,9 +1298,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     // Merged with release 0.24.0: the nine catalog source and review
-    // mutations on top of its 375 make 384.
+    // mutations on top of its 375 make 384. PSC-99 adds one mutation.
+    assert!(mutation_field_names.contains(&"configureCatalogSourceAcquisition"));
     assert_eq!(
-        mutation_field_count, 385,
+        mutation_field_count, 386,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

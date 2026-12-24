@@ -16870,6 +16870,20 @@ const fr: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "La liste n’a pas pu être téléchargée.",
   "catalogSources.refusal.fetchTimeout":
     "Le téléchargement de la liste a pris trop de temps.",
+  "catalogSources.refusal.offerUrlMissing":
+    "L’offre ne figure plus dans la liste de lecture actuelle.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Plusieurs URL de la liste de lecture actuelle correspondent à l’offre.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "L’offre ne fournit pas de nom de fichier sûr.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "La limite de transferts de la source doit être comprise entre 1 et 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "La source téléversée ne dispose d’aucune liste de lecture pour les téléchargements.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Sélectionnez jusqu’à 50 offres par demande.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Sélectionnez jusqu’à 50 épisodes par cible.",
   "catalogSources.refusal.hlsManifest":
     "L’adresse pointe vers un manifeste de flux, pas vers une liste de catalogue.",
   "catalogSources.refusal.idInvalid":

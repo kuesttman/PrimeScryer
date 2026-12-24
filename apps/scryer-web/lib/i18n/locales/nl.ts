@@ -16598,6 +16598,20 @@ const nl: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "De lijst kon niet worden gedownload.",
   "catalogSources.refusal.fetchTimeout":
     "Het downloaden van de lijst duurde te lang.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Het aanbod ontbreekt in de huidige afspeellijst.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Het aanbod komt overeen met meerdere URL’s in de huidige afspeellijst.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Het aanbod levert geen veilige bestandsnaam op.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "De overdrachtslimiet van de bron moet tussen 1 en 50 liggen.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "De geüploade bron heeft geen afspeellijst beschikbaar voor downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Selecteer maximaal 50 aanbiedingen per aanvraag.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Selecteer maximaal 50 afleveringen per doel.",
   "catalogSources.refusal.hlsManifest":
     "Het adres verwijst naar een streammanifest, niet naar een cataloguslijst.",
   "catalogSources.refusal.idInvalid": "De ID van de catalogusbron is ongeldig.",

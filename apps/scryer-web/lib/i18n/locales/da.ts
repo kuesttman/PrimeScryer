@@ -16521,6 +16521,20 @@ const da: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Listen kunne ikke downloades.",
   "catalogSources.refusal.fetchTimeout":
     "Det tog for lang tid at downloade listen.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Tilbuddet mangler på den aktuelle afspilningsliste.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Tilbuddet matcher flere URL’er på den aktuelle afspilningsliste.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Tilbuddet giver ikke et sikkert filnavn.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Kildens grænse for overførsler skal være mellem 1 og 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Den uploadede kilde har ingen afspilningsliste til downloads.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Vælg højst 50 tilbud pr. anmodning.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Vælg højst 50 episoder pr. mål.",
   "catalogSources.refusal.hlsManifest":
     "Adressen peger på et streamingmanifest, ikke på en katalogliste.",
   "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldigt.",

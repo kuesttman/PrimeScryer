@@ -524,6 +524,8 @@ fn debug_of_every_public_type_hides_the_credential() {
         url_encrypted: Some(config.clone()),
         url_revision: 1,
         enabled: true,
+        acquisition_enabled: false,
+        acquisition_connections: 1,
         network_policy: NetworkPolicy::PublicOnly,
         sync_interval: SyncInterval::default(),
         next_sync_at: None,

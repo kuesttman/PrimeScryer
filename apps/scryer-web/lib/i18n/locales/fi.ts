@@ -16488,6 +16488,20 @@ const fi: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Luetteloa ei voitu ladata.",
   "catalogSources.refusal.fetchTimeout":
     "Luettelon lataaminen kesti liian kauan.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Tarjous puuttuu nykyiseltä soittolistalta.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Tarjous vastaa useita nykyisen soittolistan URL-osoitteita.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Tarjouksesta ei voi muodostaa turvallista tiedostonimeä.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Lähteen siirtorajan on oltava 1–50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Lähetetyllä lähteellä ei ole soittolistaa latauksia varten.",
+  "catalogSources.refusal.acquisitionOfferLimit":
+    "Valitse enintään 50 tarjousta pyyntöä kohti.",
+  "catalogSources.refusal.acquisitionEpisodeLimit":
+    "Valitse enintään 50 jaksoa kohdetta kohti.",
   "catalogSources.refusal.hlsManifest":
     "Osoite viittaa suoratoistomanifestiin eikä luetteloon.",
   "catalogSources.refusal.idInvalid":

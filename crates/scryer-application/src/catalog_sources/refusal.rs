@@ -78,6 +78,20 @@ pub const BODY_TOO_LARGE: &str = "CATALOG_SOURCE_BODY_TOO_LARGE";
 pub const NOT_M3U: &str = "CATALOG_SOURCE_NOT_M3U";
 /// The content is an HLS manifest, not a catalog.
 pub const HLS_MANIFEST: &str = "CATALOG_SOURCE_HLS_MANIFEST";
+/// A requested key no longer exists in the current playlist.
+pub const OFFER_URL_MISSING: &str = "CATALOG_SOURCE_OFFER_URL_MISSING";
+/// Multiple distinct URLs match the same requested key.
+pub const OFFER_URL_AMBIGUOUS: &str = "CATALOG_SOURCE_OFFER_URL_AMBIGUOUS";
+/// The offer cannot supply a safe, meaningful output name.
+pub const OFFER_FILENAME_INVALID: &str = "CATALOG_SOURCE_OFFER_FILENAME_INVALID";
+/// The requested transfer limit is outside the supported range.
+pub const ACQUISITION_CONNECTIONS_INVALID: &str = "CATALOG_SOURCE_ACQUISITION_CONNECTIONS_INVALID";
+/// The source has no recoverable playlist to resolve an offer at transfer time.
+pub const ACQUISITION_UPLOAD_UNAVAILABLE: &str = "CATALOG_SOURCE_ACQUISITION_UPLOAD_UNAVAILABLE";
+/// The number of offers exceeds the acquisition batch limit.
+pub const ACQUISITION_OFFER_LIMIT: &str = "CATALOG_SOURCE_ACQUISITION_OFFER_LIMIT";
+/// An acquisition target contains more episodes than the limit.
+pub const ACQUISITION_EPISODE_LIMIT: &str = "CATALOG_SOURCE_ACQUISITION_EPISODE_LIMIT";
 /// A line of the list is longer than 64 KiB.
 pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
 /// The list has more entries than one snapshot keeps.
@@ -224,6 +238,13 @@ pub const ALL: &[&str] = &[
     BODY_TOO_LARGE,
     NOT_M3U,
     HLS_MANIFEST,
+    OFFER_URL_MISSING,
+    OFFER_URL_AMBIGUOUS,
+    OFFER_FILENAME_INVALID,
+    ACQUISITION_CONNECTIONS_INVALID,
+    ACQUISITION_UPLOAD_UNAVAILABLE,
+    ACQUISITION_OFFER_LIMIT,
+    ACQUISITION_EPISODE_LIMIT,
     LINE_TOO_LONG,
     TOO_MANY_ENTRIES,
     TOO_MANY_CREDENTIALS,
@@ -457,7 +478,18 @@ pub fn describe(reason: &str) -> &'static str {
         BODY_TOO_LARGE => "the catalog list is larger than a sync reads",
         NOT_M3U => "the catalog source is not an M3U playlist",
         HLS_MANIFEST => "the catalog source is an HLS manifest, not a catalog",
+        OFFER_URL_MISSING => "the offer is missing from the current playlist",
+        OFFER_URL_AMBIGUOUS => "the offer matches multiple URLs in the current playlist",
+        OFFER_FILENAME_INVALID => "the offer does not supply a safe output filename",
+        ACQUISITION_CONNECTIONS_INVALID => {
+            "the source transfer limit is outside the supported range"
+        }
+        ACQUISITION_UPLOAD_UNAVAILABLE => {
+            "the uploaded source has no recoverable playlist for acquisition"
+        }
         LINE_TOO_LONG => "a line of the catalog list is too long",
+        ACQUISITION_OFFER_LIMIT => "the request contains too many offers",
+        ACQUISITION_EPISODE_LIMIT => "an acquisition target contains too many episodes",
         TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
         TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",
         TRUNCATED => "the catalog list ended before it was complete",

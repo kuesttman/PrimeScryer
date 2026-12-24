@@ -7,7 +7,7 @@ use super::*;
 use async_graphql::{Request, UploadValue, Variables};
 use scryer_application::catalog_sources::{
     CatalogSourcesRuntime, DomainCatalogSourceEvents, FetchLimits, HttpCatalogListFetcher,
-    SyncLimits, SystemCatalogClock,
+    SyncLimits, SystemCatalogClock, refusal,
 };
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{TotpCredentialRecord, TotpRepository, UserRepository};
@@ -619,7 +619,13 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
             })
     };
     let id = json!({ "id": "source-1" });
+    let configure = "mutation($id: ID!, $connections: Int!) {
+        configureCatalogSourceAcquisition(id: $id, enabled: true, connections: $connections) {
+            acquisitionEnabled acquisitionConnections
+        }
+    }";
     let operations = [
+        (configure, json!({ "id": "source-1", "connections": 1 })),
         ("{ catalogSources { nextCursor } }", json!({})),
         (
             "query($id: ID!) { catalogSource(id: $id) { id } }",
@@ -745,6 +751,48 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
     ] {
         let refused = refusal_of(harness.execute(without_step_up(query, id.clone())).await);
         assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED", "{query}");
+    }
+    let url_source = harness
+        .create(json!({
+            "name": "Acquisition fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = url_source["id"].as_str().unwrap();
+    let refused = refusal_of(
+        harness
+            .execute(without_step_up(
+                configure,
+                json!({"id": source_id, "connections": 1}),
+            ))
+            .await,
+    );
+    assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED");
+    for connections in [1, 50] {
+        let configured = harness
+            .data(
+                configure,
+                json!({"id": source_id, "connections": connections}),
+            )
+            .await;
+        assert_eq!(
+            configured["configureCatalogSourceAcquisition"]["acquisitionEnabled"],
+            true
+        );
+        assert_eq!(
+            configured["configureCatalogSourceAcquisition"]["acquisitionConnections"],
+            connections
+        );
+    }
+    for connections in [0, 51] {
+        let refused = refusal_of(
+            harness
+                .execute(harness.request(
+                    configure,
+                    json!({"id": source_id, "connections": connections}),
+                ))
+                .await,
+        );
+        assert_eq!(refused["reason"], refusal::ACQUISITION_CONNECTIONS_INVALID);
     }
     // Syncs need no step-up: both get past authorization to the source's own
     // refusal. An uploaded source has no URL to sync from, and this upload

@@ -365,6 +365,19 @@ impl CatalogSourceRepository for RecordingStore {
         self.inner.get_source(id).await
     }
 
+    async fn configure_source_acquisition(
+        &self,
+        id: &str,
+        enabled: bool,
+        connections: i64,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        self.note("configure_source_acquisition");
+        self.inner
+            .configure_source_acquisition(id, enabled, connections, now)
+            .await
+    }
+
     async fn list_sources(
         &self,
         after_name: Option<String>,

@@ -9,6 +9,7 @@ pub use release_decision_explanation::{
     ReleaseDecisionExplanationEncoder, decode_release_decision_explanation,
     encode_release_decision_explanation,
 };
+pub(crate) use store::execute_housekeeping_delete_batched;
 pub use store::{
     BlocklistStore, HousekeepingStore, PendingReleaseStore, SubtitleDownloadStore, WantedStore,
 };

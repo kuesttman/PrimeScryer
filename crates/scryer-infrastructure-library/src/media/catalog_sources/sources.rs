@@ -60,6 +60,19 @@ fn source_missing() -> AppError {
 
 #[async_trait]
 impl CatalogSourceRepository for CatalogSourceStore {
+    async fn prune_closed_offer_downloads(&self, cutoff: DateTime<Utc>) -> AppResult<u32> {
+        crate::media::libraries::state_store::execute_housekeeping_delete_batched(
+            scryer_application::catalog_sources::domain::PURGE_BATCH_SIZE as i64,
+            &self.datastore,
+            "prune_closed_offer_downloads",
+            "ps_catalog_offer_downloads",
+            "download_id",
+            "closed_at IS NOT NULL AND closed_at < {}",
+            vec![time_arg(self.postgres(), cutoff)],
+        )
+        .await
+    }
+
     async fn create_source(
         &self,
         source: NewCatalogSource,
@@ -211,6 +224,51 @@ impl CatalogSourceRepository for CatalogSourceStore {
         )
         .await?;
         row.as_ref().map(source_from_row).transpose()
+    }
+
+    async fn configure_source_acquisition(
+        &self,
+        id: &str,
+        enabled: bool,
+        connections: i64,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        let id = id.to_owned();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "configure_catalog_source_acquisition",
+            move |tx| {
+                let id = id.clone();
+                Box::pin(async move {
+                    let Some(source) = lock_source(tx, &id, "archived_at, origin").await? else {
+                        return Ok(SourceWriteOutcome::NotFound);
+                    };
+                    if source.opt_timestamp("archived_at")?.is_some() {
+                        return Ok(SourceWriteOutcome::Archived);
+                    }
+                    if enabled && source.text("origin")? != SourceOrigin::Url.as_str() {
+                        return Err(CatalogRefusal::new(refusal::ACQUISITION_UPLOAD_UNAVAILABLE)
+                            .into_app_error());
+                    }
+                    let now = time_arg(is_postgres_tx(tx), now);
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_sources SET acquisition_enabled = {},
+                            acquisition_connections = {}, updated_at = {} WHERE id = {}",
+                        &[
+                            SqlArg::I64(i64::from(enabled)),
+                            SqlArg::I64(connections),
+                            now,
+                            SqlArg::Text(id.clone()),
+                        ],
+                    )
+                    .await?;
+                    let source = source_in_tx(tx, &id).await?.ok_or_else(source_missing)?;
+                    Ok(SourceWriteOutcome::Written(Box::new(source)))
+                })
+            },
+        )
+        .await
     }
 
     async fn list_sources(

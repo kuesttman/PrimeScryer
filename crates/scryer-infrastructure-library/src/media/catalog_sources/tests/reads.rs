@@ -1,6 +1,10 @@
+use scryer_application::catalog_sources::offer_downloads::{
+    CatalogOfferDownloadRepository, OfferDownloadAdmission, OfferDownloadReservation,
+    OfferDownloadTarget,
+};
 use scryer_application::catalog_sources::ports::{
-    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository, OfferPage,
-    OfferPageCursor, OfferPageRequest, SnapshotActivation,
+    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
+    CatalogSourceRepository, OfferPage, OfferPageCursor, OfferPageRequest, SnapshotActivation,
 };
 use scryer_application::catalog_sources::{
     CatalogSnapshot, ComparisonStatus, OfferKind, SnapshotStatus, SyncTrigger, refusal,
@@ -13,6 +17,8 @@ use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
     active_entries_follow_the_active_snapshot,
+    concurrent_offer_requests_reserve_one_download,
+    history_prunes_only_old_closed_offer_requests,
     the_history_pages_newest_first,
     the_offer_page_is_ordered_and_its_cursor_is_stable,
     an_offer_page_cursor_goes_stale_when_another_snapshot_activates,
@@ -79,6 +85,141 @@ fn request(
 
 async fn page(harness: &Harness, request: OfferPageRequest) -> AppResult<OfferPage> {
     harness.store.active_offer_page(request).await
+}
+
+async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(harness, &source.id, "snapshot-a", &["Example Film (2024)"]).await;
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let target = OfferDownloadTarget::new("title-a".into(), Vec::new()).unwrap();
+    let reserve = || OfferDownloadReservation::new(offer.clone(), target.clone()).unwrap();
+    let store = &harness.store;
+    assert_eq!(
+        store
+            .reserve_offer_download(reserve(), now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Unauthorized
+    );
+    store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+
+    let (a, b) = tokio::join!(
+        store.reserve_offer_download(reserve(), now()),
+        store.reserve_offer_download(reserve(), now()),
+    );
+    let download_id = match (a.unwrap(), b.unwrap()) {
+        (OfferDownloadAdmission::Created(created), OfferDownloadAdmission::Existing(existing))
+        | (OfferDownloadAdmission::Existing(existing), OfferDownloadAdmission::Created(created)) => {
+            assert_eq!(created, existing);
+            created
+        }
+        outcomes => panic!("expected one creation and one duplicate, got {outcomes:?}"),
+    };
+    active_with(harness, &source.id, "snapshot-b", &["Example Film (2024)"]).await;
+    assert_eq!(
+        store
+            .reserve_offer_download(reserve(), now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Withdrawn
+    );
+    let refreshed = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    assert_ne!(refreshed.id, offer.id);
+    assert_eq!(refreshed.offer_key, offer.offer_key);
+    assert_eq!(
+        store
+            .reserve_offer_download(
+                OfferDownloadReservation::new(refreshed, target).unwrap(),
+                now()
+            )
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Existing(download_id)
+    );
+}
+
+async fn history_prunes_only_old_closed_offer_requests(harness: &Harness) {
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(harness, &source.id, "snapshot-a", &["Example Film (2024)"]).await;
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    harness
+        .store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    for (title, closed_at) in [
+        ("closed-old", Some(later(10))),
+        ("closed-recent", Some(later(30))),
+        ("open", None),
+    ] {
+        let target = OfferDownloadTarget::new(title.into(), Vec::new()).unwrap();
+        let reservation = OfferDownloadReservation::new(offer.clone(), target).unwrap();
+        let OfferDownloadAdmission::Created(id) = harness
+            .store
+            .reserve_offer_download(reservation, now())
+            .await
+            .unwrap()
+        else {
+            panic!("expected an isolated request")
+        };
+        if let Some(closed_at) = closed_at {
+            harness
+                .exec(
+                    "UPDATE ps_catalog_offer_downloads SET closed_at = {} WHERE download_id = {}",
+                    vec![
+                        super::super::time_arg(harness.store.postgres(), closed_at),
+                        SqlArg::Text(id.as_str()),
+                    ],
+                )
+                .await;
+        }
+    }
+    assert_eq!(
+        harness
+            .store
+            .prune_closed_offer_downloads(later(20))
+            .await
+            .unwrap(),
+        1
+    );
+    let rows = harness
+        .rows(
+            "SELECT target_title_id FROM ps_catalog_offer_downloads ORDER BY target_title_id",
+            &[],
+        )
+        .await;
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.text("target_title_id").unwrap())
+            .collect::<Vec<_>>(),
+        ["closed-recent", "open"]
+    );
+    assert_eq!(
+        harness
+            .store
+            .prune_closed_offer_downloads(later(20))
+            .await
+            .unwrap(),
+        0
+    );
 }
 
 /// Every offer of the active snapshot, a page of `limit` at a time:

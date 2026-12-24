@@ -434,6 +434,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_catalog_offer_downloads",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_identify_budgets",
         classification: BackupTableClassification::Export,
     },
@@ -1841,7 +1845,11 @@ fn validate_upstream_table_set(
 ) -> AppResult<()> {
     let missing = expected_tables
         .difference(manifest_tables)
-        .filter(|table| !preserved.contains(*table))
+        .filter(|table| {
+            !(preserved.contains(*table)
+                || table.as_str() == "ps_catalog_offer_downloads"
+                    && manifest_tables.contains("ps_catalog_sources"))
+        })
         .cloned()
         .collect::<Vec<_>>();
     let unexpected = manifest_tables
@@ -1927,6 +1935,11 @@ fn preserved_primescryer_tables(
         })
         .cloned()
         .collect();
+    // Replacing the sources also clears download links created after older
+    // bundles were exported. An upstream bundle still preserves both tables.
+    if manifest_tables.contains("ps_catalog_sources") {
+        preserved.remove("ps_catalog_offer_downloads");
+    }
     // A pre-identification bundle keeps the local dossier headers and their
     // expirables. A bundle carrying the headers resets the expirables before
     // the headers are removed, without touching the local blob manifest.
@@ -2114,6 +2127,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_catalog_review_decisions",
         references: &["ps_catalog_sources"],
         instants: &["decided_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_offer_downloads",
+        references: &["ps_catalog_sources"],
+        instants: &["requested_at", "closed_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_identify_budgets",

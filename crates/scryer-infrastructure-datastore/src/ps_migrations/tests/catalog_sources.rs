@@ -14,17 +14,18 @@ use super::{PgScratch, memory_pool, ps_sql_check};
 use crate::MigrationMode;
 use crate::ps_migrations::PS_MIGRATIONS;
 
-const CATALOG_TABLES: [&str; 5] = [
+const CATALOG_TABLES: [&str; 6] = [
     "ps_catalog_sources",
     "ps_catalog_source_snapshots",
     "ps_catalog_offers",
     "ps_catalog_matches",
     "ps_catalog_review_decisions",
+    "ps_catalog_offer_downloads",
 ];
 
 /// The indexes the migration creates by name, with the predicate of each
 /// partial one exactly as the migration writes it (whitespace collapsed).
-const NAMED_INDEXES: [(&str, Option<&str>); 10] = [
+const NAMED_INDEXES: [(&str, Option<&str>); 13] = [
     ("ps_idx_catalog_sources_name", None),
     (
         "ps_idx_catalog_sources_due",
@@ -47,6 +48,18 @@ const NAMED_INDEXES: [(&str, Option<&str>); 10] = [
     ("ps_idx_catalog_matches_plan", Some("in_plan = 1")),
     ("ps_idx_catalog_matches_review", Some("in_review = 1")),
     ("ps_idx_catalog_decisions_recent", None),
+    (
+        "ps_idx_offer_downloads_open_target",
+        Some("closed_at IS NULL"),
+    ),
+    (
+        "ps_idx_offer_downloads_closed_history",
+        Some("closed_at IS NOT NULL"),
+    ),
+    (
+        "ps_idx_offer_downloads_open_source",
+        Some("closed_at IS NULL"),
+    ),
 ];
 
 #[test]
@@ -55,6 +68,7 @@ fn migration_0001_creates_the_five_catalog_tables() {
     assert_eq!(first.key(), "ps_0001_catalog_sources");
     let expected = CATALOG_TABLES
         .into_iter()
+        .filter(|table| *table != "ps_catalog_offer_downloads")
         .map(str::to_owned)
         .collect::<BTreeSet<_>>();
     for ddl in [first.sqlite, first.postgres] {
@@ -362,7 +376,7 @@ fn predicate_mismatches(shapes: &BTreeMap<String, TableShape>) -> Vec<String> {
 }
 
 /// The shape every engine must have: the declared tables, the named indexes
-/// with the predicate of each partial one, and the four internal foreign keys.
+/// with the predicate of each partial one, and the internal foreign keys.
 fn assert_declared_shape(shapes: &BTreeMap<String, TableShape>) {
     assert_eq!(shapes.keys().map(String::as_str).collect::<Vec<_>>(), {
         let mut tables = CATALOG_TABLES.to_vec();
@@ -388,6 +402,11 @@ fn assert_declared_shape(shapes: &BTreeMap<String, TableShape>) {
         BTreeSet::from([
             ("ps_catalog_matches", "ps_catalog_offers", "CASCADE"),
             (
+                "ps_catalog_offer_downloads",
+                "ps_catalog_sources",
+                "NO ACTION"
+            ),
+            (
                 "ps_catalog_offers",
                 "ps_catalog_source_snapshots",
                 "CASCADE"
@@ -403,7 +422,7 @@ fn assert_declared_shape(shapes: &BTreeMap<String, TableShape>) {
                 "CASCADE"
             ),
         ]),
-        "four internal foreign keys, none to an upstream table"
+        "internal foreign keys, none to an upstream table"
     );
     for shape in shapes.values() {
         for (column, not_null) in &shape.columns {
@@ -473,6 +492,10 @@ async fn sqlite_shape_check_refuses_a_wrong_or_missing_index_predicate() {
             .execute(&pool)
             .await
             .expect("the altered catalog DDL applies");
+        sqlx::raw_sql(PS_MIGRATIONS[2].sqlite)
+            .execute(&pool)
+            .await
+            .expect("the acquisition DDL applies");
         let mismatches = predicate_mismatches(&sqlite_shapes(&pool).await);
         assert_eq!(mismatches.len(), 1, "{index}: {mismatches:?}");
         assert!(
@@ -499,6 +522,10 @@ async fn postgres_shape_check_refuses_a_wrong_or_missing_index_predicate() {
         .execute(&pg)
         .await
         .expect("the altered catalog DDL applies");
+    sqlx::raw_sql(PS_MIGRATIONS[2].postgres)
+        .execute(&pg)
+        .await
+        .expect("the acquisition DDL applies");
     let mut shapes = postgres_shapes(&pg).await;
     postgres_predicates_as_declared(&pg, &mut shapes).await;
     let mismatches = predicate_mismatches(&shapes);
