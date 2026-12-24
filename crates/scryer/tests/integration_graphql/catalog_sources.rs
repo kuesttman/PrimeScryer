@@ -2151,7 +2151,7 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
         .await
         .unwrap();
     let repository = harness.runtime.offer_downloads.as_ref().unwrap().clone();
-    let port = reqwest::Url::parse(harness.list_server.uri())
+    let port = reqwest::Url::parse(&harness.list_server.uri())
         .unwrap()
         .port()
         .unwrap();
