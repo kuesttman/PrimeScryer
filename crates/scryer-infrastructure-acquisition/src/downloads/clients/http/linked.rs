@@ -72,23 +72,22 @@ pub(crate) struct LinkRequest<'a> {
 /// debug form names the host alone, so it cannot reach a log by accident.
 pub(crate) struct ResolvedLink {
     url: reqwest::Url,
-    catalog_permit: Option<super::catalog_links::CatalogTransferPermit>,
+    redact_host: bool,
 }
 
 impl ResolvedLink {
     pub(crate) fn new(url: reqwest::Url) -> Self {
         Self {
             url,
-            catalog_permit: None,
+            redact_host: false,
         }
     }
 
-    pub(crate) fn with_catalog_permit(
-        mut self,
-        permit: super::catalog_links::CatalogTransferPermit,
-    ) -> Self {
-        self.catalog_permit = Some(permit);
-        self
+    pub(crate) fn for_catalog(url: reqwest::Url) -> Self {
+        Self {
+            url,
+            redact_host: true,
+        }
     }
 
     pub(crate) fn url(&self) -> &reqwest::Url {
@@ -99,7 +98,7 @@ impl ResolvedLink {
 impl std::fmt::Debug for ResolvedLink {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut link = formatter.debug_struct("ResolvedLink");
-        if self.catalog_permit.is_some() {
+        if self.redact_host {
             return link.finish_non_exhaustive();
         }
         link.field("host", &self.url.host_str().unwrap_or_default())
@@ -128,6 +127,14 @@ pub(crate) enum LinkOutcome {
 /// engine by the owner of the jobs that use it.
 #[async_trait]
 pub(crate) trait LinkSource: Send + Sync {
+    async fn admit(
+        &self,
+        _key: &str,
+    ) -> Result<Option<super::catalog_links::CatalogTransferPermit>, super::transfer::TransferError>
+    {
+        Ok(None)
+    }
+
     async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome;
 
     async fn finish(&self, _key: &str, _reason: Option<&'static str>) -> AppResult<()> {

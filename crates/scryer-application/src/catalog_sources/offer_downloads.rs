@@ -292,6 +292,17 @@ pub struct OfferTransferTicket {
 }
 
 /// Persistence boundary for the offer-to-download link.
+/// The durable native queue state of an offer request.
+#[derive(Clone, Copy)]
+pub enum CatalogOfferJobState {
+    Active,
+    Completed,
+    Failed,
+}
+
+/// An authoritative snapshot of the configured native HTTP queues.
+pub type CatalogOfferJobs = HashMap<DownloadId, CatalogOfferJobState>;
+
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
     /// Current offers and effective comparison targets, read in one batch.
@@ -333,6 +344,13 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         source_id: &str,
         limit: i64,
     ) -> AppResult<HashSet<OfferKey>>;
+
+    /// Reconciles open reservations with a complete durable queue snapshot.
+    async fn reconcile_offer_downloads(
+        &self,
+        jobs: &CatalogOfferJobs,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
 
     /// Closes an open reservation while preserving the offer's durable link.
     async fn finish_offer_download(

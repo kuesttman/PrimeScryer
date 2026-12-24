@@ -66,6 +66,12 @@ pub(crate) struct HttpEngineLimits {
 struct EngineInner {
     document: HttpQueueDocument,
     running: HashMap<String, RunningJob>,
+    catalog_admissions: HashMap<String, CatalogAdmission>,
+}
+
+enum CatalogAdmission {
+    Waiting(CancellationToken),
+    Ready(Result<Option<super::catalog_links::CatalogTransferPermit>, TransferError>),
 }
 
 struct RunningJob {
@@ -617,6 +623,9 @@ impl HttpEngine {
                     ));
                 }
             }
+            if let Some(CatalogAdmission::Waiting(cancel)) = inner.catalog_admissions.remove(id) {
+                cancel.cancel();
+            }
             if let Some(running) = inner.running.get(id) {
                 running.cancel.cancel();
             }
@@ -655,6 +664,9 @@ impl HttpEngine {
         self.ensure_started().await?;
         let (removed, running, link) = {
             let mut inner = self.inner.lock().await;
+            if let Some(CatalogAdmission::Waiting(cancel)) = inner.catalog_admissions.remove(id) {
+                cancel.cancel();
+            }
             let running = inner.running.get(id);
             if let Some(running) = running {
                 running.cancel.cancel();
@@ -738,32 +750,77 @@ impl HttpEngine {
         }
         let limits = self.limits();
         let mut inner = self.inner.lock().await;
-        let candidates: Vec<String> = inner
+        let candidates = inner
             .document
             .jobs
             .iter()
             .filter(|job| job.state == HttpJobState::Queued && !inner.running.contains_key(&job.id))
-            .map(|job| job.id.clone())
-            .collect();
-        for id in candidates {
-            if inner.running.len() >= limits.max_concurrent_downloads.max(1) {
-                break;
-            }
-            let admission_host = inner
-                .document
-                .jobs
-                .iter()
-                .find(|job| job.id == id)
-                .and_then(|job| {
-                    job.files
-                        .iter()
-                        .find(|file| !file.complete && file.skipped_error.is_none())
-                })
-                .and_then(|file| url::Url::parse(&file.resource.url).ok())
-                .and_then(|url| {
-                    url.host_str()
-                        .map(|host| host.trim_end_matches('.').to_ascii_lowercase())
+            .map(|job| {
+                let key = job.files.iter().filter_map(|file| file.link_key.as_deref()).find(|key| {
+                    scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(key).is_some()
                 });
+                (job.id.clone(), key.map(str::to_owned))
+            })
+            .collect::<Vec<_>>();
+        for (id, catalog_key) in candidates {
+            let has_slot = inner.running.len() < limits.max_concurrent_downloads.max(1);
+            let admission = match (catalog_key, self.link_source.get()) {
+                (Some(key), Some(source)) => match inner.catalog_admissions.get(&id) {
+                    None if has_slot => {
+                        let cancel = self.shutdown.child_token();
+                        inner
+                            .catalog_admissions
+                            .insert(id.clone(), CatalogAdmission::Waiting(cancel.clone()));
+                        let engine = Arc::clone(self);
+                        let source = Arc::clone(source);
+                        self.tasks.spawn(async move {
+                            let permit = tokio::select! {
+                                () = cancel.cancelled() => return,
+                                permit = source.admit(&key) => permit,
+                            };
+                            {
+                                let mut inner = engine.inner.lock().await;
+                                if cancel.is_cancelled() {
+                                    return;
+                                }
+                                inner
+                                    .catalog_admissions
+                                    .insert(id, CatalogAdmission::Ready(permit));
+                            }
+                            engine.schedule().await;
+                        });
+                        continue;
+                    }
+                    Some(CatalogAdmission::Ready(_)) if has_slot => {
+                        match inner.catalog_admissions.remove(&id) {
+                            Some(CatalogAdmission::Ready(permit)) => permit,
+                            _ => unreachable!("admission was ready under the queue lock"),
+                        }
+                    }
+                    _ => continue,
+                },
+                _ if has_slot => Ok(None),
+                _ => continue,
+            };
+            let admission_host = if !matches!(&admission, Ok(None)) {
+                None
+            } else {
+                inner
+                    .document
+                    .jobs
+                    .iter()
+                    .find(|job| job.id == id)
+                    .and_then(|job| {
+                        job.files
+                            .iter()
+                            .find(|file| !file.complete && file.skipped_error.is_none())
+                    })
+                    .and_then(|file| url::Url::parse(&file.resource.url).ok())
+                    .and_then(|url| {
+                        url.host_str()
+                            .map(|host| host.trim_end_matches('.').to_ascii_lowercase())
+                    })
+            };
             if admission_host.as_ref().is_some_and(|host| {
                 inner
                     .running
@@ -798,7 +855,7 @@ impl HttpEngine {
             );
             let engine = Arc::clone(self);
             self.tasks.spawn(async move {
-                engine.run_job(id, cancel, live).await;
+                engine.run_job(id, cancel, live, admission).await;
             });
         }
     }
@@ -808,11 +865,15 @@ impl HttpEngine {
         id: String,
         cancel: CancellationToken,
         live: Arc<LiveProgress>,
+        admission: Result<Option<super::catalog_links::CatalogTransferPermit>, TransferError>,
     ) {
         if let Err(error) = self.persist().await {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a started download");
         }
-        let outcome = self.transfer_job(&id, &cancel, &live).await;
+        let outcome = match admission {
+            Ok(_permit) => self.transfer_job(&id, &cancel, &live).await,
+            Err(error) => Err(error),
+        };
         let (found, finished_link) = {
             let mut inner = self.inner.lock().await;
             inner.running.remove(&id);
@@ -1107,6 +1168,18 @@ impl HttpEngine {
                         ));
                     }
                     let wait = wait.min(MAX_LINK_WAIT);
+                    let live = self
+                        .inner
+                        .lock()
+                        .await
+                        .running
+                        .get(job_id)
+                        .map(|running| Arc::clone(&running.live));
+                    if let Some(live) = &live {
+                        let until = Utc::now().timestamp().saturating_add(wait.as_secs() as i64);
+                        live.retry_at.store(until, Ordering::Relaxed);
+                        self.revision.send_modify(|revision| *revision += 1);
+                    }
                     warn!(
                         item_id = job_id,
                         retry_in_secs = wait.as_secs(),
@@ -1119,9 +1192,16 @@ impl HttpEngine {
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
                         .push(wait);
-                    tokio::select! {
-                        () = cancel.cancelled() => return Err(TransferError::Cancelled),
-                        () = tokio::time::sleep(wait) => {}
+                    let cancelled = tokio::select! {
+                        () = cancel.cancelled() => true,
+                        () = tokio::time::sleep(wait) => false,
+                    };
+                    if let Some(live) = &live {
+                        live.retry_at.store(0, Ordering::Relaxed);
+                        self.revision.send_modify(|revision| *revision += 1);
+                    }
+                    if cancelled {
+                        return Err(TransferError::Cancelled);
                     }
                 }
             }

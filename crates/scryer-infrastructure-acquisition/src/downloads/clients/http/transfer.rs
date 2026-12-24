@@ -488,13 +488,7 @@ pub(crate) fn parse_content_range(raw: &str) -> Option<ContentRange> {
 
 /// Delay-seconds or an HTTP date, relative to `now`.
 pub(crate) fn parse_retry_after(raw: &str, now: chrono::DateTime<chrono::Utc>) -> Option<Duration> {
-    let raw = raw.trim();
-    if let Ok(seconds) = raw.parse::<u64>() {
-        return Some(Duration::from_secs(seconds));
-    }
-    let at = chrono::DateTime::parse_from_rfc2822(raw).ok()?;
-    let wait = at.with_timezone(&chrono::Utc) - now;
-    Some(wait.to_std().unwrap_or(Duration::ZERO))
+    scryer_application::catalog_sources::fetch::retry_after(raw, now)
 }
 
 /// The resource's own headers, but only for a request to the resource's own

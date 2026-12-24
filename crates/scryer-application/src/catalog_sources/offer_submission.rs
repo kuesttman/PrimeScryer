@@ -165,7 +165,11 @@ impl AppUseCase {
         // Once a reservation is durable, finishing the enqueue does not
         // depend on whether the requester keeps its connection open.
         tokio::spawn(async move {
+            let runtime = app.catalog_source_runtime()?;
+            let _submission = runtime.offer_submission_lock.lock().await;
             let admissions = repository.reserve_offer_downloads(reservations, Utc::now()).await?;
+            let mut existing_jobs = None;
+
             for ((index, title, reservation), admission) in originals.into_iter().zip(admissions) {
             let outcome = match admission {
                 OfferDownloadAdmission::Created(download_id) => {
@@ -181,7 +185,19 @@ impl AppUseCase {
                     }
                     outcome
                 }
-                OfferDownloadAdmission::Existing(id) => CatalogOfferDownloadResult::Existing(id),
+                OfferDownloadAdmission::Existing(id) => {
+                    if existing_jobs.is_none() {
+                        existing_jobs = app.services.integrations.download_client.catalog_offer_jobs().await?;
+                    }
+                    if existing_jobs.as_ref().is_some_and(|jobs| jobs.contains_key(&id)) {
+                        CatalogOfferDownloadResult::Existing(id)
+                    } else {
+                        if existing_jobs.is_some() {
+                            repository.finish_offer_download(id, Some(refusal::SYNC_ABORTED), Utc::now()).await?;
+                        }
+                        CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE)
+                    }
+                },
                 OfferDownloadAdmission::Withdrawn => {
                     CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_WITHDRAWN)
                 }
@@ -257,7 +273,18 @@ impl AppUseCase {
                 CatalogOfferDownloadResult::Created(download_id)
             }
             Err(error) if error.is_download_submit_ambiguous() => {
-                CatalogOfferDownloadResult::Existing(download_id)
+                if self
+                    .services
+                    .integrations
+                    .download_client
+                    .catalog_offer_jobs()
+                    .await
+                    .is_ok_and(|jobs| jobs.is_some_and(|jobs| jobs.contains_key(&download_id)))
+                {
+                    CatalogOfferDownloadResult::Existing(download_id)
+                } else {
+                    CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE)
+                }
             }
             Err(error) => CatalogOfferDownloadResult::Refused(
                 error

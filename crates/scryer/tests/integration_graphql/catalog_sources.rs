@@ -115,9 +115,10 @@ impl Harness {
             .and_then(|port| port.parse::<u16>().ok())
             .expect("list server port");
         let events = Arc::new(DomainCatalogSourceEvents::new());
+        let catalog_store = Arc::new(CatalogSourceStore::new(ctx.db.datastore()));
         let runtime = Arc::new(
             CatalogSourcesRuntime::with_sync_limits(
-                Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
+                catalog_store.clone(),
                 Arc::new(KeyedSourceUrlCipher::new(ctx.db.encryption_key_state())),
                 Arc::new(HttpCatalogListFetcher::for_fixture_ports(
                     FetchLimits::default(),
@@ -128,7 +129,8 @@ impl Harness {
                 Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
                 limits,
             )
-            .with_domain_events(events),
+            .with_domain_events(events)
+            .with_offer_downloads(catalog_store),
         );
         let app = ctx
             .app
@@ -2054,4 +2056,53 @@ async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads()
         .unwrap();
         assert_eq!(ids, expected);
     }
+}
+
+#[tokio::test]
+async fn offer_download_refuses_a_disabled_facet_after_syncing_a_fixture_playlist() {
+    let harness = Harness::new(films(1), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness
+        .add_movie("facet-film", "Fixture Film 1", 2001)
+        .await;
+    let source = harness
+        .create(json!({
+            "name": "Facet fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offer = sqlx::query_scalar::<_, String>(
+        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = ? LIMIT 1",
+    )
+    .bind(snapshot)
+    .fetch_one(harness.ctx.db.pool())
+    .await
+    .unwrap();
+
+    const DOWNLOAD: &str = "mutation($input: [CatalogOfferDownloadInput!]!) {
+        downloadCatalogOffers(input: $input) { status reason downloadId }
+    }";
+    let input = json!({"input": [{"offerId": offer, "target": {"titleId": "facet-film", "episodeIds": []}}]});
+    let disabled_source = harness.data(DOWNLOAD, input.clone()).await;
+    assert_eq!(
+        disabled_source["downloadCatalogOffers"][0]["reason"],
+        refusal::ACQUISITION_DISABLED
+    );
+    harness.set_disabled_facets(r#"["movie"]"#).await;
+    let disabled_facet = harness.data(DOWNLOAD, input).await;
+    assert_eq!(
+        disabled_facet["downloadCatalogOffers"][0]["reason"],
+        "SETTINGS_FACET_DISABLED"
+    );
+    assert!(disabled_facet["downloadCatalogOffers"][0]["downloadId"].is_null());
 }

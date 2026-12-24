@@ -16328,6 +16328,13 @@ impl IndexerGrabSelection {
 
 #[async_trait]
 pub trait DownloadClient: Send + Sync {
+    /// An unsupported client returns no snapshot, never an absence verdict.
+    async fn catalog_offer_jobs(
+        &self,
+    ) -> AppResult<Option<crate::catalog_sources::offer_downloads::CatalogOfferJobs>> {
+        Ok(None)
+    }
+
     async fn indexer_grab_clients(
         &self,
         _title: &Title,

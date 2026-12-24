@@ -24,7 +24,7 @@ mod engine;
 mod job_folder;
 mod linked;
 mod selection;
-mod state;
+pub(super) mod state;
 mod transfer;
 
 #[cfg(test)]
@@ -377,7 +377,6 @@ impl HttpDownloadClient {
         })
     }
 
-    #[cfg(test)]
     pub(crate) fn engine(&self) -> &Arc<HttpEngine> {
         &self.engine
     }
@@ -781,7 +780,7 @@ impl DownloadClient for HttpDownloadClient {
 
 // Catalog downloads stay in the download folder until import-by-offer is
 // installed. They still appear in the HTTP client's activity and history.
-fn catalog_job(job: &HttpJob) -> bool {
+pub(super) fn catalog_job(job: &HttpJob) -> bool {
     job.files.iter().any(|file| {
         file.link_key
             .as_deref()

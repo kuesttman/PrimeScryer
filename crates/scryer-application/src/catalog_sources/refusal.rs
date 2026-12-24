@@ -386,6 +386,7 @@ pub struct CatalogRefusal {
     reason: &'static str,
     line: Option<u64>,
     status: Option<u16>,
+    retry_after: Option<std::time::Duration>,
 }
 
 impl CatalogRefusal {
@@ -395,6 +396,7 @@ impl CatalogRefusal {
             reason,
             line: None,
             status: None,
+            retry_after: None,
         }
     }
 
@@ -404,6 +406,7 @@ impl CatalogRefusal {
             reason: self.reason,
             line: Some(line),
             status: self.status,
+            retry_after: self.retry_after,
         }
     }
 
@@ -414,7 +417,19 @@ impl CatalogRefusal {
             reason: self.reason,
             line: self.line,
             status: Some(status),
+            retry_after: self.retry_after,
         }
+    }
+
+    /// Records a parsed provider retry delay, without retaining a header.
+    pub const fn with_retry_after(mut self, delay: std::time::Duration) -> Self {
+        self.retry_after = Some(delay);
+        self
+    }
+
+    /// A provider-supplied retry delay, when the header was valid.
+    pub const fn retry_after(self) -> Option<std::time::Duration> {
+        self.retry_after
     }
 
     /// The HTTP status the refusal is about, when it is about one.

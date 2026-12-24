@@ -2402,6 +2402,13 @@ async fn bootstrap_application(
         );
     }
 
+    if let Err(error) = app_use_case.recover_catalog_offer_downloads().await {
+        tracing::warn!(
+            reason = error.reason(),
+            "catalog offer download recovery failed on startup"
+        );
+    }
+
     // Durable lifecycle search intents resume with their original job ids.
     // Keep those reservations out of generic interrupted-job reconciliation.
     match app_use_case.resume_interrupted_lifecycle_searches().await {

@@ -42,6 +42,7 @@ type Answer = Box<dyn Fn(&LinkRequest<'_>, usize) -> LinkOutcome + Send + Sync>;
 struct ScriptedLinks {
     answer: Answer,
     calls: std::sync::Mutex<Vec<(String, String, LinkPurpose)>>,
+    finished: std::sync::Mutex<Vec<(String, Option<&'static str>)>>,
 }
 
 impl ScriptedLinks {
@@ -51,6 +52,7 @@ impl ScriptedLinks {
         Arc::new(Self {
             answer: Box::new(answer),
             calls: std::sync::Mutex::new(Vec::new()),
+            finished: std::sync::Mutex::new(Vec::new()),
         })
     }
 
@@ -67,6 +69,15 @@ impl ScriptedLinks {
 
 #[async_trait]
 impl LinkSource for ScriptedLinks {
+    async fn finish(
+        &self,
+        key: &str,
+        reason: Option<&'static str>,
+    ) -> scryer_application::AppResult<()> {
+        self.finished.lock().unwrap().push((key.to_owned(), reason));
+        Ok(())
+    }
+
     async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome {
         let earlier = {
             let mut calls = self.calls.lock().unwrap();
@@ -870,6 +881,122 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
     }
     assert!(!contains(&recorded_state(dir.path()), SECRET));
     assert!(!contains(&captured.0.lock().unwrap(), SECRET));
+}
+
+#[tokio::test]
+async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
+    let server = MockServer::start().await;
+    let forbidden = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&forbidden)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/redirect"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", forbidden.uri()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/invalid"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_bytes(b"synthetic non-video body".to_vec())
+                .insert_header("Content-Type", "video/mp4"),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let redirect = DownloadId::new();
+    let invalid = DownloadId::new();
+    let redirect_key = offer_download_link_key(redirect);
+    let uri = server.uri();
+    let first_key = redirect_key.clone();
+    let links = ScriptedLinks::new(move |request, _| {
+        let path = if request.key == first_key {
+            "redirect"
+        } else {
+            "invalid"
+        };
+        ready(&format!("{uri}/{path}"))
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let engine = HttpEngine::new_with_link_source(
+        "synthetic-boundary".into(),
+        dir.path().to_path_buf(),
+        HttpEngineLimits {
+            max_concurrent_downloads: 1,
+            max_connections_per_host: 1,
+            bandwidth_limit_kbps: None,
+        },
+        Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            Default::default(),
+            &[server.address().port()],
+        ))),
+        "synthetic-boundary".into(),
+        None,
+        Some(links),
+    );
+    for (download_id, key, reason) in [
+        (
+            redirect,
+            redirect_key,
+            scryer_application::catalog_sources::refusal::REDIRECT_INVALID,
+        ),
+        (
+            invalid,
+            offer_download_link_key(invalid),
+            http_release_refusal::UNKNOWN_CONTAINER,
+        ),
+    ] {
+        let mut request = job_request(&download_id.as_str(), vec![media("fixture.bin", &key)]);
+        request.download_id = Some(download_id.to_wire());
+        request.verify.require_video = false;
+        let id = engine.add_linked_job(request).await.unwrap();
+        let done = wait_for(&engine, &id, |job| job.state.is_terminal()).await;
+        assert_eq!(done.state, HttpJobState::Failed);
+        assert_eq!(done.error_reason.as_deref(), Some(reason));
+        assert!(
+            !tokio::fs::try_exists(&done.files[0].final_path)
+                .await
+                .unwrap()
+        );
+    }
+}
+
+#[tokio::test]
+async fn removing_a_waiting_catalog_download_closes_its_link_and_keeps_its_payload() {
+    let links = ScriptedLinks::new(|_, _| panic!("a disabled engine must not fetch"));
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), Arc::clone(&links));
+    engine.set_enabled(false);
+    let download_id = DownloadId::new();
+    let key = offer_download_link_key(download_id);
+    let mut request = job_request("fixture-catalog", vec![media("fixture.avi", &key)]);
+    request.download_id = Some(download_id.to_wire());
+    let id = engine.add_linked_job(request).await.unwrap();
+    let job = engine.job(&id).await.unwrap().unwrap();
+    let partial = job.files[0].part_path();
+    tokio::fs::create_dir_all(partial.parent().unwrap())
+        .await
+        .unwrap();
+    tokio::fs::write(&partial, b"synthetic partial")
+        .await
+        .unwrap();
+    engine.remove(&id, false).await.unwrap();
+    assert!(engine.job(&id).await.unwrap().is_none());
+    assert_eq!(
+        links.finished.lock().unwrap().as_slice(),
+        &[(
+            key,
+            Some(scryer_application::catalog_sources::refusal::SYNC_ABORTED)
+        )]
+    );
+    assert_eq!(
+        tokio::fs::read(partial).await.unwrap(),
+        b"synthetic partial"
+    );
 }
 
 #[tokio::test]

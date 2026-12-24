@@ -5,9 +5,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission,
-    OfferDownloadCandidate, OfferDownloadFacts, OfferDownloadReservation, OfferDownloadTarget,
-    OfferTransferTicket,
+    CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs,
+    MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission, OfferDownloadCandidate, OfferDownloadFacts,
+    OfferDownloadReservation, OfferDownloadTarget, OfferTransferTicket,
 };
 use scryer_application::catalog_sources::{
     CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, refusal,
@@ -402,6 +402,79 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))
             })
             .collect()
+    }
+
+    async fn reconcile_offer_downloads(
+        &self,
+        jobs: &CatalogOfferJobs,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        const PAGE_SIZE: usize = 500;
+        let mut after = String::new();
+        loop {
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                "SELECT download_id FROM ps_catalog_offer_downloads
+                 WHERE closed_at IS NULL AND download_id > {} ORDER BY download_id LIMIT {}",
+                &[SqlArg::Text(after), SqlArg::I64(PAGE_SIZE as i64)],
+            )
+            .await?;
+            let mut closed = Vec::new();
+            for row in &rows {
+                let raw = row.text("download_id")?;
+                let id = DownloadId::parse(&raw).ok_or_else(|| unreadable("download_id"))?;
+                let reason = match jobs.get(&id) {
+                    Some(CatalogOfferJobState::Active) => continue,
+                    Some(CatalogOfferJobState::Completed) => None,
+                    _ => Some(refusal::SYNC_ABORTED.to_owned()),
+                };
+                closed.push((raw, reason));
+            }
+            if !closed.is_empty() {
+                SqlRuntime::run_in_transaction(
+                    &self.datastore,
+                    "reconcile_offer_downloads",
+                    |tx| {
+                        let mut args = closed
+                            .iter()
+                            .flat_map(|(id, reason)| {
+                                [SqlArg::Text(id.clone()), SqlArg::OptText(reason.clone())]
+                            })
+                            .collect::<Vec<_>>();
+                        args.push(time_arg(is_postgres_tx(tx), now));
+                        let id = if is_postgres_tx(tx) {
+                            "r.id::text"
+                        } else {
+                            "r.id"
+                        };
+                        let failure = if is_postgres_tx(tx) {
+                            "r.reason::text"
+                        } else {
+                            "r.reason"
+                        };
+                        let sql = format!(
+                            "WITH retired(id, reason) AS (VALUES {})
+                         UPDATE ps_catalog_offer_downloads AS d
+                         SET closed_at = {{}}, failure_reason = {failure}
+                         FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL",
+                            value_rows(closed.len(), 2),
+                        );
+                        Box::pin(async move {
+                            SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+                            Ok(())
+                        })
+                    },
+                )
+                .await?;
+            }
+            if rows.len() < PAGE_SIZE {
+                return Ok(());
+            }
+            after = rows
+                .last()
+                .expect("a full page has a final row")
+                .text("download_id")?;
+        }
     }
 
     async fn finish_offer_download(

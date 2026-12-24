@@ -107,6 +107,43 @@ impl Drop for CatalogTransferPermit {
 
 #[async_trait]
 impl LinkSource for CatalogLinks {
+    async fn admit(
+        &self,
+        key: &str,
+    ) -> Result<Option<CatalogTransferPermit>, super::transfer::TransferError> {
+        use super::transfer::TransferError;
+        let id = parse_offer_download_link_key(key).ok_or_else(|| {
+            TransferError::Refused(
+                http_release_refusal::LINK_KEY_INVALID,
+                "the catalog transfer key is not valid".into(),
+            )
+        })?;
+        for attempt in 0..=super::engine::MAX_LINK_WAITS {
+            match self.repository.offer_transfer_ticket(id).await {
+                Ok(Some(ticket)) => {
+                    return Ok(Some(
+                        self.source(ticket.source_id, ticket.connection_limit)
+                            .acquire()
+                            .await,
+                    ));
+                }
+                Ok(None) => break,
+                Err(error) if error.validation_reason().is_some() => {
+                    let code = error.validation_reason().expect("validation reason");
+                    return Err(TransferError::Refused(code, refusal::describe(code).into()));
+                }
+                Err(_) if attempt < super::engine::MAX_LINK_WAITS => {
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                }
+                Err(_) => break,
+            }
+        }
+        Err(TransferError::Refused(
+            http_release_refusal::LINK_UNAVAILABLE,
+            "the catalog transfer reservation is unavailable".into(),
+        ))
+    }
+
     async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome {
         let Some(download_id) = parse_offer_download_link_key(request.key) else {
             return LinkOutcome::Refused {
@@ -133,7 +170,6 @@ impl LinkSource for CatalogLinks {
             Ok(keys) => keys,
             Err(_) => return retry_link(),
         };
-        let connections = self.source(ticket.source_id.clone(), ticket.connection_limit);
         let result = self
             .resolver
             .resolve(OfferUrlRequest {
@@ -147,9 +183,7 @@ impl LinkSource for CatalogLinks {
             .await;
         match result {
             Ok(url) => match reqwest::Url::parse(url.expose_raw()) {
-                Ok(url) => LinkOutcome::Ready(
-                    ResolvedLink::new(url).with_catalog_permit(connections.acquire().await),
-                ),
+                Ok(url) => LinkOutcome::Ready(ResolvedLink::for_catalog(url)),
                 Err(_) => refusal_outcome(refusal::URL_INVALID),
             },
             Err(error)
@@ -159,7 +193,12 @@ impl LinkSource for CatalogLinks {
                 ) || (error.reason() == refusal::FETCH_FAILED
                     && matches!(error.status(), None | Some(429 | 503))) =>
             {
-                retry_link()
+                LinkOutcome::RetryAfter {
+                    wait: error
+                        .retry_after()
+                        .unwrap_or(std::time::Duration::from_secs(5)),
+                    message: refusal::describe(error.reason()).into(),
+                }
             }
             Err(error) => refusal_outcome(error.reason()),
         }
@@ -197,5 +236,32 @@ fn unavailable() -> LinkOutcome {
     LinkOutcome::Refused {
         reason: http_release_refusal::LINK_UNAVAILABLE,
         message: "the catalog transfer request is unavailable".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::poll;
+
+    #[tokio::test]
+    async fn a_source_permit_limits_parallel_transfers_and_wakes_waiters() {
+        let source = Arc::new(CatalogConnections::new(1));
+        let first = Arc::clone(&source).acquire().await;
+        let waiting = Arc::clone(&source).acquire();
+        tokio::pin!(waiting);
+        assert!(poll!(&mut waiting).is_pending());
+        drop(first);
+        let second = tokio::time::timeout(std::time::Duration::from_secs(10), waiting)
+            .await
+            .unwrap();
+        let extra = Arc::clone(&source).acquire();
+        tokio::pin!(extra);
+        assert!(poll!(&mut extra).is_pending());
+        source.set_maximum(2);
+        let third = tokio::time::timeout(std::time::Duration::from_secs(10), extra)
+            .await
+            .unwrap();
+        drop((second, third));
     }
 }

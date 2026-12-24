@@ -1,6 +1,6 @@
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, OfferDownloadAdmission, OfferDownloadReservation,
-    OfferDownloadTarget,
+    CatalogOfferDownloadRepository, CatalogOfferJobState, OfferDownloadAdmission,
+    OfferDownloadReservation, OfferDownloadTarget,
 };
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
@@ -19,6 +19,7 @@ on_both_engines!(
     active_entries_follow_the_active_snapshot,
     concurrent_offer_requests_reserve_one_download,
     history_prunes_only_old_closed_offer_requests,
+    startup_reconciles_orphaned_and_terminal_offer_requests,
     the_history_pages_newest_first,
     the_offer_page_is_ordered_and_its_cursor_is_stable,
     an_offer_page_cursor_goes_stale_when_another_snapshot_activates,
@@ -220,6 +221,58 @@ async fn history_prunes_only_old_closed_offer_requests(harness: &Harness) {
             .unwrap(),
         0
     );
+}
+
+async fn startup_reconciles_orphaned_and_terminal_offer_requests(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(harness, &source.id, "snapshot-a", &["Example Film"]).await;
+    store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let mut jobs = std::collections::HashMap::new();
+    for (title, state) in [
+        ("open", Some(CatalogOfferJobState::Active)),
+        ("finished", Some(CatalogOfferJobState::Completed)),
+        ("failed", Some(CatalogOfferJobState::Failed)),
+        ("orphan", None),
+    ] {
+        let target = OfferDownloadTarget::new(title.into(), Vec::new()).unwrap();
+        let reservation = OfferDownloadReservation::new(offer.clone(), target).unwrap();
+        let OfferDownloadAdmission::Created(id) = store
+            .reserve_offer_download(reservation, now())
+            .await
+            .unwrap()
+        else {
+            panic!("expected independent reservation");
+        };
+        if let Some(state) = state {
+            jobs.insert(id, state);
+        }
+    }
+    store
+        .reconcile_offer_downloads(&jobs, later(20))
+        .await
+        .unwrap();
+    let rows = harness
+        .rows(
+            "SELECT target_title_id FROM ps_catalog_offer_downloads WHERE closed_at IS NULL",
+            &[],
+        )
+        .await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].text("target_title_id").unwrap(), "open");
+    store
+        .reconcile_offer_downloads(&jobs, later(21))
+        .await
+        .unwrap();
 }
 
 /// Every offer of the active snapshot, a page of `limit` at a time:

@@ -335,6 +335,20 @@ impl HttpCatalogListFetcher {
     }
 }
 
+/// Parses HTTP delay-seconds or an HTTP date relative to a supplied clock.
+pub fn retry_after(raw: &str, now: chrono::DateTime<chrono::Utc>) -> Option<Duration> {
+    let raw = raw.trim();
+    if let Ok(seconds) = raw.parse::<u64>() {
+        return Some(Duration::from_secs(seconds));
+    }
+    let at = chrono::DateTime::parse_from_rfc2822(raw).ok()?;
+    Some(
+        (at.with_timezone(&chrono::Utc) - now)
+            .to_std()
+            .unwrap_or(Duration::ZERO),
+    )
+}
+
 /// Which hop a destination refusal is about.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Hop {
@@ -478,7 +492,18 @@ impl CatalogListFetcher for HttpCatalogListFetcher {
                 continue;
             }
             if !status.is_success() {
-                return Err(CatalogRefusal::new(refusal::FETCH_FAILED).with_status(status.as_u16()));
+                let mut error =
+                    CatalogRefusal::new(refusal::FETCH_FAILED).with_status(status.as_u16());
+                if matches!(status.as_u16(), 429 | 503)
+                    && let Some(raw) = response
+                        .headers()
+                        .get(reqwest::header::RETRY_AFTER)
+                        .and_then(|value| value.to_str().ok())
+                    && let Some(delay) = retry_after(raw, chrono::Utc::now())
+                {
+                    error = error.with_retry_after(delay);
+                }
+                return Err(error);
             }
             if response
                 .content_length()

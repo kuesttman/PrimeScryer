@@ -2394,6 +2394,52 @@ impl PrioritizedDownloadClientRouter {
 
 #[async_trait]
 impl DownloadClient for PrioritizedDownloadClientRouter {
+    async fn catalog_offer_jobs(
+        &self,
+    ) -> AppResult<Option<scryer_application::catalog_sources::offer_downloads::CatalogOfferJobs>>
+    {
+        use scryer_application::catalog_sources::offer_downloads::{
+            CatalogOfferJobState, parse_offer_download_link_key,
+        };
+        let Some(links) = self.catalog_offer_links.clone() else {
+            return Ok(None);
+        };
+        let configs = self.download_client_configs.list(None).await?;
+        let mut jobs = HashMap::new();
+        use super::http::state::HttpJobState;
+        for config in configs.iter().filter(|config| config.client_type == "http") {
+            let proxy = self.proxy_for_download_client(config).await?;
+            let client = HttpDownloadClient::for_config_with_links(
+                config,
+                proxy.as_ref(),
+                Some(self.settings.clone()),
+                Some(links.clone()),
+            )?;
+            for (job, _) in client
+                .engine()
+                .jobs_where(|job| super::http::catalog_job(job))
+                .await?
+            {
+                if let Some(id) = job
+                    .files
+                    .iter()
+                    .filter_map(|file| file.link_key.as_deref())
+                    .find_map(parse_offer_download_link_key)
+                {
+                    jobs.insert(
+                        id,
+                        match job.state {
+                            HttpJobState::Completed => CatalogOfferJobState::Completed,
+                            HttpJobState::Failed => CatalogOfferJobState::Failed,
+                            _ => CatalogOfferJobState::Active,
+                        },
+                    );
+                }
+            }
+        }
+        Ok(Some(jobs))
+    }
+
     async fn discover_categories(&self, client_id: &str) -> AppResult<Option<Vec<String>>> {
         let client = self
             .resolve_client_for_id(client_id)

@@ -36,6 +36,7 @@ pub struct CatalogSourcesRuntime {
     pub comparison: CatalogComparisonService,
     /// Durable reservations of catalog offer transfers.
     pub offer_downloads: Option<Arc<dyn CatalogOfferDownloadRepository>>,
+    pub(crate) offer_submission_lock: tokio::sync::Mutex<()>,
     /// The domain event sink the services publish to, when the assembly
     /// installed one; the services builder binds it.
     domain_events: Option<Arc<DomainCatalogSourceEvents>>,
@@ -138,6 +139,7 @@ impl CatalogSourcesRuntime {
             job,
             comparison,
             offer_downloads: None,
+            offer_submission_lock: tokio::sync::Mutex::new(()),
             domain_events: None,
         }
     }
@@ -195,6 +197,27 @@ impl crate::AppUseCase {
             Some(runtime) => runtime.sync.recover().await,
             None => Ok(RecoveryReport::default()),
         }
+    }
+
+    /// Closes reservations orphaned by a restart or by a failed terminal write.
+    pub async fn recover_catalog_offer_downloads(&self) -> AppResult<()> {
+        if let Some(runtime) = self.catalog_sources()
+            && let Some(repository) = &runtime.offer_downloads
+        {
+            let _submission = runtime.offer_submission_lock.lock().await;
+            if let Some(jobs) = self
+                .services
+                .integrations
+                .download_client
+                .catalog_offer_jobs()
+                .await?
+            {
+                repository
+                    .reconcile_offer_downloads(&jobs, chrono::Utc::now())
+                    .await?;
+            }
+        }
+        Ok(())
     }
 
     /// The dry-run acquisition plan of a source, with the instance's disabled
