@@ -24,6 +24,8 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use tokio_util::sync::CancellationToken;
+
 use super::compare_phase::CatalogComparisonPhase;
 use super::domain::PURGE_BATCH_SIZE;
 use super::domain::SyncTrigger;
@@ -82,6 +84,9 @@ pub struct CatalogSourceJobReport {
     pub comparisons_busy: u64,
     /// Offers compared and written.
     pub offers_compared: u64,
+    /// The comparison phase filled its offer budget cleanly with more work left,
+    /// so the scheduler should wake a follow-up round promptly.
+    pub comparisons_more_work: bool,
     /// Offers pruned.
     pub offers_pruned: u64,
     /// Snapshots whose offers are now all pruned.
@@ -209,17 +214,37 @@ impl CatalogSourceJob {
 
     /// One tick: recover, sync, compare, prune.
     pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
+        self.tick_until(None).await
+    }
+
+    /// One tick, stopping cleanly between phases and batches once `stop` is
+    /// cancelled.
+    pub async fn tick_until(
+        &self,
+        stop: Option<&CancellationToken>,
+    ) -> AppResult<CatalogSourceJobReport> {
         let mut report = CatalogSourceJobReport::default();
+        if stop.is_some_and(CancellationToken::is_cancelled) {
+            return Ok(report);
+        }
         if self.recover_phase(&mut report).await {
-            self.sync_phase(&mut report).await;
+            if !stop.is_some_and(CancellationToken::is_cancelled) {
+                self.sync_phase(&mut report, stop).await;
+            }
             // The recovery sets running rounds back to pending; until it
             // succeeds, no round continues.
-            if let Some(phase) = &self.comparison {
-                phase.run(&mut report).await;
+            if !stop.is_some_and(CancellationToken::is_cancelled)
+                && let Some(phase) = &self.comparison
+            {
+                phase.run_until(&mut report, stop).await;
             }
         }
-        self.prune_phase(&mut report).await;
-        self.summary_phase(&mut report).await;
+        if !stop.is_some_and(CancellationToken::is_cancelled) {
+            self.prune_phase(&mut report).await;
+        }
+        if !stop.is_some_and(CancellationToken::is_cancelled) {
+            self.summary_phase(&mut report).await;
+        }
         Ok(report)
     }
 
@@ -243,7 +268,11 @@ impl CatalogSourceJob {
     }
 
     /// Phase 2.
-    async fn sync_phase(&self, report: &mut CatalogSourceJobReport) {
+    async fn sync_phase(
+        &self,
+        report: &mut CatalogSourceJobReport,
+        stop: Option<&CancellationToken>,
+    ) {
         let due = match self
             .sources
             .sources_due(self.clock.now(), MAX_DUE_SOURCES)
@@ -257,6 +286,9 @@ impl CatalogSourceJob {
             }
         };
         for source_id in due {
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                break;
+            }
             report.sources_due += 1;
             match self
                 .sync

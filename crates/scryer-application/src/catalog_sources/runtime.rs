@@ -215,10 +215,14 @@ impl crate::AppUseCase {
         }
     }
 
-    /// One tick of the catalog source job.
-    pub(crate) async fn run_catalog_source_sync_job(&self) -> AppResult<CatalogSourceJobReport> {
+    /// One tick of the catalog source job, stopping cleanly once `stop` is
+    /// cancelled.
+    pub(crate) async fn run_catalog_source_sync_job_until(
+        &self,
+        stop: Option<&tokio_util::sync::CancellationToken>,
+    ) -> AppResult<CatalogSourceJobReport> {
         match self.catalog_sources() {
-            Some(runtime) => runtime.job.tick().await,
+            Some(runtime) => runtime.job.tick_until(stop).await,
             None => Ok(CatalogSourceJobReport::default()),
         }
     }

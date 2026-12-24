@@ -1082,6 +1082,10 @@ async fn the_budget_leaves_a_round_running_for_the_next_tick(harness: &Harness) 
     let first = job.tick().await.expect("the tick runs");
     assert_eq!(first.offers_compared, 1_000, "{first:?}");
     assert_eq!(first.comparisons_completed, 0, "{first:?}");
+    assert!(
+        first.comparisons_more_work,
+        "a full budget with remaining offers should request a follow-up round: {first:?}"
+    );
     let state = comparison_of(harness, &snapshot).await;
     assert_eq!(
         (state.status.as_str(), state.run, state.cursor),
@@ -1094,6 +1098,10 @@ async fn the_budget_leaves_a_round_running_for_the_next_tick(harness: &Harness) 
     let second = job.tick().await.expect("the tick runs");
     assert_eq!(second.offers_compared, 500, "{second:?}");
     assert_eq!(second.comparisons_completed, 1, "{second:?}");
+    assert!(
+        !second.comparisons_more_work,
+        "a completed final batch should not request another follow-up: {second:?}"
+    );
     let state = comparison_of(harness, &snapshot).await;
     assert_eq!(
         (state.status.as_str(), state.run, state.cursor),
@@ -1115,6 +1123,10 @@ async fn a_round_that_fits_the_budget_exactly_completes_in_the_tick(harness: &Ha
     let report = job.tick().await.expect("the tick runs");
     assert_eq!(report.offers_compared, 2_000, "{report:?}");
     assert_eq!(report.comparisons_completed, 1, "{report:?}");
+    assert!(
+        !report.comparisons_more_work,
+        "an exact-budget completion leaves no follow-up work: {report:?}"
+    );
     let state = comparison_of(harness, &snapshot).await;
     assert_eq!(
         (state.status.as_str(), state.run, state.cursor),
@@ -1277,6 +1289,10 @@ async fn the_budget_charges_offers_whose_write_failed(harness: &Harness) {
     let report = job.tick().await.expect("the tick runs");
     assert_eq!(report.errors, 1, "{report:?}");
     assert_eq!(report.offers_compared, 0, "nothing was written: {report:?}");
+    assert!(
+        !report.comparisons_more_work,
+        "a failed batch must not wake a follow-up loop: {report:?}"
+    );
     // The five offers read and compared were charged: no batch fits in what
     // is left, so the second source waits for the next tick.
     let calls = area.store.calls();

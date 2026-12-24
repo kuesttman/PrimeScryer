@@ -41,6 +41,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use chrono::{DateTime, Utc};
+use tokio_util::sync::CancellationToken;
 
 use super::compare::{CATALOG_COMPARE_V2, LocalFacts, compare};
 use super::comparison_ports::{
@@ -117,6 +118,8 @@ enum SourceEnd {
     Done,
     /// The budget ran out before the round finished.
     BudgetSpent,
+    /// The caller cancelled the run between batches.
+    Cancelled,
 }
 
 /// Why a batch stopped before its write.
@@ -188,8 +191,18 @@ impl CatalogComparisonPhase {
             .is_empty())
     }
 
-    /// One pass of the phase. Nothing due: one read, no write.
-    pub(super) async fn run(&self, report: &mut CatalogSourceJobReport) {
+    /// One pass of the phase, stopping between batches once `stop` is
+    /// cancelled. Nothing due: one read, no write. Sets
+    /// [`CatalogSourceJobReport::comparisons_more_work`] when a full budget
+    /// made clean progress and left comparison work remaining.
+    pub(super) async fn run_until(
+        &self,
+        report: &mut CatalogSourceJobReport,
+        stop: Option<&CancellationToken>,
+    ) {
+        if stop.is_some_and(CancellationToken::is_cancelled) {
+            return;
+        }
         let mut due = match self.ports.comparisons.pending_comparisons().await {
             Ok(due) => due,
             Err(_) => {
@@ -214,21 +227,50 @@ impl CatalogComparisonPhase {
             due.rotate_left(first);
         }
         let batch = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
+        let errors_before = report.errors;
+        let failed_before = report.comparisons_failed;
+        let compared_before = report.offers_compared;
         // Offers read and compared in this tick, written or not.
         let mut spent: u64 = 0;
         let mut next = None;
+        let mut cancelled = false;
         for pending in &due {
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                cancelled = true;
+                next = Some(Resume::At(pending.source_id.clone()));
+                break;
+            }
             if spent.saturating_add(batch) > self.budget {
                 // Not served: the next tick starts with it.
                 next = Some(Resume::At(pending.source_id.clone()));
                 break;
             }
-            if let SourceEnd::BudgetSpent = self.compare_source(pending, &mut spent, report).await {
-                next = Some(Resume::After(pending.source_id.clone()));
-                break;
+            match self.compare_source(pending, &mut spent, report, stop).await {
+                SourceEnd::Done => {}
+                SourceEnd::BudgetSpent => {
+                    next = Some(Resume::After(pending.source_id.clone()));
+                    break;
+                }
+                SourceEnd::Cancelled => {
+                    cancelled = true;
+                    next = Some(Resume::At(pending.source_id.clone()));
+                    break;
+                }
             }
         }
+        let has_remaining = next.is_some();
+        let cancelled = cancelled || stop.is_some_and(CancellationToken::is_cancelled);
         *self.cursor.lock().unwrap_or_else(PoisonError::into_inner) = next;
+        // Only wake a follow-up round after clean progress filled the budget:
+        // a persistent store or collector failure never turns into a tight loop.
+        if !cancelled
+            && has_remaining
+            && report.offers_compared > compared_before
+            && report.errors == errors_before
+            && report.comparisons_failed == failed_before
+        {
+            report.comparisons_more_work = true;
+        }
     }
 
     /// Steps 1 to 5 for one source, within what is left of the budget;
@@ -238,6 +280,7 @@ impl CatalogComparisonPhase {
         pending: &PendingComparison,
         spent: &mut u64,
         report: &mut CatalogSourceJobReport,
+        stop: Option<&CancellationToken>,
     ) -> SourceEnd {
         let source_id = pending.source_id.as_str();
         let Some(_lock) = self.locks.try_lock(source_id) else {
@@ -248,6 +291,9 @@ impl CatalogComparisonPhase {
             );
             return SourceEnd::Done;
         };
+        if stop.is_some_and(CancellationToken::is_cancelled) {
+            return SourceEnd::Cancelled;
+        }
         let started = self
             .ports
             .comparisons
@@ -266,6 +312,9 @@ impl CatalogComparisonPhase {
         // The caller checked there is room for the first batch; after each
         // write, the loop goes on only while there is room for another.
         loop {
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                return SourceEnd::Cancelled;
+            }
             let batch = match self.ports.comparisons.read_comparison_batch(&round).await {
                 Ok(batch) => batch,
                 Err(_) => {
@@ -282,6 +331,9 @@ impl CatalogComparisonPhase {
                 self.complete(&round, report).await;
                 return SourceEnd::Done;
             };
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                return SourceEnd::Cancelled;
+            }
             let read = u64::try_from(batch.offers.len()).unwrap_or(u64::MAX);
             *spent = spent.saturating_add(read);
             let short = batch.offers.len() < COMPARISON_BATCH;
@@ -339,6 +391,9 @@ impl CatalogComparisonPhase {
             if short {
                 self.complete(&round, report).await;
                 return SourceEnd::Done;
+            }
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                return SourceEnd::Cancelled;
             }
             if spent.saturating_add(batch_size) > self.budget {
                 // No room for another batch: the store says whether an offer
