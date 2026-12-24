@@ -829,7 +829,9 @@ fn reads_the_queue_in_index_order(plan: &[String], postgres: bool) -> bool {
 
 async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
-    let titles: Vec<String> = (1..=300).map(|n| format!("Fake Film {n}")).collect();
+    // The queue must stay far longer than a page after the first cursor, or
+    // PostgreSQL rightly sorts the few rows left instead of walking the index.
+    let titles: Vec<String> = (1..=900).map(|n| format!("Fake Film {n}")).collect();
     let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
     activated_with(harness, "src-a", "snap-a", &titles).await;
     compared(harness, "src-a", "snap-a", |_| MatchVerdict::Uncertain).await;
@@ -870,7 +872,7 @@ async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
     assert_eq!(first.rows.len(), 100);
     let next = first.next.clone().expect("a next page");
     let (walked, _) = walk_queue(harness, "src-a", 100).await;
-    assert_eq!(walked.len(), 150);
+    assert_eq!(walked.len(), 450);
 
     let primary = harness
         .primary_key_index("ps_catalog_review_decisions")
