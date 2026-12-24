@@ -361,14 +361,25 @@ mod catalog_response_tests {
     fn catalog_resume_requires_the_same_validator_and_content_range() {
         let now = chrono::Utc::now();
         let mut headers = HeaderMap::new();
-        headers.insert(header::ETAG, HeaderValue::from_static(""original""));
+        headers.insert(header::ETAG, HeaderValue::from_static(r#""original""#));
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("20"));
-        let ResponseVerdict::Fresh { validator: Some(validator), .. } =
-            judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true)
-        else { panic!("a strong validator is required"); };
+        let ResponseVerdict::Fresh {
+            validator: Some(validator),
+            ..
+        } = judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true)
+        else {
+            panic!("a strong validator is required");
+        };
 
-        let request = RangeRequest::From { offset: 10, total: 20, validator };
-        headers.insert(header::CONTENT_RANGE, HeaderValue::from_static("bytes 10-19/20"));
+        let request = RangeRequest::From {
+            offset: 10,
+            total: 20,
+            validator,
+        };
+        headers.insert(
+            header::CONTENT_RANGE,
+            HeaderValue::from_static("bytes 10-19/20"),
+        );
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("10"));
         assert!(matches!(
             judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
@@ -379,13 +390,16 @@ mod catalog_response_tests {
             judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
             ResponseVerdict::Restart(_),
         ));
-        headers.insert(header::ETAG, HeaderValue::from_static(""changed""));
+        headers.insert(header::ETAG, HeaderValue::from_static(r#""changed""#));
         assert!(matches!(
             judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
             ResponseVerdict::Restart(_),
         ));
-        headers.insert(header::ETAG, HeaderValue::from_static(""original""));
-        headers.insert(header::CONTENT_RANGE, HeaderValue::from_static("bytes 10-20/21"));
+        headers.insert(header::ETAG, HeaderValue::from_static(r#""original""#));
+        headers.insert(
+            header::CONTENT_RANGE,
+            HeaderValue::from_static("bytes 10-20/21"),
+        );
         assert!(matches!(
             judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
             ResponseVerdict::Restart(_),
