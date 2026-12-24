@@ -876,7 +876,16 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
             Some(64)
         );
         assert!(client.list_completed_downloads().await.unwrap().is_empty());
-        assert_eq!(client.list_history().await.unwrap().len(), index + 1);
+        let history = client.list_history().await.unwrap();
+        assert_eq!(history.len(), index + 1);
+        let row = history
+            .iter()
+            .find(|row| row.download_client_item_id == id)
+            .unwrap();
+        assert_eq!(
+            row.tracked_state,
+            Some(scryer_domain::TrackedDownloadState::CompletedWithoutImport)
+        );
         assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     }
     assert!(!contains(&recorded_state(dir.path()), SECRET));

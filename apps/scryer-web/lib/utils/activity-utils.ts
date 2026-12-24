@@ -224,24 +224,26 @@ export function deriveQueueRowPresentation(
     ? t("queue.state.waitingForDiskSpace")
     : trackedStateKey === "import_dismissed"
       ? t("queue.state.importDismissed")
-      : displayStateKey === "IGNORED"
-        ? t("queue.state.ignored")
-        : queueItem.importTransferPhase === "EXTRACTING"
-          ? t("queue.transfer.extracting")
-          : queueItem.importTransferPhase === "COPYING"
-            ? t("queue.transfer.copying")
-            : queueItem.importTransferPhase === "VERIFYING"
-              ? t("move.checkpointState.VERIFYING")
-              : queueItem.importTransferPhase === "WAITING"
-                ? t("move.checkpointState.PENDING")
-                : queueItem.importTransferPhase === "FINALIZING"
-                  ? t("queue.transfer.finalizing")
-                  : displayStateKey === "POST_PROCESSING"
-                    ? t(postProcessingStatusKey)
-                    : t(
-                        queueStateLabels[statusBadgeKey.toLowerCase()] ??
-                          "queue.state.unknown",
-                      );
+      : trackedStateKey === "completed_without_import"
+        ? t("queue.state.completedWithoutImport")
+        : displayStateKey === "IGNORED"
+          ? t("queue.state.ignored")
+          : queueItem.importTransferPhase === "EXTRACTING"
+            ? t("queue.transfer.extracting")
+            : queueItem.importTransferPhase === "COPYING"
+              ? t("queue.transfer.copying")
+              : queueItem.importTransferPhase === "VERIFYING"
+                ? t("move.checkpointState.VERIFYING")
+                : queueItem.importTransferPhase === "WAITING"
+                  ? t("move.checkpointState.PENDING")
+                  : queueItem.importTransferPhase === "FINALIZING"
+                    ? t("queue.transfer.finalizing")
+                    : displayStateKey === "POST_PROCESSING"
+                      ? t(postProcessingStatusKey)
+                      : t(
+                          queueStateLabels[statusBadgeKey.toLowerCase()] ??
+                            "queue.state.unknown",
+                        );
   const hasStatusDetails =
     (stateKey === "failed" ||
       stateKey === "warning" ||

@@ -47,6 +47,7 @@ after(async () => {
 
 const translations: Record<string, string> = {
   "queue.state.completed": "Completed",
+  "queue.state.completedWithoutImport": "Completed without import",
   "queue.state.warning": "Warning",
   "queue.state.importedSeeding": "Imported · Seeding",
   "queue.blockReasonFallbackUnassigned":
@@ -244,6 +245,20 @@ test("a finished download without a seeding hold keeps the completed badge", () 
 
   assert.equal(row.statusBadgeKey, "COMPLETED");
   assert.equal(row.statusLabel, translations["queue.state.completed"]);
+});
+
+test("a catalog download can complete without importing", () => {
+  const row = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "COMPLETED",
+      trackedState: "COMPLETED_WITHOUT_IMPORT",
+      trackedStatus: "OK",
+      attentionRequired: false,
+    }),
+    translate,
+  );
+
+  assert.equal(row.statusLabel, translations["queue.state.completedWithoutImport"]);
 });
 
 test("a disc title a disc job is copying reads as importing, not failed", () => {
