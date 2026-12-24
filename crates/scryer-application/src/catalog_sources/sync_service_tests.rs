@@ -175,3 +175,19 @@ fn inputs_never_print_their_bytes() {
     assert!(!printed.contains("secret"));
     assert!(printed.contains("upload_bytes"));
 }
+
+#[test]
+fn tolerated_extinf_lines_are_counted_without_rejecting_entries() {
+    let list = concat!(
+        "#EXTM3U\n",
+        "#EXTINF:-1,tvg-name=\"Fixture Film (2021)\" tvg-logo=\"https://example.invalid/a.png\" group-title=\"Movies\", Fixture Film (2021)\n",
+        "https://example.invalid/movie/u/p/1.mkv\n",
+        "#EXTINF:-1,tvg-name=\"Fixture Show (2017) - T1 - E1\" group-title=\"Series\", Fixture Show (2017) - T1 - E1\n",
+        "https://example.invalid/series/u/p/2.mkv\n",
+    );
+    let (result, _) = build(list.as_bytes(), MAX_LIST_BYTES);
+    let built = result.expect("the list builds");
+    assert_eq!(built.summary.entries_accepted, 2);
+    assert_eq!(built.summary.entries_rejected, 0);
+    assert_eq!(built.tolerated_extinf, 2);
+}

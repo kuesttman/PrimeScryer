@@ -58,6 +58,9 @@ pub(crate) struct Extinf {
     pub(crate) dropped: u64,
     /// An unclosed quote was recovered, or no title comma was found.
     pub(crate) malformed: bool,
+    /// A comma sat between the duration and quoted `key="value"` attributes
+    /// (`#EXTINF:-1,tvg-name="...", Title`) and was tolerated.
+    pub(crate) tolerated_comma: bool,
 }
 
 impl fmt::Debug for Extinf {
@@ -68,6 +71,7 @@ impl fmt::Debug for Extinf {
             .field("attributes", &self.attributes)
             .field("dropped", &self.dropped)
             .field("malformed", &self.malformed)
+            .field("tolerated_comma", &self.tolerated_comma)
             .finish()
     }
 }
@@ -111,7 +115,11 @@ enum Mode {
 ///   as malformed;
 /// - an unquoted value ends at whitespace or a comma;
 /// - a first token that is not a number is not a duration and is scanned as an
-///   attribute instead.
+///   attribute instead;
+/// - when a comma sits right after the duration (before any attribute) and
+///   what follows it starts with a quoted `key="value"` pair, that comma is
+///   tolerated, the attributes are read as usual, the title starts after the
+///   comma that closes them, and `tolerated_comma` is set.
 pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     let bytes = body.as_bytes();
     let mut pos = skip_whitespace(bytes, 0);
@@ -119,6 +127,15 @@ pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
     let duration_secs = parse_duration(text(body, pos, token_end));
     if duration_secs.is_some() {
         pos = token_end;
+    }
+    let mut tolerated_comma = false;
+    let after_duration = skip_whitespace(bytes, pos);
+    if bytes.get(after_duration) == Some(&b',') {
+        let after_comma = skip_whitespace(bytes, after_duration.saturating_add(1));
+        if starts_quoted_attribute(bytes, after_comma) {
+            pos = after_comma;
+            tolerated_comma = true;
+        }
     }
     let scan = scan(body, pos, limits, Mode::Extinf);
     let mut malformed = scan.malformed;
@@ -135,6 +152,7 @@ pub(crate) fn parse_extinf(body: &str, limits: &M3uLimits) -> Extinf {
         attributes: scan.attributes,
         dropped: scan.dropped,
         malformed,
+        tolerated_comma,
     }
 }
 
@@ -338,6 +356,18 @@ fn find_closing_quote(bytes: &[u8], from: usize) -> Option<usize> {
 /// Whether a valid attribute name followed by `=` starts at `from`. The look
 /// is bounded by the longest key kept, so it costs a constant per quote.
 fn starts_attribute(bytes: &[u8], from: usize) -> bool {
+    attribute_name_end(bytes, from).is_some()
+}
+
+/// Whether a valid attribute name followed by `="` starts at `from`. Bounded by
+/// `MAX_KEY_BYTES`, so it costs a constant per `#EXTINF` line.
+fn starts_quoted_attribute(bytes: &[u8], from: usize) -> bool {
+    attribute_name_end(bytes, from)
+        .is_some_and(|eq_at| bytes.get(eq_at.saturating_add(1)) == Some(&b'"'))
+}
+
+/// Index of the `=` that ends a valid attribute name at `from`.
+fn attribute_name_end(bytes: &[u8], from: usize) -> Option<usize> {
     let window = bytes.get(from..).unwrap_or(&[]);
     let name_len = window
         .iter()
@@ -345,7 +375,8 @@ fn starts_attribute(bytes: &[u8], from: usize) -> bool {
         .take_while(|&&b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
         .count();
     examined(name_len.saturating_add(1));
-    name_len > 0 && name_len <= MAX_KEY_BYTES && window.get(name_len) == Some(&b'=')
+    (name_len > 0 && name_len <= MAX_KEY_BYTES && window.get(name_len) == Some(&b'='))
+        .then_some(from.saturating_add(name_len))
 }
 
 // Counts the byte positions the scanner looks at, so a test can prove the

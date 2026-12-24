@@ -22,7 +22,8 @@ pub struct TitleInfo {
     /// punctuation around them: `Route (2001) North` keeps its text and has
     /// no year, while `Film (2023) [4K]` and `Film (2023) - 1080p` have one.
     pub year: Option<u16>,
-    /// Season of the first marker: `S01E02`, `S01 E02`, `1x02` or `T01E02`.
+    /// Season of the first marker: `S01E02`, `S01 E02`, `S01 - E02`, `1x02`,
+    /// `T01E02` or `T1 - E1`.
     pub season: Option<u16>,
     /// Episode of the first marker.
     pub episode: Option<u16>,
@@ -234,17 +235,16 @@ fn is_trailing_tag(token: &str) -> bool {
 
 /// Matches a marker at `start`; returns the end offset, season and episode.
 ///
-/// - `S`/`T` + 1-3 digits + optional one space + `E` + 1-4 digits, optionally
-///   followed by more `E<digits>` groups (multi-episode files; the first
-///   episode is reported);
+/// - `S`/`T` + 1-3 digits + optional separator (space, or `-`/`–`/`—` with
+///   optional single spaces around it) + `E` + 1-4 digits, optionally followed
+///   by more `E<digits>` groups (multi-episode files; the first episode is
+///   reported);
 /// - 1-2 digits + `x` + 2-3 digits.
 fn match_marker(bytes: &[u8], start: usize) -> Option<(usize, u16, u16)> {
     let first = bytes.get(start)?.to_ascii_lowercase();
     if first == b's' || first == b't' {
-        let (season, mut position) = read_digits(bytes, start + 1, 1, 3)?;
-        if bytes.get(position) == Some(&b' ') {
-            position += 1;
-        }
+        let (season, position) = read_digits(bytes, start + 1, 1, 3)?;
+        let position = skip_season_episode_separator(bytes, position);
         if !bytes.get(position)?.eq_ignore_ascii_case(&b'e') {
             return None;
         }
@@ -272,6 +272,42 @@ fn match_marker(bytes: &[u8], start: usize) -> Option<(usize, u16, u16)> {
         return Some((end, season, episode));
     }
     None
+}
+
+/// Optional separator between season digits and `E`: a single space, or a
+/// hyphen/en-dash/em-dash with an optional single space on each side.
+fn skip_season_episode_separator(bytes: &[u8], position: usize) -> usize {
+    let after_space = if bytes.get(position) == Some(&b' ') {
+        position + 1
+    } else {
+        position
+    };
+    let dash_len = if bytes.get(after_space) == Some(&b'-') {
+        Some(1)
+    } else if bytes
+        .get(after_space..)
+        .is_some_and(|rest| rest.starts_with("\u{2013}".as_bytes()))
+    {
+        Some("\u{2013}".len())
+    } else if bytes
+        .get(after_space..)
+        .is_some_and(|rest| rest.starts_with("\u{2014}".as_bytes()))
+    {
+        Some("\u{2014}".len())
+    } else {
+        None
+    };
+    match dash_len {
+        Some(len) => {
+            let after_dash = after_space + len;
+            if bytes.get(after_dash) == Some(&b' ') {
+                after_dash + 1
+            } else {
+                after_dash
+            }
+        }
+        None => after_space,
+    }
 }
 
 /// Reads `min..=max` ASCII digits at `start`; fails if more digits follow.

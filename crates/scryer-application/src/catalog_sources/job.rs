@@ -59,6 +59,9 @@ pub struct CatalogSourceJobReport {
     pub sources_due: u64,
     /// Syncs that activated a snapshot.
     pub activated: u64,
+    /// `#EXTINF` lines tolerated with a comma before quoted attributes across
+    /// the activated syncs of this tick.
+    pub tolerated_extinf: u64,
     /// Syncs that failed their snapshot with a reason code.
     pub failed: u64,
     /// Due sources left alone (disabled since, or stopped under the sync).
@@ -95,8 +98,13 @@ impl CatalogSourceJobReport {
 
     /// One line for the jobs view.
     pub fn summary(&self) -> String {
+        let tolerated = if self.tolerated_extinf > 0 {
+            format!(" ({} tolerated #EXTINF)", self.tolerated_extinf)
+        } else {
+            String::new()
+        };
         format!(
-            "{} due source(s): {} activated, {} failed, {} skipped, {} refused, {} error(s); \
+            "{} due source(s): {} activated{tolerated}, {} failed, {} skipped, {} refused, {} error(s); \
              {} comparison(s) completed, {} failed, {} offer(s) compared; \
              {} offer(s) and {} summary(ies) pruned",
             self.sources_due,
@@ -255,7 +263,13 @@ impl CatalogSourceJob {
                 .run(&source_id, SyncTrigger::Schedule, SyncInput::scheduled())
                 .await
             {
-                Ok(SyncRunOutcome::Activated { .. }) => report.activated += 1,
+                Ok(SyncRunOutcome::Activated {
+                    tolerated_extinf, ..
+                }) => {
+                    report.activated += 1;
+                    report.tolerated_extinf =
+                        report.tolerated_extinf.saturating_add(tolerated_extinf);
+                }
                 Ok(SyncRunOutcome::Failed { .. }) => report.failed += 1,
                 Ok(SyncRunOutcome::Skipped | SyncRunOutcome::Stopped { .. }) => report.skipped += 1,
                 Err(error) => match error.reason().filter(|code| refusal::ALL.contains(code)) {

@@ -124,6 +124,8 @@ pub enum SyncRunOutcome {
         entries_accepted: i64,
         /// Entries rejected.
         entries_rejected: i64,
+        /// `#EXTINF` lines accepted with a tolerated comma before attributes.
+        tolerated_extinf: u64,
     },
     /// The sync failed its own snapshot with `reason`.
     Failed {
@@ -280,6 +282,8 @@ struct Built {
     summary: BuildSummary,
     fingerprint: String,
     bytes_read: i64,
+    /// `#EXTINF` lines accepted with a tolerated comma before attributes.
+    tolerated_extinf: u64,
     /// The body is empty, or the parser saw an `#EXTM3U` header or an
     /// entry: an M3U list, even if nothing in it was kept.
     looks_like_m3u: bool,
@@ -682,6 +686,7 @@ impl SyncWork {
                     generation,
                     entries_accepted = counts.entries_accepted,
                     entries_rejected = counts.entries_rejected,
+                    tolerated_extinf = built.tolerated_extinf,
                     "catalog source snapshot activated"
                 );
                 self.ports
@@ -699,6 +704,7 @@ impl SyncWork {
                     generation,
                     entries_accepted: counts.entries_accepted,
                     entries_rejected: counts.entries_rejected,
+                    tolerated_extinf: built.tolerated_extinf,
                 })
             }
             ActivationOutcome::Superseded => {
@@ -862,6 +868,7 @@ fn build_snapshot<R: BufRead>(
         summary: builder.summary(),
         fingerprint: builder.fingerprint(),
         bytes_read: bytes(read),
+        tolerated_extinf: stats.tolerated_extinf,
         looks_like_m3u: read == 0 || stats.header_lines > 0 || stats.entries_accepted > 0,
     })
 }
