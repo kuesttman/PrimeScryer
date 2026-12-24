@@ -1961,6 +1961,47 @@ impl Disk {
         .map(tokio::fs::File::from_std)
     }
 
+    /// Device and file number of an open regular file with exactly one link.
+    /// Uses the handle so a path replacement cannot change the observation.
+    pub async fn opened_single_link_file_number(
+        &self,
+        file: &tokio::fs::File,
+    ) -> Option<(u64, u64)> {
+        self.opened_file_number_with_link_count(file, 1).await
+    }
+
+    /// Identity of an open regular file with the expected number of names.
+    pub async fn opened_file_number_with_link_count(
+        &self,
+        file: &tokio::fs::File,
+        link_count: u64,
+    ) -> Option<(u64, u64)> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let metadata = file.metadata().await.ok()?;
+            (metadata.is_file() && metadata.ino() != 0 && metadata.nlink() == link_count)
+                .then_some((metadata.dev(), metadata.ino()))
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (file, link_count);
+            None
+        }
+    }
+
+    /// Resize a file through the write handle the caller already owns.
+    pub async fn resize_through(
+        &self,
+        path: &Path,
+        file: &tokio::fs::File,
+        size: u64,
+    ) -> Result<(), DiskError> {
+        file.set_len(size)
+            .await
+            .map_err(|error| DiskError::new(DiskVerb::Write, path, error))
+    }
+
     /// Write all of `bytes` through `file`, a handle on `path` from
     /// [`Self::open`], and flush them out of the handle.
     pub async fn write_through(

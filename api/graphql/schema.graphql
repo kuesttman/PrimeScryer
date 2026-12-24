@@ -2427,6 +2427,60 @@ type CatalogOfferDecisionPayload {
 }
 
 """
+One explicit download request for an active catalog offer.
+"""
+input CatalogOfferDownloadInput {
+	"""
+	ID of the offer in the source's active snapshot.
+	"""
+	offerId: ID!
+	"""
+	Local target. Omit to use the target linked by comparison.
+	"""
+	target: CatalogOfferTargetInput
+}
+
+"""
+Result for one item of a catalog offer download batch.
+"""
+type CatalogOfferDownloadPayload {
+	"""
+	ID of the requested offer.
+	"""
+	offerId: ID!
+	"""
+	Whether the download was queued, already open, or refused.
+	"""
+	status: CatalogOfferDownloadStatus!
+	"""
+	ID of the new or existing download, when available.
+	"""
+	downloadId: ID
+	"""
+	Stable reason code when the request was refused.
+	"""
+	reason: String
+}
+
+"""
+Outcome of an explicit catalog offer download request.
+"""
+enum CatalogOfferDownloadStatus {
+	"""
+	The download was queued.
+	"""
+	CREATED
+	"""
+	An open request already exists for the same offer and target.
+	"""
+	EXISTING
+	"""
+	The request was refused.
+	"""
+	REFUSED
+}
+
+"""
 What a catalog offer is.
 """
 enum CatalogOfferKind {
@@ -2442,6 +2496,20 @@ enum CatalogOfferKind {
 	Nothing in the entry says, or it names a range of episodes.
 	"""
 	UNKNOWN
+}
+
+"""
+Local title and episodes that an offer download is intended for.
+"""
+input CatalogOfferTargetInput {
+	"""
+	ID of the local title.
+	"""
+	titleId: ID!
+	"""
+	IDs of the local episodes. Empty for a movie.
+	"""
+	episodeIds: [ID!]!
 }
 
 """
@@ -26694,6 +26762,15 @@ type MutationRoot {
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
 	"""
+	Requests explicit downloads from active offers, with results in input order.
+	"""
+	downloadCatalogOffers(
+		"""
+		Up to 50 explicit download requests.
+		"""
+		input: [CatalogOfferDownloadInput!]!
+	): [CatalogOfferDownloadPayload!]!
+	"""
 	Create a catalog source.
 	"""
 	createCatalogSource(
@@ -42205,6 +42282,10 @@ enum TrackedDownloadStateValue {
 	Import tracking was dismissed without changing the client entry or payload.
 	"""
 	IMPORT_DISMISSED
+	"""
+	Download completed with automatic import deferred.
+	"""
+	COMPLETED_WITHOUT_IMPORT
 	"""
 	Download was ignored.
 	"""

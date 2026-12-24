@@ -1244,6 +1244,7 @@ export function SettingsDownloadClientsSection({
                   <div id="settings-download-client-proxy-field">
                     <ProxyAssignmentSelect
                       selectId="settings-download-client-proxy-select"
+                      helpText={t("settings.downloadClientProxyHelp")}
                       label={t("settings.proxyAssignment")}
                       proxies={proxyConfigs}
                       value={downloadClientDraft.proxyConfigId}

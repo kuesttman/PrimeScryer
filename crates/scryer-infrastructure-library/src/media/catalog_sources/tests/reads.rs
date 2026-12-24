@@ -1,6 +1,6 @@
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, OfferDownloadAdmission, OfferDownloadReservation,
-    OfferDownloadTarget,
+    CatalogOfferDownloadRepository, CatalogOfferJobState, OfferDownloadAdmission,
+    OfferDownloadReservation, OfferDownloadTarget,
 };
 use scryer_application::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
@@ -19,6 +19,7 @@ on_both_engines!(
     active_entries_follow_the_active_snapshot,
     concurrent_offer_requests_reserve_one_download,
     history_prunes_only_old_closed_offer_requests,
+    startup_reconciles_orphaned_and_terminal_offer_requests,
     the_history_pages_newest_first,
     the_offer_page_is_ordered_and_its_cursor_is_stable,
     an_offer_page_cursor_goes_stale_when_another_snapshot_activates,
@@ -220,6 +221,188 @@ async fn history_prunes_only_old_closed_offer_requests(harness: &Harness) {
             .unwrap(),
         0
     );
+}
+
+async fn startup_reconciles_orphaned_and_terminal_offer_requests(harness: &Harness) {
+    let store = &harness.store;
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(harness, &source.id, "snapshot-a", &["Example Film"]).await;
+    store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let mut jobs = std::collections::HashMap::new();
+    for (title, state) in [
+        ("open", Some(CatalogOfferJobState::Active)),
+        ("finished", Some(CatalogOfferJobState::Completed)),
+        ("failed", Some(CatalogOfferJobState::Failed)),
+        ("orphan", None),
+    ] {
+        let target = OfferDownloadTarget::new(title.into(), Vec::new()).unwrap();
+        let reservation = OfferDownloadReservation::new(offer.clone(), target).unwrap();
+        let OfferDownloadAdmission::Created(id) = store
+            .reserve_offer_download(reservation, now())
+            .await
+            .unwrap()
+        else {
+            panic!("expected independent reservation");
+        };
+        if let Some(state) = state {
+            jobs.insert(id, state);
+        }
+    }
+    store
+        .reconcile_offer_downloads(&jobs, later(20), &|keys| {
+            assert_eq!(keys.len(), 3);
+            assert!(
+                keys.iter()
+                    .all(|(id, key)| id == &source.id && key == &offer.offer_key)
+            );
+        })
+        .await
+        .unwrap();
+    let rows = harness
+        .rows(
+            "SELECT target_title_id FROM ps_catalog_offer_downloads WHERE closed_at IS NULL",
+            &[],
+        )
+        .await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].text("target_title_id").unwrap(), "open");
+    store
+        .reconcile_offer_downloads(&jobs, later(21), &|_| panic!("no new closures"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn postgres_offer_download_closing_waits_for_the_reservation_source_lock() {
+    use crate::queries::sql_runtime::StoreDatastore;
+    use std::time::Duration;
+
+    const BOUND: Duration = Duration::from_secs(120);
+    let Some(harness) = Harness::postgres("offer_close_source_lock").await else {
+        return;
+    };
+    let StoreDatastore::Postgres { pool } = &harness.datastore else {
+        unreachable!("PostgreSQL fixture");
+    };
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(&harness, &source.id, "snapshot-a", &["Example Film"]).await;
+    harness
+        .store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(&harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+
+    for close_mode in ["single", "batch", "reconcile"] {
+        let reserve = || {
+            OfferDownloadReservation::new(
+                offer.clone(),
+                OfferDownloadTarget::new("fixture-target".into(), Vec::new()).unwrap(),
+            )
+            .unwrap()
+        };
+        let OfferDownloadAdmission::Created(id) = harness
+            .store
+            .reserve_offer_download(reserve(), now())
+            .await
+            .unwrap()
+        else {
+            panic!("expected a new reservation");
+        };
+
+        let mut reservation_tx = pool.begin().await.unwrap();
+        let holder_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *reservation_tx)
+            .await
+            .unwrap();
+        sqlx::query("SELECT id FROM ps_catalog_sources WHERE id = $1 FOR UPDATE")
+            .bind(&source.id)
+            .execute(&mut *reservation_tx)
+            .await
+            .unwrap();
+
+        let store = harness.store.clone();
+        let source_id = source.id.clone();
+        let offer_key = offer.offer_key.clone();
+        let close = tokio::spawn(async move {
+            let on_closed = |keys| assert_eq!(keys, vec![(source_id.clone(), offer_key.clone())]);
+            match close_mode {
+                "reconcile" => {
+                    store
+                        .reconcile_offer_downloads(&Default::default(), later(20), &on_closed)
+                        .await
+                }
+                "batch" => {
+                    store
+                        .finish_offer_download_batch(
+                            vec![(id, Some(refusal::SYNC_ABORTED))],
+                            later(20),
+                            &on_closed,
+                        )
+                        .await
+                }
+                _ => store
+                    .finish_offer_download(id, None, later(20))
+                    .await
+                    .map(drop),
+            }
+        });
+        tokio::time::timeout(BOUND, async {
+            loop {
+                assert!(!close.is_finished(), "closing bypassed the reservation lock");
+                let blocked: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+                )
+                .bind(holder_pid)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+                if blocked {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("closing waits on the source lock");
+        let open: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ps_catalog_offer_downloads WHERE source_id = $1 AND closed_at IS NULL",
+        )
+        .bind(&source.id)
+        .fetch_one(&mut *reservation_tx)
+        .await
+        .unwrap();
+        assert_eq!(open, 1);
+        reservation_tx.commit().await.unwrap();
+        tokio::time::timeout(BOUND, close)
+            .await
+            .expect("closing resumes after the source lock is released")
+            .unwrap()
+            .unwrap();
+        let open: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ps_catalog_offer_downloads WHERE source_id = $1 AND closed_at IS NULL",
+        )
+        .bind(&source.id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(open, 0);
+    }
+    harness.finish().await;
 }
 
 /// Every offer of the active snapshot, a page of `limit` at a time:

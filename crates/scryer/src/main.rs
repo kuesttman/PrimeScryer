@@ -1790,6 +1790,8 @@ async fn bootstrap_application(
         .with_indexer_settings(settings_for_router.clone()),
     );
 
+    let (offer_download_repository, offer_url_resolver) =
+        datastore.catalog_offer_transfer_services();
     let download_client = Arc::new(
         PrioritizedDownloadClientRouter::new(
             download_client_configs.clone(),
@@ -1805,6 +1807,7 @@ async fn bootstrap_application(
         )
         .with_seed_goal_resolution(datastore.seeding_profiles())
         .with_download_client_status(datastore.download_client_status())
+        .with_catalog_offer_links(offer_download_repository, offer_url_resolver)
         .with_loaded_feedback_settings()
         .await,
     );
@@ -2396,6 +2399,13 @@ async fn bootstrap_application(
         tracing::warn!(
             reason = error.reason().unwrap_or("CATALOG_SOURCE_RECOVERY_PENDING"),
             "catalog source recovery failed on startup; the job retries it"
+        );
+    }
+
+    if let Err(error) = app_use_case.recover_catalog_offer_downloads().await {
+        tracing::warn!(
+            reason = error.reason(),
+            "catalog offer download recovery failed on startup"
         );
     }
 

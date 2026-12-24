@@ -183,6 +183,7 @@ pub fn arr_queue_states(
         Some(TrackedDownloadState::ImportBlocked) => "importBlocked",
         Some(TrackedDownloadState::FailedPending) => "failedPending",
         Some(TrackedDownloadState::Failed) => "failed",
+        Some(TrackedDownloadState::CompletedWithoutImport) => "completed",
         Some(TrackedDownloadState::ImportDismissed | TrackedDownloadState::Ignored) => "ignored",
         None => match state {
             DownloadQueueState::Completed | DownloadQueueState::ImportPending => "importPending",
@@ -639,7 +640,7 @@ mod tests {
         DownloadQueueState::Failed,
     ];
 
-    const TRACKED_STATES: [TrackedDownloadState; 11] = [
+    const TRACKED_STATES: [TrackedDownloadState; 12] = [
         TrackedDownloadState::Downloading,
         TrackedDownloadState::Missing,
         TrackedDownloadState::ImportPending,
@@ -650,6 +651,7 @@ mod tests {
         TrackedDownloadState::FailedPending,
         TrackedDownloadState::Failed,
         TrackedDownloadState::ImportDismissed,
+        TrackedDownloadState::CompletedWithoutImport,
         TrackedDownloadState::Ignored,
     ];
 
@@ -679,6 +681,7 @@ mod tests {
             | TrackedDownloadState::FailedPending
             | TrackedDownloadState::Failed
             | TrackedDownloadState::ImportDismissed
+            | TrackedDownloadState::CompletedWithoutImport
             | TrackedDownloadState::Ignored => {}
         }
     }
@@ -720,6 +723,7 @@ mod tests {
             "failedPending",
             "failed",
             "ignored",
+            "completed",
             "ignored",
         ];
         for (tracked, name) in TRACKED_STATES.into_iter().zip(expected) {

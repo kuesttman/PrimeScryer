@@ -632,6 +632,12 @@ async fn postgres_restore_from_before_offer_downloads_clears_local_links() {
             .unwrap(),
         1
     );
+    sqlx::query(
+        "UPDATE ps_catalog_sources SET acquisition_enabled = 1, acquisition_connections = 5",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
     let staging = BackupBundleStaging::new().unwrap();
     let counts = export_parts(
         pool,
@@ -640,6 +646,7 @@ async fn postgres_restore_from_before_offer_downloads_clears_local_links() {
         &staging,
     )
     .await;
+    sqlite_side::remove_offer_acquisition_columns(&staging);
     sqlx::raw_sql(LATER_CATALOG_ROWS)
         .execute(pool)
         .await
@@ -663,6 +670,13 @@ async fn postgres_restore_from_before_offer_downloads_clears_local_links() {
         0
     );
     assert_eq!(ids(pool, "ps_catalog_sources").await, ["source-a"]);
+    let acquisition: (i32, i32) = sqlx::query_as(
+        "SELECT acquisition_enabled, acquisition_connections FROM ps_catalog_sources WHERE id = 'source-a'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(acquisition, (0, 1));
     scratch.finish().await;
 }
 

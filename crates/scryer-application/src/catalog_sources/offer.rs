@@ -489,6 +489,69 @@ pub fn has_episode_range(title: &str) -> bool {
     false
 }
 
+/// The season and inclusive episode range on an offer, when the range can
+/// be read within one season.
+pub(super) fn offer_episode_span(title: &str) -> Option<(i64, i64, i64)> {
+    let bytes = title.as_bytes();
+    for start in 0..bytes.len() {
+        if start != 0 && bytes[start - 1].is_ascii_alphanumeric() {
+            continue;
+        }
+        let Some(end) = marker_end(bytes, start) else {
+            continue;
+        };
+        if !range_follows(bytes, end) {
+            continue;
+        }
+        let (_, season, first) = marker_numbers(bytes, start)?;
+        let mut after = RANGE_DASHES
+            .iter()
+            .find_map(|dash| bytes[end..].starts_with(dash).then_some(end + dash.len()))
+            .unwrap_or(end);
+        if let Some((_, other_season, last)) = marker_numbers(bytes, after) {
+            return (other_season == season && last >= first).then_some((season, first, last));
+        }
+        if matches!(bytes.get(after), Some(b'e' | b'E')) {
+            after += 1;
+        }
+        let mut last = None;
+        while let Some(last_end) = digits_end(bytes, after, 1, 4) {
+            last = Some(ascii_number(bytes, after, last_end)?);
+            if !matches!(bytes.get(last_end), Some(b'e' | b'E')) {
+                break;
+            }
+            after = last_end + 1;
+        }
+        return last
+            .filter(|last| *last >= first)
+            .map(|last| (season, first, last));
+    }
+    None
+}
+
+fn marker_numbers(bytes: &[u8], start: usize) -> Option<(usize, i64, i64)> {
+    let end = marker_end(bytes, start)?;
+    let season_start = if bytes.get(start)?.is_ascii_digit() {
+        start
+    } else {
+        start + 1
+    };
+    let season_end = digits_end(bytes, season_start, 1, 3)?;
+    let episode_start = (season_end..end).find(|index| bytes[*index].is_ascii_digit())?;
+    Some((
+        end,
+        ascii_number(bytes, season_start, season_end)?,
+        ascii_number(bytes, episode_start, end)?,
+    ))
+}
+
+fn ascii_number(bytes: &[u8], start: usize, end: usize) -> Option<i64> {
+    std::str::from_utf8(bytes.get(start..end)?)
+        .ok()?
+        .parse()
+        .ok()
+}
+
 /// End of an `S01E01`, `S01 E01`, `S01 - E01`, `T01E01`, `T1 - E1` or `1x01`
 /// marker starting at `start`.
 fn marker_end(bytes: &[u8], start: usize) -> Option<usize> {

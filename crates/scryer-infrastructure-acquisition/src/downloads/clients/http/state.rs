@@ -85,6 +85,9 @@ pub(crate) struct HttpJobFile {
     /// The actual partial name, independent of a probed final extension.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partial_path: Option<PathBuf>,
+    /// Identity read through the handle of a partial this catalog job created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_partial_identity: Option<CatalogPartialIdentity>,
     /// Durable identity recorded before publishing the verified bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publication: Option<PublicationCheckpoint>,
@@ -122,6 +125,12 @@ pub(crate) struct HttpJobFile {
 
 fn is_zero(value: &u32) -> bool {
     *value == 0
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CatalogPartialIdentity {
+    pub device: u64,
+    pub inode: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -429,15 +438,25 @@ impl HttpStateStore {
 
     /// The stored document, or an empty one when none was ever written.
     pub(crate) async fn load(&self) -> AppResult<HttpQueueDocument> {
+        Ok(self
+            .load_if_present()
+            .await?
+            .unwrap_or_else(Self::empty_document))
+    }
+
+    pub(crate) fn empty_document() -> HttpQueueDocument {
+        HttpQueueDocument {
+            version: STATE_FORMAT_VERSION,
+            jobs: Vec::new(),
+        }
+    }
+
+    /// Distinguishes an empty queue from an unavailable queue file.
+    pub(crate) async fn load_if_present(&self) -> AppResult<Option<HttpQueueDocument>> {
         let read = Disk::process().read(&self.path).await.if_present();
         let bytes = match read {
             Ok(Some(bytes)) => bytes,
-            Ok(None) => {
-                return Ok(HttpQueueDocument {
-                    version: STATE_FORMAT_VERSION,
-                    jobs: Vec::new(),
-                });
-            }
+            Ok(None) => return Ok(None),
             Err(error) => {
                 return Err(AppError::Repository(format!(
                     "the HTTP downloader could not read its queue at {}: {}",
@@ -459,7 +478,7 @@ impl HttpStateStore {
                 document.version
             )));
         }
-        Ok(document)
+        Ok(Some(document))
     }
 
     /// Create the state directory and write the document when none exists,

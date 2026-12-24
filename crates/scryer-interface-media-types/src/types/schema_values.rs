@@ -1142,6 +1142,8 @@ pub enum TrackedDownloadStateValue {
     Failed,
     /// Import tracking was dismissed without changing the client entry or payload.
     ImportDismissed,
+    /// Download completed with automatic import deferred.
+    CompletedWithoutImport,
     /// Download was ignored.
     Ignored,
 }
@@ -1159,6 +1161,7 @@ impl TrackedDownloadStateValue {
             TrackedDownloadState::FailedPending => Self::FailedPending,
             TrackedDownloadState::Failed => Self::Failed,
             TrackedDownloadState::ImportDismissed => Self::ImportDismissed,
+            TrackedDownloadState::CompletedWithoutImport => Self::CompletedWithoutImport,
             TrackedDownloadState::Ignored => Self::Ignored,
         }
     }

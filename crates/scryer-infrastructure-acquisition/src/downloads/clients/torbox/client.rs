@@ -1755,11 +1755,14 @@ fn link_outcome_for(error: TorboxError) -> LinkOutcome {
         _ => None,
     };
     if let Some(wait) = transient_wait {
-        return LinkOutcome::RetryAfter { wait, message };
+        return LinkOutcome::RetryAfter {
+            wait: Some(wait),
+            message,
+        };
     }
     match error.into_app_error() {
         AppError::TemporaryUnavailable { retry_after, .. } => LinkOutcome::RetryAfter {
-            wait: retry_after.unwrap_or(super::api::TORBOX_DEFAULT_SERVER_FAULT_RETRY),
+            wait: Some(retry_after.unwrap_or(super::api::TORBOX_DEFAULT_SERVER_FAULT_RETRY)),
             message,
         },
         other => LinkOutcome::Refused {

@@ -115,9 +115,10 @@ impl Harness {
             .and_then(|port| port.parse::<u16>().ok())
             .expect("list server port");
         let events = Arc::new(DomainCatalogSourceEvents::new());
+        let catalog_store = Arc::new(CatalogSourceStore::new(ctx.db.datastore()));
         let runtime = Arc::new(
             CatalogSourcesRuntime::with_sync_limits(
-                Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
+                catalog_store.clone(),
                 Arc::new(KeyedSourceUrlCipher::new(ctx.db.encryption_key_state())),
                 Arc::new(HttpCatalogListFetcher::for_fixture_ports(
                     FetchLimits::default(),
@@ -128,7 +129,8 @@ impl Harness {
                 Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
                 limits,
             )
-            .with_domain_events(events),
+            .with_domain_events(events)
+            .with_offer_downloads(catalog_store),
         );
         let app = ctx
             .app
@@ -2005,5 +2007,372 @@ async fn a_credential_spelled_like_a_technical_value_reaches_no_api_field() {
     let seen = harness.transcript.lock().unwrap().to_lowercase();
     for secret in ["1080p", "hevc"] {
         assert!(!seen.contains(secret), "{secret} reached a response");
+    }
+}
+
+#[tokio::test]
+async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads() {
+    let harness = Harness::new(films(1), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    let source = harness
+        .create(json!({"name": "Retention fixture", "origin": "UPLOAD"}))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    let old = "2001-01-01T00:00:00.000Z";
+    let recent = chrono::Utc::now()
+        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+        .to_string();
+    let pool = harness.ctx.db.pool();
+    for (id, closed_at) in [
+        ("closed-old", Some(old)),
+        ("closed-recent", Some(recent.as_str())),
+        ("open", None),
+    ] {
+        sqlx::query(
+            "INSERT INTO ps_catalog_offer_downloads
+             (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
+              target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at, closed_at)
+             VALUES (?, ?, 'snapshot-a', 'offer-a', ?, 1, ?, '[]', ?, 'synthetic', ?, ?)"
+        )
+        .bind(id).bind(source_id).bind("a".repeat(64)).bind(id).bind("b".repeat(64))
+        .bind(old).bind(closed_at).execute(pool).await.unwrap();
+    }
+    for (keep, expected) in [
+        (true, &["closed-old", "closed-recent", "open"][..]),
+        (false, &["closed-recent", "open"][..]),
+    ] {
+        harness.data(
+            "mutation($input: UpdateGeneralSettingsInput!) {
+                updateGeneralSettings(input: $input) { keepHistoryForever }
+            }",
+            json!({"input": {"keepHistoryForever": keep, "historyRetentionDays": 30, "pluginHttpCaBundlePem": ""}}),
+        ).await;
+        harness.app.run_housekeeping(&harness.actor).await.unwrap();
+        let ids = sqlx::query_scalar::<_, String>(
+            "SELECT download_id FROM ps_catalog_offer_downloads ORDER BY download_id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(ids, expected);
+    }
+}
+
+#[tokio::test]
+async fn offer_download_refuses_a_disabled_facet_after_syncing_a_fixture_playlist() {
+    let harness = Harness::new(films(1), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness
+        .add_movie("facet-film", "Fixture Film 1", 2001)
+        .await;
+    let source = harness
+        .create(json!({
+            "name": "Facet fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offer = sqlx::query_scalar::<_, String>(
+        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = ? LIMIT 1",
+    )
+    .bind(snapshot)
+    .fetch_one(harness.ctx.db.pool())
+    .await
+    .unwrap();
+
+    const DOWNLOAD: &str = "mutation($input: [CatalogOfferDownloadInput!]!) {
+        downloadCatalogOffers(input: $input) { status reason downloadId }
+    }";
+    let input = json!({"input": [{"offerId": offer, "target": {"titleId": "facet-film", "episodeIds": []}}]});
+    let disabled_source = harness.data(DOWNLOAD, input.clone()).await;
+    assert_eq!(
+        disabled_source["downloadCatalogOffers"][0]["reason"],
+        refusal::ACQUISITION_DISABLED
+    );
+    harness.set_disabled_facets(r#"["movie"]"#).await;
+    let disabled_facet = harness.data(DOWNLOAD, input).await;
+    assert_eq!(
+        disabled_facet["downloadCatalogOffers"][0]["reason"],
+        "SETTINGS_FACET_DISABLED"
+    );
+    assert!(disabled_facet["downloadCatalogOffers"][0]["downloadId"].is_null());
+}
+
+#[tokio::test]
+async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservations() {
+    use scryer_application::catalog_sources::offer_downloads::{
+        OfferDownloadAdmission, OfferDownloadReservation, OfferDownloadTarget,
+    };
+    use scryer_application::catalog_sources::offer_resolution::{
+        OfferUrlRequest, OfferUrlResolver,
+    };
+    use scryer_application::{DownloadClient, DownloadClientConfigRepository};
+    use scryer_domain::DownloadClientConfig;
+    use scryer_domain::download_identity::DownloadId;
+    use scryer_infrastructure_acquisition::downloads::{
+        clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore,
+    };
+
+    let mut harness = Harness::new(films(2), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness
+        .add_movie("first-film", "Fixture Film 1", 2001)
+        .await;
+    harness
+        .add_movie("second-film", "Fixture Film 2", 2001)
+        .await;
+    let config_store = Arc::new(DownloadClientConfigStore::new(
+        harness.ctx.db.datastore(),
+        harness.ctx.db.encryption_key_state(),
+    ));
+    let output = tempfile::tempdir().unwrap();
+    let now = chrono::Utc::now();
+    let config = DownloadClientConfig {
+        id: "catalog-http-fixture".into(),
+        name: "Catalog HTTP fixture".into(),
+        client_type: "http".into(),
+        config_json: json!({"download_dir": output.path()}).to_string(),
+        client_priority: 1,
+        is_enabled: true,
+        status: Default::default(),
+        last_error: None,
+        last_seen_at: None,
+        proxy_config_id: None,
+        created_at: now,
+        updated_at: now,
+    };
+    config_store.create(config.clone()).await.unwrap();
+    let unused_output = tempfile::tempdir().unwrap();
+    config_store
+        .create(DownloadClientConfig {
+            id: "unused-catalog-http-fixture".into(),
+            name: "Unused HTTP fixture".into(),
+            config_json: json!({"download_dir": unused_output.path()}).to_string(),
+            client_priority: 2,
+            ..config
+        })
+        .await
+        .unwrap();
+    let repository = harness.runtime.offer_downloads.as_ref().unwrap().clone();
+    let port = reqwest::Url::parse(&harness.list_server.uri())
+        .unwrap()
+        .port()
+        .unwrap();
+    let resolver = Arc::new(OfferUrlResolver::new(
+        Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            FetchLimits::default(),
+            &[port],
+        )),
+        Arc::new(KeyedSourceUrlCipher::new(
+            harness.ctx.db.encryption_key_state(),
+        )),
+        SyncLimits::default(),
+    ));
+    let client = Arc::new(
+        PrioritizedDownloadClientRouter::new(
+            config_store,
+            harness.ctx.settings_store.clone(),
+            harness.ctx.staged_nzb_store.clone(),
+            Arc::new(tokio::sync::Semaphore::new(1)),
+            None,
+        )
+        .with_catalog_offer_links(repository.clone(), resolver.clone()),
+    );
+    harness.app = harness
+        .app
+        .with_test_overrides(|builder| builder.with_download_client(client.clone()));
+    harness.schema =
+        scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
+
+    let source = harness
+        .create(json!({
+            "name": "HTTP queue fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    harness.data(
+        "mutation($id: ID!) { configureCatalogSourceAcquisition(id: $id, enabled: true, connections: 1) { id } }",
+        json!({"id": source_id}),
+    ).await;
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offers = sqlx::query_scalar::<_, String>(
+        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = ? ORDER BY title_raw LIMIT 2",
+    )
+    .bind(snapshot)
+    .fetch_all(harness.ctx.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(offers.len(), 2);
+
+    let mut candidates = repository
+        .offer_download_candidates(&offers[1..])
+        .await
+        .unwrap();
+    let reservation = OfferDownloadReservation::new(
+        candidates.pop().unwrap().offer,
+        OfferDownloadTarget::new("second-film".into(), Vec::new()).unwrap(),
+    )
+    .unwrap();
+    let OfferDownloadAdmission::Created(orphan) = repository
+        .reserve_offer_download(reservation, now)
+        .await
+        .unwrap()
+    else {
+        panic!("the orphan fixture must have an open reservation");
+    };
+    harness.app.recover_catalog_offer_downloads().await.unwrap();
+    let still_open = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM ps_catalog_offer_downloads WHERE download_id = ? AND closed_at IS NULL)"
+    ).bind(orphan.as_str()).fetch_one(harness.ctx.db.pool()).await.unwrap();
+    assert!(
+        still_open,
+        "a missing queue file must not close reservations"
+    );
+
+    // Hold the synthetic playlist response after the synchronization.
+    // A queued job remains active while the next request checks its ID.
+    harness.list_server.set_open(false);
+    let next_request = harness.list_server.received() + 1;
+    const DOWNLOAD: &str = "mutation($input: [CatalogOfferDownloadInput!]!) {
+        downloadCatalogOffers(input: $input) { status reason downloadId }
+    }";
+    let input = |offer_id: &str, title_id: &str| {
+        json!({"input": [
+            {"offerId": offer_id, "target": {"titleId": title_id, "episodeIds": []}}
+        ]})
+    };
+    let first = input(&offers[0], "first-film");
+    let created = harness.data(DOWNLOAD, first.clone()).await;
+    let created = &created["downloadCatalogOffers"][0];
+    assert_eq!(created["status"], "CREATED", "{created}");
+    harness.list_server.wait_for_received(next_request).await;
+    let existing = harness.data(DOWNLOAD, first).await;
+    let existing = &existing["downloadCatalogOffers"][0];
+    assert_eq!(existing["status"], "EXISTING", "{existing}");
+    assert_eq!(existing["downloadId"], created["downloadId"]);
+
+    let replacement = harness
+        .data(DOWNLOAD, input(&offers[1], "second-film"))
+        .await;
+    let replacement = &replacement["downloadCatalogOffers"][0];
+    assert_eq!(replacement["status"], "CREATED", "{replacement}");
+    assert_ne!(replacement["downloadId"], orphan.to_wire());
+    let reason = sqlx::query_scalar::<_, String>(
+        "SELECT failure_reason FROM ps_catalog_offer_downloads WHERE download_id = ? AND closed_at IS NOT NULL"
+    ).bind(orphan.as_str()).fetch_one(harness.ctx.db.pool()).await.unwrap();
+    assert_eq!(reason, refusal::SYNC_ABORTED);
+
+    // Pause both jobs before releasing the fixture playlist. Cache probes
+    // below then own all reads and can distinguish a hit from a fresh read.
+    let first_id = DownloadId::from_wire(created["downloadId"].as_str().unwrap()).unwrap();
+    let second_id = DownloadId::from_wire(replacement["downloadId"].as_str().unwrap()).unwrap();
+    const CLIENT_ID: &str = "catalog-http-fixture";
+    for id in [first_id, second_id] {
+        client
+            .pause_queue_item_for_client(CLIENT_ID, &id.as_str())
+            .await
+            .unwrap();
+    }
+    let first_ticket = repository
+        .offer_transfer_ticket(first_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let second_ticket = repository
+        .offer_transfer_ticket(second_id)
+        .await
+        .unwrap()
+        .unwrap();
+    harness.list_server.set_open(true);
+    let request = |requested_key, fresh| OfferUrlRequest {
+        source_id: source_id.into(),
+        revision: first_ticket.revision,
+        encrypted_playlist: first_ticket.encrypted_playlist.clone(),
+        requested_key,
+        pending_keys: [
+            first_ticket.offer_key.clone(),
+            second_ticket.offer_key.clone(),
+        ]
+        .into(),
+        fresh,
+    };
+    let warm = || resolver.resolve(request(first_ticket.offer_key.clone(), true));
+    let probe = || resolver.resolve(request(second_ticket.offer_key.clone(), false));
+    warm().await.unwrap();
+
+    let deletion = harness.data(
+        "mutation($input: DeleteDownloadInput!) { deleteDownload(input: $input) { commandId } }",
+        json!({"input": {
+            "clientId": CLIENT_ID, "clientType": "http",
+            "downloadClientItemId": second_id.as_str(), "isHistory": false, "removeData": false
+        }}),
+    ).await;
+    let command_id = deletion["deleteDownload"]["commandId"].as_str().unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let worker = tokio::spawn(scryer_application::start_background_download_delete_poller(
+        harness.app.clone(),
+        stop.child_token(),
+    ));
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let status: String =
+                sqlx::query_scalar("SELECT status FROM download_queue_commands WHERE id = ?")
+                    .bind(command_id)
+                    .fetch_one(harness.ctx.db.pool())
+                    .await
+                    .unwrap();
+            if status == "completed" {
+                break;
+            }
+            assert_ne!(status, "failed", "catalog download cancellation failed");
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("catalog download cancellation completes");
+    stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, worker)
+        .await
+        .unwrap()
+        .unwrap();
+    let reads = harness.list_server.received();
+    probe().await.unwrap();
+    assert_eq!(
+        harness.list_server.received(),
+        reads + 1,
+        "cancellation evicts the warmed URL"
+    );
+
+    for mutation in [
+        "mutation($id: ID!) { configureCatalogSourceAcquisition(id: $id, enabled: false, connections: 1) { id } }",
+        "mutation($id: ID!) { archiveCatalogSource(id: $id) { id } }",
+    ] {
+        warm().await.unwrap();
+        let reads = harness.list_server.received();
+        harness.data(mutation, json!({"id": source_id})).await;
+        probe().await.unwrap();
+        assert_eq!(
+            harness.list_server.received(),
+            reads + 1,
+            "{mutation} evicts the warmed URL"
+        );
     }
 }

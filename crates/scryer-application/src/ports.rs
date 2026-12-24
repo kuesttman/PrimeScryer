@@ -16328,6 +16328,21 @@ impl IndexerGrabSelection {
 
 #[async_trait]
 pub trait DownloadClient: Send + Sync {
+    /// An unsupported client returns no snapshot, never an absence verdict.
+    /// An explicit submission may repair an orphan even when all queues are absent.
+    async fn catalog_offer_jobs(
+        &self,
+        _repair_missing_on_submission: bool,
+    ) -> AppResult<Option<crate::catalog_sources::offer_downloads::CatalogOfferJobs>> {
+        Ok(None)
+    }
+
+    /// Invalidates pending offer URLs after a catalog source stops supplying downloads.
+    fn invalidate_catalog_offer_urls(&self, _source_id: &str) {}
+
+    /// Releases the URLs warmed for reservations that have been closed.
+    fn forget_catalog_offer_urls(&self, _keys: Vec<(String, crate::catalog_sources::OfferKey)>) {}
+
     async fn indexer_grab_clients(
         &self,
         _title: &Title,

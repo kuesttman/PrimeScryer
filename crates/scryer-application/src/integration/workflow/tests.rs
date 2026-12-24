@@ -2941,6 +2941,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn catalog_completion_settles_in_tracker_without_dispatching_import() {
+        crate::test_wait::within_deadline("catalog completion", async {
+            let (app, _) = crate::lib_tests::bootstrap();
+            let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+            let mut row = reconcile_row(Some("title-1"), TrackedDownloadState::ImportPending);
+            row.client_item.state = DownloadQueueState::Completed;
+            row.client_item.tracked_state = Some(TrackedDownloadState::CompletedWithoutImport);
+            row.waiting_for_completed_history = true;
+            let download_id = tracker.insert_for_tests(row);
+            let td = tracker.get_mut_by_download_id(download_id).unwrap();
+            crate::completed_download_handler::check(&app, td).await;
+            assert_eq!(td.state, TrackedDownloadState::CompletedWithoutImport);
+            assert!(td.state.is_terminal());
+            assert!(!td.waiting_for_completed_history);
+            assert!(td.status_messages.is_empty());
+            assert!(super::prepare_tracked_download_background_work_dispatch(&mut tracker, download_id).is_none());
+        }).await;
+    }
+
+    #[tokio::test]
     async fn dismiss_import_warning_refuses_a_stale_grab_and_import_in_flight() {
         crate::test_wait::within_deadline("dismiss import warning refusals", async {
             use crate::tracked_downloads::TrackedDownloadCommand;

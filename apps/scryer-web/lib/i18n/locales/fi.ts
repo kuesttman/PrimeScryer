@@ -7722,6 +7722,7 @@ const fi: LocaleDictionary = {
   "queue.state.extracting": "Puretaan",
   "queue.state.postProcessing": "Jälkikäsittely",
   "queue.state.paused": "Keskeytetty",
+  "queue.state.completedWithoutImport": "Valmis ilman tuontia",
   "queue.state.completed": "Valmis",
   "queue.state.importedSeeding": "Tuotu · jaetaan",
   "queue.state.importing": "Tuodaan",
@@ -16502,6 +16503,20 @@ const fi: LocaleDictionary = {
     "Valitse enintään 50 tarjousta pyyntöä kohti.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Valitse enintään 50 jaksoa kohdetta kohti.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Hankinta on poistettu käytöstä tältä lähteeltä.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Tarjous ei enää kuulu aktiiviseen tilannevedokseen.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Kohde poikkeaa tarjouksen nykyisestä linkityksestä.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Valitse tarjoukselle paikallinen kohde.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Kohde ei ole käytettävissä tai ei vastaa tarjousta.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Tarjous ei ole tuettu elokuva tai jakso.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Kohteen lataus on jo käynnissä.",
   "catalogSources.refusal.hlsManifest":
     "Osoite viittaa suoratoistomanifestiin eikä luetteloon.",
   "catalogSources.refusal.idInvalid":

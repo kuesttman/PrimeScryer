@@ -336,6 +336,12 @@ fn apply_tracked_download_activity_projection(
                 item.imported_at = item.last_updated_at.clone();
             }
         }
+        TrackedDownloadState::CompletedWithoutImport => {
+            item.state = DownloadQueueState::Completed;
+            item.progress_percent = 100;
+            item.remaining_seconds = Some(0);
+            item.import_status = None;
+        }
         TrackedDownloadState::Failed => {
             item.state = DownloadQueueState::Failed;
             item.progress_percent = 100;
@@ -4277,6 +4283,11 @@ pub(crate) async fn finalize_tracked_terminal_state_for_download_with(
             .forget_settled_download(title_id);
     }
 
+    // Catalog completion retains the payload for explicit future import.
+    if state == TrackedDownloadState::CompletedWithoutImport {
+        return;
+    }
+
     let cleanup = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
         app, td, state, cache,
     )
@@ -4611,7 +4622,7 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
             .get_all()
             .into_iter()
             .filter(|tracked| {
-                tracked.state.is_import_settled() && !tracked.retained_in_client_after_cleanup
+                tracked.state.is_import_settled() && tracked.state != TrackedDownloadState::CompletedWithoutImport && !tracked.retained_in_client_after_cleanup
             })
             .map(|tracked| (tracked.download_id, tracked.state))
             .collect();
@@ -4643,7 +4654,7 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
         .get_all()
         .into_iter()
         .filter(|tracked| {
-            tracked.state.is_import_settled() && !tracked.retained_in_client_after_cleanup
+            tracked.state.is_import_settled() && tracked.state != TrackedDownloadState::CompletedWithoutImport && !tracked.retained_in_client_after_cleanup
         })
         .collect();
     if settled.is_empty() {

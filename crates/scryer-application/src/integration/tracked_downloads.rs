@@ -3304,7 +3304,8 @@ pub(crate) async fn persist_tracked_download_state_marker(
 
     // A settled download's archive workspace goes: now when it was imported,
     // a day later when it ended any other way.
-    if (state.is_terminal() || state.counts_as_imported())
+    if state != TrackedDownloadState::CompletedWithoutImport
+        && (state.is_terminal() || state.counts_as_imported())
         && let Some(key) = crate::import::archive_extraction::DownloadExtractionKey::for_tracked(td)
     {
         crate::import::archive_extraction::settle_download_extraction(

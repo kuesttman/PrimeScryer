@@ -7745,6 +7745,7 @@ const sv: LocaleDictionary = {
   "queue.state.extracting": "Packar upp",
   "queue.state.postProcessing": "Efterbehandling",
   "queue.state.paused": "Pausad",
+  "queue.state.completedWithoutImport": "Slutfört utan import",
   "queue.state.completed": "Slutförd",
   "queue.state.importedSeeding": "Importerad · distribuerar",
   "queue.state.importing": "Importerar",
@@ -16588,6 +16589,20 @@ const sv: LocaleDictionary = {
     "Välj upp till 50 erbjudanden per begäran.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Välj upp till 50 avsnitt per mål.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Hämtning är inaktiverad för den här källan.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Erbjudandet finns inte längre i den aktiva ögonblicksbilden.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Målet avviker från erbjudandets nuvarande koppling.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Välj ett lokalt mål för det här erbjudandet.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Målet är otillgängligt eller matchar inte erbjudandet.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Erbjudandet är inte en film eller ett avsnitt som stöds.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "En nedladdning pågår redan för det här målet.",
   "catalogSources.refusal.hlsManifest":
     "Adressen pekar på ett strömningsmanifest, inte en kataloglista.",
   "catalogSources.refusal.idInvalid": "Katalogkällans ID är ogiltigt.",

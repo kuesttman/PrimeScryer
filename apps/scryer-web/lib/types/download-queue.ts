@@ -38,6 +38,7 @@ export type TrackedDownloadState =
   | "IMPORTED"
   | "IMPORTED_SEEDING"
   | "IMPORT_BLOCKED"
+  | "COMPLETED_WITHOUT_IMPORT"
   | "IMPORT_DISMISSED"
   | "FAILED_PENDING"
   | "FAILED"

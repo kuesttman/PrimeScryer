@@ -1325,7 +1325,7 @@ impl DatastoreAssembly {
         let events = Arc::new(area::DomainCatalogSourceEvents::new());
         Arc::new(
             area::CatalogSourcesRuntime::new(
-                store,
+                store.clone(),
                 Arc::new(
                     scryer_infrastructure_library::catalog_sources::KeyedSourceUrlCipher::new(
                         encryption_key,
@@ -1340,8 +1340,32 @@ impl DatastoreAssembly {
                     ),
                 ),
             )
-            .with_domain_events(events),
+            .with_domain_events(events)
+            .with_offer_downloads(store),
         )
+    }
+
+    pub fn catalog_offer_transfer_services(
+        &self,
+    ) -> (
+        Arc<dyn scryer_application::catalog_sources::offer_downloads::CatalogOfferDownloadRepository>,
+        Arc<scryer_application::catalog_sources::offer_resolution::OfferUrlResolver>,
+    ){
+        use scryer_application::catalog_sources as area;
+        use scryer_infrastructure_library::catalog_sources::{
+            CatalogSourceStore, KeyedSourceUrlCipher,
+        };
+        let key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        let repository = Arc::new(CatalogSourceStore::new(self.datastore()));
+        let resolver = Arc::new(area::offer_resolution::OfferUrlResolver::new(
+            Arc::new(area::HttpCatalogListFetcher::new()),
+            Arc::new(KeyedSourceUrlCipher::new(key)),
+            area::SyncLimits::default(),
+        ));
+        (repository, resolver)
     }
 
     pub fn settings_store(&self) -> Arc<SettingsStore> {

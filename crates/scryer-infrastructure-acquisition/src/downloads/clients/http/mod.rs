@@ -19,11 +19,12 @@
 mod queue_limits;
 pub use queue_limits::{HttpQueueLimitsConfigError, initialize_http_queue_limits};
 
+pub(super) mod catalog_links;
 mod engine;
 mod job_folder;
 mod linked;
 mod selection;
-mod state;
+pub(super) mod state;
 mod transfer;
 
 #[cfg(test)]
@@ -306,16 +307,76 @@ impl HttpDownloadClient {
         _http_client: reqwest::Client,
         repository: Option<Arc<dyn scryer_application::SettingsRepository>>,
     ) -> AppResult<Self> {
+        Self::for_config_with_links(config, proxy_config, repository, None)
+    }
+
+    pub(super) fn for_config_with_links(
+        config: &DownloadClientConfig,
+        proxy_config: Option<&ProxyConfig>,
+        repository: Option<Arc<dyn scryer_application::SettingsRepository>>,
+        links: Option<Arc<catalog_links::CatalogLinks>>,
+    ) -> AppResult<Self> {
         let settings = HttpClientSettings::from_config_json(&config.config_json)?;
         let engine = engine_for(&config.id, &settings, proxy_config)?;
         if let Some(repository) = repository {
             engine.bind_settings(repository);
         }
+        if let Some(links) = links {
+            engine.bind_link_source(links);
+        }
         engine.set_enabled(config.is_enabled);
         Ok(Self { engine })
     }
 
-    #[cfg(test)]
+    async fn submit_catalog_offer(
+        &self,
+        request: &DownloadClientAddRequest,
+        key: &str,
+        download_id: scryer_domain::download_identity::DownloadId,
+    ) -> AppResult<DownloadGrabResult> {
+        let stem = request
+            .release_title
+            .as_deref()
+            .filter(|stem| !stem.is_empty())
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    scryer_application::catalog_sources::refusal::OFFER_FILENAME_INVALID,
+                    "the catalog offer has no output name",
+                )
+            })?;
+        linked::validate_job_folder(stem)?;
+        let plan = linked::LinkedJobRequest {
+            download_id: Some(download_id.to_wire()),
+            title_id: request.title.id.clone(),
+            title_name: request.title.name.clone(),
+            facet: request.title.facet.as_str().to_owned(),
+            release_name: stem.to_owned(),
+            category: request.category.clone(),
+            job_folder: format!("{stem}-{download_id}"),
+            files: vec![linked::LinkedFile {
+                role: HttpFileRole::Media,
+                relative_path: format!("{stem}.bin"),
+                link_key: key.to_owned(),
+                size_bytes: None,
+                language: None,
+            }],
+            expected_size_bytes: None,
+            expected_duration_seconds: None,
+            verify: Default::default(),
+            subtitle_required: false,
+        };
+        let job_id = self.engine.add_linked_job(plan).await?;
+        Ok(DownloadGrabResult {
+            job_id,
+            client_id: Some(self.engine.client_id.clone()),
+            client_type: CLIENT_TYPE.to_owned(),
+            info_hash: None,
+            download_id: Some(download_id),
+            seed_goals: None,
+            grabbed_file_names: Vec::new(),
+        })
+    }
+
     pub(crate) fn engine(&self) -> &Arc<HttpEngine> {
         &self.engine
     }
@@ -473,6 +534,11 @@ impl DownloadClient for HttpDownloadClient {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
+        if let Some(download_id) = request.catalog_offer_download_id()
+            && let Some(key) = request.source_hint.as_deref()
+        {
+            return self.submit_catalog_offer(request, key, download_id).await;
+        }
         if let Some(kind) = request.source_kind
             && kind != DownloadSourceKind::HttpResource
         {
@@ -560,6 +626,8 @@ impl DownloadClient for HttpDownloadClient {
                     resource: file.resource,
                     final_path: file.final_path,
                     partial_path: None,
+
+                    catalog_partial_identity: None,
                     publication: None,
                     attempt: 1,
                     bytes_done: 0,
@@ -662,7 +730,7 @@ impl DownloadClient for HttpDownloadClient {
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
         let mut jobs: Vec<HttpJob> = self
             .engine
-            .jobs_where(|job| job.state == HttpJobState::Completed)
+            .jobs_where(|job| job.state == HttpJobState::Completed && !catalog_job(job))
             .await?
             .into_iter()
             .map(|(job, _)| job)
@@ -712,6 +780,19 @@ impl DownloadClient for HttpDownloadClient {
     }
 }
 
+// Catalog downloads stay in the download folder until import-by-offer is
+// installed. They still appear in the HTTP client's activity and history.
+pub(super) fn catalog_job(job: &HttpJob) -> bool {
+    job.files.iter().any(|file| {
+        file.link_key
+            .as_deref()
+            .and_then(
+                scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key,
+            )
+            .is_some()
+    })
+}
+
 fn map_state(state: HttpJobState) -> DownloadQueueState {
     match state {
         HttpJobState::Queued => DownloadQueueState::Queued,
@@ -732,7 +813,14 @@ pub(crate) fn queue_item_for(
     live: Option<LiveSnapshot>,
     client_type: &str,
 ) -> DownloadQueueItem {
-    let state = map_state(job.state);
+    let retry_wait = live
+        .and_then(|live| live.retry_at.checked_sub(Utc::now().timestamp()))
+        .filter(|seconds| *seconds > 0);
+    let state = if retry_wait.is_some() && job.state == HttpJobState::Downloading {
+        DownloadQueueState::Queued
+    } else {
+        map_state(job.state)
+    };
     let total = job.known_total_bytes();
     let done = live
         .map(|live| live.bytes_done)
@@ -744,12 +832,15 @@ pub(crate) fn queue_item_for(
             .clamp(0.0, 99.0) as u8,
         _ => 0,
     };
-    let remaining_seconds = match (live.and_then(|live| live.bytes_per_second), total) {
-        (Some(speed), Some(total)) if speed > 0.0 => {
-            Some((total.saturating_sub(done) as f64 / speed).ceil() as i64)
-        }
-        _ => None,
-    };
+    let remaining_seconds =
+        retry_wait.or_else(
+            || match (live.and_then(|live| live.bytes_per_second), total) {
+                (Some(speed), Some(total)) if speed > 0.0 => {
+                    Some((total.saturating_sub(done) as f64 / speed).ceil() as i64)
+                }
+                _ => None,
+            },
+        );
     let failed = job.state == HttpJobState::Failed;
     DownloadQueueItem {
         supports_pause: true,
@@ -793,7 +884,8 @@ pub(crate) fn queue_item_for(
         delete_error_message: None,
         is_scryer_origin: true,
         source_provider: None,
-        tracked_state: None,
+        tracked_state: (job.state == HttpJobState::Completed && catalog_job(job))
+            .then_some(scryer_domain::TrackedDownloadState::CompletedWithoutImport),
         tracked_status: None,
         tracked_status_messages: if failed && job.error_reason.is_some() {
             job.error.iter().cloned().collect()

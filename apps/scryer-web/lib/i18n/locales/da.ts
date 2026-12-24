@@ -7741,6 +7741,7 @@ const da: LocaleDictionary = {
   "queue.state.extracting": "Udpakker",
   "queue.state.postProcessing": "Efterbehandling",
   "queue.state.paused": "På pause",
+  "queue.state.completedWithoutImport": "Fuldført uden import",
   "queue.state.completed": "Fuldført",
   "queue.state.importedSeeding": "Importeret · Seeder",
   "queue.state.importing": "Importerer",
@@ -16535,6 +16536,20 @@ const da: LocaleDictionary = {
     "Vælg højst 50 tilbud pr. anmodning.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Vælg højst 50 episoder pr. mål.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Anskaffelse er deaktiveret for denne kilde.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Tilbuddet er ikke længere i det aktive øjebliksbillede.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Målet afviger fra tilbuddets nuværende tilknytning.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Vælg et lokalt mål for dette tilbud.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Målet er utilgængeligt eller passer ikke til tilbuddet.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Tilbuddet er ikke en understøttet film eller episode.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "En download til dette mål er allerede i gang.",
   "catalogSources.refusal.hlsManifest":
     "Adressen peger på et streamingmanifest, ikke på en katalogliste.",
   "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldigt.",

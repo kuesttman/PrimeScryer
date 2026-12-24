@@ -7890,6 +7890,7 @@ const ro: LocaleDictionary = {
   "queue.state.extracting": "Se extrage",
   "queue.state.postProcessing": "Post-procesare",
   "queue.state.paused": "Întrerupt",
+  "queue.state.completedWithoutImport": "Finalizat fără import",
   "queue.state.completed": "Finalizat",
   "queue.state.importedSeeding": "Importat · Partajare",
   "queue.state.importing": "Se importă",
@@ -16863,6 +16864,20 @@ const ro: LocaleDictionary = {
     "Selectează cel mult 50 de oferte per cerere.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Selectează cel mult 50 de episoade per țintă.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Achiziția este dezactivată pentru această sursă.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Oferta nu mai este în instantaneul activ.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Ținta diferă de asocierea curentă a ofertei.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Alege o țintă locală pentru această ofertă.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Ținta nu este disponibilă sau nu corespunde ofertei.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Oferta nu este un film sau episod acceptat.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "O descărcare este deja în curs pentru această țintă.",
   "catalogSources.refusal.hlsManifest":
     "Adresa indică un manifest de streaming, nu o listă de catalog.",
   "catalogSources.refusal.idInvalid": "ID-ul sursei de catalog nu este valid.",

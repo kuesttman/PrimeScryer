@@ -7823,6 +7823,7 @@ const pl: LocaleDictionary = {
   "queue.state.extracting": "Rozpakowywanie",
   "queue.state.postProcessing": "Przetwarzanie końcowe",
   "queue.state.paused": "Wstrzymane",
+  "queue.state.completedWithoutImport": "Ukończono bez importu",
   "queue.state.completed": "Ukończone",
   "queue.state.importedSeeding": "Zaimportowane · seedowanie",
   "queue.state.importing": "Importowanie",
@@ -16673,6 +16674,20 @@ const pl: LocaleDictionary = {
     "Wybierz do 50 ofert na żądanie.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Wybierz do 50 odcinków na cel.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Pozyskiwanie z tego źródła jest wyłączone.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Oferty nie ma już w aktywnej migawce.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Cel różni się od bieżącego powiązania oferty.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Wybierz lokalny cel dla tej oferty.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Cel jest niedostępny lub nie pasuje do oferty.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Oferta nie dotyczy obsługiwanego filmu ani odcinka.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Pobieranie dla tego celu jest już w toku.",
   "catalogSources.refusal.hlsManifest":
     "Adres wskazuje na manifest strumienia, a nie na listę katalogu.",
   "catalogSources.refusal.idInvalid":

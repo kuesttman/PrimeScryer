@@ -4577,6 +4577,7 @@ const zh_TW: LocaleDictionary = {
   "queue.state.extracting": "解壓中",
   "queue.state.postProcessing": "後處理中",
   "queue.state.paused": "已暫停",
+  "queue.state.completedWithoutImport": "已完成，未匯入",
   "queue.state.completed": "已完成",
   "queue.state.importedSeeding": "已匯入 · 做種中",
   "queue.state.importing": "正在匯入",
@@ -14938,6 +14939,17 @@ const zh_TW: LocaleDictionary = {
   "catalogSources.refusal.acquisitionOfferLimit":
     "每個請求最多選擇 50 個項目。",
   "catalogSources.refusal.acquisitionEpisodeLimit": "每個目標最多選擇 50 集。",
+  "catalogSources.refusal.acquisitionDisabled": "此來源已停用取得功能。",
+  "catalogSources.refusal.acquisitionWithdrawn": "此項目已不在目前的快照中。",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "目標與此項目目前的連結不符。",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "請為此項目選擇本機目標。",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "目標無法使用或與項目不符。",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "此項目不是支援的電影或影集集數。",
+  "catalogSources.refusal.acquisitionTargetBusy": "此目標已有下載正在進行。",
   "catalogSources.refusal.hlsManifest":
     "該位址指向串流清單檔，而不是目錄清單。",
   "catalogSources.refusal.idInvalid": "目錄來源 ID 無效。",

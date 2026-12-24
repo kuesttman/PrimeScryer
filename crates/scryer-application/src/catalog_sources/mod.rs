@@ -25,6 +25,7 @@ pub mod offer;
 pub mod offer_downloads;
 pub mod offer_filename;
 pub mod offer_resolution;
+mod offer_submission;
 pub mod ports;
 pub mod refusal;
 pub mod runtime;
@@ -52,6 +53,7 @@ pub use local_facts::{
     LocalFactsRequest, UNNUMBERED_EPISODE,
 };
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
+pub use offer_submission::CatalogOfferDownloadResult;
 pub use refusal::CatalogRefusal;
 pub use secrets::{
     EntryCredentials, SanitizeOutcome, SanitizedOffer, SecretSanitizer, SourceUrl,

@@ -16,16 +16,22 @@ use std::time::Duration;
 use async_trait::async_trait;
 use reqwest::StatusCode;
 use reqwest::header::{self, HeaderMap, HeaderName, HeaderValue};
+use scryer_application::catalog_sources::fetch::MAX_REDIRECTS as CATALOG_REDIRECTS;
+use scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key;
+use scryer_application::catalog_sources::offer_filename::{
+    OFFER_CONTAINER_PREFIX_BYTES, offer_video_extension,
+};
+use scryer_application::catalog_sources::{HttpCatalogListFetcher, refusal as catalog_refusal};
 use scryer_application::disk::{
     Disk, EntryKind, Link, LinkOutcome, Open, Parents, PathReading, Removal, Remove, reason,
 };
 use scryer_application::{AppResult, http_release_refusal};
 use scryer_plugin_sdk::{PluginHttpResource, PluginHttpVerify};
-use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
-use super::state::{HttpJobFile, PublicationCheckpoint, RecordedValidator};
+use super::state::{CatalogPartialIdentity, HttpJobFile, PublicationCheckpoint, RecordedValidator};
 
 /// Redirect hops followed for one request before giving up.
 const MAX_REDIRECT_HOPS: usize = scryer_outbound_http::DEFAULT_TRUSTED_REDIRECT_HOPS;
@@ -86,6 +92,8 @@ pub(crate) enum Egress {
     Direct,
     /// Through the operator's assigned proxy, which resolves names itself.
     Proxied(reqwest::Client),
+    #[cfg(test)]
+    CatalogFixture(Arc<HttpCatalogListFetcher>),
 }
 
 impl Egress {
@@ -107,7 +115,38 @@ impl Egress {
                     .map_err(|error| TransferError::Permanent(error.to_string()))?;
                 Ok(client.clone())
             }
+            #[cfg(test)]
+            Self::CatalogFixture(_) => self.catalog_client_for(url, false).await,
         }
+    }
+
+    async fn catalog_client_for(
+        &self,
+        url: &reqwest::Url,
+        is_redirect: bool,
+    ) -> Result<reqwest::Client, TransferError> {
+        static POLICY: std::sync::LazyLock<HttpCatalogListFetcher> =
+            std::sync::LazyLock::new(HttpCatalogListFetcher::new);
+        #[cfg(test)]
+        let fetcher = match self {
+            Self::CatalogFixture(fetcher) => fetcher.as_ref(),
+            _ => &*POLICY,
+        };
+        #[cfg(not(test))]
+        let fetcher = &*POLICY;
+        fetcher
+            .prepare_offer_download_hop(url, is_redirect)
+            .await
+            .map_err(|error| {
+                let code = error.reason();
+                let message = catalog_refusal::describe(code).into();
+                match code {
+                    catalog_refusal::DESTINATION_UNRESOLVED | catalog_refusal::FETCH_TIMEOUT => {
+                        TransferError::Transient(message)
+                    }
+                    _ => TransferError::Refused(code, message),
+                }
+            })
     }
 }
 
@@ -117,6 +156,8 @@ pub(crate) enum TransferError {
     Transient(String),
     /// The server asked to wait this long first.
     RetryAfter(Duration, String),
+    /// Release the HTTP and source slots while waiting for a catalog link.
+    DeferCatalogLink(Duration),
     /// Retrying cannot help.
     Permanent(String),
     /// An actionable refusal, persisted separately from its explanation.
@@ -145,7 +186,7 @@ impl TransferError {
             | Self::Refused(_, message)
             | Self::Forbidden(message)
             | Self::Rejected(message) => message.clone(),
-            Self::Cancelled => String::new(),
+            Self::DeferCatalogLink(_) | Self::Cancelled => String::new(),
         }
     }
 }
@@ -177,17 +218,28 @@ pub(crate) enum ResponseVerdict {
 }
 
 /// Judge a response before any of its body is written.
+#[cfg(test)]
 pub(crate) fn judge_response(
     status: StatusCode,
     headers: &HeaderMap,
     request: &RangeRequest,
+) -> ResponseVerdict {
+    judge_response_at(status, headers, request, chrono::Utc::now(), false)
+}
+
+fn judge_response_at(
+    status: StatusCode,
+    headers: &HeaderMap,
+    request: &RangeRequest,
+    now: chrono::DateTime<chrono::Utc>,
+    catalog_offer: bool,
 ) -> ResponseVerdict {
     if status == StatusCode::TOO_MANY_REQUESTS || status == StatusCode::SERVICE_UNAVAILABLE {
         let message = format!("the server answered {status}");
         return match headers
             .get(header::RETRY_AFTER)
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| parse_retry_after(value, chrono::Utc::now()))
+            .and_then(|value| parse_retry_after(value, now))
         {
             Some(wait) if wait <= MAX_RETRY_AFTER => {
                 ResponseVerdict::Failed(TransferError::RetryAfter(wait, message))
@@ -219,6 +271,17 @@ pub(crate) fn judge_response(
             "the server answered {status}"
         )));
     }
+    if catalog_offer
+        && status.is_client_error()
+        && !matches!(
+            status,
+            StatusCode::UNAUTHORIZED | StatusCode::NOT_FOUND | StatusCode::GONE
+        )
+    {
+        return ResponseVerdict::Failed(TransferError::Permanent(format!(
+            "the server answered {status}"
+        )));
+    }
     if status.is_client_error() {
         return ResponseVerdict::Failed(TransferError::Rejected(format!(
             "the server answered {status}"
@@ -231,7 +294,13 @@ pub(crate) fn judge_response(
     }
 
     let content_length = header_u64(headers, header::CONTENT_LENGTH);
-    let response_validator = response_validator(headers);
+    let response_validator = response_validator(headers).map(|validator| {
+        if catalog_offer {
+            catalog_validator(validator)
+        } else {
+            validator
+        }
+    });
     match (status, request) {
         (StatusCode::OK, RangeRequest::Whole) => ResponseVerdict::Fresh {
             total: content_length,
@@ -280,7 +349,12 @@ pub(crate) fn judge_response(
                     "the resume answer's Content-Length disagrees with its Content-Range".into(),
                 );
             }
-            if validator_changed(validator, response_validator.as_ref()) {
+            let changed = if catalog_offer {
+                response_validator.as_ref() != Some(validator)
+            } else {
+                validator_changed(validator, response_validator.as_ref())
+            };
+            if changed {
                 return ResponseVerdict::Restart(
                     "the file changed on the server since the partial was written".into(),
                 );
@@ -296,6 +370,93 @@ pub(crate) fn judge_response(
     }
 }
 
+#[cfg(test)]
+mod catalog_response_tests {
+    use super::*;
+
+    #[test]
+    fn catalog_resume_requires_the_same_validator_and_content_range() {
+        let now = chrono::Utc::now();
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ETAG, HeaderValue::from_static(r#""original""#));
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("20"));
+        let ResponseVerdict::Fresh {
+            validator: Some(validator),
+            ..
+        } = judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true)
+        else {
+            panic!("a strong validator is required");
+        };
+
+        let request = RangeRequest::From {
+            offset: 10,
+            total: 20,
+            validator,
+        };
+        headers.insert(
+            header::CONTENT_RANGE,
+            HeaderValue::from_static("bytes 10-19/20"),
+        );
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("10"));
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Continue,
+        ));
+        headers.remove(header::ETAG);
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Restart(_),
+        ));
+        headers.insert(header::ETAG, HeaderValue::from_static(r#""changed""#));
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Restart(_),
+        ));
+        headers.insert(header::ETAG, HeaderValue::from_static(r#""original""#));
+        headers.insert(
+            header::CONTENT_RANGE,
+            HeaderValue::from_static("bytes 10-20/21"),
+        );
+        assert!(matches!(
+            judge_response_at(StatusCode::PARTIAL_CONTENT, &headers, &request, now, true),
+            ResponseVerdict::Restart(_),
+        ));
+    }
+
+    #[test]
+    fn catalog_response_hashes_validators_and_uses_the_transfer_clock() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-01-01T12:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ETAG,
+            HeaderValue::from_static("\"synthetic-secret\""),
+        );
+        assert!(matches!(
+            judge_response_at(StatusCode::OK, &headers, &RangeRequest::Whole, now, true),
+            ResponseVerdict::Fresh {
+                validator: Some(RecordedValidator { etag: Some(hash), last_modified: None }),
+                ..
+            } if hash.len() == 64 && !hash.contains("synthetic-secret")
+        ));
+        headers.insert(
+            header::RETRY_AFTER,
+            HeaderValue::from_static("Thu, 01 Jan 2026 12:00:05 GMT"),
+        );
+        for status in [
+            StatusCode::TOO_MANY_REQUESTS,
+            StatusCode::SERVICE_UNAVAILABLE,
+        ] {
+            assert!(matches!(
+                judge_response_at(status, &headers, &RangeRequest::Whole, now, true),
+                ResponseVerdict::Failed(TransferError::RetryAfter(wait, _))
+                    if wait == Duration::from_secs(5)
+            ));
+        }
+    }
+}
+
 /// A validator change is only provable when both sides state the same kind.
 fn validator_changed(recorded: &RecordedValidator, response: Option<&RecordedValidator>) -> bool {
     let Some(response) = response else {
@@ -308,6 +469,26 @@ fn validator_changed(recorded: &RecordedValidator, response: Option<&RecordedVal
         return recorded != current;
     }
     false
+}
+
+// Catalog requests do not send these persisted digests as If-Range.
+fn catalog_validator(validator: RecordedValidator) -> RecordedValidator {
+    let hash = |value: String| {
+        scryer_application::blake3_identity_hex(
+            scryer_application::HashDomain::CatalogHttpValidator,
+            value,
+        )
+    };
+    match validator.etag {
+        Some(etag) => RecordedValidator {
+            etag: Some(hash(etag)),
+            last_modified: None,
+        },
+        None => RecordedValidator {
+            etag: None,
+            last_modified: validator.last_modified.map(hash),
+        },
+    }
 }
 
 /// The strong validators a response carries; weak entity tags are dropped.
@@ -370,13 +551,7 @@ pub(crate) fn parse_content_range(raw: &str) -> Option<ContentRange> {
 
 /// Delay-seconds or an HTTP date, relative to `now`.
 pub(crate) fn parse_retry_after(raw: &str, now: chrono::DateTime<chrono::Utc>) -> Option<Duration> {
-    let raw = raw.trim();
-    if let Ok(seconds) = raw.parse::<u64>() {
-        return Some(Duration::from_secs(seconds));
-    }
-    let at = chrono::DateTime::parse_from_rfc2822(raw).ok()?;
-    let wait = at.with_timezone(&chrono::Utc) - now;
-    Some(wait.to_std().unwrap_or(Duration::ZERO))
+    scryer_application::catalog_sources::fetch::retry_after(raw, now)
 }
 
 /// The resource's own headers, but only for a request to the resource's own
@@ -417,6 +592,13 @@ pub(crate) fn scoped_headers(
 #[async_trait]
 pub(crate) trait Checkpoint: Send + Sync {
     async fn record(&self, file: &HttpJobFile) -> AppResult<()>;
+
+    /// Records progress after the partial has been flushed and synced.
+    async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
+        self.record(file).await
+    }
+
+    fn set_retry_until(&self, _retry_until: Option<chrono::DateTime<chrono::Utc>>) {}
 
     /// Record a `403 Forbidden` answer: the file carries its own count, and
     /// the job counts them across every resource it tries.
@@ -875,6 +1057,7 @@ pub(crate) async fn transfer_file_from(
     file: &mut HttpJobFile,
     link: Option<&reqwest::Url>,
 ) -> Result<(), TransferError> {
+    let catalog_offer = is_catalog_offer(file);
     if file.complete {
         return Ok(());
     }
@@ -929,27 +1112,62 @@ pub(crate) async fn transfer_file_from(
         }
 
         let range = resume_range(file, part_len);
-        if range == RangeRequest::Whole && (file.bytes_done > 0 || part_len > 0) {
-            start_new_attempt(file);
+        // A catalog restart retains the partial path until the fresh body
+        // opens it and proves ownership. Its on-disk bytes alone do not
+        // start a second attempt after the first reset the checkpoint.
+        let retained_catalog_partial =
+            catalog_offer && file.catalog_partial_identity.is_some() && file.partial_path.is_some();
+        if range == RangeRequest::Whole
+            && (file.bytes_done > 0 || (part_len > 0 && !retained_catalog_partial))
+        {
+            restart_transfer(file, catalog_offer);
             record(context, file).await?;
         }
 
-        let (response, permit) =
-            match open_resource(context, &file.resource, &resource_url, &range).await {
-                Ok(response) => response,
-                Err(TransferError::Cancelled) => return Err(TransferError::Cancelled),
-                Err(TransferError::Permanent(message)) => {
-                    return Err(TransferError::Permanent(message));
-                }
-                Err(error) => {
-                    transient_failures += 1;
-                    wait_before_retry(context, &error, transient_failures).await?;
-                    continue;
-                }
-            };
+        let (response, permit) = match open_resource(
+            context,
+            &file.resource,
+            &resource_url,
+            &range,
+            catalog_offer,
+        )
+        .await
+        {
+            Ok(response) => response,
+            Err(TransferError::Cancelled) => return Err(TransferError::Cancelled),
+            Err(TransferError::Permanent(message)) => {
+                return Err(TransferError::Permanent(message));
+            }
+            Err(error) => {
+                transient_failures += 1;
+                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
+                continue;
+            }
+        };
 
-        let offset = match judge_response(response.status(), response.headers(), &range) {
+        let offset = match judge_response_at(
+            response.status(),
+            response.headers(),
+            &range,
+            (context.clock)(),
+            catalog_offer,
+        ) {
             ResponseVerdict::Fresh { total, validator } => {
+                if catalog_offer && !names_video_container(&file.final_path) {
+                    let headers = response.headers();
+                    if let Some(extension) = offer_video_extension(
+                        headers
+                            .get(header::CONTENT_DISPOSITION)
+                            .and_then(|value| value.to_str().ok()),
+                        headers
+                            .get(header::CONTENT_TYPE)
+                            .and_then(|value| value.to_str().ok()),
+                        &[],
+                    ) {
+                        file.partial_path = Some(file.part_path());
+                        file.final_path.set_extension(extension);
+                    }
+                }
                 file.total_bytes = total;
                 file.validator = validator;
                 file.bytes_done = 0;
@@ -960,7 +1178,11 @@ pub(crate) async fn transfer_file_from(
             ResponseVerdict::Restart(reason) => {
                 restarts += 1;
                 info!(
-                    url_host = resource_url.host_str().unwrap_or_default(),
+                    url_host = if catalog_offer {
+                        ""
+                    } else {
+                        resource_url.host_str().unwrap_or_default()
+                    },
                     attempt = file.attempt,
                     reason = reason.as_str(),
                     "HTTP download starting a new attempt"
@@ -970,7 +1192,7 @@ pub(crate) async fn transfer_file_from(
                         "gave up after {MAX_RESTARTS} fresh attempts: {reason}"
                     )));
                 }
-                start_new_attempt(file);
+                restart_transfer(file, catalog_offer);
                 record(context, file).await?;
                 continue;
             }
@@ -1010,7 +1232,7 @@ pub(crate) async fn transfer_file_from(
                 drop(response);
                 drop(permit);
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures).await?;
+                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
                 continue;
             }
         };
@@ -1031,7 +1253,7 @@ pub(crate) async fn transfer_file_from(
                         "gave up after {MAX_RESTARTS} fresh attempts: {reason}"
                     )));
                 }
-                start_new_attempt(file);
+                restart_transfer(file, catalog_offer);
                 record(context, file).await?;
             }
             Err(StreamError::Transient(message)) => {
@@ -1040,6 +1262,7 @@ pub(crate) async fn transfer_file_from(
                     context,
                     &TransferError::Transient(message),
                     transient_failures,
+                    catalog_offer,
                 )
                 .await?;
             }
@@ -1147,6 +1370,7 @@ fn cannot_inspect(path: &Path) -> TransferError {
 /// strong validator, and the indexer has not said the server ignores ranges.
 pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
     if file.bytes_done == 0
+        || (is_catalog_offer(file) && file.catalog_partial_identity.is_none())
         || file.resource.range_support == scryer_plugin_sdk::HttpRangeSupport::KnownNo
     {
         return RangeRequest::Whole;
@@ -1168,11 +1392,24 @@ pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
     }
 }
 
+fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
+    let owned_partial = if catalog_offer && file.catalog_partial_identity.is_some() {
+        file.partial_path.clone()
+    } else {
+        None
+    };
+    let identity = file.catalog_partial_identity;
+    start_new_attempt(file);
+    file.catalog_partial_identity = identity.filter(|_| owned_partial.is_some());
+    file.partial_path = owned_partial;
+}
+
 /// Leave the current partial where it is and write the next attempt to a
 /// new `.part` file.
 pub(crate) fn start_new_attempt(file: &mut HttpJobFile) {
     file.attempt = file.attempt.saturating_add(1);
     file.partial_path = None;
+    file.catalog_partial_identity = None;
     file.publication = None;
     file.bytes_done = 0;
     file.total_bytes = None;
@@ -1199,6 +1436,7 @@ async fn wait_before_retry(
     context: &TransferContext<'_>,
     error: &TransferError,
     failures: u32,
+    catalog_offer: bool,
 ) -> Result<(), TransferError> {
     let (wait, message) = match error {
         TransferError::RetryAfter(wait, message) => (*wait, message.clone()),
@@ -1218,7 +1456,18 @@ async fn wait_before_retry(
         error = message.as_str(),
         "HTTP download will retry"
     );
-    sleep_unless_cancelled(context, wait).await
+    let visible_wait = catalog_offer && matches!(error, TransferError::RetryAfter(..));
+    if visible_wait {
+        let until = chrono::Duration::from_std(wait)
+            .ok()
+            .and_then(|delay| (context.clock)().checked_add_signed(delay));
+        context.checkpoint.set_retry_until(until);
+    }
+    let slept = sleep_unless_cancelled(context, wait).await;
+    if visible_wait {
+        context.checkpoint.set_retry_until(None);
+    }
+    slept
 }
 
 /// After a `403 Forbidden`: give the resource up once its retries are spent,
@@ -1271,28 +1520,42 @@ async fn open_resource<'a>(
     resource: &PluginHttpResource,
     resource_url: &reqwest::Url,
     range: &RangeRequest,
+    catalog_offer: bool,
 ) -> Result<(reqwest::Response, Option<HostPermit<'a>>), TransferError> {
     let mut url = resource_url.clone();
-    for _ in 0..=MAX_REDIRECT_HOPS {
+    let max_redirects = if catalog_offer {
+        CATALOG_REDIRECTS
+    } else {
+        MAX_REDIRECT_HOPS
+    };
+    for hop in 0..=max_redirects {
         let permit = match context.host_limiter {
             Some(limiter) => Some(limiter.acquire(&url, context.cancel).await?),
             None => None,
         };
         let client = tokio::select! {
             () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
-            client = context.egress.client_for(&url) => client?,
+            client = async {
+                if catalog_offer {
+                    context.egress.catalog_client_for(&url, hop != 0).await
+                } else {
+                    context.egress.client_for(&url).await
+                }
+            } => client?,
         };
         let mut request = client
             .get(url.clone())
-            .headers(scoped_headers(resource, resource_url, &url))
             .header(header::ACCEPT_ENCODING, "identity")
             .timeout(WHOLE_REQUEST_TIMEOUT);
+        if !catalog_offer {
+            request = request.headers(scoped_headers(resource, resource_url, &url));
+        }
         if let RangeRequest::From {
             offset, validator, ..
         } = range
         {
             request = request.header(header::RANGE, format!("bytes={offset}-"));
-            if let Some(value) = validator.if_range_value() {
+            if !catalog_offer && let Some(value) = validator.if_range_value() {
                 request = request.header(header::IF_RANGE, value);
             }
         }
@@ -1300,7 +1563,11 @@ async fn open_resource<'a>(
             () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
             result = context.timeouts.wait_for_headers(request.send()) => match result {
                 Err(_) => return Err(TransferError::Transient("the server did not answer in time".into())),
-                Ok(Err(error)) => return Err(TransferError::Transient(describe_request_error("request failed", error))),
+                Ok(Err(error)) => return Err(TransferError::Transient(if catalog_offer {
+                    "the server request failed".into()
+                } else {
+                    describe_request_error("request failed", error)
+                })),
                 Ok(Ok(response)) => response,
             },
         };
@@ -1328,7 +1595,7 @@ async fn open_resource<'a>(
         url = next;
     }
     Err(TransferError::Permanent(format!(
-        "more than {MAX_REDIRECT_HOPS} redirects"
+        "more than {max_redirects} redirects"
     )))
 }
 
@@ -1373,13 +1640,56 @@ async fn stream_body(
             .map_err(|error| disk_error(parent, &error.into()))?;
     }
     let mut opened = if offset == 0 {
-        open_fresh_part(context, file).await?
+        if is_catalog_offer(file)
+            && file.catalog_partial_identity.is_some()
+            && file.partial_path.is_some()
+        {
+            match disk
+                .open(&part_path, Open::write_existing().without_following_links())
+                .await
+            {
+                Ok(opened) if verified_catalog_partial(file, &opened).await => {
+                    disk.resize_through(&part_path, &opened, 0)
+                        .await
+                        .map_err(|error| disk_error(&part_path, &error.into()))?;
+                    opened
+                }
+                Ok(_) => {
+                    file.partial_path = None;
+                    file.catalog_partial_identity = None;
+                    open_fresh_part(context, file).await?
+                }
+                Err(error) if error.reason() == reason::DISK_PATH_MISSING => {
+                    file.partial_path = None;
+                    file.catalog_partial_identity = None;
+                    open_fresh_part(context, file).await?
+                }
+                Err(error) => return Err(disk_error(&part_path, &error.into())),
+            }
+        } else {
+            open_fresh_part(context, file).await?
+        }
     } else {
         // A continuation writes on from the recorded offset of the partial
         // it was judged against; it never creates or truncates one.
-        disk.open(&part_path, Open::write_existing())
+        let catalog = is_catalog_offer(file);
+        let options = if catalog {
+            Open::write_existing().without_following_links()
+        } else {
+            Open::write_existing()
+        };
+        let opened = disk
+            .open(&part_path, options)
             .await
-            .map_err(|error| disk_error(&part_path, &error.into()))?
+            .map_err(|error| disk_error(&part_path, &error.into()))?;
+        if catalog && !verified_catalog_partial(file, &opened).await {
+            file.partial_path = None;
+            file.catalog_partial_identity = None;
+            return Err(StreamError::Restart(
+                "the original catalog partial could not be verified".into(),
+            ));
+        }
+        opened
     };
     let part_path = file.part_path();
     opened
@@ -1388,6 +1698,8 @@ async fn stream_body(
         .map_err(|error| disk_error(&part_path, &error))?;
     let mut output = BufWriter::with_capacity(WRITE_BUFFER_BYTES, opened);
 
+    let mut signature = (offset == 0 && is_catalog_offer(file))
+        .then(|| Vec::with_capacity(OFFER_CONTAINER_PREFIX_BYTES));
     let mut written = offset;
     let mut unrecorded = 0u64;
     let mut last_checkpoint = tokio::time::Instant::now();
@@ -1405,7 +1717,11 @@ async fn stream_body(
                 }
                 Ok(Err(error)) => {
                     checkpoint_written(context, file, &mut output, &part_path, written).await?;
-                    return Err(StreamError::Transient(describe_request_error("the transfer broke off", error)));
+                    return Err(StreamError::Transient(if is_catalog_offer(file) {
+                        "the transfer broke off".into()
+                    } else {
+                        describe_request_error("the transfer broke off", error)
+                    }));
                 }
                 Ok(Ok(chunk)) => chunk,
             },
@@ -1426,6 +1742,18 @@ async fn stream_body(
         {
             checkpoint_written(context, file, &mut output, &part_path, written).await?;
             return Err(StreamError::Cancelled);
+        }
+        if let Some(prefix) = &mut signature {
+            let take = chunk.len().min(OFFER_CONTAINER_PREFIX_BYTES - prefix.len());
+            prefix.extend_from_slice(&chunk[..take]);
+            if offer_video_extension(None, None, prefix).is_some() {
+                signature = None;
+            } else if prefix.len() == OFFER_CONTAINER_PREFIX_BYTES {
+                return Err(StreamError::Refused(
+                    http_release_refusal::UNKNOWN_CONTAINER,
+                    "the payload could not be identified as a supported video container; the partial was preserved".into(),
+                ));
+            }
         }
         output
             .write_all(&chunk)
@@ -1458,6 +1786,48 @@ async fn stream_body(
     }
 }
 
+async fn verified_catalog_partial(file: &HttpJobFile, opened: &tokio::fs::File) -> bool {
+    file.catalog_partial_identity.is_some()
+        && file.catalog_partial_identity == catalog_partial_identity(opened).await
+}
+
+/// A publication interrupted after linking can leave exactly two names.
+async fn verified_catalog_publication(file: &HttpJobFile, opened: &tokio::fs::File) -> bool {
+    let Some(proof) = &file.publication else {
+        return false;
+    };
+    let Some(identity) = &file.catalog_partial_identity else {
+        return false;
+    };
+    if proof.attempt != file.attempt
+        || proof.partial_path != file.part_path()
+        || proof.final_path != file.final_path
+    {
+        return false;
+    }
+    let disk = Disk::process();
+    let expected = Some((identity.device, identity.inode));
+    if disk.opened_file_number_with_link_count(opened, 2).await != expected {
+        return false;
+    }
+    let Ok(final_file) = disk
+        .open(&proof.final_path, Open::read().without_following_links())
+        .await
+    else {
+        return false;
+    };
+    disk.opened_file_number_with_link_count(&final_file, 2)
+        .await
+        == expected
+}
+
+async fn catalog_partial_identity(opened: &tokio::fs::File) -> Option<CatalogPartialIdentity> {
+    let (device, inode) = Disk::process()
+        .opened_single_link_file_number(opened)
+        .await?;
+    Some(CatalogPartialIdentity { device, inode })
+}
+
 /// Create the partial a fresh attempt writes. Only a name no file holds is
 /// used: an existing file under the attempt's name (an earlier attempt's
 /// partial, or anything else) is left as it is and the next name is tried.
@@ -1470,6 +1840,9 @@ async fn open_fresh_part(
         match Disk::process().open(&part_path, Open::create_new()).await {
             Ok(opened) => {
                 file.partial_path = Some(part_path);
+                if is_catalog_offer(file) {
+                    file.catalog_partial_identity = catalog_partial_identity(&opened).await;
+                }
                 context
                     .checkpoint
                     .record(file)
@@ -1480,6 +1853,7 @@ async fn open_fresh_part(
             Err(error) if error.reason() == reason::DISK_DESTINATION_EXISTS => {
                 file.attempt = file.attempt.saturating_add(1);
                 file.partial_path = None;
+                file.catalog_partial_identity = None;
                 file.publication = None;
                 context
                     .checkpoint
@@ -1518,7 +1892,7 @@ async fn checkpoint_written(
     file.bytes_done = written;
     context
         .checkpoint
-        .record(file)
+        .record_written(file)
         .await
         .map_err(|error| StreamError::Permanent(error.to_string()))
 }
@@ -1559,6 +1933,43 @@ async fn finish_file(
     }
     // Checked under the partial's name, so a file that fails never appears
     // under its final one.
+    if is_catalog_offer(file) {
+        if total == 0 {
+            return Err(TransferError::Refused(
+                http_release_refusal::UNKNOWN_CONTAINER,
+                "the catalog response contained no video bytes".into(),
+            ));
+        }
+        let opened = Disk::process()
+            .open(&part_path, Open::read().without_following_links())
+            .await
+            .map_err(|_| TransferError::Permanent("could not read the completed partial".into()))?;
+        if !verified_catalog_partial(file, &opened).await
+            && !verified_catalog_publication(file, &opened).await
+        {
+            return Err(TransferError::Permanent(
+                "the original catalog partial could not be verified".into(),
+            ));
+        }
+        let mut prefix = Vec::with_capacity(OFFER_CONTAINER_PREFIX_BYTES);
+        opened
+            .take(OFFER_CONTAINER_PREFIX_BYTES as u64)
+            .read_to_end(&mut prefix)
+            .await
+            .map_err(|_| {
+                TransferError::Permanent("could not identify the completed partial".into())
+            })?;
+        let extension = offer_video_extension(None, None, &prefix).ok_or_else(|| {
+            TransferError::Refused(
+                http_release_refusal::UNKNOWN_CONTAINER,
+                "the payload could not be identified as a supported video container; the partial was preserved".into(),
+            )
+        })?;
+        if !names_video_container(&file.final_path) {
+            file.partial_path = Some(part_path.clone());
+            file.final_path.set_extension(extension);
+        }
+    }
     if let Some(check) = &context.media_check {
         let outcome = verify_media(check, &part_path).await?;
         file.partial_path = Some(part_path.clone());
@@ -1601,6 +2012,13 @@ async fn finish_file(
     publish_part(&part_path, &file.final_path).await?;
     file.complete = true;
     record(context, file).await
+}
+
+fn is_catalog_offer(file: &HttpJobFile) -> bool {
+    file.link_key
+        .as_deref()
+        .and_then(parse_offer_download_link_key)
+        .is_some()
 }
 
 fn destination_exists(final_path: &Path) -> TransferError {

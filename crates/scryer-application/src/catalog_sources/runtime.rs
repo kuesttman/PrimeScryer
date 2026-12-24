@@ -14,6 +14,7 @@ use super::events::DomainCatalogSourceEvents;
 use super::fetch::CatalogListFetcher;
 use super::job::{CatalogSourceJob, CatalogSourceJobReport};
 use super::local_facts::LocalFactsCollector;
+use super::offer_downloads::CatalogOfferDownloadRepository;
 use super::ports::{
     CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
     CatalogSourceRepository, RecoveryReport,
@@ -33,6 +34,9 @@ pub struct CatalogSourcesRuntime {
     pub job: CatalogSourceJob,
     /// Recompute, decisions, and the review, verdict and plan reads.
     pub comparison: CatalogComparisonService,
+    /// Durable reservations of catalog offer transfers.
+    pub offer_downloads: Option<Arc<dyn CatalogOfferDownloadRepository>>,
+    pub(crate) offer_submission_lock: tokio::sync::Mutex<()>,
     /// The domain event sink the services publish to, when the assembly
     /// installed one; the services builder binds it.
     domain_events: Option<Arc<DomainCatalogSourceEvents>>,
@@ -134,8 +138,19 @@ impl CatalogSourcesRuntime {
             sync,
             job,
             comparison,
+            offer_downloads: None,
+            offer_submission_lock: tokio::sync::Mutex::new(()),
             domain_events: None,
         }
+    }
+
+    /// Installs the database port for explicit offer acquisition.
+    pub fn with_offer_downloads(
+        mut self,
+        repository: Arc<dyn CatalogOfferDownloadRepository>,
+    ) -> Self {
+        self.offer_downloads = Some(repository);
+        self
     }
 
     /// The same runtime with `sink` recorded as the domain event sink its
@@ -175,6 +190,23 @@ impl crate::AppUseCase {
         })
     }
 
+    /// Release URLs after changing the authorization or location of a source.
+    pub fn invalidate_catalog_offer_urls(&self, source_id: &str) {
+        self.services
+            .integrations
+            .download_client
+            .invalidate_catalog_offer_urls(source_id);
+    }
+
+    pub(crate) fn forget_catalog_offer_urls(&self, keys: Vec<(String, super::OfferKey)>) {
+        if !keys.is_empty() {
+            self.services
+                .integrations
+                .download_client
+                .forget_catalog_offer_urls(keys);
+        }
+    }
+
     /// The startup recovery of the area. Without a runtime there is nothing
     /// to recover.
     pub async fn recover_catalog_sources(&self) -> AppResult<RecoveryReport> {
@@ -182,6 +214,29 @@ impl crate::AppUseCase {
             Some(runtime) => runtime.sync.recover().await,
             None => Ok(RecoveryReport::default()),
         }
+    }
+
+    /// Closes reservations orphaned by a restart or by a failed terminal write.
+    pub async fn recover_catalog_offer_downloads(&self) -> AppResult<()> {
+        if let Some(runtime) = self.catalog_sources()
+            && let Some(repository) = &runtime.offer_downloads
+        {
+            let _submission = runtime.offer_submission_lock.lock().await;
+            if let Some(jobs) = self
+                .services
+                .integrations
+                .download_client
+                .catalog_offer_jobs(false)
+                .await?
+            {
+                repository
+                    .reconcile_offer_downloads(&jobs, chrono::Utc::now(), &|keys| {
+                        self.forget_catalog_offer_urls(keys)
+                    })
+                    .await?;
+            }
+        }
+        Ok(())
     }
 
     /// The dry-run acquisition plan of a source, with the instance's disabled

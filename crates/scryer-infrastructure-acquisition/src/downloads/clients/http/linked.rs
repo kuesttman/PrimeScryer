@@ -72,11 +72,22 @@ pub(crate) struct LinkRequest<'a> {
 /// debug form names the host alone, so it cannot reach a log by accident.
 pub(crate) struct ResolvedLink {
     url: reqwest::Url,
+    redact_host: bool,
 }
 
 impl ResolvedLink {
     pub(crate) fn new(url: reqwest::Url) -> Self {
-        Self { url }
+        Self {
+            url,
+            redact_host: false,
+        }
+    }
+
+    pub(crate) fn for_catalog(url: reqwest::Url) -> Self {
+        Self {
+            url,
+            redact_host: true,
+        }
     }
 
     pub(crate) fn url(&self) -> &reqwest::Url {
@@ -86,9 +97,11 @@ impl ResolvedLink {
 
 impl std::fmt::Debug for ResolvedLink {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("ResolvedLink")
-            .field("host", &self.url.host_str().unwrap_or_default())
+        let mut link = formatter.debug_struct("ResolvedLink");
+        if self.redact_host {
+            return link.finish_non_exhaustive();
+        }
+        link.field("host", &self.url.host_str().unwrap_or_default())
             .finish_non_exhaustive()
     }
 }
@@ -100,7 +113,7 @@ pub(crate) enum LinkOutcome {
     /// No link can be had yet; ask again after `wait`. The engine waits and
     /// asks again instead of failing the file.
     RetryAfter {
-        wait: Duration,
+        wait: Option<Duration>,
         message: String,
     },
     /// No link will be had; the file fails with this reason.
@@ -114,7 +127,19 @@ pub(crate) enum LinkOutcome {
 /// engine by the owner of the jobs that use it.
 #[async_trait]
 pub(crate) trait LinkSource: Send + Sync {
+    async fn admit(
+        &self,
+        _key: &str,
+    ) -> Result<Option<super::catalog_links::CatalogTransferPermit>, super::transfer::TransferError>
+    {
+        Ok(None)
+    }
+
     async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome;
+
+    async fn finish(&self, _key: &str, _reason: Option<&'static str>) -> AppResult<()> {
+        Ok(())
+    }
 }
 
 /// One file of a planned job.
@@ -345,6 +370,8 @@ pub(crate) fn plan_linked_job(
             resource: linked_resource(file.role, file.size_bytes),
             final_path,
             partial_path: None,
+
+            catalog_partial_identity: None,
             publication: None,
             attempt: 1,
             bytes_done: 0,

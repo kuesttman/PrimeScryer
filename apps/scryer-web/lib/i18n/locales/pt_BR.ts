@@ -8098,6 +8098,7 @@ const pt_BR: LocaleDictionary = {
   "queue.state.extracting": "Extraindo",
   "queue.state.postProcessing": "Pós-processamento",
   "queue.state.paused": "Pausado",
+  "queue.state.completedWithoutImport": "Concluído sem importação",
   "queue.state.completed": "Concluído",
   "queue.state.importedSeeding": "Importado · Semeando",
   "queue.state.importing": "Importando",
@@ -16717,6 +16718,20 @@ const pt_BR: LocaleDictionary = {
     "Selecione até 50 ofertas por pedido.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Selecione até 50 episódios por alvo.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "A aquisição está desativada para esta fonte.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "A oferta saiu do snapshot ativo.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "O alvo difere do vínculo atual da oferta.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Escolha um alvo local para esta oferta.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "O alvo está indisponível ou não corresponde à oferta.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "A oferta não é um filme ou episódio compatível.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Já existe um download em andamento para este alvo.",
   "catalogSources.refusal.hlsManifest":
     "O endereço aponta para um manifesto de stream, não para uma lista de catálogo.",
   "catalogSources.refusal.idInvalid": "O ID da fonte de catálogo não é válido.",

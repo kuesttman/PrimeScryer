@@ -7611,6 +7611,7 @@ const tr: LocaleDictionary = {
   "queue.state.extracting": "Çıkarılıyor",
   "queue.state.postProcessing": "Son işlem",
   "queue.state.paused": "Duraklatıldı",
+  "queue.state.completedWithoutImport": "İçe aktarılmadan tamamlandı",
   "queue.state.completed": "Tamamlandı",
   "queue.state.importedSeeding": "İçe aktarıldı · Gönderiliyor",
   "queue.state.importing": "İçe aktarılıyor",
@@ -16284,6 +16285,20 @@ const tr: LocaleDictionary = {
     "İstek başına en fazla 50 teklif seçin.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Hedef başına en fazla 50 bölüm seçin.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Bu kaynak için edinme devre dışı.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Teklif artık etkin anlık görüntüde yok.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Hedef, teklifin mevcut bağlantısından farklı.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Bu teklif için yerel bir hedef seçin.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Hedef kullanılamıyor veya teklifle eşleşmiyor.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Bu teklif desteklenen bir film veya bölüm değil.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Bu hedef için bir indirme zaten devam ediyor.",
   "catalogSources.refusal.hlsManifest":
     "Adres katalog listesi yerine bir akış bildirim dosyasına işaret ediyor.",
   "catalogSources.refusal.idInvalid": "Katalog kaynağının kimliği geçersiz.",

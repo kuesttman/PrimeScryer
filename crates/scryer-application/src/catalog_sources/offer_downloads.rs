@@ -1,13 +1,15 @@
 //! Durable identity for an explicit acquisition request.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_domain::download_identity::DownloadId;
 
-use super::domain::{CatalogOffer, DomainViolation, check_id};
-use super::offer_filename::offer_output_stem;
+use super::domain::{CatalogOffer, DomainViolation, OfferKey, OfferKind, check_id};
+use super::offer_filename::output_stem;
+use super::ports::EncryptedSourceUrl;
 use super::refusal::{self, CatalogRefusal};
 use crate::AppResult;
 
@@ -15,6 +17,17 @@ use crate::AppResult;
 pub const MAX_OFFER_TARGET_EPISODES: usize = 50;
 /// Maximum number of offers in a single acquisition call.
 pub const MAX_OFFER_DOWNLOAD_BATCH: usize = 50;
+const OFFER_DOWNLOAD_LINK_PREFIX: &str = "ps:catalog-offer:";
+
+/// A queue link identifier that can be persisted without the offer URL.
+pub fn offer_download_link_key(download_id: DownloadId) -> String {
+    format!("{OFFER_DOWNLOAD_LINK_PREFIX}{download_id}")
+}
+
+/// Reads the catalog download identity from its queue link identifier.
+pub fn parse_offer_download_link_key(key: &str) -> Option<DownloadId> {
+    DownloadId::parse(key.strip_prefix(OFFER_DOWNLOAD_LINK_PREFIX)?)
+}
 
 /// One batch item as provided by the caller.
 pub struct OfferDownloadInput {
@@ -157,7 +170,7 @@ impl OfferDownloadTarget {
 /// The facts known when an offer and its local target have been validated.
 #[derive(Clone)]
 pub struct OfferDownloadReservation {
-    offer: CatalogOffer,
+    offer: OfferDownloadFacts,
     target: OfferDownloadTarget,
     output_stem: String,
     download_id: DownloadId,
@@ -166,10 +179,23 @@ pub struct OfferDownloadReservation {
 impl OfferDownloadReservation {
     /// Prepares the canonical download ID and checks the output stem.
     pub fn new(
-        offer: CatalogOffer,
+        offer: impl Into<OfferDownloadFacts>,
         target: OfferDownloadTarget,
     ) -> Result<Self, super::CatalogRefusal> {
-        let output_stem = offer_output_stem(&offer)?;
+        let offer = offer.into();
+        let span = super::offer::offer_episode_span(&offer.title_raw);
+        let mut output_stem = output_stem(
+            &offer.title_raw,
+            &offer.title_normalized,
+            offer.year,
+            span.map(|(season, first, _)| (season, first))
+                .or_else(|| offer.season_number.zip(offer.episode_number)),
+        )?;
+        if let Some((_, first, last)) = span
+            && last > first
+        {
+            let _ = write!(output_stem, "-E{last:02}");
+        }
         Ok(Self {
             offer,
             target,
@@ -179,7 +205,7 @@ impl OfferDownloadReservation {
     }
 
     /// Offer whose snapshot is rechecked at reservation.
-    pub fn offer(&self) -> &CatalogOffer {
+    pub fn offer(&self) -> &OfferDownloadFacts {
         &self.offer
     }
 
@@ -199,6 +225,46 @@ impl OfferDownloadReservation {
     }
 }
 
+/// The columns an acquisition needs from its active offer and source.
+#[derive(Clone)]
+pub struct OfferDownloadFacts {
+    pub id: String,
+    pub source_id: String,
+    pub snapshot_id: String,
+    pub offer_key: OfferKey,
+    pub key_version: i64,
+    pub kind: OfferKind,
+    pub title_raw: String,
+    pub title_normalized: String,
+    pub year: Option<i64>,
+    pub season_number: Option<i64>,
+    pub episode_number: Option<i64>,
+}
+
+impl From<CatalogOffer> for OfferDownloadFacts {
+    fn from(offer: CatalogOffer) -> Self {
+        Self {
+            id: offer.id,
+            source_id: offer.source_id,
+            snapshot_id: offer.snapshot_id,
+            offer_key: offer.offer_key,
+            key_version: offer.key_version,
+            kind: offer.kind,
+            title_raw: offer.title_raw,
+            title_normalized: offer.title_normalized,
+            year: offer.year,
+            season_number: offer.season_number,
+            episode_number: offer.episode_number,
+        }
+    }
+}
+
+/// Active offer and the latest effective comparison link.
+pub struct OfferDownloadCandidate {
+    pub offer: OfferDownloadFacts,
+    pub linked_target: Option<OfferDownloadTarget>,
+}
+
 /// Result of reserving an open acquisition request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OfferDownloadAdmission {
@@ -212,17 +278,99 @@ pub enum OfferDownloadAdmission {
     PlaylistUnavailable,
     /// Source acquisition was never enabled or was revoked.
     Unauthorized,
+    /// A comparison or review decision now points to another target.
+    Divergent,
 }
+
+/// The source and identity needed to start one reserved transfer.
+pub struct OfferTransferTicket {
+    pub source_id: String,
+    pub revision: i64,
+    pub encrypted_playlist: EncryptedSourceUrl,
+    pub offer_key: OfferKey,
+    pub connection_limit: usize,
+}
+
+/// The durable native queue state of an offer request.
+#[derive(Clone, Copy)]
+pub enum CatalogOfferJobState {
+    Active,
+    Completed,
+    Failed,
+}
+
+/// An authoritative snapshot of the configured native HTTP queues.
+pub type CatalogOfferJobs = HashMap<DownloadId, CatalogOfferJobState>;
+
+/// Called after each committed closure batch with the affected cache keys.
+pub type ClosedOfferBatch<'a> = &'a (dyn Fn(Vec<(String, OfferKey)>) + Send + Sync);
 
 /// Persistence boundary for the offer-to-download link.
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
+    /// Current offers and effective comparison targets, read in one batch.
+    async fn offer_download_candidates(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<OfferDownloadCandidate>>;
+
     /// Creates a single open request, or returns the matching open request.
     async fn reserve_offer_download(
         &self,
         reservation: OfferDownloadReservation,
         now: DateTime<Utc>,
-    ) -> AppResult<OfferDownloadAdmission>;
+    ) -> AppResult<OfferDownloadAdmission> {
+        self.reserve_offer_downloads(vec![reservation], now)
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(|| crate::AppError::Repository("missing catalog reservation result".into()))
+    }
+
+    /// Reserves a batch in one database transaction, in input order.
+    async fn reserve_offer_downloads(
+        &self,
+        reservations: Vec<OfferDownloadReservation>,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<OfferDownloadAdmission>>;
+
+    /// Resolves a persisted queue key back to its source settings without
+    /// decrypting the playlist URL.
+    async fn offer_transfer_ticket(
+        &self,
+        download_id: DownloadId,
+    ) -> AppResult<Option<OfferTransferTicket>>;
+
+    /// Keys awaiting transfer from one source, served by its open-request index.
+    async fn pending_offer_transfer_keys(
+        &self,
+        source_id: &str,
+        limit: i64,
+    ) -> AppResult<HashSet<OfferKey>>;
+
+    /// Reconciles open reservations with a complete durable queue snapshot.
+    async fn reconcile_offer_downloads(
+        &self,
+        jobs: &CatalogOfferJobs,
+        now: DateTime<Utc>,
+        on_closed: ClosedOfferBatch<'_>,
+    ) -> AppResult<()>;
+
+    /// Closes a submission batch of up to `MAX_OFFER_DOWNLOAD_BATCH` open reservations.
+    async fn finish_offer_download_batch(
+        &self,
+        entries: Vec<(DownloadId, Option<&'static str>)>,
+        now: DateTime<Utc>,
+        on_closed: ClosedOfferBatch<'_>,
+    ) -> AppResult<()>;
+
+    /// Closes an open reservation and returns the source and offer key for cache invalidation.
+    async fn finish_offer_download(
+        &self,
+        download_id: DownloadId,
+        reason: Option<&'static str>,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<(String, OfferKey)>>;
 }
 
 #[cfg(test)]

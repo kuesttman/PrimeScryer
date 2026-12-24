@@ -3,11 +3,15 @@
 //! form login is on; syncs, decisions and recomputes do not. A source's URL
 //! is accepted on input and never returned.
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_application::AppError;
+use scryer_application::catalog_sources::offer_downloads::{
+    OfferDownloadInput, OfferDownloadTargetInput,
+};
 use scryer_application::catalog_sources::{
-    CatalogRefusal, CatalogSourcesRuntime, DecideInput, EditSourceInput, NewSourceInput,
-    NewSourceOrigin, SourceUrlInput, SyncInput, SyncStart, SyncTrigger, refusal,
+    CatalogOfferDownloadResult, CatalogRefusal, CatalogSourcesRuntime, DecideInput,
+    EditSourceInput, NewSourceInput, NewSourceOrigin, SourceUrlInput, SyncInput, SyncStart,
+    SyncTrigger, refusal,
 };
 use scryer_domain::AppPermission;
 use tracing::Instrument;
@@ -91,8 +95,115 @@ async fn start_sync(
 #[derive(Default)]
 pub struct CatalogSourceMutations;
 
+/// Local title and episodes that an offer download is intended for.
+#[derive(InputObject)]
+pub struct CatalogOfferTargetInput {
+    /// ID of the local title.
+    pub title_id: ID,
+    /// IDs of the local episodes. Empty for a movie.
+    pub episode_ids: Vec<ID>,
+}
+
+/// One explicit download request for an active catalog offer.
+#[derive(InputObject)]
+pub struct CatalogOfferDownloadInput {
+    /// ID of the offer in the source's active snapshot.
+    pub offer_id: ID,
+    /// Local target. Omit to use the target linked by comparison.
+    pub target: Option<CatalogOfferTargetInput>,
+}
+
+/// Outcome of an explicit catalog offer download request.
+#[derive(Clone, Copy, PartialEq, Eq, Enum)]
+pub enum CatalogOfferDownloadStatus {
+    /// The download was queued.
+    Created,
+    /// An open request already exists for the same offer and target.
+    Existing,
+    /// The request was refused.
+    Refused,
+}
+
+/// Result for one item of a catalog offer download batch.
+#[derive(SimpleObject)]
+pub struct CatalogOfferDownloadPayload {
+    /// ID of the requested offer.
+    pub offer_id: ID,
+    /// Whether the download was queued, already open, or refused.
+    pub status: CatalogOfferDownloadStatus,
+    /// ID of the new or existing download, when available.
+    pub download_id: Option<ID>,
+    /// Stable reason code when the request was refused.
+    pub reason: Option<String>,
+}
+
 #[Object]
 impl CatalogSourceMutations {
+    /// Requests explicit downloads from active offers, with results in input order.
+    async fn download_catalog_offers(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Up to 50 explicit download requests.")] input: Vec<
+            CatalogOfferDownloadInput,
+        >,
+    ) -> GqlResult<Vec<CatalogOfferDownloadPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let offer_ids = input
+            .iter()
+            .map(|item| item.offer_id.clone())
+            .collect::<Vec<_>>();
+        let results = app
+            .request_catalog_offer_downloads(
+                &actor,
+                input
+                    .into_iter()
+                    .map(|item| OfferDownloadInput {
+                        offer_id: item.offer_id.to_string(),
+                        target: item.target.map(|target| OfferDownloadTargetInput {
+                            title_id: target.title_id.to_string(),
+                            episode_ids: target
+                                .episode_ids
+                                .into_iter()
+                                .map(|id| id.to_string())
+                                .collect(),
+                        }),
+                    })
+                    .collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(offer_ids
+            .into_iter()
+            .zip(results)
+            .map(|(offer_id, result)| {
+                let (status, download_id, reason) = match result {
+                    CatalogOfferDownloadResult::Created(id) => (
+                        CatalogOfferDownloadStatus::Created,
+                        Some(ID::from(id.to_wire())),
+                        None,
+                    ),
+                    CatalogOfferDownloadResult::Existing(id) => (
+                        CatalogOfferDownloadStatus::Existing,
+                        Some(ID::from(id.to_wire())),
+                        None,
+                    ),
+                    CatalogOfferDownloadResult::Refused(reason) => (
+                        CatalogOfferDownloadStatus::Refused,
+                        None,
+                        Some(reason.to_owned()),
+                    ),
+                };
+                CatalogOfferDownloadPayload {
+                    offer_id,
+                    status,
+                    download_id,
+                    reason,
+                }
+            })
+            .collect())
+    }
+
     /// Create a catalog source.
     async fn create_catalog_source(
         &self,
@@ -135,6 +246,7 @@ impl CatalogSourceMutations {
         require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let replaced_url = input.url.is_some();
         let source = runtime
             .sources
             .edit(EditSourceInput {
@@ -148,6 +260,9 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
+        if !source.enabled || replaced_url {
+            app.invalidate_catalog_offer_urls(&source.id);
+        }
         Ok(CatalogSourcePayload::from_domain(source))
     }
 
@@ -167,6 +282,9 @@ impl CatalogSourceMutations {
             .configure_acquisition(id.as_str(), enabled, connections)
             .await
             .map_err(to_gql_error)?;
+        if !source.acquisition_enabled {
+            app.invalidate_catalog_offer_urls(&source.id);
+        }
         Ok(CatalogSourcePayload::from_domain(source))
     }
 
@@ -185,6 +303,7 @@ impl CatalogSourceMutations {
             .archive(id.as_str(), Some(actor.id))
             .await
             .map_err(to_gql_error)?;
+        app.invalidate_catalog_offer_urls(&source.id);
         Ok(CatalogSourcePayload::from_domain(source))
     }
 

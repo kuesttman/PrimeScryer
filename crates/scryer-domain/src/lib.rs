@@ -3320,6 +3320,8 @@ pub enum TrackedDownloadState {
     Failed,
     /// Import tracking was dismissed by the operator; retain the client entry and payload.
     ImportDismissed,
+    /// Download completed with automatic import deferred.
+    CompletedWithoutImport,
     /// User manually ignored; existing client-entry cleanup semantics apply.
     Ignored,
 }
@@ -3337,6 +3339,7 @@ impl TrackedDownloadState {
             Self::FailedPending => "failed_pending",
             Self::Failed => "failed",
             Self::ImportDismissed => "import_dismissed",
+            Self::CompletedWithoutImport => "completed_without_import",
             Self::Ignored => "ignored",
         }
     }
@@ -3353,6 +3356,7 @@ impl TrackedDownloadState {
             "failed_pending" => Some(Self::FailedPending),
             "failed" => Some(Self::Failed),
             "import_dismissed" => Some(Self::ImportDismissed),
+            "completed_without_import" => Some(Self::CompletedWithoutImport),
             "ignored" => Some(Self::Ignored),
             _ => None,
         }
@@ -3366,7 +3370,11 @@ impl TrackedDownloadState {
     pub fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Imported | Self::Failed | Self::Ignored | Self::ImportDismissed
+            Self::Imported
+                | Self::Failed
+                | Self::Ignored
+                | Self::ImportDismissed
+                | Self::CompletedWithoutImport
         )
     }
 

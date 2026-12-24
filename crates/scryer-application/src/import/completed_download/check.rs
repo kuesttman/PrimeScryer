@@ -20,6 +20,27 @@ pub(crate) async fn check_with_lookup(
         return;
     }
 
+    if td.client_item.tracked_state == Some(TrackedDownloadState::CompletedWithoutImport)
+        && !td.state.is_import_settled()
+    {
+        let state = TrackedDownloadState::CompletedWithoutImport;
+        if crate::tracked_downloads::persist_tracked_download_state_marker(
+            app, td, state, None, None,
+        )
+        .await
+        {
+            td.reset_for_import_retry();
+            td.state = state;
+            if let Some(title_id) = td.title_id.as_deref() {
+                app.runtime
+                    .acquisition
+                    .download_submission_guards
+                    .forget_settled_download(title_id);
+            }
+        }
+        return;
+    }
+
     let waiting_for_completed_history_retry = td.state == TrackedDownloadState::ImportPending
         && td.waiting_for_completed_history
         && completed_lookup.is_some();
