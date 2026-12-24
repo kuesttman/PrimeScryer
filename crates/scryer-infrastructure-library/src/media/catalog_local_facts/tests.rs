@@ -876,10 +876,27 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
     )
     .await;
 
-    // At the cap only the count is asserted: which titles were read does not
-    // decide anything.
+    // At the cap the count stops at six and the first six titles by title id
+    // are still brought so the comparator can offer the top five candidates.
     assert_eq!(facts[0].titles_under_form(), 6);
+    assert_eq!(
+        ids(&facts[0]),
+        [
+            "granite-0",
+            "granite-1",
+            "granite-2",
+            "granite-3",
+            "granite-4",
+            "granite-5"
+        ]
+    );
     assert_eq!(facts[1].titles_under_form(), 6);
+    assert_eq!(
+        ids(&facts[1]),
+        [
+            "silver-0", "silver-1", "silver-2", "silver-3", "silver-4", "silver-5"
+        ]
+    );
     assert_eq!(facts[2].titles_under_form(), 5);
     assert_eq!(
         ids(&facts[2]),
@@ -1177,6 +1194,10 @@ async fn imdb_counts_stop_at_the_cap(datastore: StoreDatastore) {
     .await;
 
     assert_eq!(facts[0].titles_with_imdb(), 6);
+    assert_eq!(
+        ids(&facts[0]),
+        ["six-0", "six-1", "six-2", "six-3", "six-4", "six-5"]
+    );
     assert_eq!(facts[1].titles_with_imdb(), 5);
     assert_eq!(
         ids(&facts[1]),

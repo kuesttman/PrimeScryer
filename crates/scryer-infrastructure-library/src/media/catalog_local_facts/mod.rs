@@ -38,9 +38,10 @@
 //!
 //! Counts are cut at [`TITLES_PER_KEY_CAP`] without depending on which rows
 //! were read: each key reads at most that many distinct titles, chosen by
-//! title id in SQL, and only the count, never the choice, stops at the cap.
-//! At the cap the offer is `uncertain` whatever the facts list, so the titles
-//! under that key are not listed nor read further.
+//! title id in SQL. At the cap the offer is `uncertain` with
+//! `CATALOG_SOURCE_COMPARE_TOO_MANY_CANDIDATES`, and the first
+//! [`TITLES_PER_KEY_CAP`] titles by title id are still listed so the
+//! comparator can persist up to five ranked candidates in stable order.
 //!
 //! Which IMDb ids belong to a title follows the upstream
 //! (`media/titles/store.rs`, `external_ids_support_title_hydration`): a film
@@ -623,12 +624,8 @@ impl Found {
             .collect::<BTreeSet<_>>();
         let imdb_count = with_imdb.len().min(TITLES_PER_KEY_CAP);
         let mut listed = BTreeSet::new();
-        if form_count < TITLES_PER_KEY_CAP {
-            listed.extend(under_form.iter().cloned());
-        }
-        if imdb_count < TITLES_PER_KEY_CAP {
-            listed.extend(with_imdb);
-        }
+        listed.extend(under_form.iter().take(TITLES_PER_KEY_CAP).cloned());
+        listed.extend(with_imdb.iter().take(TITLES_PER_KEY_CAP).cloned());
         if let Some(target) = plan.accepted {
             listed.insert(target.title_id.to_owned());
         }

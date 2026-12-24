@@ -10,7 +10,7 @@ use scryer_application::catalog_sources::ports::{
     RecoveryReport,
 };
 use scryer_application::catalog_sources::{
-    CATALOG_COMPARE_V1, ComparisonStatus, MatchVerdict, OfferKind, POLICY_VERSION, refusal,
+    CATALOG_COMPARE_V2, ComparisonStatus, MatchVerdict, OfferKind, POLICY_VERSION, refusal,
 };
 use scryer_domain::MediaFacet;
 
@@ -190,7 +190,7 @@ async fn a_round_runs_from_pending_to_complete(harness: &Harness) {
     assert!(batch(harness, &round).await.is_empty());
 
     let completed = store
-        .complete_comparison_round(&round, &CATALOG_COMPARE_V1, later(60))
+        .complete_comparison_round(&round, &CATALOG_COMPARE_V2, later(60))
         .await
         .expect("the round completes");
     let counts = VerdictCounts {
@@ -282,7 +282,7 @@ async fn a_running_round_continues_from_its_stored_cursor(harness: &Harness) {
     assert!(matches!(
         harness
             .store
-            .complete_comparison_round(&round, &CATALOG_COMPARE_V1, now())
+            .complete_comparison_round(&round, &CATALOG_COMPARE_V2, now())
             .await
             .expect("complete"),
         RoundCompletion::Completed(counts) if counts.total() == 3
@@ -315,7 +315,7 @@ async fn a_recompute_ends_the_running_round_and_the_next_starts_over(harness: &H
     assert_eq!(
         harness
             .store
-            .complete_comparison_round(&round, &CATALOG_COMPARE_V1, now())
+            .complete_comparison_round(&round, &CATALOG_COMPARE_V2, now())
             .await
             .expect("complete"),
         RoundCompletion::RoundEnded
@@ -356,7 +356,7 @@ async fn a_stale_run_neither_writes_nor_closes(harness: &Harness) {
     assert_eq!(
         harness
             .store
-            .complete_comparison_round(&old, &CATALOG_COMPARE_V1, now())
+            .complete_comparison_round(&old, &CATALOG_COMPARE_V2, now())
             .await
             .expect("complete"),
         RoundCompletion::RoundEnded
@@ -625,7 +625,7 @@ async fn recompute_needs_an_active_snapshot_of_a_live_source(harness: &Harness) 
 async fn completion(harness: &Harness, round: &ComparisonRound) -> RoundCompletion {
     harness
         .store
-        .complete_comparison_round(round, &CATALOG_COMPARE_V1, now())
+        .complete_comparison_round(round, &CATALOG_COMPARE_V2, now())
         .await
         .expect("complete")
 }
@@ -715,7 +715,7 @@ async fn the_completion_probes_the_offers_after_the_cursor_by_ordinal(harness: &
                 &complete_round_sql(),
                 vec![
                     harness.at(now()),
-                    SqlArg::Text("catalog-compare-v1".to_owned()),
+                    SqlArg::Text(POLICY_VERSION.to_owned()),
                     SqlArg::Text("snap-a".to_owned()),
                     SqlArg::Text("src-a".to_owned()),
                     SqlArg::I64(1),
@@ -745,7 +745,12 @@ async fn the_completion_probes_the_offers_after_the_cursor_by_ordinal(harness: &
 }
 
 async fn the_round_reads_are_served_by_their_indexes(harness: &Harness) {
-    let pending = harness.plan(PENDING_SQL, vec![SqlArg::I64(100)]).await;
+    let pending = harness
+        .plan(
+            PENDING_SQL,
+            vec![SqlArg::Text(POLICY_VERSION.to_owned()), SqlArg::I64(100)],
+        )
+        .await;
     assert!(
         pending
             .iter()

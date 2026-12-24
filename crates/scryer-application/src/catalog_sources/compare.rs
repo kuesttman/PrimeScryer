@@ -2,7 +2,7 @@
 //! operator's decision on its key → one comparison row. Pure, with no I/O,
 //! clock or randomness, so every verdict and every branch of the decision
 //! precedence is a unit test over synthetic facts. Policy
-//! `catalog-compare-v1`, `docs/primescryer/DOMAIN-MODEL.md` sections 8.1 and
+//! `catalog-compare-v2`, `docs/primescryer/DOMAIN-MODEL.md` sections 8.1 and
 //! 12 (amendment 3.4) and ADR 0003; the model is `evaluate` in Lists.
 //!
 //! Precedence, first match wins:
@@ -17,28 +17,34 @@
 //!
 //! The heuristic, in order:
 //!
-//! 1. `kind = unknown` → `uncertain` ([`refusal::COMPARE_KIND_UNKNOWN`]);
-//! 2. no local title under the offer's lookup form, and, for a film, none
-//!    with the IMDb id of its `tvg-id` → `not_in_catalog`;
-//! 3. six or more titles under the form, or, for a film, with the IMDb id,
-//!    as the collector counted them → `uncertain`
-//!    ([`refusal::COMPARE_TOO_MANY_CANDIDATES`]) with no candidates, so the
-//!    row never depends on which six titles the collector brought;
-//! 4. candidates are scored by the evidence table; a hard conflict (year two
+//! 1. candidates are scored by the evidence table; a hard conflict (year two
 //!    or more apart, a title kind that does not fit the offer or its facet,
 //!    for a film a different IMDb id) drops the title. The IMDb id never
-//!    takes part in an episode offer;
-//! 5. a film needs a best score of 95 or more, 5 above the second, and no
+//!    takes part in an episode or unknown-kind offer. The best five surviving
+//!    candidates are kept in stable `(score DESC, title_id ASC)` order;
+//! 2. `kind = unknown` → `uncertain` ([`refusal::COMPARE_KIND_UNKNOWN`]),
+//!    keeping any surviving candidates under the lookup form; without
+//!    candidates it stays out of the review queue because absence cannot be
+//!    asserted;
+//! 3. no local title under the offer's lookup form, and, for a film, none
+//!    with the IMDb id of its `tvg-id` → `not_in_catalog`;
+//! 4. six or more titles under the form, or, for a film, with the IMDb id,
+//!    as the collector counted them → `uncertain`
+//!    ([`refusal::COMPARE_TOO_MANY_CANDIDATES`]), keeping up to the five best
+//!    surviving candidates in stable order so the operator can choose;
+//! 5. no surviving candidate after hard conflicts → `not_in_catalog`;
+//! 6. a film needs a best score of 95 or more, 5 above the second, and no
 //!    other local title with the offer's IMDb id; an episode needs exactly
 //!    one series under the form, and that series must have the episode;
-//! 6. the target's possession gives `owned`, `version_differs` or `missing`.
+//! 7. the target's possession gives `owned`, `version_differs` or `missing`.
 //!    `missing` is only ever the asserted fact "no linked file now"; a fact
 //!    the collector could not assert is `uncertain`
 //!    ([`refusal::COMPARE_POSSESSION_UNKNOWN`]).
 //!
-//! `in_review` is set only for `uncertain` with no decision, and `in_plan`
-//! only for `missing` or `version_differs` with no `reject` or `ignore`. The
-//! facet does not enter `in_plan`: the plan filters it when it reads.
+//! `in_review` is set only for `uncertain` with no decision and at least one
+//! persisted candidate, and `in_plan` only for `missing` or `version_differs`
+//! with no `reject` or `ignore`. The facet does not enter `in_plan`: the plan
+//! filters it when it reads.
 //!
 //! Cost per offer is proportional to the titles in [`LocalFacts`] (at most
 //! six under the form, six with the IMDb id and an accepted target). Nothing
@@ -57,8 +63,8 @@ use super::domain::{
 use super::key::canonical_tvg_id;
 use super::refusal;
 
-/// Version of the comparison policy, stored on every row and snapshot.
-pub const POLICY_VERSION: &str = "catalog-compare-v1";
+/// Version of the current comparison policy, stored on every row and snapshot.
+pub const POLICY_VERSION: &str = "catalog-compare-v2";
 
 /// Distinct titles the collector counts per lookup form and per IMDb id; a
 /// count this high makes the offer `uncertain`.
@@ -80,7 +86,8 @@ impl Score {
 }
 
 /// The numbers of a comparison policy. Outside this module only
-/// [`CATALOG_COMPARE_V1`] exists.
+/// [`CATALOG_COMPARE_V2`] (current) and [`CATALOG_COMPARE_V1`] (previous)
+/// exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ComparePolicy {
     version: &'static str,
@@ -115,9 +122,9 @@ impl ComparePolicy {
     }
 }
 
-/// Policy `catalog-compare-v1`.
+/// Policy `catalog-compare-v1` (superseded by [`CATALOG_COMPARE_V2`]).
 pub const CATALOG_COMPARE_V1: ComparePolicy = ComparePolicy {
-    version: POLICY_VERSION,
+    version: "catalog-compare-v1",
     imdb: Score::new(100),
     title_year: Score::new(95),
     title_year_missing: Score::new(85),
@@ -128,6 +135,12 @@ pub const CATALOG_COMPARE_V1: ComparePolicy = ComparePolicy {
     auto_target_min_lead: Score::new(5),
     max_candidates: MAX_CANDIDATES,
     too_many_titles: TITLES_PER_KEY_CAP,
+};
+
+/// Current policy `catalog-compare-v2`.
+pub const CATALOG_COMPARE_V2: ComparePolicy = ComparePolicy {
+    version: POLICY_VERSION,
+    ..CATALOG_COMPARE_V1
 };
 
 /// The fields of an offer the comparison reads.
@@ -562,7 +575,9 @@ pub fn compare(
         Some(OfferDecision::Ignore) | None => assessment.into_verdict(offer),
     }
     .into_outcome(applied);
-    outcome.in_review = outcome.verdict == MatchVerdict::Uncertain && applied.is_none();
+    outcome.in_review = outcome.verdict == MatchVerdict::Uncertain
+        && applied.is_none()
+        && !outcome.candidates.is_empty();
     outcome.in_plan = matches!(
         outcome.verdict,
         MatchVerdict::Missing | MatchVerdict::VersionDiffers
@@ -659,27 +674,25 @@ fn assess<'f>(
 
     let mut scored = Vec::new();
     let mut imdb_titles = Vec::new();
-    if !saturated && offer.kind != OfferKind::Unknown {
-        for title in facts.titles() {
-            let same_imdb = film && title.imdb == ImdbRelation::Same;
-            if same_imdb {
-                imdb_titles.push(title.title_id.as_str());
-            }
-            if !title.under_form && !same_imdb {
-                continue;
-            }
-            if conflicts(offer, title) {
-                continue;
-            }
-            if let Some(entry) = score(offer, title, same_imdb, policy) {
-                scored.push(entry);
-            }
+    for title in facts.titles() {
+        let same_imdb = film && title.imdb == ImdbRelation::Same;
+        if same_imdb {
+            imdb_titles.push(title.title_id.as_str());
         }
-        if offer.kind == OfferKind::Episode && scored.len() > 1 {
-            for entry in &mut scored {
-                if entry.episode.is_some() {
-                    entry.score = policy.series_episode_shared.get();
-                }
+        if !title.under_form && !same_imdb {
+            continue;
+        }
+        if conflicts(offer, title) {
+            continue;
+        }
+        if let Some(entry) = score(offer, title, same_imdb, policy) {
+            scored.push(entry);
+        }
+    }
+    if offer.kind == OfferKind::Episode && scored.len() > 1 {
+        for entry in &mut scored {
+            if entry.episode.is_some() {
+                entry.score = policy.series_episode_shared.get();
             }
         }
     }
@@ -728,7 +741,9 @@ fn fits(kind: OfferKind, title: &LocalTitle) -> bool {
     );
     let kind_fits_offer = matches!(
         (kind, title.kind),
-        (OfferKind::Movie, LocalTitleKind::Movie) | (OfferKind::Episode, LocalTitleKind::Series)
+        (OfferKind::Movie, LocalTitleKind::Movie)
+            | (OfferKind::Episode, LocalTitleKind::Series)
+            | (OfferKind::Unknown, _)
     );
     kind_fits_facet && kind_fits_offer
 }
@@ -747,21 +762,23 @@ fn score<'f>(
     };
     match offer.kind {
         OfferKind::Movie if same_imdb => Some(entry(policy.imdb, refusal::EVIDENCE_IMDB, None)),
-        OfferKind::Movie if title.under_form => Some(match (offer.year, title.year) {
-            (Some(a), Some(b)) if a == b => {
-                entry(policy.title_year, refusal::EVIDENCE_TITLE_YEAR, None)
-            }
-            (Some(_), Some(_)) => entry(
-                policy.title_year_adjacent,
-                refusal::EVIDENCE_TITLE_YEAR_ADJACENT,
-                None,
-            ),
-            _ => entry(
-                policy.title_year_missing,
-                refusal::EVIDENCE_TITLE_YEAR_MISSING,
-                None,
-            ),
-        }),
+        OfferKind::Movie | OfferKind::Unknown if title.under_form => {
+            Some(match (offer.year, title.year) {
+                (Some(a), Some(b)) if a == b => {
+                    entry(policy.title_year, refusal::EVIDENCE_TITLE_YEAR, None)
+                }
+                (Some(_), Some(_)) => entry(
+                    policy.title_year_adjacent,
+                    refusal::EVIDENCE_TITLE_YEAR_ADJACENT,
+                    None,
+                ),
+                _ => entry(
+                    policy.title_year_missing,
+                    refusal::EVIDENCE_TITLE_YEAR_MISSING,
+                    None,
+                ),
+            })
+        }
         OfferKind::Episode if title.under_form => Some(
             match episode_by_number(title, offer.season_number, offer.episode_number) {
                 Some(episode) => entry(
@@ -818,12 +835,18 @@ impl<'f> Assessment<'f> {
             };
         }
         if self.saturated {
-            return Verdict::uncertain(refusal::COMPARE_TOO_MANY_CANDIDATES, 0, Vec::new());
+            return Verdict::uncertain(refusal::COMPARE_TOO_MANY_CANDIDATES, 0, self.candidates);
         }
         let Some(top) = self.scored.first() else {
             // Titles exist under the form or with the IMDb id, and every one
             // was dropped by a hard conflict or carries no evidence.
-            return Verdict::uncertain(refusal::COMPARE_LOW_CONFIDENCE, 0, self.candidates);
+            return Verdict {
+                verdict: MatchVerdict::NotInCatalog,
+                reason_code: None,
+                confidence: 0,
+                target: None,
+                candidates: Vec::new(),
+            };
         };
         let best = top.score;
         let min_score = self.policy.auto_target_min_score.get();

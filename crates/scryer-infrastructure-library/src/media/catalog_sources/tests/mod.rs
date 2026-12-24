@@ -20,9 +20,9 @@ use scryer_application::catalog_sources::ports::{
     SnapshotCounts,
 };
 use scryer_application::catalog_sources::{
-    CATALOG_COMPARE_V1, CatalogMatch, CatalogOfferWrite, CatalogSource, MatchOutcome, MatchVerdict,
-    NetworkPolicy, RejectionCounts, SnapshotBuilder, SourceAdapter, SourceName, SourceOrigin,
-    SyncInterval, SyncTrigger, refusal,
+    CATALOG_COMPARE_V2, CatalogMatch, CatalogOfferWrite, CatalogSource, MatchCandidate,
+    MatchOutcome, MatchVerdict, NetworkPolicy, RejectionCounts, SnapshotBuilder, SourceAdapter,
+    SourceName, SourceOrigin, SyncInterval, SyncTrigger, refusal,
 };
 use scryer_domain::MediaFacet;
 use scryer_infrastructure_datastore::MigrationMode;
@@ -507,7 +507,15 @@ pub(super) fn comparison_row(
         target_title_id: target.then(|| format!("title-{}", offer.ordinal)),
         target_episode_id: None,
         target_facet: target.then_some(facet),
-        candidates: Vec::new(),
+        candidates: if verdict == MatchVerdict::Uncertain {
+            vec![MatchCandidate {
+                title_id: format!("title-{}", offer.ordinal),
+                score: 80,
+                reason: refusal::EVIDENCE_TITLE_YEAR_MISSING.to_owned(),
+            }]
+        } else {
+            Vec::new()
+        },
         decision: None,
         in_plan: matches!(
             verdict,
@@ -516,7 +524,7 @@ pub(super) fn comparison_row(
         in_review: verdict == MatchVerdict::Uncertain,
     };
     offer
-        .match_row(outcome, run, &CATALOG_COMPARE_V1, now())
+        .match_row(outcome, run, &CATALOG_COMPARE_V2, now())
         .expect("a valid comparison row")
 }
 
@@ -563,7 +571,7 @@ pub(super) async fn compared(
     };
     harness
         .store
-        .complete_comparison_round(&round, &CATALOG_COMPARE_V1, now())
+        .complete_comparison_round(&round, &CATALOG_COMPARE_V2, now())
         .await
         .expect("the round completes");
     round
