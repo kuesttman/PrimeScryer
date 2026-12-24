@@ -750,9 +750,10 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
 
 #[tokio::test]
 async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
+    const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"RIFF\x04\0\0\0AVI ".to_vec()))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI))
         .expect(1)
         .mount(&server)
         .await;
@@ -793,7 +794,12 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
     let request = |name: &str, id: DownloadId| {
         let mut request = job_request(
             name,
-            vec![media(&format!("{name}.avi"), &offer_download_link_key(id))],
+            vec![file(
+                HttpFileRole::Media,
+                &format!("{name}.avi"),
+                &offer_download_link_key(id),
+                Some(AVI.len() as u64),
+            )],
         );
         request.download_id = Some(id.to_wire());
         request.verify.require_video = false;
@@ -1106,7 +1112,15 @@ async fn catalog_disk_resume_checks_the_validator_and_preserves_foreign_partials
         let dir = tempfile::tempdir().unwrap();
         let download_id = DownloadId::new();
         let key = offer_download_link_key(download_id);
-        let mut request = job_request("catalog-resume", vec![media("fixture.avi", &key)]);
+        let mut request = job_request(
+            "catalog-resume",
+            vec![file(
+                HttpFileRole::Media,
+                "fixture.avi",
+                &key,
+                Some(AVI.len() as u64),
+            )],
+        );
         request.download_id = Some(download_id.to_wire());
         request.verify.require_video = false;
         let mut job = plan_linked_job(
