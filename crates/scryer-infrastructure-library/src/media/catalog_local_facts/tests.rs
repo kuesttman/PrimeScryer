@@ -19,8 +19,8 @@ use scryer_domain::title_spelling::title_lookup_form;
 use scryer_domain::{ExternalId, MediaFacet, Title};
 
 use super::{
-    CatalogLocalFactsStore, accepted_episodes_sql, episode_files_sql, form_sql, imdb_sql,
-    movie_files_sql, numbered_episodes_sql, title_imdb_sql, titles_sql,
+    CatalogLocalFactsStore, accepted_episodes_sql, episode_files_sql, form_candidates_sql,
+    form_sql, imdb_sql, movie_files_sql, numbered_episodes_sql, title_imdb_sql, titles_sql,
 };
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -152,6 +152,7 @@ on_both_engines!(
     forms_are_counted_over_the_three_facets,
     forms_follow_the_upstream_year_rule,
     form_counts_stop_at_the_cap_whatever_was_read,
+    saturated_selection_prefers_better_year_and_keeps_homonymous_series,
     derived_names_do_not_name_a_title,
     imdb_keys_follow_the_shared_identity_rule,
     legacy_imdb_ids_are_found_and_related,
@@ -876,19 +877,13 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
     )
     .await;
 
-    // At the cap the count stops at six and the first six titles by title id
-    // are still brought so the comparator can offer the top five candidates.
+    // At the cap the count stops at six and candidate selection keeps only the
+    // eligible titles for the film offer (movies and unknown-shape anime, not
+    // the two series).
     assert_eq!(facts[0].titles_under_form(), 6);
     assert_eq!(
         ids(&facts[0]),
-        [
-            "granite-0",
-            "granite-1",
-            "granite-2",
-            "granite-3",
-            "granite-4",
-            "granite-5"
-        ]
+        ["granite-0", "granite-1", "granite-4", "granite-5"]
     );
     assert_eq!(facts[1].titles_under_form(), 6);
     assert_eq!(
@@ -908,6 +903,93 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
         ids(&facts[3]),
         ["basalt-0", "basalt-1", "basalt-2", "basalt-3", "basalt-4"]
     );
+}
+
+async fn saturated_selection_prefers_better_year_and_keeps_homonymous_series(
+    datastore: StoreDatastore,
+) {
+    // Seven homonymous films: first six by ID are 2020, seventh (`g`) is 2021.
+    for id in [
+        "cobalt-a", "cobalt-b", "cobalt-c", "cobalt-d", "cobalt-e", "cobalt-f",
+    ] {
+        add_title(&datastore, id, "Cobalt Sky", MediaFacet::Movie, Some(2020)).await;
+    }
+    add_title(
+        &datastore,
+        "cobalt-g",
+        "Cobalt Sky",
+        MediaFacet::Movie,
+        Some(2021),
+    )
+    .await;
+
+    // Six out-of-range films (2010) plus one 2021 film in 7th ID position.
+    for id in [
+        "ochre-a", "ochre-b", "ochre-c", "ochre-d", "ochre-e", "ochre-f",
+    ] {
+        add_title(&datastore, id, "Ochre Ridge", MediaFacet::Movie, Some(2010)).await;
+    }
+    add_title(
+        &datastore,
+        "ochre-g",
+        "Ochre Ridge",
+        MediaFacet::Movie,
+        Some(2021),
+    )
+    .await;
+
+    // Six homonymous films plus one homonymous series with S01E01.
+    for index in 0..6 {
+        let id = format!("quartz-{index}");
+        add_title(&datastore, &id, "Quartz Bay", MediaFacet::Movie, Some(2015)).await;
+    }
+    add_title(
+        &datastore,
+        "quartz-series",
+        "Quartz Bay",
+        MediaFacet::Series,
+        Some(2015),
+    )
+    .await;
+    add_episode(&datastore, "quartz-ep-1", "quartz-series", "1", "1").await;
+
+    let cobalt = form("Cobalt Sky");
+    let ochre = form("Ochre Ridge");
+    let quartz = form("Quartz Bay");
+
+    let facts = collect(
+        &datastore,
+        &[
+            plain(film(&cobalt, Some(2021), None)),
+            plain(film(&ochre, Some(2021), None)),
+            plain(episode(&quartz, 1, 1, None)),
+            plain(film(&ochre, Some(2000), None)),
+        ],
+    )
+    .await;
+
+    // Exact-year 7th title beats the 6th adjacent-year title; tie-break by ID.
+    assert_eq!(facts[0].titles_under_form(), 6);
+    assert_eq!(
+        ids(&facts[0]),
+        [
+            "cobalt-a", "cobalt-b", "cobalt-c", "cobalt-d", "cobalt-e", "cobalt-g"
+        ]
+    );
+    // Out-of-range titles (2010) are excluded before the cap, leaving `ochre-g`.
+    assert_eq!(facts[1].titles_under_form(), 6);
+    assert_eq!(ids(&facts[1]), ["ochre-g"]);
+    // Six homonymous films do not hide the homonymous series and its episode.
+    assert_eq!(facts[2].titles_under_form(), 6);
+    assert_eq!(ids(&facts[2]), ["quartz-series"]);
+    assert_eq!(title(&facts[2], "quartz-series").episodes.len(), 1);
+    assert_eq!(
+        title(&facts[2], "quartz-series").episodes[0].episode_id,
+        "quartz-ep-1"
+    );
+    // When every title is out of year range, no candidate survives.
+    assert_eq!(facts[3].titles_under_form(), 6);
+    assert!(facts[3].titles().is_empty());
 }
 
 async fn imdb_keys_follow_the_shared_identity_rule(datastore: StoreDatastore) {
@@ -2277,6 +2359,76 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
                 "s",
                 "idx_title_search_terms_facet_match_term (facet=? AND match_term=?)",
             )],
+            postgres: &[("idx_title_search_terms_facet_match_term", "match_term")],
+        },
+    )
+    .await;
+    assert_plan(
+        ds,
+        "saturated candidates (movie)",
+        &form_candidates_sql(
+            2,
+            &MediaFacet::Movie,
+            matches!(datastore, StoreDatastore::Postgres { .. }),
+        ),
+        &[
+            "amber road",
+            "NULL",
+            "NULL",
+            "movie",
+            "2021",
+            "tide chart",
+            "2023",
+            "tide chart 2023",
+            "movie",
+            "2023",
+            "movie",
+            "amber road",
+            "tide chart",
+        ],
+        &Expected {
+            sqlite: &[
+                (
+                    "s",
+                    "idx_title_search_terms_facet_match_term (facet=? AND match_term=?)",
+                ),
+                ("t", "(id=?)"),
+            ],
+            postgres: &[("idx_title_search_terms_facet_match_term", "match_term")],
+        },
+    )
+    .await;
+    assert_plan(
+        ds,
+        "saturated candidates (anime)",
+        &form_candidates_sql(
+            2,
+            &MediaFacet::Anime,
+            matches!(datastore, StoreDatastore::Postgres { .. }),
+        ),
+        &[
+            "amber road",
+            "NULL",
+            "NULL",
+            "episode",
+            "NULL",
+            "tide chart",
+            "2023",
+            "tide chart 2023",
+            "movie",
+            "2023",
+            "anime",
+            "amber road",
+            "tide chart",
+        ],
+        &Expected {
+            sqlite: &[
+                (
+                    "s",
+                    "idx_title_search_terms_facet_match_term (facet=? AND match_term=?)",
+                ),
+                ("t", "(id=?)"),
+            ],
             postgres: &[("idx_title_search_terms_facet_match_term", "match_term")],
         },
     )

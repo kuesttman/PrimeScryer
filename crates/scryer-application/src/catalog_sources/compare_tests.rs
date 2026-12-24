@@ -407,13 +407,12 @@ fn cases() -> Vec<Case> {
             },
         ),
         case(
-            "kind unknown with a series under the form",
+            "kind unknown with only a series under the form stays out of review",
             offer(OfferKind::Unknown, SHOW),
             listed(vec![series_with_e2(LINKED_1080)]),
             Expect {
                 reason: Some(COMPARE_KIND_UNKNOWN),
-                candidates: &[(S, 85, EVIDENCE_TITLE_YEAR_MISSING)],
-                in_review: true,
+                in_review: false,
                 ..EXPECT
             },
         ),
@@ -812,7 +811,7 @@ fn cases() -> Vec<Case> {
             },
         ),
         case(
-            "six conflicting titles under the form still count",
+            "six conflicting titles under the form become not_in_catalog",
             film_offer(),
             listed(
                 [A, B, C, D, E, F]
@@ -820,7 +819,13 @@ fn cases() -> Vec<Case> {
                     .map(|id| film(id, Some(2010), LINKED_1080))
                     .collect(),
             ),
-            too_many.clone(),
+            not_in_catalog.clone(),
+        ),
+        case(
+            "six titles counted under the form with zero eligible returned becomes not_in_catalog",
+            film_offer(),
+            counted(vec![], 6, 0),
+            not_in_catalog.clone(),
         ),
         case(
             "six titles with the offer's imdb",
@@ -1346,6 +1351,27 @@ fn cases() -> Vec<Case> {
             "episode offer, film under the form",
             episode_offer(),
             listed(vec![film(A, None, LINKED_1080)]),
+            not_in_catalog.clone(),
+        ),
+        case(
+            "episode offer, unknown-shape anime stays uncertain in review",
+            episode_offer(),
+            listed(vec![with(film(A, None, Possession::Unknown), |t| {
+                t.facet = MediaFacet::Anime;
+            })]),
+            Expect {
+                reason: Some(COMPARE_EPISODE_UNKNOWN),
+                candidates: &[(A, 0, EVIDENCE_SERIES_WITHOUT_EPISODE)],
+                in_review: true,
+                ..EXPECT
+            },
+        ),
+        case(
+            "episode offer, typed anime film is still a hard kind conflict",
+            episode_offer(),
+            listed(vec![with(film(A, None, LINKED_1080), |t| {
+                t.facet = MediaFacet::Anime;
+            })]),
             not_in_catalog.clone(),
         ),
         case(

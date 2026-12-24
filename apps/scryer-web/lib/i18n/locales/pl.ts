@@ -16892,7 +16892,7 @@ const pl: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Zignorowano",
   "catalogComparison.staleRow": "Z wcześniejszej rundy",
   "catalogComparison.reviewHelp":
-    "Oferty, których porównanie nie rozstrzygnęło. Zaakceptuj kandydata, odrzuć ofertę lub ją zignoruj. Decyzja dotyczy każdej oferty z tym samym kluczem i obowiązuje od następnej rundy porównania.",
+    "Oferty z co najmniej jednym kandydatem, których porównanie nie rozstrzygnęło. Zaakceptuj kandydata, odrzuć ofertę lub ją zignoruj. Decyzja dotyczy każdej oferty z tym samym kluczem i obowiązuje od następnej rundy porównania.",
   "catalogComparison.reviewEmpty": "Nie ma nic do przejrzenia.",
   "catalogComparison.accept": "Akceptuj",
   "catalogComparison.reject": "Odrzuć",

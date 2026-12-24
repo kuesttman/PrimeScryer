@@ -720,6 +720,16 @@ fn assess<'f>(
     }
 }
 
+/// Whether `title` is an anime title whose kind could not be told from the
+/// local catalog (no episodes and no typed external id). Such a title is held
+/// as a film with unknown possession, and is not a hard kind conflict against
+/// an episode offer.
+fn is_anime_shape_unknown(title: &LocalTitle) -> bool {
+    title.facet == MediaFacet::Anime
+        && title.kind == LocalTitleKind::Movie
+        && title.possession == Possession::Unknown
+}
+
 /// A hard conflict drops the title: years two or more apart, a title kind
 /// that does not fit the offer or its own facet, or, for a film, a different
 /// IMDb id.
@@ -729,22 +739,28 @@ fn conflicts(offer: &CompareOffer<'_>, title: &LocalTitle) -> bool {
         (Some(a), Some(b)) if a.abs_diff(b) >= 2
     );
     let imdb_differs = offer.kind == OfferKind::Movie && title.imdb == ImdbRelation::Different;
-    years_apart || imdb_differs || !fits(offer.kind, title)
+    years_apart || imdb_differs || !fits(offer, title)
 }
 
-fn fits(kind: OfferKind, title: &LocalTitle) -> bool {
+fn fits(offer: &CompareOffer<'_>, title: &LocalTitle) -> bool {
     let kind_fits_facet = matches!(
         (&title.facet, title.kind),
         (MediaFacet::Movie, LocalTitleKind::Movie)
             | (MediaFacet::Series, LocalTitleKind::Series)
             | (MediaFacet::Anime, _)
     );
-    let kind_fits_offer = matches!(
-        (kind, title.kind),
-        (OfferKind::Movie, LocalTitleKind::Movie)
-            | (OfferKind::Episode, LocalTitleKind::Series)
-            | (OfferKind::Unknown, _)
-    );
+    let kind_fits_offer = match (offer.kind, title.kind) {
+        (OfferKind::Movie, LocalTitleKind::Movie) => true,
+        (OfferKind::Episode, LocalTitleKind::Series) => true,
+        (OfferKind::Episode, LocalTitleKind::Movie) if is_anime_shape_unknown(title) => true,
+        (OfferKind::Unknown, LocalTitleKind::Movie) => true,
+        // Accepting a series title without naming an episode can only settle
+        // when the offer itself carries both season and episode numbers.
+        (OfferKind::Unknown, LocalTitleKind::Series) => {
+            offer.season_number.is_some() && offer.episode_number.is_some()
+        }
+        _ => false,
+    };
     kind_fits_facet && kind_fits_offer
 }
 
@@ -834,12 +850,11 @@ impl<'f> Assessment<'f> {
                 candidates: self.candidates,
             };
         }
-        if self.saturated {
-            return Verdict::uncertain(refusal::COMPARE_TOO_MANY_CANDIDATES, 0, self.candidates);
-        }
         let Some(top) = self.scored.first() else {
             // Titles exist under the form or with the IMDb id, and every one
-            // was dropped by a hard conflict or carries no evidence.
+            // was dropped by a hard conflict or carries no evidence — even
+            // when six or more titles share the key, because the collector
+            // already selected eligible candidates before capping.
             return Verdict {
                 verdict: MatchVerdict::NotInCatalog,
                 reason_code: None,
@@ -848,6 +863,9 @@ impl<'f> Assessment<'f> {
                 candidates: Vec::new(),
             };
         };
+        if self.saturated {
+            return Verdict::uncertain(refusal::COMPARE_TOO_MANY_CANDIDATES, 0, self.candidates);
+        }
         let best = top.score;
         let min_score = self.policy.auto_target_min_score.get();
         if offer.kind == OfferKind::Episode {

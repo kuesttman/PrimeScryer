@@ -16357,7 +16357,7 @@ const ko: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "무시됨",
   "catalogComparison.staleRow": "이전 회차 결과",
   "catalogComparison.reviewHelp":
-    "비교에서 판단하지 못한 제공 항목입니다. 후보를 수락하거나, 제공 항목을 거부하거나, 무시하세요. 결정은 같은 키를 가진 모든 제공 항목에 적용되며 다음 비교 회차에 반영됩니다.",
+    "후보가 하나 이상 있지만 비교에서 판단하지 못한 제공 항목입니다. 후보를 수락하거나, 제공 항목을 거부하거나, 무시하세요. 결정은 같은 키를 가진 모든 제공 항목에 적용되며 다음 비교 회차에 반영됩니다.",
   "catalogComparison.reviewEmpty": "검토할 항목이 없습니다.",
   "catalogComparison.accept": "수락",
   "catalogComparison.reject": "거부",

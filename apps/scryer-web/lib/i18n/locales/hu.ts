@@ -16793,7 +16793,7 @@ const hu: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Figyelmen kívül hagyva",
   "catalogComparison.staleRow": "Egy korábbi körből",
   "catalogComparison.reviewHelp":
-    "Ajánlatok, amelyeket az összevetés nem tudott eldönteni. Fogadjon el egy jelöltet, utasítsa el az ajánlatot, vagy hagyja figyelmen kívül. A döntés minden azonos kulcsú ajánlatra érvényes, és a következő összevetési körben lép életbe.",
+    "Legalább egy jelölttel rendelkező ajánlatok, amelyeket az összevetés nem tudott eldönteni. Fogadjon el egy jelöltet, utasítsa el az ajánlatot, vagy hagyja figyelmen kívül. A döntés minden azonos kulcsú ajánlatra érvényes, és a következő összevetési körben lép életbe.",
   "catalogComparison.reviewEmpty": "Nincs mit ellenőrizni.",
   "catalogComparison.accept": "Elfogadás",
   "catalogComparison.reject": "Elutasítás",

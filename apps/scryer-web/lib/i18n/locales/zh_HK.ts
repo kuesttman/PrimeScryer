@@ -15107,7 +15107,7 @@ const zh_HK: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "已忽略",
   "catalogComparison.staleRow": "來自上一輪",
   "catalogComparison.reviewHelp":
-    "比較未能判定的項目。請接受一個候選、拒絕該項目或忽略它。決定適用於所有具相同鍵的項目，並會在下一輪比較時生效。",
+    "至少有一個候選但比較未能判定的項目。請接受一個候選、拒絕該項目或忽略它。決定適用於所有具相同鍵的項目，並會在下一輪比較時生效。",
   "catalogComparison.reviewEmpty": "沒有需要審核的內容。",
   "catalogComparison.accept": "接受",
   "catalogComparison.reject": "拒絕",
