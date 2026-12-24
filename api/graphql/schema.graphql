@@ -26714,7 +26714,20 @@ type MutationRoot {
 	"""
 	Configure acquisition authorization and concurrency for a catalog source.
 	"""
-	configureCatalogSourceAcquisition(id: ID!, enabled: Boolean!, connections: Int!): CatalogSourcePayload!
+	configureCatalogSourceAcquisition(
+		"""
+		ID of the source.
+		"""
+		id: ID!,
+		"""
+		Whether the source may supply explicit downloads.
+		"""
+		enabled: Boolean!,
+		"""
+		Maximum simultaneous transfers from this source.
+		"""
+		connections: Int!
+	): CatalogSourcePayload!
 	"""
 	Archive a catalog source: it stops syncing at once and its decisions stay.
 	"""

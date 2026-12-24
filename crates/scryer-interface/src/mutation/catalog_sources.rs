@@ -155,9 +155,9 @@ impl CatalogSourceMutations {
     async fn configure_catalog_source_acquisition(
         &self,
         ctx: &Context<'_>,
-        id: ID,
-        enabled: bool,
-        connections: i64,
+        #[graphql(desc = "ID of the source.")] id: ID,
+        #[graphql(desc = "Whether the source may supply explicit downloads.")] enabled: bool,
+        #[graphql(desc = "Maximum simultaneous transfers from this source.")] connections: i64,
     ) -> GqlResult<CatalogSourcePayload> {
         require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
