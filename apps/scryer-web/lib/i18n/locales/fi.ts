@@ -16732,7 +16732,7 @@ const fi: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ohitettu",
   "catalogComparison.staleRow": "Aiemmalta kierrokselta",
   "catalogComparison.reviewHelp":
-    "Tarjoukset, joita vertailu ei pystynyt ratkaisemaan. Hyväksy ehdokas, hylkää tarjous tai ohita se. Päätös koskee kaikkia saman avaimen tarjouksia ja tulee voimaan seuraavalla vertailukierroksella.",
+    "Tarjoukset, joilla on vähintään yksi ehdokas ja joita vertailu ei pystynyt ratkaisemaan. Hyväksy ehdokas, hylkää tarjous tai ohita se. Päätös koskee kaikkia saman avaimen tarjouksia ja tulee voimaan seuraavalla vertailukierroksella.",
   "catalogComparison.reviewEmpty": "Ei tarkistettavaa.",
   "catalogComparison.accept": "Hyväksy",
   "catalogComparison.reject": "Hylkää",

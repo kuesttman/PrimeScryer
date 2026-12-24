@@ -16999,7 +16999,7 @@ const it: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorata",
   "catalogComparison.staleRow": "Da un turno precedente",
   "catalogComparison.reviewHelp":
-    "Offerte che il confronto non ha potuto risolvere. Accetta un candidato, rifiuta l'offerta o ignorala. Una decisione vale per ogni offerta con la stessa chiave e si applica al turno di confronto successivo.",
+    "Offerte con almeno un candidato che il confronto non ha potuto risolvere. Accetta un candidato, rifiuta l'offerta o ignorala. Una decisione vale per ogni offerta con la stessa chiave e si applica al turno di confronto successivo.",
   "catalogComparison.reviewEmpty": "Niente da rivedere.",
   "catalogComparison.accept": "Accetta",
   "catalogComparison.reject": "Rifiuta",

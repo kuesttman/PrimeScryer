@@ -36,9 +36,9 @@ pub mod write;
 
 pub use builder::{BuildSummary, SnapshotBuilder};
 pub use compare::{
-    CATALOG_COMPARE_V1, CompareOffer, ComparePolicy, ImdbKeys, ImdbRelation, LocalEpisode,
-    LocalFacts, LocalFactsError, LocalTitle, LocalTitleKind, MatchOutcome, OfferDecision,
-    POLICY_VERSION, Possession, TITLES_PER_KEY_CAP, compare, resolution_class,
+    CATALOG_COMPARE_V1, CATALOG_COMPARE_V2, CompareOffer, ComparePolicy, ImdbKeys, ImdbRelation,
+    LocalEpisode, LocalFacts, LocalFactsError, LocalTitle, LocalTitleKind, MatchOutcome,
+    OfferDecision, POLICY_VERSION, Possession, TITLES_PER_KEY_CAP, compare, resolution_class,
 };
 pub use domain::{
     AudioHint, AudioHints, CatalogMatch, CatalogOffer, CatalogReviewDecision, CatalogSnapshot,
@@ -78,3 +78,4 @@ pub use source_service::{
 pub use sync_service::{
     CatalogSourceSyncService, StartedSync, SyncInput, SyncLimits, SyncRunOutcome, SyncStart,
 };
+pub use tokio_util::sync::CancellationToken;

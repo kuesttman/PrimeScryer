@@ -16773,7 +16773,7 @@ const ja: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "無視済み",
   "catalogComparison.staleRow": "前のラウンドのもの",
   "catalogComparison.reviewHelp":
-    "比較で判定できなかったオファーです。候補を承認するか、オファーを却下するか、無視してください。決定は同じキーを持つすべてのオファーに適用され、次の比較ラウンドで反映されます。",
+    "少なくとも1件の候補があり、比較で判定できなかったオファーです。候補を承認するか、オファーを却下するか、無視してください。決定は同じキーを持つすべてのオファーに適用され、次の比較ラウンドで反映されます。",
   "catalogComparison.reviewEmpty": "レビューするものはありません。",
   "catalogComparison.accept": "承認",
   "catalogComparison.reject": "却下",

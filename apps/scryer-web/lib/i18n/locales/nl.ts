@@ -16849,7 +16849,7 @@ const nl: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Genegeerd",
   "catalogComparison.staleRow": "Uit een eerdere ronde",
   "catalogComparison.reviewHelp":
-    "Aanbod dat de vergelijking niet kon beslechten. Accepteer een kandidaat, wijs het aanbod af of negeer het. Een beslissing geldt voor elk aanbod met dezelfde sleutel en wordt toegepast in de volgende vergelijkingsronde.",
+    "Aanbod met minstens één kandidaat dat de vergelijking niet kon beslechten. Accepteer een kandidaat, wijs het aanbod af of negeer het. Een beslissing geldt voor elk aanbod met dezelfde sleutel en wordt toegepast in de volgende vergelijkingsronde.",
   "catalogComparison.reviewEmpty": "Niets te beoordelen.",
   "catalogComparison.accept": "Accepteren",
   "catalogComparison.reject": "Afwijzen",

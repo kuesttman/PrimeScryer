@@ -16507,7 +16507,7 @@ const tr: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Yok sayıldı",
   "catalogComparison.staleRow": "Önceki bir turdan",
   "catalogComparison.reviewHelp":
-    "Karşılaştırmanın karara bağlayamadığı teklifler. Bir adayı kabul edin, teklifi reddedin veya yok sayın. Karar aynı anahtara sahip tüm teklifler için geçerlidir ve bir sonraki karşılaştırma turunda uygulanır.",
+    "En az bir adayı bulunan ve karşılaştırmanın karara bağlayamadığı teklifler. Bir adayı kabul edin, teklifi reddedin veya yok sayın. Karar aynı anahtara sahip tüm teklifler için geçerlidir ve bir sonraki karşılaştırma turunda uygulanır.",
   "catalogComparison.reviewEmpty": "İncelenecek bir şey yok.",
   "catalogComparison.accept": "Kabul et",
   "catalogComparison.reject": "Reddet",

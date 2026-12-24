@@ -15099,7 +15099,7 @@ const zh_CN: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "已忽略",
   "catalogComparison.staleRow": "来自上一轮",
   "catalogComparison.reviewHelp":
-    "比较无法确定的条目。请接受一个候选、拒绝该条目或忽略它。决定适用于所有具有相同键的条目，并在下一轮比较时生效。",
+    "至少有一个候选但比较无法确定的条目。请接受一个候选、拒绝该条目或忽略它。决定适用于所有具有相同键的条目，并在下一轮比较时生效。",
   "catalogComparison.reviewEmpty": "没有需要审核的内容。",
   "catalogComparison.accept": "接受",
   "catalogComparison.reject": "拒绝",

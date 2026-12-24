@@ -66,10 +66,14 @@ const INTERRUPT_SNAPSHOT_SQL: &str = "UPDATE ps_catalog_source_snapshots SET sta
     failure_reason = {}, completed_at = {}
     WHERE id = {} AND source_id = {} AND status = 'building'";
 
-/// The six snapshots before a failed one, newest first, served by
-/// `UNIQUE (source_id, generation)`.
+/// The six non-interrupted snapshots before a failed one, newest first, served
+/// by `UNIQUE (source_id, generation)`. Interrupted snapshots
+/// (`CATALOG_SOURCE_SYNC_INTERRUPTED`) are not source failures and do not
+/// increment consecutive-failure backoff.
 const PREVIOUS_STATUSES_SQL: &str = "SELECT status FROM ps_catalog_source_snapshots
-    WHERE source_id = {} AND generation < {} ORDER BY generation DESC LIMIT {}";
+    WHERE source_id = {} AND generation < {}
+      AND (failure_reason IS NULL OR failure_reason <> 'CATALOG_SOURCE_SYNC_INTERRUPTED')
+    ORDER BY generation DESC LIMIT {}";
 
 fn invalid(field: &str) -> AppError {
     AppError::Repository(format!("catalog sources: {field} is outside its domain"))
@@ -575,6 +579,17 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                 .await?;
                 if failed != 1 {
                     return Ok(FailureOutcome::NotBuilding);
+                }
+                // An orderly interruption (`CATALOG_SOURCE_SYNC_INTERRUPTED`)
+                // is not a failure of the source: leave `ps_catalog_sources`
+                // and `next_sync_at` untouched so the source stays due on the
+                // next pass, while the incomplete snapshot enters existing
+                // pruning as `failed`.
+                if reason == refusal::SYNC_INTERRUPTED {
+                    return Ok(FailureOutcome::Failed {
+                        generation: snapshot.generation,
+                        next_sync_at: None,
+                    });
                 }
                 let schedule = !source.archived
                     && source.enabled

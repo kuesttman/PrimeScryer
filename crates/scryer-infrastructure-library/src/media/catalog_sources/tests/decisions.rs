@@ -325,6 +325,16 @@ async fn refusals_follow_the_model_order(harness: &Harness) {
                 &film,
                 ReviewDecision::Accept,
                 Some("title-2"),
+                None,
+            ),
+            DecisionOutcome::TargetInvalid,
+        ),
+        (
+            request(
+                "src-a",
+                &film,
+                ReviewDecision::Accept,
+                Some("title-2"),
                 Some("episode-gone"),
             ),
             DecisionOutcome::TargetInvalid,

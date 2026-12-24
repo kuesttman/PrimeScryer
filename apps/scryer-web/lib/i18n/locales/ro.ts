@@ -17098,7 +17098,7 @@ const ro: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorată",
   "catalogComparison.staleRow": "Dintr-o rundă anterioară",
   "catalogComparison.reviewHelp":
-    "Oferte pe care comparația nu le-a putut decide. Acceptă un candidat, respinge oferta sau ignor-o. O decizie se aplică tuturor ofertelor cu aceeași cheie și intră în vigoare în următoarea rundă de comparație.",
+    "Oferte cu cel puțin un candidat pe care comparația nu le-a putut decide. Acceptă un candidat, respinge oferta sau ignor-o. O decizie se aplică tuturor ofertelor cu aceeași cheie și intră în vigoare în următoarea rundă de comparație.",
   "catalogComparison.reviewEmpty": "Nimic de revizuit.",
   "catalogComparison.accept": "Acceptă",
   "catalogComparison.reject": "Respinge",

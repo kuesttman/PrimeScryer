@@ -73,18 +73,21 @@ pub(crate) async fn record_outcome_reason(handle: &mut JobRunHandle, reason: &'s
         .await;
 }
 
-/// An artwork run stops on its own token, a child of the artwork shutdown:
-/// a cancel stops that run at its next safe point, and a shutdown still
-/// stops every run. Other jobs keep their registration.
+/// An artwork or catalog source sync run stops on its own token, a child of
+/// its area's shutdown token: a cancel stops that run at its next safe point,
+/// and a shutdown still stops every run. Other jobs keep their registration.
 pub(crate) fn with_run_token(
     app: &AppUseCase,
     job_key: JobKey,
     registration: JobRunRegistration,
 ) -> JobRunRegistration {
-    if job_key != JobKey::ArtworkEncoding {
-        return registration;
+    match job_key {
+        JobKey::ArtworkEncoding => registration
+            .cancellation(app.runtime.catalog.artwork_shutdown.child_token())
+            .cancellable(),
+        JobKey::CatalogSourceSync => registration
+            .cancellation(app.runtime.jobs.catalog_source_sync_shutdown.child_token())
+            .cancellable(),
+        _ => registration,
     }
-    registration
-        .cancellation(app.runtime.catalog.artwork_shutdown.child_token())
-        .cancellable()
 }

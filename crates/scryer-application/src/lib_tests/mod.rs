@@ -19,6 +19,7 @@ mod acquisition_recovery;
 mod activity_read_paths;
 mod activity_runs;
 mod bridge_cour_titles;
+mod catalog_source_sync_worker;
 mod consolidation;
 mod cross_library_transfer;
 mod custom_job_shutdown;

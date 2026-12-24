@@ -16560,7 +16560,7 @@ const cs: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorováno",
   "catalogComparison.staleRow": "Z dřívějšího kola",
   "catalogComparison.reviewHelp":
-    "Nabídky, které porovnání nedokázalo rozhodnout. Přijměte kandidáta, nabídku odmítněte nebo ji ignorujte. Rozhodnutí platí pro každou nabídku se stejným klíčem a uplatní se v dalším kole porovnání.",
+    "Nabídky s alespoň jedním kandidátem, které porovnání nedokázalo rozhodnout. Přijměte kandidáta, nabídku odmítněte nebo ji ignorujte. Rozhodnutí platí pro každou nabídku se stejným klíčem a uplatní se v dalším kole porovnání.",
   "catalogComparison.reviewEmpty": "Není co kontrolovat.",
   "catalogComparison.accept": "Přijmout",
   "catalogComparison.reject": "Odmítnout",

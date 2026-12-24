@@ -11,16 +11,17 @@ use std::sync::Arc;
 use chrono::{TimeZone, Utc};
 use scryer_application::TitleRepository;
 use scryer_application::catalog_sources::{
-    AcceptedTarget, CompareOffer, ImdbRelation, LocalEpisode, LocalFacts, LocalFactsCollectError,
-    LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle, LocalTitleKind, OfferKind,
-    Possession, Resolution, UNNUMBERED_EPISODE,
+    AcceptedTarget, CATALOG_COMPARE_V2, CompareOffer, ImdbRelation, LocalEpisode, LocalFacts,
+    LocalFactsCollectError, LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle,
+    LocalTitleKind, MatchVerdict, OfferKind, Possession, Resolution, UNNUMBERED_EPISODE, compare,
+    refusal,
 };
 use scryer_domain::title_spelling::title_lookup_form;
 use scryer_domain::{ExternalId, MediaFacet, Title};
 
 use super::{
-    CatalogLocalFactsStore, accepted_episodes_sql, episode_files_sql, form_sql, imdb_sql,
-    movie_files_sql, numbered_episodes_sql, title_imdb_sql, titles_sql,
+    CatalogLocalFactsStore, accepted_episodes_sql, episode_files_sql, form_candidates_sql,
+    form_sql, imdb_sql, movie_files_sql, numbered_episodes_sql, title_imdb_sql, titles_sql,
 };
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -152,6 +153,8 @@ on_both_engines!(
     forms_are_counted_over_the_three_facets,
     forms_follow_the_upstream_year_rule,
     form_counts_stop_at_the_cap_whatever_was_read,
+    saturated_selection_prefers_better_year_and_keeps_homonymous_series,
+    saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb,
     derived_names_do_not_name_a_title,
     imdb_keys_follow_the_shared_identity_rule,
     legacy_imdb_ids_are_found_and_related,
@@ -876,10 +879,21 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
     )
     .await;
 
-    // At the cap only the count is asserted: which titles were read does not
-    // decide anything.
+    // At the cap the count stops at six and candidate selection keeps only the
+    // eligible titles for the film offer (movies and unknown-shape anime, not
+    // the two series).
     assert_eq!(facts[0].titles_under_form(), 6);
+    assert_eq!(
+        ids(&facts[0]),
+        ["granite-0", "granite-1", "granite-4", "granite-5"]
+    );
     assert_eq!(facts[1].titles_under_form(), 6);
+    assert_eq!(
+        ids(&facts[1]),
+        [
+            "silver-0", "silver-1", "silver-2", "silver-3", "silver-4", "silver-5"
+        ]
+    );
     assert_eq!(facts[2].titles_under_form(), 5);
     assert_eq!(
         ids(&facts[2]),
@@ -890,6 +904,214 @@ async fn form_counts_stop_at_the_cap_whatever_was_read(datastore: StoreDatastore
     assert_eq!(
         ids(&facts[3]),
         ["basalt-0", "basalt-1", "basalt-2", "basalt-3", "basalt-4"]
+    );
+}
+
+async fn saturated_selection_prefers_better_year_and_keeps_homonymous_series(
+    datastore: StoreDatastore,
+) {
+    // Seven homonymous films: first six by ID are 2020, seventh (`g`) is 2021.
+    for id in [
+        "cobalt-a", "cobalt-b", "cobalt-c", "cobalt-d", "cobalt-e", "cobalt-f",
+    ] {
+        add_title(&datastore, id, "Cobalt Sky", MediaFacet::Movie, Some(2020)).await;
+    }
+    add_title(
+        &datastore,
+        "cobalt-g",
+        "Cobalt Sky",
+        MediaFacet::Movie,
+        Some(2021),
+    )
+    .await;
+
+    // Six out-of-range films (2010) plus one 2021 film in 7th ID position.
+    for id in [
+        "ochre-a", "ochre-b", "ochre-c", "ochre-d", "ochre-e", "ochre-f",
+    ] {
+        add_title(&datastore, id, "Ochre Ridge", MediaFacet::Movie, Some(2010)).await;
+    }
+    add_title(
+        &datastore,
+        "ochre-g",
+        "Ochre Ridge",
+        MediaFacet::Movie,
+        Some(2021),
+    )
+    .await;
+
+    // Six homonymous films plus one homonymous series with S01E01.
+    for index in 0..6 {
+        let id = format!("quartz-{index}");
+        add_title(&datastore, &id, "Quartz Bay", MediaFacet::Movie, Some(2015)).await;
+    }
+    add_title(
+        &datastore,
+        "quartz-series",
+        "Quartz Bay",
+        MediaFacet::Series,
+        Some(2015),
+    )
+    .await;
+    add_episode(&datastore, "quartz-ep-1", "quartz-series", "1", "1").await;
+
+    let cobalt = form("Cobalt Sky");
+    let ochre = form("Ochre Ridge");
+    let quartz = form("Quartz Bay");
+
+    let facts = collect(
+        &datastore,
+        &[
+            plain(film(&cobalt, Some(2021), None)),
+            plain(film(&ochre, Some(2021), None)),
+            plain(episode(&quartz, 1, 1, None)),
+            plain(film(&ochre, Some(2000), None)),
+        ],
+    )
+    .await;
+
+    // Exact-year 7th title beats the 6th adjacent-year title; tie-break by ID.
+    assert_eq!(facts[0].titles_under_form(), 6);
+    assert_eq!(
+        ids(&facts[0]),
+        [
+            "cobalt-a", "cobalt-b", "cobalt-c", "cobalt-d", "cobalt-e", "cobalt-g"
+        ]
+    );
+    // Out-of-range titles (2010) are excluded before the cap, leaving `ochre-g`.
+    assert_eq!(facts[1].titles_under_form(), 6);
+    assert_eq!(ids(&facts[1]), ["ochre-g"]);
+    // Six homonymous films do not hide the homonymous series and its episode.
+    assert_eq!(facts[2].titles_under_form(), 6);
+    assert_eq!(ids(&facts[2]), ["quartz-series"]);
+    assert_eq!(title(&facts[2], "quartz-series").episodes.len(), 1);
+    assert_eq!(
+        title(&facts[2], "quartz-series").episodes[0].episode_id,
+        "quartz-ep-1"
+    );
+    // When every title is out of year range, no candidate survives.
+    assert_eq!(facts[3].titles_under_form(), 6);
+    assert!(facts[3].titles().is_empty());
+}
+
+async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
+    datastore: StoreDatastore,
+) {
+    // Point A: 6 adjacent-year homonyms (2020) and a 7th without a year (`g`).
+    for id in ["peak-a", "peak-b", "peak-c", "peak-d", "peak-e", "peak-f"] {
+        add_title(&datastore, id, "Amber Peak", MediaFacet::Movie, Some(2020)).await;
+    }
+    add_title(&datastore, "peak-g", "Amber Peak", MediaFacet::Movie, None).await;
+
+    // Point E: 6 homonyms with different IMDb ids and a 7th without an IMDb id.
+    for (index, id) in [
+        "slate-a", "slate-b", "slate-c", "slate-d", "slate-e", "slate-f",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        add_title_with_ids(
+            &datastore,
+            id,
+            "Slate Harbor",
+            MediaFacet::Movie,
+            Some(2021),
+            vec![ExternalId {
+                source: "imdb".into(),
+                kind: None,
+                value: format!("tt999000{index}"),
+            }],
+        )
+        .await;
+    }
+    add_title(
+        &datastore,
+        "slate-g",
+        "Slate Harbor",
+        MediaFacet::Movie,
+        Some(2021),
+    )
+    .await;
+
+    let peak = form("Amber Peak");
+    let slate = form("Slate Harbor");
+    let peak_offer = film(&peak, Some(2021), None);
+    let slate_offer = film(&slate, Some(2021), Some("tt0000101"));
+
+    let facts = collect(&datastore, &[plain(peak_offer), plain(slate_offer)]).await;
+
+    // Point A: `peak-g` (missing year, score 85) ranks ahead of the adjacent-year
+    // films (score 80) and appears first among the five candidates.
+    assert_eq!(facts[0].titles_under_form(), 6);
+    assert!(
+        ids(&facts[0]).contains(&"peak-g"),
+        "missing-year 7th title must be selected ahead of 6th adjacent-year title: {:?}",
+        ids(&facts[0])
+    );
+    let peak_outcome = compare(&peak_offer, &facts[0], None, &CATALOG_COMPARE_V2);
+    assert_eq!(peak_outcome.verdict, MatchVerdict::Uncertain);
+    assert_eq!(
+        peak_outcome.reason_code,
+        Some(refusal::COMPARE_TOO_MANY_CANDIDATES)
+    );
+    let peak_candidate_ids: Vec<&str> = peak_outcome
+        .candidates
+        .iter()
+        .map(|candidate| candidate.title_id.as_str())
+        .collect();
+    assert_eq!(
+        peak_candidate_ids,
+        ["peak-g", "peak-a", "peak-b", "peak-c", "peak-d"]
+    );
+
+    // Point E: `slate-g` (no IMDb) ranks ahead of the 6 conflicting-IMDb films,
+    // so the offer does not collapse to NotInCatalog.
+    assert_eq!(facts[1].titles_under_form(), 6);
+    assert!(
+        ids(&facts[1]).contains(&"slate-g"),
+        "title without IMDb must be selected ahead of conflicting-IMDb homonyms: {:?}",
+        ids(&facts[1])
+    );
+    let slate_outcome = compare(&slate_offer, &facts[1], None, &CATALOG_COMPARE_V2);
+    assert_eq!(slate_outcome.verdict, MatchVerdict::Uncertain);
+    assert_eq!(
+        slate_outcome.reason_code,
+        Some(refusal::COMPARE_TOO_MANY_CANDIDATES)
+    );
+    assert!(slate_outcome.in_review);
+    assert_eq!(
+        slate_outcome
+            .candidates
+            .iter()
+            .map(|candidate| candidate.title_id.as_str())
+            .collect::<Vec<_>>(),
+        ["slate-g"]
+    );
+
+    // Point E (same IMDb beats absent IMDb): adding an 8th title with the offer's
+    // IMDb puts it first ahead of `slate-g`.
+    add_title_with_ids(
+        &datastore,
+        "slate-h",
+        "Slate Harbor",
+        MediaFacet::Movie,
+        Some(2020),
+        vec![ExternalId {
+            source: "imdb".into(),
+            kind: None,
+            value: "tt0000101".into(),
+        }],
+    )
+    .await;
+    let with_same = collect(&datastore, &[plain(slate_offer)]).await;
+    let same_outcome = compare(&slate_offer, &with_same[0], None, &CATALOG_COMPARE_V2);
+    assert_eq!(
+        same_outcome
+            .candidates
+            .iter()
+            .map(|candidate| candidate.title_id.as_str())
+            .collect::<Vec<_>>(),
+        ["slate-h", "slate-g"]
     );
 }
 
@@ -1177,6 +1399,10 @@ async fn imdb_counts_stop_at_the_cap(datastore: StoreDatastore) {
     .await;
 
     assert_eq!(facts[0].titles_with_imdb(), 6);
+    assert_eq!(
+        ids(&facts[0]),
+        ["six-0", "six-1", "six-2", "six-3", "six-4", "six-5"]
+    );
     assert_eq!(facts[1].titles_with_imdb(), 5);
     assert_eq!(
         ids(&facts[1]),
@@ -2115,7 +2341,7 @@ async fn explain(datastore: &StoreDatastore, sql: &str, settings: &str) -> Vec<S
 
 /// The catalog tables the reads touch, and the aliases the reads give them.
 /// None of them may be scanned whole.
-const SQLITE_NEVER_SCANNED: [&str; 17] = [
+const SQLITE_NEVER_SCANNED: [&str; 19] = [
     "titles",
     "title_search_terms",
     "title_external_ids",
@@ -2131,6 +2357,8 @@ const SQLITE_NEVER_SCANNED: [&str; 17] = [
     "ev",
     "xs",
     "xm",
+    "xi",
+    "xd",
     "m",
     "f",
 ];
@@ -2256,6 +2484,84 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
                 "s",
                 "idx_title_search_terms_facet_match_term (facet=? AND match_term=?)",
             )],
+            postgres: &[("idx_title_search_terms_facet_match_term", "match_term")],
+        },
+    )
+    .await;
+    assert_plan(
+        ds,
+        "saturated candidates (movie)",
+        &form_candidates_sql(
+            2,
+            &MediaFacet::Movie,
+            matches!(datastore, StoreDatastore::Postgres { .. }),
+        ),
+        &[
+            "amber road",
+            "NULL",
+            "NULL",
+            "movie",
+            "2021",
+            "tt0000101",
+            "0000101",
+            "tide chart",
+            "2023",
+            "tide chart 2023",
+            "movie",
+            "2023",
+            "NULL",
+            "NULL",
+            "movie",
+            "amber road",
+            "tide chart",
+        ],
+        &Expected {
+            sqlite: &[
+                (
+                    "s",
+                    "idx_title_search_terms_facet_match_term (facet=? AND match_term=?)",
+                ),
+                ("t", "(id=?)"),
+            ],
+            postgres: &[("idx_title_search_terms_facet_match_term", "match_term")],
+        },
+    )
+    .await;
+    assert_plan(
+        ds,
+        "saturated candidates (anime)",
+        &form_candidates_sql(
+            2,
+            &MediaFacet::Anime,
+            matches!(datastore, StoreDatastore::Postgres { .. }),
+        ),
+        &[
+            "amber road",
+            "NULL",
+            "NULL",
+            "episode",
+            "NULL",
+            "NULL",
+            "NULL",
+            "tide chart",
+            "2023",
+            "tide chart 2023",
+            "movie",
+            "2023",
+            "tt0000101",
+            "0000101",
+            "anime",
+            "amber road",
+            "tide chart",
+        ],
+        &Expected {
+            sqlite: &[
+                (
+                    "s",
+                    "idx_title_search_terms_facet_match_term (facet=? AND match_term=?)",
+                ),
+                ("t", "(id=?)"),
+            ],
             postgres: &[("idx_title_search_terms_facet_match_term", "match_term")],
         },
     )

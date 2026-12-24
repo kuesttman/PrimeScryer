@@ -33,8 +33,8 @@ use scryer_application::catalog_sources::ports::{
 };
 use scryer_application::catalog_sources::refusal::{self, CatalogRefusal};
 use scryer_application::catalog_sources::{
-    CatalogClock, CatalogListBody, CatalogListFetcher, CatalogOfferWrite, CatalogSnapshot,
-    CatalogSource, CatalogSourceEvent, CatalogSourceEvents, CatalogSourceJob,
+    CancellationToken, CatalogClock, CatalogListBody, CatalogListFetcher, CatalogOfferWrite,
+    CatalogSnapshot, CatalogSource, CatalogSourceEvent, CatalogSourceEvents, CatalogSourceJob,
     CatalogSourcesRuntime, ComparePolicy, EditSourceInput, FetchLimits, HttpCatalogListFetcher,
     LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
     NewSourceInput, NewSourceOrigin, OfferKey, SourceChange, SourceUrl, SourceUrlInput, SyncInput,
@@ -97,6 +97,9 @@ enum Reply {
     Refuse(CatalogRefusal),
     /// The body waits for `release` before its chunks.
     Held(VecDeque<Vec<u8>>, Arc<tokio::sync::Notify>),
+    /// Delivers the first chunk, notifies `blocked`, then waits indefinitely
+    /// until cancelled.
+    BlockedAfterFirst(Vec<u8>, Arc<tokio::sync::Notify>),
 }
 
 /// A fetcher that replays scripted replies; with none left, `default`.
@@ -122,6 +125,7 @@ struct ScriptedBody {
     chunks: VecDeque<Vec<u8>>,
     end: Option<CatalogRefusal>,
     hold: Option<Arc<tokio::sync::Notify>>,
+    block_after_empty: Option<Arc<tokio::sync::Notify>>,
 }
 
 #[async_trait]
@@ -132,10 +136,16 @@ impl CatalogListBody for ScriptedBody {
         }
         match self.chunks.pop_front() {
             Some(chunk) => Ok(Some(chunk)),
-            None => match self.end.take() {
-                Some(refusal) => Err(refusal),
-                None => Ok(None),
-            },
+            None => {
+                if let Some(blocked) = self.block_after_empty.take() {
+                    blocked.notify_one();
+                    std::future::pending().await
+                }
+                match self.end.take() {
+                    Some(refusal) => Err(refusal),
+                    None => Ok(None),
+                }
+            }
         }
     }
 }
@@ -160,17 +170,26 @@ impl CatalogListFetcher for ScriptedFetcher {
                 chunks,
                 end: None,
                 hold: None,
+                block_after_empty: None,
             },
             Reply::Cut(chunks, refusal) => ScriptedBody {
                 chunks,
                 end: Some(refusal),
                 hold: None,
+                block_after_empty: None,
             },
             Reply::Refuse(refusal) => return Err(refusal),
             Reply::Held(chunks, release) => ScriptedBody {
                 chunks,
                 end: None,
                 hold: Some(release),
+                block_after_empty: None,
+            },
+            Reply::BlockedAfterFirst(chunk, blocked) => ScriptedBody {
+                chunks: VecDeque::from([chunk]),
+                end: None,
+                hold: None,
+                block_after_empty: Some(blocked),
             },
         };
         self.opened.notify_one();
@@ -897,6 +916,7 @@ on_both_engines!(
     summary_retention_converges_without_offers_to_purge,
     summary_retention_passes_over_a_failing_source,
     pending_recovery_blocks_the_sync,
+    cancellation_interrupts_due_sync_without_failing_or_postponing_source,
 );
 
 async fn sources_validate_seal_and_announce(harness: &Harness) {
@@ -2623,4 +2643,111 @@ async fn pending_recovery_blocks_the_sync(harness: &Harness) {
     let report = area.runtime.job.tick().await.expect("the tick runs");
     assert!(report.recovery_ran && !report.recovery_failed);
     assert_eq!(report.activated, 1, "{report:?}");
+}
+
+async fn cancellation_interrupts_due_sync_without_failing_or_postponing_source(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = area.source("Interrupted list").await;
+    let initial_next_sync_at = source.next_sync_at;
+    let blocked = Arc::new(tokio::sync::Notify::new());
+    // Send more than one batch (1 050 films) so the incomplete snapshot also
+    // has persisted offers that flow into existing pruning.
+    area.fetcher.push(Reply::BlockedAfterFirst(
+        films("Alpha", 1_050),
+        Arc::clone(&blocked),
+    ));
+    let stop = CancellationToken::new();
+    let runtime = Arc::clone(&area.runtime);
+    let stop_for_tick = stop.clone();
+    let tick = tokio::spawn(async move { runtime.job.tick_until(Some(&stop_for_tick)).await });
+
+    bounded("blocked sync body reaches chunk 2", blocked.notified()).await;
+    stop.cancel();
+
+    // If `job.rs` called `sync.run` without propagating `stop`, the pending
+    // second chunk would never unblock and this timeout would fail.
+    let report = tokio::time::timeout(Duration::from_secs(10), tick)
+        .await
+        .expect("cancelling tick_until must stop the blocked source sync promptly")
+        .expect("tick task did not panic")
+        .expect("tick succeeded");
+    assert_eq!(report.activated, 0, "{report:?}");
+    assert_eq!(
+        report.failed, 0,
+        "interruption is not a source failure: {report:?}"
+    );
+    assert!(!report.has_failures(), "{report:?}");
+
+    // Incomplete snapshot is failed as interrupted (never activated) and
+    // enters the existing prune path.
+    let history = area
+        .runtime
+        .sources
+        .snapshots(&source.id, None, Some(10))
+        .await
+        .expect("history reads");
+    assert_eq!(history.len(), 1);
+    assert_eq!(
+        history[0].status,
+        scryer_application::catalog_sources::SnapshotStatus::Failed
+    );
+    assert_eq!(history[0].failure_reason, Some(refusal::SYNC_INTERRUPTED));
+    let refreshed = area
+        .runtime
+        .sources
+        .get(&source.id)
+        .await
+        .expect("source reads");
+    assert_eq!(refreshed.last_sync_outcome, None);
+    assert_eq!(refreshed.last_sync_reason, None);
+    assert_eq!(
+        refreshed.next_sync_at, initial_next_sync_at,
+        "interruption must not postpone next_sync_at"
+    );
+    let due = harness
+        .store
+        .sources_due(area.clock.now(), 5)
+        .await
+        .expect("due reads");
+    assert_eq!(
+        due,
+        vec![source.id.clone()],
+        "source remains eligible on the next pass"
+    );
+    assert!(
+        area.events
+            .all()
+            .iter()
+            .all(|event| !matches!(event, CatalogSourceEvent::SyncFailed { .. })),
+        "interruption must not publish SyncFailed: {:?}",
+        area.events.all()
+    );
+    let purge_target = harness
+        .store
+        .next_snapshot_to_purge(None)
+        .await
+        .expect("prune lookup reads");
+    assert_eq!(
+        purge_target.map(|target| target.snapshot_id),
+        Some(history[0].id.clone()),
+        "incomplete interrupted snapshot flows into existing pruning"
+    );
+
+    // A subsequent real failure must not count the interrupted snapshot as a
+    // consecutive failure: backoff stays at the first-failure 15-minute step.
+    area.fetcher
+        .push(Reply::Refuse(CatalogRefusal::new(refusal::FETCH_FAILED)));
+    let failed_report = area.runtime.job.tick().await.expect("tick runs");
+    assert_eq!(failed_report.failed, 1, "{failed_report:?}");
+    let after_real_failure = area
+        .runtime
+        .sources
+        .get(&source.id)
+        .await
+        .expect("source reads");
+    assert_eq!(
+        after_real_failure.next_sync_at,
+        Some(area.clock.now() + chrono::Duration::seconds(900)),
+        "first real failure after interruption must use consecutive=0 (900s) backoff"
+    );
 }

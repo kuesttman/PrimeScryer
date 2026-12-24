@@ -37,10 +37,11 @@
 //! whole.
 //!
 //! Counts are cut at [`TITLES_PER_KEY_CAP`] without depending on which rows
-//! were read: each key reads at most that many distinct titles, chosen by
-//! title id in SQL, and only the count, never the choice, stops at the cap.
-//! At the cap the offer is `uncertain` whatever the facts list, so the titles
-//! under that key are not listed nor read further.
+//! were read: each key first detects saturation up to that cap across facets
+//! in SQL; when a key reaches the cap, a second batched SQL read selects the
+//! top eligible candidates for each offer's kind and year (ordered by evidence
+//! tier then title id) so homonymous titles of the wrong kind or a worse year
+//! never crowd out better candidates.
 //!
 //! Which IMDb ids belong to a title follows the upstream
 //! (`media/titles/store.rs`, `external_ids_support_title_hydration`): a film
@@ -63,10 +64,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use scryer_application::catalog_sources::{
-    AcceptedTarget, CompareOffer, ImdbKeys, ImdbRelation, LOCAL_FACTS_BATCH_MAX, LocalEpisode,
-    LocalFacts, LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, LocalTitle,
-    LocalTitleKind, OfferKind, Possession, Resolution, TITLES_PER_KEY_CAP, UNNUMBERED_EPISODE,
-    resolution_class,
+    AcceptedTarget, CATALOG_COMPARE_V2, CompareOffer, ImdbKeys, ImdbRelation,
+    LOCAL_FACTS_BATCH_MAX, LocalEpisode, LocalFacts, LocalFactsCollectError, LocalFactsCollector,
+    LocalFactsRequest, LocalTitle, LocalTitleKind, OfferKind, Possession, Resolution,
+    TITLES_PER_KEY_CAP, UNNUMBERED_EPISODE, resolution_class,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::MediaFacet;
@@ -350,6 +351,107 @@ fn form_sql(keys: usize, postgres: bool) -> String {
     )
 }
 
+/// Read 1b: eligible candidate selection for saturated lookup keys in one
+/// facet, scored with the same weights as [`CATALOG_COMPARE_V2`] (IMDb match
+/// first, then non-conflicting candidates by exact year > missing year >
+/// adjacent year, then conflicting IMDb last, tie-broken by title id), cut at
+/// [`TITLES_PER_KEY_CAP`] per `(key, scope, offer_year, imdb)`.
+///
+/// Binds each wanted row's `(term, wanted_year, spelling, candidate_scope,
+/// offer_year, imdb_prefixed, imdb_bare)`, then `facet`, then each row's
+/// `term` again for `s.match_term IN (...)` so
+/// `idx_title_search_terms_facet_match_term` is sought whichever side of the
+/// join the planner reads first.
+fn form_candidates_sql(keys: usize, facet: &MediaFacet, postgres: bool) -> String {
+    let own_name = if postgres {
+        "NOT s.derived"
+    } else {
+        "s.derived = 0"
+    };
+    let anime_filter = if *facet == MediaFacet::Anime {
+        format!(
+            " AND (w.candidate_scope = 'any' \
+             OR {} <> CASE w.candidate_scope \
+             WHEN 'movie' THEN '{SHAPE_SERIES}' \
+             WHEN 'episode' THEN '{SHAPE_MOVIE}' \
+             ELSE '' END)",
+            anime_shape_sql("t")
+        )
+    } else {
+        String::new()
+    };
+    let imdb_score = CATALOG_COMPARE_V2.imdb_score();
+    let exact_year_score = CATALOG_COMPARE_V2.title_year_score();
+    let missing_year_score = CATALOG_COMPARE_V2.title_year_missing_score();
+    let adjacent_year_score = CATALOG_COMPARE_V2.title_year_adjacent_score();
+    let episode_score = CATALOG_COMPARE_V2.series_episode_score();
+    let year_score_sql = format!(
+        "CASE WHEN w.candidate_scope = 'episode' THEN {episode_score} \
+         WHEN w.offer_year IS NOT NULL AND t.year = w.offer_year THEN {exact_year_score} \
+         WHEN w.offer_year IS NULL OR t.year IS NULL THEN {missing_year_score} \
+         ELSE {adjacent_year_score} END"
+    );
+    let evidence_score_sql = if *facet == MediaFacet::Series {
+        year_score_sql
+    } else {
+        let owns_every = if *facet == MediaFacet::Movie {
+            "1 = 1".to_owned()
+        } else {
+            format!("{} = '{SHAPE_MOVIE}'", anime_shape_sql("t"))
+        };
+        let same_imdb = format!(
+            "((t.imdb_id IS NOT NULL AND LOWER(t.imdb_id) IN (w.imdb_prefixed, w.imdb_bare)) \
+             OR EXISTS (SELECT 1 FROM title_external_ids xi \
+             WHERE xi.title_id = t.id AND (xi.source || '') = 'imdb' \
+             AND LOWER(xi.external_id) IN (w.imdb_prefixed, w.imdb_bare) \
+             AND ({owns_every} OR xi.external_kind IN ('', 'series'))))"
+        );
+        let other_imdb = format!(
+            "((t.imdb_id IS NOT NULL AND TRIM(t.imdb_id) <> '' \
+             AND LOWER(t.imdb_id) NOT IN (w.imdb_prefixed, w.imdb_bare)) \
+             OR EXISTS (SELECT 1 FROM title_external_ids xd \
+             WHERE xd.title_id = t.id AND (xd.source || '') = 'imdb' \
+             AND TRIM(xd.external_id) <> '' \
+             AND LOWER(xd.external_id) NOT IN (w.imdb_prefixed, w.imdb_bare) \
+             AND ({owns_every} OR xd.external_kind IN ('', 'series'))))"
+        );
+        format!(
+            "CASE WHEN w.imdb_prefixed IS NOT NULL AND {same_imdb} THEN {imdb_score} \
+             WHEN w.imdb_prefixed IS NOT NULL AND {other_imdb} THEN -1 \
+             ELSE {year_score_sql} END"
+        )
+    };
+    format!(
+        "WITH wanted(term, wanted_year, spelling, candidate_scope, offer_year, \
+         imdb_prefixed, imdb_bare) AS (VALUES {}), \
+         found AS (SELECT DISTINCT w.term AS term, w.wanted_year AS wanted_year, \
+         w.spelling AS spelling, w.candidate_scope AS candidate_scope, \
+         w.offer_year AS offer_year, w.imdb_prefixed AS imdb_prefixed, \
+         w.imdb_bare AS imdb_bare, s.title_id AS title_id, \
+         {evidence_score_sql} AS evidence_score \
+         FROM wanted w CROSS JOIN title_search_terms s JOIN titles t ON t.id = s.title_id \
+         WHERE s.facet = {{}} AND s.match_term IN ({}) AND s.match_term = w.term \
+         AND s.term_kind IN ('name', 'alias', 'tagged_alias') AND {own_name} \
+         AND (w.wanted_year IS NULL \
+         OR (s.match_year = w.wanted_year AND s.literal_term = w.spelling)) \
+         AND (w.offer_year IS NULL OR t.year IS NULL \
+         OR t.year BETWEEN w.offer_year - 1 AND w.offer_year + 1){anime_filter}), \
+         ranked AS (SELECT term, wanted_year, spelling, candidate_scope, offer_year, \
+         imdb_prefixed, imdb_bare, title_id, evidence_score, \
+         ROW_NUMBER() OVER (PARTITION BY term, wanted_year, spelling, candidate_scope, \
+         offer_year, imdb_prefixed, imdb_bare \
+         ORDER BY evidence_score DESC, title_id ASC) AS key_rank FROM found) \
+         SELECT term, wanted_year, spelling, candidate_scope, offer_year, \
+         imdb_prefixed, imdb_bare, title_id, evidence_score FROM ranked \
+         WHERE key_rank <= {TITLES_PER_KEY_CAP}",
+        values_rows(
+            keys,
+            "({}, CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT))"
+        ),
+        placeholders(keys)
+    )
+}
+
 /// Read 2: titles holding one of the IMDb keys as their own id, at most
 /// [`TITLES_PER_KEY_CAP`] distinct titles per key. Binds the keys, then the
 /// keys again for each branch's `IN` (see [`Reader::fetch_listed`]). The
@@ -556,9 +658,39 @@ fn file_class(row: &SqlRow) -> AppResult<Option<Resolution>> {
     Ok(resolution_class(width, height))
 }
 
+/// Lookup key for saturated candidate selection: the form key plus the offer's
+/// candidate scope (`"movie"`, `"episode"`, `"any"`), year, and optional IMDb
+/// `(prefixed, bare)` pair.
+type CandidateKey = (FormKey, &'static str, Option<i64>, Option<(String, String)>);
+
+fn candidate_scope_for(offer: &CompareOffer<'_>) -> &'static str {
+    match offer.kind {
+        OfferKind::Movie => "movie",
+        OfferKind::Episode => "episode",
+        OfferKind::Unknown => {
+            if offer.season_number.is_some() && offer.episode_number.is_some() {
+                "any"
+            } else {
+                "movie"
+            }
+        }
+    }
+}
+
+fn parse_candidate_scope(value: &str) -> AppResult<&'static str> {
+    match value {
+        "movie" => Ok("movie"),
+        "episode" => Ok("episode"),
+        "any" => Ok("any"),
+        _ => Err(unknown_title("a candidate scope")),
+    }
+}
+
 /// What one offer needs read.
 struct OfferPlan<'r> {
     keys: Vec<FormKey>,
+    candidate_scope: &'static str,
+    year: Option<i64>,
     /// Film offers only.
     imdb: Option<ImdbKeys>,
     /// Season and episode, when the offer carries both.
@@ -581,21 +713,35 @@ impl<'r> OfferPlan<'r> {
         };
         Self {
             keys,
+            candidate_scope: candidate_scope_for(offer),
+            year: offer.year,
             imdb,
             numbers: offer.season_number.zip(offer.episode_number),
             accepted: request.accepted,
         }
     }
+
+    fn candidate_keys(&self) -> impl Iterator<Item = CandidateKey> + '_ {
+        let imdb_pair = self.imdb.as_ref().map(|keys| {
+            let [prefixed, bare] = keys.lookup_keys();
+            (prefixed.to_owned(), bare.to_owned())
+        });
+        self.keys
+            .iter()
+            .cloned()
+            .map(move |key| (key, self.candidate_scope, self.year, imdb_pair.clone()))
+    }
 }
 
 /// The titles one offer found by its keys, before the titles are read.
 struct Found {
-    /// Titles under the lookup keys; complete below the cap.
+    /// Titles under the lookup keys; complete below the cap, or the top
+    /// eligible candidates when saturated.
     under_form: BTreeSet<String>,
     form_count: usize,
     imdb_count: usize,
-    /// Titles to list: the keys' titles below the cap and the accepted
-    /// target.
+    /// Titles to list: the keys' titles (or selected candidates when
+    /// saturated), IMDb matches and the accepted target.
     listed: BTreeSet<String>,
 }
 
@@ -603,16 +749,39 @@ impl Found {
     fn new(
         plan: &OfferPlan<'_>,
         by_form: &BTreeMap<FormKey, BTreeSet<String>>,
+        by_candidates: &BTreeMap<CandidateKey, BTreeMap<String, i64>>,
         by_imdb: &BTreeMap<String, BTreeSet<String>>,
     ) -> Self {
-        let under_form = plan
+        let raw_under_form = plan
             .keys
             .iter()
             .filter_map(|key| by_form.get(key))
             .flatten()
             .cloned()
             .collect::<BTreeSet<_>>();
-        let form_count = under_form.len().min(TITLES_PER_KEY_CAP);
+        let form_count = raw_under_form.len().min(TITLES_PER_KEY_CAP);
+        let under_form = if form_count < TITLES_PER_KEY_CAP {
+            raw_under_form
+        } else {
+            let mut best_score_by_id = BTreeMap::<String, i64>::new();
+            for candidate_key in plan.candidate_keys() {
+                if let Some(entries) = by_candidates.get(&candidate_key) {
+                    for (title_id, &score) in entries {
+                        best_score_by_id
+                            .entry(title_id.clone())
+                            .and_modify(|current| *current = (*current).max(score))
+                            .or_insert(score);
+                    }
+                }
+            }
+            let mut ranked = best_score_by_id.into_iter().collect::<Vec<_>>();
+            ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            ranked
+                .into_iter()
+                .take(TITLES_PER_KEY_CAP)
+                .map(|(title_id, _)| title_id)
+                .collect()
+        };
         let with_imdb = plan
             .imdb
             .iter()
@@ -623,12 +792,8 @@ impl Found {
             .collect::<BTreeSet<_>>();
         let imdb_count = with_imdb.len().min(TITLES_PER_KEY_CAP);
         let mut listed = BTreeSet::new();
-        if form_count < TITLES_PER_KEY_CAP {
-            listed.extend(under_form.iter().cloned());
-        }
-        if imdb_count < TITLES_PER_KEY_CAP {
-            listed.extend(with_imdb);
-        }
+        listed.extend(under_form.iter().cloned());
+        listed.extend(with_imdb.iter().take(TITLES_PER_KEY_CAP).cloned());
         if let Some(target) = plan.accepted {
             listed.insert(target.title_id.to_owned());
         }
@@ -720,6 +885,73 @@ async fn read_forms(
                 ),
                 row.text("title_id")?,
             );
+        }
+    }
+    Ok(by_key)
+}
+
+async fn read_form_candidates(
+    reader: &mut Reader,
+    keys: &[CandidateKey],
+) -> AppResult<BTreeMap<CandidateKey, BTreeMap<String, i64>>> {
+    if keys.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let postgres = reader.is_postgres();
+    let mut by_key = BTreeMap::<CandidateKey, BTreeMap<String, i64>>::new();
+    for facet in &FACETS {
+        let rows = keys
+            .iter()
+            .filter(|(_, scope, _, _)| match facet {
+                MediaFacet::Movie => *scope == "movie" || *scope == "any",
+                MediaFacet::Series => *scope == "episode" || *scope == "any",
+                MediaFacet::Anime => true,
+            })
+            .map(
+                |((term, wanted_year, spelling), scope, offer_year, imdb_pair)| {
+                    let (imdb_prefixed, imdb_bare) = match imdb_pair {
+                        Some((prefixed, bare)) => (Some(prefixed.clone()), Some(bare.clone())),
+                        None => (None, None),
+                    };
+                    vec![
+                        SqlArg::Text(term.clone()),
+                        SqlArg::OptI64(*wanted_year),
+                        SqlArg::OptText(spelling.clone()),
+                        SqlArg::Text((*scope).to_owned()),
+                        SqlArg::OptI64(*offer_year),
+                        SqlArg::OptText(imdb_prefixed),
+                        SqlArg::OptText(imdb_bare),
+                    ]
+                },
+            )
+            .collect::<Vec<_>>();
+        if rows.is_empty() {
+            continue;
+        }
+        let facet_arg = [SqlArg::Text(facet.as_str().to_owned())];
+        let sql = |count| form_candidates_sql(count, facet, postgres);
+        for row in &reader.fetch_listed(&rows, &facet_arg, &[0], sql).await? {
+            let imdb_pair = row
+                .opt_text("imdb_prefixed")?
+                .zip(row.opt_text("imdb_bare")?);
+            let key = (
+                (
+                    row.text("term")?,
+                    row.opt_i64("wanted_year")?,
+                    row.opt_text("spelling")?,
+                ),
+                parse_candidate_scope(&row.text("candidate_scope")?)?,
+                row.opt_i64("offer_year")?,
+                imdb_pair,
+            );
+            let title_id = row.text("title_id")?;
+            let score = row.i64("evidence_score")?;
+            by_key
+                .entry(key)
+                .or_default()
+                .entry(title_id)
+                .and_modify(|current| *current = (*current).max(score))
+                .or_insert(score);
         }
     }
     Ok(by_key)
@@ -844,6 +1076,21 @@ async fn gather(
     // 1 and 2: the titles under each lookup key and with each IMDb key.
     let form_keys = sorted(plans.iter().flat_map(|plan| plan.keys.iter().cloned()));
     let by_form = read_forms(reader, &form_keys).await?;
+    let saturated_candidate_keys = sorted(plans.iter().flat_map(|plan| {
+        let form_count = plan
+            .keys
+            .iter()
+            .filter_map(|key| by_form.get(key))
+            .flatten()
+            .collect::<BTreeSet<_>>()
+            .len();
+        if form_count >= TITLES_PER_KEY_CAP {
+            plan.candidate_keys().collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        }
+    }));
+    let by_candidates = read_form_candidates(reader, &saturated_candidate_keys).await?;
     let imdb_keys = sorted(
         plans
             .iter()
@@ -854,7 +1101,7 @@ async fn gather(
     let by_imdb = read_imdb(reader, &imdb_keys).await?;
     let found = plans
         .iter()
-        .map(|plan| Found::new(plan, &by_form, &by_imdb))
+        .map(|plan| Found::new(plan, &by_form, &by_candidates, &by_imdb))
         .collect::<Vec<_>>();
 
     // 3: the titles to list.

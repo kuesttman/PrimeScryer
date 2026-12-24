@@ -52,7 +52,7 @@ pub async fn read_offer_urls(
     let handle = Handle::current();
     tokio::task::spawn_blocking(move || {
         scan(
-            BodyReader::new(body, handle),
+            BodyReader::new(body, handle, None),
             source_url.expose_raw(),
             M3uLimits {
                 max_total_bytes: limits.max_list_bytes,
