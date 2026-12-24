@@ -8095,6 +8095,7 @@ const de: LocaleDictionary = {
   "queue.state.extracting": "Wird entpackt",
   "queue.state.postProcessing": "Nachbearbeitung",
   "queue.state.paused": "Pausiert",
+  "queue.state.completedWithoutImport": "Ohne Import abgeschlossen",
   "queue.state.completed": "Abgeschlossen",
   "queue.state.importedSeeding": "Importiert · Seeding",
   "queue.state.importing": "Wird importiert",

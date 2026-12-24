@@ -4862,6 +4862,7 @@ const cs: LocaleDictionary = {
   "queue.state.extracting": "Rozbaluje se",
   "queue.state.postProcessing": "Zpracování po stažení",
   "queue.state.paused": "Pozastaveno",
+  "queue.state.completedWithoutImport": "Dokončeno bez importu",
   "queue.state.completed": "Dokončeno",
   "queue.state.importedSeeding": "Importováno · Seeduje se",
   "queue.state.importing": "Importuje se",

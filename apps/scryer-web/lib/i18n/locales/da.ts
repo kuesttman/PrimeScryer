@@ -7741,6 +7741,7 @@ const da: LocaleDictionary = {
   "queue.state.extracting": "Udpakker",
   "queue.state.postProcessing": "Efterbehandling",
   "queue.state.paused": "På pause",
+  "queue.state.completedWithoutImport": "Fuldført uden import",
   "queue.state.completed": "Fuldført",
   "queue.state.importedSeeding": "Importeret · Seeder",
   "queue.state.importing": "Importerer",

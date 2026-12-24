@@ -42283,6 +42283,10 @@ enum TrackedDownloadStateValue {
 	"""
 	IMPORT_DISMISSED
 	"""
+	Download completed with automatic import deferred.
+	"""
+	COMPLETED_WITHOUT_IMPORT
+	"""
 	Download was ignored.
 	"""
 	IGNORED

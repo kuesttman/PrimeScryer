@@ -8100,6 +8100,7 @@ const it: LocaleDictionary = {
   "queue.state.extracting": "Estrazione",
   "queue.state.postProcessing": "Post-elaborazione",
   "queue.state.paused": "In pausa",
+  "queue.state.completedWithoutImport": "Completato senza importazione",
   "queue.state.completed": "Completato",
   "queue.state.importedSeeding": "Importato · Seeding",
   "queue.state.importing": "Importazione",

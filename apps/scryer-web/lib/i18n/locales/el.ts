@@ -7909,6 +7909,7 @@ const el: LocaleDictionary = {
   "queue.state.extracting": "Αποσυμπίεση",
   "queue.state.postProcessing": "Μετεπεξεργασία",
   "queue.state.paused": "Σε παύση",
+  "queue.state.completedWithoutImport": "Ολοκληρώθηκε χωρίς εισαγωγή",
   "queue.state.completed": "Ολοκληρώθηκε",
   "queue.state.importedSeeding": "Εισήχθη · Seeding",
   "queue.state.importing": "Εισαγωγή",

@@ -753,8 +753,13 @@ fn client_locator_chunk_predicate<'a>(
 /// `LIMIT` cuts an already-filtered set;
 /// `terminal_history_states_match_the_domain_definition` pins the list to
 /// [`TrackedDownloadState::is_terminal`].
-const TERMINAL_HISTORY_TRACKED_STATES: [&str; 4] =
-    ["imported", "failed", "ignored", "import_dismissed"];
+const TERMINAL_HISTORY_TRACKED_STATES: [&str; 5] = [
+    "imported",
+    "failed",
+    "ignored",
+    "import_dismissed",
+    "completed_without_import",
+];
 
 /// Durable download-history rows.
 ///
@@ -6421,6 +6426,7 @@ mod seed_goal_tests {
             TrackedDownloadState::FailedPending,
             TrackedDownloadState::Failed,
             TrackedDownloadState::ImportDismissed,
+            TrackedDownloadState::CompletedWithoutImport,
             TrackedDownloadState::Ignored,
         ]
         .into_iter()

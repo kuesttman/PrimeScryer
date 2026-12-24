@@ -7755,6 +7755,7 @@ const uk: LocaleDictionary = {
   "queue.state.extracting": "Розпакування",
   "queue.state.postProcessing": "Постобробка",
   "queue.state.paused": "Призупинено",
+  "queue.state.completedWithoutImport": "Завершено без імпорту",
   "queue.state.completed": "Завершено",
   "queue.state.importedSeeding": "Імпортовано · Роздача",
   "queue.state.importing": "Імпорт",

@@ -334,9 +334,17 @@ impl HttpDownloadClient {
         key: &str,
         download_id: scryer_domain::download_identity::DownloadId,
     ) -> AppResult<DownloadGrabResult> {
-        let stem = selection::validate_output_basename(
-            request.release_title.as_deref().unwrap_or_default(),
-        )?;
+        let stem = request
+            .release_title
+            .as_deref()
+            .filter(|stem| !stem.is_empty())
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    scryer_application::catalog_sources::refusal::OFFER_FILENAME_INVALID,
+                    "the catalog offer has no output name",
+                )
+            })?;
+        linked::validate_job_folder(stem)?;
         let plan = linked::LinkedJobRequest {
             download_id: Some(download_id.to_wire()),
             title_id: request.title.id.clone(),
@@ -875,7 +883,8 @@ pub(crate) fn queue_item_for(
         delete_error_message: None,
         is_scryer_origin: true,
         source_provider: None,
-        tracked_state: None,
+        tracked_state: (job.state == HttpJobState::Completed && catalog_job(job))
+            .then_some(scryer_domain::TrackedDownloadState::CompletedWithoutImport),
         tracked_status: None,
         tracked_status_messages: if failed && job.error_reason.is_some() {
             job.error.iter().cloned().collect()

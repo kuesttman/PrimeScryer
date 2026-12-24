@@ -264,6 +264,7 @@ fn download_history_item_from_terminal_row(
             Some(scryer_domain::ImportStatus::Completed),
         ),
         TrackedDownloadState::Failed => (DownloadQueueState::Failed, None),
+        TrackedDownloadState::CompletedWithoutImport => (DownloadQueueState::Completed, None),
         // A dismissed grab is closed history; the display layer reads
         // `Ignored` off the tracked state, not off the client state.
         TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed => (DownloadQueueState::Completed, None),

@@ -7966,6 +7966,7 @@ const nl: LocaleDictionary = {
   "queue.state.extracting": "Uitpakken",
   "queue.state.postProcessing": "Post-processing",
   "queue.state.paused": "Gepauzeerd",
+  "queue.state.completedWithoutImport": "Voltooid zonder import",
   "queue.state.completed": "Voltooid",
   "queue.state.importedSeeding": "Geïmporteerd · Seeding",
   "queue.state.importing": "Importeren",

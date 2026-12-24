@@ -183,6 +183,7 @@ pub fn arr_queue_states(
         Some(TrackedDownloadState::ImportBlocked) => "importBlocked",
         Some(TrackedDownloadState::FailedPending) => "failedPending",
         Some(TrackedDownloadState::Failed) => "failed",
+        Some(TrackedDownloadState::CompletedWithoutImport) => "completed",
         Some(TrackedDownloadState::ImportDismissed | TrackedDownloadState::Ignored) => "ignored",
         None => match state {
             DownloadQueueState::Completed | DownloadQueueState::ImportPending => "importPending",

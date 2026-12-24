@@ -7871,6 +7871,7 @@ const ko: LocaleDictionary = {
   "queue.state.extracting": "압축 해제 중",
   "queue.state.postProcessing": "후처리 중",
   "queue.state.paused": "일시 중지",
+  "queue.state.completedWithoutImport": "가져오기 없이 완료",
   "queue.state.completed": "완료됨",
   "queue.state.importedSeeding": "가져옴 · 시딩 중",
   "queue.state.importing": "가져오는 중",

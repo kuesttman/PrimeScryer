@@ -7773,6 +7773,7 @@ const hu: LocaleDictionary = {
   "queue.state.extracting": "Kibontás",
   "queue.state.postProcessing": "Utófeldolgozás",
   "queue.state.paused": "Szüneteltetve",
+  "queue.state.completedWithoutImport": "Befejezve importálás nélkül",
   "queue.state.completed": "Befejezve",
   "queue.state.importedSeeding": "Importálva · Seedelés",
   "queue.state.importing": "Importálás",

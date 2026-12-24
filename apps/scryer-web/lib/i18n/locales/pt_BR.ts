@@ -8098,6 +8098,7 @@ const pt_BR: LocaleDictionary = {
   "queue.state.extracting": "Extraindo",
   "queue.state.postProcessing": "Pós-processamento",
   "queue.state.paused": "Pausado",
+  "queue.state.completedWithoutImport": "Concluído sem importação",
   "queue.state.completed": "Concluído",
   "queue.state.importedSeeding": "Importado · Semeando",
   "queue.state.importing": "Importando",

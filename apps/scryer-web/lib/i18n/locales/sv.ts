@@ -7745,6 +7745,7 @@ const sv: LocaleDictionary = {
   "queue.state.extracting": "Packar upp",
   "queue.state.postProcessing": "Efterbehandling",
   "queue.state.paused": "Pausad",
+  "queue.state.completedWithoutImport": "Slutfört utan import",
   "queue.state.completed": "Slutförd",
   "queue.state.importedSeeding": "Importerad · distribuerar",
   "queue.state.importing": "Importerar",

@@ -4576,6 +4576,7 @@ const zh_HK: LocaleDictionary = {
   "queue.state.extracting": "解壓中",
   "queue.state.postProcessing": "後處理中",
   "queue.state.paused": "已暫停",
+  "queue.state.completedWithoutImport": "已完成，未匯入",
   "queue.state.completed": "已完成",
   "queue.state.importedSeeding": "已導入 · 做種中",
   "queue.state.importing": "正在導入",

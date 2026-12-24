@@ -2464,6 +2464,7 @@ const ru: LocaleDictionary = {
   "queue.state.extracting": "Распаковка",
   "queue.state.postProcessing": "Постобработка",
   "queue.state.paused": "Приостановлено",
+  "queue.state.completedWithoutImport": "Завершено без импорта",
   "queue.state.completed": "Завершено",
   "queue.state.importing": "Импортируется",
   "queue.state.importPending": "Ожидает импорта",

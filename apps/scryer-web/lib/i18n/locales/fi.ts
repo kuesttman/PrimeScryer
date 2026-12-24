@@ -7722,6 +7722,7 @@ const fi: LocaleDictionary = {
   "queue.state.extracting": "Puretaan",
   "queue.state.postProcessing": "Jälkikäsittely",
   "queue.state.paused": "Keskeytetty",
+  "queue.state.completedWithoutImport": "Valmis ilman tuontia",
   "queue.state.completed": "Valmis",
   "queue.state.importedSeeding": "Tuotu · jaetaan",
   "queue.state.importing": "Tuodaan",

@@ -8037,6 +8037,7 @@ const ja: LocaleDictionary = {
   "queue.state.extracting": "展開中",
   "queue.state.postProcessing": "後処理中",
   "queue.state.paused": "一時停止",
+  "queue.state.completedWithoutImport": "ダウンロード完了（インポートなし）",
   "queue.state.completed": "完了",
   "queue.state.importedSeeding": "インポート済み · シード中",
   "queue.state.importing": "インポート中",

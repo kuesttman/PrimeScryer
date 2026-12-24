@@ -7823,6 +7823,7 @@ const pl: LocaleDictionary = {
   "queue.state.extracting": "Rozpakowywanie",
   "queue.state.postProcessing": "Przetwarzanie końcowe",
   "queue.state.paused": "Wstrzymane",
+  "queue.state.completedWithoutImport": "Ukończono bez importu",
   "queue.state.completed": "Ukończone",
   "queue.state.importedSeeding": "Zaimportowane · seedowanie",
   "queue.state.importing": "Importowanie",

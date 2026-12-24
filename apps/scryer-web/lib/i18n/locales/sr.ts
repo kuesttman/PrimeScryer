@@ -7748,6 +7748,7 @@ const sr: LocaleDictionary = {
   "queue.state.extracting": "Распакивање",
   "queue.state.postProcessing": "Накнадна обрада",
   "queue.state.paused": "Паузирано",
+  "queue.state.completedWithoutImport": "Završeno bez uvoza",
   "queue.state.completed": "Завршено",
   "queue.state.importedSeeding": "Увезено · донира",
   "queue.state.importing": "Увози се",

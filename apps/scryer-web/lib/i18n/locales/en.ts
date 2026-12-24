@@ -7612,6 +7612,7 @@ const en: LocaleDictionary = {
   "queue.state.extracting": "Extracting",
   "queue.state.postProcessing": "Post-Processing",
   "queue.state.paused": "Paused",
+  "queue.state.completedWithoutImport": "Completed without import",
   "queue.state.completed": "Completed",
   "queue.state.importedSeeding": "Imported · Seeding",
   "queue.state.importing": "Importing",

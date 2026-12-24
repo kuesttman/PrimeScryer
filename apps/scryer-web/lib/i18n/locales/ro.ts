@@ -7890,6 +7890,7 @@ const ro: LocaleDictionary = {
   "queue.state.extracting": "Se extrage",
   "queue.state.postProcessing": "Post-procesare",
   "queue.state.paused": "Întrerupt",
+  "queue.state.completedWithoutImport": "Finalizat fără import",
   "queue.state.completed": "Finalizat",
   "queue.state.importedSeeding": "Importat · Partajare",
   "queue.state.importing": "Se importă",

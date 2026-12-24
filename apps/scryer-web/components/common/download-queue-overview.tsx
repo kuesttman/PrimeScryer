@@ -163,6 +163,9 @@ function queueStatusLabel(
   queueItem: DownloadQueueItem,
   t: ReturnType<typeof useTranslate>,
 ): string {
+  if (queueItem.trackedState === "COMPLETED_WITHOUT_IMPORT") {
+    return t("queue.state.completedWithoutImport");
+  }
   const stateKey = queueBadgeStateKey(queueItem);
   const stageLabel =
     queueItem.attentionReason?.trim() ??

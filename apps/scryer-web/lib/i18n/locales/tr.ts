@@ -7611,6 +7611,7 @@ const tr: LocaleDictionary = {
   "queue.state.extracting": "Çıkarılıyor",
   "queue.state.postProcessing": "Son işlem",
   "queue.state.paused": "Duraklatıldı",
+  "queue.state.completedWithoutImport": "İçe aktarılmadan tamamlandı",
   "queue.state.completed": "Tamamlandı",
   "queue.state.importedSeeding": "İçe aktarıldı · Gönderiliyor",
   "queue.state.importing": "İçe aktarılıyor",

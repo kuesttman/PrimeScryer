@@ -4277,6 +4277,11 @@ pub(crate) async fn finalize_tracked_terminal_state_for_download_with(
             .forget_settled_download(title_id);
     }
 
+    // Catalog completion retains the payload for explicit future import.
+    if state == TrackedDownloadState::CompletedWithoutImport {
+        return;
+    }
+
     let cleanup = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
         app, td, state, cache,
     )
