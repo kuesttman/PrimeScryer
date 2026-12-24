@@ -4,10 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::BufRead;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use primescryer_m3u::{M3uItem, M3uLimits, M3uParser, RejectReason, SecretUrl};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 
 use super::domain::OfferKey;
 use super::fetch::CatalogListFetcher;
@@ -41,6 +43,7 @@ impl fmt::Debug for OfferUrl {
 }
 
 const MAX_CACHED_URLS_PER_SOURCE: usize = 1_000;
+const CACHE_VALIDITY: Duration = Duration::from_mins(1);
 
 type ResolveResult = Result<OfferUrl, CatalogRefusal>;
 
@@ -71,6 +74,7 @@ struct ActiveRead {
 
 struct CachedRead {
     revision: i64,
+    expires_at: Instant,
     urls: OfferUrls,
 }
 
@@ -89,8 +93,8 @@ struct SourceReadQueue {
 }
 
 /// Keeps one playlist read in flight per source. A normal request for a key
-/// already being read can join that pass. URLs for pending keys are kept
-/// in memory until used or invalidated.
+/// already being read can join that pass. Cached hits are consumed on use.
+/// Hits and misses expire together or when the source is invalidated.
 pub struct OfferUrlResolver {
     queues: Mutex<HashMap<String, Arc<SourceReadQueue>>>,
     fetcher: Arc<dyn CatalogListFetcher>,
@@ -144,7 +148,9 @@ impl OfferUrlResolver {
                 .state
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            if let Some(cache) = &mut state.cache {
+            if let Some(cache) = &mut state.cache
+                && cache.urls.get(key).is_some_and(Result::is_ok)
+            {
                 cache.urls.remove(key);
             }
             if let Some(active) = &mut state.active {
@@ -185,16 +191,17 @@ impl OfferUrlResolver {
             }
             state.revision = Some(request.revision);
             if request.fresh
-                || state
-                    .cache
-                    .as_ref()
-                    .is_some_and(|cache| cache.revision != request.revision)
+                || state.cache.as_ref().is_some_and(|cache| {
+                    cache.revision != request.revision || cache.expires_at <= Instant::now()
+                })
             {
                 state.cache = None;
             }
             if let Some(cached) = &mut state.cache {
-                cached.urls.retain(|key, _| {
-                    request.pending_keys.contains(key) || key == &request.requested_key
+                cached.urls.retain(|key, result| {
+                    result.is_err()
+                        || request.pending_keys.contains(key)
+                        || key == &request.requested_key
                 });
                 if let Some(result) = cached.urls.get(&request.requested_key) {
                     if result.is_err() {
@@ -317,6 +324,7 @@ impl OfferUrlResolver {
             {
                 state.cache = Some(CachedRead {
                     revision,
+                    expires_at: Instant::now() + CACHE_VALIDITY,
                     urls: urls
                         .into_iter()
                         .filter(|(key, result)| {
@@ -587,6 +595,7 @@ mod tests {
             assert!(starts.try_recv().is_err());
 
             for _ in 0..2 {
+                resolver.forget_offer("source-a", &missing_key);
                 assert_eq!(
                     resolver
                         .resolve(request(missing_key.clone(), false))
