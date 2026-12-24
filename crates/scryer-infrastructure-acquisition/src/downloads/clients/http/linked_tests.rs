@@ -950,13 +950,21 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
             http_release_refusal::UNKNOWN_CONTAINER,
         ),
     ] {
-        let mut request = job_request(&download_id.as_str(), vec![media("fixture.bin", &key)]);
+        let mut request = job_request(
+            &download_id.as_str(),
+            vec![file(HttpFileRole::Media, "fixture.bin", &key, None)],
+        );
         request.download_id = Some(download_id.to_wire());
         request.verify.require_video = false;
         let id = engine.add_linked_job(request).await.unwrap();
         let done = wait_for(&engine, &id, |job| job.state.is_terminal()).await;
         assert_eq!(done.state, HttpJobState::Failed);
-        assert_eq!(done.error_reason.as_deref(), Some(reason));
+        assert_eq!(
+            done.error_reason.as_deref(),
+            Some(reason),
+            "{:?}",
+            done.error
+        );
         assert!(
             !tokio::fs::try_exists(&done.files[0].final_path)
                 .await
