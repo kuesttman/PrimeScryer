@@ -393,12 +393,13 @@ async fn sqlite_restore_of_a_full_bundle_clears_and_reimports_fork_tables() {
 // Migration 0001: the catalog tables in a real backup
 // ---------------------------------------------------------------------------
 
-pub(crate) const CATALOG_TABLES: [&str; 5] = [
+pub(crate) const CATALOG_TABLES: [&str; 6] = [
     "ps_catalog_sources",
     "ps_catalog_source_snapshots",
     "ps_catalog_offers",
     "ps_catalog_matches",
     "ps_catalog_review_decisions",
+    "ps_catalog_offer_downloads",
 ];
 
 /// Synthetic rows in every catalog table; no real source, title or path.
@@ -445,6 +446,13 @@ INSERT INTO ps_catalog_review_decisions
      offer_title, decided_by_user_id, decided_at)
 VALUES ('source-a', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1,
         'accept', 'title-a', NULL, 'Filme A (2001)', 'user-a', '2026-01-01T00:03:00.000Z');
+INSERT INTO ps_catalog_offer_downloads
+    (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
+     target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at, closed_at)
+VALUES ('5d03c86e-e2c6-4fa9-a679-2f6a01085b53', 'source-a', 'snapshot-a', 'offer-a',
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1, 'title-a', '[]',
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'filme_a.2001',
+        '2026-01-01T00:04:00.000Z', '2026-01-01T00:08:00.000Z');
 "#;
 
 /// Rows added after the export: a second source with its own snapshot,

@@ -2645,6 +2645,14 @@ type CatalogSourcePayload {
 	"""
 	enabled: Boolean!
 	"""
+	Whether acquisition is authorized for this source.
+	"""
+	acquisitionEnabled: Boolean!
+	"""
+	Maximum simultaneous transfers from this source.
+	"""
+	acquisitionConnections: Int!
+	"""
 	How often the schedule syncs the source, in seconds.
 	"""
 	syncIntervalSeconds: Int!
@@ -26703,6 +26711,10 @@ type MutationRoot {
 		"""
 		input: UpdateCatalogSourceInput!
 	): CatalogSourcePayload!
+	"""
+	Configure acquisition authorization and concurrency for a catalog source.
+	"""
+	configureCatalogSourceAcquisition(id: ID!, enabled: Boolean!, connections: Int!): CatalogSourcePayload!
 	"""
 	Archive a catalog source: it stops syncing at once and its decisions stay.
 	"""

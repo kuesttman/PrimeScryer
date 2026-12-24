@@ -23,6 +23,8 @@ fn source() -> CatalogSource {
         url_encrypted: Some("ciphertext".into()),
         url_revision: 0,
         enabled: true,
+        acquisition_enabled: false,
+        acquisition_connections: 1,
         network_policy: NetworkPolicy::PublicOnly,
         sync_interval: SyncInterval::default(),
         next_sync_at: Some(at(60)),

@@ -84,6 +84,10 @@ pub const OFFER_URL_MISSING: &str = "CATALOG_SOURCE_OFFER_URL_MISSING";
 pub const OFFER_URL_AMBIGUOUS: &str = "CATALOG_SOURCE_OFFER_URL_AMBIGUOUS";
 /// The offer cannot supply a safe, meaningful output name.
 pub const OFFER_FILENAME_INVALID: &str = "CATALOG_SOURCE_OFFER_FILENAME_INVALID";
+/// The requested transfer limit is outside the supported range.
+pub const ACQUISITION_CONNECTIONS_INVALID: &str = "CATALOG_SOURCE_ACQUISITION_CONNECTIONS_INVALID";
+/// The source has no recoverable playlist to resolve an offer at transfer time.
+pub const ACQUISITION_UPLOAD_UNAVAILABLE: &str = "CATALOG_SOURCE_ACQUISITION_UPLOAD_UNAVAILABLE";
 /// A line of the list is longer than 64 KiB.
 pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
 /// The list has more entries than one snapshot keeps.
@@ -233,6 +237,8 @@ pub const ALL: &[&str] = &[
     OFFER_URL_MISSING,
     OFFER_URL_AMBIGUOUS,
     OFFER_FILENAME_INVALID,
+    ACQUISITION_CONNECTIONS_INVALID,
+    ACQUISITION_UPLOAD_UNAVAILABLE,
     LINE_TOO_LONG,
     TOO_MANY_ENTRIES,
     TOO_MANY_CREDENTIALS,
@@ -469,6 +475,12 @@ pub fn describe(reason: &str) -> &'static str {
         OFFER_URL_MISSING => "the offer is missing from the current playlist",
         OFFER_URL_AMBIGUOUS => "the offer matches multiple URLs in the current playlist",
         OFFER_FILENAME_INVALID => "the offer does not supply a safe output filename",
+        ACQUISITION_CONNECTIONS_INVALID => {
+            "the source transfer limit is outside the supported range"
+        }
+        ACQUISITION_UPLOAD_UNAVAILABLE => {
+            "the uploaded source has no recoverable playlist for acquisition"
+        }
         LINE_TOO_LONG => "a line of the catalog list is too long",
         TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
         TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",

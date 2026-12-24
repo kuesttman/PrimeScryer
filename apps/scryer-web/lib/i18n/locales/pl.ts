@@ -16659,6 +16659,16 @@ const pl: LocaleDictionary = {
     "Brak klucza szyfrowania potrzebnego do zapisania adresu URL źródła.",
   "catalogSources.refusal.fetchFailed": "Nie udało się pobrać listy.",
   "catalogSources.refusal.fetchTimeout": "Pobieranie listy trwało zbyt długo.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Oferty nie ma na bieżącej liście odtwarzania.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Do oferty pasuje kilka adresów URL na bieżącej liście odtwarzania.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Z oferty nie można utworzyć bezpiecznej nazwy pliku.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Limit transferów źródła musi wynosić od 1 do 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Przesłane źródło nie ma listy odtwarzania dostępnej do pobierania.",
   "catalogSources.refusal.hlsManifest":
     "Adres wskazuje na manifest strumienia, a nie na listę katalogu.",
   "catalogSources.refusal.idInvalid":

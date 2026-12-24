@@ -18,6 +18,8 @@ use super::refusal::{self, CatalogRefusal};
 
 /// Most sources per instance, archived ones included.
 pub const MAX_SOURCES: i64 = 100;
+/// Maximum transfer concurrency an operator can set for one source.
+pub const MAX_SOURCE_ACQUISITION_CONNECTIONS: i64 = 50;
 /// Longest source name, in characters.
 pub const MAX_SOURCE_NAME_CHARS: usize = 120;
 /// Longest id, in characters.
@@ -935,6 +937,10 @@ pub struct CatalogSource {
     pub url_revision: i64,
     /// Whether the schedule syncs it.
     pub enabled: bool,
+    /// Whether the operator authorized acquisition from this source.
+    pub acquisition_enabled: bool,
+    /// Maximum simultaneous transfers from this source.
+    pub acquisition_connections: i64,
     /// Destinations it may reach.
     pub network_policy: NetworkPolicy,
     /// Sync interval.
@@ -972,6 +978,12 @@ impl CatalogSource {
     pub fn validate(&self) -> Result<(), DomainViolation> {
         check_id("id", &self.id)?;
         check_text("name", self.name.as_str(), 1, MAX_SOURCE_NAME_CHARS)?;
+        check_range(
+            "acquisition_connections",
+            self.acquisition_connections,
+            1,
+            MAX_SOURCE_ACQUISITION_CONNECTIONS,
+        )?;
         if let Some(url) = &self.url_encrypted {
             check_text("url_encrypted", url, 1, usize::MAX)?;
         }

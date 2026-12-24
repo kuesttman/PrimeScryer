@@ -16849,6 +16849,16 @@ const ro: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Lista nu a putut fi descărcată.",
   "catalogSources.refusal.fetchTimeout":
     "Descărcarea listei a durat prea mult.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Oferta lipsește din lista de redare actuală.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Ofertei îi corespund mai multe adrese URL din lista de redare actuală.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Oferta nu oferă un nume de fișier sigur.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Limita de transferuri a sursei trebuie să fie între 1 și 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Sursa încărcată nu are o listă de redare disponibilă pentru descărcări.",
   "catalogSources.refusal.hlsManifest":
     "Adresa indică un manifest de streaming, nu o listă de catalog.",
   "catalogSources.refusal.idInvalid": "ID-ul sursei de catalog nu este valid.",

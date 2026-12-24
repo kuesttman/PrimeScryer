@@ -470,6 +470,15 @@ pub trait CatalogSourceRepository: Send + Sync {
     /// One source.
     async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>>;
 
+    /// Updates the acquisition authorization and transfer limit on an active source.
+    async fn configure_source_acquisition(
+        &self,
+        id: &str,
+        enabled: bool,
+        connections: i64,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome>;
+
     /// Sources by name, after `after_name`, at most `limit` (1 to 100);
     /// archived ones only when `include_archived`.
     async fn list_sources(

@@ -63,7 +63,7 @@ pub(super) const SOURCE_COLUMNS: &str = "id, name, adapter, origin, url_encrypte
     enabled, network_policy, sync_interval_seconds, next_sync_at, last_generation, last_sync_at,
     last_sync_outcome, last_sync_reason, last_sync_generation, last_sync_entries_accepted,
     last_sync_entries_rejected, archived_at, archived_by_user_id, created_by_user_id, created_at,
-    updated_at";
+    updated_at, acquisition_enabled, acquisition_connections";
 
 fn is_postgres_tx(tx: &SqlTx<'_>) -> bool {
     matches!(tx, SqlTx::Postgres(_))
@@ -174,6 +174,8 @@ fn source_from_row(row: &SqlRow) -> AppResult<CatalogSource> {
         url_encrypted: opt_source_url(row)?.map(|url| url.stored().to_owned()),
         url_revision: row.i64("url_revision")?,
         enabled: narrow_int(row, "enabled")? != 0,
+        acquisition_enabled: narrow_int(row, "acquisition_enabled")? != 0,
+        acquisition_connections: narrow_int(row, "acquisition_connections")?,
         network_policy,
         sync_interval,
         next_sync_at: row.opt_timestamp("next_sync_at")?,

@@ -16750,6 +16750,16 @@ const de: LocaleDictionary = {
     "Die Liste konnte nicht heruntergeladen werden.",
   "catalogSources.refusal.fetchTimeout":
     "Das Herunterladen der Liste hat zu lange gedauert.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Das Angebot fehlt in der aktuellen Wiedergabeliste.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "In der aktuellen Wiedergabeliste passen mehrere URLs zum Angebot.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Aus dem Angebot lässt sich kein sicherer Dateiname ableiten.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Das Übertragungslimit der Quelle muss zwischen 1 und 50 liegen.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Für die hochgeladene Quelle ist keine Wiedergabeliste für Downloads verfügbar.",
   "catalogSources.refusal.hlsManifest":
     "Die Adresse zeigt auf ein Stream-Manifest, nicht auf eine Katalogliste.",
   "catalogSources.refusal.idInvalid": "Die ID der Katalogquelle ist ungültig.",

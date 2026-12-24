@@ -16551,6 +16551,16 @@ const nb: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Listen kunne ikke lastes ned.",
   "catalogSources.refusal.fetchTimeout":
     "Nedlastingen av listen tok for lang tid.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Tilbudet mangler i den gjeldende spillelisten.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Tilbudet samsvarer med flere nettadresser i den gjeldende spillelisten.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Tilbudet gir ikke et sikkert filnavn.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Kildens overføringsgrense må være mellom 1 og 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Den opplastede kilden har ingen spilleliste tilgjengelig for nedlasting.",
   "catalogSources.refusal.hlsManifest":
     "Adressen peker til et strømmemanifest, ikke en katalogliste.",
   "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldig.",

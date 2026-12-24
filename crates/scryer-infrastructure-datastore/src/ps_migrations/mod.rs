@@ -105,6 +105,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0002_assisted_identification.sql"
         ),
     },
+    PsMigration {
+        version: 3,
+        description: "catalog_offer_downloads",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0003_catalog_offer_downloads.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0003_catalog_offer_downloads.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

@@ -16806,6 +16806,16 @@ const es: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "No se pudo descargar la lista.",
   "catalogSources.refusal.fetchTimeout":
     "La descarga de la lista tardó demasiado.",
+  "catalogSources.refusal.offerUrlMissing":
+    "La oferta no aparece en la lista de reproducción actual.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "La oferta coincide con varias URL de la lista de reproducción actual.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "La oferta no proporciona un nombre de archivo seguro.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "El límite de transferencias de la fuente debe estar entre 1 y 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "La fuente subida no tiene una lista de reproducción disponible para descargas.",
   "catalogSources.refusal.hlsManifest":
     "La dirección apunta a un manifiesto de transmisión, no a una lista de catálogo.",
   "catalogSources.refusal.idInvalid":

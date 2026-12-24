@@ -286,6 +286,26 @@ impl CatalogSourceService {
         self.sources.get_source(id).await?.ok_or_else(not_found)
     }
 
+    /// Sets the operator's authorization and simultaneous transfer limit.
+    pub async fn configure_acquisition(
+        &self,
+        id: &str,
+        enabled: bool,
+        connections: i64,
+    ) -> AppResult<CatalogSource> {
+        checked_id(id)?;
+        if !(1..=super::domain::MAX_SOURCE_ACQUISITION_CONNECTIONS).contains(&connections) {
+            return Err(refused(refusal::ACQUISITION_CONNECTIONS_INVALID));
+        }
+        let source = written(
+            self.sources
+                .configure_source_acquisition(id, enabled, connections, self.clock.now())
+                .await?,
+        )?;
+        self.changed(&source.id, SourceChange::Edited).await;
+        Ok(source)
+    }
+
     /// Sources by name, after the name `after_name`, archived ones only when
     /// `include_archived`. A page holds `limit` sources (1 to 100, every
     /// source by default); a size outside that is

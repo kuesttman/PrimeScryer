@@ -14,6 +14,7 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
 on_both_engines!(
     a_created_source_reads_back_and_lists_by_name,
+    acquisition_requires_opt_in_and_a_recoverable_playlist,
     archived_sources_leave_the_list_unless_asked_for,
     a_taken_name_is_refused_with_its_code,
     a_url_source_needs_an_encrypted_url,
@@ -53,6 +54,38 @@ fn unchanged(outcome: SourceWriteOutcome) -> CatalogSource {
         SourceWriteOutcome::Unchanged(source) => *source,
         other => panic!("expected an unchanged source, got {other:?}"),
     }
+}
+
+async fn acquisition_requires_opt_in_and_a_recoverable_playlist(harness: &Harness) {
+    let store = &harness.store;
+    let source = store
+        .create_source(new_source("src-a", "Source A"), now())
+        .await
+        .unwrap();
+    assert!(!source.acquisition_enabled);
+    assert_eq!(source.acquisition_connections, 1);
+    let enabled = written(
+        store
+            .configure_source_acquisition(&source.id, true, 3, later(60))
+            .await
+            .unwrap(),
+    );
+    assert!(enabled.acquisition_enabled);
+    assert_eq!(enabled.acquisition_connections, 3);
+
+    let mut upload = new_source("src-b", "Source B");
+    upload.origin = SourceOrigin::Upload;
+    upload.url = None;
+    upload.enabled = false;
+    store.create_source(upload, now()).await.unwrap();
+    let refused = store
+        .configure_source_acquisition("src-b", true, 1, later(60))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::ACQUISITION_UPLOAD_UNAVAILABLE)
+    );
 }
 
 async fn a_created_source_reads_back_and_lists_by_name(harness: &Harness) {

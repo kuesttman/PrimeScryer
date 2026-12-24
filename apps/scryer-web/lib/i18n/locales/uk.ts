@@ -16560,6 +16560,16 @@ const uk: LocaleDictionary = {
   "catalogSources.refusal.fetchFailed": "Не вдалося завантажити список.",
   "catalogSources.refusal.fetchTimeout":
     "Завантаження списку тривало надто довго.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Пропозиції немає в поточному списку відтворення.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Пропозиції відповідає кілька URL-адрес у поточному списку відтворення.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Із пропозиції неможливо отримати безпечну назву файлу.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Ліміт передавань для джерела має становити від 1 до 50.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Завантажене джерело не має списку відтворення для завантажень.",
   "catalogSources.refusal.hlsManifest":
     "Адреса вказує на маніфест потоку, а не на список каталогу.",
   "catalogSources.refusal.idInvalid":

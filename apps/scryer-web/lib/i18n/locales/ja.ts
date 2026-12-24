@@ -16527,6 +16527,13 @@ const ja: LocaleDictionary = {
     "リストをダウンロードできませんでした。",
   "catalogSources.refusal.fetchTimeout":
     "リストのダウンロードに時間がかかりすぎました。",
+  "catalogSources.refusal.offerUrlMissing": "現在のプレイリストにオファーがありません。",
+  "catalogSources.refusal.offerUrlAmbiguous": "現在のプレイリストでオファーに複数の URL が一致します。",
+  "catalogSources.refusal.offerFilenameInvalid": "オファーから安全なファイル名を作成できません。",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "ソースの同時転送数は 1～50 に設定してください。",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "アップロードしたソースにはダウンロードに使えるプレイリストがありません。",
   "catalogSources.refusal.hlsManifest":
     "アドレスはカタログリストではなく、ストリームのマニフェストを指しています。",
   "catalogSources.refusal.idInvalid": "カタログソースの ID が無効です。",

@@ -16270,6 +16270,16 @@ const tr: LocaleDictionary = {
     "Kaynak URL’sini saklamak için şifreleme anahtarı yok.",
   "catalogSources.refusal.fetchFailed": "Liste indirilemedi.",
   "catalogSources.refusal.fetchTimeout": "Listenin indirilmesi çok uzun sürdü.",
+  "catalogSources.refusal.offerUrlMissing":
+    "Teklif mevcut oynatma listesinde bulunamadı.",
+  "catalogSources.refusal.offerUrlAmbiguous":
+    "Teklif mevcut oynatma listesindeki birden çok URL ile eşleşiyor.",
+  "catalogSources.refusal.offerFilenameInvalid":
+    "Teklif güvenli bir dosya adı sağlamıyor.",
+  "catalogSources.refusal.acquisitionConnectionsInvalid":
+    "Kaynağın aktarım sınırı 1 ile 50 arasında olmalıdır.",
+  "catalogSources.refusal.acquisitionUploadUnavailable":
+    "Yüklenen kaynağın indirmeler için kullanılabilir bir oynatma listesi yok.",
   "catalogSources.refusal.hlsManifest":
     "Adres katalog listesi yerine bir akış bildirim dosyasına işaret ediyor.",
   "catalogSources.refusal.idInvalid": "Katalog kaynağının kimliği geçersiz.",
