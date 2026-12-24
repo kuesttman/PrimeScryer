@@ -16329,8 +16329,10 @@ impl IndexerGrabSelection {
 #[async_trait]
 pub trait DownloadClient: Send + Sync {
     /// An unsupported client returns no snapshot, never an absence verdict.
+    /// An explicit submission may repair an orphan even when all queues are absent.
     async fn catalog_offer_jobs(
         &self,
+        _repair_missing_on_submission: bool,
     ) -> AppResult<Option<crate::catalog_sources::offer_downloads::CatalogOfferJobs>> {
         Ok(None)
     }

@@ -224,7 +224,7 @@ impl AppUseCase {
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs()
+                    .catalog_offer_jobs(true)
                     .await;
                 for (id, (index, title, reservation)) in existing {
                     results[index] = unavailable;
@@ -339,7 +339,7 @@ impl AppUseCase {
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs()
+                    .catalog_offer_jobs(true)
                     .await
                     .is_ok_and(|jobs| {
                         jobs.is_some_and(|jobs| {

@@ -2396,6 +2396,7 @@ impl PrioritizedDownloadClientRouter {
 impl DownloadClient for PrioritizedDownloadClientRouter {
     async fn catalog_offer_jobs(
         &self,
+        repair_missing_on_submission: bool,
     ) -> AppResult<Option<scryer_application::catalog_sources::offer_downloads::CatalogOfferJobs>>
     {
         use scryer_application::catalog_sources::offer_downloads::{
@@ -2445,8 +2446,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         // Reservations are made before routing and carry no client ID.
         // With a readable queue, retire unmatched reservations so a client
         // that has never run cannot pin them. When every configured queue
-        // is missing, keep reservations until a queue is available again.
-        Ok((known_queue || !missing_queue).then_some(jobs))
+        // is missing, preserve reservations during automatic recovery and
+        // repair the specific orphan only when the operator resubmits it.
+        Ok((known_queue || !missing_queue || repair_missing_on_submission).then_some(jobs))
     }
 
     fn invalidate_catalog_offer_urls(&self, source_id: &str) {
