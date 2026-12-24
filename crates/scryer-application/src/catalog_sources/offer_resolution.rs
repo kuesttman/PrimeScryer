@@ -66,6 +66,12 @@ struct PendingRead {
     waiting: Vec<(OfferKey, oneshot::Sender<ResolveResult>)>,
 }
 
+struct ActiveRead {
+    revision: i64,
+    keys: HashSet<OfferKey>,
+    waiting: Vec<(OfferKey, oneshot::Sender<ResolveResult>)>,
+}
+
 struct CachedRead {
     revision: i64,
     expires_at: Instant,
@@ -76,6 +82,7 @@ struct CachedRead {
 struct SourceReadState {
     cache: Option<CachedRead>,
     pending: Option<PendingRead>,
+    active: Option<ActiveRead>,
     running: bool,
     revision: Option<i64>,
 }
@@ -86,8 +93,8 @@ struct SourceReadQueue {
     changed: Notify,
 }
 
-/// Keeps one playlist read in flight per source. Requests received during a
-/// read join the next pass, and successful URLs have a bounded in-memory life.
+/// Keeps one playlist read in flight per source. A normal request for a key
+/// already being read can join that pass, and successful URLs expire in memory.
 pub struct OfferUrlResolver {
     queues: Mutex<HashMap<String, Arc<SourceReadQueue>>>,
     fetcher: Arc<dyn CatalogListFetcher>,
@@ -152,21 +159,28 @@ impl OfferUrlResolver {
                     let _ = waiter.send(Err(CatalogRefusal::new(refusal::EDIT_CONFLICT)));
                 }
             }
-            // On a fresh request, waiters arriving during its scan must join
-            // the next one even if an older cache entry would match.
-            state.cache = None;
-            let next = state.pending.get_or_insert_with(|| PendingRead {
-                revision: request.revision,
-                encrypted_playlist: request.encrypted_playlist,
-                keys: HashSet::new(),
-                waiting: Vec::new(),
-            });
-            next.keys.extend(request.pending_keys);
-            next.keys.insert(request.requested_key.clone());
-            next.waiting.push((request.requested_key, send));
-            if !state.running {
-                state.running = true;
-                tokio::spawn(Arc::clone(self).drain(source_id, Arc::clone(&queue)));
+            if !request.fresh
+                && state.pending.is_none()
+                && let Some(active) = &mut state.active
+                && active.revision == request.revision
+                && active.keys.contains(&request.requested_key)
+            {
+                active.waiting.push((request.requested_key, send));
+            } else {
+                state.cache = None;
+                let next = state.pending.get_or_insert_with(|| PendingRead {
+                    revision: request.revision,
+                    encrypted_playlist: request.encrypted_playlist,
+                    keys: HashSet::new(),
+                    waiting: Vec::new(),
+                });
+                next.keys.extend(request.pending_keys);
+                next.keys.insert(request.requested_key.clone());
+                next.waiting.push((request.requested_key, send));
+                if !state.running {
+                    state.running = true;
+                    tokio::spawn(Arc::clone(self).drain(source_id, Arc::clone(&queue)));
+                }
             }
         }
         queue.changed.notify_one();
@@ -189,7 +203,14 @@ impl OfferUrlResolver {
                 {
                     state.cache = None;
                 }
-                let pending = state.pending.take();
+                let pending = state.pending.take().map(|pending| {
+                    state.active = Some(ActiveRead {
+                        revision: pending.revision,
+                        keys: pending.keys.clone(),
+                        waiting: pending.waiting,
+                    });
+                    (pending.revision, pending.encrypted_playlist, pending.keys)
+                });
                 let expires_at = state.cache.as_ref().map(|cache| cache.expires_at);
                 if pending.is_none() && expires_at.is_none() {
                     state.running = false;
@@ -204,7 +225,7 @@ impl OfferUrlResolver {
                 }
                 (pending, expires_at)
             };
-            let Some(pending) = pending else {
+            let Some((revision, encrypted_playlist, keys)) = pending else {
                 if let Some(expires_at) = expires_at {
                     tokio::select! {
                         () = changed => {}
@@ -213,18 +234,20 @@ impl OfferUrlResolver {
                 }
                 continue;
             };
-            let result = match self.cipher.decrypt(&pending.encrypted_playlist) {
-                Ok(url) => {
-                    read_offer_urls(self.fetcher.as_ref(), url, self.limits, pending.keys).await
-                }
+            let result = match self.cipher.decrypt(&encrypted_playlist) {
+                Ok(url) => read_offer_urls(self.fetcher.as_ref(), url, self.limits, keys).await,
                 Err(error) => Err(error),
             };
             let mut state = queue
                 .state
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            let changed_revision = state.revision != Some(pending.revision);
-            for (key, sender) in pending.waiting {
+            let active = state
+                .active
+                .take()
+                .expect("the source read owns its active batch");
+            let changed_revision = state.revision != Some(revision);
+            for (key, sender) in active.waiting {
                 let outcome = if changed_revision {
                     Err(CatalogRefusal::new(refusal::EDIT_CONFLICT))
                 } else {
@@ -242,7 +265,7 @@ impl OfferUrlResolver {
                 && let Ok(urls) = result
             {
                 state.cache = Some(CachedRead {
-                    revision: pending.revision,
+                    revision,
                     expires_at: Instant::now() + CACHE_LIFETIME,
                     urls: urls
                         .into_iter()
@@ -414,7 +437,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn requests_during_a_read_share_the_next_pass() {
+    async fn cached_and_concurrent_starts_share_a_read_but_resume_reads_again() {
         tokio::time::timeout(Duration::from_secs(10), async {
             let (opened, mut starts) = mpsc::unbounded_channel();
             let fetcher = Arc::new(ControlledFetcher {
@@ -429,32 +452,37 @@ mod tests {
                 SyncLimits::default(),
             ));
             let key = key_from_sync();
-            let request = || OfferUrlRequest {
+            let request = |fresh| OfferUrlRequest {
                 source_id: "source-a".into(),
                 revision: 1,
                 encrypted_playlist: encrypted_playlist.clone(),
                 requested_key: key.clone(),
                 pending_keys: HashSet::from([key.clone()]),
-                fresh: false,
+                fresh,
             };
-            let first = resolver.resolve(request());
+            let first = resolver.resolve(request(false));
             tokio::pin!(first);
             assert!(poll!(&mut first).is_pending());
             assert_eq!(starts.recv().await, Some(()));
 
-            let second = resolver.resolve(request());
-            let third = resolver.resolve(request());
-            tokio::pin!(second, third);
+            let second = resolver.resolve(request(false));
+            tokio::pin!(second);
             assert!(poll!(&mut second).is_pending());
+            assert!(starts.try_recv().is_err());
+            fetcher.release.add_permits(1);
+            assert_eq!(first.await.unwrap(), second.await.unwrap());
+            assert!(resolver.resolve(request(false)).await.is_ok());
+
+            let resumed = resolver.resolve(request(true));
+            tokio::pin!(resumed);
+            assert!(poll!(&mut resumed).is_pending());
+            assert_eq!(starts.recv().await, Some(()));
+            let third = resolver.resolve(request(false));
+            tokio::pin!(third);
             assert!(poll!(&mut third).is_pending());
             assert!(starts.try_recv().is_err());
-
             fetcher.release.add_permits(1);
-            first.await.unwrap();
-            assert_eq!(starts.recv().await, Some(()));
-            fetcher.release.add_permits(1);
-            assert_eq!(second.await.unwrap(), third.await.unwrap());
-            assert!(resolver.resolve(request()).await.is_ok());
+            assert_eq!(resumed.await.unwrap(), third.await.unwrap());
             assert!(starts.try_recv().is_err());
         })
         .await
