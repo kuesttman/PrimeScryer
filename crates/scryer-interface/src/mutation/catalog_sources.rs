@@ -246,6 +246,7 @@ impl CatalogSourceMutations {
         require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let replaced_url = input.url.is_some();
         let source = runtime
             .sources
             .edit(EditSourceInput {
@@ -259,7 +260,9 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
-        app.invalidate_catalog_offer_urls(&source.id);
+        if !source.enabled || replaced_url {
+            app.invalidate_catalog_offer_urls(&source.id);
+        }
         Ok(CatalogSourcePayload::from_domain(source))
     }
 
@@ -279,7 +282,9 @@ impl CatalogSourceMutations {
             .configure_acquisition(id.as_str(), enabled, connections)
             .await
             .map_err(to_gql_error)?;
-        app.invalidate_catalog_offer_urls(&source.id);
+        if !source.acquisition_enabled {
+            app.invalidate_catalog_offer_urls(&source.id);
+        }
         Ok(CatalogSourcePayload::from_domain(source))
     }
 

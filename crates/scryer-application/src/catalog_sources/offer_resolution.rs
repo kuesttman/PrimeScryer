@@ -150,7 +150,12 @@ impl OfferUrlResolver {
             if let Some(active) = &mut state.active {
                 active.keys.remove(key);
             }
-            if let Some(pending) = &mut state.pending {
+            if let Some(pending) = &mut state.pending
+                && !pending
+                    .waiting
+                    .iter()
+                    .any(|(waiting_key, sender)| waiting_key == key && !sender.is_closed())
+            {
                 pending.keys.remove(key);
             }
         }
