@@ -2406,6 +2406,8 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         };
         let configs = self.download_client_configs.list(None).await?;
         let mut jobs = HashMap::new();
+        let mut missing_queue = false;
+        let mut known_queue = false;
         use super::http::state::HttpJobState;
         for config in configs.iter().filter(|config| config.client_type == "http") {
             let proxy = self.proxy_for_download_client(config).await?;
@@ -2418,9 +2420,10 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             let engine = client.engine();
             let catalog_jobs = engine.jobs_where(super::http::catalog_job).await?;
             if !engine.has_queue_document() {
-                tracing::warn!(client_id = %config.id, "catalog offer reconciliation skipped because the HTTP queue document is missing");
-                return Ok(None);
+                missing_queue = true;
+                continue;
             }
+            known_queue = true;
             for (job, _) in catalog_jobs {
                 if let Some(id) = job
                     .files
@@ -2439,7 +2442,11 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 }
             }
         }
-        Ok(Some(jobs))
+        // Reservations are made before routing and carry no client ID.
+        // With a readable queue, retire unmatched reservations so a client
+        // that has never run cannot pin them. When every configured queue
+        // is missing, keep reservations until a queue is available again.
+        Ok((known_queue || !missing_queue).then_some(jobs))
     }
 
     async fn discover_categories(&self, client_id: &str) -> AppResult<Option<Vec<String>>> {

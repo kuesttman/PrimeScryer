@@ -2133,20 +2133,29 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     ));
     let output = tempfile::tempdir().unwrap();
     let now = chrono::Utc::now();
+    let config = DownloadClientConfig {
+        id: "catalog-http-fixture".into(),
+        name: "Catalog HTTP fixture".into(),
+        client_type: "http".into(),
+        config_json: json!({"download_dir": output.path()}).to_string(),
+        client_priority: 1,
+        is_enabled: true,
+        status: Default::default(),
+        last_error: None,
+        last_seen_at: None,
+        proxy_config_id: None,
+        created_at: now,
+        updated_at: now,
+    };
+    config_store.create(config.clone()).await.unwrap();
+    let unused_output = tempfile::tempdir().unwrap();
     config_store
         .create(DownloadClientConfig {
-            id: "catalog-http-fixture".into(),
-            name: "Catalog HTTP fixture".into(),
-            client_type: "http".into(),
-            config_json: json!({"download_dir": output.path()}).to_string(),
-            client_priority: 1,
-            is_enabled: true,
-            status: Default::default(),
-            last_error: None,
-            last_seen_at: None,
-            proxy_config_id: None,
-            created_at: now,
-            updated_at: now,
+            id: "unused-catalog-http-fixture".into(),
+            name: "Unused HTTP fixture".into(),
+            config_json: json!({"download_dir": unused_output.path()}).to_string(),
+            client_priority: 2,
+            ..config
         })
         .await
         .unwrap();
