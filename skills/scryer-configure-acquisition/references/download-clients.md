@@ -22,7 +22,10 @@ List order = client priority order.
   `DownloadClientProviderTypes`, which lists only plugin providers; required
   on create.
 - `isEnabled` (bool).
-- `proxyConfigId` (id): must be an enabled proxy.
+- `proxyConfigId` (id): must be an enabled proxy. The download-client
+  settings show proxy assignment help beneath this selector. Native HTTP
+  catalog offer transfers use direct connections even when the client
+  has a proxy assigned.
 - `config` ([ProviderConfigValueInput]): connection keys below plus the
   provider's own fields.
 
