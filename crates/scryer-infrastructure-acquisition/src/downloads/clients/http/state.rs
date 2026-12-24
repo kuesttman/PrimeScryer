@@ -437,7 +437,6 @@ impl HttpStateStore {
     }
 
     /// The stored document, or an empty one when none was ever written.
-    #[cfg(test)]
     pub(crate) async fn load(&self) -> AppResult<HttpQueueDocument> {
         Ok(self
             .load_if_present()
