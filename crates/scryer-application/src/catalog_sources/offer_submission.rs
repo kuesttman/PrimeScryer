@@ -207,7 +207,9 @@ impl AppUseCase {
                 }
                 if !refused.is_empty()
                     && repository
-                        .finish_offer_download_batch(refused, Utc::now())
+                        .finish_offer_download_batch(refused, Utc::now(), &|keys| {
+                            app.forget_catalog_offer_urls(keys)
+                        })
                         .await
                         .is_err()
                 {
@@ -249,7 +251,9 @@ impl AppUseCase {
                     break;
                 }
                 if repository
-                    .finish_offer_download_batch(retire, Utc::now())
+                    .finish_offer_download_batch(retire, Utc::now(), &|keys| {
+                        app.forget_catalog_offer_urls(keys)
+                    })
                     .await
                     .is_err()
                 {

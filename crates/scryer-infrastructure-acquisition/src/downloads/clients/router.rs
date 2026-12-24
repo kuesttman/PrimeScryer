@@ -2457,6 +2457,15 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
     }
 
+    fn forget_catalog_offer_urls(
+        &self,
+        keys: Vec<(String, scryer_application::catalog_sources::OfferKey)>,
+    ) {
+        if let Some(links) = &self.catalog_offer_links {
+            links.forget_offers(keys);
+        }
+    }
+
     async fn discover_categories(&self, client_id: &str) -> AppResult<Option<Vec<String>>> {
         let client = self
             .resolve_client_for_id(client_id)

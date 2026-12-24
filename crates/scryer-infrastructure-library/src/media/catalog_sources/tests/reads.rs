@@ -258,7 +258,13 @@ async fn startup_reconciles_orphaned_and_terminal_offer_requests(harness: &Harne
         }
     }
     store
-        .reconcile_offer_downloads(&jobs, later(20))
+        .reconcile_offer_downloads(&jobs, later(20), &|keys| {
+            assert_eq!(keys.len(), 3);
+            assert!(
+                keys.iter()
+                    .all(|(id, key)| id == &source.id && key == &offer.offer_key)
+            );
+        })
         .await
         .unwrap();
     let rows = harness
@@ -270,7 +276,7 @@ async fn startup_reconciles_orphaned_and_terminal_offer_requests(harness: &Harne
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].text("target_title_id").unwrap(), "open");
     store
-        .reconcile_offer_downloads(&jobs, later(21))
+        .reconcile_offer_downloads(&jobs, later(21), &|_| panic!("no new closures"))
         .await
         .unwrap();
 }
@@ -330,11 +336,14 @@ async fn postgres_offer_download_closing_waits_for_the_reservation_source_lock()
             .unwrap();
 
         let store = harness.store.clone();
+        let source_id = source.id.clone();
+        let offer_key = offer.offer_key.clone();
         let close = tokio::spawn(async move {
+            let on_closed = |keys| assert_eq!(keys, vec![(source_id.clone(), offer_key.clone())]);
             match close_mode {
                 "reconcile" => {
                     store
-                        .reconcile_offer_downloads(&Default::default(), later(20))
+                        .reconcile_offer_downloads(&Default::default(), later(20), &on_closed)
                         .await
                 }
                 "batch" => {
@@ -342,6 +351,7 @@ async fn postgres_offer_download_closing_waits_for_the_reservation_source_lock()
                         .finish_offer_download_batch(
                             vec![(id, Some(refusal::SYNC_ABORTED))],
                             later(20),
+                            &on_closed,
                         )
                         .await
                 }

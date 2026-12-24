@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs,
+    CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs, ClosedOfferBatch,
     MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission, OfferDownloadCandidate, OfferDownloadFacts,
     OfferDownloadReservation, OfferDownloadTarget, OfferTransferTicket,
 };
@@ -408,6 +408,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         &self,
         jobs: &CatalogOfferJobs,
         now: DateTime<Utc>,
+        on_closed: ClosedOfferBatch<'_>,
     ) -> AppResult<()> {
         const PAGE_SIZE: usize = 500;
         let mut cursor = None;
@@ -444,7 +445,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 closed.push((raw, reason));
             }
             if !closed.is_empty() {
-                SqlRuntime::run_in_transaction(
+                let keys = SqlRuntime::run_in_transaction(
                     &self.datastore,
                     "reconcile_offer_downloads",
                     |tx| {
@@ -469,7 +470,8 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                             "WITH retired(id, reason) AS (VALUES {})
                          UPDATE ps_catalog_offer_downloads AS d
                          SET closed_at = {{}}, failure_reason = {failure}
-                         FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL",
+                         FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL
+                         RETURNING source_id, offer_key",
                             value_rows(closed.len(), 2),
                         );
                         // Match reservation's source lock and ordering before closing
@@ -491,12 +493,15 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                             if let Some((lock, source_args)) = locks {
                                 SqlRuntime::execute(SqlExec::Tx(tx), &lock, &source_args).await?;
                             }
-                            SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
-                            Ok(())
+                            let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+                            rows.iter()
+                                .map(closed_offer_key)
+                                .collect::<AppResult<Vec<_>>>()
                         })
                     },
                 )
                 .await?;
+                on_closed(keys);
             }
             if rows.len() < PAGE_SIZE {
                 return Ok(());
@@ -514,6 +519,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         &self,
         entries: Vec<(DownloadId, Option<&'static str>)>,
         now: DateTime<Utc>,
+        on_closed: ClosedOfferBatch<'_>,
     ) -> AppResult<()> {
         if entries.is_empty() {
             return Ok(());
@@ -523,7 +529,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 "catalog download close batch exceeds its limit".into(),
             ));
         }
-        SqlRuntime::run_in_transaction(
+        let keys = SqlRuntime::run_in_transaction(
             &self.datastore,
             "finish_catalog_offer_download_batch",
             |tx| {
@@ -558,19 +564,24 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                     "WITH retired(id, reason) AS (VALUES {})
                  UPDATE ps_catalog_offer_downloads AS d
                  SET closed_at = {{}}, failure_reason = {reason}
-                 FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL",
+                 FROM retired r WHERE d.download_id = {id} AND d.closed_at IS NULL
+                         RETURNING source_id, offer_key",
                     value_rows(entries.len(), 2),
                 );
                 Box::pin(async move {
                     if postgres {
                         SqlRuntime::execute(SqlExec::Tx(tx), &locks, &ids).await?;
                     }
-                    SqlRuntime::execute(SqlExec::Tx(tx), &update, &args).await?;
-                    Ok(())
+                    let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &update, &args).await?;
+                    rows.iter()
+                        .map(closed_offer_key)
+                        .collect::<AppResult<Vec<_>>>()
                 })
             },
         )
-        .await
+        .await?;
+        on_closed(keys);
+        Ok(())
     }
 
     async fn finish_offer_download(
@@ -617,4 +628,13 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         )
         .await
     }
+}
+
+fn closed_offer_key(
+    row: &scryer_infrastructure_sql::runtime::SqlRow,
+) -> AppResult<(String, OfferKey)> {
+    Ok((
+        row.text("source_id")?,
+        OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?,
+    ))
 }

@@ -16340,6 +16340,9 @@ pub trait DownloadClient: Send + Sync {
     /// Invalidates pending offer URLs after a catalog source stops supplying downloads.
     fn invalidate_catalog_offer_urls(&self, _source_id: &str) {}
 
+    /// Releases the URLs warmed for reservations that have been closed.
+    fn forget_catalog_offer_urls(&self, _keys: Vec<(String, crate::catalog_sources::OfferKey)>) {}
+
     async fn indexer_grab_clients(
         &self,
         _title: &Title,

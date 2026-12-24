@@ -302,6 +302,9 @@ pub enum CatalogOfferJobState {
 /// An authoritative snapshot of the configured native HTTP queues.
 pub type CatalogOfferJobs = HashMap<DownloadId, CatalogOfferJobState>;
 
+/// Called after each committed closure batch with the affected cache keys.
+pub type ClosedOfferBatch<'a> = &'a (dyn Fn(Vec<(String, OfferKey)>) + Send + Sync);
+
 /// Persistence boundary for the offer-to-download link.
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
@@ -350,6 +353,7 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         &self,
         jobs: &CatalogOfferJobs,
         now: DateTime<Utc>,
+        on_closed: ClosedOfferBatch<'_>,
     ) -> AppResult<()>;
 
     /// Closes a submission batch of up to `MAX_OFFER_DOWNLOAD_BATCH` open reservations.
@@ -357,6 +361,7 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         &self,
         entries: Vec<(DownloadId, Option<&'static str>)>,
         now: DateTime<Utc>,
+        on_closed: ClosedOfferBatch<'_>,
     ) -> AppResult<()>;
 
     /// Closes an open reservation and returns the source and offer key for cache invalidation.

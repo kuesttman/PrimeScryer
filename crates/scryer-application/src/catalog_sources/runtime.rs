@@ -198,6 +198,15 @@ impl crate::AppUseCase {
             .invalidate_catalog_offer_urls(source_id);
     }
 
+    pub(crate) fn forget_catalog_offer_urls(&self, keys: Vec<(String, super::OfferKey)>) {
+        if !keys.is_empty() {
+            self.services
+                .integrations
+                .download_client
+                .forget_catalog_offer_urls(keys);
+        }
+    }
+
     /// The startup recovery of the area. Without a runtime there is nothing
     /// to recover.
     pub async fn recover_catalog_sources(&self) -> AppResult<RecoveryReport> {
@@ -221,7 +230,9 @@ impl crate::AppUseCase {
                 .await?
             {
                 repository
-                    .reconcile_offer_downloads(&jobs, chrono::Utc::now())
+                    .reconcile_offer_downloads(&jobs, chrono::Utc::now(), &|keys| {
+                        self.forget_catalog_offer_urls(keys)
+                    })
                     .await?;
             }
         }

@@ -37,6 +37,13 @@ impl CatalogLinks {
         self.resolver.invalidate_source(source_id);
     }
 
+    pub(crate) fn forget_offers(
+        &self,
+        keys: Vec<(String, scryer_application::catalog_sources::OfferKey)>,
+    ) {
+        self.resolver.forget_offers(keys);
+    }
+
     fn source(&self, source_id: String, maximum: usize) -> Arc<CatalogConnections> {
         let mut sources = self
             .sources
@@ -329,6 +336,7 @@ mod tests {
             &self,
             _: &CatalogOfferJobs,
             _: DateTime<Utc>,
+            _: scryer_application::catalog_sources::offer_downloads::ClosedOfferBatch<'_>,
         ) -> AppResult<()> {
             unreachable!("not a recovery fixture")
         }
@@ -336,6 +344,7 @@ mod tests {
             &self,
             _: Vec<(DownloadId, Option<&'static str>)>,
             _: DateTime<Utc>,
+            _: scryer_application::catalog_sources::offer_downloads::ClosedOfferBatch<'_>,
         ) -> AppResult<()> {
             unreachable!("not a submission fixture")
         }

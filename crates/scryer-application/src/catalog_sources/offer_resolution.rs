@@ -137,6 +137,21 @@ impl OfferUrlResolver {
 
     /// Drop a settled reservation from the warmed URLs, including an ongoing read.
     pub fn forget_offer(&self, source_id: &str, key: &OfferKey) {
+        self.forget_source_offers(source_id, HashSet::from([key]));
+    }
+
+    /// Releases the cached URLs of a committed reservation batch.
+    pub fn forget_offers(&self, keys: Vec<(String, OfferKey)>) {
+        let mut by_source = HashMap::<&str, HashSet<&OfferKey>>::new();
+        for (source_id, key) in &keys {
+            by_source.entry(source_id).or_default().insert(key);
+        }
+        for (source_id, keys) in by_source {
+            self.forget_source_offers(source_id, keys);
+        }
+    }
+
+    fn forget_source_offers(&self, source_id: &str, keys: HashSet<&OfferKey>) {
         let queue = self
             .queues
             .lock()
@@ -148,21 +163,28 @@ impl OfferUrlResolver {
                 .state
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            if let Some(cache) = &mut state.cache
-                && cache.urls.get(key).is_some_and(Result::is_ok)
-            {
-                cache.urls.remove(key);
+            if let Some(cache) = &mut state.cache {
+                for &key in &keys {
+                    if cache.urls.get(key).is_some_and(Result::is_ok) {
+                        cache.urls.remove(key);
+                    }
+                }
             }
             if let Some(active) = &mut state.active {
-                active.keys.remove(key);
+                for &key in &keys {
+                    active.keys.remove(key);
+                }
             }
-            if let Some(pending) = &mut state.pending
-                && !pending
+            if let Some(pending) = &mut state.pending {
+                let waiting = pending
                     .waiting
                     .iter()
-                    .any(|(waiting_key, sender)| waiting_key == key && !sender.is_closed())
-            {
-                pending.keys.remove(key);
+                    .filter(|(_, sender)| !sender.is_closed())
+                    .map(|(key, _)| key)
+                    .collect::<HashSet<_>>();
+                for key in keys.difference(&waiting) {
+                    pending.keys.remove(*key);
+                }
             }
         }
     }
@@ -633,6 +655,24 @@ mod tests {
                 expired.await.unwrap_err().reason(),
                 refusal::OFFER_URL_MISSING
             );
+
+            resolver.forget_offers(vec![
+                ("source-a".into(), other_key.clone()),
+                ("source-a".into(), missing_key.clone()),
+            ]);
+            let still_cached = resolver.resolve(request(third_key.clone(), false));
+            tokio::pin!(still_cached);
+            assert!(matches!(
+                poll!(&mut still_cached),
+                std::task::Poll::Ready(Ok(_))
+            ));
+            assert!(starts.try_recv().is_err());
+            let evicted = resolver.resolve(request(other_key.clone(), false));
+            tokio::pin!(evicted);
+            assert!(poll!(&mut evicted).is_pending());
+            assert_eq!(starts.recv().await, Some(()));
+            fetcher.release.add_permits(1);
+            evicted.await.unwrap();
 
             resolver.invalidate_source("source-a");
             let resumed = resolver.resolve(request(missing_key.clone(), false));
