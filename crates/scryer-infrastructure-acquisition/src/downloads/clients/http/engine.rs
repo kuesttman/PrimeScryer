@@ -932,31 +932,36 @@ impl HttpEngine {
         };
         if let Err(TransferError::DeferCatalogLink(wait)) = &outcome {
             let retry_at = tokio::time::Instant::now() + *wait;
-            {
+            let deferred = {
                 let mut inner = self.inner.lock().await;
-                inner.running.remove(&id);
                 if let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == id)
                     && job.state == HttpJobState::Downloading
                 {
                     job.state = HttpJobState::Queued;
+                    inner.running.remove(&id);
+                    if let Some(retry) = inner.catalog_retries.get_mut(&id) {
+                        retry.next_attempt = retry_at;
+                        retry.retry_at = (self.clock()())
+                            .timestamp()
+                            .saturating_add(wait.as_secs() as i64);
+                    }
+                    true
+                } else {
+                    false
                 }
-                if let Some(retry) = inner.catalog_retries.get_mut(&id) {
-                    retry.next_attempt = retry_at;
-                    retry.retry_at = (self.clock()())
-                        .timestamp()
-                        .saturating_add(wait.as_secs() as i64);
-                }
+            };
+            if deferred {
+                self.revision.send_modify(|revision| *revision += 1);
+                let engine = Arc::clone(&self);
+                self.tasks.spawn(async move {
+                    tokio::select! {
+                        () = engine.shutdown.cancelled() => {},
+                        () = tokio::time::sleep_until(retry_at) => engine.schedule().await,
+                    }
+                });
+                self.schedule().await;
+                return;
             }
-            self.revision.send_modify(|revision| *revision += 1);
-            let engine = Arc::clone(&self);
-            self.tasks.spawn(async move {
-                tokio::select! {
-                    () = engine.shutdown.cancelled() => {},
-                    () = tokio::time::sleep_until(retry_at) => engine.schedule().await,
-                }
-            });
-            self.schedule().await;
-            return;
         }
         let (found, finished_link) = {
             let mut inner = self.inner.lock().await;
@@ -975,7 +980,7 @@ impl HttpEngine {
                         }
                         // Paused, removed or shutting down: the control
                         // operation already recorded the job's state.
-                        Err(TransferError::Cancelled) => {}
+                        Err(TransferError::Cancelled | TransferError::DeferCatalogLink(_)) => {}
                         Err(error) => {
                             let message = error.message();
                             warn!(
