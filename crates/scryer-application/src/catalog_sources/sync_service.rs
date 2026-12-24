@@ -844,6 +844,17 @@ impl SyncWork {
             )
             .await?;
         match outcome {
+            FailureOutcome::Failed { generation, .. } if reason == refusal::SYNC_INTERRUPTED => {
+                tracing::info!(
+                    source_id = %claimed.source_id,
+                    generation,
+                    reason,
+                    "catalog source sync interrupted"
+                );
+                Ok(SyncRunOutcome::Stopped {
+                    snapshot_id: claimed.snapshot_id.clone(),
+                })
+            }
             FailureOutcome::Failed { generation, .. } => {
                 tracing::warn!(
                     source_id = %claimed.source_id,

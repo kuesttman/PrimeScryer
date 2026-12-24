@@ -75,3 +75,4 @@ pub use source_service::{
 pub use sync_service::{
     CatalogSourceSyncService, StartedSync, SyncInput, SyncLimits, SyncRunOutcome, SyncStart,
 };
+pub use tokio_util::sync::CancellationToken;
