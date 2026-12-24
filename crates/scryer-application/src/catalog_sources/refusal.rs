@@ -82,6 +82,8 @@ pub const HLS_MANIFEST: &str = "CATALOG_SOURCE_HLS_MANIFEST";
 pub const OFFER_URL_MISSING: &str = "CATALOG_SOURCE_OFFER_URL_MISSING";
 /// Multiple distinct URLs match the same requested key.
 pub const OFFER_URL_AMBIGUOUS: &str = "CATALOG_SOURCE_OFFER_URL_AMBIGUOUS";
+/// The offer cannot supply a safe, meaningful output name.
+pub const OFFER_FILENAME_INVALID: &str = "CATALOG_SOURCE_OFFER_FILENAME_INVALID";
 /// A line of the list is longer than 64 KiB.
 pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
 /// The list has more entries than one snapshot keeps.
@@ -230,6 +232,7 @@ pub const ALL: &[&str] = &[
     HLS_MANIFEST,
     OFFER_URL_MISSING,
     OFFER_URL_AMBIGUOUS,
+    OFFER_FILENAME_INVALID,
     LINE_TOO_LONG,
     TOO_MANY_ENTRIES,
     TOO_MANY_CREDENTIALS,
@@ -465,6 +468,7 @@ pub fn describe(reason: &str) -> &'static str {
         HLS_MANIFEST => "the catalog source is an HLS manifest, not a catalog",
         OFFER_URL_MISSING => "the offer is missing from the current playlist",
         OFFER_URL_AMBIGUOUS => "the offer matches multiple URLs in the current playlist",
+        OFFER_FILENAME_INVALID => "the offer does not supply a safe output filename",
         LINE_TOO_LONG => "a line of the catalog list is too long",
         TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
         TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",
