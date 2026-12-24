@@ -122,27 +122,27 @@ impl ComparePolicy {
     }
 
     /// Score for a film matching the offer's IMDb id.
-    pub const fn imdb_score(&self) -> i64 {
+    pub fn imdb_score(&self) -> i64 {
         self.imdb.get()
     }
 
     /// Score for a film with the same lookup form and exact year.
-    pub const fn title_year_score(&self) -> i64 {
+    pub fn title_year_score(&self) -> i64 {
         self.title_year.get()
     }
 
     /// Score for a film with the same lookup form and year absent on either side.
-    pub const fn title_year_missing_score(&self) -> i64 {
+    pub fn title_year_missing_score(&self) -> i64 {
         self.title_year_missing.get()
     }
 
     /// Score for a film with the same lookup form and years one apart.
-    pub const fn title_year_adjacent_score(&self) -> i64 {
+    pub fn title_year_adjacent_score(&self) -> i64 {
         self.title_year_adjacent.get()
     }
 
     /// Score for a series matching the offer's episode.
-    pub const fn series_episode_score(&self) -> i64 {
+    pub fn series_episode_score(&self) -> i64 {
         self.series_episode.get()
     }
 }
