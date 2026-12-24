@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use scryer_application::catalog_sources::HttpCatalogListFetcher;
 use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
-use scryer_application::{AppError, http_release_refusal};
+use scryer_application::{AppError, DownloadClient, http_release_refusal};
 use scryer_domain::download_identity::DownloadId;
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -22,7 +22,9 @@ use super::state::{
     part_path_for,
 };
 use super::transfer::Egress;
-use super::{completed_download_for, job_to_completed_download, queue_item_for};
+use super::{
+    HttpDownloadClient, completed_download_for, job_to_completed_download, queue_item_for,
+};
 
 const BODY: &[u8] = b"synthetic-linked-payload-0123456789";
 const ETAG: &str = "\"synthetic-linked-v1\"";
@@ -804,6 +806,9 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
         None,
         Some(links),
     );
+    let client = HttpDownloadClient {
+        engine: Arc::clone(&engine),
+    };
     for (index, stem) in ["example_film.2024", "example_series.S01E02"]
         .into_iter()
         .enumerate()
@@ -852,8 +857,10 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
             file.final_path.file_name().unwrap(),
             format!("{stem}.avi").as_str()
         );
-        assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
         assert!(file.validator.is_none());
+        assert!(client.list_completed_downloads().await.unwrap().is_empty());
+        assert_eq!(client.list_history().await.unwrap().len(), index + 1);
+        assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     }
     assert!(!contains(&recorded_state(dir.path()), SECRET));
     assert!(!contains(&captured.0.lock().unwrap(), SECRET));
