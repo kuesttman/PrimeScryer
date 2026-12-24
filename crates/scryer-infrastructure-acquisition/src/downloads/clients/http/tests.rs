@@ -2005,13 +2005,28 @@ async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops(
         )])))
         .await
         .unwrap();
-    wait_for_live_bytes(&client, &grab.job_id, 17).await;
     let store = HttpStateStore::for_client(dir.path(), &config.id);
+    let mut changed = client.engine().subscribe();
+    tokio::time::timeout(WAIT_BOUND, async {
+        loop {
+            if store
+                .load_progress(&grab.job_id)
+                .await
+                .is_some_and(|progress| {
+                    progress
+                        .files
+                        .first()
+                        .is_some_and(|file| file.bytes_done == 17)
+                })
+            {
+                break;
+            }
+            changed.changed().await.unwrap();
+        }
+    })
+    .await
+    .expect("the worker persisted the first chunk before removal");
     let running = client.engine().job(&grab.job_id).await.unwrap().unwrap();
-    store
-        .save_progress(&grab.job_id, &super::state::HttpJobProgress::of(&running))
-        .await
-        .unwrap();
     let kept = plant_beside_progress(&store);
 
     client.engine().remove(&grab.job_id, false).await.unwrap();
