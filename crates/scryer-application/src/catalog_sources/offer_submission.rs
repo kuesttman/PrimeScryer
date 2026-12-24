@@ -9,9 +9,9 @@ use scryer_domain::{MediaFacet, ProfileSlot, Title, User, download_identity::Dow
 use super::domain::{OfferKind, check_id};
 use super::offer::offer_episode_span;
 use super::offer_downloads::{
-    OfferDownloadAdmission, OfferDownloadFacts, OfferDownloadInput, OfferDownloadReservation,
-    OfferDownloadTarget, OfferTargetSelection, check_offer_download_limits,
-    offer_download_link_key, select_offer_download_targets,
+    CatalogOfferJobState, OfferDownloadAdmission, OfferDownloadFacts, OfferDownloadInput,
+    OfferDownloadReservation, OfferDownloadTarget, OfferTargetSelection,
+    check_offer_download_limits, offer_download_link_key, select_offer_download_targets,
 };
 use super::refusal::{self, CatalogRefusal};
 use crate::acquisition::submission::{
@@ -168,39 +168,67 @@ impl AppUseCase {
             let runtime = app.catalog_source_runtime()?;
             let _submission = runtime.offer_submission_lock.lock().await;
             let admissions = repository.reserve_offer_downloads(reservations, Utc::now()).await?;
-            let mut existing = Vec::new();
-            for ((index, title, reservation), admission) in originals.into_iter().zip(admissions) {
-                results[index] = match admission {
-                    OfferDownloadAdmission::Created(download_id) => {
-                        let outcome = app.submit_catalog_offer(&title, &reservation, download_id).await;
-                        if let CatalogOfferDownloadResult::Refused(reason) = outcome
-                            && repository.finish_offer_download(download_id, Some(reason), Utc::now()).await.is_err()
-                        {
-                            tracing::warn!(%download_id, "could not close a refused catalog offer request");
+            let mut batch = originals.into_iter().zip(admissions).collect::<Vec<_>>();
+            for retry in [false, true] {
+                let mut existing = Vec::new();
+                for ((index, title, reservation), admission) in batch {
+                    results[index] = match admission {
+                        OfferDownloadAdmission::Created(download_id) => {
+                            let outcome = app.submit_catalog_offer(&title, &reservation, download_id).await;
+                            if let CatalogOfferDownloadResult::Refused(reason) = outcome
+                                && repository.finish_offer_download(download_id, Some(reason), Utc::now()).await.is_err()
+                            {
+                                tracing::warn!(%download_id, "could not close a refused catalog offer request");
+                            }
+                            outcome
                         }
-                        outcome
-                    }
-                    OfferDownloadAdmission::Existing(id) => {
-                        existing.push((index, id));
+                        OfferDownloadAdmission::Existing(id) => {
+                            existing.push((id, (index, title, reservation)));
+                            continue;
+                        }
+                        OfferDownloadAdmission::Withdrawn => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_WITHDRAWN),
+                        OfferDownloadAdmission::PlaylistUnavailable => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_UPLOAD_UNAVAILABLE),
+                        OfferDownloadAdmission::Unauthorized => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_DISABLED),
+                        OfferDownloadAdmission::Divergent => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_DIVERGENT),
+                    };
+                }
+                if existing.is_empty() {
+                    break;
+                }
+                let mut reopen = Vec::new();
+                let unavailable = CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE);
+                let jobs = app.services.integrations.download_client.catalog_offer_jobs().await;
+                for (id, (index, title, reservation)) in existing {
+                    results[index] = unavailable;
+                    let Ok(Some(jobs)) = &jobs else {
+                        continue;
+                    };
+                    let reason = match jobs.get(&id) {
+                        Some(CatalogOfferJobState::Active) => {
+                            results[index] = CatalogOfferDownloadResult::Existing(id);
+                            continue;
+                        }
+                        Some(CatalogOfferJobState::Completed) => None,
+                        Some(CatalogOfferJobState::Failed) | None => Some(refusal::SYNC_ABORTED),
+                    };
+                    if retry {
                         continue;
                     }
-                    OfferDownloadAdmission::Withdrawn => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_WITHDRAWN),
-                    OfferDownloadAdmission::PlaylistUnavailable => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_UPLOAD_UNAVAILABLE),
-                    OfferDownloadAdmission::Unauthorized => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_DISABLED),
-                    OfferDownloadAdmission::Divergent => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_DIVERGENT),
-                };
-            }
-            if !existing.is_empty() {
-                let jobs = app.services.integrations.download_client.catalog_offer_jobs().await?;
-                for (index, id) in existing {
-                    results[index] = if jobs.as_ref().is_some_and(|jobs| jobs.contains_key(&id)) {
-                        CatalogOfferDownloadResult::Existing(id)
-                    } else {
-                        if jobs.is_some() {
-                            repository.finish_offer_download(id, Some(refusal::SYNC_ABORTED), Utc::now()).await?;
-                        }
-                        CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE)
-                    };
+                    match repository.finish_offer_download(id, reason, Utc::now()).await {
+                        Ok(()) => reopen.push((index, title, reservation)),
+                        Err(_) => tracing::warn!(%id, "could not close a terminal catalog offer reservation"),
+                    }
+                }
+                if reopen.is_empty() {
+                    break;
+                }
+                let reservations = reopen.iter().map(|(_, _, reservation)| reservation.clone()).collect();
+                match repository.reserve_offer_downloads(reservations, Utc::now()).await {
+                    Ok(admissions) => batch = reopen.into_iter().zip(admissions).collect(),
+                    Err(_) => {
+                        tracing::warn!("could not reserve new requests for terminal catalog offer reservations");
+                        break;
+                    }
                 }
             }
             for (index, first) in duplicates {
@@ -269,7 +297,11 @@ impl AppUseCase {
                     .download_client
                     .catalog_offer_jobs()
                     .await
-                    .is_ok_and(|jobs| jobs.is_some_and(|jobs| jobs.contains_key(&download_id)))
+                    .is_ok_and(|jobs| {
+                        jobs.is_some_and(|jobs| {
+                            matches!(jobs.get(&download_id), Some(CatalogOfferJobState::Active))
+                        })
+                    })
                 {
                     CatalogOfferDownloadResult::Existing(download_id)
                 } else {
