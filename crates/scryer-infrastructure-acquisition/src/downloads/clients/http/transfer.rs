@@ -1107,7 +1107,14 @@ pub(crate) async fn transfer_file_from(
         }
 
         let range = resume_range(file, part_len);
-        if range == RangeRequest::Whole && (file.bytes_done > 0 || part_len > 0) {
+        // A catalog restart retains the partial path until the fresh body
+        // opens it and proves ownership. Its on-disk bytes alone do not
+        // start a second attempt after the first reset the checkpoint.
+        let retained_catalog_partial =
+            catalog_offer && file.catalog_partial_identity.is_some() && file.partial_path.is_some();
+        if range == RangeRequest::Whole
+            && (file.bytes_done > 0 || (part_len > 0 && !retained_catalog_partial))
+        {
             restart_transfer(file, catalog_offer);
             record(context, file).await?;
         }
