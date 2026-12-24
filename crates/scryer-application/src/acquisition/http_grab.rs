@@ -207,6 +207,15 @@ pub(crate) fn http_output_basename(
     release_title: &str,
     download_id: &scryer_domain::download_identity::DownloadId,
 ) -> String {
+    let title = http_output_title_component(release_title);
+    if title.is_empty() {
+        format!("download-{download_id}")
+    } else {
+        format!("{title}-{download_id}")
+    }
+}
+
+pub(crate) fn http_output_title_component(release_title: &str) -> String {
     let mut title = String::new();
     let mut last_was_separator = true;
     for ch in release_title.trim().chars() {
@@ -222,12 +231,9 @@ pub(crate) fn http_output_basename(
             break;
         }
     }
-    let title = title.trim_matches(|ch| matches!(ch, '.' | '-' | '_'));
-    if title.is_empty() {
-        format!("download-{download_id}")
-    } else {
-        format!("{title}-{download_id}")
-    }
+    title
+        .trim_matches(|ch| matches!(ch, '.' | '-' | '_'))
+        .to_owned()
 }
 
 /// The tallest frame the profile admits, read from its quality tiers
