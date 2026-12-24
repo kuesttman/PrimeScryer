@@ -11,9 +11,10 @@ use std::sync::Arc;
 use chrono::{TimeZone, Utc};
 use scryer_application::TitleRepository;
 use scryer_application::catalog_sources::{
-    AcceptedTarget, CompareOffer, ImdbRelation, LocalEpisode, LocalFacts, LocalFactsCollectError,
-    LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle, LocalTitleKind, OfferKind,
-    Possession, Resolution, UNNUMBERED_EPISODE,
+    AcceptedTarget, CATALOG_COMPARE_V2, CompareOffer, ImdbRelation, LocalEpisode, LocalFacts,
+    LocalFactsCollectError, LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle,
+    LocalTitleKind, MatchVerdict, OfferKind, Possession, Resolution, UNNUMBERED_EPISODE, compare,
+    refusal,
 };
 use scryer_domain::title_spelling::title_lookup_form;
 use scryer_domain::{ExternalId, MediaFacet, Title};
@@ -153,6 +154,7 @@ on_both_engines!(
     forms_follow_the_upstream_year_rule,
     form_counts_stop_at_the_cap_whatever_was_read,
     saturated_selection_prefers_better_year_and_keeps_homonymous_series,
+    saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb,
     derived_names_do_not_name_a_title,
     imdb_keys_follow_the_shared_identity_rule,
     legacy_imdb_ids_are_found_and_related,
@@ -990,6 +992,127 @@ async fn saturated_selection_prefers_better_year_and_keeps_homonymous_series(
     // When every title is out of year range, no candidate survives.
     assert_eq!(facts[3].titles_under_form(), 6);
     assert!(facts[3].titles().is_empty());
+}
+
+async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
+    datastore: StoreDatastore,
+) {
+    // Point A: 6 adjacent-year homonyms (2020) and a 7th without a year (`g`).
+    for id in ["peak-a", "peak-b", "peak-c", "peak-d", "peak-e", "peak-f"] {
+        add_title(&datastore, id, "Amber Peak", MediaFacet::Movie, Some(2020)).await;
+    }
+    add_title(&datastore, "peak-g", "Amber Peak", MediaFacet::Movie, None).await;
+
+    // Point E: 6 homonyms with different IMDb ids and a 7th without an IMDb id.
+    for (index, id) in [
+        "slate-a", "slate-b", "slate-c", "slate-d", "slate-e", "slate-f",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        add_title_with_ids(
+            &datastore,
+            id,
+            "Slate Harbor",
+            MediaFacet::Movie,
+            Some(2021),
+            vec![ExternalId {
+                source: "imdb".into(),
+                kind: None,
+                value: format!("tt999000{index}"),
+            }],
+        )
+        .await;
+    }
+    add_title(
+        &datastore,
+        "slate-g",
+        "Slate Harbor",
+        MediaFacet::Movie,
+        Some(2021),
+    )
+    .await;
+
+    let peak = form("Amber Peak");
+    let slate = form("Slate Harbor");
+    let peak_offer = film(&peak, Some(2021), None);
+    let slate_offer = film(&slate, Some(2021), Some("tt0000101"));
+
+    let facts = collect(&datastore, &[plain(peak_offer), plain(slate_offer)]).await;
+
+    // Point A: `peak-g` (missing year, score 85) ranks ahead of the adjacent-year
+    // films (score 80) and appears first among the five candidates.
+    assert_eq!(facts[0].titles_under_form(), 6);
+    assert!(
+        ids(&facts[0]).contains(&"peak-g".to_owned()),
+        "missing-year 7th title must be selected ahead of 6th adjacent-year title: {:?}",
+        ids(&facts[0])
+    );
+    let peak_outcome = compare(&peak_offer, &facts[0], None, &CATALOG_COMPARE_V2);
+    assert_eq!(peak_outcome.verdict, MatchVerdict::Uncertain);
+    assert_eq!(
+        peak_outcome.reason_code,
+        Some(refusal::COMPARE_TOO_MANY_CANDIDATES)
+    );
+    let peak_candidate_ids: Vec<&str> = peak_outcome
+        .candidates
+        .iter()
+        .map(|candidate| candidate.title_id.as_str())
+        .collect();
+    assert_eq!(
+        peak_candidate_ids,
+        ["peak-g", "peak-a", "peak-b", "peak-c", "peak-d"]
+    );
+
+    // Point E: `slate-g` (no IMDb) ranks ahead of the 6 conflicting-IMDb films,
+    // so the offer does not collapse to NotInCatalog.
+    assert_eq!(facts[1].titles_under_form(), 6);
+    assert!(
+        ids(&facts[1]).contains(&"slate-g".to_owned()),
+        "title without IMDb must be selected ahead of conflicting-IMDb homonyms: {:?}",
+        ids(&facts[1])
+    );
+    let slate_outcome = compare(&slate_offer, &facts[1], None, &CATALOG_COMPARE_V2);
+    assert_eq!(slate_outcome.verdict, MatchVerdict::Uncertain);
+    assert_eq!(
+        slate_outcome.reason_code,
+        Some(refusal::COMPARE_TOO_MANY_CANDIDATES)
+    );
+    assert!(slate_outcome.in_review);
+    assert_eq!(
+        slate_outcome
+            .candidates
+            .iter()
+            .map(|candidate| candidate.title_id.as_str())
+            .collect::<Vec<_>>(),
+        ["slate-g"]
+    );
+
+    // Point E (same IMDb beats absent IMDb): adding an 8th title with the offer's
+    // IMDb puts it first ahead of `slate-g`.
+    add_title_with_ids(
+        &datastore,
+        "slate-h",
+        "Slate Harbor",
+        MediaFacet::Movie,
+        Some(2020),
+        vec![ExternalId {
+            source: "imdb".into(),
+            kind: None,
+            value: "tt0000101".into(),
+        }],
+    )
+    .await;
+    let with_same = collect(&datastore, &[plain(slate_offer)]).await;
+    let same_outcome = compare(&slate_offer, &with_same[0], None, &CATALOG_COMPARE_V2);
+    assert_eq!(
+        same_outcome
+            .candidates
+            .iter()
+            .map(|candidate| candidate.title_id.as_str())
+            .collect::<Vec<_>>(),
+        ["slate-h", "slate-g"]
+    );
 }
 
 async fn imdb_keys_follow_the_shared_identity_rule(datastore: StoreDatastore) {
@@ -2218,7 +2341,7 @@ async fn explain(datastore: &StoreDatastore, sql: &str, settings: &str) -> Vec<S
 
 /// The catalog tables the reads touch, and the aliases the reads give them.
 /// None of them may be scanned whole.
-const SQLITE_NEVER_SCANNED: [&str; 17] = [
+const SQLITE_NEVER_SCANNED: [&str; 19] = [
     "titles",
     "title_search_terms",
     "title_external_ids",
@@ -2234,6 +2357,8 @@ const SQLITE_NEVER_SCANNED: [&str; 17] = [
     "ev",
     "xs",
     "xm",
+    "xi",
+    "xd",
     "m",
     "f",
 ];
@@ -2377,11 +2502,15 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
             "NULL",
             "movie",
             "2021",
+            "tt0000101",
+            "0000101",
             "tide chart",
             "2023",
             "tide chart 2023",
             "movie",
             "2023",
+            "NULL",
+            "NULL",
             "movie",
             "amber road",
             "tide chart",
@@ -2412,11 +2541,15 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
             "NULL",
             "episode",
             "NULL",
+            "NULL",
+            "NULL",
             "tide chart",
             "2023",
             "tide chart 2023",
             "movie",
             "2023",
+            "tt0000101",
+            "0000101",
             "anime",
             "amber road",
             "tide chart",
