@@ -345,7 +345,10 @@ async fn postgres_offer_download_closing_waits_for_the_reservation_source_lock()
                         )
                         .await
                 }
-                _ => store.finish_offer_download(id, None, later(20)).await,
+                _ => store
+                    .finish_offer_download(id, None, later(20))
+                    .await
+                    .map(drop),
             }
         });
         tokio::time::timeout(BOUND, async {

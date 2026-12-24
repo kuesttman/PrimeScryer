@@ -33,6 +33,10 @@ impl CatalogLinks {
         }
     }
 
+    pub(crate) fn invalidate_source(&self, source_id: &str) {
+        self.resolver.invalidate_source(source_id);
+    }
+
     fn source(&self, source_id: String, maximum: usize) -> Arc<CatalogConnections> {
         let mut sources = self
             .sources
@@ -210,10 +214,13 @@ impl LinkSource for CatalogLinks {
         key: &str,
         reason: Option<&'static str>,
     ) -> scryer_application::AppResult<()> {
-        if let Some(id) = parse_offer_download_link_key(key) {
-            self.repository
+        if let Some(id) = parse_offer_download_link_key(key)
+            && let Some((source_id, offer_key)) = self
+                .repository
                 .finish_offer_download(id, reason, chrono::Utc::now())
-                .await?;
+                .await?
+        {
+            self.resolver.forget_offer(&source_id, &offer_key);
         }
         Ok(())
     }
@@ -335,7 +342,7 @@ mod tests {
             _: DownloadId,
             _: Option<&'static str>,
             _: DateTime<Utc>,
-        ) -> AppResult<()> {
+        ) -> AppResult<Option<(String, OfferKey)>> {
             unreachable!("not a recovery fixture")
         }
     }

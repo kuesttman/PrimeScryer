@@ -16335,6 +16335,9 @@ pub trait DownloadClient: Send + Sync {
         Ok(None)
     }
 
+    /// Invalidates pending offer URLs after a catalog source stops supplying downloads.
+    fn invalidate_catalog_offer_urls(&self, _source_id: &str) {}
+
     async fn indexer_grab_clients(
         &self,
         _title: &Title,

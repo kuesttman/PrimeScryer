@@ -578,7 +578,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         download_id: DownloadId,
         reason: Option<&'static str>,
         now: DateTime<Utc>,
-    ) -> AppResult<()> {
+    ) -> AppResult<Option<(String, OfferKey)>> {
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "finish_catalog_offer_download",
@@ -587,15 +587,18 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                     let id = download_id.as_str();
                     let Some(link) = SqlRuntime::fetch_optional(
                         SqlExec::Tx(tx),
-                        "SELECT source_id FROM ps_catalog_offer_downloads
+                        "SELECT source_id, offer_key FROM ps_catalog_offer_downloads
                      WHERE download_id = {} AND closed_at IS NULL",
                         &[SqlArg::Text(id.clone())],
                     )
                     .await?
                     else {
-                        return Ok(());
+                        return Ok(None);
                     };
-                    let _ = lock_source(tx, &link.text("source_id")?, "id").await?;
+                    let source_id = link.text("source_id")?;
+                    let key = OfferKey::parse(&link.text("offer_key")?)
+                        .map_err(|_| unreadable("offer_key"))?;
+                    let _ = lock_source(tx, &source_id, "id").await?;
                     let now = time_arg(is_postgres_tx(tx), now);
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -608,7 +611,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                         ],
                     )
                     .await?;
-                    Ok(())
+                    Ok(Some((source_id, key)))
                 })
             },
         )

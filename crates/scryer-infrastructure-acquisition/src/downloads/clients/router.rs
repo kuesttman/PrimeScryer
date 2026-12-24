@@ -2449,6 +2449,12 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         Ok((known_queue || !missing_queue).then_some(jobs))
     }
 
+    fn invalidate_catalog_offer_urls(&self, source_id: &str) {
+        if let Some(links) = &self.catalog_offer_links {
+            links.invalidate_source(source_id);
+        }
+    }
+
     async fn discover_categories(&self, client_id: &str) -> AppResult<Option<Vec<String>>> {
         let client = self
             .resolve_client_for_id(client_id)

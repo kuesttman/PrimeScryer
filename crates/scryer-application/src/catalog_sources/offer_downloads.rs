@@ -359,13 +359,13 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<()>;
 
-    /// Closes an open reservation while preserving the offer's durable link.
+    /// Closes an open reservation and returns the source and offer key for cache invalidation.
     async fn finish_offer_download(
         &self,
         download_id: DownloadId,
         reason: Option<&'static str>,
         now: DateTime<Utc>,
-    ) -> AppResult<()>;
+    ) -> AppResult<Option<(String, OfferKey)>>;
 }
 
 #[cfg(test)]

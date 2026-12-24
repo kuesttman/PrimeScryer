@@ -259,6 +259,7 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
+        app.invalidate_catalog_offer_urls(&source.id);
         Ok(CatalogSourcePayload::from_domain(source))
     }
 
@@ -278,6 +279,7 @@ impl CatalogSourceMutations {
             .configure_acquisition(id.as_str(), enabled, connections)
             .await
             .map_err(to_gql_error)?;
+        app.invalidate_catalog_offer_urls(&source.id);
         Ok(CatalogSourcePayload::from_domain(source))
     }
 
@@ -296,6 +298,7 @@ impl CatalogSourceMutations {
             .archive(id.as_str(), Some(actor.id))
             .await
             .map_err(to_gql_error)?;
+        app.invalidate_catalog_offer_urls(&source.id);
         Ok(CatalogSourcePayload::from_domain(source))
     }
 

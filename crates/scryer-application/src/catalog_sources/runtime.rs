@@ -190,6 +190,14 @@ impl crate::AppUseCase {
         })
     }
 
+    /// Release URLs after changing the authorization or location of a source.
+    pub fn invalidate_catalog_offer_urls(&self, source_id: &str) {
+        self.services
+            .integrations
+            .download_client
+            .invalidate_catalog_offer_urls(source_id);
+    }
+
     /// The startup recovery of the area. Without a runtime there is nothing
     /// to recover.
     pub async fn recover_catalog_sources(&self) -> AppResult<RecoveryReport> {

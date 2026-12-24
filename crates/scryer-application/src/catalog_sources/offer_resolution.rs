@@ -71,7 +71,7 @@ struct ActiveRead {
 
 struct CachedRead {
     revision: i64,
-    urls: HashMap<OfferKey, OfferUrl>,
+    urls: OfferUrls,
 }
 
 #[derive(Default)]
@@ -113,6 +113,49 @@ impl OfferUrlResolver {
         }
     }
 
+    /// Drop cached and queued reads for a source that no longer supplies downloads.
+    pub fn invalidate_source(&self, source_id: &str) {
+        let queue = self
+            .queues
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(source_id);
+        if let Some(queue) = queue {
+            let mut state = queue
+                .state
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            state.cache = None;
+            state.pending = None;
+            state.revision = None;
+        }
+    }
+
+    /// Drop a settled reservation from the warmed URLs, including an ongoing read.
+    pub fn forget_offer(&self, source_id: &str, key: &OfferKey) {
+        let queue = self
+            .queues
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(source_id)
+            .cloned();
+        if let Some(queue) = queue {
+            let mut state = queue
+                .state
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            if let Some(cache) = &mut state.cache {
+                cache.urls.remove(key);
+            }
+            if let Some(active) = &mut state.active {
+                active.keys.remove(key);
+            }
+            if let Some(pending) = &mut state.pending {
+                pending.keys.remove(key);
+            }
+        }
+    }
+
     /// Resolves one worker's key and warms the cache for the pending batch.
     pub async fn resolve(self: &Arc<Self>, request: OfferUrlRequest) -> ResolveResult {
         let source_id = request.source_id;
@@ -148,8 +191,14 @@ impl OfferUrlResolver {
                 cached.urls.retain(|key, _| {
                     request.pending_keys.contains(key) || key == &request.requested_key
                 });
-                if let Some(url) = cached.urls.remove(&request.requested_key) {
-                    return Ok(url);
+                if let Some(result) = cached.urls.get(&request.requested_key) {
+                    if result.is_err() {
+                        return result.clone();
+                    }
+                    return cached
+                        .urls
+                        .remove(&request.requested_key)
+                        .expect("cached offer");
                 }
             }
             if state
@@ -208,7 +257,11 @@ impl OfferUrlResolver {
                             .queues
                             .lock()
                             .unwrap_or_else(|error| error.into_inner());
-                        if Arc::strong_count(&queue) == 2 {
+                        if Arc::strong_count(&queue) == 2
+                            && queues
+                                .get(&source_id)
+                                .is_some_and(|current| Arc::ptr_eq(current, &queue))
+                        {
                             queues.remove(&source_id);
                         }
                     }
@@ -261,8 +314,13 @@ impl OfferUrlResolver {
                     revision,
                     urls: urls
                         .into_iter()
-                        .filter(|(key, _)| !served.contains(key))
-                        .filter_map(|(key, url)| url.ok().map(|url| (key, url)))
+                        .filter(|(key, result)| {
+                            active.keys.contains(key)
+                                && match result {
+                                    Ok(_) => !served.contains(key),
+                                    Err(error) => error.reason() == refusal::OFFER_URL_MISSING,
+                                }
+                        })
                         .take(MAX_CACHED_URLS_PER_SOURCE)
                         .collect(),
                 });
@@ -474,7 +532,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn concurrent_and_later_pending_jobs_share_a_read_until_a_refusal() {
+    async fn pending_jobs_share_reads_and_cache_missing_keys_until_invalidation() {
         tokio::time::timeout(Duration::from_secs(10), async {
             let (opened, mut starts) = mpsc::unbounded_channel();
             let second_offer = SINGLE
@@ -497,12 +555,13 @@ mod tests {
             ));
             let key = fixture_key(SINGLE);
             let other_key = fixture_key(&second_offer);
+            let missing_key = fixture_key(&SINGLE.replace("Example Film", "Missing Film"));
             let request = |requested_key, fresh| OfferUrlRequest {
                 source_id: "source-a".into(),
                 revision: 1,
                 encrypted_playlist: encrypted_playlist.clone(),
                 requested_key,
-                pending_keys: HashSet::from([key.clone(), other_key.clone()]),
+                pending_keys: HashSet::from([key.clone(), other_key.clone(), missing_key.clone()]),
                 fresh,
             };
             let first = resolver.resolve(request(key.clone(), false));
@@ -522,7 +581,20 @@ mod tests {
             assert!(matches!(poll!(&mut queued), std::task::Poll::Ready(Ok(_))));
             assert!(starts.try_recv().is_err());
 
-            let resumed = resolver.resolve(request(other_key.clone(), true));
+            for _ in 0..2 {
+                assert_eq!(
+                    resolver
+                        .resolve(request(missing_key.clone(), false))
+                        .await
+                        .unwrap_err()
+                        .reason(),
+                    refusal::OFFER_URL_MISSING,
+                );
+                assert!(starts.try_recv().is_err());
+            }
+
+            resolver.invalidate_source("source-a");
+            let resumed = resolver.resolve(request(other_key.clone(), false));
             tokio::pin!(resumed);
             assert!(poll!(&mut resumed).is_pending());
             assert_eq!(starts.recv().await, Some(()));
