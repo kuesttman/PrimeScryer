@@ -53,7 +53,7 @@ fn disposition_video_extension(header: &str) -> Option<&'static str> {
             }
             _ => return None,
         };
-        let path = Path::new(name.as_ref());
+        let path = Path::new(&*name);
         if scryer_domain::is_disc_image(path) {
             return None;
         }
