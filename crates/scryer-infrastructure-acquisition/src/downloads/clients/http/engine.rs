@@ -66,6 +66,14 @@ pub(crate) struct HttpEngineLimits {
 struct EngineInner {
     document: HttpQueueDocument,
     running: HashMap<String, RunningJob>,
+    catalog_retries: HashMap<String, CatalogLinkRetry>,
+}
+
+struct CatalogLinkRetry {
+    deadline: tokio::time::Instant,
+    next_attempt: tokio::time::Instant,
+    retry_at: i64,
+    waits: u32,
 }
 
 enum CatalogAdmission {
@@ -691,6 +699,7 @@ impl HttpEngine {
             let link = job.and_then(|job| job.files.iter().find_map(|file| file.link_key.clone()));
             let removed = job.is_some();
             inner.document.jobs.retain(|job| job.id != id);
+            inner.catalog_retries.remove(id);
             (removed, running, link)
         };
         if !removed {
@@ -781,11 +790,16 @@ impl HttpEngine {
         }
         let limits = self.limits();
         let mut inner = self.inner.lock().await;
+        let now = tokio::time::Instant::now();
         let candidates = inner
             .document
             .jobs
             .iter()
-            .filter(|job| job.state == HttpJobState::Queued && !inner.running.contains_key(&job.id))
+            .filter(|job| {
+                job.state == HttpJobState::Queued
+                    && !inner.running.contains_key(&job.id)
+                    && inner.catalog_retries.get(&job.id).is_none_or(|retry| retry.next_attempt <= now)
+            })
             .map(|job| {
                 let key = job.files.iter().filter_map(|file| file.link_key.as_deref()).find(|key| {
                     scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(key).is_some()
@@ -893,9 +907,10 @@ impl HttpEngine {
                     admission_host,
                 },
             );
+            let retrying = inner.catalog_retries.contains_key(&id);
             let engine = Arc::clone(self);
             self.tasks.spawn(async move {
-                engine.run_job(id, cancel, live, admission).await;
+                engine.run_job(id, cancel, live, admission, retrying).await;
             });
         }
     }
@@ -906,17 +921,47 @@ impl HttpEngine {
         cancel: CancellationToken,
         live: Arc<LiveProgress>,
         admission: Result<Option<super::catalog_links::CatalogTransferPermit>, TransferError>,
+        retrying: bool,
     ) {
-        if let Err(error) = self.persist().await {
+        if !retrying && let Err(error) = self.persist().await {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a started download");
         }
         let outcome = match admission {
             Ok(_permit) => self.transfer_job(&id, &cancel, &live).await,
             Err(error) => Err(error),
         };
+        if let Err(TransferError::DeferCatalogLink(wait)) = &outcome {
+            let retry_at = tokio::time::Instant::now() + *wait;
+            {
+                let mut inner = self.inner.lock().await;
+                inner.running.remove(&id);
+                if let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == id)
+                    && job.state == HttpJobState::Downloading
+                {
+                    job.state = HttpJobState::Queued;
+                }
+                if let Some(retry) = inner.catalog_retries.get_mut(&id) {
+                    retry.next_attempt = retry_at;
+                    retry.retry_at = (self.clock()())
+                        .timestamp()
+                        .saturating_add(wait.as_secs() as i64);
+                }
+            }
+            self.revision.send_modify(|revision| *revision += 1);
+            let engine = Arc::clone(&self);
+            self.tasks.spawn(async move {
+                tokio::select! {
+                    () = engine.shutdown.cancelled() => {},
+                    () = tokio::time::sleep_until(retry_at) => engine.schedule().await,
+                }
+            });
+            self.schedule().await;
+            return;
+        }
         let (found, finished_link) = {
             let mut inner = self.inner.lock().await;
             inner.running.remove(&id);
+            inner.catalog_retries.remove(&id);
             match inner.document.jobs.iter_mut().find(|job| job.id == id) {
                 None => (false, None),
                 Some(job) => {
@@ -1092,7 +1137,9 @@ impl HttpEngine {
                     self.advance_media_candidate(id, index, &error).await?;
                     live.current_file_bytes.store(0, Ordering::Relaxed);
                 }
-                Err(TransferError::Cancelled) => return Err(TransferError::Cancelled),
+                Err(error @ (TransferError::Cancelled | TransferError::DeferCatalogLink(_))) => {
+                    return Err(error);
+                }
                 Err(error) if file.role == HttpFileRole::Subtitle => {
                     let language = file.language.as_deref().unwrap_or("unlabelled");
                     if subtitle_required {
@@ -1194,8 +1241,7 @@ impl HttpEngine {
             )
             .is_some();
         let clock = self.clock();
-        let started = clock();
-        let mut waited = Duration::ZERO;
+        let started = tokio::time::Instant::now();
         let mut waits = 0u32;
         loop {
             let outcome = tokio::select! {
@@ -1208,22 +1254,36 @@ impl HttpEngine {
                     return Err(TransferError::Refused(reason, message));
                 }
                 LinkOutcome::RetryAfter { wait, message } => {
-                    waits += 1;
-                    let mut wait = wait
-                        .unwrap_or_else(|| Duration::from_secs(5 << waits.saturating_sub(1).min(7)))
-                        .min(MAX_LINK_WAIT);
                     if catalog {
-                        let elapsed = (clock() - started).to_std().unwrap_or_default().max(waited);
-                        let remaining = Duration::from_hours(2).saturating_sub(elapsed);
+                        let mut inner = self.inner.lock().await;
+                        if cancel.is_cancelled() {
+                            return Err(TransferError::Cancelled);
+                        }
+                        let retry = inner.catalog_retries.entry(job_id.to_owned()).or_insert(
+                            CatalogLinkRetry {
+                                deadline: started + Duration::from_hours(2),
+                                next_attempt: started,
+                                retry_at: 0,
+                                waits: 0,
+                            },
+                        );
+                        let remaining = retry
+                            .deadline
+                            .saturating_duration_since(tokio::time::Instant::now());
                         if remaining.is_zero() {
                             return Err(TransferError::Refused(
                                 scryer_application::http_release_refusal::LINK_UNAVAILABLE,
                                 format!("no download link within the retry window: {message}"),
                             ));
                         }
-                        wait = wait.min(remaining);
-                        waited += wait;
-                    } else if waits > MAX_LINK_WAITS {
+                        retry.waits += 1;
+                        return Err(TransferError::DeferCatalogLink(
+                            link_wait(wait, retry.waits).min(remaining),
+                        ));
+                    }
+                    waits += 1;
+                    let wait = link_wait(wait, waits);
+                    if waits > MAX_LINK_WAITS {
                         return Err(TransferError::Refused(
                             scryer_application::http_release_refusal::LINK_UNAVAILABLE,
                             format!("no download link after {MAX_LINK_WAITS} waits: {message}"),
@@ -1508,11 +1568,24 @@ impl LiveSnapshot {
     }
 }
 
+fn link_wait(wait: Option<Duration>, waits: u32) -> Duration {
+    wait.unwrap_or_else(|| Duration::from_secs(5 << waits.saturating_sub(1).min(7)))
+        .min(MAX_LINK_WAIT)
+}
+
 fn live_of(inner: &EngineInner, job: &HttpJob) -> Option<LiveSnapshot> {
     inner
         .running
         .get(&job.id)
         .map(|running| LiveSnapshot::of(job, &running.live))
+        .or_else(|| {
+            let retry = inner.catalog_retries.get(&job.id)?;
+            (job.state == HttpJobState::Queued).then(|| LiveSnapshot {
+                bytes_done: job.durable_bytes(),
+                bytes_per_second: None,
+                retry_at: retry.retry_at,
+            })
+        })
 }
 
 fn find_job_mut<'a>(document: &'a mut HttpQueueDocument, id: &str) -> AppResult<&'a mut HttpJob> {

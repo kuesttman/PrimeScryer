@@ -748,6 +748,106 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
     );
 }
 
+#[tokio::test]
+async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"RIFF\x04\0\0\0AVI ".to_vec()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let first_id = DownloadId::new();
+    let first_key = offer_download_link_key(first_id);
+    let url = server.uri();
+    let links = ScriptedLinks::new(move |request, _| {
+        if request.key == first_key {
+            LinkOutcome::RetryAfter {
+                wait: None,
+                message: "synthetic unavailable source".into(),
+            }
+        } else {
+            ready(&url)
+        }
+    });
+    let engine = HttpEngine::new_with_link_source(
+        "catalog-link-backoff".into(),
+        dir.path().to_path_buf(),
+        HttpEngineLimits {
+            max_concurrent_downloads: 1,
+            max_connections_per_host: 1,
+            bandwidth_limit_kbps: None,
+        },
+        Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            Default::default(),
+            &[server.address().port()],
+        ))),
+        "catalog-link-backoff".into(),
+        None,
+        Some(links),
+    );
+    let request = |name: &str, id: DownloadId| {
+        let mut request = job_request(
+            name,
+            vec![media(
+                &format!("{name}.avi"),
+                &offer_download_link_key(id),
+            )],
+        );
+        request.download_id = Some(id.to_wire());
+        request.verify.require_video = false;
+        request
+    };
+    tokio::time::pause();
+    let started = tokio::time::Instant::now();
+    let wall = chrono::Utc::now();
+    engine.set_clock(Arc::new(move || {
+        wall + tokio::time::Instant::now().duration_since(started)
+    }));
+    let waiting = engine
+        .add_linked_job(request("waiting", first_id))
+        .await
+        .unwrap();
+
+    // Keep the fixture runtime runnable while observing the queue so paused
+    // time advances only when the test advances it.
+    let observe = |id: String, expected: Option<i64>| {
+        let engine = Arc::clone(&engine);
+        async move {
+            let deadline = std::time::Instant::now() + WAIT_BOUND;
+            loop {
+                let (job, live) = engine.job_with_live(&id).await.unwrap().unwrap();
+                if expected.map_or(job.state.is_terminal(), |retry_at| {
+                    job.state == HttpJobState::Queued
+                        && live.is_some_and(|live| live.retry_at == retry_at)
+                }) {
+                    return job;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "queue state did not arrive"
+                );
+                tokio::task::yield_now().await;
+            }
+        }
+    };
+    observe(waiting.clone(), Some(wall.timestamp() + 5)).await;
+    let healthy = engine
+        .add_linked_job(request("healthy", DownloadId::new()))
+        .await
+        .unwrap();
+    assert_eq!(observe(healthy, None).await.state, HttpJobState::Completed);
+    tokio::time::advance(Duration::from_secs(5)).await;
+    observe(waiting.clone(), Some(wall.timestamp() + 15)).await;
+    tokio::time::advance(Duration::from_hours(2) - Duration::from_secs(5)).await;
+    let failed = observe(waiting, None).await;
+    assert_eq!(failed.state, HttpJobState::Failed);
+    assert_eq!(
+        failed.error_reason.as_deref(),
+        Some(http_release_refusal::LINK_UNAVAILABLE)
+    );
+}
+
 #[derive(Clone, Default)]
 struct DownloadLog(Arc<std::sync::Mutex<Vec<u8>>>);
 

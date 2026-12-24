@@ -156,6 +156,8 @@ pub(crate) enum TransferError {
     Transient(String),
     /// The server asked to wait this long first.
     RetryAfter(Duration, String),
+    /// Release the HTTP and source slots while waiting for a catalog link.
+    DeferCatalogLink(Duration),
     /// Retrying cannot help.
     Permanent(String),
     /// An actionable refusal, persisted separately from its explanation.
@@ -184,7 +186,7 @@ impl TransferError {
             | Self::Refused(_, message)
             | Self::Forbidden(message)
             | Self::Rejected(message) => message.clone(),
-            Self::Cancelled => String::new(),
+            Self::DeferCatalogLink(_) | Self::Cancelled => String::new(),
         }
     }
 }
