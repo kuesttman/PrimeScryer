@@ -16934,7 +16934,7 @@ const pt_BR: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorada",
   "catalogComparison.staleRow": "De uma rodada anterior",
   "catalogComparison.reviewHelp":
-    "Ofertas que a comparação não conseguiu resolver. Aceite um candidato, rejeite a oferta ou ignore-a. A decisão vale para toda oferta com a mesma chave e é aplicada na próxima rodada da comparação.",
+    "Ofertas com pelo menos um candidato que a comparação não conseguiu resolver. Aceite um candidato, rejeite a oferta ou ignore-a. A decisão vale para toda oferta com a mesma chave e é aplicada na próxima rodada da comparação.",
   "catalogComparison.reviewEmpty": "Nada para revisar.",
   "catalogComparison.accept": "Aceitar",
   "catalogComparison.reject": "Rejeitar",

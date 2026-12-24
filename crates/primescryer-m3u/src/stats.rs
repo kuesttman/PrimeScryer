@@ -103,6 +103,9 @@ pub struct M3uStats {
     pub attributes_dropped: u64,
     /// `#EXTINF` lines that needed recovery: unclosed quote or no title comma.
     pub malformed_extinf: u64,
+    /// `#EXTINF` lines accepted with a tolerated comma between the duration and
+    /// quoted attributes (`#EXTINF:-1,key="value", Title`).
+    pub tolerated_extinf: u64,
     /// Lines that contained bytes that are not valid UTF-8.
     pub invalid_utf8_lines: u64,
     /// `#EXT-X-` lines seen. Also counted in `ignored_directives`. A playlist

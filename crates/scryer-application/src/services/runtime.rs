@@ -2715,6 +2715,12 @@ pub struct AppRuntimeJobState {
     /// run in progress drops the page it holds and asks the queue again.
     pub(crate) full_hash_library_generation: Arc<std::sync::atomic::AtomicU64>,
     pub discovery_sync_wake: Arc<tokio::sync::Notify>,
+    /// Wakes the catalog source sync worker for a follow-up batch when a full
+    /// comparison budget completed cleanly with more offers remaining.
+    pub catalog_source_sync_wake: Arc<tokio::sync::Notify>,
+    /// Cancelled at shutdown so an in-flight catalog source sync stops between
+    /// comparison batches without waking another round.
+    pub(crate) catalog_source_sync_shutdown: tokio_util::sync::CancellationToken,
     pub backup_execution_guards: BackupExecutionGuardTable,
     pub interactive_operation_guards: InteractiveOperationGuardTable,
     pub title_deletion_lock: Arc<tokio::sync::Mutex<()>>,
@@ -3170,6 +3176,8 @@ impl AppRuntimeState {
                 full_hash_shutdown: tokio_util::sync::CancellationToken::new(),
                 full_hash_library_generation: Arc::default(),
                 discovery_sync_wake: Arc::new(tokio::sync::Notify::new()),
+                catalog_source_sync_wake: Arc::new(tokio::sync::Notify::new()),
+                catalog_source_sync_shutdown: tokio_util::sync::CancellationToken::new(),
                 backup_execution_guards: BackupExecutionGuardTable::default(),
                 interactive_operation_guards: InteractiveOperationGuardTable::default(),
                 title_deletion_lock: Arc::new(tokio::sync::Mutex::new(())),

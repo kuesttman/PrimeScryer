@@ -16807,7 +16807,7 @@ const sv: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorerat",
   "catalogComparison.staleRow": "Från en tidigare omgång",
   "catalogComparison.reviewHelp":
-    "Erbjudanden som jämförelsen inte kunde avgöra. Godkänn en kandidat, avvisa erbjudandet eller ignorera det. Ett beslut gäller alla erbjudanden med samma nyckel och tillämpas i nästa jämförelseomgång.",
+    "Erbjudanden med minst en kandidat som jämförelsen inte kunde avgöra. Godkänn en kandidat, avvisa erbjudandet eller ignorera det. Ett beslut gäller alla erbjudanden med samma nyckel och tillämpas i nästa jämförelseomgång.",
   "catalogComparison.reviewEmpty": "Inget att granska.",
   "catalogComparison.accept": "Godkänn",
   "catalogComparison.reject": "Avvisa",

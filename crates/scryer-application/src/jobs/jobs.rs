@@ -618,6 +618,9 @@ struct JobExecutionOutcome {
     /// Reason code the run records for how it ended, when the outcome has
     /// one.
     outcome_reason: Option<&'static str>,
+    /// Wake the catalog source sync worker once this run finishes in the
+    /// tracker, so the next comparison batch runs promptly.
+    catalog_source_follow_up: bool,
 }
 
 impl JobExecutionOutcome {
@@ -629,6 +632,7 @@ impl JobExecutionOutcome {
             status_override: None,
             auto_backup_outcome: None,
             outcome_reason: None,
+            catalog_source_follow_up: false,
         }
     }
 
@@ -640,7 +644,13 @@ impl JobExecutionOutcome {
             status_override: Some(JobRunStatus::Warning),
             auto_backup_outcome: None,
             outcome_reason: None,
+            catalog_source_follow_up: false,
         }
+    }
+
+    fn with_catalog_source_follow_up(mut self, follow_up: bool) -> Self {
+        self.catalog_source_follow_up = follow_up;
+        self
     }
 
     fn with_auto_backup_outcome(
@@ -1665,12 +1675,62 @@ impl AppUseCase {
         .await
     }
 
+    pub(crate) async fn run_catalog_source_sync_follow_up(&self) -> AppResult<()> {
+        if self
+            .runtime
+            .jobs
+            .catalog_source_sync_shutdown
+            .is_cancelled()
+        {
+            return Ok(());
+        }
+        if !self.catalog_source_sync_follow_up_has_work().await {
+            debug!("catalog source sync follow-up has no healthy work; not recording a run");
+            return Ok(());
+        }
+        self.ensure_job_can_start(JobKey::CatalogSourceSync, None)
+            .await?;
+        let handle = self
+            .register_job_run(super::image_runs::with_run_token(
+                self,
+                JobKey::CatalogSourceSync,
+                generic_job_registration(
+                    JobKey::CatalogSourceSync,
+                    JobTriggerSource::ScheduledInterval,
+                    None,
+                    None,
+                    DomainEventActor::system(),
+                ),
+            ))
+            .await?;
+        let system_actor = User::system_execution_actor();
+        let log_span = job_log_span(handle.record(), &system_actor);
+        self.execute_registered_job_inner(
+            handle,
+            Some(system_actor),
+            super::housekeeping::HousekeepingPass::All,
+            true,
+        )
+        .instrument(log_span)
+        .await
+        .map(|_| ())
+    }
+
     pub(crate) async fn run_scheduled_job_with_housekeeping(
         &self,
         job_key: JobKey,
         trigger_source: JobTriggerSource,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
     ) -> AppResult<()> {
+        if job_key == JobKey::CatalogSourceSync
+            && self
+                .runtime
+                .jobs
+                .catalog_source_sync_shutdown
+                .is_cancelled()
+        {
+            return Ok(());
+        }
         if !self.scheduled_tick_has_work(job_key, trigger_source).await {
             debug!(
                 job_key = job_key.as_str(),
@@ -2051,6 +2111,17 @@ impl AppUseCase {
         actor: Option<User>,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
     ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
+        self.execute_registered_job_inner(handle, actor, housekeeping_pass, false)
+            .await
+    }
+
+    async fn execute_registered_job_inner(
+        &self,
+        handle: JobRunHandle,
+        actor: Option<User>,
+        housekeeping_pass: super::housekeeping::HousekeepingPass,
+        catalog_source_follow_up: bool,
+    ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
         let run = handle.record().clone();
         let token = handle.cancellation();
         let library_scan = is_library_scan_job(run.job_key);
@@ -2065,7 +2136,13 @@ impl AppUseCase {
                 .insert(run.id.clone(), token.clone());
         }
         let result = self
-            .execute_job_body(&run, actor, &token, housekeeping_pass)
+            .execute_job_body(
+                &run,
+                actor,
+                &token,
+                housekeeping_pass,
+                catalog_source_follow_up,
+            )
             .await;
         if library_scan {
             self.clear_library_scan_cancellation_token(&run.id).await;
@@ -2101,6 +2178,15 @@ impl AppUseCase {
                         status: outcome.status_override,
                     })
                     .await?;
+                if outcome.catalog_source_follow_up
+                    && !self
+                        .runtime
+                        .jobs
+                        .catalog_source_sync_shutdown
+                        .is_cancelled()
+                {
+                    self.runtime.jobs.catalog_source_sync_wake.notify_one();
+                }
                 Ok(auto_backup_outcome)
             }
             Err(_) if cancelled => {
@@ -2167,6 +2253,7 @@ impl AppUseCase {
         actor: Option<User>,
         cancellation: &tokio_util::sync::CancellationToken,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
+        catalog_source_follow_up: bool,
     ) -> AppResult<JobExecutionOutcome> {
         let job_key = run.job_key;
         let run_id = run.id.as_str();
@@ -2472,19 +2559,20 @@ impl AppUseCase {
                 }
             }
             JobKey::CatalogSourceSync => {
-                let report = self.run_catalog_source_sync_job().await?;
+                let report = self
+                    .run_catalog_source_sync_job_until(Some(cancellation), catalog_source_follow_up)
+                    .await?;
+                let follow_up = report.comparisons_more_work && !cancellation.is_cancelled();
                 let summary_json = serde_json::to_string(&report).ok();
                 let summary_text = report.summary();
                 // A failed source is a warning: the others still synced, and
                 // the failed snapshot carries its own reason code.
-                if report.has_failures() {
-                    Ok(JobExecutionOutcome::warning(
-                        Some(summary_text),
-                        summary_json,
-                    ))
+                let outcome = if report.has_failures() {
+                    JobExecutionOutcome::warning(Some(summary_text), summary_json)
                 } else {
-                    Ok(JobExecutionOutcome::new(Some(summary_text), summary_json))
-                }
+                    JobExecutionOutcome::new(Some(summary_text), summary_json)
+                };
+                Ok(outcome.with_catalog_source_follow_up(follow_up))
             }
             JobKey::MediaServerSignalSync => {
                 let report = self.run_media_server_signal_sync_job().await?;

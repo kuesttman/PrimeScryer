@@ -24,7 +24,8 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx};
 
 /// The offer of the active snapshot with the key and the lowest duplicate
 /// ordinal, served by `UNIQUE (snapshot_id, offer_key, duplicate_ordinal)`.
-pub(super) const DECISION_OFFER_SQL: &str = "SELECT title_normalized, key_version
+pub(super) const DECISION_OFFER_SQL: &str = "SELECT title_normalized, key_version,
+        season_number, episode_number
       FROM ps_catalog_offers
      WHERE snapshot_id = (SELECT id FROM ps_catalog_source_snapshots
                            WHERE source_id = {} AND status = 'active')
@@ -106,35 +107,63 @@ fn decision_from_row(row: &SqlRow) -> AppResult<CatalogReviewDecision> {
     })
 }
 
-/// Whether the target of an `accept` exists in the local catalog: the title,
-/// and the episode as one of that title's. Two reads by primary key at most.
+/// Whether the target of an `accept` exists in the local catalog and can
+/// settle the offer: the title, the episode as one of that title's, and — when
+/// accepting a series title without naming an episode — an offer carrying both
+/// season and episode numbers.
 async fn target_exists(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     episode_id: Option<&str>,
+    offer_has_episode_numbers: bool,
 ) -> AppResult<bool> {
-    let title = SqlRuntime::fetch_optional(
+    let Some(title) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT id FROM titles WHERE id = {}",
+        "SELECT id, facet FROM titles WHERE id = {}",
         &[SqlArg::Text(title_id.to_owned())],
     )
-    .await?;
-    if title.is_none() {
+    .await?
+    else {
+        return Ok(false);
+    };
+    if let Some(episode_id) = episode_id {
+        let episode = SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT title_id FROM episodes WHERE id = {}",
+            &[SqlArg::Text(episode_id.to_owned())],
+        )
+        .await?;
+        return match episode {
+            Some(row) => Ok(row.text("title_id")? == title_id),
+            None => Ok(false),
+        };
+    }
+    if offer_has_episode_numbers {
+        return Ok(true);
+    }
+    let facet = title.text("facet")?;
+    if facet.eq_ignore_ascii_case("series") {
         return Ok(false);
     }
-    let Some(episode_id) = episode_id else {
-        return Ok(true);
-    };
-    let episode = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        "SELECT title_id FROM episodes WHERE id = {}",
-        &[SqlArg::Text(episode_id.to_owned())],
-    )
-    .await?;
-    match episode {
-        Some(row) => Ok(row.text("title_id")? == title_id),
-        None => Ok(false),
+    if facet.eq_ignore_ascii_case("anime") {
+        let is_series_anime = SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT 1 AS hit FROM titles t
+              WHERE t.id = {}
+                AND (EXISTS (SELECT 1 FROM episodes ev WHERE ev.title_id = t.id)
+                     OR EXISTS (SELECT 1 FROM title_external_ids xs
+                                 WHERE xs.title_id = t.id
+                                   AND (xs.source || '') IN ('tmdb', 'imdb', 'tvdb')
+                                   AND xs.external_kind IN ('series', 'tv')))",
+            &[SqlArg::Text(title_id.to_owned())],
+        )
+        .await?
+        .is_some();
+        if is_series_anime {
+            return Ok(false);
+        }
     }
+    Ok(true)
 }
 
 #[async_trait]
@@ -177,8 +206,16 @@ impl CatalogDecisionRepository for CatalogSourceStore {
                 if request.check().is_err() {
                     return Ok(DecisionOutcome::TargetInvalid);
                 }
+                let offer_has_episode_numbers = offer.opt_i64("season_number")?.is_some()
+                    && offer.opt_i64("episode_number")?.is_some();
                 if let Some(title_id) = request.target_title_id.as_deref()
-                    && !target_exists(tx, title_id, request.target_episode_id.as_deref()).await?
+                    && !target_exists(
+                        tx,
+                        title_id,
+                        request.target_episode_id.as_deref(),
+                        offer_has_episode_numbers,
+                    )
+                    .await?
                 {
                     return Ok(DecisionOutcome::TargetInvalid);
                 }

@@ -385,7 +385,17 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         .review_queue(&source, None, limit, fields)
         .await
         .expect("review");
-    let ignore_ranges: Vec<_> = review
+    // Only uncertain offers with at least one persisted candidate enter the
+    // review queue (`Twin Lanterns` here); unknown-kind episode ranges with no
+    // local namesake stay `uncertain` with `COMPARE_KIND_UNKNOWN` but outside
+    // the queue.
+    assert_eq!(review.rows.len(), 1);
+    assert_eq!(review.rows[0].offer_key.as_str(), twin_key);
+    let uncertain = comparison
+        .verdict_page(&source, MatchVerdict::Uncertain, None, limit, fields)
+        .await
+        .expect("uncertain");
+    let ignore_ranges: Vec<_> = uncertain
         .rows
         .iter()
         .filter(|row| row.reason_code == Some(refusal::COMPARE_KIND_UNKNOWN))
@@ -399,7 +409,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         |_| {},
     )
     .await;
-    assert_eq!(before_review.count, 1 + groups);
+    assert_eq!(before_review.count, 1);
 
     let missing_key = key_at(harness, &snapshot.id, 3).await;
     let upgrade_key = key_at(harness, &snapshot.id, 2).await;
@@ -432,8 +442,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
     .await;
     let pending_queue_time = queue_start.elapsed();
     assert_eq!(
-        pending_queue.count,
-        groups - 50,
+        pending_queue.count, 0,
         "decided rows leave the queue before recomparison"
     );
 
@@ -476,7 +485,7 @@ async fn scenario(harness: &Harness, offers: usize, capture: bool) -> Scenario {
         |_| {},
     )
     .await;
-    assert_eq!(queue.count, groups - 50);
+    assert_eq!(queue.count, 0);
     let mut accepted_in_plan = false;
     let plan = pages(
         |cursor| comparison.acquisition_plan(&source, cursor, limit, fields, &[]),

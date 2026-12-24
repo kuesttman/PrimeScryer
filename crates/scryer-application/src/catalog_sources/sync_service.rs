@@ -38,6 +38,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use futures_util::FutureExt;
 use primescryer_m3u::{M3uError, M3uLimits, M3uParser};
 use tokio::runtime::Handle;
+use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
@@ -124,6 +125,8 @@ pub enum SyncRunOutcome {
         entries_accepted: i64,
         /// Entries rejected.
         entries_rejected: i64,
+        /// `#EXTINF` lines accepted with a tolerated comma before attributes.
+        tolerated_extinf: u64,
     },
     /// The sync failed its own snapshot with `reason`.
     Failed {
@@ -280,6 +283,8 @@ struct Built {
     summary: BuildSummary,
     fingerprint: String,
     bytes_read: i64,
+    /// `#EXTINF` lines accepted with a tolerated comma before attributes.
+    tolerated_extinf: u64,
     /// The body is empty, or the parser saw an `#EXTM3U` header or an
     /// entry: an M3U list, even if nothing in it was kept.
     looks_like_m3u: bool,
@@ -347,7 +352,21 @@ impl CatalogSourceSyncService {
         trigger: SyncTrigger,
         input: SyncInput,
     ) -> AppResult<SyncRunOutcome> {
-        match self.start(source_id, trigger, input).await? {
+        self.run_until(source_id, trigger, input, None).await
+    }
+
+    /// [`Self::run`] with cooperative cancellation: when `stop` is cancelled
+    /// during fetch, body reading, between offer batches, or before activation,
+    /// the building snapshot fails safely with `CATALOG_SOURCE_SYNC_INTERRUPTED`
+    /// and is never activated.
+    pub async fn run_until(
+        &self,
+        source_id: &str,
+        trigger: SyncTrigger,
+        input: SyncInput,
+        stop: Option<CancellationToken>,
+    ) -> AppResult<SyncRunOutcome> {
+        match self.start_until(source_id, trigger, input, stop).await? {
             SyncStart::Skipped => Ok(SyncRunOutcome::Skipped),
             SyncStart::Started(started) => (*started).outcome().await,
         }
@@ -374,6 +393,21 @@ impl CatalogSourceSyncService {
         trigger: SyncTrigger,
         input: SyncInput,
     ) -> AppResult<SyncStart> {
+        self.start_until(source_id, trigger, input, None).await
+    }
+
+    /// [`Self::start`] with cooperative cancellation propagated into fetch,
+    /// streaming reads, batch writes, and pre-activation.
+    pub async fn start_until(
+        &self,
+        source_id: &str,
+        trigger: SyncTrigger,
+        input: SyncInput,
+        stop: Option<CancellationToken>,
+    ) -> AppResult<SyncStart> {
+        if stop.as_ref().is_some_and(CancellationToken::is_cancelled) {
+            return Ok(SyncStart::Skipped);
+        }
         if (trigger == SyncTrigger::Upload) != input.upload.is_some() {
             return Err(AppError::Validation(
                 "catalog sources: an upload sync takes the uploaded list, and only it does"
@@ -450,7 +484,8 @@ impl CatalogSourceSyncService {
                 // compare-and-set before the lock goes. Release builds use
                 // `panic = "abort"`, so there the process ends instead and the
                 // recovery at the next start fails the snapshot.
-                let completion = AssertUnwindSafe(work.complete(&owned, input)).catch_unwind();
+                let completion =
+                    AssertUnwindSafe(work.complete(&owned, input, stop)).catch_unwind();
                 match completion.await {
                     Ok(outcome) => outcome,
                     Err(_) => {
@@ -543,10 +578,20 @@ impl SyncWork {
         &self,
         claimed: &ClaimedSnapshot,
         input: SyncInput,
+        stop: Option<CancellationToken>,
     ) -> AppResult<SyncRunOutcome> {
-        match self.read_list(claimed, input.upload).await {
+        if stop.as_ref().is_some_and(CancellationToken::is_cancelled) {
+            return self
+                .fail(
+                    claimed,
+                    CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                    no_counts(),
+                )
+                .await;
+        }
+        match self.read_list(claimed, input.upload, stop.clone()).await {
             Ok(built) => {
-                self.finish(claimed, built, input.allow_mass_withdrawal)
+                self.finish(claimed, built, input.allow_mass_withdrawal, stop.as_ref())
                     .await
             }
             Err(BuildStop::Refused(refusal, counts)) => self.fail(claimed, refusal, counts).await,
@@ -566,6 +611,7 @@ impl SyncWork {
         &self,
         claimed: &ClaimedSnapshot,
         upload: Option<UploadedBytes>,
+        stop: Option<CancellationToken>,
     ) -> Result<Built, BuildStop> {
         let config_url = claimed
             .url
@@ -575,12 +621,26 @@ impl SyncWork {
             .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?;
         let body: Box<dyn CatalogListBody> = match (upload, &config_url) {
             (Some(bytes), _) => Box::new(UploadedListBody::new(bytes)),
-            (None, Some(url)) => self
-                .ports
-                .fetcher
-                .open(url)
-                .await
-                .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?,
+            (None, Some(url)) => match &stop {
+                Some(stop) => tokio::select! {
+                    biased;
+                    _ = stop.cancelled() => {
+                        return Err(BuildStop::Refused(
+                            CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                            no_counts(),
+                        ));
+                    }
+                    opened = self.ports.fetcher.open(url) => {
+                        opened.map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?
+                    }
+                },
+                None => self
+                    .ports
+                    .fetcher
+                    .open(url)
+                    .await
+                    .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?,
+            },
             (None, None) => {
                 return Err(BuildStop::Refused(
                     CatalogRefusal::new(refusal::URL_REQUIRED),
@@ -606,10 +666,20 @@ impl SyncWork {
         let task = tokio::task::spawn_blocking(move || {
             tracing::dispatcher::with_default(&dispatch, || {
                 let _entered = span.enter();
-                let reader = BodyReader::new(body, handle.clone());
-                build_snapshot(reader, limits, config_raw.as_deref(), |batch| {
-                    handle.block_on(snapshots.write_offer_batch(&source_id, &snapshot_id, batch))
-                })
+                let reader = BodyReader::new(body, handle.clone(), stop.clone());
+                build_snapshot(
+                    reader,
+                    limits,
+                    config_raw.as_deref(),
+                    stop.as_ref(),
+                    |batch| {
+                        handle.block_on(snapshots.write_offer_batch(
+                            &source_id,
+                            &snapshot_id,
+                            batch,
+                        ))
+                    },
+                )
             })
         });
         match task.await {
@@ -624,8 +694,18 @@ impl SyncWork {
         claimed: &ClaimedSnapshot,
         built: Built,
         allow_mass_withdrawal: bool,
+        stop: Option<&CancellationToken>,
     ) -> AppResult<SyncRunOutcome> {
         let counts = SnapshotCounts::from_summary(&built.summary, built.bytes_read);
+        if stop.is_some_and(CancellationToken::is_cancelled) {
+            return self
+                .fail(
+                    claimed,
+                    CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                    counts,
+                )
+                .await;
+        }
         let accepted = built.summary.entries_accepted;
         if accepted == 0 {
             let reason = if built.looks_like_m3u {
@@ -656,6 +736,15 @@ impl SyncWork {
                 )
                 .await;
         }
+        if stop.is_some_and(CancellationToken::is_cancelled) {
+            return self
+                .fail(
+                    claimed,
+                    CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                    counts,
+                )
+                .await;
+        }
         let outcome = self
             .ports
             .snapshots
@@ -682,6 +771,7 @@ impl SyncWork {
                     generation,
                     entries_accepted = counts.entries_accepted,
                     entries_rejected = counts.entries_rejected,
+                    tolerated_extinf = built.tolerated_extinf,
                     "catalog source snapshot activated"
                 );
                 self.ports
@@ -699,6 +789,7 @@ impl SyncWork {
                     generation,
                     entries_accepted: counts.entries_accepted,
                     entries_rejected: counts.entries_rejected,
+                    tolerated_extinf: built.tolerated_extinf,
                 })
             }
             ActivationOutcome::Superseded => {
@@ -753,6 +844,17 @@ impl SyncWork {
             )
             .await?;
         match outcome {
+            FailureOutcome::Failed { generation, .. } if reason == refusal::SYNC_INTERRUPTED => {
+                tracing::info!(
+                    source_id = %claimed.source_id,
+                    generation,
+                    reason,
+                    "catalog source sync interrupted"
+                );
+                Ok(SyncRunOutcome::Stopped {
+                    snapshot_id: claimed.snapshot_id.clone(),
+                })
+            }
             FailureOutcome::Failed { generation, .. } => {
                 tracing::warn!(
                     source_id = %claimed.source_id,
@@ -800,11 +902,12 @@ fn read_refusal(error: &M3uError) -> CatalogRefusal {
 }
 
 /// Reads a list to its end: parse, sanitize, key, and hand each full batch
-/// of offers to `write`. Pure but for `write`.
+/// of offers to `write`. Pure but for `write` and cooperative cancellation.
 fn build_snapshot<R: BufRead>(
     reader: R,
     limits: M3uLimits,
     config_url: Option<&str>,
+    stop: Option<&CancellationToken>,
     mut write: impl FnMut(Vec<CatalogOfferWrite>) -> AppResult<OfferBatchOutcome>,
 ) -> Result<Built, BuildStop> {
     let mut parser = M3uParser::with_limits(reader, limits);
@@ -841,11 +944,23 @@ fn build_snapshot<R: BufRead>(
             .map_err(|refusal| BuildStop::Refused(refusal, counts(&builder, read)))?;
         batch.push(offer);
         if batch.len() >= BUILD_BATCH_SIZE {
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                return Err(BuildStop::Refused(
+                    CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                    counts(&builder, read),
+                ));
+            }
             let full = std::mem::replace(&mut batch, Vec::with_capacity(BUILD_BATCH_SIZE));
             flush(&mut write, full, || counts(&builder, read))?;
         }
     }
     let read = parser.stats().bytes_read;
+    if stop.is_some_and(CancellationToken::is_cancelled) {
+        return Err(BuildStop::Refused(
+            CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+            SnapshotCounts::from_summary(&builder.summary(), bytes(read)),
+        ));
+    }
     if !batch.is_empty() {
         flush(&mut write, batch, || {
             SnapshotCounts::from_summary(&builder.summary(), bytes(read))
@@ -862,6 +977,7 @@ fn build_snapshot<R: BufRead>(
         summary: builder.summary(),
         fingerprint: builder.fingerprint(),
         bytes_read: bytes(read),
+        tolerated_extinf: stats.tolerated_extinf,
         looks_like_m3u: read == 0 || stats.header_lines > 0 || stats.entries_accepted > 0,
     })
 }
@@ -885,16 +1001,22 @@ fn flush(
 struct BodyReader {
     body: Box<dyn CatalogListBody>,
     handle: Handle,
+    stop: Option<CancellationToken>,
     chunk: Vec<u8>,
     position: usize,
     done: bool,
 }
 
 impl BodyReader {
-    fn new(body: Box<dyn CatalogListBody>, handle: Handle) -> Self {
+    fn new(
+        body: Box<dyn CatalogListBody>,
+        handle: Handle,
+        stop: Option<CancellationToken>,
+    ) -> Self {
         Self {
             body,
             handle,
+            stop,
             chunk: Vec::new(),
             position: 0,
             done: false,
@@ -917,7 +1039,28 @@ impl Read for BodyReader {
 impl BufRead for BodyReader {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
         while self.position >= self.chunk.len() && !self.done {
-            match self.handle.block_on(self.body.next_chunk()) {
+            if self
+                .stop
+                .as_ref()
+                .is_some_and(CancellationToken::is_cancelled)
+            {
+                return Err(io::Error::other(CatalogRefusal::new(
+                    refusal::SYNC_INTERRUPTED,
+                )));
+            }
+            let next = self.handle.block_on(async {
+                match &self.stop {
+                    Some(stop) => tokio::select! {
+                        biased;
+                        _ = stop.cancelled() => {
+                            Err(CatalogRefusal::new(refusal::SYNC_INTERRUPTED))
+                        }
+                        chunk = self.body.next_chunk() => chunk,
+                    },
+                    None => self.body.next_chunk().await,
+                }
+            });
+            match next {
                 Ok(Some(chunk)) => {
                     self.chunk = chunk;
                     self.position = 0;

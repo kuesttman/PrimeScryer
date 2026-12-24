@@ -24,6 +24,8 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use tokio_util::sync::CancellationToken;
+
 use super::compare_phase::CatalogComparisonPhase;
 use super::domain::PURGE_BATCH_SIZE;
 use super::domain::SyncTrigger;
@@ -59,6 +61,9 @@ pub struct CatalogSourceJobReport {
     pub sources_due: u64,
     /// Syncs that activated a snapshot.
     pub activated: u64,
+    /// `#EXTINF` lines tolerated with a comma before quoted attributes across
+    /// the activated syncs of this tick.
+    pub tolerated_extinf: u64,
     /// Syncs that failed their snapshot with a reason code.
     pub failed: u64,
     /// Due sources left alone (disabled since, or stopped under the sync).
@@ -79,6 +84,9 @@ pub struct CatalogSourceJobReport {
     pub comparisons_busy: u64,
     /// Offers compared and written.
     pub offers_compared: u64,
+    /// The comparison phase filled its offer budget cleanly with more work left,
+    /// so the scheduler should wake a follow-up round promptly.
+    pub comparisons_more_work: bool,
     /// Offers pruned.
     pub offers_pruned: u64,
     /// Snapshots whose offers are now all pruned.
@@ -95,8 +103,13 @@ impl CatalogSourceJobReport {
 
     /// One line for the jobs view.
     pub fn summary(&self) -> String {
+        let tolerated = if self.tolerated_extinf > 0 {
+            format!(" ({} tolerated #EXTINF)", self.tolerated_extinf)
+        } else {
+            String::new()
+        };
         format!(
-            "{} due source(s): {} activated, {} failed, {} skipped, {} refused, {} error(s); \
+            "{} due source(s): {} activated{tolerated}, {} failed, {} skipped, {} refused, {} error(s); \
              {} comparison(s) completed, {} failed, {} offer(s) compared; \
              {} offer(s) and {} summary(ies) pruned",
             self.sources_due,
@@ -185,7 +198,7 @@ impl CatalogSourceJob {
             return Ok(true);
         }
         if let Some(phase) = &self.comparison
-            && phase.has_work().await?
+            && phase.has_work(false).await?
         {
             return Ok(true);
         }
@@ -199,19 +212,67 @@ impl CatalogSourceJob {
             .is_some())
     }
 
+    /// Whether a comparison follow-up round has healthy comparison work left.
+    /// Reads only.
+    pub async fn has_follow_up_work(&self) -> AppResult<bool> {
+        if self.sync.recovery_pending() {
+            return Ok(false);
+        }
+        match &self.comparison {
+            Some(phase) => phase.has_work(true).await,
+            None => Ok(false),
+        }
+    }
+
     /// One tick: recover, sync, compare, prune.
     pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
+        self.tick_until(None).await
+    }
+
+    /// One tick, stopping cleanly between phases, chunks and batches once
+    /// `stop` is cancelled.
+    pub async fn tick_until(
+        &self,
+        stop: Option<&CancellationToken>,
+    ) -> AppResult<CatalogSourceJobReport> {
         let mut report = CatalogSourceJobReport::default();
+        if stop.is_some_and(CancellationToken::is_cancelled) {
+            return Ok(report);
+        }
         if self.recover_phase(&mut report).await {
-            self.sync_phase(&mut report).await;
+            if !stop.is_some_and(CancellationToken::is_cancelled) {
+                self.sync_phase(&mut report, stop).await;
+            }
             // The recovery sets running rounds back to pending; until it
             // succeeds, no round continues.
-            if let Some(phase) = &self.comparison {
-                phase.run(&mut report).await;
+            if !stop.is_some_and(CancellationToken::is_cancelled)
+                && let Some(phase) = &self.comparison
+            {
+                phase.run_until(&mut report, stop, false).await;
             }
         }
-        self.prune_phase(&mut report).await;
-        self.summary_phase(&mut report).await;
+        if !stop.is_some_and(CancellationToken::is_cancelled) {
+            self.prune_phase(&mut report).await;
+        }
+        if !stop.is_some_and(CancellationToken::is_cancelled) {
+            self.summary_phase(&mut report).await;
+        }
+        Ok(report)
+    }
+
+    /// One follow-up comparison pass after a full batch, skipping any source
+    /// deferred on error since the last scheduled interval.
+    pub async fn tick_follow_up_until(
+        &self,
+        stop: Option<&CancellationToken>,
+    ) -> AppResult<CatalogSourceJobReport> {
+        let mut report = CatalogSourceJobReport::default();
+        if stop.is_some_and(CancellationToken::is_cancelled) || self.sync.recovery_pending() {
+            return Ok(report);
+        }
+        if let Some(phase) = &self.comparison {
+            phase.run_until(&mut report, stop, true).await;
+        }
         Ok(report)
     }
 
@@ -235,7 +296,11 @@ impl CatalogSourceJob {
     }
 
     /// Phase 2.
-    async fn sync_phase(&self, report: &mut CatalogSourceJobReport) {
+    async fn sync_phase(
+        &self,
+        report: &mut CatalogSourceJobReport,
+        stop: Option<&CancellationToken>,
+    ) {
         let due = match self
             .sources
             .sources_due(self.clock.now(), MAX_DUE_SOURCES)
@@ -249,13 +314,27 @@ impl CatalogSourceJob {
             }
         };
         for source_id in due {
+            if stop.is_some_and(CancellationToken::is_cancelled) {
+                break;
+            }
             report.sources_due += 1;
             match self
                 .sync
-                .run(&source_id, SyncTrigger::Schedule, SyncInput::scheduled())
+                .run_until(
+                    &source_id,
+                    SyncTrigger::Schedule,
+                    SyncInput::scheduled(),
+                    stop.cloned(),
+                )
                 .await
             {
-                Ok(SyncRunOutcome::Activated { .. }) => report.activated += 1,
+                Ok(SyncRunOutcome::Activated {
+                    tolerated_extinf, ..
+                }) => {
+                    report.activated += 1;
+                    report.tolerated_extinf =
+                        report.tolerated_extinf.saturating_add(tolerated_extinf);
+                }
                 Ok(SyncRunOutcome::Failed { .. }) => report.failed += 1,
                 Ok(SyncRunOutcome::Skipped | SyncRunOutcome::Stopped { .. }) => report.skipped += 1,
                 Err(error) => match error.reason().filter(|code| refusal::ALL.contains(code)) {
