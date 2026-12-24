@@ -640,7 +640,7 @@ mod tests {
         DownloadQueueState::Failed,
     ];
 
-    const TRACKED_STATES: [TrackedDownloadState; 11] = [
+    const TRACKED_STATES: [TrackedDownloadState; 12] = [
         TrackedDownloadState::Downloading,
         TrackedDownloadState::Missing,
         TrackedDownloadState::ImportPending,
@@ -651,6 +651,7 @@ mod tests {
         TrackedDownloadState::FailedPending,
         TrackedDownloadState::Failed,
         TrackedDownloadState::ImportDismissed,
+        TrackedDownloadState::CompletedWithoutImport,
         TrackedDownloadState::Ignored,
     ];
 
@@ -680,6 +681,7 @@ mod tests {
             | TrackedDownloadState::FailedPending
             | TrackedDownloadState::Failed
             | TrackedDownloadState::ImportDismissed
+            | TrackedDownloadState::CompletedWithoutImport
             | TrackedDownloadState::Ignored => {}
         }
     }
@@ -721,6 +723,7 @@ mod tests {
             "failedPending",
             "failed",
             "ignored",
+            "completed",
             "ignored",
         ];
         for (tracked, name) in TRACKED_STATES.into_iter().zip(expected) {
