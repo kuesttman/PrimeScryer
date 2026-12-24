@@ -1,6 +1,10 @@
+use scryer_application::catalog_sources::offer_downloads::{
+    CatalogOfferDownloadRepository, OfferDownloadAdmission, OfferDownloadReservation,
+    OfferDownloadTarget,
+};
 use scryer_application::catalog_sources::ports::{
-    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository, OfferPage,
-    OfferPageCursor, OfferPageRequest, SnapshotActivation,
+    ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
+    CatalogSourceRepository, OfferPage, OfferPageCursor, OfferPageRequest, SnapshotActivation,
 };
 use scryer_application::catalog_sources::{
     CatalogSnapshot, ComparisonStatus, OfferKind, SnapshotStatus, SyncTrigger, refusal,
@@ -13,6 +17,7 @@ use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
     active_entries_follow_the_active_snapshot,
+    concurrent_offer_requests_reserve_one_download,
     the_history_pages_newest_first,
     the_offer_page_is_ordered_and_its_cursor_is_stable,
     an_offer_page_cursor_goes_stale_when_another_snapshot_activates,
@@ -79,6 +84,51 @@ fn request(
 
 async fn page(harness: &Harness, request: OfferPageRequest) -> AppResult<OfferPage> {
     harness.store.active_offer_page(request).await
+}
+
+async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(harness, &source.id, "snapshot-a", &["Example Film (2024)"]).await;
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let target = OfferDownloadTarget::new("title-a".into(), Vec::new()).unwrap();
+    let reserve = || OfferDownloadReservation::new(offer.clone(), target.clone()).unwrap();
+    let store = &harness.store;
+    assert_eq!(
+        store
+            .reserve_offer_download(reserve(), now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Unauthorized
+    );
+    store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+
+    let (a, b) = tokio::join!(
+        store.reserve_offer_download(reserve(), now()),
+        store.reserve_offer_download(reserve(), now()),
+    );
+    match (a.unwrap(), b.unwrap()) {
+        (OfferDownloadAdmission::Created(created), OfferDownloadAdmission::Existing(existing))
+        | (OfferDownloadAdmission::Existing(existing), OfferDownloadAdmission::Created(created)) => {
+            assert_eq!(created, existing);
+        }
+        outcomes => panic!("expected one creation and one duplicate, got {outcomes:?}"),
+    }
+    active_with(harness, &source.id, "snapshot-b", &["Example Film (2024)"]).await;
+    assert_eq!(
+        store
+            .reserve_offer_download(reserve(), now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Withdrawn
+    );
 }
 
 /// Every offer of the active snapshot, a page of `limit` at a time:
