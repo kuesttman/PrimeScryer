@@ -8482,6 +8482,7 @@ pub(crate) async fn run_catalog_source_sync_worker(
             }
         }
 
+        let is_follow_up = matches!(trigger, Trigger::FollowUp);
         let shutdown = app.runtime.jobs.catalog_source_sync_shutdown.clone();
         let stop_watch = token.clone();
         let cancel_on_shutdown = tokio::spawn(async move {
@@ -8491,13 +8492,16 @@ pub(crate) async fn run_catalog_source_sync_worker(
         run_task("catalog_source_sync", {
             let app = app.clone();
             async move {
-                if let Err(e) = app
-                    .run_scheduled_job_now(
+                let result = if is_follow_up {
+                    app.run_catalog_source_sync_follow_up().await
+                } else {
+                    app.run_scheduled_job_now(
                         JobKey::CatalogSourceSync,
                         JobTriggerSource::ScheduledInterval,
                     )
                     .await
-                {
+                };
+                if let Err(e) = result {
                     warn!(
                         reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"),
                         "scheduled catalog source sync failed"

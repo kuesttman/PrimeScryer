@@ -198,7 +198,7 @@ impl CatalogSourceJob {
             return Ok(true);
         }
         if let Some(phase) = &self.comparison
-            && phase.has_work().await?
+            && phase.has_work(false).await?
         {
             return Ok(true);
         }
@@ -212,13 +212,25 @@ impl CatalogSourceJob {
             .is_some())
     }
 
+    /// Whether a comparison follow-up round has healthy comparison work left.
+    /// Reads only.
+    pub async fn has_follow_up_work(&self) -> AppResult<bool> {
+        if self.sync.recovery_pending() {
+            return Ok(false);
+        }
+        match &self.comparison {
+            Some(phase) => phase.has_work(true).await,
+            None => Ok(false),
+        }
+    }
+
     /// One tick: recover, sync, compare, prune.
     pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
         self.tick_until(None).await
     }
 
-    /// One tick, stopping cleanly between phases and batches once `stop` is
-    /// cancelled.
+    /// One tick, stopping cleanly between phases, chunks and batches once
+    /// `stop` is cancelled.
     pub async fn tick_until(
         &self,
         stop: Option<&CancellationToken>,
@@ -236,7 +248,7 @@ impl CatalogSourceJob {
             if !stop.is_some_and(CancellationToken::is_cancelled)
                 && let Some(phase) = &self.comparison
             {
-                phase.run_until(&mut report, stop).await;
+                phase.run_until(&mut report, stop, false).await;
             }
         }
         if !stop.is_some_and(CancellationToken::is_cancelled) {
@@ -244,6 +256,22 @@ impl CatalogSourceJob {
         }
         if !stop.is_some_and(CancellationToken::is_cancelled) {
             self.summary_phase(&mut report).await;
+        }
+        Ok(report)
+    }
+
+    /// One follow-up comparison pass after a full batch, skipping any source
+    /// deferred on error since the last scheduled interval.
+    pub async fn tick_follow_up_until(
+        &self,
+        stop: Option<&CancellationToken>,
+    ) -> AppResult<CatalogSourceJobReport> {
+        let mut report = CatalogSourceJobReport::default();
+        if stop.is_some_and(CancellationToken::is_cancelled) || self.sync.recovery_pending() {
+            return Ok(report);
+        }
+        if let Some(phase) = &self.comparison {
+            phase.run_until(&mut report, stop, true).await;
         }
         Ok(report)
     }
@@ -292,7 +320,12 @@ impl CatalogSourceJob {
             report.sources_due += 1;
             match self
                 .sync
-                .run(&source_id, SyncTrigger::Schedule, SyncInput::scheduled())
+                .run_until(
+                    &source_id,
+                    SyncTrigger::Schedule,
+                    SyncInput::scheduled(),
+                    stop.cloned(),
+                )
                 .await
             {
                 Ok(SyncRunOutcome::Activated {

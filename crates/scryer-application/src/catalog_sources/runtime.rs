@@ -215,13 +215,23 @@ impl crate::AppUseCase {
         }
     }
 
+    /// Whether a comparison follow-up round has healthy work left.
+    pub(crate) async fn catalog_source_sync_follow_up_has_work(&self) -> bool {
+        match self.catalog_sources() {
+            Some(runtime) => runtime.job.has_follow_up_work().await.unwrap_or(false),
+            None => false,
+        }
+    }
+
     /// One tick of the catalog source job, stopping cleanly once `stop` is
     /// cancelled.
     pub(crate) async fn run_catalog_source_sync_job_until(
         &self,
         stop: Option<&tokio_util::sync::CancellationToken>,
+        follow_up: bool,
     ) -> AppResult<CatalogSourceJobReport> {
         match self.catalog_sources() {
+            Some(runtime) if follow_up => runtime.job.tick_follow_up_until(stop).await,
             Some(runtime) => runtime.job.tick_until(stop).await,
             None => Ok(CatalogSourceJobReport::default()),
         }

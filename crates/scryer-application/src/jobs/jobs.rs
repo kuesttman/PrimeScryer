@@ -1675,6 +1675,47 @@ impl AppUseCase {
         .await
     }
 
+    pub(crate) async fn run_catalog_source_sync_follow_up(&self) -> AppResult<()> {
+        if self
+            .runtime
+            .jobs
+            .catalog_source_sync_shutdown
+            .is_cancelled()
+        {
+            return Ok(());
+        }
+        if !self.catalog_source_sync_follow_up_has_work().await {
+            debug!("catalog source sync follow-up has no healthy work; not recording a run");
+            return Ok(());
+        }
+        self.ensure_job_can_start(JobKey::CatalogSourceSync, None)
+            .await?;
+        let handle = self
+            .register_job_run(super::image_runs::with_run_token(
+                self,
+                JobKey::CatalogSourceSync,
+                generic_job_registration(
+                    JobKey::CatalogSourceSync,
+                    JobTriggerSource::ScheduledInterval,
+                    None,
+                    None,
+                    DomainEventActor::system(),
+                ),
+            ))
+            .await?;
+        let system_actor = User::system_execution_actor();
+        let log_span = job_log_span(handle.record(), &system_actor);
+        self.execute_registered_job_inner(
+            handle,
+            Some(system_actor),
+            super::housekeeping::HousekeepingPass::All,
+            true,
+        )
+        .instrument(log_span)
+        .await
+        .map(|_| ())
+    }
+
     pub(crate) async fn run_scheduled_job_with_housekeeping(
         &self,
         job_key: JobKey,
@@ -2070,6 +2111,17 @@ impl AppUseCase {
         actor: Option<User>,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
     ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
+        self.execute_registered_job_inner(handle, actor, housekeeping_pass, false)
+            .await
+    }
+
+    async fn execute_registered_job_inner(
+        &self,
+        handle: JobRunHandle,
+        actor: Option<User>,
+        housekeeping_pass: super::housekeeping::HousekeepingPass,
+        catalog_source_follow_up: bool,
+    ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
         let run = handle.record().clone();
         let token = handle.cancellation();
         let library_scan = is_library_scan_job(run.job_key);
@@ -2084,7 +2136,13 @@ impl AppUseCase {
                 .insert(run.id.clone(), token.clone());
         }
         let result = self
-            .execute_job_body(&run, actor, &token, housekeeping_pass)
+            .execute_job_body(
+                &run,
+                actor,
+                &token,
+                housekeeping_pass,
+                catalog_source_follow_up,
+            )
             .await;
         if library_scan {
             self.clear_library_scan_cancellation_token(&run.id).await;
@@ -2195,6 +2253,7 @@ impl AppUseCase {
         actor: Option<User>,
         cancellation: &tokio_util::sync::CancellationToken,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
+        catalog_source_follow_up: bool,
     ) -> AppResult<JobExecutionOutcome> {
         let job_key = run.job_key;
         let run_id = run.id.as_str();
@@ -2501,7 +2560,7 @@ impl AppUseCase {
             }
             JobKey::CatalogSourceSync => {
                 let report = self
-                    .run_catalog_source_sync_job_until(Some(cancellation))
+                    .run_catalog_source_sync_job_until(Some(cancellation), catalog_source_follow_up)
                     .await?;
                 let follow_up = report.comparisons_more_work && !cancellation.is_cancelled();
                 let summary_json = serde_json::to_string(&report).ok();

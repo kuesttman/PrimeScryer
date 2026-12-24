@@ -38,6 +38,7 @@
 //! read filters disabled facets. Logs carry ids, rounds, counts and codes,
 //! never a title.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use chrono::{DateTime, Utc};
@@ -82,6 +83,10 @@ pub struct CatalogComparisonPhase {
     /// Where the next tick starts in the due list; in memory, so a restart
     /// only resets the rotation.
     cursor: Mutex<Option<Resume>>,
+    /// Sources that hit a comparison error or failure since the last interval
+    /// tick. Follow-up rounds skip them so only errored sources wait for the
+    /// next interval while healthy sources keep draining.
+    deferred_on_error: Mutex<HashSet<String>>,
 }
 
 /// Where the next tick starts in the due list, which is by source id.
@@ -171,6 +176,7 @@ impl CatalogComparisonPhase {
             locks: SourceLocks::default(),
             budget: COMPARE_OFFER_BUDGET,
             cursor: Mutex::new(None),
+            deferred_on_error: Mutex::new(HashSet::new()),
         }
     }
 
@@ -181,27 +187,41 @@ impl CatalogComparisonPhase {
         self
     }
 
-    /// Whether a comparison is due. Reads only.
-    pub(super) async fn has_work(&self) -> AppResult<bool> {
-        Ok(!self
-            .ports
-            .comparisons
-            .pending_comparisons()
-            .await?
-            .is_empty())
+    /// Whether a comparison is due. Reads only. On a follow-up check, sources
+    /// deferred on error since the last interval tick are excluded.
+    pub(super) async fn has_work(&self, follow_up: bool) -> AppResult<bool> {
+        let due = self.ports.comparisons.pending_comparisons().await?;
+        if !follow_up {
+            return Ok(!due.is_empty());
+        }
+        let deferred = self
+            .deferred_on_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        Ok(due
+            .iter()
+            .any(|pending| !deferred.contains(&pending.source_id)))
     }
 
     /// One pass of the phase, stopping between batches once `stop` is
     /// cancelled. Nothing due: one read, no write. Sets
-    /// [`CatalogSourceJobReport::comparisons_more_work`] when a full budget
-    /// made clean progress and left comparison work remaining.
+    /// [`CatalogSourceJobReport::comparisons_more_work`] when at least one
+    /// healthy source made progress and healthy comparison work remains; only
+    /// sources that hit an error wait for the next scheduled interval.
     pub(super) async fn run_until(
         &self,
         report: &mut CatalogSourceJobReport,
         stop: Option<&CancellationToken>,
+        follow_up: bool,
     ) {
         if stop.is_some_and(CancellationToken::is_cancelled) {
             return;
+        }
+        if !follow_up {
+            self.deferred_on_error
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clear();
         }
         let mut due = match self.ports.comparisons.pending_comparisons().await {
             Ok(due) => due,
@@ -211,6 +231,13 @@ impl CatalogComparisonPhase {
                 return;
             }
         };
+        if follow_up {
+            let deferred = self
+                .deferred_on_error
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            due.retain(|pending| !deferred.contains(&pending.source_id));
+        }
         if due.is_empty() {
             return;
         }
@@ -227,14 +254,14 @@ impl CatalogComparisonPhase {
             due.rotate_left(first);
         }
         let batch = u64::try_from(COMPARISON_BATCH).unwrap_or(u64::MAX);
-        let errors_before = report.errors;
-        let failed_before = report.comparisons_failed;
-        let compared_before = report.offers_compared;
         // Offers read and compared in this tick, written or not.
         let mut spent: u64 = 0;
         let mut next = None;
+        let mut remaining_index = None;
         let mut cancelled = false;
-        for pending in &due {
+        let mut healthy_progress = false;
+        let mut deferred_now = HashSet::<String>::new();
+        for (index, pending) in due.iter().enumerate() {
             if stop.is_some_and(CancellationToken::is_cancelled) {
                 cancelled = true;
                 next = Some(Resume::At(pending.source_id.clone()));
@@ -243,12 +270,25 @@ impl CatalogComparisonPhase {
             if spent.saturating_add(batch) > self.budget {
                 // Not served: the next tick starts with it.
                 next = Some(Resume::At(pending.source_id.clone()));
+                remaining_index = Some(index);
                 break;
             }
-            match self.compare_source(pending, &mut spent, report, stop).await {
+            let errors_before = report.errors;
+            let failed_before = report.comparisons_failed;
+            let compared_before = report.offers_compared;
+            let end = self.compare_source(pending, &mut spent, report, stop).await;
+            let source_errored =
+                report.errors > errors_before || report.comparisons_failed > failed_before;
+            if source_errored {
+                deferred_now.insert(pending.source_id.clone());
+            } else if report.offers_compared > compared_before {
+                healthy_progress = true;
+            }
+            match end {
                 SourceEnd::Done => {}
                 SourceEnd::BudgetSpent => {
                     next = Some(Resume::After(pending.source_id.clone()));
+                    remaining_index = Some(index);
                     break;
                 }
                 SourceEnd::Cancelled => {
@@ -258,17 +298,23 @@ impl CatalogComparisonPhase {
                 }
             }
         }
-        let has_remaining = next.is_some();
+        if !deferred_now.is_empty() {
+            self.deferred_on_error
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .extend(deferred_now.iter().cloned());
+        }
+        let has_healthy_remaining = remaining_index.is_some_and(|start| {
+            due[start..]
+                .iter()
+                .any(|pending| !deferred_now.contains(&pending.source_id))
+        });
         let cancelled = cancelled || stop.is_some_and(CancellationToken::is_cancelled);
         *self.cursor.lock().unwrap_or_else(PoisonError::into_inner) = next;
-        // Only wake a follow-up round after clean progress filled the budget:
-        // a persistent store or collector failure never turns into a tight loop.
-        if !cancelled
-            && has_remaining
-            && report.offers_compared > compared_before
-            && report.errors == errors_before
-            && report.comparisons_failed == failed_before
-        {
+        // Wake a follow-up round whenever at least one healthy source made
+        // progress and healthy comparison work remains; errored sources stay
+        // deferred until the next scheduled interval.
+        if !cancelled && healthy_progress && has_healthy_remaining {
             report.comparisons_more_work = true;
         }
     }
