@@ -16233,6 +16233,20 @@ const en: LocaleDictionary = {
     "Select up to 50 offers per request.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Select up to 50 episodes per target.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Acquisition is disabled for this source.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "The offer is no longer in the active snapshot.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "The target differs from the offer’s current link.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Choose a local target for this offer.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "The target is unavailable or does not match the offer.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "This offer is not a supported film or episode.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "A download is already in progress for this target.",
   "catalogSources.refusal.hlsManifest":
     "The address points to a stream manifest, not a catalog list.",
   "catalogSources.refusal.idInvalid": "The catalog source ID is not valid.",

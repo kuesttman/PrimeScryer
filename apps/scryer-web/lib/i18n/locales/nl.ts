@@ -16612,6 +16612,20 @@ const nl: LocaleDictionary = {
     "Selecteer maximaal 50 aanbiedingen per aanvraag.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Selecteer maximaal 50 afleveringen per doel.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Verwerving is uitgeschakeld voor deze bron.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Het aanbod staat niet meer in de actieve momentopname.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Het doel wijkt af van de huidige koppeling van het aanbod.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Kies een lokaal doel voor dit aanbod.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Het doel is niet beschikbaar of komt niet overeen met het aanbod.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Dit aanbod is geen ondersteunde film of aflevering.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Er is al een download bezig voor dit doel.",
   "catalogSources.refusal.hlsManifest":
     "Het adres verwijst naar een streammanifest, niet naar een cataloguslijst.",
   "catalogSources.refusal.idInvalid": "De ID van de catalogusbron is ongeldig.",

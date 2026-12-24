@@ -14903,6 +14903,17 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.refusal.acquisitionOfferLimit":
     "每个请求最多选择 50 个条目。",
   "catalogSources.refusal.acquisitionEpisodeLimit": "每个目标最多选择 50 集。",
+  "catalogSources.refusal.acquisitionDisabled": "此来源已停用获取功能。",
+  "catalogSources.refusal.acquisitionWithdrawn": "此条目已不在当前快照中。",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "目标与此条目的当前关联不一致。",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "请为此条目选择本地目标。",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "目标不可用或与此条目不匹配。",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "此条目不是受支持的电影或剧集。",
+  "catalogSources.refusal.acquisitionTargetBusy": "此目标已在下载。",
   "catalogSources.refusal.hlsManifest": "该地址指向流清单，而不是目录列表。",
   "catalogSources.refusal.idInvalid": "目录源 ID 无效。",
   "catalogSources.refusal.intervalInvalid":

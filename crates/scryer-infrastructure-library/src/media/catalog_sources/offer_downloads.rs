@@ -1,125 +1,432 @@
 //! Transactional admission and deduplication for downloads from catalog offers.
 
+use std::collections::{BTreeSet, HashMap, HashSet};
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::catalog_sources::SourceOrigin;
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, OfferDownloadAdmission, OfferDownloadReservation,
+    CatalogOfferDownloadRepository, MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission,
+    OfferDownloadCandidate, OfferDownloadFacts, OfferDownloadReservation, OfferDownloadTarget,
+    OfferTransferTicket,
+};
+use scryer_application::catalog_sources::{
+    CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, refusal,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::download_identity::DownloadId;
 
-use super::{CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, time_arg, unreadable};
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
+use super::{
+    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_narrow_int, opt_source_url,
+    time_arg, unreadable,
+};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 
-const ACTIVE_OFFER: &str = "SELECT o.id FROM ps_catalog_offers o
+const TARGET_FIELDS: &str = "CASE WHEN d.decision = 'accept' THEN d.target_title_id
+    WHEN d.decision IS NULL THEN m.target_title_id END AS target_title_id,
+    CASE WHEN d.decision = 'accept' THEN d.target_episode_id
+    WHEN d.decision IS NULL THEN m.target_episode_id END AS target_episode_id";
+
+const ACTIVE_OFFER_JOINS: &str = "FROM ps_catalog_offers o
     JOIN ps_catalog_source_snapshots s ON s.id = o.snapshot_id
-    WHERE o.id = {} AND o.snapshot_id = {} AND o.source_id = {} AND s.status = 'active'";
+    LEFT JOIN ps_catalog_review_decisions d ON d.source_id = o.source_id
+        AND d.offer_key = o.offer_key AND d.key_version = o.key_version
+    LEFT JOIN ps_catalog_matches m ON m.offer_id = o.id AND m.snapshot_id = s.id
+        AND m.comparison_run = s.comparison_run AND m.decision IS NULL";
 
-const INSERT_REQUEST: &str = "INSERT INTO ps_catalog_offer_downloads
-    (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
-     target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at)
-    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-    ON CONFLICT (offer_id, target_title_id, target_scope_key) WHERE closed_at IS NULL
-    DO NOTHING RETURNING download_id";
+#[derive(Clone)]
+struct RequestRow {
+    reservation: OfferDownloadReservation,
+    episodes: String,
+    scope_key: String,
+}
 
-const OPEN_REQUEST: &str = "SELECT download_id, target_episode_ids FROM ps_catalog_offer_downloads
-    WHERE offer_id = {} AND target_title_id = {} AND target_scope_key = {} AND closed_at IS NULL";
+fn bind_slots(count: usize) -> String {
+    vec!["{}"; count].join(", ")
+}
+
+fn value_rows(count: usize, width: usize) -> String {
+    vec![format!("({})", bind_slots(width)); count].join(", ")
+}
+
+async fn reserve_batch(
+    tx: &mut SqlTx<'_>,
+    rows: &[RequestRow],
+    now: DateTime<Utc>,
+) -> AppResult<Vec<OfferDownloadAdmission>> {
+    let postgres = is_postgres_tx(tx);
+    let source_ids = rows
+        .iter()
+        .map(|row| row.reservation.offer().source_id.as_str())
+        .collect::<BTreeSet<_>>();
+    let lock = if postgres { " FOR UPDATE" } else { "" };
+    let sources = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT id, origin, archived_at, acquisition_enabled FROM ps_catalog_sources
+             WHERE id IN ({}) ORDER BY id{lock}",
+            bind_slots(source_ids.len()),
+        ),
+        &source_ids
+            .into_iter()
+            .map(|id| SqlArg::Text(id.to_owned()))
+            .collect::<Vec<_>>(),
+    )
+    .await?
+    .into_iter()
+    .map(|row| Ok((row.text("id")?, row)))
+    .collect::<AppResult<HashMap<_, _>>>()?;
+    let offer_ids = rows
+        .iter()
+        .map(|row| row.reservation.offer().id.as_str())
+        .collect::<HashSet<_>>();
+    let active = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT o.id, o.source_id, o.snapshot_id, {TARGET_FIELDS} {ACTIVE_OFFER_JOINS}
+             WHERE s.status = 'active' AND o.id IN ({})",
+            bind_slots(offer_ids.len()),
+        ),
+        &offer_ids
+            .into_iter()
+            .map(|id| SqlArg::Text(id.to_owned()))
+            .collect::<Vec<_>>(),
+    )
+    .await?
+    .into_iter()
+    .map(|row| Ok((row.text("id")?, row)))
+    .collect::<AppResult<HashMap<_, _>>>()?;
+
+    let mut results = vec![OfferDownloadAdmission::Withdrawn; rows.len()];
+    let mut eligible = Vec::new();
+    for (index, row) in rows.iter().enumerate() {
+        let offer = row.reservation.offer();
+        let Some(source) = sources.get(&offer.source_id) else {
+            continue;
+        };
+        if source.opt_timestamp("archived_at")?.is_some() {
+            continue;
+        }
+        if source.text("origin")? != SourceOrigin::Url.as_str() {
+            results[index] = OfferDownloadAdmission::PlaylistUnavailable;
+            continue;
+        }
+        if narrow_int(source, "acquisition_enabled")? == 0 {
+            results[index] = OfferDownloadAdmission::Unauthorized;
+            continue;
+        }
+        let Some(active) = active.get(&offer.id) else {
+            continue;
+        };
+        if active.text("snapshot_id")? != offer.snapshot_id
+            || active.text("source_id")? != offer.source_id
+        {
+            continue;
+        }
+        if let Some(title) = active.opt_text("target_title_id")? {
+            let episodes = active
+                .opt_text("target_episode_id")?
+                .into_iter()
+                .collect::<Vec<_>>();
+            let target = row.reservation.target();
+            if title != target.title_id() || episodes.as_slice() != target.episode_ids() {
+                results[index] = OfferDownloadAdmission::Divergent;
+                continue;
+            }
+        }
+        eligible.push((index, row));
+    }
+    if eligible.is_empty() {
+        return Ok(results);
+    }
+
+    let insert = format!(
+        "INSERT INTO ps_catalog_offer_downloads
+         (download_id, source_id, snapshot_id, offer_id, offer_key, offer_key_version,
+          target_title_id, target_episode_ids, target_scope_key, output_stem, requested_at)
+         VALUES {}
+         ON CONFLICT (offer_id, target_title_id, target_scope_key) WHERE closed_at IS NULL
+         DO NOTHING RETURNING download_id",
+        value_rows(eligible.len(), 11),
+    );
+    let args = eligible
+        .iter()
+        .flat_map(|(_, row)| {
+            let request = &row.reservation;
+            let offer = request.offer();
+            [
+                SqlArg::Text(request.download_id().as_str()),
+                SqlArg::Text(offer.source_id.clone()),
+                SqlArg::Text(offer.snapshot_id.clone()),
+                SqlArg::Text(offer.id.clone()),
+                SqlArg::Text(offer.offer_key.as_str().to_owned()),
+                SqlArg::I64(offer.key_version),
+                SqlArg::Text(request.target().title_id().to_owned()),
+                SqlArg::Text(row.episodes.clone()),
+                SqlArg::Text(row.scope_key.clone()),
+                SqlArg::Text(request.output_stem().to_owned()),
+                time_arg(postgres, now),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let inserted = SqlRuntime::fetch_all(SqlExec::Tx(tx), &insert, &args)
+        .await?
+        .into_iter()
+        .map(|row| row.text("download_id"))
+        .collect::<AppResult<HashSet<_>>>()?;
+    let requests = eligible
+        .iter()
+        .map(|(_, row)| request_key(row))
+        .collect::<HashSet<_>>();
+    let lookup = format!(
+        "WITH requested(offer_id, title_id, scope_key) AS (VALUES {})
+         SELECT d.offer_id, d.target_title_id, d.target_scope_key, d.target_episode_ids, d.download_id
+         FROM requested r JOIN ps_catalog_offer_downloads d
+            ON d.offer_id = r.offer_id AND d.target_title_id = r.title_id
+            AND d.target_scope_key = r.scope_key
+         WHERE d.closed_at IS NULL",
+        value_rows(requests.len(), 3),
+    );
+    let args = requests
+        .into_iter()
+        .flat_map(|(offer, title, scope)| [offer, title, scope].map(SqlArg::Text))
+        .collect::<Vec<_>>();
+    let open = SqlRuntime::fetch_all(SqlExec::Tx(tx), &lookup, &args)
+        .await?
+        .into_iter()
+        .map(|row| {
+            Ok((
+                (
+                    row.text("offer_id")?,
+                    row.text("target_title_id")?,
+                    row.text("target_scope_key")?,
+                ),
+                row,
+            ))
+        })
+        .collect::<AppResult<HashMap<_, _>>>()?;
+    for (index, row) in eligible {
+        let existing = open
+            .get(&request_key(row))
+            .ok_or_else(|| unreadable("download_id"))?;
+        if existing.text("target_episode_ids")? != row.episodes {
+            return Err(AppError::Repository(
+                "catalog offer download scope does not match its key".into(),
+            ));
+        }
+        let id = existing.text("download_id")?;
+        let download_id = DownloadId::parse(&id).ok_or_else(|| unreadable("download_id"))?;
+        results[index] = if download_id == row.reservation.download_id() && inserted.contains(&id) {
+            OfferDownloadAdmission::Created(download_id)
+        } else {
+            OfferDownloadAdmission::Existing(download_id)
+        };
+    }
+    Ok(results)
+}
+
+fn request_key(row: &RequestRow) -> (String, String, String) {
+    (
+        row.reservation.offer().id.clone(),
+        row.reservation.target().title_id().to_owned(),
+        row.scope_key.clone(),
+    )
+}
 
 #[async_trait]
 impl CatalogOfferDownloadRepository for CatalogSourceStore {
-    async fn reserve_offer_download(
+    async fn offer_download_candidates(
         &self,
-        reservation: OfferDownloadReservation,
+        ids: &[String],
+    ) -> AppResult<Vec<OfferDownloadCandidate>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        if ids.len() > MAX_OFFER_DOWNLOAD_BATCH {
+            return Err(CatalogRefusal::new(refusal::ACQUISITION_OFFER_LIMIT).into_app_error());
+        }
+        let placeholders = vec!["{}"; ids.len()].join(", ");
+        let sql = format!(
+            "SELECT o.id, o.source_id, o.snapshot_id, o.offer_key, o.key_version, o.kind,
+                    o.title_raw, o.title_normalized, o.year, o.season_number, o.episode_number,
+                    {TARGET_FIELDS} {ACTIVE_OFFER_JOINS}
+             WHERE s.status = 'active' AND o.id IN ({placeholders})"
+        );
+        let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| {
+                let offer = OfferDownloadFacts {
+                    id: row.text("id")?,
+                    source_id: row.text("source_id")?,
+                    snapshot_id: row.text("snapshot_id")?,
+                    offer_key: OfferKey::parse(&row.text("offer_key")?)
+                        .map_err(|_| unreadable("offer_key"))?,
+                    key_version: narrow_int(&row, "key_version")?,
+                    kind: scryer_application::catalog_sources::OfferKind::parse(&row.text("kind")?)
+                        .ok_or_else(|| unreadable("kind"))?,
+                    title_raw: row.text("title_raw")?,
+                    title_normalized: row.text("title_normalized")?,
+                    year: opt_narrow_int(&row, "year")?,
+                    season_number: opt_narrow_int(&row, "season_number")?,
+                    episode_number: opt_narrow_int(&row, "episode_number")?,
+                };
+                let linked_target = row
+                    .opt_text("target_title_id")?
+                    .map(|title_id| {
+                        let episode_ids = row.opt_text("target_episode_id")?.into_iter().collect();
+                        OfferDownloadTarget::new(title_id, episode_ids)
+                            .map_err(|_| unreadable("target_title_id"))
+                    })
+                    .transpose()?;
+                Ok(OfferDownloadCandidate {
+                    offer,
+                    linked_target,
+                })
+            })
+            .collect()
+    }
+
+    async fn reserve_offer_downloads(
+        &self,
+        reservations: Vec<OfferDownloadReservation>,
         now: DateTime<Utc>,
-    ) -> AppResult<OfferDownloadAdmission> {
-        let episodes = serde_json::to_string(reservation.target().episode_ids())
-            .map_err(|_| unreadable("target_episode_ids"))?;
-        let scope_key = blake3::hash(episodes.as_bytes()).to_hex().to_string();
+    ) -> AppResult<Vec<OfferDownloadAdmission>> {
+        if reservations.is_empty() {
+            return Ok(Vec::new());
+        }
+        if reservations.len() > MAX_OFFER_DOWNLOAD_BATCH {
+            return Err(CatalogRefusal::new(refusal::ACQUISITION_OFFER_LIMIT).into_app_error());
+        }
+        let mut rows = Vec::with_capacity(reservations.len());
+        for reservation in reservations {
+            let episodes = serde_json::to_string(reservation.target().episode_ids())
+                .map_err(|_| unreadable("target_episode_ids"))?;
+            let scope_key = blake3::hash(episodes.as_bytes()).to_hex().to_string();
+            rows.push(RequestRow {
+                reservation,
+                episodes,
+                scope_key,
+            });
+        }
         SqlRuntime::run_in_transaction(
             &self.datastore,
-            "reserve_catalog_offer_download",
+            "reserve_catalog_offer_downloads",
             move |tx| {
-                let reservation = reservation.clone();
-                let episodes = episodes.clone();
-                let scope_key = scope_key.clone();
+                let rows = rows.clone();
+                Box::pin(async move { reserve_batch(tx, &rows, now).await })
+            },
+        )
+        .await
+    }
+
+    async fn offer_transfer_ticket(
+        &self,
+        download_id: DownloadId,
+    ) -> AppResult<Option<OfferTransferTicket>> {
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT d.source_id, d.offer_key, d.offer_key_version,
+                    s.origin, s.url_encrypted, s.url_revision, s.archived_at,
+                    s.acquisition_enabled, s.acquisition_connections
+             FROM ps_catalog_offer_downloads d
+             JOIN ps_catalog_sources s ON s.id = d.source_id
+             WHERE d.download_id = {} AND d.closed_at IS NULL",
+            &[SqlArg::Text(download_id.as_str())],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        if row.opt_timestamp("archived_at")?.is_some() {
+            return Err(CatalogRefusal::new(refusal::ARCHIVED).into_app_error());
+        }
+        if row.text("origin")? != SourceOrigin::Url.as_str() {
+            return Err(
+                CatalogRefusal::new(refusal::ACQUISITION_UPLOAD_UNAVAILABLE).into_app_error()
+            );
+        }
+        if narrow_int(&row, "acquisition_enabled")? == 0 {
+            return Err(CatalogRefusal::new(refusal::ACQUISITION_DISABLED).into_app_error());
+        }
+        if row.i64("offer_key_version")? != KEY_VERSION {
+            return Err(CatalogRefusal::new(refusal::OFFER_KEY_INVALID).into_app_error());
+        }
+        let encrypted_playlist = opt_source_url(&row)?
+            .ok_or_else(|| CatalogRefusal::new(refusal::URL_REQUIRED).into_app_error())?;
+        let offer_key =
+            OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?;
+        let connection_limit = usize::try_from(narrow_int(&row, "acquisition_connections")?)
+            .map_err(|_| unreadable("acquisition_connections"))?;
+        Ok(Some(OfferTransferTicket {
+            source_id: row.text("source_id")?,
+            revision: row.i64("url_revision")?,
+            encrypted_playlist,
+            offer_key,
+            connection_limit,
+        }))
+    }
+
+    async fn pending_offer_transfer_keys(
+        &self,
+        source_id: &str,
+        limit: i64,
+    ) -> AppResult<HashSet<OfferKey>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT offer_key FROM ps_catalog_offer_downloads
+             WHERE source_id = {} AND closed_at IS NULL AND offer_key_version = {}
+             ORDER BY requested_at, download_id LIMIT {}",
+            &[
+                SqlArg::Text(source_id.to_owned()),
+                SqlArg::I64(KEY_VERSION),
+                SqlArg::I64(limit.clamp(1, 1_000)),
+            ],
+        )
+        .await?;
+        rows.iter()
+            .map(|row| {
+                OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))
+            })
+            .collect()
+    }
+
+    async fn finish_offer_download(
+        &self,
+        download_id: DownloadId,
+        reason: Option<&'static str>,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "finish_catalog_offer_download",
+            move |tx| {
                 Box::pin(async move {
-                    let offer = reservation.offer();
-                    let Some(source) = lock_source(
-                        tx,
-                        &offer.source_id,
-                        "origin, archived_at, acquisition_enabled",
+                    let id = download_id.as_str();
+                    let Some(link) = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT source_id FROM ps_catalog_offer_downloads
+                     WHERE download_id = {} AND closed_at IS NULL",
+                        &[SqlArg::Text(id.clone())],
                     )
                     .await?
                     else {
-                        return Ok(OfferDownloadAdmission::Withdrawn);
+                        return Ok(());
                     };
-                    if source.opt_timestamp("archived_at")?.is_some() {
-                        return Ok(OfferDownloadAdmission::Withdrawn);
-                    }
-                    if source.text("origin")? != SourceOrigin::Url.as_str() {
-                        return Ok(OfferDownloadAdmission::PlaylistUnavailable);
-                    }
-                    if narrow_int(&source, "acquisition_enabled")? == 0 {
-                        return Ok(OfferDownloadAdmission::Unauthorized);
-                    }
-                    let active = SqlRuntime::fetch_optional(
+                    let _ = lock_source(tx, &link.text("source_id")?, "id").await?;
+                    let now = time_arg(is_postgres_tx(tx), now);
+                    SqlRuntime::execute(
                         SqlExec::Tx(tx),
-                        ACTIVE_OFFER,
+                        "UPDATE ps_catalog_offer_downloads SET closed_at = {}, failure_reason = {}
+                     WHERE download_id = {} AND closed_at IS NULL",
                         &[
-                            SqlArg::Text(offer.id.clone()),
-                            SqlArg::Text(offer.snapshot_id.clone()),
-                            SqlArg::Text(offer.source_id.clone()),
+                            now,
+                            SqlArg::OptText(reason.map(str::to_owned)),
+                            SqlArg::Text(id),
                         ],
                     )
                     .await?;
-                    if active.is_none() {
-                        return Ok(OfferDownloadAdmission::Withdrawn);
-                    }
-
-                    let title_id = reservation.target().title_id().to_owned();
-                    let download_id = reservation.download_id();
-                    let requested_at = time_arg(is_postgres_tx(tx), now);
-                    let inserted = SqlRuntime::fetch_optional(
-                        SqlExec::Tx(tx),
-                        INSERT_REQUEST,
-                        &[
-                            SqlArg::Text(download_id.as_str()),
-                            SqlArg::Text(offer.source_id.clone()),
-                            SqlArg::Text(offer.snapshot_id.clone()),
-                            SqlArg::Text(offer.id.clone()),
-                            SqlArg::Text(offer.offer_key.as_str().to_owned()),
-                            SqlArg::I64(offer.key_version),
-                            SqlArg::Text(title_id.clone()),
-                            SqlArg::Text(episodes.clone()),
-                            SqlArg::Text(scope_key.clone()),
-                            SqlArg::Text(reservation.output_stem().to_owned()),
-                            requested_at,
-                        ],
-                    )
-                    .await?;
-                    if inserted.is_some() {
-                        return Ok(OfferDownloadAdmission::Created(download_id));
-                    }
-                    let open = SqlRuntime::fetch_optional(
-                        SqlExec::Tx(tx),
-                        OPEN_REQUEST,
-                        &[
-                            SqlArg::Text(offer.id.clone()),
-                            SqlArg::Text(title_id),
-                            SqlArg::Text(scope_key),
-                        ],
-                    )
-                    .await?
-                    .ok_or_else(|| unreadable("download_id"))?;
-                    if open.text("target_episode_ids")? != episodes {
-                        return Err(AppError::Repository(
-                            "catalog offer download scope does not match its key".into(),
-                        ));
-                    }
-                    let existing = DownloadId::parse(&open.text("download_id")?)
-                        .ok_or_else(|| unreadable("download_id"))?;
-                    Ok(OfferDownloadAdmission::Existing(existing))
+                    Ok(())
                 })
             },
         )

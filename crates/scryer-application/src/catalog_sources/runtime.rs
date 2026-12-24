@@ -14,6 +14,7 @@ use super::events::DomainCatalogSourceEvents;
 use super::fetch::CatalogListFetcher;
 use super::job::{CatalogSourceJob, CatalogSourceJobReport};
 use super::local_facts::LocalFactsCollector;
+use super::offer_downloads::CatalogOfferDownloadRepository;
 use super::ports::{
     CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
     CatalogSourceRepository, RecoveryReport,
@@ -33,6 +34,8 @@ pub struct CatalogSourcesRuntime {
     pub job: CatalogSourceJob,
     /// Recompute, decisions, and the review, verdict and plan reads.
     pub comparison: CatalogComparisonService,
+    /// Durable reservations of catalog offer transfers.
+    pub offer_downloads: Option<Arc<dyn CatalogOfferDownloadRepository>>,
     /// The domain event sink the services publish to, when the assembly
     /// installed one; the services builder binds it.
     domain_events: Option<Arc<DomainCatalogSourceEvents>>,
@@ -134,8 +137,18 @@ impl CatalogSourcesRuntime {
             sync,
             job,
             comparison,
+            offer_downloads: None,
             domain_events: None,
         }
+    }
+
+    /// Installs the database port for explicit offer acquisition.
+    pub fn with_offer_downloads(
+        mut self,
+        repository: Arc<dyn CatalogOfferDownloadRepository>,
+    ) -> Self {
+        self.offer_downloads = Some(repository);
+        self
     }
 
     /// The same runtime with `sink` recorded as the domain event sink its

@@ -16553,6 +16553,20 @@ const sr: LocaleDictionary = {
     "Изаберите највише 50 понуда по захтеву.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Изаберите највише 50 епизода по циљу.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Преузимање са овог извора је онемогућено.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Понуда више није у активном снимку.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Циљ се разликује од тренутне везе понуде.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Изаберите локални циљ за ову понуду.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Циљ није доступан или не одговара понуди.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Понуда није подржани филм или епизода.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "За овај циљ је већ у току преузимање.",
   "catalogSources.refusal.hlsManifest":
     "Адреса упућује на манифест стрима, а не на листу каталога.",
   "catalogSources.refusal.idInvalid":

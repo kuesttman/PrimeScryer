@@ -5,7 +5,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use scryer_application::catalog_sources::HttpCatalogListFetcher;
+use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
 use scryer_application::{AppError, http_release_refusal};
+use scryer_domain::download_identity::DownloadId;
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -730,6 +733,130 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
             ("item-3/one".to_string(), LinkPurpose::Start),
         ]
     );
+}
+
+#[derive(Clone, Default)]
+struct DownloadLog(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for DownloadLog {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_names() {
+    const SECRET: &str = "synthetic-offer-credential";
+    const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
+    let captured = DownloadLog::default();
+    let writer = captured.clone();
+    let _subscriber = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::INFO)
+            .with_writer(move || writer.clone())
+            .finish(),
+    );
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/123"))
+        .and(query_param("token", SECRET))
+        .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "5"))
+        .with_priority(1)
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/123"))
+        .and(query_param("token", SECRET))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_bytes(AVI)
+                .insert_header("Content-Type", "application/octet-stream")
+                .insert_header("ETag", format!("\"{SECRET}\"")),
+        )
+        .with_priority(2)
+        .expect(2)
+        .mount(&server)
+        .await;
+
+    let url = format!("{}/123?token={SECRET}", server.uri());
+    let links = ScriptedLinks::new(move |_, _| ready(&url));
+    let dir = tempfile::tempdir().unwrap();
+    let engine = HttpEngine::new_with_link_source(
+        "synthetic-catalog".to_owned(),
+        dir.path().to_path_buf(),
+        HttpEngineLimits {
+            max_concurrent_downloads: 1,
+            max_connections_per_host: 1,
+            bandwidth_limit_kbps: None,
+        },
+        Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            Default::default(),
+            &[server.address().port()],
+        ))),
+        "synthetic-catalog".to_owned(),
+        None,
+        Some(links),
+    );
+    for (index, stem) in ["example_film.2024", "example_series.S01E02"]
+        .into_iter()
+        .enumerate()
+    {
+        let download_id = DownloadId::new();
+        let mut request = job_request(
+            stem,
+            vec![file(
+                HttpFileRole::Media,
+                &format!("{stem}.bin"),
+                &offer_download_link_key(download_id),
+                None,
+            )],
+        );
+        request.download_id = Some(download_id.to_wire());
+        request.verify.require_video = false;
+        if index == 0 {
+            tokio::time::pause();
+        }
+        let id = engine.add_linked_job(request).await.unwrap();
+        if index == 0 {
+            // Keep the paused runtime active until the real fixture's HTTP
+            // response arrives, so auto-advance cannot consume the retry.
+            let deadline = std::time::Instant::now() + WAIT_BOUND;
+            loop {
+                let (_, live) = engine.job_with_live(&id).await.unwrap().unwrap();
+                if live.is_some_and(|live| live.retry_at > 0) {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "retry was not scheduled"
+                );
+                tokio::task::yield_now().await;
+            }
+            tokio::time::advance(Duration::from_secs(4)).await;
+            let (_, live) = engine.job_with_live(&id).await.unwrap().unwrap();
+            assert!(live.is_some_and(|live| live.retry_at > 0));
+            tokio::time::advance(Duration::from_secs(1)).await;
+            tokio::time::resume();
+        }
+        let done = wait_for(&engine, &id, |job| job.state.is_terminal()).await;
+        assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+        let file = &done.files[0];
+        assert_eq!(
+            file.final_path.file_name().unwrap(),
+            format!("{stem}.avi").as_str()
+        );
+        assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
+        assert!(file.validator.is_none());
+    }
+    assert!(!contains(&recorded_state(dir.path()), SECRET));
+    assert!(!contains(&captured.0.lock().unwrap(), SECRET));
 }
 
 #[tokio::test]

@@ -16705,6 +16705,20 @@ const ru: LocaleDictionary = {
     "Выберите до 50 предложений на запрос.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Выберите до 50 эпизодов на цель.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Получение из этого источника отключено.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Предложения больше нет в активном снимке.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Цель отличается от текущей привязки предложения.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Выберите локальную цель для этого предложения.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Цель недоступна или не соответствует предложению.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Предложение не относится к поддерживаемому фильму или эпизоду.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Для этой цели уже выполняется загрузка.",
   "catalogSources.refusal.hlsManifest":
     "Адрес указывает на манифест потока, а не на список каталога.",
   "catalogSources.refusal.idInvalid": "Недопустимый ID источника каталога.",

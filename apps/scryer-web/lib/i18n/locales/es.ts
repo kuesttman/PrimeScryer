@@ -16820,6 +16820,20 @@ const es: LocaleDictionary = {
     "Selecciona hasta 50 ofertas por solicitud.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Selecciona hasta 50 episodios por destino.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "La adquisición está desactivada para esta fuente.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "La oferta ya no está en la instantánea activa.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "El destino difiere de la vinculación actual de la oferta.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Elige un destino local para esta oferta.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "El destino no está disponible o no coincide con la oferta.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Esta oferta no es una película ni un episodio compatible.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Ya hay una descarga en curso para este destino.",
   "catalogSources.refusal.hlsManifest":
     "La dirección apunta a un manifiesto de transmisión, no a una lista de catálogo.",
   "catalogSources.refusal.idInvalid":

@@ -16572,6 +16572,20 @@ const hu: LocaleDictionary = {
     "Kérésenként legfeljebb 50 ajánlatot válasszon.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Célonként legfeljebb 50 epizódot válasszon.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "A beszerzés ki van kapcsolva ennél a forrásnál.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Az ajánlat már nincs az aktív pillanatképben.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "A cél eltér az ajánlat jelenlegi hozzárendelésétől.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Válasszon helyi célt ehhez az ajánlathoz.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "A cél nem érhető el, vagy nem felel meg az ajánlatnak.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Az ajánlat nem támogatott film vagy epizód.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Ehhez a célhoz már folyamatban van egy letöltés.",
   "catalogSources.refusal.hlsManifest":
     "A cím katalóguslista helyett egy közvetítés leírófájljára mutat.",
   "catalogSources.refusal.idInvalid":

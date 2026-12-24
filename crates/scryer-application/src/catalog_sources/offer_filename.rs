@@ -112,7 +112,7 @@ fn signature_video_extension(prefix: &[u8]) -> Option<&'static str> {
     None
 }
 
-fn output_stem(
+pub(super) fn output_stem(
     title_raw: &str,
     title_normalized: &str,
     year: Option<i64>,

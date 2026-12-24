@@ -37,6 +37,7 @@ unicode-normalization = "0.1"
 zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+scryer-application = { path = "../scryer-application", features = ["test-support"] }
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
 metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }

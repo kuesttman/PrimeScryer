@@ -3,15 +3,21 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::BufRead;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use primescryer_m3u::{M3uItem, M3uLimits, M3uParser, SecretUrl};
 use tokio::runtime::Handle;
+use tokio::sync::{Notify, oneshot};
+use tokio::time::Instant;
 
 use super::domain::OfferKey;
 use super::fetch::CatalogListFetcher;
 use super::key::offer_key;
 use super::offer::normalize_entry;
+use super::ports::EncryptedSourceUrl;
 use super::refusal::{self, CatalogRefusal};
+use super::runtime_ports::SourceUrlCipher;
 use super::secrets::{SanitizeOutcome, SecretSanitizer, SourceUrl};
 use super::sync_service::{BodyReader, SyncLimits, read_refusal};
 
@@ -33,6 +39,219 @@ impl OfferUrl {
 impl fmt::Debug for OfferUrl {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("OfferUrl([redacted])")
+    }
+}
+
+const CACHE_LIFETIME: Duration = Duration::from_secs(15);
+const MAX_CACHED_URLS_PER_SOURCE: usize = 1_000;
+
+type ResolveResult = Result<OfferUrl, CatalogRefusal>;
+
+/// A request from the transfer worker. The caller reads the pending keys from
+/// durable requests for the same source in one query.
+pub struct OfferUrlRequest {
+    pub source_id: String,
+    pub revision: i64,
+    pub encrypted_playlist: EncryptedSourceUrl,
+    pub requested_key: OfferKey,
+    pub pending_keys: HashSet<OfferKey>,
+    /// Resume and retries after a link refusal need a fresh scan.
+    pub fresh: bool,
+}
+
+struct PendingRead {
+    revision: i64,
+    encrypted_playlist: EncryptedSourceUrl,
+    keys: HashSet<OfferKey>,
+    waiting: Vec<(OfferKey, oneshot::Sender<ResolveResult>)>,
+}
+
+struct CachedRead {
+    revision: i64,
+    expires_at: Instant,
+    urls: HashMap<OfferKey, OfferUrl>,
+}
+
+#[derive(Default)]
+struct SourceReadState {
+    cache: Option<CachedRead>,
+    pending: Option<PendingRead>,
+    running: bool,
+    revision: Option<i64>,
+}
+
+#[derive(Default)]
+struct SourceReadQueue {
+    state: Mutex<SourceReadState>,
+    changed: Notify,
+}
+
+/// Keeps one playlist read in flight per source. Requests received during a
+/// read join the next pass, and successful URLs have a bounded in-memory life.
+pub struct OfferUrlResolver {
+    queues: Mutex<HashMap<String, Arc<SourceReadQueue>>>,
+    fetcher: Arc<dyn CatalogListFetcher>,
+    cipher: Arc<dyn SourceUrlCipher>,
+    limits: SyncLimits,
+}
+
+impl OfferUrlResolver {
+    /// Uses the same fetcher and budgets as catalog source synchronization.
+    pub fn new(
+        fetcher: Arc<dyn CatalogListFetcher>,
+        cipher: Arc<dyn SourceUrlCipher>,
+        limits: SyncLimits,
+    ) -> Self {
+        Self {
+            queues: Mutex::new(HashMap::new()),
+            fetcher,
+            cipher,
+            limits,
+        }
+    }
+
+    /// Resolves one worker's key and warms the cache for the pending batch.
+    pub async fn resolve(self: &Arc<Self>, request: OfferUrlRequest) -> ResolveResult {
+        let source_id = request.source_id;
+        let queue = {
+            let mut queues = self
+                .queues
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            Arc::clone(queues.entry(source_id.clone()).or_default())
+        };
+        let (send, wait) = oneshot::channel();
+        {
+            let mut state = queue
+                .state
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            if state
+                .revision
+                .is_some_and(|current| current > request.revision)
+            {
+                return Err(CatalogRefusal::new(refusal::EDIT_CONFLICT));
+            }
+            state.revision = Some(request.revision);
+            if !request.fresh
+                && state.pending.is_none()
+                && let Some(cached) = &state.cache
+                && cached.revision == request.revision
+                && cached.expires_at > Instant::now()
+                && let Some(url) = cached.urls.get(&request.requested_key)
+            {
+                return Ok(url.clone());
+            }
+            if state
+                .pending
+                .as_ref()
+                .is_some_and(|current| current.revision < request.revision)
+                && let Some(stale) = state.pending.take()
+            {
+                for (_, waiter) in stale.waiting {
+                    let _ = waiter.send(Err(CatalogRefusal::new(refusal::EDIT_CONFLICT)));
+                }
+            }
+            // On a fresh request, waiters arriving during its scan must join
+            // the next one even if an older cache entry would match.
+            state.cache = None;
+            let next = state.pending.get_or_insert_with(|| PendingRead {
+                revision: request.revision,
+                encrypted_playlist: request.encrypted_playlist,
+                keys: HashSet::new(),
+                waiting: Vec::new(),
+            });
+            next.keys.extend(request.pending_keys);
+            next.keys.insert(request.requested_key.clone());
+            next.waiting.push((request.requested_key, send));
+            if !state.running {
+                state.running = true;
+                tokio::spawn(Arc::clone(self).drain(source_id, Arc::clone(&queue)));
+            }
+        }
+        queue.changed.notify_one();
+        wait.await
+            .unwrap_or_else(|_| Err(CatalogRefusal::new(refusal::SYNC_ABORTED)))
+    }
+
+    async fn drain(self: Arc<Self>, source_id: String, queue: Arc<SourceReadQueue>) {
+        loop {
+            let changed = queue.changed.notified();
+            let (pending, expires_at) = {
+                let mut state = queue
+                    .state
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner());
+                if state
+                    .cache
+                    .as_ref()
+                    .is_some_and(|cache| cache.expires_at <= Instant::now())
+                {
+                    state.cache = None;
+                }
+                let pending = state.pending.take();
+                let expires_at = state.cache.as_ref().map(|cache| cache.expires_at);
+                if pending.is_none() && expires_at.is_none() {
+                    state.running = false;
+                    let mut queues = self
+                        .queues
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner());
+                    if Arc::strong_count(&queue) == 2 {
+                        queues.remove(&source_id);
+                    }
+                    return;
+                }
+                (pending, expires_at)
+            };
+            let Some(pending) = pending else {
+                if let Some(expires_at) = expires_at {
+                    tokio::select! {
+                        () = changed => {}
+                        () = tokio::time::sleep_until(expires_at) => {}
+                    }
+                }
+                continue;
+            };
+            let result = match self.cipher.decrypt(&pending.encrypted_playlist) {
+                Ok(url) => {
+                    read_offer_urls(self.fetcher.as_ref(), url, self.limits, pending.keys).await
+                }
+                Err(error) => Err(error),
+            };
+            let mut state = queue
+                .state
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            let changed_revision = state.revision != Some(pending.revision);
+            for (key, sender) in pending.waiting {
+                let outcome = if changed_revision {
+                    Err(CatalogRefusal::new(refusal::EDIT_CONFLICT))
+                } else {
+                    match &result {
+                        Ok(urls) => urls
+                            .get(&key)
+                            .cloned()
+                            .unwrap_or(Err(CatalogRefusal::new(refusal::OFFER_URL_MISSING))),
+                        Err(error) => Err(*error),
+                    }
+                };
+                let _ = sender.send(outcome);
+            }
+            if state.pending.is_none()
+                && let Ok(urls) = result
+            {
+                state.cache = Some(CachedRead {
+                    revision: pending.revision,
+                    expires_at: Instant::now() + CACHE_LIFETIME,
+                    urls: urls
+                        .into_iter()
+                        .filter_map(|(key, url)| url.ok().map(|url| (key, url)))
+                        .take(MAX_CACHED_URLS_PER_SOURCE)
+                        .collect(),
+                });
+            }
+        }
     }
 }
 
@@ -117,6 +336,10 @@ fn scan(
 mod tests {
     use super::*;
     use crate::catalog_sources::SnapshotBuilder;
+    use crate::catalog_sources::fetch::{CatalogListBody, UploadedListBody};
+    use async_trait::async_trait;
+    use futures_util::poll;
+    use tokio::sync::{Semaphore, mpsc};
 
     const CONFIG: &str = "https://example.invalid/catalog";
     const SINGLE: &str = "#EXTM3U\n#EXTINF:-1,Example Film (2024)\nhttps://example.invalid/movie/user/synthetic-secret/1.mkv\n";
@@ -157,5 +380,84 @@ mod tests {
             read("#EXTM3U\n")[&key].as_ref().unwrap_err().reason(),
             refusal::OFFER_URL_MISSING
         );
+    }
+
+    struct ControlledFetcher {
+        opened: mpsc::UnboundedSender<()>,
+        release: Semaphore,
+    }
+
+    #[async_trait]
+    impl CatalogListFetcher for ControlledFetcher {
+        async fn open(&self, _: &SourceUrl) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
+            self.opened.send(()).unwrap();
+            self.release.acquire().await.unwrap().forget();
+            Ok(Box::new(UploadedListBody::new(Arc::new(
+                SINGLE.as_bytes().to_vec(),
+            ))))
+        }
+    }
+
+    struct FixtureCipher;
+
+    impl SourceUrlCipher for FixtureCipher {
+        fn encrypt(&self, _: &SourceUrl) -> Result<EncryptedSourceUrl, CatalogRefusal> {
+            Ok(
+                EncryptedSourceUrl::parse("enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into())
+                    .unwrap(),
+            )
+        }
+
+        fn decrypt(&self, _: &EncryptedSourceUrl) -> Result<SourceUrl, CatalogRefusal> {
+            SourceUrl::parse(CONFIG)
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_during_a_read_share_the_next_pass() {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let (opened, mut starts) = mpsc::unbounded_channel();
+            let fetcher = Arc::new(ControlledFetcher {
+                opened,
+                release: Semaphore::new(0),
+            });
+            let cipher = Arc::new(FixtureCipher);
+            let encrypted_playlist = cipher.encrypt(&SourceUrl::parse(CONFIG).unwrap()).unwrap();
+            let resolver = Arc::new(OfferUrlResolver::new(
+                fetcher.clone(),
+                cipher,
+                SyncLimits::default(),
+            ));
+            let key = key_from_sync();
+            let request = || OfferUrlRequest {
+                source_id: "source-a".into(),
+                revision: 1,
+                encrypted_playlist: encrypted_playlist.clone(),
+                requested_key: key.clone(),
+                pending_keys: HashSet::from([key.clone()]),
+                fresh: false,
+            };
+            let first = resolver.resolve(request());
+            tokio::pin!(first);
+            assert!(poll!(&mut first).is_pending());
+            assert_eq!(starts.recv().await, Some(()));
+
+            let second = resolver.resolve(request());
+            let third = resolver.resolve(request());
+            tokio::pin!(second, third);
+            assert!(poll!(&mut second).is_pending());
+            assert!(poll!(&mut third).is_pending());
+            assert!(starts.try_recv().is_err());
+
+            fetcher.release.add_permits(1);
+            first.await.unwrap();
+            assert_eq!(starts.recv().await, Some(()));
+            fetcher.release.add_permits(1);
+            assert_eq!(second.await.unwrap(), third.await.unwrap());
+            assert!(resolver.resolve(request()).await.is_ok());
+            assert!(starts.try_recv().is_err());
+        })
+        .await
+        .unwrap();
     }
 }

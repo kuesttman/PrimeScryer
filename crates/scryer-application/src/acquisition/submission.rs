@@ -386,10 +386,12 @@ impl AppUseCase {
         intent: CanonicalDownloadSubmissionIntent,
         allow_concurrent: bool,
     ) -> AppResult<CanonicalDownloadSubmissionOutcome> {
-        super::http_grab::require_http_release_for_http_source(
-            intent.request.source_kind,
-            intent.http_release.as_ref(),
-        )?;
+        if intent.request.catalog_offer_download_id().is_none() {
+            super::http_grab::require_http_release_for_http_source(
+                intent.request.source_kind,
+                intent.http_release.as_ref(),
+            )?;
+        }
         if let Some(listed) = intent.http_release.as_ref() {
             super::http_grab::refuse_unavailable_http_release(listed)?;
         }
@@ -1145,6 +1147,7 @@ impl AppUseCase {
         if request.resolved_download_artifact.is_some()
             || request.staged_nzb.is_some()
             || request.http.is_some()
+            || request.catalog_offer_download_id().is_some()
             || !request
                 .source_hint
                 .as_deref()

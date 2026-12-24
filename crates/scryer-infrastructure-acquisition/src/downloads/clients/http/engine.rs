@@ -80,6 +80,7 @@ pub(crate) struct LiveProgress {
     pub current_file_bytes: Arc<AtomicU64>,
     started_at: Instant,
     started_bytes: AtomicU64,
+    retry_at: std::sync::atomic::AtomicI64,
 }
 
 pub(crate) struct HttpEngine {
@@ -124,7 +125,7 @@ pub(crate) struct HttpEngine {
     revision: watch::Sender<u64>,
     /// Resolves the links of files planned with a link key. The `http`
     /// client has none.
-    link_source: Option<Arc<dyn LinkSource>>,
+    link_source: std::sync::OnceLock<Arc<dyn LinkSource>>,
     /// The waits link sources asked for, as the engine waited them.
     #[cfg(test)]
     link_waits: std::sync::Mutex<Vec<Duration>>,
@@ -197,7 +198,9 @@ impl HttpEngine {
             shutdown: CancellationToken::new(),
             tasks: TaskTracker::new(),
             revision: watch::channel(0).0,
-            link_source,
+            link_source: link_source
+                .map(std::sync::OnceLock::from)
+                .unwrap_or_default(),
             #[cfg(test)]
             link_waits: std::sync::Mutex::new(Vec::new()),
         })
@@ -514,17 +517,47 @@ impl HttpEngine {
         self: &Arc<Self>,
         request: LinkedJobRequest,
     ) -> AppResult<String> {
-        if self.link_source.is_none() {
+        if self.link_source.get().is_none() {
             return Err(AppError::validation_refused(
                 scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
                 "this downloader cannot resolve download links",
             ));
         }
-        let id = uuid::Uuid::new_v4().to_string();
+        let catalog_id = request.files.first().and_then(|file| {
+            scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
+                &file.link_key,
+            )
+        });
+        let id = catalog_id.map_or_else(|| uuid::Uuid::new_v4().to_string(), |id| id.as_str());
+        if catalog_id.is_some()
+            && let Some((existing, _)) = self.job_with_live(&id).await?
+            && existing.download_id == request.download_id
+        {
+            return Ok(id);
+        }
         let job = plan_linked_job(request, &self.download_dir, id.clone(), Utc::now())?;
         super::check_download_dir(&self.download_dir).await?;
-        self.add_job(job).await?;
+        self.add_job(job).await.map_err(|error| {
+            if catalog_id.is_some()
+                && error.validation_reason().is_none()
+                && !error.is_download_submit_unavailable()
+            {
+                AppError::DownloadSubmitAmbiguous(
+                    "the catalog download could not be recorded in the HTTP queue".into(),
+                )
+                .with_ambiguous_download_submission_client(
+                    Some(self.client_id.clone()),
+                    "http".to_owned(),
+                )
+            } else {
+                error
+            }
+        })?;
         Ok(id)
+    }
+
+    pub(crate) fn bind_link_source(&self, source: Arc<dyn LinkSource>) {
+        let _ = self.link_source.set(source);
     }
 
     /// One job and, while it runs, its live progress. Only that job is cloned.
@@ -735,6 +768,7 @@ impl HttpEngine {
                 current_file_bytes: Arc::new(AtomicU64::new(0)),
                 started_at: Instant::now(),
                 started_bytes: AtomicU64::new(0),
+                retry_at: std::sync::atomic::AtomicI64::new(0),
             });
             if let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == id) {
                 live.started_bytes
@@ -767,11 +801,11 @@ impl HttpEngine {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a started download");
         }
         let outcome = self.transfer_job(&id, &cancel, &live).await;
-        let found = {
+        let (found, finished_link) = {
             let mut inner = self.inner.lock().await;
             inner.running.remove(&id);
             match inner.document.jobs.iter_mut().find(|job| job.id == id) {
-                None => false,
+                None => (false, None),
                 Some(job) => {
                     match &outcome {
                         Ok(()) => {
@@ -802,15 +836,38 @@ impl HttpEngine {
                         job.media_fallbacks = Vec::new();
                     }
                     job.updated_at = Utc::now();
-                    true
+                    let link = if job.state.is_terminal() {
+                        job.files.iter().find_map(|file| file.link_key.clone())
+                    } else {
+                        None
+                    };
+                    (true, link)
                 }
             }
         };
-        if found
-            && !self.shutdown.is_cancelled()
-            && let Err(error) = self.persist().await
-        {
-            warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a finished download");
+        if found && !self.shutdown.is_cancelled() {
+            match self.persist().await {
+                Ok(()) => {
+                    if let Some(source) = self.link_source.get()
+                        && let Some(link) = finished_link
+                    {
+                        let reason = outcome.as_ref().err().map(|error| {
+                            error.reason().unwrap_or(
+                                scryer_application::http_release_refusal::LINK_UNAVAILABLE,
+                            )
+                        });
+                        if source.finish(&link, reason).await.is_err() {
+                            warn!(
+                                item_id = id.as_str(),
+                                "HTTP downloader could not close the download link"
+                            );
+                        }
+                    }
+                }
+                Err(error) => {
+                    warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a finished download");
+                }
+            }
         }
         // Removed while it ran: this worker wrote its last checkpoint, so
         // the progress file goes once the queue without the job is recorded.
@@ -889,6 +946,7 @@ impl HttpEngine {
                 engine: self,
                 job_id: id,
                 file_index: index,
+                live,
             };
             let context = TransferContext {
                 egress: self.egress(),
@@ -959,7 +1017,7 @@ impl HttpEngine {
         key: &str,
         file: &mut HttpJobFile,
     ) -> Result<(), TransferError> {
-        let Some(source) = self.link_source.clone() else {
+        let Some(source) = self.link_source.get() else {
             return Err(TransferError::Refused(
                 scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
                 "this downloader cannot resolve the file's download link".into(),
@@ -1240,10 +1298,17 @@ struct JobCheckpoint<'a> {
     engine: &'a Arc<HttpEngine>,
     job_id: &'a str,
     file_index: usize,
+    live: &'a LiveProgress,
 }
 
 #[async_trait]
 impl Checkpoint for JobCheckpoint<'_> {
+    fn set_retry_until(&self, retry_until: Option<chrono::DateTime<Utc>>) {
+        self.live.retry_at.store(
+            retry_until.map_or(0, |time| time.timestamp()),
+            Ordering::Relaxed,
+        );
+    }
     async fn record(&self, file: &HttpJobFile) -> AppResult<()> {
         self.engine
             .record_file(self.job_id, self.file_index, file)
@@ -1262,6 +1327,7 @@ impl Checkpoint for JobCheckpoint<'_> {
 pub(crate) struct LiveSnapshot {
     pub bytes_done: u64,
     pub bytes_per_second: Option<f64>,
+    pub retry_at: i64,
 }
 
 impl LiveSnapshot {
@@ -1281,6 +1347,7 @@ impl LiveSnapshot {
         Self {
             bytes_done,
             bytes_per_second,
+            retry_at: live.retry_at.load(Ordering::Relaxed),
         }
     }
 }

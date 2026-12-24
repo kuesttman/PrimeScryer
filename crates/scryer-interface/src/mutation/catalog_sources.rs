@@ -3,11 +3,15 @@
 //! form login is on; syncs, decisions and recomputes do not. A source's URL
 //! is accepted on input and never returned.
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_application::AppError;
+use scryer_application::catalog_sources::offer_downloads::{
+    OfferDownloadInput, OfferDownloadTargetInput,
+};
 use scryer_application::catalog_sources::{
-    CatalogRefusal, CatalogSourcesRuntime, DecideInput, EditSourceInput, NewSourceInput,
-    NewSourceOrigin, SourceUrlInput, SyncInput, SyncStart, SyncTrigger, refusal,
+    CatalogOfferDownloadResult, CatalogRefusal, CatalogSourcesRuntime, DecideInput,
+    EditSourceInput, NewSourceInput, NewSourceOrigin, SourceUrlInput, SyncInput, SyncStart,
+    SyncTrigger, refusal,
 };
 use scryer_domain::AppPermission;
 use tracing::Instrument;
@@ -91,8 +95,98 @@ async fn start_sync(
 #[derive(Default)]
 pub struct CatalogSourceMutations;
 
+#[derive(InputObject)]
+pub struct CatalogOfferTargetInput {
+    pub title_id: ID,
+    pub episode_ids: Vec<ID>,
+}
+
+#[derive(InputObject)]
+pub struct CatalogOfferDownloadInput {
+    pub offer_id: ID,
+    pub target: Option<CatalogOfferTargetInput>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Enum)]
+pub enum CatalogOfferDownloadStatus {
+    Created,
+    Existing,
+    Refused,
+}
+
+#[derive(SimpleObject)]
+pub struct CatalogOfferDownloadPayload {
+    pub offer_id: ID,
+    pub status: CatalogOfferDownloadStatus,
+    pub download_id: Option<ID>,
+    pub reason: Option<String>,
+}
+
 #[Object]
 impl CatalogSourceMutations {
+    /// Requests explicit downloads from active offers, with results in input order.
+    async fn download_catalog_offers(
+        &self,
+        ctx: &Context<'_>,
+        input: Vec<CatalogOfferDownloadInput>,
+    ) -> GqlResult<Vec<CatalogOfferDownloadPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let offer_ids = input
+            .iter()
+            .map(|item| item.offer_id.clone())
+            .collect::<Vec<_>>();
+        let results = app
+            .request_catalog_offer_downloads(
+                &actor,
+                input
+                    .into_iter()
+                    .map(|item| OfferDownloadInput {
+                        offer_id: item.offer_id.to_string(),
+                        target: item.target.map(|target| OfferDownloadTargetInput {
+                            title_id: target.title_id.to_string(),
+                            episode_ids: target
+                                .episode_ids
+                                .into_iter()
+                                .map(|id| id.to_string())
+                                .collect(),
+                        }),
+                    })
+                    .collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(offer_ids
+            .into_iter()
+            .zip(results)
+            .map(|(offer_id, result)| {
+                let (status, download_id, reason) = match result {
+                    CatalogOfferDownloadResult::Created(id) => (
+                        CatalogOfferDownloadStatus::Created,
+                        Some(ID::from(id.to_wire())),
+                        None,
+                    ),
+                    CatalogOfferDownloadResult::Existing(id) => (
+                        CatalogOfferDownloadStatus::Existing,
+                        Some(ID::from(id.to_wire())),
+                        None,
+                    ),
+                    CatalogOfferDownloadResult::Refused(reason) => (
+                        CatalogOfferDownloadStatus::Refused,
+                        None,
+                        Some(reason.to_owned()),
+                    ),
+                };
+                CatalogOfferDownloadPayload {
+                    offer_id,
+                    status,
+                    download_id,
+                    reason,
+                }
+            })
+            .collect())
+    }
+
     /// Create a catalog source.
     async fn create_catalog_source(
         &self,

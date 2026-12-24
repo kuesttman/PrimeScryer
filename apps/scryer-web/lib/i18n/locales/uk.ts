@@ -16574,6 +16574,20 @@ const uk: LocaleDictionary = {
     "Виберіть до 50 пропозицій на запит.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Виберіть до 50 епізодів на ціль.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Отримання з цього джерела вимкнено.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Пропозиції більше немає в активному знімку.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Ціль відрізняється від поточної прив’язки пропозиції.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Виберіть локальну ціль для цієї пропозиції.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Ціль недоступна або не відповідає пропозиції.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Пропозиція не є підтримуваним фільмом чи епізодом.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Для цієї цілі вже триває завантаження.",
   "catalogSources.refusal.hlsManifest":
     "Адреса вказує на маніфест потоку, а не на список каталогу.",
   "catalogSources.refusal.idInvalid":

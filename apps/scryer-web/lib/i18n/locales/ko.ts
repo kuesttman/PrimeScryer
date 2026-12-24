@@ -16144,6 +16144,20 @@ const ko: LocaleDictionary = {
     "요청당 오퍼를 최대 50개 선택할 수 있습니다.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "대상당 에피소드를 최대 50개 선택할 수 있습니다.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "이 소스에서 가져오기가 비활성화되어 있습니다.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "오퍼가 활성 스냅샷에 더 이상 없습니다.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "대상이 오퍼의 현재 연결과 다릅니다.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "이 오퍼에 대한 로컬 대상을 선택하세요.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "대상을 사용할 수 없거나 오퍼와 일치하지 않습니다.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "이 오퍼는 지원되는 영화나 에피소드가 아닙니다.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "이 대상에 대한 다운로드가 이미 진행 중입니다.",
   "catalogSources.refusal.hlsManifest":
     "주소가 카탈로그 목록이 아닌 스트림 매니페스트를 가리킵니다.",
   "catalogSources.refusal.idInvalid": "카탈로그 소스 ID가 올바르지 않습니다.",

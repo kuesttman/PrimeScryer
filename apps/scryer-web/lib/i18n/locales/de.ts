@@ -16764,6 +16764,20 @@ const de: LocaleDictionary = {
     "Wählen Sie bis zu 50 Angebote pro Anfrage aus.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Wählen Sie bis zu 50 Episoden pro Ziel aus.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Der Bezug über diese Quelle ist deaktiviert.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Das Angebot ist nicht mehr im aktiven Snapshot vorhanden.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Das Ziel weicht von der aktuellen Zuordnung des Angebots ab.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Wählen Sie ein lokales Ziel für dieses Angebot.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Das Ziel ist nicht verfügbar oder passt nicht zum Angebot.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Dieses Angebot ist kein unterstützter Film und keine unterstützte Episode.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Für dieses Ziel läuft bereits ein Download.",
   "catalogSources.refusal.hlsManifest":
     "Die Adresse zeigt auf ein Stream-Manifest, nicht auf eine Katalogliste.",
   "catalogSources.refusal.idInvalid": "Die ID der Katalogquelle ist ungültig.",

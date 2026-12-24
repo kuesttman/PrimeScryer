@@ -92,6 +92,8 @@ pub(crate) enum Egress {
     Direct,
     /// Through the operator's assigned proxy, which resolves names itself.
     Proxied(reqwest::Client),
+    #[cfg(test)]
+    CatalogFixture(Arc<HttpCatalogListFetcher>),
 }
 
 impl Egress {
@@ -113,7 +115,34 @@ impl Egress {
                     .map_err(|error| TransferError::Permanent(error.to_string()))?;
                 Ok(client.clone())
             }
+            #[cfg(test)]
+            Self::CatalogFixture(_) => self.catalog_client_for(url, false).await,
         }
+    }
+
+    async fn catalog_client_for(
+        &self,
+        url: &reqwest::Url,
+        is_redirect: bool,
+    ) -> Result<reqwest::Client, TransferError> {
+        static POLICY: std::sync::LazyLock<HttpCatalogListFetcher> =
+            std::sync::LazyLock::new(HttpCatalogListFetcher::new);
+        #[cfg(test)]
+        let fetcher = match self {
+            Self::CatalogFixture(fetcher) => fetcher.as_ref(),
+            _ => &*POLICY,
+        };
+        #[cfg(not(test))]
+        let fetcher = &*POLICY;
+        fetcher
+            .prepare_offer_download_hop(url, is_redirect)
+            .await
+            .map_err(|error| {
+                TransferError::Refused(
+                    error.reason(),
+                    catalog_refusal::describe(error.reason()).into(),
+                )
+            })
     }
 }
 
@@ -476,6 +505,8 @@ pub(crate) fn scoped_headers(
 #[async_trait]
 pub(crate) trait Checkpoint: Send + Sync {
     async fn record(&self, file: &HttpJobFile) -> AppResult<()>;
+
+    fn set_retry_until(&self, _retry_until: Option<chrono::DateTime<chrono::Utc>>) {}
 
     /// Record a `403 Forbidden` answer: the file carries its own count, and
     /// the job counts them across every resource it tries.
@@ -1010,7 +1041,7 @@ pub(crate) async fn transfer_file_from(
             }
             Err(error) => {
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures).await?;
+                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
                 continue;
             }
         };
@@ -1102,7 +1133,7 @@ pub(crate) async fn transfer_file_from(
                 drop(response);
                 drop(permit);
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures).await?;
+                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
                 continue;
             }
         };
@@ -1132,6 +1163,7 @@ pub(crate) async fn transfer_file_from(
                     context,
                     &TransferError::Transient(message),
                     transient_failures,
+                    catalog_offer,
                 )
                 .await?;
             }
@@ -1291,6 +1323,7 @@ async fn wait_before_retry(
     context: &TransferContext<'_>,
     error: &TransferError,
     failures: u32,
+    catalog_offer: bool,
 ) -> Result<(), TransferError> {
     let (wait, message) = match error {
         TransferError::RetryAfter(wait, message) => (*wait, message.clone()),
@@ -1310,7 +1343,18 @@ async fn wait_before_retry(
         error = message.as_str(),
         "HTTP download will retry"
     );
-    sleep_unless_cancelled(context, wait).await
+    let visible_wait = catalog_offer && matches!(error, TransferError::RetryAfter(..));
+    if visible_wait {
+        let until = chrono::Duration::from_std(wait)
+            .ok()
+            .and_then(|delay| (context.clock)().checked_add_signed(delay));
+        context.checkpoint.set_retry_until(until);
+    }
+    let slept = sleep_unless_cancelled(context, wait).await;
+    if visible_wait {
+        context.checkpoint.set_retry_until(None);
+    }
+    slept
 }
 
 /// After a `403 Forbidden`: give the resource up once its retries are spent,
@@ -1371,7 +1415,6 @@ async fn open_resource<'a>(
     } else {
         MAX_REDIRECT_HOPS
     };
-    let catalog = catalog_offer.then(HttpCatalogListFetcher::new);
     for hop in 0..=max_redirects {
         let permit = match context.host_limiter {
             Some(limiter) => Some(limiter.acquire(&url, context.cancel).await?),
@@ -1380,10 +1423,8 @@ async fn open_resource<'a>(
         let client = tokio::select! {
             () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
             client = async {
-                if let Some(catalog) = &catalog {
-                    catalog.prepare_offer_download_hop(&url, hop != 0).await.map_err(|error| {
-                        TransferError::Refused(error.reason(), catalog_refusal::describe(error.reason()).into())
-                    })
+                if catalog_offer {
+                    context.egress.catalog_client_for(&url, hop != 0).await
                 } else {
                     context.egress.client_for(&url).await
                 }

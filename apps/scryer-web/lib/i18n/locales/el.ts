@@ -16906,6 +16906,20 @@ const el: LocaleDictionary = {
     "Επιλέξτε έως 50 προσφορές ανά αίτημα.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Επιλέξτε έως 50 επεισόδια ανά στόχο.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Η απόκτηση από αυτή την πηγή είναι απενεργοποιημένη.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Η προσφορά δεν υπάρχει πλέον στο ενεργό στιγμιότυπο.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Ο στόχος διαφέρει από την τρέχουσα σύνδεση της προσφοράς.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Επιλέξτε τοπικό στόχο για αυτή την προσφορά.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Ο στόχος δεν είναι διαθέσιμος ή δεν ταιριάζει με την προσφορά.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Η προσφορά δεν είναι υποστηριζόμενη ταινία ή επεισόδιο.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Υπάρχει ήδη λήψη σε εξέλιξη για αυτόν τον στόχο.",
   "catalogSources.refusal.hlsManifest":
     "Η διεύθυνση παραπέμπει σε δηλωτικό ροής και όχι σε λίστα καταλόγου.",
   "catalogSources.refusal.idInvalid":

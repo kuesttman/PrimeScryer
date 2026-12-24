@@ -92,6 +92,20 @@ pub const ACQUISITION_UPLOAD_UNAVAILABLE: &str = "CATALOG_SOURCE_ACQUISITION_UPL
 pub const ACQUISITION_OFFER_LIMIT: &str = "CATALOG_SOURCE_ACQUISITION_OFFER_LIMIT";
 /// An acquisition target contains more episodes than the limit.
 pub const ACQUISITION_EPISODE_LIMIT: &str = "CATALOG_SOURCE_ACQUISITION_EPISODE_LIMIT";
+/// The source has not opted in to acquisition, or that authorization was revoked.
+pub const ACQUISITION_DISABLED: &str = "CATALOG_SOURCE_ACQUISITION_DISABLED";
+/// The offer is no longer in the source's active snapshot.
+pub const ACQUISITION_WITHDRAWN: &str = "CATALOG_SOURCE_ACQUISITION_WITHDRAWN";
+/// The requested target disagrees with the effective comparison link.
+pub const ACQUISITION_TARGET_DIVERGENT: &str = "CATALOG_SOURCE_ACQUISITION_TARGET_DIVERGENT";
+/// The offer has no comparison link and needs an explicit target.
+pub const ACQUISITION_TARGET_REQUIRED: &str = "CATALOG_SOURCE_ACQUISITION_TARGET_REQUIRED";
+/// The target does not match the offer's extent or is inaccessible.
+pub const ACQUISITION_TARGET_INVALID: &str = "CATALOG_SOURCE_ACQUISITION_TARGET_INVALID";
+/// The offer is not a supported downloadable film or episode.
+pub const ACQUISITION_KIND_UNSUPPORTED: &str = "CATALOG_SOURCE_ACQUISITION_KIND_UNSUPPORTED";
+/// An existing submission occupies the target's acquisition scope.
+pub const ACQUISITION_TARGET_BUSY: &str = "CATALOG_SOURCE_ACQUISITION_TARGET_BUSY";
 /// A line of the list is longer than 64 KiB.
 pub const LINE_TOO_LONG: &str = "CATALOG_SOURCE_LINE_TOO_LONG";
 /// The list has more entries than one snapshot keeps.
@@ -245,6 +259,13 @@ pub const ALL: &[&str] = &[
     ACQUISITION_UPLOAD_UNAVAILABLE,
     ACQUISITION_OFFER_LIMIT,
     ACQUISITION_EPISODE_LIMIT,
+    ACQUISITION_DISABLED,
+    ACQUISITION_WITHDRAWN,
+    ACQUISITION_TARGET_DIVERGENT,
+    ACQUISITION_TARGET_REQUIRED,
+    ACQUISITION_TARGET_INVALID,
+    ACQUISITION_KIND_UNSUPPORTED,
+    ACQUISITION_TARGET_BUSY,
     LINE_TOO_LONG,
     TOO_MANY_ENTRIES,
     TOO_MANY_CREDENTIALS,
@@ -490,6 +511,17 @@ pub fn describe(reason: &str) -> &'static str {
         LINE_TOO_LONG => "a line of the catalog list is too long",
         ACQUISITION_OFFER_LIMIT => "the request contains too many offers",
         ACQUISITION_EPISODE_LIMIT => "an acquisition target contains too many episodes",
+        ACQUISITION_DISABLED => "acquisition is disabled for this source",
+        ACQUISITION_WITHDRAWN => "the offer is no longer in the active snapshot",
+        ACQUISITION_TARGET_DIVERGENT => {
+            "the requested target disagrees with the offer's current link"
+        }
+        ACQUISITION_TARGET_REQUIRED => "the offer needs an explicit local target",
+        ACQUISITION_TARGET_INVALID => {
+            "the local target is inaccessible or does not match the offer"
+        }
+        ACQUISITION_KIND_UNSUPPORTED => "the offer is not a supported downloadable film or episode",
+        ACQUISITION_TARGET_BUSY => "an existing download already occupies this acquisition target",
         TOO_MANY_ENTRIES => "the catalog list has more entries than a snapshot keeps",
         TOO_MANY_CREDENTIALS => "the catalog list carries too many distinct credentials",
         TRUNCATED => "the catalog list ended before it was complete",

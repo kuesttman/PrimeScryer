@@ -328,6 +328,7 @@ pub struct PrioritizedDownloadClientRouter {
     /// The versions Weavers reported, shared by every Weaver client built
     /// here so each Weaver's version is not read with every request.
     weaver_versions: Arc<super::weaver::WeaverVersionCache>,
+    catalog_offer_links: Option<Arc<super::http::catalog_links::CatalogLinks>>,
 }
 
 #[derive(Clone)]
@@ -894,7 +895,20 @@ impl PrioritizedDownloadClientRouter {
             feedback_read_backoff: Arc::new(Mutex::new(HashMap::new())),
             download_client_status: None,
             weaver_versions: Arc::default(),
+            catalog_offer_links: None,
         }
+    }
+
+    /// Enables the native HTTP client's catalog-owned links.
+    pub fn with_catalog_offer_links(
+        mut self,
+        repository: Arc<dyn scryer_application::catalog_sources::offer_downloads::CatalogOfferDownloadRepository>,
+        resolver: Arc<scryer_application::catalog_sources::offer_resolution::OfferUrlResolver>,
+    ) -> Self {
+        self.catalog_offer_links = Some(Arc::new(super::http::catalog_links::CatalogLinks::new(
+            repository, resolver,
+        )));
+        self
     }
 
     /// Load the initial policy for targeted reads before the first feedback round.
@@ -2204,12 +2218,20 @@ impl PrioritizedDownloadClientRouter {
                 Self::wrap_feedback_client(Arc::new(client), self.feedback_read_timeout)
             }
             "http" => {
-                let client = HttpDownloadClient::for_config(
-                    config,
-                    proxy_config,
-                    http_client,
-                    Some(self.settings.clone()),
-                )?;
+                let client = match &self.catalog_offer_links {
+                    Some(links) => HttpDownloadClient::for_config_with_links(
+                        config,
+                        proxy_config,
+                        Some(self.settings.clone()),
+                        Some(Arc::clone(links)),
+                    )?,
+                    None => HttpDownloadClient::for_config(
+                        config,
+                        proxy_config,
+                        http_client,
+                        Some(self.settings.clone()),
+                    )?,
+                };
                 Self::wrap_feedback_client(Arc::new(client), self.feedback_read_timeout)
             }
             super::torbox::client::CLIENT_TYPE => {
@@ -2567,6 +2589,39 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
+        if request.catalog_offer_download_id().is_some() {
+            let links = self.catalog_offer_links.clone().ok_or_else(|| {
+                AppError::validation_refused(
+                    scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
+                    "the HTTP downloader cannot resolve catalog transfers",
+                )
+            })?;
+            let selection = self.list_clients_for_title(&request.title).await?;
+            let config = selection
+                .clients
+                .iter()
+                .find(|config| {
+                    config.client_type == "http"
+                        && request
+                            .pinned_download_client_id
+                            .as_ref()
+                            .is_none_or(|pinned| *pinned == config.id)
+                })
+                .ok_or_else(|| {
+                    AppError::validation_refused(
+                        scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
+                        "no native HTTP download client is enabled for this title",
+                    )
+                })?;
+            let proxy = self.proxy_for_download_client(config).await?;
+            let client = HttpDownloadClient::for_config_with_links(
+                config,
+                proxy.as_ref(),
+                Some(self.settings.clone()),
+                Some(links),
+            )?;
+            return client.submit_download(request).await;
+        }
         if let Some(client_id) = request.pinned_download_client_id.as_deref() {
             let source_kind = request.source_kind.ok_or_else(|| {
                 AppError::validation_refused(

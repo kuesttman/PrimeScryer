@@ -62,6 +62,20 @@ export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   CATALOG_SOURCE_BODY_TOO_LARGE: "catalogSources.refusal.bodyTooLarge",
   CATALOG_SOURCE_NOT_M3U: "catalogSources.refusal.notM3u",
   CATALOG_SOURCE_HLS_MANIFEST: "catalogSources.refusal.hlsManifest",
+  CATALOG_SOURCE_ACQUISITION_WITHDRAWN:
+    "catalogSources.refusal.acquisitionWithdrawn",
+  CATALOG_SOURCE_ACQUISITION_TARGET_DIVERGENT:
+    "catalogSources.refusal.acquisitionTargetDivergent",
+  CATALOG_SOURCE_ACQUISITION_TARGET_REQUIRED:
+    "catalogSources.refusal.acquisitionTargetRequired",
+  CATALOG_SOURCE_ACQUISITION_TARGET_INVALID:
+    "catalogSources.refusal.acquisitionTargetInvalid",
+  CATALOG_SOURCE_ACQUISITION_KIND_UNSUPPORTED:
+    "catalogSources.refusal.acquisitionKindUnsupported",
+  CATALOG_SOURCE_ACQUISITION_TARGET_BUSY:
+    "catalogSources.refusal.acquisitionTargetBusy",
+  CATALOG_SOURCE_ACQUISITION_DISABLED:
+    "catalogSources.refusal.acquisitionDisabled",
   CATALOG_SOURCE_ACQUISITION_OFFER_LIMIT:
     "catalogSources.refusal.acquisitionOfferLimit",
   CATALOG_SOURCE_ACQUISITION_EPISODE_LIMIT:

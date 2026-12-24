@@ -16565,6 +16565,20 @@ const nb: LocaleDictionary = {
     "Velg opptil 50 tilbud per forespørsel.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Velg opptil 50 episoder per mål.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Anskaffelse er deaktivert for denne kilden.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Tilbudet er ikke lenger i det aktive øyeblikksbildet.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Målet avviker fra tilbudets gjeldende kobling.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Velg et lokalt mål for dette tilbudet.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Målet er utilgjengelig eller samsvarer ikke med tilbudet.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Tilbudet er ikke en støttet film eller episode.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "En nedlasting for dette målet pågår allerede.",
   "catalogSources.refusal.hlsManifest":
     "Adressen peker til et strømmemanifest, ikke en katalogliste.",
   "catalogSources.refusal.idInvalid": "Katalogkildens ID er ugyldig.",

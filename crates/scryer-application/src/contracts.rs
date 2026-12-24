@@ -2114,6 +2114,22 @@ impl std::fmt::Debug for DownloadClientAddRequest {
 }
 
 impl DownloadClientAddRequest {
+    /// The reservation marker used for native catalog transfers.
+    pub fn catalog_offer_download_id(
+        &self,
+    ) -> Option<scryer_domain::download_identity::DownloadId> {
+        let source = self.source_hint.as_deref()?;
+        let download_id =
+            crate::catalog_sources::offer_downloads::parse_offer_download_link_key(source)?;
+        (self.download_id == Some(download_id)
+            && self.source_kind == Some(DownloadSourceKind::HttpResource)
+            && self.indexer_id.is_none()
+            && self.http.is_none()
+            && self.staged_nzb.is_none()
+            && self.resolved_download_artifact.is_none())
+        .then_some(download_id)
+    }
+
     // Torrent labels commonly use "localized / original / season", not the
     // legacy NZB "name / password" convention. Keep explicit password markers.
     fn allow_slash_password(&self) -> bool {

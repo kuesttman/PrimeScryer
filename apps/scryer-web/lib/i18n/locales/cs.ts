@@ -16333,6 +16333,20 @@ const cs: LocaleDictionary = {
     "Vyberte nejvýše 50 nabídek na požadavek.",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "Vyberte nejvýše 50 epizod na cíl.",
+  "catalogSources.refusal.acquisitionDisabled":
+    "Získávání z tohoto zdroje je vypnuté.",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "Nabídka už není v aktivním snímku.",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "Cíl se liší od aktuálního propojení nabídky.",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "Vyberte místní cíl pro tuto nabídku.",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "Cíl není dostupný nebo neodpovídá nabídce.",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "Tato nabídka není podporovaný film ani epizoda.",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "Pro tento cíl už probíhá stahování.",
   "catalogSources.refusal.hlsManifest":
     "Adresa vede na manifest streamu, ne na seznam katalogu.",
   "catalogSources.refusal.idInvalid": "ID zdroje katalogu není platné.",

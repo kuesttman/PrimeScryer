@@ -16541,6 +16541,20 @@ const ja: LocaleDictionary = {
     "1 回のリクエストにつきオファーを 50 件まで選択できます。",
   "catalogSources.refusal.acquisitionEpisodeLimit":
     "対象ごとにエピソードを 50 件まで選択できます。",
+  "catalogSources.refusal.acquisitionDisabled":
+    "このソースからの取得は無効です。",
+  "catalogSources.refusal.acquisitionWithdrawn":
+    "オファーはアクティブなスナップショットから削除されました。",
+  "catalogSources.refusal.acquisitionTargetDivergent":
+    "対象がオファーの現在の関連付けと異なります。",
+  "catalogSources.refusal.acquisitionTargetRequired":
+    "このオファーのローカル対象を選択してください。",
+  "catalogSources.refusal.acquisitionTargetInvalid":
+    "対象を利用できないか、オファーに一致しません。",
+  "catalogSources.refusal.acquisitionKindUnsupported":
+    "このオファーは対応する映画やエピソードではありません。",
+  "catalogSources.refusal.acquisitionTargetBusy":
+    "この対象のダウンロードはすでに進行中です。",
   "catalogSources.refusal.hlsManifest":
     "アドレスはカタログリストではなく、ストリームのマニフェストを指しています。",
   "catalogSources.refusal.idInvalid": "カタログソースの ID が無効です。",

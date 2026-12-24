@@ -1790,6 +1790,8 @@ async fn bootstrap_application(
         .with_indexer_settings(settings_for_router.clone()),
     );
 
+    let (offer_download_repository, offer_url_resolver) =
+        datastore.catalog_offer_transfer_services();
     let download_client = Arc::new(
         PrioritizedDownloadClientRouter::new(
             download_client_configs.clone(),
@@ -1805,6 +1807,7 @@ async fn bootstrap_application(
         )
         .with_seed_goal_resolution(datastore.seeding_profiles())
         .with_download_client_status(datastore.download_client_status())
+        .with_catalog_offer_links(offer_download_repository, offer_url_resolver)
         .with_loaded_feedback_settings()
         .await,
     );

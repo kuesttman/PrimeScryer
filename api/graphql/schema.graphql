@@ -2426,6 +2426,24 @@ type CatalogOfferDecisionPayload {
 	decidedAt: DateTime!
 }
 
+input CatalogOfferDownloadInput {
+	offerId: ID!
+	target: CatalogOfferTargetInput
+}
+
+type CatalogOfferDownloadPayload {
+	offerId: ID!
+	status: CatalogOfferDownloadStatus!
+	downloadId: ID
+	reason: String
+}
+
+enum CatalogOfferDownloadStatus {
+	CREATED
+	EXISTING
+	REFUSED
+}
+
 """
 What a catalog offer is.
 """
@@ -2442,6 +2460,11 @@ enum CatalogOfferKind {
 	Nothing in the entry says, or it names a range of episodes.
 	"""
 	UNKNOWN
+}
+
+input CatalogOfferTargetInput {
+	titleId: ID!
+	episodeIds: [ID!]!
 }
 
 """
@@ -26693,6 +26716,10 @@ type MutationRoot {
 		"""
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
+	"""
+	Requests explicit downloads from active offers, with results in input order.
+	"""
+	downloadCatalogOffers(input: [CatalogOfferDownloadInput!]!): [CatalogOfferDownloadPayload!]!
 	"""
 	Create a catalog source.
 	"""
