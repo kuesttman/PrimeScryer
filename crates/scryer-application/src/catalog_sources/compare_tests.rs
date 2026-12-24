@@ -203,7 +203,7 @@ fn case(name: &'static str, offer: CatalogOffer, facts: LocalFacts, expect: Expe
         offer,
         facts,
         decision: None,
-        policy: CATALOG_COMPARE_V1,
+        policy: CATALOG_COMPARE_V2,
         expect,
     }
 }
@@ -273,14 +273,12 @@ fn cases() -> Vec<Case> {
         candidates: &[(A, 95, EVIDENCE_TITLE_YEAR)],
         ..EXPECT
     };
-    let low_with_nothing = Expect {
-        reason: Some(COMPARE_LOW_CONFIDENCE),
-        in_review: true,
+    let not_in_catalog = Expect {
+        verdict: NotInCatalog,
         ..EXPECT
     };
     let too_many = Expect {
         reason: Some(COMPARE_TOO_MANY_CANDIDATES),
-        in_review: true,
         ..EXPECT
     };
 
@@ -393,6 +391,7 @@ fn cases() -> Vec<Case> {
             listed(vec![film(A, Some(2001), LINKED_1080)]),
             Expect {
                 reason: Some(COMPARE_KIND_UNKNOWN),
+                candidates: &[(A, 85, EVIDENCE_TITLE_YEAR_MISSING)],
                 in_review: true,
                 ..EXPECT
             },
@@ -403,17 +402,27 @@ fn cases() -> Vec<Case> {
             listed(vec![]),
             Expect {
                 reason: Some(COMPARE_KIND_UNKNOWN),
-                in_review: true,
+                in_review: false,
                 ..EXPECT
             },
         ),
         case(
-            "kind unknown with a series under the form",
+            "kind unknown with only a series under the form stays out of review",
             offer(OfferKind::Unknown, SHOW),
             listed(vec![series_with_e2(LINKED_1080)]),
             Expect {
                 reason: Some(COMPARE_KIND_UNKNOWN),
-                in_review: true,
+                in_review: false,
+                ..EXPECT
+            },
+        ),
+        case(
+            "kind unknown with only a year conflict stays out of review",
+            with(offer(OfferKind::Unknown, FILM), |o| o.year = Some(2021)),
+            listed(vec![film(A, Some(2010), LINKED_1080)]),
+            Expect {
+                reason: Some(COMPARE_KIND_UNKNOWN),
+                in_review: false,
                 ..EXPECT
             },
         ),
@@ -470,7 +479,7 @@ fn cases() -> Vec<Case> {
             listed(vec![with(film(A, Some(2001), LINKED_1080), |t| {
                 t.imdb = imdb_of("tt1234567 ");
             })]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         case(
             "imdb stored with a trailing tab is another id",
@@ -478,7 +487,7 @@ fn cases() -> Vec<Case> {
             listed(vec![with(film(A, Some(2001), LINKED_1080), |t| {
                 t.imdb = imdb_of("tt1234567\t");
             })]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         case(
             "imdb with the zeros dropped is another id",
@@ -488,7 +497,7 @@ fn cases() -> Vec<Case> {
                     .expect("offer id")
                     .relation(Some("123456"));
             })]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         case(
             "imdb and form on the same title",
@@ -565,12 +574,19 @@ fn cases() -> Vec<Case> {
                 ..EXPECT
             },
         ),
-        // Hard conflicts.
+        // Hard conflicts drop the title; without surviving candidates the offer
+        // is not_in_catalog and stays out of review.
         case(
             "years two apart drop the title",
             film_offer(),
             listed(vec![film(A, Some(2003), LINKED_1080)]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
+        ),
+        case(
+            "years five apart drop the title",
+            with(film_offer(), |o| o.year = Some(2021)),
+            listed(vec![film(A, Some(2016), LINKED_1080)]),
+            not_in_catalog.clone(),
         ),
         case(
             "years two apart beside an exact title",
@@ -585,7 +601,7 @@ fn cases() -> Vec<Case> {
             "film offer, series under the form",
             film_offer(),
             listed(vec![series(A, MediaFacet::Series, vec![])]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         case(
             "film whose kind does not fit its facet",
@@ -593,7 +609,7 @@ fn cases() -> Vec<Case> {
             listed(vec![with(film(A, Some(2001), LINKED_1080), |t| {
                 t.facet = MediaFacet::Series;
             })]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         case(
             "anime film fits a film offer",
@@ -612,7 +628,7 @@ fn cases() -> Vec<Case> {
             listed(vec![with(film(A, Some(2001), LINKED_1080), |t| {
                 t.imdb = imdb_of("tt7654321");
             })]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         // Contradicting IMDb id.
         case(
@@ -772,16 +788,30 @@ fn cases() -> Vec<Case> {
             listed(with(five_films_under_the_form(), |titles| {
                 titles.push(film(F, None, LINKED_1080));
             })),
-            too_many.clone(),
+            Expect {
+                candidates: &[
+                    (A, 95, EVIDENCE_TITLE_YEAR),
+                    (B, 85, EVIDENCE_TITLE_YEAR_MISSING),
+                    (C, 85, EVIDENCE_TITLE_YEAR_MISSING),
+                    (D, 85, EVIDENCE_TITLE_YEAR_MISSING),
+                    (E, 85, EVIDENCE_TITLE_YEAR_MISSING),
+                ],
+                in_review: true,
+                ..too_many.clone()
+            },
         ),
         case(
             "six counted under the form, fewer brought",
             film_offer(),
             counted(vec![film(A, Some(2001), Possession::NoLinkedFile)], 6, 0),
-            too_many.clone(),
+            Expect {
+                candidates: &[(A, 95, EVIDENCE_TITLE_YEAR)],
+                in_review: true,
+                ..too_many.clone()
+            },
         ),
         case(
-            "six conflicting titles under the form still count",
+            "six conflicting titles under the form become not_in_catalog",
             film_offer(),
             listed(
                 [A, B, C, D, E, F]
@@ -789,7 +819,13 @@ fn cases() -> Vec<Case> {
                     .map(|id| film(id, Some(2010), LINKED_1080))
                     .collect(),
             ),
-            too_many.clone(),
+            not_in_catalog.clone(),
+        ),
+        case(
+            "six titles counted under the form with zero eligible returned becomes not_in_catalog",
+            film_offer(),
+            counted(vec![], 6, 0),
+            not_in_catalog.clone(),
         ),
         case(
             "six titles with the offer's imdb",
@@ -802,7 +838,34 @@ fn cases() -> Vec<Case> {
                 film_by_imdb(E, Some(1990), LINKED_1080),
                 film_by_imdb(F, Some(1990), LINKED_1080),
             ]),
-            too_many.clone(),
+            Expect {
+                candidates: &[(A, 100, EVIDENCE_IMDB)],
+                in_review: true,
+                ..too_many.clone()
+            },
+        ),
+        case(
+            "six fitting titles with the offer's imdb keep the top five in order",
+            imdb_offer(),
+            listed(vec![
+                film_by_imdb(F, None, LINKED_1080),
+                film_by_imdb(E, None, LINKED_1080),
+                film_by_imdb(D, None, LINKED_1080),
+                film_by_imdb(C, None, LINKED_1080),
+                film_by_imdb(B, None, LINKED_1080),
+                film_by_imdb(A, Some(2001), LINKED_1080),
+            ]),
+            Expect {
+                candidates: &[
+                    (A, 100, EVIDENCE_IMDB),
+                    (B, 100, EVIDENCE_IMDB),
+                    (C, 100, EVIDENCE_IMDB),
+                    (D, 100, EVIDENCE_IMDB),
+                    (E, 100, EVIDENCE_IMDB),
+                ],
+                in_review: true,
+                ..too_many.clone()
+            },
         ),
         case(
             "seven counted with the imdb, one brought",
@@ -812,7 +875,11 @@ fn cases() -> Vec<Case> {
                 0,
                 6,
             ),
-            too_many.clone(),
+            Expect {
+                candidates: &[(A, 100, EVIDENCE_IMDB)],
+                in_review: true,
+                ..too_many.clone()
+            },
         ),
         case(
             "the imdb count does not apply to an episode offer",
@@ -941,10 +1008,13 @@ fn cases() -> Vec<Case> {
                 confidence: 100,
                 target: Some(A),
                 facet: Some(MediaFacet::Movie),
+                candidates: &[(A, 85, EVIDENCE_TITLE_YEAR_MISSING)],
                 ..EXPECT
             },
         )
         .decided(accept(A)),
+        // A series is no candidate of an unknown offer without numbers, so the
+        // stored acceptance stays out of the review queue.
         case(
             "accept a series on an offer of unknown kind",
             offer(OfferKind::Unknown, SHOW),
@@ -1282,7 +1352,28 @@ fn cases() -> Vec<Case> {
             "episode offer, film under the form",
             episode_offer(),
             listed(vec![film(A, None, LINKED_1080)]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
+        ),
+        case(
+            "episode offer, unknown-shape anime stays uncertain in review",
+            episode_offer(),
+            listed(vec![with(film(A, None, Possession::Unknown), |t| {
+                t.facet = MediaFacet::Anime;
+            })]),
+            Expect {
+                reason: Some(COMPARE_EPISODE_UNKNOWN),
+                candidates: &[(A, 0, EVIDENCE_SERIES_WITHOUT_EPISODE)],
+                in_review: true,
+                ..EXPECT
+            },
+        ),
+        case(
+            "episode offer, typed anime film is still a hard kind conflict",
+            episode_offer(),
+            listed(vec![with(film(A, None, LINKED_1080), |t| {
+                t.facet = MediaFacet::Anime;
+            })]),
+            not_in_catalog.clone(),
         ),
         case(
             "episode offer, series years two apart",
@@ -1290,7 +1381,7 @@ fn cases() -> Vec<Case> {
             listed(vec![with(series_with_e2(LINKED_1080), |t| {
                 t.year = Some(2010);
             })]),
-            low_with_nothing.clone(),
+            not_in_catalog.clone(),
         ),
         case(
             "episode offer, series found only by imdb",
@@ -1363,6 +1454,16 @@ fn every_case_matches_the_tables() {
         );
         assert_eq!(outcome.in_plan, expect.in_plan, "{name}: in_plan");
         assert_eq!(outcome.in_review, expect.in_review, "{name}: in_review");
+        if outcome.in_review {
+            assert!(
+                !outcome.candidates.is_empty(),
+                "{name}: in_review requires at least one candidate"
+            );
+            assert!(
+                outcome.reason_code.is_some(),
+                "{name}: in_review requires a reason code"
+            );
+        }
     }
 }
 
@@ -1396,10 +1497,10 @@ fn a_row_the_table_refuses_is_an_error() {
         &CompareOffer::from_offer(&offer),
         &facts,
         None,
-        &CATALOG_COMPARE_V1,
+        &CATALOG_COMPARE_V2,
     );
     assert_eq!(
-        outcome.into_row(&offer, 0, &CATALOG_COMPARE_V1, at()),
+        outcome.into_row(&offer, 0, &CATALOG_COMPARE_V2, at()),
         Err(DomainViolation::OutOfRange {
             field: "comparison_run"
         })
@@ -1451,7 +1552,7 @@ fn candidates_order_ties_by_title_id_and_keep_five() {
         &CompareOffer::from_offer(&offer),
         &facts,
         None,
-        &CATALOG_COMPARE_V1,
+        &CATALOG_COMPARE_V2,
     );
     assert_eq!(
         candidate_triples(&outcome),
@@ -1471,10 +1572,10 @@ fn candidates_order_ties_by_title_id_and_keep_five() {
 fn a_policy_never_keeps_more_than_the_column_allows() {
     let offer = film_offer();
     let facts = listed(five_films_under_the_form());
-    let wide = with(CATALOG_COMPARE_V1, |p| p.max_candidates = 50);
+    let wide = with(CATALOG_COMPARE_V2, |p| p.max_candidates = 50);
     let outcome = compare(&CompareOffer::from_offer(&offer), &facts, None, &wide);
     assert_eq!(outcome.candidates.len(), MAX_CANDIDATES);
-    let narrow = with(CATALOG_COMPARE_V1, |p| p.max_candidates = 2);
+    let narrow = with(CATALOG_COMPARE_V2, |p| p.max_candidates = 2);
     let outcome = compare(&CompareOffer::from_offer(&offer), &facts, None, &narrow);
     assert_eq!(
         candidate_triples(&outcome),
@@ -1526,9 +1627,10 @@ fn the_same_input_gives_the_same_outcome() {
 }
 
 #[test]
-fn policy_v1_holds_the_numbers_of_the_model() {
-    let policy = CATALOG_COMPARE_V1;
-    assert_eq!(policy.version(), "catalog-compare-v1");
+fn policy_v2_holds_the_numbers_of_the_model() {
+    let policy = CATALOG_COMPARE_V2;
+    assert_eq!(policy.version(), "catalog-compare-v2");
+    assert_eq!(CATALOG_COMPARE_V1.version(), "catalog-compare-v1");
     assert_eq!(policy.imdb.get(), 100);
     assert_eq!(policy.title_year.get(), 95);
     assert_eq!(policy.title_year_missing.get(), 85);

@@ -552,15 +552,32 @@ fn ascii_number(bytes: &[u8], start: usize, end: usize) -> Option<i64> {
         .ok()
 }
 
-/// End of an `S01E01`, `S01 E01`, `T01E01` or `1x01` marker starting at
-/// `start`.
+/// End of an `S01E01`, `S01 E01`, `S01 - E01`, `T01E01`, `T1 - E1` or `1x01`
+/// marker starting at `start`.
 fn marker_end(bytes: &[u8], start: usize) -> Option<usize> {
     let first = bytes.get(start)?.to_ascii_lowercase();
     if first == b's' || first == b't' {
-        let mut position = digits_end(bytes, start + 1, 1, 3)?;
-        if bytes.get(position) == Some(&b' ') {
-            position += 1;
-        }
+        let position = digits_end(bytes, start + 1, 1, 3)?;
+        let after_space = if bytes.get(position) == Some(&b' ') {
+            position + 1
+        } else {
+            position
+        };
+        let position = match RANGE_DASHES.iter().find_map(|dash| {
+            bytes
+                .get(after_space..)
+                .is_some_and(|rest| rest.starts_with(dash))
+                .then_some(after_space + dash.len())
+        }) {
+            Some(after_dash) => {
+                if bytes.get(after_dash) == Some(&b' ') {
+                    after_dash + 1
+                } else {
+                    after_dash
+                }
+            }
+            None => after_space,
+        };
         if !bytes.get(position)?.eq_ignore_ascii_case(&b'e') {
             return None;
         }

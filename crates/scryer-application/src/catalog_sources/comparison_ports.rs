@@ -797,7 +797,7 @@ pub trait CatalogComparisonReadRepository: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::super::compare::CATALOG_COMPARE_V1;
+    use super::super::compare::CATALOG_COMPARE_V2;
     use super::super::domain::{AudioHints, CatalogOffer};
     use super::*;
 
@@ -871,18 +871,18 @@ mod tests {
         assert_eq!(offer.compare_offer(), CompareOffer::from_offer(&stored));
         let computed_at = DateTime::from_timestamp(1_767_225_600, 0).expect("an instant");
         assert_eq!(
-            offer.match_row(outcome(), 3, &CATALOG_COMPARE_V1, computed_at),
-            outcome().into_row(&stored, 3, &CATALOG_COMPARE_V1, computed_at)
+            offer.match_row(outcome(), 3, &CATALOG_COMPARE_V2, computed_at),
+            outcome().into_row(&stored, 3, &CATALOG_COMPARE_V2, computed_at)
         );
         let mut invalid = outcome();
         invalid.in_review = true;
         assert_eq!(
-            offer.match_row(invalid.clone(), 3, &CATALOG_COMPARE_V1, computed_at),
-            invalid.into_row(&stored, 3, &CATALOG_COMPARE_V1, computed_at)
+            offer.match_row(invalid.clone(), 3, &CATALOG_COMPARE_V2, computed_at),
+            invalid.into_row(&stored, 3, &CATALOG_COMPARE_V2, computed_at)
         );
         assert!(
             offer
-                .match_row(outcome(), 0, &CATALOG_COMPARE_V1, computed_at)
+                .match_row(outcome(), 0, &CATALOG_COMPARE_V2, computed_at)
                 .is_err()
         );
         assert!(!format!("{offer:?}").contains("private"));
@@ -1006,7 +1006,7 @@ mod tests {
         let offer = comparison_offer(&stored);
         let computed_at = DateTime::from_timestamp(1_767_225_600, 0).expect("an instant");
         let missing = offer
-            .match_row(outcome(), 1, &CATALOG_COMPARE_V1, computed_at)
+            .match_row(outcome(), 1, &CATALOG_COMPARE_V2, computed_at)
             .expect("a row");
         let mut owned = missing.clone();
         owned.verdict = MatchVerdict::Owned;

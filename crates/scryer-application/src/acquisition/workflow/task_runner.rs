@@ -7708,13 +7708,63 @@ impl AdjustableJobTimer {
     }
 }
 
+/// Short cooperative pause before starting a follow-up `CatalogSourceSync`
+/// round after a full comparison batch left remaining work, so the scheduler
+/// and single-writer database are never monopolized.
+const CATALOG_SOURCE_FOLLOW_UP_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Run a scheduled task inside a spawned task to isolate panics.
+/// If the task panics, the error is logged, the scheduler loop continues,
+/// and the caller gets `None` instead of the task's output.
+async fn run_task<T: Send + 'static>(
+    task_name: &'static str,
+    fut: impl std::future::Future<Output = T> + Send + 'static,
+) -> Option<T> {
+    let t = std::time::Instant::now();
+    let outcome = tokio::spawn(fut).await;
+    // Freshness: a counter that stops moving is indistinguishable from a
+    // scrape that never happened, so record *when* the task last ran at
+    // all (panic included) and, separately, when it last got through its
+    // body. The task future is `()`-typed, so returning at all is the only
+    // success signal available here.
+    let now = crate::metrics_support::unix_seconds(Utc::now());
+    metrics::gauge!(
+        crate::metrics_support::TASK_LAST_RUN_TIMESTAMP_SECONDS,
+        "task" => task_name
+    )
+    .set(now);
+    let output = match outcome {
+        Ok(output) => {
+            metrics::gauge!(
+                crate::metrics_support::TASK_LAST_SUCCESS_TIMESTAMP_SECONDS,
+                "task" => task_name
+            )
+            .set(now);
+            Some(output)
+        }
+        Err(e) => {
+            tracing::error!(
+                task = task_name,
+                error = %e,
+                "CRITICAL: scheduled task panicked — scheduler continues but this task failed"
+            );
+            metrics::counter!("scryer_task_panics_total", "task" => task_name).increment(1);
+            None
+        }
+    };
+    metrics::counter!("scryer_task_runs_total", "task" => task_name).increment(1);
+    metrics::histogram!("scryer_task_duration_seconds", "task" => task_name)
+        .record(t.elapsed().as_secs_f64());
+    output
+}
+
 pub async fn start_background_acquisition_poller(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
 ) {
     use crate::maintenance_settings::{
-        CATALOG_SOURCE_SYNC_INTERVAL_MINUTES, HOUSEKEEPING_INTERVAL_HOURS, LIST_SYNC_INTERVAL_MINUTES,
-        LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS, PROWLARR_SYNC_INTERVAL_MINUTES,
+        HOUSEKEEPING_INTERVAL_HOURS, LIFECYCLE_LEASE_RECONCILIATION_INTERVAL_HOURS,
+        LIST_SYNC_INTERVAL_MINUTES, PROWLARR_SYNC_INTERVAL_MINUTES,
     };
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
     // Both switches turn off acquisition only. This loop also owns the
@@ -7922,15 +7972,6 @@ pub async fn start_background_acquisition_poller(
         std::time::Duration::from_mins(1), Some(list_sync_offset),
     ).await;
 
-
-    let catalog_source_offset = std::time::Duration::from_secs(
-        crate::jobs::CATALOG_SOURCE_SYNC_INITIAL_DELAY_SECONDS.unsigned_abs(),
-    );
-    let mut catalog_source_interval = AdjustableJobTimer::new(
-        &app, JobKey::CatalogSourceSync, &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
-        std::time::Duration::from_mins(1), Some(catalog_source_offset),
-    ).await;
-
     let acquisition_poll_period =
         std::time::Duration::from_secs(settings.poll_interval_seconds.max(1) as u64);
     let mut poll_interval = new_skip_interval(acquisition_poll_period);
@@ -7984,6 +8025,13 @@ pub async fn start_background_acquisition_poller(
                 .await;
         });
     }
+    let catalog_source_worker = {
+        let app = app.clone();
+        let token = token.child_token();
+        tokio::spawn(async move {
+            run_catalog_source_sync_worker(app, token).await;
+        })
+    };
 
     // A process that died mid-grab left intents no client confirmed. They
     // predate this process, so they are released now rather than a poll
@@ -8000,56 +8048,6 @@ pub async fn start_background_acquisition_poller(
     // The walk interval and the stored acquisition switch apply without a
     // restart. The poll interval, and so the failure check's cadence, is
     // still read once at startup.
-
-    /// Run a scheduled task inside a spawned task to isolate panics.
-    /// If the task panics, the error is logged, the scheduler loop continues,
-    /// and the caller gets `None` instead of the task's output.
-    ///
-    /// The supervisor runs this wrapper as the job's detached task, so the
-    /// metrics below are recorded when the job itself finishes. The inner
-    /// spawn also means the job body is never aborted if the supervisor is
-    /// dropped: it detaches and runs to completion.
-    async fn run_task<T: Send + 'static>(
-        task_name: &'static str,
-        fut: impl std::future::Future<Output = T> + Send + 'static,
-    ) -> Option<T> {
-        let t = std::time::Instant::now();
-        let outcome = tokio::spawn(fut).await;
-        // Freshness: a counter that stops moving is indistinguishable from a
-        // scrape that never happened, so record *when* the task last ran at
-        // all (panic included) and, separately, when it last got through its
-        // body. The task future is `()`-typed, so returning at all is the only
-        // success signal available here.
-        let now = crate::metrics_support::unix_seconds(Utc::now());
-        metrics::gauge!(
-            crate::metrics_support::TASK_LAST_RUN_TIMESTAMP_SECONDS,
-            "task" => task_name
-        )
-        .set(now);
-        let output = match outcome {
-            Ok(output) => {
-                metrics::gauge!(
-                    crate::metrics_support::TASK_LAST_SUCCESS_TIMESTAMP_SECONDS,
-                    "task" => task_name
-                )
-                .set(now);
-                Some(output)
-            }
-            Err(e) => {
-                tracing::error!(
-                    task = task_name,
-                    error = %e,
-                    "CRITICAL: scheduled task panicked — scheduler continues but this task failed"
-                );
-                metrics::counter!("scryer_task_panics_total", "task" => task_name).increment(1);
-                None
-            }
-        };
-        metrics::counter!("scryer_task_runs_total", "task" => task_name).increment(1);
-        metrics::histogram!("scryer_task_duration_seconds", "task" => task_name)
-            .record(t.elapsed().as_secs_f64());
-        output
-    }
 
     /// What a scheduled job's detached task hands back to the loop: the cycle
     /// outcome for the acquisition cycle, `None` for every other job and for
@@ -8221,7 +8219,6 @@ pub async fn start_background_acquisition_poller(
                 lifecycle_evaluation_interval.reload(&app, &changed).await;
                 prowlarr_sync_interval.reload(&app, &changed).await;
                 list_sync_interval.reload(&app, &changed).await;
-                catalog_source_interval.reload(&app, &changed).await;
                 // Every settings writer reaches this broadcast, including the
                 // ones that do not go through `publish_settings_changed`.
                 if crate::acquisition::target_cache::settings_change_may_move_targets(&changed) {
@@ -8391,15 +8388,6 @@ pub async fn start_background_acquisition_poller(
                     }
                 }).await;
             }
-            _ = catalog_source_interval.tick() => {
-                catalog_source_interval.reset(&app).await;
-                admit_scheduled_job(&app, &mut supervisor, "catalog_source_sync", catalog_source_interval.period, None, move |app| async move {
-                    if let Err(e) = app.run_scheduled_job_now(JobKey::CatalogSourceSync, JobTriggerSource::ScheduledInterval).await {
-                        warn!(reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"), "scheduled catalog source sync failed");
-                        metrics::counter!("scryer_task_errors_total", "task" => "catalog_source_sync").increment(1);
-                    }
-                }).await;
-            }
             _ = rss_sync_interval.tick(), if acquisition_enabled => {
                 let next_run_in = rss_sync_next_run_delta(rss_sync_tick);
                 admit_scheduled_job(&app, &mut supervisor, RSS_SYNC_TASK, rss_sync_tick, Some((JobKey::RssSync, next_run_in)), move |app| async move {
@@ -8431,6 +8419,105 @@ pub async fn start_background_acquisition_poller(
                 "scheduled task worker failed during shutdown"
             );
         }
+    }
+    if let Err(error) = catalog_source_worker.await {
+        warn!(%error, "catalog source sync worker failed during shutdown");
+    }
+}
+
+pub(crate) async fn run_catalog_source_sync_worker(
+    app: AppUseCase,
+    token: tokio_util::sync::CancellationToken,
+) {
+    use crate::maintenance_settings::CATALOG_SOURCE_SYNC_INTERVAL_MINUTES;
+
+    let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
+    let wake = app.runtime.jobs.catalog_source_sync_wake.clone();
+    let catalog_source_offset = std::time::Duration::from_secs(
+        crate::jobs::CATALOG_SOURCE_SYNC_INITIAL_DELAY_SECONDS.unsigned_abs(),
+    );
+    let mut interval = AdjustableJobTimer::new(
+        &app,
+        JobKey::CatalogSourceSync,
+        &CATALOG_SOURCE_SYNC_INTERVAL_MINUTES,
+        std::time::Duration::from_mins(1),
+        Some(catalog_source_offset),
+    )
+    .await;
+
+    loop {
+        enum Trigger {
+            Interval,
+            FollowUp,
+        }
+        let trigger = tokio::select! {
+            biased;
+            _ = token.cancelled() => {
+                app.runtime.jobs.catalog_source_sync_shutdown.cancel();
+                return;
+            }
+            changed = settings_changed.recv() => {
+                interval.reload(&app, &changed).await;
+                continue;
+            }
+            // Ahead of the wake: a long backlog must not postpone the due
+            // syncs, pruning and retries of the full pass. The wake keeps its
+            // permit, so the backlog resumes right after.
+            _ = interval.tick() => Trigger::Interval,
+            _ = wake.notified() => Trigger::FollowUp,
+        };
+
+        match trigger {
+            Trigger::Interval => {
+                interval.reset(&app).await;
+            }
+            Trigger::FollowUp => {
+                // Cooperative pause before the next bounded batch: yields to
+                // peer tasks and exits immediately on shutdown.
+                tokio::select! {
+                    biased;
+                    _ = token.cancelled() => {
+                        app.runtime.jobs.catalog_source_sync_shutdown.cancel();
+                        return;
+                    }
+                    _ = tokio::time::sleep(CATALOG_SOURCE_FOLLOW_UP_DELAY) => {}
+                }
+            }
+        }
+
+        let is_follow_up = matches!(trigger, Trigger::FollowUp);
+        let shutdown = app.runtime.jobs.catalog_source_sync_shutdown.clone();
+        let stop_watch = token.clone();
+        let cancel_on_shutdown = tokio::spawn(async move {
+            stop_watch.cancelled().await;
+            shutdown.cancel();
+        });
+        run_task("catalog_source_sync", {
+            let app = app.clone();
+            async move {
+                let result = if is_follow_up {
+                    app.run_catalog_source_sync_follow_up().await
+                } else {
+                    app.run_scheduled_job_now(
+                        JobKey::CatalogSourceSync,
+                        JobTriggerSource::ScheduledInterval,
+                    )
+                    .await
+                };
+                if let Err(e) = result {
+                    warn!(
+                        reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"),
+                        "scheduled catalog source sync failed"
+                    );
+                    metrics::counter!("scryer_task_errors_total", "task" => "catalog_source_sync")
+                        .increment(1);
+                }
+            }
+        })
+        .await;
+        cancel_on_shutdown.abort();
+        // Yield once after a batch so peer tasks on the runtime always get a turn.
+        tokio::task::yield_now().await;
     }
 }
 

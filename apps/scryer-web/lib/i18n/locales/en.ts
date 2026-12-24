@@ -16474,7 +16474,7 @@ const en: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignored",
   "catalogComparison.staleRow": "From an earlier round",
   "catalogComparison.reviewHelp":
-    "Offers the comparison could not settle. Accept a candidate, reject the offer or ignore it. A decision holds for every offer with the same key and applies in the next comparison round.",
+    "Offers with at least one candidate that the comparison could not settle. Accept a candidate, reject the offer or ignore it. A decision holds for every offer with the same key and applies in the next comparison round.",
   "catalogComparison.reviewEmpty": "Nothing to review.",
   "catalogComparison.accept": "Accept",
   "catalogComparison.reject": "Reject",

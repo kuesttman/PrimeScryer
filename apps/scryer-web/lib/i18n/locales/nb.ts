@@ -16815,7 +16815,7 @@ const nb: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorert",
   "catalogComparison.staleRow": "Fra en tidligere runde",
   "catalogComparison.reviewHelp":
-    "Tilbud som sammenligningen ikke kunne avgjøre. Godta en kandidat, avvis tilbudet eller ignorer det. En beslutning gjelder for alle tilbud med samme nøkkel og tas i bruk i neste sammenligningsrunde.",
+    "Tilbud med minst én kandidat som sammenligningen ikke kunne avgjøre. Godta en kandidat, avvis tilbudet eller ignorer det. En beslutning gjelder for alle tilbud med samme nøkkel og tas i bruk i neste sammenligningsrunde.",
   "catalogComparison.reviewEmpty": "Ingenting å gjennomgå.",
   "catalogComparison.accept": "Godta",
   "catalogComparison.reject": "Avvis",

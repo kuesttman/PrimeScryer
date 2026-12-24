@@ -1374,15 +1374,13 @@ pub async fn prepare_untrusted_public_http_target_from_url(
         .host_str()
         .ok_or(OutboundDestinationError::MissingHost { label })?
         .to_string();
-    let client = reqwest_client_builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .resolve_to_addrs(&host, &resolved_addrs)
-        .build()
-        .map_err(|source| OutboundDestinationError::ClientBuild {
+    let client = direct_pinned_reqwest_client(&host, &resolved_addrs).map_err(|source| {
+        OutboundDestinationError::ClientBuild {
             label,
             host: host.clone(),
             source,
-        })?;
+        }
+    })?;
 
     Ok(PinnedPublicHttpTarget {
         url,
@@ -1467,7 +1465,7 @@ fn validate_public_ip(
     host: &str,
     label: &'static str,
 ) -> Result<(), OutboundDestinationError> {
-    if public_http_ip_is_forbidden(ip) {
+    if !is_public_http_ip(ip) {
         return Err(OutboundDestinationError::ForbiddenAddress {
             label,
             host: host.to_string(),
@@ -1485,22 +1483,50 @@ fn parse_host_ip_literal(host: &str) -> Option<IpAddr> {
     })
 }
 
-fn public_http_ip_is_forbidden(ip: IpAddr) -> bool {
+/// Destination policy for untrusted public HTTP requests. IPv4-mapped IPv6
+/// (RFC 4291) and the well-known NAT64 prefix (RFC 6052) are classified
+/// using the embedded IPv4 address.
+pub fn is_public_http_ip(ip: IpAddr) -> bool {
+    let ip = match ip.to_canonical() {
+        IpAddr::V6(ip) => match ip.segments() {
+            [0x64, 0xff9b, 0, 0, 0, 0, high, low] => IpAddr::V4(std::net::Ipv4Addr::from_bits(
+                (u32::from(high) << 16) | u32::from(low),
+            )),
+            _ => IpAddr::V6(ip),
+        },
+        ip => ip,
+    };
     match ip {
         IpAddr::V4(ip) => {
-            ip.is_private()
-                || ip.is_loopback()
-                || ip.is_link_local()
-                || ip.is_broadcast()
-                || ip.is_multicast()
-                || ip.is_unspecified()
+            let [a, b, c, _] = ip.octets();
+            !matches!(
+                (a, b, c),
+                (0, _, _) // RFC 791: this network.
+                | (10, _, _) | (172, 16..=31, _) | (192, 168, _) // RFC 1918: private.
+                | (100, 64..=127, _) // RFC 6598: shared address space.
+                | (127, _, _) // RFC 1122: loopback.
+                | (169, 254, _) // RFC 3927: link-local.
+                | (192, 0, 0) // RFC 6890: IETF protocol assignments.
+                | (192, 0, 2) | (198, 51, 100) | (203, 0, 113) // RFC 5737: documentation.
+                | (198, 18..=19, _) // RFC 2544: benchmarking.
+                | (224..=239, _, _) // RFC 1112: multicast.
+                | (240..=255, _, _) // RFC 1112 / RFC 919: reserved and broadcast.
+            )
         }
         IpAddr::V6(ip) => {
-            ip.is_loopback()
-                || ip.is_unspecified()
-                || ip.is_unique_local()
-                || ip.is_unicast_link_local()
-                || ip.is_multicast()
+            let [first, second, ..] = ip.segments();
+            // Only 2000::/3 global unicast. This excludes IPv4-compatible,
+            // loopback and unspecified (RFC 4291), local-use NAT64
+            // (RFC 8215), ULA (RFC 4193), link-local and multicast
+            // (RFC 4291). Deny transition ranges even with a public IPv4.
+            first & 0xe000 == 0x2000
+                && !matches!(
+                    (first, second),
+                    (0x2001, 0..=0x01ff) // RFC 2928: IETF assignments, including Teredo (RFC 4380).
+                    | (0x2001, 0x0db8) // RFC 3849: documentation.
+                    | (0x2002, _) // RFC 3056: 6to4.
+                    | (0x3fff, 0..=0x0fff) // RFC 9637: documentation.
+                )
         }
     }
 }
@@ -1513,7 +1539,7 @@ fn public_http_ip_is_forbidden(ip: IpAddr) -> bool {
 // destinations, so their egress needs a destination guard in addition to the
 // per-plugin `allowed_hosts` allowlist (which stays the primary boundary).
 //
-// Scryer is self-hosted, so — unlike `public_http_ip_is_forbidden` — this
+// Scryer is self-hosted, so — unlike `is_public_http_ip` — this
 // policy deliberately ALLOWS RFC1918, loopback and IPv6 ULA: reaching a LAN or
 // on-box companion service is a legitimate plugin use. Link-local space is
 // blocked only for destinations the PLUGIN chose. An origin the operator typed
@@ -1860,6 +1886,7 @@ async fn prepare_plugin_http_target_with_extra_ca_inner(
     let builder = reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)
         .map_err(|message| OutboundDestinationError::TrustBundle { label, message })?
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .resolve_to_addrs(&host, &resolved_addrs);
     let client = with_body_decoding(builder, key.decode_bodies)
         .build()
@@ -1940,6 +1967,7 @@ pub async fn prepare_plugin_http_target_from_url(
         .to_string();
     let builder = reqwest_client_builder()
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .resolve_to_addrs(&host, &resolved_addrs);
     let client = with_body_decoding(builder, !policy.raw_bodies)
         .build()
@@ -2021,6 +2049,7 @@ pub fn prepare_plugin_blocking_http_target_with_policy(
     let builder = blocking_reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)
         .map_err(|message| OutboundDestinationError::TrustBundle { label, message })?
         .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
         .resolve_to_addrs(&host, &resolved_addrs);
     let client = builder
         .build()
@@ -3955,6 +3984,110 @@ mod tests {
         (format!("http://{address}"), seen)
     }
 
+    const PINNED_PROXY_TEST_ORIGIN: &str = "SCRYER_PINNED_PROXY_TEST_ORIGIN";
+
+    #[tokio::test]
+    async fn pinned_clients_ignore_environment_proxies() {
+        let (proxy, proxy_requests) = spawn_recording_http_proxy().await;
+        let (origin, origin_requests) = spawn_recording_http_proxy().await;
+        let mut command = tokio::process::Command::new(std::env::current_exe().unwrap());
+        command
+            .args(["tests::pinned_proxy_test_child", "--exact", "--ignored"])
+            .env(PINNED_PROXY_TEST_ORIGIN, origin)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .kill_on_drop(true);
+        for name in [
+            "HTTP_PROXY",
+            "http_proxy",
+            "HTTPS_PROXY",
+            "https_proxy",
+            "ALL_PROXY",
+            "all_proxy",
+        ] {
+            command.env(name, &proxy);
+        }
+        let output = tokio::time::timeout(Duration::from_secs(60), command.output())
+            .await
+            .expect("child finished within the test deadline")
+            .expect("child ran");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "child failed:\n{stdout}\n{stderr}");
+        assert!(stdout.contains("1 passed"), "child test ran: {stdout}");
+
+        let proxy_requests = proxy_requests.lock().unwrap();
+        assert_eq!(proxy_requests.len(), 2, "{proxy_requests:?}");
+        assert!(proxy_requests[0].contains("/control-literal "));
+        assert!(proxy_requests[1].contains("/control-name "));
+        assert_eq!(
+            *origin_requests.lock().unwrap(),
+            [
+                "GET /public HTTP/1.1",
+                "GET /plugin-extra-ca HTTP/1.1",
+                "GET /plugin-from-url HTTP/1.1",
+                "GET /plugin-blocking HTTP/1.1",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "run with an isolated proxy environment by pinned_clients_ignore_environment_proxies"]
+    async fn pinned_proxy_test_child() {
+        let Ok(origin) = std::env::var(PINNED_PROXY_TEST_ORIGIN) else {
+            return;
+        };
+        let origin = reqwest::Url::parse(&origin).unwrap();
+        let addr = SocketAddr::from(([127, 0, 0, 1], origin.port().unwrap()));
+        let wait = Duration::from_secs(10);
+        let mut named = origin.clone();
+        named.set_host(Some("example.invalid")).unwrap();
+        let control = generic_reqwest_client();
+        for url in [
+            origin.join("/control-literal").unwrap(),
+            named.join("/control-name").unwrap(),
+        ] {
+            let response = control.get(url).timeout(wait).send().await.unwrap();
+            assert_eq!(response.text().await.unwrap(), "proxied");
+        }
+
+        // Public validation rejects loopback. Exercise the same constructor
+        // the public target uses, pinning the synthetic name to our listener.
+        let direct = direct_pinned_reqwest_client("example.invalid", &[addr]).unwrap();
+        let policy = PluginEgressPolicy::default();
+        let with_ca = prepare_plugin_http_target_with_extra_ca(
+            origin.join("/plugin-extra-ca").unwrap().as_str(),
+            "",
+            "test",
+            &policy,
+        )
+        .await
+        .unwrap();
+        let from_url = prepare_plugin_http_target_from_url(
+            origin.join("/plugin-from-url").unwrap(),
+            "test",
+            &policy,
+        )
+        .await
+        .unwrap();
+        for (client, url) in [
+            (&direct, named.join("/public").unwrap()),
+            (with_ca.client(), with_ca.url().clone()),
+            (from_url.client(), from_url.url().clone()),
+        ] {
+            let response = client.get(url).timeout(wait).send().await.unwrap();
+            assert_eq!(response.text().await.unwrap(), "proxied");
+        }
+        tokio::task::spawn_blocking(move || {
+            let url = origin.join("/plugin-blocking").unwrap();
+            let target = prepare_plugin_blocking_http_target(url.as_str(), "", "test").unwrap();
+            let response = target.client().get(url).timeout(wait).send().unwrap();
+            assert_eq!(response.text().unwrap(), "proxied");
+        })
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn transport_proxy_client_egresses_through_the_proxy_with_basic_auth() {
         let (proxy_url, seen) = spawn_recording_http_proxy().await;
@@ -4170,18 +4303,146 @@ mod tests {
         );
     }
 
+    #[test]
+    fn public_http_ipv4_policy_checks_range_boundaries_and_mapped_addresses() {
+        // The public control is an adjacent address where one exists.
+        for (first, last, public) in [
+            ("0.0.0.0", "0.255.255.255", "1.0.0.0"),
+            ("10.0.0.0", "10.255.255.255", "9.255.255.255"),
+            ("100.64.0.0", "100.127.255.255", "100.63.255.255"),
+            ("127.0.0.0", "127.255.255.255", "128.0.0.0"),
+            ("169.254.0.0", "169.254.255.255", "169.253.255.255"),
+            ("172.16.0.0", "172.31.255.255", "172.32.0.0"),
+            ("192.0.0.0", "192.0.0.255", "192.0.1.0"),
+            ("192.0.2.0", "192.0.2.255", "192.0.3.0"),
+            ("192.168.0.0", "192.168.255.255", "192.167.255.255"),
+            ("198.18.0.0", "198.19.255.255", "198.20.0.0"),
+            ("198.51.100.0", "198.51.100.255", "198.51.101.0"),
+            ("203.0.113.0", "203.0.113.255", "203.0.112.255"),
+            ("224.0.0.0", "239.255.255.255", "223.255.255.255"),
+            ("240.0.0.0", "255.255.255.255", "223.255.255.255"),
+        ] {
+            for (address, allowed) in [(first, false), (last, false), (public, true)] {
+                let ip = address.parse::<std::net::Ipv4Addr>().unwrap();
+                assert_eq!(is_public_http_ip(ip.into()), allowed, "{ip}");
+                let mapped = ip.to_ipv6_mapped();
+                assert_eq!(is_public_http_ip(mapped.into()), allowed, "{mapped}");
+            }
+        }
+    }
+
+    #[test]
+    fn public_http_ipv6_policy_checks_range_boundaries() {
+        // Outside 2000::/3 the control is in global unicast space.
+        for (first, last, public) in [
+            ("::", "::ffff:ffff", "2000::"),
+            (
+                "64:ff9b:1::",
+                "64:ff9b:1:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+            (
+                "2001::",
+                "2001:0:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:200::",
+            ),
+            (
+                "2001::",
+                "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:200::",
+            ),
+            (
+                "2001:db8::",
+                "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:db9::",
+            ),
+            (
+                "2002::",
+                "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2003::",
+            ),
+            (
+                "3fff::",
+                "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "3fff:1000::",
+            ),
+            (
+                "fc00::",
+                "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+            (
+                "fe80::",
+                "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+            (
+                "ff00::",
+                "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2000::",
+            ),
+        ] {
+            for (address, allowed) in [(first, false), (last, false), (public, true)] {
+                assert_eq!(
+                    is_public_http_ip(address.parse().unwrap()),
+                    allowed,
+                    "{address}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn public_http_nat64_checks_the_embedded_ipv4_in_the_well_known_prefix() {
+        for (address, allowed) in [
+            ("64:ff9b::", false),
+            ("64:ff9b::ffff:ffff", false),
+            ("64:ff9b::808:808", true),
+            ("64:ff9b::a00:1", false),
+            ("64:ff9b::7f00:1", false),
+            ("64:ff9b::a9fe:a9fe", false),
+            ("64:ff9b::6440:0", false),
+            ("64:ff9b::1:808:808", false),
+        ] {
+            assert_eq!(
+                is_public_http_ip(address.parse().unwrap()),
+                allowed,
+                "{address}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn untrusted_public_http_targets_reject_private_and_local_addresses() {
         for raw in [
             "http://127.0.0.1/",
+            "http://2130706433/",
+            "http://0177.0.0.1/",
+            "http://0x7f000001/",
+            "http://[::ffff:127.0.0.1]/",
             "http://10.0.0.1/",
             "http://172.16.0.1/",
             "http://192.168.1.1/",
             "http://169.254.1.1/",
             "http://0.0.0.0/",
+            "http://0.255.255.255/",
+            "http://100.64.0.0/",
+            "http://192.0.0.0/",
+            "http://192.0.2.0/",
+            "http://198.18.0.0/",
+            "http://198.51.100.0/",
+            "http://203.0.113.0/",
+            "http://240.0.0.0/",
             "http://255.255.255.255/",
             "http://224.0.0.1/",
             "http://[::1]/",
+            "http://[::7f00:1]/",
+            "http://[64:ff9b::7f00:1]/",
+            "http://[64:ff9b:1::]/",
+            "http://[2001::]/",
+            "http://[2001:db8::]/",
+            "http://[2002::]/",
+            "http://[3fff::]/",
             "http://[fc00::1]/",
             "http://[fe80::1]/",
             "http://[ff02::1]/",

@@ -17140,7 +17140,7 @@ const fr: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignorée",
   "catalogComparison.staleRow": "D’une passe précédente",
   "catalogComparison.reviewHelp":
-    "Offres que la comparaison n’a pas pu trancher. Acceptez un candidat, rejetez l’offre ou ignorez-la. Une décision vaut pour toutes les offres de même clé et s’applique à la prochaine passe de comparaison.",
+    "Offres comptant au moins un candidat que la comparaison n’a pas pu trancher. Acceptez un candidat, rejetez l’offre ou ignorez-la. Une décision vaut pour toutes les offres de même clé et s’applique à la prochaine passe de comparaison.",
   "catalogComparison.reviewEmpty": "Rien à réviser.",
   "catalogComparison.accept": "Accepter",
   "catalogComparison.reject": "Rejeter",

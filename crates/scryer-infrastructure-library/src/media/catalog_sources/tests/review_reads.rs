@@ -5,7 +5,7 @@ use scryer_application::catalog_sources::comparison_ports::{
     VerdictCounts,
 };
 use scryer_application::catalog_sources::{
-    CATALOG_COMPARE_V1, CatalogMatch, ComparisonStatus, MatchCandidate, MatchVerdict,
+    CATALOG_COMPARE_V2, CatalogMatch, ComparisonStatus, MatchCandidate, MatchVerdict,
     ReviewDecision, refusal,
 };
 use scryer_domain::MediaFacet;
@@ -27,6 +27,7 @@ on_both_engines!(
     the_page_reads_are_served_by_their_indexes,
     the_queue_probes_each_decision_by_its_key,
     a_page_without_candidates_neither_reads_nor_decodes_them,
+    v1_review_rows_without_candidates_are_excluded_from_queue_during_transition,
 );
 
 fn request(source_id: &str, after: Option<ComparisonCursor>, limit: i64) -> ComparisonPageRequest {
@@ -141,7 +142,7 @@ async fn write(
 async fn complete(harness: &Harness, round: &ComparisonRound) {
     harness
         .store
-        .complete_comparison_round(round, &CATALOG_COMPARE_V1, now())
+        .complete_comparison_round(round, &CATALOG_COMPARE_V2, now())
         .await
         .expect("the round completes");
 }
@@ -828,7 +829,9 @@ fn reads_the_queue_in_index_order(plan: &[String], postgres: bool) -> bool {
 
 async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
     harness.source("src-a", "Alpha").await;
-    let titles: Vec<String> = (1..=300).map(|n| format!("Fake Film {n}")).collect();
+    // The queue must stay far longer than a page after the first cursor, or
+    // PostgreSQL rightly sorts the few rows left instead of walking the index.
+    let titles: Vec<String> = (1..=900).map(|n| format!("Fake Film {n}")).collect();
     let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
     activated_with(harness, "src-a", "snap-a", &titles).await;
     compared(harness, "src-a", "snap-a", |_| MatchVerdict::Uncertain).await;
@@ -869,7 +872,7 @@ async fn the_queue_probes_each_decision_by_its_key(harness: &Harness) {
     assert_eq!(first.rows.len(), 100);
     let next = first.next.clone().expect("a next page");
     let (walked, _) = walk_queue(harness, "src-a", 100).await;
-    assert_eq!(walked.len(), 150);
+    assert_eq!(walked.len(), 450);
 
     let primary = harness
         .primary_key_index("ps_catalog_review_decisions")
@@ -918,17 +921,24 @@ async fn a_page_without_candidates_neither_reads_nor_decodes_them(harness: &Harn
         ..request("src-a", None, 100)
     };
 
-    // The statement leaves the column out.
+    // The statement leaves the column out of the projection.
     let (with_sql, _) = comparison_page_statement(
         PageKind::Review,
         &request("src-a", None, 100),
         harness.postgres_engine(),
         101,
     );
-    assert!(with_sql.contains("candidates_json"));
+    assert!(with_sql.contains("AS candidates_json"));
     let (without_sql, _) =
         comparison_page_statement(PageKind::Review, &without, harness.postgres_engine(), 101);
-    assert!(!without_sql.contains("candidates_json"));
+    assert!(!without_sql.contains("AS candidates_json"));
+    let (without_verdict_sql, _) = comparison_page_statement(
+        PageKind::Verdict(MatchVerdict::Uncertain),
+        &without,
+        harness.postgres_engine(),
+        101,
+    );
+    assert!(!without_verdict_sql.contains("candidates_json"));
 
     // The same rows, with no candidates.
     let full = queue(harness, "src-a", None, 100).await;
@@ -965,4 +975,99 @@ async fn a_page_without_candidates_neither_reads_nor_decodes_them(harness: &Harn
         .await
         .expect("the verdict page reads without candidates");
     assert_eq!(lean.rows.len(), 2);
+}
+
+async fn v1_review_rows_without_candidates_are_excluded_from_queue_during_transition(
+    harness: &Harness,
+) {
+    harness.source("src-a", "Alpha").await;
+    activated_with(
+        harness,
+        "src-a",
+        "snap-a",
+        &[
+            "Alpha One",
+            "Beta Two",
+            "Gamma Three",
+            "Delta Four",
+            "Epsilon Five",
+        ],
+    )
+    .await;
+    compared(harness, "src-a", "snap-a", |_| MatchVerdict::Uncertain).await;
+    let all_uncertain = listed(harness, "snap-a", "verdict = 'uncertain'").await;
+    assert_eq!(all_uncertain.len(), 5);
+
+    // Mark the snapshot as a completed v1 comparison where two rows carried
+    // `in_review = 1` with empty `candidates_json` (as v1 produced).
+    let legacy_empty = [&all_uncertain[1], &all_uncertain[3]];
+    for offer_id in legacy_empty {
+        harness
+            .exec(
+                "UPDATE ps_catalog_matches
+                    SET candidates_json = '[]', policy_version = 'catalog-compare-v1', in_review = 1
+                  WHERE snapshot_id = 'snap-a' AND offer_id = {}",
+                vec![SqlArg::Text(offer_id.clone())],
+            )
+            .await;
+    }
+    harness
+        .exec(
+            "UPDATE ps_catalog_source_snapshots
+                SET comparison_policy_version = 'catalog-compare-v1'
+              WHERE id = 'snap-a'",
+            Vec::new(),
+        )
+        .await;
+
+    // Even before v2 recomputes, the review queue hides empty-candidate v1
+    // rows while verdict counts still report all five uncertain rows.
+    let (walked, pages) = walk_queue(harness, "src-a", 1).await;
+    let expected = vec![
+        all_uncertain[0].clone(),
+        all_uncertain[2].clone(),
+        all_uncertain[4].clone(),
+    ];
+    assert_eq!(walked, expected);
+    assert_eq!(pages, 3);
+    let first = queue(harness, "src-a", None, 10).await;
+    assert_eq!(
+        counts(&first).expect("completed v1 counts").uncertain,
+        5,
+        "uncertain verdict count stays distinct from the review queue"
+    );
+
+    // Mid-transition: start the v2 round and write only the first offer before
+    // the remaining v1 rows are overwritten.
+    let round = started_round(harness, "src-a", "snap-a").await;
+    let first_offer = offers_of(harness, &round).await.remove(0);
+    let first_row = comparison_row(
+        &first_offer,
+        round.run,
+        MatchVerdict::Uncertain,
+        MediaFacet::Movie,
+    );
+    let _ = write(harness, &round, first_offer.ordinal, vec![first_row]).await;
+
+    let (mid_walked, _) = walk_queue(harness, "src-a", 1).await;
+    assert_eq!(mid_walked, expected);
+    let verdict_rows = harness
+        .store
+        .verdict_page(request("src-a", None, 100), MatchVerdict::Uncertain)
+        .await
+        .expect("verdict page reads");
+    assert_eq!(verdict_rows.rows.len(), 5);
+
+    // Plan stays indexed and ordered under the partial review index.
+    let (sql, args) = comparison_page_statement(
+        PageKind::Review,
+        &request("src-a", None, 2),
+        harness.postgres_engine(),
+        3,
+    );
+    let plan = harness.plan(&sql, args).await;
+    assert!(
+        reads_the_queue_in_index_order(&plan, harness.postgres_engine()),
+        "review queue must keep index-ordered pagination: {plan:?}"
+    );
 }

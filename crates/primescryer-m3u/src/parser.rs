@@ -264,6 +264,9 @@ impl<R: BufRead> M3uParser<R> {
         if parsed.malformed {
             bump(&mut self.stats.malformed_extinf, 1);
         }
+        if parsed.tolerated_comma {
+            bump(&mut self.stats.tolerated_extinf, 1);
+        }
         let line_no = self.line_no;
         let mut builder = match self.open.take() {
             Some(builder) if builder.extinf.is_none() && !builder.poisoned => builder,
@@ -365,6 +368,7 @@ impl<R: BufRead> M3uParser<R> {
             attributes: Attributes::default(),
             dropped: 0,
             malformed: false,
+            tolerated_comma: false,
         });
         let title_info = parse_title(&extinf.title);
         let group = extinf

@@ -256,12 +256,13 @@ fn only_globally_routable_unicast_is_public() {
         "198.20.0.1",
         "223.255.255.254",
         "::ffff:8.8.8.8",
+        "64:ff9b::808:808",
         "2606:4700:4700::1111",
         "2001:200::1",
         "2a00:1450::1",
     ] {
         let ip = public.parse::<IpAddr>().expect("an address");
-        assert!(is_public_ip(ip), "{public}");
+        assert!(PublicAddresses.allows(SocketAddr::new(ip, 80)), "{public}");
     }
     for private in [
         "100.100.100.200",
@@ -275,7 +276,10 @@ fn only_globally_routable_unicast_is_public() {
         "3fff:fff::1",
     ] {
         let ip = private.parse::<IpAddr>().expect("an address");
-        assert!(!is_public_ip(ip), "{private}");
+        assert!(
+            !PublicAddresses.allows(SocketAddr::new(ip, 80)),
+            "{private}"
+        );
     }
 }
 

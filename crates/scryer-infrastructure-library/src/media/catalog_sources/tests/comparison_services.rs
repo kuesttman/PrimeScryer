@@ -41,6 +41,7 @@ on_both_engines_with_catalog!(
     a_tick_compares_the_active_snapshot_end_to_end,
     decisions_end_a_running_round_and_apply_in_the_next,
     service_refusals_are_coded,
+    v1_comparisons_recompute_within_budget_preserving_user_decisions,
 );
 
 on_both_engines!(
@@ -644,7 +645,7 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
     assert_eq!(state.status, "complete");
     assert_eq!(state.run, 1);
     assert_eq!(state.cursor, 7);
-    assert_eq!(state.policy_version.as_deref(), Some("catalog-compare-v1"));
+    assert_eq!(state.policy_version.as_deref(), Some("catalog-compare-v2"));
     assert_eq!(state.failure_reason, None);
     // owned, missing, version_differs, not_in_catalog, uncertain.
     assert_eq!(state.counts, [2, 2, 1, 1, 1]);
@@ -674,7 +675,7 @@ async fn a_tick_compares_the_active_snapshot_end_to_end(harness: &Harness) {
         assert_eq!(row.verdict, verdict, "{offer_key}");
         assert_eq!(row.target_title_id.as_deref(), target, "{offer_key}");
         assert_eq!(row.run, 1);
-        assert_eq!(row.policy_version, "catalog-compare-v1");
+        assert_eq!(row.policy_version, "catalog-compare-v2");
     }
     let twin_row = match_of(harness, &snapshot, &twin).await;
     assert_eq!(
@@ -1081,6 +1082,10 @@ async fn the_budget_leaves_a_round_running_for_the_next_tick(harness: &Harness) 
     let first = job.tick().await.expect("the tick runs");
     assert_eq!(first.offers_compared, 1_000, "{first:?}");
     assert_eq!(first.comparisons_completed, 0, "{first:?}");
+    assert!(
+        first.comparisons_more_work,
+        "a full budget with remaining offers should request a follow-up round: {first:?}"
+    );
     let state = comparison_of(harness, &snapshot).await;
     assert_eq!(
         (state.status.as_str(), state.run, state.cursor),
@@ -1093,6 +1098,10 @@ async fn the_budget_leaves_a_round_running_for_the_next_tick(harness: &Harness) 
     let second = job.tick().await.expect("the tick runs");
     assert_eq!(second.offers_compared, 500, "{second:?}");
     assert_eq!(second.comparisons_completed, 1, "{second:?}");
+    assert!(
+        !second.comparisons_more_work,
+        "a completed final batch should not request another follow-up: {second:?}"
+    );
     let state = comparison_of(harness, &snapshot).await;
     assert_eq!(
         (state.status.as_str(), state.run, state.cursor),
@@ -1114,6 +1123,10 @@ async fn a_round_that_fits_the_budget_exactly_completes_in_the_tick(harness: &Ha
     let report = job.tick().await.expect("the tick runs");
     assert_eq!(report.offers_compared, 2_000, "{report:?}");
     assert_eq!(report.comparisons_completed, 1, "{report:?}");
+    assert!(
+        !report.comparisons_more_work,
+        "an exact-budget completion leaves no follow-up work: {report:?}"
+    );
     let state = comparison_of(harness, &snapshot).await;
     assert_eq!(
         (state.status.as_str(), state.run, state.cursor),
@@ -1276,6 +1289,10 @@ async fn the_budget_charges_offers_whose_write_failed(harness: &Harness) {
     let report = job.tick().await.expect("the tick runs");
     assert_eq!(report.errors, 1, "{report:?}");
     assert_eq!(report.offers_compared, 0, "nothing was written: {report:?}");
+    assert!(
+        report.comparisons_more_work,
+        "the deferred source leaves a healthy one for a follow-up round: {report:?}"
+    );
     // The five offers read and compared were charged: no batch fits in what
     // is left, so the second source waits for the next tick.
     let calls = area.store.calls();
@@ -1519,4 +1536,160 @@ async fn an_idle_tick_writes_nothing(harness: &Harness) {
     let after = comparison_of(harness, &snapshot).await;
     assert_eq!((after.run, after.cursor), (before.run, before.cursor));
     assert_eq!(completed_stamp(harness, &snapshot).await, completed_at);
+}
+
+async fn v1_comparisons_recompute_within_budget_preserving_user_decisions(harness: &Harness) {
+    seed_catalog(harness).await;
+    let collector = Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone()));
+    let area = Area::with_collector(harness, collector.clone())
+        .recovered()
+        .await;
+    let source = area.source("Legacy v1 catalog").await;
+
+    // 1 500 offers: the first 5 exercise v2 rules (five-year mismatch,
+    // movie-vs-series conflict, ambiguous twins, and decided keys) plus
+    // 1 495 filler movies so recomputation crosses the 1 000-offer budget.
+    let mut list = String::from("#EXTM3U\n");
+    let head_entries = [
+        ("Movies", "Quiet Harbor (2006) 1080p", "movie"),
+        ("Movies", "Signal Fire (2001) 1080p", "movie"),
+        ("Movies", "Twin Lanterns (2004)", "movie"),
+        ("Movies", "Silent Field (2003)", "movie"),
+        ("Movies", "Amber Coast (2002) 1080p", "movie"),
+    ];
+    for (n, (group, title, kind)) in head_entries.iter().enumerate() {
+        let _ = write!(
+            list,
+            "#EXTINF:-1 group-title=\"{group}\",{title}\n\
+             https://example.invalid/{kind}/{USER}/{PASS}/head-{n}.mkv\n"
+        );
+    }
+    for n in 1..=1_495 {
+        let _ = write!(
+            list,
+            "#EXTINF:-1 group-title=\"Movies\",Filler Reel {n} (2020)\n\
+             https://example.invalid/movie/{USER}/{PASS}/filler-{n}.mkv\n"
+        );
+    }
+    let snapshot = snapshot_of(&area.sync(&source.id, list.into_bytes(), false).await);
+
+    let year_conflict = key_of(harness, &snapshot, "Quiet Harbor", None).await;
+    let kind_conflict = key_of(harness, &snapshot, "Signal Fire", None).await;
+    let twin = key_of(harness, &snapshot, "Twin Lanterns", None).await;
+    let missing = key_of(harness, &snapshot, "Silent Field", None).await;
+    let differs = key_of(harness, &snapshot, "Amber Coast", None).await;
+
+    // Store one user decision of each kind before recomputation.
+    area.runtime
+        .comparison
+        .decide(accept(&source.id, &twin, "movie-twin-a"), "user")
+        .await
+        .expect("accept stored");
+    area.runtime
+        .comparison
+        .decide(decide(&source.id, &missing, ReviewDecision::Reject), "user")
+        .await
+        .expect("reject stored");
+    area.runtime
+        .comparison
+        .decide(decide(&source.id, &differs, ReviewDecision::Ignore), "user")
+        .await
+        .expect("ignore stored");
+
+    // Run a full round with the current job, then stamp it as completed under
+    // catalog-compare-v1 (simulating rows persisted before upgrading to v2).
+    area.runtime.job.tick().await.expect("initial round runs");
+    assert_eq!(comparison_of(harness, &snapshot).await.status, "complete");
+    harness
+        .exec(
+            "UPDATE ps_catalog_source_snapshots
+                SET comparison_policy_version = 'catalog-compare-v1'
+              WHERE id = {}",
+            vec![SqlArg::Text(snapshot.clone())],
+        )
+        .await;
+    harness
+        .exec(
+            "UPDATE ps_catalog_matches
+                SET policy_version = 'catalog-compare-v1',
+                    verdict = 'uncertain',
+                    reason_code = 'CATALOG_SOURCE_COMPARE_LOW_CONFIDENCE',
+                    in_review = 1,
+                    candidates_json = '[]'
+              WHERE snapshot_id = {} AND offer_key IN ({}, {})",
+            vec![
+                SqlArg::Text(snapshot.clone()),
+                SqlArg::Text(year_conflict.clone()),
+                SqlArg::Text(kind_conflict.clone()),
+            ],
+        )
+        .await;
+
+    // A job with a 1 000-offer budget picks up the stale v1 snapshot and
+    // recomputes it across two bounded ticks.
+    let job = job_with_budget(&area, collector, 1_000);
+    assert!(job.has_work().await.expect("reads"));
+
+    let first = job.tick().await.expect("first v2 tick");
+    assert_eq!(first.offers_compared, 1_000, "{first:?}");
+    assert_eq!(first.comparisons_completed, 0, "{first:?}");
+    let mid = comparison_of(harness, &snapshot).await;
+    assert_eq!(
+        (mid.status.as_str(), mid.run, mid.cursor),
+        ("running", 2, 1_000)
+    );
+
+    let second = job.tick().await.expect("second v2 tick");
+    assert_eq!(second.offers_compared, 500, "{second:?}");
+    assert_eq!(second.comparisons_completed, 1, "{second:?}");
+    let done = comparison_of(harness, &snapshot).await;
+    assert_eq!(
+        (done.status.as_str(), done.run, done.cursor),
+        ("complete", 2, 1_500)
+    );
+    assert_eq!(done.policy_version.as_deref(), Some("catalog-compare-v2"));
+
+    // Hard conflicts moved out of review and became not_in_catalog under v2.
+    for key in [&year_conflict, &kind_conflict] {
+        let row = match_of(harness, &snapshot, key).await;
+        assert_eq!(row.verdict, "not_in_catalog", "{key}");
+        assert_eq!(row.reason_code, None, "{key}");
+        assert_eq!(row.in_review, 0, "{key}");
+        assert_eq!(row.policy_version, "catalog-compare-v2", "{key}");
+    }
+
+    // Every stored user decision survived and stayed applied in v2.
+    let accepted = match_of(harness, &snapshot, &twin).await;
+    assert_eq!(accepted.verdict, "missing");
+    assert_eq!(accepted.target_title_id.as_deref(), Some("movie-twin-a"));
+    assert_eq!(accepted.decision.as_deref(), Some("accept"));
+    assert_eq!((accepted.in_plan, accepted.in_review), (1, 0));
+    assert_eq!(accepted.policy_version, "catalog-compare-v2");
+
+    let rejected = match_of(harness, &snapshot, &missing).await;
+    assert_eq!(rejected.verdict, "not_in_catalog");
+    assert_eq!(rejected.decision.as_deref(), Some("reject"));
+    assert_eq!((rejected.in_plan, rejected.in_review), (0, 0));
+    assert_eq!(rejected.policy_version, "catalog-compare-v2");
+
+    let ignored = match_of(harness, &snapshot, &differs).await;
+    assert_eq!(ignored.verdict, "version_differs");
+    assert_eq!(ignored.decision.as_deref(), Some("ignore"));
+    assert_eq!((ignored.in_plan, ignored.in_review), (0, 0));
+    assert_eq!(ignored.policy_version, "catalog-compare-v2");
+
+    let decisions = area
+        .runtime
+        .comparison
+        .decisions(&source.id, None, None, DecisionFields::ALL)
+        .await
+        .expect("decisions read");
+    assert_eq!(decisions.decisions.len(), 3);
+
+    // Once on v2, the job is idle and performs no writes.
+    area.store.clear();
+    assert!(!job.has_work().await.expect("reads"));
+    let idle = job.tick().await.expect("idle tick");
+    assert_eq!(idle, Default::default());
+    assert!(area.store.writes().is_empty(), "{:?}", area.store.calls());
 }

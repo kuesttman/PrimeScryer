@@ -23,8 +23,8 @@ use scryer_application::catalog_sources::domain::{
     MAX_ENTRIES_PER_SNAPSHOT, MAX_POLICY_VERSION_CHARS, check_id,
 };
 use scryer_application::catalog_sources::{
-    CatalogMatch, ComparePolicy, ComparisonStatus, MatchCandidate, OfferKey, OfferKind, Resolution,
-    ReviewDecision, refusal,
+    CatalogMatch, ComparePolicy, ComparisonStatus, MatchCandidate, OfferKey, OfferKind,
+    POLICY_VERSION, Resolution, ReviewDecision, refusal,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -35,14 +35,23 @@ use super::{
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx};
 
 /// The active snapshots with a due comparison, by source, served by
-/// `ps_idx_catalog_snapshots_one_active`.
+/// `ps_idx_catalog_snapshots_one_active`: `pending`, `running`, or `complete`
+/// under an older comparison policy version.
 pub(super) const PENDING_SQL: &str = "SELECT source_id, id, comparison_status
       FROM ps_catalog_source_snapshots
-     WHERE status = 'active' AND comparison_status IN ('pending', 'running')
+     WHERE status = 'active'
+       AND (
+           comparison_status IN ('pending', 'running')
+           OR (
+               comparison_status = 'complete'
+               AND (comparison_policy_version IS NULL OR comparison_policy_version <> {})
+           )
+       )
      ORDER BY source_id LIMIT {}";
 
 /// The comparison of the snapshot, if it is the source's active one.
-const ACTIVE_COMPARISON_SQL: &str = "SELECT comparison_status, comparison_run, comparison_cursor
+const ACTIVE_COMPARISON_SQL: &str = "SELECT comparison_status, comparison_run, comparison_cursor,
+           comparison_policy_version
       FROM ps_catalog_source_snapshots
      WHERE id = {} AND source_id = {} AND status = 'active'";
 
@@ -53,6 +62,16 @@ const START_ROUND_SQL: &str = "UPDATE ps_catalog_source_snapshots
            version_differs_count = 0, not_in_catalog_count = 0, uncertain_count = 0,
            comparison_failure_reason = NULL
      WHERE id = {} AND status = 'active' AND comparison_status = 'pending'";
+
+/// Step 1, a new round from a `complete` snapshot computed under an older
+/// comparison policy version.
+const START_STALE_POLICY_ROUND_SQL: &str = "UPDATE ps_catalog_source_snapshots
+       SET comparison_status = 'running', comparison_run = comparison_run + 1,
+           comparison_cursor = 0, owned_count = 0, missing_count = 0,
+           version_differs_count = 0, not_in_catalog_count = 0, uncertain_count = 0,
+           comparison_failure_reason = NULL
+     WHERE id = {} AND status = 'active' AND comparison_status = 'complete'
+       AND (comparison_policy_version IS NULL OR comparison_policy_version <> {})";
 
 /// Step 2, the offers after the cursor, served by
 /// `UNIQUE (snapshot_id, ordinal)`. Only the columns the comparison and the
@@ -278,7 +297,10 @@ impl CatalogComparisonRepository for CatalogSourceStore {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             PENDING_SQL,
-            &[SqlArg::I64(MAX_PENDING_COMPARISONS)],
+            &[
+                SqlArg::Text(POLICY_VERSION.to_owned()),
+                SqlArg::I64(MAX_PENDING_COMPARISONS),
+            ],
         )
         .await?;
         rows.iter()
@@ -323,6 +345,7 @@ impl CatalogComparisonRepository for CatalogSourceStore {
                 let status = ComparisonStatus::parse(&row.text("comparison_status")?)
                     .ok_or_else(|| unreadable("comparison_status"))?;
                 let run = row.i64("comparison_run")?;
+                let policy_version = row.opt_text("comparison_policy_version")?;
                 match status {
                     ComparisonStatus::Running => Ok(RoundStart::Continued(ComparisonRound {
                         source_id,
@@ -340,6 +363,35 @@ impl CatalogComparisonRepository for CatalogSourceStore {
                         if started != 1 {
                             return Err(AppError::Repository(
                                 "catalog sources: the pending comparison changed under the \
+                                 source lock"
+                                    .to_owned(),
+                            ));
+                        }
+                        let run = run
+                            .checked_add(1)
+                            .ok_or_else(|| invalid("comparison_run"))?;
+                        Ok(RoundStart::Started(ComparisonRound {
+                            source_id,
+                            snapshot_id,
+                            run,
+                            cursor: 0,
+                        }))
+                    }
+                    ComparisonStatus::Complete
+                        if policy_version.as_deref() != Some(POLICY_VERSION) =>
+                    {
+                        let started = SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            START_STALE_POLICY_ROUND_SQL,
+                            &[
+                                SqlArg::Text(snapshot_id.clone()),
+                                SqlArg::Text(POLICY_VERSION.to_owned()),
+                            ],
+                        )
+                        .await?;
+                        if started != 1 {
+                            return Err(AppError::Repository(
+                                "catalog sources: the stale comparison changed under the \
                                  source lock"
                                     .to_owned(),
                             ));

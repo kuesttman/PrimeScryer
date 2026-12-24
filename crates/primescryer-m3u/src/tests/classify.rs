@@ -161,6 +161,29 @@ fn title_table() {
             Some(1),
             Some(2),
         ),
+        // Hyphenated season/episode markers keep the year before them.
+        title_case(
+            "Nome (2017) - T1 - E1",
+            "Nome",
+            Some(2017),
+            Some(1),
+            Some(1),
+        ),
+        title_case("Nome S01 - E01", "Nome", None, Some(1), Some(1)),
+        title_case(
+            "Nome (2017) - S02-E05",
+            "Nome",
+            Some(2017),
+            Some(2),
+            Some(5),
+        ),
+        title_case(
+            "Nome (2017) - T1 – E03",
+            "Nome",
+            Some(2017),
+            Some(1),
+            Some(3),
+        ),
         title_case(
             "Filme (2023) - A Volta",
             "Filme (2023) - A Volta",
@@ -262,6 +285,14 @@ fn classification_table() {
         ClassCase {
             name: "title marker on an opaque url",
             extinf: "#EXTINF:-1,Fake Show S01E02",
+            extra: "",
+            url: "https://example.invalid/v/1.mkv",
+            kind: K::Episode,
+            reason: R::TitleEpisodeMarker,
+        },
+        ClassCase {
+            name: "hyphenated title marker with tolerated extinf comma",
+            extinf: "#EXTINF:-1,tvg-name=\"Nome (2017) - T1 - E1\" group-title=\"Nome (2017)\", Nome (2017) - T1 - E1",
             extra: "",
             url: "https://example.invalid/v/1.mkv",
             kind: K::Episode,

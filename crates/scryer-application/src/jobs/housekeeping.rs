@@ -1389,7 +1389,7 @@ impl AppUseCase {
             catalog
                 .sources
                 .prune_closed_offer_downloads(
-                    Utc::now() - chrono::Duration::days(history_retention_days),
+                    self.runtime.environment.now() - chrono::Duration::days(history_retention_days),
                 )
                 .await?;
         }

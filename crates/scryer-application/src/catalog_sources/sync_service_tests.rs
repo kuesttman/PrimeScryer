@@ -26,7 +26,7 @@ fn build(list: &[u8], max_total_bytes: u64) -> (Result<Built, BuildStop>, Vec<us
         max_total_bytes,
         ..M3uLimits::default()
     };
-    let result = build_snapshot(list, limits, None, |batch| {
+    let result = build_snapshot(list, limits, None, None, |batch| {
         batches.push(batch.len());
         Ok(OfferBatchOutcome::Written {
             rows: u64::try_from(batch.len()).unwrap_or(0),
@@ -92,14 +92,14 @@ fn a_list_past_the_byte_limit_is_too_large() {
 fn a_snapshot_no_longer_building_stops_the_reading() {
     let list = films(1_500);
     let mut calls = 0;
-    let result = build_snapshot(&list[..], M3uLimits::default(), None, |_| {
+    let result = build_snapshot(&list[..], M3uLimits::default(), None, None, |_| {
         calls += 1;
         Ok(OfferBatchOutcome::NotBuilding)
     });
     assert!(matches!(result, Err(BuildStop::NotBuilding)));
     assert_eq!(calls, 1, "nothing is written after the stop");
 
-    let result = build_snapshot(&list[..], M3uLimits::default(), None, |_| {
+    let result = build_snapshot(&list[..], M3uLimits::default(), None, None, |_| {
         Err(AppError::Repository("synthetic store failure".to_owned()))
     });
     match result {
@@ -137,8 +137,8 @@ async fn the_body_reader_feeds_the_parser_across_chunks() {
     let chunks: VecDeque<Vec<u8>> = list.chunks(7).map(<[u8]>::to_vec).collect();
     let handle = Handle::current();
     let built = tokio::task::spawn_blocking(move || {
-        let reader = BodyReader::new(Box::new(Chunks(chunks, None)), handle);
-        build_snapshot(reader, M3uLimits::default(), None, |batch| {
+        let reader = BodyReader::new(Box::new(Chunks(chunks, None)), handle, None);
+        build_snapshot(reader, M3uLimits::default(), None, None, |batch| {
             Ok(OfferBatchOutcome::Written {
                 rows: u64::try_from(batch.len()).unwrap_or(0),
             })
@@ -158,8 +158,9 @@ async fn the_body_reader_feeds_the_parser_across_chunks() {
                 Some(CatalogRefusal::new(refusal::FETCH_TIMEOUT)),
             )),
             handle,
+            None,
         );
-        build_snapshot(reader, M3uLimits::default(), None, |_| {
+        build_snapshot(reader, M3uLimits::default(), None, None, |_| {
             Ok(OfferBatchOutcome::Written { rows: 0 })
         })
     })
@@ -174,4 +175,93 @@ fn inputs_never_print_their_bytes() {
     let printed = format!("{input:?}");
     assert!(!printed.contains("secret"));
     assert!(printed.contains("upload_bytes"));
+}
+
+#[test]
+fn tolerated_extinf_lines_are_counted_without_rejecting_entries() {
+    let list = concat!(
+        "#EXTM3U\n",
+        "#EXTINF:-1,tvg-name=\"Fixture Film (2021)\" tvg-logo=\"https://example.invalid/a.png\" group-title=\"Movies\", Fixture Film (2021)\n",
+        "https://example.invalid/movie/u/p/1.mkv\n",
+        "#EXTINF:-1,tvg-name=\"Fixture Show (2017) - T1 - E1\" group-title=\"Series\", Fixture Show (2017) - T1 - E1\n",
+        "https://example.invalid/series/u/p/2.mkv\n",
+    );
+    let (result, _) = build(list.as_bytes(), MAX_LIST_BYTES);
+    let built = result.expect("the list builds");
+    assert_eq!(built.summary.entries_accepted, 2);
+    assert_eq!(built.summary.entries_rejected, 0);
+    assert_eq!(built.tolerated_extinf, 2);
+}
+
+struct BlockedBody {
+    first: Option<Vec<u8>>,
+    blocked: Arc<tokio::sync::Notify>,
+}
+
+#[async_trait]
+impl CatalogListBody for BlockedBody {
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal> {
+        if let Some(chunk) = self.first.take() {
+            return Ok(Some(chunk));
+        }
+        self.blocked.notify_one();
+        std::future::pending().await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancellation_stops_blocked_body_reading_and_between_batches() {
+    let blocked = Arc::new(tokio::sync::Notify::new());
+    let stop = CancellationToken::new();
+    let handle = Handle::current();
+    let body = BlockedBody {
+        first: Some(films(5)),
+        blocked: Arc::clone(&blocked),
+    };
+    let stop_for_reader = stop.clone();
+    let reading = tokio::task::spawn_blocking(move || {
+        let reader = BodyReader::new(Box::new(body), handle, Some(stop_for_reader.clone()));
+        build_snapshot(
+            reader,
+            M3uLimits::default(),
+            None,
+            Some(&stop_for_reader),
+            |batch| {
+                Ok(OfferBatchOutcome::Written {
+                    rows: u64::try_from(batch.len()).unwrap_or(0),
+                })
+            },
+        )
+    });
+
+    tokio::time::timeout(std::time::Duration::from_secs(5), blocked.notified())
+        .await
+        .expect("blocked body should reach its second chunk read");
+    stop.cancel();
+
+    let result = tokio::time::timeout(std::time::Duration::from_secs(5), reading)
+        .await
+        .expect("cancellation must unblock the blocked body read promptly")
+        .expect("blocking task did not panic");
+    assert_eq!(refused(result), refusal::SYNC_INTERRUPTED);
+
+    // Cancellation between batches stops before flushing the next batch.
+    let list = films(2_500);
+    let stop = CancellationToken::new();
+    let mut batches = 0usize;
+    let result = build_snapshot(
+        &list[..],
+        M3uLimits::default(),
+        None,
+        Some(&stop),
+        |batch| {
+            batches += 1;
+            stop.cancel();
+            Ok(OfferBatchOutcome::Written {
+                rows: u64::try_from(batch.len()).unwrap_or(0),
+            })
+        },
+    );
+    assert_eq!(refused(result), refusal::SYNC_INTERRUPTED);
+    assert_eq!(batches, 1, "no further batch is written after cancellation");
 }

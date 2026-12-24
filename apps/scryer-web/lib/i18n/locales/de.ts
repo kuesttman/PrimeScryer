@@ -17023,7 +17023,7 @@ const de: LocaleDictionary = {
   "catalogComparison.decisionIgnore": "Ignoriert",
   "catalogComparison.staleRow": "Aus einem früheren Durchlauf",
   "catalogComparison.reviewHelp":
-    "Angebote, die der Abgleich nicht klären konnte. Nimm einen Kandidaten an, lehne das Angebot ab oder ignoriere es. Eine Entscheidung gilt für jedes Angebot mit demselben Schlüssel und greift im nächsten Abgleichsdurchlauf.",
+    "Angebote mit mindestens einem Kandidaten, die der Abgleich nicht klären konnte. Nimm einen Kandidaten an, lehne das Angebot ab oder ignoriere es. Eine Entscheidung gilt für jedes Angebot mit demselben Schlüssel und greift im nächsten Abgleichsdurchlauf.",
   "catalogComparison.reviewEmpty": "Nichts zu prüfen.",
   "catalogComparison.accept": "Annehmen",
   "catalogComparison.reject": "Ablehnen",

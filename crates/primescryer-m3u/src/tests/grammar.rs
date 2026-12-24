@@ -145,20 +145,24 @@ fn attribute_scanning_is_linear_in_the_line_length() {
         "=\"x ",
         "a=\"x,",
         "a=\"\"a ",
+        "tvg-name=\"x ",
+        "tvg-name=\"x\" ",
     ] {
-        let body = full_line("-1 ", unit);
-        let steps = examined_by_extinf(&body);
-        assert!(
-            steps <= 10 * body.len() as u64,
-            "extinf {unit:?}: {steps} positions for {} bytes",
-            body.len()
-        );
-        let steps = examined_by_header(&body);
-        assert!(
-            steps <= 10 * body.len() as u64,
-            "header {unit:?}: {steps} positions for {} bytes",
-            body.len()
-        );
+        for prefix in ["-1 ", "-1,"] {
+            let body = full_line(prefix, unit);
+            let steps = examined_by_extinf(&body);
+            assert!(
+                steps <= 10 * body.len() as u64,
+                "extinf {prefix:?} {unit:?}: {steps} positions for {} bytes",
+                body.len()
+            );
+            let steps = examined_by_header(&body);
+            assert!(
+                steps <= 10 * body.len() as u64,
+                "header {prefix:?} {unit:?}: {steps} positions for {} bytes",
+                body.len()
+            );
+        }
     }
 }
 
@@ -166,10 +170,17 @@ fn attribute_scanning_is_linear_in_the_line_length() {
 fn work_grows_with_the_line_not_with_its_square() {
     // Whole units only, so both lines have the same shape and differ in
     // length alone: doubling the line may at most double the work.
-    let units = |count: usize| format!("-1 {}", "a=\"x ".repeat(count));
-    let small = examined_by_extinf(&units(6_000));
-    let large = examined_by_extinf(&units(12_000));
-    assert!(large * 10 <= small * 23, "{small} -> {large}");
+    for prefix in ["-1 ", "-1,"] {
+        for unit in ["a=\"x ", "tvg-name=\"x "] {
+            let units = |count: usize| format!("{prefix}{}", unit.repeat(count));
+            let small = examined_by_extinf(&units(6_000));
+            let large = examined_by_extinf(&units(12_000));
+            assert!(
+                large * 10 <= small * 23,
+                "{prefix:?} {unit:?}: {small} -> {large}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -177,6 +188,7 @@ fn unclosed_quotes_still_recover_every_attribute() {
     let parsed = parse_extinf("-1 a=\"x b=\"y ,T", &M3uLimits::default());
     assert_eq!(parsed.title, "T");
     assert!(parsed.malformed);
+    assert!(!parsed.tolerated_comma);
     assert_eq!(
         parsed.attributes.extras,
         [
@@ -184,4 +196,113 @@ fn unclosed_quotes_still_recover_every_attribute() {
             ("b".to_owned(), "y".to_owned())
         ]
     );
+}
+
+#[test]
+fn comma_before_quoted_attributes_is_tolerated_and_counted_separately() {
+    // Space before the title.
+    let parsed = parse(
+        format!(
+            "#EXTINF:-1,tvg-name=\"X (2021)\" tvg-logo=\"https://example.invalid/logo.png\" group-title=\"X (2021)\", X (2021)\n{URL}\n"
+        )
+        .as_bytes(),
+    );
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].duration_secs, Some(-1.0));
+    assert_eq!(entries[0].tvg_name.as_deref(), Some("X (2021)"));
+    assert_eq!(
+        entries[0].tvg_logo.as_ref().map(|u| u.expose_raw()),
+        Some("https://example.invalid/logo.png")
+    );
+    assert_eq!(entries[0].group_title.as_deref(), Some("X (2021)"));
+    assert_eq!(entries[0].title, "X (2021)");
+    assert_eq!(entries[0].title_info.clean, "X");
+    assert_eq!(entries[0].title_info.year, Some(2021));
+    assert_eq!(parsed.stats.tolerated_extinf, 1);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
+    assert_eq!(parsed.stats.entries_rejected, 0);
+    assert!(parsed.stats.is_balanced());
+
+    // No space before the title.
+    let parsed = parse(
+        format!("#EXTINF:-1,tvg-name=\"X (2021)\" group-title=\"Filmes\",X (2021)\n{URL}\n")
+            .as_bytes(),
+    );
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].tvg_name.as_deref(), Some("X (2021)"));
+    assert_eq!(entries[0].group_title.as_deref(), Some("Filmes"));
+    assert_eq!(entries[0].title, "X (2021)");
+    assert_eq!(parsed.stats.tolerated_extinf, 1);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
+
+    // Commas inside quoted attribute values and inside the title.
+    let parsed = parse(
+        format!("#EXTINF:-1,tvg-name=\"Doe, Jane\" group-title=\"A, B\", Show, The\n{URL}\n")
+            .as_bytes(),
+    );
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].tvg_name.as_deref(), Some("Doe, Jane"));
+    assert_eq!(entries[0].group_title.as_deref(), Some("A, B"));
+    assert_eq!(entries[0].title, "Show, The");
+    assert_eq!(parsed.stats.tolerated_extinf, 1);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
+
+    // Unclosed quote inside the tolerated form still recovers attributes and title,
+    // counting both tolerated_extinf and malformed_extinf without rejecting.
+    let parsed = parse(format!("#EXTINF:-1,tvg-name=\"Broken,Title\n{URL}\n").as_bytes());
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].tvg_name.as_deref(), Some("Broken"));
+    assert_eq!(entries[0].title, "Title");
+    assert_eq!(parsed.stats.tolerated_extinf, 1);
+    assert_eq!(parsed.stats.malformed_extinf, 1);
+    assert_eq!(parsed.stats.entries_rejected, 0);
+
+    // Unclosed quote followed by plain title words is NOT tolerated; the full
+    // original title after the first comma is preserved.
+    let parsed = parse(format!("#EXTINF:-1,tvg-name=\"Broken words, Parte 2\n{URL}\n").as_bytes());
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].tvg_name, None);
+    assert_eq!(entries[0].title, "tvg-name=\"Broken words, Parte 2");
+    assert_eq!(parsed.stats.tolerated_extinf, 0);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
+
+    // Missing closing comma after attributes is NOT tolerated: preserve original title.
+    let parsed = parse(format!("#EXTINF:-1,tvg-name=\"X\" group-title=\"G\"\n{URL}\n").as_bytes());
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].tvg_name, None);
+    assert_eq!(entries[0].group_title, None);
+    assert_eq!(entries[0].title, "tvg-name=\"X\" group-title=\"G\"");
+    assert_eq!(parsed.stats.tolerated_extinf, 0);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
+
+    // Titles that start with key="value" followed by plain words or without a
+    // recognized M3U key stay intact as already accepted in v1.
+    let parsed = parse(
+        format!(
+            "#EXTINF:-1,code=\"blue\" A História\n{URL}\n\
+             #EXTINF:-1,code=\"blue\" A História, Parte 2\n{URL}\n\
+             #EXTINF:-1,code=\"blue\", Parte 2\n{URL}\n\
+             #EXTINF:-1,tvg-name=\"X\" A História, Parte 2\n{URL}\n\
+             #EXTINF:-1,a=b, Plain\n{URL}\n\
+             #EXTINF:-1 tvg-id=\"1\",k=\"v\", Kept Title\n{URL}\n"
+        )
+        .as_bytes(),
+    );
+    let entries = parsed.entries();
+    assert_eq!(entries.len(), 6);
+    assert_eq!(entries[0].title, "code=\"blue\" A História");
+    assert_eq!(entries[1].title, "code=\"blue\" A História, Parte 2");
+    assert_eq!(entries[2].title, "code=\"blue\", Parte 2");
+    assert_eq!(entries[3].title, "tvg-name=\"X\" A História, Parte 2");
+    assert_eq!(entries[4].title, "a=b, Plain");
+    assert_eq!(entries[5].tvg_id.as_deref(), Some("1"));
+    assert_eq!(entries[5].title, "k=\"v\", Kept Title");
+    assert_eq!(parsed.stats.tolerated_extinf, 0);
+    assert_eq!(parsed.stats.malformed_extinf, 0);
 }

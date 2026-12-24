@@ -87,7 +87,11 @@ pub(super) fn comparison_page_statement(
     // State and verdict predicates are literals, so SQLite can use the
     // partial index; the verdict is a closed enum.
     match kind {
-        PageKind::Review => inner.push_str(" AND m.in_review = 1"),
+        // Legacy v1 rows can still carry `in_review = 1` with an empty
+        // candidate list until recomputed under v2; require at least one
+        // persisted candidate while keeping `in_review = 1` literal for
+        // `ps_idx_catalog_matches_review`.
+        PageKind::Review => inner.push_str(" AND m.in_review = 1 AND m.candidates_json <> '[]'"),
         PageKind::Verdict(verdict) => {
             inner.push_str(" AND m.verdict = '");
             inner.push_str(verdict.as_str());
