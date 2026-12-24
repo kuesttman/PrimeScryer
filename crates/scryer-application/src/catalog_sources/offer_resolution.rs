@@ -77,6 +77,7 @@ fn scan(
     let ambiguous = CatalogRefusal::new(refusal::OFFER_URL_AMBIGUOUS);
     let mut results: OfferUrls = keys.into_iter().map(|key| (key, Err(missing))).collect();
 
+    let mut accepted = false;
     while let Some(item) = parser.next() {
         if parser.stats().looks_like_hls_manifest() {
             return Err(CatalogRefusal::new(refusal::HLS_MANIFEST));
@@ -97,6 +98,7 @@ fn scan(
             SanitizeOutcome::Clean(offer) | SanitizeOutcome::Redacted { offer, .. } => offer,
             SanitizeOutcome::Rejected(_) => continue,
         };
+        accepted = true;
         if let Some(result) = results.get_mut(&offer_key(offer.offer())) {
             match result {
                 Ok(url) if url.0 != entry.url => {
@@ -109,6 +111,16 @@ fn scan(
     }
     if parser.stats().looks_like_hls_manifest() {
         return Err(CatalogRefusal::new(refusal::HLS_MANIFEST));
+    }
+    if !accepted {
+        let stats = parser.stats();
+        let looks_like_m3u =
+            stats.bytes_read == 0 || stats.header_lines > 0 || stats.entries_accepted > 0;
+        return Err(CatalogRefusal::new(if looks_like_m3u {
+            refusal::EMPTY
+        } else {
+            refusal::NOT_M3U
+        }));
     }
     Ok(results)
 }
@@ -154,8 +166,28 @@ mod tests {
             refusal::OFFER_URL_AMBIGUOUS
         );
         assert_eq!(
-            read("#EXTM3U\n")[&key].as_ref().unwrap_err().reason(),
+            read(&SINGLE.replace("Example Film", "Different Film"))[&key]
+                .as_ref()
+                .unwrap_err()
+                .reason(),
             refusal::OFFER_URL_MISSING
         );
+        for (playlist, reason) in [
+            ("", refusal::EMPTY),
+            ("#EXTM3U\n", refusal::EMPTY),
+            ("<html>error</html>\n", refusal::NOT_M3U),
+        ] {
+            assert_eq!(
+                scan(
+                    playlist.as_bytes(),
+                    CONFIG,
+                    M3uLimits::default(),
+                    HashSet::from([key.clone()])
+                )
+                .unwrap_err()
+                .reason(),
+                reason
+            );
+        }
     }
 }
