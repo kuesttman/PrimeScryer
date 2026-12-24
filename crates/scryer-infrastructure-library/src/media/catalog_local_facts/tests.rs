@@ -1044,7 +1044,7 @@ async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
     // films (score 80) and appears first among the five candidates.
     assert_eq!(facts[0].titles_under_form(), 6);
     assert!(
-        ids(&facts[0]).contains(&"peak-g".to_owned()),
+        ids(&facts[0]).contains(&"peak-g"),
         "missing-year 7th title must be selected ahead of 6th adjacent-year title: {:?}",
         ids(&facts[0])
     );
@@ -1068,7 +1068,7 @@ async fn saturated_selection_ranks_missing_year_above_adjacent_and_prefers_imdb(
     // so the offer does not collapse to NotInCatalog.
     assert_eq!(facts[1].titles_under_form(), 6);
     assert!(
-        ids(&facts[1]).contains(&"slate-g".to_owned()),
+        ids(&facts[1]).contains(&"slate-g"),
         "title without IMDb must be selected ahead of conflicting-IMDb homonyms: {:?}",
         ids(&facts[1])
     );

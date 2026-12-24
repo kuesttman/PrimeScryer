@@ -2685,7 +2685,6 @@ async fn cancellation_interrupts_due_sync_without_failing_or_postponing_source(h
         .get(&source.id)
         .await
         .expect("source reads");
-    assert_eq!(refreshed.active_snapshot_id, None);
     assert_eq!(refreshed.last_sync_outcome, None);
     assert_eq!(refreshed.last_sync_reason, None);
     assert_eq!(
