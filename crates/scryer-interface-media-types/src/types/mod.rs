@@ -26,6 +26,7 @@ mod runtime;
 mod schema_values;
 mod settings;
 mod subtitles;
+mod version_slot_plan;
 
 pub use acquisition::*;
 pub use analysis::*;
@@ -55,3 +56,4 @@ pub use runtime::*;
 pub use schema_values::*;
 pub use settings::*;
 pub use subtitles::*;
+pub use version_slot_plan::*;

@@ -1002,8 +1002,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Merged with release 0.24.0: the seven catalog source and comparison
     // queries on top of its 254 make 261.
+    // The versions report is read through `libraryVersionSlotPlan`:
+    // 262->263.
+    assert!(query_field_names.contains(&"libraryVersionSlotPlan"));
     assert_eq!(
-        query_field_count, 262,
+        query_field_count, 263,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2230,9 +2233,27 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 27 catalog source and comparison
     // types on top of its 1335 make 1362.
     // Catalog offer downloads add one payload, two inputs, and one enum.
+    // The versions report adds nine objects and three enums: OBJECT
+    // 717->726, ENUM 324->327, public types 1368->1380.
+    for name in [
+        "VersionPlanPagePayload",
+        "VersionPlanTotalsPayload",
+        "VersionPlanTitlePayload",
+        "VersionPlanQualityProfilePayload",
+        "VersionPlanUnitPayload",
+        "VersionPlanFilePayload",
+        "VersionPlanConflictPayload",
+        "VersionPlanMissingQualityProfilePayload",
+        "VersionPlanOutsideFolderPayload",
+        "VersionPlanActionValue",
+        "VersionPlanFileRoleValue",
+        "VersionPlanUpgradeExposureValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1368,
+        1380,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2399,7 +2420,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // decision and decision page objects: OBJECT 599->606.
     // Merged with release 0.24.0: the 13 catalog objects on top of its 702
     // make 715.
-    assert_eq!(kind_count("OBJECT"), 717);
+    // The versions report adds its page, totals, title, quality profile,
+    // unit, file, conflict, missing quality profile and outside folder
+    // objects: OBJECT 717->726.
+    assert_eq!(kind_count("OBJECT"), 726);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2528,7 +2552,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // page warning, clear result and recompute result enums: ENUM 234->241.
     // Merged with release 0.24.0: the 11 catalog enums on top of its 312
     // make 323.
-    assert_eq!(kind_count("ENUM"), 324);
+    // The versions report adds its action, file role and upgrade exposure
+    // enums: ENUM 324->327.
+    assert_eq!(kind_count("ENUM"), 327);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     assert_eq!(kind_count("SCALAR"), 11);

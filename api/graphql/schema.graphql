@@ -33430,6 +33430,26 @@ type QueryRoot {
 		"""
 		input: PreviewOverlayTemplateInput!
 	): OverlayTemplatePreview!
+	"""
+	A library's titles that keep several files for one film or episode,
+	or a version in another folder, by name, each with a dry-run plan
+	that sorts its files into its quality profiles. Nothing is changed,
+	moved or renamed. Requires permission to manage the library's titles.
+	"""
+	libraryVersionSlotPlan(
+		"""
+		Library whose titles are reported.
+		"""
+		libraryId: ID!,
+		"""
+		Titles per page from 1 through 100; defaults to 25. A page also ends early once it holds enough files.
+		"""
+		limit: Int,
+		"""
+		Cursor returned by the previous page.
+		"""
+		cursor: String
+	): VersionPlanPagePayload!
 }
 
 """
@@ -48044,6 +48064,307 @@ type VerificationSettingsPayload {
 	Depth applied when proving a copied file before its source is touched.
 	"""
 	depth: VerificationDepthValue!
+}
+
+"""
+What the versions plan suggests for a file.
+"""
+enum VersionPlanActionValue {
+	"""
+	Leave the file under the quality profile it is filed under.
+	"""
+	KEEP
+	"""
+	File it under another quality profile of its title.
+	"""
+	MOVE
+}
+
+"""
+More than one file of a film or episode under one quality profile.
+"""
+type VersionPlanConflictPayload {
+	"""
+	Stable code of the conflict, such as `VERSION_PLAN_SLOT_CONTENDED`.
+	"""
+	reason: String!
+	"""
+	Key of the quality profile the files meet.
+	"""
+	key: String!
+	"""
+	The quality profile's file first, then the others.
+	"""
+	fileIds: [ID!]!
+}
+
+"""
+One file of a film or episode with the facts the versions plan read for it
+and what the plan suggests.
+"""
+type VersionPlanFilePayload {
+	"""
+	ID of the media file.
+	"""
+	fileId: ID!
+	"""
+	The file's name without its folder.
+	"""
+	fileName: String!
+	"""
+	The file's quality tier, or null when the catalog holds none.
+	"""
+	qualityTier: String
+	"""
+	The audio languages the file's analysis found; empty when the file
+	was not analysed.
+	"""
+	audioLanguages: [String!]!
+	"""
+	The file's edition, such as an extended cut, or null when it has none.
+	"""
+	edition: String
+	"""
+	Size of the file in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Key of the quality profile the file is filed under now.
+	"""
+	currentKey: String!
+	"""
+	The role the file has now.
+	"""
+	currentRole: VersionPlanFileRoleValue!
+	"""
+	Key of the quality profile the plan files it under; the current key
+	when the file stays.
+	"""
+	suggestedKey: String!
+	"""
+	The role the file would have. A file that stays keeps its role.
+	"""
+	suggestedRole: VersionPlanFileRoleValue!
+	"""
+	What the plan suggests for the file.
+	"""
+	action: VersionPlanActionValue!
+	"""
+	Stable code of why, such as `VERSION_PLAN_ALREADY_IN_SLOT`.
+	"""
+	reason: String!
+	"""
+	Whether an automatic upgrade could replace the file once the plan is
+	applied.
+	"""
+	upgradeExposure: VersionPlanUpgradeExposureValue!
+}
+
+"""
+The role a file has for one film or episode under its quality profile.
+"""
+enum VersionPlanFileRoleValue {
+	"""
+	The quality profile's file: the one an upgrade replaces.
+	"""
+	PRIMARY
+	"""
+	Another file kept beside it, which no upgrade replaces.
+	"""
+	ADDITIONAL
+}
+
+"""
+A quality profile a title would need to keep a version apart from the
+others. The plan only names it; nothing adds it.
+"""
+type VersionPlanMissingQualityProfilePayload {
+	"""
+	Stable code of why, such as `VERSION_PLAN_SLOT_MISSING`.
+	"""
+	reason: String!
+	"""
+	The quality tier the profile would list first.
+	"""
+	qualityTier: String!
+	"""
+	The audio languages that tell the version from the one holding its
+	quality profile; empty when the quality alone does.
+	"""
+	audioLanguages: [String!]!
+	"""
+	The files that would be filed under it.
+	"""
+	fileIds: [ID!]!
+}
+
+"""
+A folder a scan found for a title beside the one the title owns. Its files
+are not in the catalog, so the plan cannot classify them.
+"""
+type VersionPlanOutsideFolderPayload {
+	"""
+	Stable code of the condition: `VERSION_PLAN_VERSION_IN_ANOTHER_FOLDER`.
+	"""
+	reason: String!
+	"""
+	ID of the unmatched item the scan recorded for the folder.
+	"""
+	itemId: ID!
+	"""
+	Path of the folder or file the scan found.
+	"""
+	path: String!
+	"""
+	Size the scan recorded in bytes, or null when it recorded none.
+	"""
+	sizeBytes: Long
+}
+
+"""
+A page of a library's versions report, by title name.
+"""
+type VersionPlanPagePayload {
+	"""
+	The titles of the page.
+	"""
+	items: [VersionPlanTitlePayload!]!
+	"""
+	Cursor of the next page, or null on the last page.
+	"""
+	nextCursor: String
+	"""
+	How many titles the whole report lists, whatever the page. Counted
+	only when selected, and it reads every title of the library, so ask
+	for it once rather than on each page.
+	"""
+	totals: VersionPlanTotalsPayload!
+}
+
+"""
+One quality profile a title keeps files under, as the versions plan read it.
+"""
+type VersionPlanQualityProfilePayload {
+	"""
+	Opaque key of this quality profile on the title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key, or null when it could not be
+	resolved.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, or null when it could not be resolved.
+	"""
+	qualityProfileName: String
+	"""
+	Where the quality profile's files are kept.
+	"""
+	placement: QualityProfilePlacementValue!
+}
+
+"""
+The versions of one title and the dry-run plan for them.
+"""
+type VersionPlanTitlePayload {
+	"""
+	ID of the title.
+	"""
+	titleId: ID!
+	"""
+	Name of the title.
+	"""
+	titleName: String!
+	"""
+	The title's quality profiles in order, main first.
+	"""
+	qualityProfiles: [VersionPlanQualityProfilePayload!]!
+	"""
+	Each film or episode that has files, films first, then episodes by
+	season and episode number.
+	"""
+	units: [VersionPlanUnitPayload!]!
+	"""
+	The quality profiles the title would need to keep each version apart.
+	"""
+	missingQualityProfiles: [VersionPlanMissingQualityProfilePayload!]!
+	"""
+	Versions a scan found in another folder than the title's own.
+	"""
+	outsideFolders: [VersionPlanOutsideFolderPayload!]!
+}
+
+"""
+How many titles a library's versions report lists.
+"""
+type VersionPlanTotalsPayload {
+	"""
+	Titles that keep several files for one film or episode, or a version
+	in another folder.
+	"""
+	titles: Long!
+	"""
+	Of those, the titles with a version in another folder.
+	"""
+	titlesWithOutsideFolder: Long!
+}
+
+"""
+The files a title keeps for one film or episode, and the plan for them.
+"""
+type VersionPlanUnitPayload {
+	"""
+	ID of the episode, or null for a film's own files.
+	"""
+	episodeId: ID
+	"""
+	Season of the episode, or null for a film.
+	"""
+	seasonNumber: String
+	"""
+	Number of the episode in its season, or null for a film.
+	"""
+	episodeNumber: String
+	"""
+	The files, by suggested quality profile in the title's order, the
+	profile's file first.
+	"""
+	files: [VersionPlanFilePayload!]!
+	"""
+	The quality profiles more than one of the files meets.
+	"""
+	conflicts: [VersionPlanConflictPayload!]!
+}
+
+"""
+Whether an automatic upgrade could replace a file once the plan is applied.
+"""
+enum VersionPlanUpgradeExposureValue {
+	"""
+	An additional file, which no upgrade replaces.
+	"""
+	PROTECTED
+	"""
+	The file of a quality profile that has reached its cutoff or does not
+	upgrade. A better copy of the same quality still replaces it.
+	"""
+	REPLACEABLE
+	"""
+	The file of a quality profile that still looks for a better one. The
+	next accepted download replaces it.
+	"""
+	UPGRADE_WANTED
+	"""
+	The file under a key its title no longer keeps files under. Nothing is
+	acquired for it.
+	"""
+	UNTRACKED
 }
 
 """

@@ -23,6 +23,7 @@ use std::{collections::HashMap, path::Path};
 mod catalog_sources;
 mod lists;
 mod overlays;
+mod version_slot_plan;
 
 use scryer_interface_core as context;
 use scryer_interface_core::{
@@ -1012,6 +1013,7 @@ pub struct QueryRoot(
     lists::ListQueries,
     catalog_sources::CatalogSourceQueries,
     overlays::OverlayQueries,
+    version_slot_plan::VersionSlotPlanQueries,
 );
 
 fn indexer_error_operation_value(

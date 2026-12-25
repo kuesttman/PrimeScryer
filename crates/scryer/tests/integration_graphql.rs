@@ -84,6 +84,8 @@ mod title_match;
 mod typed_settings;
 #[path = "integration_graphql/ui_settings.rs"]
 mod ui_settings;
+#[path = "integration_graphql/version_slot_plan.rs"]
+mod version_slot_plan;
 
 use async_trait::async_trait;
 use aws_lc_rs::hmac;
