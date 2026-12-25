@@ -6581,6 +6581,8 @@ const el: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Codec ήχου (π.χ. DTS)",
   "settings.renameTokenAudioChannels": "Κανάλια ήχου (π.χ. 5.1)",
   "settings.renameTokenAudioLanguages": "Γλώσσες κομματιών ήχου (π.χ. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    "«Dual» όταν ο ήχος είναι σε δύο ή περισσότερες γλώσσες",
   "settings.renameTokenVideoBitDepth": "Βάθος bit βίντεο (π.χ. 10)",
   "settings.renameTokenSeason": "Αριθμός σεζόν",
   "settings.renameTokenSeasonOrder": "Σειρά σεζόν (θέση στην αφήγηση)",

@@ -5574,6 +5574,7 @@ struct RenameCommonTokens {
     audio_codec: String,
     audio_channels: String,
     audio_languages: String,
+    dual_audio: String,
     video_bit_depth: String,
     group: String,
     extension: String,
@@ -6120,6 +6121,7 @@ fn insert_common_rename_tokens(tokens: &mut BTreeMap<String, String>, common: Re
     tokens.insert("audio_codec".to_string(), common.audio_codec);
     tokens.insert("audio_channels".to_string(), common.audio_channels);
     tokens.insert("audio_languages".to_string(), common.audio_languages);
+    tokens.insert("dual_audio".to_string(), common.dual_audio);
     tokens.insert("video_bit_depth".to_string(), common.video_bit_depth);
     tokens.insert("group".to_string(), common.group);
     tokens.insert("ext".to_string(), common.extension);
@@ -6154,6 +6156,7 @@ fn is_supported_rename_template_token(token: &str) -> bool {
             | "audio_codec"
             | "audio_channels"
             | "audio_languages"
+            | "dual_audio"
             | "video_bit_depth"
             | "group"
             | "ext"
@@ -6185,6 +6188,7 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
             | "audio_codec"
             | "audio_channels"
             | "audio_languages"
+            | "dual_audio"
             | "video_bit_depth"
             | "group"
             | "ext"
@@ -6435,11 +6439,15 @@ fn resolve_rename_common_metadata_from_evidence(
         .unwrap_or_default();
     let audio_languages = crate::media::language::normalize_detected_audio_languages(
         audio_languages.iter().map(String::as_str),
-    )
-    .iter()
-    .map(|code| code.to_ascii_uppercase())
-    .collect::<Vec<_>>()
-    .join("+");
+    );
+    // The name still counts beside the tracks: one without a language tag is
+    // not among the detected languages.
+    let dual_audio = audio_languages.len() > 1 || parsed_current.is_dual_audio;
+    let audio_languages = audio_languages
+        .iter()
+        .map(|code| code.to_ascii_uppercase())
+        .collect::<Vec<_>>()
+        .join("+");
     let video_bit_depth = video_bit_depth
         .filter(|depth| *depth > 0)
         .map(|depth| depth.to_string())
@@ -6465,6 +6473,7 @@ fn resolve_rename_common_metadata_from_evidence(
             audio_codec,
             audio_channels,
             audio_languages,
+            dual_audio: if dual_audio { "Dual" } else { "" }.to_string(),
             video_bit_depth,
             group,
             extension: extension.to_string(),

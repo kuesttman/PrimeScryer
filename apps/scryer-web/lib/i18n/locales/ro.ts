@@ -6577,6 +6577,8 @@ const ro: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Codec audio (ex. DTS)",
   "settings.renameTokenAudioChannels": "Canale audio (ex. 5.1)",
   "settings.renameTokenAudioLanguages": "Limbile pistelor audio (ex. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    "„Dual” când sunetul este în două sau mai multe limbi",
   "settings.renameTokenVideoBitDepth": "Adâncime de biți video (ex. 10)",
   "settings.renameTokenSeason": "Numărul sezonului",
   "settings.renameTokenSeasonOrder": "Ordinea sezonului (poziția în poveste)",

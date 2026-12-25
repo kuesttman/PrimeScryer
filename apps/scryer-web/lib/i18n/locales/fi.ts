@@ -6448,6 +6448,8 @@ const fi: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Äänikoodekki (esim. DTS)",
   "settings.renameTokenAudioChannels": "Äänikanavat (esim. 5.1)",
   "settings.renameTokenAudioLanguages": "Ääniraitojen kielet (esim. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    '"Dual", kun ääni on kahdella tai useammalla kielellä',
   "settings.renameTokenVideoBitDepth": "Videon bittisyvyys (esim. 10)",
   "settings.renameTokenSeason": "Kauden numero",
   "settings.renameTokenSeasonOrder": "Kauden järjestys (paikka tarinassa)",

@@ -1583,6 +1583,30 @@ fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
 }
 
 #[test]
+fn rename_token_marks_dual_audio_from_the_tracks_or_the_name() {
+    let title = test_movie_title("Movie");
+    let mut media_file = test_media_file("/library/Movie.mkv");
+    let mut mark = |name: &str, languages: &[&str]| {
+        media_file.audio_languages = languages.iter().map(|code| code.to_string()).collect();
+        let parsed = parse_release_metadata(name);
+        let evidence = Some(RenameMediaEvidence::from_media_file(&media_file));
+        let tokens = title_rename_tokens(&title, evidence, &parsed, "mkv").0;
+        tokens.get("dual_audio").cloned()
+    };
+    let plain = "Movie.2024.1080p.WEB-DL-GROUP";
+    let named = "Movie.2024.1080p.WEB-DL.Dual-Audio-GROUP";
+    assert_eq!(mark(plain, &["por", "jpn"]).as_deref(), Some("Dual"));
+    assert_eq!(mark(named, &["und"]).as_deref(), Some("Dual"));
+    assert_eq!(mark(plain, &["jpn", "jpn"]).as_deref(), Some(""));
+    assert_eq!(mark(plain, &[]).as_deref(), Some(""));
+
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet("{title} - [{dual_audio}].{ext}", &facet)
+            .expect("the token is offered for every facet");
+    }
+}
+
+#[test]
 fn resolve_rename_common_metadata_prefers_analysis_over_parsed_metadata() {
     let media_file = test_media_file("/library/Movie.2024.720p.WEB-DL.AAC2.0.H.264-Parsed.mkv");
     let parsed = parse_release_metadata("Movie.2024.720p.WEB-DL.AAC2.0.H.264-Parsed");

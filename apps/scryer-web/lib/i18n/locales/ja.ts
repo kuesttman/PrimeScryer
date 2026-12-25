@@ -6275,6 +6275,7 @@ const ja: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "音声コーデック（例: DTS）",
   "settings.renameTokenAudioChannels": "音声チャンネル（例: 5.1）",
   "settings.renameTokenAudioLanguages": "音声トラックの言語（例: JPN+ENG）",
+  "settings.renameTokenDualAudio": "音声が2言語以上の場合は「Dual」",
   "settings.renameTokenVideoBitDepth": "映像のビット深度（例: 10）",
   "settings.renameTokenSeason": "シーズン番号",
   "settings.renameTokenSeasonOrder": "シーズン順序（物語上の位置）",

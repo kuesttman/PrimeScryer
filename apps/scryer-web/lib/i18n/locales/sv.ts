@@ -6450,6 +6450,8 @@ const sv: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Ljudkodek (t.ex. DTS)",
   "settings.renameTokenAudioChannels": "Ljudkanaler (t.ex. 5.1)",
   "settings.renameTokenAudioLanguages": "Ljudspårens språk (t.ex. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    '"Dual" när ljudet är på två eller fler språk',
   "settings.renameTokenVideoBitDepth": "Videons bitdjup (t.ex. 10)",
   "settings.renameTokenSeason": "Säsongsnummer",
   "settings.renameTokenSeasonOrder": "Säsongsordning (plats i berättelsen)",

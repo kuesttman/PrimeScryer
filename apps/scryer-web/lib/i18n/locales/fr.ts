@@ -6325,6 +6325,8 @@ const fr: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Canaux audio (ex. 5.1)",
   "settings.renameTokenAudioLanguages":
     "Langues des pistes audio (ex. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    "« Dual » lorsque l’audio est en deux langues ou plus",
   "settings.renameTokenVideoBitDepth": "Profondeur de bits vidéo (ex. 10)",
   "settings.renameTokenSeason": "Numéro de saison",
   "settings.renameTokenSeasonOrder": "Ordre de saison (position narrative)",
