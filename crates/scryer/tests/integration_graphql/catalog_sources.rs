@@ -2580,13 +2580,29 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         OFFER_DESTINATION_OCCUPIED, OFFER_DESTINATION_UNWRITABLE, OFFER_EPISODE_MISSING,
         OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_TITLE_MISSING,
     };
+    use scryer_application::{ClientJobLocator, ImportRepository, ImportRetryClaim};
     use scryer_domain::{CompletedDownload, download_identity::DownloadId};
-    use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
+    use scryer_infrastructure_workflow::workflow::{
+        file_importer::FsFileImporter, stores::ImportStore,
+    };
 
     let mut harness = Harness::new(films(1), true).await;
     seed_typed_settings_definitions(&harness.ctx).await;
     let library = tempfile::tempdir().unwrap();
     configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
+    harness
+        .ctx
+        .settings_store
+        .upsert_setting_value(
+            "system",
+            "import.mode",
+            Some("movie"),
+            "\"move\"".into(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
     harness.add_movie("offer-movie", "Fixture Film", 2001).await;
     harness
         .add_movie("offer-occupied", "Occupied Film", 2001)
@@ -2722,7 +2738,10 @@ async fn offer_import_refusals_keep_the_download_bytes() {
             category: None,
             size_bytes: None,
             completed_at: None,
-            parameters: vec![(OFFER_COMPLETION_PARAMETER.into(), "1".into())],
+            parameters: vec![
+                (OFFER_COMPLETION_PARAMETER.into(), "1".into()),
+                ("archive_password".into(), "synthetic-password".into()),
+            ],
             posted_file_names: Vec::new(),
             subtitle_paths: Vec::new(),
             client_job_protocol: None,
@@ -2754,6 +2773,135 @@ async fn offer_import_refusals_keep_the_download_bytes() {
             tokio::fs::read(&incumbent).await.unwrap(),
             b"incumbent fixture bytes"
         );
+        if reason == OFFER_DESTINATION_OCCUPIED {
+            let guard = repository
+                .try_lock_offer_import(download_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let busy = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                scryer_application::retry_failed_import(
+                    &harness.app,
+                    &harness.actor,
+                    &result.import_id,
+                    None,
+                ),
+            )
+            .await
+            .unwrap()
+            .unwrap_err();
+            assert_eq!(
+                busy.reason(),
+                Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
+            );
+            drop(guard);
+            for _ in 0..3 {
+                let retry = tokio::time::timeout(
+                    crate::common::WAIT_UNTIL_TIMEOUT,
+                    scryer_application::retry_failed_import(
+                        &harness.app,
+                        &harness.actor,
+                        &result.import_id,
+                        None,
+                    ),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+                assert_eq!(retry.reason_code.as_deref(), Some(reason));
+                assert!(!retry.release_burned);
+                assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+                assert_eq!(
+                    tokio::fs::read(&incumbent).await.unwrap(),
+                    b"incumbent fixture bytes"
+                );
+                let payload = sqlx::query_scalar::<_, String>(
+                    "SELECT payload_json FROM imports WHERE id = ?",
+                )
+                .bind(&result.import_id)
+                .fetch_one(harness.ctx.db.pool())
+                .await
+                .unwrap();
+                assert!(payload.contains(OFFER_COMPLETION_PARAMETER));
+                assert!(!payload.contains("synthetic-password"));
+                assert_eq!(
+                    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM blocklist")
+                        .fetch_one(harness.ctx.db.pool())
+                        .await
+                        .unwrap(),
+                    0
+                );
+            }
+            let imports = ImportStore::new(harness.ctx.db.datastore());
+            let record = imports
+                .get_import_by_id(&result.import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let mut old_payload: Value = serde_json::from_str(&record.payload_json).unwrap();
+            old_payload["completed"]["parameters"] = json!([]);
+            let timestamp = chrono::DateTime::parse_from_rfc3339(&record.updated_at)
+                .unwrap()
+                .with_timezone(&chrono::Utc);
+            let claim = ImportRetryClaim {
+                download_id,
+                import_id: record.id.clone(),
+                attempt_id: "fixture-interrupted-offer-retry".into(),
+                started_at: timestamp,
+                source: ClientJobLocator::new(
+                    Some(&completed.client_id),
+                    "http",
+                    &completed.download_client_item_id,
+                ),
+                previous_result_json: record.result_json,
+            };
+            assert!(
+                imports
+                    .claim_import_retry(&claim, timestamp, &old_payload.to_string())
+                    .await
+                    .unwrap()
+                    .is_claimed()
+            );
+            let stop = tokio_util::sync::CancellationToken::new();
+            let (_sender, commands) = tokio::sync::mpsc::channel(1);
+            let poller = tokio::spawn(scryer_application::start_download_queue_poller(
+                harness.app.clone(),
+                stop.child_token(),
+                commands,
+            ));
+            tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+                while imports
+                    .get_import_retry_claim(&download_id)
+                    .await
+                    .unwrap()
+                    .is_some()
+                {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .expect("the poller reconciles the interrupted retry");
+            stop.cancel();
+            tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
+                .await
+                .unwrap()
+                .unwrap();
+            let recovered = imports
+                .get_import_by_id(&claim.import_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let recovered: scryer_domain::ImportResult =
+                serde_json::from_str(&recovered.result_json.unwrap()).unwrap();
+            assert_eq!(recovered.reason_code.as_deref(), Some(reason));
+            assert!(!recovered.release_burned);
+            assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+            assert_eq!(
+                tokio::fs::read(&incumbent).await.unwrap(),
+                b"incumbent fixture bytes"
+            );
+        }
     }
 }
 

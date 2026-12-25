@@ -3706,7 +3706,10 @@ fn reconcile_existing_destination(
         ensure_same_source(source, source_fingerprint).map_err(|_| occupied())?;
         validate_import_destination_parent(destination_guard, dest).map_err(|_| occupied())?;
         validate_import_destination_file(destination_guard).map_err(|_| occupied())?;
-        if !matches!(Disk::process().check_blocking(source, dest, disk::Depth::Full), disk::Check::Same) {
+        if !matches!(
+            Disk::process().check_blocking(source, dest, disk::Depth::Full),
+            disk::Check::Same
+        ) {
             return Err(occupied());
         }
         return Ok(Some(ImportFileResult {
@@ -8039,6 +8042,58 @@ mod tests {
         );
         assert_eq!(std::fs::read(&source).expect("read source"), bytes);
         assert!(std::fs::read(&dest).expect("read destination").is_empty());
+    }
+
+    #[tokio::test]
+    async fn retained_move_adopts_only_an_identical_nonempty_destination() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("download.mkv");
+        let destination = dir.path().join("library.mkv");
+        let downloaded = b"downloaded";
+        let unrelated = b"unrelated!";
+        std::fs::write(&source, downloaded).expect("write source");
+        let importer = FsFileImporter::new();
+        for recorded in [false, true] {
+            let context = ImportFileExecutionContext::new("", "http")
+                .with_retained_files(true)
+                .with_required_existing_destination(recorded);
+            for contents in [unrelated, downloaded] {
+                std::fs::write(&destination, contents).expect("write destination");
+                let transfer = importer
+                    .import_file_verified_with_execution_context(
+                        &source,
+                        &destination,
+                        ImportMode::Move,
+                        None,
+                        None,
+                        &ImportFilePermissions::default(),
+                        &context,
+                        VerificationDepth::Quick,
+                    )
+                    .await;
+                if contents == downloaded {
+                    assert_eq!(
+                        transfer
+                            .expect("reconcile completed copy")
+                            .destination_disposition,
+                        ImportDestinationDisposition::AlreadyPresent
+                    );
+                } else {
+                    assert_eq!(
+                        transfer.expect_err("same size is insufficient").reason(),
+                        Some(scryer_application::error_reasons::import::DESTINATION_OCCUPIED)
+                    );
+                }
+                assert_eq!(
+                    std::fs::read(&source).expect("source preserved"),
+                    downloaded
+                );
+                assert_eq!(
+                    std::fs::read(&destination).expect("destination preserved"),
+                    contents
+                );
+            }
+        }
     }
 
     #[test]
