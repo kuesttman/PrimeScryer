@@ -97,26 +97,43 @@ pub(crate) enum Egress {
 }
 
 impl Egress {
-    async fn client_for(&self, url: &reqwest::Url) -> Result<reqwest::Client, TransferError> {
+    async fn client_for(
+        &self,
+        url: &reqwest::Url,
+        is_redirect: bool,
+    ) -> Result<reqwest::Client, TransferError> {
         match self {
-            Self::Direct => scryer_outbound_http::prepare_plugin_http_target_from_url(
-                url.clone(),
-                EGRESS_LABEL,
+            Self::Direct => {
                 // Bytes are stored and counted exactly as sent: a body the
                 // server encoded despite `Accept-Encoding: identity` must not
                 // be decoded into something other than the announced length.
-                &scryer_outbound_http::PluginEgressPolicy::default().with_raw_bodies(),
-            )
-            .await
-            .map(|target| target.client().clone())
-            .map_err(|error| TransferError::Permanent(error.to_string())),
+                let policy = scryer_outbound_http::PluginEgressPolicy::default().with_raw_bodies();
+                let target = if is_redirect {
+                    scryer_outbound_http::prepare_plugin_http_target_from_url(
+                        url.clone(),
+                        EGRESS_LABEL,
+                        &policy,
+                    )
+                    .await
+                } else {
+                    scryer_outbound_http::prepare_plugin_http_target_from_url_allowing_credentials(
+                        url.clone(),
+                        EGRESS_LABEL,
+                        &policy,
+                    )
+                    .await
+                };
+                target
+                    .map(|target| target.client().clone())
+                    .map_err(|error| TransferError::Permanent(error.to_string()))
+            }
             Self::Proxied(client) => {
                 scryer_outbound_http::validate_operator_http_url(url.as_str(), EGRESS_LABEL)
                     .map_err(|error| TransferError::Permanent(error.to_string()))?;
                 Ok(client.clone())
             }
             #[cfg(test)]
-            Self::CatalogFixture(_) => self.catalog_client_for(url, false).await,
+            Self::CatalogFixture(_) => self.catalog_client_for(url, is_redirect).await,
         }
     }
 
@@ -1539,7 +1556,7 @@ async fn open_resource<'a>(
                 if catalog_offer {
                     context.egress.catalog_client_for(&url, hop != 0).await
                 } else {
-                    context.egress.client_for(&url).await
+                    context.egress.client_for(&url, hop != 0).await
                 }
             } => client?,
         };

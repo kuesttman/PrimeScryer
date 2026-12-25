@@ -3807,3 +3807,111 @@ async fn native_http_auth_ref_refusal_has_a_stable_reason_and_redacts_credential
     );
     assert!(client.list_queue().await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn direct_http_redirects_reject_credentials_and_non_http_schemes_while_initial_url_allows_credentials()
+ {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let destination = whole_file_server().await;
+        let dest_addr = destination.address();
+        let origin = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/redirect-creds"))
+            .respond_with(ResponseTemplate::new(302).insert_header(
+                "location",
+                format!("http://operator-user:super-secret@{dest_addr}/media/clip.mp4"),
+            ))
+            .mount(&origin)
+            .await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/redirect-scheme"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("ftp://{dest_addr}/media/clip.mp4")),
+            )
+            .mount(&origin)
+            .await;
+
+        let cancel = tokio_util::sync::CancellationToken::new();
+        for (route, expected_phrase) in [
+            ("/redirect-creds", "embedded credentials"),
+            ("/redirect-scheme", "http or https"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut file = fresh_file(dir.path(), &format!("{}{route}", origin.uri()));
+            std::fs::create_dir_all(file.final_path.parent().unwrap()).unwrap();
+            let checkpoint = RecordingCheckpoint::default();
+            let bytes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let context = super::transfer::TransferContext {
+                egress: super::transfer::Egress::Direct,
+                checkpoint: &checkpoint,
+                cancel: &cancel,
+                live_bytes: &bytes,
+                limiter: None,
+                host_limiter: None,
+                backoff_unit: Duration::from_millis(1),
+                timeouts: Default::default(),
+                cadence: super::transfer::CheckpointCadence {
+                    bytes: u64::MAX,
+                    interval: WAIT_BOUND,
+                },
+                clock: super::transfer::system_clock(),
+                media_check: None,
+            };
+            let error = super::transfer::transfer_file(&context, &mut file)
+                .await
+                .expect_err("unsafe redirect must fail");
+            assert!(
+                matches!(error, super::transfer::TransferError::Permanent(_)),
+                "{route}: expected permanent refusal, got {error:?}"
+            );
+            let message = error.message();
+            assert!(message.contains(expected_phrase), "{route}: {message}");
+            assert!(!message.contains("operator-user"), "{route}: {message}");
+            assert!(!message.contains("super-secret"), "{route}: {message}");
+        }
+        assert!(
+            destination.received_requests().await.unwrap().is_empty(),
+            "no request may reach the redirect destination"
+        );
+
+        // An initial operator-configured URL with embedded credentials still works.
+        let dir = tempfile::tempdir().unwrap();
+        let initial_url = format!("http://operator-user:super-secret@{dest_addr}/media/clip.mp4");
+        let mut file = fresh_file(dir.path(), &initial_url);
+        std::fs::create_dir_all(file.final_path.parent().unwrap()).unwrap();
+        let checkpoint = RecordingCheckpoint::default();
+        let bytes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let context = super::transfer::TransferContext {
+            egress: super::transfer::Egress::Direct,
+            checkpoint: &checkpoint,
+            cancel: &cancel,
+            live_bytes: &bytes,
+            limiter: None,
+            host_limiter: None,
+            backoff_unit: Duration::from_millis(1),
+            timeouts: Default::default(),
+            cadence: super::transfer::CheckpointCadence {
+                bytes: u64::MAX,
+                interval: WAIT_BOUND,
+            },
+            clock: super::transfer::system_clock(),
+            media_check: None,
+        };
+        super::transfer::transfer_file(&context, &mut file)
+            .await
+            .expect("initial operator URL with credentials should succeed");
+        let requests = destination.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 1);
+        assert!(
+            requests[0]
+                .headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("Basic ")),
+            "initial operator URL should preserve Basic credentials"
+        );
+    })
+    .await
+    .expect("direct HTTP redirect guard test timed out");
+}

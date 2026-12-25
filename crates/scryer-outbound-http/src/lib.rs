@@ -1297,7 +1297,7 @@ pub enum OutboundDestinationError {
     },
 }
 
-fn validate_parsed_http_url(
+fn validate_parsed_http_scheme_and_host(
     url: &reqwest::Url,
     label: &'static str,
 ) -> Result<(), OutboundDestinationError> {
@@ -1307,6 +1307,14 @@ fn validate_parsed_http_url(
     if url.host_str().is_none() {
         return Err(OutboundDestinationError::MissingHost { label });
     }
+    Ok(())
+}
+
+fn validate_parsed_http_url(
+    url: &reqwest::Url,
+    label: &'static str,
+) -> Result<(), OutboundDestinationError> {
+    validate_parsed_http_scheme_and_host(url, label)?;
     if !url.username().is_empty() || url.password().is_some() {
         return Err(OutboundDestinationError::EmbeddedCredentials { label });
     }
@@ -1989,8 +1997,32 @@ impl PinnedPluginHttpClientCache {
 }
 
 /// Same as [`prepare_plugin_http_target`] but for an already-parsed URL; use
-/// this to re-validate a redirect location before following it.
+/// this to re-validate a redirect location before following it. Validates the
+/// scheme (`http`/`https`), host presence, and absence of embedded credentials
+/// in addition to DNS/IP egress policy.
 pub async fn prepare_plugin_http_target_from_url(
+    url: reqwest::Url,
+    label: &'static str,
+    policy: &PluginEgressPolicy,
+) -> Result<PinnedPluginHttpTarget, OutboundDestinationError> {
+    validate_parsed_http_url(&url, label)?;
+    prepare_plugin_http_target_from_validated_url(url, label, policy).await
+}
+
+/// Like [`prepare_plugin_http_target_from_url`], but allows embedded URL
+/// credentials on an initial operator-supplied HTTP(S) URL. Never use this for
+/// redirect hops; redirect locations must go through
+/// [`prepare_plugin_http_target_from_url`].
+pub async fn prepare_plugin_http_target_from_url_allowing_credentials(
+    url: reqwest::Url,
+    label: &'static str,
+    policy: &PluginEgressPolicy,
+) -> Result<PinnedPluginHttpTarget, OutboundDestinationError> {
+    validate_parsed_http_scheme_and_host(&url, label)?;
+    prepare_plugin_http_target_from_validated_url(url, label, policy).await
+}
+
+async fn prepare_plugin_http_target_from_validated_url(
     url: reqwest::Url,
     label: &'static str,
     policy: &PluginEgressPolicy,
@@ -5105,6 +5137,130 @@ mod tests {
                 panic!("{raw} should be allowed for self-hosted plugins: {error}")
             });
         }
+    }
+
+    #[tokio::test]
+    async fn plugin_http_target_from_url_validates_scheme_and_credentials() {
+        enum Expect {
+            Ok,
+            UnsupportedScheme,
+            EmbeddedCredentials,
+            BlockedMetadata,
+        }
+
+        let policy = PluginEgressPolicy::default();
+        for (raw, expected) in [
+            ("ftp://127.0.0.1/file.mkv", Expect::UnsupportedScheme),
+            ("ws://127.0.0.1/file.mkv", Expect::UnsupportedScheme),
+            ("wss://127.0.0.1/file.mkv", Expect::UnsupportedScheme),
+            ("file:///etc/passwd", Expect::UnsupportedScheme),
+            ("gopher://127.0.0.1/1", Expect::UnsupportedScheme),
+            ("data:text/plain,hello", Expect::UnsupportedScheme),
+            (
+                "http://user:secret-pass@127.0.0.1/file.mkv",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "https://user@127.0.0.1/file.mkv",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "https://:secret-pass@127.0.0.1/file.mkv",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "http://user:secret-pass@169.254.169.254/latest/meta-data/",
+                Expect::EmbeddedCredentials,
+            ),
+            ("http://169.254.169.254/", Expect::BlockedMetadata),
+            ("http://127.0.0.1/file.mkv", Expect::Ok),
+            ("https://127.0.0.1/file.mkv", Expect::Ok),
+            ("http://[fd00::1]/file.mkv", Expect::Ok),
+        ] {
+            let url = reqwest::Url::parse(raw).expect("test URL should parse");
+            let result = prepare_plugin_http_target_from_url(url, "plugin redirect", &policy).await;
+            match expected {
+                Expect::Ok => {
+                    result.unwrap_or_else(|error| panic!("{raw} should be accepted: {error}"));
+                }
+                Expect::UnsupportedScheme => {
+                    let error = result
+                        .err()
+                        .unwrap_or_else(|| panic!("{raw} must fail with UnsupportedScheme"));
+                    assert!(
+                        matches!(error, OutboundDestinationError::UnsupportedScheme { .. }),
+                        "{raw}: expected UnsupportedScheme, got {error:?}"
+                    );
+                    assert!(!error.to_string().contains("secret-pass"));
+                }
+                Expect::EmbeddedCredentials => {
+                    let error = result
+                        .err()
+                        .unwrap_or_else(|| panic!("{raw} must fail with EmbeddedCredentials"));
+                    assert!(
+                        matches!(error, OutboundDestinationError::EmbeddedCredentials { .. }),
+                        "{raw}: expected EmbeddedCredentials, got {error:?}"
+                    );
+                    let rendered = error.to_string();
+                    assert!(!rendered.contains("user"), "{rendered}");
+                    assert!(!rendered.contains("secret-pass"), "{rendered}");
+                }
+                Expect::BlockedMetadata => {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
+                        ),
+                        "{raw} must be rejected with BlockedLinkLocalOrMetadata"
+                    );
+                }
+            }
+        }
+
+        // Initial operator URLs may carry embedded credentials, while still
+        // rejecting non-HTTP schemes and cloud metadata destinations.
+        let allowed_initial = reqwest::Url::parse("http://user:secret-pass@127.0.0.1/file.mkv")
+            .expect("valid initial URL");
+        prepare_plugin_http_target_from_url_allowing_credentials(
+            allowed_initial,
+            "operator initial",
+            &policy,
+        )
+        .await
+        .expect("initial operator URL with credentials should prepare");
+
+        let bad_scheme_initial = reqwest::Url::parse("ftp://user:secret-pass@127.0.0.1/file.mkv")
+            .expect("valid ftp URL");
+        let err = prepare_plugin_http_target_from_url_allowing_credentials(
+            bad_scheme_initial,
+            "operator initial",
+            &policy,
+        )
+        .await
+        .err()
+        .expect("initial non-HTTP URL must fail");
+        assert!(matches!(
+            err,
+            OutboundDestinationError::UnsupportedScheme { .. }
+        ));
+        assert!(!err.to_string().contains("secret-pass"));
+
+        let metadata_initial =
+            reqwest::Url::parse("http://user:secret-pass@169.254.169.254/latest/meta-data/")
+                .expect("valid metadata URL");
+        let err = prepare_plugin_http_target_from_url_allowing_credentials(
+            metadata_initial,
+            "operator initial",
+            &policy,
+        )
+        .await
+        .err()
+        .expect("initial metadata URL must fail");
+        assert!(matches!(
+            err,
+            OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }
+        ));
+        assert!(!err.to_string().contains("secret-pass"));
     }
 
     #[tokio::test]

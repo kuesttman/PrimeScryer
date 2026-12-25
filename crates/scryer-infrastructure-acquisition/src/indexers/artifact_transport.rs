@@ -13,9 +13,10 @@ use scryer_application::{
 };
 use scryer_domain::{IndexerConfig, ProxyConfig};
 use scryer_outbound_http::{
-    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, RateLimitRegistry,
-    RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
-    prepare_plugin_http_target_from_url, proxy_reqwest_client,
+    DestinationKey, OutboundDestinationError, OutboundHttpClient, OutboundHttpError,
+    PluginEgressPolicy, RateLimitRegistry, RequestPolicy, generic_reqwest_client,
+    prepare_plugin_http_target, prepare_plugin_http_target_from_url,
+    prepare_plugin_http_target_from_url_allowing_credentials, proxy_reqwest_client,
 };
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
@@ -256,28 +257,64 @@ impl IndexerArtifactTransport {
         remaining: Duration,
         policy: &PluginEgressPolicy,
         egress: ArtifactEgress<'_>,
+        is_redirect: bool,
     ) -> AppResult<(reqwest::Client, url::Url)> {
         match egress {
             ArtifactEgress::Direct => {
-                let target = timeout(
-                    remaining,
-                    prepare_plugin_http_target_from_url(
-                        current.clone(),
-                        "indexer download artifact",
-                        policy,
-                    ),
-                )
-                .await
-                .map_err(|_| {
-                    AppError::DownloadSubmitUnavailable(
-                        "The download artifact fetch timed out.".into(),
+                let prepared = if is_redirect {
+                    timeout(
+                        remaining,
+                        prepare_plugin_http_target_from_url(
+                            current.clone(),
+                            "indexer download artifact",
+                            policy,
+                        ),
                     )
-                })?
-                .map_err(|_| {
-                    AppError::DownloadSubmitUnavailable(
-                        "Scryer refused an unsafe download artifact destination.".into(),
+                    .await
+                } else {
+                    timeout(
+                        remaining,
+                        prepare_plugin_http_target_from_url_allowing_credentials(
+                            current.clone(),
+                            "indexer download artifact",
+                            policy,
+                        ),
                     )
-                })?;
+                    .await
+                };
+                let target = prepared
+                    .map_err(|_| {
+                        AppError::DownloadSubmitUnavailable(
+                            "The download artifact fetch timed out.".into(),
+                        )
+                    })?
+                    .map_err(|error| match error {
+                        OutboundDestinationError::EmbeddedCredentials { .. } => {
+                            AppError::validation_refused(
+                                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID,
+                                "Download artifact redirect location must not include embedded credentials.",
+                            )
+                        }
+                        OutboundDestinationError::UnsupportedScheme { .. } => {
+                            AppError::validation_refused(
+                                crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
+                                "Download artifact redirects must use HTTP(S) or magnet URLs.",
+                            )
+                        }
+                        OutboundDestinationError::MissingHost { .. } => {
+                            AppError::validation_refused(
+                                if is_redirect {
+                                    crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID
+                                } else {
+                                    crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID
+                                },
+                                "Download artifact URL must include a host.",
+                            )
+                        }
+                        _ => AppError::DownloadSubmitUnavailable(
+                            "Scryer refused an unsafe download artifact destination.".into(),
+                        ),
+                    })?;
                 Ok((target.client().clone(), target.url().clone()))
             }
             ArtifactEgress::TransportProxy(proxy) => {
@@ -790,6 +827,7 @@ impl IndexerArtifactTransport {
         destination_cooldown_key: Option<DestinationKey>,
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
+        is_redirect: bool,
     ) -> AppResult<reqwest::Response> {
         let mut upgraded = current.clone();
         let upgrade = current.scheme() == "http";
@@ -813,7 +851,7 @@ impl IndexerArtifactTransport {
             };
             let attempt_deadline = Instant::now() + attempt_timeout;
             let (client, hop_url) = self
-                .hop_target(target, attempt_timeout, policy, egress)
+                .hop_target(target, attempt_timeout, policy, egress, is_redirect)
                 .await?;
             let remaining = attempt_deadline.saturating_duration_since(Instant::now());
             // The probe bounds the wait for HTTPS headers, not the lifetime of
@@ -980,6 +1018,7 @@ impl IndexerArtifactTransport {
                     destination_cooldown_key.clone(),
                     tally,
                     egress,
+                    hops > 0,
                 )
                 .await?;
             let mut captured = CapturedIndexerHttpResponse {
@@ -1114,6 +1153,7 @@ impl IndexerArtifactTransport {
                     destination_cooldown_key.clone(),
                     &tally,
                     egress,
+                    hops > 0,
                 )
                 .await?;
             if !response.status().is_success() {
@@ -3885,5 +3925,95 @@ mod tests {
 
         assert_eq!(client.calls.lock().unwrap().len(), 1);
         assert!(matches!(response, Some(ArtifactFetchResponse::Http(_))));
+    }
+
+    #[tokio::test]
+    async fn direct_artifact_redirects_reject_credentials_while_initial_url_allows_credentials() {
+        let destination = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/artifact.nzb"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "application/x-nzb")
+                    .set_body_bytes(b"<nzb/>".to_vec()),
+            )
+            .mount(&destination)
+            .await;
+
+        let origin = MockServer::start().await;
+        let dest_addr = destination.address();
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/redirect-creds"))
+            .respond_with(ResponseTemplate::new(302).insert_header(
+                "Location",
+                format!("http://operator-user:super-secret@{dest_addr}/artifact.nzb"),
+            ))
+            .mount(&origin)
+            .await;
+
+        let transport = transport_with_config(
+            Arc::new(CountingStats {
+                sent: AtomicU32::new(0),
+                gate: None,
+            }),
+            test_config(&origin.uri(), None),
+        );
+        let redirect_url = format!("{}/redirect-creds", origin.uri());
+
+        let resolve_error = transport
+            .resolve(Some("indexer"), &redirect_url, None)
+            .await
+            .expect_err("direct redirect with embedded credentials must fail in resolve");
+        assert_eq!(
+            resolve_error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID)
+        );
+        assert!(!resolve_error.to_string().contains("operator-user"));
+        assert!(!resolve_error.to_string().contains("super-secret"));
+
+        let fetch_error = transport
+            .fetch_response(Some("indexer"), &redirect_url)
+            .await
+            .err()
+            .expect("direct redirect with embedded credentials must fail in fetch_response");
+        assert_eq!(
+            fetch_error.validation_reason(),
+            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID)
+        );
+        assert!(!fetch_error.to_string().contains("operator-user"));
+        assert!(!fetch_error.to_string().contains("super-secret"));
+        assert!(
+            destination.received_requests().await.unwrap().is_empty(),
+            "no request may reach the credentialed redirect target"
+        );
+
+        // An initial operator-configured artifact URL with embedded credentials still works.
+        let initial_url = format!("http://operator-user:super-secret@{dest_addr}/artifact.nzb");
+        let initial_transport = transport_with_config(
+            Arc::new(CountingStats {
+                sent: AtomicU32::new(0),
+                gate: None,
+            }),
+            test_config(&destination.uri(), None),
+        );
+        let resolved = initial_transport
+            .resolve(Some("indexer"), &initial_url, None)
+            .await
+            .expect("initial operator URL with credentials should resolve");
+        assert!(matches!(resolved, ResolvedDownloadArtifact::Nzb { .. }));
+
+        let fetched = initial_transport
+            .fetch_response(Some("indexer"), &initial_url)
+            .await
+            .expect("initial operator URL with credentials should fetch");
+        assert!(matches!(fetched, Some(ArtifactFetchResponse::Http(_))));
+        let requests = destination.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert!(requests.iter().all(|req| {
+            req.headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("Basic "))
+        }));
     }
 }
