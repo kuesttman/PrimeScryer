@@ -74,6 +74,7 @@ import {
   type KindedExternalIdInput,
 } from "@/lib/utils/metadata-result-external-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { pendingImportReasonLabel } from "@/lib/pending-import-review";
 
 type PendingImportsContainerProps = {
   view: ViewId;
@@ -178,11 +179,7 @@ function isUsablePendingImportSearchSeed(
 }
 
 function summarizePendingImport(item: PendingImportItem, t: Translate): string {
-  const reasonKey = `pendingImports.reason.${item.reason}` as const;
-  const reasonLabel = t(reasonKey);
-  // Unknown reason codes fall through the dictionary unchanged; keep showing
-  // the raw code for those rather than the lookup key.
-  const parts = [reasonLabel === reasonKey ? item.reason : reasonLabel];
+  const parts = [pendingImportReasonLabel(item.reason, t)];
 
   if (item.query.trim()) {
     parts.push(item.query.trim());

@@ -16,10 +16,8 @@ import type {
   PendingImportBindingPreview,
   PendingImportItem,
 } from "@/lib/types";
-import {
-  canFixConflictMatch,
-  isResolvableConflict,
-} from "@/lib/pending-import-conflicts";
+import { isResolvableConflict } from "@/lib/pending-import-conflicts";
+import { describePendingImportDecision } from "@/lib/pending-import-review";
 
 export type PendingImportCardProps = {
   item: PendingImportItem;
@@ -121,22 +119,16 @@ export const PendingImportCard = React.memo(function PendingImportCard({
   const isInvalidOwnership = item.reason === "invalid_title_folder_ownership";
   const isFolderOwnershipChange =
     item.reason === "folder_ownership_changed_by_user";
-  const isOwnershipConflict =
-    item.reason === "title_already_owns_another_folder" ||
-    isFolderOwnershipChange ||
-    isInvalidOwnership;
-  // The title's first scan held its files until someone says which
-  // numbering they were named in; the choice links them all at once.
-  const isLayoutChoice =
-    item.reason === "library_layout_choice_required" && Boolean(item.titleId);
-  const canSearchOrBind =
-    !isOwnershipConflict &&
-    !isLayoutChoice &&
-    !(item.titleId && item.facet === "MOVIE");
-  // A movie bound to a title that already owns another folder can be matched
-  // again to the right title; the search replaces that binding.
-  const canFixMatch = canFixConflictMatch(item);
-  const showsTitleSearch = canFixMatch || (canSearchOrBind && !item.titleId);
+  const {
+    kind: decisionKind,
+    ownershipConflict: isOwnershipConflict,
+    layoutChoice: isLayoutChoice,
+    canSearchOrBind,
+    // A movie bound to a title that already owns another folder can be
+    // matched again to the right title; the search replaces that binding.
+    canFixMatch,
+  } = describePendingImportDecision(item);
+  const showsTitleSearch = decisionKind === "title";
   // The scan found the title but could not tell which episode the file's
   // absolute number means, so the operator picks it.
   const canAssignEpisode =
@@ -334,7 +326,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                   )}
           </p>
         ) : null}
-        {isActive && (canSearchOrBind || canFixMatch) ? (
+        {isActive && decisionKind !== "other" ? (
           <div className="space-y-3 rounded-lg border border-border/80 bg-background/60 p-3">
             {!showsTitleSearch ? (
               <PendingImportEpisodeBinding
