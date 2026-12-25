@@ -1615,7 +1615,7 @@ async fn preview_manual_import(
         parsed.episode = pack_member_episode_identity(title, path, &parsed, verified_pack.as_ref());
         // Translate community anime numbering into the catalog's own before the
         // suggestion lookups, so a file named in per-cour numbering points at
-        // the episode the user actually has. Inert without a bridge.
+        // the episode the user actually has.
         let layout_match = parsed
             .episode
             .as_ref()

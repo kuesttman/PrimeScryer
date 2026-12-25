@@ -976,10 +976,9 @@ fn leading_numbered_pack_episode(
 
 /// Rewrite one pack member's parsed identity into the catalog's numbering.
 ///
-/// `Ok(None)` means nothing changed — a non-anime title, a title with no
-/// bridge, or a member whose literal numbering was right all along — and the
-/// caller keeps today's behaviour exactly. Unresolved or ambiguous numbering
-/// becomes a hold.
+/// `Ok(None)` means nothing changed — a member whose literal numbering was
+/// right all along, or one no other reading places — and the caller keeps the
+/// literal identity. Unresolved or ambiguous numbering becomes a hold.
 fn translate_pack_member_numbering(
     title: &scryer_domain::Title,
     catalog: &[scryer_domain::Episode],
@@ -988,9 +987,6 @@ fn translate_pack_member_numbering(
     identity: &crate::ParsedEpisodeMetadata,
     reference_date: Option<chrono::NaiveDate>,
 ) -> Result<Option<crate::ParsedEpisodeMetadata>, crate::anime_numbering::NumberingResolution> {
-    let Some(bridge) = anime_numbering_bridge else {
-        return Ok(None);
-    };
     let single_title;
     let variants = if parsed_stem.normalized_title_variants.is_empty() {
         single_title = [parsed_stem.normalized_title.clone()];
@@ -1000,7 +996,7 @@ fn translate_pack_member_numbering(
     };
     let mut translated = identity.clone();
     let resolution = crate::anime_numbering::translate_parsed_episode_numbering(
-        bridge,
+        anime_numbering_bridge,
         title,
         catalog,
         &mut translated,
