@@ -2230,9 +2230,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 27 catalog source and comparison
     // types on top of its 1335 make 1362.
     // Catalog offer downloads add one payload, two inputs, and one enum.
+    // Importing loose files adds four objects and one input: 1368->1373.
     assert_eq!(
         public_types.len(),
-        1368,
+        1373,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2399,7 +2400,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // decision and decision page objects: OBJECT 599->606.
     // Merged with release 0.24.0: the 13 catalog objects on top of its 702
     // make 715.
-    assert_eq!(kind_count("OBJECT"), 717);
+    // Importing loose files adds four: 717->721.
+    assert_eq!(kind_count("OBJECT"), 721);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2445,7 +2447,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 263->265.
     // Merged with release 0.24.0: the two catalog source inputs on top of
     // its 309 make 311.
-    assert_eq!(kind_count("INPUT_OBJECT"), 314);
+    // Importing loose files adds its mapping: 314->315.
+    assert_eq!(kind_count("INPUT_OBJECT"), 315);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

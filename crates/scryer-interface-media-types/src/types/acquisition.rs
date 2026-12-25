@@ -1854,6 +1854,150 @@ pub struct ManualImportVerdictPayload {
     pub current_file: Option<ManualImportCurrentFilePayload>,
 }
 
+#[derive(InputObject)]
+/// The title and episodes one loose file holds, as the operator confirms them.
+pub struct LooseImportMappingInput {
+    /// Name of the file in the loose-file folder, without a path.
+    pub file_name: String,
+    /// Title the file belongs to; omitted identifies it from the file name. Required to import.
+    pub title_id: Option<ID>,
+    /// Episodes the file holds; empty reads them from the file name. Required to import.
+    #[graphql(default)]
+    pub episode_ids: Vec<ID>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One episode a loose file holds or could hold.
+pub struct LooseImportEpisodePayload {
+    /// Episode ID.
+    pub id: ID,
+    /// Season, episode, absolute number and name, for display.
+    pub label: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What importing one loose file would do.
+pub struct LooseImportItemPayload {
+    /// Name of the file in the loose-file folder.
+    pub file_name: String,
+    /// Whether the file would be imported.
+    pub ready: bool,
+    /// Title the file belongs to, or null when none was identified.
+    pub title_id: Option<ID>,
+    /// Name of that title, or null when none was identified.
+    pub title_name: Option<String>,
+    /// Episodes the file holds.
+    pub episodes: Vec<LooseImportEpisodePayload>,
+    /// Episodes the file name could also mean, when it does not decide alone.
+    pub candidates: Vec<LooseImportEpisodePayload>,
+    /// Whether the file name announces dual audio.
+    pub is_dual_audio: bool,
+    /// Path the file would be moved to, or null when it was not worked out. The parts of the name read from the video itself may differ in the import.
+    pub destination_path: Option<String>,
+    /// Whether the import would create the title's folder.
+    pub creates_title_folder: bool,
+    /// Library file that already holds one of the episodes, or null when none does.
+    pub existing_path: Option<String>,
+    /// Stable code for why the file would be refused, or null when it is ready.
+    pub refusal_reason: Option<String>,
+    /// Explanation of the refusal, or null when the file is ready.
+    pub refusal_message: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What importing the files of the loose-file folder would do.
+pub struct LooseImportPreviewPayload {
+    /// The files, by name.
+    pub items: Vec<LooseImportItemPayload>,
+    /// Video files found in the folder.
+    pub file_count: i32,
+    /// Whether the folder holds more files than the preview reports.
+    pub truncated: bool,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What happened to one loose file.
+pub struct LooseImportResultPayload {
+    /// Name of the file in the loose-file folder.
+    pub file_name: String,
+    /// Whether the file is now in the library.
+    pub imported: bool,
+    /// Path the file was moved to, or null when it was not imported.
+    pub destination_path: Option<String>,
+    /// Library file that already holds one of the episodes, or null when none does.
+    pub existing_path: Option<String>,
+    /// Stable code for why the file was not imported, or a warning on one that was; null when there is neither.
+    pub reason: Option<String>,
+    /// Explanation of the reason, or null when there is none.
+    pub message: Option<String>,
+}
+
+impl From<LooseImportMappingInput> for scryer_application::LooseImportMapping {
+    fn from(input: LooseImportMappingInput) -> Self {
+        Self {
+            file_name: input.file_name,
+            title_id: input.title_id.map(String::from),
+            episode_ids: input.episode_ids.into_iter().map(String::from).collect(),
+        }
+    }
+}
+
+impl From<scryer_application::LooseImportEpisode> for LooseImportEpisodePayload {
+    fn from(episode: scryer_application::LooseImportEpisode) -> Self {
+        Self {
+            id: episode.id.into(),
+            label: episode.label,
+        }
+    }
+}
+
+impl From<scryer_application::LooseImportItem> for LooseImportItemPayload {
+    fn from(item: scryer_application::LooseImportItem) -> Self {
+        let ready = item.refusal.is_none();
+        let (refusal_reason, refusal_message) = item
+            .refusal
+            .map(|refusal| (refusal.reason.to_string(), refusal.message))
+            .unzip();
+        Self {
+            file_name: item.file_name,
+            ready,
+            title_id: item.title_id.map(Into::into),
+            title_name: item.title_name,
+            episodes: item.episodes.into_iter().map(Into::into).collect(),
+            candidates: item.candidates.into_iter().map(Into::into).collect(),
+            is_dual_audio: item.is_dual_audio,
+            destination_path: item.destination_path,
+            creates_title_folder: item.creates_title_folder,
+            existing_path: item.existing_path,
+            refusal_reason,
+            refusal_message,
+        }
+    }
+}
+
+impl From<scryer_application::LooseImportPreview> for LooseImportPreviewPayload {
+    fn from(preview: scryer_application::LooseImportPreview) -> Self {
+        Self {
+            items: preview.items.into_iter().map(Into::into).collect(),
+            file_count: i32::try_from(preview.file_count).unwrap_or(i32::MAX),
+            truncated: preview.truncated,
+        }
+    }
+}
+
+impl From<scryer_application::LooseImportResult> for LooseImportResultPayload {
+    fn from(result: scryer_application::LooseImportResult) -> Self {
+        Self {
+            file_name: result.file_name,
+            imported: result.imported,
+            destination_path: result.destination_path,
+            existing_path: result.existing_path,
+            reason: result.reason,
+            message: result.message,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Series-movie target candidate for a manual import.
 pub struct ManualImportSeriesMovieTargetPayload {
