@@ -3367,6 +3367,30 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn psc77_scan_respects_literal_collisions_and_does_not_guess_missing_ranges() {
+        let title = title("Glass Harbor", MediaFacet::Series);
+        let mut episodes = (1..=28)
+            .map(|number| episode(&format!("ep-{number}"), "1", &number.to_string()))
+            .collect::<Vec<_>>();
+        episodes[17].title = Some("The Amber Gate".into());
+        episodes.push(episode("literal-s2e5", "2", "5"));
+        let mut bridge = crate::lib_tests::psc77_release_bridge();
+        let plain = "/library/Glass Harbor/Season 02/Glass Harbor - S02E05.mkv";
+        let named = "/library/Glass Harbor/Season 02/Glass Harbor - S02E05 - The Amber Gate.mkv";
+
+        assert_eq!(
+            scan_one(&title, &episodes, Some(&bridge), plain),
+            ["literal-s2e5"]
+        );
+        assert_eq!(scan_one(&title, &episodes, Some(&bridge), named), ["ep-18"]);
+        assert_eq!(scan_one(&title, &episodes, None, named), ["literal-s2e5"]);
+
+        episodes.pop();
+        bridge.seasons.pop();
+        assert!(scan_one(&title, &episodes, Some(&bridge), plain).is_empty());
+    }
+
     /// The catalog's name for the series differs from the first cour's title
     /// only by punctuation (`Mein*Star` against `Mein Star`), and the files
     /// name the bare franchise. That name is the series, not its first cour,

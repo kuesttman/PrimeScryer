@@ -32488,3 +32488,104 @@ async fn a_held_disc_import_lists_on_the_import_page_with_its_code() {
         Some(crate::error_reasons::import::DISC_NO_REMUX_POLICY)
     );
 }
+
+async fn psc77_import_catalog(fixture: &FailClosedPackFixture) -> Vec<Episode> {
+    let mut catalog = vec![fixture.episode.clone()];
+    for number in 2..=28 {
+        let mut episode = fixture.episode.clone();
+        episode.id = Id::new().0;
+        episode.episode_number = Some(number.to_string());
+        episode.episode_label = Some(format!("S01E{number:02}"));
+        episode.absolute_number = None;
+        episode.title = Some(if number == 18 {
+            "The Amber Gate".into()
+        } else {
+            format!("Tide {number}")
+        });
+        catalog.push(
+            fixture
+                .app
+                .services
+                .catalog
+                .shows
+                .create_episode(episode)
+                .await
+                .unwrap(),
+        );
+    }
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&fixture.title.id, Some(&psc77_release_bridge()))
+        .await
+        .unwrap();
+    catalog
+}
+
+#[tokio::test]
+async fn psc77_completed_import_links_release_s02e05_to_catalog_s01e18() {
+    let fixture = fail_closed_pack_fixture().await;
+    let catalog = psc77_import_catalog(&fixture).await;
+    let release = "Fail.Closed.Pack.S02E05.1080p.WEB-DL.H264-GRP";
+    let source_dir = tempfile::tempdir().unwrap();
+    let source = write_pack_video(source_dir.path(), &format!("{release}.mkv"));
+    let completed = series_pack_completed_download(
+        "psc77-completed",
+        &fixture.title.id,
+        release,
+        source_dir.path(),
+    );
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let result =
+        crate::import::import::import_completed_download(&fixture.app, &fixture.user, &completed)
+            .await
+            .unwrap();
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    assert_eq!(result.episode_ids, [catalog[17].id.clone()]);
+    assert!(source.exists());
+}
+
+#[tokio::test]
+async fn psc77_manual_preview_uses_episode_title_evidence_to_override_a_literal_collision() {
+    let fixture = fail_closed_pack_fixture().await;
+    let mut catalog = psc77_import_catalog(&fixture).await;
+    let literal = create_pack_episode_in_season(
+        &fixture.app,
+        &fixture.user,
+        &fixture.title.id,
+        2,
+        5,
+        None,
+        "standard",
+    )
+    .await;
+    catalog.push(literal.clone());
+
+    for (suffix, expected) in [("", &literal.id), (".The.Amber.Gate", &catalog[17].id)] {
+        let release = format!("Fail.Closed.Pack.S02E05{suffix}.1080p.WEB-DL.H264-GRP");
+        let source_dir = tempfile::tempdir().unwrap();
+        write_pack_video(source_dir.path(), &format!("{release}.mkv"));
+        let evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
+            release_name: Some(release),
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        };
+        let suggested =
+            crate::import::workflow::preview_manual_import_suggested_episode_ids_for_tests(
+                &fixture.app,
+                source_dir.path(),
+                &fixture.title,
+                &evidence,
+                &catalog,
+            )
+            .await
+            .unwrap();
+        assert_eq!(suggested, [Some(expected.to_string())], "{suffix}");
+    }
+}

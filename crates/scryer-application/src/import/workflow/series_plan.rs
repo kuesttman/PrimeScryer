@@ -3232,6 +3232,40 @@ mod series_plan_tests {
     }
 
     #[test]
+    fn psc77_import_pack_verifies_only_the_15_members_of_release_season_two() {
+        let title = scene_pack_title();
+        let mut bridge = crate::lib_tests::psc77_release_bridge();
+        let catalog: Vec<_> = (1..=28)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect();
+        let evidence = ReleaseEvidence::ScryerSubmission {
+            title_id: title.id.clone(),
+            facet: "series".into(),
+            source_title: Some("Quiet Meridian S02 Complete 1080p WEB-DL-FIXTUREGRP".into()),
+            observed_release_name: None,
+            release_size_bytes: None,
+            release_listing_json: None,
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            scope: SubmissionScope::Collection { collection_id: "season-1".into() },
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        };
+        let EpisodePackVerification::Verified(pack) =
+            verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)
+        else {
+            panic!("closed release season should verify");
+        };
+        for (index, episode) in catalog.iter().enumerate() {
+            assert_eq!(pack.vouches_for(episode), index >= 13);
+        }
+
+        bridge.seasons[1].episode_count = None;
+        assert!(matches!(
+            verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None),
+            EpisodePackVerification::Unresolved
+        ));
+    }
+
+    #[test]
     fn translated_cour_pack_verification_intersects_the_acquired_scope() {
         let title = anime_pack_title();
         let bridge = anime_pack_bridge();
