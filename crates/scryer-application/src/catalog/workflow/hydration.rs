@@ -1078,6 +1078,15 @@ impl AppUseCase {
         targets: Vec<HydrationTarget>,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
     ) -> AppResult<HydrationBatchOutcome> {
+        self.in_catalog_numbering_pass(self.hydrate_title_batches(targets, cancel_token))
+            .await
+    }
+
+    async fn hydrate_title_batches(
+        &self,
+        targets: Vec<HydrationTarget>,
+        cancel_token: Option<&tokio_util::sync::CancellationToken>,
+    ) -> AppResult<HydrationBatchOutcome> {
         let mut targets_by_language = HashMap::<String, Vec<HydrationTarget>>::new();
         let titles = targets
             .iter()
@@ -1353,6 +1362,15 @@ impl AppUseCase {
         target: HydrationTarget,
         language: &str,
     ) -> AppResult<Title> {
+        self.in_catalog_numbering_pass(self.hydrate_single_title(target, language))
+            .await
+    }
+
+    async fn hydrate_single_title(
+        &self,
+        target: HydrationTarget,
+        language: &str,
+    ) -> AppResult<Title> {
         self.emit_hydration_started(&target.title).await;
         match target.title.facet {
             MediaFacet::Movie => {
@@ -1558,7 +1576,15 @@ impl AppUseCase {
     /// title is now pinned to `official`, a single-title hydration rebuilds
     /// the bridge in the background. A failed rebuild is logged and left to
     /// the next hydration.
+    ///
+    /// The cleared bridge moves the catalog offers it translated, also when no
+    /// hydration follows, so the change is a numbering pass of its own.
     pub(crate) async fn reconcile_numbering_bridge_after_setting_change(&self, title: &Title) {
+        self.in_catalog_numbering_pass(self.reconcile_numbering_bridge(title))
+            .await;
+    }
+
+    async fn reconcile_numbering_bridge(&self, title: &Title) {
         let preference = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
         match self
             .services
@@ -2532,6 +2558,11 @@ impl AppUseCase {
 }
 impl AppUseCase {
     pub async fn hydrate_all_titles_for_current_language(&self) -> AppResult<u32> {
+        self.in_catalog_numbering_pass(self.hydrate_all_titles())
+            .await
+    }
+
+    async fn hydrate_all_titles(&self) -> AppResult<u32> {
         const HYDRATE_ALL_TITLES_BATCH_SIZE: usize = 100;
 
         let mut refreshed = 0_u32;

@@ -10,7 +10,6 @@ export type PendingImportSearchAttempt = {
   query: string;
   resultCount: number;
   topResults: string[];
-  summary: string;
 };
 
 export type PendingImportItem = {
@@ -31,6 +30,9 @@ export type PendingImportItem = {
   yearHint?: number | null;
   reason: string;
   searchAttempts: PendingImportSearchAttempt[];
+  /** Size the scanner recorded; null for folders and for files it never sized. */
+  sizeBytes?: number | string | null;
+  createdAt: string;
 };
 
 export type PendingImportConnection = {

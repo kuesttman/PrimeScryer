@@ -13918,6 +13918,59 @@ const it: LocaleDictionary = {
     "I file usano le stagioni della community",
   "pendingImports.layoutChoice.failed":
     "Impossibile salvare la numerazione della libreria.",
+  "pendingImports.review.start": "Rivedi uno alla volta",
+  "pendingImports.review.backToList": "Torna all'elenco",
+  "pendingImports.review.position": "Revisione {{current}} di {{total}}",
+  "pendingImports.review.skip": "Salta",
+  "pendingImports.review.dossierTitle": "Dossier del file",
+  "pendingImports.review.queuedSince": "In coda dal",
+  "pendingImports.review.scannerRead": "Cosa ha letto la scansione",
+  "pendingImports.review.readQuery": "Testo cercato",
+  "pendingImports.review.readPathId": "ID nel percorso",
+  "pendingImports.review.scannerSearches": "Ricerche fatte dalla scansione",
+  "pendingImports.review.attemptNoResults": "nessun risultato",
+  "pendingImports.review.attemptResultsOne": "1 risultato",
+  "pendingImports.review.attemptResultsOther": "{{count}} risultati",
+  "pendingImports.review.titleQuestion": "Che titolo è?",
+  "pendingImports.review.episodeQuestion": "Che episodio è?",
+  "pendingImports.review.otherQuestion": "Un altro tipo di decisione",
+  "pendingImports.review.otherHelp":
+    "Questo elemento richiede una decisione sulla cartella o sulla numerazione, non sull'identità. Va risolto nell'elenco.",
+  "pendingImports.review.showInList": "Mostra nell'elenco",
+  "pendingImports.review.scannerSuggestion": "Suggerimento della scansione",
+  "pendingImports.review.noSuggestion":
+    "La scansione non ha suggerimenti per questo file.",
+  "pendingImports.review.acceptSuggestion": "Accetta il suggerimento",
+  "pendingImports.review.chooseOther": "Scegli altri episodi",
+  "pendingImports.review.markUnknown": "Segna come sconosciuto",
+  "pendingImports.review.unknownConfirmTitle": "Segnare come sconosciuto?",
+  "pendingImports.review.unknownConfirmDescription":
+    "L'elemento passa in Importazioni ignorate. Nessun file viene spostato, rinominato o eliminato, e potrà ancora essere abbinato in seguito.",
+  "pendingImports.review.resolvedElsewhere":
+    "Qualcun altro ha già risolto questo elemento. La coda è stata aggiornata.",
+  "pendingImports.review.shortcuts": "Scorciatoie da tastiera",
+  "pendingImports.review.shortcutItem": "Salta / precedente",
+  "pendingImports.review.shortcutCandidate": "Candidato",
+  "pendingImports.review.shortcutAccept": "Accetta",
+  "pendingImports.review.shortcutUnknown": "Sconosciuto",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidato {{current}} di {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Per associare questo elemento a un titolo serve l’autorizzazione «{{permission}}» in questa libreria. Puoi saltarlo o segnarlo come sconosciuto.",
+  "pendingImports.review.evidence.pathId":
+    "L'ID nel percorso corrisponde: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "L'anno corrisponde: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "L'anno è diverso: {{candidate}}, il file indica {{file}}",
+  "pendingImports.review.evidence.scanResult": "Trovato dalla scansione",
+  "pendingImports.reason.episode_lookup_failed":
+    "Il titolo è noto, ma non è stato possibile identificare l'episodio",
+  "pendingImports.reason.no_metadata_search_results":
+    "La ricerca dei metadati non ha restituito risultati",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "La ricerca dei metadati ha restituito dei candidati, ma nessuno è stato accettato automaticamente",
+  "pendingImports.reason.metadata_search_failed":
+    "La ricerca dei metadati non è riuscita durante la scansione",
   "settings.lifecycleExecutionReason.playbackHold":
     "In attesa: questo titolo è in riproduzione su un server multimediale.",
   "settings.lifecycleExecutionReason.playbackUnknown":

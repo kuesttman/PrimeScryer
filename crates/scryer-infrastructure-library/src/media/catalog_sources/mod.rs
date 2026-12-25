@@ -19,6 +19,7 @@
 mod cipher;
 mod comparison;
 mod decisions;
+mod numbering_changes;
 mod offer_downloads;
 mod prune;
 mod reads;
@@ -29,6 +30,7 @@ mod sync;
 mod tests;
 
 pub use cipher::KeyedSourceUrlCipher;
+pub(in crate::media) use numbering_changes::{EpisodeNumberChanges, record_bridge_change_tx};
 
 use chrono::{DateTime, Timelike, Utc};
 use scryer_application::catalog_sources::domain::{SyncInterval, known_reason};

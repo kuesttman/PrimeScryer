@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, TriangleAlertIcon } from "lucide-react";
+import { ChevronDown, ListChecks, TriangleAlertIcon } from "lucide-react";
 import { useClient } from "urql";
 import { useSearchParams } from "react-router";
 
@@ -8,7 +8,10 @@ import {
   AssignEpisodeFileDialog,
   type AssignEpisodeFileOutcome,
 } from "@/components/dialogs/assign-episode-file-dialog";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
 import type { EpisodeTargetEpisode } from "@/lib/utils/episode-target";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
@@ -27,6 +30,7 @@ import {
 } from "@/lib/pending-import-selection";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PendingImportCard } from "@/components/containers/pending-import-card";
+import { PendingImportReview } from "@/components/containers/pending-import-review";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +56,7 @@ import {
   pendingImportTitleSearchQuery,
 } from "@/lib/graphql/queries";
 import { isAbortError, makeAbortableFetch } from "@/lib/graphql/urql-client";
+import { useSessionUser } from "@/lib/hooks/use-auth";
 import type {
   PendingImportBindingEpisode,
   PendingImportBindingPreview,
@@ -67,6 +72,10 @@ import {
   normalizeLibraryFilterSelection,
   selectedLibraryIdsToQueryValue,
 } from "@/lib/utils/library-filter";
+import {
+  hasLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
 import {
@@ -74,6 +83,15 @@ import {
   type KindedExternalIdInput,
 } from "@/lib/utils/metadata-result-external-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  clampReviewIndex,
+  describePendingImportDecision,
+  isRepeatedClick,
+  nextReviewCursor,
+  pendingImportReasonLabel,
+  previousReviewCursor,
+  reviewPosition,
+} from "@/lib/pending-import-review";
 
 type PendingImportsContainerProps = {
   view: ViewId;
@@ -81,8 +99,26 @@ type PendingImportsContainerProps = {
 };
 
 const PAGE_SIZE = 50;
+const QUEUE_STATUSES: readonly PendingImportStatus[] = ["PENDING", "IGNORED"];
+// Stands for "no candidates" without a new array on every render.
+const NO_SEARCH_RESULTS: MetadataSearchResult[] = [];
+// Where focus lands inside the element the review hands it back to.
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 /** The server's largest pending-imports page, used when selecting every import. */
 const SELECT_ALL_PAGE_SIZE = 200;
+
+/**
+ * The action reached an item that is no longer in the queue: someone else
+ * matched or removed it after this page was loaded.
+ */
+function isPendingImportGone(error: unknown): boolean {
+  return hasGraphQlErrorReason(
+    error,
+    "LIBRARY_PENDING_IMPORT_NOT_FOUND",
+    "NOT_FOUND",
+  );
+}
 
 type MetadataSearchResult = {
   tvdbId: string;
@@ -178,11 +214,7 @@ function isUsablePendingImportSearchSeed(
 }
 
 function summarizePendingImport(item: PendingImportItem, t: Translate): string {
-  const reasonKey = `pendingImports.reason.${item.reason}` as const;
-  const reasonLabel = t(reasonKey);
-  // Unknown reason codes fall through the dictionary unchanged; keep showing
-  // the raw code for those rather than the lookup key.
-  const parts = [reasonLabel === reasonKey ? item.reason : reasonLabel];
+  const parts = [pendingImportReasonLabel(item.reason, t)];
 
   if (item.query.trim()) {
     parts.push(item.query.trim());
@@ -237,14 +269,22 @@ function viewForPendingImportFacet(
   }
 }
 
-function pendingImportKnownTitleHref(item: PendingImportItem): string | null {
+function pendingImportKnownTitleHref(
+  item: PendingImportItem,
+  librarySlugById: ReadonlyMap<string, string>,
+): string | null {
   const titleId = item.titleId?.trim();
   if (!titleId) {
     return null;
   }
 
   const titleSlug = item.titleSlug?.trim() || null;
-  const librarySlug = item.librarySlug?.trim() || null;
+  // The queue rows do not carry the library slug. It comes from the library
+  // list at render time, so the list arriving never reads the queue again.
+  const librarySlug =
+    item.librarySlug?.trim() ||
+    librarySlugById.get(item.libraryId)?.trim() ||
+    null;
   const path = buildOverviewDetailPath(
     viewForPendingImportFacet(item.facet),
     librarySlug,
@@ -363,6 +403,7 @@ export const PendingImportsContainer = React.memo(
     const [searchParams, setSearchParams] = useSearchParams();
     const setGlobalStatus = useGlobalStatus();
     const t = useTranslate();
+    const sessionUser = useSessionUser();
     const facet = facetForView(view);
     const { dismissFacetReviewToasts } = useLibraryScanProgress();
     const facetId = facet?.id;
@@ -378,6 +419,12 @@ export const PendingImportsContainer = React.memo(
         totalCount: 0,
         items: [],
       });
+    // Which view, library filter and offset `pendingConnection` belongs to, so
+    // switching pages or filters never renders the previous page under the new
+    // cursor before the next read starts.
+    const [pendingConnectionKey, setPendingConnectionKey] = React.useState<
+      string | null
+    >(null);
     const [ignoredConnection, setIgnoredConnection] =
       React.useState<PendingImportConnection>({
         totalCount: 0,
@@ -426,6 +473,14 @@ export const PendingImportsContainer = React.memo(
     const [ignoreTargetItems, setIgnoreTargetItems] = React.useState<
       PendingImportItem[]
     >([]);
+    // Review mode walks the pending queue one item at a time. `?review=1`
+    // opens it directly, so another page can link straight into it.
+    const [reviewing, setReviewing] = React.useState(
+      () => searchParams.get("review") === "1",
+    );
+    const [reviewIndex, setReviewIndex] = React.useState(0);
+    // The ignore confirmation asked from review mode says "unknown".
+    const [ignoreAsUnknown, setIgnoreAsUnknown] = React.useState(false);
     const [selectedImports, setSelectedImports] = React.useState<
       PendingImportItem[]
     >([]);
@@ -484,6 +539,18 @@ export const PendingImportsContainer = React.memo(
       null,
     );
     const assignRequestRef = React.useRef(0);
+    // The id of the active item as it is now, for work that finishes after
+    // the person moved on: a decision that settles late clears the active
+    // item only if it is still the one it decided.
+    const activeItemIdRef = React.useRef<string | null>(null);
+    // Bumped whenever the active item changes. An episode preview that
+    // answers late belongs to an item no longer on screen and is dropped.
+    const bindingRequestRef = React.useRef(0);
+    // The newest read per list. An answer for another library, another page
+    // or an earlier re-read is dropped, its loading flag included.
+    const queueRequestIdsRef = React.useRef<
+      Record<PendingImportStatus, number>
+    >({ PENDING: 0, IGNORED: 0 });
     const inFlightPendingImportActionsRef = React.useRef<Set<string>>(
       new Set(),
     );
@@ -518,9 +585,19 @@ export const PendingImportsContainer = React.memo(
           }
           const nextLibraries = (data?.libraries ?? []) as LibraryRecord[];
           setLibraries(nextLibraries);
-          setSelectedLibraryIds((current) =>
-            normalizeLibraryFilterSelection(current, nextLibraries),
-          );
+          // The filter is a request variable. It keeps its identity unless
+          // the libraries that arrived really change it (a selected library
+          // is gone), so loading them does not read the queue a second time.
+          setSelectedLibraryIds((current) => {
+            const next = normalizeLibraryFilterSelection(
+              current,
+              nextLibraries,
+            );
+            return next.length === current.length &&
+              next.every((libraryId, index) => libraryId === current[index])
+              ? current
+              : next;
+          });
         })
         .catch((error) => {
           if (!cancelled) {
@@ -541,6 +618,8 @@ export const PendingImportsContainer = React.memo(
     }, [client, setGlobalStatus, t, view]);
 
     const clearActiveItem = React.useCallback(() => {
+      activeItemIdRef.current = null;
+      bindingRequestRef.current += 1;
       setActiveItemRef(null);
       setSearchQuery("");
       setSearchYear(null);
@@ -554,6 +633,14 @@ export const PendingImportsContainer = React.memo(
       setExpandedBindingSeasonKeys([]);
       setIgnoreTargetItems([]);
     }, []);
+    const clearActiveItemIfStill = React.useCallback(
+      (itemId: string) => {
+        if (activeItemIdRef.current === itemId) {
+          clearActiveItem();
+        }
+      },
+      [clearActiveItem],
+    );
 
     const activeItem = React.useMemo(() => {
       if (!activeItemRef) {
@@ -585,6 +672,11 @@ export const PendingImportsContainer = React.memo(
       ignoredConnection.totalCount,
     );
 
+    const pendingFilterKey = `${view}:${
+      selectedLibraryIdsToQueryValue(selectedLibraryIds)?.join(",") ?? ""
+    }`;
+    const pendingPageKey = `${pendingFilterKey}@${pendingOffset}`;
+
     const fetchPendingImportsPage = React.useCallback(
       async (
         status: PendingImportStatus,
@@ -604,21 +696,20 @@ export const PendingImportsContainer = React.memo(
           throw queryError;
         }
 
-        const connection = (data?.pendingImports ?? {
+        return (data?.pendingImports ?? {
           totalCount: 0,
           items: [],
         }) as PendingImportConnection;
-        return {
-          ...connection,
-          items: connection.items.map((item) => ({
-            ...item,
-            librarySlug:
-              item.librarySlug ?? librarySlugById.get(item.libraryId) ?? null,
-          })),
-        };
       },
-      [client, librarySlugById, selectedLibraryIds, view],
+      // Only what the request sends. Anything used to display the rows stays
+      // out of here: a new identity re-runs both queue loads.
+      [client, selectedLibraryIds, view],
     );
+
+    const correctedPendingPageRef = React.useRef<{
+      offset: number;
+      fetchPage: typeof fetchPendingImportsPage;
+    } | null>(null);
 
     const refresh = React.useCallback(
       async (
@@ -636,6 +727,10 @@ export const PendingImportsContainer = React.memo(
         const setConnection =
           status === "IGNORED" ? setIgnoredConnection : setPendingConnection;
 
+        const requestId = (queueRequestIdsRef.current[status] += 1);
+        const isCurrent = () =>
+          queueRequestIdsRef.current[status] === requestId;
+
         setLoading(true);
         setError(null);
 
@@ -645,21 +740,55 @@ export const PendingImportsContainer = React.memo(
             status,
             nextOffset,
           );
+          if (!isCurrent()) {
+            return null;
+          }
 
           if (
             nextConnection.totalCount > 0 &&
-            nextOffset >= nextConnection.totalCount
+            (nextOffset >= nextConnection.totalCount ||
+              (status === "PENDING" && nextConnection.items.length === 0))
           ) {
-            nextOffset = Math.max(
-              0,
+            const lastOffset =
               Math.floor((nextConnection.totalCount - 1) / PAGE_SIZE) *
-                PAGE_SIZE,
+              PAGE_SIZE;
+            // A stale count can still include the vanished page. In that
+            // case read the previous page, or recheck offset zero once.
+            nextOffset = Math.min(
+              lastOffset,
+              Math.max(0, nextOffset - PAGE_SIZE),
             );
             nextConnection = await fetchPendingImportsPage(status, nextOffset);
+            if (!isCurrent()) {
+              return null;
+            }
           }
 
+          if (status === "PENDING" && nextConnection.items.length === 0) {
+            if (nextOffset > 0 && nextConnection.totalCount > 0) {
+              // Another concurrent change can empty the fallback page too.
+              // Let the operator retry rather than chase the moving queue.
+              setError(t("pendingImports.loadFailed"));
+              return null;
+            }
+            nextOffset = 0;
+            nextConnection = { ...nextConnection, totalCount: 0 };
+          }
+
+          if (status === "PENDING" && nextOffset !== pageOffset) {
+            // The corrected page is already loaded. Do not fetch it again
+            // when updating the cursor triggers the page effect.
+            correctedPendingPageRef.current = {
+              offset: nextOffset,
+              fetchPage: fetchPendingImportsPage,
+            };
+            setReviewIndex(PAGE_SIZE - 1);
+          }
           setOffset(nextOffset);
           setConnection(nextConnection);
+          if (status === "PENDING") {
+            setPendingConnectionKey(`${pendingFilterKey}@${nextOffset}`);
+          }
           const refreshedItems = new Map(
             nextConnection.items.map((item) => [item.id, item]),
           );
@@ -670,28 +799,56 @@ export const PendingImportsContainer = React.memo(
           );
           return nextConnection;
         } catch (err) {
-          setError(
-            userFacingGraphQlErrorMessage(
-              err,
-              t("pendingImports.loadFailed"),
-              t,
-            ),
-          );
+          if (isCurrent()) {
+            setError(
+              userFacingGraphQlErrorMessage(
+                err,
+                t("pendingImports.loadFailed"),
+                t,
+              ),
+            );
+          }
           return null;
         } finally {
-          setLoading(false);
-          setLoaded(true);
+          // A newer read owns the loading flag from the moment it starts.
+          if (isCurrent()) {
+            setLoading(false);
+            setLoaded(true);
+          }
         }
       },
-      [fetchPendingImportsPage, t],
+      [fetchPendingImportsPage, pendingFilterKey, t],
     );
 
-    const refreshAll = React.useCallback(async () => {
-      await Promise.all([
-        refresh("PENDING", pendingOffset),
-        refresh("IGNORED", ignoredOffset),
-      ]);
+    // Work that finishes later (a decision, a dialog) re-reads the queue as it
+    // is by then: the filter and the page of that moment, never the ones
+    // captured when the work started. Declared before the effects that load
+    // the lists, so they always find it current.
+    const latestQueueRef = React.useRef({
+      refresh,
+      pendingOffset,
+      ignoredOffset,
+    });
+    React.useEffect(() => {
+      latestQueueRef.current = { refresh, pendingOffset, ignoredOffset };
     }, [ignoredOffset, pendingOffset, refresh]);
+    const reloadQueue = React.useCallback(
+      async (statuses: readonly PendingImportStatus[] = QUEUE_STATUSES) => {
+        const latest = latestQueueRef.current;
+        await Promise.all(
+          statuses.map((status) =>
+            latest.refresh(
+              status,
+              status === "IGNORED"
+                ? latest.ignoredOffset
+                : latest.pendingOffset,
+            ),
+          ),
+        );
+      },
+      [],
+    );
+    const refreshAll = React.useCallback(() => reloadQueue(), [reloadQueue]);
 
     const [selectingAll, setSelectingAll] = React.useState(false);
     // Bumped whenever the library filter or view changes. A select-all that
@@ -729,8 +886,16 @@ export const PendingImportsContainer = React.memo(
     }, [fetchPendingImportsPage, t]);
 
     React.useEffect(() => {
+      const corrected = correctedPendingPageRef.current;
+      correctedPendingPageRef.current = null;
+      if (
+        corrected?.offset === pendingOffset &&
+        corrected.fetchPage === fetchPendingImportsPage
+      ) {
+        return;
+      }
       void refresh("PENDING", pendingOffset);
-    }, [pendingOffset, refresh]);
+    }, [fetchPendingImportsPage, pendingOffset, refresh]);
 
     React.useEffect(() => {
       void refresh("IGNORED", ignoredOffset);
@@ -745,6 +910,7 @@ export const PendingImportsContainer = React.memo(
       setIgnoredOpen(false);
       setSelectedImports([]);
       setConflictDialog(null);
+      setReviewIndex(0);
       clearActiveItem();
     }, [clearActiveItem, selectedLibraryIds, view]);
 
@@ -779,6 +945,13 @@ export const PendingImportsContainer = React.memo(
       pendingLoaded,
       pendingLoading,
     ]);
+
+    const handleSearchedItemGone = React.useEffectEvent(() => {
+      setGlobalStatus(t("pendingImports.review.resolvedElsewhere"), {
+        level: "WARNING",
+      });
+      void refreshAll();
+    });
 
     React.useEffect(() => {
       if (!activeItemRef) {
@@ -826,6 +999,11 @@ export const PendingImportsContainer = React.memo(
           })
           .catch((err: unknown) => {
             if (!active || isAbortError(err)) {
+              return;
+            }
+            if (isPendingImportGone(err)) {
+              setSearchResults([]);
+              handleSearchedItemGone();
               return;
             }
             const message = userFacingGraphQlErrorMessage(
@@ -877,6 +1055,9 @@ export const PendingImportsContainer = React.memo(
 
     const handleOpenSearch = React.useCallback(
       (item: PendingImportItem) => {
+        activeItemIdRef.current = item.id;
+        const requestId = (bindingRequestRef.current += 1);
+        const isCurrent = () => bindingRequestRef.current === requestId;
         setActiveItemRef({ id: item.id, status: item.status });
         setSearchResults([]);
         setSearchError(null);
@@ -885,6 +1066,9 @@ export const PendingImportsContainer = React.memo(
         setSearchYear(typeof item.yearHint === "number" ? item.yearHint : null);
         setBindingPreview(null);
         setBindingError(null);
+        // A preview still in flight for the previous item no longer owns the
+        // loading flag.
+        setBindingLoading(false);
         setSelectedEpisodeIds([]);
         setExpandedBindingSeasonKeys([]);
 
@@ -898,6 +1082,9 @@ export const PendingImportsContainer = React.memo(
             .toPromise()
             .then(({ data, error }) => {
               if (error) throw error;
+              if (!isCurrent()) {
+                return;
+              }
               const preview = data?.pendingImportBindingPreview as
                 PendingImportBindingPreview | undefined;
               const bindingPreview = preview ?? null;
@@ -913,6 +1100,16 @@ export const PendingImportsContainer = React.memo(
               );
             })
             .catch((err: unknown) => {
+              if (!isCurrent()) {
+                return;
+              }
+              if (isPendingImportGone(err)) {
+                setGlobalStatus(t("pendingImports.review.resolvedElsewhere"), {
+                  level: "WARNING",
+                });
+                void refreshAll();
+                return;
+              }
               const message = userFacingGraphQlErrorMessage(
                 err,
                 t("pendingImports.bindPreviewLoadFailed"),
@@ -921,7 +1118,11 @@ export const PendingImportsContainer = React.memo(
               setBindingError(message);
               setGlobalStatus(message, { level: "ERROR" });
             })
-            .finally(() => setBindingLoading(false));
+            .finally(() => {
+              if (isCurrent()) {
+                setBindingLoading(false);
+              }
+            });
           return;
         }
 
@@ -931,7 +1132,7 @@ export const PendingImportsContainer = React.memo(
             item.displayName.trim();
         setSearchQuery(seedQuery);
       },
-      [client, setGlobalStatus, t],
+      [client, refreshAll, setGlobalStatus, t],
     );
 
     const handleRequestIgnore = React.useCallback((item: PendingImportItem) => {
@@ -942,6 +1143,7 @@ export const PendingImportsContainer = React.memo(
         return;
       }
 
+      setIgnoreAsUnknown(false);
       setIgnoreTargetItems([item]);
     }, []);
 
@@ -975,8 +1177,6 @@ export const PendingImportsContainer = React.memo(
           titleId: title.id,
           titleName: title.name,
           titleSlug: title.slug ?? item.titleSlug ?? null,
-          librarySlug:
-            item.librarySlug ?? librarySlugById.get(item.libraryId) ?? null,
         };
 
         setPendingConnection((current) => {
@@ -1011,7 +1211,7 @@ export const PendingImportsContainer = React.memo(
           }));
         }
       },
-      [librarySlugById],
+      [],
     );
 
     const handleResolve = React.useCallback(
@@ -1031,6 +1231,7 @@ export const PendingImportsContainer = React.memo(
         }
         inFlightPendingImportActionsRef.current.add(itemId);
 
+        const queueAtDecision = latestQueueRef.current;
         setResolvingItemId(itemId);
         try {
           const { data, error: mutationError } = await client
@@ -1052,7 +1253,14 @@ export const PendingImportsContainer = React.memo(
           const mutationResult = data?.resolvePendingImport as
             ResolvePendingImportResult | undefined;
           dispatchNavigationBadgesRefresh();
-          if (mutationResult?.title) {
+          if (reviewing) {
+            // A resolved series folder may leave the queue or come back as
+            // files that still need an episode; the next step reads the
+            // queue instead of guessing which.
+            await reloadQueue(["PENDING"]);
+          } else if (latestQueueRef.current !== queueAtDecision) {
+            await refreshAll();
+          } else if (mutationResult?.title) {
             applyMatchedTitle(activeItem, mutationResult.title);
           }
 
@@ -1066,9 +1274,19 @@ export const PendingImportsContainer = React.memo(
                   mutationResult?.title?.name?.trim() || activeItem.displayName,
               },
             ),
+            // The review moves on to the next item, so it says what it did.
+            reviewing ? { level: "SUCCESS" } : undefined,
           );
-          clearActiveItem();
+          clearActiveItemIfStill(itemId);
         } catch (err) {
+          if (isPendingImportGone(err)) {
+            setGlobalStatus(t("pendingImports.review.resolvedElsewhere"), {
+              level: "WARNING",
+            });
+            clearActiveItemIfStill(itemId);
+            void refreshAll();
+            return;
+          }
           setGlobalStatus(
             userFacingGraphQlErrorMessage(
               err,
@@ -1087,70 +1305,95 @@ export const PendingImportsContainer = React.memo(
       [
         activeItem,
         applyMatchedTitle,
-        clearActiveItem,
+        clearActiveItemIfStill,
         client,
+        refreshAll,
+        reloadQueue,
+        reviewing,
         setGlobalStatus,
         t,
       ],
     );
 
-    const handleBind = React.useCallback(async () => {
-      if (!activeItem) {
-        return;
-      }
-      if (selectedEpisodeIds.length === 0) {
-        setGlobalStatus(t("pendingImports.selectAtLeastOneEpisode"));
-        return;
-      }
-
-      const itemId = activeItem.id;
-      if (inFlightPendingImportActionsRef.current.has(itemId)) {
-        return;
-      }
-      inFlightPendingImportActionsRef.current.add(itemId);
-
-      setResolvingItemId(itemId);
-      try {
-        const { data, error: mutationError } = await client
-          .mutation(bindPendingImportMutation, {
-            input: {
-              pendingImportId: itemId,
-              episodeIds: selectedEpisodeIds,
-            },
-          })
-          .toPromise();
-        if (mutationError) {
-          throw mutationError;
+    // Binds the picker's selection, or `episodeIds` when the caller names
+    // the episodes itself, as review mode does for the scanner's suggestion.
+    const handleBind = React.useCallback(
+      async (episodeIds: string[] = selectedEpisodeIds) => {
+        if (!activeItem) {
+          return;
+        }
+        if (episodeIds.length === 0) {
+          setGlobalStatus(t("pendingImports.selectAtLeastOneEpisode"));
+          return;
         }
 
-        const result = data?.bindPendingImport as
-          ResolvePendingImportResult | undefined;
-        dispatchNavigationBadgesRefresh();
-        await refreshAll();
-        setGlobalStatus(
-          t("pendingImports.resolveSuccess", {
-            name: result?.title?.name?.trim() || activeItem.displayName,
-          }),
-        );
-        clearActiveItem();
-      } catch (err) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(err, t("pendingImports.bindFailed"), t),
-          { level: "ERROR" },
-        );
-      } finally {
-        inFlightPendingImportActionsRef.current.delete(itemId);
-        setResolvingItemId((current) => (current === itemId ? null : current));
-      }
-    }, [
-      activeItem,
-      clearActiveItem,
-      client,
-      refreshAll,
-      selectedEpisodeIds,
-      setGlobalStatus,
-      t,
-    ]);
+        const itemId = activeItem.id;
+        if (inFlightPendingImportActionsRef.current.has(itemId)) {
+          return;
+        }
+        inFlightPendingImportActionsRef.current.add(itemId);
+
+        setResolvingItemId(itemId);
+        try {
+          const { data, error: mutationError } = await client
+            .mutation(bindPendingImportMutation, {
+              input: {
+                pendingImportId: itemId,
+                episodeIds,
+              },
+            })
+            .toPromise();
+          if (mutationError) {
+            throw mutationError;
+          }
+
+          const result = data?.bindPendingImport as
+            ResolvePendingImportResult | undefined;
+          dispatchNavigationBadgesRefresh();
+          await refreshAll();
+          setGlobalStatus(
+            t("pendingImports.resolveSuccess", {
+              name: result?.title?.name?.trim() || activeItem.displayName,
+            }),
+            // The review moves on to the next item, so it says what it did.
+            reviewing ? { level: "SUCCESS" } : undefined,
+          );
+          clearActiveItemIfStill(itemId);
+        } catch (err) {
+          if (isPendingImportGone(err)) {
+            setGlobalStatus(t("pendingImports.review.resolvedElsewhere"), {
+              level: "WARNING",
+            });
+            clearActiveItemIfStill(itemId);
+            void refreshAll();
+            return;
+          }
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(
+              err,
+              t("pendingImports.bindFailed"),
+              t,
+            ),
+            { level: "ERROR" },
+          );
+        } finally {
+          inFlightPendingImportActionsRef.current.delete(itemId);
+          setResolvingItemId((current) =>
+            current === itemId ? null : current,
+          );
+        }
+      },
+      [
+        activeItem,
+        clearActiveItemIfStill,
+        client,
+        refreshAll,
+        reviewing,
+        selectedEpisodeIds,
+        setGlobalStatus,
+        t,
+      ],
+    );
 
     // An import held because its anime numbering was ambiguous gets the same
     // episode picker as a library file, and completes through the ordinary bind.
@@ -1307,6 +1550,7 @@ export const PendingImportsContainer = React.memo(
         return;
       for (const item of targets)
         inFlightPendingImportActionsRef.current.add(item.id);
+      const queueAtDecision = latestQueueRef.current;
       setIgnoringItemId(targets[0]!.id);
       try {
         const { ignored, failed } = await ignorePendingImportBatch(
@@ -1347,18 +1591,32 @@ export const PendingImportsContainer = React.memo(
             };
           },
         );
-        const ignoredIds = new Set(ignored.map((item) => item.id));
-        setSelectedImports((current) =>
-          current.filter((item) => !ignoredIds.has(item.id)),
+        // An item someone else already decided is out of the queue: it is
+        // neither ignored nor a failure to retry, and it leaves the dialog.
+        const gone = failed.filter(({ error }) => isPendingImportGone(error));
+        const retryable = failed.filter(
+          ({ error }) => !isPendingImportGone(error),
         );
-        if (
-          activeItemRef?.status === "PENDING" &&
-          ignoredIds.has(activeItemRef.id)
-        )
-          clearActiveItem();
-        setIgnoreTargetItems(failed.map(({ item }) => item));
+        const settledIds = new Set([
+          ...ignored.map((item) => item.id),
+          ...gone.map(({ item }) => item.id),
+        ]);
+        setSelectedImports((current) =>
+          current.filter((item) => !settledIds.has(item.id)),
+        );
+        const activeId = activeItemIdRef.current;
+        if (activeId !== null && settledIds.has(activeId)) clearActiveItem();
+        if (latestQueueRef.current === queueAtDecision) {
+          setIgnoreTargetItems(retryable.map(({ item }) => item));
+        }
         dispatchNavigationBadgesRefresh();
         await refreshAll();
+        if (gone.length > 0 && ignored.length === 0 && retryable.length === 0) {
+          setGlobalStatus(t("pendingImports.review.resolvedElsewhere"), {
+            level: "WARNING",
+          });
+          return;
+        }
         const summary =
           targets.length === 1 && ignored.length === 1
             ? t("pendingImports.ignoreSuccess", {
@@ -1366,18 +1624,22 @@ export const PendingImportsContainer = React.memo(
               })
             : t("pendingImports.bulkIgnoreResult", {
                 ignored: ignored.length,
-                failed: failed.length,
+                failed: retryable.length,
               });
-        const detail = failed.length
+        const detail = retryable.length
           ? userFacingGraphQlErrorMessage(
-              failed[0]!.error,
+              retryable[0]!.error,
               t("pendingImports.ignoreFailed"),
               t,
             )
           : "";
         setGlobalStatus(
           detail ? `${summary} ${detail}` : summary,
-          failed.length ? { level: "ERROR" } : undefined,
+          retryable.length
+            ? { level: "ERROR" }
+            : reviewing
+              ? { level: "SUCCESS" }
+              : undefined,
         );
       } finally {
         for (const item of targets)
@@ -1385,11 +1647,11 @@ export const PendingImportsContainer = React.memo(
         setIgnoringItemId(null);
       }
     }, [
-      activeItemRef,
       clearActiveItem,
       client,
       ignoreTargetItems,
       refreshAll,
+      reviewing,
       setGlobalStatus,
       t,
     ]);
@@ -1412,6 +1674,201 @@ export const PendingImportsContainer = React.memo(
       () => groupBindingEpisodes(bindingPreview?.availableEpisodes ?? []),
       [bindingPreview],
     );
+
+    // Leaving the review unmounts whatever had focus. It goes back to the
+    // button that opened the review, or to the card the person asked to see.
+    const focusAfterReviewRef = React.useRef<string | null>(null);
+    const setReviewMode = React.useCallback(
+      (
+        next: boolean,
+        focusTargetId: string = "pending-import-review-start",
+      ) => {
+        setReviewing(next);
+        setReviewIndex(0);
+        if (!next) {
+          focusAfterReviewRef.current = focusTargetId;
+          clearActiveItem();
+        }
+        setSearchParams(
+          (current) => {
+            const params = new URLSearchParams(current);
+            if (next) {
+              params.set("review", "1");
+            } else {
+              params.delete("review");
+            }
+            return params;
+          },
+          { replace: true },
+        );
+      },
+      [clearActiveItem, setSearchParams],
+    );
+    React.useEffect(() => {
+      const targetId = focusAfterReviewRef.current;
+      if (reviewing || !targetId) {
+        return;
+      }
+      focusAfterReviewRef.current = null;
+      const target = document.getElementById(targetId);
+      if (!target) {
+        document
+          .getElementById("pending-imports-heading")
+          ?.focus({ preventScroll: true });
+        return;
+      }
+      target.scrollIntoView({ block: "center" });
+      const focusable = target.matches(FOCUSABLE_SELECTOR)
+        ? target
+        : target.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      focusable?.focus({ preventScroll: true });
+    }, [reviewing]);
+
+    const pendingPageReady =
+      !pendingLoading && pendingConnectionKey === pendingPageKey;
+    // Local decisions can empty a page without a read. Use the same bounded
+    // recovery as pagination, even if the operator stays in the list.
+    React.useEffect(() => {
+      if (
+        pendingPageReady &&
+        !pendingError &&
+        pendingConnection.items.length === 0 &&
+        pendingConnection.totalCount > 0
+      ) {
+        void reloadQueue(["PENDING"]);
+      }
+    }, [pendingConnection, pendingError, pendingPageReady, reloadQueue]);
+
+    const reviewItemIndex = clampReviewIndex(
+      reviewIndex,
+      pendingConnection.items.length,
+    );
+    const reviewItem =
+      reviewing && pendingPageReady && !pendingError && reviewItemIndex >= 0
+        ? (pendingConnection.items[reviewItemIndex] ?? null)
+        : null;
+    const reviewItemKind = reviewItem
+      ? describePendingImportDecision(reviewItem).kind
+      : null;
+    // Matching a title is a Manage Titles action on the server, for the
+    // search as much as for the match. Without it the review offers neither.
+    const reviewCanDecideTitle =
+      reviewItem !== null &&
+      hasLibraryPermission(
+        sessionUser,
+        reviewItem.libraryId,
+        LIBRARY_PERMISSIONS.manageTitles,
+      );
+    const reviewItemDecidable =
+      reviewItemKind === "episode" ||
+      (reviewItemKind === "title" && reviewCanDecideTitle);
+    // The candidates and the episode preview on hand belong to the active
+    // item. Until the item under review is that item, the review is shown
+    // none of them and can decide nothing.
+    const reviewDecisionReady =
+      reviewItem !== null &&
+      reviewItemDecidable &&
+      activeItemRef?.id === reviewItem.id &&
+      activeItemRef.status === reviewItem.status;
+    const reviewCursor = {
+      offset: pendingOffset,
+      index: Math.max(0, reviewItemIndex),
+    };
+    const reviewPage = {
+      pageSize: PAGE_SIZE,
+      itemCount: pendingConnection.items.length,
+      totalCount: pendingConnection.totalCount,
+    };
+    const reviewNextCursor = pendingPageReady
+      ? nextReviewCursor(reviewCursor, reviewPage)
+      : null;
+    const reviewPreviousCursor = pendingPageReady
+      ? previousReviewCursor(reviewCursor, reviewPage)
+      : null;
+    const moveReview = (
+      cursor: typeof reviewCursor | null,
+      clickDetail?: number,
+    ) => {
+      // The second click of a double-click lands on the same button after the
+      // next item is already up, and would skip it unseen.
+      if (!cursor || !pendingPageReady || isRepeatedClick(clickDetail)) {
+        return;
+      }
+      if (cursor.offset !== pendingOffset) {
+        clearActiveItem();
+      }
+      setReviewIndex(cursor.index);
+      setPendingOffset(cursor.offset);
+    };
+
+    // The item under review is the active one: its candidates or its episode
+    // suggestion load as it comes up, once, exactly as the list's own button
+    // loads them.
+    React.useEffect(() => {
+      if (!reviewing || !reviewItem) {
+        return;
+      }
+      const isActive =
+        activeItemRef?.id === reviewItem.id &&
+        activeItemRef.status === reviewItem.status;
+      if (!reviewItemDecidable) {
+        if (activeItemRef && !isActive) {
+          clearActiveItem();
+        }
+        return;
+      }
+      if (!isActive) {
+        handleOpenSearch(reviewItem);
+      }
+    }, [
+      activeItemRef,
+      clearActiveItem,
+      handleOpenSearch,
+      reviewItem,
+      reviewItemDecidable,
+      reviewing,
+    ]);
+
+    // Nothing left to review: back to the list, which says so.
+    React.useEffect(() => {
+      if (
+        reviewing &&
+        pendingLoaded &&
+        !pendingLoading &&
+        !pendingError &&
+        pendingConnection.totalCount === 0
+      ) {
+        setReviewMode(false);
+      }
+    }, [
+      pendingConnection.totalCount,
+      pendingError,
+      pendingLoaded,
+      pendingLoading,
+      reviewing,
+      setReviewMode,
+    ]);
+
+    const handleShowInList = (item: PendingImportItem) => {
+      setReviewMode(false, `pending-import-card-${item.id}`);
+    };
+
+    // One-click accept from the review. The episodes sent are the suggestion
+    // of the preview on screen, and only while that preview, the dossier and
+    // the id being decided are the same item.
+    const handleAcceptSuggestion = (itemId: string) => {
+      if (!reviewDecisionReady || activeItem?.id !== itemId || bindingLoading) {
+        return;
+      }
+      const suggested = new Set(bindingPreview?.file.suggestedEpisodeIds);
+      const suggestedEpisodeIds =
+        bindingPreview?.availableEpisodes
+          .filter((episode) => suggested.has(episode.id))
+          .map((episode) => episode.id) ?? [];
+      if (suggestedEpisodeIds.length > 0) {
+        void handleBind(suggestedEpisodeIds);
+      }
+    };
 
     const renderPagination = React.useCallback(
       (
@@ -1476,7 +1933,10 @@ export const PendingImportsContainer = React.memo(
             const isIgnoring = ignoringItemId !== null;
             const isBusy =
               isResolving || isIgnoring || (isActive && bindingLoading);
-            const knownTitleHref = pendingImportKnownTitleHref(item);
+            const knownTitleHref = pendingImportKnownTitleHref(
+              item,
+              librarySlugById,
+            );
             const knownTitleLabel = pendingImportKnownTitleLabel(item);
             const libraryLabel =
               item.libraryName ??
@@ -1516,7 +1976,7 @@ export const PendingImportsContainer = React.memo(
                 }
                 onOpenSearch={handleOpenSearch}
                 onRequestIgnore={handleRequestIgnore}
-                onBind={handleBind}
+                onBind={() => void handleBind()}
                 onAssignEpisode={handleOpenAssignEpisode}
                 onChooseLibraryNumbering={handleChooseLibraryNumbering}
                 onResolve={handleResolve}
@@ -1552,6 +2012,7 @@ export const PendingImportsContainer = React.memo(
         handleResolve,
         ignoringItemId,
         libraryNameById,
+        librarySlugById,
         resolvingItemId,
         searchError,
         searchQuery,
@@ -1590,7 +2051,11 @@ export const PendingImportsContainer = React.memo(
           <div className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12">
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">
-                <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
+                <h1
+                  id="pending-imports-heading"
+                  tabIndex={-1}
+                  className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]"
+                >
                   {t("pendingImports.title")}
                 </h1>
                 <p className="mt-1.5 max-w-[640px] text-[13px] leading-5 text-[var(--scry-muted)]">
@@ -1611,6 +2076,21 @@ export const PendingImportsContainer = React.memo(
                       })}
                 </span>
               ) : null}
+              {!reviewing &&
+              !pendingError &&
+              pendingConnection.totalCount > 0 ? (
+                <Button
+                  type="button"
+                  id="pending-import-review-start"
+                  size="sm"
+                  className="h-11 w-full sm:h-[30px] sm:w-auto"
+                  disabled={selectionBusy}
+                  onClick={() => setReviewMode(true)}
+                >
+                  <ListChecks aria-hidden="true" />
+                  {t("pendingImports.review.start")}
+                </Button>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -1627,7 +2107,7 @@ export const PendingImportsContainer = React.memo(
               />
             </div>
 
-            {pendingLoading || ignoredLoading ? (
+            {(pendingLoading || ignoredLoading) && !reviewing ? (
               <Card>
                 <CardContent className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
                   <LoadingMark className="h-4 w-4" />
@@ -1638,10 +2118,105 @@ export const PendingImportsContainer = React.memo(
 
             {pendingError ? (
               <Card className="border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)]">
-                <CardContent className="py-4 text-sm text-[var(--scry-danger-text)]">
-                  {pendingError}
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-[var(--scry-danger-text)]">
+                  <span>{pendingError}</span>
+                  <Button
+                    type="button"
+                    id="pending-import-load-retry"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void refreshAll()}
+                  >
+                    {t("label.retry")}
+                  </Button>
                 </CardContent>
               </Card>
+            ) : null}
+
+            {reviewing ? (
+              <PendingImportReview
+                item={reviewItem}
+                pageLoading={!pendingPageReady && !pendingError}
+                position={reviewPosition(reviewCursor)}
+                total={pendingConnection.totalCount}
+                hasPrevious={reviewPreviousCursor !== null}
+                hasNext={reviewNextCursor !== null}
+                libraryLabel={
+                  reviewItem
+                    ? (reviewItem.libraryName ??
+                      libraryNameById.get(reviewItem.libraryId) ??
+                      reviewItem.libraryId)
+                    : ""
+                }
+                knownTitleHref={
+                  reviewItem
+                    ? pendingImportKnownTitleHref(reviewItem, librarySlugById)
+                    : null
+                }
+                knownTitleLabel={
+                  reviewItem ? pendingImportKnownTitleLabel(reviewItem) : ""
+                }
+                onPrevious={(clickDetail) =>
+                  moveReview(reviewPreviousCursor, clickDetail)
+                }
+                onSkip={(clickDetail) =>
+                  moveReview(reviewNextCursor, clickDetail)
+                }
+                onExit={() => setReviewMode(false)}
+                canDecideTitle={reviewCanDecideTitle}
+                onMarkUnknown={(item) => {
+                  if (
+                    !pendingPageReady ||
+                    reviewItem?.id !== item.id ||
+                    inFlightPendingImportActionsRef.current.has(item.id)
+                  ) {
+                    return;
+                  }
+                  setIgnoreAsUnknown(true);
+                  setIgnoreTargetItems([item]);
+                }}
+                onShowInList={handleShowInList}
+                onAcceptSuggestion={handleAcceptSuggestion}
+                isBusy={
+                  !pendingPageReady ||
+                  ignoringItemId !== null ||
+                  (reviewItem !== null && resolvingItemId === reviewItem.id)
+                }
+                isResolving={
+                  reviewItem !== null && resolvingItemId === reviewItem.id
+                }
+                searchQuery={reviewDecisionReady ? searchQuery : ""}
+                searchYear={reviewDecisionReady ? searchYear : null}
+                searchResults={
+                  reviewDecisionReady ? searchResults : NO_SEARCH_RESULTS
+                }
+                searchError={reviewDecisionReady ? searchError : null}
+                searching={reviewDecisionReady ? searching : false}
+                onSearchQueryChange={setSearchQuery}
+                onSearchYearChange={setSearchYear}
+                onResolve={(result, options) => {
+                  if (reviewDecisionReady) {
+                    void handleResolve(result, options);
+                  }
+                }}
+                bindingLoading={reviewDecisionReady ? bindingLoading : true}
+                bindingError={reviewDecisionReady ? bindingError : null}
+                bindingPreview={reviewDecisionReady ? bindingPreview : null}
+                bindingGroups={bindingGroups}
+                expandedBindingSeasonKeys={expandedBindingSeasonKeys}
+                selectedEpisodeIds={selectedEpisodeIds}
+                formatBindingEpisodeDisplay={(episode) =>
+                  formatBindingEpisodeDisplay(episode, t)
+                }
+                onBind={() => {
+                  if (reviewDecisionReady) {
+                    void handleBind();
+                  }
+                }}
+                onToggleEpisodeSelection={toggleEpisodeSelection}
+                onSetSelectedEpisodeIds={setSelectedEpisodeIds}
+                onSetExpandedBindingSeasonKeys={setExpandedBindingSeasonKeys}
+              />
             ) : null}
 
             {!pendingLoading &&
@@ -1654,97 +2229,102 @@ export const PendingImportsContainer = React.memo(
               </Card>
             ) : null}
 
-            {(selectedImports.length > 0 ||
-              pendingConnection.items.length > 0) && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
-                <label className="flex items-center gap-2">
-                  <Checkbox
-                    id="pending-import-conflict-select-page"
-                    size="large"
-                    // Match the bar's small buttons (h-8) exactly.
-                    className="size-8"
-                    checked={
-                      pendingConnection.totalCount > 0 &&
-                      selectedImports.length >= pendingConnection.totalCount
-                        ? true
-                        : selectedImports.length > 0
-                          ? "indeterminate"
-                          : false
-                    }
-                    disabled={
-                      selectionBusy ||
-                      selectingAll ||
-                      pendingConnection.totalCount === 0
-                    }
-                    onCheckedChange={(checked) => {
-                      if (checked === true) {
-                        void selectAllPending();
-                      } else {
-                        setSelectedImports([]);
+            {!reviewing &&
+              (selectedImports.length > 0 ||
+                pendingConnection.items.length > 0) && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
+                  <label className="flex items-center gap-2">
+                    <Checkbox
+                      id="pending-import-conflict-select-page"
+                      size="large"
+                      // Match the bar's small buttons (h-8) exactly.
+                      className="size-8"
+                      checked={
+                        pendingConnection.totalCount > 0 &&
+                        selectedImports.length >= pendingConnection.totalCount
+                          ? true
+                          : selectedImports.length > 0
+                            ? "indeterminate"
+                            : false
                       }
-                    }}
-                  />
-                  {t("pendingImports.selectAll")}
-                </label>
-                {selectedImports.length > 0 && (
-                  <>
-                    <span>
-                      {t("pendingImports.conflict.selected", {
-                        count: selectedImports.length,
-                      })}
-                    </span>
-                    {selectedConflicts.length > 0 && (
-                      <>
-                        {selectedConflicts.length < selectedImports.length && (
-                          <span className="text-muted-foreground">
-                            {t("pendingImports.conflict.selectedConflicts", {
-                              count: selectedConflicts.length,
-                            })}
-                          </span>
-                        )}
-                        <Button
-                          id="pending-import-conflict-bulk"
-                          size="sm"
-                          variant="outline"
-                          disabled={selectionBusy}
-                          onClick={() =>
-                            setConflictDialog({
-                              ids: selectedConflictIds,
-                              policy: "ADOPT_ALL",
-                            })
-                          }
-                        >
-                          {t("pendingImports.conflict.adoptAll")}
-                        </Button>
-                        <Button
-                          id="pending-import-conflict-keep-one-bulk"
-                          size="sm"
-                          variant="outline"
-                          disabled={selectionBusy}
-                          onClick={() =>
-                            setConflictDialog({
-                              ids: selectedConflictIds,
-                              policy: "KEEP_ONE",
-                            })
-                          }
-                        >
-                          {t("pendingImports.conflict.keepOne")}
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      id="pending-import-ignore-selected"
-                      size="sm"
-                      variant="destructive"
-                      disabled={selectionBusy}
-                      onClick={() => setIgnoreTargetItems([...selectedImports])}
-                    >
-                      {t("pendingImports.ignore")}
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
+                      disabled={
+                        selectionBusy ||
+                        selectingAll ||
+                        pendingConnection.totalCount === 0
+                      }
+                      onCheckedChange={(checked) => {
+                        if (checked === true) {
+                          void selectAllPending();
+                        } else {
+                          setSelectedImports([]);
+                        }
+                      }}
+                    />
+                    {t("pendingImports.selectAll")}
+                  </label>
+                  {selectedImports.length > 0 && (
+                    <>
+                      <span>
+                        {t("pendingImports.conflict.selected", {
+                          count: selectedImports.length,
+                        })}
+                      </span>
+                      {selectedConflicts.length > 0 && (
+                        <>
+                          {selectedConflicts.length <
+                            selectedImports.length && (
+                            <span className="text-muted-foreground">
+                              {t("pendingImports.conflict.selectedConflicts", {
+                                count: selectedConflicts.length,
+                              })}
+                            </span>
+                          )}
+                          <Button
+                            id="pending-import-conflict-bulk"
+                            size="sm"
+                            variant="outline"
+                            disabled={selectionBusy}
+                            onClick={() =>
+                              setConflictDialog({
+                                ids: selectedConflictIds,
+                                policy: "ADOPT_ALL",
+                              })
+                            }
+                          >
+                            {t("pendingImports.conflict.adoptAll")}
+                          </Button>
+                          <Button
+                            id="pending-import-conflict-keep-one-bulk"
+                            size="sm"
+                            variant="outline"
+                            disabled={selectionBusy}
+                            onClick={() =>
+                              setConflictDialog({
+                                ids: selectedConflictIds,
+                                policy: "KEEP_ONE",
+                              })
+                            }
+                          >
+                            {t("pendingImports.conflict.keepOne")}
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        id="pending-import-ignore-selected"
+                        size="sm"
+                        variant="destructive"
+                        disabled={selectionBusy}
+                        onClick={() => {
+                          setIgnoreAsUnknown(false);
+                          setIgnoreTargetItems([...selectedImports]);
+                        }}
+                      >
+                        {t("pendingImports.ignore")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
             {conflictTask && (
               <PendingImportConflictProgress
                 key={conflictTask.jobRunId}
@@ -1766,18 +2346,20 @@ export const PendingImportsContainer = React.memo(
                 }}
               />
             )}
-            {renderItems(pendingConnection.items)}
+            {reviewing ? null : renderItems(pendingConnection.items)}
 
-            {renderPagination(
-              "PENDING",
-              pendingConnection.totalCount,
-              pendingHasPrevPage,
-              pendingHasNextPage,
-              pendingPageStart,
-              pendingPageEnd,
-            )}
+            {reviewing
+              ? null
+              : renderPagination(
+                  "PENDING",
+                  pendingConnection.totalCount,
+                  pendingHasPrevPage,
+                  pendingHasNextPage,
+                  pendingPageStart,
+                  pendingPageEnd,
+                )}
 
-            {ignoredConnection.totalCount > 0 ? (
+            {!reviewing && ignoredConnection.totalCount > 0 ? (
               <Card className="border-border/80 bg-card/50">
                 <Collapsible open={ignoredOpen} onOpenChange={setIgnoredOpen}>
                   <CollapsibleTrigger asChild>
@@ -1820,15 +2402,30 @@ export const PendingImportsContainer = React.memo(
         </div>
         <ConfirmDialog
           open={ignoreTargetItems.length > 0}
-          title={t(
-            ignoreTargetItems.length === 1
-              ? "pendingImports.ignoreConfirmTitle"
-              : "pendingImports.bulkIgnoreConfirmTitle",
-          )}
-          description={t("pendingImports.bulkIgnoreConfirmDescription", {
-            count: ignoreTargetItems.length,
-          })}
-          confirmLabel={t("pendingImports.ignore")}
+          title={
+            ignoreAsUnknown
+              ? t("pendingImports.review.unknownConfirmTitle")
+              : t(
+                  ignoreTargetItems.length === 1
+                    ? "pendingImports.ignoreConfirmTitle"
+                    : "pendingImports.bulkIgnoreConfirmTitle",
+                )
+          }
+          description={
+            ignoreAsUnknown
+              ? t("pendingImports.review.unknownConfirmDescription")
+              : t("pendingImports.bulkIgnoreConfirmDescription", {
+                  count: ignoreTargetItems.length,
+                })
+          }
+          confirmLabel={
+            ignoreAsUnknown
+              ? t("pendingImports.review.markUnknown")
+              : t("pendingImports.ignore")
+          }
+          // Marking as unknown sets nothing aside for good: the item stays
+          // matchable from the ignored section, so it is not a red action.
+          confirmButtonVariant={ignoreAsUnknown ? "default" : "destructive"}
           cancelLabel={t("label.cancel")}
           isBusy={ignoringItemId !== null}
           onConfirm={() => void handleIgnore()}

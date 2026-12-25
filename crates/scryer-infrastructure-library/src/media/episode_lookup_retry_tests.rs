@@ -46,6 +46,12 @@ async fn sqlite_datastore() -> StoreDatastore {
     )
     .await
     .expect("fresh migrations should apply");
+    scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+        &pool,
+        scryer_infrastructure_datastore::MigrationMode::Apply,
+    )
+    .await
+    .expect("the fork's migration track applies");
     StoreDatastore::Sqlite {
         pool,
         writer_gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -639,6 +645,12 @@ async fn postgres_schema() -> Option<PostgresSchema> {
     scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(&pool, None)
         .await
         .unwrap();
+    scryer_infrastructure_datastore::ps_migrations::postgres::run_ps_migrations(
+        &pool,
+        scryer_infrastructure_datastore::MigrationMode::Apply,
+    )
+    .await
+    .unwrap();
     Some(PostgresSchema {
         admin,
         name: schema,
