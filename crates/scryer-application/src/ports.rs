@@ -12059,6 +12059,19 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// Promote an interrupted import's links atomically, without demoting a primary.
+    async fn promote_episode_file_without_replacement(
+        &self,
+        _title_id: &str,
+        _episode_ids: &[String],
+        _file_id: &str,
+        _source_path: &str,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "guarded episode promotion is unavailable".into(),
+        ))
+    }
+
     /// Swap `old_file_id` for `replacement_file_id` and give the replacement
     /// its final path. The replacement takes the role each replaced file held
     /// for every episode it is linked to in the same quality profile: the

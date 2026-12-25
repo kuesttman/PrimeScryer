@@ -7079,6 +7079,7 @@ async fn commit_scope_grab(
                         quality,
                         Some(failure_reason),
                         Some(format!("grab failed: {err}")),
+                        None,
                         source_password.clone(),
                     )
                     .await;

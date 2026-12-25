@@ -504,6 +504,16 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         download_id: DownloadId,
     ) -> AppResult<Option<OfferDownloadTarget>>;
 
+    /// Identifies saved offer requests by canonical download ID without decoding targets.
+    async fn linked_offer_download_ids(
+        &self,
+        _download_ids: &[DownloadId],
+    ) -> AppResult<HashSet<DownloadId>> {
+        Err(crate::AppError::Repository(
+            "catalog offer identity lookup unavailable".into(),
+        ))
+    }
+
     /// Keys awaiting transfer from one source, served by its open-request index.
     async fn pending_offer_transfer_keys(
         &self,

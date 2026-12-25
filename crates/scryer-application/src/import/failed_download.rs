@@ -183,6 +183,7 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
             skip_reacquire: td.skip_reacquire_on_failure,
         },
         td.manual_failure_cleanup,
+        td.client_item.attention_reason_code.as_deref(),
     )
     .await;
     if outcome == FailureHandlingOutcome::RecordingFailed {

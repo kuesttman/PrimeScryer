@@ -479,6 +479,31 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         .transpose()
     }
 
+    async fn linked_offer_download_ids(
+        &self,
+        download_ids: &[DownloadId],
+    ) -> AppResult<HashSet<DownloadId>> {
+        let mut found = HashSet::new();
+        for ids in download_ids.chunks(1_000) {
+            let placeholders = vec!["{}"; ids.len()].join(", ");
+            let args = ids
+                .iter()
+                .map(|id| SqlArg::Text(id.as_str()))
+                .collect::<Vec<_>>();
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!("SELECT download_id FROM ps_catalog_offer_downloads WHERE download_id IN ({placeholders})"),
+                &args,
+            ).await?;
+            for row in rows {
+                let id = DownloadId::parse(&row.text("download_id")?)
+                    .ok_or_else(|| unreadable("download_id"))?;
+                found.insert(id);
+            }
+        }
+        Ok(found)
+    }
+
     async fn pending_offer_transfer_keys(
         &self,
         source_id: &str,

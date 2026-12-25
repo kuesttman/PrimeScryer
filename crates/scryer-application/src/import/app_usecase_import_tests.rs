@@ -2961,6 +2961,7 @@ async fn maybe_remove_completed_manual_import_download_deletes_history_for_episo
 // ── completed manual-import recovery loop ────────────────────────────────────
 
 struct RecoveryImportRepo {
+    fail_identity_lookup_once: std::sync::atomic::AtomicBool,
     records: Vec<scryer_domain::ImportRecord>,
     canonical_download_ids:
         std::collections::HashMap<String, scryer_domain::download_identity::DownloadId>,
@@ -3034,9 +3035,28 @@ impl crate::ImportRepository for RecoveryImportRepo {
 
     async fn list_imports_for_identities(
         &self,
-        _: &[crate::ClientJobLocator],
+        identities: &[crate::ClientJobLocator],
     ) -> AppResult<Vec<scryer_domain::ImportRecord>> {
-        Ok(Vec::new())
+        if self
+            .fail_identity_lookup_once
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository(
+                "synthetic evidence read failure".into(),
+            ));
+        }
+        Ok(self
+            .records
+            .iter()
+            .filter(|record| {
+                identities.contains(&crate::ClientJobLocator::new(
+                    record.source_client_id.as_deref(),
+                    &record.source_system,
+                    &record.source_ref,
+                ))
+            })
+            .cloned()
+            .collect())
     }
 
     async fn list_completed_manual_imports(
@@ -3064,6 +3084,45 @@ impl crate::ImportRepository for RecoveryImportRepo {
     }
 }
 
+#[tokio::test]
+async fn completed_http_manual_import_defers_when_prior_import_evidence_cannot_be_read() {
+    let mut prior = completed_manual_import_record_for("prior-import", "http-item");
+    prior.import_type = scryer_domain::ImportType::MovieDownload;
+    prior.source_system = "http".into();
+    prior.source_client_id = Some("http-client".into());
+    prior.result_json = None;
+    let mut title = test_title(MediaFacet::Movie);
+    title.id = "title-1".into();
+    let source = AuthorizedManualImportSource {
+        identity: crate::ClientJobLocator::new(Some("http-client"), "http", "http-item"),
+        title,
+    };
+    let repo = Arc::new(RecoveryImportRepo {
+        fail_identity_lookup_once: true.into(),
+        records: vec![prior],
+        canonical_download_ids: Default::default(),
+        windows: Mutex::new(Vec::new()),
+        deleted_sources: Mutex::new(Vec::new()),
+    });
+    let app = build_manual_import_cleanup_app(
+        Vec::new(),
+        Arc::new(ManualImportCleanupDownloadClient::default()),
+    )
+    .with_test_overrides(|builder| builder.with_imports(repo));
+    let mut attempts = 0;
+    let failed = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        queued_http_import_was_already_imported(&app, &source, "manual-retry", &mut attempts),
+    ).await.unwrap();
+    assert!(matches!(failed, Err(AppError::ImportEvidenceUnavailable(_))));
+    assert_eq!(attempts, 1);
+    let recovered = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        queued_http_import_was_already_imported(&app, &source, "manual-retry", &mut attempts),
+    ).await.unwrap();
+    assert!(recovered.unwrap());
+}
+
 fn completed_manual_import_record_for(
     import_id: &str,
     item_id: &str,
@@ -3079,6 +3138,7 @@ fn completed_manual_import_record_for(
         reason_code: None,
         requires_reconciliation: false,
         retry_attempts: 0,
+        evidence_retry_attempts: 0,
         next_retry_at: None,
         file_results: vec![ManualImportFileResult {
             file_path: format!("/downloads/{item_id}/movie.mkv"),
@@ -3186,6 +3246,7 @@ async fn completed_manual_import_recovery_decides_each_record_once_and_only_mark
     use crate::tracked_downloads::ManualImportRecoveryOutcome;
 
     let repo = Arc::new(RecoveryImportRepo {
+        fail_identity_lookup_once: false.into(),
         records: vec![
             completed_manual_import_record_for("import-marked", "hash-marked"),
             completed_manual_import_record_for("import-already-imported", "hash-already"),
@@ -3301,6 +3362,7 @@ async fn completed_manual_import_recovery_retries_busy_and_untracked_sources_on_
     use crate::tracked_downloads::ManualImportRecoveryOutcome;
 
     let repo = Arc::new(RecoveryImportRepo {
+        fail_identity_lookup_once: false.into(),
         records: vec![
             completed_manual_import_record_for("import-busy", "hash-busy"),
             completed_manual_import_record_for("import-untracked", "hash-untracked"),
@@ -3789,6 +3851,7 @@ async fn completed_manual_import_recovery_marks_a_placed_disc_pick_imported() {
         .proven_by_placement
     );
     let repo = Arc::new(RecoveryImportRepo {
+        fail_identity_lookup_once: false.into(),
         records: vec![
             placed("import-disc", "hash-disc", true),
             placed("import-unkept", "hash-unkept", false),

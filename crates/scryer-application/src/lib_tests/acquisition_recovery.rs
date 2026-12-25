@@ -2408,6 +2408,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
         None,
         failure(),
         true,
+        None,
     )
     .await;
     assert_eq!(
@@ -2433,6 +2434,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
         None,
         failure(),
         true,
+        None,
     )
     .await;
     assert_eq!(
@@ -2455,6 +2457,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
         None,
         failure(),
         true,
+        None,
     )
     .await;
 

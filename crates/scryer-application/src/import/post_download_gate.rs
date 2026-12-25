@@ -2316,6 +2316,7 @@ pub(crate) fn resolve_truth_verdict_action_for_origin(
     criteria: &crate::QualityProfileCriteria,
     scope_is_occupied: bool,
     origin: crate::import_decide::ImportOrigin,
+    retain_offer_files: bool,
 ) -> TruthVerdictAction {
     use crate::canonical_scoring::TruthVerdict;
 
@@ -2387,6 +2388,8 @@ pub(crate) fn resolve_truth_verdict_action_for_origin(
             }
             if origin.is_operator_grab() || scope_is_occupied {
                 quality_mismatch_hold(criteria, announced, landed, codes)
+            } else if retain_offer_files {
+                TruthVerdictAction::Import
             } else {
                 TruthVerdictAction::ImportAndBlocklist {
                     code: TRUTH_QUALITY_DOWNGRADE_CODE,
@@ -4885,6 +4888,7 @@ mod tests {
                     &tiered_criteria(),
                     occupied,
                     origin,
+                    false,
                 );
                 let TruthVerdictAction::Hold(rejection) = action else {
                     panic!("quality-only rejection must preserve the source");
@@ -4910,6 +4914,7 @@ mod tests {
             &tiered_criteria(),
             false,
             crate::import_decide::ImportOrigin::Automatic,
+            false,
         );
         assert_matches!(action, TruthVerdictAction::Reject(_));
     }
@@ -4922,6 +4927,7 @@ mod tests {
                 &tiered_criteria(),
                 true,
                 crate::import_decide::ImportOrigin::Automatic,
+                false,
             ),
             TruthVerdictAction::Import
         );
@@ -4939,6 +4945,7 @@ mod tests {
                 &tiered_criteria(),
                 occupied,
                 crate::import_decide::ImportOrigin::Automatic,
+                false,
             );
             let TruthVerdictAction::Reject(rejection) = action else {
                 panic!("a hard block must refuse the import (occupied = {occupied})");
@@ -4961,6 +4968,7 @@ mod tests {
             &tiered_criteria(),
             false,
             crate::import_decide::ImportOrigin::OperatorQueued,
+            false,
         );
         assert_matches!(action, TruthVerdictAction::Reject(_));
 
@@ -4971,6 +4979,7 @@ mod tests {
             &tiered_criteria(),
             false,
             crate::import_decide::ImportOrigin::OperatorQueued,
+            false,
         );
         assert_matches!(quality_lie, TruthVerdictAction::Hold(_));
     }
@@ -4986,6 +4995,7 @@ mod tests {
             &tiered_criteria(),
             true,
             crate::import_decide::ImportOrigin::Automatic,
+            false,
         );
         let TruthVerdictAction::Hold(rejection) = action else {
             panic!("a landed tier below the announced one must not overwrite a file");
@@ -5005,6 +5015,7 @@ mod tests {
             &tiered_criteria(),
             false,
             crate::import_decide::ImportOrigin::Automatic,
+            false,
         );
         let TruthVerdictAction::ImportAndBlocklist { code, reason } = action else {
             panic!("an empty scope keeps an honest file at its real tier");
@@ -5012,6 +5023,20 @@ mod tests {
         assert_eq!(code, TRUTH_QUALITY_DOWNGRADE_CODE);
         assert!(reason.contains("1080P"));
         assert!(reason.contains("720P"));
+    }
+
+    #[test]
+    fn an_offer_without_a_submission_imports_at_its_real_quality_without_blocklisting() {
+        let action = resolve_truth_verdict_action_for_origin(
+            &TruthVerdict::Contradicted {
+                codes: codes(&["quality_contradicted:1080P->720P"]),
+            },
+            &tiered_criteria(),
+            false,
+            crate::import_decide::ImportOrigin::DownloaderObservation,
+            true,
+        );
+        assert_matches!(action, TruthVerdictAction::Import);
     }
 
     /// One size bucket of drift is the ordinary usenet case (par2/RAR overhead,
@@ -5027,6 +5052,7 @@ mod tests {
                     &tiered_criteria(),
                     occupied,
                     crate::import_decide::ImportOrigin::Automatic,
+                    false,
                 ),
                 TruthVerdictAction::Import,
                 "a score-only contradiction must never blocklist (occupied = {occupied})"
@@ -5046,6 +5072,7 @@ mod tests {
                 &tiered_criteria(),
                 true,
                 crate::import_decide::ImportOrigin::Automatic,
+                false,
             ),
             TruthVerdictAction::Import
         );
