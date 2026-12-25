@@ -4052,8 +4052,7 @@ mod tests {
                 false,
             )
             .await
-            .err()
-            .expect("proxied initial URL with credentials must be rejected");
+            .expect_err("proxied initial URL with credentials must be rejected");
         assert_eq!(
             initial_error.validation_reason(),
             Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID)
@@ -4074,8 +4073,7 @@ mod tests {
                 true,
             )
             .await
-            .err()
-            .expect("proxied redirect with credentials must be rejected");
+            .expect_err("proxied redirect with credentials must be rejected");
         assert_eq!(
             redirect_error.validation_reason(),
             Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID)
@@ -4089,8 +4087,7 @@ mod tests {
         let scheme_error = transport
             .hop_target(&bad_scheme, Duration::from_secs(5), &policy, egress, true)
             .await
-            .err()
-            .expect("proxied redirect with non-HTTP scheme must be rejected");
+            .expect_err("proxied redirect with non-HTTP scheme must be rejected");
         assert_eq!(
             scheme_error.validation_reason(),
             Some(crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED)
