@@ -1503,6 +1503,7 @@ fn bridge_reading_is_corroborated(
         return true;
     }
     let tmdb = input.bridge.source == NumberingBridgeSource::TmdbRelease;
+    let full_text = input.release_text.or(input.parsed.raw.as_deref());
     let title_text;
     let raw = if tmdb {
         if let Some(official) = official {
@@ -1518,9 +1519,7 @@ fn bridge_reading_is_corroborated(
                 return false;
             }
         }
-        title_text = input
-            .release_text
-            .or(input.parsed.raw.as_deref())
+        title_text = full_text
             .zip(input.parsed.season)
             .and_then(|(raw, season)| {
                 let [episode] = input.parsed.episode_numbers.as_slice() else {
@@ -1532,7 +1531,7 @@ fn bridge_reading_is_corroborated(
     } else {
         input.parsed.raw.as_deref()
     };
-    let named = |candidate: &NumberingCandidate| {
+    let named = |candidate: &NumberingCandidate, raw: Option<&str>| {
         candidate.episode_ids.iter().any(|episode_id| {
             input
                 .episodes
@@ -1563,11 +1562,12 @@ fn bridge_reading_is_corroborated(
                         && parse_u32(episode.season_number.as_deref()) == Some(season)
                 })
             })
-            || named(candidate);
+            || named(candidate, raw);
     };
     // A series name repeated as an episode title does not distinguish
     // numbering orders. Match only genuinely episode-specific text here.
-    if named(candidate) && !named(official) {
+    let literal_text = if tmdb { full_text } else { raw };
+    if named(candidate, raw) && !named(official, literal_text) {
         return true;
     }
     candidate.kind == NumberingCandidateKind::Community

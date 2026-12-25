@@ -3206,6 +3206,39 @@ fn psc77_tmdb_revision_edition_source_audio_part_and_group_are_not_episode_title
     }
 }
 
+#[test]
+fn psc77_tmdb_collision_checks_the_full_literal_episode_title() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = crate::lib_tests::psc77_release_bridge();
+    for (candidate_title, literal_title, tail) in [
+        ("Homecoming", "Homecoming Part 2", "Homecoming.Part.2"),
+        ("Catch", "Catch-22", "Catch-22"),
+    ] {
+        let mut candidate = episode("translated", 1, 18, None, "");
+        candidate.title = Some(candidate_title.into());
+        let mut literal = episode("literal", 2, 5, None, "");
+        literal.title = Some(literal_title.into());
+        let mut release = crate::ParsedReleaseMetadata {
+            raw_title: format!("{SERIES_NAME}.S02E05.{tail}.1080p.WEB-DL"),
+            episode: Some(parsed(Some(2), &[5])),
+            ..Default::default()
+        };
+        assert_matches!(
+            translate_release_numbering(
+                Some(&bridge),
+                &series,
+                &[candidate, literal],
+                &mut release,
+                None
+            ),
+            NumberingResolution::Unchanged,
+            "{tail}"
+        );
+        assert_eq!(release.episode.unwrap().season, Some(2), "{tail}");
+    }
+}
+
 // These hand-built identities carry their fixture text in the raw field.
 fn translate_episode_fixture(
     bridge: &AnimeNumberingBridge,
