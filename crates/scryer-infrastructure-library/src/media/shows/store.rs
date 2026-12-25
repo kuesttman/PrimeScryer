@@ -704,13 +704,21 @@ impl ShowRepository for ShowStore {
         .await
     }
 
-    async fn list_episode_ids_in_use(&self, episode_ids: &[String]) -> AppResult<Vec<String>> {
-        episode_merge::list_episode_ids_in_use(self.read_target(), episode_ids).await
+    async fn list_episode_ids_in_use(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        episode_merge::list_episode_ids_in_use(self.read_target(), title_id, episode_ids).await
     }
 
-    async fn merge_episodes(&self, title_id: &str, merges: &[EpisodeMerge]) -> AppResult<u64> {
+    async fn merge_episodes(
+        &self,
+        title_id: &str,
+        merges: &[EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
         if merges.is_empty() {
-            return Ok(0);
+            return Ok(Vec::new());
         }
         let title_id = title_id.to_string();
         let merges = merges.to_vec();

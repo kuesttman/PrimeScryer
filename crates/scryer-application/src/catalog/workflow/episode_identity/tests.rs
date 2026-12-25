@@ -148,6 +148,155 @@ fn a_row_with_links_whose_episode_is_named_nowhere_waits_for_review() {
     assert_eq!(without.rows[&at(1, 1)], "kept");
 }
 
+fn with_tvdb(mut row: Episode, tvdb: i64) -> Episode {
+    row.tvdb_id = Some(tvdb.to_string());
+    row
+}
+
+fn named_both(season: i32, number: i32, tmdb: i64, tvdb: i64) -> EpisodeMetadata {
+    EpisodeMetadata {
+        tvdb_id: tvdb,
+        ..named(season, number, tmdb)
+    }
+}
+
+/// S01E10 was doubled into S02E01 and now names a third episode. A release
+/// called S01E10 may mean either, so the doubled row stays for review.
+#[test]
+fn a_doubled_row_whose_number_names_another_episode_now_stays() {
+    let named = [named(1, 10, 99), named(2, 1, 12)];
+    let stored = [row("live", 2, 1, Some(12)), row("old", 1, 10, Some(12))];
+    let plan = plan(&named, &stored, &[]);
+    assert!(plan.merges.is_empty());
+    assert_eq!(plan.held, HashSet::from([at(1, 10)]));
+    assert_eq!(plan.rows, HashMap::from([(at(2, 1), "live".to_string())]));
+}
+
+/// A row that cannot leave its number holds back the ones that would follow.
+#[test]
+fn rows_behind_a_held_position_stay_where_they_are() {
+    let named = [named(1, 10, 20), named(1, 11, 30), named(2, 1, 12)];
+    let stored = [
+        row("live", 2, 1, Some(12)),
+        row("old", 1, 10, Some(12)),
+        row("next", 1, 11, Some(20)),
+        row("last", 1, 12, Some(30)),
+    ];
+    let plan = plan(&named, &stored, &[]);
+    assert_eq!(plan.held, HashSet::from([at(1, 10), at(1, 11)]));
+    assert_eq!(plan.rows, HashMap::from([(at(2, 1), "live".to_string())]));
+    assert!(plan.merges.is_empty());
+}
+
+/// An attached row the answer does not name keeps its number, even when the
+/// episode now given that number has a row of its own.
+#[test]
+fn a_row_does_not_move_onto_one_that_waits_for_review() {
+    let named = [named(1, 1, 12)];
+    let stored = [row("kept", 1, 1, Some(11)), row("moves", 2, 1, Some(12))];
+    let plan = plan(&named, &stored, &["kept"]);
+    assert_eq!(plan.held, HashSet::from([at(1, 1)]));
+    assert!(plan.rows.is_empty() && plan.merges.is_empty());
+}
+
+#[test]
+fn ids_that_name_two_episodes_give_the_row_to_neither() {
+    let named = [named_both(1, 1, 10, 30), named_both(1, 2, 11, 20)];
+    for reconcile in [true, false] {
+        let stored = [with_tvdb(row("filed", 1, 1, Some(10)), 20)];
+        let plan = EpisodeRowMatcher::new(&named, &stored).plan(&HashSet::new(), reconcile);
+        assert_eq!(plan.held, HashSet::from([at(1, 1)]));
+        assert!(plan.rows.is_empty() && plan.merges.is_empty());
+    }
+}
+
+/// An id shared by two named episodes does not hide the contradiction.
+#[test]
+fn an_ambiguous_id_does_not_let_the_other_one_decide() {
+    let named = [
+        named_both(1, 1, 10, 30),
+        named_both(1, 2, 10, 31),
+        named_both(1, 3, 11, 20),
+    ];
+    let stored = [with_tvdb(row("filed", 1, 1, Some(10)), 20)];
+    let plan = plan(&named, &stored, &[]);
+    assert_eq!(plan.held, HashSet::from([at(1, 1)]));
+    assert!(plan.rows.is_empty());
+}
+
+/// One id agrees and the other does not: enough for a row that is already in
+/// place, not for moving it or folding it into another.
+#[test]
+fn a_half_agreeing_row_is_neither_moved_nor_folded() {
+    let live = with_tvdb(row("live", 1, 2, Some(12)), 30);
+    let old = with_tvdb(row("old", 2, 1, Some(12)), 20);
+    let named = [named_both(1, 2, 12, 30)];
+    let both = plan(&named, &[live, old.clone()], &[]);
+    assert!(both.merges.is_empty());
+    assert_eq!(both.rows[&at(1, 2)], "live");
+
+    let alone = plan(&named, &[old], &[]);
+    assert!(alone.rows.is_empty() && alone.merges.is_empty());
+
+    let in_place = with_tvdb(row("in-place", 1, 2, Some(12)), 20);
+    assert_eq!(plan(&named, &[in_place], &[]).rows[&at(1, 2)], "in-place");
+}
+
+/// TMDB says the old row is S01E25; TVDB, which the answer also knows, says it
+/// is not. With or without a row of its own at S01E25, the files stay put and
+/// the old number proves nothing.
+#[test]
+fn an_id_that_disagrees_stops_folding_moving_and_proving() {
+    let named = [named_both(1, 25, 100, 925)];
+    let old = with_tvdb(row("old", 2, 1, Some(100)), 900);
+    let live = with_tvdb(row("live", 1, 25, None), 925);
+    for stored in [vec![old.clone(), live], vec![old]] {
+        let plan = plan(&named, &stored, &["old", "live"]);
+        assert!(plan.merges.is_empty());
+        assert!(!plan.rows.values().any(|id| id == "old"));
+        assert_eq!(
+            plan.proven_release_pairs(&stored, &named, &ReleasePairs::new()),
+            ReleasePairs::new()
+        );
+    }
+}
+
+/// The answer agrees with both rows on the id it carries, and they disagree on
+/// the other. Or the row in place is the one that half disagrees. A refresh
+/// would overwrite the ids that say so, so the position is left as it is.
+#[test]
+fn rows_of_one_episode_that_disagree_wait_for_review() {
+    let old = with_tvdb(row("old", 2, 1, Some(100)), 900);
+    let live = with_tvdb(row("live", 1, 25, Some(100)), 925);
+    let half = with_tvdb(row("live", 1, 25, Some(999)), 925);
+    let clean = row("old", 2, 1, Some(100));
+    for (answer, stored) in [
+        (named(1, 25, 100), [old, live]),
+        (named_both(1, 25, 100, 925), [clean, half]),
+    ] {
+        let answer = [answer];
+        for reconcile in [true, false] {
+            let plan = EpisodeRowMatcher::new(&answer, &stored).plan(&HashSet::new(), reconcile);
+            assert_eq!(plan.held, HashSet::from([at(1, 25)]));
+            assert!(plan.rows.is_empty() && plan.merges.is_empty());
+        }
+    }
+}
+
+/// S01E25 holds a row of an episode nobody names, with nothing attached. It
+/// does not take in the files of the row that is S01E25.
+#[test]
+fn a_row_of_another_episode_takes_no_other_rows_in() {
+    let named = [named(1, 25, 100)];
+    let stored = [
+        row("other", 1, 25, Some(999)),
+        row("filed", 2, 1, Some(100)),
+    ];
+    let plan = plan(&named, &stored, &["filed"]);
+    assert_eq!(plan.held, HashSet::from([at(1, 25)]));
+    assert!(plan.rows.is_empty() && plan.merges.is_empty());
+}
+
 #[test]
 fn rows_without_a_twin_and_ids_that_cannot_be_compared_are_left_alone() {
     let named = [named(1, 1, 11)];
@@ -246,6 +395,7 @@ fn a_numbering_the_operator_pinned_is_not_reconciled() {
 }
 
 /// S02 and S03 of the release order became the tail of the catalog's S01.
+/// S04E01 names another episode now, so its old row proves nothing.
 #[test]
 fn folded_and_moved_rows_prove_what_their_old_numbers_mean() {
     let named = [

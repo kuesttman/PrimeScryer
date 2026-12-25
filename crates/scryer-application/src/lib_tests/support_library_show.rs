@@ -314,6 +314,8 @@ pub(super) struct MockShowRepo {
     pub(super) episode_ids_in_use: Mutex<HashSet<String>>,
     /// Every episode merge a caller sent, in order.
     pub(super) episode_merges: Mutex<Vec<crate::EpisodeMerge>>,
+    /// Rows `merge_episodes` leaves out, as the store does on a conflict.
+    pub(super) contested_episode_ids: Mutex<HashSet<String>>,
     /// Stands in for a transient store failure on a title's episodes read.
     pub(super) fail_title_episodes: Mutex<bool>,
     pub(super) fail_monitoring: Mutex<bool>,
@@ -1097,7 +1099,11 @@ impl ShowRepository for MockShowRepo {
         Ok(())
     }
 
-    async fn list_episode_ids_in_use(&self, episode_ids: &[String]) -> AppResult<Vec<String>> {
+    async fn list_episode_ids_in_use(
+        &self,
+        _title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<String>> {
         let in_use = self.episode_ids_in_use.lock().await;
         Ok(episode_ids
             .iter()
@@ -1110,19 +1116,17 @@ impl ShowRepository for MockShowRepo {
         &self,
         _title_id: &str,
         merges: &[crate::EpisodeMerge],
-    ) -> AppResult<u64> {
+    ) -> AppResult<Vec<String>> {
         self.episode_merges.lock().await.extend_from_slice(merges);
+        let contested = self.contested_episode_ids.lock().await;
+        let retired = merges
+            .iter()
+            .map(|merge| merge.from.clone())
+            .filter(|id| !contested.contains(id))
+            .collect::<Vec<_>>();
         let mut episodes = self.episodes.lock().await;
-        for merge in merges {
-            let monitored = episodes
-                .iter()
-                .any(|episode| episode.id == merge.from && episode.monitored);
-            for episode in episodes.iter_mut().filter(|e| e.id == merge.into) {
-                episode.monitored |= monitored;
-            }
-            episodes.retain(|episode| episode.id != merge.from);
-        }
-        Ok(merges.len() as u64)
+        episodes.retain(|episode| !retired.contains(&episode.id));
+        Ok(retired)
     }
 
     async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {

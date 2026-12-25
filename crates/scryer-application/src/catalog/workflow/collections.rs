@@ -614,9 +614,9 @@ impl AppUseCase {
         // per episode.
         let mut pending_episode_writes: Vec<(EpisodeWrite, HydrationEpisodeWrite)> = Vec::new();
         let mut pending_created_episode_keys: HashSet<(String, String)> = HashSet::new();
-        // Seasons a monitored episode moved into while they were unmonitored.
-        let mut collections_to_monitor: std::collections::BTreeSet<String> =
-            std::collections::BTreeSet::new();
+        // Episodes that were followed and, after the provider moved them, are
+        // not: nothing is monitored on the operator's behalf.
+        let mut no_longer_followed = 0_usize;
 
         // Under a pilot monitor type, a season someone has opened past its
         // first episode follows the show: an episode discovered later is
@@ -751,19 +751,15 @@ impl AppUseCase {
                     && ((skip_filler && ep.is_filler && !existing.is_filler)
                         || (skip_recap && ep.is_recap && !existing.is_recap));
                 // The provider moved the episode: its row takes the new number
-                // and season, and everything attached to it comes along.
+                // and season, and everything attached to it comes along. What
+                // is monitored stays as the operator left it, the season too.
                 let renumbered = existing.season_number.as_ref() != Some(&season_number_key)
                     || existing.episode_number.as_ref() != Some(&episode_number_key);
                 if renumbered {
-                    if existing.monitored
-                        && collection_unmonitored
-                        && existing
-                            .collection_id
-                            .as_ref()
-                            .and_then(|id| existing_collections_by_id.get(id))
-                            .is_some_and(|collection| collection.monitored)
+                    if collection_unmonitored
+                        && episode_is_followed(&existing, &existing_collections_by_id)
                     {
-                        collections_to_monitor.extend(collection_id.clone());
+                        no_longer_followed += 1;
                     }
                     if let Some(row) = existing_episode_lookup
                         .get_mut(&(season_number_key.clone(), episode_number_key.clone()))
@@ -907,17 +903,24 @@ impl AppUseCase {
             &mut existing_episode_lookup,
         )
         .await;
-        self.monitor_collections_of_moved_episodes(title, collections_to_monitor)
+        no_longer_followed += self
+            .settle_doubled_hydration_rows(
+                title,
+                &row_plan.merges,
+                doubled_rows,
+                &release_numbering,
+                &existing_collections_by_id,
+                &mut existing_episode_lookup,
+            )
             .await;
-        self.settle_doubled_hydration_rows(
-            title,
-            episodes,
-            &row_plan.merges,
-            doubled_rows,
-            &release_numbering,
-            &mut existing_episode_lookup,
-        )
-        .await;
+        if no_longer_followed > 0 {
+            warn!(
+                title_id = %title.id,
+                title = %title.name,
+                episodes = no_longer_followed,
+                "monitored episodes the provider renumbered are now unmonitored; monitor them again to keep following them"
+            );
+        }
 
         if title.facet == MediaFacet::Anime {
             let episode_lookup_by_number: HashMap<(i32, i32), Episode> = existing_episode_lookup
@@ -983,6 +986,17 @@ fn episode_position(episode: &Episode) -> Option<(i32, i32)> {
         episode.season_number.as_deref()?.parse().ok()?,
         episode.episode_number.as_deref()?.parse().ok()?,
     ))
+}
+
+/// Whether acquisition looks for an episode: it asks for a monitored season
+/// as well.
+fn episode_is_followed(episode: &Episode, collections: &HashMap<String, Collection>) -> bool {
+    episode.monitored
+        && episode
+            .collection_id
+            .as_ref()
+            .and_then(|id| collections.get(id))
+            .is_none_or(|collection| collection.monitored)
 }
 
 /// Whether a release named with `old` is read as `episode_id` in `catalog`.
@@ -1057,7 +1071,7 @@ impl AppUseCase {
                 .services
                 .catalog
                 .shows
-                .list_episode_ids_in_use(&doubtful)
+                .list_episode_ids_in_use(&title.id, &doubtful)
                 .await
             {
                 Ok(ids) => ids.into_iter().collect(),
@@ -1080,7 +1094,16 @@ impl AppUseCase {
                 .prove_release_numbering(title, &plan, stored, episodes)
                 .await
             {
-                Ok(proven) => numbering = proven,
+                Ok(Some(proven)) => numbering = proven,
+                Ok(None) => {
+                    warn!(
+                        title_id = %title.id,
+                        reason = episode_identity::RELEASE_ORDER_CONFLICT,
+                        "the stored release order reads the old numbers otherwise; renumbering no episode row"
+                    );
+                    reconcile = false;
+                    plan = matcher.plan(&in_use, reconcile);
+                }
                 Err(err) => {
                     warn!(
                         title_id = %title.id,
@@ -1113,13 +1136,17 @@ impl AppUseCase {
 
     /// Bring the stored release numbering up to date with what the rows `plan`
     /// moves and folds prove, writing only when that changes.
+    ///
+    /// `None` when a stored community or TVDB order reads those numbers
+    /// otherwise: it holds more than this can rebuild, so it is not replaced.
+    /// The provider's own order may be, since every refresh offers it again.
     async fn prove_release_numbering(
         &self,
         title: &Title,
         plan: &episode_identity::EpisodeRowPlan,
         stored: &[Episode],
         episodes: &[EpisodeMetadata],
-    ) -> AppResult<ProvenReleaseNumbering> {
+    ) -> AppResult<Option<ProvenReleaseNumbering>> {
         let shows = &self.services.catalog.shows;
         let bridge = shows.get_anime_numbering_bridge(&title.id).await?;
         let known = bridge
@@ -1128,14 +1155,18 @@ impl AppUseCase {
             .unwrap_or_default();
         let pairs = plan.proven_release_pairs(stored, episodes, &known);
         if pairs == known {
-            return Ok(ProvenReleaseNumbering { bridge, pairs });
+            return Ok(Some(ProvenReleaseNumbering { bridge, pairs }));
         }
+        let only_proof = bridge == scryer_domain::NumberingBridge::from_proven_pairs(&known);
         let next = match &bridge {
-            Some(bridge)
-                if bridge.agrees_with_all(&pairs)
-                    && known.keys().all(|number| pairs.contains_key(number)) =>
+            Some(order) if !only_proof && order.agrees_with_all(&pairs) => {
+                Some(order.clone().proven_by(&pairs))
+            }
+            Some(order)
+                if !only_proof
+                    && order.source != scryer_domain::NumberingBridgeSource::TmdbRelease =>
             {
-                Some(bridge.clone().proven_by(&pairs))
+                return Ok(None);
             }
             _ => scryer_domain::NumberingBridge::from_proven_pairs(&pairs),
         };
@@ -1143,35 +1174,10 @@ impl AppUseCase {
             .replace_anime_numbering_bridge(&title.id, next.as_ref())
             .await?;
         self.invalidate_monitored_title_matcher().await;
-        Ok(ProvenReleaseNumbering {
+        Ok(Some(ProvenReleaseNumbering {
             bridge: next,
             pairs,
-        })
-    }
-
-    async fn monitor_collections_of_moved_episodes(
-        &self,
-        title: &Title,
-        collection_ids: std::collections::BTreeSet<String>,
-    ) {
-        if collection_ids.is_empty() {
-            return;
-        }
-        let collection_ids = collection_ids.into_iter().collect::<Vec<_>>();
-        if let Err(err) = self
-            .services
-            .catalog
-            .shows
-            .set_collections_monitored(&collection_ids, true)
-            .await
-        {
-            warn!(
-                title_id = %title.id,
-                error = %err,
-                "failed to monitor the seasons monitored episodes moved into"
-            );
-        }
-        self.runtime.acquisition.target_cache.mark_title(&title.id);
+        }))
     }
 
     /// Fold the rows a provider's renumbering doubled into the ones it still
@@ -1180,29 +1186,23 @@ impl AppUseCase {
     /// Release names keep using the old numbers, so a row goes only once they
     /// lead to the kept one, as the release resolver itself reads them. The
     /// rest stay as they are and are planned again on the next refresh. So do
-    /// all of them when the write fails: the fold is all or nothing.
+    /// all of them when the write fails, and the ones the store finds in a
+    /// conflict only the operator can settle.
+    ///
+    /// Returns how many followed episodes went into a row that is not.
     async fn settle_doubled_hydration_rows(
         &self,
         title: &Title,
-        episodes: &[EpisodeMetadata],
         merges: &[crate::EpisodeMerge],
         mut doubled: HashMap<String, Episode>,
         numbering: &ProvenReleaseNumbering,
+        collections: &HashMap<String, Collection>,
         episode_lookup: &mut HashMap<(String, String), Episode>,
-    ) {
+    ) -> usize {
         if merges.is_empty() {
-            return;
+            return 0;
         }
 
-        let named: HashSet<(String, String)> = episodes
-            .iter()
-            .map(|episode| {
-                (
-                    episode.season_number.to_string(),
-                    episode.episode_number.to_string(),
-                )
-            })
-            .collect();
         let catalog: Vec<Episode> = episode_lookup.values().cloned().collect();
         let position_by_row: HashMap<&str, (i32, i32)> = catalog
             .iter()
@@ -1211,19 +1211,22 @@ impl AppUseCase {
         // One season's old numbers all resolve the same way, so its first
         // proven number answers for the season.
         let mut season_resolves: HashMap<i32, bool> = HashMap::new();
-        let (settled, kept): (Vec<_>, Vec<_>) = merges.iter().cloned().partition(|merge| {
+        let mut settled = merges.to_vec();
+        settled.retain(|merge| {
             let Some(row) = doubled.get(&merge.from) else {
                 return false;
             };
-            let position = row.season_number.clone().zip(row.episode_number.clone());
-            if position.is_some_and(|position| named.contains(&position)) {
-                // Another episode has the number now.
+            let (Some(old), Some(kept)) = (
+                episode_position(row),
+                position_by_row.get(merge.into.as_str()),
+            ) else {
+                return false;
+            };
+            // Two rows of one episode under one number: it means that episode.
+            if old == *kept {
                 return true;
             }
-            let Some(old) = episode_position(row) else {
-                return true;
-            };
-            numbering.pairs.get(&old) == position_by_row.get(merge.into.as_str())
+            numbering.pairs.get(&old) == Some(kept)
                 && *season_resolves.entry(old.0).or_insert_with(|| {
                     old_number_reaches_row(
                         title,
@@ -1234,50 +1237,67 @@ impl AppUseCase {
                     )
                 })
         });
-        for merge in &kept {
-            if let Some(row) = doubled.remove(&merge.from)
-                && let (Some(season), Some(number)) = (&row.season_number, &row.episode_number)
+        let retired = if settled.is_empty() {
+            HashSet::new()
+        } else {
+            match self
+                .services
+                .catalog
+                .shows
+                .merge_episodes(&title.id, &settled)
+                .await
             {
+                Ok(retired) => retired.into_iter().collect::<HashSet<_>>(),
+                Err(err) => {
+                    warn!(
+                        title_id = %title.id,
+                        merges = settled.len(),
+                        error = %err,
+                        "failed to merge episode rows the provider renumbered"
+                    );
+                    HashSet::new()
+                }
+            }
+        };
+        if !retired.is_empty() {
+            info!(
+                title_id = %title.id,
+                merged = retired.len(),
+                "merged episode rows the provider renumbered"
+            );
+            self.runtime.acquisition.target_cache.mark_title(&title.id);
+            self.request_episode_masters_for_titles(std::slice::from_ref(&title.id));
+        }
+        if retired.len() < merges.len() {
+            debug!(
+                title_id = %title.id,
+                kept = merges.len() - retired.len(),
+                "keeping doubled episode rows that cannot be merged yet"
+            );
+        }
+
+        let followed: HashSet<&str> = catalog
+            .iter()
+            .filter(|row| episode_is_followed(row, collections))
+            .map(|row| row.id.as_str())
+            .collect();
+        let mut no_longer_followed = 0;
+        for merge in merges {
+            let Some(row) = doubled.remove(&merge.from) else {
+                continue;
+            };
+            if retired.contains(&merge.from) {
+                if episode_is_followed(&row, collections) && !followed.contains(merge.into.as_str())
+                {
+                    no_longer_followed += 1;
+                }
+            } else if let (Some(season), Some(number)) = (&row.season_number, &row.episode_number) {
                 episode_lookup
                     .entry((season.clone(), number.clone()))
                     .or_insert(row);
             }
         }
-        if !kept.is_empty() {
-            debug!(
-                title_id = %title.id,
-                kept = kept.len(),
-                "keeping doubled episode rows whose old numbers would lead nowhere"
-            );
-        }
-        if settled.is_empty() {
-            return;
-        }
-        match self
-            .services
-            .catalog
-            .shows
-            .merge_episodes(&title.id, &settled)
-            .await
-        {
-            Ok(merged) => {
-                info!(
-                    title_id = %title.id,
-                    merged,
-                    "merged episode rows the provider renumbered"
-                );
-                self.runtime.acquisition.target_cache.mark_title(&title.id);
-                self.request_episode_masters_for_titles(std::slice::from_ref(&title.id));
-            }
-            Err(err) => {
-                warn!(
-                    title_id = %title.id,
-                    merges = settled.len(),
-                    error = %err,
-                    "failed to merge episode rows the provider renumbered"
-                );
-            }
-        }
+        no_longer_followed
     }
 
     /// Applies the queued episode writes of a metadata refresh and gives each
