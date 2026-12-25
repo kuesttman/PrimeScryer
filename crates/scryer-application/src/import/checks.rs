@@ -536,7 +536,13 @@ pub(crate) async fn run_import_checks_and_report(
     // An offer's placement reconciles duplicates at full depth, including
     // ones a previous pass placed and already cataloged.
     if crate::catalog_sources::offer_downloads::retain_offer_files(completed)
-        && matches!(verdict, ImportVerdict::Reject { code: ImportCheckCode::DuplicateFile, .. })
+        && matches!(
+            verdict,
+            ImportVerdict::Reject {
+                code: ImportCheckCode::DuplicateFile,
+                ..
+            }
+        )
     {
         verdict = ImportVerdict::Accept;
     }

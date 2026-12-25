@@ -308,7 +308,8 @@ pub(crate) async fn import_file_with_record_progress(
         source, dest,
     ));
     let execution_context = match offer_copy_only {
-        Some(copy_only) => execution_context.with_retained_files(copy_only)
+        Some(copy_only) => execution_context
+            .with_retained_files(copy_only)
             .with_required_existing_destination(ownership.require_existing_destination),
         None => execution_context,
     };

@@ -279,16 +279,18 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 tokio::task::spawn_blocking(move || {
                     use scryer_application::disk::{Disk, Open};
                     let disk = Disk::process();
-                    let mut lock_path = disk.canonicalize_blocking(&database)
+                    let mut lock_path = disk
+                        .canonicalize_blocking(&database)
                         .map_err(offer_lock_error)?
                         .into_os_string();
                     lock_path.push(".ps-offer-import.lock");
                     // One stable gate per SQLite database. Keeping the empty
                     // file prevents two processes from locking different inodes.
-                    let file = disk.open_blocking(
-                        std::path::Path::new(&lock_path),
-                        Open::create_or_keep().without_following_links(),
-                    )
+                    let file = disk
+                        .open_blocking(
+                            std::path::Path::new(&lock_path),
+                            Open::create_or_keep().without_following_links(),
+                        )
                         .map_err(offer_lock_error)?;
                     match file.try_lock() {
                         Ok(()) => Ok(Some(Box::new(file) as Box<dyn Send>)),
