@@ -2725,7 +2725,12 @@ fn index_conditions<'p>(plan: &'p [String], index: &str) -> Vec<Vec<&'p str>> {
         }
         let conditions = plan[at + 1..]
             .iter()
-            .take_while(|next| !next.contains("->") && !next.trim_start().starts_with("SubPlan"))
+            // A node starts its line with the arrow; `->>` inside a condition
+            // is the JSON operator.
+            .take_while(|next| {
+                let next = next.trim_start();
+                !next.starts_with("->") && !next.starts_with("SubPlan")
+            })
             .filter(|next| next.contains("Index Cond"))
             .map(String::as_str)
             .collect();
