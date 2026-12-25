@@ -2197,28 +2197,36 @@ async fn configure_postgres_offer_catalog(
     let title_store = Arc::new(TitleStore::new(datastore.clone()));
     let show_store = Arc::new(ShowStore::new(datastore.clone()));
     let libraries = Arc::new(LibraryStore::new(datastore.clone()));
+    let mut root_ids = std::collections::HashMap::new();
     for (title_id, facet) in titles {
         let library_id = scryer_domain::default_library_id_for_facet(facet);
-        let fixture = harness
-            .ctx
-            .libraries
-            .get_by_id(&library_id)
-            .await
-            .unwrap()
-            .unwrap();
-        let roots = fixture
-            .roots
-            .into_iter()
-            .map(|root| scryer_application::LibraryRootDraft {
-                id: None,
-                path: root.path,
-                is_default: root.is_default,
-            })
-            .collect::<Vec<_>>();
-        let library = libraries
-            .update(&library_id, fixture.name, fixture.slug, roots)
-            .await
-            .unwrap();
+        let root_id = if let Some(root_id) = root_ids.get(&library_id) {
+            String::clone(root_id)
+        } else {
+            let fixture = harness
+                .ctx
+                .libraries
+                .get_by_id(&library_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let roots = fixture
+                .roots
+                .into_iter()
+                .map(|root| scryer_application::LibraryRootDraft {
+                    id: None,
+                    path: root.path,
+                    is_default: root.is_default,
+                })
+                .collect::<Vec<_>>();
+            let library = libraries
+                .update(&library_id, fixture.name, fixture.slug, roots)
+                .await
+                .unwrap();
+            let root_id = library.roots[0].id.clone();
+            root_ids.insert(library_id, root_id.clone());
+            root_id
+        };
         let mut title = harness
             .ctx
             .titles
@@ -2226,7 +2234,7 @@ async fn configure_postgres_offer_catalog(
             .await
             .unwrap()
             .unwrap();
-        title.root_folder_id = library.roots[0].id.clone();
+        title.root_folder_id = root_id;
         title_store.create(title).await.unwrap();
     }
     let catalog_store = Arc::new(CatalogSourceStore::new(datastore.clone()));
@@ -2266,6 +2274,23 @@ async fn configure_postgres_offer_catalog(
 
 const OFFER_FIXTURE_BYTES: &[u8] =
     include_bytes!("../../../../tests/fixtures/import/h264_720p_aac.mkv");
+
+/// Keep the probed streams and runtime of the short Matroska fixture, but
+/// give the one-minute synthetic movie a plausible container size. The
+/// appended EBML Void is inside the segment and carries no media.
+fn offer_fixture_media() -> Vec<u8> {
+    let mut bytes = OFFER_FIXTURE_BYTES.to_vec();
+    const SEGMENT_SIZE_OFFSET: usize = 44;
+    const PADDING: u32 = 800_000;
+    assert_eq!(&bytes[40..44], &[0x18, 0x53, 0x80, 0x67]);
+    let added = u64::from(PADDING) + 4;
+    let size = u64::from_be_bytes(bytes[SEGMENT_SIZE_OFFSET..52].try_into().unwrap());
+    bytes[SEGMENT_SIZE_OFFSET..52].copy_from_slice(&(size + added).to_be_bytes());
+    bytes.push(0xec);
+    bytes.extend_from_slice(&(0x20_0000 | PADDING).to_be_bytes()[1..]);
+    bytes.resize(bytes.len() + PADDING as usize, 0);
+    bytes
+}
 
 struct OfferImportFixture {
     harness: Harness,
@@ -2321,7 +2346,7 @@ async fn exercise_catalog_http_offer_imports(
 }
 
 async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferImportFixture {
-    let bytes = OFFER_FIXTURE_BYTES;
+    let bytes = offer_fixture_media();
     let media = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/download.mkv"))
@@ -2374,6 +2399,7 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
     configure_default_library_root(&harness.ctx, MediaFacet::Movie, &movie_root).await;
     configure_default_library_root(&harness.ctx, MediaFacet::Series, &series_root).await;
     harness.add_movie("linked-movie", "Linked Film", 2001).await;
+    harness.add_movie("failed-movie", "Failed Film", 2003).await;
     harness
         .add_title("linked-show", "Linked Show", 2001, MediaFacet::Series)
         .await;
@@ -2399,6 +2425,7 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
             &datastore,
             &[
                 ("linked-movie", MediaFacet::Movie),
+                ("failed-movie", MediaFacet::Movie),
                 ("linked-show", MediaFacet::Series),
             ],
         )
@@ -2563,6 +2590,7 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
         let id = row.text("id").unwrap();
         let kind = row.text("kind").unwrap();
         match kind.as_str() {
+            "movie" if index == 3 => json!({"offerId": id, "target": {"titleId": "failed-movie", "episodeIds": []}}),
             "movie" => json!({"offerId": id, "target": {"titleId": "linked-movie", "episodeIds": []}}),
             "episode" if index == 2 => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["manual-episode"]}}),
             "episode" => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["linked-episode"]}}),
@@ -2632,7 +2660,7 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
     tokio::fs::create_dir_all(foreign_path.parent().unwrap())
         .await
         .unwrap();
-    tokio::fs::write(&foreign_path, bytes).await.unwrap();
+    tokio::fs::write(&foreign_path, &bytes).await.unwrap();
     let mut completions = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
         loop {
             let completed = client.list_completed_downloads().await.unwrap();
@@ -2767,7 +2795,7 @@ async fn complete_automatic_offers(
         foreign_path,
         ..
     } = fixture;
-    let bytes = OFFER_FIXTURE_BYTES;
+    let bytes = offer_fixture_media();
     let legacy = completions
         .iter()
         .find(|item| {
@@ -2867,7 +2895,7 @@ async fn complete_automatic_offers(
     .unwrap_err();
     assert_eq!(queued.reason(), mismatch);
     let mut failed_manual_payload = payload.clone();
-    failed_manual_payload.title_id = Some("linked-movie".into());
+    failed_manual_payload.title_id = Some("failed-movie".into());
     failed_manual_payload.download_client_item_id = failed_job.download_client_item_id.clone();
     failed_manual_payload.client_id = Some(failed_job.client_id.clone());
     failed_manual_payload.files.clear();
@@ -2988,7 +3016,7 @@ async fn check_queued_manual_offer(
         manual_locator,
         ..
     } = fixture;
-    let bytes = OFFER_FIXTURE_BYTES;
+    let bytes = offer_fixture_media();
     let mut manual_payload = payload;
     manual_payload.download_client_item_id = manual_source.download_client_item_id.clone();
     manual_payload.client_id = Some(manual_source.client_id.clone());
@@ -3157,7 +3185,7 @@ async fn check_queued_manual_offer(
 
 async fn check_linked_offer_targets(fixture: &OfferImportFixture) {
     let media_files = &fixture.media_files;
-    let bytes = OFFER_FIXTURE_BYTES;
+    let bytes = offer_fixture_media();
     for (title, root, expected, episode) in [
         (
             "linked-movie",
@@ -3197,7 +3225,7 @@ async fn check_offer_placement_recovery(fixture: &OfferImportFixture) {
         completions,
         ..
     } = fixture;
-    let bytes = OFFER_FIXTURE_BYTES;
+    let bytes = offer_fixture_media();
     let mut placements = Vec::new();
     for item in completions {
         let replay = tokio::time::timeout(
@@ -3438,7 +3466,7 @@ async fn check_offer_cleanup_recovery(fixture: &OfferImportFixture) {
         foreign_path,
         ..
     } = fixture;
-    let bytes = OFFER_FIXTURE_BYTES;
+    let bytes = offer_fixture_media();
     // Prune the actual failed offer's link before re-opening its cleanup
     // receipt, so only the terminal client job can identify it.
     let failed_receipt = SqlRuntime::fetch_optional(
@@ -3660,10 +3688,14 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
     harness
         .add_movie("offer-rejected", "Rejected Film", 2001)
         .await;
-    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id IN (?, ?, ?)")
+    harness
+        .add_movie("offer-truth-blocked", "Fixture Short Film", 2001)
+        .await;
+    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id IN (?, ?, ?, ?)")
         .bind("offer-occupied")
         .bind("offer-readonly")
         .bind("offer-rejected")
+        .bind("offer-truth-blocked")
         .execute(harness.ctx.db.pool())
         .await
         .unwrap();
@@ -3746,8 +3778,7 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
         .unwrap();
     let directory = tempfile::tempdir().unwrap();
     let source_file = directory.path().join("Unrelated.Title.mkv");
-    let bytes = include_bytes!("../../../../tests/fixtures/import/h264_720p_aac.mkv");
-    tokio::fs::write(&source_file, bytes).await.unwrap();
+    let padded_bytes = offer_fixture_media();
 
     for (target, reason) in [
         (None, OFFER_LINK_MISSING),
@@ -3761,6 +3792,7 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
             Some(("offer-occupied", Vec::new())),
             OFFER_DESTINATION_OCCUPIED,
         ),
+        (Some(("offer-truth-blocked", Vec::new())), "truth_blocked"),
         #[cfg(unix)]
         (
             Some(("offer-readonly", Vec::new())),
@@ -3786,6 +3818,12 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
                 vec![MediaFacet::Movie], 0, None,
             ).await.unwrap();
         }
+        let bytes = if reason == "truth_blocked" {
+            OFFER_FIXTURE_BYTES
+        } else {
+            padded_bytes.as_slice()
+        };
+        tokio::fs::write(&source_file, bytes).await.unwrap();
         let download_id = if let Some((title_id, episodes)) = target {
             let target = OfferDownloadTarget::new(title_id.to_owned(), episodes).unwrap();
             let reservation =
@@ -3873,7 +3911,12 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
                 .unwrap();
         }
         let result = result.unwrap().unwrap();
-        assert_eq!(result.reason_code.as_deref(), Some(reason));
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(reason),
+            "{:?}",
+            result.error_message
+        );
         assert!(!result.release_burned);
         assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
         assert_eq!(
