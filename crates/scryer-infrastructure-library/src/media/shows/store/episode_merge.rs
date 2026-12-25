@@ -15,11 +15,13 @@
 //!   id. They cascade and the kept episode gets its own.
 //! * `image_proxy_sources` and the indexer coverage tables: caches rewritten
 //!   on use and pruned by age.
-//! * result snapshots of finished runs: a record of what ran then.
-//!
-//! The scans by title of `ps_catalog_matches`, `ps_catalog_offer_downloads`
-//! and `transcode_jobs` have no index. They run only when a title has rows to
-//! merge, once per title and provider renumbering.
+//! * result snapshots of finished runs: a record of what ran then. So are
+//!   ended transcodes whose file is gone and refused source downloads.
+//! * a disc's own map of its titles to episodes, inside its stored analysis:
+//!   its file links do move. Saving that map again is refused with
+//!   `MEDIA_DISC_EPISODE_TITLE_MISMATCH` until the disc is mapped anew.
+//! * `ps_catalog_matches`: the next comparison computes them again, and until
+//!   then a download whose episode is gone is refused.
 
 use std::collections::{HashMap, HashSet};
 
@@ -39,6 +41,12 @@ const MERGE_CHUNK: usize = 400;
 /// Rewritten values one statement carries.
 const REWRITE_CHUNK: usize = 100;
 
+/// Events held in memory at a time. A title's history has no bound.
+const EVENT_PAGE: usize = 500;
+
+/// Transcodes that have not ended.
+const OPEN_TRANSCODES: &str = "('queued', 'running', 'paused', 'assembling')";
+
 /// Tables with no uniqueness over the episode: the reference just moves. The
 /// second column narrows the statement to the title where the table has it.
 const PLAIN_REFERENCES: &[(&str, &str, Option<&str>)] = &[
@@ -47,7 +55,6 @@ const PLAIN_REFERENCES: &[(&str, &str, Option<&str>)] = &[
     ("workflow_operations", "episode_id", None),
     ("series_movie_links", "linked_episode_id", None),
     ("subtitle_downloads", "episode_id", Some("title_id")),
-    ("transcode_jobs", "episode_id", Some("title_id")),
     (
         "media_server_audience_plays",
         "scryer_episode_id",
@@ -62,11 +69,6 @@ const PLAIN_REFERENCES: &[(&str, &str, Option<&str>)] = &[
         "media_server_user_media_signals",
         "scryer_episode_id",
         Some("scryer_title_id"),
-    ),
-    (
-        "ps_catalog_matches",
-        "target_episode_id",
-        Some("target_title_id"),
     ),
     (
         "ps_catalog_review_decisions",
@@ -89,7 +91,8 @@ enum Doubled {
 struct KeyedReference {
     table: &'static str,
     column: &'static str,
-    /// Extra condition on the moved row.
+    /// Extra condition on the moved row, and what finds it without a scan
+    /// where no index starts with the episode.
     only: &'static str,
     /// How `kept`, a row of the kept episode, equals the moved row in the
     /// rest of the key.
@@ -118,7 +121,10 @@ const KEYED_REFERENCES: &[KeyedReference] = &[
     KeyedReference {
         table: "lifecycle_rule_exclusions",
         column: "subject_id",
-        only: "AND lifecycle_rule_exclusions.subject_kind = 'episode'",
+        only: "AND lifecycle_rule_exclusions.subject_kind = 'episode'
+               AND lifecycle_rule_exclusions.title_id IN
+                   (SELECT owner.title_id FROM merged
+                      JOIN episodes owner ON owner.id = merged.into_id)",
         same_key: "kept.subject_kind = 'episode'
                    AND (kept.rule_set_id = lifecycle_rule_exclusions.rule_set_id
                         OR (kept.rule_set_id IS NULL
@@ -151,35 +157,107 @@ const KEYED_REFERENCES: &[KeyedReference] = &[
     },
 ];
 
+/// What marks an episode as in use, with the episode's own index.
+const IN_USE_BY_EPISODE: &[&str] = &[
+    "SELECT 1 FROM file_episode_map x WHERE x.episode_id = e.id",
+    "SELECT 1 FROM download_submissions x WHERE x.episode_id = e.id",
+    "SELECT 1 FROM download_submission_episode_links x WHERE x.episode_id = e.id",
+    "SELECT 1 FROM download_import_artifacts x WHERE x.episode_id = e.id",
+    "SELECT 1 FROM media_server_user_media_signals x WHERE x.scryer_episode_id = e.id",
+    "SELECT 1 FROM series_movie_links x WHERE x.linked_episode_id = e.id",
+    "SELECT 1 FROM wanted_items x
+      WHERE x.episode_id = e.id
+        AND (x.status <> 'wanted'
+          OR EXISTS (SELECT 1 FROM pending_releases p
+                      WHERE p.wanted_item_id = x.id
+                        AND p.status IN ('waiting', 'standby', 'processing', 'needs_review')))",
+];
+
+/// What marks an episode as in use, read once for the whole title. Each binds
+/// the title.
+pub(super) const IN_USE_BY_TITLE: &[&str] = &[
+    "SELECT x.subject_id FROM lifecycle_rule_exclusions x
+      WHERE x.title_id = {} AND x.subject_kind = 'episode'",
+    "SELECT x.episode_id FROM subtitle_downloads x
+      WHERE x.title_id = {} AND x.episode_id IS NOT NULL",
+    "SELECT x.subject_id FROM lifecycle_candidates x
+      WHERE x.title_id = {} AND x.subject_kind = 'episode'
+        AND x.state NOT IN ('succeeded', 'failed', 'canceled', 'excluded')",
+    "SELECT x.scryer_episode_id FROM media_server_audience_plays x
+      WHERE x.scryer_title_id = {} AND x.scryer_episode_id IS NOT NULL",
+    "SELECT x.scryer_episode_id FROM media_server_audience_favorites x
+      WHERE x.scryer_title_id = {} AND x.scryer_episode_id IS NOT NULL",
+    "SELECT x.target_episode_id FROM ps_catalog_review_decisions x
+      WHERE x.target_title_id = {} AND x.target_episode_id IS NOT NULL",
+    "SELECT x.episode_id FROM transcode_jobs x
+      WHERE x.title_id = {} AND x.episode_id IS NOT NULL
+        AND x.state IN ('queued', 'running', 'paused', 'assembling')",
+];
+
 /// See [`scryer_application::ShowRepository::list_episode_ids_in_use`].
 pub(super) async fn list_episode_ids_in_use(
     target: SqlTarget<'_>,
+    title_id: &str,
     episode_ids: &[String],
 ) -> AppResult<Vec<String>> {
-    let mut in_use = Vec::new();
+    if episode_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let title = || SqlArg::Text(title_id.to_string());
+    let mut in_use = HashSet::new();
     for chunk in episode_ids.chunks(SQL_BIND_CHUNK) {
-        let sql = format!(
-            "SELECT e.id FROM episodes e
-              WHERE e.id IN ({})
-                AND (EXISTS (SELECT 1 FROM file_episode_map f WHERE f.episode_id = e.id)
-                  OR EXISTS (SELECT 1 FROM download_submissions s WHERE s.episode_id = e.id)
-                  OR EXISTS (SELECT 1 FROM download_submission_episode_links l
-                              WHERE l.episode_id = e.id)
-                  OR EXISTS (SELECT 1 FROM wanted_items w
-                              WHERE w.episode_id = e.id
-                                AND (w.status IN ('grabbed', 'paused')
-                                  OR EXISTS (SELECT 1 FROM pending_releases p
-                                              WHERE p.wanted_item_id = w.id
-                                                AND p.status IN ('waiting', 'standby',
-                                                                 'processing', 'needs_review')))))",
-            bind_placeholders(chunk.len())
-        );
-        let args = text_args(chunk);
-        for row in SqlRuntime::fetch_all(SqlExec::Target(target), &sql, &args).await? {
-            in_use.push(row.text("id")?);
+        let mut args = vec![title()];
+        args.extend(text_args(chunk));
+        args.extend(IN_USE_BY_TITLE.iter().map(|_| title()));
+        for row in
+            SqlRuntime::fetch_all(SqlExec::Target(target), &in_use_sql(chunk.len()), &args).await?
+        {
+            in_use.insert(row.text("id")?);
         }
     }
-    Ok(in_use)
+
+    // Reports and source downloads name their episodes in a list.
+    for (sql, column) in [
+        (
+            "SELECT affected_episode_ids_json FROM media_issues
+              WHERE title_id = {} AND status <> 'canceled'",
+            "affected_episode_ids_json",
+        ),
+        (OPEN_OFFERS, "target_episode_ids"),
+    ] {
+        for row in SqlRuntime::fetch_all(SqlExec::Target(target), sql, &[title()]).await? {
+            in_use.extend(episode_id_list(&row.text(column)?)?);
+        }
+    }
+    Ok(episode_ids
+        .iter()
+        .filter(|id| in_use.contains(*id))
+        .cloned()
+        .collect())
+}
+
+/// Binds the title, the episodes, and the title once per query of
+/// [`IN_USE_BY_TITLE`].
+pub(super) fn in_use_sql(episodes: usize) -> String {
+    let marks = IN_USE_BY_EPISODE
+        .iter()
+        .map(|query| format!("EXISTS ({query})"))
+        .chain(
+            IN_USE_BY_TITLE
+                .iter()
+                .map(|query| format!("e.id IN ({query})")),
+        )
+        .collect::<Vec<_>>()
+        .join(" OR ");
+    format!(
+        "SELECT e.id FROM episodes e WHERE e.title_id = {{}} AND e.id IN ({}) AND ({marks})",
+        bind_placeholders(episodes)
+    )
+}
+
+fn episode_id_list(stored: &str) -> AppResult<Vec<String>> {
+    serde_json::from_str(stored)
+        .map_err(|error| AppError::Repository(format!("a stored episode list: {error}")))
 }
 
 /// See [`scryer_application::ShowRepository::merge_episodes`].
@@ -187,37 +265,36 @@ pub(super) async fn merge_episodes_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     merges: &[EpisodeMerge],
-) -> AppResult<u64> {
+) -> AppResult<Vec<String>> {
     let merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
-        return Ok(0);
+        return Ok(Vec::new());
     }
-    let kept_by_old = merges
+    let offers = read_offer_downloads(tx, title_id).await?;
+    let merges = without_offer_conflicts(merges, &offers);
+    if merges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let kept_by_old = kept_by_old(&merges);
+    let retired = merges
         .iter()
-        .map(|merge| (merge.from.clone(), merge.into.clone()))
-        .collect::<HashMap<_, _>>();
+        .map(|merge| merge.from.clone())
+        .collect::<Vec<_>>();
 
     // The conflict rules compare one old row with the kept one, so two old
     // rows of the same episode go one after the other.
     for round in one_per_kept_row(merges) {
         for chunk in round.chunks(MERGE_CHUNK) {
-            move_monitoring(tx, chunk).await?;
             move_file_links(tx, chunk).await?;
             move_wanted_items(tx, chunk).await?;
+            move_transcodes(tx, chunk).await?;
             for reference in KEYED_REFERENCES {
                 move_keyed_reference(tx, chunk, reference).await?;
             }
             for (table, column, title_column) in PLAIN_REFERENCES {
-                let of_title = title_column
-                    .map(|title_column| format!(" AND {table}.{title_column} = {{}}"))
-                    .unwrap_or_default();
                 let mut args = merge_args(chunk);
                 args.extend(title_column.map(|_| SqlArg::Text(title_id.to_string())));
-                let sql = format!(
-                    "{} UPDATE {table} SET {column} = merged.into_id FROM merged
-                      WHERE {table}.{column} = merged.from_id{of_title}",
-                    merged_cte(chunk.len())
-                );
+                let sql = plain_reference_sql(chunk.len(), table, column, *title_column);
                 tx.execute(&sql, &args).await?;
             }
         }
@@ -225,9 +302,33 @@ pub(super) async fn merge_episodes_tx(
 
     rewrite_pending_coverage(tx, title_id, &kept_by_old).await?;
     rewrite_media_issues(tx, title_id, &kept_by_old).await?;
-    rewrite_offer_downloads(tx, title_id, &kept_by_old).await?;
+    rewrite_offer_downloads(tx, &offers, &kept_by_old).await?;
     rewrite_domain_events(tx, title_id, &kept_by_old).await?;
-    remove_emptied_rows(tx, title_id, kept_by_old.keys().cloned().collect()).await
+    remove_emptied_rows(tx, title_id, &retired).await?;
+    Ok(retired)
+}
+
+pub(super) fn plain_reference_sql(
+    merges: usize,
+    table: &str,
+    column: &str,
+    title_column: Option<&str>,
+) -> String {
+    let of_title = title_column
+        .map(|title_column| format!(" AND {table}.{title_column} = {{}}"))
+        .unwrap_or_default();
+    format!(
+        "{} UPDATE {table} SET {column} = merged.into_id FROM merged
+          WHERE {table}.{column} = merged.from_id{of_title}",
+        merged_cte(merges)
+    )
+}
+
+fn kept_by_old(merges: &[EpisodeMerge]) -> HashMap<String, String> {
+    merges
+        .iter()
+        .map(|merge| (merge.from.clone(), merge.into.clone()))
+        .collect()
 }
 
 /// The merges whose two rows still belong to the title, with both rows held
@@ -292,47 +393,6 @@ fn one_per_kept_row(merges: Vec<EpisodeMerge>) -> Vec<Vec<EpisodeMerge>> {
     rounds
 }
 
-/// The kept episode is monitored when either row was. Acquisition also asks
-/// for a monitored season, so when the old row's season was monitored the kept
-/// row's becomes it too, as it does when an operator monitors one episode.
-async fn move_monitoring(tx: &mut SqlTx<'_>, merges: &[EpisodeMerge]) -> AppResult<()> {
-    let cte = merged_cte(merges.len());
-    let on = || SqlArg::Bool(true);
-    let off = || SqlArg::Bool(false);
-    let mut args = merge_args(merges);
-    args.extend([on(), off(), on(), off(), on()]);
-    tx.execute(
-        &format!(
-            "{cte} UPDATE collections SET monitored = {{}}
-              WHERE monitored = {{}}
-                AND id IN (SELECT kept.collection_id
-                             FROM merged
-                             JOIN episodes old ON old.id = merged.from_id
-                             JOIN episodes kept ON kept.id = merged.into_id
-                             JOIN collections season ON season.id = old.collection_id
-                            WHERE old.monitored = {{}} AND kept.monitored = {{}}
-                              AND season.monitored = {{}})"
-        ),
-        &args,
-    )
-    .await?;
-
-    let mut args = merge_args(merges);
-    args.extend([on(), off(), on()]);
-    tx.execute(
-        &format!(
-            "{cte} UPDATE episodes SET monitored = {{}}
-              WHERE monitored = {{}}
-                AND id IN (SELECT merged.into_id FROM merged
-                             JOIN episodes old ON old.id = merged.from_id
-                            WHERE old.monitored = {{}})"
-        ),
-        &args,
-    )
-    .await?;
-    Ok(())
-}
-
 /// Files follow the episode. A file linked to both rows keeps one link, and an
 /// episode keeps one primary per quality profile: the kept row's own primary
 /// stays, and the arriving one becomes an additional file.
@@ -349,6 +409,7 @@ async fn move_file_links(tx: &mut SqlTx<'_>, merges: &[EpisodeMerge]) -> AppResu
         format!(
             "{cte} UPDATE file_episode_map SET role = 'primary'
               WHERE role <> 'primary'
+                AND episode_id IN (SELECT into_id FROM merged)
                 AND EXISTS (SELECT 1 FROM merged
                               JOIN file_episode_map old ON old.episode_id = merged.from_id
                              WHERE merged.into_id = file_episode_map.episode_id
@@ -359,7 +420,8 @@ async fn move_file_links(tx: &mut SqlTx<'_>, merges: &[EpisodeMerge]) -> AppResu
         ),
         format!(
             "{cte} DELETE FROM file_episode_map
-              WHERE EXISTS (SELECT 1 FROM merged
+              WHERE episode_id IN (SELECT from_id FROM merged)
+                AND EXISTS (SELECT 1 FROM merged
                               JOIN file_episode_map kept ON kept.episode_id = merged.into_id
                              WHERE merged.from_id = file_episode_map.episode_id
                                AND kept.file_id = file_episode_map.file_id)"
@@ -437,6 +499,34 @@ async fn move_wanted_items(tx: &mut SqlTx<'_>, merges: &[EpisodeMerge]) -> AppRe
     Ok(())
 }
 
+/// Transcodes that have not ended, and the ended ones of the files that now
+/// belong to the kept episode. Runs after the files moved.
+pub(super) fn transcode_statements(merges: usize) -> [String; 2] {
+    let cte = merged_cte(merges);
+    [
+        format!("state IN {OPEN_TRANSCODES}"),
+        "media_file_id IN (SELECT f.file_id FROM merged
+                             JOIN file_episode_map f ON f.episode_id = merged.into_id)"
+            .to_string(),
+    ]
+    .map(|found_by| {
+        format!(
+            "{cte} UPDATE transcode_jobs
+                SET episode_id = (SELECT merged.into_id FROM merged
+                                   WHERE merged.from_id = transcode_jobs.episode_id)
+              WHERE {found_by} AND episode_id IN (SELECT from_id FROM merged)"
+        )
+    })
+}
+
+async fn move_transcodes(tx: &mut SqlTx<'_>, merges: &[EpisodeMerge]) -> AppResult<()> {
+    let args = merge_args(merges);
+    for sql in transcode_statements(merges.len()) {
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
 async fn move_keyed_reference(
     tx: &mut SqlTx<'_>,
     merges: &[EpisodeMerge],
@@ -455,7 +545,8 @@ async fn move_keyed_reference(
         tx.execute(
             &format!(
                 "{cte} DELETE FROM {table}
-                  WHERE EXISTS (SELECT 1 FROM merged
+                  WHERE {table}.{column} IN (SELECT from_id FROM merged)
+                    AND EXISTS (SELECT 1 FROM merged
                                   JOIN {table} kept ON kept.{column} = merged.into_id
                                  WHERE merged.from_id = {table}.{column} AND {same_key})
                     {only}"
@@ -548,51 +639,117 @@ async fn rewrite_media_issues(
     .await
 }
 
-/// A download started from a source offer names its episodes and is keyed by a
-/// digest of them, one open download per offer and target. When the same offer
-/// is already open for the kept episode, this one keeps its old target.
+/// The open source downloads of a title. Few are open at a time, and a partial
+/// index holds just those.
+pub(super) const OPEN_OFFERS: &str = "SELECT download_id, source_id, offer_key_version, offer_key,
+        target_episode_ids, target_scope_key
+   FROM ps_catalog_offer_downloads WHERE closed_at IS NULL AND target_title_id = {}";
+
+/// The closed ones that became a download of the title.
+pub(super) const CLOSED_OFFERS: &str =
+    "SELECT download_id, source_id, offer_key_version, offer_key,
+        target_episode_ids, target_scope_key
+   FROM ps_catalog_offer_downloads
+  WHERE closed_at IS NOT NULL
+    AND download_id IN (SELECT id FROM download_submissions WHERE title_id = {})";
+
+/// A download started from a source offer. It names its episodes, and is keyed
+/// by a digest of them: one open download per offer and target.
+struct OfferDownload {
+    download_id: String,
+    offer: (String, i64, String),
+    open: bool,
+    episode_ids: Vec<String>,
+    scope_key: String,
+}
+
+impl OfferDownload {
+    /// Its episodes and their digest once `kept_by_old` is applied; `None`
+    /// when that changes nothing.
+    fn remapped(&self, kept_by_old: &HashMap<String, String>) -> Option<(String, String)> {
+        let ids = remap_ids(&self.episode_ids, kept_by_old)?;
+        let ids = serde_json::Value::from(ids).to_string();
+        let scope_key = blake3::hash(ids.as_bytes()).to_hex().to_string();
+        Some((ids, scope_key))
+    }
+}
+
+async fn read_offer_downloads(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<Vec<OfferDownload>> {
+    let mut offers = Vec::new();
+    for (sql, open) in [(OPEN_OFFERS, true), (CLOSED_OFFERS, false)] {
+        for row in fetch(tx, sql, &[SqlArg::Text(title_id.to_string())]).await? {
+            let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {
+                Ok(ids) => ids,
+                Err(error) if open => return Err(error),
+                // History nobody can read names no episode to follow.
+                Err(_) => continue,
+            };
+            offers.push(OfferDownload {
+                download_id: row.text("download_id")?,
+                offer: (
+                    row.text("source_id")?,
+                    row.i64("offer_key_version")?,
+                    row.text("offer_key")?,
+                ),
+                open,
+                episode_ids,
+                scope_key: row.text("target_scope_key")?,
+            });
+        }
+    }
+    Ok(offers)
+}
+
+/// The merges that leave every open source download a target of its own. When
+/// one offer is being downloaded for both rows, which of the two is meant is
+/// not known, so the rows they name stay as they are. Leaving one merge out
+/// changes what the others collide with, so it repeats until none does.
+fn without_offer_conflicts(
+    mut merges: Vec<EpisodeMerge>,
+    offers: &[OfferDownload],
+) -> Vec<EpisodeMerge> {
+    loop {
+        let kept_by_old = kept_by_old(&merges);
+        let mut by_target: HashMap<_, Vec<&OfferDownload>> = HashMap::new();
+        for offer in offers.iter().filter(|offer| offer.open) {
+            let scope_key = offer
+                .remapped(&kept_by_old)
+                .map_or_else(|| offer.scope_key.clone(), |(_, scope_key)| scope_key);
+            by_target
+                .entry((&offer.offer, scope_key))
+                .or_default()
+                .push(offer);
+        }
+        let contested = by_target
+            .into_values()
+            .filter(|offers| offers.len() > 1)
+            .flatten()
+            .flat_map(|offer| offer.episode_ids.iter().map(String::as_str))
+            .collect::<HashSet<_>>();
+        let before = merges.len();
+        merges.retain(|merge| !contested.contains(merge.from.as_str()));
+        if merges.len() == before {
+            return merges;
+        }
+    }
+}
+
 async fn rewrite_offer_downloads(
     tx: &mut SqlTx<'_>,
-    title_id: &str,
+    offers: &[OfferDownload],
     kept_by_old: &HashMap<String, String>,
 ) -> AppResult<()> {
-    let rows = fetch(
-        tx,
-        "SELECT download_id, source_id, offer_key_version, offer_key, target_episode_ids,
-                target_scope_key, closed_at IS NULL AS is_open
-           FROM ps_catalog_offer_downloads WHERE target_title_id = {}
-          ORDER BY download_id",
-        &[SqlArg::Text(title_id.to_string())],
-    )
-    .await?;
-    let mut open = HashSet::new();
-    let mut changed = Vec::new();
-    for row in &rows {
-        let offer = (
-            row.text("source_id")?,
-            row.i64("offer_key_version")?,
-            row.text("offer_key")?,
-        );
-        let is_open = row.bool("is_open")?;
-        if is_open {
-            open.insert((offer.clone(), row.text("target_scope_key")?));
-        }
-        if let Some(ids) = remap_json_ids(&row.text("target_episode_ids")?, kept_by_old) {
-            changed.push((row.text("download_id")?, offer, is_open, ids));
-        }
-    }
-    let mut rewrites = Vec::new();
-    for (download_id, offer, is_open, ids) in changed {
-        let scope_key = blake3::hash(ids.as_bytes()).to_hex().to_string();
-        if is_open && !open.insert((offer, scope_key.clone())) {
-            continue;
-        }
-        rewrites.push(vec![
-            SqlArg::Text(download_id),
-            SqlArg::Text(ids),
-            SqlArg::Text(scope_key),
-        ]);
-    }
+    let rewrites = offers
+        .iter()
+        .filter_map(|offer| {
+            let (ids, scope_key) = offer.remapped(kept_by_old)?;
+            Some(vec![
+                SqlArg::Text(offer.download_id.clone()),
+                SqlArg::Text(ids),
+                SqlArg::Text(scope_key),
+            ])
+        })
+        .collect();
     rewrite(
         tx,
         "UPDATE ps_catalog_offer_downloads
@@ -615,18 +772,35 @@ async fn rewrite_domain_events(
         .map(|value| format!("'{value}'"))
         .collect::<Vec<_>>()
         .join(", ");
-    let rows = fetch(
-        tx,
-        &format!(
-            "SELECT sequence, payload_json FROM domain_events
-              WHERE title_id = {{}} AND event_type IN ({types}) ORDER BY sequence"
-        ),
-        &[SqlArg::Text(title_id.to_string())],
-    )
-    .await?;
+    let sql = format!(
+        "SELECT sequence, payload_json FROM domain_events
+          WHERE title_id = {{}} AND sequence > {{}} AND event_type IN ({types})
+          ORDER BY sequence LIMIT {EVENT_PAGE}"
+    );
     let mut encoder = DomainEventPayloadEncoder::new();
+    let mut after = i64::MIN;
+    loop {
+        let args = [SqlArg::Text(title_id.to_string()), SqlArg::I64(after)];
+        let rows = fetch(tx, &sql, &args).await?;
+        let Some(last) = rows.last() else {
+            return Ok(());
+        };
+        after = last.i64("sequence")?;
+        rewrite_event_page(tx, &rows, kept_by_old, &mut encoder).await?;
+        if rows.len() < EVENT_PAGE {
+            return Ok(());
+        }
+    }
+}
+
+async fn rewrite_event_page(
+    tx: &mut SqlTx<'_>,
+    rows: &[SqlRow],
+    kept_by_old: &HashMap<String, String>,
+    encoder: &mut DomainEventPayloadEncoder,
+) -> AppResult<()> {
     let mut rewrites = Vec::new();
-    for row in &rows {
+    for row in rows {
         let sequence = row.i64("sequence")?;
         let failed = |error: &dyn std::fmt::Display| {
             AppError::Repository(format!("domain event {sequence}: {error}"))
@@ -659,12 +833,7 @@ async fn rewrite_domain_events(
 }
 
 /// Remove the old rows, once nothing the cascade would take with them is left.
-async fn remove_emptied_rows(
-    tx: &mut SqlTx<'_>,
-    title_id: &str,
-    old: Vec<String>,
-) -> AppResult<u64> {
-    let mut removed = 0;
+async fn remove_emptied_rows(tx: &mut SqlTx<'_>, title_id: &str, old: &[String]) -> AppResult<()> {
     for chunk in old.chunks(SQL_BIND_CHUNK / 2) {
         let ids = bind_placeholders(chunk.len());
         let args = [text_args(chunk), text_args(chunk)].concat();
@@ -686,14 +855,13 @@ async fn remove_emptied_rows(
         }
         let mut args = vec![SqlArg::Text(title_id.to_string())];
         args.extend(text_args(chunk));
-        removed += tx
-            .execute(
-                &format!("DELETE FROM episodes WHERE title_id = {{}} AND id IN ({ids})"),
-                &args,
-            )
-            .await?;
+        tx.execute(
+            &format!("DELETE FROM episodes WHERE title_id = {{}} AND id IN ({ids})"),
+            &args,
+        )
+        .await?;
     }
-    Ok(removed)
+    Ok(())
 }
 
 /// `ids` with every old id replaced, sorted and distinct; `None` when none is.
