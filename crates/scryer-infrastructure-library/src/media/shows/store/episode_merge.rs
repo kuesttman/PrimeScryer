@@ -273,6 +273,7 @@ pub(super) async fn merge_episodes_tx(
     title_id: &str,
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
+    retry_parked_episodes_of_title_tx(tx, title_id).await?;
     let mut merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
@@ -329,7 +330,6 @@ pub(super) async fn merge_episodes_tx(
     remove_emptied_rows(tx, title_id, &retired).await?;
     // A number the old row claimed can now name the kept one. The signature
     // goes last, after the episodes, as in every write of an episode.
-    retry_parked_episodes_of_title_tx(tx, title_id).await?;
     Ok(retired)
 }
 
