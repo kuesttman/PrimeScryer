@@ -64,6 +64,7 @@ fn app_with_failing_media_path_update(
                 inner: ctx.media_files.clone(),
                 fail_insert: false,
                 fail_path,
+                hide_mount_after_swap: None,
                 rollback_occupant: None,
             }))
             .with_file_importer(Arc::new(FsFileImporter::new()))
@@ -82,6 +83,7 @@ fn app_with_failing_media_path_update_and_rollback_occupant(
                 inner: ctx.media_files.clone(),
                 fail_insert: false,
                 fail_path,
+                hide_mount_after_swap: None,
                 rollback_occupant: Some((occupant_path, occupant_bytes)),
             }))
             .with_file_importer(Arc::new(FsFileImporter::new()))
@@ -95,6 +97,7 @@ fn app_with_failing_media_insert(ctx: &TestContext) -> scryer_application::AppUs
                 inner: ctx.media_files.clone(),
                 fail_insert: true,
                 fail_path: String::new(),
+                hide_mount_after_swap: None,
                 rollback_occupant: None,
             }))
             .with_file_importer(Arc::new(FsFileImporter::new()))
@@ -142,6 +145,7 @@ struct FailingPathUpdateMediaFileRepo {
     fail_insert: bool,
     fail_path: String,
     rollback_occupant: Option<(PathBuf, Vec<u8>)>,
+    hide_mount_after_swap: Option<(PathBuf, PathBuf)>,
 }
 
 #[async_trait]
@@ -454,7 +458,11 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
                 replacement_file_id,
                 superseded_file_ids,
             )
-            .await
+            .await?;
+        if let Some((mount, hidden)) = &self.hide_mount_after_swap {
+            std::fs::rename(mount, hidden).expect("simulate mount becoming unavailable");
+        }
+        Ok(())
     }
 
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()> {
@@ -3350,6 +3358,77 @@ async fn kept_upgrade_never_takes_a_name_another_catalog_file_holds() {
     ];
     expected.sort();
     assert_eq!(roles_by_path(&ctx, &title.id).await, expected);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn kept_upgrade_succeeds_when_mount_disappears_after_role_commit() {
+    let ctx = TestContext::new().await;
+    let title = seed_title(&ctx, "title-kept-upgrade-mount").await;
+    set_keep_replaced_files(&ctx, &title.library_id, true).await;
+    let actor = test_actor();
+    let library = KeptUpgradeLibrary::new();
+    let old_path = library.library_file("Fixture.Film.720p.mkv", b"old film, 720p");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 14, 400).await;
+    let new_source = library.source("Fixture.Film.1080p.mkv", b"new film, 1080p, better");
+    let new_dest = library.folder.join("Fixture.Film.1080p.mkv");
+    let before = library.tree();
+    let recycle_config = library.recycle_config();
+    let root = library.root();
+    let upgrade = |app: scryer_application::AppUseCase| {
+        let (actor, title, existing) = (&actor, &title, &existing);
+        let (new_source, new_dest) = (&new_source, &new_dest);
+        let (root, recycle_config) = (&root, &recycle_config);
+        async move {
+            execute_upgrade_for_test(
+                &app,
+                UpgradeForTestInput {
+                    actor,
+                    title,
+                    existing_file: existing,
+                    source_path: new_source,
+                    dest_path: new_dest,
+                    parsed: scryer_application::parse_release_metadata(
+                        "Fixture.Film.1080p.WEB-DL.x264",
+                    ),
+                    final_score: 650,
+                    target_episode_ids: &[],
+                    media_root: Some(root),
+                    recycle_config,
+                },
+            )
+            .await
+        }
+    };
+
+    let mount = library.folder.clone();
+    let hidden = mount.with_extension("unavailable");
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_media_files(Arc::new(FailingPathUpdateMediaFileRepo {
+                inner: ctx.media_files.clone(),
+                fail_insert: false,
+                fail_path: String::new(),
+                rollback_occupant: None,
+                hide_mount_after_swap: Some((mount.clone(), hidden.clone())),
+            }))
+            .with_file_importer(Arc::new(FsFileImporter::new()))
+    });
+    let result = upgrade(app).await;
+    assert!(
+        !mount.exists(),
+        "the mount disappeared immediately after the commit"
+    );
+    std::fs::rename(&hidden, &mount).expect("restore the synthetic mount");
+    assert!(matches!(result, Ok(UpgradeResult::Upgraded(_))));
+    library.assert_only_added(&before, &new_dest, b"new film, 1080p, better");
+    assert_eq!(
+        roles_by_path(&ctx, &title.id).await,
+        vec![
+            (new_dest.to_string_lossy().into_owned(), true),
+            (old_path.to_string_lossy().into_owned(), false),
+        ],
+    );
 }
 
 /// A kept upgrade whose role change fails loses neither file: the old one

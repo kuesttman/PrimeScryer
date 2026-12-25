@@ -490,7 +490,7 @@ pub(crate) async fn execute_upgrade(
     .await?;
     let recycle_entry_committed = finalized.recycled;
 
-    append_upgrade_event(
+    let event = append_upgrade_event(
         app,
         audit_actor.clone(),
         title,
@@ -507,7 +507,13 @@ pub(crate) async fn execute_upgrade(
             replaced_file_kept: replaced_file.is_kept(),
         },
     )
-    .await?;
+    .await;
+    if let Err(error) = event {
+        if !replaced_file.is_kept() {
+            return Err(error);
+        }
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the kept upgrade committed but its event could not be recorded");
+    }
 
     if recycle_entry_committed {
         append_upgrade_recycle_event(
@@ -700,7 +706,15 @@ pub(crate) async fn replace_paired_film_file(
         )
         .await;
     }
-    if app.resolve_rename_enabled(&other.facet).await? {
+    let rename_enabled = match app.resolve_rename_enabled(&other.facet).await {
+        Ok(enabled) => enabled,
+        Err(error) if replaced_file.is_kept() => {
+            tracing::warn!(error = %error, file_id = %replacement.new_file_id, "the kept upgrade committed but rename settings could not be read");
+            false
+        }
+        Err(error) => return Err(error),
+    };
+    if rename_enabled {
         match app
             .rename_reassigned_episode_file_without_follow(actor, other, &replacement.new_file_id)
             .await
@@ -1878,6 +1892,19 @@ async fn finalize_kept_upgrade(
             old_path.display()
         )));
     }
+    let mut validated = validate_replacement_media_file(
+        app,
+        &replacement.new_file_id,
+        &replacement.final_path_string,
+        &title.id,
+        replacement_media_root,
+    )
+    .await
+    .map_err(|reason| {
+        AppError::Repository(format!(
+            "replacement validation failed before swapping roles; both files were kept: {reason}"
+        ))
+    })?;
     app.services
         .library
         .media_files
@@ -1893,19 +1920,7 @@ async fn finalize_kept_upgrade(
                 "failed to hand the replaced file's role to its replacement; both files were kept: {error}"
             )),
         })?;
-    let validated = validate_replacement_media_file(
-        app,
-        &replacement.new_file_id,
-        &replacement.final_path_string,
-        &title.id,
-        replacement_media_root,
-    )
-    .await
-    .map_err(|reason| {
-        AppError::Repository(format!(
-            "replacement validation failed after a kept upgrade; both files were kept: {reason}"
-        ))
-    })?;
+    validated.role = existing_file.role;
     Ok(FinalizedUpgrade {
         recycled: false,
         replacement: validated,
