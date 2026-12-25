@@ -175,6 +175,7 @@ fn resolve(
     reference_date: Option<NaiveDate>,
 ) -> NumberingResolution {
     resolve_numbering(&NumberingInput {
+        folder_index: None,
         bridge,
         title,
         episodes,
@@ -1787,6 +1788,7 @@ mod alternate_order {
         let bridge = alternate_bridge();
         let episodes = alternate_episodes();
         resolve_numbering(&NumberingInput {
+            folder_index: None,
             bridge: &bridge,
             title,
             episodes: &episodes,
@@ -1916,6 +1918,7 @@ mod alternate_order {
         // Community season 2 episode 3 is TVDB S01E17.
         let parsed = parsed(Some(2), &[3]);
         let resolution = resolve_numbering(&NumberingInput {
+            folder_index: None,
             bridge: &bridge,
             title: &anime,
             episodes: &episodes,
@@ -2038,6 +2041,7 @@ fn anchored_index(
 ) -> Option<i32> {
     let episodes = three_season_catalog();
     anchored_community_season(&NumberingInput {
+        folder_index: None,
         bridge,
         title: series,
         episodes: &episodes,
@@ -2317,6 +2321,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         "Lantern Verge Glass Meridian".to_string(),
     ];
     let input = NumberingInput {
+        folder_index: None,
         bridge: &bridge,
         title: &series,
         episodes: &episodes,
@@ -2342,6 +2347,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
     let catalog = three_season_catalog();
     let series = title("Фонарь на грани");
     let input = NumberingInput {
+        folder_index: None,
         bridge: &named_first,
         title: &series,
         episodes: &catalog,
@@ -2868,6 +2874,7 @@ mod contested_community_index {
         let parsed = contested_parse("Hollow Bell S03E05 1080p WEB-DL-NOGROUP", 3, &[5]);
         let episodes = contested_catalog();
         let resolution = resolve_numbering(&NumberingInput {
+            folder_index: None,
             bridge: &alternate,
             title: &series,
             episodes: &episodes,
