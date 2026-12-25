@@ -3504,12 +3504,14 @@ async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_
         )
         .await
         .unwrap();
-    app.search_and_evaluate_subject(
+    app.search_and_evaluate_subject_restricted(
         &title,
         &subject,
         &user.id,
         SearchMode::Auto,
         tokio_util::sync::CancellationToken::new(),
+        Some(HashSet::from(["idx-a".into()])),
+        None,
         chrono::Utc::now(),
     )
     .await
