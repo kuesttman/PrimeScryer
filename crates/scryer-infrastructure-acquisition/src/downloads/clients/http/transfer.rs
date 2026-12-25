@@ -174,7 +174,10 @@ pub(crate) enum TransferError {
     /// The server asked to wait this long first.
     RetryAfter(Duration, String),
     /// Release the HTTP and source slots while waiting for a catalog link.
-    DeferCatalogLink(Duration),
+    DeferCatalogLink {
+        delay: Option<Duration>,
+        work: Duration,
+    },
     /// Retrying cannot help.
     Permanent(String),
     /// An actionable refusal, persisted separately from its explanation.
@@ -203,7 +206,7 @@ impl TransferError {
             | Self::Refused(_, message)
             | Self::Forbidden(message)
             | Self::Rejected(message) => message.clone(),
-            Self::DeferCatalogLink(_) | Self::Cancelled => String::new(),
+            Self::DeferCatalogLink { .. } | Self::Cancelled => String::new(),
         }
     }
 }
@@ -610,12 +613,20 @@ pub(crate) fn scoped_headers(
 pub(crate) trait Checkpoint: Send + Sync {
     async fn record(&self, file: &HttpJobFile) -> AppResult<()>;
 
+    #[cfg(test)]
+    fn catalog_file_numbers_available(&self) -> bool {
+        true
+    }
+
     /// Records progress after the partial has been flushed and synced.
     async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
         self.record(file).await
     }
 
-    fn set_retry_until(&self, _retry_until: Option<chrono::DateTime<chrono::Utc>>) {}
+    /// Work since the request started or the most recent durable advance.
+    fn retry_work_since(&self, started: tokio::time::Instant) -> Duration {
+        started.elapsed()
+    }
 
     /// Record a `403 Forbidden` answer: the file carries its own count, and
     /// the job counts them across every resource it tries.
@@ -1124,8 +1135,9 @@ pub(crate) async fn transfer_file_from(
             && file.bytes_done == total
             && part_len == total
             && total > 0
+            && (!catalog_offer || has_catalog_partial_identity(file))
         {
-            return finish_file(context, file).await;
+            return finish_file(context, file, None).await;
         }
 
         let range = resume_range(file, part_len);
@@ -1133,7 +1145,7 @@ pub(crate) async fn transfer_file_from(
         // opens it and proves ownership. Its on-disk bytes alone do not
         // start a second attempt after the first reset the checkpoint.
         let retained_catalog_partial =
-            catalog_offer && file.catalog_partial_identity.is_some() && file.partial_path.is_some();
+            catalog_offer && has_catalog_partial_identity(file) && file.partial_path.is_some();
         if range == RangeRequest::Whole
             && (file.bytes_done > 0 || (part_len > 0 && !retained_catalog_partial))
         {
@@ -1141,6 +1153,7 @@ pub(crate) async fn transfer_file_from(
             record(context, file).await?;
         }
 
+        let request_started = tokio::time::Instant::now();
         let (response, permit) = match open_resource(
             context,
             &file.resource,
@@ -1157,13 +1170,22 @@ pub(crate) async fn transfer_file_from(
             }
             Err(error) => {
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
+                wait_before_retry(
+                    context,
+                    &error,
+                    transient_failures,
+                    catalog_offer,
+                    request_started.elapsed(),
+                    None,
+                )
+                .await?;
                 continue;
             }
         };
 
+        let status = response.status();
         let offset = match judge_response_at(
-            response.status(),
+            status,
             response.headers(),
             &range,
             (context.clock)(),
@@ -1249,7 +1271,15 @@ pub(crate) async fn transfer_file_from(
                 drop(response);
                 drop(permit);
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
+                wait_before_retry(
+                    context,
+                    &error,
+                    transient_failures,
+                    catalog_offer,
+                    request_started.elapsed(),
+                    Some(status),
+                )
+                .await?;
                 continue;
             }
         };
@@ -1257,7 +1287,7 @@ pub(crate) async fn transfer_file_from(
         let streamed = stream_body(context, file, response, offset).await;
         drop(permit);
         match streamed {
-            Ok(()) => return finish_file(context, file).await,
+            Ok(fresh) => return finish_file(context, file, fresh).await,
             Err(StreamError::Cancelled) => return Err(TransferError::Cancelled),
             Err(StreamError::Permanent(message)) => return Err(TransferError::Permanent(message)),
             Err(StreamError::Refused(reason, message)) => {
@@ -1280,6 +1310,8 @@ pub(crate) async fn transfer_file_from(
                     &TransferError::Transient(message),
                     transient_failures,
                     catalog_offer,
+                    context.checkpoint.retry_work_since(request_started),
+                    Some(status),
                 )
                 .await?;
             }
@@ -1338,7 +1370,11 @@ async fn already_in_place(
     file: &HttpJobFile,
 ) -> Result<bool, TransferError> {
     let disk = Disk::process();
-    if may_exist(disk.follow(file.part_path()).await) {
+    // An identityless publication can be proven by the final digest even
+    // when interrupted between linking its private stage and removing it.
+    let identityless_publication =
+        is_catalog_offer(file) && !has_catalog_partial_identity(file) && file.publication.is_some();
+    if !identityless_publication && may_exist(disk.follow(file.part_path()).await) {
         return Ok(false);
     }
     match disk.uncached(&file.final_path).await {
@@ -1387,7 +1423,7 @@ fn cannot_inspect(path: &Path) -> TransferError {
 /// strong validator, and the indexer has not said the server ignores ranges.
 pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
     if file.bytes_done == 0
-        || (is_catalog_offer(file) && file.catalog_partial_identity.is_none())
+        || (is_catalog_offer(file) && !has_catalog_partial_identity(file))
         || file.resource.range_support == scryer_plugin_sdk::HttpRangeSupport::KnownNo
     {
         return RangeRequest::Whole;
@@ -1410,7 +1446,7 @@ pub(crate) fn resume_range(file: &HttpJobFile, part_len: u64) -> RangeRequest {
 }
 
 fn restart_transfer(file: &mut HttpJobFile, catalog_offer: bool) {
-    let owned_partial = if catalog_offer && file.catalog_partial_identity.is_some() {
+    let owned_partial = if catalog_offer && has_catalog_partial_identity(file) {
         file.partial_path.clone()
     } else {
         None
@@ -1454,7 +1490,22 @@ async fn wait_before_retry(
     error: &TransferError,
     failures: u32,
     catalog_offer: bool,
+    work: Duration,
+    status: Option<StatusCode>,
 ) -> Result<(), TransferError> {
+    if catalog_offer {
+        let (delay, failure_class) = match error {
+            TransferError::RetryAfter(wait, _) => (Some(*wait), "retry_after"),
+            TransferError::Transient(_) => (None, "transient"),
+            other => return Err(other.clone()),
+        };
+        warn!(
+            failure_class,
+            http_status = status.map(|status| status.as_u16()),
+            "HTTP catalog download deferred"
+        );
+        return Err(TransferError::DeferCatalogLink { delay, work });
+    }
     let (wait, message) = match error {
         TransferError::RetryAfter(wait, message) => (*wait, message.clone()),
         TransferError::Transient(message) => {
@@ -1473,18 +1524,7 @@ async fn wait_before_retry(
         error = message.as_str(),
         "HTTP download will retry"
     );
-    let visible_wait = catalog_offer && matches!(error, TransferError::RetryAfter(..));
-    if visible_wait {
-        let until = chrono::Duration::from_std(wait)
-            .ok()
-            .and_then(|delay| (context.clock)().checked_add_signed(delay));
-        context.checkpoint.set_retry_until(until);
-    }
-    let slept = sleep_unless_cancelled(context, wait).await;
-    if visible_wait {
-        context.checkpoint.set_retry_until(None);
-    }
-    slept
+    sleep_unless_cancelled(context, wait).await
 }
 
 /// After a `403 Forbidden`: give the resource up once its retries are spent,
@@ -1592,31 +1632,66 @@ async fn open_resource<'a>(
         if !response.status().is_redirection() || response.status() == StatusCode::NOT_MODIFIED {
             return Ok((response, permit));
         }
+        let invalid_redirect = |message| {
+            if catalog_offer {
+                TransferError::Refused(
+                    catalog_refusal::REDIRECT_INVALID,
+                    catalog_refusal::describe(catalog_refusal::REDIRECT_INVALID).into(),
+                )
+            } else {
+                TransferError::Permanent(message)
+            }
+        };
         let location = response
             .headers()
             .get(header::LOCATION)
             .and_then(|value| value.to_str().ok())
             .ok_or_else(|| {
-                TransferError::Permanent(format!(
+                invalid_redirect(format!(
                     "the server answered {} without a location",
                     response.status()
                 ))
             })?;
         let next = url.join(location).map_err(|error| {
-            TransferError::Permanent(format!("the redirect location is invalid: {error}"))
+            invalid_redirect(format!("the redirect location is invalid: {error}"))
         })?;
-        if url.scheme() == "https" && next.scheme() != "https" {
-            return Err(TransferError::Permanent(
-                "refusing a redirect from https to an insecure URL".into(),
-            ));
-        }
+        check_redirect_scheme(url.scheme(), next.scheme(), catalog_offer)?;
         allow_credentials =
             scryer_outbound_http::redirect_preserves_same_origin_credentials(&url, &next);
         url = next;
     }
-    Err(TransferError::Permanent(format!(
-        "more than {max_redirects} redirects"
-    )))
+    let message = format!("more than {max_redirects} redirects");
+    Err(if catalog_offer {
+        TransferError::Refused(catalog_refusal::REDIRECT_LIMIT_EXCEEDED, message)
+    } else {
+        TransferError::Permanent(message)
+    })
+}
+
+fn check_redirect_scheme(
+    previous: &str,
+    next: &str,
+    catalog_offer: bool,
+) -> Result<(), TransferError> {
+    if previous == "https" && next != "https" {
+        let message = "refusing a redirect from https to an insecure URL".into();
+        return Err(if catalog_offer {
+            TransferError::Refused(catalog_refusal::REDIRECT_INVALID, message)
+        } else {
+            TransferError::Permanent(message)
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn downgrade_redirect_is_coded_only_for_catalog_offers() {
+    let error = check_redirect_scheme("https", "http", true).unwrap_err();
+    assert_eq!(error.reason(), Some(catalog_refusal::REDIRECT_INVALID));
+    let error = check_redirect_scheme("https", "http", false).unwrap_err();
+    assert!(matches!(error, TransferError::Permanent(_)));
+    assert!(check_redirect_scheme("https", "https", true).is_ok());
 }
 
 enum StreamError {
@@ -1651,7 +1726,7 @@ async fn stream_body(
     file: &mut HttpJobFile,
     mut response: reqwest::Response,
     offset: u64,
-) -> Result<(), StreamError> {
+) -> Result<Option<tokio::fs::File>, StreamError> {
     let part_path = file.part_path();
     let disk = Disk::process();
     if let Some(parent) = part_path.parent() {
@@ -1661,7 +1736,7 @@ async fn stream_body(
     }
     let mut opened = if offset == 0 {
         if is_catalog_offer(file)
-            && file.catalog_partial_identity.is_some()
+            && has_catalog_partial_identity(file)
             && file.partial_path.is_some()
         {
             match disk
@@ -1798,16 +1873,26 @@ async fn stream_body(
         ))),
         Some(_) => Ok(()),
         None => {
-            // No stated length: what arrived is the representation. It cannot
-            // be resumed, so a broken body would have restarted instead.
+            // Without a stated length, what arrived is the representation.
             file.total_bytes = Some(written);
             Ok(())
         }
-    }
+    }?;
+    // With no stable file number, only the handle created exclusively for
+    // this body can vouch for its bytes. Never reopen it by its partial name.
+    Ok(
+        (is_catalog_offer(file) && !has_catalog_partial_identity(file))
+            .then(|| output.into_inner()),
+    )
+}
+
+fn has_catalog_partial_identity(file: &HttpJobFile) -> bool {
+    file.catalog_partial_identity
+        .is_some_and(|identity| identity.inode != 0)
 }
 
 async fn verified_catalog_partial(file: &HttpJobFile, opened: &tokio::fs::File) -> bool {
-    file.catalog_partial_identity.is_some()
+    has_catalog_partial_identity(file)
         && file.catalog_partial_identity == catalog_partial_identity(opened).await
 }
 
@@ -1857,11 +1942,21 @@ async fn open_fresh_part(
 ) -> Result<tokio::fs::File, StreamError> {
     for _ in 0..MAX_PART_NAME_PROBES {
         let part_path = file.part_path();
-        match Disk::process().open(&part_path, Open::create_new()).await {
+        let catalog = is_catalog_offer(file);
+        let open = if catalog {
+            Open::create_new().with_read_back()
+        } else {
+            Open::create_new()
+        };
+        match Disk::process().open(&part_path, open).await {
             Ok(opened) => {
                 file.partial_path = Some(part_path);
-                if is_catalog_offer(file) {
+                if catalog {
                     file.catalog_partial_identity = catalog_partial_identity(&opened).await;
+                    #[cfg(test)]
+                    if !context.checkpoint.catalog_file_numbers_available() {
+                        file.catalog_partial_identity = None;
+                    }
                 }
                 context
                     .checkpoint
@@ -1917,14 +2012,55 @@ async fn checkpoint_written(
         .map_err(|error| StreamError::Permanent(error.to_string()))
 }
 
+/// Copy from the exclusive handle into a fresh, unpublished name. The
+/// original partial path may now point at a different file and stays untouched.
+async fn stage_catalog_bytes(
+    context: &TransferContext<'_>,
+    mut original: tokio::fs::File,
+    part_path: &Path,
+    total: u64,
+) -> Result<(std::path::PathBuf, u64), TransferError> {
+    let disk = Disk::process();
+    let staged = part_path.with_file_name(format!(".scryer-http-{}.part", uuid::Uuid::new_v4()));
+    let failed = |_| {
+        TransferError::Refused(
+            http_release_refusal::PUBLICATION_FAILED,
+            "could not stage the completed catalog bytes; the partial was preserved".into(),
+        )
+    };
+    original
+        .seek(std::io::SeekFrom::Start(0))
+        .await
+        .map_err(failed)?;
+    let mut output = disk
+        .open(&staged, Open::create_new())
+        .await
+        .map_err(|error| failed(error.into()))?;
+    let mut bounded = original.take(total.saturating_add(1));
+    let copied = tokio::select! {
+        () = context.cancel.cancelled() => return Err(TransferError::Cancelled),
+        result = tokio::io::copy(&mut bounded, &mut output) => result.map_err(failed)?,
+    };
+    output.flush().await.map_err(failed)?;
+    output.sync_data().await.map_err(failed)?;
+    Ok((staged, copied))
+}
+
 /// Check the finished partial and move it to its final name.
 async fn finish_file(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
+    fresh: Option<tokio::fs::File>,
 ) -> Result<(), TransferError> {
     let part_path = file.part_path();
-    let on_disk = existing_len(&part_path).await?;
     let total = file.total_bytes.unwrap_or(file.bytes_done);
+    let staged = fresh.is_some();
+    let (part_path, on_disk) = if let Some(opened) = fresh {
+        stage_catalog_bytes(context, opened, &part_path, total).await?
+    } else {
+        let len = existing_len(&part_path).await?;
+        (part_path, len)
+    };
     check_final_size(on_disk, total, &file.resource)?;
     if let Some(expected) = file
         .resource
@@ -1964,7 +2100,8 @@ async fn finish_file(
             .open(&part_path, Open::read().without_following_links())
             .await
             .map_err(|_| TransferError::Permanent("could not read the completed partial".into()))?;
-        if !verified_catalog_partial(file, &opened).await
+        if !staged
+            && !verified_catalog_partial(file, &opened).await
             && !verified_catalog_publication(file, &opened).await
         {
             return Err(TransferError::Permanent(
