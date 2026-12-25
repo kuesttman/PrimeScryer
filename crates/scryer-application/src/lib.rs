@@ -166,6 +166,7 @@ pub use ports::ApprovalProfileChoices;
 pub use ports::ObservationTouch;
 pub use ports::ReleaseDecisionCodeTally;
 pub use ports::UnfinishedLibraryScanSession;
+pub use ports::content_status_has_ended;
 pub use ports::ensure_acquisition_scopes_grabbed_per_row;
 pub use ports::{
     AnimeSearchNumberingContext, CatalogOwnedExternalIdRecord, CatalogOwnedProbe,

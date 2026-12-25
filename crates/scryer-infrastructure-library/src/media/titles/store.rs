@@ -8329,6 +8329,7 @@ async fn persist_title_tx(
     );
     args.push(SqlArg::Bool(preserve_hydration_state));
     args.push(SqlArg::Bool(preserve_hydration_state));
+    crate::media::episode_lookup_retry::retry_parked_episodes_on_title_write_tx(tx, title).await?;
     SqlRuntime::execute(SqlExec::Tx(tx), TITLE_UPSERT_SQL, &args).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
