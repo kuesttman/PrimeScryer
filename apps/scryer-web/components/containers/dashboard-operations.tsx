@@ -21,7 +21,6 @@ import type {
 import {
   OPS_CATALOG_SOURCES_LIMIT,
   OPS_FAILED_JOBS_LIMIT,
-  buildOpsCoverage,
   buildOpsQueue,
   buildOpsRunning,
   opsAttention,
@@ -72,7 +71,7 @@ export function useDashboardOperations({
   refreshStorage: (invalidate?: boolean) => Promise<void>;
 }) {
   const { user } = useAuth();
-  const { ids: visibleFacets, isVisible } = useFacets();
+  const { isVisible } = useFacets();
   // A read a permission guards is absent for anyone without it, rather than
   // a refused request.
   const canReadSystem = hasAnyAppPermission(user, [
@@ -135,7 +134,7 @@ export function useDashboardOperations({
           return () =>
             setSystem({
               services: data?.services ?? [],
-              libraryScanDashboard: data?.libraryScanDashboard ?? [],
+              latestJobRuns: data?.latestJobRuns ?? [],
             });
         },
         invalidate,
@@ -245,11 +244,6 @@ export function useDashboardOperations({
       buildOpsRunning(activity, readsSystem ? system : null, storage, readAtMs),
     [activity, readAtMs, readsSystem, storage, system],
   );
-  const coverage = React.useMemo(
-    () => buildOpsCoverage(readsSystem ? system : null, visibleFacets),
-    [readsSystem, system, visibleFacets],
-  );
-
   const parts = {
     attention: panels[PART_PANEL.attention],
     jobs: panels[PART_PANEL.jobs],
@@ -265,7 +259,6 @@ export function useDashboardOperations({
       <OperationsCenter
         queue={queue}
         running={running}
-        coverage={coverage}
         parts={parts}
         catalogSourcesChecked={
           readsCatalog && catalog?.capped ? catalog.sources.length : null

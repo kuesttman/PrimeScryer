@@ -4851,14 +4851,6 @@ const it: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} di {{total}}",
   "dashboard.ops.stalled": "Nessun avanzamento da {{age}}",
   "dashboard.ops.queuedJobs": "Job in coda",
-  "dashboard.ops.coverageTitle": "Identificato nelle scansioni recenti",
-  "dashboard.ops.coverageLine":
-    "{{unmatched}} elementi scansionati su {{scanned}} sono rimasti senza corrispondenza",
-  "dashboard.ops.coverageHint":
-    "Quota identificata nell’ultima scansione completa di ogni libreria.",
-  "dashboard.ops.coverageNone":
-    "Tutte le librerie richiedono una scansione completa recente.",
-  "dashboard.ops.coverageUnmatchedOnly": "Senza corrispondenza: {{unmatched}}",
   "dashboard.ops.partialError": "Non è stato possibile leggere questa parte.",
   "dashboard.ops.retryPart": "Riprova: {{part}}",
   "dashboard.ops.sourcesCapped":

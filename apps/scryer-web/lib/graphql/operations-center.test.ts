@@ -49,8 +49,7 @@ test("every operations document validates against the schema", () => {
   }
 });
 
-// `libraryScanDashboard` refuses a caller
-// without system settings management, and one refused root field fails the
+// `latestJobRuns` refuses a caller without system settings management, and one refused root field fails the
 // whole request. Selected beside `activeJobRuns`, they took away the runs a
 // member is allowed to see.
 test("the activity read selects only what every signed-in user may read", () => {
@@ -63,34 +62,12 @@ test("the activity read selects only what every signed-in user may read", () => 
 test("the guarded job reads travel in a request of their own", () => {
   assert.deepEqual(fieldsOf(operationsSystemQuery).roots, [
     "services",
-    "libraryScanDashboard",
+    "latestJobRuns",
   ]);
 });
 
-test("the dashboard requests aggregate coverage and failure time", () => {
-  const document = parse(operationsSystemQuery);
-  const selected = new Map<string, string[]>();
-  visit(document, {
-    Field(node) {
-      if (!node.selectionSet) return;
-      selected.set(
-        node.name.value,
-        node.selectionSet.selections.flatMap((selection) =>
-          selection.kind === "Field" ? [selection.name.value] : [],
-        ),
-      );
-    },
-  });
-  assert.deepEqual(selected.get("libraryScanDashboard"), [
-    "facet",
-    "lastFailureAt",
-    "counts",
-  ]);
-  assert.deepEqual(selected.get("counts"), [
-    "scanned",
-    "unmatched",
-    "oldestCompletedAt",
-  ]);
+test("the scan failure read selects no run summary", () => {
+  assert.ok(!fieldsOf(operationsSystemQuery).all.has("summaryJson"));
 });
 
 test("the catalog read is one root field for every source and selects no comparison row", () => {

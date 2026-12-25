@@ -5007,14 +5007,6 @@ const tr: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} / {{total}}",
   "dashboard.ops.stalled": "{{age}} süredir ilerleme yok",
   "dashboard.ops.queuedJobs": "Sırada bekleyen işler",
-  "dashboard.ops.coverageTitle": "Son taramalarda tanımlananlar",
-  "dashboard.ops.coverageLine":
-    "Taranan {{scanned}} öğeden {{unmatched}} tanesi eşleşmedi",
-  "dashboard.ops.coverageHint":
-    "Her kitaplığın son tam taramasında tanımlanan öğelerin oranı.",
-  "dashboard.ops.coverageNone":
-    "Tüm kitaplıklar için yakın zamanda tamamlanmış bir tam tarama gerekir.",
-  "dashboard.ops.coverageUnmatchedOnly": "Eşleşmeyen: {{unmatched}}",
   "dashboard.ops.partialError": "Bu bölüm okunamadı.",
   "dashboard.ops.retryPart": "Yeniden dene: {{part}}",
   "dashboard.ops.sourcesCapped":

@@ -4757,14 +4757,6 @@ const nl: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} van {{total}}",
   "dashboard.ops.stalled": "Geen voortgang sinds {{age}}",
   "dashboard.ops.queuedJobs": "Taken in de wachtrij",
-  "dashboard.ops.coverageTitle": "Geïdentificeerd in recente scans",
-  "dashboard.ops.coverageLine":
-    "{{unmatched}} van {{scanned}} gescande items bleven zonder koppeling",
-  "dashboard.ops.coverageHint":
-    "Aandeel geïdentificeerd bij de laatste volledige scan van elke bibliotheek.",
-  "dashboard.ops.coverageNone":
-    "Alle bibliotheken hebben een recente volledige scan nodig.",
-  "dashboard.ops.coverageUnmatchedOnly": "Zonder overeenkomst: {{unmatched}}",
   "dashboard.ops.partialError": "Dit onderdeel kon niet worden gelezen.",
   "dashboard.ops.retryPart": "Opnieuw proberen: {{part}}",
   "dashboard.ops.sourcesCapped":

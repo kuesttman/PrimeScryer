@@ -4866,14 +4866,6 @@ const fr: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} sur {{total}}",
   "dashboard.ops.stalled": "Aucune progression depuis {{age}}",
   "dashboard.ops.queuedJobs": "Tâches en file d'attente",
-  "dashboard.ops.coverageTitle": "Identifié lors des analyses récentes",
-  "dashboard.ops.coverageLine":
-    "{{unmatched}} éléments analysés sur {{scanned}} sont restés non appariés",
-  "dashboard.ops.coverageHint":
-    "Part identifiée lors de la dernière analyse complète de chaque bibliothèque.",
-  "dashboard.ops.coverageNone":
-    "Chaque bibliothèque doit avoir fait l’objet d’une analyse complète récente.",
-  "dashboard.ops.coverageUnmatchedOnly": "Sans correspondance: {{unmatched}}",
   "dashboard.ops.partialError": "Cette partie n'a pas pu être lue.",
   "dashboard.ops.retryPart": "Réessayer : {{part}}",
   "dashboard.ops.sourcesCapped":

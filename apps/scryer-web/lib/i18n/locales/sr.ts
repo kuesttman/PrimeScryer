@@ -5089,14 +5089,6 @@ const sr: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} од {{total}}",
   "dashboard.ops.stalled": "Без напретка већ {{age}}",
   "dashboard.ops.queuedJobs": "Послови у реду чекања",
-  "dashboard.ops.coverageTitle": "Препознато у недавним скенирањима",
-  "dashboard.ops.coverageLine":
-    "Скенирано: {{scanned}}, остало неупарено: {{unmatched}}",
-  "dashboard.ops.coverageHint":
-    "Удео ставки препознатих при последњем потпуном скенирању сваке библиотеке.",
-  "dashboard.ops.coverageNone":
-    "Све библиотеке морају имати недавно потпуно скенирање.",
-  "dashboard.ops.coverageUnmatchedOnly": "Остало неупарено: {{unmatched}}",
   "dashboard.ops.partialError": "Овај део није могао да се прочита.",
   "dashboard.ops.retryPart": "Покушај поново: {{part}}",
   "dashboard.ops.sourcesCapped":

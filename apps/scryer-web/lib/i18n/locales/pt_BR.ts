@@ -4860,14 +4860,6 @@ const pt_BR: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} de {{total}}",
   "dashboard.ops.stalled": "Sem progresso há {{age}}",
   "dashboard.ops.queuedJobs": "Tarefas na fila",
-  "dashboard.ops.coverageTitle": "Identificado nas verificações recentes",
-  "dashboard.ops.coverageLine":
-    "{{unmatched}} de {{scanned}} itens verificados ficaram sem correspondência",
-  "dashboard.ops.coverageHint":
-    "Parcela identificada na última verificação completa de cada biblioteca.",
-  "dashboard.ops.coverageNone":
-    "Todas as bibliotecas precisam de uma verificação completa recente.",
-  "dashboard.ops.coverageUnmatchedOnly": "Sem correspondência: {{unmatched}}",
   "dashboard.ops.partialError": "Não foi possível ler esta parte.",
   "dashboard.ops.retryPart": "Tentar novamente: {{part}}",
   "dashboard.ops.sourcesCapped":

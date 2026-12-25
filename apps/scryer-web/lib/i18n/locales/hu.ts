@@ -5119,15 +5119,6 @@ const hu: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} / {{total}}",
   "dashboard.ops.stalled": "Nincs előrehaladás {{age}} óta",
   "dashboard.ops.queuedJobs": "Sorban álló feladatok",
-  "dashboard.ops.coverageTitle":
-    "A közelmúltbeli átvizsgálások során azonosítva",
-  "dashboard.ops.coverageLine":
-    "Átvizsgálva: {{scanned}}, párosítatlan maradt: {{unmatched}}",
-  "dashboard.ops.coverageHint":
-    "Az egyes könyvtárak utolsó teljes átvizsgálásán azonosított elemek aránya.",
-  "dashboard.ops.coverageNone":
-    "Minden könyvtárhoz friss, teljes átvizsgálás szükséges.",
-  "dashboard.ops.coverageUnmatchedOnly": "Párosítatlan maradt: {{unmatched}}",
   "dashboard.ops.partialError": "Ezt a részt nem sikerült beolvasni.",
   "dashboard.ops.retryPart": "Újra: {{part}}",
   "dashboard.ops.sourcesCapped":

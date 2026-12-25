@@ -5,17 +5,15 @@ import {
   OPS_CATALOG_SOURCES_LIMIT,
   OPS_FAILED_JOBS_LIMIT,
   OPS_STALL_AFTER_MS,
-  buildOpsCoverage,
   buildOpsQueue,
   buildOpsRunning,
   opsAttention,
   opsCatalogFromPage,
-  opsIdentifiedPercent,
   opsReads,
-  opsScanCountsAreAPart,
   type OpsActiveRun,
   type OpsActivityData,
   type OpsInput,
+  type OpsLatestRun,
   type OpsSystemData,
 } from "./operations-center.ts";
 
@@ -27,7 +25,17 @@ function activity(patch: Partial<OpsActivityData> = {}): OpsActivityData {
 }
 
 function system(patch: Partial<OpsSystemData> = {}): OpsSystemData {
-  return { services: [], libraryScanDashboard: [], ...patch };
+  return { services: [], latestJobRuns: [], ...patch };
+}
+
+function scanRun(patch: Partial<OpsLatestRun> = {}): OpsLatestRun {
+  return {
+    jobKey: "LIBRARY_SCAN_MOVIES",
+    status: "FAILED",
+    startedAt: "2026-12-25T08:00:00Z",
+    completedAt: "2026-12-25T08:01:00Z",
+    ...patch,
+  };
 }
 
 function input(patch: Partial<OpsInput> = {}): OpsInput {
@@ -88,13 +96,7 @@ test("broken things lead, then decisions, each with its own count", () => {
           { key: "TITLE_HYDRATION", state: "FAILING" },
           { key: "WANTED_WALK", state: "IDLE" },
         ],
-        libraryScanDashboard: [
-          {
-            facet: "ANIME",
-            lastFailureAt: "2026-12-25T08:01:00Z",
-            counts: null,
-          },
-        ],
+        latestJobRuns: [scanRun({ jobKey: "LIBRARY_SCAN_ANIME" })],
       }),
       storage: [
         { path: "/media/a", facet: "ANIME", totalBytes: 10 },
@@ -143,7 +145,7 @@ test("broken things lead, then decisions, each with its own count", () => {
   assert.equal(queue[4]?.since, "2026-12-21T08:56:01Z");
 });
 
-test("a hidden facet leaves the queue and the coverage", () => {
+test("a hidden facet leaves the queue", () => {
   const visible = (facet: string) => facet !== "ANIME";
   const queue = buildOpsQueue(
     input({
@@ -153,13 +155,7 @@ test("a hidden facet leaves the queue and the coverage", () => {
         manualImports: 0,
       },
       system: system({
-        libraryScanDashboard: [
-          {
-            facet: "ANIME",
-            lastFailureAt: "2026-12-25T08:00:00Z",
-            counts: null,
-          },
-        ],
+        latestJobRuns: [scanRun({ jobKey: "LIBRARY_SCAN_ANIME" })],
       }),
       isFacetVisible: visible,
     }),
@@ -338,45 +334,33 @@ test("progress without a usable total is not shown as a fraction", () => {
   );
 });
 
-test("coverage and failure can appear together, while missing coverage has no total", () => {
-  const counts = {
-    scanned: 105,
-    unmatched: 10,
-    oldestCompletedAt: "2026-12-24T08:07:00Z",
-  };
-  const lastFailureAt = "2026-12-25T08:01:00Z";
-  const data = system({
-    libraryScanDashboard: [
-      { facet: "MOVIE", counts, lastFailureAt },
-      { facet: "SERIES", counts: null, lastFailureAt: null },
-      { facet: "ANIME", counts, lastFailureAt: null },
+test("only the newest scan run of a facet, of either scan job, reports a failure", () => {
+  const queue = buildOpsQueue(
+    input({
+      system: system({
+        latestJobRuns: [
+          scanRun(),
+          scanRun({
+            jobKey: "BACKGROUND_LIBRARY_REFRESH_MOVIES",
+            status: "COMPLETED",
+            startedAt: "2026-12-25T09:00:00Z",
+          }),
+          scanRun({ jobKey: "LIBRARY_SCAN_SERIES", completedAt: null }),
+          scanRun({ jobKey: "ARTWORK_ENCODING" }),
+        ],
+      }),
+    }),
+  );
+  assert.deepEqual(
+    queue.map((item) => [item.kind, item.subjects, item.since]),
+    [
+      [
+        "scansFailed",
+        [{ type: "facet", facet: "SERIES" }],
+        "2026-12-25T08:00:00Z",
+      ],
     ],
-  });
-  assert.deepEqual(buildOpsCoverage(data, ["MOVIE", "SERIES"]), [
-    { facet: "MOVIE", scan: counts },
-    { facet: "SERIES", scan: null },
-  ]);
-  assert.deepEqual(buildOpsCoverage(null, ["MOVIE"]), []);
-  const [failure] = buildOpsQueue(input({ system: data }));
-  assert.equal(failure?.kind, "scansFailed");
-  assert.equal(failure?.since, lastFailureAt);
-  assert.deepEqual(failure?.subjects, [{ type: "facet", facet: "MOVIE" }]);
-});
-
-test("the identified share never rounds a gap away", () => {
-  assert.equal(opsIdentifiedPercent({ scanned: 10704, unmatched: 130 }), 98.7);
-  assert.equal(opsIdentifiedPercent({ scanned: 100000, unmatched: 1 }), 99.9);
-  assert.equal(opsIdentifiedPercent({ scanned: 283, unmatched: 0 }), 100);
-  assert.equal(opsIdentifiedPercent({ scanned: 5, unmatched: 5 }), 0);
-  assert.equal(opsIdentifiedPercent({ scanned: 0, unmatched: 0 }), null);
-});
-
-test("more unmatched than scanned is not a share of anything", () => {
-  const counts = { scanned: 5, unmatched: 9 };
-  assert.equal(opsScanCountsAreAPart(counts), false);
-  assert.equal(opsIdentifiedPercent(counts), null);
-  assert.equal(opsScanCountsAreAPart({ scanned: 5, unmatched: 5 }), true);
-  assert.equal(opsScanCountsAreAPart({ scanned: 0, unmatched: 0 }), true);
+  );
 });
 
 // A member's own runs are listed by `activeJobRuns`. They were read in one
@@ -429,7 +413,6 @@ test("a viewer without system settings still gets the activity they may see", ()
       ["jobsPaused", 1],
     ],
   );
-  assert.deepEqual(buildOpsCoverage(null, ["MOVIE"]), []);
 });
 
 test("a source the page lists no comparison for stays in the list", () => {

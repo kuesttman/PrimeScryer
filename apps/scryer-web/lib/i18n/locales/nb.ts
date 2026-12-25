@@ -5094,14 +5094,6 @@ const nb: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} av {{total}}",
   "dashboard.ops.stalled": "Ingen fremdrift på {{age}}",
   "dashboard.ops.queuedJobs": "Jobber i kø",
-  "dashboard.ops.coverageTitle": "Identifisert i nylige skanninger",
-  "dashboard.ops.coverageLine":
-    "{{unmatched}} av {{scanned}} skannede elementer ble ikke matchet",
-  "dashboard.ops.coverageHint":
-    "Andelen identifisert ved siste fullstendige skanning av hvert bibliotek.",
-  "dashboard.ops.coverageNone":
-    "Alle bibliotek må ha en nylig fullstendig skanning.",
-  "dashboard.ops.coverageUnmatchedOnly": "Uten treff: {{unmatched}}",
   "dashboard.ops.partialError": "Denne delen kunne ikke leses.",
   "dashboard.ops.retryPart": "Prøv på nytt: {{part}}",
   "dashboard.ops.sourcesCapped":

@@ -60,16 +60,6 @@ const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
 const placeholders = (value: string) =>
   [...value.matchAll(/\{\{([^{}]+)\}\}/g)].map((match) => match[1]).sort();
 
-test("unmatched coverage uses a number-independent label in every locale", () => {
-  const key = "dashboard.ops.coverageUnmatchedOnly";
-  for (const [name, dictionary] of Object.entries({
-    en,
-    ...COMPLETE_LOCALES,
-  })) {
-    assert.match(dictionary[key] ?? "", /^.+:\s*\{\{unmatched\}\}$/, name);
-  }
-});
-
 for (const [name, dictionary] of Object.entries(COMPLETE_LOCALES)) {
   test(`${name} covers every English fallback key with a nonempty translation`, () => {
     const missing = Object.keys(en).filter((key) => !dictionary[key]?.trim());

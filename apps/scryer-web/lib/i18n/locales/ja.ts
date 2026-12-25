@@ -4851,14 +4851,6 @@ const ja: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} / {{total}}",
   "dashboard.ops.stalled": "{{age}} の間、進捗がありません",
   "dashboard.ops.queuedJobs": "順番待ちのジョブ",
-  "dashboard.ops.coverageTitle": "最近のスキャンで識別済み",
-  "dashboard.ops.coverageLine":
-    "スキャンした {{scanned}} 件のうち {{unmatched}} 件が未一致",
-  "dashboard.ops.coverageHint":
-    "各ライブラリの最新のフルスキャンで識別された項目の割合です。",
-  "dashboard.ops.coverageNone":
-    "すべてのライブラリで最近のフルスキャンが必要です。",
-  "dashboard.ops.coverageUnmatchedOnly": "未一致: {{unmatched}}",
   "dashboard.ops.partialError": "この部分を読み込めませんでした。",
   "dashboard.ops.retryPart": "再試行: {{part}}",
   "dashboard.ops.sourcesCapped":

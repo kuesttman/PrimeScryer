@@ -18,7 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslate } from "@/lib/context/translate-context";
 import { facetById } from "@/lib/facets/registry";
-import { facetPillStyle, facetStyle } from "@/lib/facets/style";
+import { facetPillStyle } from "@/lib/facets/style";
 import { jobRunDisplayName } from "@/lib/i18n/native-jobs";
 import type { Facet } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -29,9 +29,6 @@ import {
 import { formatCompactAge } from "@/lib/utils/dashboard";
 import type { DashboardPanelState } from "@/lib/utils/dashboard-refresh";
 import {
-  opsIdentifiedPercent,
-  opsScanCountsAreAPart,
-  type OpsCoverage,
   type OpsQueueItem,
   type OpsQueueKind,
   type OpsRunning,
@@ -51,7 +48,6 @@ export type OperationsPart =
 export type OperationsCenterProps = {
   queue: OpsQueueItem[];
   running: OpsRunning;
-  coverage: OpsCoverage[];
   /** A part the viewer may not read is absent, not failed. */
   parts: Partial<Record<OperationsPart, DashboardPanelState>>;
   /** How many catalog sources were checked, when more exist than that. */
@@ -706,121 +702,10 @@ function Running({
   );
 }
 
-const percentFormat = new Intl.NumberFormat(undefined, {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
-
-function CoverageRow({ entry }: { entry: OpsCoverage }) {
-  const t = useTranslate();
-  const definition = facetById(entry.facet);
-  if (!definition) return null;
-  const Icon = definition.icon;
-  const percent = entry.scan ? opsIdentifiedPercent(entry.scan) : null;
-  const label = t(definition.navLabelKey);
-  const hasUnmatched = Boolean(entry.scan && entry.scan.unmatched > 0);
-  // A summary that left more unmatched than it read is not a part of a
-  // whole: the line then states the unmatched count alone, with no share.
-  const countsAreAPart = Boolean(
-    entry.scan && opsScanCountsAreAPart(entry.scan),
-  );
-
-  return (
-    <Link
-      to={
-        hasUnmatched ? facetPath(entry.facet, "import") : facetPath(entry.facet)
-      }
-      className={RAIL_LINK_CLASS}
-    >
-      <span className="flex min-w-0 items-center gap-1.5 text-[12.5px]">
-        <Icon
-          className="h-3.5 w-3.5 shrink-0"
-          style={{ color: facetStyle(entry.facet).text }}
-          aria-hidden="true"
-        />
-        <span className="min-w-0 truncate font-semibold text-[var(--scry-ink2)]">
-          {label}
-        </span>
-        {percent !== null ? (
-          <span className="ml-auto shrink-0 tabular-nums text-[var(--scry-ink2)]">
-            {percentFormat.format(percent / 100)}
-          </span>
-        ) : null}
-      </span>
-      {entry.scan && percent !== null ? (
-        <span
-          className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-[var(--scry-chip)]"
-          aria-hidden="true"
-        >
-          <span
-            className="h-full"
-            style={{
-              width: `${percent}%`,
-              background: facetStyle(entry.facet).dot,
-            }}
-          />
-          {hasUnmatched ? (
-            <span className="h-full min-w-[3px] flex-1 bg-[var(--scry-warning)]" />
-          ) : null}
-        </span>
-      ) : null}
-      <span className="mt-1 flex min-w-0 items-baseline gap-2 text-[11.5px] leading-snug text-[var(--scry-muted)]">
-        <span className="min-w-0">
-          {!entry.scan
-            ? t("dashboard.ops.coverageNone")
-            : countsAreAPart
-              ? t("dashboard.ops.coverageLine", {
-                  unmatched: entry.scan.unmatched.toLocaleString(),
-                  scanned: entry.scan.scanned.toLocaleString(),
-                })
-              : t("dashboard.ops.coverageUnmatchedOnly", {
-                  unmatched: entry.scan.unmatched.toLocaleString(),
-                })}
-        </span>
-        {entry.scan ? (
-          <span className="ml-auto">
-            <Age isoDate={entry.scan.oldestCompletedAt} />
-          </span>
-        ) : null}
-      </span>
-    </Link>
-  );
-}
-
-function Coverage({
-  coverage,
-  parts,
-}: Pick<OperationsCenterProps, "coverage" | "parts">) {
-  const t = useTranslate();
-  // The scans' counts are part of what system settings management guards.
-  // Its failed read is already named under "Running now"; with no facet to
-  // show there is nothing to head either.
-  const system = parts.system;
-  if (!system || system.error || (system.ready && coverage.length === 0)) {
-    return null;
-  }
-  return (
-    <RailSection
-      id="ops-coverage"
-      title={t("dashboard.ops.coverageTitle")}
-      hint={t("dashboard.ops.coverageHint")}
-    >
-      {system.ready ? (
-        coverage.map((entry) => <CoverageRow key={entry.facet} entry={entry} />)
-      ) : (
-        <div className="flex flex-col gap-2 py-1.5" aria-hidden="true">
-          <Skeleton className="h-8 w-full rounded" />
-          <Skeleton className="h-8 w-full rounded" />
-        </div>
-      )}
-    </RailSection>
-  );
-}
-
 /**
  * The fixed block that opens the dashboard: one queue of what is broken and
  * what waits for a decision, each row leading to the list it counts, beside
- * what is running and how much of each library its last scan identified.
+ * what is running.
  * Like the plugin strip it is an alert surface, so it sits above the grid a
  * user arranges and cannot be hidden with it.
  */
@@ -835,7 +720,6 @@ export function OperationsCenter(props: OperationsCenterProps) {
       <Queue {...props} />
       <div className="flex min-w-0 flex-col gap-4 px-1 min-[1081px]:px-0 min-[1081px]:pt-2">
         <Running {...props} />
-        <Coverage {...props} />
       </div>
     </section>
   );

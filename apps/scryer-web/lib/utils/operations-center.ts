@@ -1,13 +1,10 @@
 /**
  * Pure model behind the dashboard's operations block: what is broken, what
- * waits for a decision, what is running, and how much of each library its
- * last scan identified.
+ * waits for a decision, and what is running.
  *
  * Every number here is one the server counted. The model only sorts, groups
- * and caps; the one derived figure, the identified share, is a ratio of two
- * server counts and says so where it is shown. A part that could not be read
- * is passed as null and contributes nothing, so one failed read never blanks
- * the others.
+ * and caps. A part that could not be read is passed as null and contributes
+ * nothing, so one failed read never blanks the others.
  */
 import type { Facet } from "../types/titles.ts";
 
@@ -42,10 +39,11 @@ export type OpsFailedRun = {
   completedAt: string | null;
 };
 
-export type OpsLibraryScanDashboard = {
-  facet: Facet;
-  lastFailureAt: string | null;
-  counts: (OpsScanCounts & { oldestCompletedAt: string }) | null;
+export type OpsLatestRun = {
+  jobKey: string;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
 };
 
 /**
@@ -60,7 +58,7 @@ export type OpsActivityData = {
 /** What only a system settings manager may read. */
 export type OpsSystemData = {
   services: { key: string; state: string }[];
-  libraryScanDashboard: OpsLibraryScanDashboard[];
+  latestJobRuns: OpsLatestRun[];
 };
 
 export type OpsPermissions = {
@@ -205,6 +203,15 @@ const FACET_COUNT_KEYS: readonly [Facet, keyof OpsFacetCounts][] = [
   ["ANIME", "anime"],
 ];
 
+const SCAN_JOB_FACET: Readonly<Record<string, Facet>> = {
+  LIBRARY_SCAN_MOVIES: "MOVIE",
+  BACKGROUND_LIBRARY_REFRESH_MOVIES: "MOVIE",
+  LIBRARY_SCAN_SERIES: "SERIES",
+  BACKGROUND_LIBRARY_REFRESH_SERIES: "SERIES",
+  LIBRARY_SCAN_ANIME: "ANIME",
+  BACKGROUND_LIBRARY_REFRESH_ANIME: "ANIME",
+};
+
 const RUNNING_STATUSES = new Set(["DISCOVERING", "RUNNING", "CANCELLING"]);
 
 function item(
@@ -238,6 +245,20 @@ function withSubjects(subjects: OpsSubject[]) {
 function timeOf(value: string | null | undefined): number {
   const parsed = value ? Date.parse(value) : Number.NaN;
   return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+}
+
+/** The most recently started scan run of each facet, of either scan job. */
+function newestScanRunByFacet(runs: OpsLatestRun[]): Map<Facet, OpsLatestRun> {
+  const newest = new Map<Facet, OpsLatestRun>();
+  for (const run of runs) {
+    const facet = SCAN_JOB_FACET[run.jobKey];
+    if (!facet) continue;
+    const current = newest.get(facet);
+    if (!current || timeOf(run.startedAt) > timeOf(current.startedAt)) {
+      newest.set(facet, run);
+    }
+  }
+  return newest;
 }
 
 function catalogSourceFailing(source: OpsCatalogSource): boolean {
@@ -308,20 +329,21 @@ export function buildOpsQueue(input: OpsInput): OpsQueueItem[] {
   }
 
   if (system) {
-    const failedScans = system.libraryScanDashboard.filter(
-      ({ facet, lastFailureAt }) => lastFailureAt && isFacetVisible(facet),
+    const failedScans = [...newestScanRunByFacet(system.latestJobRuns)].filter(
+      ([facet, run]) => run.status === "FAILED" && isFacetVisible(facet),
     );
     if (failedScans.length > 0) {
       broken.push(
         item("scansFailed", "broken", failedScans.length, {
           ...withSubjects(
-            failedScans.map(({ facet }) => ({ type: "facet", facet })),
+            FACET_COUNT_KEYS.filter(([facet]) =>
+              failedScans.some(([failed]) => failed === facet),
+            ).map(([facet]) => ({ type: "facet", facet })),
           ),
-          since: failedScans.reduce<string | null>(
-            (latest, { lastFailureAt }) =>
-              timeOf(lastFailureAt) > timeOf(latest) ? lastFailureAt : latest,
-            null,
-          ),
+          since:
+            failedScans
+              .map(([, run]) => run.completedAt ?? run.startedAt)
+              .sort((left, right) => timeOf(right) - timeOf(left))[0] ?? null,
         }),
       );
     }
@@ -517,56 +539,6 @@ export function buildOpsRunning(
         }
       : null,
   };
-}
-
-export type OpsScanCounts = {
-  /** Items the scan read. */
-  scanned: number;
-  /** Items the scan left unmatched. */
-  unmatched: number;
-};
-
-export type OpsCoverage = {
-  facet: Facet;
-  scan: OpsLibraryScanDashboard["counts"];
-};
-
-/** Coverage is available only when each current library has recent counts. */
-export function buildOpsCoverage(
-  system: OpsSystemData | null,
-  visibleFacets: readonly Facet[],
-): OpsCoverage[] {
-  if (!system) return [];
-  const scans = new Map(
-    system.libraryScanDashboard.map(({ facet, counts }) => [facet, counts]),
-  );
-  return visibleFacets.map((facet) => ({
-    facet,
-    scan: scans.get(facet) ?? null,
-  }));
-}
-
-/**
- * Whether the unmatched items can be read as a part of the scanned ones. A
- * summary that left more unmatched than it read counts two different things,
- * and no share or "of" can be stated from it.
- */
-export function opsScanCountsAreAPart(counts: OpsScanCounts): boolean {
-  return counts.unmatched <= counts.scanned;
-}
-
-/**
- * Share of the scanned items the scan did not leave unmatched, in percent with
- * one decimal. It rounds down, so anything left unmatched keeps it below 100.
- * Null when the scan read nothing, or when its counts are not a part of a
- * whole.
- */
-export function opsIdentifiedPercent(counts: OpsScanCounts): number | null {
-  if (counts.scanned <= 0 || !opsScanCountsAreAPart(counts)) return null;
-  return (
-    Math.floor(((counts.scanned - counts.unmatched) / counts.scanned) * 1000) /
-    10
-  );
 }
 
 export type OpsAttentionArea = "system" | "jobs" | "catalogSources" | "imports";

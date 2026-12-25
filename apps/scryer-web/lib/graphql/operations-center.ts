@@ -31,20 +31,17 @@ export const operationsActivityQuery = `query OperationsCenterActivity($failedLi
   }
 }`;
 
-/** Services, unresolved scan failures and complete coverage by facet. */
+/** Services and the latest run of each job, which carries a failed scan. */
 export const operationsSystemQuery = `query OperationsCenterSystem {
   services {
     key
     state
   }
-  libraryScanDashboard {
-    facet
-    lastFailureAt
-    counts {
-      scanned
-      unmatched
-      oldestCompletedAt
-    }
+  latestJobRuns {
+    jobKey
+    status
+    startedAt
+    completedAt
   }
 }`;
 

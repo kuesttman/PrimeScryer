@@ -4869,14 +4869,6 @@ const de: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} von {{total}}",
   "dashboard.ops.stalled": "Kein Fortschritt seit {{age}}",
   "dashboard.ops.queuedJobs": "Jobs in der Warteschlange",
-  "dashboard.ops.coverageTitle": "In den letzten Scans identifiziert",
-  "dashboard.ops.coverageLine":
-    "{{unmatched}} von {{scanned}} gescannten Einträgen blieben nicht zugeordnet",
-  "dashboard.ops.coverageHint":
-    "Identifizierter Anteil aus dem letzten vollständigen Scan jeder Bibliothek.",
-  "dashboard.ops.coverageNone":
-    "Für alle Bibliotheken ist ein aktueller vollständiger Scan erforderlich.",
-  "dashboard.ops.coverageUnmatchedOnly": "Nicht zugeordnet: {{unmatched}}",
   "dashboard.ops.partialError": "Dieser Teil konnte nicht gelesen werden.",
   "dashboard.ops.retryPart": "Erneut versuchen: {{part}}",
   "dashboard.ops.sourcesCapped":
