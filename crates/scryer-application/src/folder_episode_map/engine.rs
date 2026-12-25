@@ -15,7 +15,7 @@
 //! confirms it. A file is placed when everything that counts agrees, and is
 //! refused otherwise: a wrong link is worse than no link.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::reasons::{evidence, refusal};
 
@@ -261,6 +261,14 @@ struct Segment {
     entries: Vec<usize>,
 }
 
+/// An episode dated past today, with the tolerance air dates are given.
+fn airs_later(entry: &CatalogEpisodeEntry, today: Option<i32>) -> bool {
+    matches!(
+        (entry.air_day, today),
+        (Some(air), Some(today)) if air > today + AIR_TOLERANCE_DAYS
+    )
+}
+
 struct Catalog<'a> {
     entries: Vec<&'a CatalogEpisodeEntry>,
     by_id: HashMap<&'a str, usize>,
@@ -273,6 +281,11 @@ struct Catalog<'a> {
     seasons: BTreeMap<u32, Vec<usize>>,
     specials: Vec<usize>,
     segments: Vec<Segment>,
+    /// Absolute numbers that open a season or a stretch between pauses.
+    run_starts: HashSet<u32>,
+    /// Absolute numbers that close one, or that are the last a season has
+    /// aired.
+    run_ends: HashSet<u32>,
     today: Option<i32>,
 }
 
@@ -333,6 +346,19 @@ impl<'a> Catalog<'a> {
             }
             segments.push(current);
         }
+        let absolute_of = |index: Option<&usize>| index.and_then(|index| entries[*index].absolute);
+        let mut run_starts = HashSet::new();
+        let mut run_ends = HashSet::new();
+        for segment in &segments {
+            run_starts.extend(absolute_of(segment.entries.first()));
+            run_ends.extend(absolute_of(segment.entries.last()));
+        }
+        for members in seasons.values() {
+            let aired = members
+                .iter()
+                .take_while(|index| !airs_later(entries[**index], today));
+            run_ends.extend(absolute_of(aired.last()));
+        }
         Self {
             entries,
             by_id,
@@ -342,6 +368,8 @@ impl<'a> Catalog<'a> {
             seasons,
             specials,
             segments,
+            run_starts,
+            run_ends,
             today,
         }
     }
@@ -409,11 +437,20 @@ impl<'a> Catalog<'a> {
             .unwrap_or(0)
     }
 
+    /// Whether `numbers`, read on the catalog's absolute scale, are whole
+    /// stretches of it: no hole, the first one opening a season or cour, the
+    /// last one closing one or being the last episode a season has aired.
+    fn spans_whole_stretches(&self, numbers: &BTreeSet<u32>) -> bool {
+        let (Some(first), Some(last)) = (numbers.first(), numbers.last()) else {
+            return false;
+        };
+        usize::try_from(last - first).is_ok_and(|span| span + 1 == numbers.len())
+            && self.run_starts.contains(first)
+            && self.run_ends.contains(last)
+    }
+
     fn unaired(&self, index: usize) -> bool {
-        matches!(
-            (self.entries[index].air_day, self.today),
-            (Some(air), Some(today)) if air > today + AIR_TOLERANCE_DAYS
-        )
+        airs_later(self.entries[index], self.today)
     }
 
     /// Whether the catalog could simply not list `beyond` more episodes of a
@@ -579,11 +616,24 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
     }
 
     // Seasonless numbers are weighed first: a reading dismissed here holds no
-    // episode against the readings that follow.
+    // episode against the readings that follow. They are weighed one
+    // directory at a time, because a release keeps its files together and the
+    // run one release writes says nothing about the numbers of another.
     for ((_, token), members) in &blocks {
-        if token.is_none() {
-            let numbers = block_numbers(members, &states);
-            weigh_seasonless_block(&catalog, members, &numbers, &mut states);
+        if token.is_some() {
+            continue;
+        }
+        let mut directories = BTreeMap::<&str, Vec<usize>>::new();
+        for member in members {
+            let file = states[*member].file;
+            directories
+                .entry(directory(&file.key))
+                .or_default()
+                .push(*member);
+        }
+        for run in directories.values() {
+            let numbers = block_numbers(run, &states);
+            weigh_seasonless_block(&catalog, run, &numbers, &mut states);
         }
     }
 
@@ -609,6 +659,11 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
         .collect::<Vec<_>>();
     resolve_collisions(&states, &mut decisions);
     summarize(&catalog, &states, &blocks, decisions)
+}
+
+/// The directory part of a file's key.
+fn directory(key: &str) -> &str {
+    key.rfind(['/', '\\']).map_or("", |cut| &key[..cut])
 }
 
 /// The numbers a block writes. A special numbered in the run (`13 (OVA)`) is
@@ -766,13 +821,15 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
     state.direct = direct;
 }
 
-/// Numbers written without a season count from the catalog's first episode
-/// only when they cannot count from anywhere else. A release of a later
-/// season or cour under a bare number restarts at one, so a block whose
-/// numbers all fit between the start of a later season or cour and that
-/// season's end reads both ways, and the absolute reading is dismissed for
-/// the whole block. A block that reaches past every such stretch can only be
-/// counting straight through.
+/// Numbers written without a season count on the catalog's absolute scale
+/// only when the directory's numbers show it, wherever the catalog has more
+/// than one season or cour. A release of a later season or cour under a bare
+/// number restarts at one, so numbers that all fit between the start of a
+/// later season or cour and that season's end read both ways. And a sequel,
+/// a remake or a spin-off filed under the same name counts its own episodes,
+/// which nothing ties to this catalog unless the run is whole: no hole, from
+/// where a season or cour begins to where one ends. One doubt dismisses the
+/// absolute reading for the whole directory.
 fn weigh_seasonless_block(
     catalog: &Catalog<'_>,
     members: &[usize],
@@ -787,6 +844,13 @@ fn weigh_seasonless_block(
         .last()
         .and_then(|highest| usize::try_from(*highest).ok())
         .is_some_and(|highest| highest > capacity);
+    let doubt = if !reaches_past {
+        Some(refusal::BARE_NUMBER_MAY_RESTART)
+    } else if !catalog.spans_whole_stretches(numbers) {
+        Some(refusal::BARE_NUMBERS_NOT_WHOLE_RUN)
+    } else {
+        None
+    };
     for member in members {
         let Some(direct) = states[*member]
             .direct
@@ -795,10 +859,12 @@ fn weigh_seasonless_block(
         else {
             continue;
         };
-        if reaches_past {
-            direct.evidence.push(evidence::BLOCK_TOO_LONG_TO_RESTART);
-        } else {
-            direct.dismiss(refusal::BARE_NUMBER_MAY_RESTART);
+        match doubt {
+            Some(reason) => direct.dismiss(reason),
+            None => direct.evidence.extend([
+                evidence::BLOCK_TOO_LONG_TO_RESTART,
+                evidence::BLOCK_SPANS_WHOLE_STRETCHES,
+            ]),
         }
     }
 }
@@ -1409,6 +1475,7 @@ fn dismissal_rank(reason: &'static str) -> usize {
         refusal::DURATION_MISMATCH,
         refusal::SPECIAL_UNPLACED,
         refusal::BARE_NUMBER_MAY_RESTART,
+        refusal::BARE_NUMBERS_NOT_WHOLE_RUN,
         refusal::READING_UNCORROBORATED,
         refusal::EXTRA_EPISODE_UNPLACED,
     ]

@@ -859,8 +859,8 @@ fn seasonless_numbers_that_fit_a_later_season_are_not_read_as_absolute() {
             })
     );
 
-    // Twenty-four of them cannot restart anywhere: they count straight
-    // through both seasons.
+    // Twenty-four of them cannot restart anywhere, and they are both seasons
+    // whole: they count straight through.
     let map = propose((1..=24).map(bare).collect(), catalog);
     assert_eq!(refusals(&map), Vec::new());
     assert_eq!(placed(&map, "Show - 017.mkv"), vec![(2, 5)]);
@@ -869,7 +869,93 @@ fn seasonless_numbers_that_fit_a_later_season_are_not_read_as_absolute() {
         vec![
             evidence::ABSOLUTE_IN_CATALOG,
             evidence::BLOCK_TOO_LONG_TO_RESTART,
+            evidence::BLOCK_SPANS_WHOLE_STRETCHES,
         ]
+    );
+}
+
+#[test]
+fn seasonless_numbers_count_through_the_catalog_only_as_whole_seasons() {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.extend(season(2, 12, 2_000, 13));
+    catalog.extend(season(3, 12, 3_000, 25));
+
+    // Twenty numbers are too many to restart anywhere, yet they stop in the
+    // middle of season two. A remake or a sequel filed under the same name
+    // counts like this, and nothing ties the run to this catalog.
+    let map = propose((1..=20).map(bare).collect(), catalog.clone());
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::BARE_NUMBERS_NOT_WHOLE_RUN,
+            files: 20,
+        }]
+    );
+
+    // A hole breaks the run even when it ends on a season's last episode.
+    let holed = (1..=24).filter(|number| *number != 7).map(bare).collect();
+    let map = propose(holed, catalog.clone());
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::BARE_NUMBERS_NOT_WHOLE_RUN,
+            files: 23,
+        }]
+    );
+
+    // Seasons two and three whole, numbered straight through.
+    let map = propose((13..=36).map(bare).collect(), catalog);
+    assert_eq!(refusals(&map), Vec::new());
+    assert_eq!(placed(&map, "Show - 030.mkv"), vec![(3, 6)]);
+}
+
+#[test]
+fn seasonless_numbers_may_stop_at_the_last_episode_a_season_has_aired() {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.extend(season(2, 12, 2_000, 13));
+    // Season two is at its sixth episode.
+    let today = 2_000 + 5 * WEEK + 1;
+
+    let map = propose_at((1..=18).map(bare).collect(), catalog.clone(), today);
+    assert_eq!(refusals(&map), Vec::new());
+    assert_eq!(placed(&map, "Show - 018.mkv"), vec![(2, 6)]);
+
+    // One file short of it, nothing says where the run was meant to stop.
+    let map = propose_at((1..=17).map(bare).collect(), catalog, today);
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::BARE_NUMBERS_NOT_WHOLE_RUN,
+            files: 17,
+        }]
+    );
+}
+
+#[test]
+fn the_run_of_one_directory_does_not_vouch_for_the_bare_numbers_of_another() {
+    let mut catalog = season(1, 12, 1_000, 1);
+    catalog.extend(season(2, 12, 2_000, 13));
+    // One release counts straight through both seasons. Beside it, in its own
+    // directory, twelve files count from one: season one again, or season two.
+    let mut files = (1..=24).map(bare).collect::<Vec<_>>();
+    files.extend((1..=12).map(|number| {
+        let mut file = bare(number);
+        file.key = format!("Second/{}", file.key);
+        file
+    }));
+    let map = propose(files, catalog);
+
+    assert_eq!(
+        map.summary.refusals,
+        vec![ReasonCount {
+            reason: refusal::BARE_NUMBER_MAY_RESTART,
+            files: 12,
+        }]
+    );
+    assert_eq!(placed(&map, "Show - 017.mkv"), vec![(2, 5)]);
+    assert_eq!(
+        file(&map, "Second/Show - 005.mkv").refusal,
+        Some(refusal::BARE_NUMBER_MAY_RESTART)
     );
 }
 

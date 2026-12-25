@@ -51,6 +51,10 @@ pub mod evidence {
     /// cour could hold counted from its own start, so they count from the
     /// catalog's first episode.
     pub const BLOCK_TOO_LONG_TO_RESTART: &str = "FOLDER_MAP_BLOCK_TOO_LONG_TO_RESTART";
+    /// The directory's seasonless numbers run without a hole from where a
+    /// catalog season or cour begins to where one ends, or to the last
+    /// episode a season has aired.
+    pub const BLOCK_SPANS_WHOLE_STRETCHES: &str = "FOLDER_MAP_BLOCK_SPANS_WHOLE_STRETCHES";
 
     pub const ALL: &[&str] = &[
         LITERAL_IN_CATALOG,
@@ -71,6 +75,7 @@ pub mod evidence {
         OVERFLOW_MATCHES_SPECIALS,
         DURATION_COMPATIBLE,
         BLOCK_TOO_LONG_TO_RESTART,
+        BLOCK_SPANS_WHOLE_STRETCHES,
     ];
 }
 
@@ -94,6 +99,10 @@ pub mod refusal {
     /// The number is written without a season and could as well count from
     /// the start of a later season or cour of the catalog.
     pub const BARE_NUMBER_MAY_RESTART: &str = "FOLDER_MAP_BARE_NUMBER_MAY_RESTART";
+    /// The number is written without a season, and the directory's numbers do
+    /// not run whole from the start of a catalog season or cour to the end of
+    /// one, so nothing shows they count this title's episodes.
+    pub const BARE_NUMBERS_NOT_WHOLE_RUN: &str = "FOLDER_MAP_BARE_NUMBERS_NOT_WHOLE_RUN";
     /// No reading lands the written number on a catalog episode.
     pub const EPISODE_NOT_IN_CATALOG: &str = "FOLDER_MAP_EPISODE_NOT_IN_CATALOG";
     /// The catalog holds the written season and episode more than once.
@@ -140,6 +149,7 @@ pub mod refusal {
         MIXED_TITLES,
         NAME_NOT_KNOWN,
         BARE_NUMBER_MAY_RESTART,
+        BARE_NUMBERS_NOT_WHOLE_RUN,
         EPISODE_NOT_IN_CATALOG,
         CATALOG_NUMBER_REPEATED,
         EPISODE_LISTED_TWICE,
