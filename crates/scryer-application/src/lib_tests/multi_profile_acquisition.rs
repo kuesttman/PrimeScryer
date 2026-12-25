@@ -3011,12 +3011,26 @@ async fn release_pack_budget_leaves_the_ninth_title_due_for_next_cycle() {
             .await
             .unwrap();
         for episode in &template {
-            catalog
+            let episode = catalog
                 .create_episode(Episode {
                     id: Id::new().0,
                     title_id: title.id.clone(),
                     collection_id: Some(season.id.clone()),
                     ..episode.clone()
+                })
+                .await
+                .unwrap();
+            // The missing-scope double derives its targets from these rows.
+            fixture
+                .wanted
+                .upsert_acquisition_scope_state(&AcquisitionScopeState {
+                    episode_id: Some(episode.id.clone()),
+                    collection_id: Some(season.id.clone()),
+                    season_number: episode.season_number.clone(),
+                    episode_number: episode.episode_number.clone(),
+                    media_type: "episode".to_string(),
+                    title_facet: Some("series".to_string()),
+                    ..movie_wanted_row(&title, ProfileSlot::main())
                 })
                 .await
                 .unwrap();
