@@ -1322,6 +1322,7 @@ const ru: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
   "settings.renameTokenAudioLanguages":
     "Языки звуковых дорожек (например, JPN+ENG)",
+  "settings.renameTokenDualAudio": "«Dual», если звук на двух или более языках",
   "settings.renameTokenVideoBitDepth":
     "Глубина цвета видео в битах (например, 10)",
   "settings.renameTokenSeason": "Номер сезона",

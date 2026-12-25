@@ -6306,6 +6306,8 @@ const de: LocaleDictionary = {
   "settings.renameTokenAudioChannels": "Audiokanäle (z.B. 5.1)",
   "settings.renameTokenAudioLanguages":
     "Sprachen der Audiospuren (z.B. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    '"Dual", wenn der Ton in zwei oder mehr Sprachen vorliegt',
   "settings.renameTokenVideoBitDepth": "Video-Bittiefe (z.B. 10)",
   "settings.renameTokenSeason": "Staffelnummer",
   "settings.renameTokenSeasonOrder": "Staffelreihenfolge (narrative Position)",

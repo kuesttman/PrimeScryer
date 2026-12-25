@@ -2886,6 +2886,7 @@ const zh_HK: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "音訊編碼器（例如 DTS）",
   "settings.renameTokenAudioChannels": "音訊聲道（例如 5.1）",
   "settings.renameTokenAudioLanguages": "音軌語言（例如 JPN+ENG）",
+  "settings.renameTokenDualAudio": "音訊包含兩種或以上語言時為「Dual」",
   "settings.renameTokenVideoBitDepth": "影片位元深度（例如 10）",
   "settings.renameTokenSeason": "季號",
   "settings.renameTokenSeasonOrder": "季序（敍事位置）",

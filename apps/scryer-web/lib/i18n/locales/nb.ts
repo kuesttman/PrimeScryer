@@ -6447,6 +6447,8 @@ const nb: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Lydkodek (f.eks. DTS)",
   "settings.renameTokenAudioChannels": "Lydkanaler (f.eks. 5.1)",
   "settings.renameTokenAudioLanguages": "Språk i lydspor (f.eks. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    '"Dual" når lyden er på to eller flere språk',
   "settings.renameTokenVideoBitDepth": "Bitdybde for video (f.eks. 10)",
   "settings.renameTokenSeason": "Sesongnummer",
   "settings.renameTokenSeasonOrder": "Sesongrekkefølge (plass i fortellingen)",

@@ -6347,6 +6347,7 @@ const tr: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Ses kodeki (örn. DTS)",
   "settings.renameTokenAudioChannels": "Ses kanalları (örn. 5.1)",
   "settings.renameTokenAudioLanguages": "Ses parçası dilleri (örn. JPN+ENG)",
+  "settings.renameTokenDualAudio": 'Ses iki veya daha fazla dildeyse "Dual"',
   "settings.renameTokenVideoBitDepth": "Video bit derinliği (örn. 10)",
   "settings.renameTokenSeason": "Sezon numarası",
   "settings.renameTokenSeasonOrder": "Sezon sırası (anlatıdaki konum)",

@@ -6483,6 +6483,8 @@ const hu: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Hangkodek (pl. DTS)",
   "settings.renameTokenAudioChannels": "Hangcsatornák (pl. 5.1)",
   "settings.renameTokenAudioLanguages": "Hangsávok nyelvei (pl. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    "„Dual”, ha a hang két vagy több nyelven érhető el",
   "settings.renameTokenVideoBitDepth": "Videó bitmélysége (pl. 10)",
   "settings.renameTokenSeason": "Évad száma",
   "settings.renameTokenSeasonOrder": "Évad sorrendje (helye a történetben)",

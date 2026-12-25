@@ -6462,6 +6462,7 @@ const uk: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Аудіокодек (напр. DTS)",
   "settings.renameTokenAudioChannels": "Аудіоканали (напр. 5.1)",
   "settings.renameTokenAudioLanguages": "Мови аудіодоріжок (напр. JPN+ENG)",
+  "settings.renameTokenDualAudio": "«Dual», якщо звук двома або більше мовами",
   "settings.renameTokenVideoBitDepth": "Глибина кольору відео (напр. 10)",
   "settings.renameTokenSeason": "Номер сезону",
   "settings.renameTokenSeasonOrder": "Порядок сезону (позиція в сюжеті)",
