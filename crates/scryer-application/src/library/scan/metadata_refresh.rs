@@ -105,15 +105,11 @@ pub(super) async fn refresh_titles_metadata_for_scan_policy(
         }
     }
 
-    // Both transports are one pass: a catalog source is asked to compare its
-    // offers again once, not once per title or batch.
-    let mut changes = crate::catalog_sources::CatalogNumberingChanges::default();
+    // Both transports are one pass over the titles.
+    let numbering_pass = app.begin_catalog_numbering_pass();
     for pending in single {
         summary.single_apq_requests = summary.single_apq_requests.saturating_add(1);
-        match app
-            .hydrate_title_single_apq_recording(pending.target, &mut changes)
-            .await
-        {
+        match app.hydrate_title_single_apq(pending.target).await {
             Ok(refreshed) => {
                 titles[pending.index] = refreshed;
                 summary.refreshed = summary.refreshed.saturating_add(1);
@@ -136,10 +132,7 @@ pub(super) async fn refresh_titles_metadata_for_scan_policy(
             .map(|pending| pending.target.clone())
             .collect::<Vec<_>>();
         summary.bulk_titles = summary.bulk_titles.saturating_add(targets.len());
-        let outcome = match app
-            .hydrate_titles_bulk_recording(targets, None, &mut changes)
-            .await
-        {
+        let outcome = match app.hydrate_titles_bulk(targets).await {
             Ok(outcome) => outcome,
             Err(error) => {
                 summary.failed = summary.failed.saturating_add(chunk.len());
@@ -162,8 +155,7 @@ pub(super) async fn refresh_titles_metadata_for_scan_policy(
         }
     }
 
-    app.recompute_catalog_sources_after_hydration(&changes)
-        .await;
+    app.finish_catalog_numbering_pass(numbering_pass).await;
 
     if summary.considered > 0 {
         debug!(

@@ -36,11 +36,11 @@ use crate::catalog_sources::ports::{
     SnapshotFailure, SourceWriteOutcome,
 };
 use crate::catalog_sources::{
-    CatalogClock, CatalogComparisonPhase, CatalogListBody, CatalogListFetcher,
-    CatalogNumberingChanges, CatalogOfferWrite, CatalogRefusal, CatalogSnapshot, CatalogSource,
-    CatalogSourcesRuntime, ComparePolicy, ComparisonPhasePorts, ComparisonStatus, LocalFacts,
-    LocalFactsCollectError, LocalFactsCollector, LocalFactsRequest, MatchVerdict,
-    NullCatalogSourceEvents, OfferKey, OfferKind, SourceUrl, SourceUrlCipher,
+    CatalogClock, CatalogComparisonPhase, CatalogListBody, CatalogListFetcher, CatalogOfferWrite,
+    CatalogRefusal, CatalogSnapshot, CatalogSource, CatalogSourcesRuntime, ComparePolicy,
+    ComparisonPhasePorts, ComparisonStatus, LocalFacts, LocalFactsCollectError,
+    LocalFactsCollector, LocalFactsRequest, MatchVerdict, NullCatalogSourceEvents, OfferKey,
+    OfferKind, SourceUrl, SourceUrlCipher,
 };
 use crate::{AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunStatus};
 
@@ -181,10 +181,12 @@ impl FakeSourceState {
 }
 
 pub(super) struct FakeCatalogStore {
-    /// Every numbering change set a hydration pass asked about.
-    numbering_reads: StdMutex<Vec<CatalogNumberingChanges>>,
-    /// Every source a recompute was requested for, in order.
-    recompute_requests: StdMutex<Vec<String>>,
+    /// Recorded numbering changes wait to be settled.
+    numbering_changed: AtomicBool,
+    /// How many settlings fail before one succeeds.
+    failing_settles: AtomicUsize,
+    /// Settlings asked for, failed ones included.
+    settle_calls: AtomicUsize,
     sources: StdMutex<BTreeMap<String, FakeSourceState>>,
     write_calls: AtomicUsize,
     /// Calls of the pruning read, which only a full pass makes while a
@@ -211,8 +213,9 @@ impl FakeCatalogStore {
             .map(|(id, state)| (id.to_owned(), state))
             .collect();
         Arc::new(Self {
-            numbering_reads: StdMutex::default(),
-            recompute_requests: StdMutex::default(),
+            numbering_changed: AtomicBool::new(false),
+            failing_settles: AtomicUsize::new(0),
+            settle_calls: AtomicUsize::new(0),
             sources: StdMutex::new(sources),
             write_calls: AtomicUsize::new(0),
             prune_reads: AtomicUsize::new(0),
@@ -230,32 +233,34 @@ impl FakeCatalogStore {
         ])
     }
 
-    /// The change sets asked about and the sources requested since the last
-    /// call; every comparison is complete again afterwards.
-    pub(super) fn take_recomputes(&self) -> (Vec<CatalogNumberingChanges>, Vec<String>) {
-        for state in self.sources.lock().expect("sources lock").values_mut() {
-            state.status = ComparisonStatus::Complete;
-        }
-        (
-            std::mem::take(&mut *self.numbering_reads.lock().expect("reads lock")),
-            std::mem::take(&mut *self.recompute_requests.lock().expect("requests lock")),
-        )
+    /// The catalog recorded a numbering change.
+    pub(super) fn change_numbering(&self) {
+        self.numbering_changed.store(true, Ordering::SeqCst);
+    }
+
+    /// The settlings asked for since the last call.
+    pub(super) fn take_settles(&self) -> usize {
+        self.settle_calls.swap(0, Ordering::SeqCst)
     }
 
     /// `app` with a catalog source runtime over this store.
     pub(super) fn installed_in(self: &Arc<Self>, app: AppUseCase) -> AppUseCase {
-        let runtime = CatalogSourcesRuntime::new(
+        let runtime = self.runtime();
+        app.with_test_overrides(|services| services.with_catalog_sources(Arc::new(runtime)))
+    }
+
+    fn runtime(self: &Arc<Self>) -> CatalogSourcesRuntime {
+        CatalogSourcesRuntime::new(
             self.clone(),
             Arc::new(UnusedCipher),
             Arc::new(UnusedFetcher),
             Arc::new(NullCatalogSourceEvents),
             Arc::new(FixedClock),
             Arc::new(EmptyFactsCollector),
-        );
-        app.with_test_overrides(|services| services.with_catalog_sources(Arc::new(runtime)))
+        )
     }
 
-    pub(super) fn write_calls(&self) -> usize {
+    fn write_calls(&self) -> usize {
         self.write_calls.load(Ordering::SeqCst)
     }
 
@@ -642,34 +647,35 @@ impl CatalogComparisonRepository for FakeCatalogStore {
         Ok(RoundFailure::Failed)
     }
 
-    async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome> {
-        self.write_calls.fetch_add(1, Ordering::SeqCst);
-        self.recompute_requests
-            .lock()
-            .expect("requests lock")
-            .push(source_id.to_owned());
-        let mut sources = self.sources.lock().expect("sources lock");
-        let Some(state) = sources.get_mut(source_id) else {
-            return Ok(RecomputeOutcome::NotFound);
-        };
-        state.status = ComparisonStatus::Pending;
-        Ok(RecomputeOutcome::Requested)
+    async fn request_recompute(&self, _source_id: &str) -> AppResult<RecomputeOutcome> {
+        unimplemented!("unused by comparison worker tests")
     }
 
-    async fn sources_affected_by_numbering(
-        &self,
-        changes: &CatalogNumberingChanges,
-    ) -> AppResult<Vec<String>> {
-        self.numbering_reads
-            .lock()
-            .expect("reads lock")
-            .push(changes.clone());
-        let sources = self.sources.lock().expect("sources lock");
-        Ok(sources
-            .iter()
-            .filter(|(_, state)| state.status == ComparisonStatus::Complete)
-            .map(|(source_id, _)| source_id.clone())
-            .collect())
+    async fn has_numbering_changes(&self) -> AppResult<bool> {
+        Ok(self.numbering_changed.load(Ordering::SeqCst))
+    }
+
+    /// Every change affects every source.
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>> {
+        self.settle_calls.fetch_add(1, Ordering::SeqCst);
+        if self
+            .failing_settles
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok()
+        {
+            return Err(AppError::Repository("synthetic settle failure".to_owned()));
+        }
+        if !self.numbering_changed.swap(false, Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
+        self.write_calls.fetch_add(1, Ordering::SeqCst);
+        let mut sources = self.sources.lock().expect("sources lock");
+        for state in sources.values_mut() {
+            state.status = ComparisonStatus::Pending;
+        }
+        Ok(sources.keys().cloned().collect())
     }
 }
 
@@ -1076,4 +1082,84 @@ async fn scheduled_pass_due_during_a_backlog_runs_before_the_backlog_ends() {
     assert_eq!(store.status(SOURCE_A), ComparisonStatus::Running);
 
     stop_worker(token, worker).await;
+}
+
+// --- numbering passes (PSC-107) ----------------------------------------------
+
+#[tokio::test]
+async fn nested_and_overlapping_passes_settle_once_when_the_last_one_ends() {
+    let store = FakeCatalogStore::two_compared();
+    let runtime = store.runtime();
+    let outer = runtime.numbering.begin();
+    let other = runtime.numbering.begin();
+    for _ in 0..3 {
+        store.change_numbering();
+        let inner = runtime.numbering.begin();
+        assert!(inner.finish().await.expect("an inner pass").is_empty());
+    }
+    assert!(outer.finish().await.expect("the first pass").is_empty());
+    assert_eq!(store.take_settles(), 0, "a pass is still open");
+
+    let asked = other.finish().await.expect("the last pass");
+
+    assert_eq!(asked, [SOURCE_A, SOURCE_B]);
+    assert_eq!(store.take_settles(), 1);
+}
+
+#[tokio::test]
+async fn the_job_settles_what_a_dropped_or_failed_pass_left() {
+    let store = FakeCatalogStore::two_compared();
+    let runtime = store.runtime();
+    // The first tick of a process recovers.
+    runtime.job.tick().await.expect("tick");
+    store.take_settles();
+    assert!(!runtime.job.has_work().await.expect("work"), "nothing yet");
+
+    // A cancelled task drops its pass.
+    let pass = runtime.numbering.begin();
+    store.change_numbering();
+    assert!(!runtime.job.has_work().await.expect("work"), "held");
+    runtime.job.tick().await.expect("tick");
+    assert_eq!(store.take_settles(), 0, "the tick waits for an open pass");
+    drop(pass);
+    assert_eq!(store.take_settles(), 0);
+    assert!(runtime.job.has_work().await.expect("work"));
+    runtime.job.tick().await.expect("tick");
+    assert_eq!(store.take_settles(), 1);
+    assert!(!store.numbering_changed.load(Ordering::SeqCst));
+
+    // A failure at the end of a pass, and one in a tick, keep the change.
+    store.change_numbering();
+    store.failing_settles.store(2, Ordering::SeqCst);
+    let pass = runtime.numbering.begin();
+    assert!(pass.finish().await.is_err());
+    let report = runtime.job.tick().await.expect("tick");
+    assert_eq!(report.errors, 1);
+    assert!(store.numbering_changed.load(Ordering::SeqCst));
+    let report = runtime.job.tick().await.expect("tick");
+    assert!(!report.has_failures(), "{report:?}");
+    assert!(!store.numbering_changed.load(Ordering::SeqCst));
+    assert_eq!(store.take_settles(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn passes_that_never_end_do_not_hold_a_change_for_good() {
+    let store = FakeCatalogStore::two_compared();
+    let runtime = store.runtime();
+    let _pass = runtime.numbering.begin();
+    store.change_numbering();
+    let almost = crate::catalog_sources::numbering_passes::MAX_HELD - Duration::from_secs(1);
+    tokio::time::advance(almost).await;
+    runtime.job.tick().await.expect("tick");
+    assert_eq!(store.take_settles(), 0);
+
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(runtime.job.has_work().await.expect("work"));
+    runtime.job.tick().await.expect("tick");
+    assert_eq!(store.take_settles(), 1);
+
+    // The next change waits for another full period.
+    store.change_numbering();
+    runtime.job.tick().await.expect("tick");
+    assert_eq!(store.take_settles(), 0);
 }
