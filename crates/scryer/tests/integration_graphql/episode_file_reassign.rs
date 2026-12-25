@@ -1905,3 +1905,6 @@ async fn graphql_reassign_episode_file_puts_the_links_back_when_the_rename_fails
         vec![(fixture.episodes[0].id.clone(), "primary".to_string())]
     );
 }
+
+#[path = "episode_link_repair.rs"]
+mod episode_link_repair;

@@ -7,9 +7,9 @@ use std::sync::{LazyLock, Mutex};
 use crate::context::{actor_from_ctx, app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::mappers::{
     from_cancel_library_scan_result, from_delete_episode_files_job_accepted,
-    from_ignore_pending_import_result, from_job_run, from_library, from_library_scan_session,
-    from_library_scan_summary, from_media_rename_apply, from_reassign_episode_file_result,
-    from_resolve_pending_import_result,
+    from_episode_link_repair_run, from_ignore_pending_import_result, from_job_run, from_library,
+    from_library_scan_session, from_library_scan_summary, from_media_rename_apply,
+    from_reassign_episode_file_result, from_resolve_pending_import_result,
 };
 use crate::types::*;
 use crate::utils::map_add_input;
@@ -782,6 +782,48 @@ impl LibraryMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_reassign_episode_file_result(result))
+    }
+
+    /// Move the stored episode links of one title's files to the episodes
+    /// their own names state, exactly as `episodeLinkRepairPreview` listed.
+    ///
+    /// Only the links change. No file is moved, renamed or deleted, no file is
+    /// promoted to primary, and nothing is searched or grabbed. Files the
+    /// preview refused stay as they are. The run is recorded in the title's
+    /// history and `revertEpisodeLinkRepair` undoes it.
+    async fn apply_episode_link_repair(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to repair and the fingerprint of the preview being applied.")]
+        input: ApplyEpisodeLinkRepairInput,
+    ) -> GqlResult<EpisodeLinkRepairRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .apply_episode_link_repair(&actor, input.title_id.as_str(), &input.fingerprint)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_episode_link_repair_run(run))
+    }
+
+    /// Put back the episode links one repair run moved.
+    ///
+    /// A file goes back only while it still has exactly the links that run
+    /// left; any other file is refused with a reason and stays as it is. No
+    /// file is moved, renamed or deleted. The revert is recorded as a run of
+    /// its own.
+    async fn revert_episode_link_repair(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title and the repair run to undo.")] input: RevertEpisodeLinkRepairInput,
+    ) -> GqlResult<EpisodeLinkRepairRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .revert_episode_link_repair(&actor, input.title_id.as_str(), input.repair_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_episode_link_repair_run(run))
     }
 
     /// Accept a background job deleting every media file linked to the supplied
