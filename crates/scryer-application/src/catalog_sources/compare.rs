@@ -838,8 +838,8 @@ fn score<'f>(
                 ),
             })
         }
-        OfferKind::Episode if title.under_form => Some(
-            match episode_by_number(title, offer.season_number, offer.episode_number, policy) {
+        OfferKind::Episode if title.under_form => {
+            Some(match episode_by_number(title, offer, policy) {
                 Some(episode) => entry(
                     policy.series_episode,
                     refusal::EVIDENCE_SERIES_EPISODE,
@@ -850,8 +850,8 @@ fn score<'f>(
                     refusal::EVIDENCE_SERIES_WITHOUT_EPISODE,
                     None,
                 ),
-            },
-        ),
+            })
+        }
         _ => None,
     }
 }
@@ -860,11 +860,10 @@ fn score<'f>(
 /// a number is missing or the facts hold no such episode or more than one.
 fn episode_by_number<'f>(
     title: &'f LocalTitle,
-    season: Option<i64>,
-    episode: Option<i64>,
+    offer: &CompareOffer<'_>,
     policy: &ComparePolicy,
 ) -> Option<&'f LocalEpisode> {
-    let (season, episode) = (season?, episode?);
+    let (season, episode) = (offer.season_number?, offer.episode_number?);
     let mut literal = title
         .episodes
         .iter()
@@ -873,7 +872,7 @@ fn episode_by_number<'f>(
         return literal.next().is_none().then_some(first);
     }
 
-    if !policy.tmdb_release_fallback {
+    if offer.kind != OfferKind::Episode || !policy.tmdb_release_fallback {
         return None;
     }
     let mut translated = title
@@ -1000,23 +999,21 @@ fn accepted<'f>(
                 );
             }
         },
-        (LocalTitleKind::Series, None) => {
-            match episode_by_number(title, offer.season_number, offer.episode_number, policy) {
-                Some(episode) => Some(episode),
-                None => {
-                    return Verdict {
-                        verdict: MatchVerdict::Uncertain,
-                        reason_code: Some(refusal::COMPARE_EPISODE_UNKNOWN),
-                        confidence: MAX_CONFIDENCE,
-                        target: Some(Target {
-                            title,
-                            episode_id: None,
-                        }),
-                        candidates,
-                    };
-                }
+        (LocalTitleKind::Series, None) => match episode_by_number(title, offer, policy) {
+            Some(episode) => Some(episode),
+            None => {
+                return Verdict {
+                    verdict: MatchVerdict::Uncertain,
+                    reason_code: Some(refusal::COMPARE_EPISODE_UNKNOWN),
+                    confidence: MAX_CONFIDENCE,
+                    target: Some(Target {
+                        title,
+                        episode_id: None,
+                    }),
+                    candidates,
+                };
             }
-        }
+        },
     };
     let possession = episode.map_or(title.possession, |episode| episode.possession);
     possessed(

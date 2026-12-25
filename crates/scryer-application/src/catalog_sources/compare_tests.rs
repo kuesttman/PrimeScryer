@@ -1628,6 +1628,70 @@ fn the_same_input_gives_the_same_outcome() {
 }
 
 #[test]
+fn psc77d_literal_episode_wins_and_two_translations_are_ambiguous() {
+    let stored = episode_offer();
+    let offer = CompareOffer::from_offer(&stored);
+    let translated = with(
+        episode("translated", 3, 7, Possession::NoLinkedFile),
+        |ep| {
+            ep.release_numbers = Some((1, 2));
+        },
+    );
+    let literal = episode(E2, 1, 2, Possession::NoLinkedFile);
+    let other_translation = with(translated.clone(), |ep| {
+        ep.episode_id = "other-translated".into();
+        ep.episode_number = 8;
+    });
+    let facts = |episodes| listed(vec![series(S, MediaFacet::Series, episodes)]);
+
+    let literal_wins = compare(
+        &offer,
+        &facts(vec![translated.clone(), literal]),
+        None,
+        &CATALOG_COMPARE_V3,
+    );
+    assert_eq!(literal_wins.verdict, MatchVerdict::Missing);
+    assert_eq!(literal_wins.target_episode_id.as_deref(), Some(E2));
+
+    let ambiguous = compare(
+        &offer,
+        &facts(vec![translated, other_translation]),
+        None,
+        &CATALOG_COMPARE_V3,
+    );
+    assert_eq!(ambiguous.verdict, MatchVerdict::Uncertain);
+    assert_eq!(ambiguous.target_episode_id, None);
+}
+
+#[test]
+fn psc77d_title_only_accept_uses_translations_for_episodic_offers() {
+    let stored = episode_offer();
+    let translated = with(
+        episode("translated", 3, 7, Possession::NoLinkedFile),
+        |ep| {
+            ep.release_numbers = Some((1, 2));
+        },
+    );
+    let facts = listed(vec![series(S, MediaFacet::Series, vec![translated])]);
+
+    for (kind, verdict, target) in [
+        (OfferKind::Movie, MatchVerdict::Uncertain, None),
+        (OfferKind::Unknown, MatchVerdict::Uncertain, None),
+        (
+            OfferKind::Episode,
+            MatchVerdict::Missing,
+            Some("translated"),
+        ),
+    ] {
+        let offer = with(CompareOffer::from_offer(&stored), |offer| offer.kind = kind);
+        let outcome = compare(&offer, &facts, Some(accept(S)), &CATALOG_COMPARE_V3);
+        assert_eq!(outcome.verdict, verdict, "{kind:?}");
+        assert_eq!(outcome.target_title_id.as_deref(), Some(S));
+        assert_eq!(outcome.target_episode_id.as_deref(), target);
+    }
+}
+
+#[test]
 fn policy_v2_holds_the_numbers_of_the_model() {
     let policy = CATALOG_COMPARE_V3;
     assert_eq!(policy.version(), "catalog-compare-v3");
