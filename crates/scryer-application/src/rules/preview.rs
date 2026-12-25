@@ -573,7 +573,6 @@ impl AppUseCase {
                 .shows
                 .get_anime_numbering_bridge(&title.id)
                 .await?
-                .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease)
         } else {
             None
         };
@@ -641,7 +640,7 @@ impl AppUseCase {
                             Some(compute_title.facet.as_str()),
                         ),
                     );
-                    crate::anime_numbering::translate_release_numbering(
+                    crate::anime_numbering::translate_release_order_numbering(
                         numbering_bridge.as_ref(), &compute_title, &episodes, &mut raw_parsed, None,
                     );
                     let coverage = crate::acquisition_coverage::resolve_release_coverage(

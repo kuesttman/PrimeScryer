@@ -75,6 +75,31 @@ impl RecordedValidator {
     }
 }
 
+/// Durable offsets for the current file and media candidate, across attempts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct CatalogProgress {
+    pub high_water: u64,
+    pub renewed_at: u64,
+}
+
+impl CatalogProgress {
+    pub(crate) fn from_existing(bytes_done: u64) -> Self {
+        Self {
+            high_water: bytes_done,
+            renewed_at: bytes_done,
+        }
+    }
+
+    pub(crate) fn record(&mut self, bytes_done: u64, checkpoint_bytes: u64) -> bool {
+        self.high_water = self.high_water.max(bytes_done);
+        if self.high_water.saturating_sub(self.renewed_at) < checkpoint_bytes {
+            return false;
+        }
+        self.renewed_at = self.high_water;
+        true
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct HttpJobFile {
     pub role: HttpFileRole,
@@ -88,6 +113,8 @@ pub(crate) struct HttpJobFile {
     /// Identity read through the handle of a partial this catalog job created.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub catalog_partial_identity: Option<CatalogPartialIdentity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_progress: Option<CatalogProgress>,
     /// Durable identity recorded before publishing the verified bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publication: Option<PublicationCheckpoint>,
@@ -179,6 +206,15 @@ pub(crate) fn part_path_for(final_path: &Path, attempt: u32) -> PathBuf {
     final_path.with_file_name(part_name)
 }
 
+/// Catalog retry budget and the still-running cooldown, if any.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct CatalogRetryCheckpoint {
+    pub spent: std::time::Duration,
+    pub waits: u32,
+    pub cooldown: std::time::Duration,
+    pub retry_at: Option<DateTime<Utc>>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct HttpJob {
     /// The client item id this client minted for the job.
@@ -233,6 +269,8 @@ pub(crate) struct HttpJob {
     /// fetched fails the job instead of being skipped.
     #[serde(default, skip_serializing_if = "is_false")]
     pub subtitle_required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_retry: Option<CatalogRetryCheckpoint>,
     /// Bumped on every recorded change to the job's files. The progress file
     /// written with a higher revision than the document's is the newer record
     /// of those files.
@@ -359,6 +397,8 @@ pub(crate) struct HttpFileProgress {
     pub attempt: u32,
     pub bytes_done: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_progress: Option<CatalogProgress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub validator: Option<RecordedValidator>,
@@ -374,6 +414,7 @@ impl HttpJobProgress {
                 .map(|file| HttpFileProgress {
                     attempt: file.attempt,
                     bytes_done: file.bytes_done,
+                    catalog_progress: file.catalog_progress,
                     total_bytes: file.total_bytes,
                     validator: file.validator.clone(),
                 })
@@ -394,6 +435,7 @@ impl HttpJobProgress {
             }
             file.attempt = progress.attempt;
             file.bytes_done = progress.bytes_done;
+            file.catalog_progress = progress.catalog_progress.or(file.catalog_progress);
             file.total_bytes = progress.total_bytes;
             file.validator = progress.validator.clone();
         }
@@ -407,6 +449,12 @@ impl HttpJobProgress {
 pub(crate) struct HttpStateStore {
     path: PathBuf,
     progress_dir: PathBuf,
+    #[cfg(test)]
+    pub(super) fail_next_queue_read: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(test)]
+    pub(super) fail_before_rename: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(test)]
+    pub(super) fail_after_rename: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The directory under the state directory that holds per-job progress.
@@ -422,6 +470,12 @@ impl HttpStateStore {
         Self {
             path: state_dir.join(format!("queue-{}.json", safe_file_stem(client_id))),
             progress_dir: state_dir.join(PROGRESS_DIR_NAME),
+            #[cfg(test)]
+            fail_next_queue_read: Default::default(),
+            #[cfg(test)]
+            fail_before_rename: Default::default(),
+            #[cfg(test)]
+            fail_after_rename: Default::default(),
         }
     }
 
@@ -453,6 +507,13 @@ impl HttpStateStore {
 
     /// Distinguishes an empty queue from an unavailable queue file.
     pub(crate) async fn load_if_present(&self) -> AppResult<Option<HttpQueueDocument>> {
+        #[cfg(test)]
+        if self
+            .fail_next_queue_read
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("synthetic queue read failure".into()));
+        }
         let read = Disk::process().read(&self.path).await.if_present();
         let bytes = match read {
             Ok(Some(bytes)) => bytes,
@@ -544,9 +605,25 @@ impl HttpStateStore {
         .map_err(|error| AppError::Repository(error.to_string()))?;
         let disk = Disk::process();
         let write = async {
+            #[cfg(test)]
+            if self
+                .fail_before_rename
+                .swap(false, std::sync::atomic::Ordering::Relaxed)
+            {
+                return Err(std::io::Error::other(
+                    "synthetic failure before queue rename",
+                ));
+            }
             let (replace, access) = (Replace::Allowed, Access::Default);
             disk.write_staged(&self.path, bytes, replace, access, Staging::Fixed, true)
                 .await?;
+            #[cfg(test)]
+            if self
+                .fail_after_rename
+                .swap(false, std::sync::atomic::Ordering::Relaxed)
+            {
+                return Err(std::io::Error::other("synthetic directory sync failure"));
+            }
             // The rename lives in the directory; without this a crash right
             // after it could bring the previous document back. Windows has
             // no directory sync, so there it is not required.

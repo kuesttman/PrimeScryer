@@ -14515,6 +14515,70 @@ mod tests {
         }
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn psc106_auto_season_pack_dispatches_only_the_requested_release_season() {
+        const RELEASE: &str = "Glass.Harbor.S02.COMPLETE.1080p.WEB-DL-GRP";
+        for season in [1, 2] {
+            let (client, calls) = scripted_search_client(series_caps(), |call| {
+                if (call.season, call.episode) == (Some(2), None) {
+                    response_with_titles(&[RELEASE])
+                } else {
+                    response_with_titles(&[])
+                }
+            });
+            let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+            let search = client.search_queries_stream(
+                vec![format!("Glass Harbor S{season:02}")],
+                HashMap::new(),
+                Some("series".into()),
+                Some("series".into()),
+                None,
+                None,
+                None,
+                SearchMode::Auto,
+                IndexerErrorOperation::AutomaticSearch,
+                Some(season),
+                None,
+                IndexerSearchNumberingContext::default(),
+                None,
+                None,
+                vec![],
+                None,
+                CancellationToken::new(),
+                IndexerSearchPageSink::new(tx, 8),
+            );
+            let collect_pages = async {
+                let mut titles = Vec::new();
+                while let Some(page) = rx.recv().await {
+                    titles.extend(page.results.into_iter().map(|row| row.title));
+                }
+                titles
+            };
+            let (response, mut titles) =
+                tokio::time::timeout(std::time::Duration::from_secs(30), async {
+                    tokio::join!(search, collect_pages)
+                })
+                .await
+                .expect("indexer search finishes");
+            titles.extend(
+                response
+                    .expect("automatic series search")
+                    .results
+                    .into_iter()
+                    .map(|row| row.title),
+            );
+
+            let calls = calls.lock().unwrap();
+            assert_eq!(calls.len(), 1);
+            assert_eq!((calls[0].season, calls[0].episode), (Some(season), None));
+            if season == 2 {
+                assert_eq!(titles, [RELEASE]);
+            } else {
+                assert!(titles.is_empty());
+            }
+        }
+    }
+
     fn rss_only_caps() -> IndexerProviderCapabilities {
         IndexerProviderCapabilities {
             rss: true,

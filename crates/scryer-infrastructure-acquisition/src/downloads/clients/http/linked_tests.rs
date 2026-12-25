@@ -754,6 +754,52 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
 }
 
 #[tokio::test]
+async fn restarted_catalog_job_fails_with_code_when_its_time_budget_is_spent() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let dir = tempfile::tempdir().unwrap();
+        let offer = DownloadId::new();
+        let mut request = job_request(
+            "fixture",
+            vec![media("fixture.avi", &offer_download_link_key(offer))],
+        );
+        request.download_id = Some(offer.to_wire());
+        let wall = chrono::Utc::now();
+        let mut job = plan_linked_job(request, dir.path(), offer.as_str(), wall).unwrap();
+        job.catalog_retry = Some(super::state::CatalogRetryCheckpoint {
+            spent: Duration::from_hours(2) - Duration::from_secs(5),
+            waits: 1,
+            cooldown: Duration::from_secs(5),
+            retry_at: Some(wall),
+        });
+        let client_id = "catalog-retry-restart-fixture";
+        HttpStateStore::for_client(dir.path(), client_id)
+            .save(&HttpQueueDocument {
+                version: 1,
+                jobs: vec![job.clone()],
+            })
+            .await
+            .unwrap();
+        let source = ScriptedLinks::new(|_, _| LinkOutcome::RetryAfter {
+            wait: None,
+            message: "fixture unavailable".into(),
+        });
+        let engine = engine_named(dir.path(), client_id, Some(source.clone()));
+        engine.set_clock(Arc::new(move || wall));
+        let failed = wait_for(&engine, &job.id, |job| job.state.is_terminal()).await;
+        assert_eq!(failed.state, HttpJobState::Failed);
+        assert_eq!(
+            failed.error_reason.as_deref(),
+            Some(http_release_refusal::LINK_UNAVAILABLE)
+        );
+        assert!(source.calls().is_empty());
+        engine.begin_shutdown();
+        engine.workers().wait().await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn catalog_link_retry_ignores_time_queued_after_cooldown() {
     catalog_link_retry_scenario(RetryScenario::Queued).await;
 }
@@ -761,6 +807,85 @@ async fn catalog_link_retry_ignores_time_queued_after_cooldown() {
 #[tokio::test]
 async fn catalog_link_retry_ignores_time_paused() {
     catalog_link_retry_scenario(RetryScenario::Paused).await;
+}
+
+#[derive(Default)]
+struct PausedLookup {
+    calls: AtomicUsize,
+    resolving: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl LinkSource for PausedLookup {
+    async fn resolve(&self, _: &LinkRequest<'_>) -> LinkOutcome {
+        match self.calls.fetch_add(1, Ordering::Relaxed) {
+            0 | 2 => LinkOutcome::RetryAfter {
+                wait: Some(Duration::from_secs(5)),
+                message: "fixture unavailable".into(),
+            },
+            _ => {
+                self.resolving.notify_one();
+                std::future::pending().await
+            }
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn catalog_pause_during_lookup_keeps_attempts_and_charges_only_active_time() {
+    let scenario = async {
+        let dir = tempfile::tempdir().unwrap();
+        let source = Arc::new(PausedLookup::default());
+        let engine = engine_named(dir.path(), "pause-catalog-lookup", Some(source.clone()));
+        let offer = DownloadId::new();
+        let key = offer_download_link_key(offer);
+        let mut request = job_request("fixture", vec![media("fixture.avi", &key)]);
+        request.download_id = Some(offer.to_wire());
+        let job = engine.add_linked_job(request).await.unwrap();
+
+        wait_for(&engine, &job, |job| {
+            job.catalog_retry
+                .as_ref()
+                .is_some_and(|retry| retry.waits == 1)
+        })
+        .await;
+        tokio::time::advance(Duration::from_secs(5)).await;
+        source.resolving.notified().await;
+        tokio::time::advance(Duration::from_secs(7)).await;
+        engine.pause(&job).await.unwrap();
+        let paused = engine
+            .job(&job)
+            .await
+            .unwrap()
+            .unwrap()
+            .catalog_retry
+            .unwrap();
+        assert_eq!(paused.waits, 1);
+        assert_eq!(paused.spent, Duration::from_secs(12));
+        assert_eq!(paused.cooldown, Duration::ZERO);
+
+        tokio::time::advance(Duration::from_hours(3)).await;
+        engine.resume(&job).await.unwrap();
+        let resumed = wait_for(&engine, &job, |job| {
+            job.catalog_retry
+                .as_ref()
+                .is_some_and(|retry| retry.waits == 2)
+        })
+        .await;
+        assert_eq!(resumed.catalog_retry.unwrap().spent, paused.spent);
+        engine.begin_shutdown();
+        engine.workers().wait().await;
+    };
+    tokio::pin!(scenario);
+    let deadline = std::time::Instant::now() + WAIT_BOUND;
+    loop {
+        tokio::select! {
+            () = &mut scenario => break,
+            () = tokio::task::yield_now() => {
+                assert!(std::time::Instant::now() < deadline, "pause scenario timed out");
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -1073,7 +1198,11 @@ async fn catalog_links_wait_for_retry_after_and_publish_safe_movie_and_episode_n
         assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     }
     assert!(!contains(&recorded_state(dir.path()), SECRET));
-    assert!(!contains(&captured.0.lock().unwrap(), SECRET));
+    let log = captured.0.lock().unwrap();
+    assert!(contains(&log, "HTTP catalog download deferred"));
+    assert!(contains(&log, "retry_after"));
+    assert!(contains(&log, "429"));
+    assert!(!contains(&log, SECRET));
 }
 
 #[tokio::test]
@@ -1283,6 +1412,66 @@ async fn catalog_disk_resume_checks_the_validator_and_preserves_foreign_partials
 }
 
 #[tokio::test]
+async fn catalog_redirect_requires_a_resolvable_location() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/missing-location"))
+            .respond_with(ResponseTemplate::new(302))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/invalid-location"))
+            .respond_with(ResponseTemplate::new(302).insert_header("Location", "http://["))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let uri = server.uri();
+        let missing = DownloadId::new();
+        let missing_key = offer_download_link_key(missing);
+        let engine = HttpEngine::new_with_link_source(
+            "invalid-location-fixture".into(),
+            dir.path().to_path_buf(),
+            HttpEngineLimits {
+                max_concurrent_downloads: 1,
+                max_connections_per_host: 1,
+                bandwidth_limit_kbps: None,
+            },
+            Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                Default::default(),
+                &[server.address().port()],
+            ))),
+            "invalid-location-fixture".into(),
+            None,
+            Some(ScriptedLinks::new(move |request, _| {
+                let route = if request.key == missing_key {
+                    "/missing-location"
+                } else {
+                    "/invalid-location"
+                };
+                ready(&format!("{uri}{route}"))
+            })),
+        );
+        for id in [missing, DownloadId::new()] {
+            let key = offer_download_link_key(id);
+            let mut request = job_request(&id.as_str(), vec![media("fixture.avi", &key)]);
+            request.download_id = Some(id.to_wire());
+            let id = engine.add_linked_job(request).await.unwrap();
+            let failed = wait_for(&engine, &id, |job| job.state.is_terminal()).await;
+            assert_eq!(failed.state, HttpJobState::Failed);
+            assert_eq!(
+                failed.error_reason.as_deref(),
+                Some(scryer_application::catalog_sources::refusal::REDIRECT_INVALID)
+            );
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
     let server = MockServer::start().await;
     let forbidden = MockServer::start().await;
@@ -1307,6 +1496,15 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
         .expect(1)
         .mount(&server)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/redirect-loop"))
+        .respond_with(ResponseTemplate::new(302).insert_header("Location", "/redirect-loop"))
+        .expect(scryer_application::catalog_sources::fetch::MAX_REDIRECTS as u64 + 1)
+        .mount(&server)
+        .await;
+    let loop_id = DownloadId::new();
+    let loop_key = offer_download_link_key(loop_id);
+    let looping = loop_key.clone();
     let redirect = DownloadId::new();
     let invalid = DownloadId::new();
     let redirect_key = offer_download_link_key(redirect);
@@ -1315,6 +1513,8 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
     let links = ScriptedLinks::new(move |request, _| {
         let path = if request.key == first_key {
             "redirect"
+        } else if request.key == looping {
+            "redirect-loop"
         } else {
             "invalid"
         };
@@ -1338,6 +1538,11 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
         Some(links),
     );
     for (download_id, key, reason) in [
+        (
+            loop_id,
+            loop_key,
+            scryer_application::catalog_sources::refusal::REDIRECT_LIMIT_EXCEEDED,
+        ),
         (
             redirect,
             redirect_key,

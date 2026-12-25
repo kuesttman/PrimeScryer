@@ -614,17 +614,19 @@ fn rss_pending_submission_scope(
         bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
             && crate::anime_numbering::title_admits_bridge(title, bridge)
     });
-    if let Some(bridge) = tmdb_bridge {
-        let numbering = crate::acquisition::pending::translate_pending_release_numbering(
-            Some(bridge),
-            title,
-            episodes,
-            &mut parsed,
-            pending.published_at.as_deref(),
-        );
-        if numbering.is_ambiguous() {
-            return SubmissionScope::Orphan;
-        }
+    let numbering = crate::anime_numbering::translate_release_order_numbering(
+        bridge,
+        title,
+        episodes,
+        &mut parsed,
+        pending
+            .published_at
+            .as_deref()
+            .and_then(crate::quality_profile::parse_published_at)
+            .map(|published| published.date_naive()),
+    );
+    if numbering.is_ambiguous() {
+        return SubmissionScope::Orphan;
     }
     let coverage =
         crate::acquisition_coverage::resolve_release_coverage(&parsed, episodes, collections, None);

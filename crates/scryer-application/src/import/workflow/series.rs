@@ -157,7 +157,10 @@ async fn import_series_download(
         Some(EpisodePackImportPlan {
             members: HashMap::from([(
                 video_files[0].path().to_path_buf(),
-                PlannedEpisodeMemberDisposition::Import { episodes: episodes.to_vec() },
+                PlannedEpisodeMemberDisposition::Import {
+                    episodes: episodes.to_vec(),
+                    translated_tmdb_coverage: false,
+                },
             )]),
         })
     } else {
@@ -1070,13 +1073,26 @@ async fn expected_episode_ids_from_release_title(
         parse_release_metadata(release_title)
     });
     let ep_meta = parsed.episode.as_ref()?;
-    let mut episodes = if tmdb_release_order {
+    let mut episodes = if tmdb_release_order || numbering_catalog.bridge.is_none() {
         resolve_target_episodes_with_numbering(app, title, &parsed, ep_meta, numbering_catalog, None)
             .await
             .0
     } else {
-        let season = ep_meta.season.unwrap_or(1).to_string();
-        resolve_target_episodes(app, title, ep_meta, &season).await
+        match crate::anime_numbering::translate_release_order_numbering(
+            numbering_catalog.bridge.as_ref(),
+            title,
+            &numbering_catalog.episodes,
+            &mut parsed.clone(),
+            None,
+        ) {
+            crate::anime_numbering::NumberingResolution::Resolved(candidate) => {
+                return Some(candidate.episode_ids.into_iter().collect());
+            }
+            _ => {
+                let season = ep_meta.season.unwrap_or(1).to_string();
+                resolve_target_episodes(app, title, ep_meta, &season).await
+            }
+        }
     };
 
     if episodes.is_empty() {
@@ -1748,8 +1764,15 @@ async fn import_single_episode_file(
         planned_disposition,
         Some(PlannedEpisodeMemberDisposition::Import { .. })
     );
+    let mut translated_tmdb_coverage = false;
     let planned_episodes = match planned_disposition {
-        Some(PlannedEpisodeMemberDisposition::Import { episodes }) => Some(episodes.clone()),
+        Some(PlannedEpisodeMemberDisposition::Import {
+            episodes,
+            translated_tmdb_coverage: translated,
+        }) => {
+            translated_tmdb_coverage = *translated;
+            Some(episodes.clone())
+        }
         Some(PlannedEpisodeMemberDisposition::Ignore {
             episodes,
             reason_code,
@@ -1943,6 +1966,11 @@ async fn import_single_episode_file(
         {
             (vec![episode], true)
         } else {
+            translated_tmdb_coverage = matches!(
+                &numbering,
+                crate::anime_numbering::NumberingResolution::Resolved(candidate)
+                    if candidate.kind == crate::anime_numbering::NumberingCandidateKind::TmdbRelease
+            );
             let translated = matches!(
                 numbering,
                 crate::anime_numbering::NumberingResolution::Resolved(_)
@@ -2182,6 +2210,7 @@ async fn import_single_episode_file(
         &parsed,
         &target_episodes,
         &target_episodes,
+        translated_tmdb_coverage,
         season,
         &ep_num_str,
         abs_str.as_deref(),
@@ -2716,8 +2745,8 @@ pub(crate) fn build_rename_tokens(
 /// Resolve a parsed episode block against the catalog, translating community
 /// (per-cour) anime numbering into the catalog's own numbering first.
 ///
-/// The translation is inert for a non-anime title and for an anime title with
-/// no stored numbering bridge, so every other import keeps today's behaviour.
+/// The translation is inert without a stored numbering bridge, except for an
+/// anime file that writes its own season beside the series-wide number.
 /// The returned resolution is `Ambiguous` when the release name has several
 /// equally-good readings; the caller holds the file rather than picking one.
 async fn resolve_target_episodes_with_numbering(
@@ -2735,13 +2764,10 @@ async fn resolve_target_episodes_with_numbering(
 
     let season = ep_meta.season.unwrap_or(1).to_string();
     let literal = || resolve_target_episodes(app, title, ep_meta, &season);
-    let Some(bridge) = catalog.bridge.as_ref() else {
-        return (literal().await, NumberingResolution::Unchanged);
-    };
     let catalog_episodes = &catalog.episodes;
     let mut translated = ep_meta.clone();
     let resolution = crate::anime_numbering::translate_parsed_episode_numbering(
-        bridge,
+        catalog.bridge.as_ref(),
         title,
         catalog_episodes,
         &mut translated,
@@ -2770,7 +2796,7 @@ async fn resolve_target_episodes_with_numbering(
                 title_id = %title.id,
                 season = candidate.season,
                 kind = candidate.kind.as_str(),
-                "import: translated community anime numbering"
+                "import: translated release numbering"
             );
             (episodes, resolution)
         }
