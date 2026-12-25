@@ -75,7 +75,9 @@ use scryer_application::catalog_sources::{
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::title_spelling::{strip_trailing_year, title_match_form};
-use scryer_domain::{MediaFacet, NumberingBridge, NumberingBridgeSource, ReleaseNumbering};
+use scryer_domain::{
+    EpisodeType, MediaFacet, NumberingBridge, NumberingBridgeSource, ReleaseNumbering,
+};
 
 use crate::media::id_list_statements::max_binds;
 use crate::queries::sql_runtime::{
@@ -527,16 +529,31 @@ fn numbered_episodes_sql(wanted: usize) -> String {
                  AS (VALUES {rows})"
         ),
         wanted,
+        wanted * NUMBER_SPELLINGS,
         "",
         "",
     )
 }
 
+// The persisted decoder treats unknown values as Standard.
+const NON_STANDARD_EPISODE_TYPES: [EpisodeType; 5] = [
+    EpisodeType::Special,
+    EpisodeType::Official,
+    EpisodeType::Ova,
+    EpisodeType::Ona,
+    EpisodeType::Alternate,
+];
+
 /// Read 5d: seek the translated pair while ruling out a regular literal season.
 /// Both sets of spellings travel in the same JSON bind. PostgreSQL keeps the
 /// existence test as an indexed probe instead of planning a catalog-wide
 /// anti-join. The literal-season predicate uses both episode index columns.
-fn translated_episodes_sql(wanted: usize, postgres: bool) -> String {
+fn translated_episodes_sql(titles: usize, seasons: usize, postgres: bool) -> String {
+    let non_standard = NON_STANDARD_EPISODE_TYPES
+        .iter()
+        .map(|kind| format!("'{}'", kind.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
     let (expand, literal_season, subquery_end) = if postgres {
         (
             "jsonb_array_elements",
@@ -558,20 +575,22 @@ fn translated_episodes_sql(wanted: usize, postgres: bool) -> String {
              value ->> 7 AS literal_0, value ->> 8 AS literal_1, value ->> 9 AS literal_2
              FROM {expand}({{}}))"
         ),
-        wanted,
+        titles,
+        seasons,
         ", CAST(w.literal_0 AS BIGINT) AS literal_season",
         &format!(
             " AND NOT EXISTS (SELECT 1 FROM episodes literal
              WHERE literal.title_id = w.title_id
              AND literal.season_number {literal_season}
-             AND literal.episode_type = 'standard'{subquery_end})"
+             AND literal.episode_type NOT IN ({non_standard}){subquery_end})"
         ),
     )
 }
 
 fn numbered_episode_lookup_sql(
     wanted_cte: &str,
-    wanted: usize,
+    titles: usize,
+    seasons: usize,
     extra_columns: &str,
     extra_filter: &str,
 ) -> String {
@@ -583,8 +602,8 @@ fn numbered_episode_lookup_sql(
          AND ep.title_id = w.title_id \
          AND ep.season_number IN (w.season_0, w.season_1, w.season_2) \
          AND ep.episode_number IN (w.episode_0, w.episode_1, w.episode_2){extra_filter}",
-        placeholders(wanted),
-        placeholders(wanted * NUMBER_SPELLINGS)
+        placeholders(titles),
+        placeholders(seasons)
     )
 }
 
@@ -1182,13 +1201,15 @@ async fn read_translated_episode_rows(
     let mut args = vec![SqlArg::Json(
         serde_json::to_value(&spellings).map_err(repo_err)?,
     )];
-    args.extend(spellings.iter().map(|row| SqlArg::Text(row[0].clone())));
-    args.extend((1..=NUMBER_SPELLINGS).flat_map(|column| {
-        spellings
-            .iter()
-            .map(move |row| SqlArg::Text(row[column].clone()))
-    }));
-    let sql = translated_episodes_sql(keys.len(), reader.is_postgres());
+    let titles = sorted(spellings.iter().map(|row| &row[0]));
+    let seasons = sorted(spellings.iter().flat_map(|row| &row[1..=NUMBER_SPELLINGS]));
+    let sql = translated_episodes_sql(titles.len(), seasons.len(), reader.is_postgres());
+    args.extend(
+        titles
+            .into_iter()
+            .chain(seasons)
+            .map(|value| SqlArg::Text(value.clone())),
+    );
     let mut translated = BTreeMap::<TranslatedEpisodeKey, Vec<EpisodeRow>>::new();
     for row in &reader.fetch(&sql, &args).await? {
         let episode = EpisodeRow::read(row)?;

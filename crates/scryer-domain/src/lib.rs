@@ -2466,7 +2466,7 @@ pub struct Collection {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(strum::EnumIter, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EpisodeType {
     #[default]
@@ -2479,6 +2479,11 @@ pub enum EpisodeType {
 }
 
 impl EpisodeType {
+    /// Every persisted episode type.
+    pub fn iter() -> impl Iterator<Item = Self> {
+        <Self as strum::IntoEnumIterator>::iter()
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Standard => "standard",

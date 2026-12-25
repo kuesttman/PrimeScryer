@@ -1882,6 +1882,9 @@ async fn psc77d_standard_literal_season_blocks_translation(datastore: StoreDatas
         (None, MatchVerdict::Missing, Some("ep-1-24")),
         (Some("special"), MatchVerdict::Missing, Some("ep-1-24")),
         (Some("standard"), MatchVerdict::Uncertain, None),
+        (Some(""), MatchVerdict::Uncertain, None),
+        (Some("Standard"), MatchVerdict::Uncertain, None),
+        (Some("aired"), MatchVerdict::Uncertain, None),
     ] {
         if let Some(kind) = kind {
             run(
@@ -2753,20 +2756,30 @@ async fn assert_plan(
     }
 }
 
+#[test]
+fn psc77d_non_standard_types_match_the_episode_enum() {
+    use scryer_domain::EpisodeType;
+
+    let expected = EpisodeType::iter()
+        .filter(|kind| *kind != EpisodeType::Standard)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        super::NON_STANDARD_EPISODE_TYPES.as_slice(),
+        expected.as_slice()
+    );
+}
+
 async fn psc77d_translated_lookup_uses_episode_indexes(datastore: StoreDatastore) {
     seed_every_read(&datastore).await;
     let postgres = matches!(datastore, StoreDatastore::Postgres { .. });
-    let sql = translated_episodes_sql(2, postgres);
+    let sql = translated_episodes_sql(2, 3, postgres);
     let values = [
         r#"[["series-harbor","1","01","001","18","018","0018","2","02","002"],["series-beacon","1","01","001","19","019","0019","2","02","002"]]"#,
         "series-harbor",
         "series-beacon",
-        "1",
-        "1",
-        "01",
-        "01",
         "001",
-        "001",
+        "01",
+        "1",
     ];
     assert_plan(
         &datastore,
