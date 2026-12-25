@@ -1408,6 +1408,66 @@ async fn catalog_disk_resume_checks_the_validator_and_preserves_foreign_partials
 }
 
 #[tokio::test]
+async fn catalog_redirect_requires_a_resolvable_location() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/missing-location"))
+            .respond_with(ResponseTemplate::new(302))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/invalid-location"))
+            .respond_with(ResponseTemplate::new(302).insert_header("Location", "http://["))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let uri = server.uri();
+        let missing = DownloadId::new();
+        let missing_key = offer_download_link_key(missing);
+        let engine = HttpEngine::new_with_link_source(
+            "invalid-location-fixture".into(),
+            dir.path().to_path_buf(),
+            HttpEngineLimits {
+                max_concurrent_downloads: 1,
+                max_connections_per_host: 1,
+                bandwidth_limit_kbps: None,
+            },
+            Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                Default::default(),
+                &[server.address().port()],
+            ))),
+            "invalid-location-fixture".into(),
+            None,
+            Some(ScriptedLinks::new(move |request, _| {
+                let route = if request.key == missing_key {
+                    "/missing-location"
+                } else {
+                    "/invalid-location"
+                };
+                ready(&format!("{uri}{route}"))
+            })),
+        );
+        for id in [missing, DownloadId::new()] {
+            let key = offer_download_link_key(id);
+            let mut request = job_request(&id.as_str(), vec![media("fixture.avi", &key)]);
+            request.download_id = Some(id.to_wire());
+            let id = engine.add_linked_job(request).await.unwrap();
+            let failed = wait_for(&engine, &id, |job| job.state.is_terminal()).await;
+            assert_eq!(failed.state, HttpJobState::Failed);
+            assert_eq!(
+                failed.error_reason.as_deref(),
+                Some(scryer_application::catalog_sources::refusal::REDIRECT_INVALID)
+            );
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
     let server = MockServer::start().await;
     let forbidden = MockServer::start().await;

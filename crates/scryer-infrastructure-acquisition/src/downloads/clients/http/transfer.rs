@@ -1622,18 +1622,28 @@ async fn open_resource<'a>(
         if !response.status().is_redirection() || response.status() == StatusCode::NOT_MODIFIED {
             return Ok((response, permit));
         }
+        let invalid_redirect = |message| {
+            if catalog_offer {
+                TransferError::Refused(
+                    catalog_refusal::REDIRECT_INVALID,
+                    catalog_refusal::describe(catalog_refusal::REDIRECT_INVALID).into(),
+                )
+            } else {
+                TransferError::Permanent(message)
+            }
+        };
         let location = response
             .headers()
             .get(header::LOCATION)
             .and_then(|value| value.to_str().ok())
             .ok_or_else(|| {
-                TransferError::Permanent(format!(
+                invalid_redirect(format!(
                     "the server answered {} without a location",
                     response.status()
                 ))
             })?;
         let next = url.join(location).map_err(|error| {
-            TransferError::Permanent(format!("the redirect location is invalid: {error}"))
+            invalid_redirect(format!("the redirect location is invalid: {error}"))
         })?;
         check_redirect_scheme(url.scheme(), next.scheme(), catalog_offer)?;
         allow_credentials =
