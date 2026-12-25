@@ -32869,7 +32869,10 @@ async fn a_release_season_with_an_absolute_number_imports_and_scores_alike() {
     }
 
     let _probe = probe_agrees_with_the_name(1920, 1080);
-    for (item, bridge) in [("stray-plain", None), ("stray-bridge", Some(&other_order))] {
+    for (index, (item, bridge)) in [("stray-plain", None), ("stray-bridge", Some(&other_order))]
+        .into_iter()
+        .enumerate()
+    {
         fixture
             .app
             .services
@@ -32883,8 +32886,9 @@ async fn a_release_season_with_an_absolute_number_imports_and_scores_alike() {
             source_dir.path(),
             "Fail.Closed.Pack.S01E03.1080p.WEB-DL.H264-GRP.mkv",
         );
-        let completed =
+        let mut completed =
             series_pack_completed_download(item, &fixture.title.id, release, source_dir.path());
+        completed.release_name = Some(release.to_string());
         let result = crate::import::import::import_completed_download(
             &fixture.app,
             &fixture.user,
@@ -32902,10 +32906,9 @@ async fn a_release_season_with_an_absolute_number_imports_and_scores_alike() {
             .import_artifacts
             .artifacts_for_file("fail.closed.pack.s01e03.1080p.web-dl.h264-grp.mkv")
             .await;
+        assert_eq!(artifacts.len(), index + 1, "{item}: {artifacts:?}");
         assert_eq!(
-            artifacts
-                .last()
-                .and_then(|artifact| artifact.reason_code.as_deref()),
+            artifacts[index].reason_code.as_deref(),
             Some("episode_outside_grabbed_release"),
             "{item}: {artifacts:?}"
         );
@@ -32913,12 +32916,13 @@ async fn a_release_season_with_an_absolute_number_imports_and_scores_alike() {
 
     let source_dir = tempfile::tempdir().unwrap();
     write_pack_video(source_dir.path(), &format!("{release}.mkv"));
-    let completed = series_pack_completed_download(
+    let mut completed = series_pack_completed_download(
         "season-absolute-completed",
         &fixture.title.id,
         release,
         source_dir.path(),
     );
+    completed.release_name = Some(release.to_string());
     let result =
         crate::import::import::import_completed_download(&fixture.app, &fixture.user, &completed)
             .await
