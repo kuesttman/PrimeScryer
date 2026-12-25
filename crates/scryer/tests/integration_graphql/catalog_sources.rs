@@ -2370,6 +2370,14 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
         true,
     )
     .await;
+    // The queued worker reloads the actor and its permissions from storage.
+    scryer_application::LibraryRepository::set_app_permission_mask_for_user(
+        &harness.ctx.libraries,
+        &harness.actor.id,
+        harness.actor.authorization.app,
+    )
+    .await
+    .unwrap();
     let datastore = postgres.as_ref().map_or_else(
         || harness.ctx.db.datastore(),
         |pool| StoreDatastore::Postgres { pool: pool.clone() },
