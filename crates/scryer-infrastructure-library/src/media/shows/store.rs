@@ -2631,25 +2631,22 @@ async fn set_monitored_by_ids_tx(
 }
 
 async fn delete_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<()> {
-    let Some(stored) = SqlRuntime::fetch_optional(
+    // The row this statement removed decides, not one read before it: another
+    // removal may have taken the episode in between.
+    let removed = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
-        "SELECT title_id FROM episodes WHERE id = {}",
+        "DELETE FROM episodes WHERE id = {} RETURNING title_id",
         &[SqlArg::Text(episode_id.to_string())],
     )
-    .await?
-    else {
+    .await?;
+    let Some(removed) = removed.first() else {
         return Err(AppError::not_found_reason(
             crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
             format!("episode {episode_id}"),
         ));
     };
-    tx.execute(
-        "DELETE FROM episodes WHERE id = {}",
-        &[SqlArg::Text(episode_id.to_string())],
-    )
-    .await?;
     // A number two episodes claimed can now name one.
-    retry_parked_episodes_of_title_tx(tx, &stored.text("title_id")?).await
+    retry_parked_episodes_of_title_tx(tx, &removed.text("title_id")?).await
 }
 
 async fn delete_episodes_for_title_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
