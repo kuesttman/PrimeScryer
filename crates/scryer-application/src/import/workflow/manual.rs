@@ -168,10 +168,8 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
         &payload,
         format!("Manual reconciliation required: {message}"),
         true,
-        0,
-        None,
+        ManualImportRetrySchedule::default(),
         file_results,
-        0,
     );
     if let Err(error) = app
         .update_import_status_and_notify(import_id, ImportStatus::Pending, result_json)
@@ -302,10 +300,11 @@ async fn process_pending_manual_import(
                 &payload,
                 format!("Manual reconciliation required: {message}"),
                 true,
-                0,
-                None,
+                ManualImportRetrySchedule {
+                    evidence_attempts: evidence_retry_attempts,
+                    ..Default::default()
+                },
                 previous_file_results.clone(),
-                evidence_retry_attempts,
             ),
             files_imported_this_pass: 0,
             completed: None,
@@ -326,10 +325,12 @@ async fn process_pending_manual_import(
                     &payload,
                     format!("Import evidence is temporarily unavailable: {message}"),
                     false,
-                    retry_attempts,
-                    Some(next_retry_at),
+                    ManualImportRetrySchedule {
+                        attempts: retry_attempts,
+                        evidence_attempts: evidence_retry_attempts,
+                        next_at: Some(next_retry_at),
+                    },
                     previous_file_results,
-                    evidence_retry_attempts,
                 ),
                 files_imported_this_pass: 0,
                 completed: None,
@@ -3295,15 +3296,23 @@ fn manual_import_result_with_reason(
     .ok()
 }
 
+/// Where a pending manual import stands in its retries. The default is a
+/// record that waits for the operator and schedules nothing.
+#[derive(Default)]
+struct ManualImportRetrySchedule {
+    attempts: u32,
+    /// The part of the retries caused by failed evidence reads.
+    evidence_attempts: u32,
+    next_at: Option<DateTime<Utc>>,
+}
+
 fn manual_import_pending_result_json(
     import_id: &str,
     payload: &ManualImportRequestPayload,
     message: String,
     requires_reconciliation: bool,
-    retry_attempts: u32,
-    next_retry_at: Option<DateTime<Utc>>,
+    retry: ManualImportRetrySchedule,
     file_results: Vec<ManualImportFileResult>,
-    evidence_retry_attempts: u32,
 ) -> Option<String> {
     serde_json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
@@ -3315,9 +3324,9 @@ fn manual_import_pending_result_json(
         error_message: Some(message),
         reason_code: None,
         requires_reconciliation,
-        retry_attempts,
-        evidence_retry_attempts,
-        next_retry_at,
+        retry_attempts: retry.attempts,
+        evidence_retry_attempts: retry.evidence_attempts,
+        next_retry_at: retry.next_at,
         file_results,
         disc_copy_end: None,
         completed_at: Utc::now(),
@@ -5623,10 +5632,12 @@ impl ManualCleanupRetry {
             payload,
             self.message.clone(),
             false,
-            retry_attempts,
-            Some(Utc::now() + manual_import_recovery_retry_delay(retry_attempts)),
+            ManualImportRetrySchedule {
+                attempts: retry_attempts,
+                next_at: Some(Utc::now() + manual_import_recovery_retry_delay(retry_attempts)),
+                ..Default::default()
+            },
             self.file_results.clone(),
-            0,
         )
     }
 
@@ -6478,10 +6489,8 @@ mod manual_import_recovery_tests {
             &payload,
             "Manual reconciliation required: worker ended".to_string(),
             true,
-            0,
-            None,
+            ManualImportRetrySchedule::default(),
             Vec::new(),
-            0,
         )
         .expect("result JSON");
         let value = serde_json::from_str::<serde_json::Value>(&json).expect("JSON");
