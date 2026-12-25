@@ -2335,12 +2335,6 @@ async fn set_collection_episodes_monitored_tx(
     monitored: bool,
     skips: scryer_domain::EpisodeSkipPolicy,
 ) -> AppResult<()> {
-    lock_episodes_where_tx(
-        tx,
-        "collection_id = {}",
-        &[SqlArg::Text(collection_id.to_string())],
-    )
-    .await?;
     tx.execute(
         "UPDATE episodes SET monitored = {} WHERE collection_id = {} \
          AND NOT ({} AND COALESCE(is_filler, FALSE)) \
@@ -2530,69 +2524,26 @@ fn episode_write_lock(tx: &SqlTx<'_>) -> &'static str {
     }
 }
 
-/// What a transaction locks episodes for.
-#[derive(Clone, Copy)]
-pub(crate) enum EpisodeLock {
-    /// To write them; see [`episode_write_lock`].
-    Write,
-    /// To keep them while links to them change: the lock the foreign key takes.
-    Reference,
-}
-
-/// Locks `ids` in the byte order of the id, as every transaction that holds
-/// several episodes does, so that two of them wait for each other instead of
-/// deadlocking. Call it before the first write that touches one of them.
-/// SQLite has one writer at a time.
-pub(crate) async fn lock_episodes_tx(
-    tx: &mut SqlTx<'_>,
-    ids: BTreeSet<String>,
-    lock: EpisodeLock,
-) -> AppResult<()> {
-    if !matches!(tx, SqlTx::Postgres(_)) {
-        return Ok(());
-    }
-    let clause = match lock {
-        EpisodeLock::Write => episode_write_lock(tx),
-        EpisodeLock::Reference => " FOR KEY SHARE",
-    };
-    let ids: Vec<SqlArg> = ids.into_iter().map(SqlArg::Text).collect();
-    for chunk in ids.chunks(SQL_BIND_CHUNK) {
-        let sql = format!(
-            "SELECT id FROM episodes WHERE id IN ({}) ORDER BY id COLLATE \"C\"{clause}",
-            bind_placeholders(chunk.len())
-        );
-        SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, chunk).await?;
-    }
-    Ok(())
-}
-
-/// [`lock_episodes_tx`], to write the episodes `condition` names.
-pub(crate) async fn lock_episodes_where_tx(
-    tx: &mut SqlTx<'_>,
-    condition: &str,
-    args: &[SqlArg],
-) -> AppResult<()> {
-    if !matches!(tx, SqlTx::Postgres(_)) {
-        return Ok(());
-    }
-    let sql = format!(
-        "SELECT id FROM episodes WHERE {condition} ORDER BY id COLLATE \"C\"{}",
-        episode_write_lock(tx)
-    );
-    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, args).await?;
-    Ok(())
-}
-
-/// Locks every episode the chunk updates.
+/// Locks every episode the chunk updates, in id order, so two chunks that
+/// share episodes wait for each other instead of deadlocking.
 async fn lock_updated_episodes_tx(tx: &mut SqlTx<'_>, chunk: &[EpisodeWrite]) -> AppResult<()> {
-    let ids = chunk
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(());
+    }
+    let ids: Vec<SqlArg> = chunk
         .iter()
         .filter_map(|write| match write {
-            EpisodeWrite::Update { episode_id, .. } => Some(episode_id.clone()),
+            EpisodeWrite::Update { episode_id, .. } => Some(SqlArg::Text(episode_id.clone())),
             EpisodeWrite::Create(_) => None,
         })
         .collect();
-    lock_episodes_tx(tx, ids, EpisodeLock::Write).await
+    let sql = format!(
+        "SELECT id FROM episodes WHERE id IN ({}) ORDER BY id COLLATE \"C\"{}",
+        bind_placeholders(ids.len()),
+        episode_write_lock(tx)
+    );
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &ids).await?;
+    Ok(())
 }
 
 /// Reads an episode to write it back; see [`episode_write_lock`].
@@ -2725,12 +2676,6 @@ async fn set_episodes_monitored_tx(
     episode_ids: &[String],
     monitored: bool,
 ) -> AppResult<()> {
-    lock_episodes_tx(
-        tx,
-        episode_ids.iter().cloned().collect(),
-        EpisodeLock::Write,
-    )
-    .await?;
     set_monitored_by_ids_tx(tx, "episodes", episode_ids, monitored).await
 }
 
@@ -3381,8 +3326,6 @@ async fn write_episode_layouts_tx(
     title_id: &str,
     layouts: &[scryer_application::EpisodeLayoutWrite],
 ) -> AppResult<()> {
-    let ids = layouts.iter().map(|write| write.episode_id.clone());
-    lock_episodes_tx(tx, ids.collect(), EpisodeLock::Write).await?;
     for chunk in layouts.chunks(EPISODE_LAYOUT_CHUNK) {
         let mut args = Vec::with_capacity(chunk.len() * 7 + 1);
         let mut case_for = |column: fn(&scryer_application::EpisodeLayoutWrite) -> SqlArg| {
