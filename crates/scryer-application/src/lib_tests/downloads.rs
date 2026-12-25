@@ -591,6 +591,7 @@ async fn a_ledger_claim_scores_with_the_listing_its_grab_froze() {
 
     // The same release offered again, a year on, with the same listing facts.
     let candidate = crate::quality::canonical_context::score_parked_release_title(
+        None,
         &title,
         release,
         None,
@@ -32664,5 +32665,143 @@ async fn psc77_import_collision_uses_the_file_title_and_the_release_scope() {
         let mut actual_ids = result.episode_ids;
         actual_ids.sort_unstable();
         assert_eq!(actual_ids, expected_ids, "{item}");
+    }
+}
+
+#[tokio::test]
+async fn psc77_tracked_import_verifies_the_translated_episode_and_settles_once() {
+    for (item, release_numbering, scoped) in [
+        ("psc77-tracked-scoped", true, true),
+        ("psc77-tracked-unscoped", true, false),
+        ("psc77-tracked-canonical", false, false),
+    ] {
+        let (fixture, submissions) = fail_closed_pack_fixture_with_submissions().await;
+        let literal = create_pack_episode_in_season(
+            &fixture.app,
+            &fixture.user,
+            &fixture.title.id,
+            2,
+            5,
+            None,
+            "standard",
+        )
+        .await;
+        let expected = if release_numbering {
+            psc77_import_catalog(&fixture).await[17].id.clone()
+        } else {
+            literal.id
+        };
+        let release = "Fail.Closed.Pack.S02E05.The.Amber.Gate.1080p.WEB-DL.H264-GRP";
+        let scope = if scoped {
+            SubmissionScope::Episode {
+                episode_id: expected.clone(),
+            }
+        } else {
+            SubmissionScope::Title
+        };
+        record_pack_identity_submission(&submissions, &fixture.title.id, item, release, scope)
+            .await;
+        let source_dir = tempfile::tempdir().unwrap();
+        write_pack_video(source_dir.path(), &format!("{release}.mkv"));
+        let mut completed =
+            series_pack_completed_download(item, &fixture.title.id, release, source_dir.path());
+        completed.release_name = Some(release.into());
+        let mut client_item = queue_history_fixture_item(item, DownloadQueueState::Completed, 40);
+        client_item.title_id = Some(fixture.title.id.clone());
+        client_item.title_name = fixture.title.name.clone();
+        client_item.facet = Some("series".into());
+        let tracked_id = crate::tracked_downloads::tracked_download_id_for_item(&client_item);
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        tracker.track(&fixture.app, client_item).await;
+        let tracked = tracker.find_mut(&tracked_id).unwrap();
+        tracked.source_title = Some(release.into());
+        tracked.state = TrackedDownloadState::ImportPending;
+        let lookup =
+            crate::import::completed_download::CompletedDownloadLookup::from_recent_downloads(
+                vec![completed],
+            );
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::completed_download::import_with_lookup(
+            &fixture.app,
+            &fixture.user,
+            tracked,
+            &lookup,
+        )
+        .await;
+        assert_eq!(
+            tracked.state,
+            TrackedDownloadState::Imported,
+            "{item}: {tracked:?}"
+        );
+        let files = fixture
+            .app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&fixture.title.id)
+            .await
+            .unwrap();
+        assert_eq!(
+            media_file_episode_ids(&files),
+            std::collections::BTreeSet::from([expected])
+        );
+        let records = fixture.import_repo.records.lock().await.len();
+        assert!(
+            !crate::import::completed_download::import_with_lookup(
+                &fixture.app,
+                &fixture.user,
+                tracked,
+                &lookup,
+            )
+            .await
+        );
+        assert_eq!(tracked.state, TrackedDownloadState::Imported);
+        assert_eq!(fixture.import_repo.records.lock().await.len(), records);
+    }
+}
+
+#[tokio::test]
+async fn psc77_parked_release_scoring_uses_translated_catalog_coverage() {
+    let fixture = fail_closed_pack_fixture().await;
+    let mut episodes = psc77_import_catalog(&fixture).await;
+    let literal = create_pack_episode_in_season(
+        &fixture.app,
+        &fixture.user,
+        &fixture.title.id,
+        2,
+        5,
+        None,
+        "standard",
+    )
+    .await;
+    let expected = episodes[17].id.clone();
+    let literal_id = literal.id.clone();
+    episodes.push(literal);
+    let profile = fixture
+        .app
+        .resolve_quality_profile_for_title(&fixture.title)
+        .await
+        .unwrap();
+    let context = fixture
+        .app
+        .resolve_canonical_scoring_context_without_rules(&fixture.title, &profile)
+        .await;
+    let bridge = psc77_release_bridge();
+    let release = "Fail.Closed.Pack.S02E05.The.Amber.Gate.1080p.WEB-DL";
+    for (numbering, episode_id) in [(Some(&bridge), expected), (None, literal_id)] {
+        let facts = crate::quality::canonical_context::score_parked_release_title(
+            numbering,
+            &fixture.title,
+            release,
+            None,
+            None,
+            &episodes,
+            &[],
+            &context,
+        );
+        assert_eq!(
+            facts.coverage,
+            crate::acquisition_coverage::ReleaseCoverage::SingleEpisode(episode_id)
+        );
     }
 }

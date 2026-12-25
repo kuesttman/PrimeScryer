@@ -564,6 +564,19 @@ impl AppUseCase {
             },
             (None, None) => unreachable!("validated preview subject"),
         };
+        let numbering_bridge = if matches!(&subject, PreviewSubject::Release { .. })
+            && scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+                .admits_bridge_source(scryer_domain::NumberingBridgeSource::TmdbRelease)
+        {
+            self.services
+                .catalog
+                .shows
+                .get_anime_numbering_bridge(&title.id)
+                .await?
+                .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease)
+        } else {
+            None
+        };
         let scored_subject = tokio::task::spawn_blocking(move || -> AppResult<ScoredSubject> {
             let rewritten_source = scryer_rules::rewrite_package_declaration(
                 &compute_draft.rego_source,
@@ -620,13 +633,16 @@ impl AppUseCase {
                     size_bytes,
                     listing,
                 } => {
-                    let raw_parsed = crate::release_parser::parse_release_metadata_for_target(
+                    let mut raw_parsed = crate::release_parser::parse_release_metadata_for_target(
                         &name,
                         &crate::release_parser::build_release_parse_context_for_title(
                             &compute_title,
                             &episodes,
                             Some(compute_title.facet.as_str()),
                         ),
+                    );
+                    crate::anime_numbering::translate_release_numbering(
+                        numbering_bridge.as_ref(), &compute_title, &episodes, &mut raw_parsed, None,
                     );
                     let coverage = crate::acquisition_coverage::resolve_release_coverage(
                         &raw_parsed,

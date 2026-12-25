@@ -263,6 +263,7 @@ impl TitleRepository for TestTitleRepo {
 
 #[derive(Default)]
 struct TestShowRepo {
+    numbering_bridges: Mutex<HashMap<String, scryer_domain::NumberingBridge>>,
     collections: Arc<Mutex<Vec<Collection>>>,
     episodes: Arc<Mutex<Vec<Episode>>>,
     series_movie_links: Arc<Mutex<Vec<scryer_domain::SeriesMovieLink>>>,
@@ -270,6 +271,27 @@ struct TestShowRepo {
 
 #[async_trait]
 impl ShowRepository for TestShowRepo {
+    async fn get_anime_numbering_bridge(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<scryer_domain::NumberingBridge>> {
+        Ok(self.numbering_bridges.lock().await.get(title_id).cloned())
+    }
+
+    async fn replace_anime_numbering_bridge(
+        &self,
+        title_id: &str,
+        bridge: Option<&scryer_domain::NumberingBridge>,
+    ) -> AppResult<()> {
+        let mut bridges = self.numbering_bridges.lock().await;
+        if let Some(bridge) = bridge {
+            bridges.insert(title_id.to_string(), bridge.clone());
+        } else {
+            bridges.remove(title_id);
+        }
+        Ok(())
+    }
+
     async fn list_series_movie_links_for_title(
         &self,
         title_id: &str,
@@ -1803,6 +1825,7 @@ fn build_app_with_import_artifact_repository_and_repositories(
             fail_matching: false,
         }),
         Arc::new(TestShowRepo {
+            numbering_bridges: Mutex::default(),
             collections: Arc::new(Mutex::new(collections)),
             episodes: Arc::new(Mutex::new(episodes)),
             series_movie_links: Arc::new(Mutex::new(Vec::new())),

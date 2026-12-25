@@ -3995,6 +3995,7 @@ impl AppUseCase {
                         &dl_snapshot,
                         &catalog_episodes,
                         &catalog_collections,
+                        reads,
                     )
                     .await;
             }
@@ -4137,6 +4138,7 @@ impl AppUseCase {
                         &dl_snapshot,
                         &catalog_episodes,
                         &catalog_collections,
+                        reads,
                     )
                     .await;
                 let queued = self

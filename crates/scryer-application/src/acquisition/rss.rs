@@ -5514,6 +5514,7 @@ impl AppUseCase {
                     dl_snapshot,
                     &catalog_episodes,
                     &catalog_collections,
+                    reads,
                 )
                 .await;
         }
@@ -5606,6 +5607,7 @@ impl AppUseCase {
                         dl_snapshot,
                         &catalog_episodes,
                         &catalog_collections,
+                        reads,
                     )
                     .await
                 } else {
@@ -7149,6 +7151,7 @@ mod tests {
                 .resolve_canonical_scoring_context(&title, &profile)
                 .await;
             let parked = crate::quality::canonical_context::score_parked_release_title(
+                None,
                 &title,
                 raw,
                 None,

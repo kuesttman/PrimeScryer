@@ -926,6 +926,39 @@ async fn verify_manual_import_ignores_leftover_for_already_imported_episode() {
     assert!(verify_manual_import(&app, &td, 1, Some(1)).await);
 }
 
+#[tokio::test]
+async fn psc77_verification_translates_a_visible_source_without_an_artifact() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let release = "Fixture.Show.S02E05.The.Amber.Gate.1080p.WEB-DL";
+    let file = format!("{release}.mkv");
+    write_fixture_videos(temp_dir.path(), &[&file]);
+
+    let title = build_title("title-1", "Fixture Show", MediaFacet::Series);
+    let collections = vec![
+        build_collection("season-1", "title-1", "1"),
+        build_collection("season-2", "title-1", "2"),
+    ];
+    let mut candidate = build_episode("translated", "title-1", "season-1", "1", "18", None);
+    candidate.title = Some("The Amber Gate".into());
+    let mut literal = build_episode("literal", "title-1", "season-2", "2", "5", None);
+    literal.title = Some("The Other Path".into());
+    let app = build_app(vec![title], collections, vec![candidate, literal], vec![]);
+    let completed =
+        build_completed_download(release, temp_dir.path().to_str().unwrap(), Some("series"));
+    let td = build_tracked_download("title-1", "series", release);
+    app.services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge("title-1", Some(&crate::lib_tests::psc77_release_bridge()))
+        .await
+        .unwrap();
+
+    assert!(matches!(
+        visible_source_episode_units(&app, &td, &[], Some(&completed)).await,
+        SourceVideoEpisodeResolution::Resolved(units) if units == HashSet::from(["translated".to_string()])
+    ));
+}
+
 /// The leftover relaxation is series-only: a manual movie import still needs
 /// its largest visible video to carry a successful disposition.
 #[tokio::test]

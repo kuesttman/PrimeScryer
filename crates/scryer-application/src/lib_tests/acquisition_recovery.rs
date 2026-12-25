@@ -10825,6 +10825,7 @@ async fn expired_pending_releases_break_equal_scores_by_size_fit_before_id() {
         .await;
     let facts = |release: &PendingRelease| {
         crate::quality::canonical_context::score_parked_release_title(
+            None,
             &title,
             &release.release_title,
             release.release_size_bytes,

@@ -307,10 +307,21 @@ fn verified_episode_pack(
 }
 
 /// Completion verification prefers monitored members of a proven exact pack.
+#[cfg(test)]
 pub(crate) async fn expected_episode_ids_from_verified_pack(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     release_evidence: &ReleaseEvidence,
+) -> AppResult<Option<HashSet<String>>> {
+    let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+    expected_episode_ids_from_verified_pack_with_reads(app, title, release_evidence, &reads).await
+}
+
+pub(crate) async fn expected_episode_ids_from_verified_pack_with_reads(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    release_evidence: &ReleaseEvidence,
+    reads: &crate::acquisition::title_reads::TitleCatalogReads,
 ) -> AppResult<Option<HashSet<String>>> {
     if !matches!(
         release_evidence.scope(),
@@ -326,18 +337,8 @@ pub(crate) async fn expected_episode_ids_from_verified_pack(
     {
         return Ok(None);
     }
-    let catalog = app
-        .services
-        .catalog
-        .shows
-        .list_episodes_for_title(&title.id)
-        .await?;
-    let bridge = app
-        .services
-        .catalog
-        .shows
-        .get_anime_numbering_bridge(&title.id)
-        .await?;
+    let catalog = reads.episodes(app).await?;
+    let bridge = reads.anime_numbering_bridge(app).await?;
     let EpisodePackVerification::Verified(pack) = verified_episode_pack(
         release_evidence,
         title,

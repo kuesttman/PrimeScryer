@@ -379,11 +379,13 @@ impl AppUseCase {
             .unwrap_or_default();
 
         let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+        let numbering_bridge = reads.anime_numbering_bridge(self).await.unwrap_or_default();
         let dl_snapshot = super::acquisition_workflow::DownloadClientSnapshot::fetch(self).await;
         let mut keys: std::collections::HashMap<String, crate::acquisition::scoring::RankHeadKey> =
             std::collections::HashMap::with_capacity(releases.len());
         for release in releases.iter() {
             let facts = crate::quality::canonical_context::score_parked_release_title(
+                numbering_bridge.as_ref(),
                 &title,
                 &release.release_title,
                 release.release_size_bytes,
@@ -504,6 +506,7 @@ impl AppUseCase {
                         dl_snapshot,
                         catalog_episodes,
                         catalog_collections,
+                        reads,
                     )
                     .await;
             }
@@ -1442,13 +1445,7 @@ impl AppUseCase {
         // and sat here. Translate it into the catalog's numbering before
         // coverage and the numbering veto read it, exactly as the search and
         // RSS lanes do. Inert for every title without a stored bridge.
-        let pending_numbering_bridge = self
-            .services
-            .catalog
-            .shows
-            .get_anime_numbering_bridge(&title.id)
-            .await
-            .unwrap_or_default();
+        let pending_numbering_bridge = reads.anime_numbering_bridge(self).await.unwrap_or_default();
         let pending_numbering = translate_pending_release_numbering(
             pending_numbering_bridge.as_ref(),
             &title,
@@ -1648,6 +1645,7 @@ impl AppUseCase {
         //
         // The column stays for display and history. It is not an input.
         let facts = crate::quality::canonical_context::score_parked_release_title(
+            pending_numbering_bridge.as_ref(),
             &title,
             &pr.release_title,
             pr.release_size_bytes,

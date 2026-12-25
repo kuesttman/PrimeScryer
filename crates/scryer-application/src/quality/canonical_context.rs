@@ -232,7 +232,12 @@ pub(crate) struct ParkedReleaseFacts {
 /// parked row is aged at the lane's `now`, a queued submission or a ledger
 /// claim at its grab.
 /// `None` scores with every listing fact unknown.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "release scoring shares the prepared catalog and numbering snapshot"
+)]
 pub(crate) fn score_parked_release_title(
+    numbering_bridge: Option<&scryer_domain::NumberingBridge>,
     title: &Title,
     release_title: &str,
     size_bytes: Option<i64>,
@@ -246,15 +251,22 @@ pub(crate) fn score_parked_release_title(
         catalog_episodes,
         Some(title.facet.as_str()),
     );
-    let raw_parsed =
+    let mut parsed =
         crate::release_parser::parse_release_metadata_for_target(release_title, &parse_context);
+    crate::anime_numbering::translate_release_numbering(
+        numbering_bridge
+            .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease),
+        title,
+        catalog_episodes,
+        &mut parsed,
+        None,
+    );
     let coverage = crate::acquisition_coverage::resolve_release_coverage(
-        &raw_parsed,
+        &parsed,
         catalog_episodes,
         catalog_collections,
         None,
     );
-    let parsed = raw_parsed.clone();
     let size_basis = crate::acquisition_coverage::coverage_size_basis(
         &coverage,
         &parsed,
@@ -900,6 +912,7 @@ impl AppUseCase {
         dl_snapshot: &crate::acquisition_workflow::DownloadClientSnapshot,
         catalog_episodes: &[scryer_domain::Episode],
         catalog_collections: &[scryer_domain::Collection],
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> Vec<crate::admission::QueuedRelease> {
         submissions
             .iter()
@@ -925,6 +938,7 @@ impl AppUseCase {
                     .filter(|value| !value.is_empty())
                     .map(str::to_string)?;
                 let facts = score_parked_release_title(
+                    reads.cached_anime_numbering_bridge(),
                     title,
                     &release_title,
                     // The size the release announced at grab time. A queued
@@ -1104,6 +1118,7 @@ impl AppUseCase {
                     record.release_listing_json.as_deref(),
                 );
                 let facts = score_parked_release_title(
+                    reads.cached_anime_numbering_bridge(),
                     title,
                     &record.title,
                     None,
@@ -1306,6 +1321,12 @@ impl AppUseCase {
         // Membership must not silently collapse when a catalog read fails.
         let episodes = reads.episodes(self).await?;
         let collections = reads.collections(self).await?;
+        if title.facet != scryer_domain::MediaFacet::Movie
+            && scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+                .admits_bridge_source(scryer_domain::NumberingBridgeSource::TmdbRelease)
+        {
+            let _ = reads.anime_numbering_bridge(self).await;
+        }
         let membership = self
             .scope_membership_for_with_reads(title, &intent.scope, &reads)
             .await;
@@ -1350,6 +1371,7 @@ impl AppUseCase {
                 scryer_domain::download_reason::CLIENT_ITEM_MISSING,
                 "A recent download is missing and this candidate has no comparable release title"))?;
         let facts = score_parked_release_title(
+            reads.cached_anime_numbering_bridge(),
             title,
             release_title,
             intent.release_size_bytes,
@@ -2110,6 +2132,7 @@ score_entry["seen_subtotal"] := 1 if {
         };
         for (release, size) in RELEASES {
             let fresh = facts(score_parked_release_title(
+                None,
                 &title,
                 release,
                 Some(*size),
@@ -2119,6 +2142,7 @@ score_entry["seen_subtotal"] := 1 if {
                 &context(&title, fresh_engine.clone()),
             ));
             let reused = facts(score_parked_release_title(
+                None,
                 &title,
                 release,
                 Some(*size),
