@@ -12122,6 +12122,42 @@ pub trait MediaFileRepository: Send + Sync {
         }
     }
 
+    /// [`Self::replace_media_file_for_upgrade`] for a replacement no person
+    /// asked for. While the title's library keeps replaced files, it is
+    /// refused with `IMPORT_REPLACED_FILE_HAS_KEPT_VERSIONS`, and nothing is
+    /// changed, when the old file is no longer primary, on its row and for
+    /// every episode it serves, or when another file of its quality profile
+    /// is an additional version of the same movie, linked film or episode.
+    /// The setting, the roles and the swap are one transaction, so an upgrade
+    /// that ends before it is always seen.
+    ///
+    /// The default refuses: a store that cannot decide this in the
+    /// transaction of the swap must not swap.
+    async fn replace_only_version_for_upgrade(
+        &self,
+        _old_file_id: &str,
+        _replacement_file_id: &str,
+        _replacement_file_path: &str,
+        _superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "replacing only a file without kept versions is unavailable".into(),
+        ))
+    }
+
+    /// The refusal [`Self::replace_only_version_for_upgrade`] would give now,
+    /// asked before the old file is moved on disk. It decides nothing for
+    /// the swap, which checks again.
+    async fn ensure_only_version_for_upgrade(
+        &self,
+        _old_file_id: &str,
+        _replacement_file_id: &str,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "replacing only a file without kept versions is unavailable".into(),
+        ))
+    }
+
     /// Hand `old_file_id`'s role to `replacement_file_id` and keep the old
     /// file as an additional file of the same quality profile. The
     /// replacement takes the role each replaced file held for every episode

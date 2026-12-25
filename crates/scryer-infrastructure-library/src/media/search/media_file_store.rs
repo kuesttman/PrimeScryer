@@ -5,13 +5,14 @@ use scryer_application::{
     CollectionMediaSizeSummary, CutoffUnmetQualitySummary, EpisodeFileReassignOutcome,
     EpisodeFileReassignRequest, EpisodeFileReassignment, EpisodeLinkReplacement,
     EpisodeMediaAvailability, EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary,
-    EpisodeScopedMediaFile, FileEpisodeLinkRecord, InsertMediaFileInput, MediaFileAnalysis,
-    MediaFileAssociations, MediaFileCatalogDisposition, MediaFileHashCandidate,
-    MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
-    MediaFileProfileRestore, MediaFileRepository, MediaFileRole, MissingEpisodeCandidate,
-    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, derive_primary_quality_label,
+    EpisodeScopedMediaFile, FileEpisodeLinkRecord, IMPORT_KEEP_REPLACED_FILES_KEY,
+    InsertMediaFileInput, MediaFileAnalysis, MediaFileAssociations, MediaFileCatalogDisposition,
+    MediaFileHashCandidate, MediaFileProfileMove, MediaFileProfileMoveOutcome,
+    MediaFileProfileMoveRequest, MediaFileProfileRestore, MediaFileRepository, MediaFileRole,
+    MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
+    MissingTitleCandidate, SETTINGS_SCOPE_SYSTEM, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
+    derive_primary_quality_label, keep_replaced_files_is_on,
 };
 use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
@@ -1024,6 +1025,164 @@ async fn replace_media_file_for_upgrade_tx(
     }
 
     Ok(())
+}
+
+/// Refuse to replace `old_file_id` while its library keeps replaced files
+/// and it is no longer the only version. See
+/// [`MediaFileRepository::replace_only_version_for_upgrade`].
+///
+/// On PostgreSQL the old file's links and row are locked before anything is
+/// decided, links first as a kept upgrade writes them. A kept upgrade changes
+/// both, so one that began earlier is waited for and seen, and one that
+/// begins later waits for this transaction. The setting is read after the
+/// locks for the same reason. SQLite has one writer at a time.
+async fn ensure_only_version_tx(
+    tx: &mut SqlTx<'_>,
+    dialect: SqlDialect,
+    old_file_id: &str,
+    replacement_file_id: &str,
+) -> AppResult<()> {
+    let lock = if matches!(dialect, SqlDialect::Postgres) {
+        " FOR UPDATE"
+    } else {
+        ""
+    };
+    let link_roles = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT role FROM file_episode_map WHERE file_id = {{}} ORDER BY episode_id{lock}"
+        ),
+        &[SqlArg::Text(old_file_id.to_string())],
+    )
+    .await?
+    .iter()
+    .map(|row| Ok(MediaFileRole::from_label(&row.text("role")?)))
+    .collect::<AppResult<Vec<_>>>()?;
+    let Some(old_file) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!("SELECT title_id, profile_slot, role FROM media_files WHERE id = {{}}{lock}"),
+        &[SqlArg::Text(old_file_id.to_string())],
+    )
+    .await?
+    else {
+        // The swap itself refuses a missing old file.
+        return Ok(());
+    };
+    let title_id = old_file.text("title_id")?;
+
+    let settings = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT CAST(sv.value_json AS TEXT) AS value_json
+           FROM titles t
+           JOIN settings_values sv ON sv.scope_id = t.library_id
+           JOIN settings_definitions d
+             ON d.id = sv.setting_definition_id AND d.scope = sv.scope
+          WHERE t.id = {} AND d.scope = {} AND d.key_name = {} AND sv.scope = {}",
+        &[
+            SqlArg::Text(title_id.clone()),
+            SqlArg::Text(SETTINGS_SCOPE_SYSTEM.to_string()),
+            SqlArg::Text(IMPORT_KEEP_REPLACED_FILES_KEY.to_string()),
+            SqlArg::Text(SETTINGS_SCOPE_SYSTEM.to_string()),
+        ],
+    )
+    .await?;
+    let mut keeps_replaced_files = false;
+    for row in &settings {
+        keeps_replaced_files |= keep_replaced_files_is_on(&row.text("value_json")?)?;
+    }
+    if !keeps_replaced_files {
+        return Ok(());
+    }
+
+    let is_primary = MediaFileRole::from_label(&old_file.text("role")?).is_primary()
+        && link_roles.iter().all(|role| role.is_primary());
+    if is_primary
+        && !other_version_kept_tx(
+            tx,
+            dialect,
+            old_file_id,
+            replacement_file_id,
+            &title_id,
+            &old_file.text("profile_slot")?,
+            !link_roles.is_empty(),
+        )
+        .await?
+    {
+        return Ok(());
+    }
+    Err(AppError::validation_refused(
+        scryer_application::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS,
+        "The library keeps replaced files, and the file to replace is no longer the only version.",
+    ))
+}
+
+/// Whether a live file of `profile_slot`, other than the old file and its
+/// replacement, is an additional version of what the old file serves: the
+/// same linked film, the same episodes, or else the title's movie.
+async fn other_version_kept_tx(
+    tx: &mut SqlTx<'_>,
+    dialect: SqlDialect,
+    old_file_id: &str,
+    replacement_file_id: &str,
+    title_id: &str,
+    profile_slot: &str,
+    serves_episodes: bool,
+) -> AppResult<bool> {
+    const NO_LINKED_FILM: &str = "NOT EXISTS (SELECT 1 FROM file_series_movie_link_map other_film
+                      WHERE other_film.file_id = other.id)";
+    let linked_film = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT series_movie_link_id FROM file_series_movie_link_map WHERE file_id = {} LIMIT 1",
+        &[SqlArg::Text(old_file_id.to_string())],
+    )
+    .await?
+    .is_some();
+    let mut args = vec![
+        SqlArg::Text(title_id.to_string()),
+        SqlArg::Text(profile_slot.to_string()),
+        SqlArg::Text(old_file_id.to_string()),
+        SqlArg::Text(replacement_file_id.to_string()),
+    ];
+    let same_target = if linked_film {
+        args.push(SqlArg::Text(old_file_id.to_string()));
+        "COALESCE(other_link.role, other.role) <> 'primary'
+         AND EXISTS (SELECT 1
+                       FROM file_series_movie_link_map other_film
+                       JOIN file_series_movie_link_map own_film
+                         ON own_film.series_movie_link_id = other_film.series_movie_link_id
+                      WHERE other_film.file_id = other.id
+                        AND own_film.file_id = {})"
+            .to_string()
+    } else if serves_episodes {
+        args.push(SqlArg::Text(old_file_id.to_string()));
+        format!(
+            "other_link.role <> 'primary'
+             AND other_link.episode_id IN (SELECT own_link.episode_id
+                                             FROM file_episode_map own_link
+                                            WHERE own_link.file_id = {{}})
+             AND {NO_LINKED_FILM}"
+        )
+    } else {
+        format!("COALESCE(other_link.role, other.role) <> 'primary' AND {NO_LINKED_FILM}")
+    };
+    Ok(SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT other.id
+               FROM media_files other
+               LEFT JOIN file_episode_map other_link ON other_link.file_id = other.id
+              WHERE other.title_id = {{}}
+                AND other.profile_slot = {{}}
+                AND other.id NOT IN ({{}}, {{}})
+                AND {same_target}
+                AND {}
+              LIMIT 1",
+            live_media_file_predicate(dialect, "other")
+        ),
+        &args,
+    )
+    .await?
+    .is_some())
 }
 
 /// Undo [`move_media_file_profile_slot_tx`]. The file's links return to the
@@ -3878,6 +4037,70 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn replace_only_version_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+        replacement_file_path: &str,
+        superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let old_file_id = old_file_id.to_string();
+        let replacement_file_id = replacement_file_id.to_string();
+        let replacement_file_path = replacement_file_path.to_string();
+        let mut replaced_file_ids = vec![old_file_id.clone()];
+        for file_id in superseded_file_ids {
+            if *file_id != replacement_file_id && !replaced_file_ids.contains(file_id) {
+                replaced_file_ids.push(file_id.clone());
+            }
+        }
+
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "replace_only_version_for_upgrade",
+            move |tx| {
+                let old_file_id = old_file_id.clone();
+                let replacement_file_id = replacement_file_id.clone();
+                let replacement_file_path = replacement_file_path.clone();
+                let replaced_file_ids = replaced_file_ids.clone();
+                Box::pin(async move {
+                    ensure_only_version_tx(tx, dialect, &old_file_id, &replacement_file_id).await?;
+                    replace_media_file_for_upgrade_tx(
+                        tx,
+                        old_file_id,
+                        replacement_file_id,
+                        replacement_file_path,
+                        replaced_file_ids,
+                    )
+                    .await
+                })
+            },
+        )
+        .await
+    }
+
+    async fn ensure_only_version_for_upgrade(
+        &self,
+        old_file_id: &str,
+        replacement_file_id: &str,
+    ) -> AppResult<()> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let old_file_id = old_file_id.to_string();
+        let replacement_file_id = replacement_file_id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "ensure_only_version_for_upgrade",
+            move |tx| {
+                let old_file_id = old_file_id.clone();
+                let replacement_file_id = replacement_file_id.clone();
+                Box::pin(async move {
+                    ensure_only_version_tx(tx, dialect, &old_file_id, &replacement_file_id).await
+                })
+            },
+        )
+        .await
+    }
+
     async fn keep_replaced_media_file_for_upgrade(
         &self,
         old_file_id: &str,
@@ -6151,6 +6374,10 @@ fn missing_scope_episode_sql(
 #[cfg(test)]
 #[path = "media_file_store_profile_slot_tests.rs"]
 mod profile_slot_tests;
+
+#[cfg(test)]
+#[path = "media_file_store_only_version_tests.rs"]
+mod only_version_tests;
 
 #[cfg(test)]
 #[path = "media_file_store_source_tests.rs"]

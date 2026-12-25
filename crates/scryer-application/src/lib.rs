@@ -987,7 +987,8 @@ pub use settings::keys::{
     USE_SEASON_FOLDERS_KEY, VERIFICATION_DEPTH_KEY,
 };
 pub use settings::runtime::{
-    AcquisitionSettingsPatch, is_bootstrap_default_library_root_set, mcp_enabled_env_override,
+    AcquisitionSettingsPatch, is_bootstrap_default_library_root_set, keep_replaced_files_is_on,
+    mcp_enabled_env_override,
 };
 pub use types::DeleteLibraryJobAccepted;
 pub(crate) use types::JwtClaims;

@@ -6363,6 +6363,8 @@ pub mod import {
         "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
     /// The library file an upgrade would replace is kept for another quality profile of the title, so it was left in place.
     pub const INCUMBENT_OTHER_QUALITY_PROFILE: &str = "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE";
+    /// An automated replacement found that the library keeps replaced files and that the file it would replace is no longer primary, or that its target has another kept version. Nothing was replaced; the caller keeps the file and places its own beside it.
+    pub const REPLACED_FILE_HAS_KEPT_VERSIONS: &str = "IMPORT_REPLACED_FILE_HAS_KEPT_VERSIONS";
     /// The import's destination path is already catalogued for another quality profile of the title.
     pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
     /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
@@ -6424,6 +6426,7 @@ pub mod import {
         DISC_TITLE_ALREADY_PLACED,
         DISC_TRANSCODING_DISABLED,
         INCUMBENT_OTHER_QUALITY_PROFILE,
+        REPLACED_FILE_HAS_KEPT_VERSIONS,
         DESTINATION_OTHER_QUALITY_PROFILE,
         QUALITY_PROFILE_NOT_ON_TITLE,
         MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,

@@ -327,6 +327,16 @@ fn parse_keep_replaced_files_setting(raw: Option<String>) -> AppResult<Option<bo
     .transpose()
 }
 
+/// Whether the stored JSON value of a library's keep-replaced-files setting
+/// turns it on, read as `resolve_keep_replaced_files` reads it. For a store that
+/// decides on the setting inside its own transaction.
+pub fn keep_replaced_files_is_on(raw_value: &str) -> AppResult<bool> {
+    Ok(parse_keep_replaced_files_setting(
+        crate::catalog::release_search::normalize_setting_string_value(raw_value),
+    )?
+    .unwrap_or(false))
+}
+
 fn normalize_chmod_setting(raw: Option<String>, key_name: &str) -> AppResult<Option<String>> {
     let Some(value) = normalize_optional_string(raw) else {
         return Ok(None);
