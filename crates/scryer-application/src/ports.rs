@@ -9591,6 +9591,17 @@ pub trait LibraryProbeRepository: Send + Sync {
     async fn delete_probe_signatures_for_title_ids(&self, title_ids: &[String]) -> AppResult<u32>;
 }
 
+/// What a refresh needs to judge a parked file again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingEpisodeLookup {
+    pub id: String,
+    pub title_id: String,
+    pub item_path: String,
+    pub display_name: String,
+    /// When the file was last judged against the catalog.
+    pub updated_at: DateTime<Utc>,
+}
+
 #[async_trait]
 pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn upsert_library_scan_unmatched_item(
@@ -9652,6 +9663,30 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         _reason_code: &str,
     ) -> AppResult<u32> {
         Ok(0)
+    }
+
+    /// One page of the pending rows of `library_id` and `facet` whose reason
+    /// is `reason_code` and that are bound to a title, in `item_path` order
+    /// after `after_item_path`. Stores without the rows list nothing.
+    async fn list_pending_episode_lookups(
+        &self,
+        _library_id: &str,
+        _facet: MediaFacet,
+        _reason_code: &str,
+        _after_item_path: Option<&str>,
+        _limit: i64,
+    ) -> AppResult<Vec<PendingEpisodeLookup>> {
+        Ok(Vec::new())
+    }
+
+    /// Set `updated_at` on each `(id, updated_at)` row that is still pending
+    /// for `reason_code`. The SQL store writes them in one transaction.
+    async fn mark_pending_library_scan_items_rechecked(
+        &self,
+        _rows: &[(String, String)],
+        _reason_code: &str,
+    ) -> AppResult<()> {
+        Ok(())
     }
 
     /// Pending duplicate folders for one title, bounded independently of unrelated imports.

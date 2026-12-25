@@ -1149,6 +1149,31 @@ mod tests {
             assert_eq!(listed.len(), 1, "expected one unmatched scan item");
             assert_eq!(listed[0].title_id, item.title_id);
 
+            let stamp = "2026-02-03T04:05:06.123456+00:00";
+            LibraryScanUnmatchedItemRepository::mark_pending_library_scan_items_rechecked(
+                &store,
+                &[(item.id.clone(), stamp.to_string())],
+                &item.reason_code,
+            )
+            .await?;
+            for (after, expected) in [(None, 1), (Some(item.item_path.as_str()), 0)] {
+                let parked = LibraryScanUnmatchedItemRepository::list_pending_episode_lookups(
+                    &store,
+                    &item.library_id,
+                    MediaFacet::Movie,
+                    &item.reason_code,
+                    after,
+                    10,
+                )
+                .await?;
+                assert_eq!(parked.len(), expected);
+                assert!(
+                    parked
+                        .iter()
+                        .all(|row| row.updated_at.to_rfc3339() == stamp)
+                );
+            }
+
             services.pool().close().await;
             Ok::<_, AppError>(())
         }

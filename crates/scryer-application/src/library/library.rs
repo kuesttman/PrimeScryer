@@ -73,6 +73,8 @@ pub(crate) struct LibraryDeletionTracker {
 
 #[path = "scan/candidates.rs"]
 mod scan_candidates;
+#[path = "scan/episode_lookup_recheck.rs"]
+mod scan_episode_lookup_recheck;
 #[path = "scan/full.rs"]
 mod scan_full;
 #[path = "scan/layout_evidence.rs"]

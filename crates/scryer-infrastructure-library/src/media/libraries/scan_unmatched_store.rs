@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use scryer_application::{
     AppError, AppResult, LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository,
-    LibraryScanUnmatchedSearchAttempt, PendingImportStatus,
+    LibraryScanUnmatchedSearchAttempt, PendingEpisodeLookup, PendingImportStatus,
 };
 use scryer_domain::MediaFacet;
 
@@ -251,6 +251,115 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         )
         .await
         .map(|rows| rows as u32)
+    }
+
+    async fn list_pending_episode_lookups(
+        &self,
+        library_id: &str,
+        facet: MediaFacet,
+        reason_code: &str,
+        after_item_path: Option<&str>,
+        limit: i64,
+    ) -> AppResult<Vec<PendingEpisodeLookup>> {
+        // Filter and order are the unique (library_id, item_path) index.
+        let mut args = vec![SqlArg::Text(library_id.to_string())];
+        let after = if let Some(after) = after_item_path {
+            args.push(SqlArg::Text(after.to_string()));
+            "AND item_path > {}"
+        } else {
+            ""
+        };
+        args.extend([
+            SqlArg::Text(facet.as_str().to_string()),
+            SqlArg::Text(PendingImportStatus::Pending.as_str().to_string()),
+            SqlArg::Text(reason_code.to_string()),
+            SqlArg::I64(limit),
+        ]);
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT id, title_id, item_path, display_name, updated_at
+                   FROM library_scan_unmatched_items
+                  WHERE library_id = {{}} {after}
+                    AND facet = {{}} AND status = {{}} AND reason_code = {{}}
+                    AND title_id IS NOT NULL
+                  ORDER BY item_path
+                  LIMIT {{}}"
+            ),
+            &args,
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PendingEpisodeLookup {
+                id: row.text("id")?,
+                title_id: row.text("title_id")?,
+                item_path: row.text("item_path")?,
+                display_name: row.text("display_name")?,
+                updated_at: row.timestamp("updated_at")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn mark_pending_library_scan_items_rechecked(
+        &self,
+        rows: &[(String, String)],
+        reason_code: &str,
+    ) -> AppResult<()> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        // Each row binds its id twice and its timestamp once; a statement
+        // stays well under both engines' limits.
+        const ROWS_PER_STATEMENT: usize = 1_000;
+        let bound = rows
+            .iter()
+            .map(|(id, updated_at)| {
+                Ok((id.clone(), self.datastore.timestamp_text_arg(updated_at)?))
+            })
+            .collect::<AppResult<Vec<_>>>()?;
+        let reason_code = reason_code.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "mark_pending_library_scan_items_rechecked",
+            move |tx| {
+                let bound = bound.clone();
+                let reason_code = reason_code.clone();
+                Box::pin(async move {
+                    for chunk in bound.chunks(ROWS_PER_STATEMENT) {
+                        let mut args = Vec::with_capacity(chunk.len() * 3 + 2);
+                        for (id, updated_at) in chunk {
+                            args.push(SqlArg::Text(id.clone()));
+                            args.push(updated_at.clone());
+                        }
+                        args.push(SqlArg::Text(
+                            PendingImportStatus::Pending.as_str().to_string(),
+                        ));
+                        args.push(SqlArg::Text(reason_code.clone()));
+                        args.extend(chunk.iter().map(|(id, _)| SqlArg::Text(id.clone())));
+                        SqlRuntime::execute(
+                            SqlExec::Tx(&mut *tx),
+                            &format!(
+                                "UPDATE library_scan_unmatched_items
+                                    SET updated_at = CASE id {} END
+                                  WHERE status = {{}} AND reason_code = {{}} AND id IN ({})",
+                                std::iter::repeat_n("WHEN {} THEN {}", chunk.len())
+                                    .collect::<Vec<_>>()
+                                    .join(" "),
+                                std::iter::repeat_n("{}", chunk.len())
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            ),
+                            &args,
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn list_pending_folder_conflicts_for_title(
@@ -724,6 +833,81 @@ mod tests {
         )
         .await
         .expect("seed unmatched item");
+    }
+
+    #[tokio::test]
+    async fn pending_episode_lookups_page_by_path_and_take_a_stamp() {
+        const REASON: &str = "episode_lookup_failed";
+        const LIBRARY: Option<&str> = Some("lib-cinderwake");
+        const TITLE: Option<&str> = Some("title-emberfall");
+        let store = test_store().await;
+        for id in ["c", "a", "b"] {
+            seed_row(&store, id, LIBRARY, "anime", "pending", TITLE, REASON).await;
+        }
+        for (id, library, facet, status, title, reason) in [
+            (
+                "other-library",
+                Some("lib-ashgrove"),
+                "anime",
+                "pending",
+                TITLE,
+                REASON,
+            ),
+            ("other-facet", LIBRARY, "series", "pending", TITLE, REASON),
+            ("ignored", LIBRARY, "anime", "ignored", TITLE, REASON),
+            ("untitled", LIBRARY, "anime", "pending", None, REASON),
+            (
+                "other-reason",
+                LIBRARY,
+                "anime",
+                "pending",
+                TITLE,
+                "no_match",
+            ),
+        ] {
+            seed_row(&store, id, library, facet, status, title, reason).await;
+        }
+        let page = async |after: Option<&str>, limit| {
+            store
+                .list_pending_episode_lookups(
+                    "lib-cinderwake",
+                    MediaFacet::Anime,
+                    REASON,
+                    after,
+                    limit,
+                )
+                .await
+                .expect("list parked files")
+        };
+        let ids = |rows: &[PendingEpisodeLookup]| {
+            rows.iter().map(|row| row.id.clone()).collect::<Vec<_>>()
+        };
+
+        let first = page(None, 2).await;
+        assert_eq!(ids(&first), ["a", "b"]);
+        assert_eq!(first[0].title_id, "title-emberfall");
+        assert_eq!(first[0].item_path, "/library/root/a");
+        let second = page(Some(&first[1].item_path), 2).await;
+        assert_eq!(ids(&second), ["c"]);
+
+        let stamp = "2026-02-03T04:05:06.123456+00:00";
+        let marked =
+            ["a", "c", "ignored", "other-reason"].map(|id| (id.to_string(), stamp.to_string()));
+        store
+            .mark_pending_library_scan_items_rechecked(&marked, REASON)
+            .await
+            .expect("stamp the judged rows");
+        let stamped = all_rows(&store)
+            .await
+            .into_iter()
+            .filter(|row| row.updated_at == stamp)
+            .map(|row| row.id)
+            .collect::<Vec<_>>();
+        assert_eq!(stamped, ["a", "c"]);
+        assert_eq!(
+            page(None, 1).await[0].updated_at,
+            stamp.parse::<chrono::DateTime<chrono::Utc>>().unwrap()
+        );
     }
 
     /// The previous badge path: list every pending item per facet and keep

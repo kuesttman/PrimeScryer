@@ -690,6 +690,9 @@ impl MetadataGateway for BlockingBatchMetadataGateway {
 pub(super) struct TrackingLibraryScanUnmatchedItemRepo {
     pub(super) items: Arc<Mutex<Vec<LibraryScanUnmatchedItem>>>,
     delete_error: Arc<Mutex<Option<String>>>,
+    /// Pages of parked episode files read, and batches of them stamped.
+    pub(super) episode_lookup_reads: Arc<std::sync::atomic::AtomicUsize>,
+    pub(super) recheck_writes: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl TrackingLibraryScanUnmatchedItemRepo {
@@ -765,6 +768,60 @@ impl LibraryScanUnmatchedItemRepository for TrackingLibraryScanUnmatchedItemRepo
         let before = items.len();
         items.retain(|item| item.title_id.as_deref() != Some(title_id));
         Ok((before - items.len()) as u32)
+    }
+
+    async fn list_pending_episode_lookups(
+        &self,
+        library_id: &str,
+        facet: MediaFacet,
+        reason_code: &str,
+        after_item_path: Option<&str>,
+        limit: i64,
+    ) -> AppResult<Vec<crate::PendingEpisodeLookup>> {
+        self.episode_lookup_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut rows = self
+            .items
+            .lock()
+            .await
+            .iter()
+            .filter(|item| {
+                item.library_id == library_id
+                    && item.facet == facet
+                    && item.status == PendingImportStatus::Pending
+                    && item.reason_code == reason_code
+                    && after_item_path.is_none_or(|after| item.item_path.as_str() > after)
+            })
+            .filter_map(|item| {
+                Some(crate::PendingEpisodeLookup {
+                    id: item.id.clone(),
+                    title_id: item.title_id.clone()?,
+                    item_path: item.item_path.clone(),
+                    display_name: item.display_name.clone(),
+                    updated_at: item.updated_at.parse().expect("row timestamp"),
+                })
+            })
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| left.item_path.cmp(&right.item_path));
+        rows.truncate(limit as usize);
+        Ok(rows)
+    }
+
+    async fn mark_pending_library_scan_items_rechecked(
+        &self,
+        rows: &[(String, String)],
+        reason_code: &str,
+    ) -> AppResult<()> {
+        self.recheck_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        for item in self.items.lock().await.iter_mut().filter(|item| {
+            item.status == PendingImportStatus::Pending && item.reason_code == reason_code
+        }) {
+            if let Some((_, updated_at)) = rows.iter().find(|(id, _)| *id == item.id) {
+                item.updated_at = updated_at.clone();
+            }
+        }
+        Ok(())
     }
 
     async fn list_library_scan_unmatched_items(
