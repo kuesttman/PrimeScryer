@@ -129,13 +129,8 @@ impl Egress {
                     .map_err(|error| TransferError::Permanent(error.to_string()))
             }
             Self::Proxied(client) => {
-                if is_redirect && allow_credentials {
-                    scryer_outbound_http::validate_http_url_allowing_credentials(url, EGRESS_LABEL)
-                        .map_err(|error| TransferError::Permanent(error.to_string()))?;
-                } else {
-                    scryer_outbound_http::validate_operator_http_url(url.as_str(), EGRESS_LABEL)
-                        .map_err(|error| TransferError::Permanent(error.to_string()))?;
-                }
+                scryer_outbound_http::validate_operator_http_url(url.as_str(), EGRESS_LABEL)
+                    .map_err(|error| TransferError::Permanent(error.to_string()))?;
                 Ok(client.clone())
             }
             #[cfg(test)]
@@ -1611,16 +1606,16 @@ async fn open_resource<'a>(
                     response.status()
                 ))
             })?;
-        let next = response.url().join(location).map_err(|error| {
+        let next = url.join(location).map_err(|error| {
             TransferError::Permanent(format!("the redirect location is invalid: {error}"))
         })?;
-        if response.url().scheme() == "https" && next.scheme() != "https" {
+        if url.scheme() == "https" && next.scheme() != "https" {
             return Err(TransferError::Permanent(
                 "refusing a redirect from https to an insecure URL".into(),
             ));
         }
         allow_credentials =
-            scryer_outbound_http::redirect_preserves_same_origin_credentials(response.url(), &next);
+            scryer_outbound_http::redirect_preserves_same_origin_credentials(&url, &next);
         url = next;
     }
     Err(TransferError::Permanent(format!(

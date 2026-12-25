@@ -1333,17 +1333,6 @@ pub fn validate_operator_http_url(
     Ok(url)
 }
 
-/// Validates scheme (`http`/`https`) and host on an already-parsed URL
-/// without rejecting embedded credentials. Only use this for initial
-/// operator-supplied URLs or redirects approved by
-/// [`redirect_preserves_same_origin_credentials`].
-pub fn validate_http_url_allowing_credentials(
-    url: &reqwest::Url,
-    label: &'static str,
-) -> Result<(), OutboundDestinationError> {
-    validate_parsed_http_scheme_and_host(url, label)
-}
-
 /// Returns `true` when `next` carries embedded credentials inherited unchanged
 /// from `previous` on the exact same origin (scheme, host, and port).
 ///
