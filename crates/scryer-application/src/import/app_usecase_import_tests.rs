@@ -3109,18 +3109,18 @@ async fn completed_http_manual_import_defers_when_prior_import_evidence_cannot_b
         Arc::new(ManualImportCleanupDownloadClient::default()),
     )
     .with_test_overrides(|builder| builder.with_imports(repo));
-    let lookup = || {
-        tokio::time::timeout(
-            std::time::Duration::from_secs(30),
-            queued_http_import_was_already_imported(&app, &source, "manual-retry"),
-        )
-    };
-
-    assert!(matches!(
-        lookup().await.unwrap(),
-        Err(AppError::ImportEvidenceUnavailable(_))
-    ));
-    assert!(lookup().await.unwrap().unwrap());
+    let mut attempts = 0;
+    let failed = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        queued_http_import_was_already_imported(&app, &source, "manual-retry", &mut attempts),
+    ).await.unwrap();
+    assert!(matches!(failed, Err(AppError::ImportEvidenceUnavailable(_))));
+    assert_eq!(attempts, 1);
+    let recovered = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        queued_http_import_was_already_imported(&app, &source, "manual-retry", &mut attempts),
+    ).await.unwrap();
+    assert!(recovered.unwrap());
 }
 
 fn completed_manual_import_record_for(
@@ -3138,6 +3138,7 @@ fn completed_manual_import_record_for(
         reason_code: None,
         requires_reconciliation: false,
         retry_attempts: 0,
+        evidence_retry_attempts: 0,
         next_retry_at: None,
         file_results: vec![ManualImportFileResult {
             file_path: format!("/downloads/{item_id}/movie.mkv"),

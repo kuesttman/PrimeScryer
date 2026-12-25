@@ -1,4 +1,5 @@
 const MANUAL_IMPORT_POLLER_INTERVAL_SECONDS: u64 = 2;
+const MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT: u32 = 20;
 const MANUAL_IMPORT_RECOVERY_BATCH_SIZE: usize = 500;
 /// How far back the completed-manual-import recovery sweep looks. Older
 /// records have long since terminalized (or their source is gone), and a
@@ -170,6 +171,7 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
         0,
         None,
         file_results,
+        0,
     );
     if let Err(error) = app
         .update_import_status_and_notify(import_id, ImportStatus::Pending, result_json)
@@ -273,7 +275,12 @@ async fn process_pending_manual_import(
         .map(|result| result.file_results.clone())
         .unwrap_or_default();
 
-    let outcome = match execute_queued_manual_import_with_outcome(&app, &record.id, &payload).await
+    let mut evidence_retry_attempts = previous_result
+        .as_ref()
+        .map_or(0, |result| result.evidence_retry_attempts);
+    let outcome = match execute_queued_manual_import_with_outcome(
+        &app, &record.id, &payload, &mut evidence_retry_attempts,
+    ).await
     {
         Ok(mut result) => {
             if let Some(retry) = result.cleanup_retry.as_ref() {
@@ -298,6 +305,7 @@ async fn process_pending_manual_import(
                 0,
                 None,
                 previous_file_results.clone(),
+                evidence_retry_attempts,
             ),
             files_imported_this_pass: 0,
             completed: None,
@@ -321,6 +329,7 @@ async fn process_pending_manual_import(
                     retry_attempts,
                     Some(next_retry_at),
                     previous_file_results,
+                    evidence_retry_attempts,
                 ),
                 files_imported_this_pass: 0,
                 completed: None,
@@ -988,15 +997,19 @@ async fn queued_http_import_was_already_imported(
     app: &AppUseCase,
     source: &AuthorizedManualImportSource,
     import_id: &str,
+    evidence_retry_attempts: &mut u32,
 ) -> AppResult<bool> {
     manual_import_source_was_already_imported(app, source, import_id)
         .await
-        .map_err(defer_manual_import_evidence_error)
+        .map_err(|error| defer_manual_import_evidence_error(error, evidence_retry_attempts))
 }
 
-fn defer_manual_import_evidence_error(error: AppError) -> AppError {
+fn defer_manual_import_evidence_error(error: AppError, attempts: &mut u32) -> AppError {
     match error {
-        AppError::Repository(_) | AppError::TemporaryUnavailable { .. } => {
+        AppError::Repository(_) | AppError::TemporaryUnavailable { .. }
+            if *attempts < MANUAL_IMPORT_EVIDENCE_RETRY_LIMIT =>
+        {
+            *attempts += 1;
             AppError::ImportEvidenceUnavailable(error.to_string())
         }
         other => other,
@@ -3170,6 +3183,9 @@ pub struct ManualImportExecutionResult {
     #[serde(default)]
     pub retry_attempts: u32,
     #[serde(default)]
+    /// Deferrals caused by failed evidence reads, excluding lock contention.
+    pub evidence_retry_attempts: u32,
+    #[serde(default)]
     pub next_retry_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub file_results: Vec<ManualImportFileResult>,
@@ -3270,6 +3286,7 @@ fn manual_import_result_with_reason(
         reason_code: reason_code.map(str::to_owned),
         requires_reconciliation: false,
         retry_attempts: 0,
+        evidence_retry_attempts: 0,
         next_retry_at: None,
         file_results,
         disc_copy_end: None,
@@ -3286,6 +3303,7 @@ fn manual_import_pending_result_json(
     retry_attempts: u32,
     next_retry_at: Option<DateTime<Utc>>,
     file_results: Vec<ManualImportFileResult>,
+    evidence_retry_attempts: u32,
 ) -> Option<String> {
     serde_json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
@@ -3298,6 +3316,7 @@ fn manual_import_pending_result_json(
         reason_code: None,
         requires_reconciliation,
         retry_attempts,
+        evidence_retry_attempts,
         next_retry_at,
         file_results,
         disc_copy_end: None,
@@ -5607,6 +5626,7 @@ impl ManualCleanupRetry {
             retry_attempts,
             Some(Utc::now() + manual_import_recovery_retry_delay(retry_attempts)),
             self.file_results.clone(),
+            0,
         )
     }
 
@@ -5632,6 +5652,7 @@ impl ManualCleanupRetry {
             reason_code: Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string()),
             requires_reconciliation: false,
             retry_attempts,
+            evidence_retry_attempts: 0,
             next_retry_at: None,
             file_results: self.file_results.clone(),
             disc_copy_end: None,
@@ -5709,6 +5730,7 @@ async fn execute_queued_manual_import_with_outcome(
     app: &AppUseCase,
     import_id: &str,
     payload: &ManualImportRequestPayload,
+    evidence_retry_attempts: &mut u32,
 ) -> AppResult<QueuedManualImportOutcome> {
     let start = job_run::ImportRunStart {
         job_key: crate::JobKey::ManualImport,
@@ -5720,7 +5742,7 @@ async fn execute_queued_manual_import_with_outcome(
         app,
         import_id,
         start,
-        execute_queued_manual_import_pass(app, import_id, payload),
+        execute_queued_manual_import_pass(app, import_id, payload, evidence_retry_attempts),
         |outcome: &AppResult<QueuedManualImportOutcome>| match outcome {
             Ok(outcome) => job_run::ImportRunEnd::from_manual(&outcome.status),
             Err(error) => job_run::ImportRunEnd::from_error(error),
@@ -5733,8 +5755,9 @@ async fn execute_queued_manual_import_pass(
     app: &AppUseCase,
     import_id: &str,
     payload: &ManualImportRequestPayload,
+    evidence_retry_attempts: &mut u32,
 ) -> AppResult<QueuedManualImportOutcome> {
-    let outcome = execute_queued_manual_import_with_outcome_inner(app, import_id, payload).await;
+    let outcome = execute_queued_manual_import_with_outcome_inner(app, import_id, payload, evidence_retry_attempts).await;
     let preservation_pending = app
         .services
         .workflow
@@ -5765,6 +5788,7 @@ async fn queued_manual_release_evidence(
     app: &AppUseCase,
     completed: &CompletedDownload,
     payload: &ManualImportRequestPayload,
+    evidence_retry_attempts: &mut u32,
 ) -> AppResult<ReleaseEvidence> {
     match payload.release_evidence.clone() {
         Some(release_evidence) => Ok(release_evidence),
@@ -5772,7 +5796,7 @@ async fn queued_manual_release_evidence(
             .await
             .map_err(|error| {
                 if completed.client_type == "http" {
-                    defer_manual_import_evidence_error(error)
+                    defer_manual_import_evidence_error(error, evidence_retry_attempts)
                 } else {
                     error
                 }
@@ -5784,6 +5808,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
     app: &AppUseCase,
     import_id: &str,
     payload: &ManualImportRequestPayload,
+    evidence_retry_attempts: &mut u32,
 ) -> AppResult<QueuedManualImportOutcome> {
     let user_id = payload
         .requested_by_user_id
@@ -5857,15 +5882,18 @@ async fn execute_queued_manual_import_with_outcome_inner(
         Ok(completed) => completed,
         Err(error) => {
             if client_type == "http" {
-                if queued_http_import_was_already_imported(app, &authorized_source, import_id)
+                if queued_http_import_was_already_imported(app, &authorized_source, import_id, evidence_retry_attempts)
                     .await?
                 {
                     return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
                 }
-                if let error @ AppError::ImportEvidenceUnavailable(_) =
-                    defer_manual_import_evidence_error(error)
-                {
-                    return Err(error);
+                if matches!(
+                    &error,
+                    AppError::Repository(_)
+                        | AppError::TemporaryUnavailable { .. }
+                        | AppError::ImportEvidenceUnavailable(_)
+                ) {
+                    return Err(defer_manual_import_evidence_error(error, evidence_retry_attempts));
                 }
             }
             return Ok(QueuedManualImportOutcome::source_unavailable(
@@ -5877,7 +5905,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
         crate::catalog_sources::offer_downloads::is_offer_completion(&completed);
     if client_type == "http"
         && !offer_completion
-        && queued_http_import_was_already_imported(app, &authorized_source, import_id).await?
+        && queued_http_import_was_already_imported(app, &authorized_source, import_id, evidence_retry_attempts).await?
     {
         return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
     }
@@ -5895,7 +5923,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
         if previous.is_some() {
             return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
         }
-        let release_evidence = queued_manual_release_evidence(app, &completed, payload).await?;
+        let release_evidence = queued_manual_release_evidence(app, &completed, payload, evidence_retry_attempts).await?;
         let (result, refusal) = Box::pin(execute_history_retry(
             app, &actor, import_id, &completed, &release_evidence, Some(title_id), None,
         )).await?;
@@ -5916,7 +5944,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
             cleanup_retry: None,
         });
     }
-    let release_evidence = queued_manual_release_evidence(app, &completed, payload).await?;
+    let release_evidence = queued_manual_release_evidence(app, &completed, payload, evidence_retry_attempts).await?;
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
     {
@@ -6053,7 +6081,10 @@ pub async fn execute_queued_manual_import(
     import_id: &str,
     payload: &ManualImportRequestPayload,
 ) -> AppResult<(ImportStatus, Option<String>)> {
-    let outcome = execute_queued_manual_import_with_outcome(app, import_id, payload).await;
+    let mut evidence_retry_attempts = 0;
+    let outcome = execute_queued_manual_import_with_outcome(
+        app, import_id, payload, &mut evidence_retry_attempts,
+    ).await;
     let outcome = outcome?;
     Ok((outcome.status, outcome.result_json))
 }
@@ -6308,6 +6339,7 @@ mod manual_import_recovery_tests {
             reason_code: None,
             requires_reconciliation: false,
             retry_attempts: 0,
+            evidence_retry_attempts: 0,
             next_retry_at: None,
             file_results: vec![ManualImportFileResult {
                 file_path: "/downloads/episode.mkv".to_string(),
@@ -6440,6 +6472,7 @@ mod manual_import_recovery_tests {
             0,
             None,
             Vec::new(),
+            0,
         )
         .expect("result JSON");
         let value = serde_json::from_str::<serde_json::Value>(&json).expect("JSON");

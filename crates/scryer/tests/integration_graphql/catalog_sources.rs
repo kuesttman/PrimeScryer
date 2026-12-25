@@ -2117,17 +2117,32 @@ async fn postgres_catalog_http_offer_manual_import_retries() {
 
 #[tokio::test]
 async fn queued_http_manual_import_uses_prior_result_when_source_lookup_fails() {
-    check_queued_http_import_with_evidence_failure(false, true).await;
+    check_queued_http_import_with_evidence_failure(false, true, 0).await;
 }
 
 #[tokio::test]
 async fn queued_http_manual_import_defers_when_source_lookup_fails_without_prior_result() {
-    check_queued_http_import_with_evidence_failure(false, false).await;
+    check_queued_http_import_with_evidence_failure(false, false, 0).await;
 }
 
 #[tokio::test]
 async fn queued_http_manual_import_uses_prior_result_before_reading_release_evidence() {
-    check_queued_http_import_with_evidence_failure(true, true).await;
+    check_queued_http_import_with_evidence_failure(true, true, 0).await;
+}
+
+#[tokio::test]
+async fn queued_http_manual_import_defers_when_release_evidence_cannot_be_read() {
+    check_queued_http_import_with_evidence_failure(true, false, 0).await;
+}
+
+#[tokio::test]
+async fn queued_http_manual_import_still_defers_with_nineteen_evidence_retries() {
+    check_queued_http_import_with_evidence_failure(true, false, 19).await;
+}
+
+#[tokio::test]
+async fn queued_http_manual_import_fails_after_twenty_evidence_retries() {
+    check_queued_http_import_with_evidence_failure(true, false, 20).await;
 }
 
 struct ManualHttpEvidenceFixtureClient {
@@ -2158,6 +2173,7 @@ impl DownloadClient for ManualHttpEvidenceFixtureClient {
 async fn check_queued_http_import_with_evidence_failure(
     fail_release_evidence: bool,
     prior_import: bool,
+    previous_evidence_retries: u32,
 ) {
     use scryer_application::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
     use scryer_domain::{ImportSkipReason, ImportStatus};
@@ -2267,6 +2283,26 @@ async fn check_queued_http_import_with_evidence_failure(
         .queue_import_request(locator, "manual_import".into(), payload.to_string())
         .await
         .unwrap();
+    let previous_result = if previous_evidence_retries == 0 {
+        None
+    } else {
+        let previous = json!({
+            "import_id": import_id,
+            "client_type": "http",
+            "download_client_item_id": item_id,
+            "status": ImportStatus::Pending,
+            "retry_attempts": previous_evidence_retries,
+            "evidence_retry_attempts": previous_evidence_retries,
+            "next_retry_at": chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+            "completed_at": chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+        })
+        .to_string();
+        imports
+            .update_import_status(&import_id, ImportStatus::Pending, Some(previous.clone()))
+            .await
+            .unwrap();
+        Some(previous)
+    };
     let stop = tokio_util::sync::CancellationToken::new();
     let worker = tokio::spawn(
         scryer_application::start_background_manual_import_poller_with_clock(
@@ -2278,7 +2314,9 @@ async fn check_queued_http_import_with_evidence_failure(
     let (status, json) = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
         loop {
             let record = imports.get_import_by_id(&import_id).await.unwrap().unwrap();
-            if let Some(result_json) = record.result_json {
+            if let Some(result_json) = record.result_json
+                && Some(&result_json) != previous_result.as_ref()
+            {
                 break (record.status, result_json);
             }
             tokio::task::yield_now().await;
@@ -2297,11 +2335,24 @@ async fn check_queued_http_import_with_evidence_failure(
         let result: scryer_domain::ImportResult = serde_json::from_str(&json).unwrap();
         assert_eq!(result.skip_reason, Some(ImportSkipReason::AlreadyImported));
     } else {
-        assert_eq!(status, ImportStatus::Pending);
         let result: scryer_application::ManualImportExecutionResult =
             serde_json::from_str(&json).unwrap();
-        assert_eq!(result.retry_attempts, 1);
-        assert!(result.next_retry_at.is_some());
+        if previous_evidence_retries == 20 {
+            assert_eq!(status, ImportStatus::Failed);
+            assert_eq!(
+                result.error_code,
+                Some(scryer_domain::ImportErrorCode::IoFailed)
+            );
+            assert!(result.next_retry_at.is_none());
+        } else {
+            assert_eq!(status, ImportStatus::Pending);
+            assert_eq!(result.retry_attempts, previous_evidence_retries + 1);
+            assert_eq!(
+                result.evidence_retry_attempts,
+                previous_evidence_retries + 1
+            );
+            assert!(result.next_retry_at.is_some());
+        }
     }
 }
 
