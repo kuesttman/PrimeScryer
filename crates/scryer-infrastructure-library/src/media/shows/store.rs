@@ -18,6 +18,7 @@ use super::bridge_cache::AnimeNumberingBridgeCache;
 use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
+use crate::media::catalog_sources::{record_bridge_change_tx, record_created_episodes_tx};
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie tags are the same bag with the same rules as a title's, so the
@@ -572,6 +573,9 @@ impl ShowRepository for ShowStore {
                     {
                         return Ok(false);
                     }
+                    // The catalog comparison reads the bridge; see
+                    // `numbering_changes`.
+                    record_bridge_change_tx(tx, &title_id).await?;
                     // The search projection carries the bridge's cour names, so
                     // it is restated in the same transaction: a release named
                     // after a cour has to find the title through the
@@ -618,6 +622,7 @@ impl ShowRepository for ShowStore {
             let episode = episode.clone();
             Box::pin(async move {
                 insert_episode_tx(tx, &episode).await?;
+                record_created_episodes_tx(tx, std::slice::from_ref(&episode)).await?;
                 Ok(episode)
             })
         })
@@ -645,10 +650,12 @@ impl ShowRepository for ShowStore {
                     let chunk = Arc::clone(&shared);
                     Box::pin(async move {
                         let mut applied = Vec::with_capacity(chunk.len());
+                        let mut created = Vec::new();
                         for write in chunk.iter() {
                             applied.push(match write {
                                 EpisodeWrite::Create(episode) => {
                                     insert_episode_tx(tx, episode).await?;
+                                    created.push(episode);
                                     episode.clone()
                                 }
                                 EpisodeWrite::Update { episode_id, update } => {
@@ -656,6 +663,7 @@ impl ShowRepository for ShowStore {
                                 }
                             });
                         }
+                        record_created_episodes_tx(tx, created).await?;
                         Ok(applied)
                     })
                 },
@@ -4544,7 +4552,8 @@ mod collection_ordered_path_tests {
         })
     }
 
-    /// An `episodes` table holding three stored episodes.
+    /// An `episodes` table holding three stored episodes, and the fork's own
+    /// tables, where the store records the episodes it creates.
     async fn episode_write_pool() -> sqlx::SqlitePool {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -4567,6 +4576,12 @@ mod collection_ordered_path_tests {
         .execute(&pool)
         .await
         .expect("create episodes table");
+        scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .expect("the fork's migration track applies");
         let store = sqlite_show_store(&pool);
         for number in 1..=3 {
             let mut stored = fixture_episode(&format!("stored-{number}"), number);

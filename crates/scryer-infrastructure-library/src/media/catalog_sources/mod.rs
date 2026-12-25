@@ -30,6 +30,7 @@ mod sync;
 mod tests;
 
 pub use cipher::KeyedSourceUrlCipher;
+pub(in crate::media) use numbering_changes::{record_bridge_change_tx, record_created_episodes_tx};
 
 use chrono::{DateTime, Timelike, Utc};
 use scryer_application::catalog_sources::domain::{SyncInterval, known_reason};
