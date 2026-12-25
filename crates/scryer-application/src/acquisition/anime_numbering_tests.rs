@@ -3219,6 +3219,11 @@ fn psc77_tmdb_collision_checks_the_full_literal_episode_title() {
         ("Homecoming", "Homecoming Part 2", "Homecoming.Part.2"),
         ("Catch", "Catch-22", "Catch-22"),
         ("The Return", "The Return Part 2", "The.Return.Part.2"),
+        ("The Return", "The Return (2)", "The.Return.Part.2"),
+        ("The Return", "The Return (2)", "The.Return.Part.II"),
+        ("The Return", "The Return (2)", "The.Return.Part.Two"),
+        ("The Return", "The Return (2)", "The.Return-Second"),
+        ("The Return", "The Return (2)", "The.Return.3"),
         ("Night", "Night-Shift", "Night-Shift"),
     ] {
         let mut candidate = episode("translated", 1, 18, None, "");

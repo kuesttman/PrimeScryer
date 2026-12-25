@@ -8504,11 +8504,17 @@ pub fn explicit_episode_title_text(raw: &str, season: u32, episode: u32) -> Opti
     let first = tokens.get(start)?;
     let mut last = None;
     for (index, token) in tokens.iter().enumerate().skip(start) {
+        let part_suffix = parse_part_marker_at(&tokens, index).is_some()
+            || (matches!(token.normalized.as_str(), "PART" | "PT" | "PARTE")
+                && tokens.get(index + 1).is_some_and(|next| {
+                    roman_part_number(&next.normalized).is_some()
+                        || season_number_word(&next.normalized).is_some()
+                }));
+        if part_suffix || parse_numeric_token(&token.normalized).is_some() {
+            return None;
+        }
         if token.bracket_depth > 0
             || group_file_tail(token)
-            || parse_part_marker_at(&tokens, index).is_some()
-            || (token.separator_before == SeparatorKind::Hyphen
-                && token.span.start.saturating_sub(tokens[index - 1].span.end) == 1)
             || classify_token(token, tokens.get(index + 1), true)
                 .iter()
                 .any(|role| {
@@ -8519,6 +8525,11 @@ pub fn explicit_episode_title_text(raw: &str, season: u32, episode: u32) -> Opti
                 })
         {
             break;
+        }
+        if token.separator_before == SeparatorKind::Hyphen
+            && token.span.start.saturating_sub(tokens[index - 1].span.end) == 1
+        {
+            return None;
         }
         last = Some(token);
     }
