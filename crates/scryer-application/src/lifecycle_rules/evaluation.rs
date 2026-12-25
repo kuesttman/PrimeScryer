@@ -3077,24 +3077,40 @@ impl AppUseCase {
                 // actions. The grace clock and the attempt count carry over,
                 // except when the decision deletes something the stored one
                 // did not, which restarts both so every delete waits out the
-                // full grace.
+                // full grace. Releasing a kept-version hold also restarts
+                // grace, while preserving the attempt budget.
                 let decided_json = Some(super::declared_actions::decided_actions_to_json(
                     &decision.actions,
                 ));
+                let protected_versions = library.keep_replaced_files
+                    && (decision.actions.delete_files
+                        || decision.actions.delete_title
+                        || decision.actions.transcode_replace.is_some())
+                    && subject.has_kept_versions(
+                        decision.actions.delete_title || decision.actions.transcode_replace.is_some(),
+                    );
+                let protected_reason = super::execution_reason::KEPT_VERSIONS_PROTECTED;
                 let mut carried_clock = None;
                 let mut carried_attempts = 0;
                 if let Some(candidate) = active.as_ref() {
                     let stored = super::declared_actions::decided_actions_from_json(
                         candidate.decided_actions_json.as_deref(),
                     );
-                    if stored.as_ref() != Some(&decision.actions) {
+                    let restart_grace = !protected_versions
+                        && candidate.state == LifecycleCandidateState::Blocked
+                        && candidate.state_reason == protected_reason;
+                    if restart_grace || stored.as_ref() != Some(&decision.actions) {
                         let newly_destructive =
                             decision_deletes_more(stored.as_ref(), &decision.actions);
                         if candidates
                             .transition_candidate_state(
                                 &candidate.id,
                                 LifecycleCandidateState::Canceled,
-                                candidate_reason::ACTIONS_CHANGED,
+                                if restart_grace {
+                                    protected_reason
+                                } else {
+                                    candidate_reason::ACTIONS_CHANGED
+                                },
                                 EVALUATOR_WRITABLE_STATES,
                                 evaluation_time,
                             )
@@ -3103,8 +3119,10 @@ impl AppUseCase {
                             counts.superseded += 1;
                             counts.changes.record(&title.library_id, &title.id);
                             if !newly_destructive {
-                                carried_clock =
-                                    Some((candidate.first_matched_at, candidate.due_at));
+                                if !restart_grace {
+                                    carried_clock =
+                                        Some((candidate.first_matched_at, candidate.due_at));
+                                }
                                 // The budget the executor charges lives on
                                 // the step rows, keyed by candidate; carry
                                 // what the high-risk steps already spent.
@@ -3127,12 +3145,6 @@ impl AppUseCase {
                         }
                     }
                 }
-                let protected_versions = library.keep_replaced_files
-                    && (decision.actions.delete_files
-                        || decision.actions.delete_title
-                        || decision.actions.transcode_replace.is_some())
-                    && subject.has_kept_versions();
-                let protected_reason = super::execution_reason::KEPT_VERSIONS_PROTECTED;
                 match active {
                     Some(candidate) => {
                         if protected_versions {
@@ -3162,25 +3174,6 @@ impl AppUseCase {
                                 Some(&candidate),
                             ));
                         }
-                        if candidate.state == LifecycleCandidateState::Blocked
-                            && candidate.state_reason == protected_reason
-                        {
-                            if !candidates
-                                .transition_candidate_state(
-                                    &candidate.id,
-                                    LifecycleCandidateState::Observing,
-                                    candidate_reason::FIRST_MATCH,
-                                    EVALUATOR_WRITABLE_STATES,
-                                    evaluation_time,
-                                )
-                                .await?
-                            {
-                                *incomplete = true;
-                                return Ok(None);
-                            }
-                            counts.changes.record(&title.library_id, &title.id);
-                        }
-
                         // Continuing membership: the clock keeps running from
                         // the original first match, which is why
                         // `first_matched_at` is not a parameter here. The

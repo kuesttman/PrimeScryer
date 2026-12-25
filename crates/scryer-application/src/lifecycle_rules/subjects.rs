@@ -433,8 +433,20 @@ impl LifecycleSubject {
     /// Whether this scope contains a movie or episode with a primary and an
     /// additional file in the same profile. Episode roles come from the
     /// links, not from the media file's potentially different title role.
-    pub(super) fn has_kept_versions(&self) -> bool {
+    pub(super) fn has_kept_versions(&self, include_linked_movies: bool) -> bool {
         if let Some(inventory) = &self.inventory {
+            if include_linked_movies && self.kind == Scope::Title {
+                let mut roles = HashMap::new();
+                for file in &self.files {
+                    for link_id in &file.series_movie_link_ids {
+                        let flags = roles.entry((link_id, &file.profile_slot)).or_insert(0);
+                        *flags |= if file.role.is_primary() { 1 } else { 2 };
+                        if *flags == 3 {
+                            return true;
+                        }
+                    }
+                }
+            }
             let protected = inventory.episodes_with_versions.get_or_init(|| {
                 let mut roles = HashMap::new();
                 for scoped in &inventory.scoped_files {
@@ -1689,9 +1701,55 @@ mod tests {
                 .expect("the inventory projects");
             assert_eq!(subjects.len(), if kind == Scope::Episode { 2 } else { 1 });
             for subject in subjects {
-                assert_eq!(subject.has_kept_versions(), subject.id != "e2");
+                assert_eq!(subject.has_kept_versions(true), subject.id != "e2");
             }
         }
+    }
+
+    #[test]
+    fn kept_linked_movie_versions_match_by_link_and_profile() {
+        let title = crate::lifecycle_rules::facts::tests::faceted_title(
+            None,
+            scryer_domain::MediaFacet::Series,
+        );
+        let inventory = Arc::new(LifecycleTitleEpisodeInventory {
+            title_id: title.id.clone(),
+            collections: vec![],
+            episodes: vec![],
+            scoped_files: vec![],
+            file_availability: HashMap::new(),
+            episode_coverage: HashMap::new(),
+            presence_probed: false,
+            episodes_with_versions: OnceLock::new(),
+            retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
+        });
+        let primary = TitleMediaFile {
+            title_id: title.id.clone(),
+            series_movie_link_ids: vec!["film".into()],
+            role: crate::MediaFileRole::Primary,
+            ..Default::default()
+        };
+        let mut additional = TitleMediaFile {
+            role: crate::MediaFileRole::Additional,
+            ..primary.clone()
+        };
+        let protected = |additional: &TitleMediaFile| {
+            subjects_from_episode_inventory(
+                Scope::Title,
+                &title,
+                &[primary.clone(), additional.clone()],
+                &inventory,
+            )
+            .unwrap()[0]
+                .has_kept_versions(true)
+        };
+        assert!(protected(&additional));
+        additional.series_movie_link_ids = vec!["other-film".into()];
+        assert!(!protected(&additional));
+        additional.series_movie_link_ids = primary.series_movie_link_ids.clone();
+        additional.profile_slot = scryer_domain::ProfileSlot::new_added();
+        assert!(!protected(&additional));
     }
 
     #[test]

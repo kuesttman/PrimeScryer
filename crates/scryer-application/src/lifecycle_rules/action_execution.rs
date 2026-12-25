@@ -1425,6 +1425,14 @@ impl AppUseCase {
                         declared_candidate_sequence(&candidate, &action.quality_profile_ids)
                     };
                     let outcome = match built {
+                        // Only evaluation can reopen this match with a fresh grace period.
+                        _ if candidate.state == LifecycleCandidateState::Blocked
+                            && candidate.state_reason
+                                == execution_reason::KEPT_VERSIONS_PROTECTED =>
+                        {
+                            wrote = false;
+                            Ok(CandidateOutcome::Held)
+                        }
                         // Another rule recently did the opposite to this
                         // title's monitoring: hold before any step runs.
                         Ok(sequence)
@@ -2111,7 +2119,9 @@ impl AppUseCase {
                         | LifecycleActionStepKind::TranscodeReplace
                 )
             })
-            && subject.has_kept_versions()
+            && subject.has_kept_versions(sequence.steps.iter().any(|step| {
+                matches!(step.kind, LifecycleActionStepKind::DeleteTitleAndFiles | LifecycleActionStepKind::TranscodeReplace)
+            }))
         {
             return SafetyDecision::Hold(execution_reason::KEPT_VERSIONS_PROTECTED);
         }

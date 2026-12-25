@@ -1623,7 +1623,9 @@ async fn kept_versions_hold_destructive_work_at_planning_and_execution() {
         fixture.app = fixture
             .app
             .with_test_overrides(|services| services.with_settings(settings.clone()));
-        let delete = fixture.observed_rule(delete_draft()).await;
+        let mut draft = delete_draft();
+        draft.grace_days = 1;
+        let delete = fixture.observed_rule(draft).await;
         fixture.open_gates(true, true).await;
         let title = seed_title(&fixture.app, &fixture.user, "Two versions", true).await;
         for (name, role) in [
@@ -1658,12 +1660,42 @@ async fn kept_versions_hold_destructive_work_at_planning_and_execution() {
         if enable_before_planning {
             assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
             assert_eq!(candidate.state_reason, "kept_versions_protected");
+            fixture
+                .arm(&delete, LifecycleRuleState::Enabled, Some(1))
+                .await;
+            fixture.evaluation.end_every_grace().await;
+            settings
+                .set_scoped_value(
+                    SETTINGS_SCOPE_SYSTEM,
+                    IMPORT_KEEP_REPLACED_FILES_KEY,
+                    &title.library_id,
+                    "false",
+                )
+                .await;
+            let report = fixture.handle().await;
+            assert_eq!(report.executed, 0, "{report:?}");
+            assert_eq!(
+                fixture.only_candidate().await.state_reason,
+                "kept_versions_protected"
+            );
+            fixture.evaluate().await;
+            let candidates = fixture.evaluation.all_candidates().await;
+            let observing = candidates
+                .iter()
+                .find(|row| row.state == LifecycleCandidateState::Observing)
+                .expect("the rule resumes observing");
+            assert!(observing.due_at > Utc::now(), "{observing:?}");
+            assert_eq!(
+                observing.due_at - observing.first_matched_at,
+                chrono::Duration::days(1)
+            );
         } else {
             assert_ne!(candidate.state, LifecycleCandidateState::Blocked);
             fixture
                 .arm(&delete, LifecycleRuleState::Enabled, Some(1))
                 .await;
             enable().await;
+            fixture.evaluation.end_every_grace().await;
             let report = fixture.handle().await;
             assert_eq!(report.held, 1, "{report:?}");
             assert_eq!(report.executed, 0);
@@ -1681,6 +1713,97 @@ async fn kept_versions_hold_destructive_work_at_planning_and_execution() {
                 .len(),
             2
         );
+    }
+}
+
+#[tokio::test]
+async fn linked_movie_versions_hold_title_deletion_and_transcode_replacement() {
+    for transcode in [false, true] {
+        for enabled_at_planning in [false, true] {
+            let mut fixture = execution_app(Some(PlaybackProbeStatus::Idle));
+            let settings = Arc::new(StoredSettingsRepo::default());
+            fixture.app = fixture
+                .app
+                .with_test_overrides(|services| services.with_settings(settings.clone()));
+            let draft = if transcode {
+                fixture
+                    .app
+                    .create_transcode_profile(
+                        &fixture.user,
+                        crate::transcode_profiles::tests::simple_draft("Compact Movie"),
+                    )
+                    .await
+                    .unwrap();
+                transcode_draft("transcode_replace", "Compact Movie", Some(5))
+            } else {
+                delete_draft()
+            };
+            let rule = fixture.observed_rule(draft).await;
+            fixture.open_gates(true, true).await;
+            let title = fixture
+                .app
+                .add_title(
+                    &fixture.user,
+                    NewTitle {
+                        name: "Series with a linked movie".into(),
+                        facet: MediaFacet::Series,
+                        monitored: true,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            for (name, role) in [
+                ("primary", MediaFileRole::Primary),
+                ("additional", MediaFileRole::Additional),
+            ] {
+                let file_id = fixture
+                    .media_files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: title.id.clone(),
+                        file_path: format!("/synthetic/{name}.mkv"),
+                        size_bytes: 1_000,
+                        role,
+                        ..Default::default()
+                    })
+                    .await
+                    .unwrap();
+                fixture
+                    .media_files
+                    .link_file_to_series_movie(&file_id, "linked-movie")
+                    .await
+                    .unwrap();
+            }
+            let enable = || {
+                settings.set_scoped_value(
+                    SETTINGS_SCOPE_SYSTEM,
+                    IMPORT_KEEP_REPLACED_FILES_KEY,
+                    &title.library_id,
+                    "true",
+                )
+            };
+            if enabled_at_planning {
+                enable().await;
+            }
+            fixture.evaluate().await;
+            if !enabled_at_planning {
+                assert_ne!(
+                    fixture.only_candidate().await.state,
+                    LifecycleCandidateState::Blocked
+                );
+                fixture
+                    .arm(&rule, LifecycleRuleState::Enabled, Some(1))
+                    .await;
+                enable().await;
+                let report = fixture.handle().await;
+                assert_eq!(report.executed, 0, "{report:?}");
+                assert_eq!(report.held, 1, "{report:?}");
+            }
+            assert_eq!(
+                fixture.only_candidate().await.state_reason,
+                "kept_versions_protected"
+            );
+        }
     }
 }
 
