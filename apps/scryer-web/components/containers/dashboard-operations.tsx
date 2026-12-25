@@ -152,7 +152,7 @@ export function useDashboardOperations({
           // One request and one field for every listed source.
           const { data, error } = await client
             .query(operationsCatalogSourcesQuery, {
-              limit: OPS_CATALOG_SOURCES_LIMIT,
+              limit: OPS_CATALOG_SOURCES_LIMIT + 1,
             })
             .toPromise();
           if (error) throw error;

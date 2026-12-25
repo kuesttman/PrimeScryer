@@ -71,7 +71,6 @@ export const operationsCatalogSourcesQuery = `query OperationsCenterCatalogSourc
       lastSyncAt
       lastSyncOutcome
     }
-    nextCursor
     comparisons {
       sourceId
       comparison {

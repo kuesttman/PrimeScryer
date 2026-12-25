@@ -127,7 +127,6 @@ export type OpsCatalogData = {
 /** One page of catalog sources as the server lists it. */
 export type OpsCatalogSourcesPage = {
   items: Omit<OpsCatalogSource, "comparison">[];
-  nextCursor: string | null;
   /** The comparison state of the sources that have an active list. */
   comparisons: {
     sourceId: string;
@@ -149,11 +148,13 @@ export function opsCatalogFromPage(
     ]),
   );
   return {
-    sources: (page?.items ?? []).map((source) => ({
-      ...source,
-      comparison: states.get(source.id) ?? null,
-    })),
-    capped: Boolean(page?.nextCursor),
+    sources: (page?.items ?? [])
+      .slice(0, OPS_CATALOG_SOURCES_LIMIT)
+      .map((source) => ({
+        ...source,
+        comparison: states.get(source.id) ?? null,
+      })),
+    capped: (page?.items.length ?? 0) > OPS_CATALOG_SOURCES_LIMIT,
   };
 }
 

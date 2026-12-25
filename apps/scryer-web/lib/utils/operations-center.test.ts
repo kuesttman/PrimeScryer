@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  OPS_CATALOG_SOURCES_LIMIT,
   OPS_FAILED_JOBS_LIMIT,
   OPS_STALL_AFTER_MS,
   buildOpsCoverage,
@@ -561,7 +562,6 @@ test("a source the page lists no comparison for stays in the list", () => {
         lastSyncOutcome: "ACTIVATED",
       },
     ],
-    nextCursor: "B",
     comparisons: [
       {
         sourceId: "b",
@@ -574,7 +574,7 @@ test("a source the page lists no comparison for stays in the list", () => {
       { sourceId: "z", comparison: { status: "FAILED", counts: null } },
     ],
   });
-  assert.equal(catalog.capped, true);
+  assert.equal(catalog.capped, false);
   assert.deepEqual(
     catalog.sources.map((source) => [source.id, source.comparison]),
     [
@@ -624,4 +624,21 @@ test("the header counts what the queue adds, by area, without double counting", 
     areas: ["system", "imports", "catalogSources"],
   });
   assert.deepEqual(opsAttention([]), { count: 0, areas: [] });
+});
+
+test("a full page of exactly eight sources does not imply a ninth", () => {
+  const items = Array.from({ length: OPS_CATALOG_SOURCES_LIMIT }, (_, i) => ({
+    id: String(i),
+    name: String(i),
+    lastSyncAt: null,
+    lastSyncOutcome: null,
+  }));
+  const page = { items, nextCursor: "7", comparisons: [] };
+  assert.equal(opsCatalogFromPage(page).capped, false);
+  const extra = opsCatalogFromPage({
+    ...page,
+    items: [...items, { ...items[0]!, id: "9" }],
+  });
+  assert.equal(extra.capped, true);
+  assert.equal(extra.sources.length, OPS_CATALOG_SOURCES_LIMIT);
 });
