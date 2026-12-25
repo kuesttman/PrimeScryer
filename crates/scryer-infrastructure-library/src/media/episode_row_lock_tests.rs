@@ -3,7 +3,8 @@
 //! and before a link to one of them goes.
 
 use scryer_application::{
-    EpisodeLinkReplacement, InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository,
+    EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeLinkReplacement,
+    InsertMediaFileInput, MediaFileAnalysis, MediaFileRepository,
 };
 use scryer_domain::EpisodeSkipPolicy;
 
@@ -185,12 +186,13 @@ async fn linked_file(schema: &PostgresSchema) -> (MediaFileStore, String) {
     (files, file_id)
 }
 
-/// Merges episode 1 into 2 while `write`, which moves the file's link the same
+/// Merges episode `from` into `into` while `write`, which moves the file's link the same
 /// way, runs beside it: lock both episodes, let `write` start and wait, then
 /// move the link and retire the episode. The link must be free for the merge.
 async fn merge_beside<T: Send + 'static>(
     schema: &PostgresSchema,
     file_id: &str,
+    (from, into): (u32, u32),
     write: impl Future<Output = AppResult<T>> + Send + 'static,
 ) -> T {
     let (mut merge, merge_pid) = postgres_gate(&schema.pool).await;
@@ -207,13 +209,13 @@ async fn merge_beside<T: Send + 'static>(
         .await
         .expect("the waiting write holds no link");
     sqlx::query("UPDATE file_episode_map SET episode_id = $1 WHERE file_id = $2")
-        .bind(episode_id(WAITING, 2))
+        .bind(episode_id(WAITING, into))
         .bind(file_id)
         .execute(&mut *merge)
         .await
         .unwrap();
     sqlx::query("DELETE FROM episodes WHERE id = $1")
-        .bind(episode_id(WAITING, 1))
+        .bind(episode_id(WAITING, from))
         .execute(&mut *merge)
         .await
         .unwrap();
@@ -225,7 +227,7 @@ async fn merge_beside<T: Send + 'static>(
             .fetch_all(&schema.pool)
             .await
             .unwrap();
-    assert_eq!(linked, [episode_id(WAITING, 2)]);
+    assert_eq!(linked, [episode_id(WAITING, into)]);
     match outcome {
         Ok(outcome) => outcome,
         Err(error) => panic!("the write goes through: {error}"),
@@ -239,7 +241,7 @@ async fn postgres_a_link_repair_waits_for_a_merge_before_it_removes_a_link() {
     };
     let (files, file_id) = linked_file(&schema).await;
     let file = file_id.clone();
-    let outcome = merge_beside(&schema, &file_id, async move {
+    let outcome = merge_beside(&schema, &file_id, (1, 2), async move {
         files
             .replace_file_episode_links(&file, &[episode_id(WAITING, 1)], &[episode_id(WAITING, 2)])
             .await
@@ -275,12 +277,59 @@ async fn postgres_a_disc_map_waits_for_a_merge_before_it_removes_a_link() {
         }))
         .unwrap(),
     );
-    let published = merge_beside(&schema, &file_id, async move {
+    let published = merge_beside(&schema, &file_id, (1, 2), async move {
         files
             .update_media_file_analysis_if_unchanged(&stored, analysis)
             .await
     })
     .await;
     assert!(published);
+    schema.drop_schema().await;
+}
+
+fn move_file_to(file_id: &str, number: u32) -> EpisodeFileReassignRequest {
+    EpisodeFileReassignRequest {
+        file_id: file_id.to_string(),
+        title_id: WAITING.to_string(),
+        episode_ids: vec![episode_id(WAITING, number)],
+        replace: false,
+    }
+}
+
+#[tokio::test]
+async fn postgres_a_file_reassignment_waits_for_a_merge_before_it_removes_a_link() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let (files, file_id) = linked_file(&schema).await;
+    let request = move_file_to(&file_id, 2);
+    let outcome = merge_beside(&schema, &file_id, (1, 2), async move {
+        files.reassign_file_episode_links(&request).await
+    })
+    .await;
+    assert!(
+        matches!(outcome, EpisodeFileReassignOutcome::Reassigned(_)),
+        "{outcome:?}"
+    );
+    schema.drop_schema().await;
+}
+
+#[tokio::test]
+async fn postgres_undoing_a_reassignment_waits_for_a_merge_before_it_removes_a_link() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let (files, file_id) = linked_file(&schema).await;
+    let EpisodeFileReassignOutcome::Reassigned(reassignment) = files
+        .reassign_file_episode_links(&move_file_to(&file_id, 2))
+        .await
+        .expect("reassign file")
+    else {
+        panic!("the file moves to episode 2");
+    };
+    merge_beside(&schema, &file_id, (2, 1), async move {
+        files.restore_file_episode_links(&reassignment).await
+    })
+    .await;
     schema.drop_schema().await;
 }
