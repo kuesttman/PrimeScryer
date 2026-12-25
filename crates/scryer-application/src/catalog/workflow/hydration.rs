@@ -1502,7 +1502,7 @@ impl AppUseCase {
             ReleaseNumbering::Auto if bridge.is_some() => bridge,
             ReleaseNumbering::Auto | ReleaseNumbering::Alternate | ReleaseNumbering::Dvd => {
                 derived = numbering_bridge_from_orders(episode_orders, preference);
-                derived.as_ref().or_else(|| match (preference, tmdb) {
+                derived.as_ref().or(match (preference, tmdb) {
                     (ReleaseNumbering::Auto, TmdbReleaseNumbering::Consulted(map) | TmdbReleaseNumbering::Unavailable(map)) => map.as_ref(),
                     _ => None,
                 })
