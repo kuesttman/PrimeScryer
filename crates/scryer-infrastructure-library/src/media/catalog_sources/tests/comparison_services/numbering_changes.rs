@@ -1,7 +1,7 @@
 //! Which numbering changes the show store records, which sources they make due
 //! again and what the next round then says (PSC-107), on both engines.
 
-use scryer_application::{EpisodeUpdate, EpisodeWrite, ShowRepository};
+use scryer_application::{AppResult, EpisodeUpdate, EpisodeWrite, ShowRepository};
 use scryer_domain::{AnimeNumberingBridge, Episode, EpisodeType, NumberingBridgeSource};
 
 use super::*;
@@ -17,6 +17,9 @@ on_both_engines_with_catalog!(
     a_renumbered_episode_recomputes_the_offers_of_both_numbers,
     a_season_left_without_episodes_is_translated_again,
     one_batch_records_each_title_once,
+    a_merge_moves_the_offers_of_both_rows,
+    a_merge_undone_by_an_error_leaves_no_record,
+    the_same_pass_again_records_nothing,
     a_removed_bridge_recomputes_the_offers_it_translated,
     a_literal_season_recomputes_the_offers_translated_into_another,
     decisions_survive_and_settle_with_the_new_numbering,
@@ -729,6 +732,92 @@ async fn a_refused_episode_write_records_only_what_landed(harness: &Harness) {
         recorded(harness).await,
         [(TITLE.to_owned(), false, "[[1,2]]".to_owned())]
     );
+}
+
+async fn merge(harness: &Harness, from: &str, into: &str) -> AppResult<Vec<String>> {
+    let merge = [EpisodeMerge {
+        from: from.to_owned(),
+        into: into.to_owned(),
+    }];
+    shows(harness).merge_episodes(TITLE, &merge).await
+}
+
+async fn a_merge_moves_the_offers_of_both_rows(harness: &Harness) {
+    seed_series(harness, &[1, 2, 14]).await;
+    let area = area_over(harness).await;
+    let (old, _) = source_of(&area, "Old row", &["Signal Fire S01E02"]).await;
+    let (kept, _) = source_of(&area, "Kept row", &["Signal Fire S01E14"]).await;
+    source_of(&area, "Another row", &["Signal Fire S01E01"]).await;
+    tick(&area).await;
+
+    assert_eq!(
+        merge(harness, "ep-1-2", "ep-1-14").await.expect("merges"),
+        ["ep-1-2"]
+    );
+    assert_eq!(
+        recorded(harness).await,
+        [(TITLE.to_owned(), false, "[[1,2],[1,14]]".to_owned())]
+    );
+    let mut both = [old, kept.clone()];
+    both.sort();
+    assert_eq!(settle(harness, &area).await, both);
+    tick(&area).await;
+
+    // An offer may name either of two rows with one number.
+    add_episode(harness, "ep-twin", TITLE, "1", "14").await;
+    merge(harness, "ep-1-14", "ep-twin").await.expect("merges");
+    assert_eq!(settle(harness, &area).await, [kept]);
+}
+
+/// The title's history is rewritten after the record, so an event that cannot
+/// be read fails the merge with the record already written.
+async fn a_merge_undone_by_an_error_leaves_no_record(harness: &Harness) {
+    seed_series(harness, &[2, 14]).await;
+    let area = area_over(harness).await;
+    area.source("Any").await;
+    harness
+        .exec(
+            "INSERT INTO domain_events (event_id, occurred_at, title_id, schema_version,
+                                        stream_kind, stream_id, event_type, payload_json)
+             VALUES ('ev-unreadable', '2026-01-01T00:00:00Z', {}, 1, 'title', {},
+                     'media_file_reassigned', {})",
+            vec![
+                SqlArg::Text(TITLE.to_owned()),
+                SqlArg::Text(TITLE.to_owned()),
+                SqlArg::OptBytes(Some(b"not a payload".to_vec())),
+            ],
+        )
+        .await;
+
+    assert!(merge(harness, "ep-1-2", "ep-1-14").await.is_err());
+    assert!(recorded(harness).await.is_empty());
+
+    harness.exec("DELETE FROM domain_events", vec![]).await;
+    merge(harness, "ep-1-2", "ep-1-14").await.expect("merges");
+    assert_eq!(recorded(harness).await.len(), 1);
+}
+
+/// What a second hydration can send again once the first one settled.
+async fn the_same_pass_again_records_nothing(harness: &Harness) {
+    seed_series(harness, &[1, 2, 3, 14]).await;
+    let area = area_over(harness).await;
+    area.source("Any").await;
+    for first in [true, false] {
+        for written in shows(harness)
+            .apply_episode_writes(vec![EpisodeWrite::Update {
+                episode_id: "ep-1-3".to_owned(),
+                update: renumbering("3", "7"),
+            }])
+            .await
+        {
+            written.expect("the episode is updated");
+        }
+        assert_eq!(write_bridge(harness, Some(&bridge())).await, first);
+        let retired = merge(harness, "ep-1-2", "ep-1-14").await.expect("answers");
+        assert_eq!(retired.len(), usize::from(first));
+        assert_eq!(recorded(harness).await.is_empty(), !first);
+        settle(harness, &area).await;
+    }
 }
 
 async fn a_large_pass_asks_each_source_once(harness: &Harness) {

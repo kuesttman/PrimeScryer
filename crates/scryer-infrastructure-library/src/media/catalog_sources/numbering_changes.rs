@@ -1,9 +1,9 @@
 //! The numbering changes of the catalog, and the sources they make due again.
 //!
 //! The store of the shows records here, in the transaction of its own write,
-//! every episode it creates or gives another number and every numbering bridge
-//! it changes, so a change is on record exactly when it is in the catalog.
-//! Without a source to compare nothing is recorded.
+//! every episode it creates, gives another number or folds into another row
+//! and every numbering bridge it changes, so a change is on record exactly when
+//! it is in the catalog. Without a source to compare nothing is recorded.
 //!
 //! Settling turns the records into the season and episode numbers whose offers
 //! they can move, by the comparison's own rules (`catalog_local_facts`): a

@@ -946,11 +946,12 @@ async fn an_offer_of_a_merged_episode_is_compared_again(harness: &Harness) {
         .await
         .expect("the merge commits");
     assert_eq!(retired, ["ep-signal-2"]);
-    area.runtime
-        .comparison
-        .request_recompute(&source.id)
+    let asked = area
+        .store
+        .settle_numbering_changes()
         .await
-        .expect("answers");
+        .expect("the changes are settled");
+    assert_eq!(asked, [source.id.as_str()], "without anyone asking for it");
     area.runtime.job.tick().await.expect("the tick runs");
     let after = match_of(harness, &snapshot, &offer).await;
     assert!(after.run > before.run);
