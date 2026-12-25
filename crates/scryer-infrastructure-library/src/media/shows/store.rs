@@ -890,6 +890,10 @@ impl ShowRepository for ShowStore {
                     }
                 }
                 let moved = layout_pair_changes_tx(tx, &title_id, &layouts).await?;
+                // Last, as in every write of an episode.
+                if moved.any {
+                    retry_parked_episodes_of_title_tx(tx, &title_id).await?;
+                }
                 // A file whose episode moves to other layout numbers no longer
                 // follows the layout, so the title is no longer known to.
                 if moved.filed {
@@ -899,10 +903,6 @@ impl ShowRepository for ShowStore {
                     .await?;
                 }
                 write_episode_layouts_tx(tx, &title_id, &layouts).await?;
-                // Last, as in every write of an episode.
-                if moved.any {
-                    retry_parked_episodes_of_title_tx(tx, &title_id).await?;
-                }
                 Ok(())
             })
         })

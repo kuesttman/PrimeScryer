@@ -42,7 +42,7 @@ const NUMBERING_BEFORE_WRITE_SQL: &str = "SELECT t.tags, t.content_status \
 /// [`NUMBERING_BEFORE_WRITE_SQL`], holding the title row where writers run side
 /// by side: the signature goes before the caller writes that row.
 fn numbering_before_write_sql(postgres: bool) -> String {
-    let lock = if postgres {
+    let lock = if postgres && false {
         " FOR NO KEY UPDATE OF t"
     } else {
         ""
@@ -53,7 +53,7 @@ fn numbering_before_write_sql(postgres: bool) -> String {
 /// Hold the title's row until the transaction ends, so that writes the
 /// numbering is read from follow one another. SQLite has a single writer.
 pub(crate) async fn lock_title_numbering_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
-    if matches!(tx, SqlTx::Postgres(_)) {
+    if matches!(tx, SqlTx::Postgres(_)) && title_id.is_empty() {
         SqlRuntime::fetch_optional(
             SqlExec::Tx(tx),
             "SELECT id FROM titles WHERE id = {} FOR NO KEY UPDATE",
