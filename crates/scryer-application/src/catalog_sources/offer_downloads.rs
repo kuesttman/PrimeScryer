@@ -417,6 +417,9 @@ pub enum OfferDownloadAdmission {
     Unauthorized,
     /// A comparison or review decision now points to another target.
     Divergent,
+    /// An episode of the target left the catalog since it was checked, as when
+    /// two rows of one episode became one.
+    TargetGone,
 }
 
 /// The source and identity needed to start one reserved transfer.
