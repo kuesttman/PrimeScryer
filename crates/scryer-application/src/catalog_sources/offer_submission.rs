@@ -177,10 +177,12 @@ impl AppUseCase {
                 for ((index, title, reservation), admission) in batch {
                     results[index] = match admission {
                         OfferDownloadAdmission::Created(download_id) => {
-                            let outcome = app
+                            let (outcome, can_close) = app
                                 .submit_catalog_offer(&title, &reservation, download_id)
                                 .await;
-                            if let CatalogOfferDownloadResult::Refused(reason) = outcome {
+                            if can_close
+                                && let CatalogOfferDownloadResult::Refused(reason) = outcome
+                            {
                                 refused.push((download_id, Some(reason)));
                             }
                             outcome
@@ -226,7 +228,7 @@ impl AppUseCase {
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs(true)
+                    .catalog_offer_jobs(None, true)
                     .await;
                 for (id, (index, title, reservation)) in existing {
                     results[index] = unavailable;
@@ -296,7 +298,7 @@ impl AppUseCase {
         title: &Title,
         reservation: &OfferDownloadReservation,
         download_id: DownloadId,
-    ) -> CatalogOfferDownloadResult {
+    ) -> (CatalogOfferDownloadResult, bool) {
         let source = offer_download_link_key(download_id);
         let mut request = DownloadClientAddRequest::from_legacy(
             title,
@@ -336,32 +338,40 @@ impl AppUseCase {
             Ok(CanonicalDownloadSubmissionOutcome::Accepted(accepted))
                 if accepted.grab.download_id == Some(download_id) =>
             {
-                CatalogOfferDownloadResult::Created(download_id)
+                (CatalogOfferDownloadResult::Created(download_id), false)
             }
             Err(error) if error.is_download_submit_ambiguous() => {
-                if self
+                let owner = error
+                    .ambiguous_download_submission_client()
+                    .and_then(|(id, _)| id);
+                let jobs = self
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs(true)
-                    .await
-                    .is_ok_and(|jobs| {
-                        jobs.is_some_and(|jobs| {
-                            matches!(jobs.get(&download_id), Some(CatalogOfferJobState::Active))
-                        })
-                    })
-                {
-                    CatalogOfferDownloadResult::Existing(download_id)
-                } else {
-                    CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE)
+                    .catalog_offer_jobs(owner, false)
+                    .await;
+                match jobs {
+                    Ok(Some(jobs)) if jobs.contains_key(&download_id) => {
+                        (CatalogOfferDownloadResult::Existing(download_id), false)
+                    }
+                    other => (
+                        CatalogOfferDownloadResult::Refused(http_release_refusal::LINK_UNAVAILABLE),
+                        matches!(other, Ok(Some(_))),
+                    ),
                 }
             }
-            Err(error) => CatalogOfferDownloadResult::Refused(
-                error
-                    .validation_reason()
-                    .unwrap_or(http_release_refusal::LINK_UNAVAILABLE),
+            Err(error) => (
+                CatalogOfferDownloadResult::Refused(
+                    error
+                        .validation_reason()
+                        .unwrap_or(http_release_refusal::LINK_UNAVAILABLE),
+                ),
+                true,
             ),
-            _ => CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_BUSY),
+            _ => (
+                CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_BUSY),
+                true,
+            ),
         }
     }
 }

@@ -207,7 +207,7 @@ async fn wait_for_job(
     .expect("the job reached the awaited state")
 }
 
-fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
+pub(super) fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
     let output_dir = download_dir.join("Synthetic.Show.S01E01");
     HttpJob {
         id: "seeded-item".into(),
@@ -225,6 +225,7 @@ fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
             partial_path: None,
 
             catalog_partial_identity: None,
+            catalog_progress: None,
             publication: None,
             attempt: 1,
             bytes_done,
@@ -257,6 +258,7 @@ fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
         refused_variants: Vec::new(),
         geo_restricted: false,
         subtitle_required: false,
+        catalog_retry: None,
         progress_revision: 0,
     }
 }
@@ -2123,6 +2125,33 @@ async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops(
 }
 
 #[tokio::test]
+async fn catalog_job_is_not_visible_after_queue_save_fails() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
+        use scryer_domain::download_identity::DownloadId;
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = config(dir.path(), serde_json::json!({}));
+        config.is_enabled = false;
+        let client = client(&config);
+        let engine = client.engine();
+        engine.ensure_started().await.unwrap();
+        let store = HttpStateStore::for_client(dir.path(), &config.id);
+        tokio::fs::create_dir_all(store.path()).await.unwrap();
+
+        let id = DownloadId::new();
+        let mut job = seeded_job(dir.path(), "", 0);
+        job.files[0].link_key = Some(offer_download_link_key(id));
+        assert!(engine.add_job(job.clone()).await.is_err());
+        assert!(engine.job(&job.id).await.unwrap().is_none());
+        assert!(store.load_if_present().await.is_err());
+        assert!(engine.catalog_jobs().await.is_err());
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn configured_http_queue_capacity_changes_admission_and_retention() {
     const CHILD: &str = "SCRYER_TEST_HTTP_QUEUE_CAPACITY";
     if std::env::var_os(CHILD).is_none() {
@@ -2965,10 +2994,15 @@ struct RecordingCheckpoint {
     changed: tokio::sync::Notify,
     crash_on_complete: bool,
     crash_on_publication: bool,
+    no_catalog_file_numbers: bool,
 }
 
 #[async_trait::async_trait]
 impl super::transfer::Checkpoint for RecordingCheckpoint {
+    fn catalog_file_numbers_available(&self) -> bool {
+        !self.no_catalog_file_numbers
+    }
+
     async fn record(&self, file: &HttpJobFile) -> scryer_application::AppResult<()> {
         if self.crash_on_complete && file.complete {
             return Err(scryer_application::AppError::Repository(
@@ -3101,6 +3135,80 @@ async fn catalog_publication_recovers_two_names_and_preserves_a_foreign_partial(
                 assert_eq!(std::fs::read(file.final_path).unwrap(), AVI);
             }
         }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn catalog_with_no_file_number_starts_fresh_and_publishes_from_its_handle() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        use scryer_application::catalog_sources::HttpCatalogListFetcher;
+        use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
+        use scryer_domain::download_identity::DownloadId;
+
+        const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
+        const PREVIOUS: &[u8] = b"older bytes!";
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let url = reqwest::Url::parse(&server.uri()).unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = fresh_file(dir.path(), "");
+        file.link_key = Some(offer_download_link_key(DownloadId::new()));
+        file.catalog_partial_identity = Some(super::state::CatalogPartialIdentity {
+            device: 1,
+            inode: 0,
+        });
+        file.bytes_done = PREVIOUS.len() as u64;
+        file.total_bytes = Some(file.bytes_done);
+        file.validator = Some(RecordedValidator {
+            etag: Some(ETAG.into()),
+            last_modified: None,
+        });
+        let original_part = file.part_path();
+        tokio::fs::create_dir_all(original_part.parent().unwrap())
+            .await
+            .unwrap();
+        tokio::fs::write(&original_part, PREVIOUS).await.unwrap();
+        file.partial_path = Some(original_part.clone());
+        let checkpoint = RecordingCheckpoint {
+            no_catalog_file_numbers: true,
+            ..Default::default()
+        };
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let context = super::transfer::TransferContext {
+            egress: super::transfer::Egress::CatalogFixture(Arc::new(
+                HttpCatalogListFetcher::for_fixture_ports(
+                    Default::default(),
+                    &[server.address().port()],
+                ),
+            )),
+            checkpoint: &checkpoint,
+            cancel: &cancel,
+            live_bytes: &Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            limiter: None,
+            host_limiter: None,
+            backoff_unit: Duration::ZERO,
+            timeouts: Default::default(),
+            cadence: super::transfer::CheckpointCadence {
+                bytes: u64::MAX,
+                interval: Duration::from_hours(1),
+            },
+            clock: super::transfer::system_clock(),
+            media_check: None,
+        };
+        super::transfer::transfer_file_from(&context, &mut file, Some(&url))
+            .await
+            .unwrap();
+        assert!(file.complete);
+        assert_eq!(file.attempt, 2);
+        assert_eq!(tokio::fs::read(&original_part).await.unwrap(), PREVIOUS);
+        assert_eq!(tokio::fs::read(&file.final_path).await.unwrap(), AVI);
     })
     .await
     .unwrap();
