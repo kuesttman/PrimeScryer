@@ -22,6 +22,34 @@ function startedByViteCommand(): boolean {
   return /[\\/]vite(\.[cm]?js)?$/.test(process.argv[1] ?? "");
 }
 
+/**
+ * Turns dependency prebundling off in a server a test creates.
+ *
+ * Such a server only loads modules for server rendering, which never reads a
+ * prebundled dependency. The test files run in parallel, one process each, and
+ * a server with prebundling on clears and rewrites the cache folder they all
+ * share while the others do the same. A test then fails with ENOTEMPTY on that
+ * folder, and every one of them bundles dependencies it never uses.
+ */
+function noPrebundlingInTestServers(): Plugin {
+  return {
+    name: "scryer-test-server-no-prebundling",
+    enforce: "post",
+    apply: (_config, { command }) =>
+      command === "serve" && !startedByViteCommand(),
+    config(config) {
+      // Assigned, not returned. A returned list is added to the ones this
+      // config and the other plugins ask for, and Vite prebundles as long as
+      // one dependency is listed.
+      config.optimizeDeps = {
+        ...config.optimizeDeps,
+        noDiscovery: true,
+        include: [],
+      };
+    },
+  };
+}
+
 /** The port this dev server was asked for, which no other server can share. */
 function devServerPort(): string {
   const args = process.argv;
@@ -90,6 +118,7 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [
     react(),
     serviceWorkerPrecacheManifest(),
+    noPrebundlingInTestServers(),
     ...(mode === "production"
       ? [babel({ presets: [reactCompilerPreset()] })]
       : []),
