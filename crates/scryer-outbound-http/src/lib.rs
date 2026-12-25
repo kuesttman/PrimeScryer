@@ -1297,7 +1297,7 @@ pub enum OutboundDestinationError {
     },
 }
 
-fn validate_parsed_http_url(
+fn validate_parsed_http_scheme_and_host(
     url: &reqwest::Url,
     label: &'static str,
 ) -> Result<(), OutboundDestinationError> {
@@ -1307,6 +1307,14 @@ fn validate_parsed_http_url(
     if url.host_str().is_none() {
         return Err(OutboundDestinationError::MissingHost { label });
     }
+    Ok(())
+}
+
+fn validate_parsed_http_url(
+    url: &reqwest::Url,
+    label: &'static str,
+) -> Result<(), OutboundDestinationError> {
+    validate_parsed_http_scheme_and_host(url, label)?;
     if !url.username().is_empty() || url.password().is_some() {
         return Err(OutboundDestinationError::EmbeddedCredentials { label });
     }
@@ -1323,6 +1331,25 @@ pub fn validate_operator_http_url(
     })?;
     validate_parsed_http_url(&url, label)?;
     Ok(url)
+}
+
+/// Returns `true` when `next` carries embedded credentials inherited unchanged
+/// from `previous` on the exact same origin (scheme, host, and port).
+///
+/// Any other credentialed redirect (different origin, or different username or
+/// password) returns `false` and must be rejected.
+pub fn redirect_preserves_same_origin_credentials(
+    previous: &reqwest::Url,
+    next: &reqwest::Url,
+) -> bool {
+    let next_has_credentials = !next.username().is_empty() || next.password().is_some();
+    if !next_has_credentials {
+        return false;
+    }
+    matches!(previous.scheme(), "http" | "https")
+        && previous.origin() == next.origin()
+        && previous.username() == next.username()
+        && previous.password() == next.password()
 }
 
 pub fn validate_public_http_url(
@@ -1657,9 +1684,21 @@ fn normalize_plugin_host(host: &str) -> String {
     host.trim_end_matches('.').to_ascii_lowercase()
 }
 
-/// AWS EC2 IPv6 instance metadata service endpoint (`fd00:ec2::254`).
-const AWS_IPV6_METADATA_ADDR: std::net::Ipv6Addr =
-    std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254);
+/// Well-known IPv6 cloud instance-metadata endpoints that are always blocked
+/// for plugin egress regardless of operator link-local authority:
+/// - `fd00:ec2::254` (AWS EC2 IPv6 IMDS)
+/// - `fd20:ce::254` (Google Cloud Compute Engine IPv6 metadata server)
+/// - `fd00:c1::a9fe:a9fe` (Oracle Cloud Infrastructure IPv6 IMDS)
+///
+/// Other ULA addresses (`fd00::/8`) and the RFC 8215 local-use NAT64 prefix
+/// (`64:ff9b:1::/48`) remain allowed for self-hosted plugin egress; RFC 8215
+/// allows operator-chosen embedding lengths (`/48`, `/56`, `/64`, `/96`) and
+/// is intended for local LAN/RFC 1918 translation.
+const BLOCKED_PLUGIN_EGRESS_IPV6_METADATA_ADDRS: &[std::net::Ipv6Addr] = &[
+    std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254),
+    std::net::Ipv6Addr::new(0xfd20, 0x00ce, 0, 0, 0, 0, 0, 0x0254),
+    std::net::Ipv6Addr::new(0xfd00, 0x00c1, 0, 0, 0, 0, 0xa9fe, 0xa9fe),
+];
 
 /// Returns true when `ip` is forbidden by the plugin-egress policy. Known cloud
 /// instance-metadata endpoints are always forbidden; link-local addresses are
@@ -1676,9 +1715,10 @@ fn plugin_egress_ip_is_forbidden(ip: IpAddr, allow_link_local: bool) -> bool {
                 || octets == [100, 100, 100, 200]
                 || (ip.is_link_local() && !allow_link_local)
         }
-        // fd00:ec2::254 is AWS EC2 IPv6 IMDS; fe80::/10 is link-local.
+        // Known IPv6 IMDS endpoints are always blocked; fe80::/10 is link-local.
         IpAddr::V6(ip) => {
-            ip == AWS_IPV6_METADATA_ADDR || (ip.is_unicast_link_local() && !allow_link_local)
+            BLOCKED_PLUGIN_EGRESS_IPV6_METADATA_ADDRS.contains(&ip)
+                || (ip.is_unicast_link_local() && !allow_link_local)
         }
     }
 }
@@ -1976,8 +2016,32 @@ impl PinnedPluginHttpClientCache {
 }
 
 /// Same as [`prepare_plugin_http_target`] but for an already-parsed URL; use
-/// this to re-validate a redirect location before following it.
+/// this to re-validate a redirect location before following it. Validates the
+/// scheme (`http`/`https`), host presence, and absence of embedded credentials
+/// in addition to DNS/IP egress policy.
 pub async fn prepare_plugin_http_target_from_url(
+    url: reqwest::Url,
+    label: &'static str,
+    policy: &PluginEgressPolicy,
+) -> Result<PinnedPluginHttpTarget, OutboundDestinationError> {
+    validate_parsed_http_url(&url, label)?;
+    prepare_plugin_http_target_from_validated_url(url, label, policy).await
+}
+
+/// Like [`prepare_plugin_http_target_from_url`], but allows embedded URL
+/// credentials on an initial operator-supplied HTTP(S) URL. Never use this for
+/// redirect hops; redirect locations must go through
+/// [`prepare_plugin_http_target_from_url`].
+pub async fn prepare_plugin_http_target_from_url_allowing_credentials(
+    url: reqwest::Url,
+    label: &'static str,
+    policy: &PluginEgressPolicy,
+) -> Result<PinnedPluginHttpTarget, OutboundDestinationError> {
+    validate_parsed_http_scheme_and_host(&url, label)?;
+    prepare_plugin_http_target_from_validated_url(url, label, policy).await
+}
+
+async fn prepare_plugin_http_target_from_validated_url(
     url: reqwest::Url,
     label: &'static str,
     policy: &PluginEgressPolicy,
@@ -4598,6 +4662,8 @@ mod tests {
             ("64:ff9b::a9fe:a9fe", true, true),
             ("64:ff9b::100.100.100.200", true, true),
             ("fd00:ec2::254", true, true),
+            ("fd20:ce::254", true, true),
+            ("fd00:c1::a9fe:a9fe", true, true),
             // Link-local addresses (direct, mapped, and NAT64-embedded) are forbidden
             // by default and allowed only under operator authority.
             ("169.254.1.2", true, false),
@@ -4606,16 +4672,31 @@ mod tests {
             ("64:ff9b::169.254.169.253", true, false),
             ("64:ff9b::169.254.169.255", true, false),
             ("fe80::1", true, false),
-            // Neighbors of fd00:ec2::254 and other ULA fd00::/8 addresses remain allowed.
+            // Neighbors of IPv6 cloud metadata endpoints and other ULA fd00::/8 addresses remain allowed.
             ("fd00:ec2::253", false, false),
             ("fd00:ec2::255", false, false),
             ("fd00:ec2::fe", false, false),
             ("fd00:ec2:1::254", false, false),
             ("fd00:ec1::254", false, false),
             ("fd00:ec3::254", false, false),
+            ("fd20:ce::253", false, false),
+            ("fd20:ce::255", false, false),
+            ("fd20:ce::fe", false, false),
+            ("fd20:ce:1::254", false, false),
+            ("fd20:cf::254", false, false),
+            ("fd20::1", false, false),
+            ("fd00:c1::a9fe:a9fd", false, false),
+            ("fd00:c1::a9fe:a9ff", false, false),
+            ("fd00:c1:1::a9fe:a9fe", false, false),
+            ("fd00:c2::a9fe:a9fe", false, false),
+            ("fd00:c1::1", false, false),
             ("fd00::1", false, false),
             ("fd12:3456:789a::1", false, false),
             ("fc00::1", false, false),
+            // RFC 8215 local-use NAT64 prefix stays allowed for self-hosted plugin egress.
+            ("64:ff9b:1::1", false, false),
+            ("64:ff9b:1::10.0.0.1", false, false),
+            ("64:ff9b:1::192.168.1.50", false, false),
             // Neighbors of metadata and link-local in IPv4, IPv4-mapped, and NAT64 remain allowed.
             ("169.253.255.255", false, false),
             ("169.255.0.0", false, false),
@@ -4666,6 +4747,8 @@ mod tests {
         "http://[64:ff9b::100.100.100.200]/latest/meta-data/",
         "http://[64:ff9b::169.254.1.1]/",
         "http://[fd00:ec2::254]/latest/meta-data/",
+        "http://[fd20:ce::254]/computeMetadata/v1/",
+        "http://[fd00:c1::a9fe:a9fe]/opc/v2/instance/",
         "http://[fe80::1]/",
         "http://metadata.google.internal/computeMetadata/v1/",
     ];
@@ -4680,6 +4763,9 @@ mod tests {
         "http://[fd00::1]/",
         "http://[fd00:ec2::253]/",
         "http://[fd00:ec2::255]/",
+        "http://[fd20:ce::253]/",
+        "http://[fd00:c1::a9fe:a9fd]/",
+        "http://[64:ff9b:1::10.0.0.1]/",
         "http://[64:ff9b::10.0.0.1]/",
         "http://[::ffff:10.0.0.1]/",
     ];
@@ -4964,6 +5050,8 @@ mod tests {
             "64:ff9b::169.254.169.254",
             "64:ff9b::100.100.100.200",
             "fd00:ec2::254",
+            "fd20:ce::254",
+            "fd00:c1::a9fe:a9fe",
         ] {
             assert_matches!(
                 validate_plugin_policy_ip(&policy, raw, ip.parse().expect("test IP should parse")),
@@ -5068,6 +5156,219 @@ mod tests {
                 panic!("{raw} should be allowed for self-hosted plugins: {error}")
             });
         }
+    }
+
+    #[test]
+    fn redirect_same_origin_credentials_policy_checks_origin_and_userinfo() {
+        for (previous, next, expected) in [
+            // Same origin (scheme, host, port) and identical credentials are accepted.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://user:pass@nas.example.invalid:8080/b",
+                true,
+            ),
+            (
+                "https://user:pass@nas.example.invalid:443/a",
+                "https://user:pass@nas.example.invalid/b",
+                true,
+            ),
+            (
+                "http://user@nas.example.invalid/a",
+                "http://user@nas.example.invalid/b",
+                true,
+            ),
+            // Empty password is equivalent to no password in URL parsing.
+            (
+                "http://user@nas.example.invalid/a",
+                "http://user:@nas.example.invalid/b",
+                true,
+            ),
+            (
+                "http://:pass@nas.example.invalid/a",
+                "http://:pass@nas.example.invalid/b",
+                true,
+            ),
+            // Different username or password on the same origin is rejected.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://other:pass@nas.example.invalid:8080/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://user:other@nas.example.invalid:8080/b",
+                false,
+            ),
+            (
+                "http://nas.example.invalid:8080/a",
+                "http://user:pass@nas.example.invalid:8080/b",
+                false,
+            ),
+            // Different port, host, or scheme is rejected even with the same credentials.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://user:pass@nas.example.invalid:9090/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas-a.example.invalid:8080/a",
+                "http://user:pass@nas-b.example.invalid:8080/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas.example.invalid/a",
+                "https://user:pass@nas.example.invalid/b",
+                false,
+            ),
+            (
+                "https://user:pass@nas.example.invalid/a",
+                "http://user:pass@nas.example.invalid/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas.example.invalid/a",
+                "ftp://user:pass@nas.example.invalid/b",
+                false,
+            ),
+            // Redirects without credentials do not carry inherited credentials.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://nas.example.invalid:8080/b",
+                false,
+            ),
+        ] {
+            let previous_url = reqwest::Url::parse(previous).expect("valid previous URL");
+            let next_url = reqwest::Url::parse(next).expect("valid next URL");
+            assert_eq!(
+                redirect_preserves_same_origin_credentials(&previous_url, &next_url),
+                expected,
+                "{previous} -> {next}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn plugin_http_target_from_url_validates_scheme_and_credentials() {
+        enum Expect {
+            Ok,
+            UnsupportedScheme,
+            EmbeddedCredentials,
+            BlockedMetadata,
+        }
+
+        let policy = PluginEgressPolicy::default();
+        for (raw, expected) in [
+            ("ftp://127.0.0.1/file.mkv", Expect::UnsupportedScheme),
+            ("ws://127.0.0.1/file.mkv", Expect::UnsupportedScheme),
+            ("wss://127.0.0.1/file.mkv", Expect::UnsupportedScheme),
+            ("file:///etc/passwd", Expect::UnsupportedScheme),
+            ("gopher://127.0.0.1/1", Expect::UnsupportedScheme),
+            ("data:text/plain,hello", Expect::UnsupportedScheme),
+            (
+                "http://user:secret-pass@127.0.0.1/file.mkv",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "https://user@127.0.0.1/file.mkv",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "https://:secret-pass@127.0.0.1/file.mkv",
+                Expect::EmbeddedCredentials,
+            ),
+            (
+                "http://user:secret-pass@169.254.169.254/latest/meta-data/",
+                Expect::EmbeddedCredentials,
+            ),
+            ("http://169.254.169.254/", Expect::BlockedMetadata),
+            ("http://127.0.0.1/file.mkv", Expect::Ok),
+            ("https://127.0.0.1/file.mkv", Expect::Ok),
+            ("http://[fd00::1]/file.mkv", Expect::Ok),
+        ] {
+            let url = reqwest::Url::parse(raw).expect("test URL should parse");
+            let result = prepare_plugin_http_target_from_url(url, "plugin redirect", &policy).await;
+            match expected {
+                Expect::Ok => {
+                    result.unwrap_or_else(|error| panic!("{raw} should be accepted: {error}"));
+                }
+                Expect::UnsupportedScheme => {
+                    let error = result
+                        .err()
+                        .unwrap_or_else(|| panic!("{raw} must fail with UnsupportedScheme"));
+                    assert!(
+                        matches!(error, OutboundDestinationError::UnsupportedScheme { .. }),
+                        "{raw}: expected UnsupportedScheme, got {error:?}"
+                    );
+                    assert!(!error.to_string().contains("secret-pass"));
+                }
+                Expect::EmbeddedCredentials => {
+                    let error = result
+                        .err()
+                        .unwrap_or_else(|| panic!("{raw} must fail with EmbeddedCredentials"));
+                    assert!(
+                        matches!(error, OutboundDestinationError::EmbeddedCredentials { .. }),
+                        "{raw}: expected EmbeddedCredentials, got {error:?}"
+                    );
+                    let rendered = error.to_string();
+                    assert!(!rendered.contains("user"), "{rendered}");
+                    assert!(!rendered.contains("secret-pass"), "{rendered}");
+                }
+                Expect::BlockedMetadata => {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
+                        ),
+                        "{raw} must be rejected with BlockedLinkLocalOrMetadata"
+                    );
+                }
+            }
+        }
+
+        // Initial operator URLs may carry embedded credentials, while still
+        // rejecting non-HTTP schemes and cloud metadata destinations.
+        let allowed_initial = reqwest::Url::parse("http://user:secret-pass@127.0.0.1/file.mkv")
+            .expect("valid initial URL");
+        prepare_plugin_http_target_from_url_allowing_credentials(
+            allowed_initial,
+            "operator initial",
+            &policy,
+        )
+        .await
+        .expect("initial operator URL with credentials should prepare");
+
+        let bad_scheme_initial = reqwest::Url::parse("ftp://user:secret-pass@127.0.0.1/file.mkv")
+            .expect("valid ftp URL");
+        let err = prepare_plugin_http_target_from_url_allowing_credentials(
+            bad_scheme_initial,
+            "operator initial",
+            &policy,
+        )
+        .await
+        .err()
+        .expect("initial non-HTTP URL must fail");
+        assert!(matches!(
+            err,
+            OutboundDestinationError::UnsupportedScheme { .. }
+        ));
+        assert!(!err.to_string().contains("secret-pass"));
+
+        let metadata_initial =
+            reqwest::Url::parse("http://user:secret-pass@169.254.169.254/latest/meta-data/")
+                .expect("valid metadata URL");
+        let err = prepare_plugin_http_target_from_url_allowing_credentials(
+            metadata_initial,
+            "operator initial",
+            &policy,
+        )
+        .await
+        .err()
+        .expect("initial metadata URL must fail");
+        assert!(matches!(
+            err,
+            OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }
+        ));
+        assert!(!err.to_string().contains("secret-pass"));
     }
 
     #[tokio::test]

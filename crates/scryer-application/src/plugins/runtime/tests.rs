@@ -1066,11 +1066,12 @@ mod bounded_decompression_tests {
 #[cfg(test)]
 mod plugin_http_client_tests {
     use super::{
-        MANUAL_PLUGIN_WASM_OUTPUT_LIMIT, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT,
+        MANUAL_PLUGIN_WASM_OUTPUT_LIMIT, OutboundHttpClient, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT,
         PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS, PLUGIN_SIGNATURE_BUNDLE_OUTPUT_LIMIT,
-        PluginHttpClientProfile, PluginRedirectPolicy, combined_plugin_catalog_probe_error,
-        fetch_plugin_bytes_with_redirect_policy, plugin_http_client, plugin_redirect_location_url,
-        plugin_transfer_limit, read_plugin_body_bounded,
+        PluginHttpClientProfile, PluginRedirectPolicy, RateLimitRegistry,
+        combined_plugin_catalog_probe_error, fetch_plugin_bytes_loop,
+        fetch_plugin_bytes_with_redirect_policy, no_redirect_reqwest_client, plugin_http_client,
+        plugin_redirect_location_url, plugin_transfer_limit, read_plugin_body_bounded,
     };
     use crate::AppError;
     use std::assert_matches;
@@ -1164,10 +1165,86 @@ mod plugin_http_client_tests {
         .expect_err("private plugin artifact URL should be rejected");
 
         assert_matches!(
-            error, AppError::Validation(_) | AppError::ValidationRefused { .. } | AppError::ValidationRefusedWithCount { .. },
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "expected validation error, got {error:?}"
         );
         assert!(error.to_string().contains("private or local address"));
+    }
+
+    #[tokio::test]
+    async fn plugin_artifact_redirect_loop_rejects_credentials_and_non_http_schemes() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let destination = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"wasm".to_vec()))
+            .mount(&destination)
+            .await;
+
+        let origin = MockServer::start().await;
+        let dest_addr = destination.address();
+        let cases = [
+            (
+                "/redirect-user-pass",
+                format!("http://operator-user:super-secret@{dest_addr}/plugin.wasm"),
+            ),
+            (
+                "/redirect-user-only",
+                format!("https://operator-user@{dest_addr}/plugin.wasm"),
+            ),
+            (
+                "/redirect-pass-only",
+                format!("https://:super-secret@{dest_addr}/plugin.wasm"),
+            ),
+            ("/redirect-ftp", format!("ftp://{dest_addr}/plugin.wasm")),
+            ("/redirect-ws", format!("ws://{dest_addr}/plugin.wasm")),
+            ("/redirect-file", "file:///etc/passwd".to_string()),
+        ];
+        for (route, location) in &cases {
+            Mock::given(method("GET"))
+                .and(path(*route))
+                .respond_with(
+                    ResponseTemplate::new(302).insert_header("Location", location.as_str()),
+                )
+                .mount(&origin)
+                .await;
+        }
+
+        let outbound_http =
+            OutboundHttpClient::new(no_redirect_reqwest_client(), RateLimitRegistry::isolated());
+        for (route, _) in &cases {
+            let start_url =
+                reqwest::Url::parse(&format!("{}{route}", origin.uri())).expect("valid start URL");
+            let error = fetch_plugin_bytes_loop(
+                &outbound_http,
+                no_redirect_reqwest_client(),
+                start_url,
+                "test plugin artifact",
+                "test-plugin-redirect".to_string(),
+                PluginRedirectPolicy::FollowValidated,
+                MANUAL_PLUGIN_WASM_OUTPUT_LIMIT,
+            )
+            .await
+            .expect_err("redirect with credentials or non-HTTP scheme must be rejected");
+            assert_eq!(
+                error.validation_reason(),
+                Some(crate::error_reasons::plugins::URL_INVALID),
+                "{route}: expected PLUGIN_URL_INVALID, got {error:?}"
+            );
+            let rendered = error.to_string();
+            assert!(!rendered.contains("operator-user"), "{route}: {rendered}");
+            assert!(!rendered.contains("super-secret"), "{route}: {rendered}");
+        }
+
+        assert_eq!(origin.received_requests().await.unwrap().len(), cases.len());
+        assert!(
+            destination.received_requests().await.unwrap().is_empty(),
+            "no request may reach the redirect destination"
+        );
     }
 
     #[test]
