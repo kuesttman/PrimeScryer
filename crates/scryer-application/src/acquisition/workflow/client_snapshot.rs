@@ -2257,6 +2257,7 @@ pub(crate) async fn try_saved_candidates_with_trigger(
         initiated_by,
         trigger,
         None,
+        None,
     )
     .await
 }
@@ -2278,6 +2279,7 @@ async fn try_saved_candidates_holding_releases(
     initiated_by: &DomainEventActor,
     trigger: super::pending::PendingGrabTrigger,
     mut release_holds: Option<&mut ProfileReleaseHolds>,
+    reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
 ) -> StandbyRecoveryOutcome {
     let SavedCandidateExclusions {
         failed_release_title,
@@ -2339,27 +2341,24 @@ async fn try_saved_candidates_holding_releases(
             .ok()
             .flatten();
         if let (Some(target_episode), Some(title)) = (target_episode, title) {
-            let catalog_episodes = app
-                .services
-                .catalog
-                .shows
-                .list_episodes_for_title(&title.id)
-                .await
-                .unwrap_or_default();
-            let catalog_collections = app
-                .services
-                .catalog
-                .shows
-                .list_collections_for_title(&title.id)
-                .await
-                .unwrap_or_default();
+            let fresh;
+            let reads = if let Some(reads) = reads.filter(|reads| reads.covers(&title.id)) {
+                reads
+            } else {
+                fresh = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+                &fresh
+            };
+            let catalog_episodes = reads.episodes(app).await.unwrap_or_default();
+            let catalog_collections = reads.collections(app).await.unwrap_or_default();
             let parse_context = crate::release_parser::build_release_parse_context_for_title(
                 &title,
                 &catalog_episodes,
                 Some(title.facet.as_str()),
             );
-            let numbering_bridge = app.services.catalog.shows
-                .get_anime_numbering_bridge(&title.id).await.unwrap_or_default()
+            let numbering_bridge = reads
+                .anime_numbering_bridge(app)
+                .await
+                .unwrap_or_default()
                 .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease);
             let parse_coverage = |pending: &PendingRelease| {
                 let mut parsed = crate::release_parser::parse_release_metadata_for_target(
@@ -2375,7 +2374,10 @@ async fn try_saved_candidates_holding_releases(
                     .as_ref()
                     .is_some_and(|episode| episode.is_series_pack);
                 crate::acquisition::pending::translate_pending_release_numbering(
-                    numbering_bridge.as_ref(), &title, &catalog_episodes, &mut parsed,
+                    numbering_bridge.as_ref(),
+                    &title,
+                    &catalog_episodes,
+                    &mut parsed,
                     pending.published_at.as_deref(),
                 );
                 let coverage = crate::acquisition_coverage::resolve_release_coverage(
