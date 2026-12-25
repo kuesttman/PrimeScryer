@@ -16,6 +16,9 @@ mod extended_media_tests;
 #[path = "import/multi_profile_tests.rs"]
 mod multi_profile_tests;
 
+#[path = "import/loose_import_tests.rs"]
+mod loose_import_tests;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
