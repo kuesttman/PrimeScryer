@@ -662,6 +662,12 @@ async fn episode_link_repair_refuses_preview_after_source_coordinates_change() {
 async fn episode_link_repair_protects_the_primary_in_each_profile() {
     let fixture = episode_relink_fixture("Relink Harbor - S01E02.mkv", None).await;
     let episode = &fixture.episode_ids[0];
+    set_stored_links(
+        &fixture,
+        fixture.file_id(),
+        &[(episode, MediaFileRole::Primary)],
+    )
+    .await;
     let sibling = seed_tracked_sibling(
         &fixture,
         "alternate/Relink Harbor - S01E01.mkv",
