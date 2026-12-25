@@ -319,6 +319,7 @@ mod location_lock_tests {
                 title.clone(),
                 super::super::HydrationResult::default(),
                 HydrationSource::BackgroundDue,
+                &mut Default::default(),
             )
             .await;
         assert!(matches!(result, Err(AppError::LocationOperationBusy(_))));
@@ -879,6 +880,7 @@ impl AppUseCase {
         target: HydrationTarget,
         result: super::HydrationResult,
         redirects: &[(i64, i64)],
+        changes: &mut CatalogNumberingChanges,
     ) -> AppResult<Title> {
         let (_guard, title) = match self.claim_title_hydration(&target.title).await {
             TitleHydrationClaim::Claimed { _guard, title } => (_guard, title),
@@ -887,7 +889,7 @@ impl AppUseCase {
         let series_smg_id = result.raw_series.as_ref().and_then(|series| series.smg_id);
         let redirected_from = redirected_smg_id(&title, series_smg_id, redirects);
         let hydrated = self
-            .apply_hydration_result(title, result, target.source)
+            .apply_hydration_result(title, result, target.source, changes)
             .await?;
         if let (Some(series_smg_id), Some(redirected_from)) = (series_smg_id, redirected_from) {
             match self
@@ -932,6 +934,7 @@ impl AppUseCase {
         movie: MovieMetadata,
         language: &str,
         redirects: &[(i64, i64)],
+        changes: &mut CatalogNumberingChanges,
     ) -> AppResult<Title> {
         let (_guard, current_title) = match self.claim_title_hydration(&target.title).await {
             TitleHydrationClaim::Claimed { _guard, title } => (_guard, title),
@@ -951,7 +954,7 @@ impl AppUseCase {
         let redirected_from = redirected_smg_id(&target.title, movie_smg_id, redirects);
         let result = super::movie_to_hydration_result(movie, language);
         let hydrated = self
-            .apply_hydration_result(target.title.clone(), result, target.source)
+            .apply_hydration_result(target.title.clone(), result, target.source, changes)
             .await?;
 
         if let (Some(movie_smg_id), Some(redirected_from)) = (movie_smg_id, redirected_from) {
@@ -1077,6 +1080,24 @@ impl AppUseCase {
         &self,
         targets: Vec<HydrationTarget>,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
+    ) -> AppResult<HydrationBatchOutcome> {
+        let mut changes = CatalogNumberingChanges::default();
+        let outcome = self
+            .hydrate_titles_bulk_recording(targets, cancel_token, &mut changes)
+            .await;
+        self.recompute_catalog_sources_after_hydration(&changes).await;
+        outcome
+    }
+
+    /// [`Self::hydrate_titles_bulk_cancellable`] as part of a longer pass:
+    /// the numbering changes are added to `changes`, and the pass ends with
+    /// [`Self::recompute_catalog_sources_after_hydration`], also when this
+    /// fails, since titles before the failure were persisted.
+    pub(crate) async fn hydrate_titles_bulk_recording(
+        &self,
+        targets: Vec<HydrationTarget>,
+        cancel_token: Option<&tokio_util::sync::CancellationToken>,
+        changes: &mut CatalogNumberingChanges,
     ) -> AppResult<HydrationBatchOutcome> {
         let mut targets_by_language = HashMap::<String, Vec<HydrationTarget>>::new();
         let titles = targets
@@ -1216,6 +1237,7 @@ impl AppUseCase {
                                         movie.clone(),
                                         &language,
                                         &movie_result.redirects,
+                                        changes,
                                     )
                                     .await?;
                                 if refreshed.metadata_fetched_at.is_some() {
@@ -1299,7 +1321,7 @@ impl AppUseCase {
                         let mut result = super::series_to_hydration_result(series, &language);
                         result.movie_metadata = movie_metadata.clone();
                         let refreshed = match self
-                            .persist_series_hydration(target, result, &redirects)
+                            .persist_series_hydration(target, result, &redirects, changes)
                             .await
                         {
                             Ok(refreshed) => refreshed,
@@ -1341,10 +1363,25 @@ impl AppUseCase {
         &self,
         target: HydrationTarget,
     ) -> AppResult<Title> {
+        let mut changes = CatalogNumberingChanges::default();
+        let hydrated = self
+            .hydrate_title_single_apq_recording(target, &mut changes)
+            .await;
+        self.recompute_catalog_sources_after_hydration(&changes).await;
+        hydrated
+    }
+
+    /// [`Self::hydrate_title_single_apq`] as part of a longer pass; see
+    /// [`Self::hydrate_titles_bulk_recording`].
+    pub(crate) async fn hydrate_title_single_apq_recording(
+        &self,
+        target: HydrationTarget,
+        changes: &mut CatalogNumberingChanges,
+    ) -> AppResult<Title> {
         let language = self
             .resolve_metadata_language_for_title(&target.title)
             .await;
-        self.hydrate_title_single_apq_with_language(target, &language)
+        self.hydrate_title_single_with_language_recording(target, &language, changes)
             .await
     }
 
@@ -1352,6 +1389,20 @@ impl AppUseCase {
         &self,
         target: HydrationTarget,
         language: &str,
+    ) -> AppResult<Title> {
+        let mut changes = CatalogNumberingChanges::default();
+        let hydrated = self
+            .hydrate_title_single_with_language_recording(target, language, &mut changes)
+            .await;
+        self.recompute_catalog_sources_after_hydration(&changes).await;
+        hydrated
+    }
+
+    async fn hydrate_title_single_with_language_recording(
+        &self,
+        target: HydrationTarget,
+        language: &str,
+        changes: &mut CatalogNumberingChanges,
     ) -> AppResult<Title> {
         self.emit_hydration_started(&target.title).await;
         match target.title.facet {
@@ -1375,7 +1426,7 @@ impl AppUseCase {
                 })?;
                 let redirects = result.redirects;
                 let refreshed = self
-                    .complete_movie_hydration(&target, movie, language, &redirects)
+                    .complete_movie_hydration(&target, movie, language, &redirects, changes)
                     .await?;
                 if refreshed.metadata_fetched_at.is_some() {
                     Ok(refreshed)
@@ -1393,7 +1444,7 @@ impl AppUseCase {
                     .await?;
                 let result = super::series_to_hydration_result(series, language);
                 let refreshed = self
-                    .persist_series_hydration(target, result, &redirects)
+                    .persist_series_hydration(target, result, &redirects, changes)
                     .await?;
                 if refreshed.metadata_fetched_at.is_some() {
                     Ok(refreshed)
@@ -1474,13 +1525,14 @@ impl AppUseCase {
 impl AppUseCase {
     /// Replace the bridge with the best admitted order from this hydration.
     /// A partial response cannot evict the stored order it did not consult.
+    /// Returns whether the stored bridge changed.
     pub(crate) async fn replace_numbering_bridge_after_hydration(
         &self,
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
         episode_orders: &[scryer_domain::EpisodeOrderSet],
         tmdb: &scryer_domain::TmdbReleaseNumbering,
-    ) {
+    ) -> bool {
         use scryer_domain::{NumberingBridgeSource, ReleaseNumbering, TmdbReleaseNumbering};
 
         let preference = ReleaseNumbering::from_title_tags(&title.tags);
@@ -1530,10 +1582,10 @@ impl AppUseCase {
             .await
         {
             Ok(true) => {}
-            Ok(false) => return,
+            Ok(false) => return false,
             Err(error) => {
                 warn!(title_id = %title.id, %error, "failed to persist release numbering bridge");
-                return;
+                return false;
             }
         }
         // A cour's own name reaches the matcher only through the bridge
@@ -1550,6 +1602,7 @@ impl AppUseCase {
                 "stored release numbering bridge"
             );
         }
+        true
     }
 
     /// Bring the stored bridge in line with a `release_numbering` setting the
@@ -1947,12 +2000,14 @@ impl AppUseCase {
     }
 
     /// Apply a [`HydrationResult`] to a title: persist metadata, create
-    /// seasons/episodes, and enrich with anime mapping data.
+    /// seasons/episodes, and enrich with anime mapping data. Episodes created
+    /// and a changed bridge are added to `changes`.
     async fn apply_hydration_result(
         &self,
         title: Title,
         result: super::HydrationResult,
         source: HydrationSource,
+        changes: &mut CatalogNumberingChanges,
     ) -> AppResult<Title> {
         let _location_guard = self
             .acquire_location_title_mutation(
@@ -2109,24 +2164,30 @@ impl AppUseCase {
         };
 
         if !result.seasons.is_empty() || !result.episodes.is_empty() {
-            self.create_series_seasons_and_episodes_with_movie_metadata(
-                &title,
-                &result.seasons,
-                &result.episodes,
-                &result.anime_mappings,
-                &result.anime_movies,
-                &result.movie_metadata,
-            )
-            .await;
+            let created = self
+                .create_series_seasons_and_episodes_with_movie_metadata(
+                    &title,
+                    &result.seasons,
+                    &result.episodes,
+                    &result.anime_mappings,
+                    &result.anime_movies,
+                    &result.movie_metadata,
+                )
+                .await;
+            changes.episodes_created(&title.id, created);
         }
 
-        self.replace_numbering_bridge_after_hydration(
-            &title,
-            result.anime_numbering_bridge.as_ref(),
-            &result.episode_orders,
-            &result.tmdb_release_numbering,
-        )
-        .await;
+        if self
+            .replace_numbering_bridge_after_hydration(
+                &title,
+                result.anime_numbering_bridge.as_ref(),
+                &result.episode_orders,
+                &result.tmdb_release_numbering,
+            )
+            .await
+        {
+            changes.bridge_changed(&title.id);
+        }
         if has_episodes {
             self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
                 .await;
@@ -2532,6 +2593,16 @@ impl AppUseCase {
 }
 impl AppUseCase {
     pub async fn hydrate_all_titles_for_current_language(&self) -> AppResult<u32> {
+        let mut changes = CatalogNumberingChanges::default();
+        let refreshed = self.hydrate_all_titles_recording(&mut changes).await;
+        self.recompute_catalog_sources_after_hydration(&changes).await;
+        refreshed
+    }
+
+    async fn hydrate_all_titles_recording(
+        &self,
+        changes: &mut CatalogNumberingChanges,
+    ) -> AppResult<u32> {
         const HYDRATE_ALL_TITLES_BATCH_SIZE: usize = 100;
 
         let mut refreshed = 0_u32;
@@ -2558,7 +2629,9 @@ impl AppUseCase {
                     source: HydrationSource::Maintenance,
                 })
                 .collect::<Vec<_>>();
-            let _ = self.hydrate_titles_bulk(targets).await?;
+            let _ = self
+                .hydrate_titles_bulk_recording(targets, None, changes)
+                .await?;
             debug!(
                 refreshed_titles = refreshed,
                 batch_size = HYDRATE_ALL_TITLES_BATCH_SIZE,
@@ -2821,6 +2894,7 @@ mod numbering_bridge_replacement_tests {
                     ..Default::default()
                 },
                 super::HydrationSource::Interactive,
+                &mut Default::default(),
             )
             .await
             .expect("persist revised movie dates");
