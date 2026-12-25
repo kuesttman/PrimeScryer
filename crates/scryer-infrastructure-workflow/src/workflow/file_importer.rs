@@ -1166,6 +1166,8 @@ fn forced_link_answer(answer: LinkAnswer, source: &Path, dest: &Path) -> Option<
 enum RenameFault {
     #[default]
     None,
+    /// The rename is made, and the name it takes must hold nothing before it.
+    NothingMadeAtTheNameFirst,
     /// The rename is refused and does not happen.
     Refused,
     /// The rename is refused after another writer filled the reservation.
@@ -1380,6 +1382,13 @@ fn rename_archive_output(
             std::fs::rename(source, dest)?;
             std::fs::rename(dest, dest.with_extension("moved-aside"))?;
             std::fs::write(dest, vec![b'x'; size])
+        }
+        RenameFault::NothingMadeAtTheNameFirst => {
+            assert!(
+                std::fs::symlink_metadata(dest).is_err(),
+                "a file was made at the destination before the rename"
+            );
+            rename_into_reservation(source, dest)
         }
         RenameFault::None => rename_into_reservation(source, dest),
     }
@@ -6750,6 +6759,28 @@ mod tests {
         assert!(result.source_cleanup.is_none());
         assert!(result.verification.is_none());
         assert!(!source.exists(), "the workspace file is moved, not linked");
+        assert_eq!(std::fs::read(&dest).expect("read dest"), SYNTHETIC_PAYLOAD);
+    }
+
+    /// A cloud storage mount uploads an empty file made at the name over the
+    /// output renamed there, so nothing is made there first.
+    #[test]
+    fn archive_workspace_rename_makes_nothing_at_the_destination_first() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (source, dest) = archive_workspace_fixture(temp.path());
+        let options = ImportFileOptions {
+            rename_fault: RenameFault::NothingMadeAtTheNameFirst,
+            ..Default::default()
+        };
+
+        let (result, _) = place_in_process(
+            &ImportPlacementCoordinator::new(1, 2),
+            prepare_in_process(&source, &dest, options, true),
+            true,
+        );
+
+        assert_eq!(result.strategy, ImportStrategy::Move);
+        assert!(!source.exists());
         assert_eq!(std::fs::read(&dest).expect("read dest"), SYNTHETIC_PAYLOAD);
     }
 
