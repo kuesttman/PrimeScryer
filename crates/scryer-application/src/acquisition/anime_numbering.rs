@@ -160,6 +160,9 @@ pub(crate) struct NumberingInput<'a> {
     pub(crate) title: &'a Title,
     pub(crate) episodes: &'a [Episode],
     pub(crate) parsed: &'a ParsedEpisodeMetadata,
+    /// Full release text when the caller has it. The episode parse's raw field
+    /// can contain only the rendered coordinates.
+    pub(crate) release_text: Option<&'a str>,
     /// The parsed release's normalized title variants (falling back to its
     /// single normalized title). Used only for the title-anchored rule.
     pub(crate) parsed_title_variants: &'a [String],
@@ -1499,6 +1502,11 @@ fn bridge_reading_is_corroborated(
     if input.forced_alternate_numbering {
         return true;
     }
+    let raw = if input.bridge.source == NumberingBridgeSource::TmdbRelease {
+        input.release_text.or(input.parsed.raw.as_deref())
+    } else {
+        input.parsed.raw.as_deref()
+    };
     let named = |candidate: &NumberingCandidate| {
         candidate.episode_ids.iter().any(|episode_id| {
             input
@@ -1507,7 +1515,7 @@ fn bridge_reading_is_corroborated(
                 .find(|episode| &episode.id == episode_id)
                 .and_then(|episode| episode.title.as_deref())
                 .is_some_and(|name| {
-                    release_text_names(input.parsed, name)
+                    raw.is_some_and(|raw| text_names_episode(raw, name))
                         && (candidate.kind != NumberingCandidateKind::TmdbRelease
                             || !std::iter::once(input.title.name.as_str())
                                 .chain(input.title.aliases.iter().map(String::as_str))
@@ -1542,15 +1550,6 @@ fn bridge_reading_is_corroborated(
             candidate_airs_near(candidate, input.episodes, reference_date)
                 && !candidate_airs_near(official, input.episodes, reference_date)
         })
-}
-
-/// Whether the release's own text carries an episode title, as a whole run of
-/// words rather than an incidental substring.
-fn release_text_names(parsed: &ParsedEpisodeMetadata, episode_title: &str) -> bool {
-    parsed
-        .raw
-        .as_deref()
-        .is_some_and(|raw| text_names_episode(raw, episode_title))
 }
 
 fn text_names_episode(text: &str, episode_title: &str) -> bool {
@@ -1758,11 +1757,12 @@ pub(crate) fn translate_release_numbering(
         let Some(parsed_episode) = parsed.episode.as_mut() else {
             return NumberingResolution::Unchanged;
         };
-        translate_parsed_episode_numbering(
+        translate_episode_numbering_with_release_text(
             bridge,
             title,
             episodes,
             parsed_episode,
+            Some(&parsed.raw_title),
             &variants,
             reference_date,
         )
@@ -1804,6 +1804,26 @@ pub(crate) fn translate_parsed_episode_numbering(
     parsed_title_variants: &[String],
     reference_date: Option<NaiveDate>,
 ) -> NumberingResolution {
+    translate_episode_numbering_with_release_text(
+        bridge,
+        title,
+        episodes,
+        parsed,
+        None,
+        parsed_title_variants,
+        reference_date,
+    )
+}
+
+fn translate_episode_numbering_with_release_text(
+    bridge: &AnimeNumberingBridge,
+    title: &Title,
+    episodes: &[Episode],
+    parsed: &mut ParsedEpisodeMetadata,
+    release_text: Option<&str>,
+    parsed_title_variants: &[String],
+    reference_date: Option<NaiveDate>,
+) -> NumberingResolution {
     if !title_admits_bridge(title, bridge) {
         return NumberingResolution::Unchanged;
     }
@@ -1812,6 +1832,7 @@ pub(crate) fn translate_parsed_episode_numbering(
         title,
         episodes,
         parsed,
+        release_text,
         parsed_title_variants,
         reference_date,
         forced_alternate_numbering: title_forces_alternate_numbering(title),
