@@ -3316,3 +3316,42 @@ async fn whole_series_pack_skips_the_release_pack_in_the_same_cycle() {
         [complete]
     );
 }
+
+/// The indexer is asked for the release season once, and each quality profile
+/// judges the answer: a pack main refuses still reaches the added profile.
+#[tokio::test]
+async fn both_profiles_judge_one_release_season_pack_answer() {
+    let script = Arc::new(Mutex::new(HashMap::from([(2, RELEASE_PACK_S02.into())])));
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Mapped Reef",
+        main_profile: single_tier_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &[(1, 3), (1, 4)],
+        added_wants: &[(1, 3), (1, 4)],
+        indexer: TrackingIndexerClient {
+            scripted_season_packs: Some(script),
+            ..TrackingIndexerClient::default().reporting_routed_indexers_fired()
+        },
+    })
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    assert_eq!(
+        query_scopes(&fixture.indexer)
+            .await
+            .iter()
+            .filter(|query| **query == (Some(2), None))
+            .count(),
+        1,
+    );
+    let mut episode_ids = fixture.episode_ids[2..].to_vec();
+    episode_ids.sort_unstable();
+    let rows = fixture.submissions.store.lock().await;
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].profile_slot, fixture.added);
+    assert_eq!(rows[0].source_title.as_deref(), Some(RELEASE_PACK_S02));
+    assert_eq!(rows[0].scope, SubmissionScope::EpisodeSet { episode_ids });
+}

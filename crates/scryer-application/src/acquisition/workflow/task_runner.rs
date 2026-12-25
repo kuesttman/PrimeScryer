@@ -1358,7 +1358,9 @@ const MAX_RELEASE_PACK_QUERIES_PER_CYCLE: usize = 8;
 
 #[derive(Default)]
 struct BackgroundAcquisitionCycleState {
-    release_pack_queries: HashSet<(String, u32)>,
+    /// Title and release season asked for in this cycle, with the quality
+    /// profiles that already judged it.
+    release_pack_queries: HashMap<(String, u32), HashSet<scryer_domain::ProfileSlot>>,
     /// Keyed by [`profile_title_key`].
     attempted_titles: HashSet<String>,
     /// Each quality profile owns its own copy of an episode, so a grab claims
@@ -1481,10 +1483,27 @@ impl BackgroundAcquisitionCycleCoordinator {
             .unwrap_or_default()
     }
 
-    fn reserve_release_pack_query(&self, title_id: &str, season: u32) -> bool {
+    /// Whether `profile_slot` may judge this title's release season now. Each
+    /// profile gets one turn per cycle. The profiles of a title share one
+    /// place in the cycle's budget, as they share the indexer's answer.
+    fn reserve_release_pack_query(
+        &self,
+        title_id: &str,
+        season: u32,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
         let mut state = self.lock();
-        state.release_pack_queries.len() < MAX_RELEASE_PACK_QUERIES_PER_CYCLE
-            && state.release_pack_queries.insert((title_id.to_owned(), season))
+        let has_room = state.release_pack_queries.len() < MAX_RELEASE_PACK_QUERIES_PER_CYCLE;
+        match state.release_pack_queries.entry((title_id.to_owned(), season)) {
+            std::collections::hash_map::Entry::Occupied(mut judged) => {
+                judged.get_mut().insert(profile_slot.clone())
+            }
+            std::collections::hash_map::Entry::Vacant(place) if has_room => {
+                place.insert(HashSet::from([profile_slot.clone()]));
+                true
+            }
+            std::collections::hash_map::Entry::Vacant(_) => false,
+        }
     }
 
     fn season_pack_grabbed(&self, key: &(String, u32)) -> bool {
@@ -5052,15 +5071,15 @@ async fn propose_tmdb_release_packs(
         if session.options.cancellation.is_cancelled() || session.search.interrupted {
             break;
         }
-        if !cycle.reserve_release_pack_query(&title.id, season) {
+        if !cycle.reserve_release_pack_query(&title.id, season, slot) {
             continue;
         }
-        session.stats.queries += 1;
-        let results = app.search_and_evaluate_subject_with_context(
-            title, &subject, "background_acquisition_release_season_pack", SearchMode::Auto,
-            session.options.search_cancellation(), Some(indexers), intent.background_value(target),
-            *now, &mut session.search,
-        ).await?.results;
+        // As in the literal season stage, each indexer answers the title once
+        // per walk and every quality profile judges that answer.
+        let results = evaluate_stage_sharing_answers(
+            app, session, title, &subject, "background_acquisition_release_season_pack",
+            &indexers, &convergence.scope_key, intent.background_value(target), now,
+        ).await?;
         let ranked_candidates = results.into_iter()
             .filter(|candidate| release_pack_matches_exact_scope(candidate, season, &episode_ids))
             .collect::<Vec<_>>();
