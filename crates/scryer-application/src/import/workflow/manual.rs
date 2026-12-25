@@ -5868,6 +5868,11 @@ async fn execute_queued_manual_import_with_outcome_inner(
     .await
     {
         Ok(source) => source,
+        Err(error @ (AppError::Repository(_) | AppError::TemporaryUnavailable { .. }))
+            if client_type == "http" =>
+        {
+            return Err(defer_manual_import_evidence_error(error, evidence_retry_attempts));
+        }
         Err(_) => {
             return Ok(QueuedManualImportOutcome::source_unavailable(
                 import_id, payload,
@@ -5918,7 +5923,9 @@ async fn execute_queued_manual_import_with_outcome_inner(
                     "another process holds the offer import lock".into(),
                 ));
             }
-            result => result?,
+            result => result.map_err(|error| {
+                defer_manual_import_evidence_error(error, evidence_retry_attempts)
+            })?,
         };
         if previous.is_some() {
             return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
