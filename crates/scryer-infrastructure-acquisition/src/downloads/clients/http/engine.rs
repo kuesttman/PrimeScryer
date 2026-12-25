@@ -1802,17 +1802,15 @@ impl HttpEngine {
             slot.catalog_progress = catalog_progress;
             job.progress_revision = job.progress_revision.saturating_add(1);
             job.updated_at = Utc::now();
+            // Persist the new high-water mark with a cleared durable budget.
+            // Otherwise the progress file already carries the mark.
+            let cleared_budget = renewed && job.catalog_retry.take().is_some();
+            let progress =
+                (!finishes && !renamed && !cleared_budget).then(|| HttpJobProgress::of(job));
             if renewed {
-                // Publish the new high-water mark and the cleared budget together.
-                job.catalog_retry = None;
                 inner.catalog_retries.remove(job_id);
-                (None, true)
-            } else {
-                (
-                    (!finishes && !renamed).then(|| HttpJobProgress::of(job)),
-                    false,
-                )
             }
+            (progress, renewed)
         };
         // A successor loads the queue only after every worker here has
         // stopped, so a final checkpoint during shutdown still belongs here.
@@ -2087,6 +2085,54 @@ mod catalog_retry_tests {
         engine.persist().await.unwrap();
         tokio::time::advance(deadline.saturating_duration_since(tokio::time::Instant::now())).await;
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn healthy_catalog_checkpoints_write_only_progress() {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+            let (id, mut file) = add_catalog_fixture(&engine).await;
+            let documents = engine.document_writes();
+            let progress = engine.progress_writes();
+            for checkpoint in 1..=3 {
+                file.bytes_done = checkpoint * CHECKPOINT_BYTES;
+                assert!(engine.record_file(&id, 0, &file, true).await.unwrap());
+            }
+            assert_eq!(engine.document_writes(), documents);
+            assert_eq!(engine.progress_writes(), progress + 3);
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn catalog_first_advance_clears_the_persisted_retry_budget() {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+            let (id, mut file) = add_catalog_fixture(&engine).await;
+            engine
+                .defer_catalog_job(&id, &CancellationToken::new(), None, Duration::ZERO)
+                .await
+                .unwrap();
+            engine.persist().await.unwrap();
+            let documents = engine.document_writes();
+            let progress = engine.progress_writes();
+            file.bytes_done = CHECKPOINT_BYTES;
+            assert!(engine.record_file(&id, 0, &file, true).await.unwrap());
+            assert!(
+                engine.store.load().await.unwrap().jobs[0]
+                    .catalog_retry
+                    .is_none()
+            );
+            file.bytes_done += CHECKPOINT_BYTES;
+            assert!(engine.record_file(&id, 0, &file, true).await.unwrap());
+            assert_eq!(engine.document_writes(), documents + 1);
+            assert_eq!(engine.progress_writes(), progress + 1);
+        })
+        .await
+        .unwrap();
     }
 
     struct LinkAnswers(AtomicU64);
