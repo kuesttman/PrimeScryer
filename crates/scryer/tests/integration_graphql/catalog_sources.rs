@@ -2137,6 +2137,16 @@ async fn catalog_http_offer_cannot_reuse_an_additional_episode_file() {
 }
 
 #[tokio::test]
+async fn catalog_http_offer_refuses_different_bytes_at_its_cataloged_destination() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::DifferentDestinationBytes).await;
+}
+
+#[tokio::test]
+async fn catalog_http_offer_refuses_a_missing_file_at_its_cataloged_destination() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::MissingDestinationFile).await;
+}
+
+#[tokio::test]
 async fn catalog_http_offer_recovers_cleanup() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::CleanupRecovery).await;
 }
@@ -2325,6 +2335,8 @@ enum OfferImportScenario {
     Manual,
     PlacementRecovery,
     AdditionalEpisodeFile,
+    DifferentDestinationBytes,
+    MissingDestinationFile,
     CleanupRecovery,
 }
 
@@ -2345,8 +2357,10 @@ async fn exercise_catalog_http_offer_imports(
         OfferImportScenario::PlacementRecovery => {
             Box::pin(check_offer_placement_recovery(&fixture)).await
         }
-        OfferImportScenario::AdditionalEpisodeFile => {
-            Box::pin(check_occupied_offer_destination(&fixture)).await
+        OfferImportScenario::AdditionalEpisodeFile
+        | OfferImportScenario::DifferentDestinationBytes
+        | OfferImportScenario::MissingDestinationFile => {
+            Box::pin(check_occupied_offer_destination(&fixture, scenario)).await
         }
         OfferImportScenario::CleanupRecovery => {
             Box::pin(check_offer_cleanup_recovery(&fixture)).await
@@ -3485,41 +3499,92 @@ async fn check_offer_placement_recovery(fixture: &OfferImportFixture) {
     }
 }
 
-async fn check_occupied_offer_destination(fixture: &OfferImportFixture) {
-    let item = fixture.completions.iter().find(|item| {
-        item.download_id.as_deref().and_then(|id| {
-            DownloadId::from_wire(id).or_else(|| DownloadId::parse(id))
-        }) == Some(fixture.ids[1])
-    }).unwrap();
+async fn check_occupied_offer_destination(
+    fixture: &OfferImportFixture,
+    scenario: OfferImportScenario,
+) {
+    let (download_id, title_id, episode_id) = match scenario {
+        OfferImportScenario::AdditionalEpisodeFile => {
+            (fixture.ids[1], "linked-show", Some("linked-episode"))
+        }
+        OfferImportScenario::DifferentDestinationBytes
+        | OfferImportScenario::MissingDestinationFile => (fixture.ids[0], "linked-movie", None),
+        _ => unreachable!("scenario must exercise an occupied offer destination"),
+    };
+    let item = fixture
+        .completions
+        .iter()
+        .find(|item| {
+            item.download_id
+                .as_deref()
+                .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+                == Some(download_id)
+        })
+        .unwrap();
     let app = &fixture.harness.app;
     let actor = &fixture.harness.actor;
     let previous = tokio::time::timeout(
         crate::common::WAIT_UNTIL_TIMEOUT,
-        Box::pin(scryer_application::import_completed_download(app, actor, item)),
-    ).await.unwrap().unwrap();
+        Box::pin(scryer_application::import_completed_download(
+            app, actor, item,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(previous.decision, ImportDecision::Imported);
-    let file = fixture.media_files.list_media_files_for_title("linked-show")
-        .await.unwrap().into_iter()
-        .find(|file| file.episode_id.as_deref() == Some("linked-episode"))
+    let file = fixture
+        .media_files
+        .list_media_files_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|file| file.episode_id.as_deref() == episode_id)
         .unwrap();
     assert_eq!(previous.dest_path.as_deref(), Some(file.file_path.as_str()));
-    SqlRuntime::execute_write(
-        &fixture.datastore,
-        "fixture_additional_episode_file",
-        "UPDATE file_episode_map SET role = 'additional' WHERE file_id = {} AND episode_id = 'linked-episode'",
-        vec![SqlArg::Text(file.id.clone())],
-    ).await.unwrap();
+    let bytes = offer_fixture_media();
+    let mut destination_bytes = bytes.clone();
+    let saved_destination = fixture.library.path().join("fixture-displaced-file.mkv");
+    match scenario {
+        OfferImportScenario::AdditionalEpisodeFile => {
+            SqlRuntime::execute_write(
+                &fixture.datastore,
+                "fixture_additional_episode_file",
+                "UPDATE file_episode_map SET role = 'additional' WHERE file_id = {} AND episode_id = 'linked-episode'",
+                vec![SqlArg::Text(file.id.clone())],
+            ).await.unwrap();
+        }
+        OfferImportScenario::DifferentDestinationBytes => {
+            destination_bytes[0] ^= 1;
+            tokio::fs::write(&file.file_path, &destination_bytes)
+                .await
+                .unwrap();
+        }
+        OfferImportScenario::MissingDestinationFile => {
+            tokio::fs::rename(&file.file_path, &saved_destination)
+                .await
+                .unwrap();
+        }
+        _ => unreachable!("scenario must exercise an occupied offer destination"),
+    }
     SqlRuntime::execute_write(
         &fixture.datastore,
         "fixture_interrupt_occupied_offer_import",
         "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
         vec![SqlArg::Text(previous.import_id.clone())],
-    ).await.unwrap();
+    )
+    .await
+    .unwrap();
 
     let refused = tokio::time::timeout(
         crate::common::WAIT_UNTIL_TIMEOUT,
-        Box::pin(scryer_application::import_completed_download(app, actor, item)),
-    ).await.unwrap().unwrap();
+        Box::pin(scryer_application::import_completed_download(
+            app, actor, item,
+        )),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(refused.import_id, previous.import_id);
     assert_eq!(refused.decision, ImportDecision::Failed);
     assert_eq!(
@@ -3527,10 +3592,40 @@ async fn check_occupied_offer_destination(fixture: &OfferImportFixture) {
         Some(scryer_application::error_reasons::import::OFFER_DESTINATION_OCCUPIED)
     );
     assert!(!refused.release_burned);
-    let bytes = offer_fixture_media();
     assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
-    assert_eq!(tokio::fs::read(&file.file_path).await.unwrap(), bytes);
-    let record = fixture.imports.get_import_by_id(&refused.import_id).await.unwrap().unwrap();
+    if matches!(scenario, OfferImportScenario::MissingDestinationFile) {
+        assert_eq!(
+            tokio::fs::read(&file.file_path).await.unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        assert_eq!(tokio::fs::read(saved_destination).await.unwrap(), bytes);
+    } else {
+        assert_eq!(
+            tokio::fs::read(&file.file_path).await.unwrap(),
+            destination_bytes
+        );
+    }
+    let rows = fixture
+        .media_files
+        .list_media_files_for_title(title_id)
+        .await
+        .unwrap();
+    assert!(
+        rows.iter()
+            .any(|row| row.id == file.id && row.file_path == file.file_path)
+    );
+    let history = fixture.client.list_history().await.unwrap();
+    assert!(
+        history
+            .iter()
+            .any(|row| row.download_client_item_id == item.download_client_item_id)
+    );
+    let record = fixture
+        .imports
+        .get_import_by_id(&refused.import_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(record.status, scryer_domain::ImportStatus::Failed);
     let saved: scryer_domain::ImportResult =
         serde_json::from_str(&record.result_json.unwrap()).unwrap();
