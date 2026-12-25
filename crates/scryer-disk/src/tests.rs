@@ -97,6 +97,10 @@ struct Scripted {
     hides_links: Mutex<bool>,
     /// What a resolve of a path answers; the path itself when absent.
     resolved: Mutex<HashMap<PathBuf, PathBuf>>,
+    /// The device every folder is on, for a test about its filesystem's type.
+    device: Mutex<Option<u64>>,
+    /// Whether that filesystem is a FUSE mount.
+    fuse: Mutex<bool>,
 }
 
 impl Scripted {
@@ -362,6 +366,14 @@ impl DiskBackend for Scripted {
         self.record("statfs", dir)?;
         Ok(*self.hides_links.lock().unwrap())
     }
+    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
+        self.record("device_of", dir)?;
+        Ok(*self.device.lock().unwrap())
+    }
+    fn is_fuse(&self, dir: &Path) -> io::Result<bool> {
+        self.record("is_fuse", dir)?;
+        Ok(*self.fuse.lock().unwrap())
+    }
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.record("remove_file", path)
     }
@@ -520,6 +532,7 @@ fn p(path: &str) -> PathBuf {
 mod aside;
 mod behind_link;
 mod copying;
+mod fuse;
 mod guard;
 mod hashed;
 mod link;

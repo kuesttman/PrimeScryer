@@ -22,6 +22,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::cache::key_of;
 use super::copy::{
     Cause, Check, Copied, CopyPermit, Depth, Evidence, Landing, Opening, Phase, Step, Watch,
     WriteFail, Writing, resumable_staging_path, staged_name_is_free, write_copy,
@@ -531,7 +532,9 @@ impl Disk {
     /// Place `source` at `dest` as `policy` says.
     ///
     /// A move renames where it can: exclusively where the filesystem offers
-    /// that, by reserving a name beside the destination otherwise. A move a
+    /// that, by reserving a name beside the destination otherwise, and on a
+    /// FUSE mount, which may upload a reservation over the file later, by a
+    /// plain rename once the destination reads as missing. A move a
     /// rename cannot make copies through that reserved name, proves the copy,
     /// puts it under the real name without replacing, and only then removes
     /// the source. A symlink is re-created rather than having the file it
@@ -1041,7 +1044,7 @@ impl Disk {
     /// that reason. Where there is none the staged file is linked into
     /// place, which refuses an existing destination in the same call, and
     /// only a volume with neither reserves the name and renames over the
-    /// reservation.
+    /// reservation, or on a FUSE mount renames once the name reads as missing.
     pub(crate) fn promote_staged_blocking(
         &self,
         staged: &Path,
@@ -1234,8 +1237,19 @@ impl Job<'_> {
             Some(Ok(())) => return Ok(Done::Renamed),
             Some(Err(error)) if needs_copy(&error) => return self.across_volumes(error),
             Some(Err(error)) => return Err(Fail::of(error, Side::Either)),
-            // No exclusive rename here; reserve a name instead.
+            // No exclusive rename here; reserve a name instead, but on a
+            // FUSE mount, which may upload a reservation over the file later.
             None => {}
+        }
+        if let Some(renamed) = self.rename_unreserved(dest) {
+            return match renamed {
+                Ok(()) => Ok(Done::Renamed),
+                Err(error) if needs_copy(&error) => self.across_volumes(error),
+                Err(error) => {
+                    self.note_left(&error);
+                    Err(Fail::of(error, Side::Either))
+                }
+            };
         }
 
         // Reserving fails closed: if no name can be reserved, the move does
@@ -1274,6 +1288,19 @@ impl Job<'_> {
             Some(left) => fail.noting(&left),
             None => fail,
         })
+    }
+
+    /// Renames the source to `name` without reserving it, where the name is
+    /// on a mount that must not be given a reservation; see
+    /// [`Disk::rename_unreserved`].
+    fn rename_unreserved(&self, name: &Path) -> Option<Result<(), DiskError>> {
+        let (disk, source) = (self.disk, self.source);
+        let renamed = disk.rename_unreserved(source, name)?;
+        disk.inner.cache.evict_subtree(&key_of(source));
+        disk.inner.cache.evict_subtree(&key_of(name));
+        Some(renamed.map_err(|unmoved| {
+            DiskError::new(DiskVerb::Move, source, unmoved.error).leaving(unmoved.left)
+        }))
     }
 
     /// Whether a move a rename cannot make may be copied. A move never takes
@@ -1994,15 +2021,24 @@ impl Job<'_> {
         for _ in 0..10 {
             let id = uuid::Uuid::new_v4().simple().to_string();
             let intermediate = parent.join(format!(".scryer-move-{}", &id[..8]));
-            if self.claim(&intermediate).is_err() {
-                continue;
-            }
-            // The claim only reserved the name; the rename replaces it.
-            match disk.move_replacing_blocking(source, &intermediate) {
+            let moved = match self.rename_unreserved(&intermediate) {
+                Some(Ok(())) => Ok(()),
+                // Nothing was reserved, so there is nothing to release.
+                Some(Err(error)) => {
+                    self.note_left(&error);
+                    return Err(Fail::of(error, Side::Either));
+                }
+                None if self.claim(&intermediate).is_err() => continue,
+                // The claim only reserved the name; the rename replaces it.
+                None => disk
+                    .move_replacing_blocking(source, &intermediate)
+                    .map(|_| ()),
+            };
+            match moved {
                 // Neither hop may replace a file: on a case-sensitive volume
                 // the destination is a different file whose name differs only
                 // in case.
-                Ok(_) => {
+                Ok(()) => {
                     return match self.promote(&intermediate, dest) {
                         Ok(()) => Ok(Done::Renamed),
                         Err(fail) => {

@@ -433,6 +433,19 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
         let _ = dir;
         Ok(false)
     }
+    /// The device the folder `dir` is on, links followed; `None` where the
+    /// platform gives none, or has no filesystem [`Self::is_fuse`] tells.
+    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
+        let _ = dir;
+        Ok(None)
+    }
+    /// Whether the filesystem the folder `dir` is on is a FUSE mount. Asked
+    /// once per device and [`super::fuse::TYPE_REUSE`], only when a rename
+    /// found no exclusive rename there.
+    fn is_fuse(&self, dir: &Path) -> io::Result<bool> {
+        let _ = dir;
+        Ok(false)
+    }
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
     fn read_link(&self, path: &Path) -> io::Result<PathBuf>;
     fn remove_file(&self, path: &Path) -> io::Result<()>;
@@ -665,6 +678,33 @@ impl DiskBackend for SystemBackend {
             let _ = dir;
             Ok(false)
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(dir).map(|metadata| Some(metadata.dev()))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn is_fuse(&self, dir: &Path) -> io::Result<bool> {
+        use std::os::unix::ffi::OsStrExt;
+        /// `FUSE_SUPER_MAGIC` of `linux/magic.h`, shared by every FUSE mount.
+        const FUSE: u32 = 0x6573_5546;
+        let c_path = std::ffi::CString::new(dir.as_os_str().as_bytes())
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        // SAFETY: `statfs` fills a zeroed struct we own for a valid,
+        // NUL-terminated path that outlives the call.
+        let buf = unsafe {
+            let mut buf: libc::statfs = std::mem::zeroed();
+            if libc::statfs(c_path.as_ptr(), &mut buf) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            buf
+        };
+        // The field's width and sign differ between C libraries; every magic
+        // number is 32 bits.
+        Ok(buf.f_type as u32 == FUSE)
     }
 
     fn list(&self, path: &Path) -> io::Result<Listing> {

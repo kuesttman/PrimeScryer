@@ -59,6 +59,7 @@ pub(crate) mod cache;
 pub mod capacity;
 mod copy;
 mod folder;
+mod fuse;
 mod hashed;
 mod links;
 mod mark;
@@ -745,6 +746,7 @@ struct Inner {
     hash_turns: hashed::HashTurns,
     /// Whole-file reads by path, once a test asked for the count.
     whole_reads: std::sync::OnceLock<Mutex<std::collections::HashMap<PathBuf, usize>>>,
+    fuse_renames: fuse::FuseRenames,
     #[cfg(test)]
     calls: Mutex<std::collections::HashMap<&'static str, u64>>,
     /// Every call by name, in the order made.
@@ -811,6 +813,7 @@ impl Disk {
                 hash_store: std::sync::OnceLock::new(),
                 hash_turns: hashed::HashTurns::default(),
                 whole_reads: std::sync::OnceLock::new(),
+                fuse_renames: fuse::FuseRenames::default(),
                 #[cfg(test)]
                 calls: Mutex::default(),
                 #[cfg(test)]
@@ -1579,6 +1582,8 @@ impl Disk {
     /// and renaming over the reservation, which is removed again if the
     /// rename fails and it still reads as empty. For a caller that reserves the name whatever the
     /// filesystem offers; anything else uses [`Self::move_exclusive_blocking`].
+    /// A FUSE mount is given no reservation, which it could upload over the
+    /// file later: `dest` is read instead, and a plain rename follows.
     /// A failure that left something at `dest` says so in [`DiskError::left`].
     pub fn move_claimed_blocking(
         &self,
@@ -1586,16 +1591,11 @@ impl Disk {
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
         self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
-        let result = self.call("rename_claimed", || {
-            self.inner.backend.rename_claimed(source, dest)
-        });
+        let result = self.rename_reserving(source, dest);
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
-        result.map(|()| MoveOutcome::Renamed).map_err(|failed| {
-            let left = failed
-                .reservation_left
-                .then(|| Leftover::AtReservedName { at: dest.into() });
-            DiskError::new(DiskVerb::Move, source, failed.error).leaving(left)
+        result.map(|()| MoveOutcome::Renamed).map_err(|unmoved| {
+            DiskError::new(DiskVerb::Move, source, unmoved.error).leaving(unmoved.left)
         })
     }
 
@@ -2322,17 +2322,25 @@ impl Disk {
     fn rename_exclusive(&self, source: &Path, dest: &Path) -> Result<(), Unmoved> {
         match self.try_rename_no_replace(source, dest) {
             Some(result) => Ok(result?),
-            None => self
-                .call("rename_claimed", || {
-                    self.inner.backend.rename_claimed(source, dest)
-                })
-                .map_err(|failed| Unmoved {
-                    error: failed.error,
-                    left: failed
-                        .reservation_left
-                        .then(|| Leftover::AtReservedName { at: dest.into() }),
-                }),
+            None => self.rename_reserving(source, dest),
         }
+    }
+
+    /// A claim of the destination and a rename over it, except on a FUSE
+    /// mount, which may upload the claim over the file later.
+    fn rename_reserving(&self, source: &Path, dest: &Path) -> Result<(), Unmoved> {
+        if let Some(result) = self.rename_unreserved(source, dest) {
+            return result;
+        }
+        self.call("rename_claimed", || {
+            self.inner.backend.rename_claimed(source, dest)
+        })
+        .map_err(|failed| Unmoved {
+            error: failed.error,
+            left: failed
+                .reservation_left
+                .then(|| Leftover::AtReservedName { at: dest.into() }),
+        })
     }
 
     /// The exclusive rename, or `None` where the filesystem has none. A root
