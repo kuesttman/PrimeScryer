@@ -1482,7 +1482,7 @@ impl AppUseCase {
         episode_orders: &[scryer_domain::EpisodeOrderSet],
         tmdb: &scryer_domain::TmdbReleaseNumbering,
     ) {
-        use scryer_domain::{ReleaseNumbering, TmdbReleaseNumbering};
+        use scryer_domain::{NumberingBridgeSource, ReleaseNumbering, TmdbReleaseNumbering};
 
         let preference = ReleaseNumbering::from_title_tags(&title.tags);
         let pinned = preference.forced_season_type().is_some();
@@ -1789,7 +1789,7 @@ impl AppUseCase {
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) -> AppResult<()> {
-        let Some(bridge) = bridge.filter(|bridge| bridge.source == NumberingBridgeSource::AnimeCommunity) else {
+        let Some(bridge) = bridge.filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::AnimeCommunity) else {
             return Ok(());
         };
         let _layout_writes = library_layout_write_lock().lock().await;
