@@ -257,14 +257,22 @@ function viewForPendingImportFacet(
   }
 }
 
-function pendingImportKnownTitleHref(item: PendingImportItem): string | null {
+function pendingImportKnownTitleHref(
+  item: PendingImportItem,
+  librarySlugById: ReadonlyMap<string, string>,
+): string | null {
   const titleId = item.titleId?.trim();
   if (!titleId) {
     return null;
   }
 
   const titleSlug = item.titleSlug?.trim() || null;
-  const librarySlug = item.librarySlug?.trim() || null;
+  // The queue rows do not carry the library slug. It comes from the library
+  // list at render time, so the list arriving never reads the queue again.
+  const librarySlug =
+    item.librarySlug?.trim() ||
+    librarySlugById.get(item.libraryId)?.trim() ||
+    null;
   const path = buildOverviewDetailPath(
     viewForPendingImportFacet(item.facet),
     librarySlug,
@@ -546,9 +554,19 @@ export const PendingImportsContainer = React.memo(
           }
           const nextLibraries = (data?.libraries ?? []) as LibraryRecord[];
           setLibraries(nextLibraries);
-          setSelectedLibraryIds((current) =>
-            normalizeLibraryFilterSelection(current, nextLibraries),
-          );
+          // The filter is a request variable. It keeps its identity unless
+          // the libraries that arrived really change it (a selected library
+          // is gone), so loading them does not read the queue a second time.
+          setSelectedLibraryIds((current) => {
+            const next = normalizeLibraryFilterSelection(
+              current,
+              nextLibraries,
+            );
+            return next.length === current.length &&
+              next.every((libraryId, index) => libraryId === current[index])
+              ? current
+              : next;
+          });
         })
         .catch((error) => {
           if (!cancelled) {
@@ -632,20 +650,14 @@ export const PendingImportsContainer = React.memo(
           throw queryError;
         }
 
-        const connection = (data?.pendingImports ?? {
+        return (data?.pendingImports ?? {
           totalCount: 0,
           items: [],
         }) as PendingImportConnection;
-        return {
-          ...connection,
-          items: connection.items.map((item) => ({
-            ...item,
-            librarySlug:
-              item.librarySlug ?? librarySlugById.get(item.libraryId) ?? null,
-          })),
-        };
       },
-      [client, librarySlugById, selectedLibraryIds, view],
+      // Only what the request sends. Anything used to display the rows stays
+      // out of here: a new identity re-runs both queue loads.
+      [client, selectedLibraryIds, view],
     );
 
     const refresh = React.useCallback(
@@ -1024,8 +1036,6 @@ export const PendingImportsContainer = React.memo(
           titleId: title.id,
           titleName: title.name,
           titleSlug: title.slug ?? item.titleSlug ?? null,
-          librarySlug:
-            item.librarySlug ?? librarySlugById.get(item.libraryId) ?? null,
         };
 
         setPendingConnection((current) => {
@@ -1060,7 +1070,7 @@ export const PendingImportsContainer = React.memo(
           }));
         }
       },
-      [librarySlugById],
+      [],
     );
 
     const handleResolve = React.useCallback(
@@ -1681,7 +1691,10 @@ export const PendingImportsContainer = React.memo(
             const isIgnoring = ignoringItemId !== null;
             const isBusy =
               isResolving || isIgnoring || (isActive && bindingLoading);
-            const knownTitleHref = pendingImportKnownTitleHref(item);
+            const knownTitleHref = pendingImportKnownTitleHref(
+              item,
+              librarySlugById,
+            );
             const knownTitleLabel = pendingImportKnownTitleLabel(item);
             const libraryLabel =
               item.libraryName ??
@@ -1757,6 +1770,7 @@ export const PendingImportsContainer = React.memo(
         handleResolve,
         ignoringItemId,
         libraryNameById,
+        librarySlugById,
         resolvingItemId,
         searchError,
         searchQuery,
@@ -1888,7 +1902,9 @@ export const PendingImportsContainer = React.memo(
                     : ""
                 }
                 knownTitleHref={
-                  reviewItem ? pendingImportKnownTitleHref(reviewItem) : null
+                  reviewItem
+                    ? pendingImportKnownTitleHref(reviewItem, librarySlugById)
+                    : null
                 }
                 knownTitleLabel={
                   reviewItem ? pendingImportKnownTitleLabel(reviewItem) : ""
