@@ -2082,7 +2082,7 @@ async fn postgres_catalog_http_offer_imports_films_and_episodes_to_the_linked_ta
         .await
         .unwrap();
     use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
-    postgres::replay_source_catalog_for_fresh_install(&pool, None, true)
+    postgres::replay_source_catalog_for_fresh_install(&pool, None)
         .await
         .unwrap();
     ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
@@ -2568,7 +2568,7 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         .add_file("occupied-media", "offer-occupied", 1280, 720)
         .await;
     sqlx::query("UPDATE media_files SET file_path = ? WHERE id = ?")
-        .bind(incumbent.to_string_lossy().as_ref())
+        .bind(incumbent.to_string_lossy().into_owned())
         .bind("occupied-media")
         .execute(harness.ctx.db.pool())
         .await
