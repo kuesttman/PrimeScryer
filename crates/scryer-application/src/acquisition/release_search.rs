@@ -4907,9 +4907,9 @@ impl AppUseCase {
     /// A title walk already holds the title's episodes, so it reads the scale
     /// off them rather than asking the catalog again.
     /// The title's catalog episodes for the community-numbering collision
-    /// check, read only when the title has a bridge to translate through.
+    /// check, read only for non-empty bridges that can widen indexer searches.
     ///
-    /// `None` without a bridge, and when the read fails: the bridge's own
+    /// When the read fails, the bridge's own
     /// ranges still stand in as the oracle of real episodes, so a failed read
     /// narrows the check rather than failing the search.
     async fn community_numbering_catalog_episodes(
@@ -4918,7 +4918,9 @@ impl AppUseCase {
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
         reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
     ) -> Option<std::sync::Arc<Vec<Episode>>> {
-        if bridge.is_none_or(scryer_domain::AnimeNumberingBridge::is_empty) {
+        if bridge.is_none_or(|bridge| {
+            bridge.is_empty() || bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+        }) {
             return None;
         }
         let episodes = match reads.filter(|reads| reads.covers(&title.id)) {
