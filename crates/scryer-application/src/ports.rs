@@ -7093,6 +7093,32 @@ pub trait QualityProfileSlotRepository: Send + Sync {
         ))
     }
 
+    /// One page of a library's titles that keep several files for one film
+    /// or episode, or a version in another folder, by name then id, with
+    /// what the catalog stores about those files. Every read of the page
+    /// comes from one view of the catalog, and none of them touches a file.
+    /// A page holds at most the request's titles and ends early, at a title,
+    /// once it holds the request's files.
+    async fn version_facts_page(
+        &self,
+        _request: &scryer_domain::version_slot_plan::VersionFactsRequest,
+    ) -> AppResult<scryer_domain::version_slot_plan::VersionFactsPage> {
+        Err(crate::AppError::Repository(
+            "reading titles' versions is unavailable".to_string(),
+        ))
+    }
+
+    /// How many titles [`Self::version_facts_page`] lists for a library, as
+    /// one `COUNT` statement.
+    async fn version_facts_totals(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<scryer_domain::version_slot_plan::VersionFactsTotals> {
+        Err(crate::AppError::Repository(
+            "counting titles' versions is unavailable".to_string(),
+        ))
+    }
+
     /// Switch one added quality profile on or off for many titles, in one
     /// transaction. Switching off stores the choice for each title, keeping
     /// any quality profile the title chose for the key, and retires what

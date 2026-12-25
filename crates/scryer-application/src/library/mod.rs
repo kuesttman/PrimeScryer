@@ -13,6 +13,7 @@ pub mod recycle_bin;
 pub(crate) mod rename;
 pub(crate) mod title_matching;
 pub(crate) mod user_delete;
+pub mod version_slot_plan;
 #[path = "library.rs"]
 pub(crate) mod workflow;
 

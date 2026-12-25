@@ -1730,6 +1730,10 @@ pub use library::profile_slots::{
     LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
     TitleQualityProfileOrigin, TitleQualityProfileView, parse_quality_profile_key,
 };
+pub use library::version_slot_plan::{
+    TitleVersionSlotPlan, VERSION_OUTSIDE_FOLDER_SCAN_REASON, VERSION_SLOT_PLAN_DEFAULT_TITLES,
+    VERSION_SLOT_PLAN_MAX_TITLES, VersionSlotPlanFile, VersionSlotPlanPage, VersionSlotPlanSlot,
+};
 pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
