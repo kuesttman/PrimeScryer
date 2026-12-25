@@ -1508,18 +1508,12 @@ impl AnimeCommunitySeason {
 pub enum TmdbReleaseNumbering {
     #[default]
     NotRequested,
-    /// A temporary failure may still return usable ranges from another source.
+    /// An incomplete or uncertain answer may still carry usable ranges.
     Unavailable(Option<NumberingBridge>),
     /// An authoritative answer, including the absence of a usable map.
     Consulted(Option<NumberingBridge>),
-    /// The bridge to use in Auto instead of the legacy community bridge.
-    /// It can be a rebased community bridge, a TMDB release bridge, or absent
-    /// when TMDB already uses release coordinates. Pinned layouts still use
-    /// the legacy bridge.
-    LegacyOverride {
-        bridge: Option<NumberingBridge>,
-        unavailable: bool,
-    },
+    /// The release order matches every regular episode in the TMDB catalog.
+    Canonical,
 }
 
 impl AnimeNumberingBridge {

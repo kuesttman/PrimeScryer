@@ -1471,21 +1471,6 @@ impl AppUseCase {
         self.hydrate_titles_bulk_cancellable(targets, None).await
     }
 }
-fn community_bridge_for_hydration<'a>(
-    preference: scryer_domain::ReleaseNumbering,
-    legacy: Option<&'a scryer_domain::AnimeNumberingBridge>,
-    tmdb: &'a scryer_domain::TmdbReleaseNumbering,
-) -> Option<&'a scryer_domain::AnimeNumberingBridge> {
-    use scryer_domain::{NumberingBridgeSource, ReleaseNumbering, TmdbReleaseNumbering};
-
-    match (preference, tmdb) {
-        (ReleaseNumbering::Auto, TmdbReleaseNumbering::LegacyOverride { bridge, .. }) => bridge
-            .as_ref()
-            .filter(|bridge| bridge.source == NumberingBridgeSource::AnimeCommunity),
-        _ => legacy,
-    }
-}
-
 impl AppUseCase {
     /// Replace the bridge with the best admitted order from this hydration.
     /// A partial response cannot evict the stored order it did not consult.
@@ -1500,18 +1485,18 @@ impl AppUseCase {
 
         let preference = ReleaseNumbering::from_title_tags(&title.tags);
         let pinned = preference.forced_season_type().is_some();
-        let bridge = community_bridge_for_hydration(preference, bridge, tmdb);
-        let (map, consulted) = match tmdb {
-            TmdbReleaseNumbering::NotRequested => (None, false),
-            TmdbReleaseNumbering::Unavailable(map) => (map.as_ref(), false),
-            TmdbReleaseNumbering::Consulted(map) => (map.as_ref(), true),
-            TmdbReleaseNumbering::LegacyOverride { bridge, unavailable } => (
-                bridge.as_ref().filter(|bridge| bridge.source == NumberingBridgeSource::TmdbRelease),
-                !unavailable,
-            ),
+        let map = match tmdb {
+            TmdbReleaseNumbering::Unavailable(map) | TmdbReleaseNumbering::Consulted(map) => {
+                map.as_ref()
+            }
+            TmdbReleaseNumbering::NotRequested | TmdbReleaseNumbering::Canonical => None,
         };
         let mut preserve = Vec::new();
-        let authoritative_tmdb = preference == ReleaseNumbering::Auto && consulted && map.is_some();
+        if matches!(tmdb, TmdbReleaseNumbering::Unavailable(_)) {
+            preserve.push(NumberingBridgeSource::AnimeCommunity);
+        }
+        let authoritative_tmdb = preference == ReleaseNumbering::Auto
+            && matches!(tmdb, TmdbReleaseNumbering::Consulted(Some(_)) | TmdbReleaseNumbering::Canonical);
         if (bridge.is_none() || pinned) && episode_orders.is_empty() && !authoritative_tmdb {
             preserve.extend(
                 [NumberingBridgeSource::TvdbAlternate, NumberingBridgeSource::TvdbDvd]
@@ -1533,8 +1518,9 @@ impl AppUseCase {
             }
         };
         if preference == ReleaseNumbering::Auto
-            && !consulted
-            && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())
+            && (matches!(tmdb, TmdbReleaseNumbering::Unavailable(_))
+                || (matches!(tmdb, TmdbReleaseNumbering::NotRequested)
+                    && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())))
         {
             preserve.push(NumberingBridgeSource::TmdbRelease);
         }
@@ -2018,12 +2004,10 @@ impl AppUseCase {
         // seasons keep it available after SMG stops numbering the entries:
         // the library is still laid out by them.
         if has_episodes {
-            if community_bridge_for_hydration(
-                scryer_domain::ReleaseNumbering::from_title_tags(&title.tags),
-                result.anime_numbering_bridge.as_ref(),
-                &result.tmdb_release_numbering,
-            )
-            .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
+            if result
+                .anime_numbering_bridge
+                .as_ref()
+                .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
             {
                 metadata_update.extra_tags.push(format!(
                     "{}{}",
@@ -2139,12 +2123,8 @@ impl AppUseCase {
         )
         .await;
         if has_episodes {
-            let bridge = community_bridge_for_hydration(
-                scryer_domain::ReleaseNumbering::from_title_tags(&title.tags),
-                result.anime_numbering_bridge.as_ref(),
-                &result.tmdb_release_numbering,
-            );
-            self.write_library_layout_after_hydration(&title, bridge).await;
+            self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
+                .await;
         }
 
         tracing::debug!(
@@ -3047,10 +3027,13 @@ mod numbering_bridge_replacement_tests {
             }
         }
 
-        for answer in [
-            TmdbReleaseNumbering::NotRequested,
-            TmdbReleaseNumbering::Unavailable(None),
-            TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
+        for (answer, expected) in [
+            (TmdbReleaseNumbering::NotRequested, NumberingBridgeSource::TvdbAlternate),
+            (TmdbReleaseNumbering::Unavailable(None), NumberingBridgeSource::TmdbRelease),
+            (
+                TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
+                NumberingBridgeSource::TmdbRelease,
+            ),
         ] {
             shows
                 .replace_anime_numbering_bridge(&title.id, Some(&tmdb))
@@ -3060,7 +3043,7 @@ mod numbering_bridge_replacement_tests {
                 .await;
             assert_eq!(
                 stored_source(&app, &title.id).await,
-                Some(NumberingBridgeSource::TvdbAlternate),
+                Some(expected),
                 "{answer:?}"
             );
         }
