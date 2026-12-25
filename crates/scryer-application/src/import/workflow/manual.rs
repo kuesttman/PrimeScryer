@@ -5761,6 +5761,25 @@ async fn execute_queued_manual_import_pass(
     outcome
 }
 
+async fn queued_manual_release_evidence(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    payload: &ManualImportRequestPayload,
+) -> AppResult<ReleaseEvidence> {
+    match payload.release_evidence.clone() {
+        Some(release_evidence) => Ok(release_evidence),
+        None => resolve_release_evidence_for_completed_download(app, completed, None)
+            .await
+            .map_err(|error| {
+                if completed.client_type == "http" {
+                    defer_manual_import_evidence_error(error)
+                } else {
+                    error
+                }
+            }),
+    }
+}
+
 async fn execute_queued_manual_import_with_outcome_inner(
     app: &AppUseCase,
     import_id: &str,
@@ -5862,18 +5881,6 @@ async fn execute_queued_manual_import_with_outcome_inner(
     {
         return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
     }
-    let release_evidence = match payload.release_evidence.clone() {
-        Some(release_evidence) => release_evidence,
-        None => resolve_release_evidence_for_completed_download(app, &completed, None)
-            .await
-            .map_err(|error| {
-                if client_type == "http" && !offer_completion {
-                    defer_manual_import_evidence_error(error)
-                } else {
-                    error
-                }
-            })?,
-    };
     if offer_completion {
         drop(preparation_permit);
         validate_manual_offer_mapping(app, &completed, title_id, &payload.files).await?;
@@ -5888,6 +5895,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
         if previous.is_some() {
             return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
         }
+        let release_evidence = queued_manual_release_evidence(app, &completed, payload).await?;
         let (result, refusal) = Box::pin(execute_history_retry(
             app, &actor, import_id, &completed, &release_evidence, Some(title_id), None,
         )).await?;
@@ -5908,6 +5916,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
             cleanup_retry: None,
         });
     }
+    let release_evidence = queued_manual_release_evidence(app, &completed, payload).await?;
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
     {
