@@ -80,6 +80,8 @@ macro_rules! on_both_engines_with_catalog {
     )+};
 }
 
+pub(crate) use on_both_engines_with_catalog;
+
 mod comparison;
 mod comparison_services;
 mod decisions;
@@ -91,9 +93,9 @@ mod sources;
 mod sync;
 
 /// One fresh database with the catalog tables, and the store over it.
-pub(super) struct Harness {
+pub(crate) struct Harness {
     pub(super) store: CatalogSourceStore,
-    pub(super) datastore: StoreDatastore,
+    pub(crate) datastore: StoreDatastore,
     scratch: Option<(sqlx::PgPool, String)>,
 }
 
@@ -102,7 +104,7 @@ impl Harness {
         Self::sqlite_with(false).await
     }
 
-    pub(super) async fn sqlite_with_catalog() -> Self {
+    pub(crate) async fn sqlite_with_catalog() -> Self {
         Self::sqlite_with(true).await
     }
 
@@ -140,7 +142,7 @@ impl Harness {
         Self::postgres_with(test, false).await
     }
 
-    pub(super) async fn postgres_with_catalog(test: &str) -> Option<Self> {
+    pub(crate) async fn postgres_with_catalog(test: &str) -> Option<Self> {
         Self::postgres_with(test, true).await
     }
 
@@ -187,7 +189,7 @@ impl Harness {
         })
     }
 
-    pub(super) async fn finish(self) {
+    pub(crate) async fn finish(self) {
         if let StoreDatastore::Postgres { pool } = &self.datastore {
             pool.close().await;
         }
@@ -209,21 +211,21 @@ impl Harness {
     }
 
     /// Runs one write outside the store, for seeding.
-    pub(super) async fn exec(&self, sql: &str, args: Vec<SqlArg>) -> u64 {
+    pub(crate) async fn exec(&self, sql: &str, args: Vec<SqlArg>) -> u64 {
         SqlRuntime::execute_write(&self.datastore, "catalog_store_test_seed", sql, args)
             .await
             .expect("the seed statement runs")
     }
 
     /// Reads rows outside the store, for assertions.
-    pub(super) async fn rows(&self, sql: &str, args: &[SqlArg]) -> Vec<SqlRow> {
+    pub(crate) async fn rows(&self, sql: &str, args: &[SqlArg]) -> Vec<SqlRow> {
         SqlRuntime::fetch_all(self.datastore.read_exec(), sql, args)
             .await
             .expect("the read runs")
     }
 
     /// `SELECT COUNT(*) AS n ...` as a number.
-    pub(super) async fn count(&self, sql: &str, args: &[SqlArg]) -> i64 {
+    pub(crate) async fn count(&self, sql: &str, args: &[SqlArg]) -> i64 {
         let rows = self.rows(sql, args).await;
         rows.first().expect("one row").i64("n").expect("a count")
     }

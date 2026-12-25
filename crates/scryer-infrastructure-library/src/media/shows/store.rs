@@ -2,10 +2,10 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
-    CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate,
-    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
-    TitleExternalIdLookup,
+    CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeMerge,
+    EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary,
+    ScopedExternalId, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository,
+    TitleCatalogFilter, TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -13,6 +13,8 @@ use scryer_domain::{
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
+
+mod episode_merge;
 
 use super::bridge_cache::AnimeNumberingBridgeCache;
 use crate::media::canonical_tags::{
@@ -706,6 +708,24 @@ impl ShowRepository for ShowStore {
         SqlRuntime::run_in_transaction(&self.datastore, "set_episodes_monitored", move |tx| {
             let episode_ids = episode_ids.clone();
             Box::pin(async move { set_episodes_monitored_tx(tx, &episode_ids, monitored).await })
+        })
+        .await
+    }
+
+    async fn list_episode_ids_in_use(&self, episode_ids: &[String]) -> AppResult<Vec<String>> {
+        episode_merge::list_episode_ids_in_use(self.read_target(), episode_ids).await
+    }
+
+    async fn merge_episodes(&self, title_id: &str, merges: &[EpisodeMerge]) -> AppResult<u64> {
+        if merges.is_empty() {
+            return Ok(0);
+        }
+        let title_id = title_id.to_string();
+        let merges = merges.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "merge_episodes", move |tx| {
+            let title_id = title_id.clone();
+            let merges = merges.clone();
+            Box::pin(async move { episode_merge::merge_episodes_tx(tx, &title_id, &merges).await })
         })
         .await
     }
@@ -5279,3 +5299,6 @@ mod collection_ordered_path_tests {
 
 #[cfg(test)]
 mod bridge_cache_tests;
+
+#[cfg(test)]
+mod episode_merge_tests;
