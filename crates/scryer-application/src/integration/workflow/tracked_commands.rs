@@ -482,6 +482,10 @@ fn carry_stored_import_result(staged: &DownloadQueueItem, item: &mut DownloadQue
         item.attention_reason.clone_from(&staged.attention_reason);
         item.attention_reason_code.clone_from(&staged.attention_reason_code);
         item.attention_declared_extent.clone_from(&staged.attention_declared_extent);
+    } else if staged.attention_reason_code.as_deref()
+        == Some(crate::error_reasons::import::OFFER_SOURCE_RETAINED)
+    {
+        item.attention_reason_code.clone_from(&staged.attention_reason_code);
     }
 }
 

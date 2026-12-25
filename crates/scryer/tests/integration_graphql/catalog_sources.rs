@@ -2098,7 +2098,10 @@ async fn postgres_catalog_http_offer_imports_films_and_episodes_to_the_linked_ta
 
 async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     use scryer_application::catalog_sources::offer_resolution::OfferUrlResolver;
-    use scryer_application::{DownloadClient, DownloadClientConfigRepository, MediaFileRepository};
+    use scryer_application::{
+        ClientJobLocator, DownloadClient, DownloadClientConfigRepository,
+        DownloadSubmissionIdentity, DownloadSubmissionRepository, MediaFileRepository,
+    };
     use scryer_domain::{DownloadClientConfig, ImportDecision, download_identity::DownloadId};
     use scryer_infrastructure_acquisition::downloads::{
         clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore,
@@ -2293,6 +2296,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     );
     let media_files = Arc::new(MediaFileStore::new(datastore.clone()));
     let imports = Arc::new(ImportStore::new(datastore.clone()));
+    let submissions = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
+    let (commands, command_rx) = tokio::sync::mpsc::channel(4);
     harness.app = harness.app.with_test_overrides(|builder| {
         builder
             .with_download_client(client.clone())
@@ -2301,7 +2306,10 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .with_import_artifacts(imports.clone())
             .with_imports(imports)
             .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
-            .with_download_submissions(Arc::new(DownloadSubmissionStore::new(datastore.clone())))
+            .with_download_submissions(submissions.clone())
+            .with_tracked_download_handle(
+                scryer_application::tracked_downloads::TrackedDownloadHandle::new(commands),
+            )
     });
     harness.schema =
         scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
@@ -2381,13 +2389,88 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
     }
 
+    let legacy = completions
+        .iter()
+        .find(|item| {
+            item.download_id.as_deref().is_some_and(|id| {
+                DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)) == Some(ids[1])
+            })
+        })
+        .unwrap();
+    let legacy_locator = ClientJobLocator::new(
+        Some(legacy.client_id.as_str()),
+        &legacy.client_type,
+        &legacy.download_client_item_id,
+    );
+    let legacy_state = scryer_domain::TrackedDownloadState::CompletedWithoutImport;
+    submissions
+        .record_identity_tracked_state_for_download(
+            Some(&ids[1]),
+            &DownloadSubmissionIdentity {
+                download_id: legacy.download_id.clone(),
+            },
+            Some(&legacy_locator),
+            legacy_state.as_str(),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    submissions
+        .update_tracked_state(&legacy_locator, legacy_state.as_str())
+        .await
+        .unwrap();
+
     let stop = tokio_util::sync::CancellationToken::new();
-    let (_commands, command_rx) = tokio::sync::mpsc::channel(4);
     let poller = tokio::spawn(scryer_application::start_download_queue_poller(
         harness.app.clone(),
         stop.child_token(),
         command_rx,
     ));
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let queue = harness
+                .app
+                .list_download_queue_snapshot(&harness.actor)
+                .await
+                .unwrap();
+            if queue.iter().any(|item| {
+                item.download_client_item_id == legacy.download_client_item_id
+                    && item.tracked_state == Some(legacy_state)
+            }) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the legacy item remains eligible for explicit import after startup");
+    assert_eq!(
+        SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM imports WHERE canonical_download_id = {}",
+            &[SqlArg::Text(ids[1].to_string())],
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .i64("total")
+        .unwrap(),
+        0,
+        "the legacy offer must not import until the operator asks",
+    );
+    harness
+        .data(
+            "mutation($input: RetryTrackedDownloadImportInput!) {
+            retryTrackedDownloadImport(input: $input) { kind }
+        }",
+            json!({"input": {
+                "clientId": legacy.client_id,
+                "clientType": legacy.client_type,
+                "downloadClientItemId": legacy.download_client_item_id,
+            }}),
+        )
+        .await;
     tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
         loop {
             let complete = SqlRuntime::fetch_optional(datastore.read_exec(),

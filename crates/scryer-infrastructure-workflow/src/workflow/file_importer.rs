@@ -3691,6 +3691,9 @@ fn reconcile_existing_destination(
             )));
         }
     };
+    if retain_existing_files {
+        return Err(import_destination_occupied(dest));
+    }
     let Some(kind) = existing.kind() else {
         return Err(AppError::Repository(format!(
             "failed to inspect existing import destination {}: no kind was read",
@@ -3757,7 +3760,6 @@ fn reconcile_existing_destination(
     // file stops the import below, as any differing destination does.
     // Probes: one more stat of the name, and only on this path.
     if kind == EntryKind::File
-        && !retain_existing_files
         && existing.is_len(0)
         && size > 0
         && is_abandoned_empty_file(&existing)
@@ -8003,7 +8005,7 @@ mod tests {
 
         assert_eq!(
             error.reason(),
-            Some(scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+            Some(scryer_application::error_reasons::import::DESTINATION_OCCUPIED)
         );
         assert_eq!(std::fs::read(&source).expect("read source"), bytes);
         assert!(std::fs::read(&dest).expect("read destination").is_empty());
