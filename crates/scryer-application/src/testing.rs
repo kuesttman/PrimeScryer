@@ -347,3 +347,9 @@ impl crate::lists::ListPluginProvider for ReloadCountingListPluginProvider {
         Ok(())
     }
 }
+
+/// Runs one fresh grabbed-scope failure scan without running the acquisition scheduler.
+#[cfg(feature = "test-support")]
+pub async fn scan_grabbed_download_failures(app: &AppUseCase) {
+    crate::acquisition_workflow::scan_grabbed_download_failures(app).await;
+}

@@ -2517,6 +2517,143 @@ async fn catalog_http_transfer_failure_records_history_without_automatic_blockli
     assert_eq!(count_blocklist().await, 2);
 }
 
+struct GrabbedFailureHistory(Vec<DownloadQueueItem>);
+
+#[async_trait::async_trait]
+impl DownloadClient for GrabbedFailureHistory {
+    async fn submit_download(
+        &self,
+        _: &scryer_application::DownloadClientAddRequest,
+    ) -> scryer_application::AppResult<scryer_application::DownloadGrabResult> {
+        unreachable!("the grabbed-scope failure scan does not submit downloads")
+    }
+
+    async fn list_history(&self) -> scryer_application::AppResult<Vec<DownloadQueueItem>> {
+        Ok(self.0.clone())
+    }
+}
+
+#[tokio::test]
+async fn grabbed_scope_failure_scan_skips_failed_offers_but_handles_ordinary_http() {
+    use scryer_application::{
+        AcquisitionScopeState, AcquisitionScopeStateRepository, AcquisitionScopeStatus,
+    };
+    use scryer_infrastructure_library::media::libraries::state_store::WantedStore;
+
+    let fixture = Box::pin(prepare_offer_import_fixture(None, false)).await;
+    let offer_job = &fixture.failed_job;
+    let submissions = DownloadSubmissionStore::new(fixture.datastore.clone());
+    let mut downloaded = submissions
+        .find_by_canonical_download_id(&fixture.failed_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let ordinary_id = DownloadId::new();
+    downloaded.download_id = ordinary_id;
+    downloaded.download_client_item_id = "fixture-grabbed-http".into();
+    downloaded.source_title = Some("Automatically Grabbed Film".into());
+    downloaded.purpose = scryer_application::DownloadSubmissionPurpose::Standard;
+    downloaded.request_signature = None;
+    submissions.record_submission(downloaded).await.unwrap();
+
+    let wanted = Arc::new(WantedStore::new(fixture.datastore.clone()));
+    let timestamp = chrono::Utc::now().to_rfc3339();
+    wanted
+        .upsert_acquisition_scope_state(&AcquisitionScopeState {
+            id: "fixture-grabbed-scope".into(),
+            title_id: "failed-movie".into(),
+            title_name: None,
+            title_slug: None,
+            title_facet: None,
+            library_id: None,
+            library_name: None,
+            library_slug: None,
+            episode_id: None,
+            collection_id: None,
+            series_movie_link_id: None,
+            season_number: None,
+            episode_number: None,
+            media_type: "movie".into(),
+            last_search_at: None,
+            status: AcquisitionScopeStatus::Grabbed,
+            grabbed_release: Some(json!({"title": "Automatically Grabbed Film"}).to_string()),
+            landed_bar: None,
+            latest_release_decision: None,
+            mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
+            created_at: timestamp.clone(),
+            updated_at: timestamp,
+        })
+        .await
+        .unwrap();
+    let app_with_history = |history| {
+        fixture.harness.app.with_test_overrides(|builder| {
+            builder
+                .with_acquisition_scope_states(wanted.clone())
+                .with_download_client(Arc::new(GrabbedFailureHistory(history)))
+        })
+    };
+    let event_filter = DomainEventFilter {
+        event_types: Some(vec![
+            DomainEventType::DownloadFailed,
+            DomainEventType::ReleaseBlocklisted,
+        ]),
+        limit: 20,
+        ..Default::default()
+    };
+    let offer_only = app_with_history(vec![offer_job.clone()]);
+    for _ in 0..2 {
+        Box::pin(scryer_application::testing::scan_grabbed_download_failures(
+            &offer_only,
+        ))
+        .await;
+    }
+    assert!(
+        offer_only
+            .list_domain_events(&fixture.harness.actor, &event_filter)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let count_blocklist = || async {
+        SqlRuntime::fetch_optional(
+            fixture.datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM blocklist WHERE title_id = 'failed-movie'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .i64("total")
+        .unwrap()
+    };
+    assert_eq!(count_blocklist().await, 0);
+
+    let mut ordinary_job = offer_job.clone();
+    ordinary_job.id = "fixture-grabbed-http".into();
+    ordinary_job.download_client_item_id = ordinary_job.id.clone();
+    ordinary_job.download_id = Some(ordinary_id.to_wire());
+    ordinary_job.title_name = "Automatically Grabbed Film".into();
+    let both_failed = app_with_history(vec![offer_job.clone(), ordinary_job]);
+    Box::pin(scryer_application::testing::scan_grabbed_download_failures(
+        &both_failed,
+    ))
+    .await;
+    let events = both_failed
+        .list_domain_events(&fixture.harness.actor, &event_filter)
+        .await
+        .unwrap();
+    let failures = events
+        .iter()
+        .filter_map(|event| match &event.payload {
+            DomainEventPayload::DownloadFailed(failed) => failed.download_id.as_deref(),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(failures, ["fixture-grabbed-http"]);
+    assert_eq!(count_blocklist().await, 1);
+}
+
 #[tokio::test]
 async fn catalog_http_offer_recovers_cleanup() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::CleanupRecovery).await;

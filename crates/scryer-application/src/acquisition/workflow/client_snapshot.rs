@@ -891,6 +891,12 @@ pub(crate) fn submission_is_live_claim(
             || tracked_state.is_none(),
     )
 }
+#[cfg(feature = "test-support")]
+pub(crate) async fn scan_grabbed_download_failures(app: &AppUseCase) {
+    let snapshot = DownloadClientSnapshot::build(app).await;
+    check_grabbed_for_failures(app, &snapshot).await;
+}
+
 /// Check grabbed wanted items against the download client. If a grabbed
 /// release has failed in the download client, blocklist it and re-queue the
 /// wanted item for immediate re-search.
@@ -916,15 +922,31 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
             return;
         }
     };
+    let mut submissions = submissions;
+    submissions.retain(|submission| {
+        dl_snapshot.failed_item(
+            submission.download_client_id.as_deref(),
+            &submission.download_client_item_id,
+        ).is_some()
+    });
+    let http_download_ids = submissions.iter()
+        .filter(|submission| submission.download_client_type == "http")
+        .map(|submission| submission.download_id)
+        .collect::<Vec<_>>();
+    let offer_ids = match app.catalog_sources().and_then(|catalog| catalog.offer_downloads.as_ref()) {
+        Some(repository) if !http_download_ids.is_empty() => {
+            repository.linked_offer_download_ids(&http_download_ids).await.map_err(|error| {
+                warn!(%error, "could not classify failed HTTP downloads for grabbed scopes");
+            })
+        }
+        _ => Ok(HashSet::new()),
+    };
+
     let mut submissions_by_title: HashMap<String, Vec<DownloadSubmission>> = HashMap::new();
     let mut title_ids = Vec::new();
     for submission in submissions {
-        if dl_snapshot
-            .failed_item(
-                submission.download_client_id.as_deref(),
-                &submission.download_client_item_id,
-            )
-            .is_none()
+        if submission.download_client_type == "http"
+            && offer_ids.as_ref().map_or(true, |ids| ids.contains(&submission.download_id))
         {
             continue;
         }
@@ -1049,8 +1071,9 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
                 "grabbed release failed in download client"
             );
 
-            let outcome = process_download_failure(
+            let outcome = process_classified_download_failure(
                 app,
+                Some(&submission.download_id),
                 DownloadFailureContext {
                     failure_code: None,
                     wanted_item: Some(item.clone()),
@@ -1064,6 +1087,9 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
                     blocklist_reason: None,
                     skip_reacquire: false,
                 },
+                false,
+                None,
+                false,
             )
             .await;
             if outcome != FailureHandlingOutcome::AlreadyHandled {
@@ -1224,6 +1250,7 @@ async fn resolve_failed_pack_episode_wanted_items(
 /// Automatic grabs re-open their existing scope coverage so the cursor can
 /// walk saved candidates. Operator grabs are deliberately record-only: they
 /// are outside the automatic acquisition loop and must not trigger recovery.
+#[cfg(test)]
 pub(crate) async fn process_download_failure(
     app: &AppUseCase,
     context: DownloadFailureContext,
@@ -1246,9 +1273,22 @@ pub(crate) async fn process_download_failure_with_cleanup_intent(
     manual_cleanup: bool,
     client_failure_code: Option<&str>,
 ) -> FailureHandlingOutcome {
+    process_classified_download_failure(
+        app, canonical_download_id, context, manual_cleanup, client_failure_code, true,
+    ).await
+}
+
+async fn process_classified_download_failure(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    context: DownloadFailureContext,
+    manual_cleanup: bool,
+    client_failure_code: Option<&str>,
+    check_offer_identity: bool,
+) -> FailureHandlingOutcome {
     let outcome =
         handle_download_failure_for_download(
-            app, canonical_download_id, context, manual_cleanup, client_failure_code,
+            app, canonical_download_id, context, manual_cleanup, client_failure_code, check_offer_identity,
         ).await;
     if outcome == FailureHandlingOutcome::Reopened {
         app.runtime
@@ -1265,6 +1305,7 @@ async fn handle_download_failure_for_download(
     context: DownloadFailureContext,
     manual_cleanup: bool,
     client_failure_code: Option<&str>,
+    check_offer_identity: bool,
 ) -> FailureHandlingOutcome {
     let failed_submission =
         find_failed_submission_for_download(app, canonical_download_id, &context).await;
@@ -1283,7 +1324,7 @@ async fn handle_download_failure_for_download(
         };
     }
 
-    let automatic_offer = if !manual_cleanup && context.client_type == "http" {
+    let automatic_offer = if check_offer_identity && !manual_cleanup && context.client_type == "http" {
         let download_id = canonical_download_id
             .copied()
             .or_else(|| failed_submission.as_ref().map(|submission| submission.download_id));
