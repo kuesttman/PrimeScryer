@@ -13291,6 +13291,18 @@ type LibraryRootPayload {
 	availableBytes: Long
 }
 
+type LibraryScanDashboardCountsPayload {
+	scanned: Int!
+	unmatched: Int!
+	oldestCompletedAt: DateTime!
+}
+
+type LibraryScanDashboardPayload {
+	facet: MediaFacetValue!
+	lastFailureAt: DateTime
+	counts: LibraryScanDashboardCountsPayload
+}
+
 """
 Mode used by a library scan.
 """
@@ -31685,12 +31697,11 @@ type QueryRoot {
 	"""
 	latestJobRuns: [JobRunPayload!]!
 	"""
-	List the newest finished run of each library scan and background refresh
-	job that stored its counts, among the 50 most recent runs per job.
-	A job is absent when none of those runs finished with counts.
-	Requires system settings management.
+	Scan coverage and the most recent unresolved scan failure per facet.
+	Counts are present only when every current library has a completed
+	full scan among the 50 most recent runs per job. Requires system settings management.
 	"""
-	latestCompletedLibraryScanRuns: [JobRunPayload!]!
+	libraryScanDashboard: [LibraryScanDashboardPayload!]!
 	"""
 	Return discovery home results using optional facet, filter, and pagination input.
 	"""

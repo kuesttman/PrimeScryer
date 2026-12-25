@@ -5091,12 +5091,13 @@ const uk: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} із {{total}}",
   "dashboard.ops.stalled": "Немає поступу вже {{age}}",
   "dashboard.ops.queuedJobs": "Завдання в черзі",
-  "dashboard.ops.coverageTitle": "Розпізнано під час останнього сканування",
+  "dashboard.ops.coverageTitle": "Розпізнано під час нещодавніх сканувань",
   "dashboard.ops.coverageLine":
     "Проскановано: {{scanned}}, не зіставлено: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Частка елементів, прочитаних останнім скануванням, які не залишилися без зіставлення.",
-  "dashboard.ops.coverageNone": "Завершених сканувань ще немає.",
+    "Частка елементів, розпізнаних під час останнього повного сканування кожної бібліотеки.",
+  "dashboard.ops.coverageNone":
+    "Для всіх бібліотек потрібне нещодавнє повне сканування.",
   "dashboard.ops.coverageUnmatchedOnly": "Не зіставлено: {{unmatched}}",
   "dashboard.ops.partialError": "Не вдалося прочитати цю частину.",
   "dashboard.ops.retryPart": "Повторити: {{part}}",

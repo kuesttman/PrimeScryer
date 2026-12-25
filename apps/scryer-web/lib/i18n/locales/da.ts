@@ -5088,12 +5088,13 @@ const da: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} af {{total}}",
   "dashboard.ops.stalled": "Ingen fremdrift i {{age}}",
   "dashboard.ops.queuedJobs": "Job i kø",
-  "dashboard.ops.coverageTitle": "Genkendt ved seneste scanning",
+  "dashboard.ops.coverageTitle": "Identificeret ved nyere scanninger",
   "dashboard.ops.coverageLine":
     "{{unmatched}} af {{scanned}} scannede elementer blev ikke matchet",
   "dashboard.ops.coverageHint":
-    "Andel af de elementer, den seneste scanning læste, som den ikke efterlod uden match.",
-  "dashboard.ops.coverageNone": "Ingen afsluttet scanning endnu.",
+    "Andelen identificeret ved den seneste fulde scanning af hvert bibliotek.",
+  "dashboard.ops.coverageNone":
+    "Alle biblioteker skal have en nyere fuld scanning.",
   "dashboard.ops.coverageUnmatchedOnly": "Uden match: {{unmatched}}",
   "dashboard.ops.partialError": "Denne del kunne ikke læses.",
   "dashboard.ops.retryPart": "Prøv igen: {{part}}",

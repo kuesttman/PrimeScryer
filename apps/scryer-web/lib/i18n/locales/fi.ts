@@ -5094,12 +5094,13 @@ const fi: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} / {{total}}",
   "dashboard.ops.stalled": "Ei edistystä: {{age}}",
   "dashboard.ops.queuedJobs": "Jonossa olevat tehtävät",
-  "dashboard.ops.coverageTitle": "Tunnistettu viimeisimmässä tarkistuksessa",
+  "dashboard.ops.coverageTitle": "Tunnistettu viimeaikaisissa tarkistuksissa",
   "dashboard.ops.coverageLine":
     "Tarkistettu: {{scanned}}, täsmäämättä jäi: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Osuus viimeisimmän tarkistuksen lukemista kohteista, jotka eivät jääneet täsmäämättä.",
-  "dashboard.ops.coverageNone": "Ei vielä valmista tarkistusta.",
+    "Kunkin kirjaston viimeisimmässä täydellisessä tarkistuksessa tunnistettu osuus.",
+  "dashboard.ops.coverageNone":
+    "Kaikki kirjastot on tarkistettava kokonaan äskettäin.",
   "dashboard.ops.coverageUnmatchedOnly": "Täsmäämättä jäi: {{unmatched}}",
   "dashboard.ops.partialError": "Tätä osaa ei voitu lukea.",
   "dashboard.ops.retryPart": "Yritä uudelleen: {{part}}",

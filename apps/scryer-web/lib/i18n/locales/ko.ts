@@ -4773,12 +4773,13 @@ const ko: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} / {{total}}",
   "dashboard.ops.stalled": "{{age}} 동안 진행 없음",
   "dashboard.ops.queuedJobs": "대기열에 있는 작업",
-  "dashboard.ops.coverageTitle": "마지막 스캔에서 식별됨",
+  "dashboard.ops.coverageTitle": "최근 스캔에서 식별됨",
   "dashboard.ops.coverageLine":
     "스캔한 {{scanned}}개 중 {{unmatched}}개 매칭 안됨",
   "dashboard.ops.coverageHint":
-    "마지막 스캔이 읽은 항목 중 매칭 안됨으로 남지 않은 항목의 비율입니다.",
-  "dashboard.ops.coverageNone": "아직 완료된 스캔이 없습니다.",
+    "각 라이브러리의 마지막 전체 스캔에서 식별된 항목의 비율입니다.",
+  "dashboard.ops.coverageNone":
+    "모든 라이브러리에 최근 전체 스캔이 필요합니다.",
   "dashboard.ops.coverageUnmatchedOnly": "매칭되지 않음: {{unmatched}}",
   "dashboard.ops.partialError": "이 부분을 읽을 수 없습니다.",
   "dashboard.ops.retryPart": "다시 시도: {{part}}",

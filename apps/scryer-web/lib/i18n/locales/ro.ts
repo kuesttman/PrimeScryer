@@ -5161,12 +5161,13 @@ const ro: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} din {{total}}",
   "dashboard.ops.stalled": "Niciun progres de {{age}}",
   "dashboard.ops.queuedJobs": "Sarcini în așteptare",
-  "dashboard.ops.coverageTitle": "Identificat la ultima scanare",
+  "dashboard.ops.coverageTitle": "Identificate în scanările recente",
   "dashboard.ops.coverageLine":
     "Scanate: {{scanned}}, rămase fără potrivire: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Ponderea elementelor citite de ultima scanare care nu au rămas fără potrivire.",
-  "dashboard.ops.coverageNone": "Nicio scanare finalizată încă.",
+    "Proporția identificată la ultima scanare completă a fiecărei biblioteci.",
+  "dashboard.ops.coverageNone":
+    "Toate bibliotecile trebuie să aibă o scanare completă recentă.",
   "dashboard.ops.coverageUnmatchedOnly": "Rămase fără potrivire: {{unmatched}}",
   "dashboard.ops.partialError": "Această parte nu a putut fi citită.",
   "dashboard.ops.retryPart": "Reîncearcă: {{part}}",

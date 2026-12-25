@@ -5089,12 +5089,13 @@ const sv: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} av {{total}}",
   "dashboard.ops.stalled": "Inga framsteg på {{age}}",
   "dashboard.ops.queuedJobs": "Jobb i kö",
-  "dashboard.ops.coverageTitle": "Identifierat vid senaste genomsökningen",
+  "dashboard.ops.coverageTitle": "Identifierat vid de senaste genomsökningarna",
   "dashboard.ops.coverageLine":
     "{{unmatched}} av {{scanned}} genomsökta objekt blev omatchade",
   "dashboard.ops.coverageHint":
-    "Andel av objekten som den senaste genomsökningen läste och inte lämnade omatchade.",
-  "dashboard.ops.coverageNone": "Ingen slutförd genomsökning än.",
+    "Andelen som identifierades vid den senaste fullständiga genomsökningen av varje bibliotek.",
+  "dashboard.ops.coverageNone":
+    "Alla bibliotek behöver en nyligen genomförd fullständig genomsökning.",
   "dashboard.ops.coverageUnmatchedOnly": "Utan matchning: {{unmatched}}",
   "dashboard.ops.partialError": "Den här delen kunde inte läsas.",
   "dashboard.ops.retryPart": "Försök igen: {{part}}",

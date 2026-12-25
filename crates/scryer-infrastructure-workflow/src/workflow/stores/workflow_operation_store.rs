@@ -4,7 +4,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, JobKey, JobRunProgress, JobRunRecord, JobRunRepository, JobRunStatus,
-    LifecycleSearchJobRunCreation, WorkflowOperationInfo, WorkflowOperationRepository,
+    JobTriggerSource, LibraryScanRunSample, LifecycleSearchJobRunCreation, WorkflowOperationInfo,
+    WorkflowOperationRepository,
 };
 use scryer_domain::{LifecycleActionJobReceipt, LifecycleActionJobReceiptState};
 
@@ -715,14 +716,14 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
-    async fn list_latest_completed_job_run_per_job_key(
+    async fn list_recent_library_scan_runs(
         &self,
         job_keys: &[JobKey],
-    ) -> AppResult<Vec<JobRunRecord>> {
+    ) -> AppResult<Vec<LibraryScanRunSample>> {
         if job_keys.is_empty() {
             return Ok(Vec::new());
         }
-        let sql = latest_completed_job_runs_sql(job_keys.len());
+        let sql = recent_library_scan_runs_sql(job_keys.len());
         let args = job_keys
             .iter()
             .map(|job_key| SqlArg::Text(job_key.as_str().to_string()))
@@ -730,7 +731,23 @@ impl JobRunRepository for WorkflowOperationStore {
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
             .into_iter()
-            .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
+            .map(|row| {
+                Ok(LibraryScanRunSample {
+                    job_key: JobKey::parse(&row.text("job_key")?)
+                        .ok_or_else(|| AppError::Repository("invalid scan job key".into()))?,
+                    library_id: row.text("library_id")?,
+                    library_count: row.i64("library_count")?,
+                    status: JobRunStatus::parse(&row.text("status")?)
+                        .ok_or_else(|| AppError::Repository("invalid scan status".into()))?,
+                    ended_at: parse_datetime_or_now(row.opt_text("ended_at")?.as_deref()),
+                    trigger_source: JobTriggerSource::parse(&row.text("trigger_source")?)
+                        .ok_or_else(|| {
+                            AppError::Repository("invalid scan trigger source".into())
+                        })?,
+                    outcome_reason: row.opt_text("outcome_reason")?,
+                    summary_json: row.opt_text("summary_json")?,
+                })
+            })
             .collect()
     }
 
@@ -932,30 +949,37 @@ fn lifecycle_search_receipt_from_row(row: &SqlRow) -> AppResult<LifecycleActionJ
     Ok(receipt)
 }
 
-/// Maximum history read per scan job on a dashboard refresh. Coverage is
-/// unavailable when none of these recent runs finished with a summary.
-const COMPLETED_SCAN_LOOKBACK: usize = 50;
+/// The history walk stops before checking eligibility or joining libraries.
+const LIBRARY_SCAN_LOOKBACK: usize = 50;
 
-fn latest_completed_job_runs_sql(key_count: usize) -> String {
-    let finished = format!(
-        "'{}', '{}'",
-        JobRunStatus::Completed.as_str(),
-        JobRunStatus::Warning.as_str()
-    );
-    let arms = Vec::from_fn(key_count, |arm| {
+fn recent_library_scan_runs_sql(key_count: usize) -> String {
+    let arms = Vec::from_fn(key_count, |_| {
         format!(
-            "SELECT {arm} AS latest_arm, newest.* FROM (
-                     SELECT * FROM (
-                         SELECT * FROM workflow_operations WHERE job_key = {{}}
-                         ORDER BY started_at DESC LIMIT {COMPLETED_SCAN_LOOKBACK}
-                     ) recent
-                     WHERE status IN ({finished}) AND summary_json IS NOT NULL
-                     ORDER BY started_at DESC LIMIT 1
-                 ) newest"
+            "SELECT recent.* FROM (
+                 SELECT id, job_key, operation_type, started_at, completed_at,
+                        status, summary_json, outcome_reason, trigger_source
+                 FROM workflow_operations WHERE job_key = {{}}
+                 ORDER BY started_at DESC, id DESC LIMIT {LIBRARY_SCAN_LOOKBACK}
+             ) recent"
         )
     })
     .join(" UNION ALL ");
-    format!("SELECT * FROM ({arms}) latest ORDER BY latest_arm")
+    // Libraries are configuration. Count them once, then resolve the bounded
+    // run rows by library primary key. A deleted library or old unscoped run
+    // cannot contribute counts to a current library.
+    format!(
+        "WITH library_counts AS (
+             SELECT facet, COUNT(*) AS library_count FROM libraries GROUP BY facet
+         )
+         SELECT recent.id, recent.job_key, library.id AS library_id, totals.library_count,
+                COALESCE(recent.completed_at, recent.started_at) AS ended_at,
+                recent.status, recent.summary_json, recent.outcome_reason, recent.trigger_source
+         FROM ({arms}) recent
+         JOIN libraries library ON library.id = SUBSTR(recent.operation_type, LENGTH(recent.job_key) + 2)
+             AND recent.operation_type = recent.job_key || ':' || library.id
+         JOIN library_counts totals ON totals.facet = library.facet
+         ORDER BY recent.started_at DESC, recent.id DESC"
+    )
 }
 
 #[cfg(test)]
@@ -963,9 +987,12 @@ mod completed_scan_window_tests {
     use super::*;
 
     const HISTORY: &str = "
+        CREATE TEMP TABLE libraries (id TEXT PRIMARY KEY, facet TEXT NOT NULL);
+        INSERT INTO libraries VALUES ('a', 'movie'), ('b', 'movie');
         CREATE TEMP TABLE workflow_operations (
-            id TEXT NOT NULL, job_key TEXT NOT NULL, started_at BIGINT NOT NULL,
-            status TEXT NOT NULL, summary_json TEXT
+            id TEXT PRIMARY KEY, job_key TEXT NOT NULL, started_at BIGINT NOT NULL,
+            status TEXT NOT NULL, summary_json TEXT, completed_at BIGINT,
+            operation_type TEXT NOT NULL, trigger_source TEXT, outcome_reason TEXT
         );
         CREATE INDEX idx_workflow_operations_job_key_started
             ON workflow_operations (job_key, started_at DESC);
@@ -973,28 +1000,31 @@ mod completed_scan_window_tests {
             SELECT 1 UNION ALL SELECT n + 1 FROM history WHERE n < 5000
         )
         INSERT INTO workflow_operations
-        SELECT CASE WHEN n = 4950 THEN 'out-of-window' ELSE 'failed' END,
-               'scan', n, CASE WHEN n = 4950 THEN 'completed' ELSE 'failed' END,
-               CASE WHEN n = 4950 THEN '{}' ELSE NULL END
+        SELECT CAST(n AS TEXT), 'scan', n,
+               CASE WHEN n IN (4950, 5000) THEN 'completed' ELSE 'failed' END,
+               CASE WHEN n IN (4950, 5000) THEN '{}' ELSE NULL END,
+               n, CASE WHEN n = 4950 THEN 'scan:b' ELSE 'scan:a' END, 'manual', NULL
           FROM history;
-        INSERT INTO workflow_operations VALUES ('unrelated', 'other', 6000, 'completed', '{}');
+        INSERT INTO workflow_operations VALUES
+            ('tie', 'scan', 5000, 'failed', NULL, 5000, 'scan:a', 'manual', NULL),
+            ('unrelated', 'other', 6000, 'completed', '{}', 6000, 'other:b', 'manual', NULL);
         ANALYZE workflow_operations;
     ";
 
     async fn assert_window(datastore: StoreDatastore, explain: &str, column: &str) {
-        let sql = latest_completed_job_runs_sql(1);
-        let args = [SqlArg::Text("scan".into())];
-        let read_ids = || async {
-            SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-                .await
-                .expect("read coverage")
-                .iter()
-                .map(|row| row.text("id").expect("id"))
-                .collect::<Vec<_>>()
-        };
+        let sql = recent_library_scan_runs_sql(2);
+        let args = [SqlArg::Text("scan".into()), SqlArg::Text("other".into())];
+        let rows = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+            .await
+            .expect("read coverage");
+        assert_eq!(rows.len(), 51);
+        assert_eq!(rows[0].text("id").unwrap(), "unrelated");
+        assert_eq!(rows[1].text("id").unwrap(), "tie");
+        assert_eq!(rows[2].text("id").unwrap(), "5000");
+        assert_eq!(rows[50].text("id").unwrap(), "4952");
         assert!(
-            read_ids().await.is_empty(),
-            "50 failures hide the older run"
+            rows.iter()
+                .all(|row| row.i64("library_count").unwrap() == 2)
         );
         let plan: Vec<_> =
             SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {sql}"), &args)
@@ -1008,25 +1038,6 @@ mod completed_scan_window_tests {
                 .any(|line| line.contains("idx_workflow_operations_job_key_started")),
             "{plan:#?}"
         );
-        assert!(
-            sql.contains("ORDER BY started_at DESC LIMIT 50")
-                && sql.find("LIMIT 50") < sql.find("status IN"),
-            "the inner index walk must stop before eligibility is tested: {sql}"
-        );
-        SqlRuntime::run_in_transaction(&datastore, "seed_coverage_run", |tx| {
-            Box::pin(async move {
-                tx.execute(
-                    "UPDATE workflow_operations SET id = 'in-window', status = 'warning', summary_json = {}
-                      WHERE job_key = 'scan' AND started_at = 4951",
-                    &[SqlArg::Text("{\"scanned\":100,\"unmatched\":10}".into())],
-                )
-                .await?;
-                Ok(())
-            })
-        })
-        .await
-        .expect("seed the 50th run");
-        assert_eq!(read_ids().await, ["in-window"]);
     }
 
     #[tokio::test]

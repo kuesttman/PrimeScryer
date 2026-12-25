@@ -31,29 +31,20 @@ export const operationsActivityQuery = `query OperationsCenterActivity($failedLi
   }
 }`;
 
-/**
- * What only a system settings manager may read, asked only of one: the
- * services (held in memory), the latest run of each scheduled job (one per
- * job) and the newest finished run of each scan job (at most six), whose
- * `summaryJson` carries the scan's own counts. A scan now running, or a
- * newer one that failed, is the latest run and does not hide the finished
- * one.
- */
+/** Services, unresolved scan failures and complete coverage by facet. */
 export const operationsSystemQuery = `query OperationsCenterSystem {
   services {
     key
     state
   }
-  latestJobRuns {
-    jobKey
-    status
-    startedAt
-    completedAt
-  }
-  latestCompletedLibraryScanRuns {
-    jobKey
-    completedAt
-    summaryJson
+  libraryScanDashboard {
+    facet
+    lastFailureAt
+    counts {
+      scanned
+      unmatched
+      oldestCompletedAt
+    }
   }
 }`;
 

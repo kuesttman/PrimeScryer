@@ -11856,12 +11856,13 @@ const ru: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} из {{total}}",
   "dashboard.ops.stalled": "Нет прогресса уже {{age}}",
   "dashboard.ops.queuedJobs": "Задания в очереди",
-  "dashboard.ops.coverageTitle": "Опознано при последнем сканировании",
+  "dashboard.ops.coverageTitle": "Распознано при недавних сканированиях",
   "dashboard.ops.coverageLine":
     "Просканировано: {{scanned}}, не сопоставлено: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Доля элементов, прочитанных последним сканированием, которые не остались без сопоставления.",
-  "dashboard.ops.coverageNone": "Завершённых сканирований пока нет.",
+    "Доля элементов, распознанных при последнем полном сканировании каждой библиотеки.",
+  "dashboard.ops.coverageNone":
+    "Для всех библиотек требуется недавнее полное сканирование.",
   "dashboard.ops.coverageUnmatchedOnly": "Не сопоставлено: {{unmatched}}",
   "dashboard.ops.partialError": "Не удалось прочитать эту часть.",
   "dashboard.ops.retryPart": "Повторить: {{part}}",

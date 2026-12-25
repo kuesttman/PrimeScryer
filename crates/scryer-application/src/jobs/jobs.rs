@@ -513,11 +513,16 @@ fn plugin_registry_refresh_outcome(
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct LibraryScanRunSummary {
+    #[serde(default)]
+    measured: bool,
     scanned: usize,
+    #[serde(default)]
     matched: usize,
+    #[serde(default)]
     imported: usize,
+    #[serde(default)]
     skipped: usize,
     unmatched: usize,
 }
@@ -665,6 +670,7 @@ impl JobExecutionOutcome {
         Self::new(
             Some(summary_text_from_library_scan(summary)),
             serde_json::to_string(&LibraryScanRunSummary {
+                measured: true,
                 scanned: summary.scanned,
                 matched: summary.matched,
                 imported: summary.imported,
@@ -1274,25 +1280,25 @@ impl AppUseCase {
         Ok(runs)
     }
 
-    /// The newest run of each library scan and background refresh that
-    /// finished and stored its counts within the recent history window.
-    /// A newer unfinished run does not hide a finished run within that window.
-    pub async fn list_latest_completed_library_scan_runs(
+    pub async fn library_scan_dashboard(
         &self,
         actor: &User,
-    ) -> AppResult<Vec<JobRun>> {
+        include_counts: bool,
+        include_failures: bool,
+    ) -> AppResult<Vec<LibraryScanDashboard>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
         let records = self
             .services
             .events
             .job_runs
-            .list_latest_completed_job_run_per_job_key(&crate::jobs::LIBRARY_SCAN_JOB_KEYS)
+            .list_recent_library_scan_runs(&crate::jobs::LIBRARY_SCAN_JOB_KEYS)
             .await?;
-        Ok(records
-            .iter()
-            .map(|record| JobRun::from_record(record, None))
-            .collect())
+        Ok(summarize_library_scan_runs(
+            &records,
+            include_counts,
+            include_failures,
+        ))
     }
 
     pub async fn discovery_sync_status(&self, actor: &User) -> AppResult<DiscoverySyncStatus> {
@@ -2261,10 +2267,13 @@ impl AppUseCase {
             library_path = %library_path,
             "skipping scheduled library job: the only root folder does not exist"
         );
-        let mut outcome = JobExecutionOutcome::from_library_scan(&LibraryScanSummary::default());
-        outcome.summary_text = Some(format!(
-            "Skipped: library folder {library_path} does not exist"
-        ));
+        let mut outcome = JobExecutionOutcome::new(
+            Some(format!(
+                "Skipped: library folder {library_path} does not exist"
+            )),
+            None,
+        );
+        outcome.outcome_reason = Some(crate::error_reasons::jobs::LIBRARY_ROOT_MISSING);
         Ok(Some(outcome))
     }
 
@@ -2285,7 +2294,7 @@ impl AppUseCase {
                 if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
                     return Ok(outcome);
                 }
-                let summary = if let Some(library_id) = job_run_library_id(run) {
+                let (summary, canceled) = if let Some(library_id) = job_run_library_id(run) {
                     self.scan_library_by_id_with_tracking(
                         &actor,
                         library_id,
@@ -2295,15 +2304,21 @@ impl AppUseCase {
                     .await?
                 } else {
                     let facet = job_key_library_facet(job_key).expect("library scan facet");
-                    self.scan_library_with_tracking(
-                        &actor,
-                        facet,
-                        Some(run_id.to_string()),
-                        LibraryScanMode::Full,
-                    )
-                    .await?
+                    let summary = self
+                        .scan_library_with_tracking(
+                            &actor,
+                            facet,
+                            Some(run_id.to_string()),
+                            LibraryScanMode::Full,
+                        )
+                        .await?;
+                    (summary, false)
                 };
-                Ok(JobExecutionOutcome::from_library_scan(&summary))
+                let mut outcome = JobExecutionOutcome::from_library_scan(&summary);
+                if canceled {
+                    outcome.status_override = Some(JobRunStatus::Warning);
+                }
+                Ok(outcome)
             }
             JobKey::BackgroundLibraryRefreshMovies
             | JobKey::BackgroundLibraryRefreshSeries
@@ -4828,6 +4843,103 @@ fn job_key_library_facet(job_key: JobKey) -> Option<MediaFacet> {
     }
 }
 
+fn summarize_library_scan_runs(
+    records: &[LibraryScanRunSample],
+    include_counts: bool,
+    include_failures: bool,
+) -> Vec<LibraryScanDashboard> {
+    use std::collections::HashSet;
+
+    #[derive(Default)]
+    struct FacetScans<'a> {
+        library_count: i64,
+        covered: HashSet<&'a str>,
+        scanned: u64,
+        unmatched: u64,
+        oldest_completed_at: Option<DateTime<Utc>>,
+        last_failure_at: Option<DateTime<Utc>>,
+    }
+
+    let mut facets = HashMap::<MediaFacet, FacetScans>::new();
+    let mut terminal = HashSet::new();
+    for run in records {
+        let Some(facet) = job_key_library_facet(run.job_key) else {
+            continue;
+        };
+        let data = facets.entry(facet).or_default();
+        data.library_count = run.library_count;
+        if run.outcome_reason.as_deref() == Some(crate::error_reasons::jobs::LIBRARY_ROOT_MISSING) {
+            continue;
+        }
+
+        let full_scan = is_library_scan_job(run.job_key);
+        let counts = run
+            .summary_json
+            .as_deref()
+            .filter(|_| {
+                run.status == JobRunStatus::Completed
+                    && (include_failures || (include_counts && full_scan))
+            })
+            .and_then(|summary| serde_json::from_str::<LibraryScanRunSummary>(summary).ok())
+            .filter(|counts| {
+                // Old automatic skips recorded the same all-zero summary as
+                // an empty scan. Treat this ambiguous history as unavailable.
+                counts.measured
+                    || run.trigger_source == JobTriggerSource::Manual
+                    || [
+                        counts.scanned,
+                        counts.matched,
+                        counts.imported,
+                        counts.skipped,
+                        counts.unmatched,
+                    ]
+                    .iter()
+                    .any(|&count| count != 0)
+            });
+        if include_failures && (run.status == JobRunStatus::Failed || counts.is_some()) {
+            let first = terminal.insert(run.library_id.as_str());
+            if first && run.status == JobRunStatus::Failed {
+                data.last_failure_at = data.last_failure_at.max(Some(run.ended_at));
+            }
+        }
+        if include_counts
+            && full_scan
+            && let Some(counts) = counts
+            && data.covered.insert(run.library_id.as_str())
+        {
+            data.scanned = data.scanned.saturating_add(counts.scanned as u64);
+            data.unmatched = data.unmatched.saturating_add(counts.unmatched as u64);
+            data.oldest_completed_at = Some(
+                data.oldest_completed_at
+                    .map_or(run.ended_at, |date| date.min(run.ended_at)),
+            );
+        }
+    }
+
+    // Use the configured facet order, regardless of which jobs ran most recently.
+    crate::jobs::LIBRARY_SCAN_JOB_KEYS
+        .into_iter()
+        .filter(|&key| is_library_scan_job(key))
+        .filter_map(|key| {
+            let facet = job_key_library_facet(key)?;
+            let scans = facets.remove(&facet)?;
+            let counts = scans
+                .oldest_completed_at
+                .filter(|_| scans.covered.len() as i64 == scans.library_count)
+                .map(|oldest_completed_at| LibraryScanDashboardCounts {
+                    scanned: scans.scanned,
+                    unmatched: scans.unmatched,
+                    oldest_completed_at,
+                });
+            Some(LibraryScanDashboard {
+                facet,
+                counts,
+                last_failure_at: scans.last_failure_at,
+            })
+        })
+        .collect()
+}
+
 fn summary_text_from_library_scan(summary: &LibraryScanSummary) -> String {
     format!(
         "Scanned {}, imported {}, skipped {}, unmatched {}",
@@ -5079,5 +5191,81 @@ mod tests {
             assert!(!dev_library_graph_rebuild_requested(Some(value)), "{value}");
         }
         assert!(!dev_library_graph_rebuild_requested(None));
+    }
+}
+
+#[cfg(test)]
+mod dashboard_library_scan_tests {
+    use super::*;
+
+    #[test]
+    fn dashboard_library_scans_use_each_library_last_complete_scan() {
+        let at = |day| chrono::DateTime::from_timestamp(day * 86_400, 0).unwrap();
+        let row = |library: &str, job_key, status, day, scanned: Option<u64>, unmatched| {
+            LibraryScanRunSample {
+                job_key,
+                library_id: library.into(),
+                library_count: 2,
+                status,
+                ended_at: at(day),
+                trigger_source: JobTriggerSource::ScheduledInterval,
+                outcome_reason: None,
+                summary_json: scanned.map(|scanned: u64| {
+                    format!(r#"{{"scanned":{scanned},"unmatched":{unmatched}}}"#)
+                }),
+            }
+        };
+        let scan = JobKey::LibraryScanMovies;
+        let mut skipped = row("a", scan, JobRunStatus::Completed, 5, Some(0), 0);
+        skipped.outcome_reason = Some(crate::error_reasons::jobs::LIBRARY_ROOT_MISSING.into());
+        let samples = vec![
+            row(
+                "b",
+                JobKey::BackgroundLibraryRefreshMovies,
+                JobRunStatus::Completed,
+                6,
+                Some(1),
+                0,
+            ),
+            skipped,
+            row("a", scan, JobRunStatus::Completed, 4, Some(0), 0),
+            row("a", scan, JobRunStatus::Warning, 4, Some(12), 0),
+            row("b", scan, JobRunStatus::Completed, 4, Some(5), 0),
+            row("a", scan, JobRunStatus::Failed, 3, None, 0),
+            row("a", scan, JobRunStatus::Completed, 2, Some(100), 10),
+        ];
+        let coverage = summarize_library_scan_runs(&samples, true, true);
+        assert_eq!(coverage[0].last_failure_at, Some(at(3)));
+        assert_eq!(
+            coverage[0].counts.as_ref().map(|counts| (
+                counts.scanned,
+                counts.unmatched,
+                counts.oldest_completed_at
+            )),
+            Some((105, 10, at(2)))
+        );
+
+        let mut outside_window = samples
+            .into_iter()
+            .filter(|sample| sample.library_id != "b")
+            .collect::<Vec<_>>();
+        let coverage = summarize_library_scan_runs(&outside_window, true, true);
+        assert_eq!(coverage[0].last_failure_at, Some(at(3)));
+        assert!(coverage[0].counts.is_none());
+
+        outside_window.insert(
+            0,
+            row(
+                "a",
+                JobKey::BackgroundLibraryRefreshMovies,
+                JobRunStatus::Completed,
+                7,
+                Some(1),
+                0,
+            ),
+        );
+        let coverage = summarize_library_scan_runs(&outside_window, true, true);
+        assert_eq!(coverage[0].last_failure_at, None);
+        assert!(coverage[0].counts.is_none());
     }
 }

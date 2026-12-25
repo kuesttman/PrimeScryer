@@ -42,18 +42,10 @@ export type OpsFailedRun = {
   completedAt: string | null;
 };
 
-export type OpsLatestRun = {
-  jobKey: string;
-  status: string;
-  startedAt: string;
-  completedAt: string | null;
-};
-
-/** The newest finished run of a scan job, with the counts it stored. */
-export type OpsCompletedScanRun = {
-  jobKey: string;
-  completedAt: string | null;
-  summaryJson: unknown;
+export type OpsLibraryScanDashboard = {
+  facet: Facet;
+  lastFailureAt: string | null;
+  counts: (OpsScanCounts & { oldestCompletedAt: string }) | null;
 };
 
 /**
@@ -68,13 +60,7 @@ export type OpsActivityData = {
 /** What only a system settings manager may read. */
 export type OpsSystemData = {
   services: { key: string; state: string }[];
-  /** The most recent run of each scheduled job, whatever its state. */
-  latestJobRuns: OpsLatestRun[];
-  /**
-   * The newest finished run of each scan job. A scan now running, or a newer
-   * one that failed, is in `latestJobRuns` and does not replace these.
-   */
-  completedScanRuns: OpsCompletedScanRun[];
+  libraryScanDashboard: OpsLibraryScanDashboard[];
 };
 
 export type OpsPermissions = {
@@ -219,15 +205,6 @@ const FACET_COUNT_KEYS: readonly [Facet, keyof OpsFacetCounts][] = [
   ["ANIME", "anime"],
 ];
 
-const SCAN_JOB_FACET: Readonly<Record<string, Facet>> = {
-  LIBRARY_SCAN_MOVIES: "MOVIE",
-  BACKGROUND_LIBRARY_REFRESH_MOVIES: "MOVIE",
-  LIBRARY_SCAN_SERIES: "SERIES",
-  BACKGROUND_LIBRARY_REFRESH_SERIES: "SERIES",
-  LIBRARY_SCAN_ANIME: "ANIME",
-  BACKGROUND_LIBRARY_REFRESH_ANIME: "ANIME",
-};
-
 const RUNNING_STATUSES = new Set(["DISCOVERING", "RUNNING", "CANCELLING"]);
 
 function item(
@@ -261,20 +238,6 @@ function withSubjects(subjects: OpsSubject[]) {
 function timeOf(value: string | null | undefined): number {
   const parsed = value ? Date.parse(value) : Number.NaN;
   return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
-}
-
-/** The most recently started scan run of each facet, of either scan job. */
-function newestScanRunByFacet(runs: OpsLatestRun[]): Map<Facet, OpsLatestRun> {
-  const newest = new Map<Facet, OpsLatestRun>();
-  for (const run of runs) {
-    const facet = SCAN_JOB_FACET[run.jobKey];
-    if (!facet) continue;
-    const current = newest.get(facet);
-    if (!current || timeOf(run.startedAt) > timeOf(current.startedAt)) {
-      newest.set(facet, run);
-    }
-  }
-  return newest;
 }
 
 function catalogSourceFailing(source: OpsCatalogSource): boolean {
@@ -345,21 +308,20 @@ export function buildOpsQueue(input: OpsInput): OpsQueueItem[] {
   }
 
   if (system) {
-    const failedScans = [...newestScanRunByFacet(system.latestJobRuns)].filter(
-      ([facet, run]) => run.status === "FAILED" && isFacetVisible(facet),
+    const failedScans = system.libraryScanDashboard.filter(
+      ({ facet, lastFailureAt }) => lastFailureAt && isFacetVisible(facet),
     );
     if (failedScans.length > 0) {
       broken.push(
         item("scansFailed", "broken", failedScans.length, {
           ...withSubjects(
-            FACET_COUNT_KEYS.filter(([facet]) =>
-              failedScans.some(([failed]) => failed === facet),
-            ).map(([facet]) => ({ type: "facet", facet })),
+            failedScans.map(({ facet }) => ({ type: "facet", facet })),
           ),
-          since:
-            failedScans
-              .map(([, run]) => run.completedAt ?? run.startedAt)
-              .sort((left, right) => timeOf(right) - timeOf(left))[0] ?? null,
+          since: failedScans.reduce<string | null>(
+            (latest, { lastFailureAt }) =>
+              timeOf(lastFailureAt) > timeOf(latest) ? lastFailureAt : latest,
+            null,
+          ),
         }),
       );
     }
@@ -566,51 +528,21 @@ export type OpsScanCounts = {
 
 export type OpsCoverage = {
   facet: Facet;
-  /** The newest finished scan of the facet, or null when there is none. */
-  scan: (OpsScanCounts & { completedAt: string | null }) | null;
+  scan: OpsLibraryScanDashboard["counts"];
 };
 
-function scanCounts(summary: unknown): OpsScanCounts | null {
-  if (typeof summary !== "object" || summary === null) return null;
-  const { scanned, unmatched } = summary as Record<string, unknown>;
-  if (
-    typeof scanned !== "number" ||
-    typeof unmatched !== "number" ||
-    !Number.isFinite(scanned) ||
-    !Number.isFinite(unmatched) ||
-    scanned < 0 ||
-    unmatched < 0
-  ) {
-    return null;
-  }
-  return { scanned, unmatched };
-}
-
-/**
- * What the newest finished scan of each visible facet read and left
- * unmatched. The counts are the scan's own summary, not a recount. They come
- * from the finished runs alone, so a scan now running, or a newer one that
- * failed, leaves the last finished counts in place.
- */
+/** Coverage is available only when each current library has recent counts. */
 export function buildOpsCoverage(
   system: OpsSystemData | null,
   visibleFacets: readonly Facet[],
 ): OpsCoverage[] {
   if (!system) return [];
-  const newest = new Map<Facet, NonNullable<OpsCoverage["scan"]>>();
-  for (const run of system.completedScanRuns) {
-    const facet = SCAN_JOB_FACET[run.jobKey];
-    if (!facet) continue;
-    const counts = scanCounts(run.summaryJson);
-    if (!counts) continue;
-    const current = newest.get(facet);
-    if (!current || timeOf(run.completedAt) > timeOf(current.completedAt)) {
-      newest.set(facet, { ...counts, completedAt: run.completedAt });
-    }
-  }
+  const scans = new Map(
+    system.libraryScanDashboard.map(({ facet, counts }) => [facet, counts]),
+  );
   return visibleFacets.map((facet) => ({
     facet,
-    scan: newest.get(facet) ?? null,
+    scan: scans.get(facet) ?? null,
   }));
 }
 

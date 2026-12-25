@@ -823,6 +823,20 @@ impl TitlePayloadSelection {
     }
 }
 
+#[derive(SimpleObject)]
+struct LibraryScanDashboardPayload {
+    facet: MediaFacetValue,
+    last_failure_at: Option<DateTime<Utc>>,
+    counts: Option<LibraryScanDashboardCountsPayload>,
+}
+
+#[derive(SimpleObject)]
+struct LibraryScanDashboardCountsPayload {
+    scanned: u64,
+    unmatched: u64,
+    oldest_completed_at: DateTime<Utc>,
+}
+
 #[derive(Default)]
 struct CatalogQueries;
 
@@ -3592,21 +3606,36 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
-    /// List the newest finished run of each library scan and background refresh
-    /// job that stored its counts, among the 50 most recent runs per job.
-    /// A job is absent when none of those runs finished with counts.
-    /// Requires system settings management.
-    async fn latest_completed_library_scan_runs(
+    /// Scan coverage and the most recent unresolved scan failure per facet.
+    /// Counts are present only when every current library has a completed
+    /// full scan among the 50 most recent runs per job. Requires system settings management.
+    async fn library_scan_dashboard(
         &self,
         ctx: &Context<'_>,
-    ) -> GqlResult<Vec<JobRunPayload>> {
+    ) -> GqlResult<Vec<LibraryScanDashboardPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let runs = app
-            .list_latest_completed_library_scan_runs(&actor)
+        let look_ahead = ctx.look_ahead();
+        let scans = app
+            .library_scan_dashboard(
+                &actor,
+                look_ahead.field("counts").exists(),
+                look_ahead.field("lastFailureAt").exists(),
+            )
             .await
             .map_err(to_gql_error)?;
-        Ok(runs.into_iter().map(from_job_run).collect())
+        Ok(scans
+            .into_iter()
+            .map(|scan| LibraryScanDashboardPayload {
+                facet: MediaFacetValue::from_domain(scan.facet),
+                last_failure_at: scan.last_failure_at,
+                counts: scan.counts.map(|counts| LibraryScanDashboardCountsPayload {
+                    scanned: counts.scanned,
+                    unmatched: counts.unmatched,
+                    oldest_completed_at: counts.oldest_completed_at,
+                }),
+            })
+            .collect())
     }
 
     /// Return discovery home results using optional facet, filter, and pagination input.

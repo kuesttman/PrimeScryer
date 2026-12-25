@@ -9582,14 +9582,12 @@ pub trait JobRunRepository: Send + Sync {
         Ok(runs)
     }
 
-    /// The newest run of each key that ended completed or with a warning and
-    /// stored a summary, in the order the keys are given. A newer run that is
-    /// still active, failed or was cancelled does not hide it; a key with no
-    /// such run contributes nothing.
-    async fn list_latest_completed_job_run_per_job_key(
+    /// Recent per-library scan runs, newest first, with the
+    /// current library count for each run's facet.
+    async fn list_recent_library_scan_runs(
         &self,
         _job_keys: &[JobKey],
-    ) -> AppResult<Vec<JobRunRecord>> {
+    ) -> AppResult<Vec<crate::LibraryScanRunSample>> {
         Ok(Vec::new())
     }
 

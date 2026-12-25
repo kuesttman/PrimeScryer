@@ -779,7 +779,7 @@ function CoverageRow({ entry }: { entry: OpsCoverage }) {
         </span>
         {entry.scan ? (
           <span className="ml-auto">
-            <Age isoDate={entry.scan.completedAt} />
+            <Age isoDate={entry.scan.oldestCompletedAt} />
           </span>
         ) : null}
       </span>

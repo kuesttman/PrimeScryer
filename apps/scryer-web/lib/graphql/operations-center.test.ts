@@ -49,7 +49,7 @@ test("every operations document validates against the schema", () => {
   }
 });
 
-// `latestJobRuns` and `latestCompletedLibraryScanRuns` refuse a caller
+// `libraryScanDashboard` refuses a caller
 // without system settings management, and one refused root field fails the
 // whole request. Selected beside `activeJobRuns`, they took away the runs a
 // member is allowed to see.
@@ -63,12 +63,11 @@ test("the activity read selects only what every signed-in user may read", () => 
 test("the guarded job reads travel in a request of their own", () => {
   assert.deepEqual(fieldsOf(operationsSystemQuery).roots, [
     "services",
-    "latestJobRuns",
-    "latestCompletedLibraryScanRuns",
+    "libraryScanDashboard",
   ]);
 });
 
-test("the latest runs carry no summary; the counts come from the finished scans", () => {
+test("the dashboard requests aggregate coverage and failure time", () => {
   const document = parse(operationsSystemQuery);
   const selected = new Map<string, string[]>();
   visit(document, {
@@ -82,10 +81,16 @@ test("the latest runs carry no summary; the counts come from the finished scans"
       );
     },
   });
-  assert.ok(!selected.get("latestJobRuns")?.includes("summaryJson"));
-  assert.ok(
-    selected.get("latestCompletedLibraryScanRuns")?.includes("summaryJson"),
-  );
+  assert.deepEqual(selected.get("libraryScanDashboard"), [
+    "facet",
+    "lastFailureAt",
+    "counts",
+  ]);
+  assert.deepEqual(selected.get("counts"), [
+    "scanned",
+    "unmatched",
+    "oldestCompletedAt",
+  ]);
 });
 
 test("the catalog read is one root field for every source and selects no comparison row", () => {

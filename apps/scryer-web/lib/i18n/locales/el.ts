@@ -5181,12 +5181,13 @@ const el: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} από {{total}}",
   "dashboard.ops.stalled": "Καμία πρόοδος εδώ και {{age}}",
   "dashboard.ops.queuedJobs": "Εργασίες στην ουρά",
-  "dashboard.ops.coverageTitle": "Αναγνωρίστηκαν στην τελευταία σάρωση",
+  "dashboard.ops.coverageTitle": "Ταυτοποιήθηκαν σε πρόσφατες σαρώσεις",
   "dashboard.ops.coverageLine":
     "Σαρώθηκαν: {{scanned}}, χωρίς αντιστοίχιση: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Ποσοστό των στοιχείων που διάβασε η τελευταία σάρωση και δεν έμειναν χωρίς αντιστοίχιση.",
-  "dashboard.ops.coverageNone": "Δεν υπάρχει ακόμα ολοκληρωμένη σάρωση.",
+    "Ποσοστό ταυτοποίησης στην τελευταία πλήρη σάρωση κάθε βιβλιοθήκης.",
+  "dashboard.ops.coverageNone":
+    "Απαιτείται πρόσφατη πλήρης σάρωση για όλες τις βιβλιοθήκες.",
   "dashboard.ops.coverageUnmatchedOnly": "Χωρίς αντιστοίχιση: {{unmatched}}",
   "dashboard.ops.partialError":
     "Δεν ήταν δυνατή η ανάγνωση αυτού του τμήματος.",

@@ -4869,12 +4869,13 @@ const es: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} de {{total}}",
   "dashboard.ops.stalled": "Sin avance desde hace {{age}}",
   "dashboard.ops.queuedJobs": "Tareas en cola",
-  "dashboard.ops.coverageTitle": "Identificado en el último escaneo",
+  "dashboard.ops.coverageTitle": "Identificado en escaneos recientes",
   "dashboard.ops.coverageLine":
     "{{unmatched}} de {{scanned}} elementos escaneados quedaron sin emparejar",
   "dashboard.ops.coverageHint":
-    "Proporción de los elementos que leyó el último escaneo y que no quedaron sin emparejar.",
-  "dashboard.ops.coverageNone": "Aún no hay ningún escaneo terminado.",
+    "Proporción identificada en el último escaneo completo de cada biblioteca.",
+  "dashboard.ops.coverageNone":
+    "Todas las bibliotecas necesitan un escaneo completo reciente.",
   "dashboard.ops.coverageUnmatchedOnly": "Sin coincidencia: {{unmatched}}",
   "dashboard.ops.partialError": "No se pudo leer esta parte.",
   "dashboard.ops.retryPart": "Reintentar: {{part}}",

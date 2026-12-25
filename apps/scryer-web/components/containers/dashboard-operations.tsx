@@ -135,8 +135,7 @@ export function useDashboardOperations({
           return () =>
             setSystem({
               services: data?.services ?? [],
-              latestJobRuns: data?.latestJobRuns ?? [],
-              completedScanRuns: data?.latestCompletedLibraryScanRuns ?? [],
+              libraryScanDashboard: data?.libraryScanDashboard ?? [],
             });
         },
         invalidate,

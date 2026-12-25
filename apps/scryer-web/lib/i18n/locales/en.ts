@@ -5040,12 +5040,13 @@ const en: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} of {{total}}",
   "dashboard.ops.stalled": "No progress for {{age}}",
   "dashboard.ops.queuedJobs": "Jobs waiting in line",
-  "dashboard.ops.coverageTitle": "Identified in the last scan",
+  "dashboard.ops.coverageTitle": "Identified in recent scans",
   "dashboard.ops.coverageLine":
     "{{unmatched}} of {{scanned}} scanned items left unmatched",
   "dashboard.ops.coverageHint":
-    "Share of the items the last scan read that it did not leave unmatched.",
-  "dashboard.ops.coverageNone": "No finished scan yet.",
+    "Share identified across the last full scan of each library.",
+  "dashboard.ops.coverageNone":
+    "Recent full scans are required for all libraries.",
   "dashboard.ops.coverageUnmatchedOnly": "Unmatched: {{unmatched}}",
   "dashboard.ops.partialError": "This part could not be read.",
   "dashboard.ops.retryPart": "Retry: {{part}}",

@@ -5139,12 +5139,13 @@ const pl: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} z {{total}}",
   "dashboard.ops.stalled": "Brak postępu od {{age}}",
   "dashboard.ops.queuedJobs": "Zadania w kolejce",
-  "dashboard.ops.coverageTitle": "Rozpoznano w ostatnim skanowaniu",
+  "dashboard.ops.coverageTitle": "Zidentyfikowano w ostatnich skanowaniach",
   "dashboard.ops.coverageLine":
     "Przeskanowano: {{scanned}}, bez dopasowania: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Odsetek elementów odczytanych przez ostatnie skanowanie, które nie zostały bez dopasowania.",
-  "dashboard.ops.coverageNone": "Brak ukończonego skanowania.",
+    "Udział elementów zidentyfikowanych podczas ostatniego pełnego skanowania każdej biblioteki.",
+  "dashboard.ops.coverageNone":
+    "Wszystkie biblioteki wymagają niedawnego pełnego skanowania.",
   "dashboard.ops.coverageUnmatchedOnly": "Bez dopasowania: {{unmatched}}",
   "dashboard.ops.partialError": "Nie udało się odczytać tej części.",
   "dashboard.ops.retryPart": "Ponów: {{part}}",

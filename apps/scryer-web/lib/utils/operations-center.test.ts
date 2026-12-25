@@ -27,7 +27,7 @@ function activity(patch: Partial<OpsActivityData> = {}): OpsActivityData {
 }
 
 function system(patch: Partial<OpsSystemData> = {}): OpsSystemData {
-  return { services: [], latestJobRuns: [], completedScanRuns: [], ...patch };
+  return { services: [], libraryScanDashboard: [], ...patch };
 }
 
 function input(patch: Partial<OpsInput> = {}): OpsInput {
@@ -88,12 +88,11 @@ test("broken things lead, then decisions, each with its own count", () => {
           { key: "TITLE_HYDRATION", state: "FAILING" },
           { key: "WANTED_WALK", state: "IDLE" },
         ],
-        latestJobRuns: [
+        libraryScanDashboard: [
           {
-            jobKey: "BACKGROUND_LIBRARY_REFRESH_ANIME",
-            status: "FAILED",
-            startedAt: "2026-12-25T08:00:00Z",
-            completedAt: "2026-12-25T08:01:00Z",
+            facet: "ANIME",
+            lastFailureAt: "2026-12-25T08:01:00Z",
+            counts: null,
           },
         ],
       }),
@@ -154,12 +153,11 @@ test("a hidden facet leaves the queue and the coverage", () => {
         manualImports: 0,
       },
       system: system({
-        latestJobRuns: [
+        libraryScanDashboard: [
           {
-            jobKey: "LIBRARY_SCAN_ANIME",
-            status: "FAILED",
-            startedAt: "2026-12-25T08:00:00Z",
-            completedAt: null,
+            facet: "ANIME",
+            lastFailureAt: "2026-12-25T08:00:00Z",
+            counts: null,
           },
         ],
       }),
@@ -206,30 +204,6 @@ test("a full page of failed jobs is a floor, not a total", () => {
   assert.equal(item?.count, OPS_FAILED_JOBS_LIMIT - 1);
   assert.equal(item?.capped, true);
   assert.equal(item?.subjects.length, 1);
-});
-
-test("a failed scan stops counting once a later scan of the facet succeeds", () => {
-  const queue = buildOpsQueue(
-    input({
-      system: system({
-        latestJobRuns: [
-          {
-            jobKey: "LIBRARY_SCAN_SERIES",
-            status: "FAILED",
-            startedAt: "2026-12-24T08:00:00Z",
-            completedAt: "2026-12-24T08:01:00Z",
-          },
-          {
-            jobKey: "BACKGROUND_LIBRARY_REFRESH_SERIES",
-            status: "COMPLETED",
-            startedAt: "2026-12-25T08:00:00Z",
-            completedAt: "2026-12-25T08:01:00Z",
-          },
-        ],
-      }),
-    }),
-  );
-  assert.deepEqual(queue, []);
 });
 
 test("a source whose comparison failed counts as failing; one still comparing has no offers row", () => {
@@ -364,117 +338,29 @@ test("progress without a usable total is not shown as a fraction", () => {
   );
 });
 
-test("coverage reads the newest finished scan of each visible facet", () => {
-  const coverage = buildOpsCoverage(
-    system({
-      completedScanRuns: [
-        {
-          jobKey: "LIBRARY_SCAN_MOVIES",
-          completedAt: "2026-12-20T09:00:00Z",
-          summaryJson: { scanned: 5, unmatched: 5 },
-        },
-        {
-          jobKey: "BACKGROUND_LIBRARY_REFRESH_MOVIES",
-          completedAt: "2026-12-25T08:07:00Z",
-          summaryJson: { scanned: 10704, unmatched: 130, skipped: 10574 },
-        },
-        {
-          jobKey: "HOUSEKEEPING",
-          completedAt: "2026-12-25T09:59:30Z",
-          summaryJson: { scanned: 1, unmatched: 1 },
-        },
-      ],
-    }),
-    ["MOVIE", "SERIES"],
-  );
-  assert.deepEqual(coverage, [
-    {
-      facet: "MOVIE",
-      scan: {
-        scanned: 10704,
-        unmatched: 130,
-        completedAt: "2026-12-25T08:07:00Z",
-      },
-    },
+test("coverage and failure can appear together, while missing coverage has no total", () => {
+  const counts = {
+    scanned: 105,
+    unmatched: 10,
+    oldestCompletedAt: "2026-12-24T08:07:00Z",
+  };
+  const lastFailureAt = "2026-12-25T08:01:00Z";
+  const data = system({
+    libraryScanDashboard: [
+      { facet: "MOVIE", counts, lastFailureAt },
+      { facet: "SERIES", counts: null, lastFailureAt: null },
+      { facet: "ANIME", counts, lastFailureAt: null },
+    ],
+  });
+  assert.deepEqual(buildOpsCoverage(data, ["MOVIE", "SERIES"]), [
+    { facet: "MOVIE", scan: counts },
     { facet: "SERIES", scan: null },
   ]);
   assert.deepEqual(buildOpsCoverage(null, ["MOVIE"]), []);
-});
-
-// The newest run of a scan job is the one in flight, or the one that just
-// failed; the counts belong to the last one that finished. Reading them from
-// the newest run blanked the coverage for as long as a scan ran.
-test("coverage keeps the last finished scan while a newer one runs or after it fails", () => {
-  const coverage = buildOpsCoverage(
-    system({
-      latestJobRuns: [
-        {
-          jobKey: "LIBRARY_SCAN_MOVIES",
-          status: "RUNNING",
-          startedAt: "2026-12-25T09:58:00Z",
-          completedAt: null,
-        },
-        {
-          jobKey: "LIBRARY_SCAN_SERIES",
-          status: "FAILED",
-          startedAt: "2026-12-25T09:00:00Z",
-          completedAt: "2026-12-25T09:01:00Z",
-        },
-        {
-          jobKey: "LIBRARY_SCAN_ANIME",
-          status: "CANCELLED",
-          startedAt: "2026-12-25T09:30:00Z",
-          completedAt: "2026-12-25T09:31:00Z",
-        },
-      ],
-      completedScanRuns: [
-        {
-          jobKey: "LIBRARY_SCAN_MOVIES",
-          completedAt: "2026-12-24T08:07:00Z",
-          summaryJson: { scanned: 100, unmatched: 10 },
-        },
-        {
-          jobKey: "LIBRARY_SCAN_SERIES",
-          completedAt: "2026-12-23T08:07:00Z",
-          summaryJson: { scanned: 40, unmatched: 0 },
-        },
-      ],
-    }),
-    ["MOVIE", "SERIES", "ANIME"],
-  );
-  assert.deepEqual(coverage, [
-    {
-      facet: "MOVIE",
-      scan: {
-        scanned: 100,
-        unmatched: 10,
-        completedAt: "2026-12-24T08:07:00Z",
-      },
-    },
-    {
-      facet: "SERIES",
-      scan: { scanned: 40, unmatched: 0, completedAt: "2026-12-23T08:07:00Z" },
-    },
-    // Anime never finished a scan: the cancelled run offers no counts.
-    { facet: "ANIME", scan: null },
-  ]);
-  assert.equal(opsIdentifiedPercent(coverage[0]!.scan!), 90);
-});
-
-test("coverage ignores a summary without both counts", () => {
-  const coverage = buildOpsCoverage(
-    system({
-      completedScanRuns: [
-        {
-          jobKey: "LIBRARY_SCAN_ANIME",
-          completedAt: "2026-12-25T08:07:00Z",
-          summaryJson: { scanned: "283", unmatched: 9 },
-        },
-      ],
-    }),
-    ["ANIME"],
-  );
-  assert.deepEqual(coverage, [{ facet: "ANIME", scan: null }]);
+  const [failure] = buildOpsQueue(input({ system: data }));
+  assert.equal(failure?.kind, "scansFailed");
+  assert.equal(failure?.since, lastFailureAt);
+  assert.deepEqual(failure?.subjects, [{ type: "facet", facet: "MOVIE" }]);
 });
 
 test("the identified share never rounds a gap away", () => {

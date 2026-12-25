@@ -1190,6 +1190,33 @@ pub struct JobRunRecord {
     pub activity: JobRunActivity,
 }
 
+/// One per-library run in the bounded dashboard history, newest first.
+#[derive(Debug)]
+pub struct LibraryScanRunSample {
+    pub job_key: JobKey,
+    pub library_id: String,
+    pub library_count: i64,
+    pub status: JobRunStatus,
+    pub ended_at: DateTime<Utc>,
+    pub trigger_source: JobTriggerSource,
+    pub outcome_reason: Option<String>,
+    pub summary_json: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct LibraryScanDashboard {
+    pub facet: scryer_domain::MediaFacet,
+    pub last_failure_at: Option<DateTime<Utc>>,
+    pub counts: Option<LibraryScanDashboardCounts>,
+}
+
+#[derive(Debug)]
+pub struct LibraryScanDashboardCounts {
+    pub scanned: u64,
+    pub unmatched: u64,
+    pub oldest_completed_at: DateTime<Utc>,
+}
+
 /// Which runs a history read keeps. An empty list keeps every value of its
 /// field.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

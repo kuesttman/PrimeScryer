@@ -1987,12 +1987,13 @@ const cs: LocaleDictionary = {
   "dashboard.ops.progressOf": "{{done}} z {{total}}",
   "dashboard.ops.stalled": "Bez pokroku už {{age}}",
   "dashboard.ops.queuedJobs": "Úlohy ve frontě",
-  "dashboard.ops.coverageTitle": "Rozpoznáno při posledním prohledání",
+  "dashboard.ops.coverageTitle": "Rozpoznáno při nedávných prohledáních",
   "dashboard.ops.coverageLine":
     "Prohledáno: {{scanned}}, nepřiřazeno: {{unmatched}}",
   "dashboard.ops.coverageHint":
-    "Podíl položek, které poslední prohledání přečetlo a nenechalo nepřiřazené.",
-  "dashboard.ops.coverageNone": "Zatím žádné dokončené prohledání.",
+    "Podíl položek rozpoznaných při posledním úplném prohledání každé knihovny.",
+  "dashboard.ops.coverageNone":
+    "Všechny knihovny musí mít nedávné úplné prohledání.",
   "dashboard.ops.coverageUnmatchedOnly": "Nepřiřazeno: {{unmatched}}",
   "dashboard.ops.partialError": "Tuto část se nepodařilo načíst.",
   "dashboard.ops.retryPart": "Zkusit znovu: {{part}}",
