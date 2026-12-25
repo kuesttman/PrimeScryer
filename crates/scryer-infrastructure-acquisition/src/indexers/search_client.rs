@@ -8057,17 +8057,28 @@ impl IndexerClient for MultiIndexerSearchClient {
             }
 
             let mut strategies = Vec::new();
+            let mut release_pack_strategies = Vec::new();
             let series_name = numbering_context
                 .anime
                 .as_ref()
                 .map(|anime| anime.canonical_title.as_str());
             for strategy_query in &queries {
-                strategies.extend(build_strategies(&StrategyParams {
+                let release_pack_season = if numbering_context.release_pack_seasons.is_empty() {
+                    None
+                } else {
+                    terminal_query_coordinates(strategy_query)
+                        .filter(|(season, episode)| {
+                            episode.is_none()
+                                && numbering_context.release_pack_seasons.contains(season)
+                        })
+                        .map(|(season, _)| season)
+                };
+                let mut built = build_strategies(&StrategyParams {
                     query: strategy_query,
                     query_facet: &facet,
                     id_facet: &id_search_facet,
                     ids: &available_ids,
-                    season,
+                    season: release_pack_season.or(season),
                     episode,
                     absolute_episode,
                     caps: &caps,
@@ -8076,7 +8087,16 @@ impl IndexerClient for MultiIndexerSearchClient {
                     is_alias_query: false,
                     facet_omitted,
                     series_name,
-                }));
+                });
+                if let Some(release_season) = release_pack_season {
+                    built.retain(|strategy| {
+                        strategy.season == Some(release_season)
+                            || !strategy.request_query.trim().is_empty()
+                    });
+                    release_pack_strategies.extend(take_best_auto_strategy(&mut built));
+                    continue;
+                }
+                strategies.extend(built);
 
                 if facet == "anime"
                     && let Some(alias_query) =
@@ -8144,7 +8164,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 mode,
                 learned_records,
             );
-            if strategies.is_empty() && !is_rss_request {
+            if strategies.is_empty() && release_pack_strategies.is_empty() && !is_rss_request {
                 record_indexer_skip(
                     mode,
                     is_rss_request,
@@ -8163,7 +8183,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             }
             // TVDB and anime community contexts include cour evidence.
             // TMDB release order supplies only the admitted coordinate pairs.
-            let (primary_strategies, fallback_strategies) = if mode == SearchMode::Auto
+            let (mut primary_strategies, fallback_strategies) = if mode == SearchMode::Auto
                 && facet == "series"
                 && numbering_context.anime.is_none()
                 && !numbering_context.admissible_episode_numberings.is_empty()
@@ -8176,6 +8196,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             } else {
                 split_strategy_tiers(mode, &facet, strategies)
             };
+            primary_strategies.extend(release_pack_strategies);
             if mode == SearchMode::Auto {
                 record_auto_strategy_selection(
                     config.name.as_str(),
@@ -10979,6 +11000,7 @@ fn filter_strategy_results(
                 && let Some(ref res_ep) = parsed.episode
                 && let Some(rs) = res_ep.season
                 && rs != expected_s
+                && !context.numbering_context.release_pack_seasons.contains(&rs)
                 && !exact_cour_mapping_covers_requested_episode(parsed, context)
             {
                 tracing::debug!(
@@ -14507,6 +14529,89 @@ mod tests {
             let mut expected = vec![(Some(1), Some(18))];
             if has_release_order {
                 expected.push((Some(2), Some(5)));
+                assert_eq!(titles, [RELEASE]);
+            } else {
+                assert!(titles.is_empty());
+            }
+            assert_eq!(pairs, expected);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn psc106_auto_season_pack_dispatches_one_extra_release_season_query() {
+        const RELEASE: &str = "Glass.Harbor.S02.COMPLETE.1080p.WEB-DL-GRP";
+        for has_release_order in [false, true] {
+            let (client, calls) = scripted_search_client(series_caps(), |call| {
+                if (call.season, call.episode) == (Some(2), None) {
+                    response_with_titles(&[RELEASE])
+                } else {
+                    response_with_titles(&[])
+                }
+            });
+            let numbering = IndexerSearchNumberingContext {
+                release_pack_seasons: if has_release_order {
+                    vec![2]
+                } else {
+                    Vec::new()
+                },
+                ..Default::default()
+            };
+            let mut queries = vec!["Glass Harbor S01".into()];
+            if has_release_order {
+                queries.push("Glass Harbor S02".into());
+            }
+            let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+            let search = client.search_queries_stream(
+                queries,
+                HashMap::new(),
+                Some("series".into()),
+                Some("series".into()),
+                None,
+                None,
+                None,
+                SearchMode::Auto,
+                IndexerErrorOperation::AutomaticSearch,
+                Some(1),
+                None,
+                numbering,
+                None,
+                None,
+                vec![],
+                None,
+                CancellationToken::new(),
+                IndexerSearchPageSink::new(tx, 8),
+            );
+            let collect_pages = async {
+                let mut titles = Vec::new();
+                while let Some(page) = rx.recv().await {
+                    titles.extend(page.results.into_iter().map(|row| row.title));
+                }
+                titles
+            };
+            let (response, mut titles) =
+                tokio::time::timeout(std::time::Duration::from_secs(30), async {
+                    tokio::join!(search, collect_pages)
+                })
+                .await
+                .expect("indexer search finishes");
+            titles.extend(
+                response
+                    .expect("automatic series search")
+                    .results
+                    .into_iter()
+                    .map(|row| row.title),
+            );
+
+            let mut pairs = calls
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|call| (call.season, call.episode))
+                .collect::<Vec<_>>();
+            pairs.sort_unstable();
+            let mut expected = vec![(Some(1), None)];
+            if has_release_order {
+                expected.push((Some(2), None));
                 assert_eq!(titles, [RELEASE]);
             } else {
                 assert!(titles.is_empty());
@@ -25326,6 +25431,7 @@ mod tests {
         let admissible = [(1u32, 53u32), (4u32, 17u32)];
         let numbering_context = IndexerSearchNumberingContext {
             admissible_episode_numberings: admissible.to_vec(),
+            release_pack_seasons: Vec::new(),
             anime: None,
         };
         let context = numbering_guard_context("Lantern Verge S04E17", &numbering_context);
@@ -25361,6 +25467,7 @@ mod tests {
         let admissible = [(1u32, 53u32), (4u32, 17u32)];
         let numbering_context = IndexerSearchNumberingContext {
             admissible_episode_numberings: admissible.to_vec(),
+            release_pack_seasons: Vec::new(),
             anime: None,
         };
         let context = numbering_guard_context("Lantern Verge S04E17", &numbering_context);
@@ -25437,6 +25544,7 @@ mod tests {
 
         IndexerSearchNumberingContext {
             admissible_episode_numberings: vec![(1, 34), (3, 8)],
+            release_pack_seasons: Vec::new(),
             anime: Some(scryer_application::AnimeSearchNumberingContext {
                 canonical_title: "Lantern Verge".to_string(),
                 bridge,

@@ -3284,3 +3284,24 @@ fn translate_episode_fixture(
     let raw = parsed.raw.clone().unwrap_or_default();
     translate_parsed_episode_numbering(bridge, title, episodes, parsed, &raw, variants, date)
 }
+
+#[test]
+fn psc106_release_pack_projection_requires_every_catalog_episode() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let catalog = (14..=28)
+        .map(|number| episode(&format!("ep-{number}"), 1, number, None, ""))
+        .collect::<Vec<_>>();
+    let projection = tmdb_release_season_pack(&bridge, &series, &catalog, 2).unwrap();
+    assert_eq!(projection.season, 1);
+    assert_eq!(
+        projection.episode_ids,
+        catalog
+            .iter()
+            .map(|episode| episode.id.clone())
+            .collect::<Vec<_>>()
+    );
+    assert!(tmdb_release_season_pack(&bridge, &series, &catalog[1..], 2).is_none());
+    assert!(tmdb_release_season_pack(&Default::default(), &series, &catalog, 2).is_none());
+}

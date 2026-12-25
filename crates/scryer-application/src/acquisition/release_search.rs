@@ -4807,8 +4807,7 @@ impl AppUseCase {
                     .get_anime_numbering_bridge(&search_title.id)
                     .await
             }
-        }
-        .unwrap_or_default();
+        }?;
         // Every absolute number this subject carries is on the title's one
         // absolute scale; see `AbsoluteScale`. A failed read fails this item
         // rather than guessing the raw scale: a contiguous title searched on
@@ -5054,6 +5053,15 @@ impl PendingReleaseSearchSubject {
     /// unfinished, so nothing may match a release against it.
     pub(crate) fn for_convergence(&self) -> &ResolvedReleaseSearchSubject {
         &self.subject
+    }
+
+    pub(crate) fn add_release_pack_queries(&mut self, title: &Title, seasons: Vec<u32>) {
+        self.subject.queries.extend(
+            seasons
+                .iter()
+                .map(|season| format!("{} S{season:02}", title.name.trim())),
+        );
+        self.subject.numbering_context.release_pack_seasons = seasons;
     }
 
     /// The finished subject, identical to the one the one-step builder returns.

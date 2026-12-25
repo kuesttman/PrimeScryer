@@ -1842,6 +1842,32 @@ pub(crate) fn translate_release_numbering(
     resolution
 }
 
+/// Resolve a whole TMDB release season without falling back to literal coverage.
+pub(crate) fn tmdb_release_season_pack(
+    bridge: &AnimeNumberingBridge,
+    title: &Title,
+    episodes: &[Episode],
+    season: u32,
+) -> Option<NumberingCandidate> {
+    if bridge.source != NumberingBridgeSource::TmdbRelease {
+        return None;
+    }
+    let mut parsed = ParsedEpisodeMetadata {
+        season: Some(season),
+        full_season: true,
+        release_type: ParsedEpisodeReleaseType::SeasonPack,
+        ..Default::default()
+    };
+    match translate_parsed_episode_numbering(bridge, title, episodes, &mut parsed, "", &[], None) {
+        NumberingResolution::Resolved(candidate)
+            if candidate.kind == NumberingCandidateKind::TmdbRelease =>
+        {
+            Some(candidate)
+        }
+        _ => None,
+    }
+}
+
 /// Translate an episode identity with the text of the file or release from
 /// which that identity was parsed.
 pub(crate) fn translate_parsed_episode_numbering(

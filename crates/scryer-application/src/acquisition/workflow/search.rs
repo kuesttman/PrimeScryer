@@ -13,6 +13,21 @@ fn candidate_is_season_pack_for_season(candidate: &IndexerSearchResult, season_n
 
     parsed_release_season_pack_season(parsed) == Some(season_num)
 }
+fn release_pack_matches_exact_scope(
+    candidate: &IndexerSearchResult,
+    release_season: u32,
+    episode_ids: &[String],
+) -> bool {
+    let Some(SubmissionScope::EpisodeSet { episode_ids: covered }) = &candidate.coverage_scope else {
+        return false;
+    };
+    let mut covered = covered.iter().map(String::as_str).collect::<Vec<_>>();
+    covered.sort_unstable();
+    covered.iter().copied().eq(episode_ids.iter().map(String::as_str))
+        && parsed_release_season_pack_season(&crate::parse_release_metadata(&candidate.title))
+            == Some(release_season)
+}
+
 #[derive(Clone, Debug, Default)]
 struct FailedReleaseAttribution {
     title: Option<Title>,

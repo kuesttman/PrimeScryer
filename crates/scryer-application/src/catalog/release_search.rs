@@ -3025,7 +3025,14 @@ impl AppUseCase {
                 }
             }
             let mut localized = subject.clone();
-            localized.queries = localized_search_queries(&title.name, &name, &subject.queries);
+            // Explicit release-season pack queries are budgeted for the base round.
+            let base_count = subject
+                .queries
+                .len()
+                .saturating_sub(subject.numbering_context.release_pack_seasons.len());
+            localized.queries =
+                localized_search_queries(&title.name, &name, &subject.queries[..base_count]);
+            localized.numbering_context.release_pack_seasons.clear();
             if localized.queries.is_empty() {
                 continue;
             }

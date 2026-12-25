@@ -14687,6 +14687,7 @@ pub trait PluginDescriptorLoader: Send + Sync {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct IndexerSearchNumberingContext {
     pub admissible_episode_numberings: Vec<(u32, u32)>,
+    pub release_pack_seasons: Vec<u32>,
     pub anime: Option<AnimeSearchNumberingContext>,
 }
 

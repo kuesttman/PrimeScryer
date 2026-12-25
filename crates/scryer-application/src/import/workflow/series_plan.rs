@@ -33,6 +33,7 @@ struct VerifiedEpisodePack {
     /// This is distinct from the wanted scope that initiated acquisition.
     exact_episode_ids: Option<HashSet<String>>,
     is_extras_release: bool,
+    translated_release_season: Option<u32>,
     /// Stored same-title, single-season evidence corroborated by the grab.
     allows_leading_numbers: bool,
 }
@@ -161,6 +162,7 @@ fn verified_episode_pack(
         return EpisodePackVerification::Unresolved;
     }
 
+    let literal_season = parsed.episode.as_ref().and_then(|episode| episode.season);
     let numbering = crate::anime_numbering::translate_release_numbering(
         anime_numbering_bridge,
         title,
@@ -173,6 +175,12 @@ fn verified_episode_pack(
             &numbering,
             crate::anime_numbering::NumberingResolution::Unchanged
         );
+    let translated_release_season = match &numbering {
+        crate::anime_numbering::NumberingResolution::Resolved(candidate)
+            if candidate.kind == crate::anime_numbering::NumberingCandidateKind::TmdbRelease =>
+            literal_season.filter(|season| *season != candidate.season),
+        _ => None,
+    };
     let exact_episode_ids = match numbering {
         crate::anime_numbering::NumberingResolution::Resolved(candidate) => {
             let mut episode_ids: HashSet<_> = candidate.episode_ids.into_iter().collect();
@@ -302,6 +310,7 @@ fn verified_episode_pack(
         declared_seasons,
         exact_episode_ids,
         is_extras_release: episode.is_season_extra,
+        translated_release_season,
         allows_leading_numbers,
     })
 }
@@ -430,7 +439,7 @@ fn build_episode_pack_import_plan(
                 Some(&pack),
             )
         };
-        let draft = if matches!(
+        let draft = if pack.translated_release_season.is_none() && matches!(
             &draft,
             PlannedMemberDraft::Hold {
                 reason_code: "episode_not_found_for_title",
@@ -763,6 +772,17 @@ fn plan_episode_pack_member(
             let season = translated.season;
             (translated, season, MemberAbsoluteSource::Stamped)
         }
+        Ok(None)
+            if pack
+                .and_then(|pack| pack.translated_release_season)
+                .is_some_and(|season| identity.season.is_none_or(|literal| literal == season)) =>
+        {
+            return PlannedMemberDraft::Hold {
+                episodes: Vec::new(),
+                reason_code: "episode_not_found_for_title",
+                message: "Automatic import could not prove this pack member's anime numbering (unresolved pack scope). Open Manual Import and assign the correct episode.".to_string(),
+            };
+        }
         Ok(None) => (identity, folder_season, MemberAbsoluteSource::Literal),
         Err(resolution) => {
             let ambiguous = resolution.is_ambiguous();
@@ -891,7 +911,7 @@ fn leading_numbered_pack_episode(
     source_path: &Path,
     catalog: &[scryer_domain::Episode],
 ) -> Option<scryer_domain::Episode> {
-    if pack.is_extras_release || !pack.allows_leading_numbers {
+    if pack.is_extras_release || !pack.allows_leading_numbers || pack.translated_release_season.is_some() {
         return None;
     }
     let seasons = pack.declared_seasons.as_ref()?;
@@ -2361,12 +2381,14 @@ mod series_plan_tests {
                 declared_seasons: Some(HashSet::from([1, 2])),
                 exact_episode_ids: None,
                 is_extras_release: false,
+                translated_release_season: None,
                 allows_leading_numbers: true,
             },
             VerifiedEpisodePack {
                 declared_seasons: Some(HashSet::from([1])),
                 exact_episode_ids: Some(HashSet::from(["ep-1".into()])),
                 is_extras_release: false,
+                translated_release_season: None,
                 allows_leading_numbers: true,
             },
         ] {
@@ -3216,6 +3238,7 @@ mod series_plan_tests {
             declared_seasons: season.map(|season| HashSet::from([season])),
             exact_episode_ids: None,
             is_extras_release: false,
+                translated_release_season: None,
             allows_leading_numbers: true,
         }
     }
@@ -3252,6 +3275,48 @@ mod series_plan_tests {
             verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None),
             EpisodePackVerification::Unresolved
         ));
+    }
+
+    #[test]
+    fn psc106_unmapped_release_season_member_stays_held() {
+        let title = scene_pack_title();
+        let bridge = crate::lib_tests::psc77_release_bridge();
+        let catalog = (1..=28)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect::<Vec<_>>();
+        let pack = VerifiedEpisodePack {
+            translated_release_season: Some(2),
+            exact_episode_ids: Some(catalog[13..].iter().map(|episode| episode.id.clone()).collect()),
+            ..declared_season_pack(Some(1))
+        };
+        let root = Path::new("/downloads/Quiet Meridian S02");
+        assert_matches!(
+            plan_episode_pack_member(
+                &title,
+                root,
+                &root.join("Quiet Meridian S02E18.mkv"),
+                &catalog,
+                Some(&bridge),
+                None,
+                Some(&pack),
+            ),
+            PlannedMemberDraft::Hold {
+                reason_code: "episode_not_found_for_title",
+                ..
+            }
+        );
+        assert_matches!(
+            plan_episode_pack_member(
+                &title,
+                root,
+                &root.join("18. Quiet Meridian.2026.WEB-DL 1080p.Files-x.mkv"),
+                &catalog,
+                Some(&bridge),
+                None,
+                Some(&pack),
+            ),
+            PlannedMemberDraft::Hold { .. }
+        );
     }
 
     #[test]
@@ -3310,6 +3375,7 @@ mod series_plan_tests {
             declared_seasons: Some(HashSet::from([3])),
             exact_episode_ids: Some(HashSet::from([in_scope.id.clone()])),
             is_extras_release: false,
+                translated_release_season: None,
             allows_leading_numbers: true,
         };
 
