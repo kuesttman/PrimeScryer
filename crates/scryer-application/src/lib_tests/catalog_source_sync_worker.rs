@@ -26,7 +26,8 @@ use crate::catalog_sources::comparison_ports::{
     CatalogComparisonRepository, CatalogDecisionRepository, ClearOutcome, ComparisonBatch,
     ComparisonBatchWrite, ComparisonOffer, ComparisonPage, ComparisonPageRequest, ComparisonRound,
     DecisionFields, DecisionOutcome, DecisionPage, DecisionPageCursor, DecisionRequest,
-    PendingComparison, RecomputeOutcome, RoundCompletion, RoundFailure, RoundStart, VerdictCounts,
+    PendingComparison, RecomputeOutcome, RoundCompletion, RoundFailure, RoundStart,
+    SourceComparisonState, VerdictCounts,
 };
 use crate::catalog_sources::ports::{
     ActivationOutcome, CatalogSnapshotPruneRepository, CatalogSnapshotSyncRepository,
@@ -655,6 +656,13 @@ impl CatalogComparisonReadRepository for FakeCatalogStore {
         _request: ComparisonPageRequest,
         _disabled_facets: &[MediaFacet],
     ) -> AppResult<ComparisonPage> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
+    async fn comparison_states(
+        &self,
+        _source_ids: &[String],
+    ) -> AppResult<Vec<SourceComparisonState>> {
         unimplemented!("unused by comparison worker tests")
     }
 }
