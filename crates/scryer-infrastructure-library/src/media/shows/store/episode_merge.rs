@@ -35,7 +35,6 @@ use serde_json::Value;
 
 use super::{SQL_BIND_CHUNK, bind_placeholders};
 use crate::media::catalog_sources::EpisodeNumberChanges;
-use crate::media::episode_lookup_retry::retry_parked_episodes_of_title_tx;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx};
 
 /// Merges one statement carries. Each binds two ids.
@@ -329,7 +328,6 @@ pub(super) async fn merge_episodes_tx(
     remove_emptied_rows(tx, title_id, &retired).await?;
     // A number the old row claimed can now name the kept one. The signature
     // goes last, after the episodes, as in every write of an episode.
-    retry_parked_episodes_of_title_tx(tx, title_id).await?;
     Ok(retired)
 }
 
