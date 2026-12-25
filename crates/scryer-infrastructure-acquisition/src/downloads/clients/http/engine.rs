@@ -1442,7 +1442,6 @@ impl HttpEngine {
                 engine: self,
                 job_id: id,
                 file_index: index,
-                live,
                 last_catalog_progress: std::sync::Mutex::new(None),
             };
             let egress = self.egress();
@@ -1908,7 +1907,6 @@ struct JobCheckpoint<'a> {
     engine: &'a Arc<HttpEngine>,
     job_id: &'a str,
     file_index: usize,
-    live: &'a LiveProgress,
     last_catalog_progress: std::sync::Mutex<Option<tokio::time::Instant>>,
 }
 
@@ -2377,12 +2375,10 @@ mod catalog_retry_tests {
         let source = LinkAnswers(AtomicU64::new(0));
         let cancel = CancellationToken::new();
         let resolve = |purpose| engine.resolve_link(&source, &cancel, &id, &key, purpose);
-        let live = fixture_live();
         let checkpoint = JobCheckpoint {
             engine: &engine,
             job_id: &id,
             file_index: 0,
-            live: &live,
             last_catalog_progress: std::sync::Mutex::new(None),
         };
         assert!(matches!(
@@ -2431,12 +2427,10 @@ mod catalog_retry_tests {
         let dir = tempfile::tempdir().unwrap();
         let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
         let (id, mut file) = add_catalog_fixture(&engine).await;
-        let live = fixture_live();
         let checkpoint = JobCheckpoint {
             engine: &engine,
             job_id: &id,
             file_index: 0,
-            live: &live,
             last_catalog_progress: std::sync::Mutex::new(None),
         };
         for attempt in 1..=MAX_CATALOG_RETRY_WAITS + 1 {
@@ -2461,7 +2455,6 @@ mod catalog_retry_tests {
         let clock = fixture_clock();
         let mut engine = catalog_fixture_engine(dir.path(), clock.clone()).await;
         let (id, mut file) = add_catalog_fixture(&engine).await;
-        let live = fixture_live();
         for attempt in 0..=MAX_CATALOG_RETRY_WAITS {
             if restart && attempt == MAX_CATALOG_RETRY_WAITS / 2 {
                 engine.begin_shutdown();
@@ -2476,7 +2469,6 @@ mod catalog_retry_tests {
                 engine: &engine,
                 job_id: &id,
                 file_index: 0,
-                live: &live,
                 last_catalog_progress: std::sync::Mutex::new(None),
             };
             assert_eq!(
