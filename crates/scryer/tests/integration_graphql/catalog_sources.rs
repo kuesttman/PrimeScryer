@@ -2060,13 +2060,58 @@ async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads()
 
 #[tokio::test]
 async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
+    exercise_catalog_http_offer_imports(None).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
+    let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+        return;
+    };
+    let admin = sqlx::PgPool::connect(&url).await.unwrap();
+    let schema = format!("ps_offer_import_{}", uuid::Uuid::new_v4().simple());
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(8)
+        .connect_with(options.options([("search_path", schema.as_str())]))
+        .await
+        .unwrap();
+    use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
+    postgres::replay_source_catalog_for_fresh_install(&pool, None, true)
+        .await
+        .unwrap();
+    ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    exercise_catalog_http_offer_imports(Some(pool.clone())).await;
+    pool.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&admin)
+        .await
+        .unwrap();
+}
+
+async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     use scryer_application::catalog_sources::offer_resolution::OfferUrlResolver;
     use scryer_application::{DownloadClient, DownloadClientConfigRepository, MediaFileRepository};
     use scryer_domain::{DownloadClientConfig, ImportDecision, download_identity::DownloadId};
     use scryer_infrastructure_acquisition::downloads::{
         clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore,
     };
-    use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
+    use scryer_infrastructure_library::media::{
+        libraries::store::LibraryStore, search::media_file_store::MediaFileStore,
+        shows::store::ShowStore, titles::store::TitleStore,
+    };
+    use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
+    use scryer_infrastructure_workflow::workflow::{
+        file_importer::FsFileImporter,
+        stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
+    };
     use wiremock::{
         Mock, MockServer, ResponseTemplate,
         matchers::{method, path},
@@ -2088,6 +2133,10 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
         true,
     )
     .await;
+    let datastore = postgres.as_ref().map_or_else(
+        || harness.ctx.db.datastore(),
+        |pool| StoreDatastore::Postgres { pool: pool.clone() },
+    );
     seed_typed_settings_definitions(&harness.ctx).await;
     let library = tempfile::tempdir().unwrap();
     let movie_root = library.path().join("movies");
@@ -2101,6 +2150,82 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
         .add_title("linked-show", "Linked Show", 2001, MediaFacet::Series)
         .await;
     harness.add_episode("linked-episode", "linked-show").await;
+    if let Some(pool) = &postgres {
+        let title_store = Arc::new(TitleStore::new(datastore.clone()));
+        let show_store = Arc::new(ShowStore::new(datastore.clone()));
+        let libraries = Arc::new(LibraryStore::new(datastore.clone()));
+        for (title_id, facet) in [
+            ("linked-movie", MediaFacet::Movie),
+            ("linked-show", MediaFacet::Series),
+        ] {
+            let library_id = scryer_domain::default_library_id_for_facet(&facet);
+            let fixture = harness
+                .ctx
+                .libraries
+                .get_by_id(&library_id)
+                .await
+                .unwrap()
+                .unwrap();
+            let roots = fixture
+                .roots
+                .into_iter()
+                .map(|root| scryer_application::LibraryRootDraft {
+                    id: None,
+                    path: root.path,
+                    is_default: root.is_default,
+                })
+                .collect::<Vec<_>>();
+            let library = libraries
+                .update(&library_id, fixture.name, fixture.slug, roots)
+                .await
+                .unwrap();
+            let mut title = harness
+                .ctx
+                .titles
+                .get_by_id(title_id)
+                .await
+                .unwrap()
+                .unwrap();
+            title.root_folder_id = library.roots[0].id.clone();
+            title_store.create(title).await.unwrap();
+        }
+        sqlx::query("INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                      created_at, monitored) VALUES ($1, $2, 'standard', '1', '1', CURRENT_TIMESTAMP, true)")
+            .bind("linked-episode").bind("linked-show").execute(pool).await.unwrap();
+        let catalog_store = Arc::new(CatalogSourceStore::new(datastore.clone()));
+        let events = Arc::new(DomainCatalogSourceEvents::new());
+        let list_port = reqwest::Url::parse(&harness.list_server.uri())
+            .unwrap()
+            .port()
+            .unwrap();
+        let runtime = Arc::new(
+            CatalogSourcesRuntime::with_sync_limits(
+                catalog_store.clone(),
+                Arc::new(KeyedSourceUrlCipher::new(
+                    harness.ctx.db.encryption_key_state(),
+                )),
+                Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                    FetchLimits::default(),
+                    &[list_port],
+                )),
+                events.clone(),
+                Arc::new(SystemCatalogClock),
+                Arc::new(CatalogLocalFactsStore::new(datastore.clone())),
+                SyncLimits::default(),
+            )
+            .with_domain_events(events)
+            .with_offer_downloads(catalog_store),
+        );
+        harness.app = harness.app.with_test_overrides(|builder| {
+            builder
+                .with_test_titles(title_store)
+                .with_shows(show_store)
+                .with_libraries(libraries)
+                .with_catalog_sources(runtime.clone())
+        });
+        harness.runtime = runtime;
+        harness.app.recover_catalog_sources().await.unwrap();
+    }
     harness
         .app
         .save_quality_profile_settings(
@@ -2120,14 +2245,14 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
         .unwrap();
 
     let config_store = Arc::new(DownloadClientConfigStore::new(
-        harness.ctx.db.datastore(),
+        datastore.clone(),
         harness.ctx.db.encryption_key_state(),
     ));
     let output = tempfile::tempdir().unwrap();
     let now = chrono::Utc::now();
     config_store
         .create(DownloadClientConfig {
-            id: "offer-import-http-fixture".into(),
+            id: format!("offer-import-{}", uuid::Uuid::new_v4()),
             name: "Offer import fixture".into(),
             client_type: "http".into(),
             config_json: json!({"download_dir": output.path()}).to_string(),
@@ -2166,10 +2291,17 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
         )
         .with_catalog_offer_fixture(repository, resolver, &[media_port]),
     );
+    let media_files = Arc::new(MediaFileStore::new(datastore.clone()));
+    let imports = Arc::new(ImportStore::new(datastore.clone()));
     harness.app = harness.app.with_test_overrides(|builder| {
         builder
             .with_download_client(client.clone())
             .with_file_importer(Arc::new(FsFileImporter::new()))
+            .with_media_files(media_files.clone())
+            .with_import_artifacts(imports.clone())
+            .with_imports(imports)
+            .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
+            .with_download_submissions(Arc::new(DownloadSubmissionStore::new(datastore.clone())))
     });
     harness.schema =
         scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
@@ -2194,15 +2326,17 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
     harness
         .wait_for_snapshot(source_id, snapshot, "ACTIVE")
         .await;
-    let offers = sqlx::query_as::<_, (String, String)>(
-        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = ? ORDER BY ordinal LIMIT 2",
+    let offers = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = {} ORDER BY ordinal LIMIT 2",
+        &[SqlArg::Text(snapshot.to_owned())],
     )
-    .bind(snapshot)
-    .fetch_all(harness.ctx.db.pool())
     .await
     .unwrap();
     assert_eq!(offers.len(), 2);
-    let input = offers.iter().map(|(id, kind)| {
+    let input = offers.iter().map(|row| {
+        let id = row.text("id").unwrap();
+        let kind = row.text("kind").unwrap();
         match kind.as_str() {
             "movie" => json!({"offerId": id, "target": {"titleId": "linked-movie", "episodeIds": []}}),
             "episode" => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["linked-episode"]}}),
@@ -2256,9 +2390,9 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
     ));
     tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
         loop {
-            let complete = sqlx::query_scalar::<_, i64>(
-                "SELECT COUNT(*) FROM imports WHERE source_system = 'http' AND status = 'completed'",
-            ).fetch_one(harness.ctx.db.pool()).await.unwrap();
+            let complete = SqlRuntime::fetch_optional(datastore.read_exec(),
+                "SELECT COUNT(*) AS total FROM imports WHERE source_system = 'http' AND status = 'completed'", &[],
+            ).await.unwrap().unwrap().i64("total").unwrap();
             if complete == 2 { break; }
             tokio::task::yield_now().await;
         }
@@ -2272,12 +2406,7 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
         ("linked-movie", movie_root, "Linked Film", None),
         ("linked-show", series_root, "S01E01", Some("linked-episode")),
     ] {
-        let records = harness
-            .ctx
-            .media_files
-            .list_media_files_for_title(title)
-            .await
-            .unwrap();
+        let records = media_files.list_media_files_for_title(title).await.unwrap();
         assert_eq!(records.len(), 1, "{title}");
         assert_eq!(records[0].episode_id.as_deref(), episode);
         let path = std::path::Path::new(&records[0].file_path);
@@ -2302,11 +2431,16 @@ async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
         assert_eq!(replay.decision, ImportDecision::Imported);
         assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
     }
-    let attempts =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM imports WHERE source_system = 'http'")
-            .fetch_one(harness.ctx.db.pool())
-            .await
-            .unwrap();
+    let attempts = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT COUNT(*) AS total FROM imports WHERE source_system = 'http'",
+        &[],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .i64("total")
+    .unwrap();
     assert_eq!(
         attempts, 2,
         "duplicate notifications must reuse the durable results"

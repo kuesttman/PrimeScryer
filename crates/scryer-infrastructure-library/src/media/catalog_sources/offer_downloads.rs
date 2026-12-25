@@ -268,7 +268,11 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
             }
             StoreDatastore::Sqlite { pool, .. } => {
                 let database = pool.connect_options().get_filename().to_path_buf();
-                if database == std::path::Path::new(":memory:") {
+                if database == std::path::Path::new(":memory:")
+                    || database
+                        .to_string_lossy()
+                        .starts_with("file:sqlx-in-memory-")
+                {
                     // An in-memory database is private to one process.
                     return Ok(Some(Box::new(())));
                 }
