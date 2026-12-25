@@ -5841,7 +5841,14 @@ async fn execute_queued_manual_import_with_outcome_inner(
         .identity
         .users
         .get_by_id(user_id)
-        .await?
+        .await
+        .map_err(|error| {
+            if payload.client_type.trim() == "http" {
+                defer_manual_import_evidence_error(error, evidence_retry_attempts)
+            } else {
+                error
+            }
+        })?
         .ok_or_else(|| {
             AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS, "manual import request actor no longer exists")
         })?;
