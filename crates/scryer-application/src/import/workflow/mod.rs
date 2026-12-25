@@ -94,6 +94,7 @@ fn should_persist_import_transfer_heartbeat(last_emit: Option<Instant>) -> bool 
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ImportDestinationOwnership {
+    require_existing_destination: bool,
     episode_ids: Vec<String>,
     series_movie_link_ids: Vec<String>,
     /// The quality profile of the title the placed file is kept for. Every
@@ -104,8 +105,14 @@ pub(crate) struct ImportDestinationOwnership {
 }
 
 impl ImportDestinationOwnership {
+    fn requiring_existing_destination(mut self, required: bool) -> Self {
+        self.require_existing_destination = required;
+        self
+    }
+
     pub(crate) fn title() -> Self {
         Self {
+            require_existing_destination: false,
             episode_ids: Vec::new(),
             series_movie_link_ids: Vec::new(),
             profile_slot: scryer_domain::ProfileSlot::main(),
@@ -114,6 +121,7 @@ impl ImportDestinationOwnership {
 
     pub(crate) fn episodes(episode_ids: &[String]) -> Self {
         Self {
+            require_existing_destination: false,
             episode_ids: episode_ids.to_vec(),
             series_movie_link_ids: Vec::new(),
             profile_slot: scryer_domain::ProfileSlot::main(),
@@ -125,6 +133,7 @@ impl ImportDestinationOwnership {
         linked_episode_id: Option<&str>,
     ) -> Self {
         Self {
+            require_existing_destination: false,
             episode_ids: linked_episode_id.map(str::to_string).into_iter().collect(),
             series_movie_link_ids: vec![series_movie_link_id.to_string()],
             profile_slot: scryer_domain::ProfileSlot::main(),
@@ -138,6 +147,7 @@ impl ImportDestinationOwnership {
             episode_ids.to_vec()
         };
         Self {
+            require_existing_destination: false,
             episode_ids,
             series_movie_link_ids: existing_file.series_movie_link_ids.clone(),
             profile_slot: existing_file.profile_slot.clone(),
@@ -183,6 +193,13 @@ pub(crate) async fn import_file_with_record_progress(
     let permissions = app
         .resolve_import_file_permissions(Some(library_id), facet)
         .await?;
+    let offer_copy_only = if crate::catalog_sources::offer_downloads::retain_offer_files(completed)
+    {
+        let configured = app.resolve_import_mode(Some(library_id), facet).await?;
+        Some(configured == scryer_domain::ImportMode::Move)
+    } else {
+        None
+    };
     let active_stream = app
         .runtime
         .imports
@@ -290,6 +307,12 @@ pub(crate) async fn import_file_with_record_progress(
     .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(
         source, dest,
     ));
+    let execution_context = match offer_copy_only {
+        Some(copy_only) => execution_context
+            .with_retained_files(copy_only)
+            .with_required_existing_destination(ownership.require_existing_destination),
+        None => execution_context,
+    };
     // FR-045: the depth is resolved *at import time*, not at process start, so
     // a preference change takes effect on the next import rather than the next
     // restart.
@@ -356,6 +379,7 @@ pub(crate) async fn import_file_with_record_progress(
         .await;
     Ok(CoordinatedImportFileResult {
         result,
+        retain_offer_files: crate::catalog_sources::offer_downloads::retain_offer_files(completed),
         ownership: ownership.clone(),
         _finalization_permit: finalization_permit,
         destination_permit: Arc::new(destination_permit),
@@ -702,6 +726,7 @@ impl AppUseCase {
 }
 
 pub(crate) struct CoordinatedImportFileResult {
+    retain_offer_files: bool,
     result: scryer_domain::ImportFileResult,
     ownership: ImportDestinationOwnership,
     _finalization_permit: tokio::sync::OwnedSemaphorePermit,
@@ -734,7 +759,16 @@ impl CoordinatedImportFileResult {
             .library
             .media_files
             .claim_import_destination(&input, &associations, hashes.as_ref())
-            .await?;
+            .await
+            .map_err(|error| match error {
+                AppError::ManualReconciliationRequired(message) if self.retain_offer_files => {
+                    AppError::validation_refused(
+                        crate::error_reasons::import::OFFER_DESTINATION_OCCUPIED,
+                        message,
+                    )
+                }
+                error => error,
+            })?;
         if hashes.is_some() {
             tracing::debug!(
                 media_file_id = %claimed.media_file_id,

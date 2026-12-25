@@ -205,12 +205,22 @@ async fn execute_resolved_episode_import(
         }
     }
     let is_filler = target_episodes.iter().any(|episode| episode.is_filler);
-    let all_profile_incumbents = app
+    let mut all_profile_incumbents = app
         .services
         .library
         .media_files
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
+    let retain_offer_files = crate::catalog_sources::offer_downloads::retain_offer_files(completed);
+    let retained_incumbent =
+        if retain_offer_files {
+            crate::catalog_sources::offer_downloads::require_empty_offer_target(
+                completed, all_profile_incumbents.len() > 1,
+            )?;
+            all_profile_incumbents.pop()
+        } else {
+            None
+        };
     // Another quality profile's files are never this import's incumbents.
     let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
         all_profile_incumbents
@@ -383,7 +393,7 @@ async fn execute_resolved_episode_import(
         };
         if let crate::import_checks::ImportVerdict::Reject { reason, code } =
             crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title)
-                .await
+                .await?
         {
             return Ok(EpisodeImportOutcome::Skipped {
                 refused: false,
@@ -573,17 +583,22 @@ async fn execute_resolved_episode_import(
         completed,
     )
     .await?;
+    let retained_check_file = retained_incumbent.as_ref().filter(|incumbent| {
+        incumbent.episode_ids.len() == target_episode_ids.len()
+            && incumbent.episode_ids.iter().all(|id| target_episode_ids.contains(id))
+    }).map(|incumbent| incumbent.media_file.clone());
+    let check_files = retained_check_file.as_ref().map_or(existing_files.as_slice(), std::slice::from_ref);
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: source_video,
         dest_path: &precheck_dest_path,
         source_size: source_size as u64,
         parsed: &precheck_parsed,
-        existing_files: &existing_files,
+        existing_files: check_files,
         content_qualified_video: content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await
+        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await?
     {
         tracing::debug!(file = %precheck_dest_path.display(), %code, %reason, "skipping episode file");
         return Ok(EpisodeImportOutcome::Skipped {
@@ -812,6 +827,15 @@ async fn execute_resolved_episode_import(
         runtime_sample_mode,
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
     );
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        completed,
+        retained_incumbent.as_ref().is_some_and(|incumbent| {
+            stored_path_to_path_buf(&incumbent.media_file.file_path) != dest_path
+                || incumbent.media_file.profile_slot != *profile_slot
+                || incumbent.episode_ids.len() != target_episode_ids.len()
+                || incumbent.episode_ids.iter().any(|id| !target_episode_ids.contains(id))
+        }),
+    )?;
 
     // **The one import decision** (design §3). Subject, landed score, truth
     // verdict and admission all live in `decide_import`; what is left here is
@@ -831,6 +855,9 @@ async fn execute_resolved_episode_import(
         origin,
         operator_intent: manual_replacement,
         incumbent_rows: crate::import_decide::IncumbentRows::Episodes(&existing_incumbents),
+        retained_offer_file_id: retained_incumbent
+            .as_ref()
+            .map(|incumbent| incumbent.media_file.id.as_str()),
         scope_label: "this episode",
     };
     let plan = match crate::import_decide::decide_import(app, &decision_input).await {
@@ -1154,8 +1181,9 @@ async fn execute_resolved_episode_import(
     }
 
     persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-    let destination_ownership =
-        ImportDestinationOwnership::episodes(&target_episode_ids).in_profile_slot(profile_slot);
+    let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
+        .in_profile_slot(profile_slot)
+        .requiring_existing_destination(retained_incumbent.is_some());
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -1240,7 +1268,9 @@ async fn execute_resolved_episode_import(
     // One write for every episode of the file. If it fails nothing was kept,
     // and each episode is written on its own, so the end state is the one
     // per-episode writes leave.
-    let roles_batched = target_episodes.len() > 1
+    // Completing a recovered offer keeps the roles its catalog row already has.
+    let assign_roles = retained_incumbent.is_none();
+    let roles_batched = assign_roles && target_episodes.len() > 1
         && app
             .services
             .library
@@ -1248,7 +1278,7 @@ async fn execute_resolved_episode_import(
             .set_primary_media_file_for_episodes(&title.id, &target_episode_ids, &media_file_id)
             .await
             .is_ok();
-    for episode in target_episodes.iter().filter(|_| !roles_batched) {
+    for episode in target_episodes.iter().filter(|_| assign_roles && !roles_batched) {
         if let Err(err) = app
             .services
             .library
@@ -1272,7 +1302,7 @@ async fn execute_resolved_episode_import(
         )));
     }
 
-    let link_type = if import_mode == scryer_domain::ImportMode::Move {
+    let link_type = if import_mode == scryer_domain::ImportMode::Move && !retain_offer_files {
         scryer_domain::ImportStrategy::Move
     } else {
         file_result.strategy

@@ -7989,6 +7989,17 @@ const nl: LocaleDictionary = {
   "queue.state.failed": "Mislukt",
   "queue.state.ignored": "Genegeerd",
   "queue.state.unknown": "Onbekend",
+  "queue.offer.linkMissing": "Het opgeslagen doel van het aanbod ontbreekt.",
+  "queue.offer.titleMissing": "De titel van het aanbod is verwijderd.",
+  "queue.offer.episodeMissing":
+    "Een aflevering die aan het aanbod was gekoppeld, is verwijderd.",
+  "queue.offer.facetDisabled": "De categorie van het aanbod is uitgeschakeld.",
+  "queue.offer.mediaRequired": "Het aanbod moet één mediabestand bevatten.",
+  "queue.offer.destinationOccupied":
+    "Er bestaat al een bibliotheekbestand voor dit doel. Beide bestanden zijn behouden.",
+  "queue.offer.destinationUnwritable":
+    "Er kon niet naar de doelmap in de bibliotheek worden geschreven.",
+  "queue.offer.sourceRetained": "Geïmporteerd. Download behouden.",
   "queue.retryImportNow": "Import nu opnieuw proberen",
   "queue.retryImportNowSuccess": "De import start binnenkort.",
   "queue.retryImportNowFailed": "Import opnieuw proberen mislukt.",

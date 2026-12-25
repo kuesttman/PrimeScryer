@@ -7795,6 +7795,18 @@ const hu: LocaleDictionary = {
   "queue.state.failed": "Sikertelen",
   "queue.state.ignored": "Figyelmen kívül hagyva",
   "queue.state.unknown": "Ismeretlen",
+  "queue.offer.linkMissing": "Az ajánlat mentett célja hiányzik.",
+  "queue.offer.titleMissing": "Az ajánlat címét eltávolították.",
+  "queue.offer.episodeMissing":
+    "Az ajánlathoz kapcsolt egyik epizódot eltávolították.",
+  "queue.offer.facetDisabled": "Az ajánlat kategóriája le van tiltva.",
+  "queue.offer.mediaRequired":
+    "Az ajánlatnak egy médiafájlt kell tartalmaznia.",
+  "queue.offer.destinationOccupied":
+    "Ehhez a célhoz már tartozik fájl a médiatárban. Mindkét fájl megmaradt.",
+  "queue.offer.destinationUnwritable":
+    "Nem sikerült írni a médiatár célhelyére.",
+  "queue.offer.sourceRetained": "Importálva. A letöltés megmaradt.",
   "queue.retryImportNow": "Importálás újrapróbálása most",
   "queue.retryImportNowSuccess": "Az importálás hamarosan lefut.",
   "queue.retryImportNowFailed": "Nem sikerült újrapróbálni az importálást.",

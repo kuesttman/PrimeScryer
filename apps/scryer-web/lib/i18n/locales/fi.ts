@@ -7745,6 +7745,16 @@ const fi: LocaleDictionary = {
   "queue.state.failed": "Epäonnistunut",
   "queue.state.ignored": "Ohitettu",
   "queue.state.unknown": "Tuntematon",
+  "queue.offer.linkMissing": "Tarjouksen tallennettu kohde puuttuu.",
+  "queue.offer.titleMissing": "Tarjouksen nimike on poistettu.",
+  "queue.offer.episodeMissing": "Tarjoukseen liitetty jakso on poistettu.",
+  "queue.offer.facetDisabled": "Tarjouksen luokka on poistettu käytöstä.",
+  "queue.offer.mediaRequired": "Tarjouksen on sisällettävä yksi mediatiedosto.",
+  "queue.offer.destinationOccupied":
+    "Kirjastossa on jo tiedosto tälle kohteelle. Molemmat tiedostot säilytettiin.",
+  "queue.offer.destinationUnwritable":
+    "Kirjaston kohteeseen ei voitu kirjoittaa.",
+  "queue.offer.sourceRetained": "Tuotu. Ladattu tiedosto säilytettiin.",
   "queue.retryImportNow": "Yritä tuontia uudelleen nyt",
   "queue.retryImportNowSuccess": "Tuonti suoritetaan pian.",
   "queue.retryImportNowFailed": "Tuonnin uudelleenyritys epäonnistui.",

@@ -77,8 +77,10 @@ async fn import_series_download(
     video_files: &[ImportVideoFile],
     started_at: chrono::DateTime<Utc>,
     subtitle_deliveries: &mut Vec<(PathBuf, PathBuf)>,
+    offer_episodes: Option<&[scryer_domain::Episode]>,
 ) -> AppResult<ImportResult> {
     let title = &app.title_for_naming(title).await;
+    let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     let ImportPathSettings {
         media_root,
         rename_enabled,
@@ -126,6 +128,7 @@ async fn import_series_download(
     // Set when a member was held because it is shorter than its container
     // declares, with that container's declared extent.
     let mut truncation_hold: Option<Option<scryer_media_types::DeclaredExtent>> = None;
+    let mut offer_destination = None;
     let mut imported_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
     let mut imported_placements: Vec<scryer_domain::ImportFilePlacement> = Vec::new();
     let mut imported_upgrade = false;
@@ -136,9 +139,20 @@ async fn import_series_download(
     let mut imported_episode_ids: Vec<String> = Vec::new();
     let mut attributed_episode_ids: Vec<String> = Vec::new();
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
-    let expected_episode_ids =
-        expected_episode_ids_for_completed_download(app, title, release_evidence).await;
-    let pack_plan = build_episode_pack_import_plan(
+    let expected_episode_ids = if offer_episodes.is_none() {
+        expected_episode_ids_for_completed_download(app, title, release_evidence).await
+    } else {
+        None
+    };
+    let pack_plan = if let Some(episodes) = offer_episodes {
+        Some(EpisodePackImportPlan {
+            members: HashMap::from([(
+                video_files[0].path().to_path_buf(),
+                PlannedEpisodeMemberDisposition::Import { episodes: episodes.to_vec() },
+            )]),
+        })
+    } else {
+        build_episode_pack_import_plan(
         app,
         title,
         release_evidence,
@@ -151,7 +165,8 @@ async fn import_series_download(
             .completed_at
             .map(|completed_at| completed_at.date_naive()),
     )
-    .await?;
+        .await?
+    };
     // `video_files` came from `discover_video_files(dir, true)`: samples are already
     // excluded, so this is the count Sonarr's `OtherVideoFiles` rule wants.
     let video_file_count = video_files.len();
@@ -207,6 +222,7 @@ async fn import_series_download(
                 placement,
                 ..
             }) => {
+                if retain { offer_destination = Some(dest_path.clone()); }
                 imported_placements.push(placement);
                 subtitle_deliveries.push((
                     source_video.path().to_path_buf(),
@@ -249,6 +265,7 @@ async fn import_series_download(
                 }
                 refused_count += usize::from(refused);
                 if let Some((dest_path, _)) = already_present_destination {
+                    if retain { offer_destination = Some(dest_path.clone()); }
                     subtitle_deliveries.push((
                         source_video.path().to_path_buf(),
                         stored_path_to_path_buf(&dest_path),
@@ -284,6 +301,9 @@ async fn import_series_download(
                     disposition,
                     crate::import_decide::RejectionDisposition::Blocklist
                 );
+                if retain {
+                    last_failure_code = Some(rejection.recycle_reason.to_string());
+                }
                 append_unique_episode_ids(&mut attributed_episode_ids, &episode_ids);
                 *rejection_reasons
                     .entry(rejection.message.clone())
@@ -298,7 +318,14 @@ async fn import_series_download(
                     title = %title.name,
                     "failed to import episode file"
                 );
-                let code = err.reason().map(str::to_string);
+                use crate::error_reasons::import as reasons;
+                let code = match err.reason() {
+                    Some(reasons::PERMISSION_DENIED | crate::disk::reason::DISK_PERMISSION_DENIED)
+                        if retain => Some(reasons::OFFER_DESTINATION_UNWRITABLE),
+                    Some(reasons::DESTINATION_CONTENT_DIFFERS | reasons::DESTINATION_OCCUPIED)
+                        if retain => Some(reasons::OFFER_DESTINATION_OCCUPIED),
+                    code => code,
+                }.map(str::to_string);
                 if err.requires_manual_reconciliation() {
                     needs_reconciliation = true;
                     reconciliation_code = code.or(reconciliation_code);
@@ -311,7 +338,9 @@ async fn import_series_download(
         }
     }
 
-    blocklist_ledger.finalize(app, actor, title).await;
+    if !retain {
+        blocklist_ledger.finalize(app, actor, title).await;
+    }
 
     if imported_count > 0 {
         persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
@@ -328,7 +357,7 @@ async fn import_series_download(
         last_rejection_skip_reason,
         last_skipped_skip_reason,
     );
-    let release_burned = matches!(&decision, ImportDecision::Rejected) && release_burned;
+    let release_burned = matches!(&decision, ImportDecision::Rejected) && release_burned && !retain;
     // Nothing imported, nothing failed, and every member that was not an
     // ignored extra lost to the library.
     let release_refused = imported_count == 0
@@ -363,7 +392,11 @@ async fn import_series_download(
     // single file's; then a truncation hold, then the last failure's code.
     let reason_code = reconciliation_code
         .or(truncation_code)
-        .or(last_failure_code);
+        .or(last_failure_code)
+        .or_else(|| {
+            (retain && decision == ImportDecision::Imported)
+                .then(|| crate::error_reasons::import::OFFER_SOURCE_RETAINED.to_string())
+        });
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision,
@@ -373,7 +406,7 @@ async fn import_series_download(
         source_ref: Some(completed.download_client_item_id.clone()),
         source_title: release_evidence.release_title(None),
         source_path: completed.dest_dir.clone(),
-        dest_path: None,
+        dest_path: offer_destination,
         quality: None,
         episode_ids: attributed_episode_ids,
         file_size_bytes: None,

@@ -105,6 +105,12 @@ impl TranscodeLink {
         }
     }
 
+    /// Whether the worker has checked in with trial support on a connection
+    /// with an open control stream.
+    pub fn trial_connection_ready(&self, worker_id: &str) -> bool {
+        self.registry.trial_connection_ready(worker_id)
+    }
+
     /// Serve jobs, uploading their pieces under `root`: one folder per job.
     /// Without it no job is given to a worker.
     pub fn with_scratch(mut self, root: PathBuf) -> Self {

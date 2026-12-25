@@ -1112,6 +1112,9 @@ pub(crate) async fn resolve_seeding_safe_import_mode(
     completed: Option<&CompletedDownload>,
 ) -> AppResult<ImportMode> {
     let configured = app.resolve_import_mode(library_id, facet).await?;
+    if crate::catalog_sources::offer_downloads::retain_offer_files(completed) {
+        return Ok(ImportMode::HardlinkOrCopy);
+    }
     if configured != ImportMode::Move {
         return Ok(configured);
     }

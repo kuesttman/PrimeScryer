@@ -34,6 +34,10 @@ pub async fn retry_failed_import(
     remap_completed_download_for_client(app, &mut completed).await;
 
     let download_id = validate_import_retry_source(app, &record, &completed).await?;
+    if completed.client_type == "http" && completed.download_id.is_none() {
+        completed.download_id = Some(download_id.to_wire());
+    }
+    crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
 
     // A live submission row is authoritative over what the failed attempt
     // persisted (an operator may have reassigned the download since). Lookup
@@ -99,6 +103,10 @@ pub async fn retry_failed_import(
         .try_acquire_source(&completed)
         .await
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
+    let (offer_guard, previous) = acquire_offer_import_guard(app, &completed, false).await?;
+    if let Some(result) = previous {
+        return Ok(result);
+    }
     let current = app
         .services
         .workflow
@@ -181,7 +189,7 @@ pub async fn retry_failed_import(
             };
             let mut recovery_source = completed.clone();
             // Recovery uses resolved evidence; client parameters can contain archive passwords.
-            recovery_source.parameters.clear();
+            crate::catalog_sources::offer_downloads::strip_recovery_parameters(&mut recovery_source);
             let recovery_payload = serde_json::to_string(&CompletedImportRequestPayload {
                 completed: recovery_source,
                 release_evidence: release_evidence.clone(),
@@ -246,6 +254,7 @@ pub async fn retry_failed_import(
                 .finish_history_retry(tracked_id, download_id, finished)
                 .await?;
         }
+        if let Some(guard) = offer_guard { guard.finish().await; }
         outcome
     })
     .await
@@ -264,7 +273,7 @@ async fn execute_history_retry(
     // The repository claim already persisted Processing and retained the previous result.
     app.refresh_import_record_queue_snapshot(import_id).await;
     let started_at = Utc::now();
-    match run_import(
+    match Box::pin(run_import(
         app,
         actor,
         import_id,
@@ -277,7 +286,7 @@ async fn execute_history_retry(
         // A titleless retry is admitted before its title is known; the
         // resolved title's library must also allow this actor to resolve.
         Some(actor),
-    )
+    ))
     .await
     {
         Ok(result) => Ok((result, None)),
@@ -293,7 +302,7 @@ async fn execute_history_retry(
                 decision: ImportDecision::Failed,
                 skip_reason,
                 error_message: Some(error.to_string()),
-                reason_code: error.reason().map(str::to_string),
+                reason_code: completed_import_result_reason(completed, &error).map(str::to_string),
                 // A failure the operator must settle, such as a source cleanup
                 // that found the library file is the source's own entry, is
                 // never taken for an import however much this attempt placed.
@@ -651,6 +660,49 @@ async fn unclaimed_cleanup_sources(
     }
 }
 
+async fn stored_cleanup_offer_marker(
+    app: &AppUseCase,
+    client_type: &str,
+    canonical_id: Option<scryer_domain::download_identity::DownloadId>,
+    observed: Option<&CompletedDownload>,
+    checkpoint: Option<&str>,
+    locator: &ClientJobLocator,
+) -> AppResult<bool> {
+    use crate::catalog_sources::offer_downloads::{
+        is_catalog_offer_download, is_offer_completion, offer_completion_download_id,
+    };
+    if client_type != "http" {
+        return Ok(false);
+    }
+    let saved = checkpoint
+        .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+        .and_then(|mut payload| payload.get_mut("completed").map(serde_json::Value::take))
+        .filter(|completed| !completed.is_null())
+        .and_then(|value| serde_json::from_value::<CompletedDownload>(value).ok());
+    let completion = observed.or(saved.as_ref());
+    let id = canonical_id.or_else(|| completion.and_then(offer_completion_download_id));
+    let marked = observed.is_some_and(is_offer_completion) || saved.as_ref().is_some_and(is_offer_completion);
+    let id = if id.is_none() && !marked {
+        app.services.workflow.download_registry.find_active_binding_by_locator(locator)
+            .await?.map(|binding| binding.download_id)
+    } else {
+        id
+    };
+    is_catalog_offer_download(app, client_type, id, marked).await
+}
+
+async fn automatic_cleanup_keeps_offer(
+    app: &AppUseCase,
+    client_type: &str,
+    canonical_id: Option<scryer_domain::download_identity::DownloadId>,
+    observed: Option<&CompletedDownload>,
+    checkpoint: Option<&str>,
+    locator: &ClientJobLocator,
+) -> AppResult<bool> {
+    Ok(stored_cleanup_offer_marker(app, client_type, canonical_id, observed, checkpoint, locator).await?
+        || crate::catalog_sources::offer_downloads::live_offer_marker(app, locator).await?)
+}
+
 /// Remove a terminal download's entry from its client, subject to the
 /// seeding-aware gate.
 ///
@@ -723,6 +775,15 @@ async fn reconcile_terminal_download_cleanup(
 
     if !should_remove {
         return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured);
+    }
+
+    if record.is_none() && client_type == "http" {
+        let source = ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
+        match automatic_cleanup_keeps_offer(app, client_type, canonical_download_id.copied(), None, None, &source).await {
+            Ok(true) => return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained),
+            Err(_) => return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::RetryableFailure),
+            Ok(false) => {}
+        }
     }
 
     // Carried past the gate for the seeding history events: the gate consumes
@@ -1060,6 +1121,9 @@ async fn reconcile_terminal_download_cleanup(
                 payload_disposition = Some(report.disposition);
                 stored_checkpoint = Some(report.stored_checkpoint);
                 report.filesystem_checkpoint
+            }
+            Err(error) if error.reason() == Some(crate::error_reasons::import::OFFER_SOURCE_RETAINED) => {
+                return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::OfferRetained);
             }
             other => {
                 let error = other.err().unwrap_or_else(|| {
@@ -2319,6 +2383,14 @@ async fn run_host_payload_cleanup(
             None => return Ok(None),
         }
     };
+    // The native cleanup lookup can identify failed catalog jobs. A marker
+    // is a reason to retain the payload, even if it appeared after the claim.
+    if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::import::OFFER_SOURCE_RETAINED,
+            "Catalog offer payloads are retained.",
+        ));
+    }
     if client_type == "nzbget" {
         verify_nzbget_cleanup_identity(&completed, canonical_download_id, download_client_item_id)?;
     }
@@ -3491,6 +3563,15 @@ async fn finalize_deferred_import_source_cleanup(
 /// disk-full / permission-denied skips are environmental and clear on their own.
 /// Source-change races carry their own skip reasons, regardless of wording.
 pub(crate) fn completed_import_result_is_retryable(result: &ImportResult) -> bool {
+    use crate::error_reasons::import as reasons;
+    if matches!(result.reason_code.as_deref(), Some(
+        reasons::OFFER_LINK_MISSING | reasons::OFFER_TITLE_MISSING
+        | reasons::OFFER_EPISODE_MISSING | reasons::OFFER_FACET_DISABLED
+        | reasons::OFFER_MEDIA_REQUIRED | reasons::OFFER_DESTINATION_OCCUPIED
+        | reasons::OFFER_DESTINATION_UNWRITABLE
+    )) {
+        return false;
+    }
     // Its files are placed; only the removal of their sources is left, and
     // that is retried whatever else the attempt says.
     if result.source_cleanup_failed {

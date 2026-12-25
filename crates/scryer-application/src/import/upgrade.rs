@@ -335,6 +335,7 @@ pub(crate) async fn execute_upgrade(
     completed: Option<&scryer_domain::CompletedDownload>,
     bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(completed, true)?;
     // An import only ever replaces a file kept for its own quality profile.
     // This is checked before anything touches the disk, so another profile's
     // file is never recycled, overwritten or demoted by it.

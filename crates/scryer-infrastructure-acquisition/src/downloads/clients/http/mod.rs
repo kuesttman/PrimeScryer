@@ -730,13 +730,47 @@ impl DownloadClient for HttpDownloadClient {
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
         let mut jobs: Vec<HttpJob> = self
             .engine
-            .jobs_where(|job| job.state == HttpJobState::Completed && !catalog_job(job))
+            .jobs_where(|job| job.state == HttpJobState::Completed)
             .await?
             .into_iter()
             .map(|(job, _)| job)
             .collect();
         jobs.sort_by_key(|job| std::cmp::Reverse(job.completed_at));
         Ok(jobs.iter().filter_map(job_to_completed_download).collect())
+    }
+
+    async fn get_cleanup_payload_for_source(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> AppResult<Option<scryer_application::DownloadCleanupPayload>> {
+        let catalog_completion = self
+            .engine
+            .job(download_client_item_id.trim())
+            .await?
+            .filter(|job| job.state.is_terminal() && catalog_job(job))
+            .as_ref()
+            .and_then(job_to_completed_download);
+        // The direct lookup carries the offer's retention marker. Ordinary
+        // HTTP cleanup keeps the same eligibility as completed discovery.
+        let download = match catalog_completion {
+            Some(download) => Some(download),
+            None => {
+                self.get_completed_download_for_source(
+                    client_id,
+                    client_type,
+                    download_client_item_id,
+                )
+                .await?
+            }
+        };
+        Ok(
+            download.map(|download| scryer_application::DownloadCleanupPayload {
+                download,
+                native_delete_paths: Vec::new(),
+            }),
+        )
     }
 
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
@@ -780,8 +814,7 @@ impl DownloadClient for HttpDownloadClient {
     }
 }
 
-// Catalog downloads stay in the download folder until import-by-offer is
-// installed. They still appear in the HTTP client's activity and history.
+// Catalog downloads carry the durable offer link in the native job.
 pub(super) fn catalog_job(job: &HttpJob) -> bool {
     job.files.iter().any(|file| {
         file.link_key
@@ -884,8 +917,7 @@ pub(crate) fn queue_item_for(
         delete_error_message: None,
         is_scryer_origin: true,
         source_provider: None,
-        tracked_state: (job.state == HttpJobState::Completed && catalog_job(job))
-            .then_some(scryer_domain::TrackedDownloadState::CompletedWithoutImport),
+        tracked_state: None,
         tracked_status: None,
         tracked_status_messages: if failed && job.error_reason.is_some() {
             job.error.iter().cloned().collect()
@@ -911,7 +943,8 @@ pub(crate) fn completed_download_for(
     client_type: &str,
 ) -> Option<CompletedDownload> {
     let media = job.media_file()?;
-    let dest_dir = if job.reports_folder() {
+    let catalog_offer = client_type == CLIENT_TYPE && catalog_job(job);
+    let dest_dir = if job.reports_folder() && !catalog_offer {
         &job.output_dir
     } else {
         &media.final_path
@@ -922,6 +955,13 @@ pub(crate) fn completed_download_for(
     ];
     if let Some(download_id) = &job.download_id {
         parameters.push((DOWNLOAD_ID_PARAMETER.to_string(), download_id.clone()));
+    }
+    if catalog_offer {
+        parameters.push((
+            scryer_application::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER
+                .to_string(),
+            "1".to_string(),
+        ));
     }
     let size = job
         .files

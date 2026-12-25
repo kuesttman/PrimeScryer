@@ -92,7 +92,7 @@ pub(crate) enum Egress {
     Direct,
     /// Through the operator's assigned proxy, which resolves names itself.
     Proxied(reqwest::Client),
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     CatalogFixture(Arc<HttpCatalogListFetcher>),
 }
 
@@ -132,7 +132,7 @@ impl Egress {
                     .map_err(|error| TransferError::Permanent(error.to_string()))?;
                 Ok(client.clone())
             }
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             Self::CatalogFixture(_) => self.catalog_client_for(url, !allow_credentials).await,
         }
     }
@@ -144,12 +144,12 @@ impl Egress {
     ) -> Result<reqwest::Client, TransferError> {
         static POLICY: std::sync::LazyLock<HttpCatalogListFetcher> =
             std::sync::LazyLock::new(HttpCatalogListFetcher::new);
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         let fetcher = match self {
             Self::CatalogFixture(fetcher) => fetcher.as_ref(),
             _ => &*POLICY,
         };
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "test-support")))]
         let fetcher = &*POLICY;
         fetcher
             .prepare_offer_download_hop(url, is_redirect)

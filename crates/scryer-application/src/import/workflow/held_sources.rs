@@ -448,6 +448,9 @@ pub(crate) async fn held_download_client_policy(
     source: &ClientJobLocator,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<HeldDownloadClientPolicy> {
+    if automatic_cleanup_keeps_offer(app, &source.client_type, canonical_download_id.copied(), None, None, source).await? {
+        return Ok(HeldDownloadClientPolicy::Keeps);
+    }
     let client_id = source.client_id.as_deref().unwrap_or("").trim();
     if client_id.is_empty()
         || app

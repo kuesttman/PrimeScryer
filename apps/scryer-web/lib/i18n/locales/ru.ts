@@ -2472,6 +2472,17 @@ const ru: LocaleDictionary = {
   "queue.state.failed": "Ошибка",
   "queue.state.ignored": "Игнорируется",
   "queue.state.unknown": "Неизвестно",
+  "queue.offer.linkMissing": "Сохранённая цель предложения отсутствует.",
+  "queue.offer.titleMissing": "Название из предложения было удалено.",
+  "queue.offer.episodeMissing":
+    "Эпизод, привязанный к предложению, был удалён.",
+  "queue.offer.facetDisabled": "Категория предложения отключена.",
+  "queue.offer.mediaRequired": "Предложение должно содержать один медиафайл.",
+  "queue.offer.destinationOccupied":
+    "В библиотеке уже есть файл для этой цели. Оба файла сохранены.",
+  "queue.offer.destinationUnwritable":
+    "Не удалось записать файл в папку библиотеки.",
+  "queue.offer.sourceRetained": "Импорт завершён. Загруженный файл сохранён.",
   "queue.retryImportNow": "Повторить импорт сейчас",
   "queue.retryImportNowSuccess": "Импорт скоро начнётся.",
   "queue.retryImportNowFailed": "Не удалось повторить импорт.",

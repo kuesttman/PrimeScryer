@@ -277,7 +277,10 @@ export function deriveQueueRowPresentation(
     remainingLabel,
     hasTransferProgress,
     needsManualImport,
-    statusLabel,
+    statusLabel:
+      queueItem.attentionReasonCode === "IMPORT_OFFER_SOURCE_RETAINED"
+        ? t("queue.offer.sourceRetained")
+        : statusLabel,
     failureReason,
     hasStatusDetails,
     hasExpandableDetails,

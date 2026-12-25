@@ -10477,6 +10477,22 @@ pub trait ImportRepository: Send + Sync {
 
     async fn get_import_by_id(&self, id: &str) -> AppResult<Option<ImportRecord>>;
 
+    /// Runs under the cross-process offer-import guard. Only a live request
+    /// can enter processing; an interrupted processing request can resume.
+    async fn claim_offer_import_processing(&self, _id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "offer import processing claims unavailable".into(),
+        ))
+    }
+
+    /// A durable success for the canonical download, even if its queue state
+    /// has not yet caught up with the import result.
+    async fn completed_offer_import_result(&self, _id: &DownloadId) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "offer import results unavailable".into(),
+        ))
+    }
+
     /// Returns the canonical id durably attached to an import request, when
     /// one was available while it was queued.
     async fn canonical_download_id_for_import(&self, _id: &str) -> AppResult<Option<DownloadId>> {
@@ -10974,6 +10990,9 @@ pub struct ImportFileExecutionContext {
     client_lane_key: String,
     active_import_stream: Option<crate::ActiveImportStreamHandle>,
     archive_workspace_source: bool,
+    retain_existing_files: bool,
+    require_existing_destination: bool,
+    verified_copy_only: bool,
 }
 
 impl ImportFileExecutionContext {
@@ -10988,6 +11007,9 @@ impl ImportFileExecutionContext {
             client_lane_key,
             active_import_stream: None,
             archive_workspace_source: false,
+            retain_existing_files: false,
+            require_existing_destination: false,
+            verified_copy_only: false,
         }
     }
 
@@ -11005,6 +11027,31 @@ impl ImportFileExecutionContext {
 
     pub fn archive_workspace_source(&self) -> bool {
         self.archive_workspace_source
+    }
+
+    /// Retains the source and any existing destination. A caller may also
+    /// require verified copying instead of using the link lane.
+    pub fn with_retained_files(mut self, verified_copy_only: bool) -> Self {
+        self.retain_existing_files = true;
+        self.verified_copy_only = verified_copy_only;
+        self
+    }
+
+    pub fn retain_existing_files(&self) -> bool {
+        self.retain_existing_files
+    }
+
+    pub fn with_required_existing_destination(mut self, required: bool) -> Self {
+        self.require_existing_destination = required;
+        self
+    }
+
+    pub fn require_existing_destination(&self) -> bool {
+        self.require_existing_destination
+    }
+
+    pub fn verified_copy_only(&self) -> bool {
+        self.verified_copy_only
     }
 
     pub fn with_active_import_stream(

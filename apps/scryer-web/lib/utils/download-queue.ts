@@ -494,6 +494,13 @@ export function mergeAuthoritativeQueueItems(
 
 /** Import refusals that block a download for reconciliation. */
 const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  IMPORT_OFFER_LINK_MISSING: "queue.offer.linkMissing",
+  IMPORT_OFFER_TITLE_MISSING: "queue.offer.titleMissing",
+  IMPORT_OFFER_EPISODE_MISSING: "queue.offer.episodeMissing",
+  IMPORT_OFFER_FACET_DISABLED: "queue.offer.facetDisabled",
+  IMPORT_OFFER_MEDIA_REQUIRED: "queue.offer.mediaRequired",
+  IMPORT_OFFER_DESTINATION_OCCUPIED: "queue.offer.destinationOccupied",
+  IMPORT_OFFER_DESTINATION_UNWRITABLE: "queue.offer.destinationUnwritable",
   IMPORT_DESTINATION_IS_SOURCE: "error.reason.IMPORT_DESTINATION_IS_SOURCE",
   IMPORT_DESTINATION_ALIAS_UNKNOWN:
     "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN",

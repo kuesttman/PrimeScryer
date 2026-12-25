@@ -4885,6 +4885,16 @@ const cs: LocaleDictionary = {
   "queue.state.failed": "Selhalo",
   "queue.state.ignored": "Ignorováno",
   "queue.state.unknown": "Neznámý",
+  "queue.offer.linkMissing": "Uložený cíl nabídky chybí.",
+  "queue.offer.titleMissing": "Titul nabídky byl odstraněn.",
+  "queue.offer.episodeMissing": "Epizoda přiřazená k nabídce byla odstraněna.",
+  "queue.offer.facetDisabled": "Kategorie nabídky je vypnutá.",
+  "queue.offer.mediaRequired": "Nabídka musí obsahovat jeden mediální soubor.",
+  "queue.offer.destinationOccupied":
+    "V knihovně již existuje soubor pro tento cíl. Oba soubory zůstaly zachovány.",
+  "queue.offer.destinationUnwritable":
+    "Do cíle v knihovně se nepodařilo zapsat.",
+  "queue.offer.sourceRetained": "Importováno. Stažený soubor zachován.",
   "queue.retryImportNow": "Opakovat import nyní",
   "queue.retryImportNowSuccess": "Import se brzy spustí.",
   "queue.retryImportNowFailed": "Opakování importu se nezdařilo.",

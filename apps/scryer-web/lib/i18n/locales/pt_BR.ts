@@ -8121,6 +8121,16 @@ const pt_BR: LocaleDictionary = {
   "queue.state.failed": "Falhou",
   "queue.state.ignored": "Ignorado",
   "queue.state.unknown": "Desconhecido",
+  "queue.offer.linkMissing": "O vínculo da oferta com o destino está ausente.",
+  "queue.offer.titleMissing": "O título da oferta foi removido.",
+  "queue.offer.episodeMissing": "Um episódio vinculado à oferta foi removido.",
+  "queue.offer.facetDisabled": "A faceta da oferta está desativada.",
+  "queue.offer.mediaRequired": "A oferta deve conter um arquivo de mídia.",
+  "queue.offer.destinationOccupied":
+    "Já existe um arquivo na biblioteca para esse destino. Ambos foram preservados.",
+  "queue.offer.destinationUnwritable":
+    "Não foi possível gravar no destino da biblioteca.",
+  "queue.offer.sourceRetained": "Importado. Download preservado.",
   "queue.retryImportNow": "Tentar importação novamente agora",
   "queue.retryImportNowSuccess": "A importação será executada em instantes.",
   "queue.retryImportNowFailed": "Falha ao tentar a importação novamente.",

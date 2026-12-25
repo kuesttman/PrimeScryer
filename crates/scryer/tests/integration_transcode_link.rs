@@ -2264,15 +2264,24 @@ impl SshRig {
             .id
     }
 
-    /// Save an enabled host running the real worker, and wait for it to
-    /// check in.
+    /// Save an enabled host and wait for its worker's check-in and control stream.
     async fn running_host(&self) -> String {
         let host = self.host(&self.worker_script.clone()).await;
-        wait_until("the started worker to check in", || async {
-            host_worker(&self.ctx, &self.admin, &host)
-                .await
-                .is_some_and(|view| view.connected && view.status == WorkerStatus::Seen)
-        })
+        wait_until(
+            "the started worker's check-in and control stream",
+            || async {
+                host_worker(&self.ctx, &self.admin, &host)
+                    .await
+                    .is_some_and(|view| {
+                        view.connected
+                            && view.status == WorkerStatus::Seen
+                            && self
+                                .ctx
+                                .transcode_link
+                                .trial_connection_ready(&view.worker.id)
+                    })
+            },
+        )
         .await;
         host
     }
@@ -2710,11 +2719,17 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
         .expect("switched on");
-    wait_until("Scryer's own worker to check in", || async {
-        local_worker(&ctx, &admin).await.is_some_and(|view| {
-            view.connected && view.status == WorkerStatus::Seen && view.takes_jobs
-        })
-    })
+    wait_until(
+        "Scryer's own worker's check-in and control stream",
+        || async {
+            local_worker(&ctx, &admin).await.is_some_and(|view| {
+                view.connected
+                    && view.status == WorkerStatus::Seen
+                    && view.takes_jobs
+                    && ctx.transcode_link.trial_connection_ready(&view.worker.id)
+            })
+        },
+    )
     .await;
     assert!(
         !scratch_free(&worker_scratch),
@@ -3219,22 +3234,26 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
     dispatcher.await.expect("the dispatcher stops");
 }
 
-/// Wait until Scryer's own worker is connected and takes jobs with an
-/// ffmpeg whose version names `version`.
+/// Wait until Scryer's own worker takes jobs with the requested ffmpeg
+/// version and has opened its trial connection's control stream.
 #[cfg(unix)]
 async fn wait_for_local_ffmpeg(ctx: &TestContext, admin: &scryer_domain::User, version: &str) {
-    wait_until("Scryer's own worker to connect on that ffmpeg", || async {
-        local_worker(ctx, admin).await.is_some_and(|view| {
-            view.connected
-                && view.takes_jobs
-                && view.worker.check_in.as_ref().is_some_and(|check_in| {
-                    check_in
-                        .ffmpeg
-                        .version
-                        .as_deref()
-                        .is_some_and(|found| found.contains(version))
-                })
-        })
-    })
+    wait_until(
+        "Scryer's own worker to open control on that ffmpeg",
+        || async {
+            local_worker(ctx, admin).await.is_some_and(|view| {
+                view.connected
+                    && view.takes_jobs
+                    && view.worker.check_in.as_ref().is_some_and(|check_in| {
+                        check_in
+                            .ffmpeg
+                            .version
+                            .as_deref()
+                            .is_some_and(|found| found.contains(version))
+                    })
+                    && ctx.transcode_link.trial_connection_ready(&view.worker.id)
+            })
+        },
+    )
     .await;
 }

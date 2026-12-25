@@ -7932,6 +7932,19 @@ const el: LocaleDictionary = {
   "queue.state.failed": "Απέτυχε",
   "queue.state.ignored": "Αγνοήθηκε",
   "queue.state.unknown": "Άγνωστη",
+  "queue.offer.linkMissing": "Λείπει ο αποθηκευμένος στόχος της προσφοράς.",
+  "queue.offer.titleMissing": "Ο τίτλος της προσφοράς αφαιρέθηκε.",
+  "queue.offer.episodeMissing": "Ένα συνδεδεμένο επεισόδιο αφαιρέθηκε.",
+  "queue.offer.facetDisabled":
+    "Η κατηγορία της προσφοράς είναι απενεργοποιημένη.",
+  "queue.offer.mediaRequired":
+    "Η προσφορά πρέπει να περιέχει ένα αρχείο πολυμέσων.",
+  "queue.offer.destinationOccupied":
+    "Υπάρχει ήδη αρχείο στη βιβλιοθήκη για αυτόν τον στόχο. Διατηρήθηκαν και τα δύο αρχεία.",
+  "queue.offer.destinationUnwritable":
+    "Δεν ήταν δυνατή η εγγραφή στον προορισμό της βιβλιοθήκης.",
+  "queue.offer.sourceRetained":
+    "Η εισαγωγή ολοκληρώθηκε. Το ληφθέν αρχείο διατηρήθηκε.",
   "queue.retryImportNow": "Επανάληψη εισαγωγής τώρα",
   "queue.retryImportNowSuccess": "Η εισαγωγή θα εκτελεστεί σύντομα.",
   "queue.retryImportNowFailed": "Η επανάληψη της εισαγωγής απέτυχε.",

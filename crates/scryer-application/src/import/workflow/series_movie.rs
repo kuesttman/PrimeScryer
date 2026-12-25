@@ -344,7 +344,11 @@ async fn carry_out_import_rejection(
         rejection.message
     );
 
+    let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     let (artifact_result, decision) = match disposition {
+        crate::import_decide::RejectionDisposition::Blocklist if retain => {
+            ("rejected", ImportDecision::Rejected)
+        }
         crate::import_decide::RejectionDisposition::Blocklist => {
             crate::post_download_gate::reject_source_file_before_import(
                 app,
@@ -391,7 +395,7 @@ async fn carry_out_import_rejection(
         episode_artifacts,
     )
     .await?;
-    let release_burned = decision == ImportDecision::Rejected;
+    let release_burned = decision == ImportDecision::Rejected && !retain;
     let release_refused = disposition == crate::import_decide::RejectionDisposition::Skip;
     let result = ImportResult {
         import_id: import_id.to_string(),
@@ -417,7 +421,7 @@ async fn carry_out_import_rejection(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: None,
+        reason_code: retain.then(|| rejection.recycle_reason.to_string()),
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,
@@ -496,11 +500,86 @@ struct CompletedImportTarget {
     archive_processing_pending: bool,
     archive_preservation_acquired: bool,
     series_movie_link_id: Option<String>,
+    offer_episodes: Option<Vec<scryer_domain::Episode>>,
 }
 
 enum CompletedImportTargetResolution {
     Ready(Box<CompletedImportTarget>),
     Finished(Box<ImportResult>),
+}
+
+async fn saved_offer_import_target(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+) -> AppResult<crate::catalog_sources::offer_downloads::OfferDownloadTarget> {
+    use crate::error_reasons::import::OFFER_LINK_MISSING;
+    let missing_link = || {
+        AppError::validation_refused(OFFER_LINK_MISSING, "The offer's saved import target is missing.")
+    };
+    let download_id = crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
+        .ok_or_else(missing_link)?;
+    let repository = app
+        .catalog_sources()
+        .and_then(|catalog| catalog.offer_downloads.as_ref())
+        .ok_or_else(missing_link)?;
+    repository
+        .offer_import_target(download_id)
+        .await?
+        .ok_or_else(missing_link)
+}
+
+async fn resolve_catalog_offer_import_target(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    authorization: Option<&User>,
+) -> AppResult<CompletedImportTargetResolution> {
+    use crate::error_reasons::import::{
+        OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_MEDIA_REQUIRED, OFFER_TITLE_MISSING,
+    };
+    let target = saved_offer_import_target(app, completed).await?;
+    let title = app.services.catalog.titles.get_by_id(target.title_id()).await?
+        .ok_or_else(|| AppError::validation_refused(
+            OFFER_TITLE_MISSING, "The title saved for this offer no longer exists."
+        ))?;
+    authorize_resolved_import_title(app, authorization, &title).await?;
+    if app.facet_disabled(&title.facet).await? {
+        return Err(AppError::validation_refused(
+            OFFER_FACET_DISABLED, "The title saved for this offer belongs to a disabled facet."
+        ));
+    }
+    let is_series = title.facet != MediaFacet::Movie;
+    let episodes = if target.episode_ids().is_empty() {
+        Vec::new()
+    } else {
+        app.services.catalog.shows.get_episodes_by_ids(target.episode_ids()).await?
+    };
+    if is_series == episodes.is_empty()
+        || episodes.len() != target.episode_ids().len()
+        || episodes.iter().any(|episode| episode.title_id != title.id)
+    {
+        return Err(AppError::validation_refused(
+            OFFER_EPISODE_MISSING, "An episode saved for this offer is missing from its title."
+        ));
+    }
+    let source = PathBuf::from(&completed.dest_dir);
+    let video_files = tokio::task::spawn_blocking(move || discover_video_files(&source, false))
+        .await
+        .map_err(|error| AppError::Repository(format!("offer media discovery failed: {error}")))??;
+    if video_files.len() != 1 || video_files[0].path() != Path::new(&completed.dest_dir) {
+        return Err(AppError::validation_refused(
+            OFFER_MEDIA_REQUIRED, "The completed offer must contain one media file."
+        ));
+    }
+    Ok(CompletedImportTargetResolution::Ready(Box::new(CompletedImportTarget {
+        title,
+        is_series,
+        video_files,
+        extracted_dir: None,
+        archive_processing_pending: false,
+        archive_preservation_acquired: false,
+        series_movie_link_id: None,
+        offer_episodes: Some(episodes),
+    })))
 }
 
 /// Where the archives of an import for `title` are extracted: a tracked
@@ -1047,6 +1126,19 @@ async fn resolve_completed_import_target(
     resolved_title_authorization: Option<&User>,
     workspace_reader: Option<&crate::import::archive_extraction::WorkspaceReader>,
 ) -> AppResult<CompletedImportTargetResolution> {
+    if crate::catalog_sources::offer_downloads::is_offer_completion(completed) {
+        let target = resolve_catalog_offer_import_target(app, completed, resolved_title_authorization)
+            .await?;
+        if let CompletedImportTargetResolution::Ready(target) = &target
+            && manual_title_id.is_some_and(|id| id != target.title.id)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE,
+                "The requested title differs from the saved offer target.",
+            ));
+        }
+        return Ok(target);
+    }
     // 2. TITLE MATCHING
     let mut title = None;
     let dest_dir = Path::new(&completed.dest_dir);
@@ -1486,6 +1578,7 @@ async fn resolve_completed_import_target(
             archive_processing_pending,
             archive_preservation_acquired,
             series_movie_link_id,
+            offer_episodes: None,
         },
     )))
 }
@@ -1567,6 +1660,7 @@ async fn dispatch_completed_import_target(
                 &target.video_files,
                 started_at,
                 subtitle_deliveries,
+                target.offer_episodes.as_deref(),
             ))
             .await
         } else {
@@ -1777,7 +1871,9 @@ async fn hold_replacement_for_manual_resolution(
         upgrade_previous_path: None,
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
-        reason_code: detail
+        reason_code: crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+            .then_some(code)
+            .or(detail)
             .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
             .map(str::to_owned),
         needs_reconciliation: false,
@@ -2132,7 +2228,7 @@ async fn import_additional_movie_download(
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
         crate::import_checks::run_import_checks_and_report(app, &check_ctx, Some(completed), title)
-            .await
+            .await?
     {
         let artifact_result = if code.is_duplicate_file() {
             "already_present"
@@ -2460,12 +2556,16 @@ async fn import_movie_download(
         .media_files
         .list_media_files_for_title(&title.id)
         .await?;
+    let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        Some(completed), all_title_files.len() > 1,
+    )?;
     // Only files kept for this import's quality profile are its incumbents;
     // another profile's files are never scored against, replaced or
     // completed by it.
     let existing_files = all_title_files
         .iter()
-        .filter(|file| file.role.is_primary() && file.profile_slot == profile_slot)
+        .filter(|file| !retain && file.role.is_primary() && file.profile_slot == profile_slot)
         .cloned()
         .collect::<Vec<_>>();
     // A disc folder is not a movie file: its largest clip can be one part of
@@ -2626,7 +2726,9 @@ async fn import_movie_download(
                 )
                 .await;
             }
-            if origin.is_operator_grab() {
+            if origin.is_operator_grab()
+                || crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+            {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,
@@ -2734,6 +2836,13 @@ async fn import_movie_download(
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let dest_path = full_folder_path.join(&rendered_filename);
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        Some(completed),
+        all_title_files.first().is_some_and(|file| {
+            stored_path_to_path_buf(&file.file_path) != dest_path
+                || file.profile_slot != profile_slot || !file.role.is_primary()
+        }),
+    )?;
     if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
         return hold_replacement_for_manual_resolution(
             app,
@@ -2753,18 +2862,21 @@ async fn import_movie_download(
         .await;
     }
     let import_mode = movie_import_mode(app, title, completed, largest.working_file).await?;
+    // Trust the already validated catalog row for the preflight only. The
+    // offer must still go through retained placement, never replacement.
+    let check_files = if retain { &all_title_files } else { &existing_files };
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: &source_video,
         dest_path: &dest_path,
         source_size: source_size as u64,
         parsed: &prepared.parsed,
-        existing_files: &existing_files,
+        existing_files: check_files,
         content_qualified_video: largest.content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
         crate::import_checks::run_import_checks_and_report(app, &check_ctx, Some(completed), title)
-            .await
+            .await?
     {
         let artifact_result = if code.is_duplicate_file() {
             "already_present"
@@ -2886,6 +2998,10 @@ async fn import_movie_download(
         origin,
         operator_intent: manual_replacement,
         incumbent_rows: crate::import_decide::IncumbentRows::Title(&existing_files),
+        retained_offer_file_id: all_title_files
+            .first()
+            .filter(|_| retain)
+            .map(|file| file.id.as_str()),
         scope_label: "this title",
     };
     let plan = match crate::import_decide::decide_import(app, &decision_input).await {
@@ -3189,7 +3305,9 @@ async fn import_movie_download(
     }
 
     persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
-    let destination_ownership = ImportDestinationOwnership::title().in_profile_slot(&profile_slot);
+    let destination_ownership = ImportDestinationOwnership::title()
+        .in_profile_slot(&profile_slot)
+        .requiring_existing_destination(retain && !all_title_files.is_empty());
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -3274,6 +3392,9 @@ async fn import_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert media_files record (import will still succeed)"
             );
+            if crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed)) {
+                return Err(err);
+            }
             if import_mode == scryer_domain::ImportMode::Move {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
@@ -3366,7 +3487,9 @@ async fn import_movie_download(
 
     mark_wanted_completed_in_slot(app, &title.id, None, &profile_slot, true).await;
 
-    if let Some(file_id) = imported_media_file_id.as_deref() {
+    if let Some(file_id) = imported_media_file_id.as_deref()
+        && !crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+    {
         film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
             .await;
     }
@@ -3392,7 +3515,10 @@ async fn import_movie_download(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: truncation_reason.map(str::to_string),
+        reason_code: truncation_reason.map(str::to_string).or_else(|| {
+            crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+                .then(|| crate::error_reasons::import::OFFER_SOURCE_RETAINED.to_string())
+        }),
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,
@@ -3913,6 +4039,7 @@ async fn import_series_movie_download(
         // to this series-movie link, wherever it lives, so a path filter here
         // used to leave the lookup empty and panic.
         incumbent_rows: crate::import_decide::IncumbentRows::Title(&existing_files),
+        retained_offer_file_id: None,
         scope_label: "this series-movie link",
     };
     let plan = match crate::import_decide::decide_import(app, &decision_input).await {

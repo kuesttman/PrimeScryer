@@ -102,6 +102,14 @@ pub(crate) async fn delete_burned_download_data(
     rejected_sources: &[PathBuf],
 ) -> BurnedDataCleanupOutcome {
     let job_dir = stored_path_to_path_buf(&completed_local.dest_dir);
+    match automatic_cleanup_keeps_offer(
+        app, &completed_local.client_type, None, Some(completed_local), None,
+        &completed_download_identity(completed_local),
+    ).await {
+        Ok(true) => return skipped_burned_data_cleanup(&job_dir, "catalog_offer_retained"),
+        Err(error) => return failed_burned_data_cleanup(&job_dir, error),
+        Ok(false) => {}
+    }
     let libraries = match app.services.catalog.libraries.list(None).await {
         Ok(libraries) => libraries,
         Err(error) => return failed_burned_data_cleanup(&job_dir, error),

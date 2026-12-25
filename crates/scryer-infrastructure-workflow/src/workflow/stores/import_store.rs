@@ -649,6 +649,51 @@ impl ImportRepository for ImportStore {
         row.map(|row| import_record_from_row(&row)).transpose()
     }
 
+    async fn claim_offer_import_processing(&self, id: &str) -> AppResult<bool> {
+        let now = Utc::now();
+        let changed = SqlRuntime::execute_write(
+            &self.datastore,
+            "claim_offer_import_processing",
+            "UPDATE imports SET status = 'processing',
+                    started_at = COALESCE(started_at, {}), updated_at = {}
+             WHERE id = {} AND source_system = 'http'
+               AND status IN ('pending', 'processing')",
+            vec![
+                SqlArg::Timestamp(now),
+                SqlArg::Timestamp(now),
+                SqlArg::Text(id.to_owned()),
+            ],
+        )
+        .await?;
+        Ok(changed == 1)
+    }
+
+    async fn completed_offer_import_result(
+        &self,
+        id: &scryer_domain::download_identity::DownloadId,
+    ) -> AppResult<Option<String>> {
+        let decision = match &self.datastore {
+            StoreDatastore::Sqlite { .. } => "json_extract(result_json, '$.decision')",
+            StoreDatastore::Postgres { .. } => "result_json->>'decision'",
+        };
+        let sql = format!(
+            "SELECT result_json FROM imports WHERE canonical_download_id = {{}}
+             AND source_system = 'http' AND status = 'completed'
+             AND import_type IN ('movie_download', 'series_download', 'manual_import')
+             AND {decision} = 'imported' ORDER BY id LIMIT 1"
+        );
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await?;
+        row.as_ref()
+            .map(|row| json_text_from_row(row, "result_json"))
+            .transpose()
+            .map(Option::flatten)
+    }
+
     async fn canonical_download_id_for_import(
         &self,
         id: &str,

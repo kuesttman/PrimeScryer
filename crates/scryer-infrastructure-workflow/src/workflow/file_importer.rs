@@ -56,7 +56,9 @@ fn import_io_reason(error: &io::Error) -> &'static str {
     }
     match error.kind() {
         io::ErrorKind::NotFound => import::FILE_NOT_FOUND,
-        io::ErrorKind::PermissionDenied => import::PERMISSION_DENIED,
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+            import::PERMISSION_DENIED
+        }
         io::ErrorKind::StorageFull => import::DISK_FULL,
         _ => import::IO_FAILED,
     }
@@ -3198,6 +3200,12 @@ struct PreparedImportPlacement {
     /// workspace, which is Scryer's scratch and may be placed by rename.
     #[serde(default)]
     archive_workspace_source: bool,
+    #[serde(default)]
+    retain_existing_files: bool,
+    #[serde(default)]
+    require_existing_destination: bool,
+    #[serde(default)]
+    verified_copy_only: bool,
     /// A hard link to this destination volume already proved unverifiable in
     /// this process, so the fast lane hands straight to the copy lane.
     #[serde(default)]
@@ -3257,6 +3265,9 @@ fn prepare_import_placement_blocking(
         destination_guard,
         volume_key,
         archive_workspace_source: false,
+        retain_existing_files: false,
+        require_existing_destination: false,
+        verified_copy_only: false,
         hard_link_identity_unverifiable: false,
         source_mark: None,
         gate_proof,
@@ -3352,8 +3363,21 @@ fn try_fast_import_placement_in(
         &prepared.destination_guard,
         prepared.source_cleanup_required,
         prepared.verification_depth,
+        prepared.retain_existing_files,
     )? {
         return Ok(FastPlacementResult::Finished(existing));
+    }
+    if prepared.require_existing_destination {
+        return Err(import_destination_occupied(&prepared.dest));
+    }
+
+    if prepared.verified_copy_only {
+        prepared.source_mark = Some(source_mark.to_stored());
+        return Ok(FastPlacementResult::CopyRequired {
+            prepared,
+            hard_link_identity_mismatch: None,
+            link_fallback: None,
+        });
     }
 
     if let ImportSourceKind::Symlink { .. } = &prepared.source_fingerprint.kind {
@@ -3376,6 +3400,7 @@ fn try_fast_import_placement_in(
     let hardlink_uid_safe =
         source_uid_matches_scryer(&prepared.source_fingerprint, &prepared.options);
     if prepared.archive_workspace_source
+        && !prepared.retain_existing_files
         && hardlink_uid_safe
         && rename_archive_workspace_output(&prepared)?
     {
@@ -3647,6 +3672,10 @@ fn is_abandoned_empty_file(mark: &disk::Mark) -> bool {
         .is_some_and(|age| age >= ABANDONED_EMPTY_FILE_AGE)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "existing-destination reconciliation receives the placement evidence and retention policy"
+)]
 fn reconcile_existing_destination(
     source: &Path,
     dest: &Path,
@@ -3655,10 +3684,12 @@ fn reconcile_existing_destination(
     destination_guard: &ImportDestinationGuard,
     source_cleanup_required: bool,
     depth: VerificationDepth,
+    retain_existing_files: bool,
 ) -> AppResult<Option<ImportFileResult>> {
     let existing = match Disk::process().fingerprint_blocking(dest) {
         Ok(mark) => mark,
         Err(reading) if reading.exists() == Some(false) => return Ok(None),
+        Err(_) if retain_existing_files => return Err(import_destination_occupied(dest)),
         Err(reading) => {
             return Err(AppError::Repository(format!(
                 "failed to inspect existing import destination {}: {}",
@@ -3667,6 +3698,33 @@ fn reconcile_existing_destination(
             )));
         }
     };
+    if retain_existing_files {
+        let occupied = || import_destination_occupied(dest);
+        if existing.kind() != Some(EntryKind::File) || existing.is_len(0) {
+            return Err(occupied());
+        }
+        ensure_same_source(source, source_fingerprint).map_err(|_| occupied())?;
+        validate_import_destination_parent(destination_guard, dest).map_err(|_| occupied())?;
+        validate_import_destination_file(destination_guard).map_err(|_| occupied())?;
+        if !matches!(
+            Disk::process().check_blocking(source, dest, disk::Depth::Full),
+            disk::Check::Same
+        ) {
+            return Err(occupied());
+        }
+        return Ok(Some(ImportFileResult {
+            strategy: ImportStrategy::Copy,
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: size,
+            destination_disposition: ImportDestinationDisposition::AlreadyPresent,
+            source_disposition: ImportSourceDisposition::Retained,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: None,
+        }));
+    }
     let Some(kind) = existing.kind() else {
         return Err(AppError::Repository(format!(
             "failed to inspect existing import destination {}: no kind was read",
@@ -4011,6 +4069,7 @@ fn import_hardlink_or_copy_blocking(
             &destination_guard,
             source_cleanup_required,
             verification_depth,
+            false,
         )? {
             return Ok(existing);
         }
@@ -5478,6 +5537,13 @@ impl FsFileImporter {
         verification_depth: VerificationDepth,
     ) -> AppResult<ImportFileResult> {
         let cancellation = context.cancellation_token();
+        let retain_existing_files = context.retain_existing_files();
+        let verified_copy_only = context.verified_copy_only();
+        let mode = if retain_existing_files {
+            ImportMode::HardlinkOrCopy
+        } else {
+            mode
+        };
         // Before any lane permit, as a cleanup takes it.
         let _turn = wait_for_import_operation_or_cancel(
             cancellation.as_ref(),
@@ -5524,6 +5590,9 @@ impl FsFileImporter {
             drop(preparation_permit);
             self.placement
                 .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+            prepared.retain_existing_files = retain_existing_files;
+            prepared.require_existing_destination = context.require_existing_destination();
+            prepared.verified_copy_only = verified_copy_only;
 
             let client_key = context.client_lane_key().to_string();
             let mut fast_permit = Some(
@@ -5688,6 +5757,9 @@ impl FsFileImporter {
         prepared.cancellation = cancellation.clone();
         self.placement
             .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+        prepared.retain_existing_files = retain_existing_files;
+        prepared.require_existing_destination = context.require_existing_destination();
+        prepared.verified_copy_only = verified_copy_only;
         let fast_result =
             tokio::task::spawn_blocking(move || try_fast_import_placement_blocking(prepared))
                 .await
@@ -6989,6 +7061,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn verified_copy_context_preserves_source_even_in_move_mode() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("download.mkv");
+        let dest = dir.path().join("library").join("Imported.Movie.mkv");
+        let bytes = b"synthetic media bytes";
+        std::fs::write(&source, bytes).expect("write source");
+        let context = ImportFileExecutionContext::new("", "fixture").with_retained_files(true);
+
+        let result = FsFileImporter::new()
+            .import_file_verified_with_execution_context(
+                &source,
+                &dest,
+                ImportMode::Move,
+                None,
+                None,
+                &ImportFilePermissions::default(),
+                &context,
+                VerificationDepth::Full,
+            )
+            .await
+            .expect("copy file");
+
+        assert_eq!(result.strategy, ImportStrategy::Copy);
+        assert!(result.verification.is_some());
+        assert!(result.source_cleanup.is_none());
+        assert_eq!(std::fs::read(&source).expect("read source"), bytes);
+        assert_eq!(std::fs::read(&dest).expect("read destination"), bytes);
+    }
+
+    #[tokio::test]
     async fn hardlink_or_copy_preserves_regular_source() {
         let dir = tempfile::tempdir().expect("tempdir");
         let source = dir.path().join("source.mkv");
@@ -7904,6 +8006,93 @@ mod tests {
                 std::fs::read(&dest).expect("destination"),
                 b"source video bytes"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn retention_keeps_even_an_old_empty_destination() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("download.mkv");
+        let dest = dir.path().join("library.mkv");
+        let bytes = b"synthetic media bytes";
+        std::fs::write(&source, bytes).expect("write source");
+        std::fs::File::create(&dest)
+            .and_then(|file| file.set_modified(std::time::UNIX_EPOCH))
+            .expect("create an old empty destination");
+        let importer = FsFileImporter::new();
+        let context = ImportFileExecutionContext::new("", "fixture").with_retained_files(false);
+
+        let error = importer
+            .import_file_verified_with_execution_context(
+                &source,
+                &dest,
+                ImportMode::HardlinkOrCopy,
+                None,
+                None,
+                &ImportFilePermissions::default(),
+                &context,
+                VerificationDepth::Full,
+            )
+            .await
+            .expect_err("retention protects the existing destination");
+
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::DESTINATION_OCCUPIED)
+        );
+        assert_eq!(std::fs::read(&source).expect("read source"), bytes);
+        assert!(std::fs::read(&dest).expect("read destination").is_empty());
+    }
+
+    #[tokio::test]
+    async fn retained_move_adopts_only_an_identical_nonempty_destination() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("download.mkv");
+        let destination = dir.path().join("library.mkv");
+        let downloaded = b"downloaded";
+        let unrelated = b"unrelated!";
+        std::fs::write(&source, downloaded).expect("write source");
+        let importer = FsFileImporter::new();
+        for recorded in [false, true] {
+            let context = ImportFileExecutionContext::new("", "http")
+                .with_retained_files(true)
+                .with_required_existing_destination(recorded);
+            for contents in [unrelated, downloaded] {
+                std::fs::write(&destination, contents).expect("write destination");
+                let transfer = importer
+                    .import_file_verified_with_execution_context(
+                        &source,
+                        &destination,
+                        ImportMode::Move,
+                        None,
+                        None,
+                        &ImportFilePermissions::default(),
+                        &context,
+                        VerificationDepth::Quick,
+                    )
+                    .await;
+                if contents == downloaded {
+                    assert_eq!(
+                        transfer
+                            .expect("reconcile completed copy")
+                            .destination_disposition,
+                        ImportDestinationDisposition::AlreadyPresent
+                    );
+                } else {
+                    assert_eq!(
+                        transfer.expect_err("same size is insufficient").reason(),
+                        Some(scryer_application::error_reasons::import::DESTINATION_OCCUPIED)
+                    );
+                }
+                assert_eq!(
+                    std::fs::read(&source).expect("source preserved"),
+                    downloaded
+                );
+                assert_eq!(
+                    std::fs::read(&destination).expect("destination preserved"),
+                    contents
+                );
+            }
         }
     }
 

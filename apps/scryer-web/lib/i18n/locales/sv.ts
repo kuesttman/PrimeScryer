@@ -7768,6 +7768,17 @@ const sv: LocaleDictionary = {
   "queue.state.failed": "Misslyckad",
   "queue.state.ignored": "Ignorerad",
   "queue.state.unknown": "Okänd",
+  "queue.offer.linkMissing": "Erbjudandets sparade mål saknas.",
+  "queue.offer.titleMissing": "Titeln i erbjudandet har tagits bort.",
+  "queue.offer.episodeMissing":
+    "Ett avsnitt som är kopplat till erbjudandet har tagits bort.",
+  "queue.offer.facetDisabled": "Erbjudandets kategori är inaktiverad.",
+  "queue.offer.mediaRequired": "Erbjudandet måste innehålla en mediefil.",
+  "queue.offer.destinationOccupied":
+    "Det finns redan en biblioteksfil för målet. Båda filerna behölls.",
+  "queue.offer.destinationUnwritable":
+    "Det gick inte att skriva till målet i biblioteket.",
+  "queue.offer.sourceRetained": "Importerat. Nedladdningen behölls.",
   "queue.retryImportNow": "Försök importera igen nu",
   "queue.retryImportNowSuccess": "Importen körs inom kort.",
   "queue.retryImportNowFailed": "Det gick inte att försöka importera igen.",

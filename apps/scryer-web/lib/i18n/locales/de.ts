@@ -8118,6 +8118,17 @@ const de: LocaleDictionary = {
   "queue.state.failed": "Fehlgeschlagen",
   "queue.state.ignored": "Ignoriert",
   "queue.state.unknown": "Unbekannt",
+  "queue.offer.linkMissing": "Das gespeicherte Ziel des Angebots fehlt.",
+  "queue.offer.titleMissing": "Der Titel des Angebots wurde entfernt.",
+  "queue.offer.episodeMissing":
+    "Eine mit dem Angebot verknüpfte Folge wurde entfernt.",
+  "queue.offer.facetDisabled": "Die Facette des Angebots ist deaktiviert.",
+  "queue.offer.mediaRequired": "Das Angebot muss eine Mediendatei enthalten.",
+  "queue.offer.destinationOccupied":
+    "Für dieses Ziel existiert bereits eine Bibliotheksdatei. Beide Dateien wurden beibehalten.",
+  "queue.offer.destinationUnwritable":
+    "In das Bibliotheksziel konnte nicht geschrieben werden.",
+  "queue.offer.sourceRetained": "Importiert. Download beibehalten.",
   "queue.retryImportNow": "Import jetzt erneut versuchen",
   "queue.retryImportNowSuccess": "Der Import startet in Kürze.",
   "queue.retryImportNowFailed": "Import konnte nicht erneut versucht werden.",

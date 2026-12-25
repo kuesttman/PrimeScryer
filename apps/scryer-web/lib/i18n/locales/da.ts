@@ -7764,6 +7764,16 @@ const da: LocaleDictionary = {
   "queue.state.failed": "Mislykket",
   "queue.state.ignored": "Ignoreret",
   "queue.state.unknown": "Ukendt",
+  "queue.offer.linkMissing": "Tilbuddets gemte mål mangler.",
+  "queue.offer.titleMissing": "Tilbuddets titel er fjernet.",
+  "queue.offer.episodeMissing": "En episode knyttet til tilbuddet er fjernet.",
+  "queue.offer.facetDisabled": "Tilbuddets facet er deaktiveret.",
+  "queue.offer.mediaRequired": "Tilbuddet skal indeholde én mediefil.",
+  "queue.offer.destinationOccupied":
+    "Der findes allerede en biblioteksfil til dette mål. Begge filer er bevaret.",
+  "queue.offer.destinationUnwritable":
+    "Der kunne ikke skrives til bibliotekets destination.",
+  "queue.offer.sourceRetained": "Importeret. Download bevaret.",
   "queue.retryImportNow": "Prøv import igen nu",
   "queue.retryImportNowSuccess": "Importen kører om lidt.",
   "queue.retryImportNowFailed": "Kunne ikke prøve importen igen.",
