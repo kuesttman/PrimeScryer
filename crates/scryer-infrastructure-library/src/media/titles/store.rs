@@ -8250,6 +8250,9 @@ async fn reconcile_library_numbering_change_tx(
     if previous != LibraryNumbering::Community {
         return Ok(());
     }
+    // The title before its episodes, as a layout that moves a filed episode
+    // takes them.
+    crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
     tx.execute(
         "UPDATE episodes \
             SET layout_season_number = NULL, layout_episode_number = NULL, \

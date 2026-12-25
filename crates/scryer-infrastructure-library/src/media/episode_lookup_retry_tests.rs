@@ -943,6 +943,57 @@ async fn postgres_a_layout_and_an_episode_edit_do_not_deadlock() {
     schema.drop_schema().await;
 }
 
+/// Leaving Community clears the episodes' layout and rewrites the title. It
+/// takes the title first: while it waits for it, its episodes are free.
+#[tokio::test]
+async fn postgres_a_numbering_change_takes_the_title_before_its_episodes() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = Catalog::new(schema.datastore()).await;
+    for id in TITLES {
+        catalog
+            .shows
+            .create_episode(episode(id, 1))
+            .await
+            .expect("create episode");
+    }
+    catalog
+        .tag_every(&["scryer:library-numbering:community"])
+        .await;
+    catalog.lay_out_every(1, "Synthetic Cour").await;
+
+    let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+    sqlx::query("SELECT id FROM titles WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(WAITING)
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+    let titles = catalog.titles.clone();
+    let change = tokio::spawn(async move {
+        titles
+            .update_metadata(WAITING, None, None, Some(Vec::new()), None)
+            .await
+    });
+    postgres_waiter(&schema.pool, &[gate_pid]).await;
+    sqlx::query("SELECT id FROM episodes WHERE id = $1 FOR UPDATE NOWAIT")
+        .bind(episode_id(WAITING, 1))
+        .execute(&mut *gate)
+        .await
+        .expect("the waiting change holds no episode");
+    gate.commit().await.unwrap();
+
+    settled(change).await.expect("change numbering");
+    let laid_out: Option<i32> =
+        sqlx::query_scalar("SELECT layout_season_number FROM episodes WHERE id = $1")
+            .bind(episode_id(WAITING, 1))
+            .fetch_one(&schema.pool)
+            .await
+            .unwrap();
+    assert_eq!(laid_out, None);
+    schema.drop_schema().await;
+}
+
 #[tokio::test]
 async fn postgres_numbering_writes_retry_only_the_waiting_title() {
     let Some(schema) = postgres_schema().await else {

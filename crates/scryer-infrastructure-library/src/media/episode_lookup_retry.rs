@@ -11,8 +11,9 @@
 //!
 //! On Postgres, a write of the title or of its numbering bridge locks the title
 //! row before the bridge, the search projection and the signature, so two of
-//! them never hold one of those each. A write of an episode takes no such lock:
-//! it writes the episode and then drops the signature, last.
+//! them never hold one of those each. A write that needs both the title and its
+//! episodes locks the title first. A write of episodes alone locks no title: it
+//! writes them and then drops the signature, last.
 
 use std::collections::BTreeSet;
 
