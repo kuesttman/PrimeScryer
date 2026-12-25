@@ -1492,7 +1492,9 @@ impl AppUseCase {
             TmdbReleaseNumbering::NotRequested | TmdbReleaseNumbering::Canonical => None,
         };
         let mut preserve = Vec::new();
-        if matches!(tmdb, TmdbReleaseNumbering::Unavailable(_)) {
+        if matches!(tmdb, TmdbReleaseNumbering::Unavailable(_))
+            && preference.admits_bridge_source(NumberingBridgeSource::AnimeCommunity)
+        {
             preserve.push(NumberingBridgeSource::AnimeCommunity);
         }
         let authoritative_tmdb = preference == ReleaseNumbering::Auto
@@ -1518,9 +1520,8 @@ impl AppUseCase {
             }
         };
         if preference == ReleaseNumbering::Auto
-            && (matches!(tmdb, TmdbReleaseNumbering::Unavailable(_))
-                || (matches!(tmdb, TmdbReleaseNumbering::NotRequested)
-                    && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())))
+            && matches!(tmdb, TmdbReleaseNumbering::NotRequested | TmdbReleaseNumbering::Unavailable(_))
+            && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())
         {
             preserve.push(NumberingBridgeSource::TmdbRelease);
         }
@@ -3027,13 +3028,10 @@ mod numbering_bridge_replacement_tests {
             }
         }
 
-        for (answer, expected) in [
-            (TmdbReleaseNumbering::NotRequested, NumberingBridgeSource::TvdbAlternate),
-            (TmdbReleaseNumbering::Unavailable(None), NumberingBridgeSource::TmdbRelease),
-            (
-                TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
-                NumberingBridgeSource::TmdbRelease,
-            ),
+        for answer in [
+            TmdbReleaseNumbering::NotRequested,
+            TmdbReleaseNumbering::Unavailable(None),
+            TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
         ] {
             shows
                 .replace_anime_numbering_bridge(&title.id, Some(&tmdb))
@@ -3043,7 +3041,7 @@ mod numbering_bridge_replacement_tests {
                 .await;
             assert_eq!(
                 stored_source(&app, &title.id).await,
-                Some(expected),
+                Some(NumberingBridgeSource::TvdbAlternate),
                 "{answer:?}"
             );
         }
@@ -3061,6 +3059,46 @@ mod numbering_bridge_replacement_tests {
             app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer)
                 .await;
             assert_eq!(stored_source(&app, &title.id).await, expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn unavailable_numbering_preserves_stored_community_only_in_auto() {
+        use scryer_domain::TmdbReleaseNumbering;
+
+        let (app, user) = bootstrap();
+        let mut title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Lantern Pass Choir".into(),
+                    facet: MediaFacet::Anime,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let orders = super::numbering_bridge_from_orders_tests::orders();
+        let stored = bridge(NumberingBridgeSource::AnimeCommunity);
+        let shows = &app.services.catalog.shows;
+        for (preference, expected) in [
+            ("alternate", Some(NumberingBridgeSource::TvdbAlternate)),
+            ("official", None),
+            ("auto", Some(NumberingBridgeSource::AnimeCommunity)),
+        ] {
+            title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}{preference}")];
+            shows
+                .replace_anime_numbering_bridge(&title.id, Some(&stored))
+                .await
+                .unwrap();
+            app.replace_numbering_bridge_after_hydration(
+                &title,
+                None,
+                &orders,
+                &TmdbReleaseNumbering::Unavailable(None),
+            )
+            .await;
+            assert_eq!(stored_source(&app, &title.id).await, expected, "{preference}");
         }
     }
 
