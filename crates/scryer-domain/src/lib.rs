@@ -1508,10 +1508,12 @@ impl AnimeCommunitySeason {
 pub enum TmdbReleaseNumbering {
     #[default]
     NotRequested,
-    /// A temporary failure may still return usable ranges from another source.
+    /// An incomplete or uncertain answer may still carry usable ranges.
     Unavailable(Option<NumberingBridge>),
     /// An authoritative answer, including the absence of a usable map.
     Consulted(Option<NumberingBridge>),
+    /// The release order matches every regular episode in the TMDB catalog.
+    Canonical,
 }
 
 impl AnimeNumberingBridge {

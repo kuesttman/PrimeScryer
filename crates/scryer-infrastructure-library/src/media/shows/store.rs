@@ -2387,7 +2387,9 @@ async fn replace_anime_numbering_bridge_tx(
                  source = excluded.source,
                  seasons_json = excluded.seasons_json,
                  updated_at = excluded.updated_at
-             WHERE TRUE"
+             WHERE (title_anime_numbering_bridges.source IS DISTINCT FROM excluded.source
+                    OR title_anime_numbering_bridges.corroborating_order IS DISTINCT FROM excluded.corroborating_order
+                    OR title_anime_numbering_bridges.seasons_json IS DISTINCT FROM excluded.seasons_json)"
                 .to_string(),
             vec![
                 SqlArg::Text(title_id.to_string()),

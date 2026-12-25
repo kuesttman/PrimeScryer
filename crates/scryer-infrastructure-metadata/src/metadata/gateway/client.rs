@@ -7400,8 +7400,8 @@ struct SeriesItem {
     #[serde(default)]
     episode_numbering_issue: Option<numbering::NumberingIssue>,
     /// TVDB's published episode orders (`official`, `alternate`, `dvd`, …).
-    /// Only present when the caller asked for them; `metadataBulk` has no
-    /// argument for them at all, so bulk hydration never carries orders.
+    /// Only present when requested on the titles surface. The TVDB-keyed
+    /// `metadataBulk` document has no argument for them.
     #[serde(default)]
     episode_orders: Vec<EpisodeOrderSetItem>,
 }

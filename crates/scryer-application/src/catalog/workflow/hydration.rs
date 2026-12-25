@@ -1427,9 +1427,8 @@ impl AppUseCase {
     /// Fetch a bulk chunk's series, one entry per target in order: the series
     /// and the SMG redirects its fetch followed, or the failure reason.
     ///
-    /// Same routing as [`Self::fetch_series_for_single_hydration`], except that
-    /// episode orders are not requested: bulk hydration never carried them,
-    /// and the numbering-bridge bookkeeping relies on that. `None` means the
+    /// Like [`Self::fetch_series_for_single_hydration`], request episodes and
+    /// orders so both paths reconcile the same numbering. `None` means the
     /// scan was cancelled.
     async fn fetch_series_for_bulk_hydration(
         &self,
@@ -1446,7 +1445,7 @@ impl AppUseCase {
 
         match await_cancellable(
             cancel_token,
-            gateway.get_series_titles(&refs, language, true, false),
+            gateway.get_series_titles(&refs, language, true, true),
         )
         .await?
         {
@@ -1486,9 +1485,20 @@ impl AppUseCase {
 
         let preference = ReleaseNumbering::from_title_tags(&title.tags);
         let pinned = preference.forced_season_type().is_some();
+        let map = match tmdb {
+            TmdbReleaseNumbering::Unavailable(map) | TmdbReleaseNumbering::Consulted(map) => {
+                map.as_ref()
+            }
+            TmdbReleaseNumbering::NotRequested | TmdbReleaseNumbering::Canonical => None,
+        };
         let mut preserve = Vec::new();
+        if matches!(tmdb, TmdbReleaseNumbering::Unavailable(_))
+            && preference.admits_bridge_source(NumberingBridgeSource::AnimeCommunity)
+        {
+            preserve.push(NumberingBridgeSource::AnimeCommunity);
+        }
         let authoritative_tmdb = preference == ReleaseNumbering::Auto
-            && matches!(tmdb, TmdbReleaseNumbering::Consulted(Some(_)));
+            && matches!(tmdb, TmdbReleaseNumbering::Consulted(Some(_)) | TmdbReleaseNumbering::Canonical);
         if (bridge.is_none() || pinned) && episode_orders.is_empty() && !authoritative_tmdb {
             preserve.extend(
                 [NumberingBridgeSource::TvdbAlternate, NumberingBridgeSource::TvdbDvd]
@@ -1502,14 +1512,15 @@ impl AppUseCase {
             ReleaseNumbering::Auto if bridge.is_some() => bridge,
             ReleaseNumbering::Auto | ReleaseNumbering::Alternate | ReleaseNumbering::Dvd => {
                 derived = numbering_bridge_from_orders(episode_orders, preference);
-                derived.as_ref().or(match (preference, tmdb) {
-                    (ReleaseNumbering::Auto, TmdbReleaseNumbering::Consulted(map) | TmdbReleaseNumbering::Unavailable(map)) => map.as_ref(),
-                    _ => None,
+                derived.as_ref().or(if preference == ReleaseNumbering::Auto {
+                    map
+                } else {
+                    None
                 })
             }
         };
         if preference == ReleaseNumbering::Auto
-            && !matches!(tmdb, TmdbReleaseNumbering::Consulted(_))
+            && matches!(tmdb, TmdbReleaseNumbering::NotRequested | TmdbReleaseNumbering::Unavailable(_))
             && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())
         {
             preserve.push(NumberingBridgeSource::TmdbRelease);
@@ -1544,9 +1555,9 @@ impl AppUseCase {
     /// Bring the stored bridge in line with a `release_numbering` setting the
     /// operator just changed. A row the new setting does not read is cleared at
     /// once, so nothing trusts it while the rebuild runs; then, unless the
-    /// title is now pinned to `official`, a single-title hydration — the only
-    /// kind that fetches TVDB episode orders — rebuilds the bridge in the
-    /// background. A failed rebuild is logged and left to the next hydration.
+    /// title is now pinned to `official`, a single-title hydration rebuilds
+    /// the bridge in the background. A failed rebuild is logged and left to
+    /// the next hydration.
     pub(crate) async fn reconcile_numbering_bridge_after_setting_change(&self, title: &Title) {
         let preference = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
         match self
@@ -1991,8 +2002,8 @@ impl AppUseCase {
         // Whether a community layout exists is read off the bridge this
         // hydration carried, so the Library numbering choice can be offered
         // whatever Release numbering did to the stored bridge row. Frozen
-        // seasons keep it available after SMG stops numbering the entries:
-        // the library is still laid out by them.
+        // seasons keep it available after SMG stops numbering the entries.
+        // An incomplete answer cannot withdraw availability.
         if has_episodes {
             if result
                 .anime_numbering_bridge
@@ -2005,6 +2016,10 @@ impl AppUseCase {
                     scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
                 ));
             } else if scryer_domain::title_has_community_layout(&title.tags)
+                && !matches!(
+                    result.tmdb_release_numbering,
+                    scryer_domain::TmdbReleaseNumbering::Unavailable(_)
+                )
                 && !self.title_holds_frozen_community_layout(&title.id).await
             {
                 metadata_update
@@ -3051,6 +3066,46 @@ mod numbering_bridge_replacement_tests {
         }
     }
 
+    #[tokio::test]
+    async fn unavailable_numbering_preserves_stored_community_only_in_auto() {
+        use scryer_domain::TmdbReleaseNumbering;
+
+        let (app, user) = bootstrap();
+        let mut title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Lantern Pass Choir".into(),
+                    facet: MediaFacet::Anime,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let orders = super::numbering_bridge_from_orders_tests::orders();
+        let stored = bridge(NumberingBridgeSource::AnimeCommunity);
+        let shows = &app.services.catalog.shows;
+        for (preference, expected) in [
+            ("alternate", Some(NumberingBridgeSource::TvdbAlternate)),
+            ("official", None),
+            ("auto", Some(NumberingBridgeSource::AnimeCommunity)),
+        ] {
+            title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}{preference}")];
+            shows
+                .replace_anime_numbering_bridge(&title.id, Some(&stored))
+                .await
+                .unwrap();
+            app.replace_numbering_bridge_after_hydration(
+                &title,
+                None,
+                &orders,
+                &TmdbReleaseNumbering::Unavailable(None),
+            )
+            .await;
+            assert_eq!(stored_source(&app, &title.id).await, expected, "{preference}");
+        }
+    }
+
     /// A pinned TVDB order is the operator's explicit choice, so it beats the
     /// community bridge SMG supplies for an anime title.
     #[tokio::test]
@@ -3084,8 +3139,8 @@ mod numbering_bridge_replacement_tests {
         );
     }
 
-    /// A bulk sweep carries the community bridge but no orders; for a pinned
-    /// title that must not overwrite the TVDB row the pin reads.
+    /// When a bulk sweep returns a community bridge and no TVDB orders, a
+    /// pinned title keeps the TVDB row the pin reads.
     #[tokio::test]
     async fn a_bulk_hydration_keeps_a_pinned_tvdb_bridge_over_the_community_one() {
         let (app, user) = bootstrap();

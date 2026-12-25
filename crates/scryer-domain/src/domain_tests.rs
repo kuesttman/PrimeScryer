@@ -1311,17 +1311,19 @@ fn release_numbering_parses_stored_tag_values() {
 
 #[test]
 fn release_numbering_admits_only_the_bridge_its_setting_names() {
-    use NumberingBridgeSource::{AnimeCommunity, TvdbAlternate, TvdbDvd};
-    for source in [AnimeCommunity, TvdbAlternate, TvdbDvd] {
+    use NumberingBridgeSource::{AnimeCommunity, TmdbRelease, TvdbAlternate, TvdbDvd};
+    for source in [AnimeCommunity, TmdbRelease, TvdbAlternate, TvdbDvd] {
         assert!(ReleaseNumbering::Auto.admits_bridge_source(source));
         assert!(!ReleaseNumbering::Official.admits_bridge_source(source));
     }
     assert!(ReleaseNumbering::Alternate.admits_bridge_source(TvdbAlternate));
     assert!(!ReleaseNumbering::Alternate.admits_bridge_source(TvdbDvd));
     assert!(!ReleaseNumbering::Alternate.admits_bridge_source(AnimeCommunity));
+    assert!(!ReleaseNumbering::Alternate.admits_bridge_source(TmdbRelease));
     assert!(ReleaseNumbering::Dvd.admits_bridge_source(TvdbDvd));
     assert!(!ReleaseNumbering::Dvd.admits_bridge_source(TvdbAlternate));
     assert!(!ReleaseNumbering::Dvd.admits_bridge_source(AnimeCommunity));
+    assert!(!ReleaseNumbering::Dvd.admits_bridge_source(TmdbRelease));
 }
 
 fn scale_episode(id: &str, raw: Option<&str>, contiguous: Option<i32>) -> Episode {

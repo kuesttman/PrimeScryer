@@ -8087,6 +8087,29 @@ fn split_season_bridge() -> scryer_domain::AnimeNumberingBridge {
     }
 }
 
+#[tokio::test]
+async fn tmdb_release_search_skips_the_community_collision_catalog_read() {
+    use scryer_domain::NumberingBridgeSource;
+    use std::sync::atomic::Ordering;
+
+    for (source, expected_reads) in [
+        (NumberingBridgeSource::TmdbRelease, 0),
+        (NumberingBridgeSource::AnimeCommunity, 1),
+    ] {
+        let mut bridge = split_season_bridge();
+        bridge.source = source;
+        let fixture = AnidbSelectionFixture::new(MediaFacet::Series, Some(bridge)).await;
+        let episode = fixture.episode(14).await;
+        let before = fixture.shows.title_episode_reads.load(Ordering::SeqCst);
+        fixture.walk_subject(&episode, None).await;
+        assert_eq!(
+            fixture.shows.title_episode_reads.load(Ordering::SeqCst) - before,
+            expected_reads,
+            "{source:?}"
+        );
+    }
+}
+
 struct AnidbSelectionFixture {
     app: AppUseCase,
     shows: std::sync::Arc<super::support_library_show::MockShowRepo>,
