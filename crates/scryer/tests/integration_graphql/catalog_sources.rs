@@ -2361,6 +2361,112 @@ async fn catalog_http_offer_refuses_a_missing_file_at_its_cataloged_destination(
 }
 
 #[tokio::test]
+async fn catalog_http_transfer_failure_records_history_without_automatic_blocklisting() {
+    use scryer_application::{failed_download_handler, tracked_downloads::TrackedDownloadService};
+    use scryer_domain::TrackedDownloadState;
+
+    let fixture = Box::pin(prepare_offer_import_fixture(None, false)).await;
+    let app = &fixture.harness.app;
+    let mut offer_job = fixture.failed_job.clone();
+    let reason_code = offer_job
+        .attention_reason_code
+        .clone()
+        .expect("client failure code");
+    offer_job.is_scryer_origin = true;
+    let offer_item_id = offer_job.download_client_item_id.clone();
+    let mut tracker = TrackedDownloadService::new();
+    let offer = tracker
+        .track(app, offer_job.clone())
+        .await
+        .unwrap()
+        .download_id;
+    assert_eq!(offer, fixture.failed_id);
+    let tracked = tracker.get_mut_by_download_id(offer).unwrap();
+    failed_download_handler::check(tracked);
+    assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+    failed_download_handler::process_failed(app, tracked).await;
+    assert_eq!(tracked.state, TrackedDownloadState::Failed);
+    assert!(
+        tracker
+            .persist_terminal_state_by_download_id(app, offer, TrackedDownloadState::Failed)
+            .await
+    );
+
+    let events = app
+        .list_domain_events(
+            &fixture.harness.actor,
+            &DomainEventFilter {
+                event_types: Some(vec![DomainEventType::DownloadFailed]),
+                limit: 20,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(events.iter().any(|event| match &event.payload {
+        DomainEventPayload::DownloadFailed(failure) => {
+            failure.download_id.as_deref() == Some(offer_item_id.as_str())
+                && failure.reason_code.as_deref() == Some(reason_code.as_str())
+        }
+        _ => false,
+    }));
+    let count_blocklist = || async {
+        SqlRuntime::fetch_optional(
+            fixture.datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM blocklist WHERE title_id = 'failed-movie'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .i64("total")
+        .unwrap()
+    };
+    assert_eq!(count_blocklist().await, 0);
+    failed_download_handler::check(tracker.get_mut_by_download_id(offer).unwrap());
+    assert_eq!(
+        tracker.get_by_download_id(offer).unwrap().state,
+        TrackedDownloadState::Failed
+    );
+
+    let submissions = DownloadSubmissionStore::new(fixture.datastore.clone());
+    let mut ordinary_submission = submissions
+        .find_by_canonical_download_id(&offer)
+        .await
+        .unwrap()
+        .unwrap();
+    let ordinary_id = DownloadId::new();
+    ordinary_submission.download_id = ordinary_id;
+    ordinary_submission.download_client_item_id = "fixture-ordinary-failed".into();
+    ordinary_submission.source_title = Some("Another Fixture Film".into());
+    ordinary_submission.request_signature = None;
+    offer_job.download_id = Some(ordinary_id.to_wire());
+    offer_job.download_client_item_id = ordinary_submission.download_client_item_id.clone();
+    offer_job.id = offer_job.download_client_item_id.clone();
+    offer_job.title_name = "Another Fixture Film".into();
+    submissions
+        .record_submission(ordinary_submission)
+        .await
+        .unwrap();
+    let ordinary = tracker.track(app, offer_job).await.unwrap().download_id;
+    let tracked = tracker.get_mut_by_download_id(ordinary).unwrap();
+    failed_download_handler::check(tracked);
+    assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+    failed_download_handler::process_failed(app, tracked).await;
+    assert_eq!(tracked.state, TrackedDownloadState::Failed);
+    assert_eq!(count_blocklist().await, 1);
+
+    // The manual command asks the same handler to confirm the blocklist write.
+    let tracked = tracker.get_mut_by_download_id(offer).unwrap();
+    tracked.state = TrackedDownloadState::FailedPending;
+    tracked.manual_failure_cleanup = true;
+    tracked.skip_reacquire_on_failure = true;
+    failed_download_handler::process_failed(app, tracked).await;
+    assert_eq!(tracked.state, TrackedDownloadState::Failed);
+    assert_eq!(count_blocklist().await, 2);
+}
+
+#[tokio::test]
 async fn catalog_http_offer_recovers_cleanup() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::CleanupRecovery).await;
 }
@@ -2561,7 +2667,7 @@ async fn exercise_catalog_http_offer_imports(
     scenario: OfferImportScenario,
 ) {
     let is_postgres = postgres.is_some();
-    let mut fixture = Box::pin(prepare_offer_import_fixture(postgres)).await;
+    let mut fixture = Box::pin(prepare_offer_import_fixture(postgres, true)).await;
     let (stop, poller, payload) = Box::pin(complete_automatic_offers(&mut fixture)).await;
     if matches!(scenario, OfferImportScenario::Manual) {
         Box::pin(check_queued_manual_offer(&fixture, payload, is_postgres)).await;
@@ -2586,7 +2692,10 @@ async fn exercise_catalog_http_offer_imports(
     }
 }
 
-async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferImportFixture {
+async fn prepare_offer_import_fixture(
+    postgres: Option<sqlx::PgPool>,
+    seed_failed_state: bool,
+) -> OfferImportFixture {
     let bytes = offer_fixture_media();
     let media = MockServer::start().await;
     Mock::given(method("GET"))
@@ -2994,24 +3103,26 @@ async fn prepare_offer_import_fixture(postgres: Option<sqlx::PgPool>) -> OfferIm
             .unwrap();
     }
 
-    let failed_locator = ClientJobLocator::new(
-        Some(&failed_job.client_id),
-        &failed_job.client_type,
-        &failed_job.download_client_item_id,
-    );
-    submissions
-        .record_identity_tracked_state_for_download(
-            Some(&failed_id),
-            &DownloadSubmissionIdentity {
-                download_id: failed_job.download_id.clone(),
-            },
-            Some(&failed_locator),
-            "failed",
-            None,
-            None,
-        )
-        .await
-        .unwrap();
+    if seed_failed_state {
+        let failed_locator = ClientJobLocator::new(
+            Some(&failed_job.client_id),
+            &failed_job.client_type,
+            &failed_job.download_client_item_id,
+        );
+        submissions
+            .record_identity_tracked_state_for_download(
+                Some(&failed_id),
+                &DownloadSubmissionIdentity {
+                    download_id: failed_job.download_id.clone(),
+                },
+                Some(&failed_locator),
+                "failed",
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+    }
 
     OfferImportFixture {
         harness,
