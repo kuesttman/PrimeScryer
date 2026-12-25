@@ -1390,6 +1390,38 @@ fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> i
     rename_into_reservation(source, dest)
 }
 
+/// Renames `source` onto the free name `dest` through the disk service, which
+/// is given no copy to fall back to and replaces nothing.
+fn rename_onto_free_name(
+    source: &Path,
+    dest: &Path,
+    _options: &ImportFileOptions,
+) -> io::Result<()> {
+    #[cfg(test)]
+    match _options.rename_fault {
+        RenameFault::Refused => {
+            return Err(io::Error::new(
+                io::ErrorKind::CrossesDevices,
+                "forced rename failure",
+            ));
+        }
+        RenameFault::ReportedAfterTakingEffect => {
+            std::fs::rename(source, dest)?;
+            return Err(io::Error::other(
+                "forced failure reported for a rename that took effect",
+            ));
+        }
+        _ => {}
+    }
+    match Disk::process().place_blocking(source, dest, disk::placement::rename_onto_free_name()) {
+        Ok(_) => Ok(()),
+        Err(refusal) if refusal.refused == Refused::DestinationExists => {
+            Err(io::Error::new(io::ErrorKind::AlreadyExists, refusal))
+        }
+        Err(refusal) => Err(io::Error::other(refusal)),
+    }
+}
+
 #[cfg(test)]
 fn force_cross_device_move(options: &ImportFileOptions) -> bool {
     options.force_cross_device_move
@@ -3206,6 +3238,9 @@ struct PreparedImportPlacement {
     require_existing_destination: bool,
     #[serde(default)]
     verified_copy_only: bool,
+    /// The file is placed by one rename onto a free name, or refused.
+    #[serde(default)]
+    rename_only: bool,
     /// A hard link to this destination volume already proved unverifiable in
     /// this process, so the fast lane hands straight to the copy lane.
     #[serde(default)]
@@ -3268,6 +3303,7 @@ fn prepare_import_placement_blocking(
         retain_existing_files: false,
         require_existing_destination: false,
         verified_copy_only: false,
+        rename_only: false,
         hard_link_identity_unverifiable: false,
         source_mark: None,
         gate_proof,
@@ -3325,9 +3361,9 @@ fn finish_prepared_import(
     })
 }
 
-/// Archive output renamed into place leaves nothing at its source path, so a
+/// A file renamed into place leaves nothing at its source path, so a
 /// move import has no source left to clean up and builds no guard.
-fn finish_renamed_archive_output(prepared: PreparedImportPlacement) -> ImportFileResult {
+fn finish_renamed_source(prepared: PreparedImportPlacement) -> ImportFileResult {
     ImportFileResult {
         strategy: ImportStrategy::Move,
         source_path: prepared.source,
@@ -3352,6 +3388,9 @@ fn try_fast_import_placement_blocking(
 fn try_fast_import_placement_in(
     mut prepared: PreparedImportPlacement,
 ) -> AppResult<FastPlacementResult> {
+    if prepared.rename_only {
+        return place_by_rename_only(prepared).map(FastPlacementResult::Finished);
+    }
     let link_depth = prepared.verification_depth;
     let source_mark = same_source_mark(&prepared.source, &prepared.source_fingerprint)?;
     validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)?;
@@ -3404,9 +3443,9 @@ fn try_fast_import_placement_in(
         && hardlink_uid_safe
         && rename_archive_workspace_output(&prepared)?
     {
-        return Ok(FastPlacementResult::Finished(
-            finish_renamed_archive_output(prepared),
-        ));
+        return Ok(FastPlacementResult::Finished(finish_renamed_source(
+            prepared,
+        )));
     }
 
     let mut hard_link_identity_mismatch = None;
@@ -3550,30 +3589,7 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
     }
 
-    // A renumbered folder is settled by the content proof that follows,
-    // which reads the destination through its path.
-    let placed = validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)
-        .and_then(|_| {
-            let fingerprint = fingerprint_import_source(&prepared.dest)?;
-            if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
-                return Err(AppError::Repository(format!(
-                    "renamed import destination is not a regular file: {}",
-                    prepared.dest.display()
-                )));
-            }
-            // The source's name is gone: the destination is held by the disk
-            // service to the sample recorded of the source before the rename,
-            // and then to its own first read.
-            let mismatch = || {
-                AppError::Repository(format!(
-                    "renamed import destination content does not match the source: {}",
-                    prepared.dest.display()
-                ))
-            };
-            hold_to_recorded_sample(&prepared.dest, &source.proof, mismatch)?;
-            ensure_same_source(&prepared.dest, &fingerprint)
-        });
-    let Err(error) = placed else {
+    let Err(error) = prove_renamed_destination(prepared, &source) else {
         log_imported_destination_ownership(&prepared.dest, &prepared.options);
         apply_file_permissions_best_effort(&prepared.dest, &prepared.permissions);
         return Ok(true);
@@ -3586,6 +3602,91 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         "archive output was renamed to {} but the placement could not be verified, so it was left in place: {error}",
         prepared.dest.display()
     )))
+}
+
+/// Holds a file just renamed into place to the sample recorded of its source
+/// before the rename, and then to its own first read. The source's name is
+/// gone, so nothing here moves or removes anything. A renumbered folder is
+/// settled by that content proof, which reads the destination through its path.
+fn prove_renamed_destination(
+    prepared: &PreparedImportPlacement,
+    source: &ImportSourceSnapshot,
+) -> AppResult<()> {
+    validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)?;
+    let fingerprint = fingerprint_import_source(&prepared.dest)?;
+    if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
+        return Err(AppError::Repository(format!(
+            "renamed import destination is not a regular file: {}",
+            prepared.dest.display()
+        )));
+    }
+    let mismatch = || {
+        AppError::Repository(format!(
+            "renamed import destination content does not match the source: {}",
+            prepared.dest.display()
+        ))
+    };
+    hold_to_recorded_sample(&prepared.dest, &source.proof, mismatch)?;
+    ensure_same_source(&prepared.dest, &fingerprint)
+}
+
+/// Places a file by one rename onto a free name, or refuses with the source
+/// where it was. There is no link, no copy and no removal to fall back to, and
+/// a name that holds anything is refused, the same file included. Once the
+/// rename has happened the destination holds the only copy, so a check that
+/// then fails leaves it there and asks for reconciliation.
+///
+/// Probes beyond the shared preparation: one read of the destination name
+/// before the source is sampled, so an occupied name costs no content read.
+fn place_by_rename_only(prepared: PreparedImportPlacement) -> AppResult<ImportFileResult> {
+    validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)?;
+    if !matches!(prepared.source_fingerprint.kind, ImportSourceKind::Regular) {
+        return Err(rename_only_unavailable(
+            &prepared,
+            "the source is not a regular file",
+        ));
+    }
+    ensure_import_destination_absent(&prepared.dest)?;
+    let source =
+        stable_import_source_snapshot(&prepared.source, Some(&prepared.source_fingerprint))?;
+    if let Err(error) = rename_onto_free_name(&prepared.source, &prepared.dest, &prepared.options) {
+        // A network filesystem can report failure for a rename that took
+        // effect: only a source still in place says nothing moved.
+        if let Err(source_error) =
+            ensure_same_source(&prepared.source, &prepared.source_fingerprint)
+        {
+            return Err(AppError::ManualReconciliationRequired(format!(
+                "renaming {} to {} reported failure ({error}) but the source did not stay in place ({source_error}); nothing was removed",
+                prepared.source.display(),
+                prepared.dest.display()
+            )));
+        }
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            return Err(import_destination_occupied(&prepared.dest));
+        }
+        return Err(rename_only_unavailable(&prepared, &error.to_string()));
+    }
+    if let Err(error) = prove_renamed_destination(&prepared, &source) {
+        return Err(AppError::ManualReconciliationRequired(format!(
+            "{} was renamed to {} but the placement could not be verified, so it was left in place: {error}",
+            prepared.source.display(),
+            prepared.dest.display()
+        )));
+    }
+    log_imported_destination_ownership(&prepared.dest, &prepared.options);
+    apply_file_permissions_best_effort(&prepared.dest, &prepared.permissions);
+    Ok(finish_renamed_source(prepared))
+}
+
+fn rename_only_unavailable(prepared: &PreparedImportPlacement, words: &str) -> AppError {
+    AppError::RepositoryFailed {
+        message: format!(
+            "{} could not be renamed to {} and was left in place: {words}",
+            prepared.source.display(),
+            prepared.dest.display()
+        ),
+        reason: scryer_application::error_reasons::import::RENAME_ONLY_UNAVAILABLE,
+    }
 }
 
 /// Settles a rename that reported failure. The empty reservation is removed
@@ -5593,6 +5694,7 @@ impl FsFileImporter {
             prepared.retain_existing_files = retain_existing_files;
             prepared.require_existing_destination = context.require_existing_destination();
             prepared.verified_copy_only = verified_copy_only;
+            prepared.rename_only = context.rename_only();
 
             let client_key = context.client_lane_key().to_string();
             let mut fast_permit = Some(
@@ -5760,6 +5862,7 @@ impl FsFileImporter {
         prepared.retain_existing_files = retain_existing_files;
         prepared.require_existing_destination = context.require_existing_destination();
         prepared.verified_copy_only = verified_copy_only;
+        prepared.rename_only = context.rename_only();
         let fast_result =
             tokio::task::spawn_blocking(move || try_fast_import_placement_blocking(prepared))
                 .await
@@ -6863,6 +6966,114 @@ mod tests {
         assert_eq!(result.source_disposition, ImportSourceDisposition::Retained);
         assert!(result.source_cleanup.is_some());
         assert!(source.exists(), "the cleanup guard owns source removal");
+    }
+
+    fn loose_fixture(temp: &Path) -> (PathBuf, PathBuf) {
+        let source = temp.join("loose/Synthetic.Show.S01E01.1080p.mkv");
+        std::fs::create_dir_all(source.parent().expect("loose folder")).expect("create loose");
+        std::fs::write(&source, SYNTHETIC_PAYLOAD).expect("write loose file");
+        let dest = temp.join("Synthetic Show (2026)/Season 01/Synthetic Show - S01E01.mkv");
+        (source, dest)
+    }
+
+    fn place_rename_only(
+        source: &Path,
+        dest: &Path,
+        rename_fault: RenameFault,
+    ) -> AppResult<ImportFileResult> {
+        let options = ImportFileOptions {
+            rename_fault,
+            ..Default::default()
+        };
+        let mut prepared = prepare_in_process(source, dest, options, true);
+        prepared.rename_only = true;
+        match try_fast_import_placement_blocking(prepared)? {
+            FastPlacementResult::Finished(result) => Ok(result),
+            FastPlacementResult::CopyRequired { .. } => {
+                panic!("a rename-only import must never reach the copy lane")
+            }
+        }
+    }
+
+    #[test]
+    fn rename_only_import_moves_the_file_without_a_link_or_a_cleanup() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (source, dest) = loose_fixture(temp.path());
+        let attempts_before = hard_link_attempts();
+        let result = place_rename_only(&source, &dest, RenameFault::None).expect("rename");
+        assert_eq!(result.strategy, ImportStrategy::Move);
+        assert_eq!(
+            result.source_disposition,
+            ImportSourceDisposition::RenamedIntoPlace
+        );
+        assert!(result.source_cleanup.is_none());
+        assert_eq!(hard_link_attempts(), attempts_before);
+        assert!(!source.exists());
+        assert_eq!(std::fs::read(&dest).expect("read dest"), SYNTHETIC_PAYLOAD);
+    }
+
+    #[test]
+    fn rename_only_import_refuses_an_occupied_name_even_with_the_same_bytes() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (source, dest) = loose_fixture(temp.path());
+        std::fs::create_dir_all(dest.parent().expect("season")).expect("create season");
+        for held in [SYNTHETIC_PAYLOAD, b"another file".as_slice()] {
+            std::fs::write(&dest, held).expect("write held file");
+            let error = place_rename_only(&source, &dest, RenameFault::None)
+                .expect_err("an occupied name is refused");
+            assert_eq!(
+                error.reason(),
+                Some(scryer_application::error_reasons::import::DESTINATION_OCCUPIED)
+            );
+            assert_eq!(std::fs::read(&dest).expect("read dest"), held);
+            assert_eq!(
+                std::fs::read(&source).expect("read source"),
+                SYNTHETIC_PAYLOAD
+            );
+        }
+    }
+
+    #[test]
+    fn rename_only_import_that_cannot_rename_leaves_the_source_and_copies_nothing() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (source, dest) = loose_fixture(temp.path());
+        let error = place_rename_only(&source, &dest, RenameFault::Refused)
+            .expect_err("no rename, no import");
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::RENAME_ONLY_UNAVAILABLE)
+        );
+        assert_eq!(
+            std::fs::read(&source).expect("read source"),
+            SYNTHETIC_PAYLOAD
+        );
+        assert!(!dest.exists());
+    }
+
+    #[test]
+    fn rename_only_import_keeps_a_file_whose_rename_reported_a_failure_but_happened() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (source, dest) = loose_fixture(temp.path());
+        let error = place_rename_only(&source, &dest, RenameFault::ReportedAfterTakingEffect)
+            .expect_err("the outcome is for the operator");
+        assert!(error.requires_manual_reconciliation());
+        assert_eq!(std::fs::read(&dest).expect("read dest"), SYNTHETIC_PAYLOAD);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rename_only_import_refuses_a_link() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (target, dest) = loose_fixture(temp.path());
+        let link = temp.path().join("loose/link.mkv");
+        std::os::unix::fs::symlink(&target, &link).expect("link");
+        let error =
+            place_rename_only(&link, &dest, RenameFault::None).expect_err("a link is refused");
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::RENAME_ONLY_UNAVAILABLE)
+        );
+        assert!(link.is_symlink() && target.exists() && !dest.exists());
     }
 
     fn rename_lane_error(source: &Path, dest: &Path, fault: RenameFault) -> AppError {

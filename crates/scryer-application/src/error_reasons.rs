@@ -5868,6 +5868,8 @@ pub mod archive_workspace_health {
 }
 
 pub mod import {
+    /// The file can be placed only by a rename here, and the rename was not possible. It was left in place.
+    pub const RENAME_ONLY_UNAVAILABLE: &str = "IMPORT_RENAME_ONLY_UNAVAILABLE";
     /// The completed M3U download has no saved acquisition target.
     pub const OFFER_LINK_MISSING: &str = "IMPORT_OFFER_LINK_MISSING";
     /// The title saved for the M3U download was removed.
@@ -6405,6 +6407,7 @@ pub mod import {
     pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        RENAME_ONLY_UNAVAILABLE,
         DISC_TITLE_UNCLEAR,
         DISC_STREAMS_UNCLEAR,
         DISC_SCRAMBLED,

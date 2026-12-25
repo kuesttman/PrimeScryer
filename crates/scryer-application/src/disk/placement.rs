@@ -22,6 +22,19 @@ pub fn library_rename() -> Placement {
     }
 }
 
+/// Moving a file by rename alone onto a free name. A name already taken is
+/// refused, and so is a move the rename cannot make: nothing is copied and
+/// the file stays where it was. The folder must be there.
+pub fn rename_onto_free_name() -> Placement {
+    Placement {
+        method: Method::Move,
+        fallback: Fallback::None,
+        replace: Replace::Never,
+        verify: Verify::None,
+        parents: Parents::MustExist,
+    }
+}
+
 /// Moving by rename alone onto a name the caller holds or is entitled to
 /// replace: a recycle-bin slot, a restore the operator confirmed, a folder
 /// it just reserved. A move the rename cannot make is refused, for a caller
