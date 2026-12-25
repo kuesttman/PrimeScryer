@@ -3430,8 +3430,8 @@ async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_
         vec![synthetic_direct_nab_indexer_config("idx-a", "newznab")],
     );
     let scope_states = Arc::new(TrackingAcquisitionScopeStateRepo::default());
-    let app = app
-        .with_test_overrides(|services| services.with_acquisition_scope_states(scope_states));
+    let app =
+        app.with_test_overrides(|services| services.with_acquisition_scope_states(scope_states));
     let title = app
         .add_title(
             &user,
