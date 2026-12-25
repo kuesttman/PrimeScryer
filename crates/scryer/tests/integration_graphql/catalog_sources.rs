@@ -2153,6 +2153,16 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         .add_title("linked-show", "Linked Show", 2001, MediaFacet::Series)
         .await;
     harness.add_episode("linked-episode", "linked-show").await;
+    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id = ?")
+        .bind("linked-movie")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE episodes SET duration_seconds = 1 WHERE id = ?")
+        .bind("linked-episode")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
     if let Some(pool) = &postgres {
         let title_store = Arc::new(TitleStore::new(datastore.clone()));
         let show_store = Arc::new(ShowStore::new(datastore.clone()));
@@ -2192,9 +2202,16 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             title.root_folder_id = library.roots[0].id.clone();
             title_store.create(title).await.unwrap();
         }
-        sqlx::query("INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
-                      created_at, monitored) VALUES ($1, $2, 'standard', '1', '1', CURRENT_TIMESTAMP, true)")
-            .bind("linked-episode").bind("linked-show").execute(pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO episodes (id, title_id, episode_type, episode_number, season_number,
+                      created_at, monitored, duration_seconds)
+                     VALUES ($1, $2, 'standard', '1', '1', CURRENT_TIMESTAMP, true, 1)",
+        )
+        .bind("linked-episode")
+        .bind("linked-show")
+        .execute(pool)
+        .await
+        .unwrap();
         let catalog_store = Arc::new(CatalogSourceStore::new(datastore.clone()));
         let events = Arc::new(DomainCatalogSourceEvents::new());
         let list_port = reqwest::Url::parse(&harness.list_server.uri())
@@ -2557,6 +2574,12 @@ async fn offer_import_refusals_keep_the_download_bytes() {
     harness
         .add_movie("offer-rejected", "Rejected Film", 2001)
         .await;
+    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id IN (?, ?)")
+        .bind("offer-readonly")
+        .bind("offer-rejected")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
     harness.app = harness
         .app
         .with_test_overrides(|builder| builder.with_file_importer(Arc::new(FsFileImporter::new())));
