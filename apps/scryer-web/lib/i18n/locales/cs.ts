@@ -6442,6 +6442,11 @@ const cs: LocaleDictionary = {
     "Zvolte, zda PrimeScryer po ověřeném importu do knihovny zachová soubor na straně stahování, nebo ho odstraní.",
   "settings.importModeHardlinkCopy": "Pevný odkaz / Kopie",
   "settings.importModeMove": "Přesunout",
+  "settings.keepReplacedFilesLabel": "Soubory nahrazené upgradem",
+  "settings.keepReplacedFilesOff": "Přesunout do koše nebo smazat",
+  "settings.keepReplacedFilesOn": "Ponechat jako další soubor",
+  "settings.keepReplacedFilesHelp":
+    "Při ponechání zůstane starý soubor v knihovně jako další soubor a nový soubor se stane hlavním souborem. Nic se nepřesouvá do koše ani nemaže.",
   "settings.setPermissionsLinuxLabel": "Nastavit oprávnění Unix",
   "settings.setPermissionsLinuxDescription":
     "Použít nastavený režim souboru a skupinu u importů na Unixu. Číselné skupiny se považují za GID.",

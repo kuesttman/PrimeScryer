@@ -9440,6 +9440,11 @@ const tr: LocaleDictionary = {
     "PrimeScryer'ın doğrulanmış bir kitaplık içe aktarmasından sonra indirme tarafındaki dosyayı koruyup korumayacağını veya kaldırıp kaldırmayacağını seçin.",
   "settings.importModeHardlinkCopy": "Sabit bağlantı / Kopyala",
   "settings.importModeMove": "Taşı",
+  "settings.keepReplacedFilesLabel": "Yükseltmeyle değiştirilen dosyalar",
+  "settings.keepReplacedFilesOff": "Geri dönüşüm kutusuna taşı veya sil",
+  "settings.keepReplacedFilesOn": "Ek dosya olarak sakla",
+  "settings.keepReplacedFilesHelp":
+    "Saklandığında eski dosya kitaplıkta ek dosya olarak kalır ve yeni dosya ana dosya olur. Hiçbir şey geri dönüşüm kutusuna taşınmaz veya silinmez.",
   "settings.setPermissionsLinuxLabel": "Unix izinlerini ayarla",
   "settings.setPermissionsLinuxDescription":
     "Unix içe aktarmalarında yapılandırılmış dosya modunu ve grubu uygula. Sayısal gruplar GID olarak değerlendirilir.",

@@ -9564,6 +9564,11 @@ const ja: LocaleDictionary = {
     "検証済みのライブラリへのインポート後に、ダウンロード側のファイルを残すか削除するかを選択します。",
   "settings.importModeHardlinkCopy": "ハードリンク / コピー",
   "settings.importModeMove": "移動",
+  "settings.keepReplacedFilesLabel": "アップグレードで置き換えられるファイル",
+  "settings.keepReplacedFilesOff": "ごみ箱に移動または削除",
+  "settings.keepReplacedFilesOn": "追加ファイルとして残す",
+  "settings.keepReplacedFilesHelp":
+    "残す場合、古いファイルは追加ファイルとしてライブラリに残り、新しいファイルがプライマリファイルになります。ごみ箱への移動も削除も行われません。",
   "settings.setPermissionsLinuxLabel": "Unix のパーミッションを設定",
   "settings.setPermissionsLinuxDescription":
     "Unix でのインポート時に、設定したファイルモードとグループを適用します。数値のグループは GID として扱われます。",

@@ -3582,6 +3582,11 @@ const ru: LocaleDictionary = {
     "Выберите, должен ли PrimeScryer сохранять исходный файл после импорта в библиотеку или удалять его.",
   "settings.importModeHardlinkCopy": "Жёсткая ссылка / Копирование",
   "settings.importModeMove": "Перемещение",
+  "settings.keepReplacedFilesLabel": "Файлы, заменённые при обновлении",
+  "settings.keepReplacedFilesOff": "Переместить в корзину или удалить",
+  "settings.keepReplacedFilesOn": "Сохранить как дополнительный файл",
+  "settings.keepReplacedFilesHelp":
+    "При сохранении старый файл остаётся в библиотеке как дополнительный файл, а новый файл становится основным файлом. Ничего не перемещается в корзину и не удаляется.",
   "settings.setPermissionsLinuxLabel": "Устанавливать права Unix",
   "settings.setPermissionsLinuxDescription":
     "Применять настроенные права доступа и группу при импорте в Unix. Числовые значения групп интерпретируются как GID.",

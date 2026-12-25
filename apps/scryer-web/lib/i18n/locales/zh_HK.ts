@@ -5993,6 +5993,11 @@ const zh_HK: LocaleDictionary = {
     "選擇 PrimeScryer 在完成驗證的媒體庫導入後，是保留下載端的文件還是將其移除。",
   "settings.importModeHardlinkCopy": "硬鏈接 / 複製",
   "settings.importModeMove": "移動",
+  "settings.keepReplacedFilesLabel": "升級時被取代的檔案",
+  "settings.keepReplacedFilesOff": "移至資源回收筒或刪除",
+  "settings.keepReplacedFilesOn": "保留為附加檔案",
+  "settings.keepReplacedFilesHelp":
+    "保留時，舊檔案會作為附加檔案留在媒體庫中，新檔案會成為主要檔案。不會將任何內容移至資源回收筒或刪除。",
   "settings.setPermissionsLinuxLabel": "設定 Unix 權限",
   "settings.setPermissionsLinuxDescription":
     "在 Unix 導入時套用配置的文件權限模式與組。數字組視為 GID。",

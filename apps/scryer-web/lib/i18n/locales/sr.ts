@@ -9595,6 +9595,11 @@ const sr: LocaleDictionary = {
     "Изаберите да ли PrimeScryer чува датотеку на страни преузимања или је уклања после провереног увоза у библиотеку.",
   "settings.importModeHardlinkCopy": "Чврста веза / Копија",
   "settings.importModeMove": "Премести",
+  "settings.keepReplacedFilesLabel": "Датотеке замењене надоградњом",
+  "settings.keepReplacedFilesOff": "Премести у корпу за отпатке или обриши",
+  "settings.keepReplacedFilesOn": "Задржи као додатну датотеку",
+  "settings.keepReplacedFilesHelp":
+    "Када се задржи, стара датотека остаје у библиотеци као додатна датотека, а нова датотека постаје главна датотека. Ништа се не премешта у корпу за отпатке нити брише.",
   "settings.setPermissionsLinuxLabel": "Постави Unix дозволе",
   "settings.setPermissionsLinuxDescription":
     "Примењује подешени режим датотеке и групу при Unix увозима. Бројчане групе се третирају као GID-јеви.",

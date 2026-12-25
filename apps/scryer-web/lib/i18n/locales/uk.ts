@@ -9611,6 +9611,11 @@ const uk: LocaleDictionary = {
     "Виберіть, чи зберігає PrimeScryer файл на боці завантаження, чи вилучає його після перевіреного імпорту до бібліотеки.",
   "settings.importModeHardlinkCopy": "Жорстке посилання / Копіювання",
   "settings.importModeMove": "Переміщення",
+  "settings.keepReplacedFilesLabel": "Файли, замінені покращенням",
+  "settings.keepReplacedFilesOff": "Перемістити до кошика або видалити",
+  "settings.keepReplacedFilesOn": "Зберегти як додатковий файл",
+  "settings.keepReplacedFilesHelp":
+    "У разі збереження старий файл залишається в бібліотеці як додатковий файл, а новий файл стає основним файлом. Нічого не переміщується до кошика й не видаляється.",
   "settings.setPermissionsLinuxLabel": "Встановлювати права Unix",
   "settings.setPermissionsLinuxDescription":
     "Застосовувати налаштовані режим файлу й групу під час імпортів на Unix. Числові групи вважаються GID.",

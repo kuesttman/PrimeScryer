@@ -9579,6 +9579,11 @@ const fi: LocaleDictionary = {
     "Valitse, säilyttääkö PrimeScryer lataussijainnin tiedoston vai poistaako se tiedoston varmennetun kirjastotuonnin jälkeen.",
   "settings.importModeHardlinkCopy": "Kovalinkki / kopio",
   "settings.importModeMove": "Siirrä",
+  "settings.keepReplacedFilesLabel": "Parannuksen korvaamat tiedostot",
+  "settings.keepReplacedFilesOff": "Siirrä roskakoriin tai poista",
+  "settings.keepReplacedFilesOn": "Säilytä lisätiedostona",
+  "settings.keepReplacedFilesHelp":
+    "Säilytettäessä vanha tiedosto jää kirjastoon lisätiedostona ja uudesta tiedostosta tulee ensisijainen tiedosto. Mitään ei siirretä roskakoriin eikä poisteta.",
   "settings.setPermissionsLinuxLabel": "Aseta Unix-oikeudet",
   "settings.setPermissionsLinuxDescription":
     "Käytä määritettyä tiedostotilaa ja ryhmää Unix-tuonneissa. Numeeriset ryhmät tulkitaan GID-tunnisteiksi.",

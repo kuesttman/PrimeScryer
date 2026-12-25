@@ -9639,6 +9639,11 @@ const hu: LocaleDictionary = {
     "Válassza ki, hogy a PrimeScryer megőrizze-e a letöltési oldalon lévő fájlt, vagy eltávolítsa egy ellenőrzött könyvtári importálás után.",
   "settings.importModeHardlinkCopy": "Hardlink / másolás",
   "settings.importModeMove": "Áthelyezés",
+  "settings.keepReplacedFilesLabel": "Minőségjavítással lecserélt fájlok",
+  "settings.keepReplacedFilesOff": "Lomtárba helyezés vagy törlés",
+  "settings.keepReplacedFilesOn": "Megtartás további fájlként",
+  "settings.keepReplacedFilesHelp":
+    "Megtartáskor a régi fájl további fájlként a könyvtárban marad, az új fájl pedig az elsődleges fájl lesz. Semmi sem kerül a lomtárba, és semmi sem törlődik.",
   "settings.setPermissionsLinuxLabel": "Unix-jogosultságok beállítása",
   "settings.setPermissionsLinuxDescription":
     "A beállított fájlmód és csoport alkalmazása Unix-importálásoknál. A numerikus csoportok GID-ként értendők.",

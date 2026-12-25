@@ -38,6 +38,7 @@ export function librarySettingsInput(
     nfoWriteOnImport: settings.nfoWriteOnImport,
     plexmatchWriteOnImport: settings.plexmatchWriteOnImport,
     importMode: settings.importMode,
+    keepReplacedFiles: settings.keepReplacedFiles,
     setPermissionsLinux: settings.setPermissionsLinux,
     fileChmod: settings.fileChmod,
     folderChmod: settings.folderChmod,
@@ -51,10 +52,13 @@ export function librarySettingsInput(
   return input;
 }
 
-// The server keeps these three when a save leaves them out, so a save that
+// The server keeps these four when a save leaves them out, so a save that
 // only carries the stored overrides back does not name them.
 type KeptWhenOmitted =
-  "searchLanguages" | "indexerRouting" | "downloadClientRouting";
+  | "searchLanguages"
+  | "indexerRouting"
+  | "downloadClientRouting"
+  | "keepReplacedFiles";
 
 type CompleteStoredOverrides = {
   [

@@ -9787,6 +9787,11 @@ const ro: LocaleDictionary = {
     "Alegeți dacă PrimeScryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",
   "settings.importModeHardlinkCopy": "Legătură fixă / Copiere",
   "settings.importModeMove": "Mutare",
+  "settings.keepReplacedFilesLabel": "Fișiere înlocuite de o îmbunătățire",
+  "settings.keepReplacedFilesOff": "Mută în coșul de reciclare sau șterge",
+  "settings.keepReplacedFilesOn": "Păstrează ca fișier suplimentar",
+  "settings.keepReplacedFilesHelp":
+    "Când este păstrat, fișierul vechi rămâne în bibliotecă ca fișier suplimentar, iar fișierul nou devine fișierul principal. Nimic nu este mutat în coșul de reciclare și nimic nu este șters.",
   "settings.setPermissionsLinuxLabel": "Setează permisiunile Unix",
   "settings.setPermissionsLinuxDescription":
     "Aplică modul de fișier și grupul configurate la importurile Unix. Grupurile numerice sunt tratate ca GID-uri.",

@@ -9616,6 +9616,11 @@ const nb: LocaleDictionary = {
     "Velg om PrimeScryer skal beholde filen på nedlastingssiden eller fjerne den etter en verifisert import til biblioteket.",
   "settings.importModeHardlinkCopy": "Hardlenke / kopier",
   "settings.importModeMove": "Flytt",
+  "settings.keepReplacedFilesLabel": "Filer erstattet av en oppgradering",
+  "settings.keepReplacedFilesOff": "Legg i papirkurven eller slett",
+  "settings.keepReplacedFilesOn": "Behold som ekstra fil",
+  "settings.keepReplacedFilesHelp":
+    "Når filen beholdes, blir den gamle filen værende i biblioteket som ekstra fil, og den nye filen blir hovedfilen. Ingenting legges i papirkurven eller slettes.",
   "settings.setPermissionsLinuxLabel": "Angi Unix-tillatelser",
   "settings.setPermissionsLinuxDescription":
     "Bruk konfigurert filmodus og gruppe ved Unix-importer. Numeriske grupper behandles som GID-er.",

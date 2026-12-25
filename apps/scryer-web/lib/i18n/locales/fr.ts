@@ -9728,6 +9728,11 @@ const fr: LocaleDictionary = {
     "Choisissez si PrimeScryer conserve le fichier côté téléchargement ou le retire après une importation vérifiée dans la bibliothèque.",
   "settings.importModeHardlinkCopy": "Lien physique / copie",
   "settings.importModeMove": "Déplacer",
+  "settings.keepReplacedFilesLabel": "Fichiers remplacés par une mise à niveau",
+  "settings.keepReplacedFilesOff": "Mettre à la corbeille ou supprimer",
+  "settings.keepReplacedFilesOn": "Conserver comme fichier supplémentaire",
+  "settings.keepReplacedFilesHelp":
+    "Lorsqu'il est conservé, l'ancien fichier reste dans la bibliothèque comme fichier supplémentaire et le nouveau fichier devient le fichier principal. Rien n'est mis à la corbeille ni supprimé.",
   "settings.setPermissionsLinuxLabel": "Définir les permissions Unix",
   "settings.setPermissionsLinuxDescription":
     "Appliquer le mode de fichier et le groupe configurés lors des importations sous Unix. Les groupes numériques sont traités comme des GID.",

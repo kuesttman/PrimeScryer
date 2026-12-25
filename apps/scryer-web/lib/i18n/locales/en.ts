@@ -9426,6 +9426,11 @@ const en: LocaleDictionary = {
     "Choose whether PrimeScryer preserves the download-side file or removes it after a verified library import.",
   "settings.importModeHardlinkCopy": "Hardlink / Copy",
   "settings.importModeMove": "Move",
+  "settings.keepReplacedFilesLabel": "Files replaced by an upgrade",
+  "settings.keepReplacedFilesOff": "Recycle or delete",
+  "settings.keepReplacedFilesOn": "Keep as an additional file",
+  "settings.keepReplacedFilesHelp":
+    "When kept, the old file stays in the library as an additional file and the new file becomes the primary file. Nothing is recycled or deleted.",
   "settings.setPermissionsLinuxLabel": "Set Unix permissions",
   "settings.setPermissionsLinuxDescription":
     "Apply configured file mode and group on Unix imports. Numeric groups are treated as GIDs.",

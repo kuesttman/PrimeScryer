@@ -9697,6 +9697,11 @@ const pl: LocaleDictionary = {
     "Wybierz, czy PrimeScryer zachowuje plik po stronie pobierania, czy usuwa go po zweryfikowanym imporcie do biblioteki.",
   "settings.importModeHardlinkCopy": "Twarde dowiązanie / kopia",
   "settings.importModeMove": "Przenieś",
+  "settings.keepReplacedFilesLabel": "Pliki zastąpione przez ulepszenie",
+  "settings.keepReplacedFilesOff": "Przenieś do kosza lub usuń",
+  "settings.keepReplacedFilesOn": "Zachowaj jako dodatkowy plik",
+  "settings.keepReplacedFilesHelp":
+    "Po zachowaniu stary plik pozostaje w bibliotece jako dodatkowy plik, a nowy plik staje się plikiem głównym. Nic nie trafia do kosza ani nie jest usuwane.",
   "settings.setPermissionsLinuxLabel": "Ustaw uprawnienia Unix",
   "settings.setPermissionsLinuxDescription":
     "Stosuj skonfigurowany tryb pliku i grupę przy importach w systemach Unix. Grupy liczbowe są traktowane jako GID.",

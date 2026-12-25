@@ -9566,6 +9566,13 @@ const nl: LocaleDictionary = {
     "Kies of PrimeScryer het bestand aan de downloadzijde behoudt of verwijdert na een geverifieerde bibliotheekimport.",
   "settings.importModeHardlinkCopy": "Hardlink / kopie",
   "settings.importModeMove": "Verplaatsen",
+  "settings.keepReplacedFilesLabel":
+    "Bestanden die door een upgrade worden vervangen",
+  "settings.keepReplacedFilesOff":
+    "Naar de prullenbak verplaatsen of verwijderen",
+  "settings.keepReplacedFilesOn": "Als extra bestand behouden",
+  "settings.keepReplacedFilesHelp":
+    "Bij behouden blijft het oude bestand als extra bestand in de bibliotheek en wordt het nieuwe bestand het primaire bestand. Er wordt niets naar de prullenbak verplaatst of verwijderd.",
   "settings.setPermissionsLinuxLabel": "Unix-permissies instellen",
   "settings.setPermissionsLinuxDescription":
     "Pas geconfigureerde file mode en groep toe bij Unix-imports. Numerieke groepen worden als GID's behandeld.",

@@ -9617,6 +9617,11 @@ const sv: LocaleDictionary = {
     "Välj om PrimeScryer ska behålla filen på nedladdningssidan eller ta bort den efter en verifierad import till biblioteket.",
   "settings.importModeHardlinkCopy": "Hårdlänk/kopiera",
   "settings.importModeMove": "Flytta",
+  "settings.keepReplacedFilesLabel": "Filer som ersätts av en uppgradering",
+  "settings.keepReplacedFilesOff": "Flytta till papperskorgen eller radera",
+  "settings.keepReplacedFilesOn": "Behåll som extra fil",
+  "settings.keepReplacedFilesHelp":
+    "När filen behålls ligger den gamla filen kvar i biblioteket som extra fil och den nya filen blir huvudfilen. Inget flyttas till papperskorgen eller raderas.",
   "settings.setPermissionsLinuxLabel": "Ange Unix-behörigheter",
   "settings.setPermissionsLinuxDescription":
     "Tillämpa konfigurerat filläge och grupp vid Unix-importer. Numeriska grupper behandlas som GID:n.",

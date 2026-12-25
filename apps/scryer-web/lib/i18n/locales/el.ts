@@ -9810,6 +9810,12 @@ const el: LocaleDictionary = {
     "Επιλέξτε αν το PrimeScryer διατηρεί το αρχείο στην πλευρά της λήψης ή το αφαιρεί μετά από επαληθευμένη εισαγωγή στη βιβλιοθήκη.",
   "settings.importModeHardlinkCopy": "Hardlink / Αντιγραφή",
   "settings.importModeMove": "Μετακίνηση",
+  "settings.keepReplacedFilesLabel":
+    "Αρχεία που αντικαθίστανται από αναβάθμιση",
+  "settings.keepReplacedFilesOff": "Μεταφορά στον κάδο ανακύκλωσης ή διαγραφή",
+  "settings.keepReplacedFilesOn": "Διατήρηση ως επιπλέον αρχείο",
+  "settings.keepReplacedFilesHelp":
+    "Όταν διατηρείται, το παλιό αρχείο μένει στη βιβλιοθήκη ως επιπλέον αρχείο και το νέο αρχείο γίνεται το κύριο αρχείο. Τίποτα δεν μεταφέρεται στον κάδο ανακύκλωσης ούτε διαγράφεται.",
   "settings.setPermissionsLinuxLabel": "Ορισμός δικαιωμάτων Unix",
   "settings.setPermissionsLinuxDescription":
     "Εφαρμογή της ρυθμισμένης λειτουργίας αρχείων και ομάδας στις εισαγωγές Unix. Οι αριθμητικές ομάδες θεωρούνται GID.",

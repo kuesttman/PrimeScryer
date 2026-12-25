@@ -317,6 +317,9 @@ function recapPolicyLabelKey(value: string | null | undefined): string {
     : "settings.recapPolicyDownloadAll";
 }
 
+const KEEP_REPLACED_FILES_OFF = "off";
+const KEEP_REPLACED_FILES_ON = "on";
+
 function importModeLabelKey(value: ImportMode | null | undefined): string {
   return value === "MOVE"
     ? "settings.importModeMove"
@@ -421,6 +424,8 @@ export const MediaLibrarySettingsPanel = React.memo(
     const [draftPlexmatchWriteOnImport, setDraftPlexmatchWriteOnImport] =
       React.useState(INHERIT_VALUE);
     const [draftImportMode, setDraftImportMode] = React.useState(INHERIT_VALUE);
+    const [draftKeepReplacedFiles, setDraftKeepReplacedFiles] =
+      React.useState(false);
     const [draftSetPermissionsLinux, setDraftSetPermissionsLinux] =
       React.useState(INHERIT_VALUE);
     const [draftMovieAvailability, setDraftMovieAvailability] =
@@ -555,6 +560,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           booleanOverrideSelectValue(settings?.plexmatchWriteOnImportOverride),
         );
         setDraftImportMode(settings?.importModeOverride ?? INHERIT_VALUE);
+        setDraftKeepReplacedFiles(settings?.keepReplacedFiles ?? false);
         setDraftSetPermissionsLinux(
           booleanOverrideSelectValue(settings?.setPermissionsLinuxOverride),
         );
@@ -622,6 +628,7 @@ export const MediaLibrarySettingsPanel = React.memo(
         setDraftNfoWriteOnImport(INHERIT_VALUE);
         setDraftPlexmatchWriteOnImport(INHERIT_VALUE);
         setDraftImportMode(INHERIT_VALUE);
+        setDraftKeepReplacedFiles(false);
         setDraftSetPermissionsLinux(INHERIT_VALUE);
         setDraftFileChmod("");
         setDraftFolderChmod("");
@@ -882,6 +889,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           draftImportMode === INHERIT_VALUE
             ? null
             : (draftImportMode as ImportMode),
+        keepReplacedFiles: draftKeepReplacedFiles,
         setPermissionsLinux: booleanOverrideFromSelectValue(
           draftSetPermissionsLinux,
         ),
@@ -924,6 +932,7 @@ export const MediaLibrarySettingsPanel = React.memo(
       draftFolderChmod,
       draftImportMode,
       draftInterSeasonMovies,
+      draftKeepReplacedFiles,
       draftMonitorFillerMovies,
       draftMonitorSpecials,
       draftNfoWriteOnImport,
@@ -983,6 +992,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           settingsDraft.plexmatchWriteOnImport !==
             savedSettings.plexmatchWriteOnImportOverride ||
           settingsDraft.importMode !== savedSettings.importModeOverride ||
+          settingsDraft.keepReplacedFiles !== savedSettings.keepReplacedFiles ||
           settingsDraft.setPermissionsLinux !==
             savedSettings.setPermissionsLinuxOverride ||
           settingsDraft.fileChmod !== savedSettings.fileChmodOverride ||
@@ -1083,6 +1093,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           setDraftNfoWriteOnImport(INHERIT_VALUE);
           setDraftPlexmatchWriteOnImport(INHERIT_VALUE);
           setDraftImportMode(INHERIT_VALUE);
+          setDraftKeepReplacedFiles(false);
           setDraftSetPermissionsLinux(INHERIT_VALUE);
           setDraftFileChmod("");
           setDraftFolderChmod("");
@@ -2310,6 +2321,46 @@ export const MediaLibrarySettingsPanel = React.memo(
                         })}
                       </EffectiveChip>
                     ) : null}
+                    <div className="space-y-2 pt-2">
+                      <Label>{t("settings.keepReplacedFilesLabel")}</Label>
+                      <Select
+                        value={
+                          draftKeepReplacedFiles
+                            ? KEEP_REPLACED_FILES_ON
+                            : KEEP_REPLACED_FILES_OFF
+                        }
+                        onValueChange={(value) =>
+                          setDraftKeepReplacedFiles(
+                            value === KEEP_REPLACED_FILES_ON,
+                          )
+                        }
+                        disabled={settingsBusy}
+                      >
+                        <SelectTrigger
+                          id="media-library-keep-replaced-files-trigger"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem
+                            id="media-library-keep-replaced-files-option-off"
+                            value={KEEP_REPLACED_FILES_OFF}
+                          >
+                            {t("settings.keepReplacedFilesOff")}
+                          </SelectItem>
+                          <SelectItem
+                            id="media-library-keep-replaced-files-option-on"
+                            value={KEEP_REPLACED_FILES_ON}
+                          >
+                            {t("settings.keepReplacedFilesOn")}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        {t("settings.keepReplacedFilesHelp")}
+                      </p>
+                    </div>
                     {showUnixPermissions ? (
                       <div className="grid grid-cols-1 gap-3 pt-2 @md/facet-page:grid-cols-2">
                         <div className="space-y-2">

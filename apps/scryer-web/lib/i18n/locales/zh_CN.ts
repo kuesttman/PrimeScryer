@@ -8521,6 +8521,11 @@ const zh_CN: LocaleDictionary = {
     "选择 PrimeScryer 在完成验证的媒体库导入后，是保留下载端的文件还是将其移除。",
   "settings.importModeHardlinkCopy": "硬链接 / 复制",
   "settings.importModeMove": "移动",
+  "settings.keepReplacedFilesLabel": "升级时被替换的文件",
+  "settings.keepReplacedFilesOff": "移入回收站或删除",
+  "settings.keepReplacedFilesOn": "保留为附加文件",
+  "settings.keepReplacedFilesHelp":
+    "保留时，旧文件作为附加文件留在媒体库中，新文件成为主要文件。不会将任何内容移入回收站或删除。",
   "settings.setPermissionsLinuxLabel": "设置 Unix 权限",
   "settings.setPermissionsLinuxDescription":
     "在 Unix 导入时套用设置的文件权限模式与群组。数字群组视为 GID。",

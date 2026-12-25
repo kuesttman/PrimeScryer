@@ -9337,6 +9337,11 @@ const ko: LocaleDictionary = {
     "검증된 라이브러리 가져오기 후 PrimeScryer가 다운로드 쪽 파일을 보존할지 제거할지 선택하세요.",
   "settings.importModeHardlinkCopy": "하드 링크 / 복사",
   "settings.importModeMove": "이동",
+  "settings.keepReplacedFilesLabel": "업그레이드로 교체되는 파일",
+  "settings.keepReplacedFilesOff": "휴지통으로 이동 또는 삭제",
+  "settings.keepReplacedFilesOn": "추가 파일로 유지",
+  "settings.keepReplacedFilesHelp":
+    "유지하면 이전 파일은 추가 파일로 라이브러리에 남고 새 파일이 기본 파일이 됩니다. 아무것도 휴지통으로 이동하거나 삭제하지 않습니다.",
   "settings.setPermissionsLinuxLabel": "Unix 권한 설정",
   "settings.setPermissionsLinuxDescription":
     "Unix에서 가져올 때 구성한 파일 모드와 그룹을 적용합니다. 숫자 그룹은 GID로 처리됩니다.",
