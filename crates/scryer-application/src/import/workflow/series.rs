@@ -77,6 +77,7 @@ async fn import_series_download(
     video_files: &[ImportVideoFile],
     started_at: chrono::DateTime<Utc>,
     subtitle_deliveries: &mut Vec<(PathBuf, PathBuf)>,
+    offer_episodes: Option<&[scryer_domain::Episode]>,
 ) -> AppResult<ImportResult> {
     let title = &app.title_for_naming(title).await;
     let ImportPathSettings {
@@ -136,9 +137,20 @@ async fn import_series_download(
     let mut imported_episode_ids: Vec<String> = Vec::new();
     let mut attributed_episode_ids: Vec<String> = Vec::new();
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
-    let expected_episode_ids =
-        expected_episode_ids_for_completed_download(app, title, release_evidence).await;
-    let pack_plan = build_episode_pack_import_plan(
+    let expected_episode_ids = if offer_episodes.is_none() {
+        expected_episode_ids_for_completed_download(app, title, release_evidence).await
+    } else {
+        None
+    };
+    let pack_plan = if let Some(episodes) = offer_episodes {
+        Some(EpisodePackImportPlan {
+            members: HashMap::from([(
+                video_files[0].path().to_path_buf(),
+                PlannedEpisodeMemberDisposition::Import { episodes: episodes.to_vec() },
+            )]),
+        })
+    } else {
+        build_episode_pack_import_plan(
         app,
         title,
         release_evidence,
@@ -151,7 +163,8 @@ async fn import_series_download(
             .completed_at
             .map(|completed_at| completed_at.date_naive()),
     )
-    .await?;
+        .await?
+    };
     // `video_files` came from `discover_video_files(dir, true)`: samples are already
     // excluded, so this is the count Sonarr's `OtherVideoFiles` rule wants.
     let video_file_count = video_files.len();

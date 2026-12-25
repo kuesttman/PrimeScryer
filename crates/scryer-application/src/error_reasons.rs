@@ -5868,6 +5868,16 @@ pub mod archive_workspace_health {
 }
 
 pub mod import {
+    /// The completed M3U download has no saved acquisition target.
+    pub const OFFER_LINK_MISSING: &str = "IMPORT_OFFER_LINK_MISSING";
+    /// The title saved for the M3U download was removed.
+    pub const OFFER_TITLE_MISSING: &str = "IMPORT_OFFER_TITLE_MISSING";
+    /// An episode saved for the M3U download is missing from the linked title.
+    pub const OFFER_EPISODE_MISSING: &str = "IMPORT_OFFER_EPISODE_MISSING";
+    /// The linked title belongs to a disabled facet.
+    pub const OFFER_FACET_DISABLED: &str = "IMPORT_OFFER_FACET_DISABLED";
+    /// Native offer downloads must supply one media file.
+    pub const OFFER_MEDIA_REQUIRED: &str = "IMPORT_OFFER_MEDIA_REQUIRED";
     /// Cannot safely upgrade this file because no configured media root could be resolved.
     pub const MEDIA_ROOT_REQUIRED: &str = "IMPORT_MEDIA_ROOT_REQUIRED";
     /// Refusing to upgrade because the old file is outside the current media roots; keep the old root configured until existing files are moved, replaced, or deleted.
@@ -6416,6 +6426,11 @@ pub mod import {
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         UNPARSEABLE_EPISODE_MEMBER,
         UPGRADE_PREPARATION_FAILED,
+        OFFER_LINK_MISSING,
+        OFFER_TITLE_MISSING,
+        OFFER_EPISODE_MISSING,
+        OFFER_FACET_DISABLED,
+        OFFER_MEDIA_REQUIRED,
         MEDIA_ROOT_REQUIRED,
         PATH_OUTSIDE_LIBRARY_ROOT,
         RECYCLE_BIN_CONFIG_REQUIRED,

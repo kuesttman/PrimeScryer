@@ -19,6 +19,17 @@ pub const MAX_OFFER_TARGET_EPISODES: usize = 50;
 pub const MAX_OFFER_DOWNLOAD_BATCH: usize = 50;
 const OFFER_DOWNLOAD_LINK_PREFIX: &str = "ps:catalog-offer:";
 
+/// Internal native HTTP completion marker, independent of the file name.
+pub const OFFER_COMPLETION_PARAMETER: &str = "*scryer_catalog_offer";
+
+pub(crate) fn is_offer_completion(completed: &scryer_domain::CompletedDownload) -> bool {
+    completed.client_type == "http"
+        && completed
+            .parameters
+            .iter()
+            .any(|(key, value)| key == OFFER_COMPLETION_PARAMETER && value == "1")
+}
+
 /// A queue link identifier that can be persisted without the offer URL.
 pub fn offer_download_link_key(download_id: DownloadId) -> String {
     format!("{OFFER_DOWNLOAD_LINK_PREFIX}{download_id}")

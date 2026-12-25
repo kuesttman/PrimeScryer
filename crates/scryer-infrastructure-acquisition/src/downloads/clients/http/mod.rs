@@ -923,6 +923,13 @@ pub(crate) fn completed_download_for(
     if let Some(download_id) = &job.download_id {
         parameters.push((DOWNLOAD_ID_PARAMETER.to_string(), download_id.clone()));
     }
+    if client_type == CLIENT_TYPE && catalog_job(job) {
+        parameters.push((
+            scryer_application::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER
+                .to_string(),
+            "1".to_string(),
+        ));
+    }
     let size = job
         .files
         .iter()

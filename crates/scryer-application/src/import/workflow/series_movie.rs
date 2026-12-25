@@ -496,11 +496,82 @@ struct CompletedImportTarget {
     archive_processing_pending: bool,
     archive_preservation_acquired: bool,
     series_movie_link_id: Option<String>,
+    offer_episodes: Option<Vec<scryer_domain::Episode>>,
 }
 
 enum CompletedImportTargetResolution {
     Ready(Box<CompletedImportTarget>),
     Finished(Box<ImportResult>),
+}
+
+async fn resolve_catalog_offer_import_target(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    authorization: Option<&User>,
+) -> AppResult<CompletedImportTargetResolution> {
+    use crate::error_reasons::import::{
+        OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_MEDIA_REQUIRED,
+        OFFER_TITLE_MISSING,
+    };
+    let missing_link = || {
+        AppError::validation_refused(OFFER_LINK_MISSING, "The offer's saved import target is missing.")
+    };
+    let download_id = completed
+        .download_id
+        .as_deref()
+        .and_then(scryer_domain::download_identity::DownloadId::parse)
+        .ok_or_else(missing_link)?;
+    let repository = app
+        .catalog_sources()
+        .and_then(|catalog| catalog.offer_downloads.as_ref())
+        .ok_or_else(missing_link)?;
+    let target = repository
+        .offer_import_target(download_id)
+        .await?
+        .ok_or_else(missing_link)?;
+    let title = app.services.catalog.titles.get_by_id(target.title_id()).await?
+        .ok_or_else(|| AppError::validation_refused(
+            OFFER_TITLE_MISSING, "The title saved for this offer no longer exists."
+        ))?;
+    authorize_resolved_import_title(app, authorization, &title).await?;
+    if app.facet_disabled(&title.facet).await? {
+        return Err(AppError::validation_refused(
+            OFFER_FACET_DISABLED, "The title saved for this offer belongs to a disabled facet."
+        ));
+    }
+    let is_series = title.facet != MediaFacet::Movie;
+    let episodes = if target.episode_ids().is_empty() {
+        Vec::new()
+    } else {
+        app.services.catalog.shows.get_episodes_by_ids(target.episode_ids()).await?
+    };
+    if is_series == episodes.is_empty()
+        || episodes.len() != target.episode_ids().len()
+        || episodes.iter().any(|episode| episode.title_id != title.id)
+    {
+        return Err(AppError::validation_refused(
+            OFFER_EPISODE_MISSING, "An episode saved for this offer is missing from its title."
+        ));
+    }
+    let source = PathBuf::from(&completed.dest_dir);
+    let video_files = tokio::task::spawn_blocking(move || discover_video_files(&source, false))
+        .await
+        .map_err(|error| AppError::Repository(format!("offer media discovery failed: {error}")))??;
+    if video_files.len() != 1 || video_files[0].path() != Path::new(&completed.dest_dir) {
+        return Err(AppError::validation_refused(
+            OFFER_MEDIA_REQUIRED, "The completed offer must contain one media file."
+        ));
+    }
+    Ok(CompletedImportTargetResolution::Ready(Box::new(CompletedImportTarget {
+        title,
+        is_series,
+        video_files,
+        extracted_dir: None,
+        archive_processing_pending: false,
+        archive_preservation_acquired: false,
+        series_movie_link_id: None,
+        offer_episodes: Some(episodes),
+    })))
 }
 
 /// Where the archives of an import for `title` are extracted: a tracked
@@ -1047,6 +1118,10 @@ async fn resolve_completed_import_target(
     resolved_title_authorization: Option<&User>,
     workspace_reader: Option<&crate::import::archive_extraction::WorkspaceReader>,
 ) -> AppResult<CompletedImportTargetResolution> {
+    if crate::catalog_sources::offer_downloads::is_offer_completion(completed) {
+        return resolve_catalog_offer_import_target(app, completed, resolved_title_authorization)
+            .await;
+    }
     // 2. TITLE MATCHING
     let mut title = None;
     let dest_dir = Path::new(&completed.dest_dir);
@@ -1452,6 +1527,7 @@ async fn resolve_completed_import_target(
     let series_movie_link_id = match release_evidence.scope() {
         Some(SubmissionScope::SeriesMovie {
             series_movie_link_id,
+            offer_episodes: None,
         }) => Some(series_movie_link_id.clone()),
         Some(SubmissionScope::Collection { collection_id }) => {
             match app
@@ -1567,6 +1643,7 @@ async fn dispatch_completed_import_target(
                 &target.video_files,
                 started_at,
                 subtitle_deliveries,
+                target.offer_episodes.as_deref(),
             ))
             .await
         } else {
