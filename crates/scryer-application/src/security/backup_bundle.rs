@@ -438,6 +438,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_catalog_numbering_changes",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_identify_budgets",
         classification: BackupTableClassification::Export,
     },
@@ -2132,6 +2136,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_catalog_offer_downloads",
         references: &["ps_catalog_sources"],
         instants: &["requested_at", "closed_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_numbering_changes",
+        references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_identify_budgets",
