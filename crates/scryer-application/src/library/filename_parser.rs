@@ -3391,6 +3391,42 @@ mod tests {
         assert!(scan_one(&title, &episodes, Some(&bridge), plain).is_empty());
     }
 
+    /// `S05E173` names the release's own season and the series-wide number:
+    /// the scan places it, and never guesses when the number may be literal.
+    #[test]
+    fn title_scan_places_a_release_season_with_an_absolute_number() {
+        let title = title("Cinder Atlas", MediaFacet::Anime);
+        let mut episodes = Vec::new();
+        for absolute in 1..=196_u32 {
+            let (season, number) = if absolute <= 170 {
+                (1, absolute)
+            } else {
+                (2, absolute - 170)
+            };
+            let mut row = episode(
+                &format!("ep-{season}-{number}"),
+                &season.to_string(),
+                &number.to_string(),
+            );
+            row.absolute_number = Some(absolute.to_string());
+            episodes.push(row);
+        }
+        let file = |number: &str| {
+            format!(
+                "/library/Downloads/Cinder.Atlas.{number}.Tide.1080p.CR.WEB-DL.AAC2.0.H.264.DUAL-GRP.mkv"
+            )
+        };
+        assert_eq!(
+            scan_one(&title, &episodes, None, &file("S05E173")),
+            ["ep-2-3"]
+        );
+        assert!(scan_one(&title, &episodes, None, &file("S05E04")).is_empty());
+        assert!(scan_one(&title, &episodes, None, &file("S02E27")).is_empty());
+
+        episodes.truncate(63);
+        assert!(scan_one(&title, &episodes, None, &file("S04E04")).is_empty());
+    }
+
     /// The catalog's name for the series differs from the first cour's title
     /// only by punctuation (`Mein*Star` against `Mein Star`), and the files
     /// name the bare franchise. That name is the series, not its first cour,

@@ -694,7 +694,8 @@ async fn expected_episode_units_with_release_evidence(
     };
 
     let numbering = verification_numbering(app, &title, reads).await?;
-    let episodes = resolve_verification_episodes(app, &title, &parsed, numbering.as_ref()).await;
+    let episodes =
+        resolve_verification_episodes(app, &title, &parsed, numbering.as_ref(), reads).await?;
 
     if episodes.is_empty() {
         return Ok(ExpectedEpisodeResolution::Unresolved);
@@ -960,7 +961,8 @@ async fn resolve_verification_episodes(
     title: &scryer_domain::Title,
     parsed: &crate::ParsedReleaseMetadata,
     numbering: Option<&VerificationNumbering>,
-) -> Vec<scryer_domain::Episode> {
+    reads: &TitleCatalogReads,
+) -> AppResult<Vec<scryer_domain::Episode>> {
     use crate::acquisition_coverage::ReleaseCoverage;
     use crate::anime_numbering::NumberingResolution;
 
@@ -975,7 +977,7 @@ async fn resolve_verification_episodes(
         ) {
             NumberingResolution::Resolved(candidate) => Some(candidate.episode_ids),
             NumberingResolution::Ambiguous(_) | NumberingResolution::UnresolvedPack => {
-                return Vec::new();
+                return Ok(Vec::new());
             }
             NumberingResolution::Unchanged
                 if parsed.episode.as_ref().is_some_and(|episode| {
@@ -992,26 +994,60 @@ async fn resolve_verification_episodes(
                 ) {
                     ReleaseCoverage::SingleEpisode(id) => Some(vec![id]),
                     ReleaseCoverage::EpisodeSet(ids) => Some(ids),
-                    _ => return Vec::new(),
+                    _ => return Ok(Vec::new()),
                 }
             }
             NumberingResolution::Unchanged => None,
         };
         if let Some(ids) = episode_ids {
-            let ids: HashSet<_> = ids.into_iter().collect();
-            return catalog
-                .iter()
-                .filter(|episode| ids.contains(&episode.id))
-                .cloned()
-                .collect();
+            return Ok(catalog_episodes_with_ids(catalog, ids));
         }
     }
 
     let Some(episode) = parsed.episode.as_ref() else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let season = episode.season.unwrap_or(1).to_string();
-    crate::import_workflow::resolve_target_episodes(app, title, episode, &season).await
+    let literal =
+        crate::import_workflow::resolve_target_episodes(app, title, episode, &season).await;
+    if !literal.is_empty()
+        || numbering.is_some()
+        || title.facet != scryer_domain::MediaFacet::Anime
+        || episode.season.is_none()
+    {
+        return Ok(literal);
+    }
+    // The import may have placed the file by a season beside an absolute
+    // number, which needs the whole catalog; it is read only for a name the
+    // literal lookup could not place.
+    let bridge = reads.anime_numbering_bridge(app).await?;
+    let catalog = reads.episodes(app).await?;
+    Ok(
+        match crate::anime_numbering::translate_release_order_numbering(
+            bridge.as_ref(),
+            title,
+            &catalog,
+            &mut parsed.clone(),
+            None,
+        ) {
+            NumberingResolution::Resolved(candidate) => {
+                catalog_episodes_with_ids(&catalog, candidate.episode_ids)
+            }
+            _ => literal,
+        },
+    )
+}
+
+fn catalog_episodes_with_ids(
+    catalog: &[scryer_domain::Episode],
+    ids: Vec<String>,
+) -> Vec<scryer_domain::Episode> {
+    let ids: HashSet<_> = ids.into_iter().collect();
+    catalog
+        .iter()
+        .filter(|episode| ids.contains(&episode.id))
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]
@@ -1125,7 +1161,7 @@ async fn visible_source_episode_units_with_reads(
             return Ok(SourceVideoEpisodeResolution::Unmapped);
         }
         let episodes =
-            resolve_verification_episodes(app, &title, &parsed, numbering.as_ref()).await;
+            resolve_verification_episodes(app, &title, &parsed, numbering.as_ref(), reads).await?;
         if episodes.is_empty() {
             tracing::debug!(
                 file = %file.display(),
