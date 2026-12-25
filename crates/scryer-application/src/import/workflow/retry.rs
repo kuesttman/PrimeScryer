@@ -356,6 +356,12 @@ pub(crate) async fn recover_import_retry(
     else {
         return Ok(());
     };
+    let (_offer_guard, previous) = match acquire_offer_import_guard(app, &completed, false).await {
+        Err(error) if error.reason() == Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED) => {
+            return Ok(());
+        }
+        result => result?,
+    };
     // The recovery page can race a live attempt finishing while we acquire its permit.
     let current_claim = app
         .services
@@ -393,9 +399,15 @@ pub(crate) async fn recover_import_retry(
         if tracked.is_none() { tracked = retry_tracked_snapshot(app, &claim.import_id, &completed).await?; }
         let td = tracked.as_mut().ok_or_else(|| AppError::Repository("retry snapshot unavailable".into()))?;
         // Claiming cleared the old result, so any recorded result belongs to this execution.
-        let result = record.result_json.as_deref().and_then(|json| serde_json::from_str::<ImportResult>(json).ok());
+        let result = previous.or_else(|| record.result_json.as_deref().and_then(|json| serde_json::from_str::<ImportResult>(json).ok()));
         let result = match result {
             Some(result) => result,
+            None if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) => {
+                execute_history_retry(
+                    app, &User::system_execution_actor(), &claim.import_id, &completed,
+                    &evidence, target_title_id.as_deref(), None,
+                ).await?.0
+            }
             None => {
                 let artifacts = app.services.workflow.import_artifacts.list_by_source_identity_for_download(Some(&claim.download_id), &claim.source).await?;
                 let verified_candidate = artifacts.iter().any(|artifact| matches!(artifact.result.as_str(), "imported" | "already_present"));

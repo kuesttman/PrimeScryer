@@ -103,6 +103,10 @@ pub async fn retry_failed_import(
         .try_acquire_source(&completed)
         .await
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
+    let (offer_guard, previous) = acquire_offer_import_guard(app, &completed, false).await?;
+    if let Some(result) = previous {
+        return Ok(result);
+    }
     let current = app
         .services
         .workflow
@@ -157,6 +161,7 @@ pub async fn retry_failed_import(
     let password = password.map(str::to_string);
     tokio::spawn(async move {
         let _source_permit = source_permit;
+        let _offer_guard = offer_guard;
         let tracked_id = crate::tracked_downloads::tracked_download_id(
             Some(&completed.client_id),
             &completed.client_type,
@@ -297,7 +302,7 @@ async fn execute_history_retry(
                 decision: ImportDecision::Failed,
                 skip_reason,
                 error_message: Some(error.to_string()),
-                reason_code: error.reason().map(str::to_string),
+                reason_code: completed_import_result_reason(completed, &error).map(str::to_string),
                 // A failure the operator must settle, such as a source cleanup
                 // that found the library file is the source's own entry, is
                 // never taken for an import however much this attempt placed.

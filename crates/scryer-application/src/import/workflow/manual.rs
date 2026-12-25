@@ -4060,10 +4060,19 @@ pub(crate) async fn run_manual_import_with_release_evidence(
         let mut completed = completed.clone();
         crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
         if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
-            let result = run_import(
-                app, actor, import_id, &completed, release_evidence, Some(title_id),
-                Utc::now(), None, None, Some(actor),
-            ).await?;
+            let _source = app.runtime.imports.execution_coordinator.try_acquire_source(&completed)
+                .await.ok_or_else(|| AppError::validation_refused(
+                    crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                    "This download is already being imported.",
+                ))?;
+            let (_offer_guard, previous) = acquire_offer_import_guard(app, &completed, false).await?;
+            let result = match previous {
+                Some(result) => result,
+                None => run_import(
+                    app, actor, import_id, &completed, release_evidence, Some(title_id),
+                    Utc::now(), None, None, Some(actor),
+                ).await?,
+            };
             let success = result.decision == ImportDecision::Imported;
             return Ok(ManualImportRun {
                 results: vec![ManualImportFileResult {
@@ -5725,10 +5734,13 @@ async fn execute_queued_manual_import_with_outcome_inner(
     };
     if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
         drop(preparation_permit);
-        let result = run_import(
-            app, &actor, import_id, &completed, &release_evidence, Some(title_id),
-            Utc::now(), None, None, Some(&actor),
-        ).await?;
+        let (_offer_guard, previous) = acquire_offer_import_guard(app, &completed, false).await?;
+        let result = match previous {
+            Some(result) => result,
+            None => execute_history_retry(
+                app, &actor, import_id, &completed, &release_evidence, Some(title_id), None,
+            ).await?.0,
+        };
         let imported = result.decision == ImportDecision::Imported;
         return Ok(QueuedManualImportOutcome {
             status: if imported { ImportStatus::Completed } else { ImportStatus::Failed },

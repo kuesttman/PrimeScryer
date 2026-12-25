@@ -676,7 +676,7 @@ impl ImportRepository for ImportStore {
             self.datastore.read_exec(),
             "SELECT result_json FROM imports WHERE canonical_download_id = {}
              AND source_system = 'http' AND status = 'completed'
-             AND import_type IN ('movie_download', 'series_download') LIMIT 1",
+             AND import_type IN ('movie_download', 'series_download', 'manual_import') LIMIT 1",
             &[SqlArg::Text(id.to_string())],
         )
         .await?;
