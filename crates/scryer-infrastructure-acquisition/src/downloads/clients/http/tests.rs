@@ -207,7 +207,7 @@ async fn wait_for_job(
     .expect("the job reached the awaited state")
 }
 
-fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
+pub(super) fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
     let output_dir = download_dir.join("Synthetic.Show.S01E01");
     HttpJob {
         id: "seeded-item".into(),
@@ -225,6 +225,7 @@ fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
             partial_path: None,
 
             catalog_partial_identity: None,
+            catalog_progress: None,
             publication: None,
             attempt: 1,
             bytes_done,

@@ -623,6 +623,11 @@ pub(crate) trait Checkpoint: Send + Sync {
         self.record(file).await
     }
 
+    /// Work since the request started or the most recent durable advance.
+    fn retry_work_since(&self, started: tokio::time::Instant) -> Duration {
+        started.elapsed()
+    }
+
     /// Record a `403 Forbidden` answer: the file carries its own count, and
     /// the job counts them across every resource it tries.
     async fn record_forbidden(&self, file: &HttpJobFile) -> AppResult<()> {
@@ -1302,7 +1307,7 @@ pub(crate) async fn transfer_file_from(
                     &TransferError::Transient(message),
                     transient_failures,
                     catalog_offer,
-                    request_started.elapsed(),
+                    context.checkpoint.retry_work_since(request_started),
                 )
                 .await?;
             }

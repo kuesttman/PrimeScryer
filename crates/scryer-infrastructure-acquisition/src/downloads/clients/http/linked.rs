@@ -377,6 +377,7 @@ pub(crate) fn plan_linked_job(
             partial_path: None,
 
             catalog_partial_identity: None,
+            catalog_progress: None,
             publication: None,
             attempt: 1,
             bytes_done: 0,

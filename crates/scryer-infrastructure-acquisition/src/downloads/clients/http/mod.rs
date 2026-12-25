@@ -628,6 +628,7 @@ impl DownloadClient for HttpDownloadClient {
                     partial_path: None,
 
                     catalog_partial_identity: None,
+                    catalog_progress: None,
                     publication: None,
                     attempt: 1,
                     bytes_done: 0,

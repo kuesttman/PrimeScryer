@@ -30,8 +30,8 @@ use super::linked::{
 };
 use super::selection::media_final_path;
 use super::state::{
-    CatalogRetryCheckpoint, HttpFileRole, HttpJob, HttpJobFile, HttpJobProgress, HttpJobState,
-    HttpQueueDocument, HttpStateStore, RefusedVariant, safe_file_stem,
+    CatalogProgress, CatalogRetryCheckpoint, HttpFileRole, HttpJob, HttpJobFile, HttpJobProgress,
+    HttpJobState, HttpQueueDocument, HttpStateStore, RefusedVariant, safe_file_stem,
 };
 use super::transfer::{
     BandwidthLimiter, CHECKPOINT_BYTES, CHECKPOINT_INTERVAL, Checkpoint, CheckpointCadence, Clock,
@@ -1149,6 +1149,34 @@ impl HttpEngine {
         });
     }
 
+    async fn defer_catalog_job(
+        &self,
+        id: &str,
+        cancel: &CancellationToken,
+        delay: Option<Duration>,
+        work: Duration,
+    ) -> Result<tokio::time::Instant, TransferError> {
+        let mut inner = self.inner.lock().await;
+        if cancel.is_cancelled() {
+            return Err(TransferError::Cancelled);
+        }
+        let now = tokio::time::Instant::now();
+        let wall = self.clock()();
+        let retry = inner
+            .catalog_retries
+            .entry(id.to_owned())
+            .or_insert_with(|| CatalogLinkRetry::new(now));
+        let deadline = retry.defer(now, wall, delay, work)?;
+        let checkpoint = retry.checkpoint();
+        let job = find_job_mut(&mut inner.document, id).map_err(|_| TransferError::Cancelled)?;
+        if job.state != HttpJobState::Downloading {
+            return Err(TransferError::Cancelled);
+        }
+        job.state = HttpJobState::Queued;
+        job.catalog_retry = Some(checkpoint);
+        Ok(deadline)
+    }
+
     async fn run_job(
         self: Arc<Self>,
         id: String,
@@ -1165,30 +1193,7 @@ impl HttpEngine {
             Err(error) => Err(error),
         };
         if let Err(TransferError::DeferCatalogLink { delay, work }) = &outcome {
-            let deferred = {
-                let mut inner = self.inner.lock().await;
-                if cancel.is_cancelled() {
-                    Err(TransferError::Cancelled)
-                } else {
-                    let now = tokio::time::Instant::now();
-                    let wall = self.clock()();
-                    let retry = inner
-                        .catalog_retries
-                        .entry(id.clone())
-                        .or_insert_with(|| CatalogLinkRetry::new(now));
-                    retry.defer(now, wall, *delay, *work).and_then(|deadline| {
-                        let checkpoint = retry.checkpoint();
-                        let job = find_job_mut(&mut inner.document, &id)
-                            .map_err(|_| TransferError::Cancelled)?;
-                        if job.state != HttpJobState::Downloading {
-                            return Err(TransferError::Cancelled);
-                        }
-                        job.state = HttpJobState::Queued;
-                        job.catalog_retry = Some(checkpoint);
-                        Ok(deadline)
-                    })
-                }
-            };
+            let deferred = self.defer_catalog_job(&id, &cancel, *delay, *work).await;
             outcome = match deferred {
                 Ok(deadline) => match self.persist().await {
                     Ok(()) => {
@@ -1361,6 +1366,7 @@ impl HttpEngine {
                 job_id: id,
                 file_index: index,
                 live,
+                last_catalog_progress: std::sync::Mutex::new(None),
             };
             let egress = self.egress();
             #[cfg(feature = "test-support")]
@@ -1643,6 +1649,10 @@ impl HttpEngine {
             job.files[index].skipped_reason = error.reason().map(str::to_owned);
             job.progress_revision = job.progress_revision.saturating_add(1);
             job.updated_at = Utc::now();
+            if super::catalog_job(job) {
+                job.catalog_retry = None;
+                inner.catalog_retries.remove(id);
+            }
         }
         self.persist()
             .await
@@ -1690,6 +1700,7 @@ impl HttpEngine {
                         partial_path: None,
 
                         catalog_partial_identity: None,
+                        catalog_progress: None,
                         publication: None,
                         attempt,
                         bytes_done: 0,
@@ -1702,6 +1713,8 @@ impl HttpEngine {
                         skipped_reason: None,
                         link_key: None,
                     };
+                    job.catalog_retry = None;
+                    inner.catalog_retries.remove(id);
                     info!(
                         item_id = id,
                         candidate,
@@ -1721,41 +1734,62 @@ impl HttpEngine {
 
     /// Record one file's durable progress: in the job's progress file while
     /// the file transfers, in the document once the file is finished.
-    async fn record_file(&self, job_id: &str, index: usize, file: &HttpJobFile) -> AppResult<()> {
-        let progress = {
+    async fn record_file(
+        &self,
+        job_id: &str,
+        index: usize,
+        file: &HttpJobFile,
+        synced: bool,
+    ) -> AppResult<bool> {
+        let (progress, renewed) = {
             let mut inner = self.inner.lock().await;
             let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == job_id) else {
-                // Removed while it ran; nothing left to record against.
-                return Ok(());
+                return Ok(false);
             };
-            let finishes = file.complete && job.files.get(index).is_some_and(|slot| !slot.complete);
-            // The progress file carries bytes only; a new final name goes
-            // into the document.
-            let renamed = job.files.get(index).is_some_and(|slot| {
-                slot.final_path != file.final_path
-                    || slot.partial_path != file.partial_path
-                    || slot.catalog_partial_identity != file.catalog_partial_identity
-                    || slot.publication != file.publication
-            });
-            if let Some(slot) = job.files.get_mut(index) {
-                *slot = file.clone();
+            let Some(slot) = job.files.get_mut(index) else {
+                return Ok(false);
+            };
+            let finishes = file.complete && !slot.complete;
+            let renamed = slot.final_path != file.final_path
+                || slot.partial_path != file.partial_path
+                || slot.catalog_partial_identity != file.catalog_partial_identity
+                || slot.publication != file.publication;
+            let catalog = file.link_key.as_deref()
+                .and_then(scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key)
+                .is_some();
+            let mut catalog_progress = slot.catalog_progress;
+            let mut renewed = false;
+            if catalog {
+                let point = catalog_progress
+                    .get_or_insert_with(|| CatalogProgress::from_existing(slot.bytes_done));
+                renewed = (synced && point.record(file.bytes_done, CHECKPOINT_BYTES)) || finishes;
             }
+            *slot = file.clone();
+            slot.catalog_progress = catalog_progress;
             job.progress_revision = job.progress_revision.saturating_add(1);
             job.updated_at = Utc::now();
-            (!finishes && !renamed).then(|| HttpJobProgress::of(job))
+            if renewed {
+                // Publish the new high-water mark and the cleared budget together.
+                job.catalog_retry = None;
+                inner.catalog_retries.remove(job_id);
+                (None, true)
+            } else {
+                (
+                    (!finishes && !renamed).then(|| HttpJobProgress::of(job)),
+                    false,
+                )
+            }
         };
-        // A successor loads the queue only after every worker here has
-        // stopped, so a final checkpoint during shutdown still belongs here.
         match progress {
             Some(progress) => {
                 self.store.save_progress(job_id, &progress).await?;
                 #[cfg(test)]
                 self.progress_writes.fetch_add(1, Ordering::Relaxed);
                 self.revision.send_modify(|revision| *revision += 1);
-                Ok(())
             }
-            None => self.persist().await,
+            None => self.persist().await?,
         }
+        Ok(renewed)
     }
 
     /// Record a `403 Forbidden` answer against the file and the job.
@@ -1771,7 +1805,9 @@ impl HttpEngine {
                 return Ok(());
             };
             if let Some(slot) = job.files.get_mut(index) {
+                let catalog_progress = slot.catalog_progress;
                 *slot = file.clone();
+                slot.catalog_progress = catalog_progress;
             }
             job.forbidden_requests = job.forbidden_requests.saturating_add(1);
             job.updated_at = Utc::now();
@@ -1793,14 +1829,40 @@ struct JobCheckpoint<'a> {
     job_id: &'a str,
     file_index: usize,
     live: &'a LiveProgress,
+    last_catalog_progress: std::sync::Mutex<Option<tokio::time::Instant>>,
 }
 
 #[async_trait]
 impl Checkpoint for JobCheckpoint<'_> {
     async fn record(&self, file: &HttpJobFile) -> AppResult<()> {
         self.engine
-            .record_file(self.job_id, self.file_index, file)
+            .record_file(self.job_id, self.file_index, file, false)
             .await
+            .map(|_| ())
+    }
+
+    async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
+        if self
+            .engine
+            .record_file(self.job_id, self.file_index, file, true)
+            .await?
+        {
+            *self
+                .last_catalog_progress
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = Some(tokio::time::Instant::now());
+        }
+        Ok(())
+    }
+
+    fn retry_work_since(&self, started: tokio::time::Instant) -> Duration {
+        let last_progress = *self
+            .last_catalog_progress
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        last_progress
+            .map_or(started, |progress| started.max(progress))
+            .elapsed()
     }
 
     async fn record_forbidden(&self, file: &HttpJobFile) -> AppResult<()> {
@@ -1916,6 +1978,245 @@ pub(crate) fn state_label(state: HttpJobState) -> &'static str {
 #[cfg(test)]
 mod catalog_retry_tests {
     use super::*;
+
+    use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
+    use scryer_domain::download_identity::DownloadId;
+
+    async fn catalog_fixture_engine(dir: &std::path::Path, clock: Clock) -> Arc<HttpEngine> {
+        let engine = HttpEngine::new(
+            "catalog-progress-fixture".into(),
+            dir.to_path_buf(),
+            HttpEngineLimits {
+                max_concurrent_downloads: 1,
+                max_connections_per_host: 1,
+                bandwidth_limit_kbps: None,
+            },
+            Egress::Direct,
+            "direct".into(),
+            None,
+        );
+        engine.set_clock(clock);
+        engine.set_enabled(false);
+        engine.ensure_started().await.unwrap();
+        engine
+    }
+
+    fn fixture_clock() -> Clock {
+        let wall = Utc::now();
+        let started = tokio::time::Instant::now();
+        Arc::new(move || wall + chrono::Duration::from_std(started.elapsed()).unwrap())
+    }
+
+    async fn add_catalog_fixture(engine: &Arc<HttpEngine>) -> (String, HttpJobFile) {
+        let offer = DownloadId::new();
+        let id = offer.as_str();
+        let mut job = super::super::tests::seeded_job(&engine.download_dir, "", 0);
+        job.id = id.clone();
+        job.download_id = Some(offer.to_wire());
+        job.files[0].link_key = Some(offer_download_link_key(offer));
+        job.files[0].resource.range_support = scryer_plugin_sdk::HttpRangeSupport::KnownNo;
+        job.files[0].total_bytes = None;
+        let file = job.files[0].clone();
+        engine.add_job(job).await.unwrap();
+        (id, file)
+    }
+
+    fn fixture_live() -> LiveProgress {
+        LiveProgress {
+            file_index: AtomicU64::new(0),
+            current_file_bytes: Arc::new(AtomicU64::new(0)),
+            started_at: Instant::now(),
+            started_bytes: AtomicU64::new(0),
+            retry_at: std::sync::atomic::AtomicI64::new(0),
+        }
+    }
+
+    async fn fixture_deferral(
+        checkpoint: &JobCheckpoint<'_>,
+        request_started: tokio::time::Instant,
+    ) -> Result<(), TransferError> {
+        let engine = checkpoint.engine;
+        let id = checkpoint.job_id;
+        find_job_mut(&mut engine.inner.lock().await.document, id)
+            .unwrap()
+            .state = HttpJobState::Downloading;
+        let deadline = engine
+            .defer_catalog_job(
+                id,
+                &CancellationToken::new(),
+                Some(Duration::from_secs(5)),
+                checkpoint.retry_work_since(request_started),
+            )
+            .await?;
+        engine.persist().await.unwrap();
+        tokio::time::advance(deadline.saturating_duration_since(tokio::time::Instant::now())).await;
+        Ok(())
+    }
+
+    struct LinkAnswers(AtomicU64);
+
+    #[async_trait]
+    impl LinkSource for LinkAnswers {
+        async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome {
+            match self.0.fetch_add(1, Ordering::Relaxed) {
+                1 => LinkOutcome::Ready(ResolvedLink::new(
+                    reqwest::Url::parse("https://fixture.invalid/video").unwrap(),
+                )),
+                call => {
+                    if call == 2 {
+                        assert_eq!(request.purpose, LinkPurpose::Refused);
+                    }
+                    LinkOutcome::RetryAfter {
+                        wait: None,
+                        message: "fixture offline".into(),
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn catalog_link_refresh_after_long_transfer_gets_a_fresh_retry_budget() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+        let (id, mut file) = add_catalog_fixture(&engine).await;
+        let key = file.link_key.clone().unwrap();
+        let source = LinkAnswers(AtomicU64::new(0));
+        let cancel = CancellationToken::new();
+        let resolve = |purpose| engine.resolve_link(&source, &cancel, &id, &key, purpose);
+        let live = fixture_live();
+        let checkpoint = JobCheckpoint {
+            engine: &engine,
+            job_id: &id,
+            file_index: 0,
+            live: &live,
+            last_catalog_progress: std::sync::Mutex::new(None),
+        };
+        assert!(matches!(
+            resolve(LinkPurpose::Start).await,
+            Err(TransferError::DeferCatalogLink { .. })
+        ));
+        fixture_deferral(&checkpoint, tokio::time::Instant::now())
+            .await
+            .unwrap();
+        assert!(resolve(LinkPurpose::Start).await.is_ok());
+        assert!(engine.inner.lock().await.catalog_retries.contains_key(&id));
+
+        checkpoint.record(&file).await.unwrap();
+        assert!(engine.inner.lock().await.catalog_retries.contains_key(&id));
+
+        let request_started = tokio::time::Instant::now();
+        tokio::time::advance(Duration::from_hours(3)).await;
+        file.bytes_done = CHECKPOINT_BYTES;
+        checkpoint.record_written(&file).await.unwrap();
+        assert!(!engine.inner.lock().await.catalog_retries.contains_key(&id));
+        assert!(
+            engine.store.load().await.unwrap().jobs[0]
+                .catalog_retry
+                .is_none()
+        );
+        assert!(matches!(
+            resolve(LinkPurpose::Refused).await,
+            Err(TransferError::DeferCatalogLink { .. })
+        ));
+        fixture_deferral(&checkpoint, request_started)
+            .await
+            .unwrap();
+        let retry = engine
+            .job(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .catalog_retry
+            .unwrap();
+        assert_eq!(retry.waits, 1);
+        assert_eq!(retry.cooldown, Duration::from_secs(5));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn more_than_twenty_catalog_interruptions_with_new_durable_bytes_can_retry() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+        let (id, mut file) = add_catalog_fixture(&engine).await;
+        let live = fixture_live();
+        let checkpoint = JobCheckpoint {
+            engine: &engine,
+            job_id: &id,
+            file_index: 0,
+            live: &live,
+            last_catalog_progress: std::sync::Mutex::new(None),
+        };
+        for attempt in 1..=MAX_CATALOG_RETRY_WAITS + 1 {
+            let request_started = tokio::time::Instant::now();
+            tokio::time::advance(Duration::from_mins(10)).await;
+            file.bytes_done = u64::from(attempt) * CHECKPOINT_BYTES;
+            checkpoint.record_written(&file).await.unwrap();
+            fixture_deferral(&checkpoint, request_started)
+                .await
+                .unwrap();
+        }
+        let job = engine.store.load().await.unwrap().jobs.remove(0);
+        assert_eq!(job.catalog_retry.unwrap().waits, 1);
+        assert_eq!(
+            job.files[0].catalog_progress.unwrap().high_water,
+            file.bytes_done
+        );
+    }
+
+    async fn catalog_repeated_offset(restart: bool) {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = fixture_clock();
+        let mut engine = catalog_fixture_engine(dir.path(), clock.clone()).await;
+        let (id, mut file) = add_catalog_fixture(&engine).await;
+        let live = fixture_live();
+        for attempt in 0..=MAX_CATALOG_RETRY_WAITS {
+            if restart && attempt == MAX_CATALOG_RETRY_WAITS / 2 {
+                engine.begin_shutdown();
+                engine.workers().wait().await;
+                engine = catalog_fixture_engine(dir.path(), clock.clone()).await;
+                let job = engine.job(&id).await.unwrap().unwrap();
+                assert_eq!(job.catalog_retry.unwrap().waits, attempt);
+                file = job.files[0].clone();
+                assert_eq!(file.catalog_progress.unwrap().high_water, CHECKPOINT_BYTES);
+            }
+            let checkpoint = JobCheckpoint {
+                engine: &engine,
+                job_id: &id,
+                file_index: 0,
+                live: &live,
+                last_catalog_progress: std::sync::Mutex::new(None),
+            };
+            assert_eq!(
+                super::super::transfer::resume_range(&file, file.bytes_done),
+                super::super::transfer::RangeRequest::Whole
+            );
+            super::super::transfer::start_new_attempt(&mut file);
+            checkpoint.record(&file).await.unwrap();
+            let request_started = tokio::time::Instant::now();
+            tokio::time::advance(Duration::from_secs(1)).await;
+            file.bytes_done = CHECKPOINT_BYTES;
+            checkpoint.record_written(&file).await.unwrap();
+            let outcome = fixture_deferral(&checkpoint, request_started).await;
+            if attempt == MAX_CATALOG_RETRY_WAITS {
+                assert_eq!(
+                    outcome.unwrap_err().reason(),
+                    Some(scryer_application::http_release_refusal::LINK_UNAVAILABLE)
+                );
+            } else {
+                outcome.unwrap();
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn catalog_without_range_cannot_renew_at_the_same_offset() {
+        catalog_repeated_offset(false).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn catalog_without_range_cannot_renew_at_the_same_offset_after_restart() {
+        catalog_repeated_offset(true).await;
+    }
 
     #[tokio::test(start_paused = true)]
     async fn catalog_retry_checkpoint_preserves_attempt_limit_across_restart() {
