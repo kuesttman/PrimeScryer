@@ -17,6 +17,7 @@ use scryer_outbound_http::{
     PluginEgressPolicy, RateLimitRegistry, RequestPolicy, generic_reqwest_client,
     prepare_plugin_http_target, prepare_plugin_http_target_from_url,
     prepare_plugin_http_target_from_url_allowing_credentials, proxy_reqwest_client,
+    redirect_preserves_same_origin_credentials,
 };
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
@@ -258,13 +259,14 @@ impl IndexerArtifactTransport {
         policy: &PluginEgressPolicy,
         egress: ArtifactEgress<'_>,
         is_redirect: bool,
+        allow_inherited_credentials: bool,
     ) -> AppResult<(reqwest::Client, url::Url)> {
         match egress {
             ArtifactEgress::Direct => {
-                let prepared = if is_redirect {
+                let prepared = if !is_redirect || allow_inherited_credentials {
                     timeout(
                         remaining,
-                        prepare_plugin_http_target_from_url(
+                        prepare_plugin_http_target_from_url_allowing_credentials(
                             current.clone(),
                             "indexer download artifact",
                             policy,
@@ -274,7 +276,7 @@ impl IndexerArtifactTransport {
                 } else {
                     timeout(
                         remaining,
-                        prepare_plugin_http_target_from_url_allowing_credentials(
+                        prepare_plugin_http_target_from_url(
                             current.clone(),
                             "indexer download artifact",
                             policy,
@@ -828,6 +830,7 @@ impl IndexerArtifactTransport {
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
         is_redirect: bool,
+        allow_inherited_credentials: bool,
     ) -> AppResult<reqwest::Response> {
         let mut upgraded = current.clone();
         let upgrade = current.scheme() == "http";
@@ -851,7 +854,14 @@ impl IndexerArtifactTransport {
             };
             let attempt_deadline = Instant::now() + attempt_timeout;
             let (client, hop_url) = self
-                .hop_target(target, attempt_timeout, policy, egress, is_redirect)
+                .hop_target(
+                    target,
+                    attempt_timeout,
+                    policy,
+                    egress,
+                    is_redirect,
+                    allow_inherited_credentials,
+                )
                 .await?;
             let remaining = attempt_deadline.saturating_duration_since(Instant::now());
             // The probe bounds the wait for HTTPS headers, not the lifetime of
@@ -991,6 +1001,7 @@ impl IndexerArtifactTransport {
         })?;
         let deadline = Instant::now() + request_timeout;
         let mut current = original.clone();
+        let mut allow_inherited_credentials = false;
         let mut visited = HashSet::from([current.clone()]);
         for hops in 0..=5 {
             if current.scheme() == "magnet" && is_valid_magnet_uri(current.as_str()) {
@@ -1019,6 +1030,7 @@ impl IndexerArtifactTransport {
                     tally,
                     egress,
                     hops > 0,
+                    allow_inherited_credentials,
                 )
                 .await?;
             let mut captured = CapturedIndexerHttpResponse {
@@ -1064,6 +1076,8 @@ impl IndexerArtifactTransport {
                         "The download artifact redirect looped.",
                     ));
                 }
+                allow_inherited_credentials =
+                    redirect_preserves_same_origin_credentials(response.url(), &next);
                 current = next;
                 continue;
             }
@@ -1134,6 +1148,7 @@ impl IndexerArtifactTransport {
             )
         })?;
         let deadline = Instant::now() + request_timeout;
+        let mut allow_inherited_credentials = false;
         let mut visited = HashSet::from([current.clone()]);
         for hops in 0..=5 {
             if !matches!(current.scheme(), "http" | "https") {
@@ -1154,6 +1169,7 @@ impl IndexerArtifactTransport {
                     &tally,
                     egress,
                     hops > 0,
+                    allow_inherited_credentials,
                 )
                 .await?;
             if !response.status().is_success() {
@@ -1198,6 +1214,8 @@ impl IndexerArtifactTransport {
                         "The download artifact redirect looped.",
                     ));
                 }
+                allow_inherited_credentials =
+                    redirect_preserves_same_origin_credentials(response.url(), &next);
                 current = next;
                 continue;
             }
@@ -4015,5 +4033,101 @@ mod tests {
                 .and_then(|value| value.to_str().ok())
                 .is_some_and(|value| value.starts_with("Basic "))
         }));
+    }
+
+    #[tokio::test]
+    async fn direct_artifact_resolve_relative_redirect_preserves_initial_credentials() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/a"))
+            .respond_with(ResponseTemplate::new(302).insert_header("Location", "/b"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/b"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "application/x-nzb")
+                    .set_body_bytes(b"<nzb/>".to_vec()),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let addr = server.address();
+        let transport = transport_with_config(
+            Arc::new(CountingStats {
+                sent: AtomicU32::new(0),
+                gate: None,
+            }),
+            test_config(&server.uri(), None),
+        );
+        let initial_url = format!("http://operator-user:super-secret@{addr}/a");
+        let resolved = transport
+            .resolve(Some("indexer"), &initial_url, None)
+            .await
+            .expect("same-origin relative redirect should succeed in resolve");
+        assert!(matches!(resolved, ResolvedDownloadArtifact::Nzb { .. }));
+
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[1].url.path(), "/b");
+        assert!(
+            requests[1]
+                .headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("Basic ")),
+            "second request in resolve must carry Authorization"
+        );
+    }
+
+    #[tokio::test]
+    async fn direct_artifact_fetch_response_relative_redirect_preserves_initial_credentials() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/a"))
+            .respond_with(ResponseTemplate::new(302).insert_header("Location", "/b"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path("/b"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "application/x-nzb")
+                    .set_body_bytes(b"<nzb/>".to_vec()),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let addr = server.address();
+        let transport = transport_with_config(
+            Arc::new(CountingStats {
+                sent: AtomicU32::new(0),
+                gate: None,
+            }),
+            test_config(&server.uri(), None),
+        );
+        let initial_url = format!("http://operator-user:super-secret@{addr}/a");
+        let fetched = transport
+            .fetch_response(Some("indexer"), &initial_url)
+            .await
+            .expect("same-origin relative redirect should succeed in fetch_response");
+        assert!(matches!(fetched, Some(ArtifactFetchResponse::Http(_))));
+
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[1].url.path(), "/b");
+        assert!(
+            requests[1]
+                .headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("Basic ")),
+            "second request in fetch_response must carry Authorization"
+        );
     }
 }

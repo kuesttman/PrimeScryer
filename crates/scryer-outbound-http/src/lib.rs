@@ -1333,6 +1333,36 @@ pub fn validate_operator_http_url(
     Ok(url)
 }
 
+/// Validates scheme (`http`/`https`) and host on an already-parsed URL
+/// without rejecting embedded credentials. Only use this for initial
+/// operator-supplied URLs or redirects approved by
+/// [`redirect_preserves_same_origin_credentials`].
+pub fn validate_http_url_allowing_credentials(
+    url: &reqwest::Url,
+    label: &'static str,
+) -> Result<(), OutboundDestinationError> {
+    validate_parsed_http_scheme_and_host(url, label)
+}
+
+/// Returns `true` when `next` carries embedded credentials inherited unchanged
+/// from `previous` on the exact same origin (scheme, host, and port).
+///
+/// Any other credentialed redirect (different origin, or different username or
+/// password) returns `false` and must be rejected.
+pub fn redirect_preserves_same_origin_credentials(
+    previous: &reqwest::Url,
+    next: &reqwest::Url,
+) -> bool {
+    let next_has_credentials = !next.username().is_empty() || next.password().is_some();
+    if !next_has_credentials {
+        return false;
+    }
+    matches!(previous.scheme(), "http" | "https")
+        && previous.origin() == next.origin()
+        && previous.username() == next.username()
+        && previous.password() == next.password()
+}
+
 pub fn validate_public_http_url(
     raw: &str,
     label: &'static str,
@@ -5136,6 +5166,94 @@ mod tests {
             prepare_plugin_blocking_http_target(raw, "", "plugin egress").unwrap_or_else(|error| {
                 panic!("{raw} should be allowed for self-hosted plugins: {error}")
             });
+        }
+    }
+
+    #[test]
+    fn redirect_same_origin_credentials_policy_checks_origin_and_userinfo() {
+        for (previous, next, expected) in [
+            // Same origin (scheme, host, port) and identical credentials are accepted.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://user:pass@nas.example.invalid:8080/b",
+                true,
+            ),
+            (
+                "https://user:pass@nas.example.invalid:443/a",
+                "https://user:pass@nas.example.invalid/b",
+                true,
+            ),
+            (
+                "http://user@nas.example.invalid/a",
+                "http://user@nas.example.invalid/b",
+                true,
+            ),
+            (
+                "http://:pass@nas.example.invalid/a",
+                "http://:pass@nas.example.invalid/b",
+                true,
+            ),
+            // Different username or password on the same origin is rejected.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://other:pass@nas.example.invalid:8080/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://user:other@nas.example.invalid:8080/b",
+                false,
+            ),
+            (
+                "http://user@nas.example.invalid/a",
+                "http://user:@nas.example.invalid/b",
+                false,
+            ),
+            (
+                "http://nas.example.invalid:8080/a",
+                "http://user:pass@nas.example.invalid:8080/b",
+                false,
+            ),
+            // Different port, host, or scheme is rejected even with the same credentials.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://user:pass@nas.example.invalid:9090/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas-a.example.invalid:8080/a",
+                "http://user:pass@nas-b.example.invalid:8080/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas.example.invalid/a",
+                "https://user:pass@nas.example.invalid/b",
+                false,
+            ),
+            (
+                "https://user:pass@nas.example.invalid/a",
+                "http://user:pass@nas.example.invalid/b",
+                false,
+            ),
+            (
+                "http://user:pass@nas.example.invalid/a",
+                "ftp://user:pass@nas.example.invalid/b",
+                false,
+            ),
+            // Redirects without credentials do not carry inherited credentials.
+            (
+                "http://user:pass@nas.example.invalid:8080/a",
+                "http://nas.example.invalid:8080/b",
+                false,
+            ),
+        ] {
+            let previous_url = reqwest::Url::parse(previous).expect("valid previous URL");
+            let next_url = reqwest::Url::parse(next).expect("valid next URL");
+            assert_eq!(
+                redirect_preserves_same_origin_credentials(&previous_url, &next_url),
+                expected,
+                "{previous} -> {next}"
+            );
         }
     }
 

@@ -3915,3 +3915,151 @@ async fn direct_http_redirects_reject_credentials_and_non_http_schemes_while_ini
     .await
     .expect("direct HTTP redirect guard test timed out");
 }
+
+#[tokio::test]
+async fn direct_http_relative_redirect_preserves_initial_credentials() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/a"))
+            .respond_with(ResponseTemplate::new(302).insert_header("location", "/b"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/b"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("etag", ETAG)
+                    .set_body_bytes(BODY),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let addr = server.address();
+        let dir = tempfile::tempdir().unwrap();
+        let initial_url = format!("http://operator-user:super-secret@{addr}/a");
+        let mut file = fresh_file(dir.path(), &initial_url);
+        std::fs::create_dir_all(file.final_path.parent().unwrap()).unwrap();
+        let checkpoint = RecordingCheckpoint::default();
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let bytes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let context = super::transfer::TransferContext {
+            egress: super::transfer::Egress::Direct,
+            checkpoint: &checkpoint,
+            cancel: &cancel,
+            live_bytes: &bytes,
+            limiter: None,
+            host_limiter: None,
+            backoff_unit: Duration::from_millis(1),
+            timeouts: Default::default(),
+            cadence: super::transfer::CheckpointCadence {
+                bytes: u64::MAX,
+                interval: WAIT_BOUND,
+            },
+            clock: super::transfer::system_clock(),
+            media_check: None,
+        };
+
+        super::transfer::transfer_file(&context, &mut file)
+            .await
+            .expect("same-origin relative redirect should preserve initial credentials");
+        assert_eq!(std::fs::read(&file.final_path).unwrap(), BODY);
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[1].url.path(), "/b");
+        assert!(
+            requests[1]
+                .headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("Basic ")),
+            "second request after relative redirect must carry Authorization"
+        );
+    })
+    .await
+    .expect("relative redirect test timed out");
+}
+
+#[tokio::test]
+async fn direct_http_range_resume_relative_redirect_preserves_initial_credentials() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/a"))
+            .and(header("range", "bytes=4-"))
+            .and(header("if-range", ETAG))
+            .respond_with(ResponseTemplate::new(302).insert_header("location", "/b"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/b"))
+            .and(header("range", "bytes=4-"))
+            .and(header("if-range", ETAG))
+            .respond_with(
+                ResponseTemplate::new(206)
+                    .insert_header("etag", ETAG)
+                    .insert_header(
+                        "content-range",
+                        format!("bytes 4-{}/{}", BODY.len() - 1, BODY.len()).as_str(),
+                    )
+                    .set_body_bytes(&BODY[4..]),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let addr = server.address();
+        let dir = tempfile::tempdir().unwrap();
+        let initial_url = format!("http://operator-user:super-secret@{addr}/a");
+        let mut file = seeded_job(dir.path(), &initial_url, 4).files.remove(0);
+        std::fs::create_dir_all(file.final_path.parent().unwrap()).unwrap();
+        std::fs::write(file.part_path(), &BODY[..4]).unwrap();
+        let checkpoint = RecordingCheckpoint::default();
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let bytes = Arc::new(std::sync::atomic::AtomicU64::new(4));
+        let context = super::transfer::TransferContext {
+            egress: super::transfer::Egress::Direct,
+            checkpoint: &checkpoint,
+            cancel: &cancel,
+            live_bytes: &bytes,
+            limiter: None,
+            host_limiter: None,
+            backoff_unit: Duration::from_millis(1),
+            timeouts: Default::default(),
+            cadence: super::transfer::CheckpointCadence {
+                bytes: u64::MAX,
+                interval: WAIT_BOUND,
+            },
+            clock: super::transfer::system_clock(),
+            media_check: None,
+        };
+
+        super::transfer::transfer_file(&context, &mut file)
+            .await
+            .expect("Range resume across same-origin relative redirect should succeed");
+        assert_eq!(std::fs::read(&file.final_path).unwrap(), BODY);
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[1].url.path(), "/b");
+        assert_eq!(
+            requests[1]
+                .headers
+                .get("range")
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes=4-")
+        );
+        assert!(
+            requests[1]
+                .headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("Basic ")),
+            "second request on Range resume must carry Authorization"
+        );
+    })
+    .await
+    .expect("Range resume relative redirect test timed out");
+}
