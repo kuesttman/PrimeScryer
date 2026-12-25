@@ -1134,6 +1134,14 @@ pub struct EpisodeLayoutWrite {
     pub entry_key: Option<String>,
 }
 
+/// One doubled episode row of a title: everything that refers to `from` moves
+/// to `into`, the row that stays. See [`ShowRepository::merge_episodes`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeMerge {
+    pub from: String,
+    pub into: String,
+}
+
 /// One write of a batch handed to [`ShowRepository::apply_episode_writes`].
 #[derive(Clone, Debug)]
 pub enum EpisodeWrite {
@@ -5263,6 +5271,21 @@ pub trait ShowRepository: Send + Sync {
             });
         }
         results
+    }
+    /// The episodes among `episode_ids` that have a file, a download, a grab,
+    /// a held release or an operator's pause. An episode that is only wanted
+    /// is not among them.
+    /// Stores without those records have none.
+    async fn list_episode_ids_in_use(&self, _episode_ids: &[String]) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Move what refers to each merge's `from` over to its `into`, then remove
+    /// the emptied `from` rows, all in one transaction, and return how many
+    /// went. The kept row is monitored when either was. Every row must belong
+    /// to `title_id`. Only catalog rows change; no file is touched. Stores
+    /// without the records merge nothing.
+    async fn merge_episodes(&self, _title_id: &str, _merges: &[EpisodeMerge]) -> AppResult<u64> {
+        Ok(0)
     }
     async fn set_episodes_monitored(
         &self,
