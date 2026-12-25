@@ -5,7 +5,7 @@ use scryer_application::catalog_sources::comparison_ports::{
     VerdictCounts,
 };
 use scryer_application::catalog_sources::{
-    CATALOG_COMPARE_V2, CatalogMatch, ComparisonStatus, MatchCandidate, MatchVerdict,
+    CATALOG_COMPARE_V3, CatalogMatch, ComparisonStatus, MatchCandidate, MatchVerdict,
     ReviewDecision, refusal,
 };
 use scryer_domain::MediaFacet;
@@ -142,7 +142,7 @@ async fn write(
 async fn complete(harness: &Harness, round: &ComparisonRound) {
     harness
         .store
-        .complete_comparison_round(round, &CATALOG_COMPARE_V2, now())
+        .complete_comparison_round(round, &CATALOG_COMPARE_V3, now())
         .await
         .expect("the round completes");
 }
