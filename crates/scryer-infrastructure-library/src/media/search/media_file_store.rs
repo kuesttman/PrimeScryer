@@ -22,6 +22,7 @@ use std::collections::HashMap;
 
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
+use crate::media::shows::store::{EpisodeLock, lock_episodes_tx};
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
 };
@@ -372,6 +373,18 @@ async fn replace_file_episode_links_tx(
     if series_movie_link.is_some() {
         return Ok(EpisodeLinkReplacement::Skipped);
     }
+    // Before the links are read: a merge of episodes locks both rows and then
+    // moves the links, so one that got there first has moved them by now.
+    lock_episodes_tx(
+        tx,
+        expected_episode_ids
+            .iter()
+            .chain(episode_ids)
+            .cloned()
+            .collect(),
+        EpisodeLock::Reference,
+    )
+    .await?;
     let mut current_episode_ids = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
         "SELECT episode_id FROM file_episode_map WHERE file_id = {} ORDER BY episode_id",
@@ -4784,6 +4797,18 @@ async fn publish_media_analysis_if_unchanged(
                     || current.analysis_details != expected.analysis_details
                 { return Ok(false); }
                 if let Some(episode_ids) = disc_links {
+                    // Before a link goes, as in `replace_file_episode_links_tx`.
+                    let mut linked = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT episode_id FROM file_episode_map WHERE file_id = {}",
+                        &[SqlArg::Text(expected.id.clone())],
+                    )
+                    .await?
+                    .iter()
+                    .map(|row| row.text("episode_id"))
+                    .collect::<AppResult<std::collections::BTreeSet<_>>>()?;
+                    linked.extend(episode_ids.iter().cloned());
+                    lock_episodes_tx(tx, linked, EpisodeLock::Reference).await?;
                     for episode_id in &episode_ids {
                         if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                             "SELECT id FROM episodes WHERE id = {} AND title_id = {}",
