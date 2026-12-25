@@ -2998,7 +2998,10 @@ async fn import_movie_download(
         origin,
         operator_intent: manual_replacement,
         incumbent_rows: crate::import_decide::IncumbentRows::Title(&existing_files),
-        retained_offer_file_id: None,
+        retained_offer_file_id: all_title_files
+            .first()
+            .filter(|_| retain)
+            .map(|file| file.id.as_str()),
         scope_label: "this title",
     };
     let plan = match crate::import_decide::decide_import(app, &decision_input).await {
