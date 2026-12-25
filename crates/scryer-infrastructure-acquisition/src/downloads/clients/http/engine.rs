@@ -1122,8 +1122,15 @@ impl HttpEngine {
                 file_index: index,
                 live,
             };
+            let egress = self.egress();
+            #[cfg(feature = "test-support")]
+            let egress = file
+                .link_key
+                .as_deref()
+                .and_then(|key| self.link_source.get()?.fixture_egress(key))
+                .unwrap_or(egress);
             let context = TransferContext {
-                egress: self.egress(),
+                egress,
                 checkpoint: &checkpoint,
                 cancel,
                 live_bytes: &live.current_file_bytes,

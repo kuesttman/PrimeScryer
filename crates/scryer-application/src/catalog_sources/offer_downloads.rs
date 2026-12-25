@@ -30,6 +30,13 @@ pub(crate) fn is_offer_completion(completed: &scryer_domain::CompletedDownload) 
             .any(|(key, value)| key == OFFER_COMPLETION_PARAMETER && value == "1")
 }
 
+pub(crate) fn offer_completion_download_id(
+    completed: &scryer_domain::CompletedDownload,
+) -> Option<DownloadId> {
+    let value = completed.download_id.as_deref()?;
+    DownloadId::from_wire(value).or_else(|| DownloadId::parse(value))
+}
+
 /// Single classification for file-retention rules. A missing saved target
 /// still receives the restrictive policy and is refused by target validation.
 pub(crate) fn retain_offer_files(completed: Option<&scryer_domain::CompletedDownload>) -> bool {

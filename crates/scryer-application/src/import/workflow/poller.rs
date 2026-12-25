@@ -132,10 +132,11 @@ async fn import_completed_download_with_identity_policy_for_download(
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
     let offer = crate::catalog_sources::offer_downloads::is_offer_completion(completed);
-    let canonical_download_id = canonical_download_id.copied().or_else(|| {
-        offer.then(|| completed.download_id.as_deref()
-            .and_then(scryer_domain::download_identity::DownloadId::parse)).flatten()
-    });
+    let canonical_download_id = if offer {
+        crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
+    } else {
+        canonical_download_id.copied()
+    };
     let canonical = match canonical_download_id {
         Some(id) => Some(id),
         None => app
@@ -752,7 +753,7 @@ async fn finalize_completed_import_error(
     let _ = app
         .update_import_status_and_notify(&request.import_id, status, result_json)
         .await;
-    if requires_reconciliation {
+    if requires_reconciliation && !offer {
         return Err(error);
     }
     Ok(result)

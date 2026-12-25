@@ -5,6 +5,9 @@ edition.workspace = true
 publish = false
 build = "build.rs"
 
+[features]
+test-support = ["scryer-application/test-support"]
+
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }

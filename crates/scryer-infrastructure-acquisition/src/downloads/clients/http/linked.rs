@@ -127,6 +127,11 @@ pub(crate) enum LinkOutcome {
 /// engine by the owner of the jobs that use it.
 #[async_trait]
 pub(crate) trait LinkSource: Send + Sync {
+    #[cfg(feature = "test-support")]
+    fn fixture_egress(&self, _key: &str) -> Option<super::transfer::Egress> {
+        None
+    }
+
     async fn admit(
         &self,
         _key: &str,

@@ -909,7 +909,8 @@ pub(crate) fn completed_download_for(
     client_type: &str,
 ) -> Option<CompletedDownload> {
     let media = job.media_file()?;
-    let dest_dir = if job.reports_folder() {
+    let catalog_offer = client_type == CLIENT_TYPE && catalog_job(job);
+    let dest_dir = if job.reports_folder() && !catalog_offer {
         &job.output_dir
     } else {
         &media.final_path
@@ -921,7 +922,7 @@ pub(crate) fn completed_download_for(
     if let Some(download_id) = &job.download_id {
         parameters.push((DOWNLOAD_ID_PARAMETER.to_string(), download_id.clone()));
     }
-    if client_type == CLIENT_TYPE && catalog_job(job) {
+    if catalog_offer {
         parameters.push((
             scryer_application::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER
                 .to_string(),

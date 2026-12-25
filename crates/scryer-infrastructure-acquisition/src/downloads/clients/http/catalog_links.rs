@@ -19,6 +19,8 @@ pub(crate) struct CatalogLinks {
     repository: Arc<dyn CatalogOfferDownloadRepository>,
     resolver: Arc<OfferUrlResolver>,
     sources: Mutex<HashMap<String, Weak<CatalogConnections>>>,
+    #[cfg(feature = "test-support")]
+    fixture_egress: Option<super::transfer::Egress>,
 }
 
 impl CatalogLinks {
@@ -30,7 +32,18 @@ impl CatalogLinks {
             repository,
             resolver,
             sources: Mutex::default(),
+            #[cfg(feature = "test-support")]
+            fixture_egress: None,
         }
+    }
+
+    #[cfg(feature = "test-support")]
+    pub(crate) fn with_fixture_ports(mut self, ports: &[u16]) -> Self {
+        use scryer_application::catalog_sources::{FetchLimits, HttpCatalogListFetcher};
+        self.fixture_egress = Some(super::transfer::Egress::CatalogFixture(Arc::new(
+            HttpCatalogListFetcher::for_fixture_ports(FetchLimits::default(), ports),
+        )));
+        self
     }
 
     pub(crate) fn invalidate_source(&self, source_id: &str) {
@@ -118,6 +131,12 @@ impl Drop for CatalogTransferPermit {
 
 #[async_trait]
 impl LinkSource for CatalogLinks {
+    #[cfg(feature = "test-support")]
+    fn fixture_egress(&self, key: &str) -> Option<super::transfer::Egress> {
+        parse_offer_download_link_key(key)?;
+        self.fixture_egress.clone()
+    }
+
     async fn admit(
         &self,
         key: &str,

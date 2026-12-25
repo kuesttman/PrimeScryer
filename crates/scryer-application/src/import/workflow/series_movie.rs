@@ -520,10 +520,7 @@ async fn resolve_catalog_offer_import_target(
     let missing_link = || {
         AppError::validation_refused(OFFER_LINK_MISSING, "The offer's saved import target is missing.")
     };
-    let download_id = completed
-        .download_id
-        .as_deref()
-        .and_then(scryer_domain::download_identity::DownloadId::parse)
+    let download_id = crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
         .ok_or_else(missing_link)?;
     let repository = app
         .catalog_sources()

@@ -56,7 +56,9 @@ fn import_io_reason(error: &io::Error) -> &'static str {
     }
     match error.kind() {
         io::ErrorKind::NotFound => import::FILE_NOT_FOUND,
-        io::ErrorKind::PermissionDenied => import::PERMISSION_DENIED,
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+            import::PERMISSION_DENIED
+        }
         io::ErrorKind::StorageFull => import::DISK_FULL,
         _ => import::IO_FAILED,
     }

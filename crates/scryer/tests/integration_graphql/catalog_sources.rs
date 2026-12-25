@@ -2059,6 +2059,261 @@ async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads()
 }
 
 #[tokio::test]
+async fn catalog_http_offer_imports_films_and_episodes_to_the_linked_targets() {
+    use scryer_application::catalog_sources::offer_resolution::OfferUrlResolver;
+    use scryer_application::{DownloadClient, DownloadClientConfigRepository, MediaFileRepository};
+    use scryer_domain::{DownloadClientConfig, ImportDecision, download_identity::DownloadId};
+    use scryer_infrastructure_acquisition::downloads::{
+        clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore,
+    };
+    use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{method, path},
+    };
+
+    let bytes = include_bytes!("../../../../tests/fixtures/import/h264_720p_aac.mkv");
+    let media = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/download.mkv"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes.to_vec()))
+        .mount(&media)
+        .await;
+    let media_url = format!("{}/download.mkv", media.uri());
+    let mut harness = Harness::new(
+        format!(
+            "#EXTM3U\n#EXTINF:-1 group-title=\"Movies\",Unrelated Film (2002)\n{media_url}\n\
+         #EXTINF:-1 group-title=\"Series\",Unrelated Show S05E19\n{media_url}\n"
+        ),
+        true,
+    )
+    .await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    let library = tempfile::tempdir().unwrap();
+    let movie_root = library.path().join("movies");
+    let series_root = library.path().join("series");
+    tokio::fs::create_dir(&movie_root).await.unwrap();
+    tokio::fs::create_dir(&series_root).await.unwrap();
+    configure_default_library_root(&harness.ctx, MediaFacet::Movie, &movie_root).await;
+    configure_default_library_root(&harness.ctx, MediaFacet::Series, &series_root).await;
+    harness.add_movie("linked-movie", "Linked Film", 2001).await;
+    harness
+        .add_title("linked-show", "Linked Show", 2001, MediaFacet::Series)
+        .await;
+    harness.add_episode("linked-episode", "linked-show").await;
+    harness
+        .app
+        .save_quality_profile_settings(
+            &harness.actor,
+            scryer_application::SaveQualityProfileSettings {
+                profiles: vec![scryer_application::builtin_default_quality_profile()],
+                replace_existing: true,
+                global_profile_id: Some(
+                    scryer_application::BUILTIN_DEFAULT_QUALITY_PROFILE_ID.into(),
+                ),
+                category_selections: Vec::new(),
+                global_scoring_persona: None,
+                category_persona_selections: Vec::new(),
+            },
+        )
+        .await
+        .unwrap();
+
+    let config_store = Arc::new(DownloadClientConfigStore::new(
+        harness.ctx.db.datastore(),
+        harness.ctx.db.encryption_key_state(),
+    ));
+    let output = tempfile::tempdir().unwrap();
+    let now = chrono::Utc::now();
+    config_store
+        .create(DownloadClientConfig {
+            id: "offer-import-http-fixture".into(),
+            name: "Offer import fixture".into(),
+            client_type: "http".into(),
+            config_json: json!({"download_dir": output.path()}).to_string(),
+            client_priority: 1,
+            is_enabled: true,
+            status: Default::default(),
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: now,
+            updated_at: now,
+        })
+        .await
+        .unwrap();
+    let fixture_port = |url: &str| reqwest::Url::parse(url).unwrap().port().unwrap();
+    let list_port = fixture_port(&harness.list_server.uri());
+    let media_port = fixture_port(&media.uri());
+    let repository = harness.runtime.offer_downloads.as_ref().unwrap().clone();
+    let resolver = Arc::new(OfferUrlResolver::new(
+        Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            FetchLimits::default(),
+            &[list_port],
+        )),
+        Arc::new(KeyedSourceUrlCipher::new(
+            harness.ctx.db.encryption_key_state(),
+        )),
+        SyncLimits::default(),
+    ));
+    let client = Arc::new(
+        PrioritizedDownloadClientRouter::new(
+            config_store,
+            harness.ctx.settings_store.clone(),
+            harness.ctx.staged_nzb_store.clone(),
+            Arc::new(tokio::sync::Semaphore::new(1)),
+            None,
+        )
+        .with_catalog_offer_fixture(repository, resolver, &[media_port]),
+    );
+    harness.app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_download_client(client.clone())
+            .with_file_importer(Arc::new(FsFileImporter::new()))
+    });
+    harness.schema =
+        scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
+
+    let source = harness
+        .create(json!({
+            "name": "Offer import fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    harness.data(
+        "mutation($id: ID!) { configureCatalogSourceAcquisition(id: $id, enabled: true, connections: 1) { id } }",
+        json!({"id": source_id}),
+    ).await;
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offers = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, kind FROM ps_catalog_offers WHERE snapshot_id = ? ORDER BY ordinal LIMIT 2",
+    )
+    .bind(snapshot)
+    .fetch_all(harness.ctx.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(offers.len(), 2);
+    let input = offers.iter().map(|(id, kind)| {
+        match kind.as_str() {
+            "movie" => json!({"offerId": id, "target": {"titleId": "linked-movie", "episodeIds": []}}),
+            "episode" => json!({"offerId": id, "target": {"titleId": "linked-show", "episodeIds": ["linked-episode"]}}),
+            kind => panic!("unexpected fixture offer kind {kind}"),
+        }
+    }).collect::<Vec<_>>();
+    let created = harness
+        .data(
+            "mutation($input: [CatalogOfferDownloadInput!]!) {
+            downloadCatalogOffers(input: $input) { status reason downloadId }
+        }",
+            json!({"input": input}),
+        )
+        .await;
+    let ids = created["downloadCatalogOffers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            assert_eq!(row["status"], "CREATED", "{row}");
+            DownloadId::from_wire(row["downloadId"].as_str().unwrap()).unwrap()
+        })
+        .collect::<Vec<_>>();
+    let completions = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let completed = client.list_completed_downloads().await.unwrap();
+            if ids.iter().all(|id| {
+                completed.iter().any(|item| {
+                    item.download_id.as_deref().and_then(|value| {
+                        DownloadId::from_wire(value).or_else(|| DownloadId::parse(value))
+                    }) == Some(*id)
+                })
+            }) {
+                break completed;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("both native HTTP transfers finish before the import worker starts");
+    for item in &completions {
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+    }
+
+    let stop = tokio_util::sync::CancellationToken::new();
+    let (_commands, command_rx) = tokio::sync::mpsc::channel(4);
+    let poller = tokio::spawn(scryer_application::start_download_queue_poller(
+        harness.app.clone(),
+        stop.child_token(),
+        command_rx,
+    ));
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let complete = sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM imports WHERE source_system = 'http' AND status = 'completed'",
+            ).fetch_one(harness.ctx.db.pool()).await.unwrap();
+            if complete == 2 { break; }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("the fresh queue poller imports both recorded completions");
+    stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, poller)
+        .await
+        .unwrap()
+        .unwrap();
+    for (title, root, expected, episode) in [
+        ("linked-movie", movie_root, "Linked Film", None),
+        ("linked-show", series_root, "S01E01", Some("linked-episode")),
+    ] {
+        let records = harness
+            .ctx
+            .media_files
+            .list_media_files_for_title(title)
+            .await
+            .unwrap();
+        assert_eq!(records.len(), 1, "{title}");
+        assert_eq!(records[0].episode_id.as_deref(), episode);
+        let path = std::path::Path::new(&records[0].file_path);
+        assert!(path.starts_with(root));
+        assert!(
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .contains(expected),
+            "{path:?}"
+        );
+        assert_eq!(tokio::fs::read(path).await.unwrap(), bytes);
+    }
+    for item in &completions {
+        let replay = tokio::time::timeout(
+            crate::common::WAIT_UNTIL_TIMEOUT,
+            scryer_application::import_completed_download(&harness.app, &harness.actor, item),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(replay.decision, ImportDecision::Imported);
+        assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+    }
+    let attempts =
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM imports WHERE source_system = 'http'")
+            .fetch_one(harness.ctx.db.pool())
+            .await
+            .unwrap();
+    assert_eq!(
+        attempts, 2,
+        "duplicate notifications must reuse the durable results"
+    );
+}
+
+#[tokio::test]
 async fn offer_import_refusals_keep_the_download_bytes() {
     use scryer_application::catalog_sources::offer_downloads::{
         OFFER_COMPLETION_PARAMETER, OfferDownloadAdmission, OfferDownloadReservation,

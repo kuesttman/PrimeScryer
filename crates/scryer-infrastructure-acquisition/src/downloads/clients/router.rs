@@ -911,6 +911,21 @@ impl PrioritizedDownloadClientRouter {
         self
     }
 
+    /// Enables catalog transfers to loopback fixture ports in test builds.
+    #[cfg(feature = "test-support")]
+    pub fn with_catalog_offer_fixture(
+        mut self,
+        repository: Arc<dyn scryer_application::catalog_sources::offer_downloads::CatalogOfferDownloadRepository>,
+        resolver: Arc<scryer_application::catalog_sources::offer_resolution::OfferUrlResolver>,
+        ports: &[u16],
+    ) -> Self {
+        self.catalog_offer_links = Some(Arc::new(
+            super::http::catalog_links::CatalogLinks::new(repository, resolver)
+                .with_fixture_ports(ports),
+        ));
+        self
+    }
+
     /// Load the initial policy for targeted reads before the first feedback round.
     pub async fn with_loaded_feedback_settings(self) -> Self {
         self.refresh_feedback_settings().await;
