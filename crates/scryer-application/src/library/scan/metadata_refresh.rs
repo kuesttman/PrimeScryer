@@ -105,6 +105,8 @@ pub(super) async fn refresh_titles_metadata_for_scan_policy(
         }
     }
 
+    // Both transports are one pass over the titles.
+    let numbering_pass = app.begin_catalog_numbering_pass();
     for pending in single {
         summary.single_apq_requests = summary.single_apq_requests.saturating_add(1);
         match app.hydrate_title_single_apq(pending.target).await {
@@ -152,6 +154,8 @@ pub(super) async fn refresh_titles_metadata_for_scan_policy(
             }
         }
     }
+
+    app.finish_catalog_numbering_pass(numbering_pass).await;
 
     if summary.considered > 0 {
         debug!(

@@ -13396,6 +13396,57 @@ const ko: LocaleDictionary = {
     "라이브러리 번호 체계를 저장하지 못했습니다.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "보류됨: 이 라이브러리는 교체된 파일을 보존하며 대상에 기본 버전과 추가 버전이 모두 있습니다.",
+  "pendingImports.review.start": "하나씩 검토",
+  "pendingImports.review.backToList": "목록으로 돌아가기",
+  "pendingImports.review.position": "{{total}}개 중 {{current}}번째 검토 중",
+  "pendingImports.review.skip": "건너뛰기",
+  "pendingImports.review.dossierTitle": "파일 상세 자료",
+  "pendingImports.review.queuedSince": "대기열 등록 시각",
+  "pendingImports.review.scannerRead": "스캔이 읽은 내용",
+  "pendingImports.review.readQuery": "검색어",
+  "pendingImports.review.readPathId": "경로에 있는 ID",
+  "pendingImports.review.scannerSearches": "스캔이 수행한 검색",
+  "pendingImports.review.attemptNoResults": "결과 없음",
+  "pendingImports.review.attemptResultsOne": "결과 1개",
+  "pendingImports.review.attemptResultsOther": "결과 {{count}}개",
+  "pendingImports.review.titleQuestion": "어떤 타이틀인가요?",
+  "pendingImports.review.episodeQuestion": "어떤 에피소드인가요?",
+  "pendingImports.review.otherQuestion": "다른 종류의 결정",
+  "pendingImports.review.otherHelp":
+    "이 항목은 식별이 아니라 폴더 또는 번호 매기기에 대한 결정이 필요합니다. 목록에서 해결합니다.",
+  "pendingImports.review.showInList": "목록에서 보기",
+  "pendingImports.review.scannerSuggestion": "스캔 제안",
+  "pendingImports.review.noSuggestion": "이 파일에 대한 스캔 제안이 없습니다.",
+  "pendingImports.review.acceptSuggestion": "제안 수락",
+  "pendingImports.review.chooseOther": "다른 에피소드 선택",
+  "pendingImports.review.markUnknown": "알 수 없음으로 표시",
+  "pendingImports.review.unknownConfirmTitle": "알 수 없음으로 표시할까요?",
+  "pendingImports.review.unknownConfirmDescription":
+    "항목이 무시한 가져오기로 이동합니다. 파일은 이동, 이름 변경 또는 삭제되지 않으며 나중에 다시 일치시킬 수 있습니다.",
+  "pendingImports.review.resolvedElsewhere":
+    "다른 사용자가 이미 이 항목을 해결했습니다. 대기열을 새로 고쳤습니다.",
+  "pendingImports.review.shortcuts": "키보드 단축키",
+  "pendingImports.review.shortcutItem": "건너뛰기 / 이전",
+  "pendingImports.review.shortcutCandidate": "후보",
+  "pendingImports.review.shortcutAccept": "수락",
+  "pendingImports.review.shortcutUnknown": "알 수 없음",
+  "pendingImports.review.candidateAnnouncement":
+    "후보 {{current}}/{{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "이 항목을 타이틀에 연결하려면 이 라이브러리에서 ‘{{permission}}’ 권한이 필요합니다. 건너뛰거나 알 수 없음으로 표시할 수 있습니다.",
+  "pendingImports.review.evidence.pathId": "경로의 ID 일치: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "연도 일치: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "연도 다름: {{candidate}}, 파일에는 {{file}}",
+  "pendingImports.review.evidence.scanResult": "스캔에서 발견",
+  "pendingImports.reason.episode_lookup_failed":
+    "타이틀은 알려져 있지만 에피소드를 식별할 수 없습니다",
+  "pendingImports.reason.no_metadata_search_results":
+    "메타데이터 검색 결과가 없습니다",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "메타데이터 검색에서 후보를 찾았지만 자동으로 수락할 수 있는 후보가 없습니다",
+  "pendingImports.reason.metadata_search_failed":
+    "스캔 중 메타데이터 검색에 실패했습니다",
   "settings.lifecycleExecutionReason.playbackHold":
     "보류: 이 타이틀이 미디어 서버에서 재생 중입니다.",
   "settings.lifecycleExecutionReason.playbackUnknown":

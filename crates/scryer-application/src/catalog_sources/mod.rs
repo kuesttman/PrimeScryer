@@ -21,6 +21,7 @@ pub mod fetch;
 pub mod job;
 pub mod key;
 pub mod local_facts;
+pub mod numbering_passes;
 pub mod offer;
 pub mod offer_downloads;
 pub mod offer_filename;
@@ -70,6 +71,7 @@ pub use fetch::{
     UploadedBytes,
 };
 pub use job::{CatalogSourceJob, CatalogSourceJobReport};
+pub use numbering_passes::{CatalogNumberingPasses, NumberingPass};
 pub use runtime::CatalogSourcesRuntime;
 pub use runtime_ports::{
     CatalogClock, CatalogSourceEvent, CatalogSourceEvents, NullCatalogSourceEvents, SourceChange,

@@ -5291,8 +5291,9 @@ export const pendingImportsQuery = `query PendingImports($facet: MediaFacetValue
         query
         resultCount
         topResults
-        summary
       }
+      sizeBytes
+      createdAt
     }
   }
 }`;

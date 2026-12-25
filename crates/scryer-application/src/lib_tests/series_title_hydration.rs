@@ -2,6 +2,7 @@
 //! SMG always serves the title surface, so a series it cannot answer is a
 //! clear hydration failure.
 
+use super::catalog_source_sync_worker::FakeCatalogStore;
 use super::*;
 
 fn season(number: i32, tvdb_id: i64, tmdb_id: Option<i64>) -> SeasonMetadata {
@@ -1203,5 +1204,134 @@ async fn tmdb_release_numbering_hydrates_an_existing_title_and_handles_partial_a
             shows.get_anime_numbering_bridge(&old.id).await.unwrap(),
             expected
         );
+    }
+}
+
+// --- catalog numbering passes (PSC-107) ---------------------------------------
+
+/// `count` series of two episodes, unhydrated, over a store with two compared
+/// catalog sources.
+async fn numbering_pass_fixture(count: i64) -> (AppUseCase, Arc<FakeCatalogStore>, Vec<Title>) {
+    let name = |number: i64| format!("Recompute Fixture {number}");
+    let gateway = Arc::new(SeriesTitleGateway {
+        titles: (0..count)
+            .map(|number| tvdb_series(83_000 + number, Some(1_083_000 + number), &name(number)))
+            .collect(),
+        ..Default::default()
+    });
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway);
+    let store = FakeCatalogStore::two_compared();
+    let app = store.installed_in(app);
+    let mut titles = Vec::new();
+    for number in 0..count {
+        let external_id = ExternalId::new("tvdb".to_string(), (83_000 + number).to_string());
+        titles.push(
+            app.add_title_with_outcome(&user, series_title(&name(number), vec![external_id]))
+                .await
+                .expect("title should be created")
+                .title,
+        );
+    }
+    store.take_settles();
+    (app, store, titles)
+}
+
+#[tokio::test]
+async fn every_hydration_surface_is_one_numbering_pass() {
+    // More titles than one hydration chunk holds.
+    let count = crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE + 5;
+    let (app, store, titles) = numbering_pass_fixture(count as i64).await;
+
+    app.hydrate_title_single_apq(target(&titles[0]))
+        .await
+        .expect("single hydration");
+    assert_eq!(store.take_settles(), 1);
+
+    let outcome = app
+        .hydrate_titles_bulk(titles.iter().map(target).collect())
+        .await
+        .expect("bulk hydration");
+    assert_eq!(outcome.hydrated_titles.len(), count);
+    assert_eq!(store.take_settles(), 1);
+}
+
+#[tokio::test]
+async fn a_catalog_wide_hydration_is_one_numbering_pass_across_its_pages() {
+    // One title more than a page of the catalog-wide rehydration.
+    let (app, store, _) = numbering_pass_fixture(101).await;
+
+    let refreshed = app
+        .hydrate_all_titles_for_current_language()
+        .await
+        .expect("catalog-wide hydration");
+
+    assert_eq!(refreshed, 101);
+    assert_eq!(store.take_settles(), 1);
+}
+
+/// The background loop hydrates in batches; a burst of them is one pass.
+#[tokio::test]
+async fn a_background_hydration_burst_is_one_numbering_pass() {
+    let count = crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE + 5;
+    let (app, store, _) = numbering_pass_fixture(count as i64).await;
+    let mut changes = app.runtime.jobs.service_tracker.subscribe();
+    let token = tokio_util::sync::CancellationToken::new();
+    let handle = tokio::spawn(crate::start_background_title_hydration_loop(
+        app.clone(),
+        token.clone(),
+    ));
+    // The service goes idle only once the burst has ended.
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let mut worked = false;
+        loop {
+            let status = changes.recv().await.expect("service changes");
+            if status.key != crate::ServiceKey::TitleHydration {
+                continue;
+            }
+            match status.state {
+                crate::ServiceState::Working => worked = true,
+                crate::ServiceState::Idle if worked => break,
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("the burst ends");
+    token.cancel();
+    tokio::time::timeout(std::time::Duration::from_secs(60), handle)
+        .await
+        .expect("the loop stops")
+        .expect("the loop does not panic");
+    assert_eq!(store.take_settles(), 1);
+}
+
+/// Clearing the stored bridge settles, whether or not a hydration follows.
+#[tokio::test]
+async fn a_release_numbering_change_is_a_numbering_pass_of_its_own() {
+    for numbering in ["official", "dvd"] {
+        let (app, store, titles) = numbering_pass_fixture(1).await;
+        let mut title = titles[0].clone();
+        let shows = &app.services.catalog.shows;
+        let bridge = scryer_domain::NumberingBridge {
+            source: scryer_domain::NumberingBridgeSource::TmdbRelease,
+            ..Default::default()
+        };
+        shows
+            .replace_anime_numbering_bridge(&title.id, Some(&bridge))
+            .await
+            .expect("the stored bridge");
+        // No provider id: no hydration can follow.
+        title.external_ids.clear();
+        title.tags = vec![format!(
+            "{}{numbering}",
+            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
+        )];
+
+        app.reconcile_numbering_bridge_after_setting_change(&title)
+            .await;
+
+        let stored = shows.get_anime_numbering_bridge(&title.id).await;
+        assert_eq!(stored.expect("the bridge read"), None, "{numbering}");
+        assert_eq!(store.take_settles(), 1, "{numbering}");
     }
 }

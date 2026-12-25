@@ -7127,6 +7127,59 @@ const ru: LocaleDictionary = {
     "Не удалось сохранить нумерацию библиотеки.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "Приостановлено: эта библиотека сохраняет заменённые файлы, а у цели есть основная и дополнительная версии.",
+  "pendingImports.review.start": "Проверять по одному",
+  "pendingImports.review.backToList": "Назад к списку",
+  "pendingImports.review.position": "Проверка {{current}} из {{total}}",
+  "pendingImports.review.skip": "Пропустить",
+  "pendingImports.review.dossierTitle": "Досье файла",
+  "pendingImports.review.queuedSince": "В очереди с",
+  "pendingImports.review.scannerRead": "Что прочитало сканирование",
+  "pendingImports.review.readQuery": "Текст поиска",
+  "pendingImports.review.readPathId": "Идентификатор в пути",
+  "pendingImports.review.scannerSearches": "Поиски, выполненные сканированием",
+  "pendingImports.review.attemptNoResults": "нет результатов",
+  "pendingImports.review.attemptResultsOne": "1 результат",
+  "pendingImports.review.attemptResultsOther": "Результатов: {{count}}",
+  "pendingImports.review.titleQuestion": "Какое это название?",
+  "pendingImports.review.episodeQuestion": "Какой это эпизод?",
+  "pendingImports.review.otherQuestion": "Другой вид решения",
+  "pendingImports.review.otherHelp":
+    "Этому элементу нужно решение о папке или нумерации, а не об идентификации. Оно принимается в списке.",
+  "pendingImports.review.showInList": "Показать в списке",
+  "pendingImports.review.scannerSuggestion": "Предложение сканирования",
+  "pendingImports.review.noSuggestion":
+    "У сканирования нет предложения для этого файла.",
+  "pendingImports.review.acceptSuggestion": "Принять предложение",
+  "pendingImports.review.chooseOther": "Выбрать другие эпизоды",
+  "pendingImports.review.markUnknown": "Отметить как неизвестный",
+  "pendingImports.review.unknownConfirmTitle": "Отметить как неизвестный?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Элемент перейдёт в «Игнорируемые импорты». Ни один файл не перемещается, не переименовывается и не удаляется, и элемент можно будет сопоставить позже.",
+  "pendingImports.review.resolvedElsewhere":
+    "Кто-то другой уже разрешил этот элемент. Очередь обновлена.",
+  "pendingImports.review.shortcuts": "Сочетания клавиш",
+  "pendingImports.review.shortcutItem": "Пропустить / предыдущий",
+  "pendingImports.review.shortcutCandidate": "Кандидат",
+  "pendingImports.review.shortcutAccept": "Принять",
+  "pendingImports.review.shortcutUnknown": "Неизвестный",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} из {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Чтобы сопоставить этот элемент с материалом, в этой библиотеке нужно право «{{permission}}». Его можно пропустить или отметить как неизвестный.",
+  "pendingImports.review.evidence.pathId":
+    "Идентификатор в пути совпадает: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Год совпадает: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Год отличается: {{candidate}}, в файле {{file}}",
+  "pendingImports.review.evidence.scanResult": "Найдено сканированием",
+  "pendingImports.reason.episode_lookup_failed":
+    "Название известно, но эпизод определить не удалось",
+  "pendingImports.reason.no_metadata_search_results":
+    "Поиск метаданных не дал результатов",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Поиск метаданных вернул кандидатов, но ни одного не удалось принять автоматически",
+  "pendingImports.reason.metadata_search_failed":
+    "Поиск метаданных завершился ошибкой во время сканирования",
   "settings.lifecycleExecutionReason.playbackHold":
     "Отложено: этот тайтл воспроизводится на медиасервере.",
   "settings.lifecycleExecutionCause.staleMovePlan":

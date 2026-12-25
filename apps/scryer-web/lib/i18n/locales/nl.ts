@@ -13763,6 +13763,58 @@ const nl: LocaleDictionary = {
     "Opslaan van de bibliotheeknummering mislukt.",
   "settings.lifecycleExecutionReason.keptVersionsProtected":
     "In de wacht: deze bibliotheek bewaart vervangen bestanden en het doel heeft een primaire en een extra versie.",
+  "pendingImports.review.start": "Eén voor één nalopen",
+  "pendingImports.review.backToList": "Terug naar de lijst",
+  "pendingImports.review.position": "{{current}} van {{total}} nalopen",
+  "pendingImports.review.skip": "Overslaan",
+  "pendingImports.review.dossierTitle": "Dossier van het bestand",
+  "pendingImports.review.queuedSince": "In de wachtrij sinds",
+  "pendingImports.review.scannerRead": "Wat de scan heeft gelezen",
+  "pendingImports.review.readQuery": "Zoektekst",
+  "pendingImports.review.readPathId": "Id in het pad",
+  "pendingImports.review.scannerSearches": "Zoekopdrachten van de scan",
+  "pendingImports.review.attemptNoResults": "geen resultaten",
+  "pendingImports.review.attemptResultsOne": "1 resultaat",
+  "pendingImports.review.attemptResultsOther": "{{count}} resultaten",
+  "pendingImports.review.titleQuestion": "Welke titel is dit?",
+  "pendingImports.review.episodeQuestion": "Welke aflevering is dit?",
+  "pendingImports.review.otherQuestion": "Een ander soort beslissing",
+  "pendingImports.review.otherHelp":
+    "Dit item vraagt om een beslissing over de map of de nummering, niet over de identiteit. Dat gebeurt in de lijst.",
+  "pendingImports.review.showInList": "In de lijst tonen",
+  "pendingImports.review.scannerSuggestion": "Suggestie van de scan",
+  "pendingImports.review.noSuggestion":
+    "De scan heeft geen suggestie voor dit bestand.",
+  "pendingImports.review.acceptSuggestion": "Suggestie accepteren",
+  "pendingImports.review.chooseOther": "Andere afleveringen kiezen",
+  "pendingImports.review.markUnknown": "Als onbekend markeren",
+  "pendingImports.review.unknownConfirmTitle": "Als onbekend markeren?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Het item gaat naar Genegeerde imports. Er wordt geen bestand verplaatst, hernoemd of verwijderd, en het kan later nog worden gematcht.",
+  "pendingImports.review.resolvedElsewhere":
+    "Iemand anders heeft dit item al opgelost. De wachtrij is vernieuwd.",
+  "pendingImports.review.shortcuts": "Sneltoetsen",
+  "pendingImports.review.shortcutItem": "Overslaan / vorige",
+  "pendingImports.review.shortcutCandidate": "Kandidaat",
+  "pendingImports.review.shortcutAccept": "Accepteren",
+  "pendingImports.review.shortcutUnknown": "Onbekend",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidaat {{current}} van {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Voor het koppelen van dit item aan een titel is in deze bibliotheek de machtiging ‘{{permission}}’ nodig. Je kunt het overslaan of als onbekend markeren.",
+  "pendingImports.review.evidence.pathId": "Id in het pad komt overeen: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Jaar komt overeen: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Jaar wijkt af: {{candidate}}, het bestand zegt {{file}}",
+  "pendingImports.review.evidence.scanResult": "Gevonden door de scan",
+  "pendingImports.reason.episode_lookup_failed":
+    "De titel is bekend, maar de aflevering kon niet worden bepaald",
+  "pendingImports.reason.no_metadata_search_results":
+    "Het zoeken naar metadata leverde geen resultaten op",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Het zoeken naar metadata leverde kandidaten op, maar geen ervan kon automatisch worden geaccepteerd",
+  "pendingImports.reason.metadata_search_failed":
+    "Het zoeken naar metadata is mislukt tijdens de scan",
   "settings.lifecycleExecutionReason.playbackHold":
     "Aangehouden: deze titel wordt afgespeeld op een mediaserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":
