@@ -928,7 +928,9 @@ impl AppUseCase {
         catalog_collections: &[scryer_domain::Collection],
         reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> Vec<crate::admission::QueuedRelease> {
-        let mut claims = submissions
+        // Collected before the await: an iterator adapter held across it keeps
+        // its closures in the future, which then stops being `Send`.
+        let claims = submissions
             .iter()
             .filter(|submission| {
                 crate::acquisition::acquisition::submission_scope_intersects(
@@ -952,13 +954,14 @@ impl AppUseCase {
                     .filter(|value| !value.is_empty())?;
                 Some((submission, release_title))
             })
-            .peekable();
-        let numbering_bridge = if claims.peek().is_some() {
-            scoring_numbering_bridge(self, title, reads).await
-        } else {
+            .collect::<Vec<_>>();
+        let numbering_bridge = if claims.is_empty() {
             None
+        } else {
+            scoring_numbering_bridge(self, title, reads).await
         };
         claims
+            .into_iter()
             .map(|(submission, release_title)| {
                 let facts = score_parked_release_title(
                     numbering_bridge.as_ref(),
