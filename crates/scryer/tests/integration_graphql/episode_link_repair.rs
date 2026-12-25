@@ -180,6 +180,36 @@ async fn graphql_episode_link_repair_previews_applies_records_and_reverts() {
         vec![(first.id.clone(), "additional".to_string())]
     );
 
+    // Fail the durable event write after the repository has attempted the
+    // link writes. The failed mutation must leave the old link and allow
+    // retrying the same fingerprint.
+    sqlx::query(
+        "CREATE TRIGGER fail_repair_history BEFORE INSERT ON domain_events
+         WHEN NEW.event_type = 'media_file_reassigned'
+         BEGIN SELECT RAISE(ABORT, 'synthetic history failure'); END",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .expect("install synthetic history failure");
+    let failed = gql(
+        &ctx,
+        APPLY_MUTATION,
+        json!({ "input": {
+            "titleId": fixture.title.id,
+            "fingerprint": preview["fingerprint"],
+        } }),
+    )
+    .await;
+    assert!(failed.get("errors").is_some(), "{failed}");
+    assert_eq!(
+        file_links(&ctx, &fixture.title.id, &wrong_id).await,
+        vec![(first.id.clone(), "additional".to_string())]
+    );
+    sqlx::query("DROP TRIGGER fail_repair_history")
+        .execute(ctx.db.pool())
+        .await
+        .expect("clear synthetic history failure");
+
     let applied = gql(
         &ctx,
         APPLY_MUTATION,
@@ -195,6 +225,16 @@ async fn graphql_episode_link_repair_previews_applies_records_and_reverts() {
     assert_eq!(run["filesRefused"], 1, "{run}");
     assert_eq!(run["episodesLeftWithoutPrimary"], json!([second.id]));
     let repair_id = run["repairId"].as_str().expect("repair id").to_string();
+    let correlation = format!("episode-link-repair:{repair_id}");
+    let durable_id: String = sqlx::query_scalar(
+        "SELECT correlation_id FROM domain_events WHERE event_id = ? AND title_id = ?",
+    )
+    .bind(&correlation)
+    .bind(&fixture.title.id)
+    .fetch_one(ctx.db.pool())
+    .await
+    .expect("repair is available by its unique event key");
+    assert_eq!(durable_id, correlation);
 
     // Only the link moved: same role, same path, same bytes, and the two
     // other files are as they were.

@@ -6561,6 +6561,12 @@ pub trait DomainEventRepository: Send + Sync {
         ))
     }
     async fn append_many(&self, events: Vec<NewDomainEvent>) -> AppResult<Vec<DomainEvent>>;
+    /// Look up a durable event by its unique id.
+    async fn get_by_event_id(&self, _event_id: &str) -> AppResult<Option<DomainEvent>> {
+        Err(AppError::Repository(
+            "domain event lookup is not configured".into(),
+        ))
+    }
     async fn list(&self, filter: &DomainEventFilter) -> AppResult<Vec<DomainEvent>>;
     /// `title_scope` scopes the page to those catalog titles. `include_titleless`
     /// additionally admits rows that have no catalog title at all - an unlinked

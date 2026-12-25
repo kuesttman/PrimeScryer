@@ -1614,17 +1614,26 @@ pub struct EpisodeLinkMove {
 }
 
 /// The moves of one title's files, written together or not at all.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EpisodeLinkMoveRequest {
     pub title_id: String,
     pub moves: Vec<EpisodeLinkMove>,
+    /// History written in the same transaction as the links.
+    pub events: Vec<scryer_domain::NewDomainEvent>,
 }
 
 /// What a batch of episode link moves did.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EpisodeLinkMoveOutcome {
-    /// Every move was written.
-    Moved,
+    /// Every move and its history were committed.
+    Moved {
+        events: Vec<scryer_domain::DomainEvent>,
+    },
+    /// An episode would lose its last primary link in a monitored profile.
+    SourceNeedsPrimary {
+        episode_id: String,
+        profile_slot: String,
+    },
     /// A file is gone, belongs to another title, came from an import, serves
     /// a series movie, no longer has the expected links, or names an episode
     /// the title does not have. Nothing was written.

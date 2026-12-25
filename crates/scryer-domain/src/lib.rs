@@ -6159,6 +6159,21 @@ pub struct FilmFileLinkEventData {
     pub reason: Option<String>,
 }
 
+/// One stored episode link in a repair's before or after state.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpisodeLinkRepairLink {
+    pub episode_id: String,
+    pub primary: bool,
+}
+
+/// The exact episode-link transition made to one file in a repair run.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EpisodeLinkRepairFileChange {
+    pub file_id: String,
+    pub before: Vec<EpisodeLinkRepairLink>,
+    pub after: Vec<EpisodeLinkRepairLink>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MediaFileReassignedEventData {
     pub title: TitleContextSnapshot,
@@ -6177,6 +6192,9 @@ pub struct MediaFileReassignedEventData {
     /// additional files of it.
     #[serde(default)]
     pub demoted_file_ids: Vec<String>,
+    /// Stored on the first event of a repair, indexed by its correlation key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_link_repair: Option<Vec<EpisodeLinkRepairFileChange>>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

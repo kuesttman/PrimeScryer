@@ -534,3 +534,84 @@ async fn a_rescan_keeps_the_links_an_episode_link_repair_wrote() {
     assert_eq!(fixture.rescan().await.relinked, 0);
     assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[2]));
 }
+
+#[tokio::test]
+async fn episode_link_repair_reverts_mixed_roles_and_refuses_later_role_changes() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E03.mkv", None).await;
+    stop_monitoring_the_title(&fixture).await;
+    let file = fixture.file_id();
+    let [first, second, third] = fixture.episode_ids.as_slice() else {
+        panic!("three fixture episodes");
+    };
+    set_stored_links(
+        &fixture,
+        file,
+        &[
+            (first, MediaFileRole::Primary),
+            (second, MediaFileRole::Additional),
+        ],
+    )
+    .await;
+    let before = stored_links(&fixture, file).await;
+    let apply = async || {
+        let shown = preview(&fixture).await;
+        fixture
+            .app
+            .apply_episode_link_repair(&fixture.user, &fixture.title_id, &shown.fingerprint)
+            .await
+            .expect("apply repair")
+            .repair_id
+            .expect("repair moved file")
+    };
+    let run = apply().await;
+    assert_eq!(
+        stored_links(&fixture, file).await,
+        vec![(third.clone(), MediaFileRole::Additional)]
+    );
+    fixture
+        .app
+        .revert_episode_link_repair(&fixture.user, &fixture.title_id, &run)
+        .await
+        .expect("revert repair");
+    assert_eq!(stored_links(&fixture, file).await, before);
+
+    let run = apply().await;
+    set_stored_links(&fixture, file, &[(third, MediaFileRole::Primary)]).await;
+    let result = fixture
+        .app
+        .revert_episode_link_repair(&fixture.user, &fixture.title_id, &run)
+        .await
+        .expect("refuse changed role");
+    assert_eq!(result.files_moved, 0);
+    assert_eq!(result.refusals[0].reason, refusal::LINKS_CHANGED);
+    assert_eq!(
+        stored_links(&fixture, file).await,
+        vec![(third.clone(), MediaFileRole::Primary)]
+    );
+}
+
+#[tokio::test]
+async fn episode_link_repair_protects_the_primary_in_each_profile() {
+    let fixture = episode_relink_fixture("Relink Harbor - S01E02.mkv", None).await;
+    let episode = &fixture.episode_ids[0];
+    let sibling = seed_tracked_sibling(
+        &fixture,
+        "alternate/Relink Harbor - S01E01.mkv",
+        &[(episode, MediaFileRole::Primary)],
+    )
+    .await;
+    for row in fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .filter(|row| row.id == sibling)
+    {
+        row.profile_slot = scryer_domain::ProfileSlot::new_added();
+    }
+    assert_eq!(
+        refused_repair_reason(&fixture).await,
+        Some(refusal::SOURCE_NEEDS_PRIMARY)
+    );
+}

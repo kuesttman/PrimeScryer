@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use scryer_application::{
@@ -38,13 +38,14 @@ const DOMAIN_EVENT_ENVELOPE_COLUMNS: &str = "sequence, event_id, occurred_at, ac
 /// {DOMAIN_EVENT_ENVELOPE_COLUMNS}` onto it so the stored row — above all the
 /// generated `sequence` — comes back from the insert instead of a follow-up
 /// `SELECT`.
-const APPEND_DOMAIN_EVENT_INSERT_SQL: &str = "INSERT INTO domain_events (
+const APPEND_DOMAIN_EVENT_INSERT_COLUMNS: &str = "INSERT INTO domain_events (
             event_id, occurred_at, actor_kind, actor_user_id, actor_display_name,
             title_id, facet, correlation_id, causation_id, schema_version,
             stream_kind, stream_id, event_type, payload_json, import_status,
             media_file_delete_reason, download_id, import_skip_reason,
             media_request_id
-         ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
+         )";
+const DOMAIN_EVENT_INSERT_WIDTH: usize = 19;
 pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id, profile_slot";
 pub const IMPORT_COLUMNS: &str = "id, source_client_id, source_system, source_ref, import_type, status, payload_json, result_json, download_id, import_transfer_phase, import_transfer_bytes, import_transfer_total_bytes, import_transfer_started_at, import_transfer_updated_at, started_at, finished_at, created_at, updated_at";
 pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, remove_data, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
@@ -154,7 +155,9 @@ const DOMAIN_EVENT_PREPARE_CHUNK: usize = 256;
 
 /// Prepares every event, in order, with one zstd context per run. The first
 /// event that cannot be prepared fails the batch, as it always has.
-async fn prepare_domain_events(events: Vec<NewDomainEvent>) -> AppResult<Vec<PreparedDomainEvent>> {
+pub async fn prepare_domain_events(
+    events: Vec<NewDomainEvent>,
+) -> AppResult<Vec<PreparedDomainEvent>> {
     if events.len() <= DOMAIN_EVENT_PREPARE_INLINE_MAX {
         let mut encoder = DomainEventPayloadEncoder::new();
         return events
@@ -253,22 +256,54 @@ async fn insert_prepared_domain_event_tx(
 ) -> AppResult<Option<DomainEvent>> {
     SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        &[
-            APPEND_DOMAIN_EVENT_INSERT_SQL,
-            if allow_replay {
-                " ON CONFLICT(event_id) DO NOTHING"
-            } else {
-                ""
-            },
-            " RETURNING ",
-            DOMAIN_EVENT_ENVELOPE_COLUMNS,
-        ]
-        .concat(),
+        &format!(
+            "{APPEND_DOMAIN_EVENT_INSERT_COLUMNS} VALUES ({}){} RETURNING {DOMAIN_EVENT_ENVELOPE_COLUMNS}",
+            placeholders(DOMAIN_EVENT_INSERT_WIDTH),
+            if allow_replay { " ON CONFLICT(event_id) DO NOTHING" } else { "" },
+        ),
         &event.insert_args,
     )
     .await?
     .map(|row| domain_event_from_envelope_row(&row, event.stored_payload.clone()))
     .transpose()
+}
+
+/// Append a batch inside its caller's transaction. Return in sequence order
+/// for the publisher, reusing the prepared payload for each returned envelope.
+pub async fn append_prepared_domain_events_tx(
+    tx: &mut SqlTx<'_>,
+    events: &[PreparedDomainEvent],
+) -> AppResult<Vec<DomainEvent>> {
+    let mut stored = Vec::with_capacity(events.len());
+    let value_row = format!("({})", placeholders(DOMAIN_EVENT_INSERT_WIDTH));
+    // 256 rows of 19 binds fit in either backend.
+    for chunk in events.chunks(DOMAIN_EVENT_PREPARE_CHUNK) {
+        let values = std::iter::repeat_n(value_row.as_str(), chunk.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let args = chunk
+            .iter()
+            .flat_map(|event| event.insert_args.iter().cloned())
+            .collect::<Vec<_>>();
+        let payloads = chunk
+            .iter()
+            .map(|event| (event.event_id.as_str(), &event.stored_payload))
+            .collect::<HashMap<_, _>>();
+        let rows = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            &format!("{APPEND_DOMAIN_EVENT_INSERT_COLUMNS} VALUES {values} RETURNING {DOMAIN_EVENT_ENVELOPE_COLUMNS}"),
+            &args,
+        ).await?;
+        for row in rows {
+            let event_id = row.text("event_id")?;
+            let payload = payloads.get(event_id.as_str()).ok_or_else(|| {
+                AppError::Repository("insert returned an unexpected domain event".into())
+            })?;
+            stored.push(domain_event_from_envelope_row(&row, (*payload).clone())?);
+        }
+    }
+    stored.sort_unstable_by_key(|event| event.sequence);
+    Ok(stored)
 }
 
 /// Moves one wanted item to a status. Binds: status, last search

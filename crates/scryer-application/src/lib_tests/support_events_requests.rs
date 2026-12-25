@@ -279,6 +279,16 @@ pub(super) async fn append_series_monitor_snapshot_chunk(
 
 #[async_trait]
 impl DomainEventRepository for MockDomainEventRepo {
+    async fn get_by_event_id(&self, event_id: &str) -> AppResult<Option<DomainEvent>> {
+        Ok(self
+            .events
+            .lock()
+            .await
+            .iter()
+            .find(|event| event.event_id == event_id)
+            .cloned())
+    }
+
     async fn reconcile_import_space_incidents(&self) -> AppResult<()> {
         Ok(())
     }

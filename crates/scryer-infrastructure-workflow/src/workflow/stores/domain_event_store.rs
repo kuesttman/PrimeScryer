@@ -25,6 +25,10 @@ impl DomainEventStore {
 
 #[async_trait]
 impl DomainEventRepository for DomainEventStore {
+    async fn get_by_event_id(&self, event_id: &str) -> AppResult<Option<DomainEvent>> {
+        super::core::fetch_domain_event_by_event_id(self.datastore.read_exec(), event_id).await
+    }
+
     async fn import_space_notification_delivered(
         &self,
         event_id: &str,
