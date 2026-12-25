@@ -5693,12 +5693,7 @@ async fn process_single_target(
                     pack_results
                         .iter()
                         .filter(|candidate| {
-                            !candidate_is_season_pack_for_season(candidate, season_num)
-                                && !(tmdb_bridge.is_some()
-                                    && crate::parse_release_metadata(&candidate.title)
-                                        .episode
-                                        .and_then(|episode| episode.season)
-                                        .is_some_and(|season| season != season_num))
+                            candidate_is_season_evidence(candidate, season_num, tmdb_bridge.is_some())
                         })
                         .cloned(),
                 );
@@ -10500,6 +10495,20 @@ mod task_runner_tests {
             collection_id: "season-1".into(),
         });
         assert!(!literal_season_pack_is_available(&candidate, 1, &cooled, true));
+    }
+
+    #[test]
+    fn psc106_season_evidence_keeps_translated_single_episodes() {
+        let mut episode = arbitration_candidate("Synthetic.Show.S02E05.1080p.WEB-DL", None);
+        episode.parsed_release_metadata.as_mut().unwrap().episode.as_mut().unwrap().season = Some(1);
+        let mut pack = arbitration_candidate("Synthetic.Show.S02.Complete.1080p.WEB-DL", None);
+        pack.parsed_release_metadata = Some(crate::parse_release_metadata(
+            "Synthetic.Show.S01E14-E28.1080p.WEB-DL",
+        ));
+
+        assert!(candidate_is_season_evidence(&episode, 1, true));
+        assert!(!candidate_is_season_evidence(&pack, 1, true));
+        assert!(candidate_is_season_evidence(&pack, 1, false));
     }
 
     #[test]

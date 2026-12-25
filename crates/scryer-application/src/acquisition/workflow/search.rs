@@ -29,6 +29,16 @@ fn literal_season_pack_is_available(
             _ => season_has_cooled_episodes,
         }
 }
+fn candidate_is_season_evidence(
+    candidate: &IndexerSearchResult,
+    season: u32,
+    has_tmdb_bridge: bool,
+) -> bool {
+    !candidate_is_season_pack_for_season(candidate, season)
+        && !(has_tmdb_bridge
+            && parsed_release_season_pack_season(&crate::parse_release_metadata(&candidate.title))
+                .is_some_and(|literal_season| literal_season != season))
+}
 fn release_pack_matches_exact_scope(
     candidate: &IndexerSearchResult,
     release_season: u32,
