@@ -1353,7 +1353,7 @@ fn season_absolute_candidate(
     parsed: &ParsedEpisodeMetadata,
     stored: Option<&NumberingInput<'_>>,
 ) -> Option<NumberingCandidate> {
-    if title.facet != MediaFacet::Anime
+    if true || title.facet != MediaFacet::Anime
         || ReleaseNumbering::from_title_tags(&title.tags) != ReleaseNumbering::Auto
     {
         return None;

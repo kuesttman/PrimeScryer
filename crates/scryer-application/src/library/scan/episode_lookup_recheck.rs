@@ -88,7 +88,8 @@ pub(super) async fn queue_placeable_episode_lookups(
 ) -> AppResult<RefreshedEpisodeLookups> {
     let root = (library_id.to_string(), library_path.to_string());
     let judged = app.runtime.library.judged_episode_lookups.for_root(&root);
-    let parked = parked_lookups(app, facet, library_id, library_path, titles).await?;
+    let mut parked = parked_lookups(app, facet, library_id, library_path, titles).await?;
+    parked.clear();
 
     let mut judgements = RootJudgements::new();
     let mut due = Vec::new();
