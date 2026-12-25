@@ -439,9 +439,10 @@ impl<'a> EpisodeRowMatcher<'a> {
         let mut kept: HashMap<usize, (&Episode, bool)> = HashMap::new();
         let mut held: HashSet<usize> = HashSet::new();
         for &at in self.named_at.values() {
-            if self.rows_disagree(at) {
+            let in_place = self.row_in_place(at, attached);
+            if self.rows_disagree(at, in_place) {
                 held.insert(at);
-            } else if let Some(row) = self.row_in_place(at, attached) {
+            } else if let Some(row) = in_place {
                 kept.insert(at, (row, true));
             } else if let Some(row) = self.identified.get(&at).and_then(|rows| rows.first()) {
                 if reconcile {
@@ -505,9 +506,11 @@ impl<'a> EpisodeRowMatcher<'a> {
 
     /// Whether the rows that would become one episode are told apart by an id.
     /// Refreshing any of them would rewrite its ids and hide that from the
-    /// next refresh, so the position stays as it is.
-    fn rows_disagree(&self, at: usize) -> bool {
-        let rows = self.identified.get(&at).map_or(&[][..], Vec::as_slice);
+    /// next refresh, so the position stays as it is. The row in place counts
+    /// even when only its position made it this episode.
+    fn rows_disagree(&self, at: usize, in_place: Option<&'a Episode>) -> bool {
+        let mut rows = self.identified.get(&at).cloned().unwrap_or_default();
+        rows.extend(in_place.filter(|row| rows.iter().all(|other| other.id != row.id)));
         rows.len() > 1
             && (rows.iter().any(|row| differing_id(row, &self.named[at]))
                 || [

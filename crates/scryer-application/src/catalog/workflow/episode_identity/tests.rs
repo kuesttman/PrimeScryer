@@ -283,6 +283,31 @@ fn rows_of_one_episode_that_disagree_wait_for_review() {
     }
 }
 
+/// The answer carries only the TMDB id, which the row in place does not have,
+/// so that row is S01E25 by position alone. Its TVDB id still tells it apart
+/// from the one the TMDB id names: neither is folded, refreshed nor proof.
+#[test]
+fn a_row_in_place_by_position_is_compared_with_the_rows_it_would_take_in() {
+    let named = [named(1, 25, 100)];
+    let old = with_tvdb(row("old", 2, 1, Some(100)), 900);
+    let live = |tvdb| with_tvdb(row("live", 1, 25, None), tvdb);
+    let stored = [old.clone(), live(925)];
+    for reconcile in [true, false] {
+        let plan = EpisodeRowMatcher::new(&named, &stored).plan(&HashSet::new(), reconcile);
+        assert_eq!(plan.held, HashSet::from([at(1, 25)]));
+        assert!(plan.rows.is_empty() && plan.merges.is_empty());
+        assert_eq!(
+            plan.proven_release_pairs(&stored, &named, &ReleasePairs::new()),
+            ReleasePairs::new()
+        );
+    }
+
+    let stored = [old, live(900)];
+    let plan = plan(&named, &stored, &[]);
+    assert!(plan.held.is_empty());
+    assert_eq!(plan.merges, [merge("old", "live")]);
+}
+
 /// S01E25 holds a row of an episode nobody names, with nothing attached. It
 /// does not take in the files of the row that is S01E25.
 #[test]
