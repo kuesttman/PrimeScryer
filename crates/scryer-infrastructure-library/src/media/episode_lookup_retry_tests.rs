@@ -1,0 +1,615 @@
+//! Which writes give a parked episode another scan, through the real title and
+//! episode stores on both engines: a title loses its folder signature when its
+//! numbering changes and it has an episode lookup pending, and never otherwise.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use chrono::{TimeZone, Utc};
+use scryer_application::{
+    EpisodeLayoutWrite, EpisodeUpdate, EpisodeWrite, LibraryProbeRepository, LibraryProbeSignature,
+    LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository, PendingImportStatus,
+    ShowRepository, TitleMetadataUpdate, TitleRepository,
+};
+use scryer_domain::{
+    AnimeCommunitySeason, AnimeNumberingBridge, Episode, EpisodeLayout, EpisodeType,
+    ImportErrorCode, MediaFacet,
+};
+use sqlx::sqlite::SqlitePoolOptions;
+
+use super::{NUMBERING_BEFORE_WRITE_SQL, forget_probes_sql, parked_reason};
+use crate::media::id_list_statements::lower_max_binds_for_tests;
+use crate::media::libraries::scan_unmatched_store::LibraryScanUnmatchedStore;
+use crate::media::libraries::state_store::LibraryProbeStore;
+use crate::media::shows::store::ShowStore;
+use crate::media::titles::store::TitleStore;
+use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
+
+/// Has an episode lookup pending.
+const WAITING: &str = "retry-waiting";
+/// Has nothing parked.
+const QUIET: &str = "retry-quiet";
+/// Its episode lookup was ignored by the operator.
+const IGNORED: &str = "retry-ignored";
+/// Is parked for a reason no episode can settle.
+const OTHER_REASON: &str = "retry-other-reason";
+const TITLES: [&str; 4] = [WAITING, QUIET, IGNORED, OTHER_REASON];
+
+async fn sqlite_datastore() -> StoreDatastore {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("in-memory sqlite should open");
+    scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+        &pool, None, true,
+    )
+    .await
+    .expect("fresh migrations should apply");
+    StoreDatastore::Sqlite {
+        pool,
+        writer_gate: Arc::new(tokio::sync::Mutex::new(())),
+    }
+}
+
+struct Catalog {
+    datastore: StoreDatastore,
+    shows: ShowStore,
+    titles: TitleStore,
+    probes: LibraryProbeStore,
+    unmatched: LibraryScanUnmatchedStore,
+}
+
+impl Catalog {
+    async fn new(datastore: StoreDatastore) -> Self {
+        let shows = ShowStore::new(datastore.clone());
+        let catalog = Self {
+            titles: TitleStore::new(datastore.clone())
+                .with_anime_numbering_bridge_cache(shows.anime_numbering_bridge_cache()),
+            shows,
+            probes: LibraryProbeStore::new(datastore.clone()),
+            unmatched: LibraryScanUnmatchedStore::new(datastore.clone()),
+            datastore,
+        };
+        for id in TITLES {
+            catalog.insert_title(id).await;
+        }
+        let lookup_failed = ImportErrorCode::EpisodeLookupFailed.as_str();
+        for (id, status, reason) in [
+            (WAITING, PendingImportStatus::Pending, lookup_failed),
+            (IGNORED, PendingImportStatus::Ignored, lookup_failed),
+            (
+                OTHER_REASON,
+                PendingImportStatus::Pending,
+                "title_already_owns_another_folder",
+            ),
+        ] {
+            catalog.park(id, status, reason).await;
+        }
+        catalog
+    }
+
+    async fn insert_title(&self, id: &str) {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "episode_lookup_retry_fixture",
+            "INSERT INTO titles (id, name, name_normalized, facet, monitored, status, tags,
+                                 external_ids, created_at, library_id, root_folder_id)
+             VALUES ({}, {}, {}, 'anime', TRUE, 'active', '[]', '[]', '2026-01-01T00:00:00Z',
+                     'library-synthetic', 'root-synthetic')",
+            vec![
+                SqlArg::Text(id.to_string()),
+                SqlArg::Text(format!("Synthetic Show {id}")),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await
+        .expect("insert title");
+    }
+
+    async fn park(&self, title_id: &str, status: PendingImportStatus, reason: &str) {
+        let at = "2026-01-02T00:00:00+00:00".to_string();
+        self.unmatched
+            .upsert_library_scan_unmatched_item(&LibraryScanUnmatchedItem {
+                id: format!("parked-{title_id}"),
+                library_id: "library-synthetic".to_string(),
+                facet: MediaFacet::Anime,
+                status,
+                title_id: Some(title_id.to_string()),
+                scan_session_id: "session-synthetic".to_string(),
+                scan_root: "/library".to_string(),
+                item_path: format!("/library/{title_id}/episode.mkv"),
+                display_name: "episode.mkv".to_string(),
+                query: "episode".to_string(),
+                year_hint: None,
+                reason_code: reason.to_string(),
+                error_message: None,
+                search_attempts: Vec::new(),
+                size_bytes: None,
+                linked_target: None,
+                created_at: at.clone(),
+                updated_at: at,
+            })
+            .await
+            .expect("park item");
+    }
+
+    async fn sign(&self, title_id: &str) {
+        self.probes
+            .upsert_probe_signature(&signature(title_id))
+            .await
+            .expect("store signature");
+    }
+
+    async fn signed(&self, title_id: &str) -> bool {
+        let stored = self
+            .probes
+            .get_probe_signature(title_id)
+            .await
+            .expect("read signature");
+        if let Some(stored) = &stored {
+            assert_eq!(stored.probe_signature_value.as_deref(), Some("value"));
+        }
+        stored.is_some()
+    }
+
+    async fn sign_all(&self) {
+        for id in TITLES {
+            self.sign(id).await;
+        }
+    }
+
+    /// Only the title waiting for an episode is read from disk again.
+    async fn expect_retry(&self, step: &str) {
+        for id in TITLES {
+            assert_eq!(self.signed(id).await, id != WAITING, "{step}: {id}");
+        }
+        self.sign_all().await;
+    }
+
+    async fn expect_nothing(&self, step: &str) {
+        for id in TITLES {
+            assert!(self.signed(id).await, "{step}: {id}");
+        }
+    }
+
+    async fn apply(&self, writes: Vec<EpisodeWrite>) {
+        for result in self.shows.apply_episode_writes(writes).await {
+            result.expect("episode write");
+        }
+    }
+
+    async fn update_every(&self, number: u32, update: EpisodeUpdate) {
+        self.apply(
+            TITLES
+                .iter()
+                .map(|title| EpisodeWrite::Update {
+                    episode_id: episode_id(title, number),
+                    update: update.clone(),
+                })
+                .collect(),
+        )
+        .await;
+    }
+
+    async fn bridge_every(&self, bridge: Option<&AnimeNumberingBridge>) {
+        for id in TITLES {
+            self.shows
+                .replace_anime_numbering_bridge(id, bridge)
+                .await
+                .expect("replace bridge");
+        }
+    }
+
+    async fn hydrate_every(&self, content_status: &str) {
+        for id in TITLES {
+            self.titles
+                .update_title_hydrated_metadata(
+                    id,
+                    TitleMetadataUpdate {
+                        overview: Some(format!("Synthetic overview, {content_status}")),
+                        content_status: Some(content_status.to_string()),
+                        metadata_fetched_at: Some("2026-01-03T00:00:00Z".to_string()),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .expect("hydrate title");
+        }
+    }
+
+    async fn tag_every(&self, tags: &[&str]) {
+        for id in TITLES {
+            self.titles
+                .update_metadata(
+                    id,
+                    None,
+                    None,
+                    Some(tags.iter().map(ToString::to_string).collect()),
+                    None,
+                )
+                .await
+                .expect("tag title");
+        }
+    }
+
+    async fn lay_out_every(&self, episode_number: i32, season_name: &str) {
+        for id in TITLES {
+            self.shows
+                .apply_episode_layouts(
+                    id,
+                    "community",
+                    &[],
+                    &[],
+                    &[EpisodeLayoutWrite {
+                        episode_id: episode_id(id, 1),
+                        layout: Some(EpisodeLayout {
+                            season_number: 2,
+                            episode_number,
+                            season_name: Some(season_name.to_string()),
+                        }),
+                        entry_key: None,
+                    }],
+                )
+                .await
+                .expect("lay out episode");
+        }
+    }
+}
+
+fn signature(title_id: &str) -> LibraryProbeSignature {
+    let at = Utc.with_ymd_and_hms(2026, 1, 2, 0, 0, 0).unwrap();
+    LibraryProbeSignature {
+        title_id: title_id.to_string(),
+        path: format!("/library/{title_id}"),
+        probe_signature_scheme: Some("scheme".to_string()),
+        probe_signature_value: Some("value".to_string()),
+        last_probed_at: Some(at),
+        last_changed_at: Some(at),
+    }
+}
+
+fn episode_id(title_id: &str, number: u32) -> String {
+    format!("{title_id}-e{number}")
+}
+
+fn episode(title_id: &str, number: u32) -> Episode {
+    Episode {
+        id: episode_id(title_id, number),
+        title_id: title_id.to_string(),
+        collection_id: None,
+        episode_type: EpisodeType::Standard,
+        episode_number: Some(number.to_string()),
+        season_number: Some("1".to_string()),
+        episode_label: None,
+        title: None,
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap(),
+        layout: None,
+    }
+}
+
+fn bridge(name: &str) -> AnimeNumberingBridge {
+    AnimeNumberingBridge {
+        generated_on: "2026-01-01".to_string(),
+        seasons: vec![AnimeCommunitySeason {
+            season_number: None,
+            display_title: None,
+            index: 1,
+            anidb_id: None,
+            anilist_id: None,
+            mal_id: None,
+            titles: vec![name.to_string()],
+            ranges: Vec::new(),
+            absolute_start: Some(1),
+            contiguous_absolute_start: None,
+            episode_count: Some(12),
+        }],
+        ..Default::default()
+    }
+}
+
+async fn numbering_writes_retry_only_the_waiting_title(datastore: StoreDatastore) {
+    let catalog = Catalog::new(datastore).await;
+    catalog.sign_all().await;
+
+    for id in TITLES {
+        catalog
+            .shows
+            .create_episode(episode(id, 1))
+            .await
+            .expect("create episode");
+    }
+    catalog.expect_retry("an episode is created").await;
+
+    catalog
+        .apply(
+            TITLES
+                .iter()
+                .map(|id| EpisodeWrite::Create(episode(id, 2)))
+                .collect(),
+        )
+        .await;
+    catalog.expect_retry("a batch creates an episode").await;
+
+    // A hydration that serves the same numbers rewrites every episode.
+    let served = EpisodeUpdate {
+        season_number: Some("1".to_string()),
+        episode_number: Some("2".to_string()),
+        absolute_number: Some(None),
+        contiguous_absolute_number: Some(None),
+        air_date: Some(None),
+        title: Some(Some("Synthetic Title".to_string())),
+        overview: Some(Some("Synthetic overview".to_string())),
+        monitored: Some(false),
+        ..Default::default()
+    };
+    catalog.update_every(2, served.clone()).await;
+    catalog.expect_nothing("the same numbers are served").await;
+
+    for (step, update) in [
+        (
+            "an absolute number arrives",
+            EpisodeUpdate {
+                absolute_number: Some(Some("14".to_string())),
+                ..served.clone()
+            },
+        ),
+        (
+            "a contiguous absolute number arrives",
+            EpisodeUpdate {
+                contiguous_absolute_number: Some(Some(14)),
+                ..EpisodeUpdate::default()
+            },
+        ),
+        (
+            "the season changes",
+            EpisodeUpdate {
+                season_number: Some("2".to_string()),
+                ..EpisodeUpdate::default()
+            },
+        ),
+        (
+            "the episode number changes",
+            EpisodeUpdate {
+                episode_number: Some("3".to_string()),
+                ..EpisodeUpdate::default()
+            },
+        ),
+        (
+            "the air date changes",
+            EpisodeUpdate {
+                air_date: Some(Some("2026-02-01".to_string())),
+                ..EpisodeUpdate::default()
+            },
+        ),
+    ] {
+        catalog.update_every(2, update.clone()).await;
+        catalog.expect_retry(step).await;
+        catalog.update_every(2, update).await;
+        catalog.expect_nothing(step).await;
+    }
+    for id in TITLES {
+        catalog
+            .shows
+            .update_episode(
+                &episode_id(id, 2),
+                EpisodeUpdate {
+                    episode_number: Some("4".to_string()),
+                    ..EpisodeUpdate::default()
+                },
+            )
+            .await
+            .expect("edit episode");
+    }
+    catalog.expect_retry("an operator edits a number").await;
+
+    let stored = bridge("Synthetic Cour");
+    catalog.bridge_every(Some(&stored)).await;
+    catalog.expect_retry("a bridge arrives").await;
+    catalog.bridge_every(Some(&stored)).await;
+    catalog.expect_nothing("the same bridge is served").await;
+    catalog.bridge_every(None).await;
+    catalog.expect_retry("the bridge is removed").await;
+    catalog.bridge_every(None).await;
+    catalog.expect_nothing("there is no bridge to remove").await;
+
+    catalog.hydrate_every("Continuing").await;
+    catalog
+        .expect_nothing("a status that still expects episodes")
+        .await;
+    catalog.hydrate_every("Ended").await;
+    catalog.expect_retry("the title ends").await;
+    catalog.hydrate_every("Ended").await;
+    catalog.expect_nothing("the title is served again").await;
+    catalog.hydrate_every("finished").await;
+    catalog
+        .expect_nothing("another word for an ended title")
+        .await;
+
+    catalog.tag_every(&["scryer:release-numbering:dvd"]).await;
+    catalog.expect_retry("the release numbering changes").await;
+    catalog
+        .tag_every(&["scryer:release-numbering:dvd", "scryer:filler-policy:skip"])
+        .await;
+    catalog.expect_nothing("another setting changes").await;
+    catalog
+        .tag_every(&[
+            "scryer:release-numbering:dvd",
+            "scryer:library-numbering:community",
+        ])
+        .await;
+    catalog.expect_retry("the library numbering changes").await;
+
+    catalog.lay_out_every(1, "Synthetic Cour").await;
+    catalog.expect_retry("an episode is laid out").await;
+    catalog.lay_out_every(1, "Synthetic Cour Two").await;
+    catalog.expect_nothing("only the season name changes").await;
+
+    for id in TITLES {
+        catalog
+            .shows
+            .delete_episode(&episode_id(id, 2))
+            .await
+            .expect("delete episode");
+    }
+    catalog.expect_retry("an episode is removed").await;
+}
+
+#[tokio::test]
+async fn sqlite_numbering_writes_retry_only_the_waiting_title() {
+    numbering_writes_retry_only_the_waiting_title(sqlite_datastore().await).await;
+}
+
+#[tokio::test]
+async fn a_batch_past_the_bind_limit_retries_every_waiting_title() {
+    let catalog = Catalog::new(sqlite_datastore().await).await;
+    let ids = (0..7)
+        .map(|index| format!("retry-many-{index}"))
+        .collect::<Vec<_>>();
+    for id in &ids {
+        catalog.insert_title(id).await;
+        catalog
+            .park(
+                id,
+                PendingImportStatus::Pending,
+                ImportErrorCode::EpisodeLookupFailed.as_str(),
+            )
+            .await;
+        catalog.sign(id).await;
+    }
+    catalog.sign(QUIET).await;
+
+    let _limit = lower_max_binds_for_tests(3);
+    let mut renumbered = ids
+        .iter()
+        .cloned()
+        .collect::<std::collections::BTreeSet<_>>();
+    renumbered.insert(QUIET.to_string());
+    SqlRuntime::run_in_transaction(&catalog.datastore, "episode_lookup_retry_test", move |tx| {
+        let renumbered = renumbered.clone();
+        Box::pin(async move { super::retry_parked_episodes_tx(tx, renumbered).await })
+    })
+    .await
+    .expect("forget signatures");
+
+    let mut signed = HashMap::new();
+    for id in &ids {
+        signed.insert(id.clone(), catalog.signed(id).await);
+    }
+    assert!(signed.values().all(|signed| !signed), "{signed:?}");
+    assert!(catalog.signed(QUIET).await);
+}
+
+const PARKED_BY_TITLE_INDEX: &str = "idx_library_scan_unmatched_items_title_id";
+
+fn planned_statements() -> [(String, Vec<SqlArg>); 2] {
+    let title = || SqlArg::Text(WAITING.to_string());
+    [
+        (forget_probes_sql(1), vec![title(), parked_reason()]),
+        (
+            NUMBERING_BEFORE_WRITE_SQL.to_string(),
+            vec![title(), parked_reason()],
+        ),
+    ]
+}
+
+#[tokio::test]
+async fn sqlite_reads_parked_items_through_the_title_index() {
+    let datastore = sqlite_datastore().await;
+    for (sql, args) in planned_statements() {
+        let plan = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            &format!("EXPLAIN QUERY PLAN {sql}"),
+            &args,
+        )
+        .await
+        .expect("explain")
+        .iter()
+        .map(|row| row.text("detail").expect("detail"))
+        .collect::<Vec<_>>();
+        assert!(
+            plan.iter()
+                .any(|line| line.contains(PARKED_BY_TITLE_INDEX) && line.contains("title_id=?")),
+            "{plan:?}"
+        );
+        assert!(!plan.iter().any(|line| line.contains("SCAN")), "{plan:?}");
+    }
+}
+
+#[tokio::test]
+async fn postgres_numbering_writes_retry_only_the_waiting_title() {
+    let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+        eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+        return;
+    };
+    let admin = sqlx::PgPool::connect(&url).await.unwrap();
+    let schema = format!("episode_lookup_retry_{}", uuid::Uuid::new_v4().simple());
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_with(options.options([("search_path", schema.as_str())]))
+        .await
+        .unwrap();
+    scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(&pool, None)
+        .await
+        .unwrap();
+    let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    numbering_writes_retry_only_the_waiting_title(datastore.clone()).await;
+
+    // Enough parked rows for the planner to prefer an index over a scan.
+    sqlx::raw_sql(
+        "INSERT INTO library_scan_unmatched_items
+             (id, library_id, facet, status, title_id, scan_session_id, scan_root, item_path,
+              display_name, query, reason_code, created_at, updated_at)
+         SELECT 'bulk-' || n, 'library-synthetic', 'anime', 'pending', 'bulk-title-' || (n % 5000),
+                'session-synthetic', '/library', '/library/bulk/' || n, 'bulk', 'bulk',
+                'episode_lookup_failed', now(), now()
+           FROM generate_series(1, 20000) AS n;
+         ANALYZE library_scan_unmatched_items;
+         ANALYZE library_probe_signatures;
+         ANALYZE titles;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (sql, args) in planned_statements() {
+        let plan = SqlRuntime::fetch_all(datastore.read_exec(), &format!("EXPLAIN {sql}"), &args)
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("QUERY PLAN").unwrap())
+            .collect::<Vec<_>>();
+        assert!(
+            plan.iter().any(|line| line.contains(PARKED_BY_TITLE_INDEX)),
+            "{plan:#?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|line| line.contains("Seq Scan on library_scan_unmatched_items")),
+            "{plan:#?}"
+        );
+    }
+
+    pool.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&admin)
+        .await
+        .unwrap();
+}
