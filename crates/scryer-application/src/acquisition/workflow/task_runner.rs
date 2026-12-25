@@ -1174,6 +1174,15 @@ fn submission_blocks_search_for_wanted_item(
         return false;
     }
 
+    submission_blocks_search(submission, dl_snapshot, tracked_state, scope_is_occupied)
+}
+
+fn submission_blocks_search(
+    submission: &DownloadSubmission,
+    dl_snapshot: &DownloadClientSnapshot,
+    tracked_state: Option<scryer_domain::TrackedDownloadState>,
+    scope_is_occupied: bool,
+) -> bool {
     if matches!(
         tracked_state,
         Some(
@@ -1215,7 +1224,7 @@ fn submission_blocks_search_for_wanted_item(
         tracing::info!(
             client_id = ?submission.download_client_id,
             download_id = %submission.download_id,
-            title_id = %item.title_id,
+            title_id = %submission.title_id,
             "client state unknown; acquisition deferred"
         );
         return true;
@@ -4460,7 +4469,7 @@ where
             if pack_stage_only
                 && let Some(due) = due_by_slot.get(&target.profile_slot)
                 && let Err(error) = propose_tmdb_release_packs(
-                    app, &context, target, due, cycle, availability, indexer_hosts, now, &mut session,
+                    app, &context, target, due, cycle, dl_snapshot, availability, indexer_hosts, now, &mut session,
                 ).await
             {
                 warn!(title_id = context.title.id.as_str(), %error, "release season pack search failed");
@@ -4898,6 +4907,7 @@ async fn propose_tmdb_release_packs(
     target: &crate::acquisition::targets::AcquisitionTarget,
     due: &HashSet<&str>,
     cycle: &BackgroundAcquisitionCycleCoordinator,
+    dl_snapshot: &DownloadClientSnapshot,
     availability: &crate::acquisition::convergence::SchedulerAvailability,
     indexer_hosts: &HashMap<String, String>,
     now: &DateTime<Utc>,
@@ -4937,6 +4947,20 @@ async fn propose_tmdb_release_packs(
         .filter(|cutoff| cutoff.profile_slot == *slot)
         .filter_map(|cutoff| cutoff.episode_id.as_deref())
         .collect::<HashSet<_>>();
+    let intent = session.intent();
+    let claimed = cycle.claimed_episode_ids(slot);
+    // Occupied episodes are excluded separately, so these are initial acquisitions.
+    let blocking_scopes = context.submissions.iter().filter(|submission| {
+        submission.profile_slot == *slot
+            && submission_blocks_search(
+                submission,
+                dl_snapshot,
+                context.tracked_states
+                    .get(&crate::contracts::ClientJobLocator::from_submission(submission))
+                    .copied(),
+                false,
+            )
+    }).map(|submission| &submission.scope).collect::<Vec<_>>();
     let cooled = session.failed_season_packs(app, context, now).await?;
     let mut projections = bridge.seasons.iter().filter_map(|season| {
         let season_num = u32::try_from(season.index).ok()?;
@@ -4949,7 +4973,11 @@ async fn propose_tmdb_release_packs(
             crate::anime_numbering::tmdb_release_season_pack(&bridge, title, &catalog, season_num)?;
         if projection.season != catalog_season
             || projection.episode_ids.iter().any(|id| {
-                occupied.contains(id.as_str()) || cooled.translated_episode_ids.contains(id)
+                occupied.contains(id.as_str())
+                    || claimed.contains(id)
+                    || cooled.translated_episode_ids.contains(id)
+                    || (!intent.is_interactive()
+                        && context.episodes_by_id.get(id).is_some_and(|episode| !episode.monitored))
             })
             || projection.episode_ids.iter().filter(|id| due.contains(id.as_str())).count() < minimum
         {
@@ -4960,8 +4988,27 @@ async fn propose_tmdb_release_packs(
     }).collect::<Vec<_>>();
     projections.sort_unstable_by_key(|(season, _)| *season);
 
-    let intent = session.intent();
+    if projections.is_empty() {
+        return Ok(());
+    }
+    // Pauses are respected even for operator searches, just as in admission.
+    let paused_scopes = app.paused_acquisition_scopes(&title.id).await?;
     for (season, episode_ids) in projections {
+        if !blocking_scopes.is_empty() || !paused_scopes.is_empty() {
+            let collection_ids = episode_ids.iter()
+                .filter_map(|id| context.episodes_by_id.get(id)?.collection_id.clone())
+                .collect::<Vec<_>>();
+            let membership = ScopeMembership {
+                episode_ids: &episode_ids,
+                collection_ids: &collection_ids,
+                series_movie_link_id: None,
+            };
+            if blocking_scopes.iter().copied().chain(&paused_scopes)
+                .any(|scope| submission_scope_intersects(scope, &membership))
+            {
+                continue;
+            }
+        }
         if session.proposals.iter().any(|proposal| {
             proposal.profile_slot == *slot && episode_ids.iter().any(|id| proposal.covers_episode(id))
         }) {
@@ -5783,14 +5830,6 @@ async fn process_single_target(
                     // no bar to name.
                     .map(|candidate| (candidate, annotated_auto_decision_code(candidate), None))
                     .collect::<Vec<_>>();
-                let eligible = pack_results
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, candidate)| {
-                        candidate_is_season_pack_for_season(candidate, season_num) && candidate.auto_eligible == Some(true)
-                    })
-                    .map(|(index, _)| index)
-                    .collect::<Vec<_>>();
                 record_release_decisions(app, item, title, &pack_decisions, now).await;
                 for (_, decision_code, _) in pack_decisions {
                     // `AlreadyActive` only. That pack is already downloading,
@@ -5810,6 +5849,15 @@ async fn process_single_target(
                 // above stays: the query, the decision rows, and the
                 // `AlreadyActive` suppression are facts about the world, not
                 // preferences waiting on an arbitration.
+                let eligible = pack_results
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, candidate)| {
+                        candidate_is_season_pack_for_season(candidate, season_num)
+                            && candidate.auto_eligible == Some(true)
+                    })
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>();
                 if !eligible.is_empty() {
                     let mut episode_ids = recovered_scope_episode_ids(
                         app,

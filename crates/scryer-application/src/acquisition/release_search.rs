@@ -3753,7 +3753,10 @@ impl AppUseCase {
         search_title
     }
 
-    async fn paused_acquisition_scopes(&self, title_id: &str) -> AppResult<Vec<SubmissionScope>> {
+    pub(crate) async fn paused_acquisition_scopes(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<SubmissionScope>> {
         Ok(self
             .services
             .workflow
