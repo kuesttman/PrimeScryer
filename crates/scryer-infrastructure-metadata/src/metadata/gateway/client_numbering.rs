@@ -178,28 +178,39 @@ fn replace_legacy_ranges(legacy: &mut NumberingBridge, tmdb: &NumberingBridge) -
 }
 
 fn legacy_destinations_exist(legacy: &NumberingBridge, catalog: &CatalogCoordinates) -> bool {
+    let mut coordinates = catalog.episodes.iter().copied().collect::<Vec<_>>();
+    coordinates.sort_unstable();
     legacy
         .seasons
         .iter()
         .flat_map(|entry| &entry.ranges)
         .all(|range| {
-            let community_end = range.community_episode_end.and_then(|end| {
-                range
-                    .tvdb_episode_start
-                    .checked_add(end.checked_sub(range.community_episode_start)?)
-            });
+            let season = range.tvdb_season;
+            let start = range.tvdb_episode_start;
+            let community_end = if let Some(end) = range.community_episode_end {
+                let Some(end) = end
+                    .checked_sub(range.community_episode_start)
+                    .and_then(|length| start.checked_add(length))
+                else {
+                    return false;
+                };
+                Some(end)
+            } else {
+                None
+            };
             let end = match (community_end, range.tvdb_episode_end) {
                 (Some(left), Some(right)) => left.min(right),
                 (Some(end), None) | (None, Some(end)) => end,
-                (None, None) => catalog
-                    .last_episode
-                    .get(&range.tvdb_season)
-                    .copied()
-                    .unwrap_or(0),
+                (None, None) => catalog.last_episode.get(&season).copied().unwrap_or(0),
             };
-            range.tvdb_episode_start <= end
-                && (range.tvdb_episode_start..=end)
-                    .all(|episode| catalog.episodes.contains(&(range.tvdb_season, episode)))
+            let (Ok(first), Ok(last)) = (
+                coordinates.binary_search(&(season, start)),
+                coordinates.binary_search(&(season, end)),
+            ) else {
+                return false;
+            };
+            usize::try_from(i64::from(end) - i64::from(start))
+                .is_ok_and(|span| last.checked_sub(first) == Some(span))
         })
 }
 
