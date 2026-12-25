@@ -66,6 +66,8 @@ pub(crate) struct HttpEngineLimits {
 struct EngineInner {
     document: HttpQueueDocument,
     running: HashMap<String, RunningJob>,
+    // This job counts toward admission before the writer publishes it.
+    pending_catalog_download_id: Option<Option<String>>,
     catalog_retries: HashMap<String, CatalogLinkRetry>,
 }
 
@@ -447,48 +449,112 @@ impl HttpEngine {
     /// write after, so a burst of requests waiting behind one write is served
     /// by the next single write of the newest state.
     async fn persist(&self) -> AppResult<()> {
+        self.persist_with_catalog_job(None).await.map(|_| ())
+    }
+
+    async fn persist_with_catalog_job(&self, job: Option<HttpJob>) -> AppResult<Vec<String>> {
         let requested = self.persist_requests.fetch_add(1, Ordering::AcqRel) + 1;
         let mut covered = self.save_lock.lock().await;
-        if *covered >= requested {
-            return Ok(());
+        if job.is_none() && *covered >= requested {
+            return Ok(Vec::new());
         }
         let covers = self.persist_requests.load(Ordering::Acquire);
-        // Copy under the lock, serialize and write after releasing it.
-        let snapshot = self.inner.lock().await.document.clone();
-        self.store.save(&snapshot).await?;
+        let mut snapshot = {
+            let mut inner = self.inner.lock().await;
+            if let Some(job) = &job {
+                self.check_admission(&inner, job)?;
+                inner.pending_catalog_download_id = Some(job.download_id.clone());
+            }
+            inner.document.clone()
+        };
+        let pruned = if let Some(job) = &job {
+            snapshot.jobs.push(job.clone());
+            prune_finished(&mut snapshot, self.queue_limits.retained)
+        } else {
+            Vec::new()
+        };
+        let saved = self.store.save(&snapshot).await;
+        if let Some(job) = job {
+            let mut inner = self.inner.lock().await;
+            inner.pending_catalog_download_id = None;
+            if saved.is_ok() {
+                let pruned_ids: std::collections::HashSet<_> = pruned.iter().collect();
+                inner
+                    .document
+                    .jobs
+                    .retain(|job| !pruned_ids.contains(&job.id));
+                inner.document.jobs.push(job);
+            } else {
+                // A failure after rename leaves the on-disk result uncertain.
+                self.has_queue_document.store(false, Ordering::Release);
+            }
+        }
+        saved?;
         self.has_queue_document.store(true, Ordering::Release);
-        drop(snapshot);
         *covered = covers;
         #[cfg(test)]
         self.document_writes.fetch_add(1, Ordering::Relaxed);
         self.revision.send_modify(|revision| *revision += 1);
+        Ok(pruned)
+    }
+
+    fn check_admission(&self, inner: &EngineInner, job: &HttpJob) -> AppResult<()> {
+        let active = inner
+            .document
+            .jobs
+            .iter()
+            .filter(|job| !job.state.is_terminal())
+            .count()
+            + usize::from(inner.pending_catalog_download_id.is_some());
+        if active >= self.queue_limits.active {
+            return Err(AppError::download_submit_unavailable(format!(
+                "the HTTP downloader already holds {} unfinished downloads",
+                self.queue_limits.active
+            )));
+        }
+        if let Some(id) = &job.download_id
+            && (inner
+                .pending_catalog_download_id
+                .as_ref()
+                .and_then(Option::as_ref)
+                == Some(id)
+                || inner
+                    .document
+                    .jobs
+                    .iter()
+                    .any(|existing| existing.download_id.as_ref() == Some(id)))
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED,
+                "this download was already submitted to the HTTP downloader",
+            ));
+        }
         Ok(())
     }
 
     pub(crate) async fn add_job(self: &Arc<Self>, job: HttpJob) -> AppResult<()> {
         self.ensure_started().await?;
+        if super::catalog_job(&job) {
+            // Let the writer settle the admission even if the requester is dropped.
+            let engine = Arc::clone(self);
+            return self
+                .tasks
+                .spawn(async move {
+                    let pruned = engine.persist_with_catalog_job(Some(job)).await?;
+                    engine.forget_progress(&pruned).await;
+                    engine.schedule().await;
+                    Ok(())
+                })
+                .await
+                .map_err(|_| {
+                    AppError::Repository(
+                        "the HTTP queue writer did not finish the submission".into(),
+                    )
+                })?;
+        }
         let pruned = {
             let mut inner = self.inner.lock().await;
-            let active = inner
-                .document
-                .jobs
-                .iter()
-                .filter(|job| !job.state.is_terminal())
-                .count();
-            if active >= self.queue_limits.active {
-                return Err(AppError::download_submit_unavailable(format!(
-                    "the HTTP downloader already holds {} unfinished downloads",
-                    self.queue_limits.active
-                )));
-            }
-            if inner.document.jobs.iter().any(|existing| {
-                existing.download_id.is_some() && existing.download_id == job.download_id
-            }) {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED,
-                    "this download was already submitted to the HTTP downloader",
-                ));
-            }
+            self.check_admission(&inner, &job)?;
             inner.document.jobs.push(job);
             prune_finished(&mut inner.document, self.queue_limits.retained)
         };

@@ -2123,6 +2123,31 @@ async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops(
 }
 
 #[tokio::test]
+async fn catalog_job_is_not_visible_after_queue_save_fails() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
+        use scryer_domain::download_identity::DownloadId;
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = config(dir.path(), serde_json::json!({}));
+        config.is_enabled = false;
+        let client = client(&config);
+        let engine = client.engine();
+        engine.ensure_started().await.unwrap();
+        let store = HttpStateStore::for_client(dir.path(), &config.id);
+        tokio::fs::create_dir_all(store.path()).await.unwrap();
+
+        let id = DownloadId::new();
+        let mut job = seeded_job(dir.path(), "", 0);
+        job.files[0].link_key = Some(offer_download_link_key(id));
+        assert!(engine.add_job(job.clone()).await.is_err());
+        assert!(engine.job(&job.id).await.unwrap().is_none());
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn configured_http_queue_capacity_changes_admission_and_retention() {
     const CHILD: &str = "SCRYER_TEST_HTTP_QUEUE_CAPACITY";
     if std::env::var_os(CHILD).is_none() {
