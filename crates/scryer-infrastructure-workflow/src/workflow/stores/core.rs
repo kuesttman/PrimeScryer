@@ -294,6 +294,11 @@ pub async fn append_prepared_domain_events_tx(
             &format!("{APPEND_DOMAIN_EVENT_INSERT_COLUMNS} VALUES {values} RETURNING {DOMAIN_EVENT_ENVELOPE_COLUMNS}"),
             &args,
         ).await?;
+        if rows.len() != chunk.len() {
+            return Err(AppError::Repository(
+                "domain event insert did not return every event".into(),
+            ));
+        }
         for row in rows {
             let event_id = row.text("event_id")?;
             let payload = payloads.get(event_id.as_str()).ok_or_else(|| {

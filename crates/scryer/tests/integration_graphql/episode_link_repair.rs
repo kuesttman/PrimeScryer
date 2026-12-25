@@ -180,13 +180,13 @@ async fn graphql_episode_link_repair_previews_applies_records_and_reverts() {
         vec![(first.id.clone(), "additional".to_string())]
     );
 
-    // Fail the durable event write after the repository has attempted the
-    // link writes. The failed mutation must leave the old link and allow
-    // retrying the same fingerprint.
+    // Suppress the durable event after the repository has attempted the
+    // link writes. Even when SQL reports success, a missing event must
+    // roll back the links and allow retrying the same fingerprint.
     sqlx::query(
         "CREATE TRIGGER fail_repair_history BEFORE INSERT ON domain_events
          WHEN NEW.event_type = 'media_file_reassigned'
-         BEGIN SELECT RAISE(ABORT, 'synthetic history failure'); END",
+         BEGIN SELECT RAISE(IGNORE); END",
     )
     .execute(ctx.db.pool())
     .await
