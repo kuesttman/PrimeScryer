@@ -39,7 +39,13 @@ pub(super) fn apply_numbering(
 ) {
     let bridge = item.and_then(|item| {
         let catalog = CatalogCoordinates::from_episodes(&metadata.episodes);
-        let tmdb = validate(item, &catalog)?;
+        let tmdb = match validate(item, &catalog) {
+            Ok(map) => map?,
+            Err(reason) => {
+                tracing::debug!(title_id = ?metadata.smg_id, reason, "discarding TMDB release numbering");
+                return None;
+            }
+        };
         if let Some(legacy) = &mut metadata.anime_numbering_bridge {
             if replace_legacy_ranges(legacy, &tmdb) {
                 return None;
@@ -82,7 +88,10 @@ impl CatalogCoordinates {
     }
 }
 
-fn validate(item: EpisodeNumberingItem, catalog: &CatalogCoordinates) -> Option<NumberingBridge> {
+fn validate(
+    item: EpisodeNumberingItem,
+    catalog: &CatalogCoordinates,
+) -> Result<Option<NumberingBridge>, &'static str> {
     let mut seasons = BTreeMap::new();
     let mut community = HashSet::new();
     let mut destinations = HashSet::new();
@@ -96,17 +105,18 @@ fn validate(item: EpisodeNumberingItem, catalog: &CatalogCoordinates) -> Option<
             || range.tmdb_end < range.tmdb_start
             || range.community_end - range.community_start != range.tmdb_end - range.tmdb_start
         {
-            return None;
+            return Err("invalid_range");
         }
         for (episode, tmdb_episode) in
             (range.community_start..=range.community_end).zip(range.tmdb_start..=range.tmdb_end)
         {
             let target = (range.tmdb_season, tmdb_episode);
-            if !catalog.episodes.contains(&target)
-                || !destinations.insert(target)
-                || !community.insert((range.community_season, episode))
+            if !catalog.episodes.contains(&target) {
+                return Err("missing_tmdb_episode");
+            }
+            if !destinations.insert(target) || !community.insert((range.community_season, episode))
             {
-                return None;
+                return Err("overlapping_ranges");
             }
         }
         changed |= range.community_season != range.tmdb_season
@@ -130,11 +140,11 @@ fn validate(item: EpisodeNumberingItem, catalog: &CatalogCoordinates) -> Option<
             tvdb_episode_end: Some(range.tmdb_end),
         });
     }
-    changed.then(|| NumberingBridge {
+    Ok(changed.then(|| NumberingBridge {
         source: NumberingBridgeSource::TmdbRelease,
         seasons: seasons.into_values().collect(),
         ..Default::default()
-    })
+    }))
 }
 
 fn replace_legacy_ranges(legacy: &mut NumberingBridge, tmdb: &NumberingBridge) -> bool {
@@ -259,6 +269,8 @@ mod tests {
             serde_json::from_value(value).unwrap(),
             &CatalogCoordinates::from_episodes(&series.episodes),
         )
+        .ok()
+        .flatten()
     }
 
     #[test]
@@ -341,6 +353,41 @@ mod tests {
                 assert_eq!(bridge.source, NumberingBridgeSource::TmdbRelease);
             }
         }
+    }
+
+    #[test]
+    fn legacy_open_last_range_rebases_when_episode_count_closes_the_entry() {
+        let mut series = series();
+        let mut expected = read(payload(), &series).unwrap();
+        expected.source = NumberingBridgeSource::AnimeCommunity;
+        expected.seasons[1]
+            .titles
+            .push("Harbor Lights Second Cour".into());
+        let mut legacy = expected.clone();
+        let range = legacy.seasons[1].ranges.last_mut().unwrap();
+        range.community_episode_end = None;
+        range.tvdb_season = 2;
+        range.tvdb_episode_start = 1;
+        range.tvdb_episode_end = None;
+        series.anime_numbering_bridge = Some(legacy);
+        apply_numbering(
+            &mut series,
+            serde_json::from_value(payload()).unwrap(),
+            None,
+        );
+        assert_eq!(series.anime_numbering_bridge, Some(expected));
+    }
+
+    #[test]
+    fn validation_distinguishes_identity_from_a_rejected_map() {
+        let catalog = CatalogCoordinates::from_episodes(&series().episodes);
+        let mut value = payload();
+        value["ranges"].as_array_mut().unwrap().truncate(1);
+        let item = || serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(validate(item(), &catalog), Ok(None));
+        let mut rejected: EpisodeNumberingItem = item();
+        rejected.ranges[0].tmdb_season = 2;
+        assert_eq!(validate(rejected, &catalog), Err("missing_tmdb_episode"));
     }
 
     #[test]
