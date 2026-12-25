@@ -3206,4 +3206,103 @@ mod tests {
             "canonical_download_id = COALESCE(excluded.canonical_download_id, imports.canonical_download_id)"
         ));
     }
+
+    #[test]
+    fn episode_link_repair_encodes_five_thousand_double_episode_changes() {
+        use scryer_domain::{
+            DomainEventActorKind, DomainEventPayload, DomainEventStream,
+            EpisodeLinkRepairFileChange, EpisodeLinkRepairLink, MediaFacet,
+            MediaFileReassignedEventData, NewDomainEvent, TitleContextSnapshot,
+            record_episode_link_repair,
+        };
+
+        let mut events = Vec::new();
+        let mut changes = Vec::new();
+        for index in 0..5000 {
+            let uuid = |n| format!("00000000-0000-4000-8000-{n:012x}");
+            let links = |offset| {
+                (0..2)
+                    .map(|link| EpisodeLinkRepairLink {
+                        episode_id: uuid(index * 4 + offset + link),
+                        primary: true,
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let change = EpisodeLinkRepairFileChange {
+                file_id: uuid(index),
+                profile_slot: Some(String::new()),
+                before: links(0),
+                after: links(2),
+            };
+            let file_path = format!("/synthetic/Show/Show - S01E{index:04}.mkv");
+            events.push(NewDomainEvent {
+                event_id: uuid(index),
+                occurred_at: chrono::Utc::now(),
+                actor_kind: DomainEventActorKind::System,
+                actor_user_id: None,
+                actor_display_name: "System".into(),
+                title_id: Some("title".into()),
+                facet: Some(MediaFacet::Series),
+                correlation_id: None,
+                causation_id: None,
+                schema_version: 1,
+                stream: DomainEventStream::Title {
+                    title_id: "title".into(),
+                },
+                payload: DomainEventPayload::MediaFileReassigned(MediaFileReassignedEventData {
+                    title: TitleContextSnapshot {
+                        title_name: "Show".into(),
+                        facet: MediaFacet::Series,
+                        external_ids: Default::default(),
+                        poster_url: None,
+                        year: None,
+                    },
+                    file_id: change.file_id.clone(),
+                    previous_path: file_path.clone(),
+                    file_path,
+                    previous_episode_ids: change
+                        .before
+                        .iter()
+                        .map(|link| link.episode_id.clone())
+                        .collect(),
+                    episode_ids: change
+                        .after
+                        .iter()
+                        .map(|link| link.episode_id.clone())
+                        .collect(),
+                    demoted_file_ids: Vec::new(),
+                    episode_link_repair: None,
+                    episode_link_repair_blocks: None,
+                }),
+            });
+            changes.push(change);
+        }
+        record_episode_link_repair(
+            &mut events,
+            "episode-link-repair:run",
+            changes.iter().cloned(),
+        );
+        let mut encoder = DomainEventPayloadEncoder::new();
+        for (index, (event, change)) in events.into_iter().zip(changes).enumerate() {
+            let expected_id = if index == 0 {
+                "episode-link-repair:run".into()
+            } else {
+                format!("episode-link-repair:run:{index}")
+            };
+            assert_eq!(event.event_id, expected_id);
+            let (encoded, _) = encoder
+                .encode_with_stored_json(serde_json::to_value(event.payload).unwrap())
+                .expect("encode one repair block");
+            let restored: DomainEventPayload =
+                serde_json::from_value(decode_domain_event_payload(&encoded).unwrap()).unwrap();
+            let DomainEventPayload::MediaFileReassigned(data) = restored else {
+                panic!("unexpected event")
+            };
+            assert_eq!(data.episode_link_repair, Some(vec![change]));
+            assert_eq!(
+                data.episode_link_repair_blocks,
+                (index == 0).then_some(5000)
+            );
+        }
+    }
 }
