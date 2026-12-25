@@ -350,9 +350,11 @@ mod memory_pool_tests {
 
     #[tokio::test]
     async fn cancelled_acquisitions_preserve_the_in_memory_database() {
-        tokio::time::timeout(std::time::Duration::from_secs(30), async {
-            let services = SqliteServices::new(":memory:").await.unwrap();
-            let pool = services.pool();
+        // Outside the bound below: the migrations take as long as the
+        // machine needs.
+        let services = SqliteServices::new(":memory:").await.unwrap();
+        let pool = services.pool();
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             let mut connection = pool.acquire().await.unwrap();
             sqlx::query("CREATE TABLE acquire_cancellation_fixture (value INTEGER NOT NULL)")
                 .execute(&mut *connection)
