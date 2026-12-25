@@ -3592,6 +3592,23 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
+    /// List the newest finished run of each library scan and background refresh
+    /// job that stored its counts. A newer run that is still active, failed or
+    /// was cancelled does not hide it; a job with no such run is absent.
+    /// Requires system settings management.
+    async fn latest_completed_library_scan_runs(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<JobRunPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let runs = app
+            .list_latest_completed_library_scan_runs(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(runs.into_iter().map(from_job_run).collect())
+    }
+
     /// Return discovery home results using optional facet, filter, and pagination input.
     async fn discovery_home(
         &self,

@@ -1077,6 +1077,91 @@ async fn latest_job_runs_report_each_job_even_when_another_fills_the_recent_wind
 }
 
 #[tokio::test]
+async fn latest_completed_library_scans_survive_a_newer_run_and_need_system_settings() {
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let (base_app, admin) = bootstrap();
+    let app = base_app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let mut member = admin.clone();
+    member.id = "member".to_string();
+    member.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    let now = chrono::Utc::now();
+    let counts = r#"{"scanned":100,"unmatched":10}"#;
+    for (id, key, status, summary_json, hours_ago) in [
+        (
+            "movies-done",
+            JobKey::LibraryScanMovies,
+            JobRunStatus::Completed,
+            Some(counts),
+            6,
+        ),
+        (
+            "movies-running",
+            JobKey::LibraryScanMovies,
+            JobRunStatus::Running,
+            None,
+            0,
+        ),
+        (
+            "series-warned",
+            JobKey::BackgroundLibraryRefreshSeries,
+            JobRunStatus::Warning,
+            Some(counts),
+            5,
+        ),
+        (
+            "series-failed",
+            JobKey::BackgroundLibraryRefreshSeries,
+            JobRunStatus::Failed,
+            None,
+            1,
+        ),
+        // Not a library scan, so never part of the answer.
+        (
+            "housekeeping-done",
+            JobKey::Housekeeping,
+            JobRunStatus::Completed,
+            Some(counts),
+            2,
+        ),
+    ] {
+        let mut record = test_job_run_record(
+            id,
+            key,
+            status,
+            now - chrono::Duration::hours(hours_ago),
+            None,
+        );
+        record.summary_json = summary_json.map(str::to_string);
+        job_runs.seed(record).await;
+    }
+
+    let completed = app
+        .list_latest_completed_library_scan_runs(&admin)
+        .await
+        .expect("list latest completed library scans");
+    assert_eq!(
+        completed
+            .iter()
+            .map(|run| (run.id.as_str(), run.status))
+            .collect::<Vec<_>>(),
+        vec![
+            ("movies-done", JobRunStatus::Completed),
+            ("series-warned", JobRunStatus::Warning),
+        ]
+    );
+    assert!(
+        completed
+            .iter()
+            .all(|run| run.summary_json.as_deref() == Some(counts))
+    );
+
+    assert!(matches!(
+        app.list_latest_completed_library_scan_runs(&member).await,
+        Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
+    ));
+}
+
+#[tokio::test]
 async fn actor_scoped_job_history_reads_do_not_replay_domain_events() {
     let job_runs = Arc::new(RecordingJobRunRepo::default());
     let domain_events = Arc::new(MockDomainEventRepo::default());

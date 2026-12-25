@@ -1274,6 +1274,28 @@ impl AppUseCase {
         Ok(runs)
     }
 
+    /// The newest run of each library scan and background refresh that
+    /// finished and stored its counts. A scan now running, or a newer one
+    /// that failed or was cancelled, does not hide it, so the counts of the
+    /// last finished scan stay readable while the next one works.
+    pub async fn list_latest_completed_library_scan_runs(
+        &self,
+        actor: &User,
+    ) -> AppResult<Vec<JobRun>> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?;
+        let records = self
+            .services
+            .events
+            .job_runs
+            .list_latest_completed_job_run_per_job_key(&crate::jobs::LIBRARY_SCAN_JOB_KEYS)
+            .await?;
+        Ok(records
+            .iter()
+            .map(|record| JobRun::from_record(record, None))
+            .collect())
+    }
+
     pub async fn discovery_sync_status(&self, actor: &User) -> AppResult<DiscoverySyncStatus> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;

@@ -31664,6 +31664,13 @@ type QueryRoot {
 	"""
 	latestJobRuns: [JobRunPayload!]!
 	"""
+	List the newest finished run of each library scan and background refresh
+	job that stored its counts. A newer run that is still active, failed or
+	was cancelled does not hide it; a job with no such run is absent.
+	Requires system settings management.
+	"""
+	latestCompletedLibraryScanRuns: [JobRunPayload!]!
+	"""
 	Return discovery home results using optional facet, filter, and pagination input.
 	"""
 	discoveryHome(

@@ -9582,6 +9582,17 @@ pub trait JobRunRepository: Send + Sync {
         Ok(runs)
     }
 
+    /// The newest run of each key that ended completed or with a warning and
+    /// stored a summary, in the order the keys are given. A newer run that is
+    /// still active, failed or was cancelled does not hide it; a key with no
+    /// such run contributes nothing.
+    async fn list_latest_completed_job_run_per_job_key(
+        &self,
+        _job_keys: &[JobKey],
+    ) -> AppResult<Vec<JobRunRecord>> {
+        Ok(Vec::new())
+    }
+
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>>;
 
     /// Fail every persisted run still in a non-terminal state and return the

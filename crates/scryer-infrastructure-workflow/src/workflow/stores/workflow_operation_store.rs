@@ -715,6 +715,45 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
+    async fn list_latest_completed_job_run_per_job_key(
+        &self,
+        job_keys: &[JobKey],
+    ) -> AppResult<Vec<JobRunRecord>> {
+        if job_keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Each arm walks `(job_key, started_at DESC)` from the newest run of
+        // its key and stops at the first one that finished with a summary, so
+        // it passes only the runs started after that one.
+        let finished = format!(
+            "'{}', '{}'",
+            JobRunStatus::Completed.as_str(),
+            JobRunStatus::Warning.as_str()
+        );
+        let arms = Vec::from_fn(job_keys.len(), |arm| {
+            format!(
+                "SELECT {arm} AS latest_arm, newest.* FROM (
+                         SELECT * FROM workflow_operations
+                         WHERE job_key = {{}}
+                           AND status IN ({finished})
+                           AND summary_json IS NOT NULL
+                         ORDER BY started_at DESC LIMIT 1
+                     ) newest"
+            )
+        })
+        .join(" UNION ALL ");
+        let sql = format!("SELECT * FROM ({arms}) latest ORDER BY latest_arm");
+        let args = job_keys
+            .iter()
+            .map(|job_key| SqlArg::Text(job_key.as_str().to_string()))
+            .collect::<Vec<_>>();
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
+            .collect()
+    }
+
     async fn update_job_run_control_status(
         &self,
         run_id: &str,

@@ -924,6 +924,156 @@ async fn latest_run_per_job_key_matches_one_read_per_key() {
 }
 
 #[tokio::test]
+async fn latest_completed_run_per_job_key_is_not_hidden_by_a_newer_unfinished_run() {
+    let (services, _db) = temp_services("workflow_operation_latest_completed_per_key").await;
+    let now = Utc::now();
+    let days_ago = |days| now - chrono::Duration::days(days);
+    let counts = Some(r#"{"scanned":100,"unmatched":10}"#);
+    for (id, job_key, status, summary_json, started_at) in [
+        // A finished scan, then a newer one still running.
+        (
+            "thornfield-old",
+            JobKey::LibraryScanMovies,
+            "completed",
+            counts,
+            days_ago(9),
+        ),
+        (
+            "thornfield-done",
+            JobKey::LibraryScanMovies,
+            "completed",
+            counts,
+            days_ago(3),
+        ),
+        (
+            "thornfield-running",
+            JobKey::LibraryScanMovies,
+            "running",
+            None,
+            days_ago(0),
+        ),
+        // A scan that ended with a warning, then a failure and a cancellation.
+        (
+            "marrowgate-warned",
+            JobKey::LibraryScanSeries,
+            "warning",
+            counts,
+            days_ago(5),
+        ),
+        (
+            "marrowgate-failed",
+            JobKey::LibraryScanSeries,
+            "failed",
+            counts,
+            days_ago(2),
+        ),
+        (
+            "marrowgate-cancelled",
+            JobKey::LibraryScanSeries,
+            "cancelled",
+            None,
+            days_ago(1),
+        ),
+        // Never finished.
+        (
+            "quillhaven-failed",
+            JobKey::LibraryScanAnime,
+            "failed",
+            None,
+            days_ago(1),
+        ),
+        // The newest finished run stored no counts.
+        (
+            "lowmere-counted",
+            JobKey::BackgroundLibraryRefreshMovies,
+            "completed",
+            counts,
+            days_ago(4),
+        ),
+        (
+            "lowmere-uncounted",
+            JobKey::BackgroundLibraryRefreshMovies,
+            "completed",
+            None,
+            days_ago(1),
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO workflow_operations
+             (id, operation_type, status, started_at, completed_at, created_at, updated_at,
+              job_key, trigger_source, summary_json)
+             VALUES (?, 'latest-completed-test', ?, ?, ?, ?, ?, ?, 'manual', ?)",
+        )
+        .bind(id)
+        .bind(status)
+        .bind(started_at)
+        .bind(started_at)
+        .bind(started_at)
+        .bind(started_at)
+        .bind(job_key.as_str())
+        .bind(summary_json)
+        .execute(&services.pool)
+        .await
+        .expect("seed workflow operation");
+    }
+    let store = workflow_operation_store(&services);
+    // Out of order, with a key that has no finished run in the middle.
+    let keys = [
+        JobKey::LibraryScanSeries,
+        JobKey::LibraryScanAnime,
+        JobKey::BackgroundLibraryRefreshMovies,
+        JobKey::LibraryScanMovies,
+    ];
+    let ids = |runs: &[JobRunRecord]| runs.iter().map(|run| run.id.clone()).collect::<Vec<_>>();
+
+    // The newest run of each key is not the one that carries the counts.
+    let newest = store
+        .list_latest_job_run_per_job_key(&keys)
+        .await
+        .expect("latest run of every key");
+    assert_eq!(
+        ids(&newest),
+        vec![
+            "marrowgate-cancelled",
+            "quillhaven-failed",
+            "lowmere-uncounted",
+            "thornfield-running"
+        ]
+    );
+
+    let completed = store
+        .list_latest_completed_job_run_per_job_key(&keys)
+        .await
+        .expect("latest completed run of every key");
+    assert_eq!(
+        ids(&completed),
+        vec!["marrowgate-warned", "lowmere-counted", "thornfield-done"]
+    );
+    assert_eq!(
+        completed.iter().map(|run| run.job_key).collect::<Vec<_>>(),
+        vec![
+            JobKey::LibraryScanSeries,
+            JobKey::BackgroundLibraryRefreshMovies,
+            JobKey::LibraryScanMovies
+        ]
+    );
+    for run in &completed {
+        let summary: serde_json::Value =
+            serde_json::from_str(run.summary_json.as_deref().expect("stored counts"))
+                .expect("summary is json");
+        assert_eq!(summary["scanned"], 100);
+        assert_eq!(summary["unmatched"], 10);
+    }
+    assert!(
+        store
+            .list_latest_completed_job_run_per_job_key(&[])
+            .await
+            .expect("no keys")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
 async fn operation_type_keyset_paging_reaches_older_runs_without_skipping_timestamp_ties() {
     let (services, _db) = temp_services("workflow_operation_type_keyset_paging").await;
     let store = workflow_operation_store(&services);

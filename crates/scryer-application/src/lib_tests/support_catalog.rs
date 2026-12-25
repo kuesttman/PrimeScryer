@@ -313,6 +313,32 @@ impl JobRunRepository for RecordingJobRunRepo {
         Ok(count)
     }
 
+    async fn list_latest_completed_job_run_per_job_key(
+        &self,
+        job_keys: &[JobKey],
+    ) -> AppResult<Vec<JobRunRecord>> {
+        let runs = self.runs.lock().await;
+        Ok(job_keys
+            .iter()
+            .flat_map(|job_key| {
+                sorted_limited_job_runs(
+                    runs.iter()
+                        .filter(|run| {
+                            run.job_key == *job_key
+                                && matches!(
+                                    run.status,
+                                    JobRunStatus::Completed | JobRunStatus::Warning
+                                )
+                                && run.summary_json.is_some()
+                        })
+                        .cloned()
+                        .collect(),
+                    1,
+                )
+            })
+            .collect())
+    }
+
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>> {
         self.list_active_job_runs_calls
             .fetch_add(1, Ordering::SeqCst);

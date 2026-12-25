@@ -525,6 +525,17 @@ pub const LONG_RUNNING_JOB_KEYS: [JobKey; 14] = [
     JobKey::ArtworkEncoding,
 ];
 
+/// Every job whose run reads one facet's library and stores the scan's
+/// counts as its summary: the scans and the background refreshes.
+pub const LIBRARY_SCAN_JOB_KEYS: [JobKey; 6] = [
+    JobKey::LibraryScanMovies,
+    JobKey::LibraryScanSeries,
+    JobKey::LibraryScanAnime,
+    JobKey::BackgroundLibraryRefreshMovies,
+    JobKey::BackgroundLibraryRefreshSeries,
+    JobKey::BackgroundLibraryRefreshAnime,
+];
+
 /// Operation-type prefix of a user-defined job's runs.
 pub const CUSTOM_JOB_OPERATION_PREFIX: &str = "custom_job:";
 
