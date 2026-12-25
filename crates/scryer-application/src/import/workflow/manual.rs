@@ -963,6 +963,25 @@ async fn manual_import_source_was_already_imported(
     }
 }
 
+async fn queued_http_import_was_already_imported(
+    app: &AppUseCase,
+    source: &AuthorizedManualImportSource,
+    import_id: &str,
+) -> AppResult<bool> {
+    manual_import_source_was_already_imported(app, source, import_id)
+        .await
+        .map_err(defer_manual_import_evidence_error)
+}
+
+fn defer_manual_import_evidence_error(error: AppError) -> AppError {
+    match error {
+        AppError::Repository(_) | AppError::TemporaryUnavailable { .. } => {
+            AppError::ImportEvidenceUnavailable(error.to_string())
+        }
+        other => other,
+    }
+}
+
 /// The refusal a record of the download still stands on: its latest result
 /// ended where only the operator can settle what is on disk. The refusal
 /// carries the record's own reason code where it names a known one.
@@ -5796,9 +5815,16 @@ async fn execute_queued_manual_import_with_outcome_inner(
     let source_identity = &authorized_source.identity;
     let completed = match resolve_authorized_manual_import_source(app, source_identity).await {
         Ok(completed) => completed,
+        Err(error @ (AppError::Repository(_)
+            | AppError::TemporaryUnavailable { .. }
+            | AppError::ImportEvidenceUnavailable(_)))
+            if client_type == "http" =>
+        {
+            return Err(defer_manual_import_evidence_error(error));
+        }
         Err(_) => {
             if client_type == "http"
-                && manual_import_source_was_already_imported(app, &authorized_source, import_id).await?
+                && queued_http_import_was_already_imported(app, &authorized_source, import_id).await?
             {
                 return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
             }
@@ -5807,11 +5833,27 @@ async fn execute_queued_manual_import_with_outcome_inner(
             ));
         }
     };
+    let offer_completion =
+        crate::catalog_sources::offer_downloads::is_offer_completion(&completed);
+    if client_type == "http"
+        && !offer_completion
+        && queued_http_import_was_already_imported(app, &authorized_source, import_id).await?
+    {
+        return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
+    }
     let release_evidence = match payload.release_evidence.clone() {
         Some(release_evidence) => release_evidence,
-        None => resolve_release_evidence_for_completed_download(app, &completed, None).await?,
+        None => resolve_release_evidence_for_completed_download(app, &completed, None)
+            .await
+            .map_err(|error| {
+                if client_type == "http" && !offer_completion {
+                    defer_manual_import_evidence_error(error)
+                } else {
+                    error
+                }
+            })?,
     };
-    if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+    if offer_completion {
         drop(preparation_permit);
         validate_manual_offer_mapping(app, &completed, title_id, &payload.files).await?;
         let (_offer_guard, previous) = match acquire_offer_import_guard(app, &completed, true).await {
@@ -5844,11 +5886,6 @@ async fn execute_queued_manual_import_with_outcome_inner(
             prior_import_proven: imported,
             cleanup_retry: None,
         });
-    }
-    if client_type == "http" && manual_import_source_was_already_imported(app, &authorized_source, import_id).await? {
-        return Ok(QueuedManualImportOutcome::already_imported(
-            import_id, payload,
-        ));
     }
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
