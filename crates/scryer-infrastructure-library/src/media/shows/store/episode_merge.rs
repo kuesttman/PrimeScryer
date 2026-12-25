@@ -669,18 +669,30 @@ async fn rewrite_media_issues(
 /// episode: acceptance can persist the scope again when binding the client job.
 /// Recovery can also end the binding after proving the intent abandoned.
 ///
-/// Counts, not `EXISTS`: Postgres may answer an `EXISTS` here by hashing the
-/// whole table, and both tables grow with activity.
-pub(super) const OPEN_OFFERS: &str =
-    "SELECT d.download_id, d.source_id, d.offer_key_version, d.offer_key,
-            d.target_episode_ids, d.target_scope_key,
-            (SELECT COUNT(*) FROM download_submissions s
-              WHERE s.id = d.download_id AND s.title_id = d.target_title_id
-                AND NULLIF(TRIM(s.download_client_item_id), '') IS NOT NULL) = 0
-            AND (SELECT COUNT(*) FROM download_client_bindings b
-                  WHERE b.download_id = d.download_id AND b.ended_at IS NOT NULL) = 0
-            AS blocks_merge
-       FROM ps_catalog_offer_downloads d WHERE d.closed_at IS NULL AND d.target_title_id = {}";
+/// The fork's columns collate as "C" and win a comparison with an upstream
+/// column, whose primary key then cannot serve it. Both tables grow with
+/// activity, so the ids are compared under the upstream collation. Counts,
+/// not `EXISTS`, which Postgres may answer by hashing the whole table.
+pub(super) fn open_offers_sql(postgres: bool) -> String {
+    let upstream = if postgres {
+        r#" COLLATE "default""#
+    } else {
+        ""
+    };
+    format!(
+        "SELECT d.download_id, d.source_id, d.offer_key_version, d.offer_key,
+                d.target_episode_ids, d.target_scope_key,
+                (SELECT COUNT(*) FROM download_submissions s
+                  WHERE s.id = d.download_id{upstream} AND s.title_id = d.target_title_id
+                    AND NULLIF(TRIM(s.download_client_item_id), '') IS NOT NULL) = 0
+                AND (SELECT COUNT(*) FROM download_client_bindings b
+                      WHERE b.download_id = d.download_id{upstream}
+                        AND b.ended_at IS NOT NULL) = 0
+                AS blocks_merge
+           FROM ps_catalog_offer_downloads d
+          WHERE d.closed_at IS NULL AND d.target_title_id = {{}}"
+    )
+}
 
 /// The closed ones that became a download of the title. A client can finish
 /// before acceptance comes back. Keep an unbound intent until acceptance or
@@ -690,7 +702,7 @@ pub(super) const CLOSED_OFFERS: &str =
             d.target_episode_ids, d.target_scope_key,
             NULLIF(TRIM(s.download_client_item_id), '') IS NULL
             AND (SELECT COUNT(*) FROM download_client_bindings b
-                  WHERE b.download_id = d.download_id AND b.ended_at IS NULL) > 0 AS blocks_merge
+                  WHERE b.download_id = s.id AND b.ended_at IS NULL) > 0 AS blocks_merge
        FROM download_submissions s
        JOIN ps_catalog_offer_downloads d ON d.download_id = s.id
       WHERE s.title_id = {} AND d.closed_at IS NOT NULL";
@@ -719,7 +731,8 @@ impl OfferDownload {
 
 async fn read_offer_downloads(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<Vec<OfferDownload>> {
     let mut offers = Vec::new();
-    for (sql, open) in [(OPEN_OFFERS, true), (CLOSED_OFFERS, false)] {
+    let open_offers = open_offers_sql(matches!(tx, SqlTx::Postgres(_)));
+    for (sql, open) in [(open_offers.as_str(), true), (CLOSED_OFFERS, false)] {
         for row in fetch(tx, sql, &[SqlArg::Text(title_id.to_string())]).await? {
             let blocks_merge = row.bool("blocks_merge")?;
             let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {

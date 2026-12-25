@@ -201,7 +201,7 @@ impl Harness {
         }
     }
 
-    pub(super) fn postgres_engine(&self) -> bool {
+    pub(crate) fn postgres_engine(&self) -> bool {
         matches!(self.datastore, StoreDatastore::Postgres { .. })
     }
 

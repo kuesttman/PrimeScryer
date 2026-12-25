@@ -808,7 +808,7 @@ async fn growing_tables_are_reached_through_an_index(harness: &Harness) {
             decisions,
         ),
         (
-            episode_merge::OPEN_OFFERS.to_string(),
+            episode_merge::open_offers_sql(harness.postgres_engine()),
             1,
             "ps_catalog_offer_downloads",
             "ps_idx_offer_downloads_open_title",
