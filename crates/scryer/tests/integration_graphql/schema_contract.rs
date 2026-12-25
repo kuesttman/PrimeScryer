@@ -2230,9 +2230,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Merged with release 0.24.0: the 27 catalog source and comparison
     // types on top of its 1335 make 1362.
     // Catalog offer downloads add one payload, two inputs, and one enum.
+    // A page of catalog sources lists the comparison state of each source
+    // through CatalogSourceComparisonPayload: 1368->1369.
+    assert!(public_type_names.contains(&"CatalogSourceComparisonPayload"));
     assert_eq!(
         public_types.len(),
-        1368,
+        1369,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2399,7 +2402,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // decision and decision page objects: OBJECT 599->606.
     // Merged with release 0.24.0: the 13 catalog objects on top of its 702
     // make 715.
-    assert_eq!(kind_count("OBJECT"), 717);
+    // CatalogSourceComparisonPayload: 717->718.
+    assert_eq!(kind_count("OBJECT"), 718);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

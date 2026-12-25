@@ -1578,6 +1578,140 @@ async fn assert_catalog_aggregate_sorts(datastore: StoreDatastore) {
         )
     };
     assert_eq!(by_root_chunked, grouped);
+
+    // The estimable live-file predicate changes the plan, never the figures:
+    // each root's bytes equal those of the statement as it was before.
+    let root_rows = |rows: Vec<scryer_application::LibraryRootManagedBytes>| {
+        let mut rows = rows
+            .into_iter()
+            .map(|row| (row.library_id, row.root_folder_id, row.managed_bytes))
+            .collect::<Vec<_>>();
+        rows.sort();
+        rows
+    };
+    let (sql, args) = previous_library_root_managed_bytes_sql(dialect, &libraries);
+    let previous_root_rows = root_rows(
+        SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| scryer_application::LibraryRootManagedBytes {
+                library_id: row.text("library_id").unwrap(),
+                root_folder_id: row
+                    .opt_text("root_folder_id")
+                    .unwrap()
+                    .filter(|id| !id.trim().is_empty()),
+                managed_bytes: row.i64("managed_bytes").unwrap(),
+            })
+            .collect(),
+    );
+    assert!(
+        !previous_root_rows.is_empty(),
+        "the fixtures hold tracked bytes per root"
+    );
+    assert_eq!(
+        root_rows(
+            TitleRepository::list_library_root_managed_bytes(&store, &libraries)
+                .await
+                .unwrap()
+        ),
+        previous_root_rows
+    );
+    assert_estimable_live_predicate_keeps_the_same_files(&datastore).await;
+}
+
+/// The per-root statement as it was before: the same grouping over the
+/// media-size subquery with the `POSITION`/`instr` live-file predicate.
+fn previous_library_root_managed_bytes_sql(
+    dialect: TitleCatalogSqlDialect,
+    library_ids: &[String],
+) -> (String, Vec<SqlArg>) {
+    let (scope_sql, args) = build_title_catalog_where_sql(
+        None,
+        library_ids,
+        None,
+        &TitleCatalogFilter::default(),
+        dialect,
+    );
+    let media_size_sql =
+        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    (
+        format!(
+            "WITH scoped_titles AS (SELECT id, library_id, root_folder_id FROM titles WHERE {scope_sql}) \
+             SELECT scoped_titles.library_id, scoped_titles.root_folder_id, \
+                    CAST(COALESCE(SUM(catalog_media_size.total_size_bytes), 0) AS BIGINT) AS managed_bytes \
+               FROM ({media_size_sql}) catalog_media_size \
+               JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
+              GROUP BY scoped_titles.library_id, scoped_titles.root_folder_id"
+        ),
+        args,
+    )
+}
+
+/// Paths the live-file predicates are asked about: live ones, each staging
+/// and recycle form, other letter case, and LIKE's own wildcards.
+const LIVE_PREDICATE_PATHS: &[&str] = &[
+    "/media/Series/Deep/S01E01.mkv",
+    "/media/Series/Deep/.scryer-recycle/S01E03.mkv",
+    "/media/Series/Deep/.SCRYER-RECYCLE/S01E03.mkv",
+    "/media/Series/Deep/.scryer-recycle",
+    "/media/Movies/Tall/.scry-ur-1a2b.mkv",
+    "/media/Movies/Tall/.scryer-upgrade-replacement-1a2b.mkv",
+    "/media/Movies/Tall/x.scry-ur-1a2b.mkv",
+    "/media/Movies/100%_done/a.b.mkv",
+    "/media/Movies/Tall/_scryer-recycle/a.mkv",
+];
+
+/// The estimable predicate keeps exactly the paths the standard one keeps,
+/// and both keep the paths that hold none of the three segments.
+async fn assert_estimable_live_predicate_keeps_the_same_files(datastore: &StoreDatastore) {
+    let dialect = title_catalog_dialect_for_datastore(datastore);
+    for segment in [
+        RECYCLE_BIN_PATH_SEGMENT.to_string(),
+        format!("/{UPGRADE_REPLACEMENT_PREFIX}"),
+        format!("/{LEGACY_UPGRADE_REPLACEMENT_PREFIX}"),
+    ] {
+        assert!(
+            !segment.contains(['%', '_', '\\']),
+            "{segment} must hold no LIKE wildcard"
+        );
+    }
+    let paths = LIVE_PREDICATE_PATHS
+        .iter()
+        .map(|path| format!("SELECT '{path}' AS file_path"))
+        .collect::<Vec<_>>()
+        .join(" UNION ALL ");
+    let mut kept = Vec::new();
+    for predicate in [
+        title_catalog_live_media_file_predicate(dialect, "sample"),
+        title_catalog_live_media_file_predicate_estimable(dialect, "sample"),
+    ] {
+        let sql = format!(
+            "SELECT sample.file_path AS file_path FROM ({paths}) sample \
+              WHERE {predicate}"
+        );
+        let mut paths = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &[])
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("file_path").unwrap())
+            .collect::<Vec<_>>();
+        // Sorted here: the order Postgres gives depends on its collation.
+        paths.sort();
+        kept.push(paths);
+    }
+    let mut expected = LIVE_PREDICATE_PATHS
+        .iter()
+        .filter(|path| {
+            !path.contains(RECYCLE_BIN_PATH_SEGMENT)
+                && !path.contains(&format!("/{UPGRADE_REPLACEMENT_PREFIX}"))
+                && !path.contains(&format!("/{LEGACY_UPGRADE_REPLACEMENT_PREFIX}"))
+        })
+        .map(|path| path.to_string())
+        .collect::<Vec<_>>();
+    expected.sort();
+    assert_eq!(kept[0], expected, "standard predicate");
+    assert_eq!(kept[1], expected, "estimable predicate");
 }
 
 /// The Episodes sort counts an episode as on disk, and as expected, under

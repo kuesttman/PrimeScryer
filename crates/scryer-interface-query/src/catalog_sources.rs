@@ -17,7 +17,7 @@ use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     CatalogComparisonPagePayload, CatalogMatchVerdictValue, CatalogOfferDecisionPagePayload,
     CatalogOfferDecisionPayload, CatalogSnapshotPagePayload, CatalogSnapshotPayload,
-    CatalogSourcePagePayload, CatalogSourcePayload,
+    CatalogSourceComparisonPayload, CatalogSourcePagePayload, CatalogSourcePayload,
 };
 
 /// The generation a snapshot page cursor names, or
@@ -158,6 +158,7 @@ impl CatalogSourceQueries {
             return Ok(CatalogSourcePagePayload {
                 items: Vec::new(),
                 next_cursor: None,
+                comparisons: Vec::new(),
             });
         };
         let limit = limit.map(i64::from);
@@ -171,12 +172,30 @@ impl CatalogSourceQueries {
             .last()
             .filter(|_| full)
             .map(|source| source.name.as_str().to_owned());
+        // One read for the whole page, and only for a query that selects it.
+        let comparisons = if ctx.look_ahead().field("comparisons").exists() {
+            let source_ids = sources
+                .iter()
+                .map(|source| source.id.clone())
+                .collect::<Vec<_>>();
+            runtime
+                .comparison
+                .states(&source_ids)
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(CatalogSourceComparisonPayload::from_domain)
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(CatalogSourcePagePayload {
             items: sources
                 .into_iter()
                 .map(CatalogSourcePayload::from_domain)
                 .collect(),
             next_cursor,
+            comparisons,
         })
     }
 

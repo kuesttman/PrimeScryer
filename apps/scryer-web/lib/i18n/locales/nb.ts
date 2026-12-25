@@ -5061,6 +5061,43 @@ const nb: LocaleDictionary = {
   "dashboard.sourceImports": "importer",
   "dashboard.sourcePlugins": "programtillegg",
   "dashboard.sourceIndexers": "indeksere",
+  "dashboard.sourceJobs": "jobber",
+  "dashboard.sourceCatalogSources": "katalogkilder",
+  "dashboard.sourceSystem": "system",
+  "dashboard.ops.queueTitle": "Trenger deg",
+  "dashboard.ops.queueEmpty": "Ingenting venter på deg.",
+  "dashboard.ops.groupBroken": "Ute av drift",
+  "dashboard.ops.groupWaiting": "Venter på en avgjørelse",
+  "dashboard.ops.servicesFailing": "Bakgrunnstjenester med feil",
+  "dashboard.ops.servicesFailingHint":
+    "Den siste gjennomgangen mislyktes. De prøver igjen selv.",
+  "dashboard.ops.rootsUnreachable": "Rotmapper svarer ikke",
+  "dashboard.ops.rootsUnreachableHint":
+    "Ledig plass kunne ikke leses. Monteringen kan være nede.",
+  "dashboard.ops.sourcesFailing": "Katalogkilder med feil",
+  "dashboard.ops.sourcesFailingHint":
+    "Den siste synkroniseringen eller sammenligningen mislyktes.",
+  "dashboard.ops.jobsFailed": "Mislykkede jobber",
+  "dashboard.ops.jobsFailedHint":
+    "Langvarige jobber som mislyktes, og som ingen har avvist.",
+  "dashboard.ops.scansFailed": "Mislykkede biblioteksskanninger",
+  "dashboard.ops.scansFailedHint": "Den siste skanningen mislyktes.",
+  "dashboard.ops.jobsPaused": "Jobber på pause",
+  "dashboard.ops.jobsPausedHint": "De venter til noen gjenopptar dem.",
+  "dashboard.ops.pendingImportsHint":
+    "Mapper og filer som en skanning ikke klarte å knytte til en tittel.",
+  "dashboard.ops.uncertainOffers": "Usikre tilbud",
+  "dashboard.ops.uncertainOffersHint":
+    "Tilbud som sammenligningen ikke klarte å matche med sikkerhet, av {{total}} sammenlignede.",
+  "dashboard.ops.runningTitle": "Kjører nå",
+  "dashboard.ops.runningEmpty": "Ingenting kjører.",
+  "dashboard.ops.progressOf": "{{done}} av {{total}}",
+  "dashboard.ops.stalled": "Ingen fremdrift på {{age}}",
+  "dashboard.ops.queuedJobs": "Jobber i kø",
+  "dashboard.ops.partialError": "Denne delen kunne ikke leses.",
+  "dashboard.ops.retryPart": "Prøv på nytt: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Bare de første {{count}} katalogkildene kontrolleres.",
   "dashboard.pluginUpdateCount": "{{count}} oppdateringer av programtillegg",
   "dashboard.pluginUpdateCountOne": "1 oppdatering av programtillegg",
   "dashboard.pluginBreaking": "Inkompatibel",

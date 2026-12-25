@@ -1441,7 +1441,38 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
         .await;
     let id = source["id"].as_str().unwrap().to_owned();
 
+    // The comparison states a page of sources lists, and this source's.
+    let listed_states = async || {
+        harness
+            .data(
+                &format!(
+                    "{{ catalogSources {{ items {{ id }} comparisons {{ sourceId comparison \
+                     {{ {STATE_FIELDS} }} }} }} }}"
+                ),
+                json!({}),
+            )
+            .await["catalogSources"]
+            .clone()
+    };
+    let listed_state = |page: &Value| {
+        page["comparisons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["sourceId"] == id.as_str())
+            .map(|entry| entry["comparison"].clone())
+    };
+
     // Before any snapshot: no state, and the plan says why it is empty.
+    let listed = listed_states().await;
+    assert!(
+        listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|source| source["id"] == id.as_str())
+    );
+    assert_eq!(listed_state(&listed), None);
     let empty = harness.plan(&id, None, None).await;
     assert_eq!(empty["comparison"], Value::Null);
     assert_eq!(empty["items"], json!([]));
@@ -1472,6 +1503,10 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
     assert_eq!(waiting["comparison"]["status"], "PENDING");
     assert_eq!(waiting["items"], json!([]));
     assert_eq!(waiting["warning"], "COMPARISON_INCOMPLETE");
+    assert_eq!(
+        listed_state(&listed_states().await),
+        Some(pending["comparison"].clone())
+    );
 
     // The first round completes with one case of each verdict.
     let first = harness.compared(&id, 1).await;
@@ -1486,6 +1521,8 @@ async fn catalog_comparisons_are_reviewed_decided_and_planned_through_graphql() 
     );
     assert_eq!(first["partial"], false);
     assert_eq!(first["warning"], Value::Null);
+    // The page of sources lists the same state the pages carry.
+    assert_eq!(listed_state(&listed_states().await), Some(state.clone()));
 
     // The queue pages the two uncertain films by title.
     let queue_first = harness.queue(&id, Some(1), None).await;
