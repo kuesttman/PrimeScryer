@@ -25,7 +25,7 @@ const CATALOG_TABLES: [&str; 6] = [
 
 /// The indexes the migration creates by name, with the predicate of each
 /// partial one exactly as the migration writes it (whitespace collapsed).
-const NAMED_INDEXES: [(&str, Option<&str>); 13] = [
+const NAMED_INDEXES: [(&str, Option<&str>); 14] = [
     ("ps_idx_catalog_sources_name", None),
     (
         "ps_idx_catalog_sources_due",
@@ -48,6 +48,10 @@ const NAMED_INDEXES: [(&str, Option<&str>); 13] = [
     ("ps_idx_catalog_matches_plan", Some("in_plan = 1")),
     ("ps_idx_catalog_matches_review", Some("in_review = 1")),
     ("ps_idx_catalog_decisions_recent", None),
+    (
+        "ps_idx_catalog_decision_episodes",
+        Some("target_episode_id IS NOT NULL"),
+    ),
     (
         "ps_idx_offer_downloads_open_target",
         Some("closed_at IS NULL"),
@@ -496,6 +500,10 @@ async fn sqlite_shape_check_refuses_a_wrong_or_missing_index_predicate() {
             .execute(&pool)
             .await
             .expect("the acquisition DDL applies");
+        sqlx::raw_sql(PS_MIGRATIONS[3].sqlite)
+            .execute(&pool)
+            .await
+            .expect("the decided episode DDL applies");
         let mismatches = predicate_mismatches(&sqlite_shapes(&pool).await);
         assert_eq!(mismatches.len(), 1, "{index}: {mismatches:?}");
         assert!(
@@ -526,6 +534,10 @@ async fn postgres_shape_check_refuses_a_wrong_or_missing_index_predicate() {
         .execute(&pg)
         .await
         .expect("the acquisition DDL applies");
+    sqlx::raw_sql(PS_MIGRATIONS[3].postgres)
+        .execute(&pg)
+        .await
+        .expect("the decided episode DDL applies");
     let mut shapes = postgres_shapes(&pg).await;
     postgres_predicates_as_declared(&pg, &mut shapes).await;
     let mismatches = predicate_mismatches(&shapes);
