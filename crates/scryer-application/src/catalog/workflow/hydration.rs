@@ -1525,6 +1525,48 @@ impl AppUseCase {
         {
             preserve.push(NumberingBridgeSource::TmdbRelease);
         }
+        // What the catalog's own rows proved outlives every answer. An order
+        // that reads those numbers the same way carries the proof along; one
+        // that does not, or none at all, leaves exactly what was proven. Only
+        // the catalog marks a number as proven, never the answer itself.
+        let marked;
+        let mut bridge = bridge;
+        if preference == ReleaseNumbering::Auto {
+            let stored = match self
+                .services
+                .catalog
+                .shows
+                .get_anime_numbering_bridge(&title.id)
+                .await
+            {
+                Ok(stored) => stored,
+                Err(error) => {
+                    warn!(title_id = %title.id, %error, "failed to read the stored release numbering bridge");
+                    return;
+                }
+            };
+            let proven = stored
+                .as_ref()
+                .map(scryer_domain::NumberingBridge::proven_pairs)
+                .unwrap_or_default();
+            if !proven.is_empty() {
+                marked = match bridge.filter(|bridge| bridge.agrees_with_all(&proven)) {
+                    Some(agreeing) => Some(agreeing.clone().proven_by(&proven)),
+                    None if stored
+                        .as_ref()
+                        .is_some_and(|stored| preserve.contains(&stored.source)) =>
+                    {
+                        return;
+                    }
+                    None => scryer_domain::NumberingBridge::from_proven_pairs(&proven),
+                };
+                bridge = marked.as_ref();
+            } else if let Some(claiming) = bridge.filter(|bridge| !bridge.proven_pairs().is_empty())
+            {
+                marked = Some(claiming.clone().proven_by(&proven));
+                bridge = marked.as_ref();
+            }
+        }
         match self.services.catalog.shows
             .replace_numbering_bridge_unless(&title.id, bridge, &preserve)
             .await
