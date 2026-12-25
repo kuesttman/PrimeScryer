@@ -2862,13 +2862,16 @@ async fn import_movie_download(
         .await;
     }
     let import_mode = movie_import_mode(app, title, completed, largest.working_file).await?;
+    // Trust the already validated catalog row for the preflight only. The
+    // offer must still go through retained placement, never replacement.
+    let check_files = if retain { &all_title_files } else { &existing_files };
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: &source_video,
         dest_path: &dest_path,
         source_size: source_size as u64,
         parsed: &prepared.parsed,
-        existing_files: &existing_files,
+        existing_files: check_files,
         content_qualified_video: largest.content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =

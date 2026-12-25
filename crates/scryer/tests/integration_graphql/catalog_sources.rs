@@ -2802,8 +2802,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         }
     }
 
-    // Leave the two durable states a shutdown can expose after placement.
-    // The movie has reached disk only, and the episode also has its catalog row.
+    // A shutdown can leave the placement and catalog row in place before
+    // either import result is written.
     for (item, original) in placements {
         let title_id = original.title_id.as_deref().unwrap();
         let file = media_files
@@ -2867,8 +2867,8 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         if !cataloged {
             SqlRuntime::execute_write(
                 &datastore,
-                "fixture_interrupt_before_media_file",
-                "DELETE FROM media_files WHERE id = {}",
+                "fixture_restore_offer_destination_owner",
+                "UPDATE media_files SET title_id = 'linked-movie' WHERE id = {}",
                 vec![SqlArg::Text(file.id.clone())],
             )
             .await
@@ -2907,9 +2907,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .await
             .unwrap();
         assert_eq!(files.len(), 1);
-        if cataloged {
-            assert_eq!(files[0].id, file.id);
-        }
+        assert_eq!(files[0].id, file.id);
     }
 
     // Reopen the original receipts as if the previous process stopped before
