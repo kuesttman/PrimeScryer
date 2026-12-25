@@ -116,6 +116,36 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         ),
     },
     PsMigration {
+        version: 4,
+        description: "rehearsal_placeholder_4",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0004_rehearsal_placeholder_4.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0004_rehearsal_placeholder_4.sql"
+        ),
+    },
+    PsMigration {
+        version: 5,
+        description: "rehearsal_placeholder_5",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0005_rehearsal_placeholder_5.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0005_rehearsal_placeholder_5.sql"
+        ),
+    },
+    PsMigration {
+        version: 6,
+        description: "rehearsal_placeholder_6",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0006_rehearsal_placeholder_6.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0006_rehearsal_placeholder_6.sql"
+        ),
+    },
+    PsMigration {
         version: 7,
         description: "storage_inventory",
         sqlite: include_str!(
