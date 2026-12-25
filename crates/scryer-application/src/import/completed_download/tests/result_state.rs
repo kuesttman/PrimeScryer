@@ -353,8 +353,9 @@ async fn psc77_failed_numbering_read_retries_completed_import_verification() {
         let release = "Fixture.Show.S02E05.1080p.WEB-DL";
         let filename = format!("{release}.mkv");
         let source = tempfile::tempdir().unwrap();
+        let alternate_filename = "Fixture.Show.S02E05.720p.WEB-DL.mkv";
         if visible_source_without_artifact {
-            let path = source.path().join("Fixture.Show.S02E05.720p.WEB-DL.mkv");
+            let path = source.path().join(alternate_filename);
             std::fs::File::create(path)
                 .unwrap()
                 .set_len(60 * 1024 * 1024)
@@ -419,6 +420,14 @@ async fn psc77_failed_numbering_read_retries_completed_import_verification() {
         assert!(td.import_execution_retry.is_some());
         assert_eq!(td.stalled_import_passes, 0);
 
+        if visible_source_without_artifact {
+            app.services
+                .workflow
+                .import_artifacts
+                .insert_artifact(build_artifact("dl-1", "translated", alternate_filename))
+                .await
+                .unwrap();
+        }
         assert!(
             apply_import_result_with_completed(&app, &mut td, result, 0, Some(&completed), None,)
                 .await
