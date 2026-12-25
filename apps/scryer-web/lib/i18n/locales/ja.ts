@@ -8063,8 +8063,10 @@ const ja: LocaleDictionary = {
   "queue.offer.episodeMissing": "オファーに紐づくエピソードが削除されました。",
   "queue.offer.facetDisabled": "オファーのカテゴリは無効です。",
   "queue.offer.mediaRequired": "オファーにはメディアファイルが1つ必要です。",
-  "queue.offer.destinationOccupied": "この対象のファイルは既にライブラリにあります。両方のファイルを保持しました。",
-  "queue.offer.destinationUnwritable": "ライブラリの保存先に書き込めませんでした。",
+  "queue.offer.destinationOccupied":
+    "この対象のファイルは既にライブラリにあります。両方のファイルを保持しました。",
+  "queue.offer.destinationUnwritable":
+    "ライブラリの保存先に書き込めませんでした。",
   "queue.offer.sourceRetained": "インポート済み・ダウンロードを保持",
   "queue.retryImportNow": "今すぐインポートを再試行",
   "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",

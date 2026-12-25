@@ -7540,7 +7540,8 @@ const zh_CN: LocaleDictionary = {
   "queue.offer.episodeMissing": "该条目关联的一集已删除。",
   "queue.offer.facetDisabled": "该条目所属的分类已停用。",
   "queue.offer.mediaRequired": "该条目必须包含一个媒体文件。",
-  "queue.offer.destinationOccupied": "媒体库已有此目标的文件，两个文件均已保留。",
+  "queue.offer.destinationOccupied":
+    "媒体库已有此目标的文件，两个文件均已保留。",
   "queue.offer.destinationUnwritable": "无法写入媒体库目标位置。",
   "queue.offer.sourceRetained": "已导入，下载文件已保留。",
   "queue.retryImportNow": "立即重试导入",

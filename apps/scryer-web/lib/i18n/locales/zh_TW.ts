@@ -4601,7 +4601,8 @@ const zh_TW: LocaleDictionary = {
   "queue.offer.episodeMissing": "此項目連結的某一集已移除。",
   "queue.offer.facetDisabled": "此項目所屬的分類已停用。",
   "queue.offer.mediaRequired": "此項目必須包含一個媒體檔案。",
-  "queue.offer.destinationOccupied": "媒體庫已有此目標的檔案，兩個檔案皆已保留。",
+  "queue.offer.destinationOccupied":
+    "媒體庫已有此目標的檔案，兩個檔案皆已保留。",
   "queue.offer.destinationUnwritable": "無法寫入媒體庫的目的地。",
   "queue.offer.sourceRetained": "已匯入，下載檔案已保留。",
   "queue.retryImportNow": "立即重試匯入",
