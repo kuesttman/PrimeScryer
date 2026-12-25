@@ -1255,15 +1255,7 @@ pub(crate) async fn process_download_failure(
     app: &AppUseCase,
     context: DownloadFailureContext,
 ) -> FailureHandlingOutcome {
-    process_download_failure_for_download(app, None, context).await
-}
-
-pub(crate) async fn process_download_failure_for_download(
-    app: &AppUseCase,
-    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
-    context: DownloadFailureContext,
-) -> FailureHandlingOutcome {
-    process_download_failure_with_cleanup_intent(app, canonical_download_id, context, false, None).await
+    process_download_failure_with_cleanup_intent(app, None, context, false, None).await
 }
 
 pub(crate) async fn process_download_failure_with_cleanup_intent(
