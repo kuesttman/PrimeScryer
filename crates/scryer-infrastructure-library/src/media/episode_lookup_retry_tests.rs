@@ -17,7 +17,7 @@ use scryer_domain::{
 };
 use sqlx::sqlite::SqlitePoolOptions;
 
-use super::{NUMBERING_BEFORE_WRITE_SQL, forget_probes_sql, parked_reason};
+use super::{forget_probes_sql, numbering_before_write_sql, parked_reason};
 use crate::media::id_list_statements::lower_max_binds_for_tests;
 use crate::media::libraries::scan_unmatched_store::LibraryScanUnmatchedStore;
 use crate::media::libraries::state_store::LibraryProbeStore;
@@ -579,12 +579,12 @@ async fn a_batch_past_the_bind_limit_retries_every_waiting_title() {
 
 const PARKED_BY_TITLE_INDEX: &str = "idx_library_scan_unmatched_items_title_id";
 
-fn planned_statements() -> [(String, Vec<SqlArg>); 2] {
+fn planned_statements(postgres: bool) -> [(String, Vec<SqlArg>); 2] {
     let title = || SqlArg::Text(WAITING.to_string());
     [
         (forget_probes_sql(1), vec![title(), parked_reason()]),
         (
-            NUMBERING_BEFORE_WRITE_SQL.to_string(),
+            numbering_before_write_sql(postgres),
             vec![title(), parked_reason()],
         ),
     ]
@@ -593,7 +593,7 @@ fn planned_statements() -> [(String, Vec<SqlArg>); 2] {
 #[tokio::test]
 async fn sqlite_reads_parked_items_through_the_title_index() {
     let datastore = sqlite_datastore().await;
-    for (sql, args) in planned_statements() {
+    for (sql, args) in planned_statements(false) {
         let plan = SqlRuntime::fetch_all(
             datastore.read_exec(),
             &format!("EXPLAIN QUERY PLAN {sql}"),
@@ -665,6 +665,49 @@ impl PostgresSchema {
     }
 }
 
+/// Only a failure bound: a correct run never comes near it.
+const RACE_BOUND: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// The transaction a race test holds open, and the backend it runs on.
+async fn postgres_gate(pool: &sqlx::PgPool) -> (sqlx::Transaction<'static, sqlx::Postgres>, i32) {
+    let mut gate = pool.begin().await.unwrap();
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *gate)
+        .await
+        .unwrap();
+    (gate, pid)
+}
+
+/// Wait until a backend outside `holders` waits for a lock one of them holds
+/// or is queued for, and name it.
+async fn postgres_waiter(pool: &sqlx::PgPool, holders: &[i32]) -> i32 {
+    tokio::time::timeout(RACE_BOUND, async {
+        loop {
+            let waiter: Option<i32> = sqlx::query_scalar(
+                "SELECT pid FROM pg_stat_activity
+                  WHERE pg_blocking_pids(pid) && $1 AND pid <> ALL ($1) LIMIT 1",
+            )
+            .bind(holders)
+            .fetch_optional(pool)
+            .await
+            .unwrap();
+            if let Some(waiter) = waiter {
+                return waiter;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("a write waits for the open transaction")
+}
+
+async fn settled<T>(write: tokio::task::JoinHandle<T>) -> T {
+    tokio::time::timeout(RACE_BOUND, write)
+        .await
+        .expect("the write ends")
+        .expect("the write does not panic")
+}
+
 /// Two removals of one episode: the one that waits for the other removes
 /// nothing, so it reports the episode missing and leaves alone the signature
 /// a refresh has recorded since.
@@ -681,11 +724,7 @@ async fn postgres_a_removal_that_lost_the_race_retries_nothing() {
         .expect("create episode");
     catalog.sign(WAITING).await;
 
-    let mut winner = schema.pool.begin().await.unwrap();
-    let winner_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
-        .fetch_one(&mut *winner)
-        .await
-        .unwrap();
+    let (mut winner, winner_pid) = postgres_gate(&schema.pool).await;
     let removed = sqlx::query("DELETE FROM episodes WHERE id = $1")
         .bind(episode_id(WAITING, 1))
         .execute(&mut *winner)
@@ -695,27 +734,200 @@ async fn postgres_a_removal_that_lost_the_race_retries_nothing() {
 
     let shows = catalog.shows.clone();
     let loser = tokio::spawn(async move { shows.delete_episode(&episode_id(WAITING, 1)).await });
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
-        loop {
-            let waiting: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
-            )
-            .bind(winner_pid)
-            .fetch_one(&schema.pool)
-            .await
-            .unwrap();
-            if waiting {
-                break;
-            }
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("the second removal waits for the first");
+    postgres_waiter(&schema.pool, &[winner_pid]).await;
     winner.commit().await.unwrap();
 
-    expect_episode_not_found(loser.await.expect("second removal"));
+    expect_episode_not_found(settled(loser).await);
     assert!(catalog.signed(WAITING).await);
+    schema.drop_schema().await;
+}
+
+/// Removing a bridge that is not there locks no bridge row, so another
+/// transaction can store one before the removal reaches the table. The bridge
+/// that was removed after all was translating, and its title is read again.
+#[tokio::test]
+async fn postgres_removing_a_bridge_stored_meanwhile_retries_its_title() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = Catalog::new(schema.datastore()).await;
+    catalog.sign(WAITING).await;
+
+    // Holds the title as a bridge write does. The table lock lets the removal
+    // read the bridge and stops it at the DELETE, should it get that far.
+    let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM titles WHERE id = '{WAITING}' FOR NO KEY UPDATE;
+         LOCK TABLE title_anime_numbering_bridges IN SHARE MODE"
+    )))
+    .execute(&mut *gate)
+    .await
+    .unwrap();
+
+    let shows = catalog.shows.clone();
+    let removal = tokio::spawn(async move {
+        shows
+            .replace_numbering_bridge_unless(WAITING, None, &[])
+            .await
+    });
+    postgres_waiter(&schema.pool, &[gate_pid]).await;
+    sqlx::query(
+        "INSERT INTO title_anime_numbering_bridges
+             (title_id, generated_on, seasons_json, updated_at, source)
+         VALUES ($1, '2026-01-01', $2, now(), $3)",
+    )
+    .bind(WAITING)
+    .bind(serde_json::to_string(&bridge("Synthetic Cour").seasons).unwrap())
+    .bind(NumberingBridgeSource::default().as_str())
+    .execute(&mut *gate)
+    .await
+    .unwrap();
+    gate.commit().await.unwrap();
+
+    assert!(settled(removal).await.expect("remove bridge"));
+    assert_eq!(
+        catalog
+            .shows
+            .get_anime_numbering_bridge(WAITING)
+            .await
+            .expect("read bridge"),
+        None
+    );
+    assert!(!catalog.signed(WAITING).await);
+    schema.drop_schema().await;
+}
+
+/// A title edit and a bridge write both restate the search projection and drop
+/// the signature. Whichever comes second waits at the title, holding neither.
+#[tokio::test]
+async fn postgres_a_title_edit_and_a_bridge_write_do_not_deadlock() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = Catalog::new(schema.datastore()).await;
+    catalog
+        .shows
+        .replace_numbering_bridge_unless(WAITING, Some(&bridge("Synthetic Cour")), &[])
+        .await
+        .expect("store bridge");
+    catalog.sign(WAITING).await;
+
+    let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+    sqlx::query("SELECT id FROM titles WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(WAITING)
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+
+    let titles = catalog.titles.clone();
+    let edit = tokio::spawn(async move {
+        titles
+            .update_metadata(
+                WAITING,
+                Some("Synthetic Renamed Show".to_string()),
+                None,
+                Some(vec!["scryer:release-numbering:dvd".to_string()]),
+                None,
+            )
+            .await
+    });
+    let edit_pid = postgres_waiter(&schema.pool, &[gate_pid]).await;
+
+    let mut next = bridge("Synthetic Other Cour");
+    next.seasons[0].absolute_start = Some(13);
+    let (shows, stored) = (catalog.shows.clone(), next.clone());
+    let write = tokio::spawn(async move {
+        shows
+            .replace_numbering_bridge_unless(WAITING, Some(&stored), &[])
+            .await
+    });
+    postgres_waiter(&schema.pool, &[gate_pid, edit_pid]).await;
+    gate.commit().await.unwrap();
+
+    let (edited, rewrote) = (settled(edit).await, settled(write).await);
+    assert_eq!(edited.expect("edit title").name, "Synthetic Renamed Show");
+    assert!(rewrote.expect("write bridge"));
+    assert_eq!(
+        catalog
+            .shows
+            .get_anime_numbering_bridge(WAITING)
+            .await
+            .expect("read bridge"),
+        Some(next)
+    );
+    assert!(!catalog.signed(WAITING).await);
+    schema.drop_schema().await;
+}
+
+/// A layout and an episode edit both write the episode before they drop the
+/// signature, so a layout waiting for one episode does not hold up the edit of
+/// another it is still to write.
+#[tokio::test]
+async fn postgres_a_layout_and_an_episode_edit_do_not_deadlock() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = Catalog::new(schema.datastore()).await;
+    for number in [1, 2] {
+        catalog
+            .shows
+            .create_episode(episode(WAITING, number))
+            .await
+            .expect("create episode");
+    }
+    catalog.sign(WAITING).await;
+
+    let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+    sqlx::query("SELECT id FROM episodes WHERE id = $1 FOR UPDATE")
+        .bind(episode_id(WAITING, 1))
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+
+    let shows = catalog.shows.clone();
+    let layout = tokio::spawn(async move {
+        let layouts = [1, 2].map(|number| EpisodeLayoutWrite {
+            episode_id: episode_id(WAITING, number),
+            layout: Some(EpisodeLayout {
+                season_number: 2,
+                episode_number: i32::try_from(number).unwrap(),
+                season_name: None,
+            }),
+            entry_key: None,
+        });
+        shows
+            .apply_episode_layouts(WAITING, "community", &[], &[], &layouts)
+            .await
+    });
+    let layout_pid = postgres_waiter(&schema.pool, &[gate_pid]).await;
+
+    let shows = catalog.shows.clone();
+    let mut edit = tokio::spawn(async move {
+        // Not a batch: that one is replayed after a deadlock, which hides it.
+        shows
+            .update_episode(
+                &episode_id(WAITING, 2),
+                EpisodeUpdate {
+                    absolute_number: Some(Some("14".to_string())),
+                    ..Default::default()
+                },
+            )
+            .await
+    });
+    let holders = [gate_pid, layout_pid];
+    let ahead = tokio::select! {
+        edited = &mut edit => Some(edited.expect("the edit does not panic")),
+        _ = postgres_waiter(&schema.pool, &holders) => None,
+    };
+    gate.commit().await.unwrap();
+
+    let edited = match ahead {
+        Some(edited) => edited,
+        None => settled(edit).await,
+    };
+    settled(layout).await.expect("lay out episodes");
+    edited.expect("edit episode");
+    assert!(!catalog.signed(WAITING).await);
     schema.drop_schema().await;
 }
 
@@ -745,7 +957,7 @@ async fn postgres_numbering_writes_retry_only_the_waiting_title() {
     .execute(&pool)
     .await
     .unwrap();
-    for (sql, args) in planned_statements() {
+    for (sql, args) in planned_statements(true) {
         let plan = SqlRuntime::fetch_all(datastore.read_exec(), &format!("EXPLAIN {sql}"), &args)
             .await
             .unwrap()

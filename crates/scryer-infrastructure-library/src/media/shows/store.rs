@@ -19,8 +19,8 @@ use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
 use crate::media::episode_lookup_retry::{
-    bridge_translation_changed, episode_numbering_changed, retry_parked_episodes_of_title_tx,
-    retry_parked_episodes_tx,
+    bridge_translation_changed, episode_numbering_changed, lock_title_numbering_tx,
+    retry_parked_episodes_of_title_tx, retry_parked_episodes_tx,
 };
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
@@ -571,6 +571,9 @@ impl ShowRepository for ShowStore {
                 let bridge = bridge.clone();
                 let preserve = preserve.clone();
                 Box::pin(async move {
+                    // Before the bridge is read: one that is not stored has no
+                    // row to lock, and another write could store it meanwhile.
+                    lock_title_numbering_tx(tx, &title_id).await?;
                     let renumbers =
                         bridge_changes_translation_tx(tx, &title_id, bridge.as_ref()).await?;
                     if !replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve)
@@ -865,9 +868,6 @@ impl ShowRepository for ShowStore {
                     }
                 }
                 let moved = layout_pair_changes_tx(tx, &title_id, &layouts).await?;
-                if moved.any {
-                    retry_parked_episodes_of_title_tx(tx, &title_id).await?;
-                }
                 // A file whose episode moves to other layout numbers no longer
                 // follows the layout, so the title is no longer known to.
                 if moved.filed {
@@ -876,7 +876,12 @@ impl ShowRepository for ShowStore {
                     )
                     .await?;
                 }
-                write_episode_layouts_tx(tx, &title_id, &layouts).await
+                write_episode_layouts_tx(tx, &title_id, &layouts).await?;
+                // Last, as in every write of an episode.
+                if moved.any {
+                    retry_parked_episodes_of_title_tx(tx, &title_id).await?;
+                }
+                Ok(())
             })
         })
         .await
@@ -2397,24 +2402,17 @@ async fn get_anime_numbering_bridge_query(
 }
 
 /// Whether storing `next` would make the title's bridge read some release
-/// differently. Call it before the write, in the same transaction; PostgreSQL
-/// keeps the row locked until then.
+/// differently. Call it before the write, in the same transaction and under
+/// [`lock_title_numbering_tx`].
 async fn bridge_changes_translation_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     next: Option<&AnimeNumberingBridge>,
 ) -> AppResult<bool> {
     let next = next.filter(|bridge| !bridge.is_empty());
-    let lock = match tx {
-        SqlTx::Sqlite(_) => "",
-        SqlTx::Postgres(_) => " FOR UPDATE",
-    };
     let Some(row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        &format!(
-            "SELECT source, seasons_json FROM title_anime_numbering_bridges \
-             WHERE title_id = {{}}{lock}"
-        ),
+        "SELECT source, seasons_json FROM title_anime_numbering_bridges WHERE title_id = {}",
         &[SqlArg::Text(title_id.to_string())],
     )
     .await?

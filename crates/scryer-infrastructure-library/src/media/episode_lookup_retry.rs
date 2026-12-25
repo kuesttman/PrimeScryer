@@ -8,6 +8,11 @@
 //! title with such a file pending loses its signature, and only in the
 //! transaction that changed something the numbering is read from. No file, and
 //! no parked item, is touched.
+//!
+//! On Postgres, a write of the title or of its numbering bridge locks the title
+//! row before the bridge, the search projection and the signature, so two of
+//! them never hold one of those each. A write of an episode takes no such lock:
+//! it writes the episode and then drops the signature, last.
 
 use std::collections::BTreeSet;
 
@@ -32,6 +37,31 @@ const NUMBERING_BEFORE_WRITE_SQL: &str = "SELECT t.tags, t.content_status \
         AND EXISTS (SELECT 1 FROM library_probe_signatures p WHERE p.title_id = t.id) \
         AND EXISTS (SELECT 1 FROM library_scan_unmatched_items u \
                      WHERE u.title_id = t.id AND u.status = 'pending' AND u.reason_code = {})";
+
+/// [`NUMBERING_BEFORE_WRITE_SQL`], holding the title row where writers run side
+/// by side: the signature goes before the caller writes that row.
+fn numbering_before_write_sql(postgres: bool) -> String {
+    let lock = if postgres {
+        " FOR NO KEY UPDATE OF t"
+    } else {
+        ""
+    };
+    format!("{NUMBERING_BEFORE_WRITE_SQL}{lock}")
+}
+
+/// Hold the title's row until the transaction ends, so that writes the
+/// numbering is read from follow one another. SQLite has a single writer.
+pub(crate) async fn lock_title_numbering_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
+    if matches!(tx, SqlTx::Postgres(_)) {
+        SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT id FROM titles WHERE id = {} FOR NO KEY UPDATE",
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?;
+    }
+    Ok(())
+}
 
 fn forget_probes_sql(titles: usize) -> String {
     let placeholders = vec!["{}"; titles].join(", ");
@@ -139,9 +169,10 @@ pub(crate) async fn retry_parked_episodes_on_title_write_tx(
     if title.facet == MediaFacet::Movie {
         return Ok(());
     }
+    let sql = numbering_before_write_sql(matches!(tx, SqlTx::Postgres(_)));
     let Some(stored) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        NUMBERING_BEFORE_WRITE_SQL,
+        &sql,
         &[SqlArg::Text(title.id.clone()), parked_reason()],
     )
     .await?
