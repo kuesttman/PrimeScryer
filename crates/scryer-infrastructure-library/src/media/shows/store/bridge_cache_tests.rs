@@ -382,10 +382,26 @@ async fn tmdb_release_bridge_round_trip(datastore: StoreDatastore) {
         ..Default::default()
     };
     let shows = ShowStore::new(datastore.clone());
-    shows
-        .replace_anime_numbering_bridge(TITLE, Some(&tmdb))
-        .await
-        .unwrap();
+    assert!(
+        shows
+            .replace_numbering_bridge_unless(TITLE, Some(&tmdb), &[])
+            .await
+            .unwrap()
+    );
+    assert!(
+        !shows
+            .replace_numbering_bridge_unless(TITLE, Some(&tmdb), &[])
+            .await
+            .unwrap()
+    );
+    let mut regenerated = tmdb.clone();
+    regenerated.generated_on = "new timestamp only".into();
+    assert!(
+        !shows
+            .replace_numbering_bridge_unless(TITLE, Some(&regenerated), &[])
+            .await
+            .unwrap()
+    );
     // A new store forces a database read, independent of the writer's cache.
     let reader = ShowStore::new(datastore.clone());
     assert_eq!(read(&reader, TITLE).await, Some(tmdb.clone()));
@@ -398,6 +414,7 @@ async fn tmdb_release_bridge_round_trip(datastore: StoreDatastore) {
     );
     let mut fallback = tmdb.clone();
     fallback.generated_on = "incomplete response".into();
+    fallback.seasons[0].ranges[0].tvdb_season = 2;
     assert!(
         !shows
             .replace_numbering_bridge_unless(TITLE, Some(&fallback), &preserve)
@@ -410,10 +427,21 @@ async fn tmdb_release_bridge_round_trip(datastore: StoreDatastore) {
     );
     tmdb.seasons[0].ranges[0].tvdb_episode_start = 13;
     tmdb.seasons[0].ranges[0].tvdb_episode_end = Some(27);
-    shows
-        .replace_anime_numbering_bridge(TITLE, Some(&tmdb))
-        .await
-        .unwrap();
+    assert!(
+        shows
+            .replace_numbering_bridge_unless(TITLE, Some(&tmdb), &[])
+            .await
+            .unwrap()
+    );
+    for order in [Some("alternate".into()), None] {
+        tmdb.corroborating_order = order;
+        assert!(
+            shows
+                .replace_numbering_bridge_unless(TITLE, Some(&tmdb), &[])
+                .await
+                .unwrap()
+        );
+    }
     assert_eq!(
         read(&ShowStore::new(datastore.clone()), TITLE).await,
         Some(tmdb)
