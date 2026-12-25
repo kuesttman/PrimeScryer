@@ -552,3 +552,27 @@ pub(crate) fn deletion_runs(
         })
         .collect()
 }
+
+pub(crate) fn psc77_release_bridge() -> scryer_domain::NumberingBridge {
+    use scryer_domain::{AnimeCommunitySeason, AnimeCommunitySeasonRange, NumberingBridgeSource};
+
+    scryer_domain::NumberingBridge {
+        source: NumberingBridgeSource::TmdbRelease,
+        seasons: [(1, 1, 13), (2, 14, 15)]
+            .into_iter()
+            .map(|(index, start, count)| AnimeCommunitySeason {
+                index,
+                episode_count: Some(count),
+                ranges: vec![AnimeCommunitySeasonRange {
+                    community_episode_start: 1,
+                    community_episode_end: Some(count),
+                    tvdb_season: 1,
+                    tvdb_episode_start: start,
+                    tvdb_episode_end: Some(start + count - 1),
+                }],
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
