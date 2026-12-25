@@ -1208,6 +1208,31 @@ impl HttpEngine {
         Ok(deadline)
     }
 
+    async fn finish_catalog_deferral(self: &Arc<Self>, id: &str, deadline: tokio::time::Instant) {
+        let queued = {
+            let mut inner = self.inner.lock().await;
+            inner.running.remove(id);
+            inner
+                .document
+                .jobs
+                .iter()
+                .find(|job| job.id == id)
+                .map(|job| {
+                    job.state == HttpJobState::Queued && inner.catalog_retries.contains_key(id)
+                })
+        };
+        match queued {
+            Some(true) => self.wake_after_retry(deadline),
+            Some(false) => {}
+            None => {
+                // The deferral may have saved a snapshot taken before removal.
+                self.persist_removed_job(id).await;
+            }
+        }
+        self.revision.send_modify(|revision| *revision += 1);
+        self.schedule().await;
+    }
+
     async fn run_job(
         self: Arc<Self>,
         id: String,
@@ -1228,10 +1253,7 @@ impl HttpEngine {
             outcome = match deferred {
                 Ok(deadline) => match self.persist().await {
                     Ok(()) => {
-                        self.inner.lock().await.running.remove(&id);
-                        self.wake_after_retry(deadline);
-                        self.revision.send_modify(|revision| *revision += 1);
-                        self.schedule().await;
+                        self.finish_catalog_deferral(&id, deadline).await;
                         return;
                     }
                     Err(_) => Err(TransferError::Refused(
@@ -1322,14 +1344,18 @@ impl HttpEngine {
         // Removed while it ran: this worker wrote its last checkpoint, so
         // the progress file goes once the queue without the job is recorded.
         if !found {
-            match self.persist().await {
-                Ok(()) => self.forget_progress(std::slice::from_ref(&id)).await,
-                Err(error) => {
-                    warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a removed download");
-                }
-            }
+            self.persist_removed_job(&id).await;
         }
         self.schedule().await;
+    }
+
+    async fn persist_removed_job(&self, id: &str) {
+        match self.persist().await {
+            Ok(()) => self.forget_progress(&[id.to_owned()]).await,
+            Err(error) => {
+                warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a removed download");
+            }
+        }
     }
 
     async fn transfer_job(
@@ -2130,6 +2156,41 @@ mod catalog_retry_tests {
             assert!(engine.record_file(&id, 0, &file, true).await.unwrap());
             assert_eq!(engine.document_writes(), documents + 1);
             assert_eq!(engine.progress_writes(), progress + 1);
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn removed_catalog_deferral_forgets_only_its_progress_without_a_wake() {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+            let (id, file) = add_catalog_fixture(&engine).await;
+            engine.record_file(&id, 0, &file, false).await.unwrap();
+            let progress = engine.store.progress_path(&id);
+            assert!(progress.is_file());
+            let neighbor = progress.with_file_name("neighbor.json");
+            tokio::fs::write(&neighbor, b"fixture").await.unwrap();
+            let cancel = CancellationToken::new();
+            engine.inner.lock().await.running.insert(
+                id.clone(),
+                RunningJob {
+                    cancel: cancel.clone(),
+                    live: Arc::new(fixture_live()),
+                    admission_host: None,
+                },
+            );
+            let deadline = engine
+                .defer_catalog_job(&id, &cancel, Some(MAX_LINK_WAIT), Duration::ZERO)
+                .await
+                .unwrap();
+            engine.remove(&id, false).await.unwrap();
+            assert!(progress.is_file());
+            engine.finish_catalog_deferral(&id, deadline).await;
+            assert!(!progress.exists());
+            assert_eq!(tokio::fs::read(&neighbor).await.unwrap(), b"fixture");
+            assert!(engine.tasks.is_empty());
         })
         .await
         .unwrap();
