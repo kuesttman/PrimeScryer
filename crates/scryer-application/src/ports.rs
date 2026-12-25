@@ -5169,6 +5169,24 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Option<scryer_domain::AnimeNumberingBridge>> {
         Ok(None)
     }
+    /// The stored bridges of many titles, `None` for a title without one. A
+    /// title whose stored bridge cannot be read is absent, so a caller can
+    /// tell it from one that has none. The default fans out to
+    /// `get_anime_numbering_bridge`; the SQL store reads the ones it does not
+    /// have cached with one `IN` query.
+    async fn list_anime_numbering_bridges(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, Option<scryer_domain::AnimeNumberingBridge>>> {
+        let mut bridges = HashMap::with_capacity(title_ids.len());
+        for title_id in title_ids {
+            bridges.insert(
+                title_id.clone(),
+                self.get_anime_numbering_bridge(title_id).await?,
+            );
+        }
+        Ok(bridges)
+    }
     /// Replace a title's stored bridge. `None` clears it, which is what a
     /// hydration that no longer reports one means.
     async fn replace_anime_numbering_bridge(
