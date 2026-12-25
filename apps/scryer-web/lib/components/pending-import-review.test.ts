@@ -112,6 +112,7 @@ async function renderReview(props: Record<string, unknown>): Promise<string> {
     onShowInList: noop,
     onAcceptSuggestion: noop,
     isBusy: false,
+    pageLoading: false,
     isResolving: false,
     searchQuery: "Example Show",
     searchYear: "2019",
@@ -286,11 +287,21 @@ test("a folder decision is pointed at the list instead of being decided here", a
 });
 
 test("the review holds its place while the queue page loads", async () => {
-  const html = await renderReview({ item: null });
+  const html = await renderReview({ item: null, pageLoading: true });
 
   assert.match(html, /data-ui="pending-import-review-loading"/);
   assert.doesNotMatch(html, /data-ui="pending-import-review-dossier"/);
   assert.match(html, /id="pending-import-review-exit"/);
   assert.match(html, /id="pending-import-review-previous"[^>]*disabled=""/);
   assert.match(html, /id="pending-import-review-skip"[^>]*disabled=""/);
+});
+
+test("the review keeps its exit without showing loading for an unavailable item", async () => {
+  const html = await renderReview({ item: null });
+
+  assert.doesNotMatch(html, /data-ui="pending-import-review-loading"/);
+  assert.match(
+    html,
+    /id="pending-import-review-exit"[^>]*aria-keyshortcuts="Escape"/,
+  );
 });

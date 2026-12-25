@@ -103,8 +103,13 @@ function named(): Record<string, string> {
 // across renders, and memos, callbacks and effects only re-run when their
 // dependencies change, so each render issues exactly the reads React would.
 function mountContainer(
-  options: { review?: boolean; user?: typeof fullAccess } = {},
+  options: {
+    review?: boolean;
+    user?: typeof fullAccess;
+    view?: "anime" | "movies";
+  } = {},
 ) {
+  const view = options.view ?? "anime";
   const slots: unknown[] = [];
   let cursor = 0;
   let dirty = false;
@@ -236,7 +241,9 @@ function mountContainer(
     },
     "@/lib/context/translate-context": { useTranslate: () => translate },
     "@/lib/hooks/use-auth": { useSessionUser: () => user },
-    "@/lib/facets/registry": { facetForView: () => ({ id: "anime" }) },
+    "@/lib/facets/registry": {
+      facetForView: () => ({ id: view === "movies" ? "movie" : "anime" }),
+    },
     "@/lib/graphql/mutations": named(),
     "@/lib/graphql/queries": named(),
     "@/lib/graphql/urql-client": {
@@ -258,7 +265,10 @@ function mountContainer(
       userFacingGraphQlErrorMessage: (_error: unknown, fallback: string) =>
         fallback,
     },
-    "@/lib/types": { pendingImportFacetValueForView: () => "ANIME" },
+    "@/lib/types": {
+      pendingImportFacetValueForView: () =>
+        view === "movies" ? "MOVIE" : "ANIME",
+    },
     "@/lib/events/navigation-badges": {
       dispatchNavigationBadgesRefresh: () => {},
     },
@@ -313,7 +323,7 @@ function mountContainer(
   const container = load(
     path.join(webRoot, "components/containers/pending-imports-container.tsx"),
   ).PendingImportsContainer as (props: object) => Element;
-  const props = { view: "anime", onNavigateBackToOverview: () => {} };
+  const props = { view, onNavigateBackToOverview: () => {} };
 
   // One commit: render until no effect or handler has left state to apply.
   const render = (): Element => {
@@ -1103,7 +1113,13 @@ test("an empty last review page with a stale count returns to the previous page 
 test("an empty first review page with a stale count completes after at most one reread", async (t) => {
   const host = globalThis as { document?: unknown };
   const previousDocument = host.document;
-  host.document = { getElementById: () => null };
+  const focused: string[] = [];
+  host.document = {
+    getElementById: (id: string) =>
+      id === "pending-imports-heading"
+        ? { scrollIntoView: () => {}, focus: () => focused.push(id) }
+        : null,
+  };
   t.after(() => {
     host.document = previousDocument;
   });
@@ -1113,7 +1129,7 @@ test("an empty first review page with a stale count completes after at most one 
   screen.render();
   await screen.answer(screen.libraryRequests()[0], twoLibraries);
   const [pending, ignored] = screen.queueReads();
-  await screen.answer(ignored, queuePage([]));
+  await screen.answer(ignored, queuePage(["ignored"]));
   await screen.answer(pending, queuePage([], 1));
   const loading = screen.render();
   assert.equal(reviewedId(loading), null);
@@ -1136,4 +1152,135 @@ test("an empty first review page with a stale count completes after at most one 
     (element) => element.props.children === "pendingImports.empty",
   );
   assert.equal(screen.queueReads().length, 3);
+  assert.deepEqual(focused, ["pending-imports-heading"]);
+});
+
+test("matching the last movie on a list page reloads the pending queue", async (t) => {
+  const host = globalThis as { window?: unknown };
+  const previousWindow = host.window;
+  host.window = { setTimeout: () => 1, clearTimeout: () => {} };
+  t.after(() => {
+    host.window = previousWindow;
+  });
+
+  const screen = mountContainer({ view: "movies" });
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, queuePage(["first"], 51));
+  await screen.answer(ignored, queuePage([]));
+  const next = only(
+    screen.render(),
+    (element) =>
+      element.type === "Button" &&
+      element.props.children === "pendingImports.next",
+  );
+  (next.props.onClick as () => void)();
+  screen.render();
+  const movie = { ...untitled("last"), facet: "MOVIE" };
+  await screen.answer(screen.queueReads().at(-1)!, {
+    data: { pendingImports: { totalCount: 51, items: [movie] } },
+  });
+  const card = () =>
+    only(screen.render(), (element) => element.type === "PendingImportCard");
+  (card().props.onOpenSearch as (item: unknown) => void)(movie);
+  (card().props.onResolve as (result: unknown) => void)({
+    name: "Movie",
+    year: 2026,
+    tvdbId: "",
+  });
+  assert.equal(screen.mutations.length, 1);
+  await screen.answer(screen.mutations[0], {
+    data: { resolvePendingImport: { title: { id: "movie", name: "Movie" } } },
+  });
+  const start = only(
+    screen.render(),
+    (element) => element.props.id === "pending-import-review-start",
+  );
+  assert.deepEqual(statuses(screen.queueReads().slice(3)), ["PENDING@50"]);
+  (start.props.onClick as () => void)();
+  assert.equal(review(screen.render()).props.pageLoading, true);
+
+  await screen.answer(screen.queueReads().at(-1)!, queuePage([], 50));
+  assert.deepEqual(statuses(screen.queueReads().slice(3)), [
+    "PENDING@50",
+    "PENDING@0",
+  ]);
+  await screen.answer(screen.queueReads().at(-1)!, queuePage(["first"], 50));
+  assert.equal(reviewedId(screen.render()), "first");
+  assert.equal(screen.queueReads().length, 5);
+});
+
+async function openReviewDuringRecovery(t: {
+  after: (fn: () => void) => void;
+}) {
+  const screen = mountContainer({ review: true });
+  t.after(screen.unmount);
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, queuePage(["first"], 101));
+  await screen.answer(ignored, queuePage([]));
+  for (const [offset, ids] of [
+    [50, ["middle"]],
+    [100, []],
+  ] as const) {
+    (review(screen.render()).props.onSkip as () => void)();
+    screen.render();
+    const request = screen.queueReads().at(-1)!;
+    assert.equal(request.variables.offset, offset);
+    await screen.answer(request, queuePage([...ids], 101));
+  }
+  const recovery = screen.queueReads().at(-1)!;
+  assert.deepEqual(statuses([recovery]), ["PENDING@50"]);
+  return { screen, recovery };
+}
+
+for (const [name, answer] of [
+  ["network error", { error: new Error("offline") }],
+  ["another empty page", queuePage([], 101)],
+] as const) {
+  test(`a recovery with ${name} shows the error and allows leaving the review`, async (t) => {
+    const host = globalThis as { document?: unknown };
+    const previousDocument = host.document;
+    host.document = { getElementById: () => null };
+    t.after(() => {
+      host.document = previousDocument;
+    });
+    const { screen, recovery } = await openReviewDuringRecovery(t);
+    await screen.answer(recovery, answer);
+    const failed = screen.render();
+    only(failed, (element) => element.props.id === "pending-import-load-retry");
+    assert.equal(reviewedId(failed), null);
+    assert.equal(review(failed).props.pageLoading, false);
+    assert.equal(screen.queueReads().length, 5);
+    (review(failed).props.onExit as () => void)();
+    assert.ok(
+      !elements(screen.render()).some(
+        (element) => element.type === "PendingImportReview",
+      ),
+    );
+  });
+}
+
+test("a late fallback page cannot overwrite the review of a new library", async (t) => {
+  const { screen, recovery } = await openReviewDuringRecovery(t);
+  selectLibrary(screen.render(), "library-2");
+  screen.render();
+  const latest = screen
+    .queueReads()
+    .slice(5)
+    .filter((read) => read.variables.status === "PENDING")
+    .at(-1)!;
+  assert.deepEqual(latest.variables.libraryIds, ["library-2"]);
+  assert.equal(latest.variables.offset, 0);
+  await screen.answer(latest, queuePage(["new-library"]));
+  assert.equal(reviewedId(screen.render()), "new-library");
+
+  const reads = screen.queueReads().length;
+  await screen.answer(recovery, queuePage(["old-library"], 101));
+  assert.equal(reviewedId(screen.render()), "new-library");
+  assert.equal(screen.queueReads().length, reads);
 });

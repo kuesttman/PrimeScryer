@@ -50,8 +50,9 @@ import {
 } from "@/lib/utils/panel-styles";
 
 export type PendingImportReviewProps = {
-  /** The item under review; null while its page of the queue loads. */
+  /** The item under review, when the current page has one available. */
   item: PendingImportItem | null;
+  pageLoading: boolean;
   /** 1-based place of the item in the whole queue. */
   position: number;
   total: number;
@@ -99,6 +100,7 @@ const INSET_CLASS =
  */
 export function PendingImportReview({
   item,
+  pageLoading,
   position,
   total,
   hasPrevious,
@@ -760,7 +762,7 @@ export function PendingImportReview({
             </div>
           </section>
         </div>
-      ) : (
+      ) : pageLoading ? (
         <div
           className={`${PANEL_CLASS} flex items-center gap-2 p-5 text-sm text-muted-foreground`}
           data-ui="pending-import-review-loading"
@@ -768,7 +770,7 @@ export function PendingImportReview({
           <LoadingMark className="h-4 w-4" />
           {t("pendingImports.loading")}
         </div>
-      )}
+      ) : null}
 
       {item ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">

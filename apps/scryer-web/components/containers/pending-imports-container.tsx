@@ -1712,6 +1712,9 @@ export const PendingImportsContainer = React.memo(
       focusAfterReviewRef.current = null;
       const target = document.getElementById(targetId);
       if (!target) {
+        document
+          .getElementById("pending-imports-heading")
+          ?.focus({ preventScroll: true });
         return;
       }
       target.scrollIntoView({ block: "center" });
@@ -1723,12 +1726,25 @@ export const PendingImportsContainer = React.memo(
 
     const pendingPageReady =
       !pendingLoading && pendingConnectionKey === pendingPageKey;
+    // Local decisions can empty a page without a read. Use the same bounded
+    // recovery as pagination, even if the operator stays in the list.
+    React.useEffect(() => {
+      if (
+        pendingPageReady &&
+        !pendingError &&
+        pendingConnection.items.length === 0 &&
+        pendingConnection.totalCount > 0
+      ) {
+        void reloadQueue(["PENDING"]);
+      }
+    }, [pendingConnection, pendingError, pendingPageReady, reloadQueue]);
+
     const reviewItemIndex = clampReviewIndex(
       reviewIndex,
       pendingConnection.items.length,
     );
     const reviewItem =
-      reviewing && pendingPageReady && reviewItemIndex >= 0
+      reviewing && pendingPageReady && !pendingError && reviewItemIndex >= 0
         ? (pendingConnection.items[reviewItemIndex] ?? null)
         : null;
     const reviewItemKind = reviewItem
@@ -2035,7 +2051,11 @@ export const PendingImportsContainer = React.memo(
           <div className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12">
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">
-                <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
+                <h1
+                  id="pending-imports-heading"
+                  tabIndex={-1}
+                  className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]"
+                >
                   {t("pendingImports.title")}
                 </h1>
                 <p className="mt-1.5 max-w-[640px] text-[13px] leading-5 text-[var(--scry-muted)]">
@@ -2113,9 +2133,10 @@ export const PendingImportsContainer = React.memo(
               </Card>
             ) : null}
 
-            {reviewing && !pendingError ? (
+            {reviewing ? (
               <PendingImportReview
                 item={reviewItem}
+                pageLoading={!pendingPageReady && !pendingError}
                 position={reviewPosition(reviewCursor)}
                 total={pendingConnection.totalCount}
                 hasPrevious={reviewPreviousCursor !== null}
