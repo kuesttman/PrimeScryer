@@ -294,7 +294,6 @@ impl AppUseCase {
         .await;
     }
 
-    /// Returns the season and episode number of every episode created.
     pub(crate) async fn create_series_seasons_and_episodes_with_movie_metadata(
         &self,
         title: &Title,
@@ -303,7 +302,7 @@ impl AppUseCase {
         anime_mappings: &[AnimeMapping],
         anime_movies: &[AnimeMovie],
         movie_metadata: &HashMap<i64, crate::MovieMetadata>,
-    ) -> Vec<(i64, i64)> {
+    ) {
         let monitor_type = if title.monitored {
             extract_monitor_type(&title.tags)
         } else {
@@ -601,7 +600,6 @@ impl AppUseCase {
         // in the order the pass produced them, instead of one transaction
         // per episode.
         let mut pending_episode_writes: Vec<(EpisodeWrite, HydrationEpisodeWrite)> = Vec::new();
-        let mut created_numbers = Vec::new();
         let mut pending_created_episode_keys: HashSet<(String, String)> = HashSet::new();
 
         // Under a pilot monitor type, a season someone has opened past its
@@ -642,7 +640,6 @@ impl AppUseCase {
                     title,
                     &mut pending_episode_writes,
                     &mut existing_episode_lookup,
-                    &mut created_numbers,
                 )
                 .await;
                 pending_created_episode_keys.clear();
@@ -827,7 +824,6 @@ impl AppUseCase {
                 EpisodeWrite::Create(episode),
                 HydrationEpisodeWrite::Created {
                     key,
-                    season_number: ep.season_number,
                     episode_number: ep.episode_number,
                 },
             ));
@@ -859,7 +855,6 @@ impl AppUseCase {
             title,
             &mut pending_episode_writes,
             &mut existing_episode_lookup,
-            &mut created_numbers,
         )
         .await;
 
@@ -911,7 +906,6 @@ impl AppUseCase {
                 );
             }
         }
-        created_numbers
     }
 }
 
@@ -920,7 +914,6 @@ impl AppUseCase {
 enum HydrationEpisodeWrite {
     Created {
         key: (String, String),
-        season_number: i32,
         episode_number: i32,
     },
     /// `still_arrived`: the write gives the episode its first still.
@@ -934,8 +927,7 @@ enum HydrationEpisodeWrite {
 impl AppUseCase {
     /// Applies the queued episode writes of a metadata refresh and gives each
     /// outcome the handling it had when every write was its own call: a
-    /// created episode joins `episode_lookup` and its season and episode
-    /// number join `created_numbers`, a skip-policy unmonitor runs
+    /// created episode joins `episode_lookup`, a skip-policy unmonitor runs
     /// the monitoring follow-ups, and a failure is logged for its own row
     /// without stopping the rest.
     async fn apply_hydration_episode_writes(
@@ -943,7 +935,6 @@ impl AppUseCase {
         title: &Title,
         pending: &mut Vec<(EpisodeWrite, HydrationEpisodeWrite)>,
         episode_lookup: &mut std::collections::HashMap<(String, String), Episode>,
-        created_numbers: &mut Vec<(i64, i64)>,
     ) {
         if pending.is_empty() {
             return;
@@ -967,16 +958,8 @@ impl AppUseCase {
         let mut stills_arrived = false;
         for ((episode_id, purpose), result) in purposes.into_iter().zip(results) {
             match (purpose, result) {
-                (
-                    HydrationEpisodeWrite::Created {
-                        key,
-                        season_number,
-                        episode_number,
-                    },
-                    Ok(created),
-                ) => {
+                (HydrationEpisodeWrite::Created { key, .. }, Ok(created)) => {
                     episode_lookup.insert(key, created);
-                    created_numbers.push((season_number.into(), episode_number.into()));
                 }
                 (HydrationEpisodeWrite::Created { episode_number, .. }, Err(err)) => {
                     warn!(

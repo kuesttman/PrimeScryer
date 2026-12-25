@@ -23,7 +23,6 @@ use super::domain::{
     MAX_SOURCES, MatchCandidate, MatchVerdict, OfferKey, OfferKind, Resolution, ReviewDecision,
     VideoCodec, check_id,
 };
-use super::numbering_changes::CatalogNumberingChanges;
 use super::refusal;
 use crate::AppResult;
 
@@ -734,15 +733,18 @@ pub trait CatalogComparisonRepository: Send + Sync {
     /// ends at its next compare-and-set.
     async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome>;
 
-    /// The sources, by id, whose active snapshot has an offer the numbering
-    /// changes can move, read in batches of titles. Only comparisons that are
-    /// `complete` or `running` count: a `pending` one reads the new numbering
-    /// anyway, and a `failed` one waits for the operator or a new snapshot.
-    /// Reads only.
-    async fn sources_affected_by_numbering(
-        &self,
-        changes: &CatalogNumberingChanges,
-    ) -> AppResult<Vec<String>>;
+    /// Whether the catalog recorded numbering changes not yet settled: an
+    /// episode created or a numbering bridge changed. Reads only.
+    async fn has_numbering_changes(&self) -> AppResult<bool>;
+
+    /// Settles the recorded numbering changes in batches, each in one
+    /// transaction: sets to `pending` the comparison of every active snapshot
+    /// with an offer the changes can move, and forgets the changes. Only
+    /// comparisons that are `complete` or `running` are written: a `pending`
+    /// one reads the new numbering anyway, and a `failed` one waits for the
+    /// operator or a new snapshot. Decisions stay stored and the next round
+    /// applies them again. Answers the ids of the sources asked again.
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>>;
 }
 
 /// The operator's decisions (DOMAIN-MODEL section 8, "Decidir").
