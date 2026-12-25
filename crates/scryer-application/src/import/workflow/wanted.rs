@@ -212,15 +212,31 @@ async fn execute_resolved_episode_import(
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
     let retain_offer_files = crate::catalog_sources::offer_downloads::retain_offer_files(completed);
-    let retained_incumbent =
-        if retain_offer_files {
-            crate::catalog_sources::offer_downloads::require_empty_offer_target(
-                completed, all_profile_incumbents.len() > 1,
-            )?;
+    let offer_source_path = retain_offer_files.then(|| path_to_stored_string(source_video));
+    let retained_incumbent = if retain_offer_files {
+        if all_profile_incumbents.len() <= 1 {
             all_profile_incumbents.pop()
         } else {
-            None
-        };
+            let recoverable = all_profile_incumbents.iter().position(|incumbent| {
+                incumbent.media_file.profile_slot == *profile_slot
+                    && incumbent.primary_episode_ids.len() < target_episode_ids.len()
+                    && incumbent.media_file.original_file_path.as_deref()
+                        == offer_source_path.as_deref()
+            });
+            let has_other_primary = all_profile_incumbents.iter().enumerate().any(|(index, row)| {
+                Some(index) != recoverable
+                    && row.media_file.profile_slot == *profile_slot
+                    && row.media_file.role.is_primary()
+            });
+            crate::catalog_sources::offer_downloads::require_empty_offer_target(
+                completed,
+                recoverable.is_none() || has_other_primary,
+            )?;
+            recoverable.map(|index| all_profile_incumbents.swap_remove(index))
+        }
+    } else {
+        None
+    };
     // Another quality profile's files are never this import's incumbents.
     let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
         all_profile_incumbents
@@ -827,13 +843,18 @@ async fn execute_resolved_episode_import(
         runtime_sample_mode,
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
     );
+    let needs_offer_promotion = retained_incumbent.as_ref().is_some_and(|incumbent| {
+        !incumbent.media_file.role.is_primary()
+            || incumbent.primary_episode_ids.len() != target_episode_ids.len()
+    });
     crate::catalog_sources::offer_downloads::require_empty_offer_target(
         completed,
         retained_incumbent.as_ref().is_some_and(|incumbent| {
             stored_path_to_path_buf(&incumbent.media_file.file_path) != dest_path
                 || incumbent.media_file.profile_slot != *profile_slot
-                || !incumbent.media_file.role.is_primary()
-                || incumbent.primary_episode_ids.len() != target_episode_ids.len()
+                || (needs_offer_promotion
+                    && incumbent.media_file.original_file_path.as_deref()
+                        != offer_source_path.as_deref())
                 || incumbent.episode_ids.len() != target_episode_ids.len()
                 || incumbent.episode_ids.iter().any(|id| !target_episode_ids.contains(id))
         }),
@@ -955,6 +976,7 @@ async fn execute_resolved_episode_import(
     if let crate::import_decide::SupersededIncumbents::Episodes(superseded) = &plan.superseded
         && let Some((primary_incumbent, additional_superseded)) = superseded.split_first()
     {
+        crate::catalog_sources::offer_downloads::require_empty_offer_target(completed, true)?;
         // A source that ties with its own earlier import is not an upgrade.
         // Replacing it would recycle the library copy and write the same bytes
         // again on every retried pass. Every superseded file is compared, and
@@ -1238,6 +1260,13 @@ async fn execute_resolved_episode_import(
         .insert_or_reuse_media_file(app, &media_file_input)
         .await?
         .media_file_id;
+    if let Some(offer_source_path) = offer_source_path.as_deref()
+        && (retained_incumbent.is_none() || needs_offer_promotion)
+    {
+        app.services.library.media_files.promote_episode_file_without_replacement(
+            &title.id, &target_episode_ids, &media_file_id, offer_source_path,
+        ).await?;
+    }
     crate::post_download_gate::persist_media_analysis_result(
         &app.services.library.media_files,
         &media_file_id,
@@ -1271,8 +1300,8 @@ async fn execute_resolved_episode_import(
     // One write for every episode of the file. If it fails nothing was kept,
     // and each episode is written on its own, so the end state is the one
     // per-episode writes leave.
-    // Completing a recovered offer keeps the roles its catalog row already has.
-    let assign_roles = retained_incumbent.is_none();
+    // Retained rows already have their final roles at this point.
+    let assign_roles = !retain_offer_files;
     let roles_batched = assign_roles && target_episodes.len() > 1
         && app
             .services

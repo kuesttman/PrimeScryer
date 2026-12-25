@@ -3490,6 +3490,63 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn promote_episode_file_without_replacement(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        file_id: &str,
+        source_path: &str,
+    ) -> AppResult<()> {
+        let mut args = episode_ids
+            .iter()
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>();
+        args.push(SqlArg::Text(file_id.to_owned()));
+        args.push(SqlArg::Text(title_id.to_owned()));
+        args.push(SqlArg::Text(source_path.to_owned()));
+        let episode_placeholders = placeholders(episode_ids.len());
+        let expected = episode_ids.len() as u64;
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "promote_episode_file_without_replacement",
+            move |tx| {
+                let args = args.clone();
+                let episode_placeholders = episode_placeholders.clone();
+                Box::pin(async move {
+                    let promoted = SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &format!(
+                            "UPDATE file_episode_map SET role = 'primary'
+                             WHERE episode_id IN ({episode_placeholders})
+                               AND file_id = {{}}
+                               AND EXISTS (
+                                 SELECT 1 FROM media_files mf
+                                 WHERE mf.id = file_episode_map.file_id AND mf.title_id = {{}}
+                                   AND mf.original_file_path = {{}}
+                               )
+                               AND NOT EXISTS (
+                                 SELECT 1 FROM file_episode_map other
+                                 WHERE other.episode_id = file_episode_map.episode_id
+                                   AND other.profile_slot = file_episode_map.profile_slot
+                                   AND other.role = 'primary'
+                                   AND other.file_id <> file_episode_map.file_id
+                               )"
+                        ),
+                        &args,
+                    ).await?;
+                    if promoted != expected {
+                        return Err(AppError::validation_refused(
+                            scryer_application::error_reasons::import::OFFER_DESTINATION_OCCUPIED,
+                            "A library file already exists for the offer's target. Both files were kept.",
+                        ));
+                    }
+                    Ok(())
+                })
+            },
+        ).await
+    }
+
     async fn set_primary_media_file_for_episodes(
         &self,
         title_id: &str,
