@@ -2144,6 +2144,8 @@ async fn catalog_job_is_not_visible_after_queue_save_fails() {
         job.files[0].link_key = Some(offer_download_link_key(id));
         assert!(engine.add_job(job.clone()).await.is_err());
         assert!(engine.job(&job.id).await.unwrap().is_none());
+        assert!(store.load_if_present().await.is_err());
+        assert!(engine.catalog_jobs().await.is_err());
     })
     .await
     .unwrap();

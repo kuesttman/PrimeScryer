@@ -582,6 +582,17 @@ impl HttpEngine {
     async fn persist_with_catalog_job(&self, job: Option<HttpJob>) -> AppResult<Vec<String>> {
         let requested = self.persist_requests.fetch_add(1, Ordering::AcqRel) + 1;
         let mut covered = self.save_lock.lock().await;
+        if self
+            .inner
+            .lock()
+            .await
+            .pending_catalog_download_id
+            .is_some()
+        {
+            return Err(AppError::Repository(
+                "the HTTP queue must be reloaded after an unconfirmed write".into(),
+            ));
+        }
         if job.is_none() && *covered >= requested {
             return Ok(Vec::new());
         }
@@ -600,8 +611,26 @@ impl HttpEngine {
         } else {
             Vec::new()
         };
-        let saved = self.store.save(&snapshot).await;
+        let mut saved = self.store.save(&snapshot).await;
         if let Some(job) = job {
+            if let Err(error) = saved {
+                match self.store.load_if_present().await {
+                    Ok(document) => {
+                        if document.is_some_and(|document| {
+                            document.jobs.iter().any(|stored| {
+                                stored.id == job.id && stored.download_id == job.download_id
+                            })
+                        }) {
+                            saved = Ok(());
+                        } else {
+                            saved = Err(error);
+                        }
+                    }
+                    // Keep the pending marker: neither a later write nor an
+                    // absence verdict can supersede the unconfirmed document.
+                    Err(_) => return Err(error),
+                }
+            }
             let mut inner = self.inner.lock().await;
             inner.pending_catalog_download_id = None;
             if saved.is_ok() {
@@ -611,9 +640,6 @@ impl HttpEngine {
                     .jobs
                     .retain(|job| !pruned_ids.contains(&job.id));
                 inner.document.jobs.push(job);
-            } else {
-                // A failure after rename leaves the on-disk result uncertain.
-                self.has_queue_document.store(false, Ordering::Release);
             }
         }
         saved?;
@@ -796,8 +822,14 @@ impl HttpEngine {
 
     pub(crate) async fn catalog_jobs(self: &Arc<Self>) -> AppResult<Option<Vec<HttpJob>>> {
         self.ensure_started().await?;
-        if self.has_queue_document.load(Ordering::Acquire) {
+        let _writer = self.save_lock.lock().await;
+        {
             let inner = self.inner.lock().await;
+            if inner.pending_catalog_download_id.is_some() {
+                return Err(AppError::Repository(
+                    "the HTTP queue must be reloaded after an unconfirmed write".into(),
+                ));
+            }
             if self.has_queue_document.load(Ordering::Acquire) {
                 return Ok(Some(
                     inner
@@ -810,8 +842,7 @@ impl HttpEngine {
                 ));
             }
         }
-        // A canceled or failed write may have reached the rename. Read the
-        // durable document before treating an unconfirmed in-memory queue as empty.
+        // A queue missing at startup may have since been initialized.
         Ok(self.store.load_if_present().await?.map(|document| {
             document
                 .jobs
@@ -2078,6 +2109,69 @@ mod catalog_retry_tests {
                 }
             }
         }
+    }
+
+    #[tokio::test]
+    async fn catalog_admission_failure_before_rename_leaves_both_queues_unchanged() {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+            engine.persist().await.unwrap();
+            let mut job = super::super::tests::seeded_job(dir.path(), "", 0);
+            let offer = DownloadId::new();
+            job.files[0].link_key = Some(offer_download_link_key(offer));
+            let id = job.id.clone();
+            engine
+                .store
+                .fail_before_rename
+                .store(true, Ordering::Relaxed);
+            assert!(engine.add_job(job).await.is_err());
+            assert!(engine.job(&id).await.unwrap().is_none());
+            assert!(engine.catalog_jobs().await.unwrap().unwrap().is_empty());
+            assert!(engine.store.load().await.unwrap().jobs.is_empty());
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn catalog_job_survives_directory_sync_failure_and_is_scheduled() {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+            engine
+                .store
+                .fail_after_rename
+                .store(true, Ordering::Relaxed);
+            let (id, _) = add_catalog_fixture(&engine).await;
+            // Use the real scheduling path, including the first worker persist.
+            find_job_mut(&mut engine.inner.lock().await.document, &id)
+                .unwrap()
+                .state = HttpJobState::Queued;
+            engine.set_enabled(true);
+            let mut revisions = engine.subscribe();
+            loop {
+                if engine.job(&id).await.unwrap().unwrap().state.is_terminal() {
+                    break;
+                }
+                revisions.changed().await.unwrap();
+            }
+            let mut other = super::super::tests::seeded_job(dir.path(), "", 0);
+            other.state = HttpJobState::Paused;
+            engine.add_job(other).await.unwrap();
+            assert!(
+                engine
+                    .store
+                    .load()
+                    .await
+                    .unwrap()
+                    .jobs
+                    .iter()
+                    .any(|job| job.id == id)
+            );
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test(start_paused = true)]

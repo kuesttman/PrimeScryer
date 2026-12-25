@@ -449,6 +449,10 @@ impl HttpJobProgress {
 pub(crate) struct HttpStateStore {
     path: PathBuf,
     progress_dir: PathBuf,
+    #[cfg(test)]
+    pub(super) fail_before_rename: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(test)]
+    pub(super) fail_after_rename: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The directory under the state directory that holds per-job progress.
@@ -464,6 +468,10 @@ impl HttpStateStore {
         Self {
             path: state_dir.join(format!("queue-{}.json", safe_file_stem(client_id))),
             progress_dir: state_dir.join(PROGRESS_DIR_NAME),
+            #[cfg(test)]
+            fail_before_rename: Default::default(),
+            #[cfg(test)]
+            fail_after_rename: Default::default(),
         }
     }
 
@@ -586,9 +594,25 @@ impl HttpStateStore {
         .map_err(|error| AppError::Repository(error.to_string()))?;
         let disk = Disk::process();
         let write = async {
+            #[cfg(test)]
+            if self
+                .fail_before_rename
+                .swap(false, std::sync::atomic::Ordering::Relaxed)
+            {
+                return Err(std::io::Error::other(
+                    "synthetic failure before queue rename",
+                ));
+            }
             let (replace, access) = (Replace::Allowed, Access::Default);
             disk.write_staged(&self.path, bytes, replace, access, Staging::Fixed, true)
                 .await?;
+            #[cfg(test)]
+            if self
+                .fail_after_rename
+                .swap(false, std::sync::atomic::Ordering::Relaxed)
+            {
+                return Err(std::io::Error::other("synthetic directory sync failure"));
+            }
             // The rename lives in the directory; without this a crash right
             // after it could bring the previous document back. Windows has
             // no directory sync, so there it is not required.
