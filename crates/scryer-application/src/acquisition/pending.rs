@@ -1444,7 +1444,7 @@ impl AppUseCase {
         // numbered by an order the catalog does not follow, matched nothing,
         // and sat here. Translate it into the catalog's numbering before
         // coverage and the numbering veto read it, exactly as the search and
-        // RSS lanes do. Inert for every title without a stored bridge.
+        // RSS lanes do.
         let pending_numbering_bridge = reads.anime_numbering_bridge(self).await.unwrap_or_default();
         let pending_numbering = translate_pending_release_numbering(
             pending_numbering_bridge.as_ref(),

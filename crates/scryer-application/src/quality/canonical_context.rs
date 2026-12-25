@@ -267,9 +267,8 @@ pub(crate) fn score_parked_release_title(
     );
     let mut parsed =
         crate::release_parser::parse_release_metadata_for_target(release_title, &parse_context);
-    crate::anime_numbering::translate_release_numbering(
-        numbering_bridge
-            .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease),
+    crate::anime_numbering::translate_release_order_numbering(
+        numbering_bridge,
         title,
         catalog_episodes,
         &mut parsed,
