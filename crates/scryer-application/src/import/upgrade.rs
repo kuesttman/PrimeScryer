@@ -81,13 +81,9 @@ pub(crate) async fn replaced_file_policy(
     app: &AppUseCase,
     title: &Title,
 ) -> AppResult<ReplacedFile> {
-    Ok(
-        if app.resolve_keep_replaced_files(&title.library_id).await? {
-            ReplacedFile::Keep
-        } else {
-            ReplacedFile::Retire
-        },
-    )
+    // RED: the library's choice is ignored.
+    let _ = (app, title);
+    Ok(ReplacedFile::Retire)
 }
 
 /// Media path updates of a replacement that may have kept the old file: only
