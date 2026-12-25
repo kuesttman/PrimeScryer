@@ -1,14 +1,15 @@
 //! The numbering changes of the catalog, and the sources they make due again.
 //!
 //! The store of the shows records here, in the transaction of its own write,
-//! every episode it creates and every numbering bridge it changes, so a change
-//! is on record exactly when it is in the catalog. Without a source to compare
-//! nothing is recorded.
+//! every episode it creates or gives another number and every numbering bridge
+//! it changes, so a change is on record exactly when it is in the catalog.
+//! Without a source to compare nothing is recorded.
 //!
 //! Settling turns the records into the season and episode numbers whose offers
 //! they can move, by the comparison's own rules (`catalog_local_facts`): a
 //! created episode moves the offers of its number and, through a TMDB release
-//! bridge, the offers of the release number it is known by; a changed bridge
+//! bridge, the offers of the release number it is known by; a renumbered one
+//! does so for its old and its new number; a changed bridge
 //! moves the offers of the release numbers it translates and the ones it
 //! translated before. A source is affected when its active snapshot has such
 //! an offer under a name of the title, or accepted as the title by the
@@ -54,8 +55,9 @@ fn compared_sql() -> String {
 /// The numbering changes recorded for one title.
 #[derive(Debug, Default)]
 struct TitleChange {
-    /// Season and episode of the episodes created.
-    created_episodes: BTreeSet<(i64, i64)>,
+    /// Season and episode of the episodes created, and of the renumbered ones
+    /// before and after.
+    episodes: BTreeSet<(i64, i64)>,
     /// The stored bridge was written, replaced or cleared.
     bridge_changed: bool,
 }
@@ -66,51 +68,93 @@ pub(in crate::media) async fn record_bridge_change_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
 ) -> AppResult<()> {
-    record_change_tx(tx, title_id, true, &BTreeSet::new()).await
+    record_changes_tx(tx, std::iter::once((title_id, true, &BTreeSet::new()))).await
 }
 
-/// Records the episodes created, in the transaction that creates them: one
-/// row per title. An episode without a number moves no offer.
-pub(in crate::media) async fn record_created_episodes_tx<'a>(
-    tx: &mut SqlTx<'_>,
-    episodes: impl IntoIterator<Item = &'a Episode>,
-) -> AppResult<()> {
-    let mut created = BTreeMap::<&str, BTreeSet<(i64, i64)>>::new();
-    for episode in episodes {
-        let number = |text: &Option<String>| text.as_deref().and_then(stored_number);
-        if let (Some(season), Some(number)) = (
-            number(&episode.season_number),
-            number(&episode.episode_number),
-        ) {
-            created
-                .entry(episode.title_id.as_str())
+/// A season and an episode number as the catalog stores them.
+type StoredNumbers<'a> = (Option<&'a str>, Option<&'a str>);
+
+/// The season and episode numbers that entered or left the catalog in one
+/// transaction, by title: collected with the writes and recorded before the
+/// transaction ends, all titles in one statement.
+#[derive(Debug, Default)]
+pub(in crate::media) struct EpisodeNumberChanges(BTreeMap<String, BTreeSet<(i64, i64)>>);
+
+impl EpisodeNumberChanges {
+    /// An episode was created. Without a number it moves no offer.
+    pub(in crate::media) fn created(&mut self, episode: &Episode) {
+        self.renumbered(
+            &episode.title_id,
+            (None, None),
+            (
+                episode.season_number.as_deref(),
+                episode.episode_number.as_deref(),
+            ),
+        );
+    }
+
+    /// An episode of the title went from one number to another. The offers of
+    /// both move: those of the old one lost their episode, those of the new
+    /// one gained it. Another spelling of the same number is no change.
+    pub(in crate::media) fn renumbered(
+        &mut self,
+        title_id: &str,
+        before: StoredNumbers<'_>,
+        after: StoredNumbers<'_>,
+    ) {
+        let pair = |(season, episode): StoredNumbers<'_>| {
+            Some((stored_number(season?)?, stored_number(episode?)?))
+        };
+        let (before, after) = (pair(before), pair(after));
+        if before != after {
+            self.0
+                .entry(title_id.to_owned())
                 .or_default()
-                .insert((season, number));
+                .extend(before.into_iter().chain(after));
         }
     }
-    for (title_id, numbers) in created {
-        record_change_tx(tx, title_id, false, &numbers).await?;
+
+    /// Records the changes, in the transaction that wrote them. Without
+    /// changes no statement runs.
+    pub(in crate::media) async fn record_tx(self, tx: &mut SqlTx<'_>) -> AppResult<()> {
+        let changes = self
+            .0
+            .iter()
+            .map(|(title_id, numbers)| (title_id.as_str(), false, numbers));
+        record_changes_tx(tx, changes).await
     }
-    Ok(())
 }
 
-async fn record_change_tx(
+/// One row per title, in one statement.
+async fn record_changes_tx<'a>(
     tx: &mut SqlTx<'_>,
-    title_id: &str,
-    bridge_changed: bool,
-    created_episodes: &BTreeSet<(i64, i64)>,
+    changes: impl Iterator<Item = (&'a str, bool, &'a BTreeSet<(i64, i64)>)>,
 ) -> AppResult<()> {
+    let mut rows = Vec::new();
+    for (title_id, bridge_changed, numbers) in changes {
+        rows.push(json!([
+            uuid::Uuid::new_v4().to_string(),
+            title_id,
+            i64::from(bridge_changed),
+            serde_json::to_string(numbers).map_err(repo_err)?,
+        ]));
+    }
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let expand = match tx {
+        SqlTx::Sqlite(_) => "json_each",
+        SqlTx::Postgres(_) => "jsonb_array_elements",
+    };
     tx.execute(
-        "INSERT INTO ps_catalog_numbering_changes
-             (id, title_id, bridge_changed, created_episodes)
-         SELECT {}, {}, {}, {}
-          WHERE EXISTS (SELECT 1 FROM ps_catalog_sources WHERE archived_at IS NULL)",
-        &[
-            SqlArg::Text(uuid::Uuid::new_v4().to_string()),
-            SqlArg::Text(title_id.to_owned()),
-            SqlArg::I64(i64::from(bridge_changed)),
-            SqlArg::Text(serde_json::to_string(created_episodes).map_err(repo_err)?),
-        ],
+        &format!(
+            "INSERT INTO ps_catalog_numbering_changes
+                 (id, title_id, bridge_changed, created_episodes)
+             SELECT value ->> 0, value ->> 1, CAST(value ->> 2 AS INTEGER), value ->> 3
+               FROM {expand}({{}})
+              WHERE EXISTS (SELECT 1 FROM ps_catalog_sources WHERE archived_at IS NULL)"
+        ),
+        &[SqlArg::Json(rows.into())],
     )
     .await?;
     Ok(())
@@ -119,7 +163,7 @@ async fn record_change_tx(
 /// Which offers of a number range a change can move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Rule {
-    /// Any offer with the number: an episode with it was created.
+    /// Any offer with the number: an episode took it or left it.
     Literal,
     /// Offers a bridge may translate: the catalog has neither the pair nor a
     /// regular episode in its season.
@@ -205,9 +249,9 @@ fn release_ranges(bridge: &NumberingBridge) -> Vec<ReleaseRange> {
 /// The offer numbers `change` can move, given the title's stored bridge.
 fn moved_numbers(change: &TitleChange, bridge: Option<&NumberingBridge>) -> Vec<Numbers> {
     let ranges = bridge.map(release_ranges).unwrap_or_default();
-    let created = &change.created_episodes;
-    let mut numbers = runs(Rule::Literal, created);
-    let released = created
+    let episodes = &change.episodes;
+    let mut numbers = runs(Rule::Literal, episodes);
+    let released = episodes
         .iter()
         .flat_map(|&(season, episode)| {
             ranges.iter().filter_map(move |range| {
@@ -230,18 +274,26 @@ fn moved_numbers(change: &TitleChange, bridge: Option<&NumberingBridge>) -> Vec<
             episodes: (0, LAST_NUMBER),
         });
     } else {
-        // A season the catalog now writes is no longer translated.
-        let seasons = created.iter().map(|(season, _)| *season);
-        numbers.extend(
-            seasons
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .map(|season| Numbers {
-                    rule: Rule::Translated,
-                    seasons: (season, season),
-                    episodes: (0, LAST_NUMBER),
-                }),
-        );
+        // A season the catalog now writes is no longer translated, and one
+        // that lost its last regular episode is translated again.
+        let seasons = episodes.iter().map(|(season, _)| *season);
+        for season in seasons.collect::<BTreeSet<_>>() {
+            numbers.push(Numbers {
+                rule: Rule::Translated,
+                seasons: (season, season),
+                episodes: (0, LAST_NUMBER),
+            });
+            numbers.extend(
+                ranges
+                    .iter()
+                    .filter(|range| range.season == season)
+                    .map(|range| Numbers {
+                        rule: Rule::Release,
+                        seasons: (season, season),
+                        episodes: (range.first, range.last),
+                    }),
+            );
+        }
     }
     numbers
 }
@@ -365,7 +417,7 @@ impl CatalogSourceStore {
                 ids.push(row.text("id")?);
                 let change = changes.entry(row.text("title_id")?).or_default();
                 change.bridge_changed |= row.bool("bridge_changed")?;
-                change.created_episodes.extend(
+                change.episodes.extend(
                     serde_json::from_str::<Vec<(i64, i64)>>(&row.text("created_episodes")?)
                         .map_err(repo_err)?,
                 );

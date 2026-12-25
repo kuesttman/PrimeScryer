@@ -1,7 +1,7 @@
 //! Which numbering changes the show store records, which sources they make due
 //! again and what the next round then says (PSC-107), on both engines.
 
-use scryer_application::{EpisodeWrite, ShowRepository};
+use scryer_application::{EpisodeUpdate, EpisodeWrite, ShowRepository};
 use scryer_domain::{AnimeNumberingBridge, Episode, EpisodeType, NumberingBridgeSource};
 
 use super::*;
@@ -14,6 +14,9 @@ on_both_engines_with_catalog!(
     only_real_changes_are_recorded,
     a_refused_episode_write_records_only_what_landed,
     a_new_episode_recomputes_only_the_sources_that_offer_it,
+    a_renumbered_episode_recomputes_the_offers_of_both_numbers,
+    a_season_left_without_episodes_is_translated_again,
+    one_batch_records_each_title_once,
     a_removed_bridge_recomputes_the_offers_it_translated,
     a_literal_season_recomputes_the_offers_translated_into_another,
     decisions_survive_and_settle_with_the_new_numbering,
@@ -255,6 +258,126 @@ async fn a_new_episode_recomputes_only_the_sources_that_offer_it(harness: &Harne
         assert_eq!(row.target_episode_id.as_deref(), Some("ep-1-18"));
     }
     assert_eq!(comparison_of(harness, &other).await.run, 1);
+}
+
+fn renumbering(season: &str, number: &str) -> EpisodeUpdate {
+    EpisodeUpdate {
+        season_number: Some(season.to_owned()),
+        episode_number: Some(number.to_owned()),
+        ..Default::default()
+    }
+}
+
+/// The episode keeps its id, so the offer of its old number would keep the
+/// link, and the offer of the new one would stay without an episode.
+async fn a_renumbered_episode_recomputes_the_offers_of_both_numbers(harness: &Harness) {
+    seed_series(harness, &[1, 3]).await;
+    let area = area_over(harness).await;
+    let (old, old_snapshot) = source_of(&area, "Old number", &["Signal Fire S01E03"]).await;
+    let (new, new_snapshot) = source_of(&area, "New number", &["Signal Fire S01E04"]).await;
+    let (_, other) = source_of(&area, "Other number", &["Signal Fire S01E01"]).await;
+    tick(&area).await;
+    let targets = async || {
+        let mut targets = Vec::new();
+        for snapshot in [&old_snapshot, &new_snapshot] {
+            let key = key_at(harness, snapshot, 1).await;
+            targets.push(match_of(harness, snapshot, &key).await.target_episode_id);
+        }
+        targets
+    };
+    let linked = Some("ep-1-3".to_owned());
+    assert_eq!(targets().await, [linked.clone(), None]);
+    let mut both = vec![old, new];
+    both.sort();
+
+    // The edit of one episode.
+    shows(harness)
+        .update_episode("ep-1-3", renumbering("1", "4"))
+        .await
+        .expect("the episode is renumbered");
+    assert_eq!(settle(harness, &area).await, both);
+    for snapshot in [&old_snapshot, &new_snapshot] {
+        assert_eq!(comparison_of(harness, snapshot).await.status, "pending");
+    }
+    tick(&area).await;
+    assert_eq!(targets().await, [None, linked.clone()]);
+
+    // The same in a batch, back to where it was.
+    let written = shows(harness)
+        .apply_episode_writes(vec![EpisodeWrite::Update {
+            episode_id: "ep-1-3".to_owned(),
+            update: renumbering("1", "3"),
+        }])
+        .await;
+    assert!(written[0].is_ok());
+    assert_eq!(settle(harness, &area).await, both);
+    tick(&area).await;
+    assert_eq!(targets().await, [linked, None]);
+    assert_eq!(comparison_of(harness, &other).await.run, 1);
+}
+
+/// While the catalog writes season 2 the bridge does not translate it. The
+/// renumbering of its last episode ends that, for every offer of the season.
+async fn a_season_left_without_episodes_is_translated_again(harness: &Harness) {
+    seed_series(harness, &[1, 18]).await;
+    add_series_episode(harness, 2, 1).await;
+    set_bridge(harness).await;
+    let area = area_over(harness).await;
+    let (source, snapshot) = source_of(&area, "Release pairs", &["Signal Fire S02E05"]).await;
+    tick(&area).await;
+    let key = key_at(harness, &snapshot, 1).await;
+    let before = match_of(harness, &snapshot, &key).await;
+    assert_eq!(before.target_episode_id, None);
+
+    shows(harness)
+        .update_episode("ep-2-1", renumbering("1", "2"))
+        .await
+        .expect("the episode is renumbered");
+    assert_eq!(settle(harness, &area).await, [source]);
+    tick(&area).await;
+    let after = match_of(harness, &snapshot, &key).await;
+    assert_eq!(after.target_episode_id.as_deref(), Some("ep-1-18"));
+}
+
+async fn one_batch_records_each_title_once(harness: &Harness) {
+    seed_series(harness, &[1]).await;
+    add_title(
+        harness,
+        "series-other",
+        "Harbor Watch",
+        MediaFacet::Series,
+        None,
+    )
+    .await;
+    let area = area_over(harness).await;
+    area.source("Any").await;
+    let other = |number: &str| Episode {
+        title_id: "series-other".to_owned(),
+        ..episode(&format!("other-{number}"), "1", number)
+    };
+
+    for written in shows(harness)
+        .apply_episode_writes(vec![
+            EpisodeWrite::Create(other("1")),
+            EpisodeWrite::Create(episode("ep-1-2", "1", "2")),
+            EpisodeWrite::Update {
+                episode_id: "ep-1-1".to_owned(),
+                update: renumbering("2", "7"),
+            },
+            EpisodeWrite::Create(other("2")),
+        ])
+        .await
+    {
+        written.expect("the write lands");
+    }
+
+    assert_eq!(
+        recorded(harness).await,
+        [
+            ("series-other".to_owned(), false, "[[1,1],[1,2]]".to_owned()),
+            (TITLE.to_owned(), false, "[[1,1],[1,2],[2,7]]".to_owned()),
+        ]
+    );
 }
 
 async fn a_removed_bridge_recomputes_the_offers_it_translated(harness: &Harness) {
@@ -534,7 +657,7 @@ async fn a_change_outlives_the_process_that_wrote_it(harness: &Harness) {
 }
 
 /// Without a source nothing is recorded, and neither is a write that leaves
-/// the bridge as it was.
+/// the bridge or the number of an episode as it was.
 async fn only_real_changes_are_recorded(harness: &Harness) {
     seed_series(harness, &[1]).await;
     set_bridge(harness).await;
@@ -548,6 +671,29 @@ async fn only_real_changes_are_recorded(harness: &Harness) {
     same.generated_on = "another day".to_owned();
     assert!(!write_bridge(harness, Some(&same)).await);
     assert!(recorded(harness).await.is_empty(), "the same numbering");
+    for update in [
+        EpisodeUpdate {
+            title: Some(Some("Another name".to_owned())),
+            air_date: Some(Some("2010-01-02".to_owned())),
+            monitored: Some(false),
+            ..Default::default()
+        },
+        renumbering("01", "1"),
+    ] {
+        shows(harness)
+            .update_episode("ep-1-1", update.clone())
+            .await
+            .expect("the edit lands");
+        let update = EpisodeWrite::Update {
+            episode_id: "ep-1-1".to_owned(),
+            update,
+        };
+        assert!(shows(harness).apply_episode_writes(vec![update]).await[0].is_ok());
+    }
+    assert!(
+        recorded(harness).await.is_empty(),
+        "the same episode number"
+    );
     assert!(settle(harness, &area).await.is_empty());
     assert_eq!(comparison_of(harness, &snapshot).await.status, "complete");
 

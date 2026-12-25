@@ -18,7 +18,7 @@ use super::bridge_cache::AnimeNumberingBridgeCache;
 use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
-use crate::media::catalog_sources::{record_bridge_change_tx, record_created_episodes_tx};
+use crate::media::catalog_sources::{EpisodeNumberChanges, record_bridge_change_tx};
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie tags are the same bag with the same rules as a title's, so the
@@ -622,7 +622,9 @@ impl ShowRepository for ShowStore {
             let episode = episode.clone();
             Box::pin(async move {
                 insert_episode_tx(tx, &episode).await?;
-                record_created_episodes_tx(tx, std::slice::from_ref(&episode)).await?;
+                let mut numbers = EpisodeNumberChanges::default();
+                numbers.created(&episode);
+                numbers.record_tx(tx).await?;
                 Ok(episode)
             })
         })
@@ -634,7 +636,12 @@ impl ShowRepository for ShowStore {
         SqlRuntime::run_in_transaction(&self.datastore, "update_episode", move |tx| {
             let episode_id = episode_id.clone();
             let update = update.clone();
-            Box::pin(async move { update_episode_tx(tx, &episode_id, update).await })
+            Box::pin(async move {
+                let mut numbers = EpisodeNumberChanges::default();
+                let episode = update_episode_tx(tx, &episode_id, update, &mut numbers).await?;
+                numbers.record_tx(tx).await?;
+                Ok(episode)
+            })
         })
         .await
     }
@@ -650,20 +657,21 @@ impl ShowRepository for ShowStore {
                     let chunk = Arc::clone(&shared);
                     Box::pin(async move {
                         let mut applied = Vec::with_capacity(chunk.len());
-                        let mut created = Vec::new();
+                        let mut numbers = EpisodeNumberChanges::default();
                         for write in chunk.iter() {
                             applied.push(match write {
                                 EpisodeWrite::Create(episode) => {
                                     insert_episode_tx(tx, episode).await?;
-                                    created.push(episode);
+                                    numbers.created(episode);
                                     episode.clone()
                                 }
                                 EpisodeWrite::Update { episode_id, update } => {
-                                    update_episode_tx(tx, episode_id, update.clone()).await?
+                                    update_episode_tx(tx, episode_id, update.clone(), &mut numbers)
+                                        .await?
                                 }
                             });
                         }
-                        record_created_episodes_tx(tx, created).await?;
+                        numbers.record_tx(tx).await?;
                         Ok(applied)
                     })
                 },
@@ -2477,10 +2485,12 @@ async fn insert_episode_tx(tx: &mut SqlTx<'_>, episode: &Episode) -> AppResult<(
 /// refresh holds the writer gate at a time.
 const EPISODE_WRITE_CHUNK: usize = 100;
 
+/// Updates the episode, and notes in `numbers` when it got another number.
 async fn update_episode_tx(
     tx: &mut SqlTx<'_>,
     episode_id: &str,
     update: EpisodeUpdate,
+    numbers: &mut EpisodeNumberChanges,
 ) -> AppResult<Episode> {
     if !update.has_changes() {
         return Err(AppError::validation_refused(
@@ -2496,8 +2506,24 @@ async fn update_episode_tx(
         )
     })?;
 
+    let before = (update.season_number.is_some() || update.episode_number.is_some()).then(|| {
+        (
+            episode.season_number.clone(),
+            episode.episode_number.clone(),
+        )
+    });
     apply_episode_update(&mut episode, update);
     persist_episode_tx(tx, &episode).await?;
+    if let Some((season, number)) = before {
+        numbers.renumbered(
+            &episode.title_id,
+            (season.as_deref(), number.as_deref()),
+            (
+                episode.season_number.as_deref(),
+                episode.episode_number.as_deref(),
+            ),
+        );
+    }
     Ok(episode)
 }
 
