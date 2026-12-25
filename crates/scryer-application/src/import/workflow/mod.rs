@@ -379,6 +379,7 @@ pub(crate) async fn import_file_with_record_progress(
         .await;
     Ok(CoordinatedImportFileResult {
         result,
+        retain_offer_files: crate::catalog_sources::offer_downloads::retain_offer_files(completed),
         ownership: ownership.clone(),
         _finalization_permit: finalization_permit,
         destination_permit: Arc::new(destination_permit),
@@ -725,6 +726,7 @@ impl AppUseCase {
 }
 
 pub(crate) struct CoordinatedImportFileResult {
+    retain_offer_files: bool,
     result: scryer_domain::ImportFileResult,
     ownership: ImportDestinationOwnership,
     _finalization_permit: tokio::sync::OwnedSemaphorePermit,
@@ -757,7 +759,16 @@ impl CoordinatedImportFileResult {
             .library
             .media_files
             .claim_import_destination(&input, &associations, hashes.as_ref())
-            .await?;
+            .await
+            .map_err(|error| match error {
+                AppError::ManualReconciliationRequired(message) if self.retain_offer_files => {
+                    AppError::validation_refused(
+                        crate::error_reasons::import::OFFER_DESTINATION_OCCUPIED,
+                        message,
+                    )
+                }
+                error => error,
+            })?;
         if hashes.is_some() {
             tracing::debug!(
                 media_file_id = %claimed.media_file_id,

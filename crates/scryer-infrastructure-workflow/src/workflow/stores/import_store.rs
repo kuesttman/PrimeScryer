@@ -672,11 +672,19 @@ impl ImportRepository for ImportStore {
         &self,
         id: &scryer_domain::download_identity::DownloadId,
     ) -> AppResult<Option<String>> {
+        let decision = match &self.datastore {
+            StoreDatastore::Sqlite { .. } => "json_extract(result_json, '$.decision')",
+            StoreDatastore::Postgres { .. } => "result_json->>'decision'",
+        };
+        let sql = format!(
+            "SELECT result_json FROM imports WHERE canonical_download_id = {{}}
+             AND source_system = 'http' AND status = 'completed'
+             AND import_type IN ('movie_download', 'series_download', 'manual_import')
+             AND {decision} = 'imported' ORDER BY id LIMIT 1"
+        );
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT result_json FROM imports WHERE canonical_download_id = {}
-             AND source_system = 'http' AND status = 'completed'
-             AND import_type IN ('movie_download', 'series_download', 'manual_import') LIMIT 1",
+            &sql,
             &[SqlArg::Text(id.to_string())],
         )
         .await?;

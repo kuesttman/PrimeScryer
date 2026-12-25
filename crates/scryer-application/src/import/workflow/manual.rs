@@ -311,13 +311,14 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
         }
         Err(error) => QueuedManualImportOutcome {
             status: ImportStatus::Failed,
-            result_json: manual_import_result_json(
+            result_json: manual_import_result_with_reason(
                 &record.id,
                 &payload,
                 ImportStatus::Failed,
                 Some(classify_manual_import_error(&error)),
                 Some(error.to_string()),
                 Vec::new(),
+                manual_offer_request_error_reason(&payload, &error),
             ),
             files_imported_this_pass: 0,
             completed: None,
@@ -3190,6 +3191,34 @@ pub(crate) fn manual_import_result_json(
     error_message: Option<String>,
     file_results: Vec<ManualImportFileResult>,
 ) -> Option<String> {
+    manual_import_result_with_reason(
+        import_id, payload, status, error_code, error_message, file_results, None,
+    )
+}
+
+fn manual_offer_request_error_reason(
+    payload: &ManualImportRequestPayload,
+    error: &AppError,
+) -> Option<&'static str> {
+    use crate::error_reasons::import as reason;
+    (payload.client_type == "http").then(|| error.reason()).flatten().filter(|code| {
+        matches!(*code, reason::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD
+            | reason::MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE
+            | reason::MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE
+            | reason::OFFER_LINK_MISSING)
+            || matches!(error, AppError::UnauthorizedReason { .. })
+    })
+}
+
+fn manual_import_result_with_reason(
+    import_id: &str,
+    payload: &ManualImportRequestPayload,
+    status: ImportStatus,
+    error_code: Option<ImportErrorCode>,
+    error_message: Option<String>,
+    file_results: Vec<ManualImportFileResult>,
+    reason_code: Option<&str>,
+) -> Option<String> {
     serde_json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
         client_type: payload.client_type.clone(),
@@ -3198,7 +3227,7 @@ pub(crate) fn manual_import_result_json(
         status,
         error_code,
         error_message,
-        reason_code: None,
+        reason_code: reason_code.map(str::to_owned),
         requires_reconciliation: false,
         retry_attempts: 0,
         next_retry_at: None,
@@ -3712,7 +3741,7 @@ async fn execute_manual_series_movie_import(
         content_qualified_video: content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await
+        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await?
     {
         if code.is_duplicate_file() {
             // The identical file already sits at the destination: the
@@ -4050,6 +4079,40 @@ pub(crate) struct ManualImportRun {
     pub(crate) cleanup_retry: Option<AppError>,
 }
 
+async fn validate_manual_offer_mapping(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    title_id: &str,
+    files: &[ManualImportFileMapping],
+) -> AppResult<()> {
+    use crate::error_reasons::import as reason;
+    let target = saved_offer_import_target(app, completed).await?;
+    if title_id != target.title_id() {
+        return Err(AppError::validation_refused(
+            reason::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD,
+            "The manual import title differs from the saved offer target.",
+        ));
+    }
+    for mapping in files {
+        if normalize_manual_import_target(mapping.series_movie_link_id.as_deref()).is_some() {
+            return Err(AppError::validation_refused(
+                reason::MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE,
+                "The saved offer target does not include a linked film.",
+            ));
+        }
+        let episodes = manual_import_mapping_episode_ids(mapping);
+        if !episodes.is_empty() && (episodes.len() != target.episode_ids().len()
+            || episodes.iter().any(|episode| !target.episode_ids().iter().any(|id| id.as_str() == *episode)))
+        {
+            return Err(AppError::validation_refused(
+                reason::MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE,
+                "The manual import episodes differ from the saved offer target.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "manual execution carries explicit user mappings, trusted root, and durable release evidence"
@@ -4068,6 +4131,7 @@ pub(crate) async fn run_manual_import_with_release_evidence(
         let mut completed = completed.clone();
         crate::catalog_sources::offer_downloads::classify_offer_completion(app, &mut completed).await?;
         if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+            validate_manual_offer_mapping(app, &completed, title_id, &files).await?;
             let _source = app.runtime.imports.execution_coordinator.try_acquire_source(&completed)
                 .await.ok_or_else(|| AppError::validation_refused(
                     crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
@@ -5415,7 +5479,11 @@ fn placed_disc_pick_recovery(
         || (result.skip_reason == Some(ImportSkipReason::AlreadyImported)
             && result.reason_code.as_deref()
                 == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD));
-    if !kept
+    let offer_placed = record.source_system == "http"
+        && result.decision == ImportDecision::Imported
+        && result.reason_code.as_deref() == Some(crate::error_reasons::import::OFFER_SOURCE_RETAINED)
+        && result.source_ref.as_deref() == Some(record.source_ref.as_str());
+    if (!kept && !offer_placed)
         || !placed
         || result.import_id != record.id
         || record.source_system.trim().is_empty()
@@ -5722,15 +5790,18 @@ async fn execute_queued_manual_import_with_outcome_inner(
             ));
         }
     };
-    if manual_import_source_was_already_imported(app, &authorized_source, import_id).await? {
-        return Ok(QueuedManualImportOutcome::already_imported(
-            import_id, payload,
-        ));
+    if client_type != "http" && manual_import_source_was_already_imported(app, &authorized_source, import_id).await? {
+        return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
     }
-    let source_identity = authorized_source.identity;
-    let completed = match resolve_authorized_manual_import_source(app, &source_identity).await {
+    let source_identity = &authorized_source.identity;
+    let completed = match resolve_authorized_manual_import_source(app, source_identity).await {
         Ok(completed) => completed,
         Err(_) => {
+            if client_type == "http"
+                && manual_import_source_was_already_imported(app, &authorized_source, import_id).await?
+            {
+                return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
+            }
             return Ok(QueuedManualImportOutcome::source_unavailable(
                 import_id, payload,
             ));
@@ -5742,13 +5813,31 @@ async fn execute_queued_manual_import_with_outcome_inner(
     };
     if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
         drop(preparation_permit);
-        let (_offer_guard, previous) = acquire_offer_import_guard(app, &completed, false).await?;
-        let result = match previous {
-            Some(result) => result,
-            None => execute_history_retry(
-                app, &actor, import_id, &completed, &release_evidence, Some(title_id), None,
-            ).await?.0,
+        validate_manual_offer_mapping(app, &completed, title_id, &payload.files).await?;
+        let (_offer_guard, previous) = match acquire_offer_import_guard(app, &completed, true).await {
+            Err(error) if error.reason() == Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED) => {
+                return Ok(QueuedManualImportOutcome {
+                    status: ImportStatus::Pending,
+                    result_json: None,
+                    files_imported_this_pass: 0,
+                    completed: None,
+                    title_id: payload.title_id.clone(),
+                    expected_mapping_count: None,
+                    prior_import_proven: false,
+                    cleanup_retry: None,
+                });
+            }
+            result => result?,
         };
+        if previous.is_some() {
+            return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
+        }
+        let (result, refusal) = execute_history_retry(
+            app, &actor, import_id, &completed, &release_evidence, Some(title_id), None,
+        ).await?;
+        if let Some(error) = refusal {
+            return Err(error);
+        }
         let imported = result.decision == ImportDecision::Imported;
         return Ok(QueuedManualImportOutcome {
             status: if imported { ImportStatus::Completed } else { ImportStatus::Failed },
@@ -5762,6 +5851,11 @@ async fn execute_queued_manual_import_with_outcome_inner(
             prior_import_proven: imported,
             cleanup_retry: None,
         });
+    }
+    if client_type == "http" && manual_import_source_was_already_imported(app, &authorized_source, import_id).await? {
+        return Ok(QueuedManualImportOutcome::already_imported(
+            import_id, payload,
+        ));
     }
     if let Some(submission_title_id) = release_evidence.title_id()
         && submission_title_id != title_id
@@ -5863,7 +5957,7 @@ async fn execute_queued_manual_import_with_outcome_inner(
             .services
             .workflow
             .imports
-            .delete_manual_import_selections_for_source(&source_identity)
+            .delete_manual_import_selections_for_source(source_identity)
             .await
     {
         tracing::warn!(
@@ -6350,6 +6444,26 @@ mod manual_import_recovery_tests {
             overlay.reason_code.as_deref(),
             Some(crate::error_reasons::import::RETRY_LIMIT_REACHED)
         );
+    }
+
+    #[test]
+    fn completed_manual_offer_placement_recovers_without_a_disc_marker() {
+        let mut record = completed_manual_import_record("http", true);
+        record.result_json = Some(serde_json::json!({
+            "import_id": record.id,
+            "decision": "imported",
+            "source_system": "http",
+            "source_ref": record.source_ref,
+            "source_path": "/downloads/episode.mkv",
+            "dest_path": "/library/episode.mkv",
+            "episode_ids": ["episode-1"],
+            "reason_code": crate::error_reasons::import::OFFER_SOURCE_RETAINED,
+            "started_at": record.created_at,
+            "completed_at": record.updated_at,
+        }).to_string());
+        let recovery = completed_manual_import_recovery(&record).expect("offer placement is durable");
+        assert!(recovery.proven_by_placement);
+        assert_eq!(recovery.source_identity.item_id, record.source_ref);
     }
 
     #[test]

@@ -508,15 +508,11 @@ enum CompletedImportTargetResolution {
     Finished(Box<ImportResult>),
 }
 
-async fn resolve_catalog_offer_import_target(
+async fn saved_offer_import_target(
     app: &AppUseCase,
     completed: &CompletedDownload,
-    authorization: Option<&User>,
-) -> AppResult<CompletedImportTargetResolution> {
-    use crate::error_reasons::import::{
-        OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_MEDIA_REQUIRED,
-        OFFER_TITLE_MISSING,
-    };
+) -> AppResult<crate::catalog_sources::offer_downloads::OfferDownloadTarget> {
+    use crate::error_reasons::import::OFFER_LINK_MISSING;
     let missing_link = || {
         AppError::validation_refused(OFFER_LINK_MISSING, "The offer's saved import target is missing.")
     };
@@ -526,10 +522,21 @@ async fn resolve_catalog_offer_import_target(
         .catalog_sources()
         .and_then(|catalog| catalog.offer_downloads.as_ref())
         .ok_or_else(missing_link)?;
-    let target = repository
+    repository
         .offer_import_target(download_id)
         .await?
-        .ok_or_else(missing_link)?;
+        .ok_or_else(missing_link)
+}
+
+async fn resolve_catalog_offer_import_target(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    authorization: Option<&User>,
+) -> AppResult<CompletedImportTargetResolution> {
+    use crate::error_reasons::import::{
+        OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_MEDIA_REQUIRED, OFFER_TITLE_MISSING,
+    };
+    let target = saved_offer_import_target(app, completed).await?;
     let title = app.services.catalog.titles.get_by_id(target.title_id()).await?
         .ok_or_else(|| AppError::validation_refused(
             OFFER_TITLE_MISSING, "The title saved for this offer no longer exists."
@@ -2221,7 +2228,7 @@ async fn import_additional_movie_download(
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
         crate::import_checks::run_import_checks_and_report(app, &check_ctx, Some(completed), title)
-            .await
+            .await?
     {
         let artifact_result = if code.is_duplicate_file() {
             "already_present"
@@ -2866,7 +2873,7 @@ async fn import_movie_download(
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
         crate::import_checks::run_import_checks_and_report(app, &check_ctx, Some(completed), title)
-            .await
+            .await?
     {
         let artifact_result = if code.is_duplicate_file() {
             "already_present"

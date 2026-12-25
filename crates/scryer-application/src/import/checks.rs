@@ -524,7 +524,7 @@ pub(crate) async fn run_import_checks_and_report(
     ctx: &ImportCheckContext<'_>,
     completed: Option<&scryer_domain::CompletedDownload>,
     title: &scryer_domain::Title,
-) -> ImportVerdict {
+) -> crate::AppResult<ImportVerdict> {
     use scryer_domain::import_space::{SpaceIncidentUpdate, SpaceMeasurement};
     let held = destination_rows(app, ctx).await;
     let ctx = &ImportCheckContext {
@@ -533,18 +533,45 @@ pub(crate) async fn run_import_checks_and_report(
     };
     let depth = verification_disk_depth(app).await;
     let (mut verdict, measured) = run_observed_checks_off_runtime(ctx, depth).await;
-    // An offer's placement reconciles duplicates at full depth, including
-    // ones a previous pass placed and already cataloged.
-    if crate::catalog_sources::offer_downloads::retain_offer_files(completed)
-        && matches!(
+    if crate::catalog_sources::offer_downloads::retain_offer_files(completed) {
+        let occupied = || {
+            crate::AppError::validation_refused(
+                crate::error_reasons::import::OFFER_DESTINATION_OCCUPIED,
+                "The offer destination already belongs to another file.",
+            )
+        };
+        if held.is_some() {
+            return Err(occupied());
+        }
+        if matches!(
             verdict,
             ImportVerdict::Reject {
                 code: ImportCheckCode::DuplicateFile,
                 ..
             }
-        )
-    {
-        verdict = ImportVerdict::Accept;
+        ) {
+            // Without a catalog row the checks already listed the directory;
+            // DuplicateFile here means the exact spelling was absent.
+            let cataloged = ctx.existing_files.iter().any(|file| {
+                Path::new(&file.file_path) == ctx.dest_path && file.title_id == title.id
+            });
+            if !cataloged {
+                return Err(occupied());
+            }
+            let dest_path = ctx.dest_path.to_path_buf();
+            if !tokio::task::spawn_blocking(move || {
+                matches!(
+                    Disk::process().listed_as_spelled_blocking(&dest_path),
+                    Ok(true)
+                )
+            })
+            .await
+            .unwrap_or(false)
+            {
+                return Err(occupied());
+            }
+            verdict = ImportVerdict::Accept;
+        }
     }
     if let Some((available_bytes, volume)) = measured {
         let destination = destination_directory(ctx.dest_path)
@@ -555,7 +582,7 @@ pub(crate) async fn run_import_checks_and_report(
                 Ok(root) => root,
                 Err(error) => {
                     tracing::warn!(%error, "unable to identify import space incident root");
-                    return verdict;
+                    return Ok(verdict);
                 }
             };
             normalized_space_root(std::path::Path::new(&root))
@@ -606,7 +633,7 @@ pub(crate) async fn run_import_checks_and_report(
             Err(error) => tracing::warn!(%error, "unable to persist import disk-space observation"),
         }
     }
-    verdict
+    Ok(verdict)
 }
 
 // ── Tests ────────────────────────────────────────────────────────────────────

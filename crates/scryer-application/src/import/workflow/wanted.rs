@@ -393,7 +393,7 @@ async fn execute_resolved_episode_import(
         };
         if let crate::import_checks::ImportVerdict::Reject { reason, code } =
             crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title)
-                .await
+                .await?
         {
             return Ok(EpisodeImportOutcome::Skipped {
                 refused: false,
@@ -583,17 +583,22 @@ async fn execute_resolved_episode_import(
         completed,
     )
     .await?;
+    let retained_check_file = retained_incumbent.as_ref().filter(|incumbent| {
+        incumbent.episode_ids.len() == target_episode_ids.len()
+            && incumbent.episode_ids.iter().all(|id| target_episode_ids.contains(id))
+    }).map(|incumbent| incumbent.media_file.clone());
+    let check_files = retained_check_file.as_ref().map_or(existing_files.as_slice(), std::slice::from_ref);
     let check_ctx = crate::import_checks::ImportCheckContext {
         import_mode,
         source_path: source_video,
         dest_path: &precheck_dest_path,
         source_size: source_size as u64,
         parsed: &precheck_parsed,
-        existing_files: &existing_files,
+        existing_files: check_files,
         content_qualified_video: content_qualified.is_some(),
     };
     if let crate::import_checks::ImportVerdict::Reject { reason, code } =
-        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await
+        crate::import_checks::run_import_checks_and_report(app, &check_ctx, completed, title).await?
     {
         tracing::debug!(file = %precheck_dest_path.display(), %code, %reason, "skipping episode file");
         return Ok(EpisodeImportOutcome::Skipped {

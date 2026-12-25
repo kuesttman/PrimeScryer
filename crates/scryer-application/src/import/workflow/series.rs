@@ -128,6 +128,7 @@ async fn import_series_download(
     // Set when a member was held because it is shorter than its container
     // declares, with that container's declared extent.
     let mut truncation_hold: Option<Option<scryer_media_types::DeclaredExtent>> = None;
+    let mut offer_destination = None;
     let mut imported_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
     let mut imported_placements: Vec<scryer_domain::ImportFilePlacement> = Vec::new();
     let mut imported_upgrade = false;
@@ -221,6 +222,7 @@ async fn import_series_download(
                 placement,
                 ..
             }) => {
+                if retain { offer_destination = Some(dest_path.clone()); }
                 imported_placements.push(placement);
                 subtitle_deliveries.push((
                     source_video.path().to_path_buf(),
@@ -263,6 +265,7 @@ async fn import_series_download(
                 }
                 refused_count += usize::from(refused);
                 if let Some((dest_path, _)) = already_present_destination {
+                    if retain { offer_destination = Some(dest_path.clone()); }
                     subtitle_deliveries.push((
                         source_video.path().to_path_buf(),
                         stored_path_to_path_buf(&dest_path),
@@ -403,7 +406,7 @@ async fn import_series_download(
         source_ref: Some(completed.download_client_item_id.clone()),
         source_title: release_evidence.release_title(None),
         source_path: completed.dest_dir.clone(),
-        dest_path: None,
+        dest_path: offer_destination,
         quality: None,
         episode_ids: attributed_episode_ids,
         file_size_bytes: None,

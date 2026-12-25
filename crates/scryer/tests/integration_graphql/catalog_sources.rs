@@ -2317,7 +2317,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
     ));
     let output = tempfile::tempdir().unwrap();
     let now = chrono::Utc::now();
-    config_store
+    let config = config_store
         .create(DownloadClientConfig {
             id: format!("offer-import-{}", uuid::Uuid::new_v4()),
             name: "Offer import fixture".into(),
@@ -2334,6 +2334,26 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         })
         .await
         .unwrap();
+    for scope in ["movie", "series"] {
+        harness
+            .app
+            .update_download_client_routing(
+                &harness.actor,
+                scope,
+                vec![scryer_application::DownloadClientRoutingSettingsEntry {
+                    client_id: config.id.clone(),
+                    enabled: true,
+                    category: None,
+                    recent_queue_priority: None,
+                    older_queue_priority: None,
+                    remove_completed: true,
+                    remove_failed: true,
+                    seeding_profile_id: None,
+                }],
+            )
+            .await
+            .unwrap();
+    }
     let fixture_port = |url: &str| reqwest::Url::parse(url).unwrap().port().unwrap();
     let list_port = fixture_port(&harness.list_server.uri());
     let media_port = fixture_port(&media.uri());
@@ -2523,6 +2543,94 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         0,
         "the legacy offer must not import until the operator asks",
     );
+    // An explicit episode selection must agree with the saved offer before
+    // either manual entry point can place media.
+    let wrong_mapping = scryer_application::ManualImportFileMapping {
+        file_path: legacy.dest_dir.clone(),
+        episode_id: Some("another-episode".into()),
+        episode_ids: Vec::new(),
+        series_movie_link_id: None,
+        disc_selection: None,
+        profile_slot: None,
+    };
+    let mismatch =
+        Some(scryer_application::error_reasons::import::MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE);
+    let direct = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        scryer_application::execute_manual_import(
+            &harness.app,
+            &harness.actor,
+            "fixture-direct-manual",
+            "linked-show",
+            Some(legacy),
+            vec![wrong_mapping.clone()],
+            None,
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(direct.reason(), mismatch);
+    let payload = scryer_application::ManualImportRequestPayload {
+        requested_by_user_id: Some(harness.actor.id.clone()),
+        title_id: Some("linked-show".into()),
+        download_client_item_id: legacy.download_client_item_id.clone(),
+        client_id: Some(legacy.client_id.clone()),
+        client_type: legacy.client_type.clone(),
+        files: vec![wrong_mapping],
+        selection_id: None,
+        release_evidence: None,
+        trusted_source_root: None,
+        archive_workspace_root: None,
+        requested_at: chrono::Utc::now().to_rfc3339(),
+    };
+    let queued = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        scryer_application::execute_queued_manual_import(
+            &harness.app,
+            "fixture-queued-manual",
+            &payload,
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(queued.reason(), mismatch);
+    if postgres.is_some() {
+        let pending_payload = scryer_application::ManualImportRequestPayload {
+            files: Vec::new(),
+            ..payload
+        };
+        let repository = harness.runtime.offer_downloads.as_ref().unwrap();
+        let external = repository
+            .try_lock_offer_import(ids[1])
+            .await
+            .unwrap()
+            .unwrap();
+        let pending = tokio::time::timeout(
+            crate::common::WAIT_UNTIL_TIMEOUT,
+            scryer_application::execute_queued_manual_import(
+                &harness.app,
+                "fixture-queued-lock",
+                &pending_payload,
+            ),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(pending.0, scryer_domain::ImportStatus::Pending);
+        external.release().await;
+    }
+
+    assert!(
+        media_files
+            .list_media_files_for_title("linked-show")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(tokio::fs::read(&legacy.dest_dir).await.unwrap(), bytes);
+
     harness
         .data(
             "mutation($input: RetryTrackedDownloadImportInput!) {
@@ -2634,6 +2742,66 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         "duplicate notifications must reuse the durable results"
     );
 
+    // A completed manual record can hold an AlreadyImported result; it
+    // must never shadow the actual placement when the download is replayed.
+    let (completed_item, imported) = &placements[0];
+    let canonical_id = completed_item
+        .download_id
+        .as_deref()
+        .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+        .unwrap();
+    let mut skipped = imported.clone();
+    skipped.import_id = "fixture-manual-skip".into();
+    skipped.decision = ImportDecision::Skipped;
+    SqlRuntime::execute_write(
+        &datastore, "fixture_manual_skip_beside_placement",
+        "INSERT INTO imports (id, source_system, source_ref, import_type, status, payload_json,
+            result_json, created_at, updated_at, canonical_download_id)
+         VALUES ('fixture-manual-skip', 'http', {}, 'manual_import', 'completed', {}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(completed_item.download_client_item_id.clone()),
+            SqlArg::Json(json!({})),
+            SqlArg::Json(serde_json::to_value(&skipped).unwrap()),
+            SqlArg::Timestamp(chrono::Utc::now()),
+            SqlArg::Timestamp(chrono::Utc::now()),
+            SqlArg::Text(canonical_id.to_string()),
+        ],
+    ).await.unwrap();
+    let import_store = ImportStore::new(datastore.clone());
+    let chosen = scryer_application::ImportRepository::completed_offer_import_result(
+        &import_store,
+        &canonical_id,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let chosen: scryer_domain::ImportResult = serde_json::from_str(&chosen).unwrap();
+    assert_eq!(chosen.import_id, imported.import_id);
+    for status in ["processing", "completed"] {
+        SqlRuntime::execute_write(
+            &datastore,
+            "fixture_check_skip_is_not_placement",
+            "UPDATE imports SET status = {} WHERE id = {}",
+            vec![
+                SqlArg::Text(status.into()),
+                SqlArg::Text(imported.import_id.clone()),
+            ],
+        )
+        .await
+        .unwrap();
+        if status == "processing" {
+            assert!(
+                scryer_application::ImportRepository::completed_offer_import_result(
+                    &import_store,
+                    &canonical_id
+                )
+                .await
+                .unwrap()
+                .is_none()
+            );
+        }
+    }
+
     // Leave the two durable states a shutdown can expose after placement.
     // The movie has reached disk only, and the episode also has its catalog row.
     for (item, original) in placements {
@@ -2661,6 +2829,41 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
             .modified()
             .unwrap();
         let cataloged = file.episode_id.is_some();
+        if cataloged {
+            assert_eq!(original.dest_path.as_deref(), Some(file.file_path.as_str()));
+        } else {
+            // Identical downloaded bytes do not grant ownership of a path
+            // registered to another title.
+            SqlRuntime::execute_write(
+                &datastore,
+                "fixture_catalog_foreign_offer_destination",
+                "UPDATE media_files SET title_id = 'linked-show' WHERE id = {}",
+                vec![SqlArg::Text(file.id.clone())],
+            )
+            .await
+            .unwrap();
+            SqlRuntime::execute_write(
+                &datastore,
+                "fixture_retry_foreign_offer_destination",
+                "UPDATE imports SET status = 'processing', result_json = NULL WHERE id = {}",
+                vec![SqlArg::Text(original.import_id.clone())],
+            )
+            .await
+            .unwrap();
+            let refused = tokio::time::timeout(
+                crate::common::WAIT_UNTIL_TIMEOUT,
+                scryer_application::import_completed_download(&harness.app, &harness.actor, item),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(
+                refused.reason_code.as_deref(),
+                Some(scryer_application::error_reasons::import::OFFER_DESTINATION_OCCUPIED)
+            );
+            assert_eq!(tokio::fs::read(&destination).await.unwrap(), bytes);
+            assert_eq!(tokio::fs::read(&item.dest_dir).await.unwrap(), bytes);
+        }
         if !cataloged {
             SqlRuntime::execute_write(
                 &datastore,
@@ -2715,7 +2918,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         SqlRuntime::execute_write(
             &datastore,
             "fixture_interrupt_offer_cleanup",
-            "UPDATE download_cleanup SET status = 'pending', outcome = NULL,
+            "UPDATE download_cleanup SET status = 'pending', outcome = NULL, payload_checkpoint = 'malformed',
                     next_attempt_at = created_at, tracked_state = {} WHERE download_id = {}",
             vec![SqlArg::Text(state.into()), SqlArg::Text(id.to_string())],
         )
@@ -2757,6 +2960,40 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
                 .any(|row| row.download_client_item_id == item.download_client_item_id)
         );
     }
+    // The old import envelope has no marker, and retention has pruned the
+    // catalog link. The remaining HTTP job still identifies the offer.
+    let mut legacy = completions[0].clone();
+    legacy.parameters.clear();
+    let legacy_id = legacy
+        .download_id
+        .as_deref()
+        .and_then(|id| DownloadId::from_wire(id).or_else(|| DownloadId::parse(id)))
+        .unwrap();
+    SqlRuntime::execute_write(
+        &datastore,
+        "fixture_pruned_offer_link",
+        "DELETE FROM ps_catalog_offer_downloads WHERE download_id = {}",
+        vec![SqlArg::Text(legacy_id.to_string())],
+    )
+    .await
+    .unwrap();
+    SqlRuntime::execute_write(
+        &datastore, "fixture_clear_legacy_offer_result",
+        "UPDATE imports SET status = 'processing', result_json = NULL WHERE canonical_download_id = {}",
+        vec![SqlArg::Text(legacy_id.to_string())],
+    ).await.unwrap();
+    let refused = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        scryer_application::import_completed_download(&harness.app, &harness.actor, &legacy),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        refused.reason_code.as_deref(),
+        Some(scryer_application::error_reasons::import::OFFER_LINK_MISSING)
+    );
+    assert_eq!(tokio::fs::read(&legacy.dest_dir).await.unwrap(), bytes);
 }
 
 #[tokio::test]
