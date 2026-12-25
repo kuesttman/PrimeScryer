@@ -5916,7 +5916,9 @@ async fn execute_queued_manual_import_with_outcome_inner(
     }
     if offer_completion {
         drop(preparation_permit);
-        validate_manual_offer_mapping(app, &completed, title_id, &payload.files).await?;
+        validate_manual_offer_mapping(app, &completed, title_id, &payload.files)
+            .await
+            .map_err(|error| defer_manual_import_evidence_error(error, evidence_retry_attempts))?;
         let (_offer_guard, previous) = match acquire_offer_import_guard(app, &completed, true).await {
             Err(error) if error.reason() == Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED) => {
                 return Err(AppError::ImportEvidenceUnavailable(
