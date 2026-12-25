@@ -467,6 +467,10 @@ fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &Impo
             error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
         });
         item.attention_declared_extent = overlay.declared_extent;
+    } else if overlay.reason_code.as_deref()
+        == Some(crate::error_reasons::import::OFFER_SOURCE_RETAINED)
+    {
+        item.attention_reason_code = overlay.reason_code;
     }
 }
 fn apply_delete_command_to_queue_item(

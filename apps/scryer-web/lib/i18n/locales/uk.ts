@@ -7778,6 +7778,16 @@ const uk: LocaleDictionary = {
   "queue.state.failed": "Не вдалося",
   "queue.state.ignored": "Ігнорується",
   "queue.state.unknown": "Невідомо",
+  "queue.offer.linkMissing": "Збережену ціль пропозиції не знайдено.",
+  "queue.offer.titleMissing": "Назву з пропозиції видалено.",
+  "queue.offer.episodeMissing": "Епізод, пов’язаний із пропозицією, видалено.",
+  "queue.offer.facetDisabled": "Категорію пропозиції вимкнено.",
+  "queue.offer.mediaRequired": "Пропозиція має містити один медіафайл.",
+  "queue.offer.destinationOccupied":
+    "У бібліотеці вже є файл для цієї цілі. Обидва файли збережено.",
+  "queue.offer.destinationUnwritable":
+    "Не вдалося записати файл до місця призначення в бібліотеці.",
+  "queue.offer.sourceRetained": "Імпортовано. Завантажений файл збережено.",
   "queue.retryImportNow": "Повторити імпорт зараз",
   "queue.retryImportNowSuccess": "Імпорт незабаром виконається.",
   "queue.retryImportNowFailed": "Не вдалося повторити імпорт.",

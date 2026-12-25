@@ -7913,6 +7913,17 @@ const ro: LocaleDictionary = {
   "queue.state.failed": "Eșuat",
   "queue.state.ignored": "Ignorat",
   "queue.state.unknown": "Necunoscut",
+  "queue.offer.linkMissing": "Lipsește destinația salvată a ofertei.",
+  "queue.offer.titleMissing": "Titlul ofertei a fost eliminat.",
+  "queue.offer.episodeMissing": "Un episod asociat ofertei a fost eliminat.",
+  "queue.offer.facetDisabled": "Categoria ofertei este dezactivată.",
+  "queue.offer.mediaRequired":
+    "Oferta trebuie să conțină un singur fișier media.",
+  "queue.offer.destinationOccupied":
+    "Există deja un fișier în bibliotecă pentru această destinație. Ambele fișiere au fost păstrate.",
+  "queue.offer.destinationUnwritable":
+    "Nu s-a putut scrie la destinația din bibliotecă.",
+  "queue.offer.sourceRetained": "Importat. Descărcarea a fost păstrată.",
   "queue.retryImportNow": "Reîncearcă importul acum",
   "queue.retryImportNowSuccess": "Importul va rula în curând.",
   "queue.retryImportNowFailed": "Reîncercarea importului a eșuat.",
