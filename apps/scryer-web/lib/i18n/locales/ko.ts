@@ -6149,6 +6149,7 @@ const ko: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "오디오 코덱 (예: DTS)",
   "settings.renameTokenAudioChannels": "오디오 채널 (예: 5.1)",
   "settings.renameTokenAudioLanguages": "오디오 트랙 언어 (예: JPN+ENG)",
+  "settings.renameTokenDualAudio": '오디오가 두 개 이상의 언어일 때 "Dual"',
   "settings.renameTokenVideoBitDepth": "비디오 비트 심도 (예: 10)",
   "settings.renameTokenSeason": "시즌 번호",
   "settings.renameTokenSeasonOrder": "시즌 순서 (서사 위치)",

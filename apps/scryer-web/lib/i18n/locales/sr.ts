@@ -6459,6 +6459,7 @@ const sr: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Аудио кодек (нпр. DTS)",
   "settings.renameTokenAudioChannels": "Аудио канали (нпр. 5.1)",
   "settings.renameTokenAudioLanguages": "Језици аудио записа (нпр. JPN+ENG)",
+  "settings.renameTokenDualAudio": "„Dual“ када је звук на два или више језика",
   "settings.renameTokenVideoBitDepth": "Битска дубина видеа (нпр. 10)",
   "settings.renameTokenSeason": "Број сезоне",
   "settings.renameTokenSeasonOrder": "Редослед сезоне (положај у радњи)",

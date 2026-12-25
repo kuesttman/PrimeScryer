@@ -6174,6 +6174,8 @@ const nl: LocaleDictionary = {
   "settings.renameTokenAudioCodec": "Audio-codec (bijv. DTS)",
   "settings.renameTokenAudioChannels": "Audiokanalen (bijv. 5.1)",
   "settings.renameTokenAudioLanguages": "Talen van audiosporen (bijv. JPN+ENG)",
+  "settings.renameTokenDualAudio":
+    '"Dual" als de audio in twee of meer talen is',
   "settings.renameTokenVideoBitDepth": "Bitdiepte van video (bijv. 10)",
   "settings.renameTokenSeason": "Seizoennummer",
   "settings.renameTokenSeasonOrder": "Seizoensvolgorde (verhaalpositie)",
