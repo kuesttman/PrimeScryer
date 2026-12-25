@@ -19,6 +19,9 @@ use super::{
 };
 use crate::sqlite_backup::primescryer_tests as sqlite_side;
 
+// The storage tables of migration 0007.
+mod storage;
+
 /// Offers reference sources, so sources must be imported first.
 const FORK: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {

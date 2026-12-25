@@ -16,6 +16,9 @@ use super::{
     restore_bundle_parts_into_sqlite_pool, validate_backup_catalog,
 };
 
+// The storage tables of migration 0007. The PostgreSQL tests reuse its rows.
+pub(crate) mod storage;
+
 /// Offers reference sources, so sources must be imported first.
 const FORK: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
