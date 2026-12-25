@@ -686,3 +686,200 @@ async fn a_restored_episode_file_comes_back_additional_only_where_main_gained_a_
         vec![row(&main_a, "primary", &main)]
     );
 }
+
+async fn media_file_count(services: &SqliteServices, title_id: &str) -> i64 {
+    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM media_files WHERE title_id = ?")
+        .bind(title_id)
+        .fetch_one(services.pool())
+        .await
+        .expect("media files should count")
+}
+
+/// An upgrade that keeps the replaced file hands the episode's primary role
+/// to the replacement and leaves the old row, its path and its link in place
+/// as an additional file. Another quality profile's primary is not touched.
+#[tokio::test]
+async fn a_kept_upgrade_hands_the_role_on_and_keeps_the_old_episode_file() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let uhd_a = add_episode_file(&store, "uhd-a", &uhd(), &[1]).await;
+    for primary in [&main_a, &uhd_a] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(1), primary, &[])
+            .await
+            .expect("each quality profile takes its own primary");
+    }
+    let main_b = add_episode_file(&store, "main-b", &main, &[1]).await;
+
+    store
+        .keep_replaced_media_file_for_upgrade(&main_a, &main_b, &[])
+        .await
+        .expect("the replacement takes over and the old file stays");
+
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(&main_a, "additional", &main),
+            row(&main_b, "primary", &main),
+            row(&uhd_a, "primary", &uhd()),
+        ])
+    );
+    assert_eq!(media_file_count(&services, SERIES).await, 3);
+    for (file_id, name) in [(&main_a, "main-a"), (&main_b, "main-b"), (&uhd_a, "uhd-a")] {
+        assert_eq!(
+            store
+                .get_media_file_by_id(file_id)
+                .await
+                .expect("read the file")
+                .map(|file| file.file_path),
+            Some(path_of(name)),
+            "no path changes in a kept upgrade"
+        );
+    }
+}
+
+/// A movie has no episode links: the role is the title's. The replacement
+/// takes it, the old file steps down, and files of another quality profile
+/// keep theirs.
+#[tokio::test]
+async fn a_kept_upgrade_of_a_movie_leaves_one_primary_and_both_files() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_file(&store, MOVIE, "movie-main-a", &main).await;
+    let uhd_a = add_file(&store, MOVIE, "movie-uhd-a", &uhd()).await;
+    let main_b = store
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: MOVIE.to_string(),
+            file_path: path_of("movie-main-b"),
+            size_bytes: 2_000,
+            profile_slot: main.clone(),
+            role: scryer_application::MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .expect("the replacement is recorded as additional");
+
+    store
+        .keep_replaced_media_file_for_upgrade(&main_a, &main_b, &[])
+        .await
+        .expect("the replacement takes over and the old file stays");
+
+    assert_eq!(
+        title_roles(&services, MOVIE).await,
+        sorted(vec![
+            row(&main_a, "additional", &main),
+            row(&main_b, "primary", &main),
+            row(&uhd_a, "primary", &uhd()),
+        ])
+    );
+}
+
+/// A two-episode replacement for two single-episode primaries takes both
+/// roles; both replaced files stay as additional files. A replaced file still
+/// primary for an episode the replacement does not hold keeps that role.
+#[tokio::test]
+async fn a_kept_multi_episode_upgrade_demotes_every_file_it_replaces() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let main_b = add_episode_file(&store, "main-b", &main, &[2]).await;
+    for (number, primary) in [(1, &main_a), (2, &main_b)] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(number), primary, &[])
+            .await
+            .expect("each file is its episode's primary");
+    }
+    let replacement = add_episode_file(&store, "main-r", &main, &[1, 2]).await;
+
+    store
+        .keep_replaced_media_file_for_upgrade(&main_a, &replacement, std::slice::from_ref(&main_b))
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(&main_a, "additional", &main),
+            row(&replacement, "primary", &main),
+        ])
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        sorted(vec![
+            row(&main_b, "additional", &main),
+            row(&replacement, "primary", &main),
+        ])
+    );
+    assert_eq!(media_file_count(&services, SERIES).await, 3);
+
+    // A later one-episode replacement leaves the two-episode file primary
+    // for the episode it still holds.
+    let later = add_episode_file(&store, "main-later", &main, &[1]).await;
+    store
+        .keep_replaced_media_file_for_upgrade(&replacement, &later, &[])
+        .await
+        .expect("the later replacement takes episode 1");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(&main_a, "additional", &main),
+            row(&later, "primary", &main),
+            row(&replacement, "additional", &main),
+        ])
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        sorted(vec![
+            row(&main_b, "additional", &main),
+            row(&replacement, "primary", &main),
+        ])
+    );
+    let title_level = title_roles(&services, SERIES).await;
+    assert!(
+        title_level.contains(&row(&replacement, "primary", &main)),
+        "a file still primary for an episode keeps its role: {title_level:?}"
+    );
+    assert!(
+        title_level.contains(&row(&main_a, "additional", &main)),
+        "a file primary for no episode is additional: {title_level:?}"
+    );
+}
+
+/// A replacement kept for another quality profile is refused, and a missing
+/// row fails the swap; either way no role moves.
+#[tokio::test]
+async fn a_kept_upgrade_is_refused_across_quality_profiles_or_without_both_rows() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    store
+        .set_media_file_roles_for_episode(SERIES, &episode(1), &main_a, &[])
+        .await
+        .expect("main takes its primary");
+    let uhd_b = add_episode_file(&store, "uhd-b", &uhd(), &[1]).await;
+    let settled = sorted(vec![
+        row(&main_a, "primary", &main),
+        row(&uhd_b, "additional", &uhd()),
+    ]);
+
+    let refused = store
+        .keep_replaced_media_file_for_upgrade(&main_a, &uhd_b, &[])
+        .await
+        .expect_err("a replacement of another quality profile is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::profile_slots::REPLACEMENT_OTHER_PROFILE)
+    );
+    assert_eq!(episode_roles(&services, 1).await, settled);
+
+    store
+        .keep_replaced_media_file_for_upgrade(&main_a, "no-such-file", &[])
+        .await
+        .expect_err("a missing replacement fails the swap");
+    store
+        .keep_replaced_media_file_for_upgrade("no-such-file", &main_a, &[])
+        .await
+        .expect_err("a missing old file fails the swap");
+    assert_eq!(episode_roles(&services, 1).await, settled);
+    assert_eq!(media_file_count(&services, SERIES).await, 2);
+}

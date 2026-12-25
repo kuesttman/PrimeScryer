@@ -12122,6 +12122,26 @@ pub trait MediaFileRepository: Send + Sync {
         }
     }
 
+    /// Hand `old_file_id`'s role to `replacement_file_id` and keep the old
+    /// file as an additional file of the same quality profile. The
+    /// replacement takes the role each replaced file held for every episode
+    /// it is linked to, as in [`Self::replace_media_file_for_upgrade`]; the
+    /// old file and each of `superseded_file_ids` step down to additional
+    /// for those episodes. No row, link or path is removed or changed.
+    ///
+    /// The default refuses: a store that cannot do this in one transaction
+    /// must not fall back to a swap that removes the old row.
+    async fn keep_replaced_media_file_for_upgrade(
+        &self,
+        _old_file_id: &str,
+        _replacement_file_id: &str,
+        _superseded_file_ids: &[String],
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "keeping a replaced media file is unavailable".into(),
+        ))
+    }
+
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()>;
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
