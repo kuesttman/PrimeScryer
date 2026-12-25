@@ -4379,6 +4379,9 @@ where
         if matches!(work.kind, BackgroundAcquisitionWorkKind::Scope)
             && !target.occupied
             && let Some(id) = target.episode_id.as_deref()
+            && context.episodes_by_id.get(id).is_some_and(|episode| {
+                episode.monitored || intent.is_interactive()
+            })
         {
             due_by_slot.entry(target.profile_slot.clone()).or_default().insert(id);
         }

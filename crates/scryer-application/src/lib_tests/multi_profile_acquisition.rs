@@ -2817,8 +2817,12 @@ async fn release_season_pack_converges_independently_when_the_bridge_arrives() {
             (None, None),
             (Some(1), None),
             (Some(1), Some(1)),
+            (Some(1), Some(1)),
+            (Some(1), Some(2)),
             (Some(1), Some(2)),
             (Some(1), Some(3)),
+            (Some(1), Some(3)),
+            (Some(1), Some(4)),
             (Some(1), Some(4)),
         ]
     );
@@ -2929,24 +2933,25 @@ async fn release_season_pack_occupancy_is_local_to_the_profile() {
     )
     .await;
     install_release_bridge(&fixture.app, &fixture.title.id).await;
-    for episode_id in &fixture.episode_ids[2..] {
-        let id = fixture
-            .media_files
-            .insert_media_file(&crate::InsertMediaFileInput {
-                title_id: fixture.title.id.clone(),
-                file_path: format!("/synthetic/{episode_id}.mkv"),
-                role: crate::MediaFileRole::Primary,
-                profile_slot: ProfileSlot::main(),
-                ..Default::default()
-            })
-            .await
-            .unwrap();
-        fixture
-            .media_files
-            .link_file_to_episode(&id, episode_id)
-            .await
-            .unwrap();
-    }
+    fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .extend(
+            fixture.episode_ids[2..]
+                .iter()
+                .map(|episode_id| TitleMediaFile {
+                    id: Id::new().0,
+                    title_id: fixture.title.id.clone(),
+                    file_path: format!("/synthetic/{episode_id}.mkv"),
+                    size_bytes: 1_024,
+                    episode_id: Some(episode_id.clone()),
+                    role: crate::MediaFileRole::Primary,
+                    profile_slot: ProfileSlot::main(),
+                    ..TitleMediaFile::default()
+                }),
+        );
     fixture.app.run_background_acquisition_cycle_once().await;
     assert_eq!(
         query_scopes(&fixture.indexer)
