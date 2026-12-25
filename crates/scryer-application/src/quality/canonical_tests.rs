@@ -159,6 +159,7 @@ fn disc_scoring_uses_each_mapped_title_and_ignores_whole_image_size() {
                 &profile.criteria,
                 false,
                 origin,
+                false,
             );
             let crate::post_download_gate::TruthVerdictAction::Hold(rejection) = action else {
                 panic!("{invalid} must preserve the source for {origin:?}: {action:?}");
@@ -1993,6 +1994,7 @@ score_entry["recovery"] := 20000 if { input.file != null }
             &profile.criteria,
             true,
             crate::import_decide::ImportOrigin::OperatorQueued,
+            false,
         ),
         crate::post_download_gate::TruthVerdictAction::Import
     );

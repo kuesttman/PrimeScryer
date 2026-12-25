@@ -238,6 +238,7 @@ pub(crate) struct ImportDecisionInput<'a> {
     /// episode path. Never a path-filtered list — a renamed incumbent lives at a
     /// path this import would never guess.
     pub incumbent_rows: IncumbentRows<'a>,
+    pub retain_offer_files: bool,
     /// A retained offer may claim this row only through verified placement.
     /// Its file is never a replacement target.
     pub retained_offer_file_id: Option<&'a str>,
@@ -397,6 +398,7 @@ pub(crate) async fn decide_import(
             &input.scoring_context.profile().criteria,
             !subject.is_unoccupied(),
             input.origin,
+            input.retain_offer_files,
         ) {
             crate::post_download_gate::TruthVerdictAction::Import => {}
             crate::post_download_gate::TruthVerdictAction::Hold(rejection) => {

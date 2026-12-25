@@ -2998,6 +2998,7 @@ async fn import_movie_download(
         origin,
         operator_intent: manual_replacement,
         incumbent_rows: crate::import_decide::IncumbentRows::Title(&existing_files),
+        retain_offer_files: retain,
         retained_offer_file_id: all_title_files
             .first()
             .filter(|_| retain)
@@ -4039,6 +4040,7 @@ async fn import_series_movie_download(
         // to this series-movie link, wherever it lives, so a path filter here
         // used to leave the lookup empty and panic.
         incumbent_rows: crate::import_decide::IncumbentRows::Title(&existing_files),
+        retain_offer_files: crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed)),
         retained_offer_file_id: None,
         scope_label: "this series-movie link",
     };

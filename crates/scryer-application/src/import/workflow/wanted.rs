@@ -855,6 +855,7 @@ async fn execute_resolved_episode_import(
         origin,
         operator_intent: manual_replacement,
         incumbent_rows: crate::import_decide::IncumbentRows::Episodes(&existing_incumbents),
+        retain_offer_files,
         retained_offer_file_id: retained_incumbent
             .as_ref()
             .map(|incumbent| incumbent.media_file.id.as_str()),
