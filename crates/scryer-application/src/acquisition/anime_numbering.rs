@@ -344,6 +344,13 @@ fn resolve_whole_pack_numbering(input: &NumberingInput<'_>) -> NumberingResoluti
     };
     let title_anchored = matches!(anchor, ExactCourTitleMatch::Unique(_));
     if !title_anchored && let Some(official) = official_pack_key(input) {
+        if input.bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease {
+            return if official.len() >= projection.len() {
+                NumberingResolution::Unchanged
+            } else {
+                NumberingResolution::UnresolvedPack
+            };
+        }
         let mut community_ids = projection
             .iter()
             .map(|(_, _, id)| id.clone())
@@ -351,9 +358,7 @@ fn resolve_whole_pack_numbering(input: &NumberingInput<'_>) -> NumberingResoluti
         community_ids.sort();
         // Identical official coverage needs no translated representation, even
         // when that official pack spans several seasons.
-        return if official == community_ids
-            || input.bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
-        {
+        return if official == community_ids {
             NumberingResolution::Unchanged
         } else {
             NumberingResolution::UnresolvedPack
@@ -1501,17 +1506,20 @@ fn bridge_reading_is_corroborated(
                 .iter()
                 .find(|episode| &episode.id == episode_id)
                 .and_then(|episode| episode.title.as_deref())
-                .filter(|name| {
-                    if candidate.kind != NumberingCandidateKind::TmdbRelease {
-                        return true;
-                    }
-                    let normalize = crate::app_usecase_rss::normalize_for_matching;
-                    let name = normalize(name);
-                    std::iter::once(&input.title.name)
-                        .chain(&input.title.aliases)
-                        .all(|title| normalize(title) != name)
+                .is_some_and(|name| {
+                    release_text_names(input.parsed, name)
+                        && (candidate.kind != NumberingCandidateKind::TmdbRelease
+                            || !std::iter::once(input.title.name.as_str())
+                                .chain(input.title.aliases.iter().map(String::as_str))
+                                .chain(
+                                    input
+                                        .title
+                                        .tagged_aliases
+                                        .iter()
+                                        .map(|alias| alias.name.as_str()),
+                                )
+                                .any(|title| text_names_episode(title, name)))
                 })
-                .is_some_and(|name| release_text_names(input.parsed, name))
         })
     };
     // A series name repeated as an episode title does not distinguish
@@ -1529,16 +1537,20 @@ fn bridge_reading_is_corroborated(
 /// Whether the release's own text carries an episode title, as a whole run of
 /// words rather than an incidental substring.
 fn release_text_names(parsed: &ParsedEpisodeMetadata, episode_title: &str) -> bool {
+    parsed
+        .raw
+        .as_deref()
+        .is_some_and(|raw| text_names_episode(raw, episode_title))
+}
+
+fn text_names_episode(text: &str, episode_title: &str) -> bool {
     let needle = crate::app_usecase_rss::normalize_for_matching(episode_title);
     // Very short episode titles ("Two", "Home") collide with ordinary release
     // vocabulary, so they prove nothing.
     if needle.chars().count() < 5 {
         return false;
     }
-    let Some(raw) = parsed.raw.as_deref() else {
-        return false;
-    };
-    let haystack = crate::app_usecase_rss::normalize_for_matching(raw);
+    let haystack = crate::app_usecase_rss::normalize_for_matching(text);
     haystack == needle
         || haystack.starts_with(&format!("{needle} "))
         || haystack.ends_with(&format!(" {needle}"))
