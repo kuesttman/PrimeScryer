@@ -408,3 +408,83 @@ fn validate_offer_target(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog_sources::OfferKey;
+
+    fn series() -> Title {
+        Title {
+            id: "show".into(),
+            library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Anime),
+            name: "Lantern Verge".into(),
+            facet: MediaFacet::Anime,
+            monitored: true,
+            tags: vec![],
+            external_ids: vec![],
+            root_folder_id: String::new(),
+            created_by: None,
+            created_at: Utc::now(),
+            year: None,
+            overview: None,
+            poster_url: None,
+            poster_source_url: None,
+            background_url: None,
+            background_source_url: None,
+            sort_title: None,
+            catalog_sort_key: String::new(),
+            slug: None,
+            imdb_id: None,
+            runtime_minutes: None,
+            popularity: None,
+            canonical_tags: vec![],
+            content_status: None,
+            language: None,
+            first_aired: None,
+            network: None,
+            studio: None,
+            country: None,
+            aliases: vec![],
+            tagged_aliases: vec![],
+            metadata_language: Some("eng".into()),
+            metadata_fetched_at: None,
+            min_availability: None,
+            digital_release_date: None,
+            movie_release_dates: None,
+            folder_path: None,
+        }
+    }
+
+    /// A comparison may still point at an episode the catalog has merged into
+    /// another since. Its download is refused, never sent for a missing row.
+    #[test]
+    fn an_episode_that_is_gone_is_no_target() {
+        let offer = OfferDownloadFacts {
+            id: "offer".into(),
+            source_id: "source".into(),
+            snapshot_id: "snapshot".into(),
+            offer_key: OfferKey::parse(&"a".repeat(64)).expect("a key"),
+            key_version: 1,
+            kind: OfferKind::Episode,
+            title_raw: "Lantern Verge S02E01".into(),
+            title_normalized: "lantern verge".into(),
+            year: None,
+            season_number: Some(2),
+            episode_number: Some(1),
+        };
+        let target =
+            OfferDownloadTarget::new("show".into(), vec!["merged".into()]).expect("a target");
+        let check = |stored: &str, linked: bool| {
+            let episodes = HashMap::from([(stored.to_string(), "show".to_string())]);
+            validate_offer_target(&offer, &series(), &target, &episodes, linked)
+        };
+        for linked in [true, false] {
+            assert_eq!(check("merged", linked), Ok(()));
+            assert_eq!(
+                check("kept", linked),
+                Err(refusal::ACQUISITION_TARGET_INVALID)
+            );
+        }
+    }
+}
