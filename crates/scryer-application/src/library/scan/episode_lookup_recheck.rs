@@ -68,7 +68,7 @@ impl JudgedEpisodeLookups {
         walked: impl Fn(&str, &str) -> bool,
     ) {
         for queued in &refreshed.queued {
-            if !walked(&queued.title_id, &queued.item_path) {
+            if !walked(&queued.title_id, &queued.item_path) && queued.id.is_empty() {
                 refreshed.judgements.remove(&queued.id);
             }
         }
