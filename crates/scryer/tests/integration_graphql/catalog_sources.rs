@@ -106,7 +106,10 @@ impl Harness {
 
     /// As [`Harness::new`], with the sync limits given.
     async fn with_limits(list: String, open: bool, limits: SyncLimits) -> Self {
-        let ctx = TestContext::new().await;
+        Self::with_context(TestContext::new().await, list, open, limits).await
+    }
+
+    async fn with_context(ctx: TestContext, list: String, open: bool, limits: SyncLimits) -> Self {
         let list_server = crate::common::GatedHttpServer::start(list, open).await;
         let port = list_server
             .uri()
@@ -2586,7 +2589,15 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         file_importer::FsFileImporter, stores::ImportStore,
     };
 
-    let mut harness = Harness::new(films(1), true).await;
+    let database = tempfile::tempdir().unwrap();
+    let path = database.path().join("offers.sqlite");
+    let mut harness = Harness::with_context(
+        TestContext::new_with_database_path(path.to_str().unwrap()).await,
+        films(1),
+        true,
+        SyncLimits::default(),
+    )
+    .await;
     seed_typed_settings_definitions(&harness.ctx).await;
     let library = tempfile::tempdir().unwrap();
     configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
@@ -2613,7 +2624,8 @@ async fn offer_import_refusals_keep_the_download_bytes() {
     harness
         .add_movie("offer-rejected", "Rejected Film", 2001)
         .await;
-    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id IN (?, ?)")
+    sqlx::query("UPDATE titles SET runtime_minutes = 1 WHERE id IN (?, ?, ?)")
+        .bind("offer-occupied")
         .bind("offer-readonly")
         .bind("offer-rejected")
         .execute(harness.ctx.db.pool())
