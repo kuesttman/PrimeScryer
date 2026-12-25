@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
 use scryer_application::{
-    EpisodeLayoutWrite, EpisodeUpdate, EpisodeWrite, LibraryProbeRepository, LibraryProbeSignature,
-    LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository, PendingImportStatus,
-    ShowRepository, TitleMetadataUpdate, TitleRepository,
+    AppResult, EpisodeLayoutWrite, EpisodeUpdate, EpisodeWrite, LibraryProbeRepository,
+    LibraryProbeSignature, LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository,
+    PendingImportStatus, ShowRepository, TitleMetadataUpdate, TitleRepository,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, Episode, EpisodeLayout,
@@ -283,6 +283,13 @@ fn signature(title_id: &str) -> LibraryProbeSignature {
     }
 }
 
+fn expect_episode_not_found(result: AppResult<()>) {
+    assert_eq!(
+        result.expect_err("nothing was removed").reason(),
+        Some(crate::error_reasons::MEDIA_EPISODE_NOT_FOUND)
+    );
+}
+
 fn episode_id(title_id: &str, number: u32) -> String {
     format!("{title_id}-e{number}")
 }
@@ -517,6 +524,12 @@ async fn numbering_writes_retry_only_the_waiting_title(datastore: StoreDatastore
             .expect("delete episode");
     }
     catalog.expect_retry("an episode is removed").await;
+    for id in TITLES {
+        expect_episode_not_found(catalog.shows.delete_episode(&episode_id(id, 2)).await);
+    }
+    catalog
+        .expect_nothing("there is no episode to remove")
+        .await;
 }
 
 #[tokio::test]
@@ -650,6 +663,60 @@ impl PostgresSchema {
         .await
         .unwrap();
     }
+}
+
+/// Two removals of one episode: the one that waits for the other removes
+/// nothing, so it reports the episode missing and leaves alone the signature
+/// a refresh has recorded since.
+#[tokio::test]
+async fn postgres_a_removal_that_lost_the_race_retries_nothing() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = Catalog::new(schema.datastore()).await;
+    catalog
+        .shows
+        .create_episode(episode(WAITING, 1))
+        .await
+        .expect("create episode");
+    catalog.sign(WAITING).await;
+
+    let mut winner = schema.pool.begin().await.unwrap();
+    let winner_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *winner)
+        .await
+        .unwrap();
+    let removed = sqlx::query("DELETE FROM episodes WHERE id = $1")
+        .bind(episode_id(WAITING, 1))
+        .execute(&mut *winner)
+        .await
+        .unwrap();
+    assert_eq!(removed.rows_affected(), 1);
+
+    let shows = catalog.shows.clone();
+    let loser = tokio::spawn(async move { shows.delete_episode(&episode_id(WAITING, 1)).await });
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        loop {
+            let waiting: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(winner_pid)
+            .fetch_one(&schema.pool)
+            .await
+            .unwrap();
+            if waiting {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the second removal waits for the first");
+    winner.commit().await.unwrap();
+
+    expect_episode_not_found(loser.await.expect("second removal"));
+    assert!(catalog.signed(WAITING).await);
+    schema.drop_schema().await;
 }
 
 #[tokio::test]
