@@ -105,6 +105,10 @@ act on each quality profile’s files separately:
 - **Season and episode deletes for an added quality profile** are refused
   with `LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED`. Delete an added
   quality profile’s files at title level only.
+- With `keepReplacedFiles` enabled for the library, a lifecycle delete or
+  replacement transcode on a movie or episode with a primary and an
+  additional version is held with `kept_versions_protected`. A wider
+  action that covers a protected episode is held as well.
 - When the whole-title evaluation is in conflict or unknown, every quality
   profile’s evaluation of that title holds too (`actions_conflict`,
   `unknown_at_execution`).

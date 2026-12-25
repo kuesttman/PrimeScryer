@@ -47,6 +47,7 @@ test("the client translates exactly the server's execution reasons", () => {
     "active_acquisition",
     "already_satisfied",
     "ambiguous_episode_file_coverage",
+    "kept_versions_protected",
     "lease_reclaimed",
     "location_operation_hold",
     "monitoring_conflict",

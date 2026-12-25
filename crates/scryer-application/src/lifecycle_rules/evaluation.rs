@@ -1887,6 +1887,7 @@ impl AppUseCase {
                     .get(&title.library_id)
                     .cloned()
                     .unwrap_or_else(|| LifecycleLibraryRef {
+                        keep_replaced_files: false,
                         id: title.library_id.clone(),
                         name: String::new(),
                     });
@@ -2771,6 +2772,7 @@ impl AppUseCase {
             .get(&title.library_id)
             .cloned()
             .unwrap_or_else(|| LifecycleLibraryRef {
+                keep_replaced_files: false,
                 id: title.library_id.clone(),
                 name: String::new(),
             });
@@ -3125,8 +3127,60 @@ impl AppUseCase {
                         }
                     }
                 }
+                let protected_versions = library.keep_replaced_files
+                    && (decision.actions.delete_files
+                        || decision.actions.delete_title
+                        || decision.actions.transcode_replace.is_some())
+                    && subject.has_kept_versions();
+                let protected_reason = super::execution_reason::KEPT_VERSIONS_PROTECTED;
                 match active {
                     Some(candidate) => {
+                        if protected_versions {
+                            if candidate.state != LifecycleCandidateState::Blocked
+                                || candidate.state_reason != protected_reason
+                            {
+                                if !candidates
+                                    .transition_candidate_state(
+                                        &candidate.id,
+                                        LifecycleCandidateState::Blocked,
+                                        protected_reason,
+                                        EVALUATOR_WRITABLE_STATES,
+                                        evaluation_time,
+                                    )
+                                    .await?
+                                {
+                                    *incomplete = true;
+                                    return Ok(None);
+                                }
+                                counts.changes.record(&title.library_id, &title.id);
+                            }
+                            counts.held += 1;
+                            return Ok(tracked_decision(
+                                track,
+                                subject,
+                                raw_match,
+                                Some(&candidate),
+                            ));
+                        }
+                        if candidate.state == LifecycleCandidateState::Blocked
+                            && candidate.state_reason == protected_reason
+                        {
+                            if !candidates
+                                .transition_candidate_state(
+                                    &candidate.id,
+                                    LifecycleCandidateState::Observing,
+                                    candidate_reason::FIRST_MATCH,
+                                    EVALUATOR_WRITABLE_STATES,
+                                    evaluation_time,
+                                )
+                                .await?
+                            {
+                                *incomplete = true;
+                                return Ok(None);
+                            }
+                            counts.changes.record(&title.library_id, &title.id);
+                        }
+
                         // Continuing membership: the clock keeps running from
                         // the original first match, which is why
                         // `first_matched_at` is not a parameter here. The
@@ -3287,8 +3341,14 @@ impl AppUseCase {
                             subject_kind: subject.kind.as_storage_str().to_string(),
                             profile_slot: evaluation_key.to_string(),
                             match_generation: generation,
-                            state: LifecycleCandidateState::Observing,
-                            state_reason: if carried_clock.is_some() {
+                            state: if protected_versions {
+                                LifecycleCandidateState::Blocked
+                            } else {
+                                LifecycleCandidateState::Observing
+                            },
+                            state_reason: if protected_versions {
+                                protected_reason
+                            } else if carried_clock.is_some() {
                                 candidate_reason::ACTIONS_CHANGED
                             } else {
                                 candidate_reason::FIRST_MATCH
@@ -3310,6 +3370,9 @@ impl AppUseCase {
                             updated_at: evaluation_time,
                         };
                         candidates.create_candidate(&created).await?;
+                        if protected_versions {
+                            counts.held += 1;
+                        }
                         counts.created += 1;
                         counts.changes.record(&title.library_id, &title.id);
                         return Ok(tracked_decision(track, subject, raw_match, Some(&created)));

@@ -11364,7 +11364,7 @@ const hu: LocaleDictionary = {
     "A minőségi profil neve, ha ismert",
   "settings.refLifecycleQualityProfileMain": "Ez-e a cím fő minőségi profilja",
   "settings.refLifecycleQualityProfileEvaluation":
-    'A "title" a teljes címre vonatkozó műveletekről dönt minden fájl alapján; a "quality_profile" a fájl-, keresési, minőségiprofil- és feliratműveletekről dönt, csak e profil fájljaira',
+    'A "title" a teljes címre vonatkozó műveletekről dönt minden fájl alapján; a "quality_profile" a fájl-, keresési, minőségiprofil- és feliratműveletekről dönt, csak e profil fájljaira — A könyvtár védelme visszatarthatja a törléssel járó műveleteket.',
   "settings.refLifecycleSectionSeason": "Évad (csak évadszintű fejeknél)",
   "settings.refLifecycleSeasonId": "Az eldöntendő évad azonosítója.",
   "settings.refLifecycleSeasonFacts":
@@ -14116,6 +14116,8 @@ const hu: LocaleDictionary = {
     "A fájlok a közösségi évadokat követik",
   "pendingImports.layoutChoice.failed":
     "Nem sikerült menteni a könyvtár számozását.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Visszatartva: ez a könyvtár megőrzi a lecserélt fájlokat, és a célnak elsődleges és további verziója is van.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Visszatartva: ez a cím éppen lejátszás alatt van egy médiaszerveren.",
   "settings.lifecycleExecutionReason.playbackUnknown":

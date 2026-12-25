@@ -11363,7 +11363,7 @@ const uk: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Чи є він основним профілем якості тайтлу",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" вирішує дії на рівні всього тайтлу для всіх файлів; "quality_profile" вирішує дії щодо файлів, пошуку, профілю якості й субтитрів лише для файлів цього профілю',
+    '"title" вирішує дії на рівні всього тайтлу для всіх файлів; "quality_profile" вирішує дії щодо файлів, пошуку, профілю якості й субтитрів лише для файлів цього профілю — Захист бібліотеки може призупинити дії з видаленням або заміною файлів.',
   "settings.refLifecycleSectionSeason": "Сезон (лише для голів рівня сезону)",
   "settings.refLifecycleSeasonId": "ID сезону, щодо якого ухвалюється рішення.",
   "settings.refLifecycleSeasonFacts":
@@ -14140,6 +14140,8 @@ const uk: LocaleDictionary = {
     "Файли використовують спільнотні сезони",
   "pendingImports.layoutChoice.failed":
     "Не вдалося зберегти нумерацію бібліотеки.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Призупинено: ця бібліотека зберігає замінені файли, а ціль має основну й додаткову версії.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Затримано: цей тайтл відтворюється на медіасервері.",
   "settings.lifecycleExecutionReason.playbackUnknown":

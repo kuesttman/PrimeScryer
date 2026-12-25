@@ -11115,7 +11115,7 @@ const en: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Whether it is the title's main quality profile",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only',
+    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only — Library protections can hold destructive actions.',
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
@@ -13826,6 +13826,8 @@ const en: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "Files use official seasons",
   "pendingImports.layoutChoice.community": "Files use community seasons",
   "pendingImports.layoutChoice.failed": "Failed to save the library numbering.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Held: this library keeps replaced files and the target has both a primary and an additional version.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Held: this title is playing on a media server.",
   "settings.lifecycleExecutionReason.playbackUnknown":

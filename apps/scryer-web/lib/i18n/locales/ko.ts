@@ -10889,7 +10889,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "타이틀의 기본 품질 프로필인지 여부",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다',
+    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다 — 라이브러리 보호 설정으로 인해 파일을 삭제하거나 교체하는 작업이 보류될 수 있습니다.',
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":
@@ -13394,6 +13394,8 @@ const ko: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "파일이 커뮤니티 시즌을 사용함",
   "pendingImports.layoutChoice.failed":
     "라이브러리 번호 체계를 저장하지 못했습니다.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "보류됨: 이 라이브러리는 교체된 파일을 보존하며 대상에 기본 버전과 추가 버전이 모두 있습니다.",
   "settings.lifecycleExecutionReason.playbackHold":
     "보류: 이 타이틀이 미디어 서버에서 재생 중입니다.",
   "settings.lifecycleExecutionReason.playbackUnknown":

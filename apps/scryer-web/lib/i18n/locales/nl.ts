@@ -11239,7 +11239,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Of dit het hoofdkwaliteitsprofiel van de titel is",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" beslist over acties voor de hele titel over alle bestanden; "quality_profile" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel',
+    '"title" beslist over acties voor de hele titel over alle bestanden; "quality_profile" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel — Bibliotheekbeveiliging kan destructieve acties tegenhouden.',
   "settings.refLifecycleSectionSeason": "Seizoen (alleen seizoens-heads)",
   "settings.refLifecycleSeasonId": "ID van het seizoen waarover wordt beslist.",
   "settings.refLifecycleSeasonFacts":
@@ -13761,6 +13761,8 @@ const nl: LocaleDictionary = {
     "Bestanden gebruiken communityseizoenen",
   "pendingImports.layoutChoice.failed":
     "Opslaan van de bibliotheeknummering mislukt.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "In de wacht: deze bibliotheek bewaart vervangen bestanden en het doel heeft een primaire en een extra versie.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Aangehouden: deze titel wordt afgespeeld op een mediaserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":

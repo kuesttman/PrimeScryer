@@ -9974,7 +9974,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleQualityProfileName": "质量配置文件的名称（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否为该作品的主质量配置文件",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作',
+    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作 — 媒体库保护设置可能会暂缓破坏性操作。',
   "settings.refLifecycleSectionSeason": "季（仅限季动作）",
   "settings.refLifecycleSeasonId": "正在判断的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -12326,6 +12326,8 @@ const zh_CN: LocaleDictionary = {
   "pendingImports.layoutChoice.official": "文件使用官方季别",
   "pendingImports.layoutChoice.community": "文件使用社区季别",
   "pendingImports.layoutChoice.failed": "无法保存媒体库编号。",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "已暂缓：此媒体库保留被替换的文件，且目标同时有主版本和附加版本。",
   "settings.lifecycleExecutionReason.playbackHold":
     "已暂缓：此作品正在媒体服务器上播放。",
   "settings.lifecycleExecutionReason.playbackUnknown":

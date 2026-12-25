@@ -258,6 +258,8 @@ pub mod execution_reason {
     pub const WATCH_RECHECK_NEWER_FAVORITE: &str = "watch_recheck_newer_favorite";
     /// The title has a grab, download, or import in flight.
     pub const ACTIVE_ACQUISITION: &str = "active_acquisition";
+    /// The library keeps versions and the target has both file roles.
+    pub const KEPT_VERSIONS_PROTECTED: &str = "kept_versions_protected";
     /// Acquisition activity could not be ruled out.
     pub const ACQUISITION_UNKNOWN: &str = "acquisition_unknown";
     /// A storage-pressure deletion owns the conservative global filesystem
@@ -361,6 +363,7 @@ pub mod execution_reason {
         WATCH_RECHECK_UNMAPPED,
         WATCH_RECHECK_NEWER_FAVORITE,
         ACTIVE_ACQUISITION,
+        KEPT_VERSIONS_PROTECTED,
         ACQUISITION_UNKNOWN,
         STORAGE_DELETION_IN_PROGRESS,
         ACTION_NOT_FULLY_SUPPORTED,
@@ -1998,6 +2001,7 @@ impl AppUseCase {
             .get(&title.library_id)
             .cloned()
             .unwrap_or_else(|| LifecycleLibraryRef {
+                keep_replaced_files: false,
                 id: title.library_id.clone(),
                 name: String::new(),
             });
@@ -2097,6 +2101,19 @@ impl AppUseCase {
         }
         if high_risk && candidate.subject_kind != "title" && subject.ambiguous_files {
             return SafetyDecision::Hold(execution_reason::AMBIGUOUS_EPISODE_FILE_COVERAGE);
+        }
+        if library.keep_replaced_files
+            && sequence.steps.iter().any(|step| {
+                matches!(
+                    step.kind,
+                    LifecycleActionStepKind::DeleteFiles
+                        | LifecycleActionStepKind::DeleteTitleAndFiles
+                        | LifecycleActionStepKind::TranscodeReplace
+                )
+            })
+            && subject.has_kept_versions()
+        {
+            return SafetyDecision::Hold(execution_reason::KEPT_VERSIONS_PROTECTED);
         }
         let sequence_delete_files_step_id = sequence
             .steps

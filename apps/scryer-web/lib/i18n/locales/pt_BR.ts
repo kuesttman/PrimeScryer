@@ -11250,7 +11250,7 @@ const pt_BR: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Se é o perfil de qualidade principal do título",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decide ações do título inteiro sobre todos os arquivos; "quality_profile" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil',
+    '"title" decide ações do título inteiro sobre todos os arquivos; "quality_profile" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil — As proteções da biblioteca podem reter ações destrutivas.',
   "settings.refLifecycleSectionSeason":
     "Temporada (somente heads de temporada)",
   "settings.refLifecycleSeasonId": "ID da temporada em decisão.",
@@ -13894,6 +13894,8 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos usam as temporadas da comunidade",
   "pendingImports.layoutChoice.failed":
     "Falha ao salvar a numeração da biblioteca.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Retido: esta biblioteca mantém os arquivos substituídos e o alvo tem uma versão principal e outra adicional.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Em espera: este título está sendo reproduzido em um servidor de mídia.",
   "settings.lifecycleExecutionReason.playbackUnknown":

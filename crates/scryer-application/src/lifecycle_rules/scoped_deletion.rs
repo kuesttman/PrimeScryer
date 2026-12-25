@@ -1295,6 +1295,7 @@ mod title_restore_tests {
             chrono::Utc::now(),
             &show,
             &crate::lifecycle_rules::facts::LifecycleLibraryRef {
+                keep_replaced_files: false,
                 id: "synthetic-library".to_string(),
                 name: "Synthetic Shows".to_string(),
             },

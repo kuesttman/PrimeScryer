@@ -11164,7 +11164,7 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "タイトルのメイン品質プロファイルかどうか",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します',
+    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します — ライブラリの保護設定により、破壊的な操作が保留されることがあります。',
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":
@@ -13744,6 +13744,8 @@ const ja: LocaleDictionary = {
     "ファイルはコミュニティのシーズンを使用",
   "pendingImports.layoutChoice.failed":
     "ライブラリの番号付けを保存できませんでした。",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "保留中：このライブラリは置き換え前のファイルを保持し、対象にはメイン版と追加版があります。",
   "settings.lifecycleExecutionReason.playbackHold":
     "保留: このタイトルはメディアサーバーで再生中です。",
   "settings.lifecycleExecutionReason.playbackUnknown":

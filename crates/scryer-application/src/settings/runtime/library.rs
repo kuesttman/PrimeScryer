@@ -1166,6 +1166,22 @@ impl AppUseCase {
         Ok(values)
     }
 
+    pub(crate) async fn libraries_keeping_replaced_files(
+        &self,
+        libraries: &[&Library],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let values = self
+            .read_explicit_setting_strings_for_libraries(IMPORT_KEEP_REPLACED_FILES_KEY, libraries)
+            .await?;
+        let mut enabled = std::collections::HashSet::new();
+        for (id, value) in values {
+            if parse_keep_replaced_files_setting(value)?.unwrap_or(false) {
+                enabled.insert(id);
+            }
+        }
+        Ok(enabled)
+    }
+
     /// Each library's value for `key_name` as [`Self::read_setting_string_value`]
     /// reads it: the saved value, else the setting's default. Saved values come
     /// from one read; the default, which is the same for every library without a

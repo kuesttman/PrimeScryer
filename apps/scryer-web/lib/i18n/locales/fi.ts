@@ -11301,7 +11301,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Onko se nimikkeen päälaatuprofiili",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" päättää koko nimikettä koskevista toiminnoista kaikkien tiedostojen osalta; "quality_profile" päättää tiedosto-, haku-, laatuprofiili- ja tekstitystoiminnoista vain tämän profiilin tiedostoille',
+    '"title" päättää koko nimikettä koskevista toiminnoista kaikkien tiedostojen osalta; "quality_profile" päättää tiedosto-, haku-, laatuprofiili- ja tekstitystoiminnoista vain tämän profiilin tiedostoille — Kirjaston suojaukset voivat estää tuhoisat toiminnot.',
   "settings.refLifecycleSectionSeason": "Kausi (vain kauden säännönpäät)",
   "settings.refLifecycleSeasonId": "Päätettävän kauden tunniste.",
   "settings.refLifecycleSeasonFacts":
@@ -14063,6 +14063,8 @@ const fi: LocaleDictionary = {
     "Tiedostot käyttävät yhteisön kausia",
   "pendingImports.layoutChoice.failed":
     "Kirjaston numeroinnin tallentaminen epäonnistui.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Pidossa: tämä kirjasto säilyttää korvatut tiedostot, ja kohteella on sekä ensisijainen että lisäversio.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Pidätetty: tätä nimikettä toistetaan mediapalvelimella.",
   "settings.lifecycleExecutionReason.playbackUnknown":

@@ -11271,7 +11271,7 @@ const de: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Ob es das Hauptqualitätsprofil des Titels ist",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" entscheidet titelweite Aktionen über alle Dateien; "quality_profile" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils',
+    '"title" entscheidet titelweite Aktionen über alle Dateien; "quality_profile" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils — Bibliotheksschutz kann destruktive Aktionen zurückhalten.',
   "settings.refLifecycleSectionSeason": "Staffel (nur Staffel-Aktionsköpfe)",
   "settings.refLifecycleSeasonId": "ID der Staffel, über die entschieden wird.",
   "settings.refLifecycleSeasonFacts":
@@ -13932,6 +13932,8 @@ const de: LocaleDictionary = {
     "Dateien verwenden Community-Staffeln",
   "pendingImports.layoutChoice.failed":
     "Die Bibliotheksnummerierung konnte nicht gespeichert werden.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Zurückgehalten: Diese Bibliothek behält ersetzte Dateien, und das Ziel hat eine primäre und eine zusätzliche Version.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Angehalten: Dieser Titel wird gerade auf einem Medienserver abgespielt.",
   "settings.lifecycleExecutionReason.playbackUnknown":

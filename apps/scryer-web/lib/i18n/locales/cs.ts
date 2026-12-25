@@ -8285,7 +8285,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Zda jde o hlavní profil kvality titulu",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu',
+    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu — Ochrana knihovny může destruktivní akce pozastavit.',
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
@@ -11336,6 +11336,8 @@ const cs: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Soubory používají komunitní řady",
   "pendingImports.layoutChoice.failed":
     "Číslování knihovny se nepodařilo uložit.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Pozastaveno: tato knihovna uchovává nahrazené soubory a cíl má hlavní i další verzi.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Pozdrženo: tento titul se přehrává na mediálním serveru.",
   "settings.lifecycleExecutionReason.playbackUnknown":

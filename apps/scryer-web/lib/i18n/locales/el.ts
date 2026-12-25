@@ -11589,7 +11589,7 @@ const el: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Αν είναι το κύριο προφίλ ποιότητας του τίτλου",
   "settings.refLifecycleQualityProfileEvaluation":
-    'Το "title" αποφασίζει ενέργειες για ολόκληρο τον τίτλο σε όλα τα αρχεία· το "quality_profile" αποφασίζει ενέργειες αρχείων, αναζήτησης, προφίλ ποιότητας και υποτίτλων μόνο για τα αρχεία αυτού του προφίλ',
+    'Το "title" αποφασίζει ενέργειες για ολόκληρο τον τίτλο σε όλα τα αρχεία· το "quality_profile" αποφασίζει ενέργειες αρχείων, αναζήτησης, προφίλ ποιότητας και υποτίτλων μόνο για τα αρχεία αυτού του προφίλ — Η προστασία της βιβλιοθήκης μπορεί να αναστείλει καταστροφικές ενέργειες.',
   "settings.refLifecycleSectionSeason": "Σεζόν (μόνο κεφαλές σεζόν)",
   "settings.refLifecycleSeasonId":
     "Αναγνωριστικό της σεζόν για την οποία αποφασίζεται.",
@@ -14426,6 +14426,8 @@ const el: LocaleDictionary = {
     "Τα αρχεία χρησιμοποιούν κοινοτικές σεζόν",
   "pendingImports.layoutChoice.failed":
     "Η αποθήκευση της αρίθμησης βιβλιοθήκης απέτυχε.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Σε αναμονή: Αυτή η βιβλιοθήκη διατηρεί τα αρχεία που αντικαθίστανται και ο στόχος έχει κύρια και πρόσθετη έκδοση.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Σε αναμονή: αυτός ο τίτλος αναπαράγεται σε διακομιστή πολυμέσων.",
   "settings.lifecycleExecutionReason.playbackUnknown":

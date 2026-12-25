@@ -11331,7 +11331,7 @@ const sr: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Да ли је то главни профил квалитета наслова",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" одлучује о радњама за цео наслов над свим датотекама; "quality_profile" одлучује о радњама за датотеке, претрагу, профил квалитета и титлове само за датотеке овог профила',
+    '"title" одлучује о радњама за цео наслов над свим датотекама; "quality_profile" одлучује о радњама за датотеке, претрагу, профил квалитета и титлове само за датотеке овог профила — Заштита библиотеке може да одложи деструктивне радње.',
   "settings.refLifecycleSectionSeason": "Сезона (само главе сезона)",
   "settings.refLifecycleSeasonId": "ID сезоне о којој се одлучује.",
   "settings.refLifecycleSeasonFacts":
@@ -14132,6 +14132,8 @@ const sr: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Датотеке користе сезоне заједнице",
   "pendingImports.layoutChoice.failed":
     "Чување нумерисања библиотеке није успело.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "На чекању: ова библиотека чува замењене датотеке, а циљ има главну и додатну верзију.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Задржано: овај наслов се пушта на медијском серверу.",
   "settings.lifecycleExecutionReason.playbackUnknown":

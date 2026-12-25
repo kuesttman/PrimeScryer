@@ -11362,7 +11362,7 @@ const nb: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Om det er hovedkvalitetsprofilen til tittelen",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" avgjør handlinger for hele tittelen over alle filer; "quality_profile" avgjør fil-, søke-, kvalitetsprofil- og underteksthandlinger bare for filene til denne profilen',
+    '"title" avgjør handlinger for hele tittelen over alle filer; "quality_profile" avgjør fil-, søke-, kvalitetsprofil- og underteksthandlinger bare for filene til denne profilen — Bibliotekbeskyttelse kan holde tilbake destruktive handlinger.',
   "settings.refLifecycleSectionSeason": "Sesong (bare sesonghoder)",
   "settings.refLifecycleSeasonId": "ID for sesongen som avgjøres.",
   "settings.refLifecycleSeasonFacts":
@@ -14130,6 +14130,8 @@ const nb: LocaleDictionary = {
     "Filene bruker fellesskapets sesonger",
   "pendingImports.layoutChoice.failed":
     "Kunne ikke lagre biblioteknummereringen.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "På vent: Dette biblioteket beholder erstattede filer, og målet har både en primær og en ekstra versjon.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Holdt tilbake: denne tittelen spilles av på en medieserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":

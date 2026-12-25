@@ -4964,7 +4964,7 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Является ли он основным профилем качества тайтла",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля',
+    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля — Защита библиотеки может приостановить операции с удалением или заменой файлов.',
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -7125,6 +7125,8 @@ const ru: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Файлы используют сезоны сообщества",
   "pendingImports.layoutChoice.failed":
     "Не удалось сохранить нумерацию библиотеки.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Приостановлено: эта библиотека сохраняет заменённые файлы, а у цели есть основная и дополнительная версии.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Отложено: этот тайтл воспроизводится на медиасервере.",
   "settings.lifecycleExecutionCause.staleMovePlan":

@@ -11568,7 +11568,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Dacă este profilul de calitate principal al titlului",
   "settings.refLifecycleQualityProfileEvaluation":
-    "„title” decide acțiunile la nivelul întregului titlu, pentru fiecare fișier; „quality_profile” decide acțiunile pentru fișiere, căutare, profil de calitate și subtitrări doar pentru fișierele acestui profil",
+    "„title” decide acțiunile la nivelul întregului titlu, pentru fiecare fișier; „quality_profile” decide acțiunile pentru fișiere, căutare, profil de calitate și subtitrări doar pentru fișierele acestui profil — Protecțiile bibliotecii pot suspenda acțiunile distructive.",
   "settings.refLifecycleSectionSeason": "Sezon (doar capete de sezon)",
   "settings.refLifecycleSeasonId": "ID-ul sezonului asupra căruia se decide.",
   "settings.refLifecycleSeasonFacts":
@@ -14396,6 +14396,8 @@ const ro: LocaleDictionary = {
     "Fișierele folosesc sezoanele comunității",
   "pendingImports.layoutChoice.failed":
     "Salvarea numerotării bibliotecii a eșuat.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "În așteptare: această bibliotecă păstrează fișierele înlocuite, iar ținta are o versiune principală și una suplimentară.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Reținut: acest titlu rulează pe un server media.",
   "settings.lifecycleExecutionReason.playbackUnknown":

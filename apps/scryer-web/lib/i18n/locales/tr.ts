@@ -11159,7 +11159,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Yapımın ana kalite profili olup olmadığı",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" tüm dosyalar üzerinden yapım genelindeki eylemlere karar verir; "quality_profile" yalnızca bu profilin dosyaları için dosya, arama, kalite profili ve altyazı eylemlerine karar verir',
+    '"title" tüm dosyalar üzerinden yapım genelindeki eylemlere karar verir; "quality_profile" yalnızca bu profilin dosyaları için dosya, arama, kalite profili ve altyazı eylemlerine karar verir — Kitaplık korumaları yıkıcı işlemleri bekletebilir.',
   "settings.refLifecycleSectionSeason": "Sezon (yalnızca sezon kural başları)",
   "settings.refLifecycleSeasonId": "Karar verilen sezonun kimliği.",
   "settings.refLifecycleSeasonFacts":
@@ -13868,6 +13868,8 @@ const tr: LocaleDictionary = {
     "Dosyalar topluluk sezonlarını kullanıyor",
   "pendingImports.layoutChoice.failed":
     "Kitaplık numaralandırması kaydedilemedi.",
+  "settings.lifecycleExecutionReason.keptVersionsProtected":
+    "Beklemede: Bu kitaplık değiştirilen dosyaları saklar ve hedefin hem birincil hem de ek sürümü vardır.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Bekletildi: bu yapım bir medya sunucusunda oynatılıyor.",
   "settings.lifecycleExecutionReason.playbackUnknown":
