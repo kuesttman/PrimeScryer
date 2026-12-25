@@ -20,13 +20,14 @@
 //!
 //! Everything here is a pure function of its inputs. The lanes that use it
 //! (grab, import, library scan, search-query building) own the gating: this
-//! module is only ever entered for a title that has a stored bridge, so every
-//! other title keeps exactly today's behaviour.
+//! bridge rules are only ever entered for a title that has a stored bridge.
+//! One rule needs none: an anime release that writes its own season beside the
+//! series-wide number (`S05E173`); see [`season_absolute_candidate`].
 
 use chrono::NaiveDate;
 use scryer_domain::{
-    AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, NumberingBridgeSource,
-    Title,
+    AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, MediaFacet,
+    NumberingBridgeSource, ReleaseNumbering, Title,
 };
 
 use crate::ParsedEpisodeMetadata;
@@ -36,6 +37,10 @@ use crate::release_parser::ParsedEpisodeReleaseType;
 /// order: a higher-ranked interpretation wins a disagreement outright.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum NumberingCandidateKind {
+    /// A number written behind a season the catalog cannot place it in, read as
+    /// the series-wide absolute. Offered only when every other reading failed,
+    /// so it never competes with one.
+    SeasonAbsolute,
     /// The catalog's own numbering, read literally off the parse.
     Absolute,
     /// Parsed (season, episode) taken literally against the catalog.
@@ -64,6 +69,7 @@ pub(crate) enum NumberingCandidateKind {
 impl NumberingCandidateKind {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
+            Self::SeasonAbsolute => "season_absolute",
             Self::Absolute => "absolute",
             Self::Official => "official",
             Self::Alternate => "alternate",
@@ -1282,21 +1288,7 @@ fn absolute_candidate(input: &NumberingInput<'_>) -> Option<NumberingCandidate> 
     // A range is an all-or-nothing claim. Retaining only the endpoints found
     // in the catalog used to turn `55..56` into a valid one-episode mapping
     // when 56 was absent, which then made a partial cour look complete.
-    let scale = AbsoluteScale::for_catalog(input.episodes);
-    let matches = absolutes
-        .iter()
-        .map(|absolute| {
-            let matches = input
-                .episodes
-                .iter()
-                .filter(|episode| scale.episode_absolute(episode) == Some(*absolute))
-                .collect::<Vec<_>>();
-            match matches.as_slice() {
-                [episode] => Some(*episode),
-                _ => None,
-            }
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let matches = episodes_by_absolute(input.episodes, &absolutes)?;
     let (season, episode_numbers, episode_ids) = single_season_projection(&matches)?;
     Some(NumberingCandidate {
         kind: NumberingCandidateKind::Absolute,
@@ -1308,6 +1300,175 @@ fn absolute_candidate(input: &NumberingInput<'_>) -> Option<NumberingCandidate> 
             format_episode_list(&absolutes).replace('E', " ")
         ),
     })
+}
+
+/// The one catalog episode behind each absolute number, or `None` when any of
+/// them names no episode or several.
+fn episodes_by_absolute<'a>(
+    episodes: &'a [Episode],
+    absolutes: &[u32],
+) -> Option<Vec<&'a Episode>> {
+    let scale = AbsoluteScale::for_catalog(episodes);
+    absolutes
+        .iter()
+        .map(|absolute| {
+            let mut matches = episodes
+                .iter()
+                .filter(|episode| scale.episode_absolute(episode) == Some(*absolute));
+            matches.next().filter(|_| matches.next().is_none())
+        })
+        .collect()
+}
+
+/// How many episodes a season may run past the catalog and still be read as
+/// that season's own. Metadata trails a weekly broadcast, so `S02E13` beside a
+/// twelve-episode season 2 is a new episode, not the series' thirteenth.
+const MAX_CATALOG_LAG_EPISODES: u32 = 4;
+
+/// `S05E173`: a release season beside the series-wide number.
+///
+/// Some groups restart the season but keep counting episodes from the start of
+/// the series. The number is read as absolute only when it cannot be the
+/// written season's own:
+///
+/// - the season is in the catalog and closed, by a later season or by a title
+///   that has ended, and the number runs past its last episode by more than the
+///   later seasons plus [`MAX_CATALOG_LAG_EPISODES`] can explain. The absolute
+///   episode must then sit in that same season. An open season may still gain
+///   any number, such as a second cour the catalog does not list yet;
+/// - the season is not in the catalog, nor is it the next one it could gain,
+///   and the number is larger than the longest season. A catalog that merges
+///   release seasons holds each of them whole inside one of its own, so a
+///   smaller number may be an ordinary episode of the merged season: `S04E04`
+///   in a 63-episode season 1 is not the series' fourth episode.
+///
+/// Every number must name exactly one episode, all in one season. Two catalog
+/// rows with the same absolute leave the release unplaced, even when they are
+/// one provider episode under two numberings: picking either picks a season.
+///
+/// `stored` is the title's own bridge input. A season the bridge describes, or
+/// a cour the release names, is evidence of another numbering, so nothing is
+/// offered even when the bridge could not prove its own reading.
+fn season_absolute_candidate(
+    title: &Title,
+    episodes: &[Episode],
+    parsed: &ParsedEpisodeMetadata,
+    stored: Option<&NumberingInput<'_>>,
+) -> Option<NumberingCandidate> {
+    if title.facet != MediaFacet::Anime
+        || ReleaseNumbering::from_title_tags(&title.tags) != ReleaseNumbering::Auto
+    {
+        return None;
+    }
+    let season = parsed.season.filter(|season| *season > 0)?;
+    let numbers = sorted(&parsed.episode_numbers);
+    let first = numbers.first().copied().filter(|number| *number > 0)?;
+    if !names_only_season_episodes(parsed, season, &numbers) {
+        return None;
+    }
+    if stored.is_some_and(|input| {
+        anchored_community_season(input).is_some()
+            || bridge_describes_season_episode(input.bridge, season, &numbers)
+    }) {
+        return None;
+    }
+
+    // Last episode number of each regular season.
+    let mut seasons = std::collections::BTreeMap::<u32, u32>::new();
+    for episode in episodes {
+        if episode.layout.as_ref().is_some_and(|layout| {
+            u32::try_from(layout.season_number) == Ok(season)
+                && u32::try_from(layout.episode_number)
+                    .is_ok_and(|number| numbers.contains(&number))
+        }) {
+            return None;
+        }
+        let (Some(episode_season @ 1..), Some(number)) = (
+            parse_u32(episode.season_number.as_deref()),
+            parse_u32(episode.episode_number.as_deref()),
+        ) else {
+            continue;
+        };
+        if episode_season == season && number >= first {
+            return None;
+        }
+        let last = seasons.entry(episode_season).or_default();
+        *last = number.max(*last);
+    }
+    if let Some(last) = seasons.get(&season) {
+        let later = seasons
+            .range(season + 1..)
+            .map(|(_, last)| *last)
+            .sum::<u32>();
+        let closed = later > 0 || crate::ports::title_has_ended(title);
+        if !closed || first - last <= later.saturating_add(MAX_CATALOG_LAG_EPISODES) {
+            return None;
+        }
+    } else {
+        let newest = *seasons.keys().next_back()?;
+        let longest = seasons.values().copied().max()?;
+        if season <= newest + 1 || first <= longest {
+            return None;
+        }
+    }
+
+    let (catalog_season, episode_numbers, episode_ids) =
+        single_season_projection(&episodes_by_absolute(episodes, &numbers)?)?;
+    if catalog_season == 0 || (seasons.contains_key(&season) && catalog_season != season) {
+        return None;
+    }
+    let explanation = format!(
+        "season {season} with absolute numbering{} is S{catalog_season:02}{}",
+        format_episode_list(&numbers).replace('E', " "),
+        format_episode_list(&episode_numbers)
+    );
+    Some(NumberingCandidate {
+        kind: NumberingCandidateKind::SeasonAbsolute,
+        season: catalog_season,
+        episode_numbers,
+        episode_ids,
+        explanation,
+    })
+}
+
+/// Whether the parse is a plain season and episode list and nothing more. An
+/// absolute number written apart from the episode is its own evidence, which
+/// the literal lookup already follows.
+fn names_only_season_episodes(
+    parsed: &ParsedEpisodeMetadata,
+    season: u32,
+    numbers: &[u32],
+) -> bool {
+    let absolutes = parsed_absolute_numbers(parsed);
+    !is_whole_pack(parsed)
+        && !parsed.is_partial_season
+        && !parsed.is_season_extra
+        && !parsed.is_split_episode
+        && parsed.season_part.is_none()
+        && parsed.special_kind.is_none()
+        && parsed.air_date.is_none()
+        && parsed.special_absolute_episode_numbers.is_empty()
+        && parsed.season_numbers.iter().all(|named| *named == season)
+        && (absolutes.is_empty() || absolutes == numbers)
+}
+
+/// Whether the bridge has the written season holding any of these numbers,
+/// wherever it maps them and whether or not the catalog has them yet.
+fn bridge_describes_season_episode(
+    bridge: &AnimeNumberingBridge,
+    season: u32,
+    numbers: &[u32],
+) -> bool {
+    bridge
+        .seasons
+        .iter()
+        .filter(|entry| u32::try_from(entry.index) == Ok(season))
+        .any(|entry| {
+            numbers.iter().any(|number| {
+                i32::try_from(*number)
+                    .is_ok_and(|number| entry.tvdb_for_community_episode(number).is_some())
+            })
+        })
 }
 
 fn map_community_episodes(
@@ -1768,13 +1929,14 @@ pub(crate) fn title_admits_bridge(title: &Title, bridge: &AnimeNumberingBridge) 
 
 /// Rewrite a parsed release into the catalog's own numbering, in place.
 ///
-/// This is the single door every lane goes through. It answers `Unchanged` for
-/// a title with no stored bridge, a release the bridge has nothing to say
-/// about, and a release whose literal numbering was right all along — in each
-/// of those cases `parsed` comes back untouched and the caller behaves exactly
-/// as it does today. Presence of a bridge, not the title's facet, is the gate:
-/// the store holds a row only for a title whose upstream numbering actually
-/// disagrees with the catalog's.
+/// This is the single door every lane goes through, with or without a stored
+/// bridge. It answers `Unchanged` for a release the bridge has nothing to say
+/// about and for one whose literal numbering was right all along — in each of
+/// those cases `parsed` comes back untouched and the caller behaves exactly as
+/// it does today. Presence of a bridge, not the title's facet, is the gate for
+/// its readings: the store holds a row only for a title whose upstream
+/// numbering actually disagrees with the catalog's. Without one, only
+/// [`season_absolute_candidate`] may place an anime release.
 ///
 /// When a community reading wins, the parse is rewritten to the TVDB season and
 /// episode numbers it resolves to, so coverage resolution, the numbering veto
@@ -1787,15 +1949,17 @@ pub(crate) fn translate_release_numbering(
     parsed: &mut crate::ParsedReleaseMetadata,
     reference_date: Option<NaiveDate>,
 ) -> NumberingResolution {
-    let Some(bridge) = bridge.filter(|bridge| title_admits_bridge(title, bridge)) else {
-        return NumberingResolution::Unchanged;
-    };
+    let bridge = bridge.filter(|bridge| title_admits_bridge(title, bridge));
     if parsed
         .parse_hints
         .iter()
         .any(|hint| hint == "identity:unresolved_pack_scope")
     {
-        return NumberingResolution::UnresolvedPack;
+        return if bridge.is_some() {
+            NumberingResolution::UnresolvedPack
+        } else {
+            NumberingResolution::Unchanged
+        };
     }
     if parsed.episode.is_none() {
         return NumberingResolution::Unchanged;
@@ -1834,7 +1998,7 @@ pub(crate) fn translate_release_numbering(
         tracing::info!(
             title_id = %title.id,
             release_title = %parsed.raw_title,
-            bridge_source = ?bridge.source,
+            bridge_source = ?bridge.map(|bridge| bridge.source),
             decision_code = decision.as_str(),
             "{}", decision.summary()
         );
@@ -1842,10 +2006,78 @@ pub(crate) fn translate_release_numbering(
     resolution
 }
 
+/// Resolve a whole TMDB release season without falling back to literal coverage.
+pub(crate) fn tmdb_release_season_pack(
+    bridge: &AnimeNumberingBridge,
+    title: &Title,
+    episodes: &[Episode],
+    season: u32,
+) -> Option<NumberingCandidate> {
+    if bridge.source != NumberingBridgeSource::TmdbRelease {
+        return None;
+    }
+    let mut parsed = ParsedEpisodeMetadata {
+        season: Some(season),
+        full_season: true,
+        release_type: ParsedEpisodeReleaseType::SeasonPack,
+        ..Default::default()
+    };
+    match translate_parsed_episode_numbering(
+        Some(bridge),
+        title,
+        episodes,
+        &mut parsed,
+        "",
+        &[],
+        None,
+    ) {
+        NumberingResolution::Resolved(candidate)
+            if candidate.kind == NumberingCandidateKind::TmdbRelease =>
+        {
+            Some(candidate)
+        }
+        _ => None,
+    }
+}
+
+/// [`translate_release_numbering`] for a lane that applies only the TMDB release
+/// order. A bridge from another source is not read here, but it still tells
+/// [`season_absolute_candidate`] when a number belongs to a season it describes,
+/// so this lane places such a release exactly where the others do.
+pub(crate) fn translate_release_order_numbering(
+    bridge: Option<&AnimeNumberingBridge>,
+    title: &Title,
+    episodes: &[Episode],
+    parsed: &mut crate::ParsedReleaseMetadata,
+    reference_date: Option<NaiveDate>,
+) -> NumberingResolution {
+    let Some(other) = bridge.filter(|bridge| bridge.source != NumberingBridgeSource::TmdbRelease)
+    else {
+        return translate_release_numbering(bridge, title, episodes, parsed, reference_date);
+    };
+    let mut translated = parsed.clone();
+    let resolution = translate_release_numbering(
+        Some(other),
+        title,
+        episodes,
+        &mut translated,
+        reference_date,
+    );
+    match resolution {
+        NumberingResolution::Resolved(candidate)
+            if candidate.kind == NumberingCandidateKind::SeasonAbsolute =>
+        {
+            *parsed = translated;
+            NumberingResolution::Resolved(candidate)
+        }
+        _ => NumberingResolution::Unchanged,
+    }
+}
+
 /// Translate an episode identity with the text of the file or release from
 /// which that identity was parsed.
 pub(crate) fn translate_parsed_episode_numbering(
-    bridge: &AnimeNumberingBridge,
+    bridge: Option<&AnimeNumberingBridge>,
     title: &Title,
     episodes: &[Episode],
     parsed: &mut ParsedEpisodeMetadata,
@@ -1853,19 +2085,31 @@ pub(crate) fn translate_parsed_episode_numbering(
     parsed_title_variants: &[String],
     reference_date: Option<NaiveDate>,
 ) -> NumberingResolution {
-    if !title_admits_bridge(title, bridge) {
-        return NumberingResolution::Unchanged;
-    }
-    let resolution = resolve_numbering(&NumberingInput {
-        bridge,
-        title,
-        episodes,
-        parsed,
-        release_text: Some(release_text),
-        parsed_title_variants,
-        reference_date,
-        forced_alternate_numbering: title_forces_alternate_numbering(title),
-    });
+    let source: &ParsedEpisodeMetadata = parsed;
+    let input = bridge
+        .filter(|bridge| title_admits_bridge(title, bridge))
+        .map(|bridge| NumberingInput {
+            bridge,
+            title,
+            episodes,
+            parsed: source,
+            release_text: Some(release_text),
+            parsed_title_variants,
+            reference_date,
+            forced_alternate_numbering: title_forces_alternate_numbering(title),
+        });
+    let resolution = match input
+        .as_ref()
+        .map_or(NumberingResolution::Unchanged, resolve_numbering)
+    {
+        NumberingResolution::Unchanged => {
+            season_absolute_candidate(title, episodes, source, input.as_ref()).map_or(
+                NumberingResolution::Unchanged,
+                NumberingResolution::Resolved,
+            )
+        }
+        resolution => resolution,
+    };
 
     match &resolution {
         NumberingResolution::Resolved(candidate) => {
