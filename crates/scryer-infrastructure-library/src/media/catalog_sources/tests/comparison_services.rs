@@ -26,13 +26,14 @@ use scryer_application::catalog_sources::{
     LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle, LocalTitleKind,
     MatchVerdict, Possession, ReviewDecision, SyncRunOutcome, compare,
 };
-use scryer_application::{AppError, TitleRepository};
+use scryer_application::{AppError, EpisodeMerge, ShowRepository, TitleRepository};
 use scryer_domain::title_spelling::title_lookup_form;
 use scryer_domain::{AnimeCommunitySeason, AnimeCommunitySeasonRange, MediaFacet, Title};
 
 use super::services::{Area, EmptyCatalog, bounded, films};
 use super::{Harness, now};
 use crate::media::catalog_local_facts::CatalogLocalFactsStore;
+use crate::media::shows::store::ShowStore;
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRow};
 
@@ -41,6 +42,7 @@ mod p0;
 on_both_engines_with_catalog!(
     a_tick_compares_the_active_snapshot_end_to_end,
     decisions_end_a_running_round_and_apply_in_the_next,
+    an_offer_of_a_merged_episode_is_compared_again,
     service_refusals_are_coded,
     psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions,
     psc77d_v3_recomputes_an_uncertain_v2_episode,
@@ -914,6 +916,50 @@ async fn decisions_end_a_running_round_and_apply_in_the_next(harness: &Harness) 
         .await
         .expect("the decisions read");
     assert_eq!(decisions.decisions.len(), 3);
+}
+
+/// The row a comparison points at was the double of another one and is gone.
+/// The stored answer keeps its id, and the next round computes a new one.
+async fn an_offer_of_a_merged_episode_is_compared_again(harness: &Harness) {
+    seed_catalog(harness).await;
+    add_episode(harness, "ep-signal-live", "series-signal", "1", "14").await;
+    let area = Area::with_collector(
+        harness,
+        Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone())),
+    )
+    .recovered()
+    .await;
+    let source = area.source("Catalog list").await;
+    let snapshot = snapshot_of(&area.sync(&source.id, catalog_list(), false).await);
+    let offer = key_of(harness, &snapshot, "Signal Fire", Some(2)).await;
+    area.runtime.job.tick().await.expect("the tick runs");
+    let before = match_of(harness, &snapshot, &offer).await;
+    assert_eq!(before.target_episode_id.as_deref(), Some("ep-signal-2"));
+
+    let merge = [EpisodeMerge {
+        from: "ep-signal-2".into(),
+        into: "ep-signal-live".into(),
+    }];
+    let retired = ShowStore::new(harness.datastore.clone())
+        .merge_episodes("series-signal", &merge)
+        .await
+        .expect("the merge commits");
+    assert_eq!(retired, ["ep-signal-2"]);
+    area.runtime
+        .comparison
+        .request_recompute(&source.id)
+        .await
+        .expect("answers");
+    area.runtime.job.tick().await.expect("the tick runs");
+    let after = match_of(harness, &snapshot, &offer).await;
+    assert!(after.run > before.run);
+    assert_ne!(after.target_episode_id.as_deref(), Some("ep-signal-2"));
+    assert_eq!(
+        after.reason_code.as_deref(),
+        Some(refusal::COMPARE_EPISODE_UNKNOWN),
+        "no numbering says which episode it is now"
+    );
+    assert_eq!(after.in_plan, 0);
 }
 
 async fn service_refusals_are_coded(harness: &Harness) {

@@ -198,6 +198,30 @@ async fn a_refresh_folds_doubled_rows_into_the_live_ones_and_then_writes_nothing
     assert_eq!(series.rows().await, converged);
 }
 
+/// The store leaves out a row that a conflict holds: it stays in the catalog,
+/// and folds once the conflict is over.
+#[tokio::test]
+async fn a_contested_double_stays_until_the_conflict_is_over() {
+    let series = Series::new(&[]).await;
+    let answer = [named(1, 1, 11), named(1, 2, 12), named(1, 3, 13)];
+    series.refresh(&[1], &answer).await;
+    series.leave_old_row("old-12", 2, 1, 12).await;
+    series.leave_old_row("old-13", 2, 2, 13).await;
+    let contested = &series.shows.contested_episode_ids;
+    contested.lock().await.insert("old-12".into());
+
+    series.refresh(&[1], &answer).await;
+    assert_eq!(series.id_at(2, 1).await.as_deref(), Some("old-12"));
+    assert_eq!(series.id_at(2, 2).await, None);
+    let held = series.rows().await;
+    series.refresh(&[1], &answer).await;
+    assert_eq!(series.rows().await, held);
+
+    contested.lock().await.clear();
+    series.refresh(&[1], &answer).await;
+    assert_eq!(series.id_at(2, 1).await, None);
+}
+
 #[tokio::test]
 async fn an_incomplete_answer_neither_folds_nor_doubles_rows() {
     let series = Series::new(&[]).await;
@@ -267,32 +291,42 @@ async fn a_number_given_to_another_episode_does_not_take_the_old_rows_files() {
     series.assert_no_writes().await;
 }
 
-/// The old S01E21 already has a row of its own: the files at S02E01 go there.
+/// The old S01E21 already has a row of its own, and S02E01 now names another
+/// episode. A release called S02E01 may mean either: nothing is reassigned.
 #[tokio::test]
-async fn a_changed_number_whose_old_episode_has_a_row_is_folded_into_it() {
+async fn a_doubled_row_whose_number_is_taken_waits_for_review() {
     let series = Series::new(&[]).await;
     let first = [named(1, 1, 1), named(1, 21, 21)];
     series.refresh(&[1], &first).await;
     series.leave_old_row("arc", 2, 1, 21).await;
-    let live = series.id_at(1, 21).await.expect("row");
-    series
-        .shows
-        .episode_ids_in_use
-        .lock()
-        .await
-        .insert("arc".into());
+    let before = series.rows().await;
+    series.forget_writes().await;
 
     let answer = [named(1, 1, 1), named(1, 21, 21), named(2, 1, 367)];
     series.refresh(&[1, 2], &answer).await;
-    assert_eq!(
-        *series.shows.episode_merges.lock().await,
-        vec![EpisodeMerge {
-            from: "arc".into(),
-            into: live,
-        }]
-    );
-    let new_saga = series.id_at(2, 1).await.expect("the new episode");
-    assert_ne!(new_saga, "arc");
+    assert_eq!(series.rows().await, before);
+    series.assert_no_writes().await;
+    assert_eq!(series.bridge().await, None);
+}
+
+/// TMDB says S01E01 and TVDB says S01E02. The row and its file stay put, with
+/// the ids they had.
+#[tokio::test]
+async fn a_row_with_contradictory_ids_waits_for_review() {
+    let both = |number: i32, tmdb: i64, tvdb: i64| EpisodeMetadata {
+        tvdb_id: tvdb,
+        ..named(1, number, tmdb)
+    };
+    let series = Series::new(&[]).await;
+    series.refresh(&[1], &[both(1, 10, 20)]).await;
+    let before = series.rows().await;
+    series.forget_writes().await;
+
+    let answer = [both(1, 10, 30), both(2, 11, 20)];
+    series.refresh(&[1], &answer).await;
+    let after = series.rows().await;
+    assert_eq!(after[0], before[0]);
+    series.assert_no_writes().await;
 }
 
 #[tokio::test]
@@ -349,34 +383,86 @@ async fn a_failed_episode_read_creates_no_second_copy() {
     assert_eq!(series.rows().await.len(), 2);
 }
 
-/// A monitored episode stays wanted when it moves into a season that is not.
+/// Adds up the `episodes` field of the warnings that carry one.
+#[derive(Clone, Default)]
+struct LostEpisodes(Arc<std::sync::atomic::AtomicU64>);
+
+impl tracing::Subscriber for LostEpisodes {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() == tracing::Level::WARN
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        event.record(&mut self.clone());
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+impl tracing::field::Visit for LostEpisodes {
+    fn record_u64(&mut self, field: &tracing::field::Field, value: u64) {
+        if field.name() == "episodes" {
+            self.0.fetch_add(value, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+}
+
+/// Neither moving a row nor folding one turns on what the operator turned
+/// off: that would start a search. The log says how many are left unfollowed.
 #[tokio::test]
-async fn a_monitored_episode_brings_its_monitoring_to_the_new_season() {
+async fn renumbering_monitors_nothing_the_operator_turned_off() {
     let series = Series::new(&["scryer:monitor-type:allepisodes"]).await;
-    series
-        .refresh(&[1, 2], &[named(1, 1, 11), named(2, 1, 12)])
-        .await;
+    let first = [named(1, 1, 11), named(1, 2, 12), named(2, 1, 13)];
+    series.refresh(&[1, 2], &first).await;
+    series.leave_old_row("old-12", 3, 1, 12).await;
     for collection in series.shows.collections.lock().await.iter_mut() {
         collection.monitored = collection.collection_index != "1";
     }
+    let live = series.id_at(1, 2).await.expect("row");
+    for episode in series.shows.episodes.lock().await.iter_mut() {
+        episode.monitored = episode.id != live;
+        if episode.id == "old-12" {
+            episode.collection_id = None;
+        }
+    }
 
-    series
-        .refresh(&[1], &[named(1, 1, 11), named(1, 2, 12)])
-        .await;
-    let row = series
+    let answer = [named(1, 1, 11), named(1, 2, 12), named(1, 3, 13)];
+    let lost = LostEpisodes::default();
+    let logged = tracing::subscriber::set_default(lost.clone());
+    series.refresh(&[1], &answer).await;
+    drop(logged);
+    assert_eq!(
+        lost.0.load(std::sync::atomic::Ordering::SeqCst),
+        2,
+        "the moved episode and the folded one"
+    );
+    assert_eq!(series.shows.episode_merges.lock().await.len(), 1);
+    let monitored = series
         .rows()
         .await
         .into_iter()
-        .find(|row| row.tmdb_id.as_deref() == Some("12"))
-        .expect("the moved row");
-    assert!(row.monitored);
+        .map(|row| (row.tmdb_id.expect("an id"), row.monitored))
+        .collect::<HashMap<_, _>>();
+    assert_eq!(
+        monitored,
+        HashMap::from([
+            ("11".to_string(), true),
+            ("12".to_string(), false),
+            ("13".to_string(), true),
+        ])
+    );
     let collections = series.shows.collections.lock().await;
-    let season = collections
-        .iter()
-        .find(|collection| Some(&collection.id) == row.collection_id.as_ref())
-        .expect("its season");
-    assert_eq!(season.collection_index, "1");
-    assert!(season.monitored);
+    assert!(
+        collections
+            .iter()
+            .filter(|collection| collection.collection_index == "1")
+            .all(|collection| !collection.monitored)
+    );
 }
 
 /// The provider's map of a series it now numbers S01E01-E13, as release
@@ -569,6 +655,72 @@ async fn an_agreeing_community_order_is_not_replaced() {
     assert_eq!(series.shows.episode_merges.lock().await.len(), 1);
     let proven = scryer_domain::ReleasePairs::from([((2, 1), (1, 2))]);
     assert_eq!(series.bridge().await, Some(community.proven_by(&proven)));
+}
+
+/// A community order holds the names and ranges of every cour. One that reads
+/// an old number otherwise is not traded for a single proven pair.
+#[tokio::test]
+async fn a_conflicting_community_order_is_kept_and_the_rows_wait() {
+    let series = Series::new(&[]).await;
+    let answer = [named(1, 1, 11), named(1, 2, 12), named(1, 3, 13)];
+    series.refresh(&[1], &answer).await;
+    series.leave_old_row("old-13", 2, 1, 13).await;
+    let community = NumberingBridge {
+        source: NumberingBridgeSource::AnimeCommunity,
+        ..provider_order(&[1, 2])
+    };
+    series
+        .shows
+        .anime_numbering_bridges
+        .lock()
+        .await
+        .insert(series.title.id.clone(), community.clone());
+    let before = series.rows().await;
+    series.forget_writes().await;
+
+    series.refresh(&[1], &answer).await;
+    assert_eq!(series.rows().await, before);
+    assert_eq!(series.bridge().await, Some(community));
+    series.assert_no_writes().await;
+}
+
+/// The provider names season 2 again, so what its old number meant no longer
+/// counts. The community order that carried the proof stays, unmarked, and a
+/// later answer that contradicts a proof does not evict the order either.
+#[tokio::test]
+async fn a_community_order_outlives_the_proof_it_carries() {
+    let series = Series::new(&[]).await;
+    let answer = [named(1, 1, 11), named(1, 2, 12)];
+    series.refresh(&[1], &answer).await;
+    series.leave_old_row("old-12", 2, 1, 12).await;
+    let community = NumberingBridge {
+        source: NumberingBridgeSource::AnimeCommunity,
+        ..provider_order(&[1, 1])
+    };
+    let nothing = TmdbReleaseNumbering::Unavailable(None);
+    series
+        .shows
+        .anime_numbering_bridges
+        .lock()
+        .await
+        .insert(series.title.id.clone(), community.clone());
+    series.hydrate(&[1], &answer, &nothing).await;
+    let proven = scryer_domain::ReleasePairs::from([((2, 1), (1, 2))]);
+    let marked = community.clone().proven_by(&proven);
+    assert_eq!(series.bridge().await.as_ref(), Some(&marked));
+
+    let other = NumberingBridge {
+        source: NumberingBridgeSource::AnimeCommunity,
+        ..provider_order(&[2])
+    };
+    series
+        .hydrate_with(&[1], &answer, Some(&other), &nothing)
+        .await;
+    assert_eq!(series.bridge().await, Some(marked));
+
+    let again = [named(1, 1, 11), named(1, 2, 12), named(2, 1, 367)];
+    series.refresh(&[1, 2], &again).await;
+    assert_eq!(series.bridge().await, Some(community));
 }
 
 /// Without a place for the proof, the rows that carry it stay.

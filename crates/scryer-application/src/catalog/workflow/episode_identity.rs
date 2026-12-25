@@ -4,7 +4,8 @@
 //! as S01E25, and S02E01 may even come back as another episode. Matching by
 //! season and number alone then doubles the first episode and hands the files
 //! of the old S02E01 to the new one. Rows are matched by the provider's own
-//! episode id first, and by position only where the ids cannot tell.
+//! episode id first, and by position only where the ids cannot tell. Where the
+//! evidence disagrees nothing is reassigned: the row stays for review.
 //!
 //! This module only plans; it reads and writes nothing.
 
@@ -16,6 +17,10 @@ use scryer_domain::{Episode, LibraryNumbering, ReleaseNumbering, ReleasePairs};
 /// Log reason of a position whose row belongs to an episode the provider now
 /// numbers otherwise, or no longer names.
 pub(super) const EPISODE_IDENTITY_CHANGED: &str = "EPISODE_IDENTITY_CHANGED";
+
+/// Log reason of a title whose stored release order contradicts what its own
+/// rows say the old numbers mean.
+pub(super) const RELEASE_ORDER_CONFLICT: &str = "EPISODE_RELEASE_ORDER_CONFLICT";
 
 /// Season and episode number, as the catalog stores them.
 pub(super) type EpisodePosition = (String, String);
@@ -187,7 +192,7 @@ fn answer_is_complete(
             .season_number
             .as_ref()
             .is_some_and(|season| listed_without_episodes.contains(season))
-            && index.identify(episode).is_none()
+            && !matches!(index.identify(episode), Identity::Named(_))
     }) {
         return false;
     }
@@ -236,16 +241,29 @@ fn position_of(named: &EpisodeMetadata) -> EpisodePosition {
     )
 }
 
-/// The named episodes by provider id. `None` marks an id the answer gives to
-/// more than one episode, which identifies neither.
-struct NamedIndex {
-    by_tmdb: HashMap<i64, Option<usize>>,
-    by_tvdb: HashMap<i64, Option<usize>>,
+/// What a stored row's ids say about the episodes an answer names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Identity {
+    /// The row is this episode.
+    Named(usize),
+    /// Its ids name different episodes, or its id names one whose other id is
+    /// not the row's while the row stands elsewhere. No episode takes it.
+    Contradictory,
+    /// The ids name no episode, or do not tell several apart.
+    Unknown,
 }
 
-impl NamedIndex {
-    fn new(named: &[EpisodeMetadata]) -> Self {
+/// The named episodes by provider id. An answer may give one id to several.
+struct NamedIndex<'a> {
+    named: &'a [EpisodeMetadata],
+    by_tmdb: HashMap<i64, Vec<usize>>,
+    by_tvdb: HashMap<i64, Vec<usize>>,
+}
+
+impl<'a> NamedIndex<'a> {
+    fn new(named: &'a [EpisodeMetadata]) -> Self {
         let mut index = Self {
+            named,
             by_tmdb: HashMap::new(),
             by_tvdb: HashMap::new(),
         };
@@ -255,9 +273,7 @@ impl NamedIndex {
                 (&mut index.by_tvdb, tvdb_id(episode)),
             ] {
                 if let Some(id) = id {
-                    map.entry(id)
-                        .and_modify(|seen| *seen = None)
-                        .or_insert(Some(at));
+                    map.entry(id).or_default().push(at);
                 }
             }
         }
@@ -271,26 +287,57 @@ impl NamedIndex {
         }
     }
 
-    /// The one named episode a stored row is, by id. Ids that point at two
-    /// different episodes identify neither.
-    fn identify(&self, row: &Episode) -> Option<usize> {
-        let tmdb = id_of(&row.tmdb_id).and_then(|id| self.by_tmdb.get(&id).copied().flatten());
-        let tvdb = id_of(&row.tvdb_id).and_then(|id| self.by_tvdb.get(&id).copied().flatten());
-        match (tmdb, tvdb) {
-            (Some(a), Some(b)) if a != b => None,
-            (tmdb, tvdb) => tmdb.or(tvdb),
+    fn identify(&self, row: &Episode) -> Identity {
+        let tmdb = id_of(&row.tmdb_id).and_then(|id| self.by_tmdb.get(&id));
+        let tvdb = id_of(&row.tvdb_id).and_then(|id| self.by_tvdb.get(&id));
+        let candidates = match (tmdb, tvdb) {
+            (Some(by_tmdb), Some(by_tvdb)) => {
+                let both = by_tmdb
+                    .iter()
+                    .filter(|at| by_tvdb.contains(at))
+                    .copied()
+                    .collect::<Vec<_>>();
+                if both.is_empty() {
+                    return Identity::Contradictory;
+                }
+                both
+            }
+            (Some(one), None) | (None, Some(one)) => one.clone(),
+            (None, None) => return Identity::Unknown,
+        };
+        let [at] = candidates[..] else {
+            return Identity::Unknown;
+        };
+        // One id agrees and the other does not. In place, the position settles
+        // it; that alone does not move a row or fold it into another.
+        let named = &self.named[at];
+        let in_place = row.season_number == Some(named.season_number.to_string())
+            && row.episode_number == Some(named.episode_number.to_string());
+        if !in_place && differing_id(row, named) {
+            return Identity::Contradictory;
         }
+        Identity::Named(at)
     }
+}
+
+fn id_pairs(row: &Episode, named: &EpisodeMetadata) -> [(Option<i64>, Option<i64>); 2] {
+    [
+        (id_of(&row.tmdb_id), tmdb_id(named)),
+        (id_of(&row.tvdb_id), tvdb_id(named)),
+    ]
+}
+
+/// Both sides carry an id of the same kind, and one such pair differs.
+fn differing_id(row: &Episode, named: &EpisodeMetadata) -> bool {
+    id_pairs(row, named)
+        .iter()
+        .any(|(stored, incoming)| stored.is_some() && incoming.is_some() && stored != incoming)
 }
 
 /// Both sides carry an id of the same kind, and no such pair agrees.
 fn is_another_episode(row: &Episode, named: &EpisodeMetadata) -> bool {
-    let pairs = [
-        (id_of(&row.tmdb_id), tmdb_id(named)),
-        (id_of(&row.tvdb_id), tvdb_id(named)),
-    ];
     let mut compared = false;
-    for (stored, incoming) in pairs {
+    for (stored, incoming) in id_pairs(row, named) {
         if let (Some(stored), Some(incoming)) = (stored, incoming) {
             if stored == incoming {
                 return false;
@@ -310,7 +357,7 @@ pub(super) struct EpisodeRowMatcher<'a> {
     /// Stored rows by the named episode their id identifies, oldest first.
     identified: HashMap<usize, Vec<&'a Episode>>,
     /// The row to consider at each named position.
-    at_position: HashMap<usize, (&'a Episode, Option<usize>)>,
+    at_position: HashMap<usize, (&'a Episode, Identity)>,
 }
 
 impl<'a> EpisodeRowMatcher<'a> {
@@ -325,14 +372,17 @@ impl<'a> EpisodeRowMatcher<'a> {
         oldest_first.sort_by(|a, b| (a.created_at, &a.id).cmp(&(b.created_at, &b.id)));
 
         let mut identified: HashMap<usize, Vec<&Episode>> = HashMap::new();
-        let mut at_position: HashMap<usize, (&Episode, Option<usize>)> = HashMap::new();
+        let mut at_position: HashMap<usize, (&Episode, Identity)> = HashMap::new();
         for row in oldest_first {
             // A second entry at a position is never written on its own, so a
             // row cannot move to it.
-            let named_as = index
-                .identify(row)
-                .filter(|at| named_at.get(&position_of(&named[*at])) == Some(at));
-            if let Some(at) = named_as {
+            let identity = match index.identify(row) {
+                Identity::Named(at) if named_at.get(&position_of(&named[at])) != Some(&at) => {
+                    Identity::Unknown
+                }
+                identity => identity,
+            };
+            if let Identity::Named(at) = identity {
                 identified.entry(at).or_default().push(row);
             }
             let (Some(season), Some(number)) = (&row.season_number, &row.episode_number) else {
@@ -343,20 +393,20 @@ impl<'a> EpisodeRowMatcher<'a> {
             };
             // Two rows at one position: the one that is this episode by id
             // wins, then one whose ids do not contradict it.
-            let rank = |row: &Episode, named_as: Option<usize>| match named_as {
-                Some(other) if other == at => 0,
-                None if !is_another_episode(row, &named[at]) => 1,
-                None => 2,
-                Some(_) => 3,
+            let rank = |row: &Episode, identity: Identity| match identity {
+                Identity::Named(other) if other == at => 0,
+                Identity::Unknown if !is_another_episode(row, &named[at]) => 1,
+                Identity::Unknown | Identity::Contradictory => 2,
+                Identity::Named(_) => 3,
             };
             at_position
                 .entry(at)
                 .and_modify(|held| {
-                    if rank(row, named_as) < rank(held.0, held.1) {
-                        *held = (row, named_as);
+                    if rank(row, identity) < rank(held.0, held.1) {
+                        *held = (row, identity);
                     }
                 })
-                .or_insert((row, named_as));
+                .or_insert((row, identity));
         }
         Self {
             named,
@@ -373,8 +423,8 @@ impl<'a> EpisodeRowMatcher<'a> {
         self.named_at
             .values()
             .filter_map(|at| {
-                let (row, named_as) = self.at_position.get(at)?;
-                (named_as.is_none() && is_another_episode(row, &self.named[*at]))
+                let (row, identity) = self.at_position.get(at)?;
+                (*identity == Identity::Unknown && is_another_episode(row, &self.named[*at]))
                     .then(|| row.id.clone())
             })
             .collect()
@@ -384,57 +434,116 @@ impl<'a> EpisodeRowMatcher<'a> {
     /// something refers to; with `reconcile` off no row is renumbered or
     /// retired, and a position that would need it is held.
     pub(super) fn plan(&self, attached: &HashSet<String>, reconcile: bool) -> EpisodeRowPlan {
-        let mut plan = EpisodeRowPlan::default();
-        for (position, &at) in &self.named_at {
-            let same = self.identified.get(&at).map_or(&[][..], Vec::as_slice);
-            let in_place = self.at_position.get(&at).and_then(|(row, named_as)| {
-                let usable = match named_as {
-                    Some(other) => *other == at,
-                    None => {
-                        !is_another_episode(row, &self.named[at]) || !attached.contains(&row.id)
-                    }
-                };
-                usable.then_some(*row)
-            });
-            let blocked = in_place.is_none() && self.at_position.contains_key(&at);
+        // The row to keep for each named episode, and whether it is there
+        // already. Without one the position gets a row of its own.
+        let mut kept: HashMap<usize, (&Episode, bool)> = HashMap::new();
+        let mut held: HashSet<usize> = HashSet::new();
+        for &at in self.named_at.values() {
+            if self.rows_disagree(at) {
+                held.insert(at);
+            } else if let Some(row) = self.row_in_place(at, attached) {
+                kept.insert(at, (row, true));
+            } else if let Some(row) = self.identified.get(&at).and_then(|rows| rows.first()) {
+                if reconcile {
+                    kept.insert(at, (*row, false));
+                } else {
+                    held.insert(at);
+                }
+            }
+        }
 
-            let kept = match (in_place, same.first()) {
-                (Some(row), _) => row,
-                (None, Some(row)) if reconcile => row,
-                (None, Some(_)) => {
-                    plan.held.insert(position.clone());
-                    continue;
-                }
-                (None, None) => {
-                    // The row here is another episode. When that episode is
-                    // named elsewhere the row follows it and this position
-                    // gets its own; otherwise the row stays for review.
-                    let row_moves = reconcile
-                        && self
-                            .at_position
-                            .get(&at)
-                            .is_some_and(|(_, named_as)| named_as.is_some());
-                    if blocked && !row_moves {
-                        plan.held.insert(position.clone());
-                    }
-                    continue;
-                }
+        // A position is free for its episode only when the row standing there
+        // leaves it. When that row is held back, the position it would have
+        // left is taken too, and so on.
+        let mut destination: HashMap<&str, usize> = HashMap::new();
+        for (at, (row, in_place)) in &kept {
+            if !in_place {
+                destination.insert(row.id.as_str(), *at);
+            }
+        }
+        let mut waiting = HashMap::<usize, Vec<usize>>::new();
+        let mut blocked = held.iter().copied().collect::<Vec<_>>();
+        for (&at, (occupant, _)) in &self.at_position {
+            if kept.get(&at).is_some_and(|(_, in_place)| *in_place) {
+                continue;
+            }
+            match destination.get(occupant.id.as_str()) {
+                Some(&leaves_for) => waiting.entry(leaves_for).or_default().push(at),
+                None => blocked.push(at),
+            }
+        }
+        while let Some(at) = blocked.pop() {
+            held.insert(at);
+            blocked.extend(waiting.remove(&at).unwrap_or_default());
+        }
+
+        let mut plan = EpisodeRowPlan::default();
+        for (position, at) in &self.named_at {
+            if held.contains(at) {
+                plan.held.insert(position.clone());
+                continue;
+            }
+            let Some((row, _)) = kept.get(at) else {
+                continue;
             };
-            plan.rows.insert(position.clone(), kept.id.clone());
+            plan.rows.insert(position.clone(), row.id.clone());
             if reconcile {
-                plan.merges
-                    .extend(
-                        same.iter()
-                            .filter(|row| row.id != kept.id)
-                            .map(|row| EpisodeMerge {
-                                from: row.id.clone(),
-                                into: kept.id.clone(),
-                            }),
-                    );
+                let doubled = self.identified.get(at).into_iter().flatten();
+                plan.merges.extend(
+                    doubled
+                        .filter(|other| other.id != row.id && !self.stands_for_another(other, *at))
+                        .map(|other| EpisodeMerge {
+                            from: other.id.clone(),
+                            into: row.id.clone(),
+                        }),
+                );
             }
         }
         plan.merges.sort_by(|a, b| a.from.cmp(&b.from));
         plan
+    }
+
+    /// Whether the rows that would become one episode are told apart by an id.
+    /// Refreshing any of them would rewrite its ids and hide that from the
+    /// next refresh, so the position stays as it is.
+    fn rows_disagree(&self, at: usize) -> bool {
+        let rows = self.identified.get(&at).map_or(&[][..], Vec::as_slice);
+        rows.len() > 1
+            && (rows.iter().any(|row| differing_id(row, &self.named[at]))
+                || [
+                    |row: &Episode| id_of(&row.tmdb_id),
+                    |row: &Episode| id_of(&row.tvdb_id),
+                ]
+                .iter()
+                .any(|id| {
+                    let mut known = rows.iter().filter_map(|row| id(row));
+                    let first = known.next();
+                    known.any(|other| Some(other) != first)
+                }))
+    }
+
+    /// The row at a named position when it is that episode, or may become it.
+    /// A row of another episode does not while the episode has its own.
+    fn row_in_place(&self, at: usize, attached: &HashSet<String>) -> Option<&'a Episode> {
+        let (row, identity) = self.at_position.get(&at)?;
+        let usable = match identity {
+            Identity::Named(other) => *other == at,
+            Identity::Contradictory => false,
+            Identity::Unknown => {
+                !is_another_episode(row, &self.named[at])
+                    || !(attached.contains(&row.id) || self.identified.contains_key(&at))
+            }
+        };
+        usable.then_some(*row)
+    }
+
+    /// Whether the row's number now names an episode other than `at`. Nothing
+    /// tells which of the two a release with that number means.
+    fn stands_for_another(&self, row: &Episode, at: usize) -> bool {
+        let position = row.season_number.clone().zip(row.episode_number.clone());
+        position
+            .and_then(|position| self.named_at.get(&position))
+            .is_some_and(|named| *named != at)
     }
 }
 

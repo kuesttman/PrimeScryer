@@ -5,7 +5,7 @@ use scryer_infrastructure_sql::domain_event_payload::{
     decode_domain_event_payload, encode_domain_event_payload,
 };
 
-use super::ShowStore;
+use super::{ShowStore, episode_merge};
 use crate::media::catalog_sources::tests::{Harness, on_both_engines_with_catalog};
 use crate::queries::sql_runtime::SqlArg;
 
@@ -14,13 +14,17 @@ const AT: &str = "'2026-01-01T00:00:00Z'";
 on_both_engines_with_catalog!(
     files_end_on_the_kept_row_once,
     a_file_shared_by_both_rows_stays_primary,
-    either_rows_monitoring_is_kept,
+    a_merge_turns_no_monitoring_on,
     two_old_rows_fold_into_one,
     wanted_items_keep_their_decisions_and_progress,
     every_other_reference_follows,
-    offers_open_for_both_rows_do_not_collide,
+    a_history_longer_than_one_page_follows,
+    transcodes_follow_the_episode,
+    offers_open_for_both_rows_keep_both_rows,
+    an_unreadable_open_offer_stops_the_merge,
     a_second_merge_and_foreign_rows_change_nothing,
     only_rows_with_something_attached_are_in_use,
+    growing_tables_are_reached_through_an_index,
 );
 
 struct Catalog<'a> {
@@ -96,7 +100,8 @@ impl<'a> Catalog<'a> {
         .await;
     }
 
-    async fn merge(&self, pairs: &[(&str, &str)]) -> u64 {
+    /// Returns the rows that went, in order.
+    async fn merge(&self, pairs: &[(&str, &str)]) -> Vec<String> {
         let merges = pairs
             .iter()
             .map(|(from, into)| EpisodeMerge {
@@ -104,10 +109,91 @@ impl<'a> Catalog<'a> {
                 into: into.to_string(),
             })
             .collect::<Vec<_>>();
-        self.store
+        let mut retired = self
+            .store
             .merge_episodes("show", &merges)
             .await
-            .expect("the merge commits")
+            .expect("the merge commits");
+        retired.sort();
+        retired
+    }
+
+    async fn source(&self) {
+        self.sql(&format!(
+            "INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
+             VALUES ('src', 'Synthetic', 'm3u', 'url', {AT}, {AT})"
+        ))
+        .await;
+    }
+
+    /// A download of offer `offer`, one letter, for the episodes `ids`.
+    async fn offer(&self, id: &str, offer: &str, ids: &str, closed: bool) {
+        let closed_at = if closed { AT } else { "NULL" };
+        self.sql(&format!(
+            "INSERT INTO ps_catalog_offer_downloads (download_id, source_id, snapshot_id,
+                 offer_id, offer_key, offer_key_version, target_title_id, target_episode_ids,
+                 target_scope_key, output_stem, requested_at, closed_at)
+             VALUES ('{id}', 'src', 'snap', 'offer-{id}', '{}', 1, 'show', '{ids}', '{}',
+                     'stem', {AT}, {closed_at})",
+            offer.repeat(64),
+            scope(ids),
+        ))
+        .await;
+    }
+
+    async fn offers(&self) -> Vec<String> {
+        self.values(
+            "SELECT download_id || ' ' || target_episode_ids || ' ' || target_scope_key AS v
+               FROM ps_catalog_offer_downloads ORDER BY download_id",
+        )
+        .await
+    }
+
+    async fn transcode(&self, id: &str, file: &str, episode: &str, state: &str) {
+        self.sql(&format!(
+            "INSERT INTO transcode_jobs (id, media_file_id, title_id, episode_id, profile_id,
+                 profile_revision, executor, state, run, failed_runs, confirmed_segments,
+                 plan_json, ledger_json, source_path, source_size, queued_at, updated_at,
+                 started_by)
+             VALUES ('{id}', '{file}', 'show', '{episode}', 'profile', 1, 'synthetic', '{state}',
+                     1, 0, 0, 'plan', 'ledger', '/synthetic/{file}.mkv', 100, {AT}, {AT}, 'user')"
+        ))
+        .await;
+    }
+
+    async fn decision(&self, episode: &str) {
+        self.sql(&format!(
+            "INSERT INTO ps_catalog_review_decisions (source_id, offer_key, key_version, decision,
+                                                      target_title_id, target_episode_id,
+                                                      offer_title, decided_by_user_id, decided_at)
+             VALUES ('src', '{}', 1, 'accept', 'show', '{episode}', 'Offer', 'user', {AT})",
+            "a".repeat(64)
+        ))
+        .await;
+    }
+
+    async fn report(&self, id: &str, episode: &str, status: &str) {
+        self.sql(&format!(
+            "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+             VALUES ('library-synthetic', 'anime', 'Synthetic', 'synthetic', {AT}, {AT})
+             ON CONFLICT (id) DO NOTHING"
+        ))
+        .await;
+        self.sql(&format!(
+            "INSERT INTO media_issues (id, library_id, title_id, media_file_id, file_path_snapshot,
+                 file_version, content_scheme, size_bytes, sample_bytes, sample_blake3,
+                 reporter_user_id, reason, remediation, status, affected_episode_ids_json,
+                 execution_status, created_at, updated_at)
+             VALUES ('{id}', 'library-synthetic', 'show', 'file-{id}', '/synthetic/file.mkv', '1',
+                     'synthetic', 1, 1, 'digest', 'user', 'corrupted', 'mark_bad', '{status}',
+                     '[\"{episode}\"]', 'none', {AT}, {AT})"
+        ))
+        .await;
+    }
+
+    async fn episode_ids(&self) -> Vec<String> {
+        self.values("SELECT id AS v FROM episodes ORDER BY id")
+            .await
     }
 
     /// `query` selects one text column `v`.
@@ -142,6 +228,10 @@ impl<'a> Catalog<'a> {
     }
 }
 
+fn scope(ids: &str) -> String {
+    blake3::hash(ids.as_bytes()).to_hex().to_string()
+}
+
 async fn files_end_on_the_kept_row_once(harness: &Harness) {
     let catalog = Catalog::new(harness).await;
     for number in 1..=3 {
@@ -158,7 +248,7 @@ async fn files_end_on_the_kept_row_once(harness: &Harness) {
     catalog.file("both-live", &[("live3", "primary")]).await;
 
     let pairs = [("old1", "live1"), ("old2", "live2"), ("old3", "live3")];
-    assert_eq!(catalog.merge(&pairs).await, 3);
+    assert_eq!(catalog.merge(&pairs).await, ["old1", "old2", "old3"]);
     assert_eq!(
         catalog.links().await,
         [
@@ -168,12 +258,7 @@ async fn files_end_on_the_kept_row_once(harness: &Harness) {
             "only-old live1 primary",
         ]
     );
-    assert_eq!(
-        catalog
-            .values("SELECT id AS v FROM episodes ORDER BY id")
-            .await,
-        ["live1", "live2", "live3"]
-    );
+    assert_eq!(catalog.episode_ids().await, ["live1", "live2", "live3"]);
     assert_eq!(
         catalog
             .values("SELECT file_path AS v FROM media_files ORDER BY id")
@@ -196,25 +281,19 @@ async fn a_file_shared_by_both_rows_stays_primary(harness: &Harness) {
     assert_eq!(catalog.links().await, ["shared live primary"]);
 }
 
-async fn either_rows_monitoring_is_kept(harness: &Harness) {
+/// Turning an episode or its season on starts a search the operator did not
+/// ask for.
+async fn a_merge_turns_no_monitoring_on(harness: &Harness) {
     let catalog = Catalog::new(harness).await;
     // The old rows' season is monitored, the live rows' is not.
     catalog.episode("old1", 1, 1, true).await;
     catalog.episode("live1", 2, 1, false).await;
     catalog.episode("old2", 1, 2, false).await;
     catalog.episode("live2", 2, 2, true).await;
-    catalog.episode("old3", 1, 3, false).await;
-    catalog.episode("live3", 2, 3, false).await;
 
-    catalog.merge(&[("old2", "live2"), ("old3", "live3")]).await;
-    assert_eq!(catalog.monitored().await, ["live2", "old1", "s1"]);
-
-    catalog.merge(&[("old1", "live1")]).await;
-    assert_eq!(
-        catalog.monitored().await,
-        ["live1", "live2", "s1", "s2"],
-        "the wish is only searched for in a monitored season"
-    );
+    catalog.merge(&[("old1", "live1"), ("old2", "live2")]).await;
+    assert_eq!(catalog.episode_ids().await, ["live1", "live2"]);
+    assert_eq!(catalog.monitored().await, ["live2", "s1"]);
 }
 
 async fn two_old_rows_fold_into_one(harness: &Harness) {
@@ -231,7 +310,7 @@ async fn two_old_rows_fold_into_one(harness: &Harness) {
     catalog.wanted("wb", "old-b", "completed").await;
 
     let pairs = [("old-a", "live"), ("old-b", "live")];
-    assert_eq!(catalog.merge(&pairs).await, 2);
+    assert_eq!(catalog.merge(&pairs).await, ["old-a", "old-b"]);
     assert_eq!(
         catalog.links().await,
         ["a live primary", "ab live additional", "b live additional"]
@@ -242,7 +321,7 @@ async fn two_old_rows_fold_into_one(harness: &Harness) {
             .await,
         ["wa live completed"]
     );
-    assert_eq!(catalog.monitored().await, ["live", "s1"]);
+    assert_eq!(catalog.monitored().await, ["s1"]);
 }
 
 async fn wanted_items_keep_their_decisions_and_progress(harness: &Harness) {
@@ -292,7 +371,7 @@ async fn wanted_items_keep_their_decisions_and_progress(harness: &Harness) {
     }
 
     let pairs = [("old1", "live1"), ("old2", "live2"), ("old3", "live3")];
-    assert_eq!(catalog.merge(&pairs).await, 3);
+    assert_eq!(catalog.merge(&pairs).await, ["old1", "old2", "old3"]);
     assert_eq!(
         catalog
             .values(
@@ -371,20 +450,12 @@ async fn every_other_reference_follows(harness: &Harness) {
                                                   provider_item_id, kind, scryer_title_id,
                                                   scryer_episode_id)
          VALUES ('ms1', 'viewer', 'i1', 'episode', 'show', 'old')",
-        "INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
-         VALUES ('src', 'Synthetic', 'm3u', 'url', AT, AT)",
     ] {
         catalog.sql(&sql.replace("AT", AT)).await;
     }
-    catalog
-        .sql(&format!(
-            "INSERT INTO ps_catalog_review_decisions (source_id, offer_key, key_version, decision,
-                                                      target_title_id, target_episode_id,
-                                                      offer_title, decided_by_user_id, decided_at)
-             VALUES ('src', '{}', 1, 'accept', 'show', 'old', 'Offer', 'user', {AT})",
-            "a".repeat(64)
-        ))
-        .await;
+    catalog.source().await;
+    catalog.decision("old").await;
+    catalog.report("r1", "old", "pending").await;
     let payload = serde_json::json!({
         "type": "media_file_reassigned",
         "data": { "episode_ids": ["old", "live"], "previous_episode_ids": ["old"] }
@@ -433,6 +504,12 @@ async fn every_other_reference_follows(harness: &Harness) {
         ["i1 live", "i2 old", "i3 live"],
         "a server item the kept row already has is not overwritten"
     );
+    assert_eq!(
+        catalog
+            .values("SELECT affected_episode_ids_json AS v FROM media_issues")
+            .await,
+        [r#"["live"]"#]
+    );
     let event = harness
         .rows(
             "SELECT payload_json FROM domain_events WHERE event_id = 'ev'",
@@ -448,48 +525,129 @@ async fn every_other_reference_follows(harness: &Harness) {
     assert_eq!(data["previous_episode_ids"], serde_json::json!(["live"]));
 }
 
-async fn offers_open_for_both_rows_do_not_collide(harness: &Harness) {
+async fn a_history_longer_than_one_page_follows(harness: &Harness) {
     let catalog = Catalog::new(harness).await;
     catalog.episode("live", 1, 1, false).await;
     catalog.episode("old", 2, 1, false).await;
-    catalog
-        .sql(&format!(
-            "INSERT INTO ps_catalog_sources (id, name, adapter, origin, created_at, updated_at)
-             VALUES ('src', 'Synthetic', 'm3u', 'url', {AT}, {AT})"
-        ))
+    let payload = encode_domain_event_payload(&serde_json::json!({
+        "type": "media_file_reassigned",
+        "data": { "episode_ids": ["old"] }
+    }))
+    .expect("the payload encodes");
+    let events = 1_001;
+    let rows = (0..events)
+        .map(|n| {
+            format!(
+                "('ev-{n}', '2026-01-01T00:00:00Z', 'show', 1, 'title', 'show',
+                  'media_file_reassigned', {{}})"
+            )
+        })
+        .collect::<Vec<_>>();
+    harness
+        .exec(
+            &format!(
+                "INSERT INTO domain_events (event_id, occurred_at, title_id, schema_version,
+                                            stream_kind, stream_id, event_type, payload_json)
+                 VALUES {}",
+                rows.join(", ")
+            ),
+            vec![SqlArg::OptBytes(Some(payload)); events],
+        )
         .await;
-    let scope = |ids: &str| blake3::hash(ids.as_bytes()).to_hex().to_string();
-    let live = r#"["live"]"#;
-    let old = r#"["old"]"#;
-    // One offer is open for both rows, the other only for the old one.
-    for (id, offer, ids) in [("d1", "a", live), ("d2", "a", old), ("d3", "b", old)] {
-        catalog
-            .sql(&format!(
-                "INSERT INTO ps_catalog_offer_downloads (download_id, source_id, snapshot_id,
-                     offer_id, offer_key, offer_key_version, target_title_id, target_episode_ids,
-                     target_scope_key, output_stem, requested_at)
-                 VALUES ('{id}', 'src', 'snap', 'offer-{id}', '{}', 1, 'show', '{ids}', '{}',
-                         'stem', {AT})",
-                offer.repeat(64),
-                scope(ids),
-            ))
-            .await;
-    }
 
-    assert_eq!(catalog.merge(&[("old", "live")]).await, 1);
+    catalog.merge(&[("old", "live")]).await;
+    let stored = harness
+        .rows("SELECT payload_json FROM domain_events", &[])
+        .await;
+    assert_eq!(stored.len(), events);
+    for row in &stored {
+        let payload = row
+            .opt_bytes("payload_json")
+            .expect("a payload column")
+            .expect("a payload");
+        assert_eq!(
+            decode_domain_event_payload(&payload).expect("the payload decodes")["data"]["episode_ids"],
+            serde_json::json!(["live"])
+        );
+    }
+}
+
+async fn transcodes_follow_the_episode(harness: &Harness) {
+    let catalog = Catalog::new(harness).await;
+    catalog.episode("live", 1, 1, false).await;
+    catalog.episode("old", 2, 1, false).await;
+    catalog.file("open", &[("old", "primary")]).await;
+    catalog.file("ended", &[("old", "additional")]).await;
+    catalog.transcode("t1", "open", "old", "running").await;
+    catalog.transcode("t2", "ended", "old", "completed").await;
+    catalog.transcode("t3", "gone", "old", "completed").await;
+    catalog.transcode("t4", "loose", "old", "queued").await;
+
+    catalog.merge(&[("old", "live")]).await;
     assert_eq!(
         catalog
-            .values(
-                "SELECT download_id || ' ' || target_episode_ids || ' ' || target_scope_key AS v
-                   FROM ps_catalog_offer_downloads ORDER BY download_id"
-            )
+            .values("SELECT id || ' ' || episode_id AS v FROM transcode_jobs ORDER BY id")
             .await,
-        [
-            format!("d1 {live} {}", scope(live)),
-            format!("d2 {old} {}", scope(old)),
-            format!("d3 {live} {}", scope(live)),
-        ]
+        ["t1 live", "t2 live", "t3 old", "t4 live"],
+        "an ended transcode without its file is only history"
     );
+}
+
+/// Offer `a` is being downloaded for the live row and for an old one: which
+/// episode it is stays the operator's call, and neither download may be left
+/// naming a row that is gone.
+async fn offers_open_for_both_rows_keep_both_rows(harness: &Harness) {
+    let catalog = Catalog::new(harness).await;
+    catalog.episode("live", 1, 1, false).await;
+    catalog.episode("old", 2, 1, false).await;
+    catalog.episode("live2", 1, 2, false).await;
+    catalog.episode("old2", 2, 2, false).await;
+    catalog.file("file", &[("old", "primary")]).await;
+    catalog.source().await;
+    let (live, old, old2) = (r#"["live"]"#, r#"["old"]"#, r#"["old2"]"#);
+    catalog.offer("d1", "a", live, false).await;
+    catalog.offer("d2", "a", old, false).await;
+    catalog.offer("d3", "b", old, false).await;
+    catalog.offer("d4", "b", old2, false).await;
+    let before = catalog.offers().await;
+
+    let pairs = [("old", "live"), ("old2", "live2")];
+    assert_eq!(catalog.merge(&pairs).await, ["old2"]);
+    assert_eq!(catalog.episode_ids().await, ["live", "live2", "old"]);
+    assert_eq!(catalog.links().await, ["file old primary"]);
+    let live2 = r#"["live2"]"#;
+    let mut expected = before;
+    expected[3] = format!("d4 {live2} {}", scope(live2));
+    assert_eq!(catalog.offers().await, expected);
+
+    // Once one of the two is over, the rows merge.
+    catalog
+        .sql(&format!(
+            "UPDATE ps_catalog_offer_downloads SET closed_at = {AT} WHERE download_id = 'd1'"
+        ))
+        .await;
+    assert_eq!(catalog.merge(&pairs).await, ["old"]);
+    assert_eq!(
+        catalog.offers().await[..3],
+        ["d1", "d2", "d3"].map(|id| format!("{id} {live} {}", scope(live)))
+    );
+}
+
+async fn an_unreadable_open_offer_stops_the_merge(harness: &Harness) {
+    let catalog = Catalog::new(harness).await;
+    catalog.episode("live", 1, 1, false).await;
+    catalog.episode("old", 2, 1, false).await;
+    catalog.file("file", &[("old", "primary")]).await;
+    catalog.source().await;
+    catalog.offer("d1", "a", "not a list", false).await;
+    let merge = [EpisodeMerge {
+        from: "old".into(),
+        into: "live".into(),
+    }];
+
+    assert!(catalog.store.merge_episodes("show", &merge).await.is_err());
+    assert_eq!(catalog.episode_ids().await, ["live", "old"]);
+    assert_eq!(catalog.links().await, ["file old primary"]);
 }
 
 async fn a_second_merge_and_foreign_rows_change_nothing(harness: &Harness) {
@@ -504,17 +662,11 @@ async fn a_second_merge_and_foreign_rows_change_nothing(harness: &Harness) {
         ))
         .await;
 
-    assert_eq!(catalog.merge(&[("foreign", "live")]).await, 0);
-    assert_eq!(catalog.merge(&[("old", "live")]).await, 1);
-    let monitored = catalog.monitored().await;
-    assert_eq!(catalog.merge(&[("old", "live")]).await, 0);
-    assert_eq!(catalog.monitored().await, monitored);
-    assert_eq!(
-        catalog
-            .values("SELECT id AS v FROM episodes ORDER BY id")
-            .await,
-        ["foreign", "live"]
-    );
+    assert!(catalog.merge(&[("foreign", "live")]).await.is_empty());
+    assert_eq!(catalog.merge(&[("old", "live")]).await, ["old"]);
+    assert!(catalog.merge(&[("old", "live")]).await.is_empty());
+    assert_eq!(catalog.episode_ids().await, ["foreign", "live"]);
+    assert_eq!(catalog.monitored().await, ["foreign", "s1"]);
     let chain = [("live", "foreign"), ("foreign", "live")].map(|(from, into)| EpisodeMerge {
         from: from.into(),
         into: into.into(),
@@ -524,20 +676,160 @@ async fn a_second_merge_and_foreign_rows_change_nothing(harness: &Harness) {
 
 async fn only_rows_with_something_attached_are_in_use(harness: &Harness) {
     let catalog = Catalog::new(harness).await;
-    let ids = ["filed", "grabbed", "idle", "paused", "wished"].map(str::to_string);
+    let attached = [
+        "completed",
+        "decided",
+        "excluded",
+        "favorite",
+        "filed",
+        "grabbed",
+        "imported",
+        "marked",
+        "offered",
+        "paused",
+        "played",
+        "reported",
+        "subtitled",
+        "transcoded",
+        "watched",
+    ];
+    let idle = ["idle", "retired", "withdrawn", "wished"];
+    let ids = [&attached[..], &idle[..]]
+        .concat()
+        .iter()
+        .map(|id| id.to_string())
+        .collect::<Vec<_>>();
     for (number, id) in (1..).zip(&ids) {
         catalog.episode(id, 1, number, true).await;
     }
     catalog.file("file", &[("filed", "primary")]).await;
-    catalog.wanted("w1", "grabbed", "grabbed").await;
-    catalog.wanted("w2", "paused", "paused").await;
-    catalog.wanted("w3", "wished", "wanted").await;
+    for (id, episode, status) in [
+        ("w1", "grabbed", "grabbed"),
+        ("w2", "paused", "paused"),
+        ("w3", "wished", "wanted"),
+        ("w4", "completed", "completed"),
+    ] {
+        catalog.wanted(id, episode, status).await;
+    }
+    catalog
+        .transcode("t1", "other", "transcoded", "queued")
+        .await;
+    catalog
+        .transcode("t2", "another", "idle", "completed")
+        .await;
+    catalog.source().await;
+    catalog.offer("d1", "a", r#"["offered"]"#, false).await;
+    catalog.offer("d2", "b", r#"["withdrawn"]"#, true).await;
+    for sql in [
+        "INSERT INTO lifecycle_rule_exclusions (id, title_id, subject_kind, subject_id, created_at)
+         VALUES ('keep', 'show', 'episode', 'excluded', AT)",
+        "INSERT INTO lifecycle_rule_sets (id, name, created_at, updated_at)
+         VALUES ('rules', 'Synthetic', AT, AT)",
+        "INSERT INTO lifecycle_candidates (id, rule_set_id, revision_number, title_id,
+                                           subject_kind, subject_id, state)
+         VALUES ('c1', 'rules', 1, 'show', 'episode', 'marked', 'observing'),
+                ('c2', 'rules', 1, 'show', 'episode', 'retired', 'canceled')",
+        "INSERT INTO download_import_artifacts (id, source_system, source_ref,
+                                                normalized_file_name, media_kind, title_id,
+                                                episode_id, result, created_at)
+         VALUES ('art', 'synthetic', 'ref', 'file', 'episode', 'show', 'imported', 'imported', AT)",
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at,
+                                               updated_at)
+         VALUES ('ms1', 'jellyfin', 'One', 'http://synthetic.invalid', AT, AT)",
+        "INSERT INTO media_server_audience_plays (connection_id, external_account_id,
+                                                  provider_item_id, kind, scryer_title_id,
+                                                  scryer_episode_id)
+         VALUES ('ms1', 'viewer', 'i1', 'episode', 'show', 'played')",
+        "INSERT INTO media_server_audience_favorites (connection_id, external_account_id,
+                                                      provider_item_id, kind, scryer_title_id,
+                                                      scryer_episode_id)
+         VALUES ('ms1', 'viewer', 'i2', 'episode', 'show', 'favorite')",
+        "INSERT INTO media_server_user_media_signals (id, connection_id, provider,
+                                                      external_user_id, provider_item_id, kind,
+                                                      scryer_title_id, scryer_episode_id)
+         VALUES ('s1', 'ms1', 'jellyfin', 'viewer', 'i3', 'episode', 'show', 'watched')",
+        "INSERT INTO subtitle_downloads (id, media_file_id, title_id, episode_id, language,
+                                         provider, file_path, downloaded_at)
+         VALUES ('sub', 'file', 'show', 'subtitled', 'pt', 'synthetic', '/synthetic/file.srt', AT)",
+    ] {
+        catalog.sql(&sql.replace("AT", AT)).await;
+    }
+    catalog.decision("decided").await;
+    catalog.report("r1", "reported", "pending").await;
+    catalog.report("r2", "idle", "canceled").await;
 
-    let mut in_use = catalog
+    let in_use = catalog
         .store
-        .list_episode_ids_in_use(&ids)
+        .list_episode_ids_in_use("show", &ids)
         .await
         .expect("the read runs");
-    in_use.sort();
-    assert_eq!(in_use, ["filed", "grabbed", "paused"]);
+    assert_eq!(in_use, attached);
+    let of_another_title = catalog
+        .store
+        .list_episode_ids_in_use("other", &ids)
+        .await
+        .expect("the read runs");
+    assert!(of_another_title.is_empty());
+}
+
+/// These tables grow with activity, and most have no index that starts with
+/// the episode. SQLite must take the partial ones with bound parameters.
+async fn growing_tables_are_reached_through_an_index(harness: &Harness) {
+    let binds = |count: usize| vec![SqlArg::Text("x".into()); count];
+    let decisions = "ps_idx_catalog_decision_episodes";
+    let [open_transcodes, transcodes_of_files] = episode_merge::transcode_statements(2);
+    for (sql, count, table, index) in [
+        (
+            episode_merge::plain_reference_sql(
+                2,
+                "ps_catalog_review_decisions",
+                "target_episode_id",
+                Some("target_title_id"),
+            ),
+            5,
+            "ps_catalog_review_decisions",
+            decisions,
+        ),
+        (
+            episode_merge::OPEN_OFFERS.to_string(),
+            1,
+            "ps_catalog_offer_downloads",
+            "ps_idx_offer_downloads_open",
+        ),
+        (open_transcodes, 4, "transcode_jobs", "idx_transcode_jobs_"),
+        (
+            transcodes_of_files,
+            4,
+            "transcode_jobs",
+            "idx_transcode_jobs_",
+        ),
+        (
+            episode_merge::in_use_sql(2),
+            3 + episode_merge::IN_USE_BY_TITLE.len(),
+            "ps_catalog_review_decisions",
+            decisions,
+        ),
+        (
+            episode_merge::CLOSED_OFFERS.to_string(),
+            1,
+            "download_submissions",
+            "",
+        ),
+    ] {
+        let plan = harness.plan(&sql, binds(count)).await;
+        assert!(
+            plan.iter().any(|step| step.contains(index)),
+            "{table} is reached through {index}: {plan:#?}"
+        );
+        assert!(
+            !plan.iter().any(|step| {
+                step.contains("Seq Scan")
+                    || (step.starts_with("SCAN")
+                        && step != "SCAN merged"
+                        && !step.contains("CONSTANT ROW")
+                        && !step.contains("ps_idx_offer_downloads_open"))
+            }),
+            "a table is scanned for {table}: {plan:#?}"
+        );
+    }
 }

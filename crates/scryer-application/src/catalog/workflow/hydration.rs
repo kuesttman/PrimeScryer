@@ -1527,7 +1527,8 @@ impl AppUseCase {
         }
         // What the catalog's own rows proved outlives every answer. An order
         // that reads those numbers the same way carries the proof along; one
-        // that does not, or none at all, leaves exactly what was proven. Only
+        // that does not leaves the stored one, and none at all leaves exactly
+        // what was proven. Only
         // the catalog marks a number as proven, never the answer itself.
         let marked;
         let mut bridge = bridge;
@@ -1552,9 +1553,10 @@ impl AppUseCase {
             if !proven.is_empty() {
                 marked = match bridge.filter(|bridge| bridge.agrees_with_all(&proven)) {
                     Some(agreeing) => Some(agreeing.clone().proven_by(&proven)),
-                    None if stored
-                        .as_ref()
-                        .is_some_and(|stored| preserve.contains(&stored.source)) =>
+                    None if bridge.is_some()
+                        || stored
+                            .as_ref()
+                            .is_some_and(|stored| preserve.contains(&stored.source)) =>
                     {
                         return;
                     }
