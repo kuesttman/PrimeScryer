@@ -7,6 +7,7 @@ use scryer_domain::{AnimeNumberingBridge, Episode, EpisodeType, NumberingBridgeS
 use super::*;
 use crate::media::catalog_sources::numbering_changes::{CHANGES_PER_BATCH, affected_sql};
 use crate::media::shows::store::ShowStore;
+use crate::queries::sql_runtime::StoreDatastore;
 
 on_both_engines_with_catalog!(
     a_bridge_that_arrives_later_resolves_the_uncertain_offer,
