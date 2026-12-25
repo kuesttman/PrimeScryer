@@ -223,6 +223,34 @@ async fn a_contested_double_stays_until_the_conflict_is_over() {
 }
 
 #[tokio::test]
+async fn a_double_stays_while_its_title_has_a_submission_in_flight() {
+    let series = Series::new(&[]).await;
+    let answer = [named(1, 1, 11), named(1, 2, 12)];
+    series.refresh(&[1], &answer).await;
+    series.leave_old_row("old-12", 2, 1, 12).await;
+
+    let guard = series
+        .app
+        .runtime
+        .acquisition
+        .download_submission_guards
+        .acquire_title(&series.title.id)
+        .await;
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        series.refresh(&[1], &answer),
+    )
+    .await
+    .expect("the hydration defers the merge without waiting for the submission");
+    assert_eq!(series.id_at(2, 1).await.as_deref(), Some("old-12"));
+    assert!(series.shows.episode_merges.lock().await.is_empty());
+
+    drop(guard);
+    series.refresh(&[1], &answer).await;
+    assert_eq!(series.id_at(2, 1).await, None);
+}
+
+#[tokio::test]
 async fn an_incomplete_answer_neither_folds_nor_doubles_rows() {
     let series = Series::new(&[]).await;
     let full = [

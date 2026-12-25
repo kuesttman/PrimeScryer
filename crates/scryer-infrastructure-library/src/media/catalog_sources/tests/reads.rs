@@ -9,7 +9,13 @@ use scryer_application::catalog_sources::ports::{
 use scryer_application::catalog_sources::{
     CatalogSnapshot, ComparisonStatus, OfferKind, SnapshotStatus, SyncTrigger, refusal,
 };
-use scryer_application::{AppError, AppResult, EpisodeMerge, ShowRepository};
+use scryer_application::{
+    AppError, AppResult, CanonicalDownloadIdentityDisposition, DownloadSubmission,
+    DownloadSubmissionIdentity, DownloadSubmissionPurpose, DownloadSubmissionRepository,
+    EpisodeMerge, ShowRepository, SubmissionScope,
+};
+use scryer_domain::ProfileSlot;
+use scryer_infrastructure_workflow::stores::DownloadSubmissionStore;
 
 use super::super::reads::{HISTORY_BEFORE_SQL, HISTORY_SQL, offer_page_statement};
 use super::{Harness, counts, key, later, now, offer_writes_of};
@@ -33,6 +39,9 @@ on_both_engines!(
 on_both_engines_with_catalog!(
     closed_offer_transfer_keeps_the_original_import_target,
     a_target_merged_after_it_was_checked_is_refused,
+    a_merge_waits_until_the_reserved_submission_is_bound,
+    a_merge_can_retry_after_an_orphaned_reservation_is_closed,
+    a_merge_can_retry_after_an_unconfirmed_intent_is_released,
 );
 
 fn titles(values: &[&str]) -> Vec<String> {
@@ -255,6 +264,213 @@ async fn a_target_merged_after_it_was_checked_is_refused(harness: &Harness) {
             OfferDownloadAdmission::TargetGone,
             OfferDownloadAdmission::Created(live),
         ]
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
+}
+
+async fn a_merge_waits_until_the_reserved_submission_is_bound(harness: &Harness) {
+    let request = checked_episode_requests(harness).await.remove(0);
+    let download_id = request.download_id();
+    assert_eq!(
+        harness
+            .store
+            .reserve_offer_download(request, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+
+    let shows = ShowStore::new(harness.datastore.clone());
+    let merge = [EpisodeMerge {
+        from: "episode-old".into(),
+        into: "episode-live".into(),
+    }];
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-old"]"#]);
+
+    let submissions = DownloadSubmissionStore::new(harness.datastore.clone());
+    let mut submission = pending_submission(download_id);
+    submissions
+        .record_pending_submission(submission.clone())
+        .await
+        .unwrap();
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-old"]"#]);
+
+    // The downloader can finish before its acceptance reaches the caller.
+    harness
+        .store
+        .finish_offer_download(download_id, None, later(1))
+        .await
+        .unwrap();
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // An observer can bind the client job without persisting acceptance.
+    assert_eq!(
+        harness
+            .exec(
+                "UPDATE download_client_bindings SET native_item_id = {} WHERE download_id = {}",
+                vec![
+                    SqlArg::Text("job-a".into()),
+                    SqlArg::Text(download_id.to_string())
+                ],
+            )
+            .await,
+        1
+    );
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    submission.download_client_item_id = "job-a".into();
+    let identity = DownloadSubmissionIdentity {
+        download_id: Some(download_id.to_wire()),
+    };
+    assert_eq!(
+        submissions
+            .record_submission_with_identity(submission, identity, None)
+            .await
+            .unwrap(),
+        CanonicalDownloadIdentityDisposition::Requested
+    );
+    assert_eq!(
+        shows.merge_episodes("title-a", &merge).await.unwrap(),
+        ["episode-old"]
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
+    let stored = submissions
+        .find_by_canonical_download_id(&download_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stored.scope,
+        SubmissionScope::Episode {
+            episode_id: "episode-live".into()
+        }
+    );
+}
+
+async fn a_merge_can_retry_after_an_orphaned_reservation_is_closed(harness: &Harness) {
+    let request = checked_episode_requests(harness).await.remove(0);
+    let download_id = request.download_id();
+    assert_eq!(
+        harness
+            .store
+            .reserve_offer_download(request, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+    let shows = ShowStore::new(harness.datastore.clone());
+    let merge = [EpisodeMerge {
+        from: "episode-old".into(),
+        into: "episode-live".into(),
+    }];
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    harness
+        .store
+        .reconcile_offer_downloads(&Default::default(), later(1), &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(
+        shows.merge_episodes("title-a", &merge).await.unwrap(),
+        ["episode-old"]
+    );
+}
+
+fn pending_submission(
+    download_id: scryer_domain::download_identity::DownloadId,
+) -> DownloadSubmission {
+    DownloadSubmission {
+        download_id,
+        title_id: "title-a".into(),
+        facet: "series".into(),
+        download_client_id: Some("client-a".into()),
+        download_client_type: "synthetic".into(),
+        download_client_item_id: String::new(),
+        source_hint: None,
+        source_provider_id: None,
+        source_provider_name: None,
+        source_kind: None,
+        source_title: None,
+        info_hash: None,
+        release_size_bytes: None,
+        release_listing_json: None,
+        request_signature: None,
+        purpose: DownloadSubmissionPurpose::OperatorQueued,
+        scope: SubmissionScope::Episode {
+            episode_id: "episode-old".into(),
+        },
+        profile_slot: ProfileSlot::main(),
+    }
+}
+
+async fn a_merge_can_retry_after_an_unconfirmed_intent_is_released(harness: &Harness) {
+    let request = checked_episode_requests(harness).await.remove(0);
+    let download_id = request.download_id();
+    assert_eq!(
+        harness
+            .store
+            .reserve_offer_download(request, now())
+            .await
+            .unwrap(),
+        OfferDownloadAdmission::Created(download_id)
+    );
+    let shows = ShowStore::new(harness.datastore.clone());
+    let merge = [EpisodeMerge {
+        from: "episode-old".into(),
+        into: "episode-live".into(),
+    }];
+    let submissions = DownloadSubmissionStore::new(harness.datastore.clone());
+    submissions
+        .record_pending_submission(pending_submission(download_id))
+        .await
+        .unwrap();
+    assert!(
+        shows
+            .merge_episodes("title-a", &merge)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        submissions
+            .release_unconfirmed_submission(&download_id)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        shows.merge_episodes("title-a", &merge).await.unwrap(),
+        ["episode-old"]
     );
     assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
 }

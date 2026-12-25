@@ -609,6 +609,23 @@ async fn offers_open_for_both_rows_keep_both_rows(harness: &Harness) {
     catalog.offer("d2", "a", old, false).await;
     catalog.offer("d3", "b", old, false).await;
     catalog.offer("d4", "b", old2, false).await;
+    // These are started jobs, so only offer collisions should hold the merge.
+    catalog
+        .sql(&format!(
+            "INSERT INTO downloads (id, origin, created_at)
+         VALUES ('d2', 'scryer_submission', {AT}), ('d3', 'scryer_submission', {AT}),
+                ('d4', 'scryer_submission', {AT})"
+        ))
+        .await;
+    catalog
+        .sql(
+            "INSERT INTO download_submissions (id, title_id, facet, download_client_id,
+                                           download_client_type, download_client_item_id)
+         VALUES ('d2', 'show', 'anime', 'client', 'synthetic', 'job-2'),
+                ('d3', 'show', 'anime', 'client', 'synthetic', 'job-3'),
+                ('d4', 'show', 'anime', 'client', 'synthetic', 'job-4')",
+        )
+        .await;
     let before = catalog.offers().await;
 
     let pairs = [("old", "live"), ("old2", "live2")];

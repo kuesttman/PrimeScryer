@@ -25,6 +25,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use scryer_application::catalog_sources::refusal::ACQUISITION_TARGET_BUSY;
 use scryer_application::location::merge::engine::EPISODE_BEARING_EVENT_TYPES;
 use scryer_application::{AppError, AppResult, EpisodeMerge};
 use scryer_infrastructure_sql::domain_event_payload::{
@@ -223,7 +224,11 @@ pub(super) async fn list_episode_ids_in_use(
               WHERE title_id = {} AND status <> 'canceled'",
             "affected_episode_ids_json",
         ),
-        (OPEN_OFFERS, "target_episode_ids"),
+        (
+            "SELECT target_episode_ids FROM ps_catalog_offer_downloads
+              WHERE closed_at IS NULL AND target_title_id = {}",
+            "target_episode_ids",
+        ),
     ] {
         for row in SqlRuntime::fetch_all(SqlExec::Target(target), sql, &[title()]).await? {
             in_use.extend(episode_id_list(&row.text(column)?)?);
@@ -266,11 +271,26 @@ pub(super) async fn merge_episodes_tx(
     title_id: &str,
     merges: &[EpisodeMerge],
 ) -> AppResult<Vec<String>> {
-    let merges = lock_present_rows(tx, title_id, merges).await?;
+    let mut merges = lock_present_rows(tx, title_id, merges).await?;
     if merges.is_empty() {
         return Ok(Vec::new());
     }
     let offers = read_offer_downloads(tx, title_id).await?;
+    let submitting = offers
+        .iter()
+        .filter(|offer| offer.blocks_merge)
+        .flat_map(|offer| offer.episode_ids.iter().map(String::as_str))
+        .collect::<HashSet<_>>();
+    let before = merges.len();
+    merges.retain(|merge| !submitting.contains(merge.from.as_str()));
+    if before != merges.len() {
+        tracing::debug!(
+            title_id,
+            reason = ACQUISITION_TARGET_BUSY,
+            held = before - merges.len(),
+            "keeping episode rows while a reserved download is being submitted"
+        );
+    }
     let merges = without_offer_conflicts(merges, &offers);
     if merges.is_empty() {
         return Ok(Vec::new());
@@ -642,18 +662,32 @@ async fn rewrite_media_issues(
 }
 
 /// The open source downloads of a title, by
-/// `ps_idx_offer_downloads_open_title`.
-pub(super) const OPEN_OFFERS: &str = "SELECT download_id, source_id, offer_key_version, offer_key,
-        target_episode_ids, target_scope_key
-   FROM ps_catalog_offer_downloads WHERE closed_at IS NULL AND target_title_id = {}";
+/// `ps_idx_offer_downloads_open_title`. A pending intent still needs its
+/// episode: acceptance can persist the scope again when binding the client job.
+/// Recovery can also end the binding after proving the intent abandoned.
+pub(super) const OPEN_OFFERS: &str =
+    "SELECT d.download_id, d.source_id, d.offer_key_version, d.offer_key,
+            d.target_episode_ids, d.target_scope_key,
+            NOT EXISTS (SELECT 1 FROM download_submissions s
+                         WHERE s.id = d.download_id AND s.title_id = d.target_title_id
+                           AND NULLIF(TRIM(s.download_client_item_id), '') IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM download_client_bindings b
+                             WHERE b.download_id = d.download_id AND b.ended_at IS NOT NULL)
+            AS blocks_merge
+       FROM ps_catalog_offer_downloads d WHERE d.closed_at IS NULL AND d.target_title_id = {}";
 
-/// The closed ones that became a download of the title.
+/// The closed ones that became a download of the title. A client can finish
+/// before acceptance comes back. Keep an unbound intent until acceptance or
+/// until recovery proves the intent abandoned and ends its binding.
 pub(super) const CLOSED_OFFERS: &str =
-    "SELECT download_id, source_id, offer_key_version, offer_key,
-        target_episode_ids, target_scope_key
-   FROM ps_catalog_offer_downloads
-  WHERE closed_at IS NOT NULL
-    AND download_id IN (SELECT id FROM download_submissions WHERE title_id = {})";
+    "SELECT d.download_id, d.source_id, d.offer_key_version, d.offer_key,
+            d.target_episode_ids, d.target_scope_key,
+            NULLIF(TRIM(s.download_client_item_id), '') IS NULL
+            AND EXISTS (SELECT 1 FROM download_client_bindings b
+                         WHERE b.download_id = d.download_id AND b.ended_at IS NULL) AS blocks_merge
+       FROM download_submissions s
+       JOIN ps_catalog_offer_downloads d ON d.download_id = s.id
+      WHERE s.title_id = {} AND d.closed_at IS NOT NULL";
 
 /// A download started from a source offer. It names its episodes, and is keyed
 /// by a digest of them: one open download per offer and target.
@@ -661,6 +695,7 @@ struct OfferDownload {
     download_id: String,
     offer: (String, i64, String),
     open: bool,
+    blocks_merge: bool,
     episode_ids: Vec<String>,
     scope_key: String,
 }
@@ -680,9 +715,10 @@ async fn read_offer_downloads(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<V
     let mut offers = Vec::new();
     for (sql, open) in [(OPEN_OFFERS, true), (CLOSED_OFFERS, false)] {
         for row in fetch(tx, sql, &[SqlArg::Text(title_id.to_string())]).await? {
+            let blocks_merge = row.bool("blocks_merge")?;
             let episode_ids = match episode_id_list(&row.text("target_episode_ids")?) {
                 Ok(ids) => ids,
-                Err(error) if open => return Err(error),
+                Err(error) if open || blocks_merge => return Err(error),
                 // History nobody can read names no episode to follow.
                 Err(_) => continue,
             };
@@ -694,6 +730,7 @@ async fn read_offer_downloads(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<V
                     row.text("offer_key")?,
                 ),
                 open,
+                blocks_merge,
                 episode_ids,
                 scope_key: row.text("target_scope_key")?,
             });

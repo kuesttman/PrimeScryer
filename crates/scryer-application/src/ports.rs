@@ -5289,8 +5289,10 @@ pub trait ShowRepository: Send + Sync {
     /// the emptied `from` rows, all in one transaction, and return the rows
     /// that went. The kept row stays monitored or not as it was. When one
     /// source offer is being downloaded for both rows the merge is left out
-    /// and both stay. Every row must belong to `title_id`. Only catalog rows
-    /// change; no file is touched. Stores without the records merge nothing.
+    /// and both stay. A source reservation that can still persist its original
+    /// submission scope also holds the merge. Every row must belong to
+    /// `title_id`. Only catalog rows change; no file is touched. Stores without
+    /// the records merge nothing.
     async fn merge_episodes(
         &self,
         _title_id: &str,

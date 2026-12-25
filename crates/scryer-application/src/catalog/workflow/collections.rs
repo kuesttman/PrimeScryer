@@ -1237,28 +1237,46 @@ impl AppUseCase {
                     )
                 })
         });
-        let retired = if settled.is_empty() {
-            HashSet::new()
-        } else {
-            match self
-                .services
-                .catalog
-                .shows
-                .merge_episodes(&title.id, &settled)
-                .await
-            {
-                Ok(retired) => retired.into_iter().collect::<HashSet<_>>(),
-                Err(err) => {
-                    warn!(
-                        title_id = %title.id,
-                        merges = settled.len(),
-                        error = %err,
-                        "failed to merge episode rows the provider renumbered"
-                    );
-                    HashSet::new()
+        let mut retired = HashSet::new();
+        if !settled.is_empty() {
+            // The client can settle the transfer or bind a job before the
+            // submitter has finished persisting the scope it still holds.
+            let guards = &self.runtime.acquisition.download_submission_guards;
+            match guards.try_acquire_title(&title.id).await {
+                Some(_guard)
+                    if !matches!(
+                        guards.uncertain_claim(&title.id),
+                        Some(crate::services::UncertainDownloadSubmissionClaim::Accepted { .. })
+                    ) =>
+                {
+                    match self
+                        .services
+                        .catalog
+                        .shows
+                        .merge_episodes(&title.id, &settled)
+                        .await
+                    {
+                        Ok(ids) => {
+                            retired.extend(ids);
+                            if !retired.is_empty() {
+                                guards.clear_title_state(&title.id);
+                            }
+                        }
+                        Err(err) => warn!(
+                            title_id = %title.id,
+                            merges = settled.len(),
+                            error = %err,
+                            "failed to merge episode rows the provider renumbered"
+                        ),
+                    }
                 }
+                _ => debug!(
+                    title_id = %title.id,
+                    reason = crate::catalog_sources::refusal::ACQUISITION_TARGET_BUSY,
+                    "keeping episode rows while a submission may still write their scope"
+                ),
             }
-        };
+        }
         if !retired.is_empty() {
             info!(
                 title_id = %title.id,
