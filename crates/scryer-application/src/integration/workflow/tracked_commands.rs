@@ -3413,12 +3413,26 @@ async fn retry_waiting_tracked_import_now(
             "this download is already being imported",
         ));
     }
-    if td.state == TrackedDownloadState::CompletedWithoutImport
-        && !crate::tracked_downloads::persist_tracked_download_state_marker(
+    if td.state == TrackedDownloadState::CompletedWithoutImport {
+        let mut item = tracked_download_activity_queue_item(td).queue_item();
+        let sources = [(Some(td.client_id.clone()), td.client_type.clone(),
+            td.client_item.download_client_item_id.clone(), true)];
+        if let Some(command) = app.services.workflow.download_queue_commands
+            .list_latest_delete_commands_for_sources(&sources, false).await?.first()
+        {
+            item.delete_status = Some(command.status);
+        }
+        if !download_queue_item_allows_retry_import_now(&item) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+                "this download's import is not waiting to be retried",
+            ));
+        }
+        if !crate::tracked_downloads::persist_tracked_download_state_marker(
             app, td, TrackedDownloadState::ImportPending, None, None,
-        ).await
-    {
-        return Err(AppError::Repository("could not persist the requested offer import".into()));
+        ).await {
+            return Err(AppError::Repository("could not persist the requested offer import".into()));
+        }
     }
     let Some(live) = tracker.get_mut_by_download_id(td.download_id) else {
         return Err(AppError::not_found_reason(

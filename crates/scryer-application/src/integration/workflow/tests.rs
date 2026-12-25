@@ -1749,6 +1749,13 @@ mod tests {
         assert!(derive_download_queue_import_actions(&completed).retry_import_now);
         assert!(download_queue_item_allows_retry_import_now(&completed));
 
+        let mut removing = completed.clone();
+        removing.delete_status = Some(scryer_domain::DownloadQueueDeleteStatus::Queued);
+        assert!(!download_queue_item_allows_retry_import_now(&removing));
+        let mut busy = completed.clone();
+        busy.import_status = Some(ImportStatus::Running);
+        assert!(!download_queue_item_allows_retry_import_now(&busy));
+
         completed.client_type = "sabnzbd".into();
         assert!(!download_queue_item_allows_retry_import_now(&completed));
     }
