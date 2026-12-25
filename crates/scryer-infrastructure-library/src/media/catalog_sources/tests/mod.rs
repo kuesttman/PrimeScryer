@@ -113,6 +113,7 @@ impl Harness {
             .min_connections(1)
             .idle_timeout(None)
             .max_lifetime(None)
+            .test_before_acquire(false)
             .connect("sqlite::memory:")
             .await
             .expect("in-memory SQLite opens");

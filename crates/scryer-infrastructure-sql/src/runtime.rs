@@ -1363,6 +1363,7 @@ mod tests {
             .min_connections(1)
             .idle_timeout(None)
             .max_lifetime(None)
+            .test_before_acquire(false)
             .connect(&url)
             .await
             .expect("open shared-cache in-memory sqlite");

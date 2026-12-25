@@ -228,8 +228,10 @@ impl SqliteServices {
                 .min_connections(1)
                 .idle_timeout(None)
                 .max_lifetime(None)
-                // An acquire that times out while it is checking the only
-                // connection drops that connection, and the database with it.
+                // With no connection hooks, skipping the idle ping removes
+                // the suspension point where cancellation or an acquire
+                // timeout could drop the only connection and lose the DB.
+                .test_before_acquire(false)
                 // Tests that jump the paused clock would trip the default.
                 .acquire_timeout(std::time::Duration::from_hours(24))
         } else {
@@ -337,6 +339,59 @@ impl SqliteServices {
             }
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod memory_pool_tests {
+    use super::*;
+    use std::future::{Future, poll_fn};
+    use std::task::Poll;
+
+    #[tokio::test]
+    async fn cancelled_acquisitions_preserve_the_in_memory_database() {
+        tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            let services = SqliteServices::new(":memory:").await.unwrap();
+            let pool = services.pool();
+            let mut connection = pool.acquire().await.unwrap();
+            sqlx::query("CREATE TABLE acquire_cancellation_fixture (value INTEGER NOT NULL)")
+                .execute(&mut *connection)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO acquire_cancellation_fixture VALUES (105)")
+                .execute(&mut *connection)
+                .await
+                .unwrap();
+
+            // With the sole connection checked out, this poll must wait for
+            // a permit. Dropping the future cancels the acquisition.
+            {
+                let mut waiting = std::pin::pin!(pool.acquire());
+                let first_poll = poll_fn(|cx| Poll::Ready(waiting.as_mut().poll(cx))).await;
+                assert!(first_poll.is_pending());
+            }
+            connection.return_to_pool().await;
+
+            // With the permit and idle connection ready, a pending poll
+            // would allow cancellation in the previous idle-ping window.
+            {
+                let mut acquiring = std::pin::pin!(pool.acquire());
+                let first_poll = poll_fn(|cx| Poll::Ready(acquiring.as_mut().poll(cx))).await;
+                if let Poll::Ready(result) = first_poll {
+                    result.unwrap();
+                }
+            }
+            let value: i64 = sqlx::query_scalar("SELECT value FROM acquire_cancellation_fixture")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            assert_eq!(value, 105);
+            // Catch a reintroduced ping even if SQLite answers it within
+            // the first poll on a fast machine.
+            assert!(!pool.options().get_test_before_acquire());
+        })
+        .await
+        .expect("the in-memory pool should settle cancelled acquisitions");
     }
 }
 
