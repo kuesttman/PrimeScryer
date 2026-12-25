@@ -403,10 +403,10 @@ pub(crate) async fn recover_import_retry(
         let result = match result {
             Some(result) => result,
             None if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) => {
-                execute_history_retry(
+                Box::pin(execute_history_retry(
                     app, &User::system_execution_actor(), &claim.import_id, &completed,
                     &evidence, target_title_id.as_deref(), None,
-                ).await?.0
+                )).await?.0
             }
             None => {
                 let artifacts = app.services.workflow.import_artifacts.list_by_source_identity_for_download(Some(&claim.download_id), &claim.source).await?;

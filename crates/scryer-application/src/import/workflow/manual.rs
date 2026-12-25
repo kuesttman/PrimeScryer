@@ -4140,10 +4140,10 @@ pub(crate) async fn run_manual_import_with_release_evidence(
             let (_offer_guard, previous) = acquire_offer_import_guard(app, &completed, false).await?;
             let result = match previous {
                 Some(result) => result,
-                None => run_import(
+                None => Box::pin(run_import(
                     app, actor, import_id, &completed, release_evidence, Some(title_id),
                     Utc::now(), None, None, Some(actor),
-                ).await?,
+                )).await?,
             };
             let success = result.decision == ImportDecision::Imported;
             return Ok(ManualImportRun {
@@ -5825,9 +5825,9 @@ async fn execute_queued_manual_import_with_outcome_inner(
         if previous.is_some() {
             return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
         }
-        let (result, refusal) = execute_history_retry(
+        let (result, refusal) = Box::pin(execute_history_retry(
             app, &actor, import_id, &completed, &release_evidence, Some(title_id), None,
-        ).await?;
+        )).await?;
         if let Some(error) = refusal {
             return Err(error);
         }

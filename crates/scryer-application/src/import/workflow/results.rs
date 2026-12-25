@@ -273,7 +273,7 @@ async fn execute_history_retry(
     // The repository claim already persisted Processing and retained the previous result.
     app.refresh_import_record_queue_snapshot(import_id).await;
     let started_at = Utc::now();
-    match run_import(
+    match Box::pin(run_import(
         app,
         actor,
         import_id,
@@ -286,7 +286,7 @@ async fn execute_history_retry(
         // A titleless retry is admitted before its title is known; the
         // resolved title's library must also allow this actor to resolve.
         Some(actor),
-    )
+    ))
     .await
     {
         Ok(result) => Ok((result, None)),
