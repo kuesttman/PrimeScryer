@@ -5177,6 +5177,12 @@ mod tests {
                 "http://user@nas.example.invalid/b",
                 true,
             ),
+            // Empty password is equivalent to no password in URL parsing.
+            (
+                "http://user@nas.example.invalid/a",
+                "http://user:@nas.example.invalid/b",
+                true,
+            ),
             (
                 "http://:pass@nas.example.invalid/a",
                 "http://:pass@nas.example.invalid/b",
@@ -5191,11 +5197,6 @@ mod tests {
             (
                 "http://user:pass@nas.example.invalid:8080/a",
                 "http://user:other@nas.example.invalid:8080/b",
-                false,
-            ),
-            (
-                "http://user@nas.example.invalid/a",
-                "http://user:@nas.example.invalid/b",
                 false,
             ),
             (
