@@ -63,6 +63,12 @@ impl UpgradeOutcome {
 pub(crate) enum ReplacedFile {
     /// Recycle it, or delete it when the recycle bin is off.
     Retire,
+    /// [`Self::Retire`] for a replacement no person asked for: while the
+    /// library keeps replaced files, the swap is refused with
+    /// [`crate::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS`]
+    /// unless the old file is still the only version. A refused swap leaves
+    /// the old file at its path and in the catalog.
+    RetireOnlyVersion,
     /// Leave it where it is, as an additional file of the same quality
     /// profile. The replacement takes its role and its own name.
     Keep,
@@ -72,6 +78,12 @@ impl ReplacedFile {
     fn is_kept(self) -> bool {
         self == Self::Keep
     }
+}
+
+/// Whether `error` is the refusal of [`ReplacedFile::RetireOnlyVersion`]. The
+/// old file is where it was.
+pub(crate) fn has_kept_versions(error: &AppError) -> bool {
+    error.validation_reason() == Some(crate::error_reasons::import::REPLACED_FILE_HAS_KEPT_VERSIONS)
 }
 
 /// What `title`'s library does with a file an upgrade replaces. A setting
@@ -1836,6 +1848,10 @@ async fn finalize_prepared_upgrade(
             replacement_media_root,
         )
         .await
+    } else if let Err(error) =
+        ensure_replaceable_before_disposal(app, existing_file, replacement, replaced_file).await
+    {
+        Err(error)
     } else if replacement.same_final_path {
         finalize_same_path_upgrade(
             app,
@@ -1846,6 +1862,7 @@ async fn finalize_prepared_upgrade(
             old_path,
             replacement_media_root,
             old_file_media_root,
+            replaced_file,
         )
         .await
     } else {
@@ -1858,8 +1875,71 @@ async fn finalize_prepared_upgrade(
             old_path,
             replacement_media_root,
             old_file_media_root,
+            replaced_file,
         )
         .await
+    }
+}
+
+/// Ask, before the old file is moved, whether the swap would refuse it. The
+/// replacement took as long as its copy to prepare, so this is where an
+/// upgrade that ended meanwhile is usually found, with nothing to restore.
+/// The swap decides again.
+async fn ensure_replaceable_before_disposal(
+    app: &AppUseCase,
+    existing_file: &TitleMediaFile,
+    replacement: &PreparedUpgradeReplacement,
+    replaced_file: ReplacedFile,
+) -> AppResult<()> {
+    if replaced_file != ReplacedFile::RetireOnlyVersion {
+        return Ok(());
+    }
+    let checked = app
+        .services
+        .library
+        .media_files
+        .ensure_only_version_for_upgrade(&existing_file.id, &replacement.new_file_id)
+        .await;
+    if checked.is_err() {
+        rollback_new_replacement(
+            app,
+            &replacement.new_file_id,
+            &replacement.import_path,
+            replacement.reused_existing,
+            replacement.destination_created,
+        )
+        .await;
+    }
+    checked
+}
+
+/// Swap the old file's row for its replacement's, under the condition
+/// `replaced_file` puts on it.
+async fn swap_replaced_media_file(
+    app: &AppUseCase,
+    existing_file: &TitleMediaFile,
+    replacement: &PreparedUpgradeReplacement,
+    replaced_file: ReplacedFile,
+) -> AppResult<()> {
+    let media_files = &app.services.library.media_files;
+    if replaced_file == ReplacedFile::RetireOnlyVersion {
+        media_files
+            .replace_only_version_for_upgrade(
+                &existing_file.id,
+                &replacement.new_file_id,
+                &replacement.final_path_string,
+                &replacement.superseded_file_ids,
+            )
+            .await
+    } else {
+        media_files
+            .replace_media_file_for_upgrade(
+                &existing_file.id,
+                &replacement.new_file_id,
+                &replacement.final_path_string,
+                &replacement.superseded_file_ids,
+            )
+            .await
     }
 }
 
@@ -2023,6 +2103,7 @@ async fn finalize_distinct_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
+    replaced_file: ReplacedFile,
 ) -> AppResult<FinalizedUpgrade> {
     // The user's depth, read once for this upgrade's recycle and rollback.
     let depth = app.resolve_verification_depth().await;
@@ -2052,17 +2133,8 @@ async fn finalize_distinct_path_upgrade(
         }
     };
 
-    if let Err(error) = app
-        .services
-        .library
-        .media_files
-        .replace_media_file_for_upgrade(
-            &existing_file.id,
-            &replacement.new_file_id,
-            &replacement.final_path_string,
-            &replacement.superseded_file_ids,
-        )
-        .await
+    if let Err(error) =
+        swap_replaced_media_file(app, existing_file, replacement, replaced_file).await
     {
         let rollback_result =
             rollback_old_file_disposition(&old_disposition, old_path, depth).await;
@@ -2075,6 +2147,7 @@ async fn finalize_distinct_path_upgrade(
         )
         .await;
         return match rollback_result {
+            Ok(()) if has_kept_versions(&error) => Err(error),
             Ok(()) => Err(AppError::Repository(format!(
                 "failed to replace media file record after old-file disposition; restored old file: {error}"
             ))),
@@ -2422,6 +2495,7 @@ async fn finalize_same_path_upgrade(
     old_path: &Path,
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
+    replaced_file: ReplacedFile,
 ) -> AppResult<FinalizedUpgrade> {
     let _guard = app
         .runtime
@@ -2509,17 +2583,8 @@ async fn finalize_same_path_upgrade(
     update_same_path_upgrade_guard_phase(&guard_path, UPGRADE_GUARD_PHASE_REPLACEMENT_MOVED)
         .await?;
 
-    if let Err(error) = app
-        .services
-        .library
-        .media_files
-        .replace_media_file_for_upgrade(
-            &existing_file.id,
-            &replacement.new_file_id,
-            &replacement.final_path_string,
-            &replacement.superseded_file_ids,
-        )
-        .await
+    if let Err(error) =
+        swap_replaced_media_file(app, existing_file, replacement, replaced_file).await
     {
         if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path).await {
             tracing::error!(
@@ -2551,6 +2616,9 @@ async fn finalize_same_path_upgrade(
             replacement.destination_created,
         )
         .await;
+        if has_kept_versions(&error) {
+            return Err(error);
+        }
         return Err(AppError::Repository(format!(
             "failed to replace same-path media file record after guarded swap: {error}"
         )));
