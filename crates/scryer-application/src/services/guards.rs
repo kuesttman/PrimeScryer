@@ -425,24 +425,34 @@ impl UncertainDownloadSubmissionClaim {
 }
 
 impl DownloadSubmissionGuardTable {
-    async fn acquire_key(&self, key: String) -> tokio::sync::OwnedMutexGuard<()> {
-        let lock = {
-            let mut locks = self.locks.lock().await;
-            locks.retain(|_, lock| lock.strong_count() > 0);
-            if let Some(existing) = locks.get(&key).and_then(std::sync::Weak::upgrade) {
-                existing
-            } else {
-                let created = Arc::new(tokio::sync::Mutex::new(()));
-                locks.insert(key, Arc::downgrade(&created));
-                created
-            }
-        };
+    async fn lock_for_key(&self, key: String) -> Arc<tokio::sync::Mutex<()>> {
+        let mut locks = self.locks.lock().await;
+        locks.retain(|_, lock| lock.strong_count() > 0);
+        if let Some(existing) = locks.get(&key).and_then(std::sync::Weak::upgrade) {
+            existing
+        } else {
+            let created = Arc::new(tokio::sync::Mutex::new(()));
+            locks.insert(key, Arc::downgrade(&created));
+            created
+        }
+    }
 
-        lock.lock_owned().await
+    async fn acquire_key(&self, key: String) -> tokio::sync::OwnedMutexGuard<()> {
+        self.lock_for_key(key).await.lock_owned().await
     }
 
     pub async fn acquire_title(&self, title_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
         self.acquire_key(title_id.to_string()).await
+    }
+
+    pub(crate) async fn try_acquire_title(
+        &self,
+        title_id: &str,
+    ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        self.lock_for_key(title_id.to_owned())
+            .await
+            .try_lock_owned()
+            .ok()
     }
 
     /// Test seam: how many callers hold or are parked on a title's submission

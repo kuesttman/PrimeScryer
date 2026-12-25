@@ -5853,6 +5853,11 @@ export const dashboardOverviewQuery = `query DashboardOverview($activityWindowHo
   }
   navigationBadgeCounts {
     activityImportCount
+    pendingImportCounts {
+      movie
+      series
+      anime
+    }
     pendingMediaRequestCounts {
       movie
       series

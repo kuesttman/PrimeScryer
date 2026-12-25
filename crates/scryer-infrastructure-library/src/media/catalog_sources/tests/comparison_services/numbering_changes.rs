@@ -1,7 +1,7 @@
 //! Which numbering changes the show store records, which sources they make due
 //! again and what the next round then says (PSC-107), on both engines.
 
-use scryer_application::{EpisodeUpdate, EpisodeWrite, ShowRepository};
+use scryer_application::{EpisodeMerge, EpisodeUpdate, EpisodeWrite, ShowRepository};
 use scryer_domain::{AnimeNumberingBridge, Episode, EpisodeType, NumberingBridgeSource};
 
 use super::*;
@@ -17,6 +17,7 @@ on_both_engines_with_catalog!(
     a_new_episode_recomputes_only_the_sources_that_offer_it,
     a_renumbered_episode_recomputes_the_offers_of_both_numbers,
     a_season_left_without_episodes_is_translated_again,
+    retiring_the_last_episode_recomputes_release_offers,
     one_batch_records_each_title_once,
     a_removed_bridge_recomputes_the_offers_it_translated,
     a_literal_season_recomputes_the_offers_translated_into_another,
@@ -334,6 +335,40 @@ async fn a_season_left_without_episodes_is_translated_again(harness: &Harness) {
         .update_episode("ep-2-1", renumbering("1", "2"))
         .await
         .expect("the episode is renumbered");
+    assert_eq!(settle(harness, &area).await, [source]);
+    tick(&area).await;
+    let after = match_of(harness, &snapshot, &key).await;
+    assert_eq!(after.target_episode_id.as_deref(), Some("ep-1-18"));
+}
+
+async fn retiring_the_last_episode_recomputes_release_offers(harness: &Harness) {
+    seed_series(harness, &[18]).await;
+    add_series_episode(harness, 2, 1).await;
+    set_bridge(harness).await;
+    let area = area_over(harness).await;
+    let (source, snapshot) = source_of(&area, "Release pairs", &["Signal Fire S02E05"]).await;
+    tick(&area).await;
+    let key = key_at(harness, &snapshot, 1).await;
+    assert_eq!(
+        match_of(harness, &snapshot, &key).await.target_episode_id,
+        None
+    );
+
+    let retired = shows(harness)
+        .merge_episodes(
+            TITLE,
+            &[EpisodeMerge {
+                from: "ep-2-1".to_owned(),
+                into: "ep-1-18".to_owned(),
+            }],
+        )
+        .await
+        .expect("the merge commits");
+    assert_eq!(retired, ["ep-2-1"]);
+    assert_eq!(
+        recorded(harness).await,
+        [(TITLE.to_owned(), false, "[[2,1]]".to_owned())]
+    );
     assert_eq!(settle(harness, &area).await, [source]);
     tick(&area).await;
     let after = match_of(harness, &snapshot, &key).await;
@@ -1002,5 +1037,56 @@ async fn postgres_a_batch_locks_its_episodes_in_id_order() {
         .map(|(n, id)| ((*id).to_owned(), format!("Write {n}")))
         .collect();
     assert_eq!(written, expected, "results follow the order of the writes");
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn postgres_a_merge_uses_the_number_committed_before_its_ordered_locks() {
+    let Some(harness) = Harness::postgres_with_catalog("merge_lock_order").await else {
+        return;
+    };
+    seed_series(&harness, &[1, 3]).await;
+    let area = area_over(&harness).await;
+    area.source("Any").await;
+
+    // Hold the smaller id with the lock a numbering edit takes. Start the
+    // merge with the larger id as its source, then wait for it to block.
+    let mut edit = Holder::begin(&harness).await;
+    edit.run("SELECT id FROM episodes WHERE id = 'ep-1-1' FOR NO KEY UPDATE")
+        .await;
+    let store = shows(&harness);
+    let merge = tokio::spawn(async move {
+        store
+            .merge_episodes(
+                TITLE,
+                &[EpisodeMerge {
+                    from: "ep-1-3".to_owned(),
+                    into: "ep-1-1".to_owned(),
+                }],
+            )
+            .await
+    });
+    edit.blocks_another().await;
+    let free = edit
+        .run("SELECT id FROM episodes WHERE id = 'ep-1-3' FOR UPDATE SKIP LOCKED")
+        .await;
+    assert_eq!(free, 1, "the merge has not locked the later episode");
+    assert_eq!(
+        edit.run("UPDATE episodes SET episode_number = '4' WHERE id = 'ep-1-3'")
+            .await,
+        1
+    );
+    edit.tx.commit().await.expect("the edit commits");
+
+    let retired = tokio::time::timeout(std::time::Duration::from_secs(120), merge)
+        .await
+        .expect("the merge finishes after the edit commits")
+        .expect("the merge task ends")
+        .expect("the merge commits");
+    assert_eq!(retired, ["ep-1-3"]);
+    assert_eq!(
+        recorded(&harness).await,
+        [(TITLE.to_owned(), false, "[[1,4]]".to_owned())]
+    );
     harness.finish().await;
 }

@@ -310,6 +310,14 @@ impl LibraryRepository for MockLibraryRepo {
 pub(super) struct MockShowRepo {
     /// Every episode update a caller sent, in order.
     pub(super) episode_updates: Mutex<Vec<EpisodeUpdate>>,
+    /// Episodes something is attached to, for `list_episode_ids_in_use`.
+    pub(super) episode_ids_in_use: Mutex<HashSet<String>>,
+    /// Every episode merge a caller sent, in order.
+    pub(super) episode_merges: Mutex<Vec<crate::EpisodeMerge>>,
+    /// Rows `merge_episodes` leaves out, as the store does on a conflict.
+    pub(super) contested_episode_ids: Mutex<HashSet<String>>,
+    /// Stands in for a transient store failure on a title's episodes read.
+    pub(super) fail_title_episodes: Mutex<bool>,
     pub(super) fail_monitoring: Mutex<bool>,
     pub(super) fail_episode_monitoring_for: Mutex<HashSet<String>>,
     /// Titles whose series-movie links cannot be read.
@@ -901,6 +909,9 @@ impl ShowRepository for MockShowRepo {
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>> {
         self.title_episode_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if *self.fail_title_episodes.lock().await {
+            return Err(AppError::Repository("fixture episodes failure".into()));
+        }
         let episodes = self.episodes.lock().await;
         Ok(episodes
             .iter()
@@ -1086,6 +1097,36 @@ impl ShowRepository for MockShowRepo {
             }
         }
         Ok(())
+    }
+
+    async fn list_episode_ids_in_use(
+        &self,
+        _title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        let in_use = self.episode_ids_in_use.lock().await;
+        Ok(episode_ids
+            .iter()
+            .filter(|id| in_use.contains(*id))
+            .cloned()
+            .collect())
+    }
+
+    async fn merge_episodes(
+        &self,
+        _title_id: &str,
+        merges: &[crate::EpisodeMerge],
+    ) -> AppResult<Vec<String>> {
+        self.episode_merges.lock().await.extend_from_slice(merges);
+        let contested = self.contested_episode_ids.lock().await;
+        let retired = merges
+            .iter()
+            .map(|merge| merge.from.clone())
+            .filter(|id| !contested.contains(id))
+            .collect::<Vec<_>>();
+        let mut episodes = self.episodes.lock().await;
+        episodes.retain(|episode| !retired.contains(&episode.id));
+        Ok(retired)
     }
 
     async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {

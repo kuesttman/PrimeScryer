@@ -2,7 +2,7 @@ use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
     ComparisonBatchWrite, ComparisonCursor, ComparisonFields, ComparisonOffer, ComparisonPage,
     ComparisonPageRequest, ComparisonPageWarning, ComparisonRound, RecomputeOutcome, RoundFailure,
-    VerdictCounts,
+    SourceComparisonState, VerdictCounts,
 };
 use scryer_application::catalog_sources::{
     CATALOG_COMPARE_V3, CatalogMatch, ComparisonStatus, MatchCandidate, MatchVerdict,
@@ -10,7 +10,9 @@ use scryer_application::catalog_sources::{
 };
 use scryer_domain::MediaFacet;
 
-use super::super::review_reads::{PageKind, comparison_page_statement};
+use super::super::review_reads::{
+    PageKind, comparison_page_statement, comparison_states_statement,
+};
 use super::{Harness, activated_with, compared, comparison_row, now, started_round, write_rows};
 use crate::queries::sql_runtime::SqlArg;
 
@@ -28,6 +30,8 @@ on_both_engines!(
     the_queue_probes_each_decision_by_its_key,
     a_page_without_candidates_neither_reads_nor_decodes_them,
     v1_review_rows_without_candidates_are_excluded_from_queue_during_transition,
+    the_states_of_a_list_of_sources_match_one_page_read_per_source,
+    the_states_read_is_served_by_the_active_snapshot_index,
 );
 
 fn request(source_id: &str, after: Option<ComparisonCursor>, limit: i64) -> ComparisonPageRequest {
@@ -774,6 +778,162 @@ async fn the_page_reads_are_served_by_their_indexes(harness: &Harness) {
                 "plan: {plan:?}"
             );
         }
+    }
+}
+
+async fn the_states_of_a_list_of_sources_match_one_page_read_per_source(harness: &Harness) {
+    // A complete comparison.
+    harness.source("src-a", "Alpha").await;
+    activated_with(harness, "src-a", "snap-a", &["One", "Two", "Three"]).await;
+    compared(harness, "src-a", "snap-a", |offer| match offer.ordinal {
+        1 => MatchVerdict::Owned,
+        2 => MatchVerdict::Missing,
+        _ => MatchVerdict::Uncertain,
+    })
+    .await;
+    // Activated and not compared yet.
+    harness.source("src-b", "Beta").await;
+    activated_with(harness, "src-b", "snap-b", &["One"]).await;
+    // No snapshot at all.
+    harness.source("src-c", "Gamma").await;
+    // A comparison that failed.
+    harness.source("src-d", "Delta").await;
+    activated_with(harness, "src-d", "snap-d", &["One", "Two"]).await;
+    let round = started_round(harness, "src-d", "snap-d").await;
+    assert_eq!(
+        harness
+            .store
+            .fail_comparison_round(&round, refusal::COMPARISON_LOCAL_READ_FAILED)
+            .await
+            .expect("the round fails"),
+        RoundFailure::Failed
+    );
+    // A compared snapshot that a newer one replaced.
+    harness.source("src-e", "Epsilon").await;
+    activated_with(harness, "src-e", "snap-e-old", &["One"]).await;
+    compared(harness, "src-e", "snap-e-old", |_| MatchVerdict::Uncertain).await;
+    activated_with(harness, "src-e", "snap-e-new", &["One", "Two"]).await;
+    compared(harness, "src-e", "snap-e-new", |_| {
+        MatchVerdict::NotInCatalog
+    })
+    .await;
+
+    // Out of order, with a source that has no snapshot and one that does
+    // not exist.
+    let listed = ["src-e", "src-c", "src-a", "src-nowhere", "src-d", "src-b"].map(str::to_owned);
+    let by_source = |states: &mut Vec<SourceComparisonState>| {
+        states.sort_by(|left, right| left.source_id.cmp(&right.source_id));
+    };
+    let mut batched = harness
+        .store
+        .comparison_states(&listed)
+        .await
+        .expect("the states read");
+    by_source(&mut batched);
+
+    // The state every page of a source carries, read one source at a time.
+    let mut one_by_one = Vec::new();
+    for source_id in &listed {
+        let page = harness
+            .store
+            .verdict_page(request(source_id, None, 1), MatchVerdict::Uncertain)
+            .await
+            .expect("the page reads");
+        if let Some(state) = page.state {
+            one_by_one.push(SourceComparisonState {
+                source_id: source_id.clone(),
+                state,
+            });
+        }
+    }
+    by_source(&mut one_by_one);
+    assert_eq!(batched, one_by_one);
+
+    assert_eq!(
+        batched
+            .iter()
+            .map(|entry| {
+                (
+                    entry.source_id.as_str(),
+                    entry.state.snapshot_id.as_str(),
+                    entry.state.comparison_status,
+                )
+            })
+            .collect::<Vec<_>>(),
+        vec![
+            ("src-a", "snap-a", ComparisonStatus::Complete),
+            ("src-b", "snap-b", ComparisonStatus::Pending),
+            ("src-d", "snap-d", ComparisonStatus::Failed),
+            ("src-e", "snap-e-new", ComparisonStatus::Complete),
+        ]
+    );
+    assert_eq!(
+        batched[0].state.counts,
+        Some(VerdictCounts {
+            owned: 1,
+            missing: 1,
+            version_differs: 0,
+            not_in_catalog: 0,
+            uncertain: 1,
+        })
+    );
+    assert_eq!(batched[1].state.counts, None);
+    assert_eq!(batched[2].state.counts, None);
+    assert_eq!(
+        batched[2].state.comparison_failure_reason,
+        Some(refusal::COMPARISON_LOCAL_READ_FAILED)
+    );
+    assert_eq!(
+        batched[3].state.counts.map(|counts| counts.total()),
+        Some(2)
+    );
+    assert_eq!(
+        batched[3].state.counts.map(|counts| counts.uncertain),
+        Some(0)
+    );
+
+    // Only the listed sources come back, and no list reads nothing.
+    let only = harness
+        .store
+        .comparison_states(&["src-b".to_owned()])
+        .await
+        .expect("the states read");
+    assert_eq!(
+        only.iter()
+            .map(|entry| entry.source_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["src-b"]
+    );
+    assert!(
+        harness
+            .store
+            .comparison_states(&[])
+            .await
+            .expect("the states read")
+            .is_empty()
+    );
+}
+
+async fn the_states_read_is_served_by_the_active_snapshot_index(harness: &Harness) {
+    for listed in [
+        vec!["src-a".to_owned()],
+        ["src-a", "src-b", "src-c"].map(str::to_owned).to_vec(),
+    ] {
+        let (sql, args) = comparison_states_statement(&listed);
+        let plan = harness.plan(&sql, args).await;
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("ps_idx_catalog_snapshots_one_active")),
+            "plan: {plan:?}"
+        );
+        // The snapshots alone: no comparison row and no offer is read.
+        assert!(
+            !plan.iter().any(|step| step.contains("ps_catalog_matches")
+                || step.contains("ps_catalog_offers")
+                || step.contains("Seq Scan")
+                || step.trim_end() == "SCAN s"),
+            "plan: {plan:?}"
+        );
     }
 }
 

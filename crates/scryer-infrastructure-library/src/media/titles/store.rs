@@ -5691,6 +5691,17 @@ async fn fetch_library_managed_bytes(
         .collect()
 }
 
+/// The media-size subquery of the per-library reads. They sum every file of
+/// whole libraries, so the plan rests on the estimate of how many files are
+/// live; the estimable predicate keeps PostgreSQL from planning for one row.
+fn library_media_size_subquery(dialect: TitleCatalogSqlDialect) -> String {
+    title_catalog_media_size_subquery_with_live_predicate(
+        dialect,
+        TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN,
+        &title_catalog_live_media_file_predicate_estimable(dialect, "mf"),
+    )
+}
+
 /// The statement [`fetch_library_managed_bytes`] runs. Each title's files are
 /// read through `idx_media_files_title_path_size`, which holds every column
 /// the sum reads, so the wide file rows are not visited.
@@ -5705,8 +5716,7 @@ fn library_managed_bytes_sql(
         &TitleCatalogFilter::default(),
         dialect,
     );
-    let media_size_sql =
-        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let media_size_sql = library_media_size_subquery(dialect);
     let sql = format!(
         "WITH scoped_titles AS (SELECT id, library_id FROM titles WHERE {scope_sql}) \
          SELECT scoped_titles.library_id, \
@@ -5756,8 +5766,7 @@ fn library_root_managed_bytes_sql(
         &TitleCatalogFilter::default(),
         dialect,
     );
-    let media_size_sql =
-        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let media_size_sql = library_media_size_subquery(dialect);
     let sql = format!(
         "WITH scoped_titles AS (SELECT id, library_id, root_folder_id FROM titles WHERE {scope_sql}) \
          SELECT scoped_titles.library_id, scoped_titles.root_folder_id, \
@@ -6924,6 +6933,29 @@ fn title_catalog_live_media_file_predicate(dialect: TitleCatalogSqlDialect, alia
     }
 }
 
+/// [`title_catalog_live_media_file_predicate`] in a form PostgreSQL can
+/// estimate. `POSITION(..) = 0` compares a function result, which the planner
+/// prices at its default half a percent; three of them put the live files of
+/// any library at one row, and a join planned for one row then ran once per
+/// file against every title. `NOT LIKE` is estimated from the column's own
+/// statistics. No segment holds a LIKE wildcard, so both forms keep the same
+/// rows. SQLite's LIKE folds ASCII case, so it keeps `instr`.
+fn title_catalog_live_media_file_predicate_estimable(
+    dialect: TitleCatalogSqlDialect,
+    alias: &str,
+) -> String {
+    match dialect {
+        TitleCatalogSqlDialect::Sqlite => title_catalog_live_media_file_predicate(dialect, alias),
+        TitleCatalogSqlDialect::Postgres => {
+            format!(
+                "({alias}.file_path NOT LIKE '%{RECYCLE_BIN_PATH_SEGMENT}%'
+                  AND {alias}.file_path NOT LIKE '%/{UPGRADE_REPLACEMENT_PREFIX}%'
+                  AND {alias}.file_path NOT LIKE '%/{LEGACY_UPGRADE_REPLACEMENT_PREFIX}%')"
+            )
+        }
+    }
+}
+
 fn title_catalog_total_size_sum_expression(
     dialect: TitleCatalogSqlDialect,
     expression: &str,
@@ -7264,6 +7296,20 @@ fn title_catalog_media_size_subquery_scoped(
     dialect: TitleCatalogSqlDialect,
     scope_join: &str,
 ) -> String {
+    title_catalog_media_size_subquery_with_live_predicate(
+        dialect,
+        scope_join,
+        &title_catalog_live_media_file_predicate(dialect, "mf"),
+    )
+}
+
+/// [`title_catalog_media_size_subquery_scoped`] with the live-file predicate
+/// the caller names, over the alias `mf`.
+fn title_catalog_media_size_subquery_with_live_predicate(
+    dialect: TitleCatalogSqlDialect,
+    scope_join: &str,
+    live_predicate: &str,
+) -> String {
     let total_size_expression = title_catalog_total_size_sum_expression(
         dialect,
         "CASE WHEN mf.size_bytes > 0 THEN mf.size_bytes ELSE 0 END",
@@ -7273,7 +7319,7 @@ fn title_catalog_media_size_subquery_scoped(
                 {total_size_expression} AS total_size_bytes
            FROM media_files mf
            {scope_join}
-          WHERE {}
+          WHERE {live_predicate}
             AND (
                 EXISTS (SELECT 1 FROM file_episode_map fem WHERE fem.file_id = mf.id)
                 OR EXISTS (
@@ -7286,8 +7332,7 @@ fn title_catalog_media_size_subquery_scoped(
                     SELECT 1 FROM file_series_movie_link_map fsmlm WHERE fsmlm.file_id = mf.id
                 )
             )
-          GROUP BY mf.title_id",
-        title_catalog_live_media_file_predicate(dialect, "mf")
+          GROUP BY mf.title_id"
     )
 }
 

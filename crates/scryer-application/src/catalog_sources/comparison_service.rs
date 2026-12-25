@@ -21,7 +21,7 @@ use super::comparison_ports::{
     CatalogComparisonReadRepository, CatalogComparisonRepository, CatalogDecisionRepository,
     ClearOutcome, ComparisonCursor, ComparisonFields, ComparisonPage, ComparisonPageRequest,
     DecisionFields, DecisionOutcome, DecisionPage, DecisionPageCursor, DecisionRequest,
-    RecomputeOutcome,
+    RecomputeOutcome, SourceComparisonState,
 };
 use super::domain::{
     CatalogReviewDecision, DECISION_PAGE, MAX_TITLE_CHARS, MatchVerdict, OFFER_PAGE, OfferKey,
@@ -257,6 +257,16 @@ impl CatalogComparisonService {
     ) -> AppResult<ComparisonPage> {
         let request = Self::page_request(source_id, after, limit, fields)?;
         self.ports.reads.verdict_page(request, verdict).await
+    }
+
+    /// The comparison state of each listed source's active snapshot, in one
+    /// read for the list. A source with no active snapshot is absent. The
+    /// caller passes the sources of one page.
+    pub async fn states(&self, source_ids: &[String]) -> AppResult<Vec<SourceComparisonState>> {
+        if source_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.ports.reads.comparison_states(source_ids).await
     }
 
     /// The dry-run acquisition plan, only once the comparison is `complete`;
