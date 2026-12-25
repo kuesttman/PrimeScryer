@@ -78,6 +78,8 @@ pub struct FolderFileEvidence {
     pub title_key: Option<String>,
     /// Whether that title is a known name of the catalog title.
     pub names_catalog_title: bool,
+    /// A named parent conflicts with the expected title or its year.
+    pub folder_contradicts_title: bool,
     /// The season written in the file name.
     pub season: Option<u32>,
     /// The season the enclosing folder names, used when the file writes none.
@@ -249,7 +251,7 @@ pub struct FolderEpisodeMap {
 
 // ── catalog index ─────────────────────────────────────────────────────────
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Slot {
     Unique(usize),
     Repeated,
@@ -259,6 +261,8 @@ struct Segment {
     season: u32,
     first_position: usize,
     entries: Vec<usize>,
+    contiguous_from_season_start: bool,
+    aired: usize,
 }
 
 /// An episode dated past today, with the tolerance air dates are given.
@@ -271,7 +275,7 @@ fn airs_later(entry: &CatalogEpisodeEntry, today: Option<i32>) -> bool {
 
 struct Catalog<'a> {
     entries: Vec<&'a CatalogEpisodeEntry>,
-    by_id: HashMap<&'a str, usize>,
+    by_id: HashMap<&'a str, Slot>,
     by_pair: HashMap<(u32, u32), Slot>,
     by_absolute: HashMap<u32, Slot>,
     /// Absolute numbers more than one standard row carries: one episode
@@ -280,6 +284,10 @@ struct Catalog<'a> {
     /// Standard seasons, each ordered by episode number.
     seasons: BTreeMap<u32, Vec<usize>>,
     specials: Vec<usize>,
+    special_shift: HashMap<u32, usize>,
+    /// Longest possible restart through the end of a season.
+    restart_capacity: usize,
+    longest_season: u32,
     segments: Vec<Segment>,
     /// Absolute numbers that open a season or a stretch between pauses.
     run_starts: HashSet<u32>,
@@ -300,7 +308,10 @@ impl<'a> Catalog<'a> {
         let mut seasons = BTreeMap::<u32, Vec<usize>>::new();
         let mut specials = Vec::new();
         for (index, entry) in entries.iter().enumerate() {
-            by_id.insert(entry.id.as_str(), index);
+            by_id
+                .entry(entry.id.as_str())
+                .and_modify(|slot| *slot = Slot::Repeated)
+                .or_insert(Slot::Unique(index));
             by_pair
                 .entry((entry.season, entry.episode))
                 .and_modify(|slot| *slot = Slot::Repeated)
@@ -325,6 +336,8 @@ impl<'a> Catalog<'a> {
                 season: *season,
                 first_position: 0,
                 entries: Vec::new(),
+                contiguous_from_season_start: true,
+                aired: 0,
             };
             for (position, index) in members.iter().enumerate() {
                 let pause = position
@@ -333,14 +346,22 @@ impl<'a> Catalog<'a> {
                     .zip(entries[*index].air_day)
                     .is_some_and(|(previous, this)| this - previous >= COUR_GAP_DAYS);
                 if pause {
+                    let contiguous_prefix = current.contiguous_from_season_start;
                     segments.push(std::mem::replace(
                         &mut current,
                         Segment {
                             season: *season,
                             first_position: position,
                             entries: Vec::new(),
+                            contiguous_from_season_start: contiguous_prefix,
+                            aired: 0,
                         },
                     ));
+                }
+                current.contiguous_from_season_start &=
+                    usize::try_from(entries[*index].episode).ok() == Some(position + 1);
+                if current.aired == current.entries.len() && !airs_later(entries[*index], today) {
+                    current.aired += 1;
                 }
                 current.entries.push(*index);
             }
@@ -359,6 +380,41 @@ impl<'a> Catalog<'a> {
                 .take_while(|index| !airs_later(entries[**index], today));
             run_ends.extend(absolute_of(aired.last()));
         }
+        specials.sort_by_key(|index| (entries[*index].air_day, entries[*index].episode));
+        let dated_specials = specials.partition_point(|index| entries[*index].air_day.is_none());
+        let mut special_shift = HashMap::new();
+        for (season, members) in &seasons {
+            let dates = || members.iter().filter_map(|index| entries[*index].air_day);
+            if let Some(first) = dates().min() {
+                let dated = &specials[dated_specials..];
+                let first_inside =
+                    dated.partition_point(|index| entries[*index].air_day <= Some(first));
+                if let Some(air) = dated
+                    .get(first_inside)
+                    .and_then(|index| entries[*index].air_day)
+                    && let Some(position) = members.iter().position(|index| {
+                        entries[*index]
+                            .air_day
+                            .is_some_and(|episode_air| episode_air >= air)
+                    })
+                {
+                    special_shift.insert(*season, position);
+                }
+            }
+        }
+        let first_season = seasons.keys().next().copied();
+        let restart_capacity = segments
+            .iter()
+            .filter(|segment| Some(segment.season) != first_season || segment.first_position > 0)
+            .map(|segment| seasons[&segment.season].len() - segment.first_position)
+            .max()
+            .unwrap_or(0);
+        let longest_season = seasons
+            .values()
+            .filter_map(|members| members.last())
+            .map(|index| entries[*index].episode)
+            .max()
+            .unwrap_or(0);
         Self {
             entries,
             by_id,
@@ -367,6 +423,9 @@ impl<'a> Catalog<'a> {
             listed_twice,
             seasons,
             specials,
+            special_shift,
+            restart_capacity,
+            longest_season,
             segments,
             run_starts,
             run_ends,
@@ -376,6 +435,15 @@ impl<'a> Catalog<'a> {
 
     fn pair(&self, season: u32, episode: u32) -> Option<Slot> {
         self.by_pair.get(&(season, episode)).copied()
+    }
+
+    fn may_shift_after_special(&self, index: usize) -> bool {
+        let row = self.entries[index];
+        self.special_shift.get(&row.season).is_some_and(|position| {
+            self.seasons[&row.season]
+                .get(*position)
+                .is_some_and(|first_shifted| row.episode >= self.entries[*first_shifted].episode)
+        })
     }
 
     fn unique_absolute(&self, number: u32) -> Option<usize> {
@@ -398,24 +466,6 @@ impl<'a> Catalog<'a> {
             .map(Vec::as_slice)
     }
 
-    /// The most episodes a count restarted from one could cover anywhere but
-    /// at the catalog's first episode: from the start of a later season, or of
-    /// a later stretch between air-date pauses, to the end of that season.
-    /// Zero when the catalog is one unbroken season.
-    fn restart_capacity(&self) -> usize {
-        let first_season = self.seasons.keys().next().copied();
-        self.segments
-            .iter()
-            .filter(|segment| Some(segment.season) != first_season || segment.first_position > 0)
-            .filter_map(|segment| {
-                self.seasons
-                    .get(&segment.season)
-                    .map(|members| members.len().saturating_sub(segment.first_position))
-            })
-            .max()
-            .unwrap_or(0)
-    }
-
     /// The air-date pauses split at least one season.
     fn has_cours(&self) -> bool {
         self.segments.len() != self.seasons.len()
@@ -426,15 +476,6 @@ impl<'a> Catalog<'a> {
             .get(&season)
             .and_then(|members| members.last())
             .map(|index| self.entries[*index].episode)
-    }
-
-    /// The largest episode number any standard season reaches.
-    fn longest_season(&self) -> u32 {
-        self.seasons
-            .keys()
-            .filter_map(|season| self.last_episode_number(*season))
-            .max()
-            .unwrap_or(0)
     }
 
     /// Whether `numbers`, read on the catalog's absolute scale, are whole
@@ -563,7 +604,19 @@ impl<'a> FileState<'a> {
             token,
             token_from_folder: file.season.is_none() && file.folder_season.is_some(),
             numbers,
-            screened,
+            screened: screened.or_else(|| {
+                if file.folder_contradicts_title {
+                    Some(refusal::FOREIGN_TITLE)
+                } else if file
+                    .season
+                    .zip(file.folder_season)
+                    .is_some_and(|(file, folder)| file != folder && file != 0)
+                {
+                    Some(refusal::READINGS_DISAGREE)
+                } else {
+                    None
+                }
+            }),
             bridge_unplaceable: false,
             catalog_repeated: false,
             direct: None,
@@ -581,7 +634,7 @@ impl<'a> FileState<'a> {
 
     /// A special the name does not place in season zero: `OVA 2`, `Special 1`.
     fn is_loose_special(&self) -> bool {
-        self.file.kind == FolderFileKind::Special && self.token.is_none()
+        self.file.kind == FolderFileKind::Special && self.file.season != Some(0)
     }
 }
 
@@ -607,7 +660,7 @@ pub fn propose_folder_episode_map(input: &FolderEpisodeMapInput) -> FolderEpisod
     // literally and never as a block; files that write no season form one.
     let mut blocks = BTreeMap::<BlockKey<'_>, Vec<usize>>::new();
     for (index, state) in states.iter().enumerate() {
-        if state.screened.is_none() && state.token != Some(0) {
+        if state.screened.is_none() && !state.bridge_unplaceable && state.token != Some(0) {
             blocks
                 .entry((state.title_key(), state.token))
                 .or_default()
@@ -721,25 +774,42 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
         BridgeReading::Resolved(ids) => {
             let indexes = ids
                 .iter()
-                .map(|id| catalog.by_id.get(id.as_str()).copied())
-                .collect::<Option<Vec<_>>>()
-                .filter(|indexes| !indexes.is_empty());
-            indexes.map(|indexes| {
-                let pairs = if indexes.len() == state.numbers.len() {
-                    state.numbers.iter().copied().zip(indexes).collect()
-                } else {
-                    let first = state.numbers.first().copied().unwrap_or(0);
-                    indexes.into_iter().map(|index| (first, index)).collect()
-                };
-                Candidate {
-                    reading: Reading::Bridge,
-                    pairs,
-                    evidence: vec![evidence::BRIDGE_TRANSLATED],
-                    dismissed: None,
+                .map(|id| match catalog.by_id.get(id.as_str()) {
+                    Some(Slot::Unique(index)) => Some(*index),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>();
+            match indexes {
+                Some(indexes)
+                    if indexes.len() == state.numbers.len()
+                        && indexes.iter().copied().collect::<HashSet<_>>().len()
+                            == indexes.len() =>
+                {
+                    if indexes.iter().any(|index| {
+                        let row = catalog.entries[*index];
+                        catalog.pair(row.season, row.episode) != Some(Slot::Unique(*index))
+                    }) {
+                        state.screened = Some(refusal::CATALOG_NUMBER_REPEATED);
+                        return;
+                    }
+                    Some(Candidate {
+                        reading: Reading::Bridge,
+                        pairs: state.numbers.iter().copied().zip(indexes).collect(),
+                        evidence: vec![evidence::BRIDGE_TRANSLATED],
+                        dismissed: None,
+                    })
                 }
-            })
+                _ => {
+                    state.bridge_unplaceable = true;
+                    None
+                }
+            }
         }
     };
+    if state.is_loose_special() && bridge.is_some() {
+        state.screened = Some(refusal::SPECIAL_UNPLACED);
+        return;
+    }
 
     let written = if state.is_loose_special() {
         // `OVA 2` names the second OVA, not the catalog's second special. The
@@ -803,6 +873,33 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
         })
     };
 
+    if bridge.is_none()
+        && state.token_from_folder
+        && !state.is_loose_special()
+        && let Some(written) = &written
+    {
+        let absolute = state
+            .numbers
+            .iter()
+            .map(|number| {
+                catalog
+                    .unique_absolute(*number)
+                    .map(|index| (*number, index))
+            })
+            .collect::<Option<Vec<_>>>();
+        if let Some(pairs) = absolute
+            && pairs != written.pairs
+            && timing_contradiction(catalog, state.file, &pairs).is_none()
+        {
+            state.inferred.push(Candidate {
+                reading: Reading::Absolute,
+                pairs,
+                evidence: vec![evidence::ABSOLUTE_IN_CATALOG],
+                dismissed: None,
+            });
+        }
+    }
+
     let mut direct = match (bridge, written) {
         (Some(bridge), Some(mut written)) => {
             if written.landing() != bridge.landing() {
@@ -817,6 +914,15 @@ fn read_directly(catalog: &Catalog<'_>, state: &mut FileState<'_>) {
         && let Some(reason) = timing_contradiction(catalog, state.file, &candidate.pairs)
     {
         candidate.dismiss(reason);
+    }
+    if let Some(candidate) = direct.as_mut()
+        && matches!(candidate.reading, Reading::Literal | Reading::Absolute)
+        && candidate
+            .pairs
+            .iter()
+            .any(|(_, index)| catalog.may_shift_after_special(*index))
+    {
+        candidate.dismiss(refusal::SPECIAL_MAY_SHIFT_NUMBERS);
     }
     state.direct = direct;
 }
@@ -836,7 +942,7 @@ fn weigh_seasonless_block(
     numbers: &BTreeSet<u32>,
     states: &mut [FileState<'_>],
 ) {
-    let capacity = catalog.restart_capacity();
+    let capacity = catalog.restart_capacity;
     if capacity == 0 {
         return;
     }
@@ -936,6 +1042,13 @@ fn inferred_contradiction<'a>(
     pairs: &[(u32, usize)],
     held: &HashMap<usize, BTreeSet<ClaimKey<'a>>>,
 ) -> Option<&'static str> {
+    if state.is_loose_special()
+        && pairs
+            .iter()
+            .any(|(_, index)| catalog.entries[*index].season != 0)
+    {
+        return Some(refusal::SPECIAL_UNPLACED);
+    }
     let taken = pairs.iter().any(|(number, index)| {
         held.get(index)
             .is_some_and(|keys| keys.iter().any(|key| *key != state.claim_key(*number)))
@@ -945,6 +1058,12 @@ fn inferred_contradiction<'a>(
     }
     if let Some(reason) = timing_contradiction(catalog, state.file, pairs) {
         return Some(reason);
+    }
+    if pairs
+        .iter()
+        .any(|(_, index)| catalog.may_shift_after_special(*index))
+    {
+        return Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS);
     }
     let landing = pairs.iter().map(|(_, index)| *index).collect::<Vec<_>>();
     (duration_agrees(catalog, state.file, &landing) == Some(false))
@@ -986,17 +1105,16 @@ fn read_block_as_cour<'a>(
         // literal reading, on a shorter range.
         return;
     }
-    let aired = segment
-        .entries
-        .iter()
-        .take_while(|index| !catalog.unaired(**index))
-        .count();
-    let fills = is_run_from_one(numbers, aired);
+    let fills = segment.contiguous_from_season_start && is_run_from_one(numbers, segment.aired);
     let season_absent = !catalog.seasons.contains_key(&season);
 
     let mut candidates = Vec::with_capacity(members.len());
     for member in members {
         let state = &states[*member];
+        if state.is_loose_special() {
+            candidates.push(None);
+            continue;
+        }
         let pairs = state
             .numbers
             .iter()
@@ -1083,10 +1201,7 @@ fn plan_tilings<'a>(
         let mut total = 0usize;
         let mut complete = true;
         for (_, members) in &title_blocks {
-            let numbers = members
-                .iter()
-                .flat_map(|index| states[*index].numbers.iter().copied())
-                .collect::<BTreeSet<_>>();
+            let numbers = block_numbers(members, states);
             if !is_run_from_one(&numbers, numbers.len()) {
                 complete = false;
                 break;
@@ -1116,6 +1231,10 @@ fn read_block_as_tiling<'a>(
     };
     let mut candidates = Vec::with_capacity(members.len());
     for member in members {
+        if states[*member].is_loose_special() {
+            candidates.push(None);
+            continue;
+        }
         let pairs = states[*member]
             .numbers
             .iter()
@@ -1193,10 +1312,6 @@ fn read_block_past_season<'a>(
     if overflow.is_empty() {
         return;
     }
-    let first_air = season_members
-        .iter()
-        .filter_map(|index| catalog.entries[*index].air_day)
-        .min();
     let last_air = season_members
         .iter()
         .filter_map(|index| catalog.entries[*index].air_day)
@@ -1204,40 +1319,7 @@ fn read_block_past_season<'a>(
     let dates_complete = season_members
         .iter()
         .all(|index| catalog.entries[*index].air_day.is_some());
-
-    // A special inside the season's own run shifts every number after it.
-    let shift_after = first_air.zip(last_air).and_then(|(first, last)| {
-        catalog
-            .specials
-            .iter()
-            .filter_map(|index| catalog.entries[*index].air_day)
-            .filter(|air| *air > first && *air <= last)
-            .map(|air| {
-                season_members
-                    .iter()
-                    .filter(|index| {
-                        catalog.entries[**index]
-                            .air_day
-                            .is_some_and(|episode_air| episode_air < air)
-                    })
-                    .count()
-            })
-            .min()
-    });
-    if let Some(position) = shift_after {
-        let shifted_from = season_numbers.get(position).copied();
-        for member in members {
-            let state = &mut states[*member];
-            let touches =
-                shifted_from.is_some_and(|from| state.numbers.iter().any(|number| *number >= from));
-            if touches
-                && let Some(direct) = state.direct.as_mut()
-                && matches!(direct.reading, Reading::Literal | Reading::Absolute)
-            {
-                direct.dismiss(refusal::SPECIAL_MAY_SHIFT_NUMBERS);
-            }
-        }
-    }
+    let shift_after = catalog.special_shift.get(&season);
 
     let next_first_air = catalog
         .seasons
@@ -1248,24 +1330,20 @@ fn read_block_past_season<'a>(
                 .filter_map(|index| catalog.entries[*index].air_day)
                 .min()
         });
-    let mut eligible = match (last_air, next_first_air) {
+    let eligible = match (last_air, next_first_air) {
         // A later season with no air dates leaves the window unknown.
-        (Some(_), Some(None)) | (None, _) => Vec::new(),
-        (Some(last), next) => catalog
-            .specials
-            .iter()
-            .copied()
-            .filter(|index| {
-                catalog.entries[*index].air_day.is_some_and(|air| {
-                    air > last && next.flatten().is_none_or(|next_air| air < next_air)
-                })
-            })
-            .collect::<Vec<_>>(),
+        (Some(_), Some(None)) | (None, _) => &[][..],
+        (Some(last), next) => {
+            let start = catalog
+                .specials
+                .partition_point(|index| catalog.entries[*index].air_day <= Some(last));
+            let tail = &catalog.specials[start..];
+            let count = next.flatten().map_or(tail.len(), |next_air| {
+                tail.partition_point(|index| catalog.entries[*index].air_day < Some(next_air))
+            });
+            &tail[..count]
+        }
     };
-    eligible.sort_by_key(|index| {
-        let entry = catalog.entries[*index];
-        (entry.air_day, entry.episode)
-    });
 
     let contiguous = overflow
         .iter()
@@ -1362,7 +1440,7 @@ fn read_block_as_absolute<'a>(
     held: &HashMap<usize, BTreeSet<ClaimKey<'a>>>,
     states: &mut [FileState<'a>],
 ) {
-    let longest = catalog.longest_season();
+    let longest = catalog.longest_season;
     let last_season = catalog.seasons.keys().next_back().copied();
     let season_last_number = catalog.last_episode_number(season);
 

@@ -435,9 +435,15 @@ fn a_special_that_aired_mid_season_makes_every_later_number_of_a_long_block_unsa
         );
     }
 
-    // Twelve files against twelve episodes leave nothing to shift.
+    // The same count can hide an included OVA and a missing last episode.
     let map = propose(run_of(1, 1..=12), catalog);
-    assert_eq!(refusals(&map), Vec::new());
+    assert_eq!(map.summary.decided, 6);
+    for number in 7..=12 {
+        assert_eq!(
+            file(&map, &format!("Show S01E{number:03}.mkv")).refusal,
+            Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS)
+        );
+    }
 }
 
 // ── acceptance: two versions of the same episode ──────────────────────────
@@ -1048,6 +1054,8 @@ fn a_season_taken_from_the_folder_is_named_as_such() {
     file.folder_season = Some(2);
     let mut catalog = season(1, 12, 1_000, 1);
     catalog.extend(season(2, 12, 2_000, 13));
+    // With no absolute slot for five, the season folder supplies the coordinate.
+    catalog[4].absolute = None;
     let map = propose(vec![file], catalog);
 
     assert_eq!(placed(&map, "Show - 005.mkv"), vec![(2, 5)]);
@@ -1379,4 +1387,81 @@ fn a_large_folder_against_a_large_catalog_is_mapped_in_one_pass() {
     let map = propose_at(files, catalog, 1_000_000);
     assert_eq!(map.summary.decided, 20_000);
     assert_eq!(map.summary.covered_episodes, 20_000);
+}
+
+#[test]
+fn refuses_cour_after_a_missing_catalog_episode() {
+    let mut catalog = season(1, 2, 1000, 1);
+    let mut tail = season(1, 5, 1035, 1).split_off(3);
+    tail[0].air_day = Some(1056);
+    tail[1].air_day = Some(1063);
+    catalog.extend(tail);
+    let map = propose(run_of(2, 1..=2), catalog);
+    assert!(map.files.iter().all(|file| file.refusal.is_some()));
+}
+
+#[test]
+fn refuses_conflicting_folder_and_file_seasons() {
+    let mut catalog = season(1, 12, 1000, 1);
+    catalog.extend(season(2, 12, 1200, 13));
+    let mut explicit = written(1, &[1]);
+    explicit.folder_season = Some(2);
+    let mut absolute = bare(5);
+    absolute.folder_season = Some(2);
+    let map = propose(vec![explicit, absolute], catalog);
+    assert!(map.files.iter().all(|file| file.refusal.is_some()));
+}
+
+#[test]
+fn refuses_shifted_numbers_in_a_partial_folder() {
+    let mut catalog = season(1, 12, 1000, 1);
+    catalog.push(special(1, 1031));
+    let mut files = run_of(1, 1..=8);
+    files[5].duration_seconds = Some(180);
+    let map = propose(files, catalog);
+    assert_eq!(
+        map.files[5].refusal,
+        Some(refusal::SPECIAL_MAY_SHIFT_NUMBERS),
+    );
+}
+
+#[test]
+fn refuses_invalid_bridge_targets_before_falling_back() {
+    let catalog = season(1, 4, 1000, 1);
+    for ids in [vec!["s1e1".into()], vec!["missing".into(), "s1e2".into()]] {
+        let mut file = written(1, &[1, 2]);
+        file.bridge = BridgeReading::Resolved(ids);
+        assert!(
+            propose(vec![file], catalog.clone()).files[0]
+                .refusal
+                .is_some()
+        );
+    }
+}
+
+#[test]
+fn season_folder_does_not_make_ova_a_regular_episode() {
+    let mut catalog = season(1, 12, 1000, 1);
+    catalog.push(special(2, 1200));
+    let mut file = bare(2);
+    file.folder_season = Some(1);
+    file.kind = FolderFileKind::Special;
+    assert_eq!(
+        propose(vec![file], catalog).files[0].refusal,
+        Some(refusal::SPECIAL_UNPLACED)
+    );
+}
+
+#[test]
+fn a_loose_ova_cannot_fill_a_cour_as_a_regular_episode() {
+    let mut files = run_of(2, 1..=15);
+    let mut ova = written(2, &[3]);
+    ova.key = "Show S02E003 OVA.mkv".into();
+    ova.kind = FolderFileKind::Special;
+    files.push(ova);
+    let map = propose(files, two_cours_in_one_season());
+    let ova = file(&map, "Show S02E003 OVA.mkv");
+    assert_eq!(ova.refusal, Some(refusal::SPECIAL_UNPLACED));
+    assert!(ova.episodes.is_empty());
+    assert_eq!(map.summary.decided, 15);
 }
