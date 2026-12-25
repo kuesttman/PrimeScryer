@@ -219,7 +219,6 @@ async fn execute_resolved_episode_import(
         } else {
             let recoverable = all_profile_incumbents.iter().position(|incumbent| {
                 incumbent.media_file.profile_slot == *profile_slot
-                    && incumbent.primary_episode_ids.len() < target_episode_ids.len()
                     && incumbent.media_file.original_file_path.as_deref()
                         == offer_source_path.as_deref()
             });

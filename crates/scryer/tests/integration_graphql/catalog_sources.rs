@@ -2397,6 +2397,12 @@ async fn postgres_catalog_http_offer_recovers_an_episode_after_cataloging_before
 }
 
 #[tokio::test]
+async fn catalog_http_offer_recovers_a_promoted_episode_with_an_additional_file() {
+    exercise_catalog_http_offer_imports(None, OfferImportScenario::PromotedEpisodeWithAdditional)
+        .await;
+}
+
+#[tokio::test]
 async fn catalog_http_offer_preserves_another_primary_when_resuming() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::CompetingPrimary).await;
 }
@@ -2845,6 +2851,7 @@ enum OfferImportScenario {
     ForeignEpisodeFile,
     UnpromotedEpisodeFile,
     CompetingPrimary,
+    PromotedEpisodeWithAdditional,
     DifferentDestinationBytes,
     MissingDestinationFile,
     CleanupRecovery,
@@ -4035,7 +4042,8 @@ async fn check_occupied_offer_destination(
     let (download_id, title_id, episode_id) = match scenario {
         OfferImportScenario::ForeignEpisodeFile
         | OfferImportScenario::UnpromotedEpisodeFile
-        | OfferImportScenario::CompetingPrimary => {
+        | OfferImportScenario::CompetingPrimary
+        | OfferImportScenario::PromotedEpisodeWithAdditional => {
             (fixture.ids[1], "linked-show", Some("linked-episode"))
         }
         OfferImportScenario::DifferentDestinationBytes
@@ -4079,13 +4087,16 @@ async fn check_occupied_offer_destination(
     match scenario {
         OfferImportScenario::ForeignEpisodeFile
         | OfferImportScenario::UnpromotedEpisodeFile
-        | OfferImportScenario::CompetingPrimary => {
-            SqlRuntime::execute_write(
+        | OfferImportScenario::CompetingPrimary
+        | OfferImportScenario::PromotedEpisodeWithAdditional => {
+            if !matches!(scenario, OfferImportScenario::PromotedEpisodeWithAdditional) {
+                SqlRuntime::execute_write(
                 &fixture.datastore,
                 "fixture_additional_episode_file",
                 "UPDATE file_episode_map SET role = 'additional' WHERE file_id = {} AND episode_id = 'linked-episode'",
                 vec![SqlArg::Text(file.id.clone())],
             ).await.unwrap();
+            }
             if matches!(scenario, OfferImportScenario::ForeignEpisodeFile) {
                 SqlRuntime::execute_write(
                     &fixture.datastore,
@@ -4099,7 +4110,16 @@ async fn check_occupied_offer_destination(
                 .await
                 .unwrap();
             }
-            if matches!(scenario, OfferImportScenario::CompetingPrimary) {
+            if matches!(
+                scenario,
+                OfferImportScenario::CompetingPrimary
+                    | OfferImportScenario::PromotedEpisodeWithAdditional
+            ) {
+                let role = if matches!(scenario, OfferImportScenario::CompetingPrimary) {
+                    "primary"
+                } else {
+                    "additional"
+                };
                 let primary_path = fixture.library.path().join("fixture-primary.mkv");
                 tokio::fs::write(&primary_path, &bytes).await.unwrap();
                 let primary_id = fixture
@@ -4115,8 +4135,8 @@ async fn check_occupied_offer_destination(
                 SqlRuntime::execute_write(
                     &fixture.datastore,
                     "fixture_competing_episode_primary",
-                    "INSERT INTO file_episode_map (file_id, episode_id, role) VALUES ({}, 'linked-episode', 'primary')",
-                    vec![SqlArg::Text(primary_id)],
+                    "INSERT INTO file_episode_map (file_id, episode_id, role) VALUES ({}, 'linked-episode', {})",
+                    vec![SqlArg::Text(primary_id), SqlArg::Text(role.into())],
                 ).await.unwrap();
             }
         }
@@ -4162,7 +4182,17 @@ async fn check_occupied_offer_destination(
             .iter()
             .find(|row| row.media_file.id == file.id)
             .unwrap();
-        let recovered = matches!(scenario, OfferImportScenario::UnpromotedEpisodeFile);
+        let recovered = matches!(
+            scenario,
+            OfferImportScenario::UnpromotedEpisodeFile
+                | OfferImportScenario::PromotedEpisodeWithAdditional
+        );
+        if matches!(scenario, OfferImportScenario::PromotedEpisodeWithAdditional) {
+            assert!(
+                rows.iter()
+                    .any(|row| row.media_file.id != file.id && !row.media_file.role.is_primary())
+            );
+        }
         assert_eq!(row.media_file.role.is_primary(), recovered);
         if matches!(scenario, OfferImportScenario::CompetingPrimary) {
             assert!(
