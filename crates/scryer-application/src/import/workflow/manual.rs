@@ -4950,6 +4950,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             &parsed,
             &target_episodes,
             &target_episodes,
+            false,
             season_num,
             &ep_num_str,
             episode.absolute_number.as_deref(),

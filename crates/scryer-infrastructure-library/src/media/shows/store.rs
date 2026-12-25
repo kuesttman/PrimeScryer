@@ -20,6 +20,7 @@ use super::bridge_cache::AnimeNumberingBridgeCache;
 use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
+use crate::media::catalog_sources::{EpisodeNumberChanges, record_bridge_change_tx};
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie tags are the same bag with the same rules as a title's, so the
@@ -574,6 +575,9 @@ impl ShowRepository for ShowStore {
                     {
                         return Ok(false);
                     }
+                    // The catalog comparison reads the bridge; see
+                    // `numbering_changes`.
+                    record_bridge_change_tx(tx, &title_id).await?;
                     // The search projection carries the bridge's cour names, so
                     // it is restated in the same transaction: a release named
                     // after a cour has to find the title through the
@@ -620,6 +624,9 @@ impl ShowRepository for ShowStore {
             let episode = episode.clone();
             Box::pin(async move {
                 insert_episode_tx(tx, &episode).await?;
+                let mut numbers = EpisodeNumberChanges::default();
+                numbers.created(&episode);
+                numbers.record_tx(tx).await?;
                 Ok(episode)
             })
         })
@@ -631,7 +638,12 @@ impl ShowRepository for ShowStore {
         SqlRuntime::run_in_transaction(&self.datastore, "update_episode", move |tx| {
             let episode_id = episode_id.clone();
             let update = update.clone();
-            Box::pin(async move { update_episode_tx(tx, &episode_id, update).await })
+            Box::pin(async move {
+                let mut numbers = EpisodeNumberChanges::default();
+                let episode = update_episode_tx(tx, &episode_id, update, &mut numbers).await?;
+                numbers.record_tx(tx).await?;
+                Ok(episode)
+            })
         })
         .await
     }
@@ -647,17 +659,26 @@ impl ShowRepository for ShowStore {
                     let chunk = Arc::clone(&shared);
                     Box::pin(async move {
                         let mut applied = Vec::with_capacity(chunk.len());
+                        let mut numbers = EpisodeNumberChanges::default();
+                        let mut locked = false;
                         for write in chunk.iter() {
                             applied.push(match write {
                                 EpisodeWrite::Create(episode) => {
                                     insert_episode_tx(tx, episode).await?;
+                                    numbers.created(episode);
                                     episode.clone()
                                 }
                                 EpisodeWrite::Update { episode_id, update } => {
-                                    update_episode_tx(tx, episode_id, update.clone()).await?
+                                    if !locked {
+                                        lock_updated_episodes_tx(tx, &chunk).await?;
+                                        locked = true;
+                                    }
+                                    update_episode_tx(tx, episode_id, update.clone(), &mut numbers)
+                                        .await?
                                 }
                             });
                         }
+                        numbers.record_tx(tx).await?;
                         Ok(applied)
                     })
                 },
@@ -735,7 +756,9 @@ impl ShowRepository for ShowStore {
         if updates.is_empty() {
             return Ok(0);
         }
-        let updates = updates.to_vec();
+        let mut updates = updates.to_vec();
+        // The order `lock_updated_episodes_tx` takes the rows in.
+        updates.sort_by(|a, b| a.episode_id.cmp(&b.episode_id));
         SqlRuntime::run_in_transaction(&self.datastore, "update_episode_image_urls", move |tx| {
             let updates = updates.clone();
             Box::pin(async move {
@@ -2450,8 +2473,47 @@ async fn delete_collections_for_title_tx(tx: &mut SqlTx<'_>, title_id: &str) -> 
     Ok(())
 }
 
+/// The lock a read takes on the episodes the transaction is about to write
+/// back. PostgreSQL lets another writer commit between the read and the write,
+/// which would then restore the values of the older read, a number included.
+/// It is the lock the `UPDATE` itself takes, so rows that only reference the
+/// episode do not wait for it. SQLite has one writer at a time.
+fn episode_write_lock(tx: &SqlTx<'_>) -> &'static str {
+    if matches!(tx, SqlTx::Postgres(_)) {
+        " FOR NO KEY UPDATE"
+    } else {
+        ""
+    }
+}
+
+/// Locks every episode the chunk updates, in id order, so two chunks that
+/// share episodes wait for each other instead of deadlocking.
+async fn lock_updated_episodes_tx(tx: &mut SqlTx<'_>, chunk: &[EpisodeWrite]) -> AppResult<()> {
+    if !matches!(tx, SqlTx::Postgres(_)) {
+        return Ok(());
+    }
+    let ids: Vec<SqlArg> = chunk
+        .iter()
+        .filter_map(|write| match write {
+            EpisodeWrite::Update { episode_id, .. } => Some(SqlArg::Text(episode_id.clone())),
+            EpisodeWrite::Create(_) => None,
+        })
+        .collect();
+    let sql = format!(
+        "SELECT id FROM episodes WHERE id IN ({}) ORDER BY id COLLATE \"C\"{}",
+        bind_placeholders(ids.len()),
+        episode_write_lock(tx)
+    );
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &ids).await?;
+    Ok(())
+}
+
+/// Reads an episode to write it back; see [`episode_write_lock`].
 async fn load_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<Option<Episode>> {
-    let sql = format!("SELECT {EPISODE_COLUMNS} FROM episodes WHERE id = {{}}");
+    let sql = format!(
+        "SELECT {EPISODE_COLUMNS} FROM episodes WHERE id = {{}}{}",
+        episode_write_lock(tx)
+    );
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         &sql,
@@ -2497,10 +2559,12 @@ async fn insert_episode_tx(tx: &mut SqlTx<'_>, episode: &Episode) -> AppResult<(
 /// refresh holds the writer gate at a time.
 const EPISODE_WRITE_CHUNK: usize = 100;
 
+/// Updates the episode, and notes in `numbers` when it got another number.
 async fn update_episode_tx(
     tx: &mut SqlTx<'_>,
     episode_id: &str,
     update: EpisodeUpdate,
+    numbers: &mut EpisodeNumberChanges,
 ) -> AppResult<Episode> {
     if !update.has_changes() {
         return Err(AppError::validation_refused(
@@ -2516,8 +2580,24 @@ async fn update_episode_tx(
         )
     })?;
 
+    let before = (update.season_number.is_some() || update.episode_number.is_some()).then(|| {
+        (
+            episode.season_number.clone(),
+            episode.episode_number.clone(),
+        )
+    });
     apply_episode_update(&mut episode, update);
     persist_episode_tx(tx, &episode).await?;
+    if let Some((season, number)) = before {
+        numbers.renumbered(
+            &episode.title_id,
+            (season.as_deref(), number.as_deref()),
+            (
+                episode.season_number.as_deref(),
+                episode.episode_number.as_deref(),
+            ),
+        );
+    }
     Ok(episode)
 }
 
@@ -4572,7 +4652,8 @@ mod collection_ordered_path_tests {
         })
     }
 
-    /// An `episodes` table holding three stored episodes.
+    /// An `episodes` table holding three stored episodes, and the fork's own
+    /// tables, where the store records the episodes it creates.
     async fn episode_write_pool() -> sqlx::SqlitePool {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -4595,6 +4676,12 @@ mod collection_ordered_path_tests {
         .execute(&pool)
         .await
         .expect("create episodes table");
+        scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .expect("the fork's migration track applies");
         let store = sqlite_show_store(&pool);
         for number in 1..=3 {
             let mut stored = fixture_episode(&format!("stored-{number}"), number);

@@ -1401,7 +1401,7 @@ impl TitleRepository for MockTitleRepo {
 
     async fn list_titles_due_for_hydration(
         &self,
-        _limit: usize,
+        limit: usize,
         excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<PendingTitleHydration>> {
         Ok(self
@@ -1422,6 +1422,7 @@ impl TitleRepository for MockTitleRepo {
                         }
                     }
             })
+            .take(limit)
             .cloned()
             .map(|title| PendingTitleHydration {
                 title,

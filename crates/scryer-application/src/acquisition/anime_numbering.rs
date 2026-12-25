@@ -2027,6 +2027,40 @@ pub(crate) fn translate_release_numbering(
     resolution
 }
 
+/// Resolve a whole TMDB release season without falling back to literal coverage.
+pub(crate) fn tmdb_release_season_pack(
+    bridge: &AnimeNumberingBridge,
+    title: &Title,
+    episodes: &[Episode],
+    season: u32,
+) -> Option<NumberingCandidate> {
+    if bridge.source != NumberingBridgeSource::TmdbRelease {
+        return None;
+    }
+    let mut parsed = ParsedEpisodeMetadata {
+        season: Some(season),
+        full_season: true,
+        release_type: ParsedEpisodeReleaseType::SeasonPack,
+        ..Default::default()
+    };
+    match translate_parsed_episode_numbering(
+        Some(bridge),
+        title,
+        episodes,
+        &mut parsed,
+        "",
+        &[],
+        None,
+    ) {
+        NumberingResolution::Resolved(candidate)
+            if candidate.kind == NumberingCandidateKind::TmdbRelease =>
+        {
+            Some(candidate)
+        }
+        _ => None,
+    }
+}
+
 /// [`translate_release_numbering`] for a lane that applies only the TMDB release
 /// order. A bridge from another source is not read here, but it still tells
 /// [`season_absolute_candidate`] when a number belongs to a season it describes,

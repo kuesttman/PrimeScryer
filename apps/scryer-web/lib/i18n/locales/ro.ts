@@ -14391,6 +14391,59 @@ const ro: LocaleDictionary = {
     "Fișierele folosesc sezoanele comunității",
   "pendingImports.layoutChoice.failed":
     "Salvarea numerotării bibliotecii a eșuat.",
+  "pendingImports.review.start": "Verifică unul câte unul",
+  "pendingImports.review.backToList": "Înapoi la listă",
+  "pendingImports.review.position": "Se verifică {{current}} din {{total}}",
+  "pendingImports.review.skip": "Omite",
+  "pendingImports.review.dossierTitle": "Dosarul fișierului",
+  "pendingImports.review.queuedSince": "În coadă din",
+  "pendingImports.review.scannerRead": "Ce a citit scanarea",
+  "pendingImports.review.readQuery": "Text căutat",
+  "pendingImports.review.readPathId": "Id în cale",
+  "pendingImports.review.scannerSearches": "Căutările făcute de scanare",
+  "pendingImports.review.attemptNoResults": "niciun rezultat",
+  "pendingImports.review.attemptResultsOne": "1 rezultat",
+  "pendingImports.review.attemptResultsOther": "{{count}} rezultate",
+  "pendingImports.review.titleQuestion": "Ce titlu este acesta?",
+  "pendingImports.review.episodeQuestion": "Ce episod este acesta?",
+  "pendingImports.review.otherQuestion": "Alt tip de decizie",
+  "pendingImports.review.otherHelp":
+    "Acest element are nevoie de o decizie privind folderul sau numerotarea, nu identitatea. Se rezolvă în listă.",
+  "pendingImports.review.showInList": "Arată în listă",
+  "pendingImports.review.scannerSuggestion": "Sugestia scanării",
+  "pendingImports.review.noSuggestion":
+    "Scanarea nu are nicio sugestie pentru acest fișier.",
+  "pendingImports.review.acceptSuggestion": "Acceptă sugestia",
+  "pendingImports.review.chooseOther": "Alege alte episoade",
+  "pendingImports.review.markUnknown": "Marchează ca necunoscut",
+  "pendingImports.review.unknownConfirmTitle": "Marcați ca necunoscut?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Elementul trece la Importuri ignorate. Niciun fișier nu este mutat, redenumit sau șters, iar elementul poate fi potrivit mai târziu.",
+  "pendingImports.review.resolvedElsewhere":
+    "Altcineva a rezolvat deja acest element. Coada a fost reîmprospătată.",
+  "pendingImports.review.shortcuts": "Comenzi rapide de la tastatură",
+  "pendingImports.review.shortcutItem": "Omite / anterior",
+  "pendingImports.review.shortcutCandidate": "Candidat",
+  "pendingImports.review.shortcutAccept": "Acceptă",
+  "pendingImports.review.shortcutUnknown": "Necunoscut",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidatul {{current}} din {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Asocierea acestui element cu un titlu necesită permisiunea „{{permission}}” în această bibliotecă. Îl poți omite sau marca drept necunoscut.",
+  "pendingImports.review.evidence.pathId":
+    "Id-ul din cale se potrivește: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Anul se potrivește: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Anul diferă: {{candidate}}, fișierul indică {{file}}",
+  "pendingImports.review.evidence.scanResult": "Găsit de scanare",
+  "pendingImports.reason.episode_lookup_failed":
+    "Titlul este cunoscut, dar episodul nu a putut fi identificat",
+  "pendingImports.reason.no_metadata_search_results":
+    "Căutarea în metadate nu a returnat rezultate",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Căutarea în metadate a returnat candidați, dar niciunul nu a putut fi acceptat automat",
+  "pendingImports.reason.metadata_search_failed":
+    "Căutarea în metadate a eșuat în timpul scanării",
   "settings.lifecycleExecutionReason.playbackHold":
     "Reținut: acest titlu rulează pe un server media.",
   "settings.lifecycleExecutionReason.playbackUnknown":

@@ -1,4 +1,4 @@
-fn parsed_release_season_pack_season(parsed: &crate::ParsedReleaseMetadata) -> Option<u32> {
+pub(crate) fn parsed_release_season_pack_season(parsed: &crate::ParsedReleaseMetadata) -> Option<u32> {
     parsed.episode.as_ref().and_then(|episode| {
         (episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
             && !episode.is_season_extra)
@@ -13,6 +13,24 @@ fn candidate_is_season_pack_for_season(candidate: &IndexerSearchResult, season_n
 
     parsed_release_season_pack_season(parsed) == Some(season_num)
 }
+pub(crate) fn release_pack_matches_exact_scope(
+    candidate: &IndexerSearchResult,
+    release_season: u32,
+    episode_ids: &[String],
+) -> bool {
+    let Some(SubmissionScope::EpisodeSet { episode_ids: covered }) = &candidate.coverage_scope else {
+        return false;
+    };
+    let sorted = |ids: &[String]| {
+        let mut ids = ids.to_vec();
+        ids.sort_unstable();
+        ids
+    };
+    sorted(covered) == sorted(episode_ids)
+        && parsed_release_season_pack_season(&crate::parse_release_metadata(&candidate.title))
+            == Some(release_season)
+}
+
 #[derive(Clone, Debug, Default)]
 struct FailedReleaseAttribution {
     title: Option<Title>,
@@ -204,43 +222,85 @@ async fn mark_wanted_item_failed_without_reacquire(
             err
         })
 }
+#[derive(Default)]
+struct FailedSeasonPackCoverage {
+    literal_seasons: HashSet<u32>,
+    translated_episode_ids: HashSet<String>,
+}
+
+impl FailedSeasonPackCoverage {
+    fn record(
+        &mut self,
+        title: &Title,
+        bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+        episodes: &[Episode],
+        release_name: &str,
+    ) {
+        use crate::anime_numbering::{NumberingCandidateKind, NumberingResolution};
+        let mut parsed = crate::parse_release_metadata(release_name);
+        let Some(literal_season) = parsed_release_season_pack_season(&parsed) else {
+            return;
+        };
+        match crate::anime_numbering::translate_release_numbering(bridge, title, episodes, &mut parsed, None) {
+            NumberingResolution::Resolved(candidate) if candidate.kind == NumberingCandidateKind::TmdbRelease => {
+                self.translated_episode_ids.extend(candidate.episode_ids);
+            }
+            NumberingResolution::Unchanged => {
+                self.literal_seasons.insert(literal_season);
+            }
+            _ => {}
+        }
+    }
+}
+
 async fn load_recent_failed_season_pack_seasons_for_title(
     app: &AppUseCase,
-    title_id: &str,
+    title: &Title,
+    reads: &crate::acquisition::title_reads::TitleCatalogReads,
     now: &DateTime<Utc>,
-) -> HashSet<u32> {
+) -> AppResult<FailedSeasonPackCoverage> {
+    let title_id = &title.id;
     let cutoff = *now - Duration::minutes(FAILED_GRAB_RESEARCH_COOLDOWN_MINUTES);
 
     // Every hard failure writes a per-title blocklist entry, so the cooldown
     // reads recent entries (newest first) rather than the failed-attempt log,
     // which is history/audit only and never gates.
-    match app
+    let entries = match app
         .services
         .workflow
         .blocklist_repo
         .list_for_title(title_id, 200)
         .await
     {
-        Ok(entries) => entries
-            .into_iter()
-            .filter_map(|entry| {
-                let release_name = entry.release_name;
-                let created_at = crate::quality_profile::parse_published_at(&entry.created_at)?;
-                (created_at >= cutoff)
-                    .then(|| crate::parse_release_metadata(&release_name))
-                    .and_then(|parsed| parsed_release_season_pack_season(&parsed))
-            })
-            .collect(),
+        Ok(entries) => entries,
         Err(err) => {
             warn!(
                 title_id,
                 error = %err,
                 "failed to load recent failed season pack blocklist entries"
             );
-            HashSet::new()
+            return Ok(FailedSeasonPackCoverage::default());
+        }
+    };
+    // The wanted subject has already loaded this bridge with error propagation.
+    let bridge = reads.cached_anime_numbering_bridge()
+        .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease);
+    let catalog = if bridge.is_some() {
+        reads.episodes(app).await?
+    } else {
+        Arc::default()
+    };
+    let mut coverage = FailedSeasonPackCoverage::default();
+    for entry in entries {
+        if crate::quality_profile::parse_published_at(&entry.created_at)
+            .is_some_and(|created_at| created_at >= cutoff)
+        {
+            coverage.record(title, bridge, &catalog, &entry.release_name);
         }
     }
+    Ok(coverage)
 }
+
 /// Scopes read per page while collecting a title's mismatch-recovery scopes.
 const MISMATCH_RECOVERY_PAGE_SIZE: i64 = 200;
 

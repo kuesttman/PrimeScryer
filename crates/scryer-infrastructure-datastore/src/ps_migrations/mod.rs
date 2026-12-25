@@ -117,12 +117,32 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
     },
     PsMigration {
         version: 4,
-        description: "catalog_decision_episodes",
+        description: "catalog_decision_targets",
         sqlite: include_str!(
-            "../../../scryer/src/db/primescryer/sqlite/0004_catalog_decision_episodes.sql"
+            "../../../scryer/src/db/primescryer/sqlite/0004_catalog_decision_targets.sql"
         ),
         postgres: include_str!(
-            "../../../scryer/src/db/primescryer/postgres/0004_catalog_decision_episodes.sql"
+            "../../../scryer/src/db/primescryer/postgres/0004_catalog_decision_targets.sql"
+        ),
+    },
+    PsMigration {
+        version: 5,
+        description: "catalog_numbering_changes",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0005_catalog_numbering_changes.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0005_catalog_numbering_changes.sql"
+        ),
+    },
+    PsMigration {
+        version: 6,
+        description: "catalog_decision_episodes",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0006_catalog_decision_episodes.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0006_catalog_decision_episodes.sql"
         ),
     },
 ];
