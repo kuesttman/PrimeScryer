@@ -2722,7 +2722,7 @@ async fn check_queued_offer_with_unreadable_evidence(prior_import: bool) {
     use scryer_application::catalog_sources::offer_downloads::OFFER_COMPLETION_PARAMETER;
     use scryer_domain::ImportStatus;
 
-    let fixture = Box::pin(prepare_offer_import_fixture(None, true)).await;
+    let mut fixture = Box::pin(prepare_offer_import_fixture(None, true)).await;
     let source = &fixture.manual_source;
     let app = &fixture.harness.app;
     let actor = &fixture.harness.actor;
@@ -2740,6 +2740,10 @@ async fn check_queued_offer_with_unreadable_evidence(prior_import: bool) {
         .unwrap();
         assert_eq!(result.decision, ImportDecision::Imported);
     }
+
+    // No tracker runs here. Closing its command channel makes the worker look
+    // the source up in the client instead of waiting for a reply.
+    drop(fixture.command_rx.take());
 
     let submissions = DownloadSubmissionStore::new(fixture.datastore.clone());
     let mut shadow = submissions
