@@ -210,6 +210,8 @@ pub mod scripts;
 mod security;
 mod services;
 mod settings;
+// PrimeScryer: remote storage behind a library root, read only.
+pub mod storage;
 pub mod stored_paths;
 pub mod subtitles;
 pub mod testing;
