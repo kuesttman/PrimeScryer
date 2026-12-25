@@ -234,7 +234,7 @@ impl Harness {
     /// `EXPLAIN QUERY PLAN`; PostgreSQL its `EXPLAIN` with sequential scans
     /// turned off for the transaction, so an index in the plan proves that
     /// index can serve the query.
-    pub(super) async fn plan(&self, sql: &str, args: Vec<SqlArg>) -> Vec<String> {
+    pub(crate) async fn plan(&self, sql: &str, args: Vec<SqlArg>) -> Vec<String> {
         if self.postgres_engine() {
             let sql = format!("EXPLAIN {sql}");
             SqlRuntime::run_in_transaction(&self.datastore, "catalog_store_test_plan", move |tx| {
