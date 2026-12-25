@@ -2244,6 +2244,7 @@ async fn exercise_catalog_http_offer_imports(postgres: Option<sqlx::PgPool>) {
         |pool| StoreDatastore::Postgres { pool: pool.clone() },
     );
     seed_typed_settings_definitions(&harness.ctx).await;
+    seed_library_settings_definitions(&harness.ctx).await;
     for category in ["movie", "series"] {
         harness
             .ctx
@@ -3363,9 +3364,36 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
         |pool| StoreDatastore::Postgres { pool: pool.clone() },
     );
     seed_typed_settings_definitions(&harness.ctx).await;
+    seed_library_settings_definitions(&harness.ctx).await;
     let library = tempfile::tempdir().unwrap();
     configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
     let recycle = tempfile::tempdir().unwrap();
+    harness
+        .ctx
+        .settings_store
+        .batch_ensure_setting_definitions(vec![
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "media".into(),
+                key_name: "recycle_bin.enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "media".into(),
+                key_name: "recycle_bin.path".into(),
+                data_type: "string".into(),
+                default_value_json: "null".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .unwrap();
+
     for (key, value) in [
         ("recycle_bin.enabled", "true".to_string()),
         ("recycle_bin.path", json!(recycle.path()).to_string()),
