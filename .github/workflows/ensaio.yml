@@ -1,0 +1,72 @@
+# Ensaio descartável: roda só um filtro de testes de integração. Nunca integrar.
+name: ensaio
+on:
+  push:
+    branches: ["kuesttman/ensaio-**"]
+permissions:
+  contents: read
+concurrency:
+  group: ensaio-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  RUST_MIN_STACK: "16777216"
+jobs:
+  ensaio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: scryer
+          POSTGRES_PASSWORD: scryer
+          POSTGRES_DB: scryer
+          POSTGRES_INITDB_ARGS: --set max_locks_per_transaction=1024
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scryer -d scryer"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@localhost:5432/scryer?sslmode=disable
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v2.6.5
+      - name: Dependências do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold nasm b3sum zstd
+      - run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: test
+          save-if: false
+      - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
+        with:
+          tool: nextest
+      - name: Testes dos pacotes focados
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: |
+          sudo fallocate -l 16G /mnt/swap16 && sudo chmod 600 /mnt/swap16 && sudo mkswap /mnt/swap16 >/dev/null && sudo swapon /mnt/swap16
+          free -m
+          (while sleep 15; do echo "mem $(free -m | awk '/Mem:/{print $7" MB livres"} /Swap:/{print "swap "$3" MB"}' | xargs)"; done) &
+          PACOTES="scryer-release-parser scryer-domain"
+          args=(); for p in $PACOTES; do args+=(-p "$p"); done
+          status=0
+          cargo nextest run --locked --no-fail-fast "${args[@]}" || status=1
+          cargo nextest run --locked --no-fail-fast "${args[@]}" --run-ignored only --no-tests pass -E 'test(/postgres/) & !test(/benchmark|timing|measure/)' || status=1
+          exit $status
