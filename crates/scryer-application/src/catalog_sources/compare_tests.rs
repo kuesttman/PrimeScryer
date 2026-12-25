@@ -1692,7 +1692,7 @@ fn psc77d_title_only_accept_uses_translations_for_episodic_offers() {
 }
 
 #[test]
-fn policy_v2_holds_the_numbers_of_the_model() {
+fn policy_v3_holds_the_numbers_of_the_model() {
     let policy = CATALOG_COMPARE_V3;
     assert_eq!(policy.version(), "catalog-compare-v3");
     assert_eq!(CATALOG_COMPARE_V1.version(), "catalog-compare-v1");

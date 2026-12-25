@@ -15,22 +15,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
 use scryer_application::catalog_sources::comparison_ports::{
-    CatalogComparisonRepository, ClearOutcome, ComparisonFields, ComparisonPage, DecisionFields,
-    RecomputeOutcome, VerdictCounts,
+    BatchWriteOutcome, CatalogComparisonRepository, ClearOutcome, ComparisonBatchWrite,
+    ComparisonFields, ComparisonPage, DecisionFields, RecomputeOutcome, RoundCompletion,
+    RoundStart, VerdictCounts,
 };
 use scryer_application::catalog_sources::refusal;
 use scryer_application::catalog_sources::{
-    CatalogComparisonPhase, CatalogSourceEvent, CatalogSourceJob, ComparisonPhasePorts,
-    DecideInput, ImdbRelation, LocalFacts, LocalFactsCollectError, LocalFactsCollector,
-    LocalFactsError, LocalFactsRequest, LocalTitle, LocalTitleKind, MatchVerdict, Possession,
-    ReviewDecision, SyncRunOutcome,
+    CATALOG_COMPARE_V2, CatalogComparisonPhase, CatalogSourceEvent, CatalogSourceJob,
+    ComparisonPhasePorts, DecideInput, ImdbRelation, LocalFacts, LocalFactsCollectError,
+    LocalFactsCollector, LocalFactsError, LocalFactsRequest, LocalTitle, LocalTitleKind,
+    MatchVerdict, Possession, ReviewDecision, SyncRunOutcome, compare,
 };
 use scryer_application::{AppError, TitleRepository};
 use scryer_domain::title_spelling::title_lookup_form;
-use scryer_domain::{MediaFacet, Title};
+use scryer_domain::{AnimeCommunitySeason, AnimeCommunitySeasonRange, MediaFacet, Title};
 
-use super::Harness;
 use super::services::{Area, EmptyCatalog, bounded, films};
+use super::{Harness, now};
 use crate::media::catalog_local_facts::CatalogLocalFactsStore;
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRow};
@@ -42,6 +43,7 @@ on_both_engines_with_catalog!(
     decisions_end_a_running_round_and_apply_in_the_next,
     service_refusals_are_coded,
     psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions,
+    psc77d_v3_recomputes_an_uncertain_v2_episode,
 );
 
 on_both_engines!(
@@ -512,6 +514,7 @@ struct MatchRow {
     reason_code: Option<String>,
     confidence: i64,
     target_title_id: Option<String>,
+    target_episode_id: Option<String>,
     decision: Option<String>,
     in_plan: i64,
     in_review: i64,
@@ -522,7 +525,7 @@ struct MatchRow {
 async fn match_of(harness: &Harness, snapshot_id: &str, offer_key: &str) -> MatchRow {
     let rows = harness
         .rows(
-            "SELECT verdict, reason_code, target_title_id, decision, policy_version,
+            "SELECT verdict, reason_code, target_title_id, target_episode_id, decision, policy_version,
                     CAST(confidence AS BIGINT) AS confidence,
                     CAST(in_plan AS BIGINT) AS in_plan,
                     CAST(in_review AS BIGINT) AS in_review,
@@ -540,6 +543,7 @@ async fn match_of(harness: &Harness, snapshot_id: &str, offer_key: &str) -> Matc
         reason_code: row.opt_text("reason_code").expect("text"),
         confidence: row.i64("confidence").expect("confidence"),
         target_title_id: row.opt_text("target_title_id").expect("text"),
+        target_episode_id: row.opt_text("target_episode_id").expect("text"),
         decision: row.opt_text("decision").expect("text"),
         in_plan: row.i64("in_plan").expect("in_plan"),
         in_review: row.i64("in_review").expect("in_review"),
@@ -1538,6 +1542,105 @@ async fn an_idle_tick_writes_nothing(harness: &Harness) {
     assert_eq!(completed_stamp(harness, &snapshot).await, completed_at);
 }
 
+async fn psc77d_v3_recomputes_an_uncertain_v2_episode(harness: &Harness) {
+    add_title(
+        harness,
+        "series-signal",
+        "Signal Fire",
+        MediaFacet::Series,
+        None,
+    )
+    .await;
+    add_episode(harness, "ep-signal-18", "series-signal", "1", "18").await;
+    let seasons = [AnimeCommunitySeason {
+        index: 2,
+        episode_count: Some(15),
+        ranges: vec![AnimeCommunitySeasonRange {
+            community_episode_start: 1,
+            community_episode_end: Some(15),
+            tvdb_season: 1,
+            tvdb_episode_start: 14,
+            tvdb_episode_end: Some(28),
+        }],
+        ..Default::default()
+    }];
+    harness
+        .exec(
+            "INSERT INTO title_anime_numbering_bridges
+         (title_id, generated_on, updated_at, source, seasons_json)
+         VALUES ('series-signal', 'fixture', '2026-01-01T00:00:00Z', 'tmdb_release', {})",
+            vec![SqlArg::Text(serde_json::to_string(&seasons).unwrap())],
+        )
+        .await;
+
+    let collector = Arc::new(CatalogLocalFactsStore::new(harness.datastore.clone()));
+    let area = Area::with_collector(harness, collector.clone())
+        .recovered()
+        .await;
+    let source = area.source("Release numbering catalog").await;
+    let list = format!(
+        "#EXTM3U\n#EXTINF:-1 group-title=\"Series\",Signal Fire S02E05\n\
+         https://example.invalid/series/{USER}/{PASS}/signal.mkv\n"
+    );
+    let snapshot = snapshot_of(&area.sync(&source.id, list.into_bytes(), false).await);
+    let key = key_of(harness, &snapshot, "Signal Fire", Some(5)).await;
+    let store = &harness.store;
+    let RoundStart::Started(round) = store
+        .start_comparison_round(&source.id, &snapshot)
+        .await
+        .unwrap()
+    else {
+        panic!("v2 round should start");
+    };
+    let batch = store.read_comparison_batch(&round).await.unwrap();
+    let [offer] = batch.offers.as_slice() else {
+        panic!("expected one offer");
+    };
+    let request = LocalFactsRequest {
+        offer: offer.compare_offer(),
+        accepted: None,
+    };
+    let facts = collector.collect(&[request]).await.unwrap();
+    let row = offer
+        .match_row(
+            compare(&request.offer, &facts[0], None, &CATALOG_COMPARE_V2),
+            round.run,
+            &CATALOG_COMPARE_V2,
+            now(),
+        )
+        .unwrap();
+    let BatchWriteOutcome::Written(round) = store
+        .write_comparison_batch(ComparisonBatchWrite {
+            round,
+            last_ordinal: offer.ordinal,
+            rows: vec![row],
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("v2 batch should be written");
+    };
+    assert!(matches!(
+        store
+            .complete_comparison_round(&round, &CATALOG_COMPARE_V2, now())
+            .await
+            .unwrap(),
+        RoundCompletion::Completed(_)
+    ));
+    let stale = match_of(harness, &snapshot, &key).await;
+    assert_eq!(stale.policy_version, "catalog-compare-v2");
+    assert_eq!(stale.verdict, "uncertain");
+    assert_eq!(stale.target_episode_id, None);
+
+    let tick = area.runtime.job.tick().await.expect("v3 recomputation");
+    assert_eq!(tick.comparisons_completed, 1);
+    let current = match_of(harness, &snapshot, &key).await;
+    assert_eq!(current.policy_version, "catalog-compare-v3");
+    assert_eq!(current.run, round.run + 1);
+    assert_eq!(current.verdict, "missing");
+    assert_eq!(current.target_episode_id.as_deref(), Some("ep-signal-18"));
+}
+
 async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions(
     harness: &Harness,
 ) {
@@ -1546,9 +1649,9 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
     let area = Area::with_collector(harness, collector.clone())
         .recovered()
         .await;
-    let source = area.source("Legacy v1 catalog").await;
+    let source = area.source("Legacy v2 catalog").await;
 
-    // 1 500 offers: the first 5 exercise v2 rules (five-year mismatch,
+    // 1 500 offers: the first 5 exercise comparison rules (five-year mismatch,
     // movie-vs-series conflict, ambiguous twins, and decided keys) plus
     // 1 495 filler movies so recomputation crosses the 1 000-offer budget.
     let mut list = String::from("#EXTM3U\n");
@@ -1599,7 +1702,7 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
         .expect("ignore stored");
 
     // Run a full round with the current job, then stamp it as completed under
-    // catalog-compare-v2 (simulating rows persisted before upgrading to v2).
+    // catalog-compare-v2 (simulating rows persisted before upgrading to v3).
     area.runtime.job.tick().await.expect("initial round runs");
     assert_eq!(comparison_of(harness, &snapshot).await.status, "complete");
     harness
@@ -1632,7 +1735,7 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
     let job = job_with_budget(&area, collector, 1_000);
     assert!(job.has_work().await.expect("reads"));
 
-    let first = job.tick().await.expect("first v2 tick");
+    let first = job.tick().await.expect("first v3 tick");
     assert_eq!(first.offers_compared, 1_000, "{first:?}");
     assert_eq!(first.comparisons_completed, 0, "{first:?}");
     let mid = comparison_of(harness, &snapshot).await;
@@ -1641,7 +1744,7 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
         ("running", 2, 1_000)
     );
 
-    let second = job.tick().await.expect("second v2 tick");
+    let second = job.tick().await.expect("second v3 tick");
     assert_eq!(second.offers_compared, 500, "{second:?}");
     assert_eq!(second.comparisons_completed, 1, "{second:?}");
     let done = comparison_of(harness, &snapshot).await;
@@ -1651,7 +1754,7 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
     );
     assert_eq!(done.policy_version.as_deref(), Some("catalog-compare-v3"));
 
-    // Hard conflicts moved out of review and became not_in_catalog under v2.
+    // Hard conflicts moved out of review and became not_in_catalog under v3.
     for key in [&year_conflict, &kind_conflict] {
         let row = match_of(harness, &snapshot, key).await;
         assert_eq!(row.verdict, "not_in_catalog", "{key}");
@@ -1660,7 +1763,7 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
         assert_eq!(row.policy_version, "catalog-compare-v3", "{key}");
     }
 
-    // Every stored user decision survived and stayed applied in v2.
+    // Every stored user decision survived and stayed applied in v3.
     let accepted = match_of(harness, &snapshot, &twin).await;
     assert_eq!(accepted.verdict, "missing");
     assert_eq!(accepted.target_title_id.as_deref(), Some("movie-twin-a"));
@@ -1688,7 +1791,7 @@ async fn psc77d_v2_comparisons_recompute_within_budget_preserving_user_decisions
         .expect("decisions read");
     assert_eq!(decisions.decisions.len(), 3);
 
-    // Once on v2, the job is idle and performs no writes.
+    // Once on v3, the job is idle and performs no writes.
     area.store.clear();
     assert!(!job.has_work().await.expect("reads"));
     let idle = job.tick().await.expect("idle tick");

@@ -178,6 +178,7 @@ on_both_engines!(
     psc77d_unreadable_bridge_fails_the_batch,
     psc77d_standard_literal_season_blocks_translation,
     psc77d_translated_lookup_uses_episode_indexes,
+    psc77d_only_episodic_offers_collect_translations,
 );
 
 /// The batch reads in one transaction: a title removed by another connection
@@ -2031,6 +2032,40 @@ async fn psc77d_bridge_reads_are_batched(datastore: StoreDatastore) {
     );
 }
 
+async fn psc77d_only_episodic_offers_collect_translations(datastore: StoreDatastore) {
+    let id = "series-harbor";
+    seed_every_read(&datastore).await;
+    add_episode(&datastore, "ep-1-18", id, "1", "18").await;
+    psc77d_write_bridge(
+        &datastore,
+        id,
+        NumberingBridgeSource::TmdbRelease,
+        serde_json::to_string(&[psc77d_season()]).unwrap(),
+    )
+    .await;
+    let harbor = form("Harbor Lights");
+    let release = episode(&harbor, 2, 5, None);
+    let facts = collect(
+        &datastore,
+        &[
+            plain(CompareOffer {
+                kind: OfferKind::Movie,
+                ..release
+            }),
+            plain(CompareOffer {
+                kind: OfferKind::Unknown,
+                ..release
+            }),
+            plain(release),
+        ],
+    )
+    .await;
+    for non_episode in &facts[..2] {
+        assert!(title(non_episode, id).episodes.is_empty());
+    }
+    assert_eq!(episode_ids(title(&facts[2], id)), ["ep-1-18"]);
+}
+
 async fn psc77d_unreadable_bridge_fails_the_batch(datastore: StoreDatastore) {
     seed_every_read(&datastore).await;
     psc77d_write_bridge(
@@ -2635,7 +2670,7 @@ async fn explain(datastore: &StoreDatastore, sql: &str, settings: &str) -> Vec<S
 
 /// The catalog tables the reads touch, and the aliases the reads give them.
 /// None of them may be scanned whole.
-const SQLITE_NEVER_SCANNED: [&str; 20] = [
+const SQLITE_NEVER_SCANNED: [&str; 21] = [
     "titles",
     "title_search_terms",
     "title_external_ids",
@@ -2649,6 +2684,7 @@ const SQLITE_NEVER_SCANNED: [&str; 20] = [
     "b",
     "x",
     "ep",
+    "literal",
     "ev",
     "xs",
     "xm",
