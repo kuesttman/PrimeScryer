@@ -2725,10 +2725,7 @@ fn four_episode_release_bridge() -> scryer_domain::NumberingBridge {
     bridge
 }
 
-async fn mapped_release_pack_fixture(
-    script: Arc<Mutex<HashMap<u32, Vec<String>>>>,
-    added: bool,
-) -> SeriesPackFixture {
+async fn mapped_release_pack_fixture(script: SeasonPackScript, added: bool) -> SeriesPackFixture {
     series_profiles_fixture(SeriesProfilesSetup {
         name: "Mapped Reef",
         main_profile: cutoff_projection_test_profile("p1080", "1080P"),
@@ -3494,7 +3491,7 @@ async fn a_walk_reads_the_titles_pauses_once_for_all_its_release_packs() {
     assert!(query_scopes(&fixture.indexer).await.is_empty());
     assert_eq!(
         *fixture.wanted.paused_scope_reads.lock().await,
-        [fixture.title.id.clone()]
+        std::slice::from_ref(&fixture.title.id)
     );
 }
 

@@ -175,6 +175,10 @@ pub(super) struct RecordedIndexerSearch {
     pub(super) episode: Option<u32>,
 }
 
+/// Season-pack release titles by queried season; a test may change them while
+/// the client is in use.
+pub(super) type SeasonPackScript = Arc<Mutex<std::collections::HashMap<u32, Vec<String>>>>;
+
 #[derive(Default, Clone)]
 pub(super) struct TrackingIndexerClient {
     pub(super) searches: Arc<Mutex<Vec<RecordedIndexerSearch>>>,
@@ -187,8 +191,7 @@ pub(super) struct TrackingIndexerClient {
     pub(super) season_pack_titles: Vec<String>,
     /// The release titles answered per season-pack query; every other query
     /// comes back empty.
-    pub(super) scripted_season_packs:
-        Option<Arc<Mutex<std::collections::HashMap<u32, Vec<String>>>>>,
+    pub(super) scripted_season_packs: Option<SeasonPackScript>,
     pub(super) title_pack_titles: Vec<String>,
     pub(super) fail_scoped_queries: bool,
     /// Answer every query with no results at all (see [`returning_no_results`]).
