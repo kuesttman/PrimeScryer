@@ -3222,6 +3222,8 @@ fn psc77_tmdb_collision_checks_the_full_literal_episode_title() {
         ("The Return", "The Return (2)", "The.Return.Part.2"),
         ("The Return", "The Return (2)", "The.Return.Part.II"),
         ("The Return", "The Return (2)", "The.Return.Part.Two"),
+        ("The Return", "The Return (2)", "The.Return.II"),
+        ("The Return", "The Return (2)", "The.Return.Two"),
         ("The Return", "The Return (2)", "The.Return-Second"),
         ("The Return", "The Return (2)", "The.Return.3"),
         ("Night", "Night-Shift", "Night-Shift"),

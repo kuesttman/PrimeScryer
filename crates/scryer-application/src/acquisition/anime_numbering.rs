@@ -1539,19 +1539,25 @@ fn bridge_reading_is_corroborated(
                 .find(|episode| &episode.id == episode_id)
                 .and_then(|episode| episode.title.as_deref())
                 .is_some_and(|name| {
-                    raw.is_some_and(|raw| text_names_episode(raw, name))
-                        && (candidate.kind != NumberingCandidateKind::TmdbRelease
-                            || (has_distinct_episode_title_words(name)
-                                && !std::iter::once(input.title.name.as_str())
-                                    .chain(input.title.aliases.iter().map(String::as_str))
-                                    .chain(
-                                        input
-                                            .title
-                                            .tagged_aliases
-                                            .iter()
-                                            .map(|alias| alias.name.as_str()),
-                                    )
-                                    .any(|title| text_names_episode(title, name))))
+                    if candidate.kind != NumberingCandidateKind::TmdbRelease {
+                        return raw.is_some_and(|raw| text_names_episode(raw, name));
+                    }
+                    let normalized_name = crate::app_usecase_rss::normalize_for_matching(name);
+                    normalized_name.chars().count() >= 5
+                        && raw.is_some_and(|raw| {
+                            crate::app_usecase_rss::normalize_for_matching(raw) == normalized_name
+                        })
+                        && has_distinct_episode_title_words(name)
+                        && !std::iter::once(input.title.name.as_str())
+                            .chain(input.title.aliases.iter().map(String::as_str))
+                            .chain(
+                                input
+                                    .title
+                                    .tagged_aliases
+                                    .iter()
+                                    .map(|alias| alias.name.as_str()),
+                            )
+                            .any(|title| text_names_episode(title, name))
                 })
         })
     };
