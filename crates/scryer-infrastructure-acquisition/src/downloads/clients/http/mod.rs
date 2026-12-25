@@ -730,7 +730,7 @@ impl DownloadClient for HttpDownloadClient {
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
         let mut jobs: Vec<HttpJob> = self
             .engine
-            .jobs_where(|job| job.state == HttpJobState::Completed && !catalog_job(job))
+            .jobs_where(|job| job.state == HttpJobState::Completed)
             .await?
             .into_iter()
             .map(|(job, _)| job)
@@ -780,8 +780,7 @@ impl DownloadClient for HttpDownloadClient {
     }
 }
 
-// Catalog downloads stay in the download folder until import-by-offer is
-// installed. They still appear in the HTTP client's activity and history.
+// Catalog downloads carry the durable offer link in the native job.
 pub(super) fn catalog_job(job: &HttpJob) -> bool {
     job.files.iter().any(|file| {
         file.link_key
@@ -884,8 +883,7 @@ pub(crate) fn queue_item_for(
         delete_error_message: None,
         is_scryer_origin: true,
         source_provider: None,
-        tracked_state: (job.state == HttpJobState::Completed && catalog_job(job))
-            .then_some(scryer_domain::TrackedDownloadState::CompletedWithoutImport),
+        tracked_state: None,
         tracked_status: None,
         tracked_status_messages: if failed && job.error_reason.is_some() {
             job.error.iter().cloned().collect()

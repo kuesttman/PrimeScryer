@@ -20,6 +20,7 @@ use super::{
     time_arg, unreadable,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
+use scryer_infrastructure_sql::runtime::StoreDatastore;
 
 const TARGET_FIELDS: &str = "CASE WHEN d.decision = 'accept' THEN d.target_title_id
     WHEN d.decision IS NULL THEN m.target_title_id END AS target_title_id,
@@ -247,6 +248,55 @@ fn request_key(row: &RequestRow) -> (String, i64, String, String, String) {
 
 #[async_trait]
 impl CatalogOfferDownloadRepository for CatalogSourceStore {
+    async fn try_lock_offer_import(
+        &self,
+        _download_id: DownloadId,
+    ) -> AppResult<Option<Box<dyn Send>>> {
+        match &self.datastore {
+            StoreDatastore::Postgres { pool } => {
+                // The transaction owns only an advisory lock. Import writes
+                // use the ordinary store connections and are committed normally.
+                let mut tx = pool.begin().await.map_err(offer_lock_error)?;
+                let locked: bool =
+                    sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
+                        .bind("primescryer.offer-import")
+                        .fetch_one(&mut *tx)
+                        .await
+                        .map_err(offer_lock_error)?;
+                Ok(locked.then(|| Box::new(tx) as Box<dyn Send>))
+            }
+            StoreDatastore::Sqlite { pool, .. } => {
+                let database = pool.connect_options().get_filename().to_path_buf();
+                if database == std::path::Path::new(":memory:") {
+                    // An in-memory database is private to one process.
+                    return Ok(Some(Box::new(())));
+                }
+                tokio::task::spawn_blocking(move || {
+                    let mut lock_path = database
+                        .canonicalize()
+                        .map_err(offer_lock_error)?
+                        .into_os_string();
+                    lock_path.push(".ps-offer-import.lock");
+                    // One stable gate per SQLite database. Keeping the empty
+                    // file prevents two processes from locking different inodes.
+                    let file = std::fs::OpenOptions::new()
+                        .create(true)
+                        .truncate(false)
+                        .write(true)
+                        .open(lock_path)
+                        .map_err(offer_lock_error)?;
+                    match file.try_lock() {
+                        Ok(()) => Ok(Some(Box::new(file) as Box<dyn Send>)),
+                        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+                        Err(error) => Err(offer_lock_error(error)),
+                    }
+                })
+                .await
+                .map_err(offer_lock_error)?
+            }
+        }
+    }
+
     async fn offer_download_candidates(
         &self,
         ids: &[String],
@@ -648,6 +698,10 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         )
         .await
     }
+}
+
+fn offer_lock_error(_: impl std::fmt::Display) -> AppError {
+    AppError::Repository("could not acquire the catalog offer import lock".into())
 }
 
 fn closed_offer_key(

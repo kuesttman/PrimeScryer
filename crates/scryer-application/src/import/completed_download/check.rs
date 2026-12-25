@@ -241,6 +241,11 @@ pub(crate) async fn check_with_lookup(
         }
     }
 
+    if crate::catalog_sources::offer_downloads::is_offer_completion(&completed) {
+        td.reset_for_import_retry();
+        return;
+    }
+
     if !maybe_resolve_title_from_completed_download(app, td, &completed).await {
         return;
     }

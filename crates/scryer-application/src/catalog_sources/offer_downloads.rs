@@ -338,6 +338,16 @@ pub type ClosedOfferBatch<'a> = &'a (dyn Fn(Vec<(String, OfferKey)>) + Send + Sy
 /// Persistence boundary for the offer-to-download link.
 #[async_trait]
 pub trait CatalogOfferDownloadRepository: Send + Sync {
+    /// Owns import execution until dropped. A busy lock performs no writes.
+    async fn try_lock_offer_import(
+        &self,
+        _download_id: DownloadId,
+    ) -> AppResult<Option<Box<dyn Send>>> {
+        Err(crate::AppError::Repository(
+            "catalog import lock unavailable".into(),
+        ))
+    }
+
     /// Current offers and effective comparison targets, read in one batch.
     async fn offer_download_candidates(
         &self,

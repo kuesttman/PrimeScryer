@@ -10465,6 +10465,22 @@ pub trait ImportRepository: Send + Sync {
 
     async fn get_import_by_id(&self, id: &str) -> AppResult<Option<ImportRecord>>;
 
+    /// Runs under the cross-process offer-import guard. Only a live request
+    /// can enter processing; an interrupted processing request can resume.
+    async fn claim_offer_import_processing(&self, _id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "offer import processing claims unavailable".into(),
+        ))
+    }
+
+    /// A durable success for the canonical download, even if its queue state
+    /// has not yet caught up with the import result.
+    async fn completed_offer_import_result(&self, _id: &DownloadId) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "offer import results unavailable".into(),
+        ))
+    }
+
     /// Returns the canonical id durably attached to an import request, when
     /// one was available while it was queued.
     async fn canonical_download_id_for_import(&self, _id: &str) -> AppResult<Option<DownloadId>> {

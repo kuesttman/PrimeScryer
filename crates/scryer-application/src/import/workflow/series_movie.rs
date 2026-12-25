@@ -3360,6 +3360,9 @@ async fn import_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert media_files record (import will still succeed)"
             );
+            if crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed)) {
+                return Err(err);
+            }
             if import_mode == scryer_domain::ImportMode::Move {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"

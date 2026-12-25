@@ -131,8 +131,13 @@ async fn import_completed_download_with_identity_policy_for_download(
         .await
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
+    let offer = crate::catalog_sources::offer_downloads::is_offer_completion(completed);
+    let canonical_download_id = canonical_download_id.copied().or_else(|| {
+        offer.then(|| completed.download_id.as_deref()
+            .and_then(scryer_domain::download_identity::DownloadId::parse)).flatten()
+    });
     let canonical = match canonical_download_id {
-        Some(id) => Some(*id),
+        Some(id) => Some(id),
         None => app
             .services
             .workflow
@@ -140,6 +145,26 @@ async fn import_completed_download_with_identity_policy_for_download(
             .find_active_binding_by_locator(&source)
             .await?
             .map(|binding| binding.download_id),
+    };
+    let _offer_guard = if offer
+        && let Some(id) = canonical
+        && let Some(repository) = app.catalog_sources().and_then(|catalog| catalog.offer_downloads.as_ref())
+    {
+        let guard = repository.try_lock_offer_import(id).await?.ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                "An offer import is already running.",
+            )
+        })?;
+        if let Some(json) = app.services.workflow.imports.completed_offer_import_result(&id).await? {
+            let result: ImportResult = serde_json::from_str(&json).map_err(|_| {
+                AppError::Repository("the completed offer import result is unreadable".into())
+            })?;
+            return Ok(result);
+        }
+        Some(guard)
+    } else {
+        None
     };
     if let Some(id) = canonical
         && app
@@ -588,8 +613,17 @@ async fn validate_completed_import_source_and_mark_processing(
     }
 
     // Mark as processing
-    app.update_import_status_and_notify(&request.import_id, ImportStatus::Processing, None)
-        .await?;
+    if crate::catalog_sources::offer_downloads::is_offer_completion(&request.completed) {
+        if !app.services.workflow.imports.claim_offer_import_processing(&request.import_id).await? {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                "The offer import request is no longer available for processing.",
+            ));
+        }
+    } else {
+        app.update_import_status_and_notify(&request.import_id, ImportStatus::Processing, None)
+            .await?;
+    }
 
     Ok(CompletedImportProgress::Ready(Box::new(request)))
 }
