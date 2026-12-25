@@ -9,6 +9,7 @@
 //! recycle bin when it is on). Every other case keeps the original, and a
 //! failure at any step leaves it as it was.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
@@ -58,6 +59,7 @@ pub(crate) struct PlacementRequest {
     /// choice queued. Its delete holds only while that profile still says
     /// delete for this transcode profile when the file is placed.
     pub quality_profile_id: Option<String>,
+    pub started_by: crate::JobTriggerSource,
 }
 
 impl PlacementRequest {
@@ -84,6 +86,7 @@ impl PlacementRequest {
                 .as_ref()
                 .is_some_and(|video| video.expert.is_some()),
             started_at: job.started_at,
+            started_by: job.started_by,
             original: job.original,
             quality_profile_id: (job.started_by == crate::JobTriggerSource::QualityProfile)
                 .then(|| job.started_by_ref_id.clone())
@@ -587,6 +590,62 @@ fn destination_taken(dest: &Path) -> PlacementFailure {
     failure
 }
 
+/// Re-read catalog roles and the library setting after output verification.
+async fn must_keep_automated_original(
+    app: &AppUseCase,
+    job: &PlacementRequest,
+    title: &scryer_domain::Title,
+    episode_ids: &[String],
+) -> Result<bool, PlacementFailure> {
+    if !matches!(
+        job.started_by,
+        crate::JobTriggerSource::Rule | crate::JobTriggerSource::QualityProfile
+    ) || !app
+        .resolve_keep_replaced_files(&title.library_id)
+        .await
+        .map_err(PlacementFailure::placement)?
+    {
+        return Ok(false);
+    }
+    let original = unchanged_original(app, job).await?;
+    if !original.role.is_primary() {
+        return Ok(true);
+    }
+    let files = &app.services.library.media_files;
+    if !episode_ids.is_empty() && original.series_movie_link_ids.is_empty() {
+        let scoped = files
+            .list_live_media_files_for_titles_episode_ids(&[(title.id.clone(), episode_ids.to_vec())])
+            .await
+            .map_err(PlacementFailure::placement)?;
+        let target: HashSet<&str> = episode_ids.iter().map(String::as_str).collect();
+        return Ok(scoped.iter().flat_map(|(_, files)| files).any(|file| {
+            if file.media_file.profile_slot != original.profile_slot
+                || !file.media_file.series_movie_link_ids.is_empty()
+            {
+                return false;
+            }
+            let primary: HashSet<&str> = file.primary_episode_ids.iter().map(String::as_str).collect();
+            file.episode_ids.iter().any(|id| target.contains(id.as_str()) && !primary.contains(id.as_str()))
+        }));
+    }
+    let links: HashSet<&str> = original.series_movie_link_ids.iter().map(String::as_str).collect();
+    let siblings = files
+        .list_media_files_for_title(&title.id)
+        .await
+        .map_err(PlacementFailure::placement)?;
+    Ok(siblings.iter().any(|file| {
+        !file.role.is_primary()
+            && file.profile_slot == original.profile_slot
+            && if links.is_empty() {
+                file.series_movie_link_ids.is_empty()
+            } else {
+                file.series_movie_link_ids
+                    .iter()
+                    .any(|id| links.contains(id.as_str()))
+            }
+    }))
+}
+
 /// Verify the job's joined output and place it. On success the output is in
 /// the library and, only when the operator chose *delete*, the original went
 /// the way a replaced file goes. On failure the original is untouched; the
@@ -685,6 +744,15 @@ pub(crate) async fn place_transcode_output(
     let recycle_context = crate::upgrade::resolve_old_file_recycle_context(app, &title, &original)
         .await
         .map_err(PlacementFailure::placement)?;
+    let remove =
+        if remove && must_keep_automated_original(app, job, &title, &target_episode_ids).await? {
+            if let Some(placed) = already_kept_transcode(app, job, &title, &original).await? {
+                return Ok(placed);
+            }
+            false
+        } else {
+            remove
+        };
     let media_root = Some(recycle_context.media_root.as_str());
     // An earlier run that placed this very file and stopped before the job
     // was stored as placed finds it at its name: the import finds it already

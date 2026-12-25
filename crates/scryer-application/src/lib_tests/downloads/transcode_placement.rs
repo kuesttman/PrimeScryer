@@ -98,6 +98,7 @@ async fn scenario_with(
         started_at: None,
         original: None,
         quality_profile_id: None,
+        started_by: crate::JobTriggerSource::Manual,
         expert_video: false,
     };
     let original_digest = digest(&original_path);
@@ -1557,6 +1558,7 @@ async fn choose(placement: &Placement, original: TranscodeOriginal) {
 /// A placement request as the quality profile's replace queued it.
 async fn queued_by_the_quality_profile(placement: &mut Placement) {
     placement.request.original = Some(TranscodeOriginal::Delete);
+    placement.request.started_by = crate::JobTriggerSource::QualityProfile;
     placement.request.quality_profile_id = Some(quality_profile_id(placement).await);
 }
 
@@ -1587,6 +1589,46 @@ async fn a_quality_profiles_replace_changed_to_keep_while_queued_keeps_the_origi
         .expect("the kept transcode's row")
         .file_path;
     assert!(name.ends_with(".enc.mkv"), "{name}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn automated_replacement_keeps_original_when_an_additional_version_arrived() {
+    let mut placement = scenario("Synthetic Retained Film", Some(TranscodeOriginal::Delete)).await;
+    queued_by_the_quality_profile(&mut placement).await;
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::IMPORT_KEEP_REPLACED_FILES_KEY,
+            &placement.fixture.title.library_id,
+            "true",
+        )
+        .await;
+    placement.fixture.app.services.config.settings = settings;
+    let additional = placement.fixture.title_folder.join("additional.mkv");
+    std::fs::write(&additional, b"additional version").unwrap();
+    placement
+        .fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: placement.fixture.title.id.clone(),
+            file_path: additional.to_string_lossy().into_owned(),
+            size_bytes: 18,
+            role: crate::MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let placed = place(&placement).await.expect("placed beside the original");
+    assert!(!placed.original_removed);
+    assert_original_kept(&placement).await;
+    assert_eq!(std::fs::read(&additional).unwrap(), b"additional version");
+    assert_eq!(movie_files(&placement.fixture).await.len(), 3);
 }
 
 /// With the recycle bin on or off, a replace removes the original library
