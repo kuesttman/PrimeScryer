@@ -2549,15 +2549,16 @@ async fn import_movie_download(
         .media_files
         .list_media_files_for_title(&title.id)
         .await?;
+    let retain = crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed));
     crate::catalog_sources::offer_downloads::require_empty_offer_target(
-        Some(completed), !all_title_files.is_empty(),
+        Some(completed), all_title_files.len() > 1,
     )?;
     // Only files kept for this import's quality profile are its incumbents;
     // another profile's files are never scored against, replaced or
     // completed by it.
     let existing_files = all_title_files
         .iter()
-        .filter(|file| file.role.is_primary() && file.profile_slot == profile_slot)
+        .filter(|file| !retain && file.role.is_primary() && file.profile_slot == profile_slot)
         .cloned()
         .collect::<Vec<_>>();
     // A disc folder is not a movie file: its largest clip can be one part of
@@ -2828,6 +2829,13 @@ async fn import_movie_download(
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let dest_path = full_folder_path.join(&rendered_filename);
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        Some(completed),
+        all_title_files.first().is_some_and(|file| {
+            stored_path_to_path_buf(&file.file_path) != dest_path
+                || file.profile_slot != profile_slot || !file.role.is_primary()
+        }),
+    )?;
     if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
         return hold_replacement_for_manual_resolution(
             app,
@@ -3283,7 +3291,9 @@ async fn import_movie_download(
     }
 
     persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
-    let destination_ownership = ImportDestinationOwnership::title().in_profile_slot(&profile_slot);
+    let destination_ownership = ImportDestinationOwnership::title()
+        .in_profile_slot(&profile_slot)
+        .requiring_existing_destination(retain && !all_title_files.is_empty());
     let file_result = import_file_with_record_progress(
         app,
         import_id,

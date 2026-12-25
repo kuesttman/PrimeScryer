@@ -532,7 +532,14 @@ pub(crate) async fn run_import_checks_and_report(
         ..*ctx
     };
     let depth = verification_disk_depth(app).await;
-    let (verdict, measured) = run_observed_checks_off_runtime(ctx, depth).await;
+    let (mut verdict, measured) = run_observed_checks_off_runtime(ctx, depth).await;
+    // An offer's placement reconciles duplicates at full depth, including
+    // ones a previous pass placed and already cataloged.
+    if crate::catalog_sources::offer_downloads::retain_offer_files(completed)
+        && matches!(verdict, ImportVerdict::Reject { code: ImportCheckCode::DuplicateFile, .. })
+    {
+        verdict = ImportVerdict::Accept;
+    }
     if let Some((available_bytes, volume)) = measured {
         let destination = destination_directory(ctx.dest_path)
             .to_string_lossy()

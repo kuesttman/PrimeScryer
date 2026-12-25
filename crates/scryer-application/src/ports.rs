@@ -10979,6 +10979,7 @@ pub struct ImportFileExecutionContext {
     active_import_stream: Option<crate::ActiveImportStreamHandle>,
     archive_workspace_source: bool,
     retain_existing_files: bool,
+    require_existing_destination: bool,
     verified_copy_only: bool,
 }
 
@@ -10995,6 +10996,7 @@ impl ImportFileExecutionContext {
             active_import_stream: None,
             archive_workspace_source: false,
             retain_existing_files: false,
+            require_existing_destination: false,
             verified_copy_only: false,
         }
     }
@@ -11025,6 +11027,15 @@ impl ImportFileExecutionContext {
 
     pub fn retain_existing_files(&self) -> bool {
         self.retain_existing_files
+    }
+
+    pub fn with_required_existing_destination(mut self, required: bool) -> Self {
+        self.require_existing_destination = required;
+        self
+    }
+
+    pub fn require_existing_destination(&self) -> bool {
+        self.require_existing_destination
     }
 
     pub fn verified_copy_only(&self) -> bool {

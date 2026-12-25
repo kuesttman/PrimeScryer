@@ -3203,6 +3203,8 @@ struct PreparedImportPlacement {
     #[serde(default)]
     retain_existing_files: bool,
     #[serde(default)]
+    require_existing_destination: bool,
+    #[serde(default)]
     verified_copy_only: bool,
     /// A hard link to this destination volume already proved unverifiable in
     /// this process, so the fast lane hands straight to the copy lane.
@@ -3264,6 +3266,7 @@ fn prepare_import_placement_blocking(
         volume_key,
         archive_workspace_source: false,
         retain_existing_files: false,
+        require_existing_destination: false,
         verified_copy_only: false,
         hard_link_identity_unverifiable: false,
         source_mark: None,
@@ -3363,6 +3366,9 @@ fn try_fast_import_placement_in(
         prepared.retain_existing_files,
     )? {
         return Ok(FastPlacementResult::Finished(existing));
+    }
+    if prepared.require_existing_destination {
+        return Err(import_destination_occupied(&prepared.dest));
     }
 
     if prepared.verified_copy_only {
@@ -3683,6 +3689,7 @@ fn reconcile_existing_destination(
     let existing = match Disk::process().fingerprint_blocking(dest) {
         Ok(mark) => mark,
         Err(reading) if reading.exists() == Some(false) => return Ok(None),
+        Err(_) if retain_existing_files => return Err(import_destination_occupied(dest)),
         Err(reading) => {
             return Err(AppError::Repository(format!(
                 "failed to inspect existing import destination {}: {}",
@@ -3692,7 +3699,28 @@ fn reconcile_existing_destination(
         }
     };
     if retain_existing_files {
-        return Err(import_destination_occupied(dest));
+        let occupied = || import_destination_occupied(dest);
+        if existing.kind() != Some(EntryKind::File) || existing.is_len(0) {
+            return Err(occupied());
+        }
+        ensure_same_source(source, source_fingerprint).map_err(|_| occupied())?;
+        validate_import_destination_parent(destination_guard, dest).map_err(|_| occupied())?;
+        validate_import_destination_file(destination_guard).map_err(|_| occupied())?;
+        if !matches!(Disk::process().check_blocking(source, dest, disk::Depth::Full), disk::Check::Same) {
+            return Err(occupied());
+        }
+        return Ok(Some(ImportFileResult {
+            strategy: ImportStrategy::Copy,
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: size,
+            destination_disposition: ImportDestinationDisposition::AlreadyPresent,
+            source_disposition: ImportSourceDisposition::Retained,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: None,
+        }));
     }
     let Some(kind) = existing.kind() else {
         return Err(AppError::Repository(format!(
@@ -5560,6 +5588,7 @@ impl FsFileImporter {
             self.placement
                 .ready_fast_placement(&mut prepared, context.archive_workspace_source());
             prepared.retain_existing_files = retain_existing_files;
+            prepared.require_existing_destination = context.require_existing_destination();
             prepared.verified_copy_only = verified_copy_only;
 
             let client_key = context.client_lane_key().to_string();
@@ -5726,6 +5755,7 @@ impl FsFileImporter {
         self.placement
             .ready_fast_placement(&mut prepared, context.archive_workspace_source());
         prepared.retain_existing_files = retain_existing_files;
+        prepared.require_existing_destination = context.require_existing_destination();
         prepared.verified_copy_only = verified_copy_only;
         let fast_result =
             tokio::task::spawn_blocking(move || try_fast_import_placement_blocking(prepared))

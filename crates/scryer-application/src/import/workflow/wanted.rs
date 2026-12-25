@@ -205,15 +205,21 @@ async fn execute_resolved_episode_import(
         }
     }
     let is_filler = target_episodes.iter().any(|episode| episode.is_filler);
-    let all_profile_incumbents = app
+    let mut all_profile_incumbents = app
         .services
         .library
         .media_files
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
-    crate::catalog_sources::offer_downloads::require_empty_offer_target(
-        completed, !all_profile_incumbents.is_empty(),
-    )?;
+    let retained_incumbent =
+        if crate::catalog_sources::offer_downloads::retain_offer_files(completed) {
+            crate::catalog_sources::offer_downloads::require_empty_offer_target(
+                completed, all_profile_incumbents.len() > 1,
+            )?;
+            all_profile_incumbents.pop()
+        } else {
+            None
+        };
     // Another quality profile's files are never this import's incumbents.
     let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
         all_profile_incumbents
@@ -815,6 +821,15 @@ async fn execute_resolved_episode_import(
         runtime_sample_mode,
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
     );
+    crate::catalog_sources::offer_downloads::require_empty_offer_target(
+        completed,
+        retained_incumbent.as_ref().is_some_and(|incumbent| {
+            stored_path_to_path_buf(&incumbent.media_file.file_path) != dest_path
+                || incumbent.media_file.profile_slot != *profile_slot
+                || incumbent.episode_ids.len() != target_episode_ids.len()
+                || incumbent.episode_ids.iter().any(|id| !target_episode_ids.contains(id))
+        }),
+    )?;
 
     // **The one import decision** (design §3). Subject, landed score, truth
     // verdict and admission all live in `decide_import`; what is left here is
@@ -1157,8 +1172,9 @@ async fn execute_resolved_episode_import(
     }
 
     persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-    let destination_ownership =
-        ImportDestinationOwnership::episodes(&target_episode_ids).in_profile_slot(profile_slot);
+    let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
+        .in_profile_slot(profile_slot)
+        .requiring_existing_destination(retained_incumbent.is_some());
     let file_result = import_file_with_record_progress(
         app,
         import_id,
