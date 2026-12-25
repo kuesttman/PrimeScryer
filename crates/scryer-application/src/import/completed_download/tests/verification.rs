@@ -959,6 +959,54 @@ async fn psc77_verification_translates_a_visible_source_without_an_artifact() {
     ));
 }
 
+/// Verification places `S02E18` where the import did, and only for anime.
+#[tokio::test]
+async fn verification_places_a_release_season_with_an_absolute_number() {
+    for facet in [MediaFacet::Anime, MediaFacet::Series] {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let release = "Fixture.Show.S02E18.1080p.WEB-DL";
+        write_fixture_videos(temp_dir.path(), &[&format!("{release}.mkv")]);
+        let episodes = (1..=24)
+            .map(|absolute: u32| {
+                let (season, number) = ((absolute - 1) / 12 + 1, (absolute - 1) % 12 + 1);
+                build_episode(
+                    &format!("s{season}e{number}"),
+                    "title-1",
+                    &format!("season-{season}"),
+                    &season.to_string(),
+                    &number.to_string(),
+                    Some(&absolute.to_string()),
+                )
+            })
+            .collect::<Vec<_>>();
+        let app = build_app(
+            vec![build_title("title-1", "Fixture Show", facet.clone())],
+            vec![
+                build_collection("season-1", "title-1", "1"),
+                build_collection("season-2", "title-1", "2"),
+            ],
+            episodes,
+            vec![],
+        );
+        let completed = build_completed_download(
+            release,
+            temp_dir.path().to_str().unwrap(),
+            Some(facet.as_str()),
+        );
+        let td = build_tracked_download("title-1", facet.as_str(), release);
+        let resolution = visible_source_episode_units(&app, &td, &[], Some(&completed)).await;
+        if facet == MediaFacet::Anime {
+            assert!(matches!(
+                resolution,
+                SourceVideoEpisodeResolution::Resolved(units)
+                    if units == HashSet::from(["s2e6".to_string()])
+            ));
+        } else {
+            assert!(matches!(resolution, SourceVideoEpisodeResolution::Unmapped));
+        }
+    }
+}
+
 /// The leftover relaxation is series-only: a manual movie import still needs
 /// its largest visible video to carry a successful disposition.
 #[tokio::test]
