@@ -3335,6 +3335,12 @@ async fn postgres_offer_import_retries_keep_the_download_bytes() {
 }
 
 async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
+    use scryer_application::{ClientJobLocator, DownloadSubmissionRepository, ImportRepository, ImportRetryClaim};
+    use scryer_domain::{CompletedDownload, download_identity::DownloadId};
+    use scryer_infrastructure_workflow::workflow::{
+        file_importer::FsFileImporter,
+        stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
+    };
     use scryer_application::catalog_sources::offer_downloads::{
         OFFER_COMPLETION_PARAMETER, OfferDownloadAdmission, OfferDownloadReservation,
         OfferDownloadTarget,
@@ -3342,12 +3348,6 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
     use scryer_application::error_reasons::import::{
         OFFER_DESTINATION_OCCUPIED, OFFER_DESTINATION_UNWRITABLE, OFFER_EPISODE_MISSING,
         OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_TITLE_MISSING,
-    };
-    use scryer_application::{ClientJobLocator, ImportRepository, ImportRetryClaim};
-    use scryer_domain::{CompletedDownload, download_identity::DownloadId};
-    use scryer_infrastructure_workflow::workflow::{
-        file_importer::FsFileImporter,
-        stores::{DownloadRegistryStore, DownloadSubmissionStore, ImportStore},
     };
 
     let database = tempfile::tempdir().unwrap();
@@ -3464,6 +3464,7 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
         .add_title("offer-show", "Fixture Show", 2001, MediaFacet::Series)
         .await;
     let imports = Arc::new(ImportStore::new(datastore.clone()));
+    let submissions = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
     let media_files = Arc::new(MediaFileStore::new(datastore.clone()));
     harness.app = harness.app.with_test_overrides(|builder| {
         builder
@@ -3472,7 +3473,7 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
             .with_import_artifacts(imports.clone())
             .with_imports(imports.clone())
             .with_download_registry(Arc::new(DownloadRegistryStore::new(datastore.clone())))
-            .with_download_submissions(Arc::new(DownloadSubmissionStore::new(datastore.clone())))
+            .with_download_submissions(submissions.clone())
     });
     harness.schema =
         scryer_interface::build_schema(harness.app.clone(), harness.ctx.auth_runtime.clone());
@@ -3538,7 +3539,8 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
             "post_download_rule_blocked",
         ),
     ] {
-        if postgres.is_some() && reason != OFFER_DESTINATION_OCCUPIED {
+        if postgres.is_some() && !matches!(reason, OFFER_LINK_MISSING | OFFER_DESTINATION_OCCUPIED)
+        {
             continue;
         }
         if reason == OFFER_FACET_DISABLED {
@@ -3571,6 +3573,31 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
         } else {
             DownloadId::new()
         };
+        // A reservation alone never reaches the network client. Seed the
+        // same durable intent a real grab records before publishing its job.
+        submissions
+            .record_pending_submission(scryer_application::DownloadSubmission {
+                download_id,
+                title_id: "offer-occupied".into(),
+                facet: "movie".into(),
+                download_client_id: None,
+                download_client_type: String::new(),
+                download_client_item_id: String::new(),
+                source_hint: None,
+                source_provider_id: None,
+                source_provider_name: None,
+                source_kind: Some(scryer_application::DownloadSourceKind::HttpResource),
+                source_title: Some("Unrelated Title S05E19".into()),
+                info_hash: None,
+                release_size_bytes: None,
+                release_listing_json: None,
+                request_signature: None,
+                purpose: scryer_application::DownloadSubmissionPurpose::OperatorQueued,
+                scope: scryer_application::SubmissionScope::Title,
+                profile_slot: scryer_domain::ProfileSlot::main(),
+            })
+            .await
+            .unwrap();
         let completed = CompletedDownload {
             client_type: "http".into(),
             client_id: "fixture-http".into(),
@@ -3599,7 +3626,11 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
         }
         let result = tokio::time::timeout(
             crate::common::WAIT_UNTIL_TIMEOUT,
-            scryer_application::import_completed_download(&harness.app, &harness.actor, &completed),
+            Box::pin(scryer_application::import_completed_download(
+                &harness.app,
+                &harness.actor,
+                &completed,
+            )),
         )
         .await;
         #[cfg(unix)]
