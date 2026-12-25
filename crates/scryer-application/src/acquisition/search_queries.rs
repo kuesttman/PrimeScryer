@@ -982,11 +982,17 @@ mod tests {
     fn psc77_wanted_episode_has_literal_and_release_order_indexer_queries() {
         let mut series = anime_title();
         series.facet = scryer_domain::MediaFacet::Series;
-        let bridge = crate::lib_tests::psc77_release_bridge();
+        let mut bridge = crate::lib_tests::psc77_release_bridge();
+        bridge.seasons[1].titles.push("The Amber Gate".into());
+        bridge.seasons[1].anidb_id = Some(701);
+        bridge.seasons[1].absolute_start = Some(90);
         let episode = official_episode(18, None);
         let item = wanted_episode_item(&episode);
         let facets = FacetRegistry::new();
-        let search = |bridge| {
+        let catalog = (1..=28)
+            .map(|number| official_episode(number, None))
+            .collect::<Vec<_>>();
+        let search = |bridge, catalog| {
             build_search_queries(
                 &series,
                 &item,
@@ -994,12 +1000,16 @@ mod tests {
                 &facets,
                 bridge,
                 AbsoluteScale::Raw,
-                None,
+                catalog,
             )
         };
 
-        let without = search(None);
-        let with = search(Some(&bridge));
+        let without = search(None, None);
+        let with = search(Some(&bridge), Some(catalog.as_slice()));
+        assert_eq!(search(Some(&bridge), None).queries, without.queries);
+        let mut expected_queries = without.queries.clone();
+        expected_queries.push(format!("{} S02E05", indexer_search_title(&series.name)));
+        assert_eq!(with.queries, expected_queries);
         assert!(
             !without
                 .queries

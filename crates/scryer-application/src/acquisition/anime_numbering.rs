@@ -24,7 +24,9 @@
 //! other title keeps exactly today's behaviour.
 
 use chrono::NaiveDate;
-use scryer_domain::{AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, Title};
+use scryer_domain::{
+    AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, Episode, NumberingBridgeSource, Title,
+};
 
 use crate::ParsedEpisodeMetadata;
 use crate::release_parser::ParsedEpisodeReleaseType;
@@ -614,7 +616,6 @@ fn uniquely_indexed_community_seasons<'a>(
 /// bridge keeps `Community`, so anime ranking is untouched; a bridge Scryer
 /// derived from a TVDB alternate order is weaker and says so.
 fn bridge_candidate_kind(bridge: &AnimeNumberingBridge) -> NumberingCandidateKind {
-    use scryer_domain::NumberingBridgeSource;
     match bridge.source {
         NumberingBridgeSource::TvdbAlternate | NumberingBridgeSource::TvdbDvd => {
             NumberingCandidateKind::Alternate
@@ -1936,6 +1937,10 @@ pub(crate) fn community_coordinates_for_tvdb_episode(
     let (season, community_episode) =
         bridge.community_season_for_tvdb_episode(tvdb_season, tvdb_episode)?;
     let community_season = bridge.community_season_number(season).filter(|&number| {
+        // A stale TMDB map may be missing a new season with these numbers.
+        if bridge.source == NumberingBridgeSource::TmdbRelease && catalog_episodes.is_none() {
+            return false;
+        }
         bridge.source.is_tvdb_alternate_order()
             || (number, community_episode) == (tvdb_season, tvdb_episode)
             || !names_a_real_episode(bridge, catalog_episodes, number, community_episode)
