@@ -566,6 +566,8 @@ pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
 };
+#[cfg(feature = "test-support")]
+pub use import_workflow::start_background_manual_import_poller_with_clock;
 pub use import_workflow::{
     HeldDownloadClientPolicy, HeldSourcesReason, HeldSourcesRelease, HeldSourcesReleaseOffer,
     HeldSourcesSettlement, HeldWorkspacePreserved, MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW,

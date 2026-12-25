@@ -12,6 +12,23 @@ pub async fn start_background_manual_import_poller(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
 ) {
+    manual_import_poller_with_clock(app, token, Utc::now).await;
+}
+
+#[cfg(feature = "test-support")]
+pub async fn start_background_manual_import_poller_with_clock(
+    app: AppUseCase,
+    token: tokio_util::sync::CancellationToken,
+    now: fn() -> DateTime<Utc>,
+) {
+    manual_import_poller_with_clock(app, token, now).await;
+}
+
+async fn manual_import_poller_with_clock(
+    app: AppUseCase,
+    token: tokio_util::sync::CancellationToken,
+    now: fn() -> DateTime<Utc>,
+) {
     let worker = PollingWorker::new("manual_import_poller", token);
     tracing::info!(
         interval_seconds = MANUAL_IMPORT_POLLER_INTERVAL_SECONDS,
@@ -99,14 +116,14 @@ pub async fn start_background_manual_import_poller(
                 continue;
             }
             if let Some(gate) = ManualImportResultGate::parse(&record)
-                && (gate.requires_reconciliation() || !gate.retry_is_due(Utc::now()))
+                && (gate.requires_reconciliation() || !gate.retry_is_due(now()))
             {
                 continue;
             }
             let id = record.id.clone();
             let task_app = app.clone();
             let task = tokio::spawn(async move {
-                process_pending_manual_import(task_app, record).await;
+                process_pending_manual_import(task_app, record, now).await;
             });
             in_flight.insert(id, task);
         }
@@ -212,7 +229,11 @@ pub(crate) fn manual_import_record_requires_reconciliation(
     ManualImportResultGate::parse(record).is_some_and(|gate| gate.requires_reconciliation())
 }
 
-async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::ImportRecord) {
+async fn process_pending_manual_import(
+    app: AppUseCase,
+    record: scryer_domain::ImportRecord,
+    now: fn() -> DateTime<Utc>,
+) {
     let payload = match serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json) {
         Ok(payload) => payload,
         Err(error) => {
@@ -289,7 +310,7 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
             let retry_attempts = previous_result
                 .as_ref()
                 .map_or(1, |result| result.retry_attempts.saturating_add(1));
-            let next_retry_at = Utc::now() + manual_import_recovery_retry_delay(retry_attempts);
+            let next_retry_at = now() + manual_import_recovery_retry_delay(retry_attempts);
             QueuedManualImportOutcome {
                 status: ImportStatus::Pending,
                 result_json: manual_import_pending_result_json(

@@ -3098,11 +3098,20 @@ async fn check_queued_manual_offer(
         None
     };
     let manual_stop = tokio_util::sync::CancellationToken::new();
-    let before_manual_worker = chrono::Utc::now();
-    let manual_worker = tokio::spawn(scryer_application::start_background_manual_import_poller(
-        harness.app.clone(),
-        manual_stop.child_token(),
-    ));
+    let manual_worker = if is_postgres {
+        tokio::spawn(
+            scryer_application::start_background_manual_import_poller_with_clock(
+                harness.app.clone(),
+                manual_stop.child_token(),
+                || chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+            ),
+        )
+    } else {
+        tokio::spawn(scryer_application::start_background_manual_import_poller(
+            harness.app.clone(),
+            manual_stop.child_token(),
+        ))
+    };
     if let Some(lock) = external_lock {
         let mut deferred = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
             loop {
@@ -3124,7 +3133,10 @@ async fn check_queued_manual_offer(
         .await
         .expect("the manual worker persists its deferral");
         assert_eq!(deferred.retry_attempts, 1);
-        assert!(deferred.next_retry_at.unwrap() > before_manual_worker);
+        assert_eq!(
+            deferred.next_retry_at,
+            Some(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH + chrono::Duration::seconds(30))
+        );
         lock.release().await;
         // Advance only this record's eligibility after observing and testing
         // its backoff. The real worker still owns the entire second pass.
