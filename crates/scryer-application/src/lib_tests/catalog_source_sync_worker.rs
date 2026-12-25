@@ -605,6 +605,13 @@ impl CatalogComparisonRepository for FakeCatalogStore {
     async fn request_recompute(&self, _source_id: &str) -> AppResult<RecomputeOutcome> {
         unimplemented!("unused by comparison worker tests")
     }
+
+    async fn sources_affected_by_numbering(
+        &self,
+        _changes: &crate::catalog_sources::CatalogNumberingChanges,
+    ) -> AppResult<Vec<String>> {
+        unimplemented!("unused by comparison worker tests")
+    }
 }
 
 #[async_trait]

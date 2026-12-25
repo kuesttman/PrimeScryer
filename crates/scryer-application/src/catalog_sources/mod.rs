@@ -21,6 +21,7 @@ pub mod fetch;
 pub mod job;
 pub mod key;
 pub mod local_facts;
+pub mod numbering_changes;
 pub mod offer;
 pub mod offer_downloads;
 pub mod offer_filename;
@@ -53,6 +54,7 @@ pub use local_facts::{
     AcceptedTarget, LOCAL_FACTS_BATCH_MAX, LocalFactsCollectError, LocalFactsCollector,
     LocalFactsRequest, UNNUMBERED_EPISODE,
 };
+pub use numbering_changes::{CatalogNumberingChanges, TitleNumberingChange};
 pub use offer::{EntryRejection, ItemOutcome, NormalizedOffer, normalize_entry, normalize_item};
 pub use offer_submission::CatalogOfferDownloadResult;
 pub use refusal::CatalogRefusal;

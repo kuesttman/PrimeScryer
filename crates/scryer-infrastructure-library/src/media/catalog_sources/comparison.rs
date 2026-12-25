@@ -23,8 +23,8 @@ use scryer_application::catalog_sources::domain::{
     MAX_ENTRIES_PER_SNAPSHOT, MAX_POLICY_VERSION_CHARS, check_id,
 };
 use scryer_application::catalog_sources::{
-    CatalogMatch, ComparePolicy, ComparisonStatus, MatchCandidate, OfferKey, OfferKind,
-    POLICY_VERSION, Resolution, ReviewDecision, refusal,
+    CatalogMatch, CatalogNumberingChanges, ComparePolicy, ComparisonStatus, MatchCandidate,
+    OfferKey, OfferKind, POLICY_VERSION, Resolution, ReviewDecision, refusal,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -620,5 +620,12 @@ impl CatalogComparisonRepository for CatalogSourceStore {
             })
         })
         .await
+    }
+
+    async fn sources_affected_by_numbering(
+        &self,
+        changes: &CatalogNumberingChanges,
+    ) -> AppResult<Vec<String>> {
+        self.affected_by_numbering(changes).await
     }
 }
