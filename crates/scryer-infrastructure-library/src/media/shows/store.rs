@@ -19,7 +19,8 @@ use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
 use crate::media::episode_lookup_retry::{
-    episode_numbering_changed, retry_parked_episodes_of_title_tx, retry_parked_episodes_tx,
+    bridge_translation_changed, episode_numbering_changed, retry_parked_episodes_of_title_tx,
+    retry_parked_episodes_tx,
 };
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
@@ -570,6 +571,8 @@ impl ShowRepository for ShowStore {
                 let bridge = bridge.clone();
                 let preserve = preserve.clone();
                 Box::pin(async move {
+                    let renumbers =
+                        bridge_changes_translation_tx(tx, &title_id, bridge.as_ref()).await?;
                     if !replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve)
                         .await?
                     {
@@ -581,7 +584,10 @@ impl ShowRepository for ShowStore {
                     // projection, which is the only index the resolver reads.
                     crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id)
                         .await?;
-                    retry_parked_episodes_of_title_tx(tx, &title_id).await?;
+                    // A rewritten row may read every release as before.
+                    if renumbers {
+                        retry_parked_episodes_of_title_tx(tx, &title_id).await?;
+                    }
                     Ok(true)
                 })
             },
@@ -2388,6 +2394,46 @@ async fn get_anime_numbering_bridge_query(
             .map_or_default(scryer_domain::NumberingBridgeSource::from_str_or_default),
         seasons,
     }))
+}
+
+/// Whether storing `next` would make the title's bridge read some release
+/// differently. Call it before the write, in the same transaction; PostgreSQL
+/// keeps the row locked until then.
+async fn bridge_changes_translation_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    next: Option<&AnimeNumberingBridge>,
+) -> AppResult<bool> {
+    let next = next.filter(|bridge| !bridge.is_empty());
+    let lock = match tx {
+        SqlTx::Sqlite(_) => "",
+        SqlTx::Postgres(_) => " FOR UPDATE",
+    };
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT source, seasons_json FROM title_anime_numbering_bridges \
+             WHERE title_id = {{}}{lock}"
+        ),
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?
+    else {
+        return Ok(next.is_some());
+    };
+    let source = row
+        .opt_text("source")?
+        .as_deref()
+        .map_or_default(scryer_domain::NumberingBridgeSource::from_str_or_default);
+    // While a stored bridge cannot be read, nothing is translated through it.
+    let Ok(seasons) = serde_json::from_str::<Vec<AnimeCommunitySeason>>(&row.text("seasons_json")?)
+    else {
+        return Ok(true);
+    };
+    Ok(match next {
+        Some(next) => source != next.source || bridge_translation_changed(&seasons, &next.seasons),
+        None => !seasons.is_empty(),
+    })
 }
 
 async fn replace_anime_numbering_bridge_tx(
