@@ -336,6 +336,12 @@ pub(crate) async fn execute_upgrade(
     bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
     crate::catalog_sources::offer_downloads::require_empty_offer_target(completed, true)?;
+    if crate::import_workflow::loose_import::loose_import_active() {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::loose_import::EPISODE_IN_LIBRARY,
+            "a loose file never replaces a library file",
+        ));
+    }
     // An import only ever replaces a file kept for its own quality profile.
     // This is checked before anything touches the disk, so another profile's
     // file is never recycled, overwritten or demoted by it.

@@ -247,6 +247,22 @@ async fn execute_resolved_episode_import(
         .media_files
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
+    // A loose file fills an empty episode or stays where it is, whatever
+    // quality profile the library file is kept for.
+    if loose_import::loose_import_active() && !all_profile_incumbents.is_empty() {
+        return Ok(EpisodeImportOutcome::Skipped {
+            refused: true,
+            blocklist: None,
+            message: "the library already has a file for this episode".to_string(),
+            reason_code: Some(
+                crate::error_reasons::loose_import::EPISODE_IN_LIBRARY.to_string(),
+            ),
+            skip_reason: Some(ImportSkipReason::PolicyMismatch),
+            episode_ids: target_episode_ids.clone(),
+            already_present_destination: None,
+            declared_extent: None,
+        });
+    }
     let retain_offer_files = crate::catalog_sources::offer_downloads::retain_offer_files(completed);
     let offer_source_path = retain_offer_files.then(|| path_to_stored_string(source_video));
     let retained_incumbent = if retain_offer_files {

@@ -566,6 +566,12 @@ pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
 };
+pub use import_workflow::loose_import::{
+    LOOSE_IMPORT_EXECUTE_MAX_FILES, LOOSE_IMPORT_PREVIEW_MAX_FILES, LOOSE_IMPORT_ROOT_ENV,
+    LooseImportEpisode, LooseImportItem, LooseImportMapping, LooseImportPreview,
+    LooseImportRefusal, LooseImportResult, configured_loose_import_root, import_loose_files,
+    preview_loose_import,
+};
 #[cfg(feature = "test-support")]
 pub use import_workflow::start_background_manual_import_poller_with_clock;
 pub use import_workflow::{

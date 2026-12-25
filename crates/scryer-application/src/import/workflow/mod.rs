@@ -1,6 +1,7 @@
 pub(crate) mod disc_import;
 pub(crate) mod film_link;
 pub(crate) mod job_run;
+pub(crate) mod loose_import;
 mod sidecars;
 
 use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};
@@ -306,7 +307,8 @@ pub(crate) async fn import_file_with_record_progress(
     .with_active_import_stream(active_stream.clone())
     .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(
         source, dest,
-    ));
+    ))
+    .with_rename_only(loose_import::loose_import_active());
     let execution_context = match offer_copy_only {
         Some(copy_only) => execution_context
             .with_retained_files(copy_only)

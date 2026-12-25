@@ -72,6 +72,8 @@ pub(crate) struct MonitoredTitleMatcher {
     reference: Option<Arc<dyn crate::reference_bundle::ReferenceBundleRepository>>,
     /// A fixed set's facts, derived once from the set when it was built.
     fixed_facts: Option<Arc<crate::acquisition::match_facts::TitleMatchFacts>>,
+    /// Whether a name may answer with a title nobody monitors.
+    include_unmonitored: bool,
 }
 
 /// Where a matcher's candidates come from.
@@ -146,8 +148,17 @@ impl MonitoredTitleMatcher {
         Self {
             titles: TitleSource::Repository(titles),
             reference: None,
+            include_unmonitored: false,
             fixed_facts: None,
         }
+    }
+
+    /// The matcher for files an operator already has, where a name may answer
+    /// with a title nobody monitors. Lookups by external id still answer with
+    /// monitored titles only.
+    pub(crate) fn including_unmonitored(mut self) -> Self {
+        self.include_unmonitored = true;
+        self
     }
 
     /// The matcher with the reference bundle the RSS decision reads its
@@ -175,6 +186,7 @@ impl MonitoredTitleMatcher {
         Self {
             titles: TitleSource::Fixed(Arc::new(titles)),
             reference: None,
+            include_unmonitored: false,
             fixed_facts: None,
         }
     }
@@ -199,6 +211,7 @@ impl MonitoredTitleMatcher {
         Self {
             titles: TitleSource::Fixed(Arc::new(titles)),
             reference: None,
+            include_unmonitored: false,
             fixed_facts: Some(Arc::new(facts)),
         }
     }
@@ -898,7 +911,10 @@ impl MonitoredTitleMatcher {
                 .collect(),
         };
         for title in by_key.into_iter().chain(discovered) {
-            if !title.monitored || !filter(&title) || !seen.insert(title.id.clone()) {
+            if !(title.monitored || self.include_unmonitored)
+                || !filter(&title)
+                || !seen.insert(title.id.clone())
+            {
                 continue;
             }
             // The spelling lane found this title through the index, so the

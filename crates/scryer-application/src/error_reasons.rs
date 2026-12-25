@@ -5867,6 +5867,113 @@ pub mod archive_workspace_health {
     }
 }
 
+/// Reasons an import of loose files, or one of its files, is refused.
+pub mod loose_import {
+    /// No folder for loose files is configured.
+    pub const NOT_CONFIGURED: &str = "LOOSE_IMPORT_NOT_CONFIGURED";
+    /// The configured folder is not an absolute path free of `..` and links.
+    pub const ROOT_INVALID: &str = "LOOSE_IMPORT_ROOT_INVALID";
+    /// The configured folder could not be read.
+    pub const ROOT_UNAVAILABLE: &str = "LOOSE_IMPORT_ROOT_UNAVAILABLE";
+    /// The configured folder is inside a library.
+    pub const ROOT_INSIDE_LIBRARY: &str = "LOOSE_IMPORT_ROOT_INSIDE_LIBRARY";
+    /// A loose file was named by something other than its plain file name.
+    pub const FILE_NAME_INVALID: &str = "LOOSE_IMPORT_FILE_NAME_INVALID";
+    /// One request maps the same loose file twice.
+    pub const MAPPING_DUPLICATED: &str = "LOOSE_IMPORT_MAPPING_DUPLICATED";
+    /// An execution names a file without its title and episodes.
+    pub const MAPPING_REQUIRED: &str = "LOOSE_IMPORT_MAPPING_REQUIRED";
+    /// One request names more loose files than it accepts.
+    pub const TOO_MANY_FILES: &str = "LOOSE_IMPORT_TOO_MANY_FILES";
+    /// Another import of loose files is running.
+    pub const ALREADY_RUNNING: &str = "LOOSE_IMPORT_ALREADY_RUNNING";
+    /// The named file is not in the loose folder.
+    pub const FILE_NOT_FOUND: &str = "LOOSE_IMPORT_FILE_NOT_FOUND";
+    /// The entry is a link or another special file.
+    pub const FILE_NOT_REGULAR: &str = "LOOSE_IMPORT_FILE_NOT_REGULAR";
+    /// The file name matches no single title.
+    pub const TITLE_NOT_IDENTIFIED: &str = "LOOSE_IMPORT_TITLE_NOT_IDENTIFIED";
+    /// The title named for the file does not exist.
+    pub const TITLE_NOT_FOUND: &str = "LOOSE_IMPORT_TITLE_NOT_FOUND";
+    /// The title is not a series or an anime.
+    pub const TITLE_NOT_EPISODIC: &str = "LOOSE_IMPORT_TITLE_NOT_EPISODIC";
+    /// The title's folder could not be listed.
+    pub const TITLE_FOLDER_UNREADABLE: &str = "LOOSE_IMPORT_TITLE_FOLDER_UNREADABLE";
+    /// The file name states no episode.
+    pub const EPISODE_NOT_IDENTIFIED: &str = "LOOSE_IMPORT_EPISODE_NOT_IDENTIFIED";
+    /// The title has no episode with the season and number the file name states.
+    pub const EPISODE_NOT_FOUND: &str = "LOOSE_IMPORT_EPISODE_NOT_FOUND";
+    /// An episode named for the file belongs to another title.
+    pub const EPISODE_NOT_ON_TITLE: &str = "LOOSE_IMPORT_EPISODE_NOT_ON_TITLE";
+    /// The file is mapped to episodes of different seasons.
+    pub const EPISODES_SPAN_SEASONS: &str = "LOOSE_IMPORT_EPISODES_SPAN_SEASONS";
+    /// The title lists the stated episode under more than one season.
+    pub const NUMBERING_AMBIGUOUS: &str = "LOOSE_IMPORT_NUMBERING_AMBIGUOUS";
+    /// The library already has a file for the episode.
+    pub const EPISODE_IN_LIBRARY: &str = "LOOSE_IMPORT_EPISODE_IN_LIBRARY";
+    /// The title's folder already has a file for the episode, cataloged or not.
+    pub const EPISODE_ON_DISK: &str = "LOOSE_IMPORT_EPISODE_ON_DISK";
+    /// The season's files are in another folder than the one the settings name.
+    pub const SEASON_FOLDER_DIFFERS: &str = "LOOSE_IMPORT_SEASON_FOLDER_DIFFERS";
+    /// Another loose file holds the same episode with dual audio.
+    pub const DUPLICATE_OF_DUAL_AUDIO: &str = "LOOSE_IMPORT_DUPLICATE_OF_DUAL_AUDIO";
+    /// Several loose files hold the same episode and none is preferred.
+    pub const DUPLICATE_UNDECIDED: &str = "LOOSE_IMPORT_DUPLICATE_UNDECIDED";
+    /// The import did not place the file, with no more specific reason.
+    pub const IMPORT_FAILED: &str = "LOOSE_IMPORT_IMPORT_FAILED";
+    /// The file was not attempted because an earlier title failed.
+    pub const NOT_ATTEMPTED: &str = "LOOSE_IMPORT_NOT_ATTEMPTED";
+
+    /// Every reason owned by this policy area.
+    pub const ALL: &[&str] = &[
+        NOT_CONFIGURED,
+        ROOT_INVALID,
+        ROOT_UNAVAILABLE,
+        ROOT_INSIDE_LIBRARY,
+        FILE_NAME_INVALID,
+        MAPPING_DUPLICATED,
+        MAPPING_REQUIRED,
+        TOO_MANY_FILES,
+        ALREADY_RUNNING,
+        FILE_NOT_FOUND,
+        FILE_NOT_REGULAR,
+        TITLE_NOT_IDENTIFIED,
+        TITLE_NOT_FOUND,
+        TITLE_NOT_EPISODIC,
+        TITLE_FOLDER_UNREADABLE,
+        EPISODE_NOT_IDENTIFIED,
+        EPISODE_NOT_FOUND,
+        EPISODE_NOT_ON_TITLE,
+        EPISODES_SPAN_SEASONS,
+        NUMBERING_AMBIGUOUS,
+        EPISODE_IN_LIBRARY,
+        EPISODE_ON_DISK,
+        SEASON_FOLDER_DIFFERS,
+        DUPLICATE_OF_DUAL_AUDIO,
+        DUPLICATE_UNDECIDED,
+        IMPORT_FAILED,
+        NOT_ATTEMPTED,
+    ];
+}
+
+#[cfg(test)]
+mod loose_import_tests {
+    use super::loose_import::ALL;
+
+    #[test]
+    fn reasons_are_distinct_and_area_prefixed() {
+        let distinct = ALL.iter().collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(distinct.len(), ALL.len());
+        for reason in ALL {
+            assert!(reason.starts_with("LOOSE_IMPORT_"), "{reason}");
+            assert!(
+                reason.chars().all(|c| c.is_ascii_uppercase() || c == '_'),
+                "{reason}"
+            );
+        }
+    }
+}
+
 pub mod import {
     /// The file can be placed only by a rename here, and the rename was not possible. It was left in place.
     pub const RENAME_ONLY_UNAVAILABLE: &str = "IMPORT_RENAME_ONLY_UNAVAILABLE";
