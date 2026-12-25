@@ -228,7 +228,7 @@ impl AppUseCase {
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs(true)
+                    .catalog_offer_jobs(None)
                     .await;
                 for (id, (index, title, reservation)) in existing {
                     results[index] = unavailable;
@@ -341,11 +341,14 @@ impl AppUseCase {
                 (CatalogOfferDownloadResult::Created(download_id), false)
             }
             Err(error) if error.is_download_submit_ambiguous() => {
+                let owner = error
+                    .ambiguous_download_submission_client()
+                    .and_then(|(id, _)| id);
                 let jobs = self
                     .services
                     .integrations
                     .download_client
-                    .catalog_offer_jobs(false)
+                    .catalog_offer_jobs(owner)
                     .await;
                 match jobs {
                     Ok(Some(jobs)) if jobs.contains_key(&download_id) => {

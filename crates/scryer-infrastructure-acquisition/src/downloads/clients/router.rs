@@ -2407,40 +2407,48 @@ impl PrioritizedDownloadClientRouter {
     }
 }
 
-#[async_trait]
-impl DownloadClient for PrioritizedDownloadClientRouter {
-    async fn catalog_offer_jobs(
+impl PrioritizedDownloadClientRouter {
+    async fn read_catalog_offer_jobs(
         &self,
-        repair_missing_on_submission: bool,
+        links: Option<Arc<super::http::catalog_links::CatalogLinks>>,
+        owner: Option<&str>,
     ) -> AppResult<Option<scryer_application::catalog_sources::offer_downloads::CatalogOfferJobs>>
     {
         use scryer_application::catalog_sources::offer_downloads::{
             CatalogOfferJobState, parse_offer_download_link_key,
         };
-        let Some(links) = self.catalog_offer_links.clone() else {
-            return Ok(None);
+        let mut configs: Vec<_> = if let Some(owner) = owner {
+            self.download_client_configs
+                .get_by_id(owner)
+                .await?
+                .into_iter()
+                .collect()
+        } else {
+            self.download_client_configs
+                .list(Some("http".into()))
+                .await?
         };
-        let configs = self.download_client_configs.list(None).await?;
         let mut jobs = HashMap::new();
-        let mut missing_queue = false;
-        let mut known_queue = false;
+        let mut has_client = false;
         use super::http::state::HttpJobState;
-        for config in configs.iter().filter(|config| config.client_type == "http") {
-            let proxy = self.proxy_for_download_client(config).await?;
+        configs.retain(|config| config.client_type == "http");
+        configs.reverse();
+        while let Some(config) = configs.pop() {
+            let proxy = self.proxy_for_download_client(&config).await?;
             let client = HttpDownloadClient::for_config_with_links(
-                config,
+                &config,
                 proxy.as_ref(),
                 Some(self.settings.clone()),
-                Some(links.clone()),
+                links.clone(),
             )?;
             let engine = client.engine();
-            let catalog_jobs = engine.jobs_where(super::http::catalog_job).await?;
-            if !engine.has_queue_document() {
-                missing_queue = true;
-                continue;
-            }
-            known_queue = true;
-            for (job, _) in catalog_jobs {
+            let Some(catalog_jobs) = engine.catalog_jobs().await? else {
+                // A reservation predates routing and has no durable client ID.
+                // Every possible owner must answer before absence is conclusive.
+                return Ok(None);
+            };
+            has_client = true;
+            for job in catalog_jobs {
                 if let Some(id) = job
                     .files
                     .iter()
@@ -2458,12 +2466,21 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 }
             }
         }
-        // Reservations are made before routing and carry no client ID.
-        // With a readable queue, retire unmatched reservations so a client
-        // that has never run cannot pin them. When every configured queue
-        // is missing, preserve reservations during automatic recovery and
-        // repair the specific orphan only when the operator resubmits it.
-        Ok((known_queue || !missing_queue || repair_missing_on_submission).then_some(jobs))
+        Ok(has_client.then_some(jobs))
+    }
+}
+
+#[async_trait]
+impl DownloadClient for PrioritizedDownloadClientRouter {
+    async fn catalog_offer_jobs(
+        &self,
+        owner: Option<&str>,
+    ) -> AppResult<Option<scryer_application::catalog_sources::offer_downloads::CatalogOfferJobs>>
+    {
+        let Some(links) = self.catalog_offer_links.clone() else {
+            return Ok(None);
+        };
+        self.read_catalog_offer_jobs(Some(links), owner).await
     }
 
     fn invalidate_catalog_offer_urls(&self, source_id: &str) {
@@ -7330,6 +7347,68 @@ mod tests {
             test_pipeline_limit(),
             Some(plugin_provider),
         )
+    }
+
+    #[tokio::test]
+    async fn catalog_queue_absence_requires_every_possible_owner() {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            use super::super::http::state::HttpStateStore;
+
+            let first_dir = tempfile::tempdir().unwrap();
+            let second_dir = tempfile::tempdir().unwrap();
+            let http_config = |id: &str, dir: &std::path::Path| {
+                let mut config = test_config(id, id, "http", 0);
+                config.is_enabled = false;
+                config.config_json = serde_json::json!({"download_dir": dir}).to_string();
+                config
+            };
+            let first = http_config("catalog-first-queue", first_dir.path());
+            let second = http_config("catalog-second-queue", second_dir.path());
+            HttpStateStore::for_client(first_dir.path(), &first.id)
+                .initialize()
+                .await
+                .unwrap();
+            let known_owner = first.id.clone();
+            let unavailable_owner = second.id.clone();
+            let router = PrioritizedDownloadClientRouter::new(
+                Arc::new(MockDownloadClientConfigRepository {
+                    configs: vec![first, second],
+                }),
+                Arc::new(MockSettingsRepository::default()),
+                null_staged_nzb_store(),
+                test_pipeline_limit(),
+                None,
+            );
+
+            assert!(
+                router
+                    .read_catalog_offer_jobs(None, Some(&known_owner))
+                    .await
+                    .unwrap()
+                    .is_some_and(|jobs| jobs.is_empty())
+            );
+            assert!(
+                router
+                    .read_catalog_offer_jobs(None, Some(&unavailable_owner))
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(
+                router
+                    .read_catalog_offer_jobs(None, None)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+            let second_store = HttpStateStore::for_client(second_dir.path(), &unavailable_owner);
+            tokio::fs::create_dir_all(second_store.path())
+                .await
+                .unwrap();
+            assert!(router.read_catalog_offer_jobs(None, None).await.is_err());
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]

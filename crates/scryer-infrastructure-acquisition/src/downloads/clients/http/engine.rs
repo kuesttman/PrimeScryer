@@ -667,8 +667,31 @@ impl HttpEngine {
             .map(|job| (job.clone(), live_of(&inner, job))))
     }
 
-    pub(crate) fn has_queue_document(&self) -> bool {
-        self.has_queue_document.load(Ordering::Acquire)
+    pub(crate) async fn catalog_jobs(self: &Arc<Self>) -> AppResult<Option<Vec<HttpJob>>> {
+        self.ensure_started().await?;
+        if self.has_queue_document.load(Ordering::Acquire) {
+            let inner = self.inner.lock().await;
+            if self.has_queue_document.load(Ordering::Acquire) {
+                return Ok(Some(
+                    inner
+                        .document
+                        .jobs
+                        .iter()
+                        .filter(|job| super::catalog_job(job))
+                        .cloned()
+                        .collect(),
+                ));
+            }
+        }
+        // A canceled or failed write may have reached the rename. Read the
+        // durable document before treating an unconfirmed in-memory queue as empty.
+        Ok(self.store.load_if_present().await?.map(|document| {
+            document
+                .jobs
+                .into_iter()
+                .filter(super::catalog_job)
+                .collect()
+        }))
     }
 
     /// The jobs `matches` accepts, with live progress for those running.
