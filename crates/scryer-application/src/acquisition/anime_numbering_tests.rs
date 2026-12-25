@@ -3586,3 +3586,62 @@ fn a_release_order_outranks_the_season_absolute_reading() {
         ["s2e1"]
     );
 }
+
+#[test]
+fn psc106_release_pack_projection_requires_every_catalog_episode() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let catalog = (14..=28)
+        .map(|number| episode(&format!("ep-{number}"), 1, number, None, ""))
+        .collect::<Vec<_>>();
+    let projection = tmdb_release_season_pack(&bridge, &series, &catalog, 2).unwrap();
+    assert_eq!(projection.season, 1);
+    assert_eq!(
+        projection.episode_ids,
+        catalog
+            .iter()
+            .map(|episode| episode.id.clone())
+            .collect::<Vec<_>>()
+    );
+    assert!(tmdb_release_season_pack(&bridge, &series, &catalog[1..], 2).is_none());
+    assert!(tmdb_release_season_pack(&Default::default(), &series, &catalog, 2).is_none());
+}
+
+/// A release season the catalog does not have, `S05`, read two ways at once:
+/// the pack by the stored release order, and a member that counts from the
+/// start of the series by its absolute number. Neither takes the other's place.
+#[test]
+fn a_release_pack_and_a_season_absolute_share_a_season_the_catalog_lacks() {
+    let title = title(SERIES_NAME);
+    let episodes = seasons_with_absolutes(&[170, 26]);
+    let mut order = tmdb_release_bridge();
+    order.seasons[0].index = 5;
+    order.seasons[0].episode_count = Some(24);
+    order.seasons[0].ranges[0] = AnimeCommunitySeasonRange {
+        community_episode_start: 1,
+        community_episode_end: Some(24),
+        tvdb_season: 2,
+        tvdb_episode_start: 1,
+        tvdb_episode_end: Some(24),
+    };
+    let pack = "Lantern.Verge.S05.COMPLETE.1080p.WEB-DL-GRP";
+    let single = "Lantern.Verge.S05E173.1080p.WEB-DL-GRP";
+    let projected = (1..=24)
+        .map(|number| format!("s2e{number}"))
+        .collect::<Vec<_>>();
+
+    let projection = tmdb_release_season_pack(&order, &title, &episodes, 5).unwrap();
+    assert_eq!(projection.kind, NumberingCandidateKind::TmdbRelease);
+    assert_eq!(projection.season, 2);
+    assert_eq!(projection.episode_ids, projected);
+    assert_eq!(placed(&title, Some(&order), &episodes, pack), projected);
+    assert_eq!(placed(&title, Some(&order), &episodes, single), ["s2e3"]);
+
+    // An order that does not describe the season projects no pack of it: the
+    // absolute reading places single episodes, never a whole season.
+    order.seasons[0].index = 6;
+    assert!(tmdb_release_season_pack(&order, &title, &episodes, 5).is_none());
+    assert!(placed(&title, Some(&order), &episodes, pack).is_empty());
+    assert_eq!(placed(&title, Some(&order), &episodes, single), ["s2e3"]);
+}
