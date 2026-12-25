@@ -1,0 +1,253 @@
+//! The assembling layer end to end: real file names through the parser, the
+//! stored bridge through the existing translator, into the engine. Every
+//! title, group and date here is invented.
+
+use chrono::NaiveDate;
+use scryer_domain::{
+    AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, Episode, EpisodeType,
+    MediaFacet, NumberingBridgeSource, Title,
+};
+
+use super::assemble::{FolderFile, propose_title_folder_episode_map};
+use super::engine::{FileProposal, FolderEpisodeMap, Reading};
+use super::reasons::{evidence, refusal};
+
+const SERIES_NAME: &str = "Iron Kestrel";
+
+fn title(facet: MediaFacet) -> Title {
+    Title {
+        id: "title-1".to_string(),
+        name: SERIES_NAME.to_string(),
+        library_id: scryer_domain::default_library_id_for_facet(&facet),
+        facet,
+        root_folder_id: scryer_domain::root_folder_id_for_path("/data/test"),
+        monitored: true,
+        tags: Vec::new(),
+        canonical_tags: Vec::new(),
+        external_ids: Vec::new(),
+        created_by: None,
+        created_at: chrono::Utc::now(),
+        year: Some(2020),
+        overview: None,
+        poster_url: None,
+        poster_source_url: None,
+        background_url: None,
+        background_source_url: None,
+        sort_title: None,
+        catalog_sort_key: String::new(),
+        slug: None,
+        imdb_id: None,
+        runtime_minutes: None,
+        popularity: None,
+        content_status: None,
+        language: None,
+        first_aired: None,
+        network: None,
+        studio: None,
+        country: None,
+        aliases: Vec::new(),
+        tagged_aliases: Vec::new(),
+        metadata_language: None,
+        metadata_fetched_at: None,
+        min_availability: None,
+        digital_release_date: None,
+        movie_release_dates: None,
+        folder_path: None,
+    }
+}
+
+fn episode(number: u32, absolute: Option<u32>, aired: NaiveDate) -> Episode {
+    Episode {
+        layout: None,
+        id: format!("ep-{number}"),
+        title_id: "title-1".to_string(),
+        collection_id: Some("season-1".to_string()),
+        episode_type: EpisodeType::Standard,
+        episode_number: Some(number.to_string()),
+        season_number: Some("1".to_string()),
+        episode_label: None,
+        title: None,
+        air_date: Some(aired.format("%Y-%m-%d").to_string()),
+        duration_seconds: Some(1_440),
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: absolute.map(|value| value.to_string()),
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: chrono::Utc::now(),
+    }
+}
+
+fn day(year: i32, month: u32, day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(year, month, day).expect("valid date")
+}
+
+/// One catalog season of twenty-eight, aired as thirteen weekly episodes, a
+/// pause of half a year, then fifteen more: what releases call seasons one
+/// and two.
+fn one_season_aired_as_two_cours(with_absolute: bool) -> Vec<Episode> {
+    (1..=28u32)
+        .map(|number| {
+            let aired = if number <= 13 {
+                day(2020, 1, 5) + chrono::Duration::days(i64::from(number - 1) * 7)
+            } else {
+                day(2020, 10, 4) + chrono::Duration::days(i64::from(number - 14) * 7)
+            };
+            episode(number, with_absolute.then_some(number), aired)
+        })
+        .collect()
+}
+
+/// A single season of twelve weekly episodes.
+fn one_plain_season() -> Vec<Episode> {
+    (1..=12u32)
+        .map(|number| {
+            let aired = day(2020, 1, 5) + chrono::Duration::days(i64::from(number - 1) * 7);
+            episode(number, Some(number), aired)
+        })
+        .collect()
+}
+
+/// The stored release-order bridge: release season two is episodes fourteen
+/// to twenty-eight of catalog season one.
+fn release_order_bridge() -> AnimeNumberingBridge {
+    AnimeNumberingBridge {
+        source: NumberingBridgeSource::TmdbRelease,
+        seasons: vec![AnimeCommunitySeason {
+            index: 2,
+            episode_count: Some(15),
+            ranges: vec![AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(15),
+                tvdb_season: 1,
+                tvdb_episode_start: 14,
+                tvdb_episode_end: Some(28),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+fn release_name(season: u32, number: u32) -> String {
+    format!("Iron.Kestrel.S{season:02}E{number:02}.1080p.WEB-DL.AAC2.0.H.264-GRP.mkv")
+}
+
+fn propose(
+    title: &Title,
+    episodes: &[Episode],
+    bridge: Option<&AnimeNumberingBridge>,
+    paths: &[String],
+) -> FolderEpisodeMap {
+    let files = paths
+        .iter()
+        .map(|path| FolderFile {
+            relative_path: path,
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    propose_title_folder_episode_map(title, episodes, bridge, &files, day(2030, 1, 1))
+}
+
+fn file<'a>(map: &'a FolderEpisodeMap, key: &str) -> &'a FileProposal {
+    map.files
+        .iter()
+        .find(|file| file.key == key)
+        .unwrap_or_else(|| panic!("no proposal for {key}"))
+}
+
+fn coordinates(proposal: &FileProposal) -> Vec<(u32, u32)> {
+    proposal
+        .episodes
+        .iter()
+        .map(|episode| (episode.season, episode.episode))
+        .collect()
+}
+
+#[test]
+fn a_release_season_folder_lands_on_the_stretch_of_the_catalog_season_it_fills() {
+    let paths = (1..=15)
+        .map(|number| release_name(2, number))
+        .collect::<Vec<_>>();
+    let map = propose(
+        &title(MediaFacet::Anime),
+        &one_season_aired_as_two_cours(true),
+        None,
+        &paths,
+    );
+
+    assert_eq!(map.summary.decided, 15);
+    for (number, path) in (1..=15u32).zip(&paths) {
+        let proposal = file(&map, path);
+        assert_eq!(proposal.refusal, None, "{path}");
+        assert_eq!(proposal.reading, Some(Reading::Cour), "{path}");
+        assert_eq!(coordinates(proposal), vec![(1, 13 + number)], "{path}");
+    }
+}
+
+#[test]
+fn a_lone_release_season_file_is_placed_only_when_the_stored_bridge_translates_it() {
+    let title = title(MediaFacet::Series);
+    let episodes = one_season_aired_as_two_cours(false);
+    let paths = vec![release_name(2, 3)];
+
+    // Alone, the file cannot show which numbering it was written in.
+    let unbridged = propose(&title, &episodes, None, &paths);
+    let proposal = file(&unbridged, &paths[0]);
+    assert_eq!(proposal.refusal, Some(refusal::READING_UNCORROBORATED));
+    assert!(proposal.episodes.is_empty());
+
+    // The existing translator reads the stored bridge, and its answer decides.
+    let bridge = release_order_bridge();
+    let bridged = propose(&title, &episodes, Some(&bridge), &paths);
+    let proposal = file(&bridged, &paths[0]);
+    assert_eq!(proposal.refusal, None);
+    assert_eq!(proposal.reading, Some(Reading::Bridge));
+    assert_eq!(proposal.evidence, vec![evidence::BRIDGE_TRANSLATED]);
+    assert_eq!(coordinates(proposal), vec![(1, 16)]);
+    assert_eq!(proposal.episodes[0].id, "ep-16");
+}
+
+#[test]
+fn a_season_folder_yields_versions_a_folder_season_and_named_intruders() {
+    let first = format!("Season 01/{}", release_name(1, 1));
+    let second = "Season 01/Iron.Kestrel.S01E01.720p.WEB-DL.AAC2.0.H.264-OTHER.mkv".to_string();
+    let bare = "Season 01/[Group] Iron Kestrel - 05 [1080p].mkv".to_string();
+    let foreign = "Season 01/Copper.Finch.S01E02.1080p.WEB-DL.AAC2.0.H.264-GRP.mkv".to_string();
+    let creditless = "Season 01/Iron Kestrel - NCOP [1080p].mkv".to_string();
+    let paths = vec![
+        first.clone(),
+        second.clone(),
+        bare.clone(),
+        foreign.clone(),
+        creditless.clone(),
+    ];
+    let map = propose(&title(MediaFacet::Anime), &one_plain_season(), None, &paths);
+
+    // Two releases of the first episode are two versions of it.
+    assert_eq!(coordinates(file(&map, &first)), vec![(1, 1)]);
+    assert_eq!(coordinates(file(&map, &second)), vec![(1, 1)]);
+    assert_eq!(map.versions.len(), 1);
+    assert_eq!(map.versions[0].files, vec![first.clone(), second.clone()]);
+    assert_eq!(map.versions[0].distinct_variants, 2);
+    assert!(!map.versions[0].has_duplicates);
+
+    // A bare number takes its season from the folder, and says so.
+    let proposal = file(&map, &bare);
+    assert_eq!(coordinates(proposal), vec![(1, 5)]);
+    assert!(proposal.evidence.contains(&evidence::SEASON_FROM_FOLDER));
+
+    // Another series and a creditless opening are refused by what they are.
+    assert_eq!(file(&map, &foreign).refusal, Some(refusal::FOREIGN_TITLE));
+    assert_eq!(
+        file(&map, &creditless).refusal,
+        Some(refusal::EXTRA_NOT_EPISODE)
+    );
+    assert_eq!(map.summary.decided, 3);
+}
