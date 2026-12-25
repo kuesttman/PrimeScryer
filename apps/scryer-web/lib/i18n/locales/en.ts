@@ -11056,7 +11056,7 @@ const en: LocaleDictionary = {
     "Every lifecycle rule receives one input object per subject: input.subject identifies what is being evaluated, input.library says where it lives, input.facts carries the fact snapshot, and the evaluation envelope sits on input itself. A fact is a plain value, and the key is simply missing when there is nothing to report — so write input.facts.monitored, not a status check. If a rule reads a fact PrimeScryer could not observe for that subject, PrimeScryer holds the subject for you; you never have to write that guard yourself.",
   "settings.refLifecycleOutputTitle": "Rule output",
   "settings.refLifecycleOutputIntro":
-    "A rule says what to do by defining actions, plus the optional unknown and reasons. A subject matches when at least one action holds for it. A decision that is not exactly this shape is rejected rather than coerced.",
+    "A rule says what to do by defining actions, plus the optional unknown and reasons. A subject matches when at least one action holds for it. A decision that is not exactly this shape is rejected rather than coerced. Library protections can hold destructive actions.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Set it when the rule itself cannot see enough to decide; unknown always beats a match. Facts PrimeScryer could not observe are already handled for you, so this is only for judgements of your own.",
   "settings.refLifecycleOutputReasons":
@@ -11115,7 +11115,7 @@ const en: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Whether it is the title's main quality profile",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only — Library protections can hold destructive actions.',
+    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only.',
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":

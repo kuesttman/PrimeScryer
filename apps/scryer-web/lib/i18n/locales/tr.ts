@@ -11101,7 +11101,7 @@ const tr: LocaleDictionary = {
     "Her yaşam döngüsü kuralı, öğe başına bir girdi nesnesi alır: input.subject neyin değerlendirildiğini belirtir, input.library nerede bulunduğunu söyler, input.facts olgu anlık görüntüsünü taşır ve değerlendirme zarfı doğrudan input üzerindedir. Bir olgu düz bir değerdir ve bildirilecek bir şey olmadığında anahtar hiç bulunmaz; bu yüzden bir durum denetimi değil, input.facts.monitored yazın. Bir kural, PrimeScryer'ın o öğe için gözlemleyemediği bir olguyu okursa PrimeScryer öğeyi sizin için bekletir; bu korumayı hiçbir zaman kendiniz yazmanız gerekmez.",
   "settings.refLifecycleOutputTitle": "Kural çıktısı",
   "settings.refLifecycleOutputIntro":
-    "Bir kural ne yapılacağını actions tanımlayarak, isteğe bağlı olarak da unknown ve reasons ile belirtir. En az bir eylem bir öğe için geçerliyse o öğe eşleşir. Tam olarak bu biçimde olmayan bir karar zorla dönüştürülmez, reddedilir.",
+    "Bir kural ne yapılacağını actions tanımlayarak, isteğe bağlı olarak da unknown ve reasons ile belirtir. En az bir eylem bir öğe için geçerliyse o öğe eşleşir. Tam olarak bu biçimde olmayan bir karar zorla dönüştürülmez, reddedilir. Kitaplık korumaları yıkıcı işlemleri bekletebilir.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Kuralın kendisi karar vermek için yeterince göremediğinde ayarlayın; unknown her zaman eşleşmeye üstün gelir. PrimeScryer'ın gözlemleyemediği olgular sizin için zaten ele alınır, bu yüzden bu yalnızca kendi yargılarınız içindir.",
   "settings.refLifecycleOutputReasons":
@@ -11159,7 +11159,7 @@ const tr: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Yapımın ana kalite profili olup olmadığı",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" tüm dosyalar üzerinden yapım genelindeki eylemlere karar verir; "quality_profile" yalnızca bu profilin dosyaları için dosya, arama, kalite profili ve altyazı eylemlerine karar verir — Kitaplık korumaları yıkıcı işlemleri bekletebilir.',
+    '"title" tüm dosyalar üzerinden yapım genelindeki eylemlere karar verir; "quality_profile" yalnızca bu profilin dosyaları için dosya, arama, kalite profili ve altyazı eylemlerine karar verir.',
   "settings.refLifecycleSectionSeason": "Sezon (yalnızca sezon kural başları)",
   "settings.refLifecycleSeasonId": "Karar verilen sezonun kimliği.",
   "settings.refLifecycleSeasonFacts":

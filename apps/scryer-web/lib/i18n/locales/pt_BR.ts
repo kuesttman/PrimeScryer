@@ -11190,7 +11190,7 @@ const pt_BR: LocaleDictionary = {
     "Cada regra de ciclo de vida recebe um objeto de entrada por sujeito: input.subject identifica o que está sendo avaliado, input.library indica onde ele está, input.facts traz o instantâneo de fatos, e o envelope de avaliação fica no próprio input. Um fato é um valor simples, e a chave simplesmente não existe quando não há nada a informar — então escreva input.facts.monitored, não uma verificação de status. Se uma regra ler um fato que o PrimeScryer não conseguiu observar para aquele sujeito, o PrimeScryer retém o sujeito por você; você nunca precisa escrever essa proteção.",
   "settings.refLifecycleOutputTitle": "Saída da regra",
   "settings.refLifecycleOutputIntro":
-    "Uma regra diz o que fazer definindo actions, além dos opcionais unknown e reasons. Um sujeito corresponde quando pelo menos uma ação vale para ele. Uma decisão que não tenha exatamente esse formato é rejeitada em vez de convertida.",
+    "Uma regra diz o que fazer definindo actions, além dos opcionais unknown e reasons. Um sujeito corresponde quando pelo menos uma ação vale para ele. Uma decisão que não tenha exatamente esse formato é rejeitada em vez de convertida. As proteções da biblioteca podem reter ações destrutivas.",
   "settings.refLifecycleOutputUnknown":
     "unknown — booleano. Defina-o quando a própria regra não consegue ver o suficiente para decidir; unknown sempre prevalece sobre uma correspondência. Fatos que o PrimeScryer não conseguiu observar já são tratados automaticamente, então isto serve apenas para julgamentos seus.",
   "settings.refLifecycleOutputReasons":
@@ -11250,7 +11250,7 @@ const pt_BR: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Se é o perfil de qualidade principal do título",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decide ações do título inteiro sobre todos os arquivos; "quality_profile" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil — As proteções da biblioteca podem reter ações destrutivas.',
+    '"title" decide ações do título inteiro sobre todos os arquivos; "quality_profile" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil.',
   "settings.refLifecycleSectionSeason":
     "Temporada (somente heads de temporada)",
   "settings.refLifecycleSeasonId": "ID da temporada em decisão.",

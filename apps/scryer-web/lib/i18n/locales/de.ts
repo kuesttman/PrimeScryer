@@ -11210,7 +11210,7 @@ const de: LocaleDictionary = {
     "Jede Lebenszyklusregel erhält ein input-Objekt pro Element: input.subject bezeichnet, was ausgewertet wird, input.library sagt, wo es liegt, input.facts enthält den Fakten-Snapshot, und die Auswertungshülle liegt direkt auf input. Ein Fakt ist ein einfacher Wert, und der Schlüssel fehlt einfach, wenn es nichts zu melden gibt — schreibe also input.facts.monitored, keine Statusprüfung. Liest eine Regel einen Fakt, den PrimeScryer für dieses Element nicht beobachten konnte, hält PrimeScryer das Element für dich zurück; diese Absicherung musst du nie selbst schreiben.",
   "settings.refLifecycleOutputTitle": "Regelausgabe",
   "settings.refLifecycleOutputIntro":
-    "Eine Regel legt fest, was zu tun ist, indem sie actions definiert, dazu optional unknown und reasons. Ein Element trifft zu, wenn mindestens eine Aktion dafür gilt. Eine Entscheidung, die nicht genau diese Form hat, wird abgelehnt statt umgewandelt.",
+    "Eine Regel legt fest, was zu tun ist, indem sie actions definiert, dazu optional unknown und reasons. Ein Element trifft zu, wenn mindestens eine Aktion dafür gilt. Eine Entscheidung, die nicht genau diese Form hat, wird abgelehnt statt umgewandelt. Bibliotheksschutz kann destruktive Aktionen zurückhalten.",
   "settings.refLifecycleOutputUnknown":
     "unknown — Boolean. Setze es, wenn die Regel selbst nicht genug sieht, um zu entscheiden; unknown hat immer Vorrang vor einem Treffer. Fakten, die PrimeScryer nicht beobachten konnte, werden bereits für dich behandelt, dies ist also nur für deine eigenen Einschätzungen.",
   "settings.refLifecycleOutputReasons":
@@ -11271,7 +11271,7 @@ const de: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Ob es das Hauptqualitätsprofil des Titels ist",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" entscheidet titelweite Aktionen über alle Dateien; "quality_profile" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils — Bibliotheksschutz kann destruktive Aktionen zurückhalten.',
+    '"title" entscheidet titelweite Aktionen über alle Dateien; "quality_profile" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils.',
   "settings.refLifecycleSectionSeason": "Staffel (nur Staffel-Aktionsköpfe)",
   "settings.refLifecycleSeasonId": "ID der Staffel, über die entschieden wird.",
   "settings.refLifecycleSeasonFacts":

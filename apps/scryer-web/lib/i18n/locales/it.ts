@@ -11223,7 +11223,7 @@ const it: LocaleDictionary = {
     "Ogni regola del ciclo di vita riceve un oggetto input per soggetto: input.subject identifica ciò che viene valutato, input.library indica dove si trova, input.facts contiene l'istantanea dei dati e l'involucro della valutazione si trova sull'input stesso. Un dato è un valore semplice e la chiave manca del tutto quando non c'è nulla da riportare: quindi scrivi input.facts.monitored, non un controllo di stato. Se una regola legge un dato che PrimeScryer non è riuscito a osservare per quel soggetto, PrimeScryer mette in attesa il soggetto al posto tuo; non devi mai scrivere tu quel controllo.",
   "settings.refLifecycleOutputTitle": "Output della regola",
   "settings.refLifecycleOutputIntro":
-    "Una regola indica cosa fare definendo actions, più gli opzionali unknown e reasons. Un soggetto corrisponde quando almeno un'azione vale per esso. Una decisione che non ha esattamente questa forma viene rifiutata anziché convertita.",
+    "Una regola indica cosa fare definendo actions, più gli opzionali unknown e reasons. Un soggetto corrisponde quando almeno un'azione vale per esso. Una decisione che non ha esattamente questa forma viene rifiutata anziché convertita. Le protezioni della libreria possono sospendere le azioni distruttive.",
   "settings.refLifecycleOutputUnknown":
     "unknown — booleano. Impostalo quando la regola stessa non vede abbastanza per decidere; unknown prevale sempre su una corrispondenza. I dati che PrimeScryer non è riuscito a osservare sono già gestiti per te, quindi serve solo per le tue valutazioni.",
   "settings.refLifecycleOutputReasons":
@@ -11282,7 +11282,7 @@ const it: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Se è il profilo di qualità principale del titolo",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" decide le azioni sull\'intero titolo su tutti i file; "quality_profile" decide le azioni su file, ricerca, profilo di qualità e sottotitoli solo per i file di questo profilo — Le protezioni della libreria possono sospendere le azioni distruttive.',
+    '"title" decide le azioni sull\'intero titolo su tutti i file; "quality_profile" decide le azioni su file, ricerca, profilo di qualità e sottotitoli solo per i file di questo profilo.',
   "settings.refLifecycleSectionSeason": "Stagione (solo head di stagione)",
   "settings.refLifecycleSeasonId": "ID della stagione in fase di decisione.",
   "settings.refLifecycleSeasonFacts":

@@ -10835,7 +10835,7 @@ const ko: LocaleDictionary = {
     "모든 수명 주기 규칙은 대상마다 input 객체 하나를 받습니다. input.subject는 평가 대상을, input.library는 대상이 있는 위치를, input.facts는 사실 스냅샷을 담고, 평가 정보는 input 자체에 있습니다. 사실은 일반 값이며, 보고할 내용이 없으면 키 자체가 없습니다. 따라서 상태 검사 대신 input.facts.monitored처럼 작성하세요. 규칙이 PrimeScryer가 해당 대상에 대해 관찰하지 못한 사실을 읽으면 PrimeScryer가 대상을 보류하므로, 그런 확인 코드를 직접 작성할 필요가 없습니다.",
   "settings.refLifecycleOutputTitle": "규칙 출력",
   "settings.refLifecycleOutputIntro":
-    "규칙은 actions와 선택 항목인 unknown, reasons를 정의하여 수행할 작업을 지정합니다. 대상에 대해 하나 이상의 작업이 참이면 대상이 일치합니다. 정확히 이 형태가 아닌 판정은 강제 변환하지 않고 거부합니다.",
+    "규칙은 actions와 선택 항목인 unknown, reasons를 정의하여 수행할 작업을 지정합니다. 대상에 대해 하나 이상의 작업이 참이면 대상이 일치합니다. 정확히 이 형태가 아닌 판정은 강제 변환하지 않고 거부합니다. 라이브러리 보호 설정으로 인해 파일을 삭제하거나 교체하는 작업이 보류될 수 있습니다.",
   "settings.refLifecycleOutputUnknown":
     "unknown — 불리언. 규칙 자체가 판단할 정보가 부족할 때 설정합니다. unknown은 항상 일치보다 우선합니다. PrimeScryer가 관찰하지 못한 사실은 이미 처리되므로 직접 판단할 때만 사용하세요.",
   "settings.refLifecycleOutputReasons":
@@ -10889,7 +10889,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "타이틀의 기본 품질 프로필인지 여부",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다 — 라이브러리 보호 설정으로 인해 파일을 삭제하거나 교체하는 작업이 보류될 수 있습니다.',
+    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다.',
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":

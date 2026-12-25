@@ -11302,7 +11302,7 @@ const da: LocaleDictionary = {
     "Hver livscyklusregel modtager ét inputobjekt pr. emne: input.subject angiver, hvad der evalueres, input.library angiver, hvor det ligger, input.facts indeholder faktaøjebliksbilledet, og evalueringskonvolutten ligger direkte på input. Et faktum er en almindelig værdi, og nøglen mangler simpelthen, når der ikke er noget at rapportere – så skriv input.facts.monitored, ikke en statuskontrol. Hvis en regel læser et faktum, som PrimeScryer ikke kunne observere for det emne, tilbageholder PrimeScryer emnet for dig; du behøver aldrig selv at skrive den kontrol.",
   "settings.refLifecycleOutputTitle": "Regeloutput",
   "settings.refLifecycleOutputIntro":
-    "En regel angiver, hvad der skal gøres, ved at definere actions plus de valgfrie unknown og reasons. Et emne matcher, når mindst én handling gælder for det. En beslutning, der ikke har præcis denne form, afvises i stedet for at blive tvunget om.",
+    "En regel angiver, hvad der skal gøres, ved at definere actions plus de valgfrie unknown og reasons. Et emne matcher, når mindst én handling gælder for det. En beslutning, der ikke har præcis denne form, afvises i stedet for at blive tvunget om. Biblioteksbeskyttelse kan sætte destruktive handlinger på pause.",
   "settings.refLifecycleOutputUnknown":
     "unknown – boolesk. Sæt den, når reglen selv ikke kan se nok til at afgøre; unknown slår altid et match. Fakta, som PrimeScryer ikke kunne observere, håndteres allerede for dig, så dette er kun til dine egne vurderinger.",
   "settings.refLifecycleOutputReasons":
@@ -11362,7 +11362,7 @@ const da: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Om det er titlens primære kvalitetsprofil",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" afgør handlinger for hele titlen over alle filer; "quality_profile" afgør fil-, søge-, kvalitetsprofil- og underteksthandlinger kun for denne profils filer — Biblioteksbeskyttelse kan sætte destruktive handlinger på pause.',
+    '"title" afgør handlinger for hele titlen over alle filer; "quality_profile" afgør fil-, søge-, kvalitetsprofil- og underteksthandlinger kun for denne profils filer.',
   "settings.refLifecycleSectionSeason": "Sæson (kun sæsonhandlinger)",
   "settings.refLifecycleSeasonId": "Id for den sæson, der afgøres.",
   "settings.refLifecycleSeasonFacts":

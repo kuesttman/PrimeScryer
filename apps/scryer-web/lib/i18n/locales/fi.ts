@@ -11244,7 +11244,7 @@ const fi: LocaleDictionary = {
     "Jokainen elinkaarisääntö saa yhden syöteobjektin kohdetta kohden: input.subject yksilöi arvioitavan kohteen, input.library kertoo, missä se sijaitsee, input.facts sisältää faktojen tilannevedoksen, ja arvioinnin kuori on suoraan input-objektissa. Fakta on pelkkä arvo, ja avain yksinkertaisesti puuttuu, kun ilmoitettavaa ei ole – kirjoita siis input.facts.monitored, ei tilatarkistusta. Jos sääntö lukee faktan, jota PrimeScryer ei voinut havaita kyseiselle kohteelle, PrimeScryer pidättää kohteen puolestasi; sinun ei koskaan tarvitse kirjoittaa sitä tarkistusta itse.",
   "settings.refLifecycleOutputTitle": "Säännön tuloste",
   "settings.refLifecycleOutputIntro":
-    "Sääntö kertoo, mitä tehdään, määrittelemällä actions sekä valinnaiset unknown ja reasons. Kohde vastaa sääntöä, kun vähintään yksi toiminto pätee siihen. Päätös, joka ei ole täsmälleen tämän muotoinen, hylätään eikä sitä muunneta.",
+    "Sääntö kertoo, mitä tehdään, määrittelemällä actions sekä valinnaiset unknown ja reasons. Kohde vastaa sääntöä, kun vähintään yksi toiminto pätee siihen. Päätös, joka ei ole täsmälleen tämän muotoinen, hylätään eikä sitä muunneta. Kirjaston suojaukset voivat estää tuhoisat toiminnot.",
   "settings.refLifecycleOutputUnknown":
     "unknown – totuusarvo. Aseta se, kun sääntö itse ei näe tarpeeksi päättääkseen; unknown voittaa aina osuman. Faktat, joita PrimeScryer ei voinut havaita, on jo käsitelty puolestasi, joten tämä on vain omia päätelmiäsi varten.",
   "settings.refLifecycleOutputReasons":
@@ -11301,7 +11301,7 @@ const fi: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Onko se nimikkeen päälaatuprofiili",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" päättää koko nimikettä koskevista toiminnoista kaikkien tiedostojen osalta; "quality_profile" päättää tiedosto-, haku-, laatuprofiili- ja tekstitystoiminnoista vain tämän profiilin tiedostoille — Kirjaston suojaukset voivat estää tuhoisat toiminnot.',
+    '"title" päättää koko nimikettä koskevista toiminnoista kaikkien tiedostojen osalta; "quality_profile" päättää tiedosto-, haku-, laatuprofiili- ja tekstitystoiminnoista vain tämän profiilin tiedostoille.',
   "settings.refLifecycleSectionSeason": "Kausi (vain kauden säännönpäät)",
   "settings.refLifecycleSeasonId": "Päätettävän kauden tunniste.",
   "settings.refLifecycleSeasonFacts":

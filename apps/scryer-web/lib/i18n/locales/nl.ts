@@ -11180,7 +11180,7 @@ const nl: LocaleDictionary = {
     "Elke levenscyclusregel krijgt per onderwerp één invoerobject: input.subject geeft aan wat wordt geëvalueerd, input.library zegt waar het staat, input.facts bevat de momentopname van feiten, en de evaluatie-envelop staat op input zelf. Een feit is een eenvoudige waarde, en de sleutel ontbreekt gewoon als er niets te melden is — schrijf dus input.facts.monitored, geen statuscontrole. Als een regel een feit leest dat PrimeScryer voor dat onderwerp niet kon waarnemen, houdt PrimeScryer het onderwerp voor je aan; die controle hoef je nooit zelf te schrijven.",
   "settings.refLifecycleOutputTitle": "Uitvoer van de regel",
   "settings.refLifecycleOutputIntro":
-    "Een regel zegt wat er moet gebeuren door acties te definiëren, plus de optionele unknown en reasons. Een onderwerp komt overeen wanneer minstens één actie ervoor geldt. Een beslissing die niet precies deze vorm heeft, wordt afgewezen in plaats van omgezet.",
+    "Een regel zegt wat er moet gebeuren door acties te definiëren, plus de optionele unknown en reasons. Een onderwerp komt overeen wanneer minstens één actie ervoor geldt. Een beslissing die niet precies deze vorm heeft, wordt afgewezen in plaats van omgezet. Bibliotheekbeveiliging kan destructieve acties tegenhouden.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Stel dit in wanneer de regel zelf niet genoeg ziet om te beslissen; unknown wint altijd van een overeenkomst. Feiten die PrimeScryer niet kon waarnemen, worden al voor je afgehandeld, dus dit is alleen voor je eigen afwegingen.",
   "settings.refLifecycleOutputReasons":
@@ -11239,7 +11239,7 @@ const nl: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Of dit het hoofdkwaliteitsprofiel van de titel is",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" beslist over acties voor de hele titel over alle bestanden; "quality_profile" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel — Bibliotheekbeveiliging kan destructieve acties tegenhouden.',
+    '"title" beslist over acties voor de hele titel over alle bestanden; "quality_profile" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel.',
   "settings.refLifecycleSectionSeason": "Seizoen (alleen seizoens-heads)",
   "settings.refLifecycleSeasonId": "ID van het seizoen waarover wordt beslist.",
   "settings.refLifecycleSeasonFacts":

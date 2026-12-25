@@ -9924,7 +9924,7 @@ const zh_CN: LocaleDictionary = {
     "每条生命周期规则每个主体会收到一个 input 对象：input.subject 识别正在评估的项目，input.library 指出其所属媒体库，input.facts 带有事实快照，而评估外层环境则位于 input 本身。事实是普通的值，若没有可报告的内容，该索引键就会直接缺失 — 因此请写 input.facts.monitored，而非状态检查。若规则读取了 PrimeScryer 无法为该主体观察到的事实，PrimeScryer 会为您暂缓该主体；您永远不需要自行编写该保护机制。",
   "settings.refLifecycleOutputTitle": "规则输出",
   "settings.refLifecycleOutputIntro":
-    "规则通过定义操作，以及选用的 unknown 与 reasons，说明要做什么。只要至少一项操作对某对象成立，该对象即为符合。若决策不完全符合此结构，将直接拒绝而非强制转换类型。",
+    "规则通过定义操作，以及选用的 unknown 与 reasons，说明要做什么。只要至少一项操作对某对象成立，该对象即为符合。若决策不完全符合此结构，将直接拒绝而非强制转换类型。媒体库保护设置可能会暂缓破坏性操作。",
   "settings.refLifecycleOutputUnknown":
     "unknown — 布尔值。当规则本身信息不足无法决策时进行设置；unknown 永远优先于 match。PrimeScryer 无法观察到的事实已为您自动处理，因此这仅用于您自己的判断。",
   "settings.refLifecycleOutputReasons":
@@ -9974,7 +9974,7 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleQualityProfileName": "质量配置文件的名称（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否为该作品的主质量配置文件",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作 — 媒体库保护设置可能会暂缓破坏性操作。',
+    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作.',
   "settings.refLifecycleSectionSeason": "季（仅限季动作）",
   "settings.refLifecycleSeasonId": "正在判断的季 ID。",
   "settings.refLifecycleSeasonFacts":

@@ -8228,7 +8228,7 @@ const cs: LocaleDictionary = {
     "Každé pravidlo životního cyklu dostane jeden vstupní objekt na subjekt: input.subject určuje, co se vyhodnocuje, input.library udává, kde to žije, input.facts nese snímek faktů a obálka vyhodnocení sedí přímo na input. Fakt je obyčejná hodnota a klíč jednoduše chybí, když není co hlásit — pište tedy input.facts.monitored, ne kontrolu stavu. Pokud pravidlo čte fakt, který PrimeScryer pro daný subjekt nedokázal zjistit, PrimeScryer za vás subjekt pozdrží; tuto pojistku nikdy nemusíte psát sami.",
   "settings.refLifecycleOutputTitle": "Výstup pravidla",
   "settings.refLifecycleOutputIntro":
-    "Pravidlo určuje, co udělat, definováním akcí a volitelných unknown a reasons. Subjekt odpovídá, když pro něj platí alespoň jedna akce. Rozhodnutí, které nemá přesně tento tvar, je odmítnuto, ne převedeno.",
+    "Pravidlo určuje, co udělat, definováním akcí a volitelných unknown a reasons. Subjekt odpovídá, když pro něj platí alespoň jedna akce. Rozhodnutí, které nemá přesně tento tvar, je odmítnuto, ne převedeno. Ochrana knihovny může destruktivní akce pozastavit.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Nastavte jej, když samotné pravidlo nevidí dost na rozhodnutí; unknown má vždy přednost před shodou. Fakty, které PrimeScryer nedokázal zjistit, jsou za vás už vyřešeny, takže tohle slouží jen pro vaše vlastní úsudky.",
   "settings.refLifecycleOutputReasons":
@@ -8285,7 +8285,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Zda jde o hlavní profil kvality titulu",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu — Ochrana knihovny může destruktivní akce pozastavit.',
+    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu.',
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":

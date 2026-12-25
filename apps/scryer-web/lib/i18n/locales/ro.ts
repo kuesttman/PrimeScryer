@@ -11507,7 +11507,7 @@ const ro: LocaleDictionary = {
     "Fiecare regulă de ciclu de viață primește câte un obiect de intrare per subiect: input.subject identifică ce se evaluează, input.library spune unde se află, input.facts conține instantaneul faptelor, iar învelișul evaluării se află direct pe input. Un fapt este o valoare simplă, iar cheia lipsește pur și simplu când nu există nimic de raportat — așa că scrieți input.facts.monitored, nu o verificare de stare. Dacă o regulă citește un fapt pe care PrimeScryer nu l-a putut observa pentru acel subiect, PrimeScryer reține subiectul în locul dvs.; nu trebuie să scrieți niciodată singur această protecție.",
   "settings.refLifecycleOutputTitle": "Rezultatul regulii",
   "settings.refLifecycleOutputIntro":
-    "O regulă spune ce trebuie făcut definind actions, plus opționalele unknown și reasons. Un subiect se potrivește când cel puțin o acțiune este valabilă pentru el. O decizie care nu are exact această formă este respinsă, nu convertită.",
+    "O regulă spune ce trebuie făcut definind actions, plus opționalele unknown și reasons. Un subiect se potrivește când cel puțin o acțiune este valabilă pentru el. O decizie care nu are exact această formă este respinsă, nu convertită. Protecțiile bibliotecii pot suspenda acțiunile distructive.",
   "settings.refLifecycleOutputUnknown":
     "unknown — boolean. Setați-l când regula însăși nu vede suficient pentru a decide; unknown are întotdeauna prioritate față de o potrivire. Faptele pe care PrimeScryer nu le-a putut observa sunt deja tratate pentru dvs., așa că acesta este doar pentru propriile judecăți.",
   "settings.refLifecycleOutputReasons":
@@ -11568,7 +11568,7 @@ const ro: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Dacă este profilul de calitate principal al titlului",
   "settings.refLifecycleQualityProfileEvaluation":
-    "„title” decide acțiunile la nivelul întregului titlu, pentru fiecare fișier; „quality_profile” decide acțiunile pentru fișiere, căutare, profil de calitate și subtitrări doar pentru fișierele acestui profil — Protecțiile bibliotecii pot suspenda acțiunile distructive.",
+    "„title” decide acțiunile la nivelul întregului titlu, pentru fiecare fișier; „quality_profile” decide acțiunile pentru fișiere, căutare, profil de calitate și subtitrări doar pentru fișierele acestui profil.",
   "settings.refLifecycleSectionSeason": "Sezon (doar capete de sezon)",
   "settings.refLifecycleSeasonId": "ID-ul sezonului asupra căruia se decide.",
   "settings.refLifecycleSeasonFacts":

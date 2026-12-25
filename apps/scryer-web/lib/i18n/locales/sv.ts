@@ -11325,7 +11325,7 @@ const sv: LocaleDictionary = {
     "Varje livscykelregel får ett indataobjekt per objekt som utvärderas: input.subject identifierar vad som utvärderas, input.library anger var det finns, input.facts bär ögonblicksbilden av uppgifter, och utvärderingens ram ligger direkt på input. En uppgift är ett enkelt värde, och nyckeln saknas helt när det inte finns något att rapportera – skriv alltså input.facts.monitored, inte en statuskontroll. Om en regel läser en uppgift som PrimeScryer inte kunde observera för objektet håller PrimeScryer kvar objektet åt dig; du behöver aldrig skriva det skyddet själv.",
   "settings.refLifecycleOutputTitle": "Regelns utdata",
   "settings.refLifecycleOutputIntro":
-    "En regel anger vad som ska göras genom att definiera actions, plus de valfria unknown och reasons. Ett objekt matchar när minst en åtgärd gäller för det. Ett beslut som inte har exakt den här formen avvisas i stället för att tolkas om.",
+    "En regel anger vad som ska göras genom att definiera actions, plus de valfria unknown och reasons. Ett objekt matchar när minst en åtgärd gäller för det. Ett beslut som inte har exakt den här formen avvisas i stället för att tolkas om. Biblioteksskydd kan pausa destruktiva åtgärder.",
   "settings.refLifecycleOutputUnknown":
     "unknown – boolesk. Sätt den när regeln själv inte ser tillräckligt för att avgöra; unknown vinner alltid över en matchning. Uppgifter som PrimeScryer inte kunde observera hanteras redan åt dig, så detta är bara för dina egna bedömningar.",
   "settings.refLifecycleOutputReasons":
@@ -11384,7 +11384,7 @@ const sv: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Om det är titelns huvudsakliga kvalitetsprofil",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" avgör åtgärder för hela titeln över alla filer; "quality_profile" avgör fil-, sök-, kvalitetsprofil- och undertextåtgärder enbart för den här profilens filer — Biblioteksskydd kan pausa destruktiva åtgärder.',
+    '"title" avgör åtgärder för hela titeln över alla filer; "quality_profile" avgör fil-, sök-, kvalitetsprofil- och undertextåtgärder enbart för den här profilens filer.',
   "settings.refLifecycleSectionSeason": "Säsong (endast säsongshuvuden)",
   "settings.refLifecycleSeasonId": "ID för säsongen som avgörs.",
   "settings.refLifecycleSeasonFacts":

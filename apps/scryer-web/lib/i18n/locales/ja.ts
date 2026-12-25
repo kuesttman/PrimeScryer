@@ -11107,7 +11107,7 @@ const ja: LocaleDictionary = {
     "すべてのライフサイクルルールは、対象ごとに 1 つの input オブジェクトを受け取ります。input.subject は評価対象を、input.library はその場所を示し、input.facts にはファクトのスナップショットが含まれ、評価の付帯情報は input 自体にあります。ファクトは単純な値で、報告することがない場合はキー自体が存在しません。そのため、状態の確認ではなく input.facts.monitored のように記述してください。PrimeScryer がその対象について観測できなかったファクトをルールが読み取る場合、PrimeScryer がその対象を保留にします。そのための確認を自分で書く必要はありません。",
   "settings.refLifecycleOutputTitle": "ルールの出力",
   "settings.refLifecycleOutputIntro":
-    "ルールは actions を定義して何をするかを示し、任意で unknown と reasons も指定します。少なくとも 1 つのアクションが成り立つ場合に、対象が一致します。この形式に正確に従っていない判定は、変換されずに拒否されます。",
+    "ルールは actions を定義して何をするかを示し、任意で unknown と reasons も指定します。少なくとも 1 つのアクションが成り立つ場合に、対象が一致します。この形式に正確に従っていない判定は、変換されずに拒否されます。ライブラリの保護設定により、破壊的な操作が保留されることがあります。",
   "settings.refLifecycleOutputUnknown":
     "unknown — ブール値。ルール自体が判断に十分な情報を得られない場合に設定します。unknown は常に一致より優先されます。PrimeScryer が観測できなかったファクトはすでに処理されているため、これは独自の判断のためだけに使います。",
   "settings.refLifecycleOutputReasons":
@@ -11164,7 +11164,7 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "タイトルのメイン品質プロファイルかどうか",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します — ライブラリの保護設定により、破壊的な操作が保留されることがあります。',
+    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します.',
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":

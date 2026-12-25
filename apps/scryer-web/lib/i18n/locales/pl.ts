@@ -11390,7 +11390,7 @@ const pl: LocaleDictionary = {
     "Każda reguła cyklu życia otrzymuje jeden obiekt wejściowy na obiekt oceny: input.subject określa, co jest oceniane, input.library mówi, gdzie się znajduje, input.facts zawiera migawkę faktów, a koperta oceny znajduje się bezpośrednio w input. Fakt jest zwykłą wartością, a klucza po prostu brakuje, gdy nie ma nic do zgłoszenia — więc pisz input.facts.monitored, a nie sprawdzenie stanu. Jeśli reguła odczytuje fakt, którego PrimeScryer nie mógł zaobserwować dla danego obiektu, PrimeScryer zatrzymuje ten obiekt za ciebie; nigdy nie musisz samodzielnie pisać takiego zabezpieczenia.",
   "settings.refLifecycleOutputTitle": "Wynik reguły",
   "settings.refLifecycleOutputIntro":
-    "Reguła określa, co zrobić, definiując actions oraz opcjonalnie unknown i reasons. Obiekt pasuje, gdy co najmniej jedna akcja jest dla niego spełniona. Decyzja, która nie ma dokładnie tego kształtu, jest odrzucana, a nie przekształcana.",
+    "Reguła określa, co zrobić, definiując actions oraz opcjonalnie unknown i reasons. Obiekt pasuje, gdy co najmniej jedna akcja jest dla niego spełniona. Decyzja, która nie ma dokładnie tego kształtu, jest odrzucana, a nie przekształcana. Ochrona biblioteki może wstrzymać działania destrukcyjne.",
   "settings.refLifecycleOutputUnknown":
     "unknown — wartość logiczna. Ustaw ją, gdy sama reguła nie widzi wystarczająco dużo, aby zdecydować; unknown zawsze wygrywa z dopasowaniem. Fakty, których PrimeScryer nie mógł zaobserwować, są już obsłużone za ciebie, więc to tylko dla twoich własnych osądów.",
   "settings.refLifecycleOutputReasons":
@@ -11449,7 +11449,7 @@ const pl: LocaleDictionary = {
   "settings.refLifecycleQualityProfileMain":
     "Czy jest to główny profil jakości tytułu",
   "settings.refLifecycleQualityProfileEvaluation":
-    "„title” decyduje o akcjach dla całego tytułu na wszystkich plikach; „quality_profile” decyduje o akcjach plików, wyszukiwania, profilu jakości i napisów tylko dla plików tego profilu — Ochrona biblioteki może wstrzymać działania destrukcyjne.",
+    "„title” decyduje o akcjach dla całego tytułu na wszystkich plikach; „quality_profile” decyduje o akcjach plików, wyszukiwania, profilu jakości i napisów tylko dla plików tego profilu.",
   "settings.refLifecycleSectionSeason": "Sezon (tylko głowy sezonu)",
   "settings.refLifecycleSeasonId": "Identyfikator rozstrzyganego sezonu.",
   "settings.refLifecycleSeasonFacts":

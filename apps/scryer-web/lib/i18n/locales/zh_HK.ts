@@ -7733,7 +7733,7 @@ const zh_HK: LocaleDictionary = {
     "每條生命週期規則每個主體會收到一個 input 對象：input.subject 標識正在評估的項目，input.library 指出其所屬媒體庫，input.facts 帶有事實快照，而評估外層環境則位於 input 本身。事實是普通的值，若沒有可回報的內容，該鍵就會直接缺失 — 因此請寫 input.facts.monitored，而非狀態檢查。若規則讀取了 PrimeScryer 無法為該主體觀察到的事實，PrimeScryer 會為您暫緩該主體；您永遠不需要自行編寫該保護機制。",
   "settings.refLifecycleOutputTitle": "規則輸出",
   "settings.refLifecycleOutputIntro":
-    "規則透過定義操作，以及選用的 unknown 與 reasons，說明要做甚麼。只要至少一項操作對某對象成立，該對象即為匹配。若決策不完全符合此結構，將直接拒絕而非強制轉換型別。",
+    "規則透過定義操作，以及選用的 unknown 與 reasons，說明要做甚麼。只要至少一項操作對某對象成立，該對象即為匹配。若決策不完全符合此結構，將直接拒絕而非強制轉換型別。媒體庫的保護設定可能會暫緩破壞性操作。",
   "settings.refLifecycleOutputUnknown":
     "unknown — 布爾值。當規則本身資訊不足無法決策時進行設定；unknown 永遠優先於 match。PrimeScryer 無法觀察到的事實已為您自動處理，因此這僅用於您自己的判斷。",
   "settings.refLifecycleOutputReasons":
@@ -7781,7 +7781,7 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleQualityProfileName": "質素設定檔的名稱（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否為該作品的主質素設定檔",
   "settings.refLifecycleQualityProfileEvaluation":
-    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 只針對此設定檔的檔案決定檔案、搜尋、質素設定檔和字幕操作 — 媒體庫的保護設定可能會暫緩破壞性操作。',
+    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 只針對此設定檔的檔案決定檔案、搜尋、質素設定檔和字幕操作.',
   "settings.refLifecycleSectionSeason": "季（只限季動作）",
   "settings.refLifecycleSeasonId": "正在判斷的季 ID。",
   "settings.refLifecycleSeasonFacts":
