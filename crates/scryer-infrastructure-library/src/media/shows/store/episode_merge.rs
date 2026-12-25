@@ -378,7 +378,9 @@ async fn lock_present_rows(
         .collect())
 }
 
-/// Split into rounds that name each kept row at most once.
+/// Split into rounds that name each kept row at most once: as many as the most
+/// old rows one episode has. A renumbering leaves one behind, so the rest of a
+/// large title goes in the first round.
 fn one_per_kept_row(merges: Vec<EpisodeMerge>) -> Vec<Vec<EpisodeMerge>> {
     let mut rounds: Vec<Vec<EpisodeMerge>> = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -639,8 +641,8 @@ async fn rewrite_media_issues(
     .await
 }
 
-/// The open source downloads of a title. Few are open at a time, and a partial
-/// index holds just those.
+/// The open source downloads of a title, by
+/// `ps_idx_offer_downloads_open_title`.
 pub(super) const OPEN_OFFERS: &str = "SELECT download_id, source_id, offer_key_version, offer_key,
         target_episode_ids, target_scope_key
    FROM ps_catalog_offer_downloads WHERE closed_at IS NULL AND target_title_id = {}";

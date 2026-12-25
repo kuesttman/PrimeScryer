@@ -25,7 +25,7 @@ const CATALOG_TABLES: [&str; 6] = [
 
 /// The indexes the migration creates by name, with the predicate of each
 /// partial one exactly as the migration writes it (whitespace collapsed).
-const NAMED_INDEXES: [(&str, Option<&str>); 14] = [
+const NAMED_INDEXES: [(&str, Option<&str>); 15] = [
     ("ps_idx_catalog_sources_name", None),
     (
         "ps_idx_catalog_sources_due",
@@ -51,6 +51,10 @@ const NAMED_INDEXES: [(&str, Option<&str>); 14] = [
     (
         "ps_idx_catalog_decision_episodes",
         Some("target_episode_id IS NOT NULL"),
+    ),
+    (
+        "ps_idx_offer_downloads_open_title",
+        Some("closed_at IS NULL"),
     ),
     (
         "ps_idx_offer_downloads_open_target",

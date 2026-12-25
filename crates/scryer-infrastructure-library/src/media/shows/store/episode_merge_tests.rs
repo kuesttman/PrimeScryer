@@ -794,7 +794,7 @@ async fn growing_tables_are_reached_through_an_index(harness: &Harness) {
             episode_merge::OPEN_OFFERS.to_string(),
             1,
             "ps_catalog_offer_downloads",
-            "ps_idx_offer_downloads_open",
+            "ps_idx_offer_downloads_open_title",
         ),
         (open_transcodes, 4, "transcode_jobs", "idx_transcode_jobs_"),
         (
@@ -826,8 +826,7 @@ async fn growing_tables_are_reached_through_an_index(harness: &Harness) {
                 step.contains("Seq Scan")
                     || (step.starts_with("SCAN")
                         && step != "SCAN merged"
-                        && !step.contains("CONSTANT ROW")
-                        && !step.contains("ps_idx_offer_downloads_open"))
+                        && !step.contains("CONSTANT ROW"))
             }),
             "a table is scanned for {table}: {plan:#?}"
         );
