@@ -374,3 +374,51 @@ fn only_file_name_can_explicitly_assign_an_ova_to_season_zero() {
     assert!(file(&map, &loose).refusal.is_some());
     assert_eq!(coordinates(file(&map, &explicit)), vec![(0, 2)]);
 }
+
+fn season_of(season: u32, count: u32, first: NaiveDate, first_absolute: u32) -> Vec<Episode> {
+    (1..=count)
+        .map(|number| {
+            let aired = first + chrono::Duration::days(i64::from(number - 1) * 7);
+            let mut entry = episode(number, Some(first_absolute + number - 1), aired);
+            entry.id = format!("s{season}e{number}");
+            entry.season_number = Some(season.to_string());
+            entry
+        })
+        .collect()
+}
+
+fn two_plain_seasons() -> Vec<Episode> {
+    let mut episodes = season_of(1, 12, day(2020, 1, 5), 1);
+    episodes.extend(season_of(2, 12, day(2021, 1, 3), 13));
+    episodes
+}
+
+#[test]
+fn a_whole_season_folder_settles_what_its_bare_numbers_count() {
+    let title = title(MediaFacet::Anime);
+    let paths = |numbers: std::ops::RangeInclusive<u32>| {
+        numbers
+            .map(|number| format!("Season 2/Iron Kestrel - {number:02}.mkv"))
+            .collect::<Vec<_>>()
+    };
+    let whole = paths(1..=12);
+    let map = propose(&title, &two_plain_seasons(), None, &whole);
+    for (number, path) in (1..=12u32).zip(&whole) {
+        assert_eq!(coordinates(file(&map, path)), vec![(2, number)], "{path}");
+        assert!(
+            file(&map, path)
+                .evidence
+                .contains(&evidence::BLOCK_FILLS_SEASON),
+            "{path}"
+        );
+    }
+
+    // One number short or one too many, and the folder shows nothing.
+    for numbers in [1..=11, 1..=13] {
+        let map = propose(&title, &two_plain_seasons(), None, &paths(numbers));
+        assert_eq!(
+            file(&map, "Season 2/Iron Kestrel - 05.mkv").refusal,
+            Some(refusal::READINGS_DISAGREE)
+        );
+    }
+}
