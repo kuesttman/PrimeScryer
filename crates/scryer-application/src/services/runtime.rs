@@ -2682,6 +2682,9 @@ pub struct AppRuntimeLibraryState {
     pub library_scan_analysis_limit: Arc<Semaphore>,
     pub(crate) library_scan_analysis_config: LibraryScanAnalysisConfig,
     pub(crate) media_analysis_refresh_lock: Arc<tokio::sync::Mutex<()>>,
+    /// What each file parked without an episode was last judged against.
+    pub(crate) judged_episode_lookups:
+        crate::library::library::scan_episode_lookup_recheck::JudgedEpisodeLookups,
     /// In-process fast path for the location ownership guard (FR-084, D7).
     pub location_ownership: crate::location::ownership_guard::LocationOwnershipRegistry,
     /// Which location operations have a runner alive in this process, so a
@@ -3160,6 +3163,7 @@ impl AppRuntimeState {
                 )),
                 library_scan_analysis_config,
                 media_analysis_refresh_lock: Arc::new(tokio::sync::Mutex::new(())),
+                judged_episode_lookups: Default::default(),
                 location_ownership:
                     crate::location::ownership_guard::LocationOwnershipRegistry::new(),
                 location_runners: crate::location::ownership_guard::LocationRunnerRegistry::new(),

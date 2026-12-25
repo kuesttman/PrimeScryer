@@ -660,8 +660,15 @@ pub(super) async fn background_refresh_series(
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
     let root = require_directory_library_path(library_path)?;
 
-    let (folders, linked_folders, boundary_rejections, refused_before) =
-        refresh_title_boundaries(app, facet, library_id, root, session_id, cancel_token).await?;
+    let (folders, linked_folders, boundary_rejections, refused_before) = refresh_title_boundaries(
+        app,
+        facet,
+        library_id,
+        root,
+        session_id,
+        cancel_token.clone(),
+    )
+    .await?;
     let refusals = RefreshRefusals {
         facet,
         library_id,
@@ -855,8 +862,29 @@ pub(super) async fn background_refresh_series(
         }
     }
 
+    // Parked files are a side question: failing to ask it leaves them parked
+    // for the next refresh and does not fail this one.
+    let parked = super::scan_episode_lookup_recheck::queue_placeable_episode_lookups(
+        app,
+        facet,
+        library_id,
+        library_path,
+        &existing_titles,
+        &mut executor,
+    )
+    .await
+    .inspect_err(
+        |error| warn!(%error, library_id, "parked episode files could not be judged again"),
+    )
+    .ok();
+
     executor.close_input();
     summary.absorb(&executor.finish().await?);
+    if !library_scan_cancel_requested(cancel_token.as_ref())
+        && let Some(parked) = parked
+    {
+        app.runtime.library.judged_episode_lookups.keep(parked);
+    }
     coordinator.publish_progress().await;
 
     debug!(

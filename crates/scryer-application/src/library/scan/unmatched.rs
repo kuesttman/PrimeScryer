@@ -22,6 +22,8 @@ pub(crate) const LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE: &str =
 pub(crate) const LIBRARY_SCAN_INVALID_TITLE_BOUNDARY: &str = "library_scan_invalid_title_boundary";
 pub(crate) const LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE: &str =
     "skipped_file_metadata_unreadable";
+/// The file names an episode the catalog does not hold.
+pub(crate) const LIBRARY_SCAN_EPISODE_LOOKUP_FAILED: &str = "episode_lookup_failed";
 pub(crate) const LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER: &str =
     "title_already_owns_another_folder";
 /// A user took this folder away from the title that owned it (FR-007, SC-008).

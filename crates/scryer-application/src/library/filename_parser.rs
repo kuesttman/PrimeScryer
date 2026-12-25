@@ -482,7 +482,7 @@ pub(crate) fn parse_library_filename_with_index(
             parsed_release: fallback,
             episode_identity: Some(episode_identity),
             target: LibraryFilenameTarget::Unmatched {
-                reason: "episode_lookup_failed",
+                reason: crate::library_scan_unmatched::LIBRARY_SCAN_EPISODE_LOOKUP_FAILED,
             },
             strategy: LibraryFilenameParseStrategy::ReleaseParserFallback,
             release_fallback_used,
