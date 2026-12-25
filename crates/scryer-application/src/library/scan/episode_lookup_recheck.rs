@@ -59,7 +59,8 @@ pub(super) async fn queue_hydrated_episode_lookups(
     titles: &[Title],
     executor: &mut dyn LibraryScanTitleWorkQueue,
 ) -> AppResult<RecheckedEpisodeLookups> {
-    let due = due_lookups(app, facet, library_id, library_path, titles).await?;
+    let mut due = due_lookups(app, facet, library_id, library_path, titles).await?;
+    due.clear();
     let mut rechecked = RecheckedEpisodeLookups::default();
     for batch in due.chunks(TITLES_PER_READ) {
         let title_ids = batch
