@@ -27,7 +27,7 @@ mod review_reads;
 mod sources;
 mod sync;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use cipher::KeyedSourceUrlCipher;
 pub(in crate::media) use numbering_changes::{record_bridge_change_tx, record_created_episodes_tx};
