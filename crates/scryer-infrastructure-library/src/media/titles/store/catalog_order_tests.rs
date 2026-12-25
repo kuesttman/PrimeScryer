@@ -1688,16 +1688,17 @@ async fn assert_estimable_live_predicate_keeps_the_same_files(datastore: &StoreD
     ] {
         let sql = format!(
             "SELECT sample.file_path AS file_path FROM ({paths}) sample \
-              WHERE {predicate} ORDER BY sample.file_path"
+              WHERE {predicate}"
         );
-        kept.push(
-            SqlRuntime::fetch_all(datastore.read_exec(), &sql, &[])
-                .await
-                .unwrap()
-                .iter()
-                .map(|row| row.text("file_path").unwrap())
-                .collect::<Vec<_>>(),
-        );
+        let mut paths = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &[])
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("file_path").unwrap())
+            .collect::<Vec<_>>();
+        // Sorted here: the order Postgres gives depends on its collation.
+        paths.sort();
+        kept.push(paths);
     }
     let mut expected = LIVE_PREDICATE_PATHS
         .iter()
