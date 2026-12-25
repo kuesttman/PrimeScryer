@@ -1487,11 +1487,6 @@ impl AppUseCase {
         let preference = ReleaseNumbering::from_title_tags(&title.tags);
         let pinned = preference.forced_season_type().is_some();
         let mut preserve = Vec::new();
-        if preference == ReleaseNumbering::Auto
-            && !matches!(tmdb, TmdbReleaseNumbering::Consulted(_))
-        {
-            preserve.push(NumberingBridgeSource::TmdbRelease);
-        }
         let authoritative_tmdb = preference == ReleaseNumbering::Auto
             && matches!(tmdb, TmdbReleaseNumbering::Consulted(Some(_)));
         if (bridge.is_none() || pinned) && episode_orders.is_empty() && !authoritative_tmdb {
@@ -1513,6 +1508,12 @@ impl AppUseCase {
                 })
             }
         };
+        if preference == ReleaseNumbering::Auto
+            && !matches!(tmdb, TmdbReleaseNumbering::Consulted(_))
+            && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())
+        {
+            preserve.push(NumberingBridgeSource::TmdbRelease);
+        }
         match self.services.catalog.shows
             .replace_numbering_bridge_unless(&title.id, bridge, &preserve)
             .await
@@ -2965,32 +2966,87 @@ mod numbering_bridge_replacement_tests {
         use scryer_domain::TmdbReleaseNumbering;
 
         let (app, user) = bootstrap();
-        let mut title = app.add_title(&user, NewTitle {
-            name: "Harbor Lights".into(),
-            facet: MediaFacet::Series,
-            ..Default::default()
-        }).await.unwrap();
+        let mut title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Harbor Lights".into(),
+                    facet: MediaFacet::Series,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
         let tmdb = bridge(NumberingBridgeSource::TmdbRelease);
         let orders = super::numbering_bridge_from_orders_tests::orders();
-        for source in [NumberingBridgeSource::TvdbAlternate, NumberingBridgeSource::TvdbDvd] {
+        let shows = &app.services.catalog.shows;
+        for source in [
+            NumberingBridgeSource::TvdbAlternate,
+            NumberingBridgeSource::TvdbDvd,
+        ] {
             for (answer, response_orders, expected) in [
                 (TmdbReleaseNumbering::Consulted(None), &[][..], source),
                 (TmdbReleaseNumbering::NotRequested, &[], source),
-                (TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())), &[], source),
-                (TmdbReleaseNumbering::Consulted(Some(tmdb.clone())), &[], NumberingBridgeSource::TmdbRelease),
-                (TmdbReleaseNumbering::Consulted(Some(tmdb.clone())), orders.as_slice(), NumberingBridgeSource::TvdbAlternate),
+                (
+                    TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
+                    &[],
+                    source,
+                ),
+                (
+                    TmdbReleaseNumbering::Consulted(Some(tmdb.clone())),
+                    &[],
+                    NumberingBridgeSource::TmdbRelease,
+                ),
+                (
+                    TmdbReleaseNumbering::Consulted(Some(tmdb.clone())),
+                    orders.as_slice(),
+                    NumberingBridgeSource::TvdbAlternate,
+                ),
             ] {
-                app.services.catalog.shows.replace_anime_numbering_bridge(&title.id, Some(&bridge(source))).await.unwrap();
-                app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer).await;
-                assert_eq!(stored_source(&app, &title.id).await, Some(expected), "{source:?}: {answer:?}");
+                shows
+                    .replace_anime_numbering_bridge(&title.id, Some(&bridge(source)))
+                    .await
+                    .unwrap();
+                app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer)
+                    .await;
+                assert_eq!(
+                    stored_source(&app, &title.id).await,
+                    Some(expected),
+                    "{source:?}: {answer:?}"
+                );
             }
+        }
+
+        for answer in [
+            TmdbReleaseNumbering::NotRequested,
+            TmdbReleaseNumbering::Unavailable(None),
+            TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
+        ] {
+            shows
+                .replace_anime_numbering_bridge(&title.id, Some(&tmdb))
+                .await
+                .unwrap();
+            app.replace_numbering_bridge_after_hydration(&title, None, &orders, &answer)
+                .await;
+            assert_eq!(
+                stored_source(&app, &title.id).await,
+                Some(NumberingBridgeSource::TvdbAlternate),
+                "{answer:?}"
+            );
         }
 
         let answer = TmdbReleaseNumbering::Consulted(Some(tmdb.clone()));
         title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
-        for (response_orders, expected) in [(&[][..], None), (orders.as_slice(), Some(NumberingBridgeSource::TvdbDvd))] {
-            app.services.catalog.shows.replace_anime_numbering_bridge(&title.id, Some(&tmdb)).await.unwrap();
-            app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer).await;
+        for (response_orders, expected) in [
+            (&[][..], None),
+            (orders.as_slice(), Some(NumberingBridgeSource::TvdbDvd)),
+        ] {
+            shows
+                .replace_anime_numbering_bridge(&title.id, Some(&tmdb))
+                .await
+                .unwrap();
+            app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer)
+                .await;
             assert_eq!(stored_source(&app, &title.id).await, expected);
         }
     }
