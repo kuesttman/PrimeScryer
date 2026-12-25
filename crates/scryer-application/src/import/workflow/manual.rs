@@ -5836,18 +5836,18 @@ async fn execute_queued_manual_import_with_outcome_inner(
     let source_identity = &authorized_source.identity;
     let completed = match resolve_authorized_manual_import_source(app, source_identity).await {
         Ok(completed) => completed,
-        Err(error @ (AppError::Repository(_)
-            | AppError::TemporaryUnavailable { .. }
-            | AppError::ImportEvidenceUnavailable(_)))
-            if client_type == "http" =>
-        {
-            return Err(defer_manual_import_evidence_error(error));
-        }
-        Err(_) => {
-            if client_type == "http"
-                && queued_http_import_was_already_imported(app, &authorized_source, import_id).await?
-            {
-                return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
+        Err(error) => {
+            if client_type == "http" {
+                if queued_http_import_was_already_imported(app, &authorized_source, import_id)
+                    .await?
+                {
+                    return Ok(QueuedManualImportOutcome::already_imported(import_id, payload));
+                }
+                if let error @ AppError::ImportEvidenceUnavailable(_) =
+                    defer_manual_import_evidence_error(error)
+                {
+                    return Err(error);
+                }
             }
             return Ok(QueuedManualImportOutcome::source_unavailable(
                 import_id, payload,

@@ -2116,6 +2116,196 @@ async fn postgres_catalog_http_offer_manual_import_retries() {
 }
 
 #[tokio::test]
+async fn queued_http_manual_import_uses_prior_result_when_source_lookup_fails() {
+    check_queued_http_import_with_evidence_failure(false, true).await;
+}
+
+#[tokio::test]
+async fn queued_http_manual_import_defers_when_source_lookup_fails_without_prior_result() {
+    check_queued_http_import_with_evidence_failure(false, false).await;
+}
+
+#[tokio::test]
+async fn queued_http_manual_import_uses_prior_result_before_reading_release_evidence() {
+    check_queued_http_import_with_evidence_failure(true, true).await;
+}
+
+struct ManualHttpEvidenceFixtureClient {
+    source: Option<CompletedDownload>,
+}
+
+#[async_trait::async_trait]
+impl DownloadClient for ManualHttpEvidenceFixtureClient {
+    async fn submit_download(
+        &self,
+        _: &scryer_application::DownloadClientAddRequest,
+    ) -> scryer_application::AppResult<scryer_application::DownloadGrabResult> {
+        unreachable!("manual import does not submit a download")
+    }
+
+    async fn get_completed_download_for_source(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> scryer_application::AppResult<Option<CompletedDownload>> {
+        self.source.clone().map(Some).ok_or_else(|| {
+            scryer_application::AppError::Repository("synthetic source read failure".into())
+        })
+    }
+}
+
+async fn check_queued_http_import_with_evidence_failure(
+    fail_release_evidence: bool,
+    prior_import: bool,
+) {
+    use scryer_application::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
+    use scryer_domain::{ImportSkipReason, ImportStatus};
+
+    let harness = Harness::new(String::new(), true).await;
+    let title_id = "manual-evidence-movie";
+    let client_id = "manual-evidence-client";
+    let item_id = "manual-evidence-item";
+    harness.add_movie(title_id, "Fixture Film", 2001).await;
+    let datastore = harness.ctx.db.datastore();
+    let imports = Arc::new(ImportStore::new(datastore.clone()));
+    let submissions = Arc::new(DownloadSubmissionStore::new(datastore.clone()));
+    let locator = ClientJobLocator::new(Some(client_id), "http", item_id);
+    let submission = |download_id, item_id: &str| DownloadSubmission {
+        download_id,
+        title_id: title_id.into(),
+        facet: "movie".into(),
+        download_client_id: Some(client_id.into()),
+        download_client_type: "http".into(),
+        download_client_item_id: item_id.into(),
+        source_hint: None,
+        source_provider_id: None,
+        source_provider_name: None,
+        source_kind: Some(scryer_application::DownloadSourceKind::HttpResource),
+        source_title: Some("Fixture Film".into()),
+        info_hash: None,
+        release_size_bytes: None,
+        release_listing_json: None,
+        request_signature: None,
+        purpose: DownloadSubmissionPurpose::OperatorQueued,
+        scope: SubmissionScope::Title,
+        profile_slot: scryer_domain::ProfileSlot::main(),
+    };
+    submissions
+        .record_submission(submission(DownloadId::new(), item_id))
+        .await
+        .unwrap();
+    let found = if fail_release_evidence {
+        // The native item lookup still reads its valid submission. Only the
+        // release lookup by the completion's observed download ID sees this row.
+        let id = DownloadId::new();
+        let observed_id = id.to_wire();
+        submissions
+            .record_submission(submission(id, "release-evidence-item"))
+            .await
+            .unwrap();
+        SqlRuntime::execute_write(
+            &datastore,
+            "fixture_unreadable_release_evidence",
+            "UPDATE download_submissions SET download_id = {}, release_size_bytes = {} WHERE id = {}",
+            vec![
+                SqlArg::Text(observed_id.clone()),
+                SqlArg::Text("synthetic unreadable size".into()),
+                SqlArg::Text(id.to_string()),
+            ],
+        ).await.unwrap();
+        assert!(matches!(
+            submissions
+                .list_by_download_id(Some(client_id), "http", &observed_id)
+                .await,
+            Err(scryer_application::AppError::Repository(_))
+        ));
+        Some(CompletedDownload {
+            client_type: "http".into(),
+            client_id: client_id.into(),
+            download_client_item_id: item_id.into(),
+            download_id: Some(observed_id),
+            name: "Fixture Film".into(),
+            release_name: None,
+            dest_dir: String::new(),
+            category: None,
+            size_bytes: None,
+            completed_at: None,
+            parameters: Vec::new(),
+            posted_file_names: Vec::new(),
+            subtitle_paths: Vec::new(),
+            client_job_protocol: None,
+        })
+    } else {
+        None
+    };
+    let app = harness.app.with_test_overrides(|builder| {
+        builder
+            .with_imports(imports.clone())
+            .with_download_submissions(submissions)
+            .with_download_client(Arc::new(ManualHttpEvidenceFixtureClient { source: found }))
+    });
+    if prior_import {
+        let id = imports
+            .queue_import_request(locator.clone(), "movie_download".into(), "{}".into())
+            .await
+            .unwrap();
+        imports
+            .update_import_status(&id, ImportStatus::Completed, None)
+            .await
+            .unwrap();
+    }
+    let payload = json!({
+        "requested_by_user_id": harness.actor.id,
+        "title_id": title_id,
+        "download_client_item_id": item_id,
+        "client_id": client_id,
+        "client_type": "http",
+        "requested_at": chrono::DateTime::<chrono::Utc>::UNIX_EPOCH.to_rfc3339(),
+    });
+    let import_id = imports
+        .queue_import_request(locator, "manual_import".into(), payload.to_string())
+        .await
+        .unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let worker = tokio::spawn(
+        scryer_application::start_background_manual_import_poller_with_clock(
+            app,
+            stop.child_token(),
+            || chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+        ),
+    );
+    let (status, json) = tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        loop {
+            let record = imports.get_import_by_id(&import_id).await.unwrap().unwrap();
+            if let Some(result_json) = record.result_json {
+                break (record.status, result_json);
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the queued worker records the outcome");
+    stop.cancel();
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, worker)
+        .await
+        .unwrap()
+        .unwrap();
+
+    if prior_import {
+        assert_eq!(status, ImportStatus::Skipped);
+        let result: scryer_domain::ImportResult = serde_json::from_str(&json).unwrap();
+        assert_eq!(result.skip_reason, Some(ImportSkipReason::AlreadyImported));
+    } else {
+        assert_eq!(status, ImportStatus::Pending);
+        let result: scryer_application::ManualImportExecutionResult =
+            serde_json::from_str(&json).unwrap();
+        assert_eq!(result.retry_attempts, 1);
+        assert!(result.next_retry_at.is_some());
+    }
+}
+
+#[tokio::test]
 async fn catalog_http_offer_recovers_placement() {
     exercise_catalog_http_offer_imports(None, OfferImportScenario::PlacementRecovery).await;
 }
