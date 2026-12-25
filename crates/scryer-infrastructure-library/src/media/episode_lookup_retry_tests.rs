@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
 use scryer_application::{
-    EpisodeLayoutWrite, EpisodeUpdate, EpisodeWrite, LibraryProbeRepository, LibraryProbeSignature,
-    LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository, PendingImportStatus,
-    ShowRepository, TitleMetadataUpdate, TitleRepository,
+    AppResult, EpisodeLayoutWrite, EpisodeUpdate, EpisodeWrite, LibraryProbeRepository,
+    LibraryProbeSignature, LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository,
+    PendingImportStatus, ShowRepository, TitleMetadataUpdate, TitleRepository,
 };
 use scryer_domain::{
-    AnimeCommunitySeason, AnimeNumberingBridge, Episode, EpisodeLayout, EpisodeType,
-    ImportErrorCode, MediaFacet,
+    AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, Episode, EpisodeLayout,
+    EpisodeType, ImportErrorCode, MediaFacet, NumberingBridgeSource,
 };
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -192,12 +192,26 @@ impl Catalog {
         .await;
     }
 
-    async fn bridge_every(&self, bridge: Option<&AnimeNumberingBridge>) {
+    /// Serve `bridge` to every title; each store must say whether it `rewrote`
+    /// the row.
+    async fn bridge_every(&self, bridge: Option<&AnimeNumberingBridge>, rewrote: bool) {
         for id in TITLES {
-            self.shows
-                .replace_anime_numbering_bridge(id, bridge)
-                .await
-                .expect("replace bridge");
+            assert_eq!(
+                self.shows
+                    .replace_numbering_bridge_unless(id, bridge, &[])
+                    .await
+                    .expect("replace bridge"),
+                rewrote,
+                "{id}: {bridge:?}"
+            );
+            assert_eq!(
+                self.shows
+                    .get_anime_numbering_bridge(id)
+                    .await
+                    .expect("read bridge")
+                    .as_ref(),
+                bridge
+            );
         }
     }
 
@@ -267,6 +281,13 @@ fn signature(title_id: &str) -> LibraryProbeSignature {
         last_probed_at: Some(at),
         last_changed_at: Some(at),
     }
+}
+
+fn expect_episode_not_found(result: AppResult<()>) {
+    assert_eq!(
+        result.expect_err("nothing was removed").reason(),
+        Some(crate::error_reasons::MEDIA_EPISODE_NOT_FOUND)
+    );
 }
 
 fn episode_id(title_id: &str, number: u32) -> String {
@@ -417,13 +438,50 @@ async fn numbering_writes_retry_only_the_waiting_title(datastore: StoreDatastore
     catalog.expect_retry("an operator edits a number").await;
 
     let stored = bridge("Synthetic Cour");
-    catalog.bridge_every(Some(&stored)).await;
+    catalog.bridge_every(Some(&stored), true).await;
     catalog.expect_retry("a bridge arrives").await;
-    catalog.bridge_every(Some(&stored)).await;
+    catalog.bridge_every(Some(&stored), false).await;
     catalog.expect_nothing("the same bridge is served").await;
-    catalog.bridge_every(None).await;
+    for order in [Some("alternate".to_string()), None] {
+        let corroborated = AnimeNumberingBridge {
+            corroborating_order: order,
+            ..stored.clone()
+        };
+        catalog.bridge_every(Some(&corroborated), true).await;
+        catalog
+            .expect_nothing("only the corroborating order changes")
+            .await;
+    }
+    let mut described = stored.clone();
+    described.seasons[0].anidb_id = Some(1);
+    described.seasons[0].anilist_id = Some(2);
+    described.seasons[0].mal_id = Some(3);
+    described.seasons[0].display_title = Some("Synthetic Display Name".to_string());
+    catalog.bridge_every(Some(&described), true).await;
+    catalog
+        .expect_nothing("only what describes the entry changes")
+        .await;
+    let mut moved = described.clone();
+    moved.seasons[0].absolute_start = Some(13);
+    catalog.bridge_every(Some(&moved), true).await;
+    catalog.expect_retry("the bridge starts elsewhere").await;
+    moved.seasons[0].ranges = vec![AnimeCommunitySeasonRange {
+        community_episode_start: 1,
+        community_episode_end: Some(12),
+        tvdb_season: 1,
+        tvdb_episode_start: 13,
+        tvdb_episode_end: Some(24),
+    }];
+    catalog.bridge_every(Some(&moved), true).await;
+    catalog.expect_retry("the bridge maps a range").await;
+    moved.source = NumberingBridgeSource::TmdbRelease;
+    catalog.bridge_every(Some(&moved), true).await;
+    catalog
+        .expect_retry("the bridge comes from another source")
+        .await;
+    catalog.bridge_every(None, true).await;
     catalog.expect_retry("the bridge is removed").await;
-    catalog.bridge_every(None).await;
+    catalog.bridge_every(None, false).await;
     catalog.expect_nothing("there is no bridge to remove").await;
 
     catalog.hydrate_every("Continuing").await;
@@ -466,6 +524,12 @@ async fn numbering_writes_retry_only_the_waiting_title(datastore: StoreDatastore
             .expect("delete episode");
     }
     catalog.expect_retry("an episode is removed").await;
+    for id in TITLES {
+        expect_episode_not_found(catalog.shows.delete_episode(&episode_id(id, 2)).await);
+    }
+    catalog
+        .expect_nothing("there is no episode to remove")
+        .await;
 }
 
 #[tokio::test]
@@ -549,11 +613,17 @@ async fn sqlite_reads_parked_items_through_the_title_index() {
     }
 }
 
-#[tokio::test]
-async fn postgres_numbering_writes_retry_only_the_waiting_title() {
+/// A schema of its own in the test database, holding a fresh install.
+struct PostgresSchema {
+    admin: sqlx::PgPool,
+    name: String,
+    pool: sqlx::PgPool,
+}
+
+async fn postgres_schema() -> Option<PostgresSchema> {
     let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
         eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
-        return;
+        return None;
     };
     let admin = sqlx::PgPool::connect(&url).await.unwrap();
     let schema = format!("episode_lookup_retry_{}", uuid::Uuid::new_v4().simple());
@@ -569,7 +639,93 @@ async fn postgres_numbering_writes_retry_only_the_waiting_title() {
     scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(&pool, None)
         .await
         .unwrap();
-    let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    Some(PostgresSchema {
+        admin,
+        name: schema,
+        pool,
+    })
+}
+
+impl PostgresSchema {
+    fn datastore(&self) -> StoreDatastore {
+        StoreDatastore::Postgres {
+            pool: self.pool.clone(),
+        }
+    }
+
+    async fn drop_schema(self) {
+        self.pool.close().await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "DROP SCHEMA {} CASCADE",
+            self.name
+        )))
+        .execute(&self.admin)
+        .await
+        .unwrap();
+    }
+}
+
+/// Two removals of one episode: the one that waits for the other removes
+/// nothing, so it reports the episode missing and leaves alone the signature
+/// a refresh has recorded since.
+#[tokio::test]
+async fn postgres_a_removal_that_lost_the_race_retries_nothing() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = Catalog::new(schema.datastore()).await;
+    catalog
+        .shows
+        .create_episode(episode(WAITING, 1))
+        .await
+        .expect("create episode");
+    catalog.sign(WAITING).await;
+
+    let mut winner = schema.pool.begin().await.unwrap();
+    let winner_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *winner)
+        .await
+        .unwrap();
+    let removed = sqlx::query("DELETE FROM episodes WHERE id = $1")
+        .bind(episode_id(WAITING, 1))
+        .execute(&mut *winner)
+        .await
+        .unwrap();
+    assert_eq!(removed.rows_affected(), 1);
+
+    let shows = catalog.shows.clone();
+    let loser = tokio::spawn(async move { shows.delete_episode(&episode_id(WAITING, 1)).await });
+    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        loop {
+            let waiting: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(winner_pid)
+            .fetch_one(&schema.pool)
+            .await
+            .unwrap();
+            if waiting {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the second removal waits for the first");
+    winner.commit().await.unwrap();
+
+    expect_episode_not_found(loser.await.expect("second removal"));
+    assert!(catalog.signed(WAITING).await);
+    schema.drop_schema().await;
+}
+
+#[tokio::test]
+async fn postgres_numbering_writes_retry_only_the_waiting_title() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let pool = schema.pool.clone();
+    let datastore = schema.datastore();
     numbering_writes_retry_only_the_waiting_title(datastore.clone()).await;
 
     // Enough parked rows for the planner to prefer an index over a scan.
@@ -614,9 +770,5 @@ async fn postgres_numbering_writes_retry_only_the_waiting_title() {
         );
     }
 
-    pool.close().await;
-    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
-        .execute(&admin)
-        .await
-        .unwrap();
+    schema.drop_schema().await;
 }
