@@ -450,6 +450,8 @@ pub(crate) struct HttpStateStore {
     path: PathBuf,
     progress_dir: PathBuf,
     #[cfg(test)]
+    pub(super) fail_next_queue_read: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(test)]
     pub(super) fail_before_rename: std::sync::Arc<std::sync::atomic::AtomicBool>,
     #[cfg(test)]
     pub(super) fail_after_rename: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -468,6 +470,8 @@ impl HttpStateStore {
         Self {
             path: state_dir.join(format!("queue-{}.json", safe_file_stem(client_id))),
             progress_dir: state_dir.join(PROGRESS_DIR_NAME),
+            #[cfg(test)]
+            fail_next_queue_read: Default::default(),
             #[cfg(test)]
             fail_before_rename: Default::default(),
             #[cfg(test)]
@@ -503,6 +507,13 @@ impl HttpStateStore {
 
     /// Distinguishes an empty queue from an unavailable queue file.
     pub(crate) async fn load_if_present(&self) -> AppResult<Option<HttpQueueDocument>> {
+        #[cfg(test)]
+        if self
+            .fail_next_queue_read
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("synthetic queue read failure".into()));
+        }
         let read = Disk::process().read(&self.path).await.if_present();
         let bytes = match read {
             Ok(Some(bytes)) => bytes,

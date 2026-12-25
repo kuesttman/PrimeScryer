@@ -69,8 +69,13 @@ struct EngineInner {
     document: HttpQueueDocument,
     running: HashMap<String, RunningJob>,
     // This job counts toward admission before the writer publishes it.
-    pending_catalog_download_id: Option<Option<String>>,
+    pending_catalog_job: Option<PendingCatalogJob>,
     catalog_retries: HashMap<String, CatalogLinkRetry>,
+}
+
+struct PendingCatalogJob {
+    job: HttpJob,
+    pruned: Vec<String>,
 }
 
 struct CatalogLinkRetry {
@@ -575,80 +580,95 @@ impl HttpEngine {
     /// took its snapshot: callers change the document first and request the
     /// write after, so a burst of requests waiting behind one write is served
     /// by the next single write of the newest state.
-    async fn persist(&self) -> AppResult<()> {
+    async fn persist(self: &Arc<Self>) -> AppResult<()> {
         self.persist_with_catalog_job(None).await.map(|_| ())
     }
 
-    async fn persist_with_catalog_job(&self, job: Option<HttpJob>) -> AppResult<Vec<String>> {
+    async fn persist_with_catalog_job(
+        self: &Arc<Self>,
+        job: Option<HttpJob>,
+    ) -> AppResult<Vec<String>> {
         let requested = self.persist_requests.fetch_add(1, Ordering::AcqRel) + 1;
         let mut covered = self.save_lock.lock().await;
-        if self
-            .inner
-            .lock()
-            .await
-            .pending_catalog_download_id
-            .is_some()
-        {
-            return Err(AppError::Repository(
-                "the HTTP queue must be reloaded after an unconfirmed write".into(),
-            ));
-        }
+        self.retry_catalog_admission().await?;
         if job.is_none() && *covered >= requested {
             return Ok(Vec::new());
         }
         let covers = self.persist_requests.load(Ordering::Acquire);
-        let mut snapshot = {
+        let snapshot = {
             let mut inner = self.inner.lock().await;
-            if let Some(job) = &job {
-                self.check_admission(&inner, job)?;
-                inner.pending_catalog_download_id = Some(job.download_id.clone());
+            let mut snapshot = inner.document.clone();
+            if let Some(job) = job {
+                self.check_admission(&inner, &job)?;
+                snapshot.jobs.push(job.clone());
+                let pruned = prune_finished(&mut snapshot, self.queue_limits.retained);
+                inner.pending_catalog_job = Some(PendingCatalogJob { job, pruned });
             }
-            inner.document.clone()
+            snapshot
         };
-        let pruned = if let Some(job) = &job {
-            snapshot.jobs.push(job.clone());
-            prune_finished(&mut snapshot, self.queue_limits.retained)
-        } else {
-            Vec::new()
+        let pruned = match self.store.save(&snapshot).await {
+            Ok(()) => self.settle_catalog_job(true).await.unwrap_or_default(),
+            Err(error) => self.reconcile_pending_catalog_job().await?.ok_or(error)?,
         };
-        let mut saved = self.store.save(&snapshot).await;
-        if let Some(job) = job {
-            if let Err(error) = saved {
-                match self.store.load_if_present().await {
-                    Ok(document) => {
-                        if document.is_some_and(|document| {
-                            document.jobs.iter().any(|stored| {
-                                stored.id == job.id && stored.download_id == job.download_id
-                            })
-                        }) {
-                            saved = Ok(());
-                        } else {
-                            saved = Err(error);
-                        }
-                    }
-                    // Keep the pending marker: neither a later write nor an
-                    // absence verdict can supersede the unconfirmed document.
-                    Err(_) => return Err(error),
-                }
-            }
-            let mut inner = self.inner.lock().await;
-            inner.pending_catalog_download_id = None;
-            if saved.is_ok() {
-                let pruned_ids: std::collections::HashSet<_> = pruned.iter().collect();
-                inner
-                    .document
-                    .jobs
-                    .retain(|job| !pruned_ids.contains(&job.id));
-                inner.document.jobs.push(job);
-            }
-        }
-        saved?;
         self.has_queue_document.store(true, Ordering::Release);
         *covered = covers;
         #[cfg(test)]
         self.document_writes.fetch_add(1, Ordering::Relaxed);
         self.revision.send_modify(|revision| *revision += 1);
         Ok(pruned)
+    }
+
+    /// Called under the queue writer lock, with no inner lock during the read.
+    async fn reconcile_pending_catalog_job(&self) -> AppResult<Option<Vec<String>>> {
+        let identity = self
+            .inner
+            .lock()
+            .await
+            .pending_catalog_job
+            .as_ref()
+            .map(|pending| (pending.job.id.clone(), pending.job.download_id.clone()));
+        let Some((id, download_id)) = identity else {
+            return Ok(None);
+        };
+        let present = self.store.load_if_present().await?.is_some_and(|document| {
+            document
+                .jobs
+                .iter()
+                .any(|job| job.id == id && job.download_id == download_id)
+        });
+        Ok(self.settle_catalog_job(present).await)
+    }
+
+    async fn settle_catalog_job(&self, adopt: bool) -> Option<Vec<String>> {
+        let mut inner = self.inner.lock().await;
+        let pending = inner.pending_catalog_job.take()?;
+        if !adopt {
+            return None;
+        }
+        let pruned_ids: std::collections::HashSet<_> = pending.pruned.iter().collect();
+        inner
+            .document
+            .jobs
+            .retain(|job| !pruned_ids.contains(&job.id));
+        inner.document.jobs.push(pending.job);
+        self.has_queue_document.store(true, Ordering::Release);
+        Some(pending.pruned)
+    }
+
+    /// Reconcile an earlier write before continuing under the same writer lock.
+    async fn retry_catalog_admission(self: &Arc<Self>) -> AppResult<()> {
+        let Some(pruned) = self.reconcile_pending_catalog_job().await? else {
+            return Ok(());
+        };
+        self.revision.send_modify(|revision| *revision += 1);
+        let engine = Arc::clone(self);
+        self.tasks.spawn(async move {
+            // The caller may still be saving. Release the writer before scheduling.
+            drop(engine.save_lock.lock().await);
+            engine.forget_progress(&pruned).await;
+            engine.schedule().await;
+        });
+        Ok(())
     }
 
     fn check_admission(&self, inner: &EngineInner, job: &HttpJob) -> AppResult<()> {
@@ -658,7 +678,7 @@ impl HttpEngine {
             .iter()
             .filter(|job| !job.state.is_terminal())
             .count()
-            + usize::from(inner.pending_catalog_download_id.is_some());
+            + usize::from(inner.pending_catalog_job.is_some());
         if active >= self.queue_limits.active {
             return Err(AppError::download_submit_unavailable(format!(
                 "the HTTP downloader already holds {} unfinished downloads",
@@ -667,9 +687,9 @@ impl HttpEngine {
         }
         if let Some(id) = &job.download_id
             && (inner
-                .pending_catalog_download_id
+                .pending_catalog_job
                 .as_ref()
-                .and_then(Option::as_ref)
+                .and_then(|pending| pending.job.download_id.as_ref())
                 == Some(id)
                 || inner
                     .document
@@ -704,6 +724,10 @@ impl HttpEngine {
                         "the HTTP queue writer did not finish the submission".into(),
                     )
                 })?;
+        }
+        if self.inner.lock().await.pending_catalog_job.is_some() {
+            let _writer = self.save_lock.lock().await;
+            self.retry_catalog_admission().await?;
         }
         let pruned = {
             let mut inner = self.inner.lock().await;
@@ -823,13 +847,9 @@ impl HttpEngine {
     pub(crate) async fn catalog_jobs(self: &Arc<Self>) -> AppResult<Option<Vec<HttpJob>>> {
         self.ensure_started().await?;
         let _writer = self.save_lock.lock().await;
+        self.retry_catalog_admission().await?;
         {
             let inner = self.inner.lock().await;
-            if inner.pending_catalog_download_id.is_some() {
-                return Err(AppError::Repository(
-                    "the HTTP queue must be reloaded after an unconfirmed write".into(),
-                ));
-            }
             if self.has_queue_document.load(Ordering::Acquire) {
                 return Ok(Some(
                     inner
@@ -1349,7 +1369,7 @@ impl HttpEngine {
         self.schedule().await;
     }
 
-    async fn persist_removed_job(&self, id: &str) {
+    async fn persist_removed_job(self: &Arc<Self>, id: &str) {
         match self.persist().await {
             Ok(()) => self.forget_progress(&[id.to_owned()]).await,
             Err(error) => {
@@ -1672,7 +1692,7 @@ impl HttpEngine {
 
     /// Put a job that stopped early back in the queue, unless a control
     /// operation already moved it elsewhere.
-    async fn requeue(&self, id: &str) {
+    async fn requeue(self: &Arc<Self>, id: &str) {
         let mut inner = self.inner.lock().await;
         if let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == id)
             && job.state == HttpJobState::Downloading
@@ -1689,7 +1709,7 @@ impl HttpEngine {
     /// Record that an optional file was given up on, so it is neither tried
     /// again nor reported as delivered.
     async fn skip_file(
-        &self,
+        self: &Arc<Self>,
         id: &str,
         index: usize,
         error: &TransferError,
@@ -1720,7 +1740,7 @@ impl HttpEngine {
     /// fallback, or fail it when none is left. The new candidate writes a
     /// fresh attempt file; whatever the earlier one wrote stays on disk.
     async fn advance_media_candidate(
-        &self,
+        self: &Arc<Self>,
         id: &str,
         index: usize,
         error: &TransferError,
@@ -1792,7 +1812,7 @@ impl HttpEngine {
     /// Record one file's durable progress: in the job's progress file while
     /// the file transfers, in the document once the file is finished.
     async fn record_file(
-        &self,
+        self: &Arc<Self>,
         job_id: &str,
         index: usize,
         file: &HttpJobFile,
@@ -1854,7 +1874,7 @@ impl HttpEngine {
 
     /// Record a `403 Forbidden` answer against the file and the job.
     async fn record_forbidden(
-        &self,
+        self: &Arc<Self>,
         job_id: &str,
         index: usize,
         file: &HttpJobFile,
@@ -2216,6 +2236,73 @@ mod catalog_retry_tests {
                 }
             }
         }
+    }
+
+    async fn recover_catalog_admission_on_ordinary_persist(after_rename: bool) {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+            let mut ordinary = super::super::tests::seeded_job(dir.path(), "", 0);
+            ordinary.state = HttpJobState::Paused;
+            let ordinary_id = ordinary.id.clone();
+            let mut ordinary_file = ordinary.files[0].clone();
+            engine.add_job(ordinary).await.unwrap();
+            let offer = DownloadId::new();
+            let mut job = super::super::tests::seeded_job(dir.path(), "", 0);
+            job.id = offer.as_str();
+            job.download_id = Some(offer.to_wire());
+            job.files[0].link_key = Some(offer_download_link_key(offer));
+            job.state = HttpJobState::Queued;
+            let id = job.id.clone();
+            let fault = if after_rename {
+                &engine.store.fail_after_rename
+            } else {
+                &engine.store.fail_before_rename
+            };
+            fault.store(true, Ordering::Relaxed);
+            engine
+                .store
+                .fail_next_queue_read
+                .store(true, Ordering::Relaxed);
+            assert!(engine.add_job(job).await.is_err());
+            assert!(engine.job(&id).await.unwrap().is_none());
+
+            let mut revisions = engine.subscribe();
+            engine.set_enabled(true);
+            ordinary_file.final_path.set_extension("mkv");
+            engine
+                .record_file(&ordinary_id, 0, &ordinary_file, false)
+                .await
+                .unwrap();
+            assert!(engine.job(&ordinary_id).await.unwrap().is_some());
+            assert_eq!(engine.job(&id).await.unwrap().is_some(), after_rename);
+            let stored = engine.store.load().await.unwrap();
+            assert!(stored.jobs.iter().any(|job| {
+                job.id == ordinary_id && job.files[0].final_path == ordinary_file.final_path
+            }));
+            assert_eq!(stored.jobs.iter().any(|job| job.id == id), after_rename);
+
+            if after_rename {
+                loop {
+                    if engine.job(&id).await.unwrap().unwrap().state.is_terminal() {
+                        break;
+                    }
+                    revisions.changed().await.unwrap();
+                }
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn ordinary_persist_recovers_catalog_job_after_rename_and_failed_read() {
+        recover_catalog_admission_on_ordinary_persist(true).await;
+    }
+
+    #[tokio::test]
+    async fn ordinary_persist_discards_catalog_job_before_rename_and_failed_read() {
+        recover_catalog_admission_on_ordinary_persist(false).await;
     }
 
     #[tokio::test]
