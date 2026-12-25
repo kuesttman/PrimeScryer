@@ -1492,7 +1492,9 @@ impl AppUseCase {
         {
             preserve.push(NumberingBridgeSource::TmdbRelease);
         }
-        if (bridge.is_none() || pinned) && episode_orders.is_empty() {
+        let authoritative_tmdb = preference == ReleaseNumbering::Auto
+            && matches!(tmdb, TmdbReleaseNumbering::Consulted(Some(_)));
+        if (bridge.is_none() || pinned) && episode_orders.is_empty() && !authoritative_tmdb {
             preserve.extend(
                 [NumberingBridgeSource::TvdbAlternate, NumberingBridgeSource::TvdbDvd]
                     .into_iter()
@@ -2956,6 +2958,41 @@ mod numbering_bridge_replacement_tests {
             .await
             .expect("read the bridge back")
             .map(|stored| stored.source)
+    }
+
+    #[tokio::test]
+    async fn an_authoritative_tmdb_map_can_replace_a_stored_tvdb_order_in_auto() {
+        use scryer_domain::TmdbReleaseNumbering;
+
+        let (app, user) = bootstrap();
+        let mut title = app.add_title(&user, NewTitle {
+            name: "Harbor Lights".into(),
+            facet: MediaFacet::Series,
+            ..Default::default()
+        }).await.unwrap();
+        let tmdb = bridge(NumberingBridgeSource::TmdbRelease);
+        let orders = super::numbering_bridge_from_orders_tests::orders();
+        for source in [NumberingBridgeSource::TvdbAlternate, NumberingBridgeSource::TvdbDvd] {
+            for (answer, response_orders, expected) in [
+                (TmdbReleaseNumbering::Consulted(None), &[][..], source),
+                (TmdbReleaseNumbering::NotRequested, &[], source),
+                (TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())), &[], source),
+                (TmdbReleaseNumbering::Consulted(Some(tmdb.clone())), &[], NumberingBridgeSource::TmdbRelease),
+                (TmdbReleaseNumbering::Consulted(Some(tmdb.clone())), orders.as_slice(), NumberingBridgeSource::TvdbAlternate),
+            ] {
+                app.services.catalog.shows.replace_anime_numbering_bridge(&title.id, Some(&bridge(source))).await.unwrap();
+                app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer).await;
+                assert_eq!(stored_source(&app, &title.id).await, Some(expected), "{source:?}: {answer:?}");
+            }
+        }
+
+        let answer = TmdbReleaseNumbering::Consulted(Some(tmdb.clone()));
+        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        for (response_orders, expected) in [(&[][..], None), (orders.as_slice(), Some(NumberingBridgeSource::TvdbDvd))] {
+            app.services.catalog.shows.replace_anime_numbering_bridge(&title.id, Some(&tmdb)).await.unwrap();
+            app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer).await;
+            assert_eq!(stored_source(&app, &title.id).await, expected);
+        }
     }
 
     /// A pinned TVDB order is the operator's explicit choice, so it beats the
