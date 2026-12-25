@@ -43,6 +43,8 @@ pub(crate) enum NumberingCandidateKind {
     /// and a reading that disagrees with a valid literal one has to be
     /// corroborated before `select` will resolve it.
     Alternate,
+    /// A season token read through a TMDB release order.
+    TmdbRelease,
     /// The parsed season read as a community season index. Like `Alternate`,
     /// a reading that disagrees with a literal reading the catalog holds has
     /// to be corroborated before it may win: a community index that is also a
@@ -62,6 +64,7 @@ impl NumberingCandidateKind {
             Self::Absolute => "absolute",
             Self::Official => "official",
             Self::Alternate => "alternate",
+            Self::TmdbRelease => "tmdb_release",
             Self::Community => "community",
             Self::TitleAnchored => "title_anchored",
         }
@@ -341,6 +344,13 @@ fn resolve_whole_pack_numbering(input: &NumberingInput<'_>) -> NumberingResoluti
     };
     let title_anchored = matches!(anchor, ExactCourTitleMatch::Unique(_));
     if !title_anchored && let Some(official) = official_pack_key(input) {
+        if input.bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease {
+            return if official.len() >= projection.len() {
+                NumberingResolution::Unchanged
+            } else {
+                NumberingResolution::UnresolvedPack
+            };
+        }
         let mut community_ids = projection
             .iter()
             .map(|(_, _, id)| id.clone())
@@ -604,19 +614,22 @@ fn uniquely_indexed_community_seasons<'a>(
 /// bridge keeps `Community`, so anime ranking is untouched; a bridge Scryer
 /// derived from a TVDB alternate order is weaker and says so.
 fn bridge_candidate_kind(bridge: &AnimeNumberingBridge) -> NumberingCandidateKind {
-    if bridge.source.is_tvdb_alternate_order() {
-        NumberingCandidateKind::Alternate
-    } else {
-        NumberingCandidateKind::Community
+    use scryer_domain::NumberingBridgeSource;
+    match bridge.source {
+        NumberingBridgeSource::TvdbAlternate | NumberingBridgeSource::TvdbDvd => {
+            NumberingCandidateKind::Alternate
+        }
+        NumberingBridgeSource::AnimeCommunity => NumberingCandidateKind::Community,
+        NumberingBridgeSource::TmdbRelease => NumberingCandidateKind::TmdbRelease,
     }
 }
 
 /// The word a candidate explanation uses for the bridge's own numbering.
 fn bridge_numbering_noun(bridge: &AnimeNumberingBridge) -> &'static str {
-    if bridge.source.is_tvdb_alternate_order() {
-        "alternate order season"
-    } else {
-        "community season"
+    match bridge_candidate_kind(bridge) {
+        NumberingCandidateKind::Alternate => "alternate order season",
+        NumberingCandidateKind::TmdbRelease => "release order season",
+        _ => "community season",
     }
 }
 
@@ -1421,7 +1434,9 @@ fn select(
                 NumberingResolution::Unchanged
             } else if matches!(
                 candidate.kind,
-                NumberingCandidateKind::Alternate | NumberingCandidateKind::Community
+                NumberingCandidateKind::Alternate
+                    | NumberingCandidateKind::TmdbRelease
+                    | NumberingCandidateKind::Community
             ) && !bridge_reading_is_corroborated(input, &candidate, official)
             {
                 // A TVDB alternate order is a plausible reading of the release,
@@ -1453,8 +1468,7 @@ fn select(
     }
 }
 
-/// Whether a bridge reading (an alternate-order or a community one) may
-/// override the literal reading on its own.
+/// Whether a bridge reading may override the literal reading on its own.
 ///
 /// These things license it, in the order they are cheapest to establish:
 ///
@@ -1462,7 +1476,9 @@ fn select(
 ///   (`release_numbering`), which is a standing statement that its releases
 ///   are numbered that way;
 /// - the literal reading lands on no catalog episode at all, so the bridge
-///   reading is not competing with a valid answer — it is the only answer;
+///   reading is not competing with a valid answer. A TMDB release-order reading
+///   still requires episode-title evidence if the literal season already has
+///   regular episodes: the catalog may simply be missing the new episode;
 /// - the release names one of the episodes the bridge reading lands on, and
 ///   names none of the ones the literal reading lands on;
 /// - for a community reading only: the lane has a reference date (the posted
@@ -1481,9 +1497,6 @@ fn bridge_reading_is_corroborated(
     if input.forced_alternate_numbering {
         return true;
     }
-    let Some(official) = official else {
-        return true;
-    };
     let named = |candidate: &NumberingCandidate| {
         candidate.episode_ids.iter().any(|episode_id| {
             input
@@ -1491,9 +1504,34 @@ fn bridge_reading_is_corroborated(
                 .iter()
                 .find(|episode| &episode.id == episode_id)
                 .and_then(|episode| episode.title.as_deref())
-                .is_some_and(|name| release_text_names(input.parsed, name))
+                .is_some_and(|name| {
+                    release_text_names(input.parsed, name)
+                        && (candidate.kind != NumberingCandidateKind::TmdbRelease
+                            || !std::iter::once(input.title.name.as_str())
+                                .chain(input.title.aliases.iter().map(String::as_str))
+                                .chain(
+                                    input
+                                        .title
+                                        .tagged_aliases
+                                        .iter()
+                                        .map(|alias| alias.name.as_str()),
+                                )
+                                .any(|title| text_names_episode(title, name)))
+                })
         })
     };
+    let Some(official) = official else {
+        return candidate.kind != NumberingCandidateKind::TmdbRelease
+            || !input.parsed.season.is_some_and(|season| {
+                input.episodes.iter().any(|episode| {
+                    episode.episode_type == scryer_domain::EpisodeType::Standard
+                        && parse_u32(episode.season_number.as_deref()) == Some(season)
+                })
+            })
+            || named(candidate);
+    };
+    // A series name repeated as an episode title does not distinguish
+    // numbering orders. Match only genuinely episode-specific text here.
     if named(candidate) && !named(official) {
         return true;
     }
@@ -1507,16 +1545,20 @@ fn bridge_reading_is_corroborated(
 /// Whether the release's own text carries an episode title, as a whole run of
 /// words rather than an incidental substring.
 fn release_text_names(parsed: &ParsedEpisodeMetadata, episode_title: &str) -> bool {
+    parsed
+        .raw
+        .as_deref()
+        .is_some_and(|raw| text_names_episode(raw, episode_title))
+}
+
+fn text_names_episode(text: &str, episode_title: &str) -> bool {
     let needle = crate::app_usecase_rss::normalize_for_matching(episode_title);
     // Very short episode titles ("Two", "Home") collide with ordinary release
     // vocabulary, so they prove nothing.
     if needle.chars().count() < 5 {
         return false;
     }
-    let Some(raw) = parsed.raw.as_deref() else {
-        return false;
-    };
-    let haystack = crate::app_usecase_rss::normalize_for_matching(raw);
+    let haystack = crate::app_usecase_rss::normalize_for_matching(text);
     haystack == needle
         || haystack.starts_with(&format!("{needle} "))
         || haystack.ends_with(&format!(" {needle}"))

@@ -549,35 +549,45 @@ impl ShowRepository for ShowStore {
             .await
     }
 
-    async fn replace_anime_numbering_bridge(
+    async fn replace_numbering_bridge_unless(
         &self,
         title_id: &str,
         bridge: Option<&AnimeNumberingBridge>,
-    ) -> AppResult<()> {
+        preserve: &[scryer_domain::NumberingBridgeSource],
+    ) -> AppResult<bool> {
         let cache_key = title_id.to_string();
         let title_id = title_id.to_string();
         let bridge = bridge.cloned();
+        let preserve = preserve.to_vec();
         let result = SqlRuntime::run_in_transaction(
             &self.datastore,
             "replace_anime_numbering_bridge",
             move |tx| {
                 let title_id = title_id.clone();
                 let bridge = bridge.clone();
+                let preserve = preserve.clone();
                 Box::pin(async move {
-                    replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref()).await?;
+                    if !replace_anime_numbering_bridge_tx(tx, &title_id, bridge.as_ref(), &preserve)
+                        .await?
+                    {
+                        return Ok(false);
+                    }
                     // The search projection carries the bridge's cour names, so
                     // it is restated in the same transaction: a release named
                     // after a cour has to find the title through the
                     // projection, which is the only index the resolver reads.
                     crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id)
-                        .await
+                        .await?;
+                    Ok(true)
                 })
             },
         )
         .await;
         // After the transaction, committed or not: a failed commit whose
         // outcome is unknown must not leave the old value cached.
-        self.bridge_cache.invalidate(&cache_key);
+        if !matches!(result, Ok(false)) {
+            self.bridge_cache.invalidate(&cache_key);
+        }
         result
     }
 
@@ -2361,33 +2371,44 @@ async fn replace_anime_numbering_bridge_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     bridge: Option<&AnimeNumberingBridge>,
-) -> AppResult<()> {
-    tx.execute(
-        "DELETE FROM title_anime_numbering_bridges WHERE title_id = {}",
-        &[SqlArg::Text(title_id.to_string())],
-    )
-    .await?;
-    let Some(bridge) = bridge.filter(|bridge| !bridge.is_empty()) else {
-        return Ok(());
+    preserve: &[scryer_domain::NumberingBridgeSource],
+) -> AppResult<bool> {
+    let (mut sql, mut args) = if let Some(bridge) = bridge.filter(|bridge| !bridge.is_empty()) {
+        let seasons_json = serde_json::to_string(&bridge.seasons).map_err(|error| {
+            AppError::Repository(format!("serialize anime numbering bridge seasons: {error}"))
+        })?;
+        (
+            "INSERT INTO title_anime_numbering_bridges
+             (title_id, generated_on, corroborating_order, source, seasons_json, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {})
+             ON CONFLICT (title_id) DO UPDATE SET
+                 generated_on = excluded.generated_on,
+                 corroborating_order = excluded.corroborating_order,
+                 source = excluded.source,
+                 seasons_json = excluded.seasons_json,
+                 updated_at = excluded.updated_at
+             WHERE TRUE"
+                .to_string(),
+            vec![
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(bridge.generated_on.clone()),
+                SqlArg::OptText(bridge.corroborating_order.clone()),
+                SqlArg::Text(bridge.source.as_str().to_string()),
+                SqlArg::Text(seasons_json),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+    } else {
+        (
+            "DELETE FROM title_anime_numbering_bridges WHERE title_id = {}".to_string(),
+            vec![SqlArg::Text(title_id.to_string())],
+        )
     };
-    let seasons_json = serde_json::to_string(&bridge.seasons).map_err(|error| {
-        AppError::Repository(format!("serialize anime numbering bridge seasons: {error}"))
-    })?;
-    tx.execute(
-        "INSERT INTO title_anime_numbering_bridges \
-         (title_id, generated_on, corroborating_order, source, seasons_json, updated_at) \
-         VALUES ({}, {}, {}, {}, {}, {})",
-        &[
-            SqlArg::Text(title_id.to_string()),
-            SqlArg::Text(bridge.generated_on.clone()),
-            SqlArg::OptText(bridge.corroborating_order.clone()),
-            SqlArg::Text(bridge.source.as_str().to_string()),
-            SqlArg::Text(seasons_json),
-            SqlArg::Timestamp(Utc::now()),
-        ],
-    )
-    .await?;
-    Ok(())
+    for source in preserve {
+        sql.push_str(" AND title_anime_numbering_bridges.source <> {}");
+        args.push(SqlArg::Text(source.as_str().to_string()));
+    }
+    Ok(tx.execute(&sql, &args).await? != 0)
 }
 
 async fn delete_collections_for_title_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
@@ -3736,7 +3757,7 @@ mod tests {
         let pool = numbering_bridge_pool().await;
         let stored = alternate_bridge_fixture();
         let mut tx = super::SqlTx::Sqlite(pool.begin().await.expect("begin"));
-        super::replace_anime_numbering_bridge_tx(&mut tx, "title-1", Some(&stored))
+        super::replace_anime_numbering_bridge_tx(&mut tx, "title-1", Some(&stored), &[])
             .await
             .expect("write bridge");
         let super::SqlTx::Sqlite(tx) = tx else {

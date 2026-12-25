@@ -2920,3 +2920,201 @@ mod contested_community_index {
         );
     }
 }
+
+fn tmdb_release_bridge() -> AnimeNumberingBridge {
+    AnimeNumberingBridge {
+        source: scryer_domain::NumberingBridgeSource::TmdbRelease,
+        seasons: vec![AnimeCommunitySeason {
+            index: 2,
+            episode_count: Some(15),
+            ranges: vec![AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(15),
+                tvdb_season: 1,
+                tvdb_episode_start: 14,
+                tvdb_episode_end: Some(28),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn tmdb_release_pack_requires_literal_coverage_at_least_as_large_as_its_projection() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    for literal_count in [0, 3, 15, 16] {
+        let mut catalog = official_episodes(false);
+        catalog.extend(
+            (1..=literal_count)
+                .map(|number| episode(&format!("literal-{number}"), 2, number, None, "")),
+        );
+        let resolution = resolve(
+            &tmdb_release_bridge(),
+            &title,
+            &catalog,
+            &whole_pack(Some(2), &[]),
+            &[],
+            None,
+        );
+        match literal_count {
+            0 => assert_eq!(
+                resolution.resolved().unwrap().episode_numbers,
+                (14..=28).collect::<Vec<_>>()
+            ),
+            3 => assert_matches!(resolution, NumberingResolution::UnresolvedPack),
+            _ => assert_matches!(resolution, NumberingResolution::Unchanged),
+        }
+    }
+}
+
+#[test]
+fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidence() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let mut candidate = episode("translated", 1, 14, None, "2026-01-01");
+    candidate.title = Some(SERIES_NAME.into());
+    let literal = episode("literal", 2, 1, None, "2020-01-01");
+    let mut release = parsed(Some(2), &[1]);
+    release.raw = Some(format!("{SERIES_NAME} S02E01"));
+    let mut episodes = vec![candidate, literal];
+    let posted = NaiveDate::from_ymd_opt(2026, 1, 2);
+    assert!(matches!(
+        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        NumberingResolution::Unchanged
+    ));
+    assert_eq!(release.season, Some(2));
+    assert_eq!(release.episode_numbers, vec![1]);
+
+    title.aliases.push("Ember Harbor".into());
+    title.tagged_aliases.push(TaggedAlias {
+        name: "Cloud Meridian".into(),
+        language: "eng".into(),
+        country: None,
+    });
+    for (episode_title, series_name) in [
+        ("Lantern", SERIES_NAME),
+        ("Harbor", "Ember Harbor"),
+        ("Meridian", "Cloud Meridian"),
+    ] {
+        episodes[0].title = Some(episode_title.into());
+        release.raw = Some(format!("{series_name} S02E01"));
+        assert_matches!(
+            translate_parsed_episode_numbering(
+                &bridge,
+                &title,
+                &episodes,
+                &mut release,
+                &[],
+                posted
+            ),
+            NumberingResolution::Unchanged
+        );
+    }
+
+    episodes[0].title = Some("The Lantern Returns".into());
+    episodes[1].title = Some("Lantern".into());
+    release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
+    assert_matches!(
+        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        NumberingResolution::Unchanged
+    );
+    episodes[1].title = None;
+
+    episodes[0].title = Some("The Lantern Returns".into());
+    release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
+    assert_eq!(
+        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted)
+            .resolved()
+            .unwrap()
+            .episode_ids,
+        vec!["translated".to_string()]
+    );
+    assert_eq!(release.season, Some(1));
+    assert_eq!(release.episode_numbers, vec![14]);
+}
+
+#[test]
+fn tmdb_release_order_requires_episode_title_when_literal_season_exists() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let mut translated = episode("translated", 1, 17, None, "");
+    translated.title = Some("The Lantern Returns".into());
+    let mut catalog = vec![translated];
+    catalog
+        .extend((1..=3).map(|number| episode(&format!("literal-{number}"), 2, number, None, "")));
+    let mut release = parsed(Some(2), &[4]);
+    release.raw = Some(format!("{SERIES_NAME} S02E04"));
+
+    assert_matches!(
+        resolve(&bridge, &title, &catalog, &release, &[], None),
+        NumberingResolution::Unchanged
+    );
+
+    release.raw = Some(format!("{SERIES_NAME} S02E04 The Lantern Returns"));
+    let resolution = resolve(&bridge, &title, &catalog, &release, &[], None);
+    let candidate = resolution.resolved().unwrap();
+    assert_eq!(candidate.kind, NumberingCandidateKind::TmdbRelease);
+    assert_eq!(
+        (candidate.season, candidate.episode_numbers.as_slice()),
+        (1, &[17][..])
+    );
+}
+
+#[test]
+fn tmdb_release_order_translates_when_literal_season_has_no_regular_episodes() {
+    let mut title = title(SERIES_NAME);
+    title.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let mut catalog = official_episodes(false);
+    let release = parsed(Some(2), &[5]);
+    for with_special in [false, true] {
+        if with_special {
+            let mut special = episode("special", 2, 1, None, "");
+            special.episode_type = EpisodeType::Special;
+            catalog.push(special);
+        }
+        let resolution = resolve(&bridge, &title, &catalog, &release, &[], None);
+        let candidate = resolution.resolved().unwrap();
+        assert_eq!(candidate.kind, NumberingCandidateKind::TmdbRelease);
+        assert_eq!(
+            (candidate.season, candidate.episode_numbers.as_slice()),
+            (1, &[18][..])
+        );
+    }
+}
+
+#[test]
+fn community_and_alternate_orders_translate_missing_literal_episodes() {
+    use scryer_domain::NumberingBridgeSource;
+
+    let title = title(SERIES_NAME);
+    let mut bridge = tmdb_release_bridge();
+    let catalog = [
+        episode("translated", 1, 17, None, ""),
+        episode("literal", 2, 1, None, ""),
+    ];
+    let release = parsed(Some(2), &[4]);
+    for (source, kind) in [
+        (
+            NumberingBridgeSource::AnimeCommunity,
+            NumberingCandidateKind::Community,
+        ),
+        (
+            NumberingBridgeSource::TvdbAlternate,
+            NumberingCandidateKind::Alternate,
+        ),
+    ] {
+        bridge.source = source;
+        let resolution = resolve(&bridge, &title, &catalog, &release, &[], None);
+        let candidate = resolution.resolved().unwrap();
+        assert_eq!(candidate.kind, kind);
+        assert_eq!(
+            (candidate.season, candidate.episode_numbers.as_slice()),
+            (1, &[17][..])
+        );
+    }
+}

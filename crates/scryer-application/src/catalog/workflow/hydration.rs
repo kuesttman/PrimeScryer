@@ -1473,55 +1473,28 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    /// Store (or clear) the release-numbering bridge for a title.
-    ///
-    /// Unconditional: the bridge is a snapshot of an upstream dataset, so every
-    /// hydration replaces it wholesale rather than merging — a season that the
-    /// upstream order dropped must disappear here too, and `None` clears the row.
-    ///
-    /// Two datasets can supply one. Under `auto`, SMG's AniBridge community
-    /// layout wins where it exists (anime, unchanged from before); otherwise a
-    /// bridge is derived from the alternate — or failing that the DVD — episode
-    /// order TVDB publishes, whenever that order numbers the series differently
-    /// from the official one the catalog follows. The title's
-    /// `release_numbering` setting overrides both: `official` stores nothing at
-    /// all, and `alternate`/`dvd` store only the TVDB order they name, even for
-    /// an anime title SMG supplies a community bridge for.
-    ///
-    /// One exception to "unconditional". `metadataBulk` has no argument for
-    /// episode orders, so bulk hydration always arrives here with none — which
-    /// is indistinguishable, from inside this function, from a single-title
-    /// hydration that asked for orders and found no differing alternate one.
-    /// Clearing on the first reading would delete a TVDB-derived bridge on
-    /// every bulk sweep and restore it on the next single-title hydration, so
-    /// no orders at all plus a stored TVDB-sourced row means "orders were not
-    /// fetched": leave the row alone. The same holds for a pinned order even when
-    /// SMG supplied a community bridge, since the pin never reads that one. An
-    /// `Official` pin still clears it, an anime community bridge is still
-    /// cleared when SMG stops supplying one, and a hydration that did carry
-    /// orders still clears a row whose alternate order no longer differs.
+    /// Replace the bridge with the best admitted order from this hydration.
+    /// A partial response cannot evict the stored order it did not consult.
     pub(crate) async fn replace_numbering_bridge_after_hydration(
         &self,
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
         episode_orders: &[scryer_domain::EpisodeOrderSet],
+        tmdb: &scryer_domain::TmdbReleaseNumbering,
     ) {
-        use scryer_domain::ReleaseNumbering;
+        use scryer_domain::{NumberingBridgeSource, ReleaseNumbering, TmdbReleaseNumbering};
 
         let preference = ReleaseNumbering::from_title_tags(&title.tags);
         let pinned = preference.forced_season_type().is_some();
-        if preference != ReleaseNumbering::Official
-            && (bridge.is_none() || pinned)
-            && episode_orders.is_empty()
-            && self
-                .stored_bridge_is_admitted_tvdb_order(&title.id, preference)
-                .await
-        {
-            debug!(
-                title_id = %title.id,
-                "hydration carried no episode orders; keeping the stored TVDB numbering bridge"
+        let mut preserve = Vec::new();
+        let authoritative_tmdb = preference == ReleaseNumbering::Auto
+            && matches!(tmdb, TmdbReleaseNumbering::Consulted(Some(_)));
+        if (bridge.is_none() || pinned) && episode_orders.is_empty() && !authoritative_tmdb {
+            preserve.extend(
+                [NumberingBridgeSource::TvdbAlternate, NumberingBridgeSource::TvdbDvd]
+                    .into_iter()
+                    .filter(|&source| preference.admits_bridge_source(source)),
             );
-            return;
         }
         let derived;
         let bridge = match preference {
@@ -1529,22 +1502,28 @@ impl AppUseCase {
             ReleaseNumbering::Auto if bridge.is_some() => bridge,
             ReleaseNumbering::Auto | ReleaseNumbering::Alternate | ReleaseNumbering::Dvd => {
                 derived = numbering_bridge_from_orders(episode_orders, preference);
-                derived.as_ref()
+                derived.as_ref().or(match (preference, tmdb) {
+                    (ReleaseNumbering::Auto, TmdbReleaseNumbering::Consulted(map) | TmdbReleaseNumbering::Unavailable(map)) => map.as_ref(),
+                    _ => None,
+                })
             }
         };
-        if let Err(error) = self
-            .services
-            .catalog
-            .shows
-            .replace_anime_numbering_bridge(&title.id, bridge)
+        if preference == ReleaseNumbering::Auto
+            && !matches!(tmdb, TmdbReleaseNumbering::Consulted(_))
+            && !bridge.is_some_and(|bridge| bridge.source.is_tvdb_alternate_order())
+        {
+            preserve.push(NumberingBridgeSource::TmdbRelease);
+        }
+        match self.services.catalog.shows
+            .replace_numbering_bridge_unless(&title.id, bridge, &preserve)
             .await
         {
-            warn!(
-                title_id = %title.id,
-                error = %error,
-                "failed to persist release numbering bridge"
-            );
-            return;
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => {
+                warn!(title_id = %title.id, %error, "failed to persist release numbering bridge");
+                return;
+            }
         }
         // A cour's own name reaches the matcher only through the bridge
         // (`title_with_bridge_cour_titles`), so replacing the bridge changes
@@ -1560,27 +1539,6 @@ impl AppUseCase {
                 "stored release numbering bridge"
             );
         }
-    }
-
-    /// Whether the catalog already holds a bridge this instance derived from a
-    /// TVDB episode order that `preference` still reads. A read failure answers
-    /// `false`, which falls through to the ordinary replace path rather than
-    /// preserving a row we cannot see.
-    async fn stored_bridge_is_admitted_tvdb_order(
-        &self,
-        title_id: &str,
-        preference: scryer_domain::ReleaseNumbering,
-    ) -> bool {
-        self.services
-            .catalog
-            .shows
-            .get_anime_numbering_bridge(title_id)
-            .await
-            .unwrap_or_default()
-            .is_some_and(|stored| {
-                stored.source.is_tvdb_alternate_order()
-                    && preference.admits_bridge_source(stored.source)
-            })
     }
 
     /// Bring the stored bridge in line with a `release_numbering` setting the
@@ -1834,7 +1792,7 @@ impl AppUseCase {
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) -> AppResult<()> {
-        let Some(bridge) = bridge.filter(|bridge| !bridge.source.is_tvdb_alternate_order()) else {
+        let Some(bridge) = bridge.filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::AnimeCommunity) else {
             return Ok(());
         };
         let _layout_writes = library_layout_write_lock().lock().await;
@@ -2151,6 +2109,7 @@ impl AppUseCase {
             &title,
             result.anime_numbering_bridge.as_ref(),
             &result.episode_orders,
+            &result.tmdb_release_numbering,
         )
         .await;
         if has_episodes {
@@ -2889,7 +2848,7 @@ mod numbering_bridge_replacement_tests {
             .await
             .expect("store the derived bridge");
 
-        app.replace_numbering_bridge_after_hydration(&title, None, &[])
+        app.replace_numbering_bridge_after_hydration(&title, None, &[], &Default::default())
             .await;
 
         let stored = app
@@ -2933,7 +2892,7 @@ mod numbering_bridge_replacement_tests {
             .expect("store the derived bridge");
         title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}official")];
 
-        app.replace_numbering_bridge_after_hydration(&title, None, &[])
+        app.replace_numbering_bridge_after_hydration(&title, None, &[], &Default::default())
             .await;
 
         assert!(
@@ -2974,7 +2933,7 @@ mod numbering_bridge_replacement_tests {
             .await
             .expect("store the community bridge");
 
-        app.replace_numbering_bridge_after_hydration(&title, None, &[])
+        app.replace_numbering_bridge_after_hydration(&title, None, &[], &Default::default())
             .await;
 
         assert!(
@@ -3002,6 +2961,96 @@ mod numbering_bridge_replacement_tests {
             .map(|stored| stored.source)
     }
 
+    #[tokio::test]
+    async fn an_authoritative_tmdb_map_can_replace_a_stored_tvdb_order_in_auto() {
+        use scryer_domain::TmdbReleaseNumbering;
+
+        let (app, user) = bootstrap();
+        let mut title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Harbor Lights".into(),
+                    facet: MediaFacet::Series,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let tmdb = bridge(NumberingBridgeSource::TmdbRelease);
+        let orders = super::numbering_bridge_from_orders_tests::orders();
+        let shows = &app.services.catalog.shows;
+        for source in [
+            NumberingBridgeSource::TvdbAlternate,
+            NumberingBridgeSource::TvdbDvd,
+        ] {
+            for (answer, response_orders, expected) in [
+                (TmdbReleaseNumbering::Consulted(None), &[][..], source),
+                (TmdbReleaseNumbering::NotRequested, &[], source),
+                (
+                    TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
+                    &[],
+                    source,
+                ),
+                (
+                    TmdbReleaseNumbering::Consulted(Some(tmdb.clone())),
+                    &[],
+                    NumberingBridgeSource::TmdbRelease,
+                ),
+                (
+                    TmdbReleaseNumbering::Consulted(Some(tmdb.clone())),
+                    orders.as_slice(),
+                    NumberingBridgeSource::TvdbAlternate,
+                ),
+            ] {
+                shows
+                    .replace_anime_numbering_bridge(&title.id, Some(&bridge(source)))
+                    .await
+                    .unwrap();
+                app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer)
+                    .await;
+                assert_eq!(
+                    stored_source(&app, &title.id).await,
+                    Some(expected),
+                    "{source:?}: {answer:?}"
+                );
+            }
+        }
+
+        for answer in [
+            TmdbReleaseNumbering::NotRequested,
+            TmdbReleaseNumbering::Unavailable(None),
+            TmdbReleaseNumbering::Unavailable(Some(tmdb.clone())),
+        ] {
+            shows
+                .replace_anime_numbering_bridge(&title.id, Some(&tmdb))
+                .await
+                .unwrap();
+            app.replace_numbering_bridge_after_hydration(&title, None, &orders, &answer)
+                .await;
+            assert_eq!(
+                stored_source(&app, &title.id).await,
+                Some(NumberingBridgeSource::TvdbAlternate),
+                "{answer:?}"
+            );
+        }
+
+        let answer = TmdbReleaseNumbering::Consulted(Some(tmdb.clone()));
+        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        for (response_orders, expected) in [
+            (&[][..], None),
+            (orders.as_slice(), Some(NumberingBridgeSource::TvdbDvd)),
+        ] {
+            shows
+                .replace_anime_numbering_bridge(&title.id, Some(&tmdb))
+                .await
+                .unwrap();
+            app.replace_numbering_bridge_after_hydration(&title, None, response_orders, &answer)
+                .await;
+            assert_eq!(stored_source(&app, &title.id).await, expected);
+        }
+    }
+
     /// A pinned TVDB order is the operator's explicit choice, so it beats the
     /// community bridge SMG supplies for an anime title.
     #[tokio::test]
@@ -3024,6 +3073,7 @@ mod numbering_bridge_replacement_tests {
             &title,
             Some(&bridge(NumberingBridgeSource::AnimeCommunity)),
             &super::numbering_bridge_from_orders_tests::orders(),
+            &Default::default(),
         )
         .await;
 
@@ -3065,6 +3115,7 @@ mod numbering_bridge_replacement_tests {
             &title,
             Some(&bridge(NumberingBridgeSource::AnimeCommunity)),
             &[],
+            &Default::default(),
         )
         .await;
 

@@ -77,6 +77,9 @@ impl ApqCache {
 use crate::metadata::response_body::{ResponseBodyPreview, read_response_body_preview};
 use crate::{graphql::metadata_gateway as graphql_docs, smg_enrollment};
 
+#[path = "client_numbering.rs"]
+mod numbering;
+
 #[path = "client_lists.rs"]
 mod lists;
 
@@ -2694,6 +2697,7 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
             })
             .collect(),
         anime_numbering_bridge: anime_numbering_bridge_from_gateway(s.anime_numbering_bridge),
+        tmdb_release_numbering: Default::default(),
         episode_orders: episode_orders_from_gateway(s.episode_orders),
         ratings: rating_summary_from_gateway(s.rating, s.rating_sources, s.external_ratings),
         credits: credits_from_gateway(s.credits),
@@ -5726,6 +5730,10 @@ mod tests {
         assert_eq!(series.seasons[0].tmdb_id, Some(71));
         assert_eq!(series.episodes[0].tvdb_id, 0);
         assert_eq!(series.episodes[0].tmdb_id, Some(9101));
+        assert!(matches!(
+            &series.tmdb_release_numbering,
+            scryer_domain::TmdbReleaseNumbering::Consulted(None)
+        ));
         assert_eq!(series.episode_orders.len(), 1);
         assert_eq!(series.episode_orders[0].entries[0].tvdb_id, 0);
         assert_eq!(result.redirects, vec![(300, 303)]);
@@ -7387,6 +7395,10 @@ struct SeriesItem {
     /// Null for a series with no qualifying community numbering.
     #[serde(default)]
     anime_numbering_bridge: Option<AnimeNumberingBridgeItem>,
+    #[serde(default)]
+    episode_numbering: Option<numbering::EpisodeNumberingItem>,
+    #[serde(default)]
+    episode_numbering_issue: Option<numbering::NumberingIssue>,
     /// TVDB's published episode orders (`official`, `alternate`, `dvd`, …).
     /// Only present when the caller asked for them; `metadataBulk` has no
     /// argument for them at all, so bulk hydration never carries orders.
@@ -8022,8 +8034,13 @@ impl MetadataGateway for MetadataGatewayClient {
                     titles
                         .series
                         .into_iter()
-                        .filter_map(|series| {
-                            let metadata = series_metadata_from_item(series);
+                        .filter_map(|mut series| {
+                            let numbering = series.episode_numbering.take();
+                            let issue = series.episode_numbering_issue.take();
+                            let mut metadata = series_metadata_from_item(series);
+                            if include_episodes && include_episode_orders {
+                                numbering::apply_numbering(&mut metadata, numbering, issue);
+                            }
                             metadata.smg_id.map(|smg_id| (smg_id, metadata))
                         })
                         .collect()

@@ -214,7 +214,10 @@ fn community_numbering_scope(
         return None;
     }
     let bridge = bridge.filter(|bridge| {
-        !bridge.is_empty() && crate::anime_numbering::title_admits_bridge(title, bridge)
+        // TMDB ranges can interpret a release without widening indexer requests.
+        bridge.source != scryer_domain::NumberingBridgeSource::TmdbRelease
+            && !bridge.is_empty()
+            && crate::anime_numbering::title_admits_bridge(title, bridge)
     })?;
     // A TVDB alternate/DVD order widens the search only for a title the
     // operator pinned to it. Release groups numbering by a published alternate
@@ -965,6 +968,43 @@ mod tests {
             community_numbering_admissible_pairs(&anime_title(), 1, 56, Some(&bridge), None),
         );
         assert!(community_numbering_admissible_pairs(&series, 1, 56, None, None).is_empty());
+    }
+
+    #[test]
+    fn a_tmdb_release_bridge_does_not_widen_indexer_searches() {
+        let mut series = anime_title();
+        series.facet = scryer_domain::MediaFacet::Series;
+        let mut tmdb = bridge();
+        tmdb.source = scryer_domain::NumberingBridgeSource::TmdbRelease;
+        let episode = official_episode(56, None);
+        let item = wanted_episode_item(&episode);
+        let facets = FacetRegistry::new();
+        let search = |bridge| {
+            build_search_queries(
+                &series,
+                &item,
+                Some(&episode),
+                &facets,
+                bridge,
+                AbsoluteScale::Raw,
+                None,
+            )
+        };
+
+        let without = search(None);
+        let with = search(Some(&tmdb));
+        assert_eq!(with.queries, without.queries);
+        assert_eq!(
+            (with.season, with.episode),
+            (without.season, without.episode)
+        );
+        assert!(
+            with.numbering_context
+                .admissible_episode_numberings
+                .is_empty()
+        );
+        assert!(with.numbering_context.anime.is_none());
+        assert_eq!(community_cour_anidb_id(&series, 1, 56, Some(&tmdb)), None);
     }
 
     /// A bridge Scryer derived from a TVDB alternate/DVD order widens the

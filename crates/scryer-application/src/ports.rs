@@ -5165,10 +5165,22 @@ pub trait ShowRepository: Send + Sync {
     /// hydration that no longer reports one means.
     async fn replace_anime_numbering_bridge(
         &self,
+        title_id: &str,
+        bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        self.replace_numbering_bridge_unless(title_id, bridge, &[])
+            .await?;
+        Ok(())
+    }
+    /// Keep the current row if it came from a source this hydration did not
+    /// consult. Returns whether the catalog changed.
+    async fn replace_numbering_bridge_unless(
+        &self,
         _title_id: &str,
         _bridge: Option<&scryer_domain::AnimeNumberingBridge>,
-    ) -> AppResult<()> {
-        Ok(())
+        _preserve: &[scryer_domain::NumberingBridgeSource],
+    ) -> AppResult<bool> {
+        Ok(false)
     }
     /// The layout seasons `title_id` froze for its `numbering` layout
     /// entries. Defaulted like the bridge: a store that keeps none reports

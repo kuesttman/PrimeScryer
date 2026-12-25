@@ -94,6 +94,7 @@ struct SeriesTitleGateway {
     /// When set, every served series carries this community bridge instead of
     /// its own, so a test can change what SMG numbers between hydrations.
     served_bridge: std::sync::Mutex<Option<scryer_domain::AnimeNumberingBridge>>,
+    served_tmdb_numbering: std::sync::Mutex<scryer_domain::TmdbReleaseNumbering>,
 }
 
 #[async_trait]
@@ -205,6 +206,10 @@ impl MetadataGateway for SeriesTitleGateway {
                         .clone()
                     {
                         series.anime_numbering_bridge = Some(bridge);
+                    }
+                    if include_episodes && include_episode_orders {
+                        series.tmdb_release_numbering =
+                            self.served_tmdb_numbering.lock().unwrap().clone();
                     }
                     result.by_ref_index.insert(ref_index, series);
                 }
@@ -915,4 +920,108 @@ async fn a_first_still_from_the_image_refresh_asks_for_the_titles_masters() {
         .await
         .expect("image refresh again");
     assert!(asked().is_empty());
+}
+
+#[tokio::test]
+async fn tmdb_release_numbering_hydrates_an_existing_title_and_handles_partial_answers() {
+    use scryer_domain::{
+        AnimeCommunitySeason, AnimeCommunitySeasonRange, NumberingBridge, NumberingBridgeSource,
+        TmdbReleaseNumbering,
+    };
+
+    let mut series = tmdb_primary_series(3_100_031, 71_031, "Harbor Lights");
+    series.episodes = (1..=28)
+        .map(|number| episode(1, number, 0, Some(7_103_100 + i64::from(number))))
+        .collect();
+    let bridge = NumberingBridge {
+        source: NumberingBridgeSource::TmdbRelease,
+        seasons: vec![AnimeCommunitySeason {
+            index: 2,
+            episode_count: Some(15),
+            ranges: vec![AnimeCommunitySeasonRange {
+                community_episode_start: 1,
+                community_episode_end: Some(15),
+                tvdb_season: 1,
+                tvdb_episode_start: 14,
+                tvdb_episode_end: Some(28),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+
+    let gateway = Arc::new(SeriesTitleGateway {
+        titles: vec![series],
+        ..Default::default()
+    });
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let title = app
+        .add_title_with_outcome(
+            &user,
+            series_title(
+                "Harbor Lights",
+                vec![ExternalId::with_kind("smg", "title", "3100031")],
+            ),
+        )
+        .await
+        .unwrap()
+        .title;
+    let old = app
+        .hydrate_title_single_apq_with_language(target(&title), "eng")
+        .await
+        .unwrap();
+    let episodes = stored_episodes(&app, &user, &old.id).await;
+    assert_eq!(episodes.len(), 28);
+    let shows = &app.services.catalog.shows;
+    assert_eq!(
+        shows.get_anime_numbering_bridge(&old.id).await.unwrap(),
+        None
+    );
+
+    *gateway.served_tmdb_numbering.lock().unwrap() =
+        TmdbReleaseNumbering::Consulted(Some(bridge.clone()));
+    let hydrated = app
+        .hydrate_title_single_apq_with_language(target(&old), "eng")
+        .await
+        .unwrap();
+    assert_eq!(stored_episodes(&app, &user, &hydrated.id).await, episodes);
+    assert!(!scryer_domain::title_has_community_layout(&hydrated.tags));
+    assert_eq!(
+        shows.get_anime_numbering_bridge(&old.id).await.unwrap(),
+        Some(bridge.clone())
+    );
+
+    app.hydrate_titles_bulk(vec![target(&hydrated)])
+        .await
+        .unwrap();
+    let mut fallback = bridge.clone();
+    fallback.generated_on = "different payload".into();
+    for state in [
+        TmdbReleaseNumbering::NotRequested,
+        TmdbReleaseNumbering::Unavailable(None),
+        TmdbReleaseNumbering::Unavailable(Some(fallback.clone())),
+    ] {
+        app.replace_numbering_bridge_after_hydration(&hydrated, None, &[], &state)
+            .await;
+        assert_eq!(
+            shows.get_anime_numbering_bridge(&old.id).await.unwrap(),
+            Some(bridge.clone())
+        );
+    }
+    for state in [
+        TmdbReleaseNumbering::Consulted(None),
+        TmdbReleaseNumbering::Unavailable(Some(fallback.clone())),
+        TmdbReleaseNumbering::Consulted(None),
+    ] {
+        app.replace_numbering_bridge_after_hydration(&hydrated, None, &[], &state)
+            .await;
+        let expected = match state {
+            TmdbReleaseNumbering::Unavailable(map) => map,
+            _ => None,
+        };
+        assert_eq!(
+            shows.get_anime_numbering_bridge(&old.id).await.unwrap(),
+            expected
+        );
+    }
 }

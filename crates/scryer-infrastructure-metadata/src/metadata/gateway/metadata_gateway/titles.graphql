@@ -157,6 +157,18 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
         mapping_type
         episode_mappings { tvdb_season episode_start episode_end }
       }
+      episode_numbering {
+        source
+        ranges {
+          community_season
+          community_start
+          community_end
+          tmdb_season
+          tmdb_start
+          tmdb_end
+        }
+      }
+      episode_numbering_issue
       anime_numbering_bridge {
         generated_on
         corroborating_order

@@ -176,6 +176,7 @@ async fn replacing_the_numbering_bridge_is_immediately_matchable() {
             }],
         }),
         &[],
+        &Default::default(),
     )
     .await;
 
