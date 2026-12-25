@@ -314,6 +314,7 @@ pub(super) struct MockShowRepo {
     pub(super) episode_ids_in_use: Mutex<HashSet<String>>,
     /// Every episode merge a caller sent, in order.
     pub(super) episode_merges: Mutex<Vec<crate::EpisodeMerge>>,
+    pub(super) contested_episode_ids: Mutex<HashSet<String>>,
     /// Stands in for a transient store failure on a title's episodes read.
     pub(super) fail_title_episodes: Mutex<bool>,
     pub(super) fail_monitoring: Mutex<bool>,
@@ -1112,8 +1113,13 @@ impl ShowRepository for MockShowRepo {
         merges: &[crate::EpisodeMerge],
     ) -> AppResult<u64> {
         self.episode_merges.lock().await.extend_from_slice(merges);
+        let contested = self.contested_episode_ids.lock().await.clone();
+        let merges = merges
+            .iter()
+            .filter(|merge| !contested.contains(&merge.from))
+            .collect::<Vec<_>>();
         let mut episodes = self.episodes.lock().await;
-        for merge in merges {
+        for merge in &merges {
             let monitored = episodes
                 .iter()
                 .any(|episode| episode.id == merge.from && episode.monitored);
