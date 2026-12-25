@@ -3777,6 +3777,29 @@ impl JobAndDownloadQueries {
         Ok(graph.map(from_library_graph))
     }
 
+    /// Show what importing the episode files in the configured loose-file folder would do: title, episodes, destination and the reason each refused file is refused. Requires system settings permission. Read-only: nothing is moved.
+    async fn loose_import_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            default,
+            desc = "Titles and episodes to use for files whose name does not decide; at most 500."
+        )]
+        mappings: Vec<LooseImportMappingInput>,
+    ) -> GqlResult<LooseImportPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        scryer_application::preview_loose_import(
+            &app,
+            &actor,
+            scryer_application::configured_loose_import_root().as_deref(),
+            mappings.into_iter().map(Into::into).collect(),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
     /// Estimate whether each manual-import candidate would upgrade the episodes it is mapped to; requires the selection's owner with import resolution on its library. Read-only: nothing is queued or imported.
     async fn manual_import_verdicts(
         &self,

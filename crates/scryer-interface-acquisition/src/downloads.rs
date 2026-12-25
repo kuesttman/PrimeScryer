@@ -369,6 +369,26 @@ impl DownloadMutations {
         Ok(queued_manual_import_action_payload(queued))
     }
 
+    /// Move files from the configured loose-file folder into the library, each to the episodes named for it. A file is renamed into place or left where it is: nothing is copied, removed or replaced. Requires system settings permission and import resolution on each title's library.
+    async fn import_loose_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Files to import, each with its title and episodes; at most 50.")]
+        files: Vec<LooseImportMappingInput>,
+    ) -> GqlResult<Vec<LooseImportResultPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let results = scryer_application::import_loose_files(
+            &app,
+            &actor,
+            scryer_application::configured_loose_import_root().as_deref(),
+            files.into_iter().map(Into::into).collect(),
+        )
+        .await
+        .map_err(to_gql_error)?;
+        Ok(results.into_iter().map(Into::into).collect())
+    }
+
     /// Inspect a tracked download and persist a server-owned selection of importable files.
     async fn begin_manual_import_selection(
         &self,

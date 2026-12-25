@@ -19261,6 +19261,140 @@ Signed 64-bit integer scalar for counts, sizes, sequences, and other values that
 scalar Long
 
 """
+One episode a loose file holds or could hold.
+"""
+type LooseImportEpisodePayload {
+	"""
+	Episode ID.
+	"""
+	id: ID!
+	"""
+	Season, episode, absolute number and name, for display.
+	"""
+	label: String!
+}
+
+"""
+What importing one loose file would do.
+"""
+type LooseImportItemPayload {
+	"""
+	Name of the file in the loose-file folder.
+	"""
+	fileName: String!
+	"""
+	Whether the file would be imported.
+	"""
+	ready: Boolean!
+	"""
+	Title the file belongs to, or null when none was identified.
+	"""
+	titleId: ID
+	"""
+	Name of that title, or null when none was identified.
+	"""
+	titleName: String
+	"""
+	Episodes the file holds.
+	"""
+	episodes: [LooseImportEpisodePayload!]!
+	"""
+	Episodes the file name could also mean, when it does not decide alone.
+	"""
+	candidates: [LooseImportEpisodePayload!]!
+	"""
+	Whether the file name announces dual audio.
+	"""
+	isDualAudio: Boolean!
+	"""
+	Path the file would be moved to, or null when it was not worked out. The parts of the name read from the video itself may differ in the import.
+	"""
+	destinationPath: String
+	"""
+	Whether the import would create the title's folder.
+	"""
+	createsTitleFolder: Boolean!
+	"""
+	Library file that already holds one of the episodes, or null when none does.
+	"""
+	existingPath: String
+	"""
+	Stable code for why the file would be refused, or null when it is ready.
+	"""
+	refusalReason: String
+	"""
+	Explanation of the refusal, or null when the file is ready.
+	"""
+	refusalMessage: String
+}
+
+"""
+The title and episodes one loose file holds, as the operator confirms them.
+"""
+input LooseImportMappingInput {
+	"""
+	Name of the file in the loose-file folder, without a path.
+	"""
+	fileName: String!
+	"""
+	Title the file belongs to; omitted identifies it from the file name. Required to import.
+	"""
+	titleId: ID
+	"""
+	Episodes the file holds; empty reads them from the file name. Required to import.
+	"""
+	episodeIds: [ID!]! = []
+}
+
+"""
+What importing the files of the loose-file folder would do.
+"""
+type LooseImportPreviewPayload {
+	"""
+	The files, by name.
+	"""
+	items: [LooseImportItemPayload!]!
+	"""
+	Video files found in the folder.
+	"""
+	fileCount: Int!
+	"""
+	Whether the folder holds more files than the preview reports.
+	"""
+	truncated: Boolean!
+}
+
+"""
+What happened to one loose file.
+"""
+type LooseImportResultPayload {
+	"""
+	Name of the file in the loose-file folder.
+	"""
+	fileName: String!
+	"""
+	Whether the file is now in the library.
+	"""
+	imported: Boolean!
+	"""
+	Path the file was moved to, or null when it was not imported.
+	"""
+	destinationPath: String
+	"""
+	Library file that already holds one of the episodes, or null when none does.
+	"""
+	existingPath: String
+	"""
+	Stable code for why the file was not imported, or a warning on one that was; null when there is neither.
+	"""
+	reason: String
+	"""
+	Explanation of the reason, or null when there is none.
+	"""
+	message: String
+}
+
+"""
 Effective background maintenance and cache settings.
 """
 type MaintenanceSettingsPayload {
@@ -23372,6 +23506,15 @@ type MutationRoot {
 		"""
 		input: QueueManualImportInput!
 	): DownloadQueueActionPayload!
+	"""
+	Move files from the configured loose-file folder into the library, each to the episodes named for it. A file is renamed into place or left where it is: nothing is copied, removed or replaced. Requires system settings permission and import resolution on each title's library.
+	"""
+	importLooseFiles(
+		"""
+		Files to import, each with its title and episodes; at most 50.
+		"""
+		files: [LooseImportMappingInput!]!
+	): [LooseImportResultPayload!]!
 	"""
 	Inspect a tracked download and persist a server-owned selection of importable files.
 	"""
@@ -31751,6 +31894,15 @@ type QueryRoot {
 		"""
 		input: LibraryGraphInput!
 	): LibraryGraph
+	"""
+	Show what importing the episode files in the configured loose-file folder would do: title, episodes, destination and the reason each refused file is refused. Requires system settings permission. Read-only: nothing is moved.
+	"""
+	looseImportPreview(
+		"""
+		Titles and episodes to use for files whose name does not decide; at most 500.
+		"""
+		mappings: [LooseImportMappingInput!]! = []
+	): LooseImportPreviewPayload!
 	"""
 	Estimate whether each manual-import candidate would upgrade the episodes it is mapped to; requires the selection's owner with import resolution on its library. Read-only: nothing is queued or imported.
 	"""
