@@ -69,6 +69,14 @@ impl CatalogComparisonRepository for Untouched {
     async fn request_recompute(&self, _: &str) -> AppResult<RecomputeOutcome> {
         self.note("request_recompute")
     }
+
+    async fn has_numbering_changes(&self) -> AppResult<bool> {
+        self.note("has_numbering_changes")
+    }
+
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>> {
+        self.note("settle_numbering_changes")
+    }
 }
 
 #[async_trait]

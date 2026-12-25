@@ -51,6 +51,25 @@ pub(crate) fn validate_broad_episode_coverage(
     target_episodes: &[Episode],
     accepted: &crate::post_download_gate::ImportedFileAcceptance,
 ) -> Result<(), CoverageValidationIssue> {
+    validate_episode_coverage(title, parsed, target_episodes, accepted, false)
+}
+
+pub(crate) fn validate_translated_episode_coverage(
+    title: &Title,
+    parsed: &crate::ParsedReleaseMetadata,
+    target_episodes: &[Episode],
+    accepted: &crate::post_download_gate::ImportedFileAcceptance,
+) -> Result<(), CoverageValidationIssue> {
+    validate_episode_coverage(title, parsed, target_episodes, accepted, true)
+}
+
+fn validate_episode_coverage(
+    title: &Title,
+    parsed: &crate::ParsedReleaseMetadata,
+    target_episodes: &[Episode],
+    accepted: &crate::post_download_gate::ImportedFileAcceptance,
+    translated: bool,
+) -> Result<(), CoverageValidationIssue> {
     if title.facet == MediaFacet::Anime
         || accepted.scan_error.is_some()
         || target_episodes.is_empty()
@@ -68,22 +87,33 @@ pub(crate) fn validate_broad_episode_coverage(
         return Ok(());
     }
 
-    let Some(parsed_episode) = parsed.episode.as_ref() else {
-        return Ok(());
+    let snapshot = if translated {
+        let threshold_percent = if parsed.episode.as_ref().is_some_and(|episode| {
+            episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
+        }) {
+            25
+        } else {
+            45
+        };
+        CoverageRuntimeSnapshot::from_resolved_episodes(target_episodes, threshold_percent)
+    } else {
+        let Some(parsed_episode) = parsed.episode.as_ref() else {
+            return Ok(());
+        };
+        let coverage = acquisition_coverage::resolve_release_coverage(
+            parsed,
+            target_episodes,
+            &[],
+            target_episodes.first(),
+        );
+        CoverageRuntimeSnapshot::from_inputs(
+            parsed_episode.release_type,
+            &coverage,
+            parsed,
+            target_episodes,
+        )
     };
-
-    let coverage = acquisition_coverage::resolve_release_coverage(
-        parsed,
-        target_episodes,
-        &[],
-        target_episodes.first(),
-    );
-    let Some(snapshot) = CoverageRuntimeSnapshot::from_inputs(
-        parsed_episode.release_type,
-        &coverage,
-        parsed,
-        target_episodes,
-    ) else {
+    let Some(snapshot) = snapshot else {
         return Ok(());
     };
 
@@ -119,6 +149,34 @@ pub(crate) fn validate_broad_episode_coverage(
 }
 
 impl CoverageRuntimeSnapshot {
+    fn from_resolved_episodes(episodes: &[Episode], threshold_percent: i32) -> Option<Self> {
+        let covered_episode_count = episodes.len();
+        if covered_episode_count < 3 {
+            return None;
+        }
+        let runtime_estimate = runtime_coverage_from_durations(
+            episodes.iter().map(|episode| episode.duration_seconds),
+            covered_episode_count,
+        )?;
+        let expected_runtime_minutes = episodes.iter().fold(0i32, |total, episode| {
+            let minutes = episode
+                .duration_seconds
+                .and_then(|seconds| i32::try_from(seconds / 60).ok())
+                .filter(|minutes| *minutes > 0)
+                .unwrap_or(runtime_estimate.average_runtime_minutes);
+            total.saturating_add(minutes)
+        });
+        Some(Self {
+            coverage: CoverageValidationCoverage::EpisodeSet {
+                episode_count: covered_episode_count,
+            },
+            expected_runtime_minutes,
+            covered_episode_count,
+            real_runtime_coverage_count: runtime_estimate.real_runtime_coverage_count,
+            threshold_percent,
+        })
+    }
+
     fn from_inputs(
         release_type: crate::ParsedEpisodeReleaseType,
         coverage: &ReleaseCoverage,
@@ -408,6 +466,64 @@ mod tests {
             audio_language_warning: None,
             container_truncation: None,
         }
+    }
+
+    #[test]
+    fn psc106_translated_anime_coverage_skips_runtime_validation() {
+        let parsed = parsed_episode_range(&[5, 6, 7], crate::ParsedEpisodeReleaseType::RangePack);
+        let episodes = vec![
+            episode("ep-18", Some("season-1"), 18, Some(1_440)),
+            episode("ep-19", Some("season-1"), 19, Some(1_440)),
+            episode("ep-20", Some("season-1"), 20, Some(1_440)),
+        ];
+        let short = acceptance(Some(1_440), None);
+
+        assert!(
+            validate_translated_episode_coverage(
+                &title(MediaFacet::Anime),
+                &parsed,
+                &episodes,
+                &short,
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_translated_episode_coverage(
+                &title(MediaFacet::Series),
+                &parsed,
+                &episodes,
+                &short,
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn psc106_translated_coverage_uses_the_resolved_catalog_episodes() {
+        let mut parsed =
+            parsed_episode_range(&[5, 6, 7], crate::ParsedEpisodeReleaseType::RangePack);
+        parsed.episode.as_mut().unwrap().season = Some(2);
+        let episodes = vec![
+            episode("ep-18", Some("season-1"), 18, Some(1_440)),
+            episode("ep-19", Some("season-1"), 19, Some(1_440)),
+            episode("ep-20", Some("season-1"), 20, Some(1_440)),
+        ];
+        let title = title(MediaFacet::Series);
+        let short = acceptance(Some(1_440), None);
+        assert!(validate_broad_episode_coverage(&title, &parsed, &episodes, &short).is_ok());
+        let issue = validate_translated_episode_coverage(&title, &parsed, &episodes, &short)
+            .expect_err("the file is too short for the resolved episode set");
+        assert_eq!(issue.covered_episode_count, 3);
+        assert_eq!(issue.expected_runtime_minutes, 72);
+        assert!(
+            validate_translated_episode_coverage(
+                &title,
+                &parsed,
+                &episodes,
+                &acceptance(Some(4_320), None),
+            )
+            .is_ok()
+        );
     }
 
     #[test]

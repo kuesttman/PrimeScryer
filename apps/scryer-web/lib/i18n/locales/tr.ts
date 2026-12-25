@@ -13863,6 +13863,59 @@ const tr: LocaleDictionary = {
     "Dosyalar topluluk sezonlarını kullanıyor",
   "pendingImports.layoutChoice.failed":
     "Kitaplık numaralandırması kaydedilemedi.",
+  "pendingImports.review.start": "Tek tek incele",
+  "pendingImports.review.backToList": "Listeye dön",
+  "pendingImports.review.position": "{{current}} / {{total}} inceleniyor",
+  "pendingImports.review.skip": "Atla",
+  "pendingImports.review.dossierTitle": "Dosya künyesi",
+  "pendingImports.review.queuedSince": "Kuyruğa giriş",
+  "pendingImports.review.scannerRead": "Taramanın okudukları",
+  "pendingImports.review.readQuery": "Arama metni",
+  "pendingImports.review.readPathId": "Yoldaki kimlik",
+  "pendingImports.review.scannerSearches": "Taramanın yaptığı aramalar",
+  "pendingImports.review.attemptNoResults": "sonuç yok",
+  "pendingImports.review.attemptResultsOne": "1 sonuç",
+  "pendingImports.review.attemptResultsOther": "{{count}} sonuç",
+  "pendingImports.review.titleQuestion": "Bu hangi yapım?",
+  "pendingImports.review.episodeQuestion": "Bu hangi bölüm?",
+  "pendingImports.review.otherQuestion": "Başka türde bir karar",
+  "pendingImports.review.otherHelp":
+    "Bu öğe kimlik değil, klasör veya numaralandırma kararı gerektiriyor. Listede çözülür.",
+  "pendingImports.review.showInList": "Listede göster",
+  "pendingImports.review.scannerSuggestion": "Taramanın önerisi",
+  "pendingImports.review.noSuggestion":
+    "Taramanın bu dosya için bir önerisi yok.",
+  "pendingImports.review.acceptSuggestion": "Öneriyi kabul et",
+  "pendingImports.review.chooseOther": "Başka bölümler seç",
+  "pendingImports.review.markUnknown": "Bilinmiyor olarak işaretle",
+  "pendingImports.review.unknownConfirmTitle":
+    "Bilinmiyor olarak işaretlensin mi?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Öğe, Yok sayılan içe aktarmalar bölümüne taşınır. Hiçbir dosya taşınmaz, yeniden adlandırılmaz veya silinmez; öğe daha sonra yine eşleştirilebilir.",
+  "pendingImports.review.resolvedElsewhere":
+    "Bu öğeyi başka biri zaten çözdü. Kuyruk yenilendi.",
+  "pendingImports.review.shortcuts": "Klavye kısayolları",
+  "pendingImports.review.shortcutItem": "Atla / önceki",
+  "pendingImports.review.shortcutCandidate": "Aday",
+  "pendingImports.review.shortcutAccept": "Kabul et",
+  "pendingImports.review.shortcutUnknown": "Bilinmiyor",
+  "pendingImports.review.candidateAnnouncement":
+    "Aday {{current}} / {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Bu öğeyi bir yapımla eşleştirmek için bu kitaplıkta “{{permission}}” izni gerekir. Öğeyi atlayabilir veya bilinmiyor olarak işaretleyebilirsiniz.",
+  "pendingImports.review.evidence.pathId": "Yoldaki kimlik eşleşiyor: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Yıl eşleşiyor: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Yıl farklı: {{candidate}}, dosyada {{file}}",
+  "pendingImports.review.evidence.scanResult": "Tarama tarafından bulundu",
+  "pendingImports.reason.episode_lookup_failed":
+    "Yapım biliniyor ancak bölüm belirlenemedi",
+  "pendingImports.reason.no_metadata_search_results":
+    "Üst veri araması sonuç döndürmedi",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Üst veri araması adaylar döndürdü ancak hiçbiri otomatik olarak kabul edilemedi",
+  "pendingImports.reason.metadata_search_failed":
+    "Üst veri araması tarama sırasında başarısız oldu",
   "settings.lifecycleExecutionReason.playbackHold":
     "Bekletildi: bu yapım bir medya sunucusunda oynatılıyor.",
   "settings.lifecycleExecutionReason.playbackUnknown":

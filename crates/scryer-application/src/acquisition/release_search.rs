@@ -2723,6 +2723,16 @@ fn candidate_numbering_contradicts_subject(
     if subject.season.is_none() && subject.episode.is_none() && subject.absolute_episode.is_none() {
         return false;
     }
+    if subject.subject_kind == ReleaseSearchSubjectKind::Season
+        && let Some(season) = subject.season
+        && let SubmissionScope::EpisodeSet { episode_ids } = &subject.submission_scope
+    {
+        return !crate::acquisition::workflow::release_pack_matches_exact_scope(
+            candidate,
+            season,
+            episode_ids,
+        );
+    }
     let Some(parsed) = candidate.parsed_release_metadata.as_ref() else {
         return false;
     };
@@ -3589,7 +3599,7 @@ impl AppUseCase {
             .await
     }
 
-    fn release_search_category_for_facet(&self, facet: &MediaFacet) -> String {
+    pub(crate) fn release_search_category_for_facet(&self, facet: &MediaFacet) -> String {
         self.facet_registry
             .get(facet)
             .map(|handler| handler.search_category().to_string())
@@ -3743,7 +3753,10 @@ impl AppUseCase {
         search_title
     }
 
-    async fn paused_acquisition_scopes(&self, title_id: &str) -> AppResult<Vec<SubmissionScope>> {
+    pub(crate) async fn paused_acquisition_scopes(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<SubmissionScope>> {
         Ok(self
             .services
             .workflow
@@ -4561,6 +4574,28 @@ impl AppUseCase {
         Ok(pending)
     }
 
+    pub(crate) async fn resolve_tmdb_release_pack_subject(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        season: u32,
+        episode_ids: Vec<String>,
+    ) -> AppResult<PendingReleaseSearchSubject> {
+        let runtime = season_pack_runtime_minutes(title, episode_ids.len());
+        let mut pending = self
+            .season_pack_search_subject(
+                title,
+                None,
+                SubmissionScope::EpisodeSet { episode_ids },
+                season,
+                runtime,
+                None,
+            )
+            .await?;
+        pending.subject.profile_slot = profile_slot.clone();
+        Ok(pending)
+    }
+
     /// An operator's search for a whole season: the same season-pack subject
     /// the automatic walk searches, anchored on the title's collection for
     /// that season instead of a wanted item.
@@ -4807,8 +4842,7 @@ impl AppUseCase {
                     .get_anime_numbering_bridge(&search_title.id)
                     .await
             }
-        }
-        .unwrap_or_default();
+        }?;
         // Every absolute number this subject carries is on the title's one
         // absolute scale; see `AbsoluteScale`. A failed read fails this item
         // rather than guessing the raw scale: a contiguous title searched on

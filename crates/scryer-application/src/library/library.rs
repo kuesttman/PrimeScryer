@@ -2013,7 +2013,7 @@ impl AppUseCase {
                 .arr_files = Some(arr_files);
         }
         let summary = self
-            .execute_started_library_scan_session(
+            .in_catalog_numbering_pass(self.execute_started_library_scan_session(
                 &request.actor,
                 &request.facet,
                 &request.library_id,
@@ -2022,7 +2022,7 @@ impl AppUseCase {
                 request.mode.clone(),
                 cancel_token.clone(),
                 scan_hints,
-            )
+            ))
             .await?;
         if library_scan_cancel_requested(cancel_token.as_ref()) {
             self.cancel_started_library_scan_session(&request.session_id, &summary)
@@ -2392,7 +2392,7 @@ impl AppUseCase {
         .await?;
 
         let result = self
-            .execute_started_library_scan_session(
+            .in_catalog_numbering_pass(self.execute_started_library_scan_session(
                 actor,
                 &library.facet,
                 &library.id,
@@ -2401,7 +2401,7 @@ impl AppUseCase {
                 LibraryScanMode::Additive,
                 None,
                 None,
-            )
+            ))
             .await;
 
         match result {
