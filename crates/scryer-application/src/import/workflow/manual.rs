@@ -5744,7 +5744,9 @@ async fn execute_queued_manual_import_with_outcome_inner(
         let imported = result.decision == ImportDecision::Imported;
         return Ok(QueuedManualImportOutcome {
             status: if imported { ImportStatus::Completed } else { ImportStatus::Failed },
-            result_json: serde_json::to_string(&result).unwrap_or_default(),
+            result_json: Some(serde_json::to_string(&result).map_err(|error| {
+                AppError::Repository(format!("could not record the offer import result: {error}"))
+            })?),
             files_imported_this_pass: usize::from(imported),
             completed: Some(completed),
             title_id: result.title_id,
