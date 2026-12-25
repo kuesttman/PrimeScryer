@@ -60,13 +60,20 @@ export type PendingImportReviewProps = {
   libraryLabel: string;
   knownTitleHref: string | null;
   knownTitleLabel: string;
-  onPrevious: () => void;
-  onSkip: () => void;
+  /** `clickDetail` is the click count of the mouse event, when there is one. */
+  onPrevious: (clickDetail?: number) => void;
+  onSkip: (clickDetail?: number) => void;
   onExit: () => void;
+  /** Whether the person may match this item's library to a title at all. */
+  canDecideTitle: boolean;
   onMarkUnknown: (item: PendingImportItem) => void;
   onShowInList: (item: PendingImportItem) => void;
-  /** Binds the scanner's suggested episodes without opening the picker. */
-  onAcceptSuggestion: (episodeIds: string[]) => void;
+  /**
+   * Binds the scanner's suggested episodes without opening the picker. It
+   * names the item the suggestion was shown for; the owner of the preview
+   * decides which episodes that is.
+   */
+  onAcceptSuggestion: (itemId: string) => void;
 } & Omit<
   PendingImportTitleSearchProps,
   "item" | "highlightedIndex" | "evidenceFor" | "searchInputRef"
@@ -102,6 +109,7 @@ export function PendingImportReview({
   onPrevious,
   onSkip,
   onExit,
+  canDecideTitle,
   onMarkUnknown,
   onShowInList,
   onAcceptSuggestion,
@@ -134,6 +142,7 @@ export function PendingImportReview({
   const itemId = item?.id ?? null;
   const decision = item ? describePendingImportDecision(item) : null;
   const kind = decision?.kind ?? null;
+  const titleDecidable = kind === "title" && canDecideTitle;
 
   // The highlight belongs to one list of results: a new list starts at its
   // first candidate without an effect having to reset it.
@@ -165,7 +174,6 @@ export function PendingImportReview({
       suggested.has(episode.id),
     );
   }, [bindingPreview]);
-  const suggestedEpisodeIds = suggestedEpisodes.map((episode) => episode.id);
   const [pickerOpenFor, setPickerOpenFor] = React.useState<string | null>(null);
   const pickerOpen =
     pickerOpenFor === itemId ||
@@ -209,18 +217,19 @@ export function PendingImportReview({
         onMarkUnknown(item);
         return true;
       case "FOCUS_SEARCH":
-        if (kind !== "title" || !searchInputRef.current) return false;
+        if (!titleDecidable || !searchInputRef.current) return false;
         searchInputRef.current.focus();
         searchInputRef.current.select();
         return true;
       case "HIGHLIGHT_NEXT":
-        return kind === "title" && moveHighlight(highlightedIndex + 1);
+        return titleDecidable && moveHighlight(highlightedIndex + 1);
       case "HIGHLIGHT_PREVIOUS":
-        return kind === "title" && moveHighlight(highlightedIndex - 1);
+        return titleDecidable && moveHighlight(highlightedIndex - 1);
       case "HIGHLIGHT":
-        return kind === "title" && moveHighlight(action.index);
+        return titleDecidable && moveHighlight(action.index);
       case "ACCEPT": {
         if (kind === "title") {
+          if (!titleDecidable) return false;
           const candidate = searchResults[highlightedIndex];
           if (!candidate || searching) return false;
           onResolve(
@@ -231,8 +240,8 @@ export function PendingImportReview({
           );
           return true;
         }
-        if (kind === "episode" && suggestedEpisodeIds.length > 0) {
-          onAcceptSuggestion(suggestedEpisodeIds);
+        if (kind === "episode" && item && suggestedEpisodes.length > 0) {
+          onAcceptSuggestion(item.id);
           return true;
         }
         return false;
@@ -289,10 +298,30 @@ export function PendingImportReview({
     total,
   });
 
+  const highlightedCandidate = titleDecidable
+    ? searchResults[highlightedIndex]
+    : undefined;
+
   return (
     <div className="space-y-4" data-ui="pending-import-review">
       <p className="sr-only" aria-live="polite">
         {item ? `${positionLabel}: ${item.displayName}` : ""}
+      </p>
+      {/* The arrows and the digits move a highlight, not the focus. */}
+      <p
+        className="sr-only"
+        aria-live="polite"
+        data-ui="pending-import-review-candidate-announcement"
+      >
+        {highlightedCandidate
+          ? t("pendingImports.review.candidateAnnouncement", {
+              current: highlightedIndex + 1,
+              total: searchResults.length,
+              name: highlightedCandidate.year
+                ? `${highlightedCandidate.name} (${highlightedCandidate.year})`
+                : highlightedCandidate.name,
+            })
+          : ""}
       </p>
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
@@ -323,7 +352,7 @@ export function PendingImportReview({
             className="h-11 flex-1 sm:h-8 sm:flex-none"
             aria-keyshortcuts="K"
             disabled={!hasPrevious || isBusy}
-            onClick={onPrevious}
+            onClick={(event) => onPrevious(event.detail)}
           >
             {t("pendingImports.prev")}
           </Button>
@@ -335,7 +364,7 @@ export function PendingImportReview({
             className="h-11 flex-1 sm:h-8 sm:flex-none"
             aria-keyshortcuts="J"
             disabled={!hasNext || isBusy}
-            onClick={onSkip}
+            onClick={(event) => onSkip(event.detail)}
           >
             {t("pendingImports.review.skip")}
           </Button>
@@ -535,7 +564,21 @@ export function PendingImportReview({
               </h2>
             </div>
             <div className={`${PANEL_BODY_CLASS} space-y-3 text-sm`}>
-              {kind === "title" ? (
+              {kind === "title" && !titleDecidable ? (
+                <p
+                  className={`${INSET_CLASS} flex items-start gap-2 text-muted-foreground`}
+                  data-ui="pending-import-review-permission-missing"
+                >
+                  <TriangleAlert
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {t("pendingImports.review.titlePermissionMissing", {
+                    permission: t("permissions.MANAGE_TITLES"),
+                  })}
+                </p>
+              ) : null}
+              {titleDecidable ? (
                 <PendingImportTitleSearch
                   item={item}
                   isBusy={isBusy}
@@ -607,9 +650,7 @@ export function PendingImportReview({
                               className="h-11 w-full sm:h-9 sm:w-auto"
                               aria-keyshortcuts="Enter"
                               disabled={isBusy}
-                              onClick={() =>
-                                onAcceptSuggestion(suggestedEpisodeIds)
-                              }
+                              onClick={() => onAcceptSuggestion(item.id)}
                             >
                               {isResolving ? (
                                 <LoadingMark className="h-4 w-4" />
@@ -734,17 +775,17 @@ export function PendingImportReview({
             <Shortcut keys={["J", "K"]}>
               {t("pendingImports.review.shortcutItem")}
             </Shortcut>
-            {kind === "title" ? (
+            {titleDecidable ? (
               <Shortcut keys={["↑", "↓", "1–9"]}>
                 {t("pendingImports.review.shortcutCandidate")}
               </Shortcut>
             ) : null}
-            {kind !== "other" ? (
+            {titleDecidable || kind === "episode" ? (
               <Shortcut keys={["Enter"]}>
                 {t("pendingImports.review.shortcutAccept")}
               </Shortcut>
             ) : null}
-            {kind === "title" ? (
+            {titleDecidable ? (
               <Shortcut keys={["S"]}>{t("label.search")}</Shortcut>
             ) : null}
             <Shortcut keys={["U"]}>

@@ -10077,6 +10077,10 @@ const zh_HK: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "候選",
   "pendingImports.review.shortcutAccept": "接受",
   "pendingImports.review.shortcutUnknown": "未知",
+  "pendingImports.review.candidateAnnouncement":
+    "候選 {{current}}/{{total}}：{{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "將此項目配對到作品需要此媒體庫的「{{permission}}」權限。你可以跳過它，或將其標記為未知。",
   "pendingImports.review.evidence.pathId": "路徑中的 ID 相符：{{id}}",
   "pendingImports.review.evidence.yearMatch": "年份相符：{{year}}",
   "pendingImports.review.evidence.yearDiffers":

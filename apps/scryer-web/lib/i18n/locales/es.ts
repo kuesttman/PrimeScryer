@@ -14010,6 +14010,10 @@ const es: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Candidato",
   "pendingImports.review.shortcutAccept": "Aceptar",
   "pendingImports.review.shortcutUnknown": "Desconocido",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidato {{current}} de {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Asociar este elemento a un título requiere el permiso «{{permission}}» en esta biblioteca. Puedes omitirlo o marcarlo como desconocido.",
   "pendingImports.review.evidence.pathId": "El id de la ruta coincide: {{id}}",
   "pendingImports.review.evidence.yearMatch": "El año coincide: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

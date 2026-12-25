@@ -14455,6 +14455,10 @@ const el: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Υποψήφιος",
   "pendingImports.review.shortcutAccept": "Αποδοχή",
   "pendingImports.review.shortcutUnknown": "Άγνωστο",
+  "pendingImports.review.candidateAnnouncement":
+    "Υποψήφιος {{current}} από {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Η αντιστοίχιση αυτού του στοιχείου με τίτλο απαιτεί το δικαίωμα «{{permission}}» σε αυτή τη βιβλιοθήκη. Μπορείτε να το παραλείψετε ή να το σημάνετε ως άγνωστο.",
   "pendingImports.review.evidence.pathId":
     "Το αναγνωριστικό της διαδρομής ταιριάζει: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Το έτος ταιριάζει: {{year}}",

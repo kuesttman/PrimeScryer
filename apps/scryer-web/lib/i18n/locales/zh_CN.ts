@@ -12355,6 +12355,10 @@ const zh_CN: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "候选",
   "pendingImports.review.shortcutAccept": "接受",
   "pendingImports.review.shortcutUnknown": "未知",
+  "pendingImports.review.candidateAnnouncement":
+    "候选 {{current}}/{{total}}：{{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "将此项目匹配到作品需要此媒体库的“{{permission}}”权限。你可以跳过它，或将其标记为未知。",
   "pendingImports.review.evidence.pathId": "路径中的 ID 一致：{{id}}",
   "pendingImports.review.evidence.yearMatch": "年份一致：{{year}}",
   "pendingImports.review.evidence.yearDiffers":

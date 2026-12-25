@@ -13423,6 +13423,10 @@ const ko: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "후보",
   "pendingImports.review.shortcutAccept": "수락",
   "pendingImports.review.shortcutUnknown": "알 수 없음",
+  "pendingImports.review.candidateAnnouncement":
+    "후보 {{current}}/{{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "이 항목을 타이틀에 연결하려면 이 라이브러리에서 ‘{{permission}}’ 권한이 필요합니다. 건너뛰거나 알 수 없음으로 표시할 수 있습니다.",
   "pendingImports.review.evidence.pathId": "경로의 ID 일치: {{id}}",
   "pendingImports.review.evidence.yearMatch": "연도 일치: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

@@ -7155,6 +7155,10 @@ const ru: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Кандидат",
   "pendingImports.review.shortcutAccept": "Принять",
   "pendingImports.review.shortcutUnknown": "Неизвестный",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} из {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Чтобы сопоставить этот элемент с материалом, в этой библиотеке нужно право «{{permission}}». Его можно пропустить или отметить как неизвестный.",
   "pendingImports.review.evidence.pathId":
     "Идентификатор в пути совпадает: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Год совпадает: {{year}}",

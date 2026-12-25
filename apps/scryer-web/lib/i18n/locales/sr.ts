@@ -14162,6 +14162,10 @@ const sr: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Кандидат",
   "pendingImports.review.shortcutAccept": "Прихвати",
   "pendingImports.review.shortcutUnknown": "Непознато",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} од {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "За повезивање ове ставке са насловом потребна је дозвола „{{permission}}“ у овој библиотеци. Можете је прескочити или означити као непознату.",
   "pendingImports.review.evidence.pathId": "ID у путањи се поклапа: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Година се поклапа: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

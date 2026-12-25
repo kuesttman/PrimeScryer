@@ -11366,6 +11366,10 @@ const cs: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Kandidát",
   "pendingImports.review.shortcutAccept": "Přijmout",
   "pendingImports.review.shortcutUnknown": "Neznámé",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidát {{current}} z {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Přiřazení této položky k titulu vyžaduje v této knihovně oprávnění „{{permission}}“. Můžete ji přeskočit nebo označit jako neznámou.",
   "pendingImports.review.evidence.pathId": "ID v cestě souhlasí: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Rok souhlasí: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

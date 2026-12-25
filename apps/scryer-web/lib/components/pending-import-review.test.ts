@@ -107,6 +107,7 @@ async function renderReview(props: Record<string, unknown>): Promise<string> {
     onPrevious: noop,
     onSkip: noop,
     onExit: noop,
+    canDecideTitle: true,
     onMarkUnknown: noop,
     onShowInList: noop,
     onAcceptSuggestion: noop,
@@ -184,6 +185,32 @@ test("an unknown title shows each engine candidate with why it was considered", 
   assert.equal(count(html, 'data-evidence="SCAN_RESULT"'), 2);
   // The dossier lists what the scan searched for.
   assert.match(html, /data-ui="pending-import-review-attempts"/);
+  assert.match(html, /id="pending-import-review-unknown-pending-1"/);
+  // The highlight is spoken, and the title field has a name of its own.
+  assert.match(
+    html,
+    /data-ui="pending-import-review-candidate-announcement">pendingImports\.review\.candidateAnnouncement</,
+  );
+  assert.match(
+    html,
+    /<input[^>]*id="pending-import-search-query-pending-1"[^>]*aria-label="pendingImports\.searchPlaceholder"/,
+  );
+});
+
+test("a title question says which permission is missing instead of offering the match", async () => {
+  const html = await renderReview({
+    item: pendingItem({}),
+    canDecideTitle: false,
+    // Nothing is offered even if candidates were on hand.
+    searchResults: [candidate({})],
+  });
+
+  assert.match(html, /data-decision-kind="title"/);
+  assert.match(html, /data-ui="pending-import-review-permission-missing"/);
+  assert.equal(count(html, 'data-ui="pending-import-search-result"'), 0);
+  assert.doesNotMatch(html, /pending-import-search-query-/);
+  assert.doesNotMatch(html, /candidateAnnouncement/);
+  // Setting the item aside takes only the permission the queue asked for.
   assert.match(html, /id="pending-import-review-unknown-pending-1"/);
 });
 

@@ -14170,6 +14170,10 @@ const uk: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Кандидат",
   "pendingImports.review.shortcutAccept": "Прийняти",
   "pendingImports.review.shortcutUnknown": "Невідомий",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} з {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Щоб зіставити цей елемент із тайтлом, у цій бібліотеці потрібен дозвіл «{{permission}}». Його можна пропустити або позначити як невідомий.",
   "pendingImports.review.evidence.pathId":
     "Ідентифікатор у шляху збігається: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Рік збігається: {{year}}",

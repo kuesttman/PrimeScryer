@@ -148,6 +148,7 @@ export function PendingImportTitleSearch({
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
           placeholder={t("pendingImports.searchPlaceholder")}
+          aria-label={t("pendingImports.searchPlaceholder")}
           disabled={isBusy}
         />
         <div className="flex items-center gap-2">

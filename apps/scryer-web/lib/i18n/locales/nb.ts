@@ -14160,6 +14160,10 @@ const nb: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Kandidat",
   "pendingImports.review.shortcutAccept": "Godta",
   "pendingImports.review.shortcutUnknown": "Ukjent",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidat {{current}} av {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Å knytte dette elementet til en tittel krever tillatelsen «{{permission}}» i dette biblioteket. Du kan hoppe over det eller merke det som ukjent.",
   "pendingImports.review.evidence.pathId": "ID-en i banen stemmer: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Året stemmer: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

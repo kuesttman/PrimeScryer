@@ -14194,6 +14194,10 @@ const sv: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Kandidat",
   "pendingImports.review.shortcutAccept": "Godkänn",
   "pendingImports.review.shortcutUnknown": "Okänd",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidat {{current}} av {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Att koppla det här objektet till en titel kräver behörigheten ”{{permission}}” i det här biblioteket. Du kan hoppa över det eller markera det som okänt.",
   "pendingImports.review.evidence.pathId": "ID:t i sökvägen stämmer: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Året stämmer: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

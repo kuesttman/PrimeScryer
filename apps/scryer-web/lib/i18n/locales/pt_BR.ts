@@ -13924,6 +13924,10 @@ const pt_BR: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Candidato",
   "pendingImports.review.shortcutAccept": "Aceitar",
   "pendingImports.review.shortcutUnknown": "Desconhecido",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidato {{current}} de {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Associar este item a um título exige a permissão “{{permission}}” nesta biblioteca. Você pode pular o item ou marcá-lo como desconhecido.",
   "pendingImports.review.evidence.pathId": "ID do caminho confere: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Ano confere: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

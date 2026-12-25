@@ -13774,6 +13774,10 @@ const ja: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "候補",
   "pendingImports.review.shortcutAccept": "採用",
   "pendingImports.review.shortcutUnknown": "不明",
+  "pendingImports.review.candidateAnnouncement":
+    "候補 {{current}}/{{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "この項目をタイトルに関連付けるには、このライブラリで「{{permission}}」の権限が必要です。スキップするか、不明としてマークできます。",
   "pendingImports.review.evidence.pathId": "パス内の ID が一致: {{id}}",
   "pendingImports.review.evidence.yearMatch": "年が一致: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

@@ -13899,6 +13899,10 @@ const tr: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Aday",
   "pendingImports.review.shortcutAccept": "Kabul et",
   "pendingImports.review.shortcutUnknown": "Bilinmiyor",
+  "pendingImports.review.candidateAnnouncement":
+    "Aday {{current}} / {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Bu öğeyi bir yapımla eşleştirmek için bu kitaplıkta “{{permission}}” izni gerekir. Öğeyi atlayabilir veya bilinmiyor olarak işaretleyebilirsiniz.",
   "pendingImports.review.evidence.pathId": "Yoldaki kimlik eşleşiyor: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Yıl eşleşiyor: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

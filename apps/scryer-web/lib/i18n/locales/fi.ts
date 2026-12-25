@@ -14093,6 +14093,10 @@ const fi: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Ehdokas",
   "pendingImports.review.shortcutAccept": "Hyväksy",
   "pendingImports.review.shortcutUnknown": "Tuntematon",
+  "pendingImports.review.candidateAnnouncement":
+    "Ehdokas {{current}} / {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Tämän kohteen yhdistäminen nimikkeeseen vaatii tässä kirjastossa oikeuden ”{{permission}}”. Voit hypätä sen yli tai merkitä sen tuntemattomaksi.",
   "pendingImports.review.evidence.pathId": "Polun tunniste täsmää: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Vuosi täsmää: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

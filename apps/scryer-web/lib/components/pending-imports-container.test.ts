@@ -17,6 +17,17 @@ type Element = { type: unknown; props: Record<string, unknown> };
 
 const library = (id: string, slug: string) => ({ id, name: id, slug });
 
+const grant = (libraryId: string, ...permissions: string[]) => ({
+  libraryId,
+  permissions,
+});
+const fullAccess = {
+  appPermissions: [],
+  libraryPermissions: ["library-1", "library-2"].map((id) =>
+    grant(id, "RESOLVE_IMPORTS", "MANAGE_TITLES"),
+  ),
+};
+
 function queueItem(id: string) {
   return {
     id,
@@ -41,6 +52,38 @@ function queuePage(ids: string[], totalCount = ids.length) {
   };
 }
 
+// A file of a known series that still needs its episode: review opens the
+// episode preview for it, never the title search.
+function preview(episodeId: string) {
+  return {
+    data: {
+      pendingImportBindingPreview: {
+        title: { id: "title-1", name: "Example Show", facet: "ANIME" },
+        file: {
+          filePath: "/media/anime/Example Show/file.mkv",
+          fileName: "file.mkv",
+          sizeBytes: 1,
+          parsedEpisodes: [],
+          parsedAbsoluteNumbers: [],
+          suggestedEpisodeIds: [episodeId],
+        },
+        availableEpisodes: [
+          { id: episodeId, seasonNumber: "1", episodeNumber: "1" },
+        ],
+      },
+    },
+  };
+}
+
+// A file with no title yet: review asks which title it is.
+const untitled = (id: string) => ({ ...queueItem(id), titleId: null });
+
+const gone = {
+  message: "already decided",
+  code: "NOT_FOUND",
+  reason: "LIBRARY_PENDING_IMPORT_NOT_FOUND",
+};
+
 async function settle() {
   for (let index = 0; index < 10; index += 1) {
     await Promise.resolve();
@@ -59,7 +102,9 @@ function named(): Record<string, string> {
 // Runs the real container with a minimal hook runtime: state and refs persist
 // across renders, and memos, callbacks and effects only re-run when their
 // dependencies change, so each render issues exactly the reads React would.
-function mountContainer() {
+function mountContainer(
+  options: { review?: boolean; user?: typeof fullAccess } = {},
+) {
   const slots: unknown[] = [];
   let cursor = 0;
   let dirty = false;
@@ -148,14 +193,24 @@ function mountContainer() {
           }),
       };
     },
-    mutation() {
-      throw new Error("this test makes no mutation");
+    mutation(query: string, variables: Record<string, unknown>) {
+      return {
+        toPromise: () =>
+          new Promise((resolve) => {
+            mutations.push({ query, variables, resolve });
+          }),
+      };
     },
   };
+  const mutations: Request[] = [];
   // The router hands back the same objects between navigations.
-  const searchParams = new URLSearchParams();
+  const searchParams = new URLSearchParams(options.review ? "review=1" : "");
   const setSearchParams = () => {};
-  const setGlobalStatus = () => {};
+  const statusLevels: Array<string | undefined> = [];
+  const setGlobalStatus = (_message: string, shown?: { level?: string }) => {
+    statusLevels.push(shown?.level);
+  };
+  const user = options.user ?? fullAccess;
   const translate = (key: string) => key;
   const dismissFacetReviewToasts = () => {};
 
@@ -173,6 +228,7 @@ function mountContainer() {
       useLibraryScanProgress: () => ({ dismissFacetReviewToasts }),
     },
     "@/lib/context/translate-context": { useTranslate: () => translate },
+    "@/lib/hooks/use-auth": { useSessionUser: () => user },
     "@/lib/facets/registry": { facetForView: () => ({ id: "anime" }) },
     "@/lib/graphql/mutations": named(),
     "@/lib/graphql/queries": named(),
@@ -181,7 +237,17 @@ function mountContainer() {
       makeAbortableFetch: () => undefined,
     },
     "@/lib/graphql/error-message": {
-      hasGraphQlErrorReason: () => false,
+      // The same rule as the real helper: the reason and the code, never
+      // the sentence.
+      hasGraphQlErrorReason: (error: unknown, reason: string, code: string) =>
+        (
+          (error as { graphQLErrors?: Array<{ extensions?: object }> } | null)
+            ?.graphQLErrors ?? []
+        ).some((entry) => {
+          const extensions = entry.extensions as
+            { reason?: string; code?: string } | undefined;
+          return extensions?.reason === reason && extensions.code === code;
+        }),
       userFacingGraphQlErrorMessage: (_error: unknown, fallback: string) =>
         fallback,
     },
@@ -272,8 +338,18 @@ function mountContainer() {
     unmount,
     queueReads,
     answer,
+    mutations,
+    statusLevels,
     libraryRequests: () =>
       requests.filter((request) => request.query === "librariesQuery"),
+    previewRequests: () =>
+      requests.filter(
+        (request) => request.query === "pendingImportBindingPreviewQuery",
+      ),
+    titleSearches: () =>
+      requests.filter(
+        (request) => request.query === "pendingImportTitleSearchQuery",
+      ),
   };
 }
 
@@ -417,4 +493,410 @@ test("changing the library filter, the page or retrying still reads the queue", 
     "PENDING@50",
     "IGNORED@0",
   ]);
+});
+
+// --- Answers that arrive out of order ---------------------------------------
+// The test holds every answer and hands them over in the order it wants; no
+// timer decides which one is late.
+
+const twoLibraries = {
+  data: {
+    libraries: [
+      library("library-1", "anime-library"),
+      library("library-2", "second-library"),
+    ],
+  },
+};
+const review = (tree: Element) =>
+  only(tree, (element) => element.type === "PendingImportReview");
+const cardIds = (tree: Element) =>
+  elements(tree)
+    .filter((element) => element.type === "PendingImportCard")
+    .map((element) => (element.props.item as { id: string }).id);
+const selectLibrary = (tree: Element, id: string) =>
+  (
+    only(tree, (element) => element.type === "LibraryMultiSelect").props
+      .onSelectedLibraryIdsChange as (ids: string[]) => void
+  )([id]);
+const suggestion = (tree: Element) =>
+  (
+    review(tree).props.bindingPreview as {
+      file: { suggestedEpisodeIds: string[] };
+    } | null
+  )?.file.suggestedEpisodeIds ?? null;
+const reviewedId = (tree: Element) =>
+  (review(tree).props.item as { id: string } | null)?.id ?? null;
+
+async function openReview(ids: string[]) {
+  const screen = mountContainer({ review: true });
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, queuePage(ids));
+  await screen.answer(ignored, queuePage([]));
+  return screen;
+}
+
+test("a late episode preview of the item left behind never reaches the next one", async (t) => {
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  let tree = screen.render();
+  assert.equal(reviewedId(tree), "a");
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "b");
+  const [previewA, previewB] = screen.previewRequests();
+  assert.equal(previewA.variables.pendingImportId, "a");
+  assert.equal(previewB.variables.pendingImportId, "b");
+
+  // A's failure arrives while B still loads: B keeps loading, with no error.
+  await screen.answer(previewA, { error: new Error("offline") });
+  tree = screen.render();
+  assert.equal(review(tree).props.bindingError, null);
+  assert.equal(review(tree).props.bindingLoading, true);
+  assert.equal(suggestion(tree), null);
+
+  await screen.answer(previewB, preview("episode-of-b"));
+  tree = screen.render();
+  assert.deepEqual(suggestion(tree), ["episode-of-b"]);
+  assert.equal(review(tree).props.bindingLoading, false);
+});
+
+test("accepting binds the file on screen to its own suggestion, whatever arrived last", async (t) => {
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  (review(screen.render()).props.onSkip as (detail?: number) => void)(1);
+  screen.render();
+  const [previewA, previewB] = screen.previewRequests();
+  // B answers first; A, which the person already left, answers after it.
+  await screen.answer(previewB, preview("episode-of-b"));
+  await screen.answer(previewA, preview("episode-of-a"));
+  const tree = screen.render();
+  assert.equal(reviewedId(tree), "b");
+  assert.deepEqual(suggestion(tree), ["episode-of-b"]);
+
+  const accept = review(tree).props.onAcceptSuggestion as (id: string) => void;
+  // A decision named for another item than the one on screen sends nothing.
+  accept("a");
+  await settle();
+  assert.equal(screen.mutations.length, 0);
+
+  accept("b");
+  await settle();
+  assert.equal(screen.mutations.length, 1);
+  assert.deepEqual(screen.mutations[0].variables, {
+    input: { pendingImportId: "b", episodeIds: ["episode-of-b"] },
+  });
+});
+
+test("the queue of a filter left behind does not come back when its answer is late", async (t) => {
+  const screen = mountContainer();
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  let [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, queuePage(["any-library"]));
+  await screen.answer(ignored, queuePage([]));
+  let tree = screen.render();
+
+  selectLibrary(tree, "library-1");
+  tree = screen.render();
+  const [firstPending, firstIgnored] = screen.queueReads().slice(2);
+  selectLibrary(tree, "library-2");
+  screen.render();
+  [pending, ignored] = screen.queueReads().slice(4);
+  assert.deepEqual(firstPending.variables.libraryIds, ["library-1"]);
+  assert.deepEqual(pending.variables.libraryIds, ["library-2"]);
+
+  // The first library answers while the second is still being read: its
+  // rows stay out and the page keeps saying it is loading.
+  await screen.answer(firstPending, queuePage(["from-library-1"]));
+  await screen.answer(firstIgnored, queuePage([]));
+  tree = screen.render();
+  assert.ok(!cardIds(tree).includes("from-library-1"));
+  assert.equal(
+    elements(tree).filter((element) => element.type === "LoadingMark").length,
+    1,
+    "still loading",
+  );
+
+  await screen.answer(pending, queuePage(["from-library-2"]));
+  await screen.answer(ignored, queuePage([]));
+  tree = screen.render();
+  assert.deepEqual(cardIds(tree), ["from-library-2"]);
+  assert.equal(
+    elements(tree).filter((element) => element.type === "LoadingMark").length,
+    0,
+  );
+});
+
+test("the review discards a page that arrives after returning to the previous page", async (t) => {
+  const screen = mountContainer({ review: true });
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, queuePage(["first-page"], 51));
+  await screen.answer(ignored, queuePage([]));
+
+  let tree = screen.render();
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  tree = screen.render();
+  (review(tree).props.onPrevious as (detail?: number) => void)(1);
+  screen.render();
+  const pages = screen.queueReads().slice(2);
+  assert.deepEqual(statuses(pages), ["PENDING@50", "PENDING@0"]);
+
+  await screen.answer(pages[1], queuePage(["first-page"], 51));
+  assert.equal(reviewedId(screen.render()), "first-page");
+  await screen.answer(pages[0], queuePage(["last-page"], 51));
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "first-page");
+  assert.equal(review(tree).props.position, 1);
+  assert.equal(screen.queueReads().length, 4);
+});
+
+test("a decision that ends after the filter changed re-reads with the new filter and leaves the new item alone", async (t) => {
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.previewRequests()[0], preview("episode-of-a"));
+  let tree = screen.render();
+  (review(tree).props.onAcceptSuggestion as (id: string) => void)("a");
+  await settle();
+  tree = screen.render();
+  assert.equal(screen.mutations.length, 1);
+
+  // The bind of A is still out when the person moves to another library.
+  selectLibrary(tree, "library-2");
+  screen.render();
+  const [pending, ignored] = screen.queueReads().slice(2);
+  await screen.answer(pending, queuePage(["c"]));
+  await screen.answer(ignored, queuePage([]));
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "c");
+  const readsBefore = screen.queueReads().length;
+  const previewsOfC = () =>
+    screen
+      .previewRequests()
+      .filter((request) => request.variables.pendingImportId === "c");
+  assert.equal(previewsOfC().length, 1);
+  await screen.answer(previewsOfC()[0], preview("episode-of-c"));
+  screen.render();
+
+  await screen.answer(screen.mutations[0], {
+    data: { bindPendingImport: { title: { name: "Example Show" } } },
+  });
+  screen.render();
+  const after = screen.queueReads().slice(readsBefore);
+  assert.deepEqual(statuses(after), ["PENDING@0", "IGNORED@0"]);
+  for (const read of after) {
+    assert.deepEqual(read.variables.libraryIds, ["library-2"]);
+  }
+  await screen.answer(after[0], queuePage(["c"]));
+  await screen.answer(after[1], queuePage([]));
+  tree = screen.render();
+
+  // C keeps the preview it already had: nothing was wiped and asked again.
+  assert.equal(reviewedId(tree), "c");
+  assert.deepEqual(suggestion(tree), ["episode-of-c"]);
+  assert.equal(previewsOfC().length, 1);
+});
+
+test("marking as unknown an item someone else already decided closes the question", async (t) => {
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  let tree = screen.render();
+  const dialog = (from: Element) =>
+    only(from, (element) => element.type === "ConfirmDialog");
+  (review(tree).props.onMarkUnknown as (item: unknown) => void)(
+    review(tree).props.item,
+  );
+  tree = screen.render();
+  assert.equal(dialog(tree).props.open, true);
+
+  (dialog(tree).props.onConfirm as () => void)();
+  await settle();
+  screen.render();
+  assert.deepEqual(screen.mutations[0].variables, { pendingImportIds: ["a"] });
+  await screen.answer(screen.mutations[0], {
+    data: {
+      ignorePendingImports: { ignored: [], failed: [{ id: "a", ...gone }] },
+    },
+  });
+  // Closed as soon as the answer is in, before the queue is read again.
+  assert.equal(dialog(screen.render()).props.open, false);
+  const [pending, ignored] = screen.queueReads().slice(2);
+  await screen.answer(pending, queuePage(["b"]));
+  await screen.answer(ignored, queuePage([]));
+  tree = screen.render();
+
+  assert.equal(dialog(tree).props.open, false);
+  assert.equal(reviewedId(tree), "b");
+  assert.equal(screen.statusLevels.at(-1), "WARNING");
+  // Nothing is left to send again.
+  (dialog(tree).props.onConfirm as () => void)();
+  await settle();
+  assert.equal(screen.mutations.length, 1);
+});
+
+test("a failure that can still be decided stays in the question", async (t) => {
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  let tree = screen.render();
+  const dialog = (from: Element) =>
+    only(from, (element) => element.type === "ConfirmDialog");
+  (review(tree).props.onMarkUnknown as (item: unknown) => void)(
+    review(tree).props.item,
+  );
+  tree = screen.render();
+  (dialog(tree).props.onConfirm as () => void)();
+  await settle();
+  screen.render();
+  await screen.answer(screen.mutations[0], {
+    data: {
+      ignorePendingImports: {
+        ignored: [],
+        failed: [{ id: "a", message: "database is busy" }],
+      },
+    },
+  });
+  screen.render();
+  const [pending, ignored] = screen.queueReads().slice(2);
+  await screen.answer(pending, queuePage(["a", "b"]));
+  await screen.answer(ignored, queuePage([]));
+  tree = screen.render();
+
+  assert.equal(dialog(tree).props.open, true);
+  assert.equal(screen.statusLevels.at(-1), "ERROR");
+});
+
+test("an ignore failure does not reopen the old library's confirmation", async (t) => {
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  const dialog = (tree: Element) =>
+    only(tree, (element) => element.type === "ConfirmDialog");
+  let tree = screen.render();
+  (review(tree).props.onMarkUnknown as (item: unknown) => void)(
+    review(tree).props.item,
+  );
+  (dialog(screen.render()).props.onConfirm as () => void)();
+  await settle();
+
+  selectLibrary(screen.render(), "library-2");
+  screen.render();
+  const [pending, ignored] = screen.queueReads().slice(2);
+  await screen.answer(pending, queuePage(["c"]));
+  await screen.answer(ignored, queuePage([]));
+  tree = screen.render();
+  assert.equal(dialog(tree).props.open, false);
+  assert.equal(reviewedId(tree), "c");
+
+  await screen.answer(screen.mutations[0], {
+    data: {
+      ignorePendingImports: {
+        ignored: [],
+        failed: [{ id: "a", message: "database is busy" }],
+      },
+    },
+  });
+  assert.equal(dialog(screen.render()).props.open, false);
+});
+
+test("the second click of a double-click on skip or previous moves nothing", async (t) => {
+  const screen = await openReview(["a", "b", "c"]);
+  t.after(screen.unmount);
+
+  const press = (name: "onSkip" | "onPrevious", detail?: number) => {
+    (review(screen.render()).props[name] as (detail?: number) => void)(detail);
+    return reviewedId(screen.render());
+  };
+  // A double-click is two click events, with click counts 1 and 2. The
+  // second one reaches the button when the next item is already up.
+  assert.equal(press("onSkip", 1), "b");
+  assert.equal(press("onSkip", 2), "b");
+  assert.equal(press("onSkip", 1), "c");
+  assert.equal(press("onPrevious", 1), "b");
+  assert.equal(press("onPrevious", 2), "b");
+  // The keyboard sends no click count and keeps moving one item per press.
+  assert.equal(press("onPrevious"), "a");
+  assert.equal(press("onSkip", 0), "b");
+});
+
+test("review does not offer a title match to someone who may not make it", async (t) => {
+  const screen = mountContainer({
+    review: true,
+    user: {
+      appPermissions: [],
+      libraryPermissions: [grant("library-1", "RESOLVE_IMPORTS")],
+    },
+  });
+  t.after(screen.unmount);
+
+  screen.render();
+  await screen.answer(screen.libraryRequests()[0], twoLibraries);
+  const [pending, ignored] = screen.queueReads();
+  await screen.answer(pending, {
+    data: {
+      pendingImports: { totalCount: 2, items: [untitled("a"), queueItem("b")] },
+    },
+  });
+  await screen.answer(ignored, queuePage([]));
+
+  // No title search is armed for the item: the query stays empty.
+  let tree = screen.render();
+  assert.equal(reviewedId(tree), "a");
+  assert.equal(review(tree).props.canDecideTitle, false);
+  assert.equal(review(tree).props.searchQuery, "");
+  assert.equal(screen.titleSearches().length, 0);
+
+  // Binding an episode only takes the permission the queue already asked for.
+  (review(tree).props.onSkip as (detail?: number) => void)(1);
+  tree = screen.render();
+  assert.equal(reviewedId(tree), "b");
+  assert.equal(screen.previewRequests().length, 1);
+});
+
+test("leaving the review hands the focus back to the button that opened it", async (t) => {
+  const focused: string[] = [];
+  const host = globalThis as { document?: unknown };
+  const previousDocument = host.document;
+  host.document = {
+    getElementById: (id: string) => ({
+      matches: () => true,
+      scrollIntoView: () => {},
+      focus: () => focused.push(id),
+    }),
+  };
+  t.after(() => {
+    host.document = previousDocument;
+  });
+  const screen = await openReview(["a", "b"]);
+  t.after(screen.unmount);
+
+  let tree = screen.render();
+  (review(tree).props.onExit as () => void)();
+  screen.render();
+  assert.deepEqual(focused, ["pending-import-review-start"]);
+
+  // "Show in list" lands on the card of the item instead.
+  const start = only(
+    screen.render(),
+    (element) => element.props.id === "pending-import-review-start",
+  );
+  (start.props.onClick as () => void)();
+  tree = screen.render();
+  (review(tree).props.onShowInList as (item: unknown) => void)(
+    review(tree).props.item,
+  );
+  screen.render();
+  assert.deepEqual(focused.at(-1), "pending-import-card-a");
 });

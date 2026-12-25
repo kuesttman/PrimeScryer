@@ -13789,6 +13789,10 @@ const nl: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Kandidaat",
   "pendingImports.review.shortcutAccept": "Accepteren",
   "pendingImports.review.shortcutUnknown": "Onbekend",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidaat {{current}} van {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Voor het koppelen van dit item aan een titel is in deze bibliotheek de machtiging ‘{{permission}}’ nodig. Je kunt het overslaan of als onbekend markeren.",
   "pendingImports.review.evidence.pathId": "Id in het pad komt overeen: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Jaar komt overeen: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

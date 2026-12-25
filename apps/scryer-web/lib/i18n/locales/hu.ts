@@ -14146,6 +14146,10 @@ const hu: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Jelölt",
   "pendingImports.review.shortcutAccept": "Elfogadás",
   "pendingImports.review.shortcutUnknown": "Ismeretlen",
+  "pendingImports.review.candidateAnnouncement":
+    "Jelölt: {{current}} / {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Az elem címhez rendeléséhez ebben a könyvtárban a(z) „{{permission}}” jogosultság szükséges. Kihagyhatja, vagy megjelölheti ismeretlenként.",
   "pendingImports.review.evidence.pathId":
     "Az útvonalbeli azonosító egyezik: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Az év egyezik: {{year}}",

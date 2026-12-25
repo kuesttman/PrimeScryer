@@ -322,3 +322,13 @@ export function reviewKeyAction(
       return null;
   }
 }
+
+/**
+ * Whether a click is the second or later click of a multi-click. A button that
+ * swaps what it acts on between clicks (skip, previous) would otherwise act on
+ * something the person never saw. Keyboard activation reports 0 and a single
+ * click reports 1.
+ */
+export function isRepeatedClick(detail: number | undefined): boolean {
+  return typeof detail === "number" && detail > 1;
+}

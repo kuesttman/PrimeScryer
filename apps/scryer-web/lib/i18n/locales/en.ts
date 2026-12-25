@@ -13856,6 +13856,10 @@ const en: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Candidate",
   "pendingImports.review.shortcutAccept": "Accept",
   "pendingImports.review.shortcutUnknown": "Unknown",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidate {{current}} of {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Matching this item to a title needs the “{{permission}}” permission in this library. You can skip it or mark it as unknown.",
   "pendingImports.review.evidence.pathId": "Path id matches: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Year matches: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

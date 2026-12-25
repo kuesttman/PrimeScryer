@@ -14137,6 +14137,10 @@ const da: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Kandidat",
   "pendingImports.review.shortcutAccept": "Acceptér",
   "pendingImports.review.shortcutUnknown": "Ukendt",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidat {{current}} af {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "At knytte dette element til en titel kræver tilladelsen “{{permission}}” i dette bibliotek. Du kan springe det over eller markere det som ukendt.",
   "pendingImports.review.evidence.pathId": "Id i stien passer: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Årstallet passer: {{year}}",
   "pendingImports.review.evidence.yearDiffers":

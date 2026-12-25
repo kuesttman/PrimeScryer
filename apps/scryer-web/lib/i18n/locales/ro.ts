@@ -14426,6 +14426,10 @@ const ro: LocaleDictionary = {
   "pendingImports.review.shortcutCandidate": "Candidat",
   "pendingImports.review.shortcutAccept": "Acceptă",
   "pendingImports.review.shortcutUnknown": "Necunoscut",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidatul {{current}} din {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Asocierea acestui element cu un titlu necesită permisiunea „{{permission}}” în această bibliotecă. Îl poți omite sau marca drept necunoscut.",
   "pendingImports.review.evidence.pathId":
     "Id-ul din cale se potrivește: {{id}}",
   "pendingImports.review.evidence.yearMatch": "Anul se potrivește: {{year}}",

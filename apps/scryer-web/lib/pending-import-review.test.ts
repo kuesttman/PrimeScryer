@@ -5,6 +5,7 @@ import {
   clampReviewIndex,
   describePendingImportDecision,
   externalIdsInPath,
+  isRepeatedClick,
   nextReviewCursor,
   pendingImportReasonLabel,
   previousReviewCursor,
@@ -306,4 +307,13 @@ test("nothing is decided or left behind while a decision is being saved", () => 
     type: "HIGHLIGHT_NEXT",
   });
   assert.deepEqual(reviewKeyAction({ key: "Escape" }, busy), { type: "EXIT" });
+});
+
+test("only the second and later clicks of a multi-click count as repeated", () => {
+  assert.equal(isRepeatedClick(1), false);
+  assert.equal(isRepeatedClick(2), true);
+  assert.equal(isRepeatedClick(3), true);
+  // Keyboard activation of a button reports no click count.
+  assert.equal(isRepeatedClick(0), false);
+  assert.equal(isRepeatedClick(undefined), false);
 });
