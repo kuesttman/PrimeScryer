@@ -3323,7 +3323,9 @@ async fn handle_tracked_download_command(
                 ))));
                 return;
             };
-            if td.state == TrackedDownloadState::ImportPending && td.import_retry_at().is_some() {
+            if (td.state == TrackedDownloadState::ImportPending && td.import_retry_at().is_some())
+                || (td.client_type == "http" && td.state == TrackedDownloadState::CompletedWithoutImport)
+            {
                 let result = retry_waiting_tracked_import_now(app, tracker, &td).await;
                 let _ = reply.send(result);
                 return;
@@ -3406,6 +3408,13 @@ async fn retry_waiting_tracked_import_now(
             crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
             "this download is already being imported",
         ));
+    }
+    if td.state == TrackedDownloadState::CompletedWithoutImport
+        && !crate::tracked_downloads::persist_tracked_download_state_marker(
+            app, td, TrackedDownloadState::ImportPending, None, None,
+        ).await
+    {
+        return Err(AppError::Repository("could not persist the requested offer import".into()));
     }
     let Some(live) = tracker.get_mut_by_download_id(td.download_id) else {
         return Err(AppError::not_found_reason(

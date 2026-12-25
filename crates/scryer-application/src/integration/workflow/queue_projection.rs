@@ -270,6 +270,8 @@ fn automatic_import_waits_in_retry_backoff(
 /// the server applies are the same rule.
 pub fn download_queue_item_allows_retry_import_now(item: &DownloadQueueItem) -> bool {
     automatic_import_waits_in_retry_backoff(item, derive_download_queue_display_state(item))
+        || (item.client_type == "http"
+            && item.tracked_state == Some(TrackedDownloadState::CompletedWithoutImport))
 }
 
 /// Whether the operator may ignore this download right now: its import is
@@ -306,7 +308,7 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
     DownloadImportActions {
         dismiss_import_warning: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         resume_import_tracking: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportDismissed),
-        retry_import_now: automatic_import_waits_in_retry_backoff(item, display_state),
+        retry_import_now: download_queue_item_allows_retry_import_now(item),
         manual_import_interactive: manual_import && matches!(facet.as_str(), "series" | "anime"),
         manual_import_direct: manual_import && facet == "movie",
         assign_title: !busy && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
