@@ -34,6 +34,9 @@ const ACTIVE_OFFER_JOINS: &str = "FROM ps_catalog_offers o
     LEFT JOIN ps_catalog_matches m ON m.offer_id = o.id AND m.snapshot_id = s.id
         AND m.comparison_run = s.comparison_run AND m.decision IS NULL";
 
+/// Episodes one statement looks up.
+const EPISODE_LOOKUP_CHUNK: usize = 500;
+
 #[derive(Clone)]
 struct RequestRow {
     reservation: OfferDownloadReservation,
@@ -47,6 +50,42 @@ fn bind_slots(count: usize) -> String {
 
 fn value_rows(count: usize, width: usize) -> String {
     vec![format!("({})", bind_slots(width)); count].join(", ")
+}
+
+/// The title of each target episode still in the catalog, held until the
+/// transaction ends. The reservation names its episodes without a foreign key,
+/// so a merge or a delete of one waits for it, or is seen here. The lock lets
+/// other updates of the episode through.
+async fn lock_target_episodes(
+    tx: &mut SqlTx<'_>,
+    rows: &[(usize, &RequestRow)],
+) -> AppResult<HashMap<String, String>> {
+    let ids = rows
+        .iter()
+        .flat_map(|(_, row)| row.reservation.target().episode_ids())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let lock = if is_postgres_tx(tx) {
+        " FOR KEY SHARE"
+    } else {
+        ""
+    };
+    let mut titles = HashMap::with_capacity(ids.len());
+    for chunk in ids.chunks(EPISODE_LOOKUP_CHUNK) {
+        let sql = format!(
+            "SELECT id, title_id FROM episodes WHERE id IN ({}) ORDER BY id{lock}",
+            bind_slots(chunk.len()),
+        );
+        let args = chunk
+            .iter()
+            .map(|id| SqlArg::Text((*id).clone()))
+            .collect::<Vec<_>>();
+        for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
+            titles.insert(row.text("id")?, row.text("title_id")?);
+        }
+    }
+    Ok(titles)
 }
 
 async fn reserve_batch(
@@ -136,6 +175,19 @@ async fn reserve_batch(
         }
         eligible.push((index, row));
     }
+    let titles = lock_target_episodes(tx, &eligible).await?;
+    eligible.retain(|(index, row)| {
+        let target = row.reservation.target();
+        let present = target.episode_ids().iter().all(|id| {
+            titles
+                .get(id)
+                .is_some_and(|title| title == target.title_id())
+        });
+        if !present {
+            results[*index] = OfferDownloadAdmission::TargetGone;
+        }
+        present
+    });
     if eligible.is_empty() {
         return Ok(results);
     }

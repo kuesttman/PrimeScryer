@@ -4922,7 +4922,11 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
         };
         tokio::fs::write(&source_file, bytes).await.unwrap();
         let download_id = if let Some((title_id, episodes)) = target {
-            let target = OfferDownloadTarget::new(title_id.to_owned(), episodes).unwrap();
+            // The episode is there to be requested, and gone at the import.
+            for episode in &episodes {
+                harness.add_episode(episode, title_id).await;
+            }
+            let target = OfferDownloadTarget::new(title_id.to_owned(), episodes.clone()).unwrap();
             let reservation =
                 OfferDownloadReservation::new(candidates[0].offer.clone(), target).unwrap();
             let OfferDownloadAdmission::Created(id) = repository
@@ -4936,6 +4940,13 @@ async fn exercise_offer_import_refusals(postgres: Option<sqlx::PgPool>) {
                 .finish_offer_download(id, None, chrono::Utc::now())
                 .await
                 .unwrap();
+            for episode in &episodes {
+                sqlx::query("DELETE FROM episodes WHERE id = ?")
+                    .bind(episode)
+                    .execute(harness.ctx.db.pool())
+                    .await
+                    .unwrap();
+            }
             id
         } else {
             DownloadId::new()

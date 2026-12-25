@@ -205,6 +205,9 @@ impl AppUseCase {
                         OfferDownloadAdmission::Divergent => CatalogOfferDownloadResult::Refused(
                             refusal::ACQUISITION_TARGET_DIVERGENT,
                         ),
+                        OfferDownloadAdmission::TargetGone => {
+                            CatalogOfferDownloadResult::Refused(refusal::ACQUISITION_TARGET_INVALID)
+                        }
                     };
                 }
                 if !refused.is_empty()

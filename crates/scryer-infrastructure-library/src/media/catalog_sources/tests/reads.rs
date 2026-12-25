@@ -9,16 +9,16 @@ use scryer_application::catalog_sources::ports::{
 use scryer_application::catalog_sources::{
     CatalogSnapshot, ComparisonStatus, OfferKind, SnapshotStatus, SyncTrigger, refusal,
 };
-use scryer_application::{AppError, AppResult};
+use scryer_application::{AppError, AppResult, EpisodeMerge, ShowRepository};
 
 use super::super::reads::{HISTORY_BEFORE_SQL, HISTORY_SQL, offer_page_statement};
 use super::{Harness, counts, key, later, now, offer_writes_of};
+use crate::media::shows::store::ShowStore;
 use crate::queries::sql_runtime::SqlArg;
 
 on_both_engines!(
     active_entries_follow_the_active_snapshot,
     concurrent_offer_requests_reserve_one_download,
-    closed_offer_transfer_keeps_the_original_import_target,
     history_prunes_only_old_closed_offer_requests,
     startup_reconciles_orphaned_and_terminal_offer_requests,
     the_history_pages_newest_first,
@@ -28,6 +28,11 @@ on_both_engines!(
     an_offer_page_without_offers_still_reads_the_state,
     the_history_is_served_by_the_generation_index,
     the_offer_page_is_served_by_the_title_index,
+);
+
+on_both_engines_with_catalog!(
+    closed_offer_transfer_keeps_the_original_import_target,
+    a_target_merged_after_it_was_checked_is_refused,
 );
 
 fn titles(values: &[&str]) -> Vec<String> {
@@ -153,7 +158,109 @@ async fn concurrent_offer_requests_reserve_one_download(harness: &Harness) {
     );
 }
 
+/// `title-a`, a series with these episodes.
+async fn series_with(harness: &Harness, episodes: &[&str]) {
+    harness
+        .exec(
+            "INSERT INTO titles (id, name, name_normalized, facet, monitored, status, tags,
+                                 external_ids, created_at, library_id, root_folder_id)
+             VALUES ('title-a', 'Example Series', 'example series', 'series', TRUE, 'active',
+                     '[]', '[]', '2026-01-01T00:00:00Z', 'library-synthetic', 'root-synthetic')",
+            Vec::new(),
+        )
+        .await;
+    for (number, id) in episodes.iter().enumerate() {
+        harness
+            .exec(
+                "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number,
+                                       monitored, created_at)
+                 VALUES ({}, 'title-a', 'standard', '1', {}, TRUE, '2026-01-01T00:00:00Z')",
+                vec![
+                    SqlArg::Text((*id).to_owned()),
+                    SqlArg::Text((number + 1).to_string()),
+                ],
+            )
+            .await;
+    }
+}
+
+/// Requests for `episode-old` and `episode-live` of `title-a`, checked while
+/// both are in the catalog.
+async fn checked_episode_requests(harness: &Harness) -> Vec<OfferDownloadReservation> {
+    series_with(harness, &["episode-old", "episode-live"]).await;
+    let source = harness.source("src-a", "Synthetic source").await;
+    active_with(
+        harness,
+        &source.id,
+        "snapshot-a",
+        &["Example Series S01E03"],
+    )
+    .await;
+    harness
+        .store
+        .configure_source_acquisition(&source.id, true, 1, now())
+        .await
+        .unwrap();
+    let offer = page(harness, request(&source.id, None, None, 1))
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    ["episode-old", "episode-live"]
+        .map(|episode| {
+            let target =
+                OfferDownloadTarget::new("title-a".to_owned(), vec![episode.to_owned()]).unwrap();
+            OfferDownloadReservation::new(offer.clone(), target).unwrap()
+        })
+        .into()
+}
+
+/// The episodes of every reservation.
+async fn reserved_episodes(harness: &Harness) -> Vec<String> {
+    harness
+        .rows(
+            "SELECT target_episode_ids FROM ps_catalog_offer_downloads ORDER BY target_episode_ids",
+            &[],
+        )
+        .await
+        .iter()
+        .map(|row| row.text("target_episode_ids").unwrap())
+        .collect()
+}
+
+/// The submission reads the episode before the transaction that reserves it,
+/// and a hydration merges the row in between.
+async fn a_target_merged_after_it_was_checked_is_refused(harness: &Harness) {
+    let requests = checked_episode_requests(harness).await;
+    let live = requests[1].download_id();
+    let merge = EpisodeMerge {
+        from: "episode-old".to_owned(),
+        into: "episode-live".to_owned(),
+    };
+    let retired = ShowStore::new(harness.datastore.clone())
+        .merge_episodes("title-a", &[merge])
+        .await
+        .unwrap();
+    assert_eq!(retired, ["episode-old"]);
+
+    let admissions = harness
+        .store
+        .reserve_offer_downloads(requests, now())
+        .await
+        .unwrap();
+    assert_eq!(
+        admissions,
+        [
+            OfferDownloadAdmission::TargetGone,
+            OfferDownloadAdmission::Created(live),
+        ]
+    );
+    assert_eq!(reserved_episodes(harness).await, [r#"["episode-live"]"#]);
+}
+
 async fn closed_offer_transfer_keeps_the_original_import_target(harness: &Harness) {
+    series_with(harness, &["episode-a", "episode-b"]).await;
     let store = &harness.store;
     let source = harness.source("src-a", "Synthetic source").await;
     active_with(
@@ -389,6 +496,68 @@ async fn startup_reconciles_orphaned_and_terminal_offer_requests(harness: &Harne
         .reconcile_offer_downloads(&jobs, later(21), &|_| panic!("no new closures"))
         .await
         .unwrap();
+}
+
+/// SQLite has one writer at a time. PostgreSQL would read the row a merge in
+/// progress is about to remove, so the reservation waits for its end.
+#[tokio::test]
+async fn postgres_a_reservation_waits_for_the_merge_of_its_episode() {
+    use crate::queries::sql_runtime::StoreDatastore;
+
+    const BOUND: std::time::Duration = std::time::Duration::from_secs(120);
+    let Some(harness) = Harness::postgres_with_catalog("offer_reserve_merge").await else {
+        return;
+    };
+    let StoreDatastore::Postgres { pool } = &harness.datastore else {
+        unreachable!("PostgreSQL fixture");
+    };
+    let mut requests = checked_episode_requests(&harness).await;
+    requests.truncate(1);
+
+    let mut merge_tx = pool.begin().await.unwrap();
+    let holder_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *merge_tx)
+        .await
+        .unwrap();
+    sqlx::query("SELECT id FROM episodes WHERE title_id = 'title-a' ORDER BY id FOR UPDATE")
+        .execute(&mut *merge_tx)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM episodes WHERE id = 'episode-old'")
+        .execute(&mut *merge_tx)
+        .await
+        .unwrap();
+
+    let store = harness.store.clone();
+    let reserving =
+        tokio::spawn(async move { store.reserve_offer_downloads(requests, now()).await });
+    tokio::time::timeout(BOUND, async {
+        loop {
+            assert!(!reserving.is_finished(), "the reservation ignored the merge");
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(holder_pid)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the reservation waits on the episode");
+    merge_tx.commit().await.unwrap();
+    let admissions = tokio::time::timeout(BOUND, reserving)
+        .await
+        .expect("the reservation resumes after the merge")
+        .unwrap()
+        .unwrap();
+    assert_eq!(admissions, [OfferDownloadAdmission::TargetGone]);
+    assert!(reserved_episodes(&harness).await.is_empty());
+    harness.finish().await;
 }
 
 #[tokio::test]
