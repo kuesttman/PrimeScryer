@@ -34,6 +34,7 @@ use scryer_infrastructure_sql::domain_event_payload::{
 use serde_json::Value;
 
 use super::{SQL_BIND_CHUNK, bind_placeholders};
+use crate::media::catalog_sources::EpisodeNumberChanges;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx};
 
 /// Merges one statement carries. Each binds two ids.
@@ -375,8 +376,10 @@ async fn lock_present_rows(
         .collect::<Vec<_>>();
     ids.sort_unstable();
     ids.dedup();
-    let lock = match tx {
-        SqlTx::Postgres(_) => " FOR UPDATE",
+    // Match the bytewise id order of the episode write batch and the
+    // admission lock, including across chunks.
+    let order_and_lock = match tx {
+        SqlTx::Postgres(_) => r#" COLLATE "C" FOR UPDATE"#,
         SqlTx::Sqlite(_) => "",
     };
     let mut present = HashSet::new();
@@ -384,7 +387,7 @@ async fn lock_present_rows(
         let mut args = vec![SqlArg::Text(title_id.to_string())];
         args.extend(text_args(chunk));
         let sql = format!(
-            "SELECT id FROM episodes WHERE title_id = {{}} AND id IN ({}) ORDER BY id{lock}",
+            "SELECT id FROM episodes WHERE title_id = {{}} AND id IN ({}) ORDER BY id{order_and_lock}",
             bind_placeholders(chunk.len())
         );
         for row in fetch(tx, &sql, &args).await? {
@@ -873,6 +876,7 @@ async fn rewrite_event_page(
 
 /// Remove the old rows, once nothing the cascade would take with them is left.
 async fn remove_emptied_rows(tx: &mut SqlTx<'_>, title_id: &str, old: &[String]) -> AppResult<()> {
+    let mut numbers = EpisodeNumberChanges::default();
     for chunk in old.chunks(SQL_BIND_CHUNK / 2) {
         let ids = bind_placeholders(chunk.len());
         let args = [text_args(chunk), text_args(chunk)].concat();
@@ -894,13 +898,26 @@ async fn remove_emptied_rows(tx: &mut SqlTx<'_>, title_id: &str, old: &[String])
         }
         let mut args = vec![SqlArg::Text(title_id.to_string())];
         args.extend(text_args(chunk));
-        tx.execute(
-            &format!("DELETE FROM episodes WHERE title_id = {{}} AND id IN ({ids})"),
+        let removed = fetch(
+            tx,
+            &format!(
+                "DELETE FROM episodes WHERE title_id = {{}} AND id IN ({ids})
+                 RETURNING season_number, episode_number"
+            ),
             &args,
         )
         .await?;
+        for row in removed {
+            let season = row.opt_text("season_number")?;
+            let episode = row.opt_text("episode_number")?;
+            numbers.renumbered(
+                title_id,
+                (season.as_deref(), episode.as_deref()),
+                (None, None),
+            );
+        }
     }
-    Ok(())
+    numbers.record_tx(tx).await
 }
 
 /// `ids` with every old id replaced, sorted and distinct; `None` when none is.

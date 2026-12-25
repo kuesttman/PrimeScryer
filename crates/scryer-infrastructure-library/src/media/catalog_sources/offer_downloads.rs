@@ -66,15 +66,15 @@ async fn lock_target_episodes(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
-    let lock = if is_postgres_tx(tx) {
-        " FOR KEY SHARE"
+    let order_and_lock = if is_postgres_tx(tx) {
+        r#" COLLATE "C" FOR KEY SHARE"#
     } else {
         ""
     };
     let mut titles = HashMap::with_capacity(ids.len());
     for chunk in ids.chunks(EPISODE_LOOKUP_CHUNK) {
         let sql = format!(
-            "SELECT id, title_id FROM episodes WHERE id IN ({}) ORDER BY id{lock}",
+            "SELECT id, title_id FROM episodes WHERE id IN ({}) ORDER BY id{order_and_lock}",
             bind_slots(chunk.len()),
         );
         let args = chunk
