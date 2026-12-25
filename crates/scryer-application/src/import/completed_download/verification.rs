@@ -987,7 +987,7 @@ async fn resolve_verification_episodes(
                 }) =>
             {
                 match crate::acquisition_coverage::resolve_release_coverage(
-                    &parsed,
+                    parsed,
                     catalog,
                     &[],
                     None,
