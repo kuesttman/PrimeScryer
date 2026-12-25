@@ -174,7 +174,10 @@ pub(crate) enum TransferError {
     /// The server asked to wait this long first.
     RetryAfter(Duration, String),
     /// Release the HTTP and source slots while waiting for a catalog link.
-    DeferCatalogLink(Duration),
+    DeferCatalogLink {
+        delay: Option<Duration>,
+        work: Duration,
+    },
     /// Retrying cannot help.
     Permanent(String),
     /// An actionable refusal, persisted separately from its explanation.
@@ -203,7 +206,7 @@ impl TransferError {
             | Self::Refused(_, message)
             | Self::Forbidden(message)
             | Self::Rejected(message) => message.clone(),
-            Self::DeferCatalogLink(_) | Self::Cancelled => String::new(),
+            Self::DeferCatalogLink { .. } | Self::Cancelled => String::new(),
         }
     }
 }
@@ -614,8 +617,6 @@ pub(crate) trait Checkpoint: Send + Sync {
     async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
         self.record(file).await
     }
-
-    fn set_retry_until(&self, _retry_until: Option<chrono::DateTime<chrono::Utc>>) {}
 
     /// Record a `403 Forbidden` answer: the file carries its own count, and
     /// the job counts them across every resource it tries.
@@ -1141,6 +1142,7 @@ pub(crate) async fn transfer_file_from(
             record(context, file).await?;
         }
 
+        let request_started = tokio::time::Instant::now();
         let (response, permit) = match open_resource(
             context,
             &file.resource,
@@ -1157,7 +1159,14 @@ pub(crate) async fn transfer_file_from(
             }
             Err(error) => {
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
+                wait_before_retry(
+                    context,
+                    &error,
+                    transient_failures,
+                    catalog_offer,
+                    request_started.elapsed(),
+                )
+                .await?;
                 continue;
             }
         };
@@ -1249,7 +1258,14 @@ pub(crate) async fn transfer_file_from(
                 drop(response);
                 drop(permit);
                 transient_failures += 1;
-                wait_before_retry(context, &error, transient_failures, catalog_offer).await?;
+                wait_before_retry(
+                    context,
+                    &error,
+                    transient_failures,
+                    catalog_offer,
+                    request_started.elapsed(),
+                )
+                .await?;
                 continue;
             }
         };
@@ -1280,6 +1296,7 @@ pub(crate) async fn transfer_file_from(
                     &TransferError::Transient(message),
                     transient_failures,
                     catalog_offer,
+                    request_started.elapsed(),
                 )
                 .await?;
             }
@@ -1454,7 +1471,16 @@ async fn wait_before_retry(
     error: &TransferError,
     failures: u32,
     catalog_offer: bool,
+    work: Duration,
 ) -> Result<(), TransferError> {
+    if catalog_offer {
+        let delay = match error {
+            TransferError::RetryAfter(wait, _) => Some(*wait),
+            TransferError::Transient(_) => None,
+            other => return Err(other.clone()),
+        };
+        return Err(TransferError::DeferCatalogLink { delay, work });
+    }
     let (wait, message) = match error {
         TransferError::RetryAfter(wait, message) => (*wait, message.clone()),
         TransferError::Transient(message) => {
@@ -1473,18 +1499,7 @@ async fn wait_before_retry(
         error = message.as_str(),
         "HTTP download will retry"
     );
-    let visible_wait = catalog_offer && matches!(error, TransferError::RetryAfter(..));
-    if visible_wait {
-        let until = chrono::Duration::from_std(wait)
-            .ok()
-            .and_then(|delay| (context.clock)().checked_add_signed(delay));
-        context.checkpoint.set_retry_until(until);
-    }
-    let slept = sleep_unless_cancelled(context, wait).await;
-    if visible_wait {
-        context.checkpoint.set_retry_until(None);
-    }
-    slept
+    sleep_unless_cancelled(context, wait).await
 }
 
 /// After a `403 Forbidden`: give the resource up once its retries are spent,

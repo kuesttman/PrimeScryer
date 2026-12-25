@@ -421,6 +421,7 @@ pub(crate) fn plan_linked_job(
         refused_variants: Vec::new(),
         geo_restricted: false,
         subtitle_required: request.subtitle_required,
+        catalog_retry: None,
         progress_revision: 0,
     })
 }

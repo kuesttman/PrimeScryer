@@ -179,6 +179,15 @@ pub(crate) fn part_path_for(final_path: &Path, attempt: u32) -> PathBuf {
     final_path.with_file_name(part_name)
 }
 
+/// Catalog retry budget and the still-running cooldown, if any.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct CatalogRetryCheckpoint {
+    pub spent: std::time::Duration,
+    pub waits: u32,
+    pub cooldown: std::time::Duration,
+    pub retry_at: Option<DateTime<Utc>>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct HttpJob {
     /// The client item id this client minted for the job.
@@ -233,6 +242,8 @@ pub(crate) struct HttpJob {
     /// fetched fails the job instead of being skipped.
     #[serde(default, skip_serializing_if = "is_false")]
     pub subtitle_required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_retry: Option<CatalogRetryCheckpoint>,
     /// Bumped on every recorded change to the job's files. The progress file
     /// written with a higher revision than the document's is the newer record
     /// of those files.

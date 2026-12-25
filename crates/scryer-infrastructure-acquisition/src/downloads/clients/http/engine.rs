@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use scryer_application::disk::{Disk, Parents};
 use scryer_application::{AppError, AppResult};
 use tokio::sync::{Mutex, OnceCell, watch};
@@ -30,8 +30,8 @@ use super::linked::{
 };
 use super::selection::media_final_path;
 use super::state::{
-    HttpFileRole, HttpJob, HttpJobFile, HttpJobProgress, HttpJobState, HttpQueueDocument,
-    HttpStateStore, RefusedVariant, safe_file_stem,
+    CatalogRetryCheckpoint, HttpFileRole, HttpJob, HttpJobFile, HttpJobProgress, HttpJobState,
+    HttpQueueDocument, HttpStateStore, RefusedVariant, safe_file_stem,
 };
 use super::transfer::{
     BandwidthLimiter, CHECKPOINT_BYTES, CHECKPOINT_INTERVAL, Checkpoint, CheckpointCadence, Clock,
@@ -53,6 +53,8 @@ pub(crate) const MAX_LINK_REFRESHES: u32 = 2;
 pub(crate) const MAX_LINK_WAITS: u32 = 12;
 /// The longest one such wait lasts, whatever the source asked for.
 pub(crate) const MAX_LINK_WAIT: Duration = Duration::from_mins(10);
+const MAX_CATALOG_RETRY_WAITS: u32 = 20;
+const MAX_CATALOG_RETRY_TIME: Duration = Duration::from_hours(2);
 
 /// Operator-tunable limits, adjustable without restarting transfers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,8 +77,85 @@ struct CatalogLinkRetry {
     spent: Duration,
     wait_started: tokio::time::Instant,
     next_attempt: tokio::time::Instant,
-    retry_at: i64,
+    retry_at: Option<DateTime<Utc>>,
     waits: u32,
+}
+
+impl CatalogLinkRetry {
+    fn restore(
+        checkpoint: &CatalogRetryCheckpoint,
+        now: tokio::time::Instant,
+        wall: DateTime<Utc>,
+    ) -> Self {
+        let remaining = checkpoint
+            .retry_at
+            .and_then(|until| (until - wall).to_std().ok())
+            .unwrap_or_default()
+            .min(checkpoint.cooldown)
+            .min(MAX_CATALOG_RETRY_TIME);
+        Self {
+            spent: checkpoint
+                .spent
+                .saturating_add(checkpoint.cooldown.saturating_sub(remaining)),
+            wait_started: now,
+            next_attempt: now + remaining,
+            retry_at: checkpoint.retry_at,
+            waits: checkpoint.waits,
+        }
+    }
+
+    fn charge_cooldown(&mut self, now: tokio::time::Instant) {
+        self.spent = self.spent.saturating_add(
+            now.min(self.next_attempt)
+                .saturating_duration_since(self.wait_started),
+        );
+        self.wait_started = now;
+        self.next_attempt = now;
+        self.retry_at = None;
+    }
+
+    fn checkpoint(&self) -> CatalogRetryCheckpoint {
+        CatalogRetryCheckpoint {
+            spent: self.spent,
+            waits: self.waits,
+            cooldown: self
+                .next_attempt
+                .saturating_duration_since(self.wait_started),
+            retry_at: self.retry_at,
+        }
+    }
+
+    fn defer(
+        &mut self,
+        now: tokio::time::Instant,
+        wall: DateTime<Utc>,
+        requested: Option<Duration>,
+        work: Duration,
+    ) -> Result<tokio::time::Instant, TransferError> {
+        self.charge_cooldown(now - work);
+        self.spent = self.spent.saturating_add(work);
+        let remaining = MAX_CATALOG_RETRY_TIME.saturating_sub(self.spent);
+        if self.waits >= MAX_CATALOG_RETRY_WAITS || remaining.is_zero() {
+            return Err(catalog_retry_exhausted());
+        }
+        self.waits += 1;
+        let wait = link_wait(requested.filter(|delay| !delay.is_zero()), self.waits)
+            .max(Duration::from_secs(5))
+            .min(remaining);
+        self.wait_started = now;
+        self.next_attempt = now + wait;
+        self.retry_at = chrono::Duration::from_std(wait)
+            .ok()
+            .and_then(|delay| wall.checked_add_signed(delay));
+        Ok(self.next_attempt)
+    }
+}
+
+fn catalog_retry_exhausted() -> TransferError {
+    TransferError::Refused(
+        scryer_application::http_release_refusal::LINK_UNAVAILABLE,
+        "the download link did not become usable within the retry budget".into(),
+    )
 }
 
 enum CatalogAdmission {
@@ -431,7 +510,34 @@ impl HttpEngine {
                         changed = true;
                     }
                 }
-                self.inner.lock().await.document = document;
+                let now = tokio::time::Instant::now();
+                let wall = self.clock()();
+                let retries: HashMap<_, _> = document
+                    .jobs
+                    .iter()
+                    .filter_map(|job| {
+                        let checkpoint = job.catalog_retry.as_ref()?;
+                        (!job.state.is_terminal()).then(|| {
+                            (
+                                job.id.clone(),
+                                CatalogLinkRetry::restore(checkpoint, now, wall),
+                            )
+                        })
+                    })
+                    .collect();
+                let deadlines = retries
+                    .values()
+                    .map(|retry| retry.next_attempt)
+                    .filter(|deadline| *deadline > now)
+                    .collect::<Vec<_>>();
+                {
+                    let mut inner = self.inner.lock().await;
+                    inner.document = document;
+                    inner.catalog_retries = retries;
+                }
+                for deadline in deadlines {
+                    self.wake_after_retry(deadline);
+                }
                 if changed {
                     self.persist().await?;
                 }
@@ -737,13 +843,9 @@ impl HttpEngine {
                 }
             }
             if let Some(retry) = inner.catalog_retries.get_mut(id) {
-                let now = tokio::time::Instant::now();
-                retry.spent += now
-                    .min(retry.next_attempt)
-                    .saturating_duration_since(retry.wait_started);
-                retry.wait_started = now;
-                retry.next_attempt = now;
-                retry.retry_at = 0;
+                retry.charge_cooldown(tokio::time::Instant::now());
+                let checkpoint = retry.checkpoint();
+                find_job_mut(&mut inner.document, id)?.catalog_retry = Some(checkpoint);
             }
             if let Some(CatalogAdmission::Waiting(cancel)) = self.catalog_admissions().remove(id) {
                 cancel.cancel();
@@ -1014,6 +1116,16 @@ impl HttpEngine {
         }
     }
 
+    fn wake_after_retry(self: &Arc<Self>, deadline: tokio::time::Instant) {
+        let engine = Arc::clone(self);
+        self.tasks.spawn(async move {
+            tokio::select! {
+                () = engine.shutdown.cancelled() => {},
+                () = tokio::time::sleep_until(deadline) => engine.schedule().await,
+            }
+        });
+    }
+
     async fn run_job(
         self: Arc<Self>,
         id: String,
@@ -1025,43 +1137,59 @@ impl HttpEngine {
         if !retrying && let Err(error) = self.persist().await {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a started download");
         }
-        let outcome = match admission {
+        let mut outcome = match admission {
             Ok(_permit) => self.transfer_job(&id, &cancel, &live).await,
             Err(error) => Err(error),
         };
-        if let Err(TransferError::DeferCatalogLink(wait)) = &outcome {
-            let retry_at = tokio::time::Instant::now() + *wait;
+        if let Err(TransferError::DeferCatalogLink { delay, work }) = &outcome {
             let deferred = {
                 let mut inner = self.inner.lock().await;
-                if let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == id)
-                    && job.state == HttpJobState::Downloading
-                {
-                    job.state = HttpJobState::Queued;
-                    inner.running.remove(&id);
-                    if let Some(retry) = inner.catalog_retries.get_mut(&id) {
-                        retry.wait_started = retry_at - *wait;
-                        retry.next_attempt = retry_at;
-                        retry.retry_at = (self.clock()())
-                            .timestamp()
-                            .saturating_add(wait.as_secs() as i64);
-                    }
-                    true
+                if cancel.is_cancelled() {
+                    Err(TransferError::Cancelled)
                 } else {
-                    false
+                    let now = tokio::time::Instant::now();
+                    let wall = self.clock()();
+                    let retry = inner.catalog_retries.entry(id.clone()).or_insert_with(|| {
+                        CatalogLinkRetry::restore(
+                            &CatalogRetryCheckpoint {
+                                spent: Duration::ZERO,
+                                waits: 0,
+                                cooldown: Duration::ZERO,
+                                retry_at: None,
+                            },
+                            now,
+                            wall,
+                        )
+                    });
+                    retry.defer(now, wall, *delay, *work).and_then(|deadline| {
+                        let checkpoint = retry.checkpoint();
+                        let job = find_job_mut(&mut inner.document, &id)
+                            .map_err(|_| TransferError::Cancelled)?;
+                        if job.state != HttpJobState::Downloading {
+                            return Err(TransferError::Cancelled);
+                        }
+                        job.state = HttpJobState::Queued;
+                        job.catalog_retry = Some(checkpoint);
+                        Ok(deadline)
+                    })
                 }
             };
-            if deferred {
-                self.revision.send_modify(|revision| *revision += 1);
-                let engine = Arc::clone(&self);
-                self.tasks.spawn(async move {
-                    tokio::select! {
-                        () = engine.shutdown.cancelled() => {},
-                        () = tokio::time::sleep_until(retry_at) => engine.schedule().await,
+            outcome = match deferred {
+                Ok(deadline) => match self.persist().await {
+                    Ok(()) => {
+                        self.inner.lock().await.running.remove(&id);
+                        self.wake_after_retry(deadline);
+                        self.revision.send_modify(|revision| *revision += 1);
+                        self.schedule().await;
+                        return;
                     }
-                });
-                self.schedule().await;
-                return;
-            }
+                    Err(_) => Err(TransferError::Refused(
+                        scryer_application::http_release_refusal::LINK_UNAVAILABLE,
+                        "the download retry could not be recorded".into(),
+                    )),
+                },
+                Err(error) => Err(error),
+            };
         }
         let (found, finished_link) = {
             let mut inner = self.inner.lock().await;
@@ -1080,7 +1208,7 @@ impl HttpEngine {
                         }
                         // Paused, removed or shutting down: the control
                         // operation already recorded the job's state.
-                        Err(TransferError::Cancelled | TransferError::DeferCatalogLink(_)) => {}
+                        Err(TransferError::Cancelled | TransferError::DeferCatalogLink { .. }) => {}
                         Err(error) => {
                             let message = error.message();
                             warn!(
@@ -1097,6 +1225,7 @@ impl HttpEngine {
                         // Never tried again; only the refusals stay, for the
                         // record.
                         job.media_fallbacks = Vec::new();
+                        job.catalog_retry = None;
                     }
                     job.updated_at = Utc::now();
                     let link = if job.state.is_terminal() {
@@ -1249,7 +1378,9 @@ impl HttpEngine {
                     self.advance_media_candidate(id, index, &error).await?;
                     live.current_file_bytes.store(0, Ordering::Relaxed);
                 }
-                Err(error @ (TransferError::Cancelled | TransferError::DeferCatalogLink(_))) => {
+                Err(
+                    error @ (TransferError::Cancelled | TransferError::DeferCatalogLink { .. }),
+                ) => {
                     return Err(error);
                 }
                 Err(error) if file.role == HttpFileRole::Subtitle => {
@@ -1333,7 +1464,7 @@ impl HttpEngine {
     }
 
     /// Ask the link source for a link, waiting out each "not yet" answer up
-    /// to a bound. Waiting writes nothing.
+    /// to a bound. Catalog cooldowns go back to the scheduler.
     async fn resolve_link(
         &self,
         source: &dyn LinkSource,
@@ -1353,25 +1484,41 @@ impl HttpEngine {
             )
             .is_some();
         let clock = self.clock();
-        let started = tokio::time::Instant::now();
         let mut waits = 0u32;
         loop {
+            let started = tokio::time::Instant::now();
+            let remaining = if catalog {
+                let mut inner = self.inner.lock().await;
+                inner
+                    .catalog_retries
+                    .get_mut(job_id)
+                    .map_or(MAX_CATALOG_RETRY_TIME, |retry| {
+                        retry.charge_cooldown(started);
+                        MAX_CATALOG_RETRY_TIME.saturating_sub(retry.spent)
+                    })
+            } else {
+                Duration::MAX
+            };
+            if remaining.is_zero() {
+                return Err(catalog_retry_exhausted());
+            }
             let outcome = tokio::select! {
                 () = cancel.cancelled() => return Err(TransferError::Cancelled),
-                outcome = source.resolve(&request) => outcome,
+                outcome = async {
+                    if catalog {
+                        tokio::time::timeout(remaining, source.resolve(&request)).await
+                            .map_err(|_| catalog_retry_exhausted())
+                    } else {
+                        Ok(source.resolve(&request).await)
+                    }
+                } => outcome?,
             };
             match outcome {
                 LinkOutcome::Ready(link) => {
                     if catalog
                         && let Some(retry) = self.inner.lock().await.catalog_retries.get_mut(job_id)
                     {
-                        retry.spent += started
-                            .min(retry.next_attempt)
-                            .saturating_duration_since(retry.wait_started);
-                        let now = tokio::time::Instant::now();
-                        retry.wait_started = now;
-                        retry.next_attempt = now;
-                        retry.retry_at = 0;
+                        retry.spent = retry.spent.saturating_add(started.elapsed());
                     }
                     return Ok(link);
                 }
@@ -1380,38 +1527,10 @@ impl HttpEngine {
                 }
                 LinkOutcome::RetryAfter { wait, message } => {
                     if catalog {
-                        let mut inner = self.inner.lock().await;
-                        if cancel.is_cancelled() {
-                            return Err(TransferError::Cancelled);
-                        }
-                        let retry = inner.catalog_retries.entry(job_id.to_owned()).or_insert(
-                            CatalogLinkRetry {
-                                spent: Duration::ZERO,
-                                wait_started: started,
-                                next_attempt: started,
-                                retry_at: 0,
-                                waits: 0,
-                            },
-                        );
-                        // Charge the scheduled cooldown and this lookup. Queue time
-                        // after the cooldown ends does not spend the source budget.
-                        retry.spent += started
-                            .min(retry.next_attempt)
-                            .saturating_duration_since(retry.wait_started);
-                        retry.spent += started.elapsed();
-                        let remaining = Duration::from_hours(2).saturating_sub(retry.spent);
-                        if remaining.is_zero() {
-                            return Err(TransferError::Refused(
-                                scryer_application::http_release_refusal::LINK_UNAVAILABLE,
-                                format!("no download link within the retry window: {message}"),
-                            ));
-                        }
-                        retry.waits += 1;
-                        return Err(TransferError::DeferCatalogLink(
-                            link_wait(wait.filter(|delay| !delay.is_zero()), retry.waits)
-                                .max(Duration::from_secs(5))
-                                .min(remaining),
-                        ));
+                        return Err(TransferError::DeferCatalogLink {
+                            delay: wait,
+                            work: started.elapsed(),
+                        });
                     }
                     waits += 1;
                     let wait = link_wait(wait, waits);
@@ -1651,36 +1770,10 @@ struct JobCheckpoint<'a> {
 
 #[async_trait]
 impl Checkpoint for JobCheckpoint<'_> {
-    fn set_retry_until(&self, retry_until: Option<chrono::DateTime<Utc>>) {
-        self.live.retry_at.store(
-            retry_until.map_or(0, |time| time.timestamp()),
-            Ordering::Relaxed,
-        );
-    }
     async fn record(&self, file: &HttpJobFile) -> AppResult<()> {
         self.engine
             .record_file(self.job_id, self.file_index, file)
             .await
-    }
-
-    async fn record_written(&self, file: &HttpJobFile) -> AppResult<()> {
-        self.record(file).await?;
-        if file.bytes_done > 0
-            && file.link_key.as_deref().is_some_and(|key| {
-                scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
-                    key,
-                )
-                .is_some()
-            })
-        {
-            self.engine
-                .inner
-                .lock()
-                .await
-                .catalog_retries
-                .remove(self.job_id);
-        }
-        Ok(())
     }
 
     async fn record_forbidden(&self, file: &HttpJobFile) -> AppResult<()> {
@@ -1732,10 +1825,10 @@ fn live_of(inner: &EngineInner, job: &HttpJob) -> Option<LiveSnapshot> {
         .map(|running| LiveSnapshot::of(job, &running.live))
         .or_else(|| {
             let retry = inner.catalog_retries.get(&job.id)?;
-            (job.state == HttpJobState::Queued).then(|| LiveSnapshot {
+            (job.state == HttpJobState::Queued && retry.retry_at.is_some()).then(|| LiveSnapshot {
                 bytes_done: job.durable_bytes(),
                 bytes_per_second: None,
-                retry_at: retry.retry_at,
+                retry_at: retry.retry_at.map_or(0, |time| time.timestamp()),
             })
         })
 }
@@ -1797,84 +1890,58 @@ pub(crate) fn state_label(state: HttpJobState) -> &'static str {
 mod catalog_retry_tests {
     use super::*;
 
-    struct LinkAnswers(AtomicU64);
-
-    #[async_trait]
-    impl LinkSource for LinkAnswers {
-        async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome {
-            match self.0.fetch_add(1, Ordering::Relaxed) {
-                1 => LinkOutcome::Ready(ResolvedLink::new(
-                    reqwest::Url::parse("https://fixture.invalid/video").unwrap(),
-                )),
-                call => {
-                    if call == 2 {
-                        assert_eq!(request.purpose, LinkPurpose::Refused);
-                    }
-                    LinkOutcome::RetryAfter {
-                        wait: None,
-                        message: "fixture offline".into(),
-                    }
-                }
-            }
+    #[tokio::test(start_paused = true)]
+    async fn catalog_retry_checkpoint_preserves_attempt_limit_across_restart() {
+        let now = tokio::time::Instant::now();
+        let wall = Utc::now();
+        let mut retry = CatalogLinkRetry::restore(
+            &CatalogRetryCheckpoint {
+                spent: Duration::ZERO,
+                waits: 0,
+                cooldown: Duration::ZERO,
+                retry_at: None,
+            },
+            now,
+            wall,
+        );
+        for count in 0..MAX_CATALOG_RETRY_WAITS {
+            let at = now + Duration::from_secs(5 * u64::from(count));
+            let at_wall = wall + chrono::Duration::seconds(5 * i64::from(count));
+            retry
+                .defer(at, at_wall, Some(Duration::from_secs(5)), Duration::ZERO)
+                .unwrap();
+            let json = serde_json::to_vec(&retry.checkpoint()).unwrap();
+            let checkpoint = serde_json::from_slice(&json).unwrap();
+            retry = CatalogLinkRetry::restore(&checkpoint, at, at_wall);
         }
+        let limit = Duration::from_secs(5 * u64::from(MAX_CATALOG_RETRY_WAITS));
+        let failure = retry
+            .defer(now + limit, wall, None, Duration::ZERO)
+            .unwrap_err();
+        assert_eq!(
+            failure.reason(),
+            Some(scryer_application::http_release_refusal::LINK_UNAVAILABLE)
+        );
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn catalog_link_refresh_after_long_transfer_gets_a_fresh_retry_budget() {
-        use scryer_application::catalog_sources::offer_downloads::offer_download_link_key;
-        use scryer_domain::download_identity::DownloadId;
-
-        let dir = tempfile::tempdir().unwrap();
-        let engine = HttpEngine::new(
-            "long-transfer-fixture".into(),
-            dir.path().to_path_buf(),
-            HttpEngineLimits {
-                max_concurrent_downloads: 1,
-                max_connections_per_host: 1,
-                bandwidth_limit_kbps: None,
-            },
-            Egress::Direct,
-            "direct".into(),
-            None,
+    #[test]
+    fn catalog_retry_checkpoint_keeps_spent_time_and_remaining_cooldown() {
+        let now = tokio::time::Instant::now();
+        let wall = Utc::now();
+        let checkpoint = CatalogRetryCheckpoint {
+            spent: MAX_CATALOG_RETRY_TIME - Duration::from_secs(10),
+            waits: 3,
+            cooldown: Duration::from_secs(10),
+            retry_at: Some(wall + chrono::Duration::seconds(7)),
+        };
+        let mut retry = CatalogLinkRetry::restore(&checkpoint, now, wall);
+        assert_eq!(retry.next_attempt, now + Duration::from_secs(7));
+        let failure = retry
+            .defer(now + Duration::from_secs(7), wall, None, Duration::ZERO)
+            .unwrap_err();
+        assert_eq!(
+            failure.reason(),
+            Some(scryer_application::http_release_refusal::LINK_UNAVAILABLE)
         );
-        let source = LinkAnswers(AtomicU64::new(0));
-        let key = offer_download_link_key(DownloadId::new());
-        let cancel = CancellationToken::new();
-        let resolve = |purpose| engine.resolve_link(&source, &cancel, "fixture-job", &key, purpose);
-        assert!(matches!(
-            resolve(LinkPurpose::Start).await,
-            Err(TransferError::DeferCatalogLink(_))
-        ));
-        tokio::time::advance(Duration::from_secs(5)).await;
-        assert!(resolve(LinkPurpose::Start).await.is_ok());
-        assert!(!engine.inner.lock().await.catalog_retries.is_empty());
-        let live = LiveProgress {
-            file_index: AtomicU64::new(0),
-            current_file_bytes: Arc::new(AtomicU64::new(0)),
-            started_at: Instant::now(),
-            started_bytes: AtomicU64::new(0),
-            retry_at: std::sync::atomic::AtomicI64::new(0),
-        };
-        let checkpoint = JobCheckpoint {
-            engine: &engine,
-            job_id: "fixture-job",
-            file_index: 0,
-            live: &live,
-        };
-        let mut file = super::super::tests::fresh_file(dir.path(), "https://fixture.invalid/media");
-        file.link_key = Some(key.clone());
-        checkpoint.record(&file).await.unwrap();
-        assert!(!engine.inner.lock().await.catalog_retries.is_empty());
-        file.bytes_done = 12;
-        checkpoint.record_written(&file).await.unwrap();
-        assert!(engine.inner.lock().await.catalog_retries.is_empty());
-
-        // The media transfer runs outside link resolution until it refuses
-        // the link. The next lookup starts its own failure window.
-        tokio::time::advance(Duration::from_hours(3)).await;
-        assert!(matches!(
-            resolve(LinkPurpose::Refused).await,
-            Err(TransferError::DeferCatalogLink(wait)) if wait == Duration::from_secs(5)
-        ));
     }
 }

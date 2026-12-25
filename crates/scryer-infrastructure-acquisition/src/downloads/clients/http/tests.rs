@@ -257,6 +257,7 @@ fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> HttpJob {
         refused_variants: Vec::new(),
         geo_restricted: false,
         subtitle_required: false,
+        catalog_retry: None,
         progress_revision: 0,
     }
 }

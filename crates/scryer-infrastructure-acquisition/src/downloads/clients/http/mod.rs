@@ -657,6 +657,7 @@ impl DownloadClient for HttpDownloadClient {
             geo_restricted,
             subtitle_required: source.selected.subtitle_mode
                 == scryer_plugin_sdk::HttpSubtitleMode::SidecarRequired,
+            catalog_retry: None,
             progress_revision: 0,
         };
         self.engine.add_job(job).await?;

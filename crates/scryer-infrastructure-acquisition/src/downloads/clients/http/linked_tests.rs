@@ -754,6 +754,52 @@ async fn catalog_link_retries_release_the_slot_and_keep_the_retry_window() {
 }
 
 #[tokio::test]
+async fn restarted_catalog_job_fails_with_code_when_its_time_budget_is_spent() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let dir = tempfile::tempdir().unwrap();
+        let offer = DownloadId::new();
+        let mut request = job_request(
+            "fixture",
+            vec![media("fixture.avi", &offer_download_link_key(offer))],
+        );
+        request.download_id = Some(offer.to_wire());
+        let wall = chrono::Utc::now();
+        let mut job = plan_linked_job(request, dir.path(), offer.as_str(), wall).unwrap();
+        job.catalog_retry = Some(super::state::CatalogRetryCheckpoint {
+            spent: Duration::from_hours(2) - Duration::from_secs(5),
+            waits: 1,
+            cooldown: Duration::from_secs(5),
+            retry_at: Some(wall),
+        });
+        let client_id = "catalog-retry-restart-fixture";
+        HttpStateStore::for_client(dir.path(), client_id)
+            .save(&HttpQueueDocument {
+                version: 1,
+                jobs: vec![job.clone()],
+            })
+            .await
+            .unwrap();
+        let source = ScriptedLinks::new(|_, _| LinkOutcome::RetryAfter {
+            wait: None,
+            message: "fixture unavailable".into(),
+        });
+        let engine = engine_named(dir.path(), client_id, Some(source.clone()));
+        engine.set_clock(Arc::new(move || wall));
+        let failed = wait_for(&engine, &job.id, |job| job.state.is_terminal()).await;
+        assert_eq!(failed.state, HttpJobState::Failed);
+        assert_eq!(
+            failed.error_reason.as_deref(),
+            Some(http_release_refusal::LINK_UNAVAILABLE)
+        );
+        assert!(source.calls().is_empty());
+        engine.begin_shutdown();
+        engine.workers().wait().await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn catalog_link_retry_ignores_time_queued_after_cooldown() {
     catalog_link_retry_scenario(RetryScenario::Queued).await;
 }
