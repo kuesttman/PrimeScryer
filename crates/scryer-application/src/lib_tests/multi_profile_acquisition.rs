@@ -3432,9 +3432,9 @@ async fn an_already_active_release_pack_suppresses_only_its_episodes() {
     );
 }
 
-/// Two catalog seasons, each with a release season projected into it, wanted
-/// under two quality profiles.
-async fn two_season_release_pack_fixture() -> SeriesPackFixture {
+/// Two catalog seasons wanted under two quality profiles, each with a release
+/// season projected into it when `bridged`.
+async fn two_season_release_pack_fixture(bridged: bool) -> SeriesPackFixture {
     let wants = whole_series(2);
     let fixture = series_profiles_fixture(SeriesProfilesSetup {
         name: "Mapped Reef",
@@ -3449,6 +3449,9 @@ async fn two_season_release_pack_fixture() -> SeriesPackFixture {
         },
     })
     .await;
+    if !bridged {
+        return fixture;
+    }
     // The release seasons must be outside the two literal catalog seasons.
     let mut bridge = four_episode_release_bridge();
     for (season, index) in bridge.seasons.iter_mut().zip([3, 4]) {
@@ -3473,7 +3476,7 @@ async fn two_season_release_pack_fixture() -> SeriesPackFixture {
 /// answer and submits nothing, so nothing else asks for them.
 #[tokio::test]
 async fn a_walk_reads_the_titles_pauses_once_for_all_its_release_packs() {
-    let fixture = two_season_release_pack_fixture().await;
+    let fixture = two_season_release_pack_fixture(true).await;
     let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
     let app = fixture
         .app
@@ -3493,6 +3496,36 @@ async fn a_walk_reads_the_titles_pauses_once_for_all_its_release_packs() {
         *fixture.wanted.paused_scope_reads.lock().await,
         [fixture.title.id.clone()]
     );
+}
+
+/// The walk's one coverage read answers for its release packs too: a converged
+/// title spends as many reads with them as without.
+#[tokio::test]
+async fn converged_release_packs_add_no_coverage_read() {
+    let mut reads = Vec::new();
+    for bridged in [false, true] {
+        let fixture = two_season_release_pack_fixture(bridged).await;
+        let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+        let app = fixture.app.with_test_overrides(|builder| {
+            builder.with_scope_indexer_coverage_store(coverage.clone())
+        });
+        app.run_background_acquisition_cycle_once().await;
+        assert_eq!(
+            coverage
+                .recorded()
+                .await
+                .iter()
+                .any(|(scope, ..)| scope.starts_with("episode_set:")),
+            bridged
+        );
+
+        fixture.indexer.searches.lock().await.clear();
+        let before = coverage.list_calls();
+        app.run_background_acquisition_cycle_once().await;
+        assert!(query_scopes(&fixture.indexer).await.is_empty());
+        reads.push(coverage.list_calls() - before);
+    }
+    assert_eq!(reads[0], reads[1]);
 }
 
 /// Another edition of a release pack that is already downloading is not

@@ -4207,6 +4207,15 @@ async fn record_series_pack_search_coverage(
     }
 }
 
+/// One release-order season of the title's numbering bridge, as the exact
+/// catalog episodes a pack of it holds.
+struct TmdbReleasePack {
+    release_season: u32,
+    catalog_season: u32,
+    /// Sorted.
+    episode_ids: Vec<String>,
+}
+
 /// The coverage keys a title walk's gates will ask about: each stage's own
 /// scope, and the season collection its pack stage converges on.
 fn walk_coverage_scope_keys(
@@ -4239,6 +4248,33 @@ fn walk_coverage_scope_keys(
     keys
 }
 
+/// The coverage keys of the release packs a title walk may propose, one per
+/// quality profile with a due episode in the pack.
+fn release_pack_coverage_scope_keys(
+    packs: &[TmdbReleasePack],
+    due_by_slot: &HashMap<scryer_domain::ProfileSlot, HashSet<&str>>,
+    title_id: &str,
+) -> Vec<String> {
+    packs
+        .iter()
+        .filter_map(|pack| {
+            let key = crate::acquisition::convergence::convergence_scope_key(
+                &SubmissionScope::EpisodeSet {
+                    episode_ids: pack.episode_ids.clone(),
+                },
+                title_id,
+            )?;
+            Some((pack, key))
+        })
+        .flat_map(|(pack, key)| {
+            due_by_slot
+                .iter()
+                .filter(move |(_, due)| pack.episode_ids.iter().any(|id| due.contains(id.as_str())))
+                .map(move |(slot, _)| slot.scope_key(&key))
+        })
+        .collect()
+}
+
 struct BackgroundAcquisitionTitleContext {
     title: scryer_domain::Title,
     episodes_by_id: HashMap<String, scryer_domain::Episode>,
@@ -4258,6 +4294,8 @@ struct BackgroundAcquisitionTitleContext {
     /// them and shared by every season and quality profile of this walk.
     /// Admission reads them again before anything is submitted.
     paused_scopes: tokio::sync::OnceCell<Vec<SubmissionScope>>,
+    /// Empty unless the title uses a release-order numbering bridge.
+    tmdb_release_packs: tokio::sync::OnceCell<Vec<TmdbReleasePack>>,
 }
 
 impl BackgroundAcquisitionTitleContext {
@@ -4265,6 +4303,45 @@ impl BackgroundAcquisitionTitleContext {
     async fn paused_scopes(&self, app: &AppUseCase) -> AppResult<&[SubmissionScope]> {
         self.paused_scopes
             .get_or_try_init(|| app.paused_acquisition_scopes(&self.title.id))
+            .await
+            .map(Vec::as_slice)
+    }
+
+    /// The release-order seasons that hold a pack of their own, by release
+    /// season. One that maps onto the catalog season of the same number is the
+    /// literal pack and is left out. A failed read is not kept.
+    async fn tmdb_release_packs(&self, app: &AppUseCase) -> AppResult<&[TmdbReleasePack]> {
+        self.tmdb_release_packs
+            .get_or_try_init(|| async {
+                let Some(bridge) = self.reads.anime_numbering_bridge(app).await?.filter(|bridge| {
+                    bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+                        && crate::anime_numbering::title_admits_bridge(&self.title, bridge)
+                }) else {
+                    return Ok(Vec::new());
+                };
+                let catalog = self.reads.episodes(app).await?;
+                let mut packs = bridge
+                    .seasons
+                    .iter()
+                    .filter_map(|season| {
+                        let release_season = u32::try_from(season.index).ok()?;
+                        let mut projection = crate::anime_numbering::tmdb_release_season_pack(
+                            &bridge,
+                            &self.title,
+                            &catalog,
+                            release_season,
+                        )?;
+                        projection.episode_ids.sort_unstable();
+                        (projection.season != release_season).then_some(TmdbReleasePack {
+                            release_season,
+                            catalog_season: projection.season,
+                            episode_ids: projection.episode_ids,
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                packs.sort_unstable_by_key(|pack| pack.release_season);
+                Ok(packs)
+            })
             .await
             .map(Vec::as_slice)
     }
@@ -4340,6 +4417,7 @@ impl BackgroundAcquisitionTitleContext {
             tracked_states,
             convergence_inputs: Default::default(),
             paused_scopes: Default::default(),
+            tmdb_release_packs: Default::default(),
         })
     }
 }
@@ -4384,14 +4462,41 @@ where
             .seed_profile_slots(&context.title.id, slots.clone());
         context.reads.seed_effective_profile_slots(slots);
     }
+    let mut due_by_slot = HashMap::<_, HashSet<_>>::new();
+    for work in &title_work.ready {
+        let target = &targets[work.target_index];
+        if matches!(work.kind, BackgroundAcquisitionWorkKind::Scope)
+            && !target.occupied
+            && let Some(id) = target.episode_id.as_deref()
+            && context.episodes_by_id.get(id).is_some_and(|episode| episode.monitored)
+        {
+            due_by_slot.entry(target.profile_slot.clone()).or_default().insert(id);
+        }
+    }
+
     if !intent.is_interactive() {
         // Only the machine sweep reads coverage, and most of its stages stop at
         // the gate: read every stage's receipts in one round-trip.
-        app.load_walk_coverage(
-            &context.convergence_inputs,
-            walk_coverage_scope_keys(&title_work, targets, &context),
-        )
-        .await;
+        let mut scope_keys = walk_coverage_scope_keys(&title_work, targets, &context);
+        if !due_by_slot.is_empty()
+            && title_work.ready.iter()
+                .any(|work| packable_season_for_target(&targets[work.target_index]).is_some())
+        {
+            match context.tmdb_release_packs(app).await {
+                Ok(packs) => scope_keys.extend(release_pack_coverage_scope_keys(
+                    packs,
+                    &due_by_slot,
+                    &context.title.id,
+                )),
+                // The pack stage reads the bridge again and reports its error.
+                Err(error) => debug!(
+                    title_id = context.title.id.as_str(),
+                    %error,
+                    "release packs unavailable; their coverage is read by the pack stage"
+                ),
+            }
+        }
+        app.load_walk_coverage(&context.convergence_inputs, scope_keys).await;
     }
     let mut session = TitleWalkSession::new(options);
     if title_work
@@ -4408,18 +4513,6 @@ where
     // after it has walked a scope, so a resumed title always gets further than
     // its pack stages and the backlog keeps moving.
     let mut scopes_walked = 0usize;
-
-    let mut due_by_slot = HashMap::<_, HashSet<_>>::new();
-    for work in &title_work.ready {
-        let target = &targets[work.target_index];
-        if matches!(work.kind, BackgroundAcquisitionWorkKind::Scope)
-            && !target.occupied
-            && let Some(id) = target.episode_id.as_deref()
-            && context.episodes_by_id.get(id).is_some_and(|episode| episode.monitored)
-        {
-            due_by_slot.entry(target.profile_slot.clone()).or_default().insert(id);
-        }
-    }
 
     while let Some(work) = title_work.ready.pop_front() {
         if session.options.cancellation.is_cancelled() {
@@ -4952,12 +5045,12 @@ async fn propose_tmdb_release_packs(
     {
         return Ok(());
     }
-    let Some(bridge) = context.reads.anime_numbering_bridge(app).await?.filter(|bridge| {
-        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
-            && crate::anime_numbering::title_admits_bridge(title, bridge)
-    }) else {
+    let packs = context.tmdb_release_packs(app).await?.iter()
+        .filter(|pack| pack.catalog_season == catalog_season)
+        .collect::<Vec<_>>();
+    if packs.is_empty() {
         return Ok(());
-    };
+    }
     let category = app.release_search_category_for_facet(&title.facet);
     let minimum = app
         .pack_thresholds_for_walk(title, Some(&category), slot, &context.convergence_inputs)
@@ -4966,7 +5059,6 @@ async fn propose_tmdb_release_packs(
     if due.len() < minimum {
         return Ok(());
     }
-    let catalog = context.reads.episodes(app).await?;
     let cutoffs = context.reads.primary_file_cutoffs(app).await?;
     let occupied = cutoffs.iter()
         .filter(|cutoff| cutoff.profile_slot == *slot)
@@ -4987,33 +5079,16 @@ async fn propose_tmdb_release_packs(
             )
     }).map(|submission| &submission.scope).collect::<Vec<_>>();
     let cooled = session.failed_season_packs(app, context, now).await?;
-    let mut projections = bridge.seasons.iter().filter_map(|season| {
-        let season_num = u32::try_from(season.index).ok()?;
-        if season_num == catalog_season
-            || !season.ranges.iter().any(|range| u32::try_from(range.tvdb_season).ok() == Some(catalog_season))
-        {
-            return None;
-        }
-        let mut projection =
-            crate::anime_numbering::tmdb_release_season_pack(&bridge, title, &catalog, season_num)?;
-        if projection.season != catalog_season
-            || projection.episode_ids.iter().any(|id| {
-                occupied.contains(id.as_str())
-                    || claimed.contains(id)
-                    || cooled.translated_episode_ids.contains(id)
-                    // An operator's search may override the title's
-                    // monitoring, never an episode's.
-                    || context.episodes_by_id.get(id).is_some_and(|episode| !episode.monitored)
-            })
-            || projection.episode_ids.iter().filter(|id| due.contains(id.as_str())).count() < minimum
-        {
-            return None;
-        }
-        projection.episode_ids.sort_unstable();
-        Some((season_num, projection.episode_ids))
-    }).collect::<Vec<_>>();
-    projections.sort_unstable_by_key(|(season, _)| *season);
-
+    let projections = packs.into_iter().filter(|pack| {
+        !pack.episode_ids.iter().any(|id| {
+            occupied.contains(id.as_str())
+                || claimed.contains(id)
+                || cooled.translated_episode_ids.contains(id)
+                // An operator's search may override the title's monitoring,
+                // never an episode's.
+                || context.episodes_by_id.get(id).is_some_and(|episode| !episode.monitored)
+        }) && pack.episode_ids.iter().filter(|id| due.contains(id.as_str())).count() >= minimum
+    }).map(|pack| (pack.release_season, pack.episode_ids.clone())).collect::<Vec<_>>();
     if projections.is_empty() {
         return Ok(());
     }
