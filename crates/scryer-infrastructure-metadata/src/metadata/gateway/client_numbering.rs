@@ -54,8 +54,7 @@ pub(super) fn apply_numbering(
                 tracing::debug!("keeping an applicable anime bridge with a different season shape");
                 return None;
             }
-            metadata.anime_numbering_bridge = Some(tmdb);
-            return None;
+            metadata.anime_numbering_bridge = None;
         }
         Some(tmdb)
     });
@@ -343,14 +342,30 @@ mod tests {
                 serde_json::from_value(payload()).unwrap(),
                 None,
             );
-            let bridge = series.anime_numbering_bridge.unwrap();
             if same_shape {
                 old.seasons[1].ranges[0].tvdb_season = 1;
-                assert_eq!(bridge, old);
+                assert_eq!(series.anime_numbering_bridge, Some(old));
+                assert!(matches!(
+                    series.tmdb_release_numbering,
+                    TmdbReleaseNumbering::Consulted(None)
+                ));
             } else if legacy_exists {
-                assert_eq!(bridge, old);
+                assert_eq!(series.anime_numbering_bridge, Some(old));
+                assert!(matches!(
+                    series.tmdb_release_numbering,
+                    TmdbReleaseNumbering::Consulted(None)
+                ));
             } else {
-                assert_eq!(bridge.source, NumberingBridgeSource::TmdbRelease);
+                assert!(series.anime_numbering_bridge.is_none());
+                let TmdbReleaseNumbering::Consulted(Some(map)) = series.tmdb_release_numbering
+                else {
+                    panic!("expected the TMDB map in the release-numbering field");
+                };
+                assert_eq!(map.source, NumberingBridgeSource::TmdbRelease);
+                assert_eq!(
+                    map.season(2).unwrap().tvdb_for_community_episode(5),
+                    Some((1, 18))
+                );
             }
         }
     }
