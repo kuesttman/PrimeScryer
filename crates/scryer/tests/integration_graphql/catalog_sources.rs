@@ -2454,13 +2454,42 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         OfferDownloadTarget,
     };
     use scryer_application::error_reasons::import::{
-        OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_TITLE_MISSING,
+        OFFER_DESTINATION_OCCUPIED, OFFER_DESTINATION_UNWRITABLE, OFFER_EPISODE_MISSING,
+        OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_TITLE_MISSING,
     };
     use scryer_domain::{CompletedDownload, download_identity::DownloadId};
+    use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
 
-    let harness = Harness::new(films(1), true).await;
+    let mut harness = Harness::new(films(1), true).await;
     seed_typed_settings_definitions(&harness.ctx).await;
+    let library = tempfile::tempdir().unwrap();
+    configure_default_library_root(&harness.ctx, MediaFacet::Movie, library.path()).await;
     harness.add_movie("offer-movie", "Fixture Film", 2001).await;
+    harness
+        .add_movie("offer-occupied", "Occupied Film", 2001)
+        .await;
+    harness
+        .add_movie("offer-readonly", "Read Only Film", 2001)
+        .await;
+    harness
+        .add_movie("offer-rejected", "Rejected Film", 2001)
+        .await;
+    harness.app = harness
+        .app
+        .with_test_overrides(|builder| builder.with_file_importer(Arc::new(FsFileImporter::new())));
+    let incumbent = library.path().join("incumbent.mkv");
+    tokio::fs::write(&incumbent, b"incumbent fixture bytes")
+        .await
+        .unwrap();
+    harness
+        .add_file("occupied-media", "offer-occupied", 1280, 720)
+        .await;
+    sqlx::query("UPDATE media_files SET file_path = ? WHERE id = ?")
+        .bind(incumbent.to_string_lossy().as_ref())
+        .bind("occupied-media")
+        .execute(harness.ctx.db.pool())
+        .await
+        .unwrap();
     harness
         .add_title("offer-show", "Fixture Show", 2001, MediaFacet::Series)
         .await;
@@ -2497,10 +2526,9 @@ async fn offer_import_refusals_keep_the_download_bytes() {
         .await
         .unwrap();
     let directory = tempfile::tempdir().unwrap();
-    let source_file = directory.path().join("Unrelated.Title.S05E19.mkv");
-    let bytes = b"fixture source bytes";
+    let source_file = directory.path().join("Unrelated.Title.mkv");
+    let bytes = include_bytes!("../../../../tests/fixtures/import/h264_720p_aac.mkv");
     tokio::fs::write(&source_file, bytes).await.unwrap();
-    harness.set_disabled_facets(r#"["movie"]"#).await;
 
     for (target, reason) in [
         (None, OFFER_LINK_MISSING),
@@ -2510,7 +2538,31 @@ async fn offer_import_refusals_keep_the_download_bytes() {
             OFFER_EPISODE_MISSING,
         ),
         (Some(("offer-movie", Vec::new())), OFFER_FACET_DISABLED),
+        (
+            Some(("offer-occupied", Vec::new())),
+            OFFER_DESTINATION_OCCUPIED,
+        ),
+        #[cfg(unix)]
+        (
+            Some(("offer-readonly", Vec::new())),
+            OFFER_DESTINATION_UNWRITABLE,
+        ),
+        (
+            Some(("offer-rejected", Vec::new())),
+            "post_download_rule_blocked",
+        ),
     ] {
+        if reason == OFFER_FACET_DISABLED {
+            harness.set_disabled_facets(r#"["movie"]"#).await;
+        } else if reason == OFFER_DESTINATION_OCCUPIED {
+            harness.set_disabled_facets("[]").await;
+        } else if reason == "post_download_rule_blocked" {
+            harness.app.create_rule_set(
+                &harness.actor, "Fixture import rejection".into(), String::new(),
+                "import rego.v1\nscore_entry[\"fixture_refusal\"] := scryer.block_score() if { input.file != null }".into(),
+                vec![MediaFacet::Movie], 0, None,
+            ).await.unwrap();
+        }
         let download_id = if let Some((title_id, episodes)) = target {
             let target = OfferDownloadTarget::new(title_id.to_owned(), episodes).unwrap();
             let reservation =
@@ -2546,15 +2598,33 @@ async fn offer_import_refusals_keep_the_download_bytes() {
             subtitle_paths: Vec::new(),
             client_job_protocol: None,
         };
+        #[cfg(unix)]
+        if reason == OFFER_DESTINATION_UNWRITABLE {
+            use std::os::unix::fs::PermissionsExt;
+            tokio::fs::set_permissions(library.path(), std::fs::Permissions::from_mode(0o555))
+                .await
+                .unwrap();
+        }
         let result = tokio::time::timeout(
             crate::common::WAIT_UNTIL_TIMEOUT,
             scryer_application::import_completed_download(&harness.app, &harness.actor, &completed),
         )
-        .await
-        .unwrap()
-        .unwrap();
+        .await;
+        #[cfg(unix)]
+        if reason == OFFER_DESTINATION_UNWRITABLE {
+            use std::os::unix::fs::PermissionsExt;
+            tokio::fs::set_permissions(library.path(), std::fs::Permissions::from_mode(0o755))
+                .await
+                .unwrap();
+        }
+        let result = result.unwrap().unwrap();
         assert_eq!(result.reason_code.as_deref(), Some(reason));
+        assert!(!result.release_burned);
         assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+        assert_eq!(
+            tokio::fs::read(&incumbent).await.unwrap(),
+            b"incumbent fixture bytes"
+        );
     }
 }
 

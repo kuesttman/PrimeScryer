@@ -1528,7 +1528,6 @@ async fn resolve_completed_import_target(
     let series_movie_link_id = match release_evidence.scope() {
         Some(SubmissionScope::SeriesMovie {
             series_movie_link_id,
-            offer_episodes: None,
         }) => Some(series_movie_link_id.clone()),
         Some(SubmissionScope::Collection { collection_id }) => {
             match app
@@ -1563,6 +1562,7 @@ async fn resolve_completed_import_target(
             archive_processing_pending,
             archive_preservation_acquired,
             series_movie_link_id,
+            offer_episodes: None,
         },
     )))
 }
@@ -1855,7 +1855,9 @@ async fn hold_replacement_for_manual_resolution(
         upgrade_previous_path: None,
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
-        reason_code: detail
+        reason_code: crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+            .then_some(code)
+            .or(detail)
             .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
             .map(str::to_owned),
         needs_reconciliation: false,
@@ -3452,7 +3454,9 @@ async fn import_movie_download(
 
     mark_wanted_completed_in_slot(app, &title.id, None, &profile_slot, true).await;
 
-    if let Some(file_id) = imported_media_file_id.as_deref() {
+    if let Some(file_id) = imported_media_file_id.as_deref()
+        && !crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
+    {
         film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
             .await;
     }

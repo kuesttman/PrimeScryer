@@ -1,3 +1,5 @@
+static OFFER_IMPORT_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 pub async fn import_completed_download(
     app: &AppUseCase,
     actor: &User,
@@ -132,6 +134,11 @@ async fn import_completed_download_with_identity_policy_for_download(
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
     let offer = crate::catalog_sources::offer_downloads::is_offer_completion(completed);
+    let _offer_turn = if offer {
+        Some(OFFER_IMPORT_TURN.lock().await)
+    } else {
+        None
+    };
     let canonical_download_id = if offer {
         crate::catalog_sources::offer_downloads::offer_completion_download_id(completed)
     } else {
