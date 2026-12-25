@@ -129,6 +129,7 @@ async fn execute_resolved_episode_import(
     parsed: &crate::ParsedReleaseMetadata,
     target_episodes: &[scryer_domain::Episode],
     coverage_episodes: &[scryer_domain::Episode],
+    translated_tmdb_coverage: bool,
     rename_season: u32,
     rename_episode_number: &str,
     rename_absolute_number: Option<&str>,
@@ -725,8 +726,13 @@ async fn execute_resolved_episode_import(
         }
     };
 
+    let validate_coverage = if translated_tmdb_coverage {
+        super::coverage_validation::validate_translated_episode_coverage
+    } else {
+        super::coverage_validation::validate_broad_episode_coverage
+    };
     if disc_selection.is_none()
-        && let Err(issue) = super::coverage_validation::validate_broad_episode_coverage(
+        && let Err(issue) = validate_coverage(
             title,
             &prepared.parsed,
             coverage_episodes,
@@ -752,9 +758,12 @@ async fn execute_resolved_episode_import(
         let rejection = origin.held_rejection(rejection);
         return Ok(EpisodeImportOutcome::Rejected {
             blocklist: None,
-            disposition: crate::import_decide::prepare_rejection_disposition_for_origin(
-                &rejection, origin,
-            ),
+            // The newly checked translated spans are held for review.
+            disposition: if translated_tmdb_coverage {
+                crate::import_decide::RejectionDisposition::Hold
+            } else {
+                crate::import_decide::prepare_rejection_disposition_for_origin(&rejection, origin)
+            },
             rejection,
             reason_code: Some(
                 super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE.to_string(),

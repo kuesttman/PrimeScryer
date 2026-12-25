@@ -5056,6 +5056,43 @@ const sr: LocaleDictionary = {
   "dashboard.sourceImports": "увози",
   "dashboard.sourcePlugins": "додаци",
   "dashboard.sourceIndexers": "индексери",
+  "dashboard.sourceJobs": "послови",
+  "dashboard.sourceCatalogSources": "извори каталога",
+  "dashboard.sourceSystem": "систем",
+  "dashboard.ops.queueTitle": "Чека на вас",
+  "dashboard.ops.queueEmpty": "Ништа не чека на вас.",
+  "dashboard.ops.groupBroken": "Не ради",
+  "dashboard.ops.groupWaiting": "Чека одлуку",
+  "dashboard.ops.servicesFailing": "Позадински сервиси са грешкама",
+  "dashboard.ops.servicesFailingHint":
+    "Њихов последњи пролаз није успео. Сами покушавају поново.",
+  "dashboard.ops.rootsUnreachable": "Коренске фасцикле не одговарају",
+  "dashboard.ops.rootsUnreachableHint":
+    "Слободан простор није могао да се прочита. Могуће је да монтирање није доступно.",
+  "dashboard.ops.sourcesFailing": "Извори каталога са грешкама",
+  "dashboard.ops.sourcesFailingHint":
+    "Последња синхронизација или поређење није успело.",
+  "dashboard.ops.jobsFailed": "Неуспели послови",
+  "dashboard.ops.jobsFailedHint":
+    "Дуготрајни послови који нису успели и које нико није одбацио.",
+  "dashboard.ops.scansFailed": "Неуспела скенирања библиотеке",
+  "dashboard.ops.scansFailedHint": "Последње скенирање се завршило неуспехом.",
+  "dashboard.ops.jobsPaused": "Паузирани послови",
+  "dashboard.ops.jobsPausedHint": "Чекају док их неко не настави.",
+  "dashboard.ops.pendingImportsHint":
+    "Фасцикле и датотеке које скенирање није могло да повеже са насловом.",
+  "dashboard.ops.uncertainOffers": "Неизвесне понуде",
+  "dashboard.ops.uncertainOffersHint":
+    "Понуде које поређење није могло поуздано да упари. Укупно упоређено: {{total}}.",
+  "dashboard.ops.runningTitle": "Тренутно у току",
+  "dashboard.ops.runningEmpty": "Ништа није у току.",
+  "dashboard.ops.progressOf": "{{done}} од {{total}}",
+  "dashboard.ops.stalled": "Без напретка већ {{age}}",
+  "dashboard.ops.queuedJobs": "Послови у реду чекања",
+  "dashboard.ops.partialError": "Овај део није могао да се прочита.",
+  "dashboard.ops.retryPart": "Покушај поново: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Проверавају се само први извори каталога (највише {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} ажурирања додатака",
   "dashboard.pluginUpdateCount.one": "{{count}} ажурирање додатака",
   "dashboard.pluginUpdateCount.few": "{{count}} ажурирања додатака",
@@ -14127,6 +14164,58 @@ const sr: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Датотеке користе сезоне заједнице",
   "pendingImports.layoutChoice.failed":
     "Чување нумерисања библиотеке није успело.",
+  "pendingImports.review.start": "Провери једно по једно",
+  "pendingImports.review.backToList": "Назад на списак",
+  "pendingImports.review.position": "Провера {{current}} од {{total}}",
+  "pendingImports.review.skip": "Прескочи",
+  "pendingImports.review.dossierTitle": "Досије датотеке",
+  "pendingImports.review.queuedSince": "У реду од",
+  "pendingImports.review.scannerRead": "Шта је скенирање прочитало",
+  "pendingImports.review.readQuery": "Текст претраге",
+  "pendingImports.review.readPathId": "ID у путањи",
+  "pendingImports.review.scannerSearches": "Претраге које је скенирање обавило",
+  "pendingImports.review.attemptNoResults": "нема резултата",
+  "pendingImports.review.attemptResultsOne": "1 резултат",
+  "pendingImports.review.attemptResultsOther": "Резултата: {{count}}",
+  "pendingImports.review.titleQuestion": "Који је ово наслов?",
+  "pendingImports.review.episodeQuestion": "Која је ово епизода?",
+  "pendingImports.review.otherQuestion": "Друга врста одлуке",
+  "pendingImports.review.otherHelp":
+    "Овој ставци је потребна одлука о фасцикли или нумерацији, а не о идентитету. Решава се на списку.",
+  "pendingImports.review.showInList": "Прикажи на списку",
+  "pendingImports.review.scannerSuggestion": "Предлог скенирања",
+  "pendingImports.review.noSuggestion":
+    "Скенирање нема предлог за ову датотеку.",
+  "pendingImports.review.acceptSuggestion": "Прихвати предлог",
+  "pendingImports.review.chooseOther": "Изабери друге епизоде",
+  "pendingImports.review.markUnknown": "Означи као непознато",
+  "pendingImports.review.unknownConfirmTitle": "Означити као непознато?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Ставка прелази у Занемарене увозе. Ниједна датотека се не премешта, не преименује и не брише, а ставка се и касније може упарити.",
+  "pendingImports.review.resolvedElsewhere":
+    "Неко други је већ решио ову ставку. Ред је освежен.",
+  "pendingImports.review.shortcuts": "Пречице на тастатури",
+  "pendingImports.review.shortcutItem": "Прескочи / претходна",
+  "pendingImports.review.shortcutCandidate": "Кандидат",
+  "pendingImports.review.shortcutAccept": "Прихвати",
+  "pendingImports.review.shortcutUnknown": "Непознато",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} од {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "За повезивање ове ставке са насловом потребна је дозвола „{{permission}}“ у овој библиотеци. Можете је прескочити или означити као непознату.",
+  "pendingImports.review.evidence.pathId": "ID у путањи се поклапа: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Година се поклапа: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Година се разликује: {{candidate}}, у датотеци пише {{file}}",
+  "pendingImports.review.evidence.scanResult": "Пронађено скенирањем",
+  "pendingImports.reason.episode_lookup_failed":
+    "Наслов је познат, али епизода није могла да се одреди",
+  "pendingImports.reason.no_metadata_search_results":
+    "Претрага метаподатака није вратила резултате",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Претрага метаподатака је вратила кандидате, али ниједан није могао да се прихвати аутоматски",
+  "pendingImports.reason.metadata_search_failed":
+    "Претрага метаподатака није успела током скенирања",
   "settings.lifecycleExecutionReason.playbackHold":
     "Задржано: овај наслов се пушта на медијском серверу.",
   "settings.lifecycleExecutionReason.playbackUnknown":

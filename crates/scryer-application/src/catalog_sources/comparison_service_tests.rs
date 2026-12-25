@@ -69,6 +69,14 @@ impl CatalogComparisonRepository for Untouched {
     async fn request_recompute(&self, _: &str) -> AppResult<RecomputeOutcome> {
         self.note("request_recompute")
     }
+
+    async fn has_numbering_changes(&self) -> AppResult<bool> {
+        self.note("has_numbering_changes")
+    }
+
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>> {
+        self.note("settle_numbering_changes")
+    }
 }
 
 #[async_trait]
@@ -116,6 +124,10 @@ impl CatalogComparisonReadRepository for Untouched {
         _: &[MediaFacet],
     ) -> AppResult<ComparisonPage> {
         self.note("acquisition_plan")
+    }
+
+    async fn comparison_states(&self, _: &[String]) -> AppResult<Vec<SourceComparisonState>> {
+        self.note("comparison_states")
     }
 }
 
@@ -232,6 +244,20 @@ async fn ids_and_keys_outside_their_domain_are_refused_before_the_store() {
     }
     assert!(store.calls().is_empty(), "{:?}", store.calls());
     assert!(events.0.lock().expect("lock").is_empty());
+}
+
+#[tokio::test]
+async fn the_states_of_a_list_are_one_store_read_and_none_for_an_empty_list() {
+    let (service, store, _) = service();
+    assert!(service.states(&[]).await.expect("no states").is_empty());
+    assert!(store.calls().is_empty());
+
+    let listed = [SOURCE.to_owned(), "source-2".to_owned()];
+    service
+        .states(&listed)
+        .await
+        .expect_err("the synthetic store answers with an error");
+    assert_eq!(store.calls(), vec!["comparison_states"]);
 }
 
 #[tokio::test]

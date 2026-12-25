@@ -1,3 +1,4 @@
+use super::catalog_source_sync_worker::FakeCatalogStore;
 use super::*;
 use std::assert_matches;
 
@@ -7661,6 +7662,8 @@ async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis(
                 .with_library_scanner(scanner.clone())
                 .with_media_analyzer(blocking_analyzer.clone())
         });
+        let catalog_sources = FakeCatalogStore::two_compared();
+        let app = catalog_sources.installed_in(app);
 
         for index in 0..ITEM_COUNT {
             let item_label = format!("scan-item-{index:03}");
@@ -7739,6 +7742,11 @@ async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis(
             .expect("movie full scan should complete");
         assert_eq!(summary.scanned, ITEM_COUNT);
         assert_eq!(summary.matched, ITEM_COUNT);
+        assert_eq!(
+            catalog_sources.take_settles(),
+            1,
+            "all hydration batches of a scan are one numbering pass"
+        );
     };
     timeout(Duration::from_secs(120), scenario)
         .await

@@ -4836,6 +4836,43 @@ const de: LocaleDictionary = {
   "dashboard.sourceImports": "Importe",
   "dashboard.sourcePlugins": "Plugins",
   "dashboard.sourceIndexers": "Indexer",
+  "dashboard.sourceJobs": "Jobs",
+  "dashboard.sourceCatalogSources": "Katalogquellen",
+  "dashboard.sourceSystem": "System",
+  "dashboard.ops.queueTitle": "Braucht dich",
+  "dashboard.ops.queueEmpty": "Nichts wartet auf dich.",
+  "dashboard.ops.groupBroken": "Gestört",
+  "dashboard.ops.groupWaiting": "Wartet auf eine Entscheidung",
+  "dashboard.ops.servicesFailing": "Hintergrunddienste mit Fehlern",
+  "dashboard.ops.servicesFailingHint":
+    "Ihr letzter Durchlauf ist fehlgeschlagen. Sie versuchen es von selbst erneut.",
+  "dashboard.ops.rootsUnreachable": "Stammordner antworten nicht",
+  "dashboard.ops.rootsUnreachableHint":
+    "Der freie Speicherplatz konnte nicht gelesen werden. Möglicherweise ist die Einbindung ausgefallen.",
+  "dashboard.ops.sourcesFailing": "Katalogquellen mit Fehlern",
+  "dashboard.ops.sourcesFailingHint":
+    "Die letzte Synchronisierung oder der letzte Abgleich ist fehlgeschlagen.",
+  "dashboard.ops.jobsFailed": "Fehlgeschlagene Jobs",
+  "dashboard.ops.jobsFailedHint":
+    "Lang laufende Jobs, die fehlgeschlagen sind und die niemand ausgeblendet hat.",
+  "dashboard.ops.scansFailed": "Fehlgeschlagene Bibliotheksscans",
+  "dashboard.ops.scansFailedHint": "Der letzte Scan ist fehlgeschlagen.",
+  "dashboard.ops.jobsPaused": "Pausierte Jobs",
+  "dashboard.ops.jobsPausedHint": "Sie warten, bis jemand sie fortsetzt.",
+  "dashboard.ops.pendingImportsHint":
+    "Ordner und Dateien, die ein Scan keinem Titel zuordnen konnte.",
+  "dashboard.ops.uncertainOffers": "Unsichere Angebote",
+  "dashboard.ops.uncertainOffersHint":
+    "Angebote, die der Abgleich nicht sicher zuordnen konnte, von {{total}} verglichenen.",
+  "dashboard.ops.runningTitle": "Läuft gerade",
+  "dashboard.ops.runningEmpty": "Gerade läuft nichts.",
+  "dashboard.ops.progressOf": "{{done}} von {{total}}",
+  "dashboard.ops.stalled": "Kein Fortschritt seit {{age}}",
+  "dashboard.ops.queuedJobs": "Jobs in der Warteschlange",
+  "dashboard.ops.partialError": "Dieser Teil konnte nicht gelesen werden.",
+  "dashboard.ops.retryPart": "Erneut versuchen: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Nur die ersten {{count}} Katalogquellen werden geprüft.",
   "dashboard.pluginUpdateCount": "{{count}} Plugin-Updates",
   "dashboard.pluginUpdateCountOne": "1 Plugin-Update",
   "dashboard.pluginBreaking": "Inkompatibel",
@@ -13927,6 +13964,58 @@ const de: LocaleDictionary = {
     "Dateien verwenden Community-Staffeln",
   "pendingImports.layoutChoice.failed":
     "Die Bibliotheksnummerierung konnte nicht gespeichert werden.",
+  "pendingImports.review.start": "Einzeln prüfen",
+  "pendingImports.review.backToList": "Zurück zur Liste",
+  "pendingImports.review.position": "Prüfung {{current}} von {{total}}",
+  "pendingImports.review.skip": "Überspringen",
+  "pendingImports.review.dossierTitle": "Dateidossier",
+  "pendingImports.review.queuedSince": "In der Warteschlange seit",
+  "pendingImports.review.scannerRead": "Was der Scan gelesen hat",
+  "pendingImports.review.readQuery": "Suchtext",
+  "pendingImports.review.readPathId": "ID im Pfad",
+  "pendingImports.review.scannerSearches": "Suchen des Scans",
+  "pendingImports.review.attemptNoResults": "keine Ergebnisse",
+  "pendingImports.review.attemptResultsOne": "1 Ergebnis",
+  "pendingImports.review.attemptResultsOther": "{{count}} Ergebnisse",
+  "pendingImports.review.titleQuestion": "Welcher Titel ist das?",
+  "pendingImports.review.episodeQuestion": "Welche Folge ist das?",
+  "pendingImports.review.otherQuestion": "Andere Art von Entscheidung",
+  "pendingImports.review.otherHelp":
+    "Dieser Eintrag braucht eine Entscheidung zu Ordner oder Nummerierung, nicht zur Identität. Er wird in der Liste gelöst.",
+  "pendingImports.review.showInList": "In der Liste anzeigen",
+  "pendingImports.review.scannerSuggestion": "Vorschlag des Scans",
+  "pendingImports.review.noSuggestion":
+    "Der Scan hat keinen Vorschlag für diese Datei.",
+  "pendingImports.review.acceptSuggestion": "Vorschlag annehmen",
+  "pendingImports.review.chooseOther": "Andere Folgen wählen",
+  "pendingImports.review.markUnknown": "Als unbekannt markieren",
+  "pendingImports.review.unknownConfirmTitle": "Als unbekannt markieren?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Der Eintrag wird zu „Ignorierte Importe“ verschoben. Keine Datei wird verschoben, umbenannt oder gelöscht, und der Eintrag kann später noch zugeordnet werden.",
+  "pendingImports.review.resolvedElsewhere":
+    "Jemand anderes hat diesen Eintrag bereits gelöst. Die Warteschlange wurde aktualisiert.",
+  "pendingImports.review.shortcuts": "Tastenkürzel",
+  "pendingImports.review.shortcutItem": "Überspringen / zurück",
+  "pendingImports.review.shortcutCandidate": "Kandidat",
+  "pendingImports.review.shortcutAccept": "Annehmen",
+  "pendingImports.review.shortcutUnknown": "Unbekannt",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidat {{current}} von {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Um diesen Eintrag einem Titel zuzuordnen, ist in dieser Bibliothek die Berechtigung „{{permission}}“ erforderlich. Du kannst ihn überspringen oder als unbekannt markieren.",
+  "pendingImports.review.evidence.pathId": "ID im Pfad stimmt überein: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Jahr stimmt überein: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Jahr weicht ab: {{candidate}}, laut Datei {{file}}",
+  "pendingImports.review.evidence.scanResult": "Vom Scan gefunden",
+  "pendingImports.reason.episode_lookup_failed":
+    "Der Titel ist bekannt, aber die Folge konnte nicht bestimmt werden",
+  "pendingImports.reason.no_metadata_search_results":
+    "Die Metadatensuche lieferte keine Ergebnisse",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Die Metadatensuche lieferte Kandidaten, aber keiner konnte automatisch übernommen werden",
+  "pendingImports.reason.metadata_search_failed":
+    "Die Metadatensuche ist während des Scans fehlgeschlagen",
   "settings.lifecycleExecutionReason.playbackHold":
     "Angehalten: Dieser Titel wird gerade auf einem Medienserver abgespielt.",
   "settings.lifecycleExecutionReason.playbackUnknown":

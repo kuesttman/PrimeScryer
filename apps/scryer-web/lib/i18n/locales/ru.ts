@@ -7120,6 +7120,59 @@ const ru: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Файлы используют сезоны сообщества",
   "pendingImports.layoutChoice.failed":
     "Не удалось сохранить нумерацию библиотеки.",
+  "pendingImports.review.start": "Проверять по одному",
+  "pendingImports.review.backToList": "Назад к списку",
+  "pendingImports.review.position": "Проверка {{current}} из {{total}}",
+  "pendingImports.review.skip": "Пропустить",
+  "pendingImports.review.dossierTitle": "Досье файла",
+  "pendingImports.review.queuedSince": "В очереди с",
+  "pendingImports.review.scannerRead": "Что прочитало сканирование",
+  "pendingImports.review.readQuery": "Текст поиска",
+  "pendingImports.review.readPathId": "Идентификатор в пути",
+  "pendingImports.review.scannerSearches": "Поиски, выполненные сканированием",
+  "pendingImports.review.attemptNoResults": "нет результатов",
+  "pendingImports.review.attemptResultsOne": "1 результат",
+  "pendingImports.review.attemptResultsOther": "Результатов: {{count}}",
+  "pendingImports.review.titleQuestion": "Какое это название?",
+  "pendingImports.review.episodeQuestion": "Какой это эпизод?",
+  "pendingImports.review.otherQuestion": "Другой вид решения",
+  "pendingImports.review.otherHelp":
+    "Этому элементу нужно решение о папке или нумерации, а не об идентификации. Оно принимается в списке.",
+  "pendingImports.review.showInList": "Показать в списке",
+  "pendingImports.review.scannerSuggestion": "Предложение сканирования",
+  "pendingImports.review.noSuggestion":
+    "У сканирования нет предложения для этого файла.",
+  "pendingImports.review.acceptSuggestion": "Принять предложение",
+  "pendingImports.review.chooseOther": "Выбрать другие эпизоды",
+  "pendingImports.review.markUnknown": "Отметить как неизвестный",
+  "pendingImports.review.unknownConfirmTitle": "Отметить как неизвестный?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Элемент перейдёт в «Игнорируемые импорты». Ни один файл не перемещается, не переименовывается и не удаляется, и элемент можно будет сопоставить позже.",
+  "pendingImports.review.resolvedElsewhere":
+    "Кто-то другой уже разрешил этот элемент. Очередь обновлена.",
+  "pendingImports.review.shortcuts": "Сочетания клавиш",
+  "pendingImports.review.shortcutItem": "Пропустить / предыдущий",
+  "pendingImports.review.shortcutCandidate": "Кандидат",
+  "pendingImports.review.shortcutAccept": "Принять",
+  "pendingImports.review.shortcutUnknown": "Неизвестный",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} из {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Чтобы сопоставить этот элемент с материалом, в этой библиотеке нужно право «{{permission}}». Его можно пропустить или отметить как неизвестный.",
+  "pendingImports.review.evidence.pathId":
+    "Идентификатор в пути совпадает: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Год совпадает: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Год отличается: {{candidate}}, в файле {{file}}",
+  "pendingImports.review.evidence.scanResult": "Найдено сканированием",
+  "pendingImports.reason.episode_lookup_failed":
+    "Название известно, но эпизод определить не удалось",
+  "pendingImports.reason.no_metadata_search_results":
+    "Поиск метаданных не дал результатов",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Поиск метаданных вернул кандидатов, но ни одного не удалось принять автоматически",
+  "pendingImports.reason.metadata_search_failed":
+    "Поиск метаданных завершился ошибкой во время сканирования",
   "settings.lifecycleExecutionReason.playbackHold":
     "Отложено: этот тайтл воспроизводится на медиасервере.",
   "settings.lifecycleExecutionCause.staleMovePlan":
@@ -11822,6 +11875,44 @@ const ru: LocaleDictionary = {
   "dashboard.sourceImports": "импорт",
   "dashboard.sourcePlugins": "плагины",
   "dashboard.sourceIndexers": "индексаторы",
+  "dashboard.sourceJobs": "задания",
+  "dashboard.sourceCatalogSources": "источники каталога",
+  "dashboard.sourceSystem": "система",
+  "dashboard.ops.queueTitle": "Требует вашего внимания",
+  "dashboard.ops.queueEmpty": "Вас ничего не ждёт.",
+  "dashboard.ops.groupBroken": "Не работает",
+  "dashboard.ops.groupWaiting": "Ожидает решения",
+  "dashboard.ops.servicesFailing": "Фоновые службы со сбоями",
+  "dashboard.ops.servicesFailingHint":
+    "Последний проход завершился ошибкой. Службы повторят попытку сами.",
+  "dashboard.ops.rootsUnreachable": "Корневые папки не отвечают",
+  "dashboard.ops.rootsUnreachableHint":
+    "Не удалось прочитать свободное место. Возможно, том не смонтирован.",
+  "dashboard.ops.sourcesFailing": "Источники каталога со сбоями",
+  "dashboard.ops.sourcesFailingHint":
+    "Последняя синхронизация или сравнение завершились ошибкой.",
+  "dashboard.ops.jobsFailed": "Задания со сбоем",
+  "dashboard.ops.jobsFailedHint":
+    "Длительные задания, которые завершились ошибкой и которые никто не скрыл.",
+  "dashboard.ops.scansFailed": "Неудачные сканирования библиотеки",
+  "dashboard.ops.scansFailedHint":
+    "Последнее сканирование завершилось ошибкой.",
+  "dashboard.ops.jobsPaused": "Приостановленные задания",
+  "dashboard.ops.jobsPausedHint": "Ждут, пока их кто-нибудь возобновит.",
+  "dashboard.ops.pendingImportsHint":
+    "Папки и файлы, которые сканирование не смогло связать с тайтлом.",
+  "dashboard.ops.uncertainOffers": "Неясные предложения",
+  "dashboard.ops.uncertainOffersHint":
+    "Предложения, которые сравнение не смогло уверенно сопоставить. Всего сравнено: {{total}}.",
+  "dashboard.ops.runningTitle": "Выполняется сейчас",
+  "dashboard.ops.runningEmpty": "Сейчас ничего не выполняется.",
+  "dashboard.ops.progressOf": "{{done}} из {{total}}",
+  "dashboard.ops.stalled": "Нет прогресса уже {{age}}",
+  "dashboard.ops.queuedJobs": "Задания в очереди",
+  "dashboard.ops.partialError": "Не удалось прочитать эту часть.",
+  "dashboard.ops.retryPart": "Повторить: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Проверяются только первые источники каталога (не более {{count}}).",
   "dashboard.pluginUpdateCount": "Обновления плагинов: {{count}}",
   "dashboard.pluginUpdateCountOne": "1 обновление плагина",
   "dashboard.pluginBreaking": "Несовместимые изменения",

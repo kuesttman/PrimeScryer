@@ -4818,6 +4818,43 @@ const it: LocaleDictionary = {
   "dashboard.sourceImports": "importazioni",
   "dashboard.sourcePlugins": "plugin",
   "dashboard.sourceIndexers": "indexer",
+  "dashboard.sourceJobs": "job",
+  "dashboard.sourceCatalogSources": "fonti del catalogo",
+  "dashboard.sourceSystem": "sistema",
+  "dashboard.ops.queueTitle": "Richiede la tua attenzione",
+  "dashboard.ops.queueEmpty": "Niente ti sta aspettando.",
+  "dashboard.ops.groupBroken": "Guasto",
+  "dashboard.ops.groupWaiting": "In attesa di una decisione",
+  "dashboard.ops.servicesFailing": "Servizi in background in errore",
+  "dashboard.ops.servicesFailingHint":
+    "L'ultimo passaggio non è riuscito. Riprovano da soli.",
+  "dashboard.ops.rootsUnreachable": "Cartelle radice che non rispondono",
+  "dashboard.ops.rootsUnreachableHint":
+    "Non è stato possibile leggere lo spazio libero. Il mount potrebbe essere inattivo.",
+  "dashboard.ops.sourcesFailing": "Fonti del catalogo in errore",
+  "dashboard.ops.sourcesFailingHint":
+    "L'ultima sincronizzazione o l'ultimo confronto non è riuscito.",
+  "dashboard.ops.jobsFailed": "Job non riusciti",
+  "dashboard.ops.jobsFailedHint":
+    "Job di lunga durata non riusciti che nessuno ha ignorato.",
+  "dashboard.ops.scansFailed": "Scansioni della libreria non riuscite",
+  "dashboard.ops.scansFailedHint": "La scansione più recente non è riuscita.",
+  "dashboard.ops.jobsPaused": "Job in pausa",
+  "dashboard.ops.jobsPausedHint": "Aspettano che qualcuno li riprenda.",
+  "dashboard.ops.pendingImportsHint":
+    "Cartelle e file che una scansione non è riuscita a collegare a un titolo.",
+  "dashboard.ops.uncertainOffers": "Offerte incerte",
+  "dashboard.ops.uncertainOffersHint":
+    "Offerte che il confronto non è riuscito ad abbinare con certezza, su {{total}} confrontate.",
+  "dashboard.ops.runningTitle": "In esecuzione ora",
+  "dashboard.ops.runningEmpty": "Niente in esecuzione.",
+  "dashboard.ops.progressOf": "{{done}} di {{total}}",
+  "dashboard.ops.stalled": "Nessun avanzamento da {{age}}",
+  "dashboard.ops.queuedJobs": "Job in coda",
+  "dashboard.ops.partialError": "Non è stato possibile leggere questa parte.",
+  "dashboard.ops.retryPart": "Riprova: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Vengono controllate solo le prime {{count}} fonti del catalogo.",
   "dashboard.pluginUpdateCount": "{{count}} aggiornamenti dei plugin",
   "dashboard.pluginUpdateCountOne": "1 aggiornamento del plugin",
   "dashboard.pluginBreaking": "Incompatibile",
@@ -13918,6 +13955,59 @@ const it: LocaleDictionary = {
     "I file usano le stagioni della community",
   "pendingImports.layoutChoice.failed":
     "Impossibile salvare la numerazione della libreria.",
+  "pendingImports.review.start": "Rivedi uno alla volta",
+  "pendingImports.review.backToList": "Torna all'elenco",
+  "pendingImports.review.position": "Revisione {{current}} di {{total}}",
+  "pendingImports.review.skip": "Salta",
+  "pendingImports.review.dossierTitle": "Dossier del file",
+  "pendingImports.review.queuedSince": "In coda dal",
+  "pendingImports.review.scannerRead": "Cosa ha letto la scansione",
+  "pendingImports.review.readQuery": "Testo cercato",
+  "pendingImports.review.readPathId": "ID nel percorso",
+  "pendingImports.review.scannerSearches": "Ricerche fatte dalla scansione",
+  "pendingImports.review.attemptNoResults": "nessun risultato",
+  "pendingImports.review.attemptResultsOne": "1 risultato",
+  "pendingImports.review.attemptResultsOther": "{{count}} risultati",
+  "pendingImports.review.titleQuestion": "Che titolo è?",
+  "pendingImports.review.episodeQuestion": "Che episodio è?",
+  "pendingImports.review.otherQuestion": "Un altro tipo di decisione",
+  "pendingImports.review.otherHelp":
+    "Questo elemento richiede una decisione sulla cartella o sulla numerazione, non sull'identità. Va risolto nell'elenco.",
+  "pendingImports.review.showInList": "Mostra nell'elenco",
+  "pendingImports.review.scannerSuggestion": "Suggerimento della scansione",
+  "pendingImports.review.noSuggestion":
+    "La scansione non ha suggerimenti per questo file.",
+  "pendingImports.review.acceptSuggestion": "Accetta il suggerimento",
+  "pendingImports.review.chooseOther": "Scegli altri episodi",
+  "pendingImports.review.markUnknown": "Segna come sconosciuto",
+  "pendingImports.review.unknownConfirmTitle": "Segnare come sconosciuto?",
+  "pendingImports.review.unknownConfirmDescription":
+    "L'elemento passa in Importazioni ignorate. Nessun file viene spostato, rinominato o eliminato, e potrà ancora essere abbinato in seguito.",
+  "pendingImports.review.resolvedElsewhere":
+    "Qualcun altro ha già risolto questo elemento. La coda è stata aggiornata.",
+  "pendingImports.review.shortcuts": "Scorciatoie da tastiera",
+  "pendingImports.review.shortcutItem": "Salta / precedente",
+  "pendingImports.review.shortcutCandidate": "Candidato",
+  "pendingImports.review.shortcutAccept": "Accetta",
+  "pendingImports.review.shortcutUnknown": "Sconosciuto",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidato {{current}} di {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Per associare questo elemento a un titolo serve l’autorizzazione «{{permission}}» in questa libreria. Puoi saltarlo o segnarlo come sconosciuto.",
+  "pendingImports.review.evidence.pathId":
+    "L'ID nel percorso corrisponde: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "L'anno corrisponde: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "L'anno è diverso: {{candidate}}, il file indica {{file}}",
+  "pendingImports.review.evidence.scanResult": "Trovato dalla scansione",
+  "pendingImports.reason.episode_lookup_failed":
+    "Il titolo è noto, ma non è stato possibile identificare l'episodio",
+  "pendingImports.reason.no_metadata_search_results":
+    "La ricerca dei metadati non ha restituito risultati",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "La ricerca dei metadati ha restituito dei candidati, ma nessuno è stato accettato automaticamente",
+  "pendingImports.reason.metadata_search_failed":
+    "La ricerca dei metadati non è riuscita durante la scansione",
   "settings.lifecycleExecutionReason.playbackHold":
     "In attesa: questo titolo è in riproduzione su un server multimediale.",
   "settings.lifecycleExecutionReason.playbackUnknown":

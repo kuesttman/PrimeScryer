@@ -4826,6 +4826,44 @@ const pt_BR: LocaleDictionary = {
   "dashboard.sourceImports": "importações",
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexadores",
+  "dashboard.sourceJobs": "tarefas",
+  "dashboard.sourceCatalogSources": "fontes de catálogo",
+  "dashboard.sourceSystem": "sistema",
+  "dashboard.ops.queueTitle": "Precisa de você",
+  "dashboard.ops.queueEmpty": "Nada está esperando por você.",
+  "dashboard.ops.groupBroken": "Quebrado",
+  "dashboard.ops.groupWaiting": "Esperando decisão",
+  "dashboard.ops.servicesFailing": "Serviços em segundo plano com falha",
+  "dashboard.ops.servicesFailingHint":
+    "A última passada falhou. Eles tentam de novo sozinhos.",
+  "dashboard.ops.rootsUnreachable": "Pastas raiz sem resposta",
+  "dashboard.ops.rootsUnreachableHint":
+    "Não foi possível ler o espaço livre. A montagem pode estar fora do ar.",
+  "dashboard.ops.sourcesFailing": "Fontes de catálogo com falha",
+  "dashboard.ops.sourcesFailingHint":
+    "A última sincronização ou comparação falhou.",
+  "dashboard.ops.jobsFailed": "Tarefas com falha",
+  "dashboard.ops.jobsFailedHint":
+    "Tarefas longas que falharam e ninguém dispensou.",
+  "dashboard.ops.scansFailed": "Verificações da biblioteca que falharam",
+  "dashboard.ops.scansFailedHint":
+    "A verificação mais recente terminou em falha.",
+  "dashboard.ops.jobsPaused": "Tarefas pausadas",
+  "dashboard.ops.jobsPausedHint": "Ficam paradas até alguém retomar.",
+  "dashboard.ops.pendingImportsHint":
+    "Pastas e arquivos que uma verificação não conseguiu ligar a um título.",
+  "dashboard.ops.uncertainOffers": "Ofertas incertas",
+  "dashboard.ops.uncertainOffersHint":
+    "Ofertas que a comparação não conseguiu casar com confiança, de {{total}} comparadas.",
+  "dashboard.ops.runningTitle": "Em execução agora",
+  "dashboard.ops.runningEmpty": "Nada em execução.",
+  "dashboard.ops.progressOf": "{{done}} de {{total}}",
+  "dashboard.ops.stalled": "Sem progresso há {{age}}",
+  "dashboard.ops.queuedJobs": "Tarefas na fila",
+  "dashboard.ops.partialError": "Não foi possível ler esta parte.",
+  "dashboard.ops.retryPart": "Tentar novamente: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Só as primeiras {{count}} fontes de catálogo são verificadas.",
   "dashboard.pluginUpdateCount": "{{count}} atualizações de plugins",
   "dashboard.pluginUpdateCountOne": "1 atualização de plugin",
   "dashboard.pluginBreaking": "Incompatível",
@@ -13889,6 +13927,58 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos usam as temporadas da comunidade",
   "pendingImports.layoutChoice.failed":
     "Falha ao salvar a numeração da biblioteca.",
+  "pendingImports.review.start": "Conferir um a um",
+  "pendingImports.review.backToList": "Voltar à lista",
+  "pendingImports.review.position": "Conferindo {{current}} de {{total}}",
+  "pendingImports.review.skip": "Pular",
+  "pendingImports.review.dossierTitle": "Dossiê do arquivo",
+  "pendingImports.review.queuedSince": "Na fila desde",
+  "pendingImports.review.scannerRead": "O que a verificação leu",
+  "pendingImports.review.readQuery": "Texto da busca",
+  "pendingImports.review.readPathId": "ID no caminho",
+  "pendingImports.review.scannerSearches": "Buscas feitas pela verificação",
+  "pendingImports.review.attemptNoResults": "nenhum resultado",
+  "pendingImports.review.attemptResultsOne": "1 resultado",
+  "pendingImports.review.attemptResultsOther": "{{count}} resultados",
+  "pendingImports.review.titleQuestion": "Qual é este título?",
+  "pendingImports.review.episodeQuestion": "Qual é este episódio?",
+  "pendingImports.review.otherQuestion": "Outro tipo de decisão",
+  "pendingImports.review.otherHelp":
+    "Este item pede uma decisão de pasta ou de numeração, não de identidade. Resolva na lista.",
+  "pendingImports.review.showInList": "Mostrar na lista",
+  "pendingImports.review.scannerSuggestion": "Sugestão da verificação",
+  "pendingImports.review.noSuggestion":
+    "A verificação não tem sugestão para este arquivo.",
+  "pendingImports.review.acceptSuggestion": "Aceitar sugestão",
+  "pendingImports.review.chooseOther": "Escolher outros episódios",
+  "pendingImports.review.markUnknown": "Marcar como desconhecido",
+  "pendingImports.review.unknownConfirmTitle": "Marcar como desconhecido?",
+  "pendingImports.review.unknownConfirmDescription":
+    "O item vai para Importações ignoradas. Nenhum arquivo é movido, renomeado ou apagado, e você ainda pode associá-lo depois.",
+  "pendingImports.review.resolvedElsewhere":
+    "Outra pessoa já resolveu este item. A fila foi atualizada.",
+  "pendingImports.review.shortcuts": "Atalhos de teclado",
+  "pendingImports.review.shortcutItem": "Pular / anterior",
+  "pendingImports.review.shortcutCandidate": "Candidato",
+  "pendingImports.review.shortcutAccept": "Aceitar",
+  "pendingImports.review.shortcutUnknown": "Desconhecido",
+  "pendingImports.review.candidateAnnouncement":
+    "Candidato {{current}} de {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Associar este item a um título exige a permissão “{{permission}}” nesta biblioteca. Você pode pular o item ou marcá-lo como desconhecido.",
+  "pendingImports.review.evidence.pathId": "ID do caminho confere: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Ano confere: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Ano diferente: {{candidate}}; o arquivo diz {{file}}",
+  "pendingImports.review.evidence.scanResult": "Encontrado pela verificação",
+  "pendingImports.reason.episode_lookup_failed":
+    "O título é conhecido, mas o episódio não pôde ser identificado",
+  "pendingImports.reason.no_metadata_search_results":
+    "A busca de metadados não retornou resultados",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "A busca de metadados retornou candidatos, mas nenhum pôde ser aceito automaticamente",
+  "pendingImports.reason.metadata_search_failed":
+    "A busca de metadados falhou durante a verificação",
   "settings.lifecycleExecutionReason.playbackHold":
     "Em espera: este título está sendo reproduzido em um servidor de mídia.",
   "settings.lifecycleExecutionReason.playbackUnknown":

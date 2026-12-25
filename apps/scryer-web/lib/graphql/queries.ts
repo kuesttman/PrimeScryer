@@ -5290,8 +5290,9 @@ export const pendingImportsQuery = `query PendingImports($facet: MediaFacetValue
         query
         resultCount
         topResults
-        summary
       }
+      sizeBytes
+      createdAt
     }
   }
 }`;
@@ -5852,6 +5853,11 @@ export const dashboardOverviewQuery = `query DashboardOverview($activityWindowHo
   }
   navigationBadgeCounts {
     activityImportCount
+    pendingImportCounts {
+      movie
+      series
+      anime
+    }
     pendingMediaRequestCounts {
       movie
       series

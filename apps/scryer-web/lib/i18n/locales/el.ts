@@ -5147,6 +5147,45 @@ const el: LocaleDictionary = {
   "dashboard.sourceImports": "εισαγωγές",
   "dashboard.sourcePlugins": "πρόσθετα",
   "dashboard.sourceIndexers": "indexer",
+  "dashboard.sourceJobs": "εργασίες",
+  "dashboard.sourceCatalogSources": "πηγές καταλόγου",
+  "dashboard.sourceSystem": "σύστημα",
+  "dashboard.ops.queueTitle": "Χρειάζεται εσάς",
+  "dashboard.ops.queueEmpty": "Τίποτα δεν σας περιμένει.",
+  "dashboard.ops.groupBroken": "Εκτός λειτουργίας",
+  "dashboard.ops.groupWaiting": "Σε αναμονή απόφασης",
+  "dashboard.ops.servicesFailing": "Υπηρεσίες παρασκηνίου με σφάλματα",
+  "dashboard.ops.servicesFailingHint":
+    "Το τελευταίο τους πέρασμα απέτυχε. Ξαναδοκιμάζουν από μόνες τους.",
+  "dashboard.ops.rootsUnreachable": "Ριζικοί φάκελοι που δεν αποκρίνονται",
+  "dashboard.ops.rootsUnreachableHint":
+    "Δεν ήταν δυνατή η ανάγνωση του ελεύθερου χώρου. Η προσάρτηση ίσως δεν είναι διαθέσιμη.",
+  "dashboard.ops.sourcesFailing": "Πηγές καταλόγου με σφάλματα",
+  "dashboard.ops.sourcesFailingHint":
+    "Ο τελευταίος συγχρονισμός ή η τελευταία σύγκριση απέτυχε.",
+  "dashboard.ops.jobsFailed": "Αποτυχημένες εργασίες",
+  "dashboard.ops.jobsFailedHint":
+    "Εργασίες μεγάλης διάρκειας που απέτυχαν και δεν τις έκλεισε κανείς.",
+  "dashboard.ops.scansFailed": "Αποτυχημένες σαρώσεις βιβλιοθήκης",
+  "dashboard.ops.scansFailedHint":
+    "Η πιο πρόσφατη σάρωση κατέληξε σε αποτυχία.",
+  "dashboard.ops.jobsPaused": "Εργασίες σε παύση",
+  "dashboard.ops.jobsPausedHint": "Περιμένουν μέχρι να τις συνεχίσει κάποιος.",
+  "dashboard.ops.pendingImportsHint":
+    "Φάκελοι και αρχεία που μια σάρωση δεν μπόρεσε να συνδέσει με τίτλο.",
+  "dashboard.ops.uncertainOffers": "Αβέβαιες προσφορές",
+  "dashboard.ops.uncertainOffersHint":
+    "Προσφορές που η σύγκριση δεν μπόρεσε να αντιστοιχίσει με βεβαιότητα. Σύνολο που συγκρίθηκαν: {{total}}.",
+  "dashboard.ops.runningTitle": "Εκτελούνται τώρα",
+  "dashboard.ops.runningEmpty": "Δεν εκτελείται τίποτα.",
+  "dashboard.ops.progressOf": "{{done}} από {{total}}",
+  "dashboard.ops.stalled": "Καμία πρόοδος εδώ και {{age}}",
+  "dashboard.ops.queuedJobs": "Εργασίες στην ουρά",
+  "dashboard.ops.partialError":
+    "Δεν ήταν δυνατή η ανάγνωση αυτού του τμήματος.",
+  "dashboard.ops.retryPart": "Επανάληψη: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Ελέγχονται μόνο οι πρώτες {{count}} πηγές καταλόγου.",
   "dashboard.pluginUpdateCount": "{{count}} ενημερώσεις πρόσθετων",
   "dashboard.pluginUpdateCountOne": "1 ενημέρωση πρόσθετου",
   "dashboard.pluginBreaking": "Ασύμβατη",
@@ -14420,6 +14459,59 @@ const el: LocaleDictionary = {
     "Τα αρχεία χρησιμοποιούν κοινοτικές σεζόν",
   "pendingImports.layoutChoice.failed":
     "Η αποθήκευση της αρίθμησης βιβλιοθήκης απέτυχε.",
+  "pendingImports.review.start": "Έλεγχος ένα προς ένα",
+  "pendingImports.review.backToList": "Πίσω στη λίστα",
+  "pendingImports.review.position": "Έλεγχος {{current}} από {{total}}",
+  "pendingImports.review.skip": "Παράλειψη",
+  "pendingImports.review.dossierTitle": "Φάκελος στοιχείων αρχείου",
+  "pendingImports.review.queuedSince": "Στην ουρά από",
+  "pendingImports.review.scannerRead": "Τι διάβασε η σάρωση",
+  "pendingImports.review.readQuery": "Κείμενο αναζήτησης",
+  "pendingImports.review.readPathId": "Αναγνωριστικό στη διαδρομή",
+  "pendingImports.review.scannerSearches": "Αναζητήσεις της σάρωσης",
+  "pendingImports.review.attemptNoResults": "κανένα αποτέλεσμα",
+  "pendingImports.review.attemptResultsOne": "1 αποτέλεσμα",
+  "pendingImports.review.attemptResultsOther": "{{count}} αποτελέσματα",
+  "pendingImports.review.titleQuestion": "Ποιος τίτλος είναι αυτός;",
+  "pendingImports.review.episodeQuestion": "Ποιο επεισόδιο είναι αυτό;",
+  "pendingImports.review.otherQuestion": "Άλλο είδος απόφασης",
+  "pendingImports.review.otherHelp":
+    "Αυτό το στοιχείο χρειάζεται απόφαση για φάκελο ή αρίθμηση, όχι για ταυτότητα. Επιλύεται στη λίστα.",
+  "pendingImports.review.showInList": "Εμφάνιση στη λίστα",
+  "pendingImports.review.scannerSuggestion": "Πρόταση της σάρωσης",
+  "pendingImports.review.noSuggestion":
+    "Η σάρωση δεν έχει πρόταση για αυτό το αρχείο.",
+  "pendingImports.review.acceptSuggestion": "Αποδοχή πρότασης",
+  "pendingImports.review.chooseOther": "Επιλογή άλλων επεισοδίων",
+  "pendingImports.review.markUnknown": "Σήμανση ως άγνωστο",
+  "pendingImports.review.unknownConfirmTitle": "Σήμανση ως άγνωστο;",
+  "pendingImports.review.unknownConfirmDescription":
+    "Το στοιχείο μεταφέρεται στις Εισαγωγές που αγνοήθηκαν. Κανένα αρχείο δεν μετακινείται, δεν μετονομάζεται και δεν διαγράφεται, και η αντιστοίχιση μπορεί να γίνει αργότερα.",
+  "pendingImports.review.resolvedElsewhere":
+    "Κάποιος άλλος έχει ήδη επιλύσει αυτό το στοιχείο. Η ουρά ανανεώθηκε.",
+  "pendingImports.review.shortcuts": "Συντομεύσεις πληκτρολογίου",
+  "pendingImports.review.shortcutItem": "Παράλειψη / προηγούμενο",
+  "pendingImports.review.shortcutCandidate": "Υποψήφιος",
+  "pendingImports.review.shortcutAccept": "Αποδοχή",
+  "pendingImports.review.shortcutUnknown": "Άγνωστο",
+  "pendingImports.review.candidateAnnouncement":
+    "Υποψήφιος {{current}} από {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Η αντιστοίχιση αυτού του στοιχείου με τίτλο απαιτεί το δικαίωμα «{{permission}}» σε αυτή τη βιβλιοθήκη. Μπορείτε να το παραλείψετε ή να το σημάνετε ως άγνωστο.",
+  "pendingImports.review.evidence.pathId":
+    "Το αναγνωριστικό της διαδρομής ταιριάζει: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Το έτος ταιριάζει: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Το έτος διαφέρει: {{candidate}}, το αρχείο αναφέρει {{file}}",
+  "pendingImports.review.evidence.scanResult": "Βρέθηκε από τη σάρωση",
+  "pendingImports.reason.episode_lookup_failed":
+    "Ο τίτλος είναι γνωστός, αλλά το επεισόδιο δεν μπόρεσε να αναγνωριστεί",
+  "pendingImports.reason.no_metadata_search_results":
+    "Η αναζήτηση μεταδεδομένων δεν επέστρεψε αποτελέσματα",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Η αναζήτηση μεταδεδομένων επέστρεψε υποψηφίους, αλλά κανένας δεν μπόρεσε να γίνει αποδεκτός αυτόματα",
+  "pendingImports.reason.metadata_search_failed":
+    "Η αναζήτηση μεταδεδομένων απέτυχε κατά τη σάρωση",
   "settings.lifecycleExecutionReason.playbackHold":
     "Σε αναμονή: αυτός ο τίτλος αναπαράγεται σε διακομιστή πολυμέσων.",
   "settings.lifecycleExecutionReason.playbackUnknown":

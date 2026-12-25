@@ -2676,6 +2676,21 @@ enum CatalogSnapshotStatus {
 }
 
 """
+The comparison state of one catalog source's active snapshot, listed
+with a page of sources.
+"""
+type CatalogSourceComparisonPayload {
+	"""
+	ID of the source.
+	"""
+	sourceId: ID!
+	"""
+	The comparison state of its active snapshot.
+	"""
+	comparison: CatalogComparisonStatePayload!
+}
+
+"""
 Where a catalog source reads its list from.
 """
 enum CatalogSourceOrigin {
@@ -2701,6 +2716,12 @@ type CatalogSourcePagePayload {
 	Cursor of the next page, or null on the last page.
 	"""
 	nextCursor: String
+	"""
+	The comparison state of the active snapshot of each source of the
+	page, read in one statement for the page and only when selected. A
+	source with no active snapshot has no entry.
+	"""
+	comparisons: [CatalogSourceComparisonPayload!]!
 }
 
 """

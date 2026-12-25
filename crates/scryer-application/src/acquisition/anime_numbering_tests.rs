@@ -3282,5 +3282,366 @@ fn translate_episode_fixture(
     date: Option<NaiveDate>,
 ) -> NumberingResolution {
     let raw = parsed.raw.clone().unwrap_or_default();
-    translate_parsed_episode_numbering(bridge, title, episodes, parsed, &raw, variants, date)
+    translate_parsed_episode_numbering(Some(bridge), title, episodes, parsed, &raw, variants, date)
+}
+
+// ── a release season beside the series-wide number ────────────────────────
+
+/// Consecutive seasons of the given lengths, numbered absolutely throughout.
+fn seasons_with_absolutes(lengths: &[u32]) -> Vec<Episode> {
+    let mut absolute = 0;
+    let mut episodes = Vec::new();
+    for (season, length) in (1..).zip(lengths) {
+        for number in 1..=*length {
+            absolute += 1;
+            episodes.push(episode(
+                &format!("s{season}e{number}"),
+                season,
+                number,
+                Some(absolute),
+                "",
+            ));
+        }
+    }
+    episodes
+}
+
+fn translate_named(
+    title: &Title,
+    bridge: Option<&AnimeNumberingBridge>,
+    episodes: &[Episode],
+    name: &str,
+) -> (NumberingResolution, crate::ParsedReleaseMetadata) {
+    let context = crate::release_parser::build_release_parse_context_for_title(
+        title,
+        episodes,
+        Some(title.facet.as_str()),
+    );
+    let mut parsed = crate::release_parser::parse_release_metadata_for_target(name, &context);
+    let resolution = translate_release_numbering(bridge, title, episodes, &mut parsed, None);
+    (resolution, parsed)
+}
+
+fn placed(
+    title: &Title,
+    bridge: Option<&AnimeNumberingBridge>,
+    episodes: &[Episode],
+    name: &str,
+) -> Vec<String> {
+    translate_named(title, bridge, episodes, name)
+        .0
+        .resolved()
+        .map(|candidate| candidate.episode_ids.clone())
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_release_season_beside_an_absolute_number_finds_the_one_episode() {
+    let airing = title(SERIES_NAME);
+    let mut ended = title(SERIES_NAME);
+    ended.content_status = Some("Ended".into());
+    // The release splits the first catalog season into four of its own.
+    let long = seasons_with_absolutes(&[170, 26]);
+    // The release and the catalog agree on the season, not on the count. Only
+    // a closed season reads that way: the title ended, or a later one exists.
+    let short = seasons_with_absolutes(&[12, 12]);
+    let followed = seasons_with_absolutes(&[12, 12, 1]);
+    for (title, episodes, name, expected) in [
+        (
+            &airing,
+            &long,
+            "Lantern.Verge.S05E173.Black.Harbor.1080p.WEB-DL.AAC2.0.H.264-GRP",
+            vec!["s2e3"],
+        ),
+        (
+            &airing,
+            &long,
+            "Lantern.Verge.S05E177.1080p.WEB-DL.AAC2.0.H.264.DUAL-GRP",
+            vec!["s2e7"],
+        ),
+        (
+            &airing,
+            &long,
+            "Lantern.Verge.S05E173E174.1080p.WEB-DL.H.264-GRP",
+            vec!["s2e3", "s2e4"],
+        ),
+        (
+            &ended,
+            &short,
+            "Lantern.Verge.S02E18.Arch.Keeper.1080p.WEB-DL.H.264-GRP",
+            vec!["s2e6"],
+        ),
+        (
+            &ended,
+            &short,
+            "Lantern.Verge.S02E19.1080p.WEB-DL.H.264-GRP",
+            vec!["s2e7"],
+        ),
+        (
+            &airing,
+            &followed,
+            "Lantern.Verge.S02E18.1080p.WEB-DL.H.264-GRP",
+            vec!["s2e6"],
+        ),
+    ] {
+        let (resolution, parsed) = translate_named(title, None, episodes, name);
+        let candidate = resolution.resolved().unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(candidate.episode_ids, expected, "{name}");
+        // Coverage reads the rewritten parse, so the comparison agrees.
+        let covered = match resolve_release_coverage(&parsed, episodes, &[], None) {
+            ReleaseCoverage::SingleEpisode(id) => vec![id],
+            ReleaseCoverage::EpisodeSet(ids) => ids,
+            other => panic!("{name}: {other:?}"),
+        };
+        assert_eq!(covered, expected, "{name}");
+    }
+}
+
+#[test]
+fn a_season_number_that_may_still_be_literal_is_never_read_as_absolute() {
+    let mut title = title(SERIES_NAME);
+    title.content_status = Some("Ended".into());
+    let mut holed = seasons_with_absolutes(&[12, 26]);
+    holed.retain(|episode| episode.id != "s2e14");
+    for (episodes, name, why) in [
+        (
+            seasons_with_absolutes(&[63]),
+            "Lantern.Verge.S04E04.1080p.WEB-DL-GRP",
+            "merged seasons: 4 is the release season's own episode",
+        ),
+        (
+            seasons_with_absolutes(&[12, 40]),
+            "Lantern.Verge.S04E14.1080p.WEB-DL-GRP",
+            "a merged season could hold a 14th episode",
+        ),
+        (
+            seasons_with_absolutes(&[12, 12]),
+            "Lantern.Verge.S03E14.1080p.WEB-DL-GRP",
+            "the next season may be missing from the catalog",
+        ),
+        (
+            seasons_with_absolutes(&[12, 12]),
+            "Lantern.Verge.S02E13.1080p.WEB-DL-GRP",
+            "the next episode may be missing from the catalog",
+        ),
+        (
+            seasons_with_absolutes(&[12, 12]),
+            "Lantern.Verge.S02E16.1080p.WEB-DL-GRP",
+            "a few episodes may be missing from the catalog",
+        ),
+        (
+            seasons_with_absolutes(&[12, 12, 12]),
+            "Lantern.Verge.S02E18.1080p.WEB-DL-GRP",
+            "the overflow fits the following season",
+        ),
+        (
+            seasons_with_absolutes(&[24, 10]),
+            "Lantern.Verge.S02E17.1080p.WEB-DL-GRP",
+            "absolute 17 belongs to another season",
+        ),
+        (
+            seasons_with_absolutes(&[12, 26]),
+            "Lantern.Verge.S02E14.1080p.WEB-DL-GRP",
+            "the literal episode exists",
+        ),
+        (
+            holed,
+            "Lantern.Verge.S02E14.1080p.WEB-DL-GRP",
+            "a hole inside the season",
+        ),
+        (
+            seasons_with_absolutes(&[170, 26]),
+            "Lantern.Verge.S05E400.1080p.WEB-DL-GRP",
+            "no such absolute",
+        ),
+        (
+            seasons_with_absolutes(&[170, 26]),
+            "Lantern.Verge.S05E196E197.1080p.WEB-DL-GRP",
+            "only half of the range exists",
+        ),
+        (
+            seasons_with_absolutes(&[170, 200, 26]),
+            "Lantern.Verge.S07E370E371.1080p.WEB-DL-GRP",
+            "the range straddles two seasons",
+        ),
+    ] {
+        assert_eq!(
+            translate_named(&title, None, &episodes, name).0,
+            NumberingResolution::Unchanged,
+            "{name}: {why}"
+        );
+    }
+}
+
+/// The newest season of a title that has not ended may still gain episodes, so
+/// a number past its end waits for the catalog however far past it is.
+#[test]
+fn a_number_past_an_open_season_waits_for_the_catalog() {
+    for (lengths, names) in [
+        ([12, 12], ["S02E17", "S02E24"]),
+        ([24, 24], ["S02E29", "S02E48"]),
+        ([12, 24], ["S02E29", "S02E36"]),
+    ] {
+        let episodes = seasons_with_absolutes(&lengths);
+        for status in [None, Some("Continuing"), Some("Upcoming")] {
+            let mut title = title(SERIES_NAME);
+            title.content_status = status.map(Into::into);
+            for name in names {
+                assert_eq!(
+                    translate_named(
+                        &title,
+                        None,
+                        &episodes,
+                        &format!("Lantern.Verge.{name}.1080p.WEB-DL-GRP"),
+                    )
+                    .0,
+                    NumberingResolution::Unchanged,
+                    "{lengths:?} {status:?} {name}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn an_absolute_claimed_by_two_episodes_places_nothing() {
+    let title = title(SERIES_NAME);
+    let mut episodes = seasons_with_absolutes(&[170, 26]);
+    let mut twin = episode("twin", 3, 3, Some(173), "");
+    twin.tmdb_id = Some("9".into());
+    episodes.push(twin);
+    assert!(
+        placed(
+            &title,
+            None,
+            &episodes,
+            "Lantern.Verge.S06E173.1080p.WEB-DL-GRP"
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn only_an_anime_on_automatic_numbering_reads_a_season_absolute() {
+    let episodes = seasons_with_absolutes(&[170, 26]);
+    let name = "Lantern.Verge.S05E173.1080p.WEB-DL-GRP";
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    assert!(placed(&series, None, &episodes, name).is_empty());
+    for setting in ["official", "alternate", "dvd"] {
+        let mut pinned = title(SERIES_NAME);
+        pinned.tags = vec![format!("scryer:release-numbering:{setting}")];
+        assert!(
+            placed(&pinned, None, &episodes, name).is_empty(),
+            "{setting}"
+        );
+    }
+}
+
+/// A stored order keeps its precedence: it answers first, and a season it
+/// describes is never re-read as an absolute even when its reading is not
+/// proven enough to apply.
+#[test]
+fn a_release_order_outranks_the_season_absolute_reading() {
+    let mut title = title(SERIES_NAME);
+    title.content_status = Some("Ended".into());
+    let episodes = seasons_with_absolutes(&[12, 12]);
+    let name = "Lantern.Verge.S02E18.1080p.WEB-DL-GRP";
+    let mut order = bridge();
+    order.source = NumberingBridgeSource::TmdbRelease;
+    order.seasons.truncate(1);
+    order.seasons[0].index = 2;
+    order.seasons[0].titles.clear();
+    order.seasons[0].ranges = vec![AnimeCommunitySeasonRange {
+        community_episode_start: 1,
+        community_episode_end: Some(24),
+        tvdb_season: 1,
+        tvdb_episode_start: 1,
+        tvdb_episode_end: Some(24),
+    }];
+    assert!(placed(&title, Some(&order), &episodes, name).is_empty());
+
+    // The same order says nothing about a number past its own season.
+    order.seasons[0].ranges[0].community_episode_end = Some(12);
+    order.seasons[0].ranges[0].tvdb_episode_end = Some(12);
+    assert_eq!(placed(&title, Some(&order), &episodes, name), ["s2e6"]);
+
+    // And where it does place the season, its answer stands.
+    let merged = seasons_with_absolutes(&[170, 26]);
+    order.seasons[0].index = 5;
+    order.seasons[0].ranges[0] = AnimeCommunitySeasonRange {
+        community_episode_start: 173,
+        community_episode_end: Some(196),
+        tvdb_season: 2,
+        tvdb_episode_start: 1,
+        tvdb_episode_end: Some(24),
+    };
+    assert_eq!(
+        placed(
+            &title,
+            Some(&order),
+            &merged,
+            "Lantern.Verge.S05E173.1080p.WEB-DL-GRP"
+        ),
+        ["s2e1"]
+    );
+}
+
+#[test]
+fn psc106_release_pack_projection_requires_every_catalog_episode() {
+    let mut series = title(SERIES_NAME);
+    series.facet = MediaFacet::Series;
+    let bridge = tmdb_release_bridge();
+    let catalog = (14..=28)
+        .map(|number| episode(&format!("ep-{number}"), 1, number, None, ""))
+        .collect::<Vec<_>>();
+    let projection = tmdb_release_season_pack(&bridge, &series, &catalog, 2).unwrap();
+    assert_eq!(projection.season, 1);
+    assert_eq!(
+        projection.episode_ids,
+        catalog
+            .iter()
+            .map(|episode| episode.id.clone())
+            .collect::<Vec<_>>()
+    );
+    assert!(tmdb_release_season_pack(&bridge, &series, &catalog[1..], 2).is_none());
+    assert!(tmdb_release_season_pack(&Default::default(), &series, &catalog, 2).is_none());
+}
+
+/// A release season the catalog does not have, `S05`, read two ways at once:
+/// the pack by the stored release order, and a member that counts from the
+/// start of the series by its absolute number. Neither takes the other's place.
+#[test]
+fn a_release_pack_and_a_season_absolute_share_a_season_the_catalog_lacks() {
+    let title = title(SERIES_NAME);
+    let episodes = seasons_with_absolutes(&[170, 26]);
+    let mut order = tmdb_release_bridge();
+    order.seasons[0].index = 5;
+    order.seasons[0].episode_count = Some(24);
+    order.seasons[0].ranges[0] = AnimeCommunitySeasonRange {
+        community_episode_start: 1,
+        community_episode_end: Some(24),
+        tvdb_season: 2,
+        tvdb_episode_start: 1,
+        tvdb_episode_end: Some(24),
+    };
+    let pack = "Lantern.Verge.S05.COMPLETE.1080p.WEB-DL-GRP";
+    let single = "Lantern.Verge.S05E173.1080p.WEB-DL-GRP";
+    let projected = (1..=24)
+        .map(|number| format!("s2e{number}"))
+        .collect::<Vec<_>>();
+
+    let projection = tmdb_release_season_pack(&order, &title, &episodes, 5).unwrap();
+    assert_eq!(projection.kind, NumberingCandidateKind::TmdbRelease);
+    assert_eq!(projection.season, 2);
+    assert_eq!(projection.episode_ids, projected);
+    assert_eq!(placed(&title, Some(&order), &episodes, pack), projected);
+    assert_eq!(placed(&title, Some(&order), &episodes, single), ["s2e3"]);
+
+    // An order that does not describe the season projects no pack of it: the
+    // absolute reading places single episodes, never a whole season.
+    order.seasons[0].index = 6;
+    assert!(tmdb_release_season_pack(&order, &title, &episodes, 5).is_none());
+    assert!(placed(&title, Some(&order), &episodes, pack).is_empty());
+    assert_eq!(placed(&title, Some(&order), &episodes, single), ["s2e3"]);
 }

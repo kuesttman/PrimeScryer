@@ -5061,6 +5061,43 @@ const nb: LocaleDictionary = {
   "dashboard.sourceImports": "importer",
   "dashboard.sourcePlugins": "programtillegg",
   "dashboard.sourceIndexers": "indeksere",
+  "dashboard.sourceJobs": "jobber",
+  "dashboard.sourceCatalogSources": "katalogkilder",
+  "dashboard.sourceSystem": "system",
+  "dashboard.ops.queueTitle": "Trenger deg",
+  "dashboard.ops.queueEmpty": "Ingenting venter på deg.",
+  "dashboard.ops.groupBroken": "Ute av drift",
+  "dashboard.ops.groupWaiting": "Venter på en avgjørelse",
+  "dashboard.ops.servicesFailing": "Bakgrunnstjenester med feil",
+  "dashboard.ops.servicesFailingHint":
+    "Den siste gjennomgangen mislyktes. De prøver igjen selv.",
+  "dashboard.ops.rootsUnreachable": "Rotmapper svarer ikke",
+  "dashboard.ops.rootsUnreachableHint":
+    "Ledig plass kunne ikke leses. Monteringen kan være nede.",
+  "dashboard.ops.sourcesFailing": "Katalogkilder med feil",
+  "dashboard.ops.sourcesFailingHint":
+    "Den siste synkroniseringen eller sammenligningen mislyktes.",
+  "dashboard.ops.jobsFailed": "Mislykkede jobber",
+  "dashboard.ops.jobsFailedHint":
+    "Langvarige jobber som mislyktes, og som ingen har avvist.",
+  "dashboard.ops.scansFailed": "Mislykkede biblioteksskanninger",
+  "dashboard.ops.scansFailedHint": "Den siste skanningen mislyktes.",
+  "dashboard.ops.jobsPaused": "Jobber på pause",
+  "dashboard.ops.jobsPausedHint": "De venter til noen gjenopptar dem.",
+  "dashboard.ops.pendingImportsHint":
+    "Mapper og filer som en skanning ikke klarte å knytte til en tittel.",
+  "dashboard.ops.uncertainOffers": "Usikre tilbud",
+  "dashboard.ops.uncertainOffersHint":
+    "Tilbud som sammenligningen ikke klarte å matche med sikkerhet, av {{total}} sammenlignede.",
+  "dashboard.ops.runningTitle": "Kjører nå",
+  "dashboard.ops.runningEmpty": "Ingenting kjører.",
+  "dashboard.ops.progressOf": "{{done}} av {{total}}",
+  "dashboard.ops.stalled": "Ingen fremdrift på {{age}}",
+  "dashboard.ops.queuedJobs": "Jobber i kø",
+  "dashboard.ops.partialError": "Denne delen kunne ikke leses.",
+  "dashboard.ops.retryPart": "Prøv på nytt: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Bare de første {{count}} katalogkildene kontrolleres.",
   "dashboard.pluginUpdateCount": "{{count}} oppdateringer av programtillegg",
   "dashboard.pluginUpdateCountOne": "1 oppdatering av programtillegg",
   "dashboard.pluginBreaking": "Inkompatibel",
@@ -14125,6 +14162,58 @@ const nb: LocaleDictionary = {
     "Filene bruker fellesskapets sesonger",
   "pendingImports.layoutChoice.failed":
     "Kunne ikke lagre biblioteknummereringen.",
+  "pendingImports.review.start": "Gå gjennom én om gangen",
+  "pendingImports.review.backToList": "Tilbake til listen",
+  "pendingImports.review.position": "Går gjennom {{current}} av {{total}}",
+  "pendingImports.review.skip": "Hopp over",
+  "pendingImports.review.dossierTitle": "Filens dossier",
+  "pendingImports.review.queuedSince": "I køen siden",
+  "pendingImports.review.scannerRead": "Hva skanningen leste",
+  "pendingImports.review.readQuery": "Søketekst",
+  "pendingImports.review.readPathId": "ID i banen",
+  "pendingImports.review.scannerSearches": "Skanningens søk",
+  "pendingImports.review.attemptNoResults": "ingen resultater",
+  "pendingImports.review.attemptResultsOne": "1 resultat",
+  "pendingImports.review.attemptResultsOther": "{{count}} resultater",
+  "pendingImports.review.titleQuestion": "Hvilken tittel er dette?",
+  "pendingImports.review.episodeQuestion": "Hvilken episode er dette?",
+  "pendingImports.review.otherQuestion": "En annen type avgjørelse",
+  "pendingImports.review.otherHelp":
+    "Dette elementet trenger en avgjørelse om mappe eller nummerering, ikke om identitet. Det løses i listen.",
+  "pendingImports.review.showInList": "Vis i listen",
+  "pendingImports.review.scannerSuggestion": "Skanningens forslag",
+  "pendingImports.review.noSuggestion":
+    "Skanningen har ikke noe forslag for denne filen.",
+  "pendingImports.review.acceptSuggestion": "Godta forslaget",
+  "pendingImports.review.chooseOther": "Velg andre episoder",
+  "pendingImports.review.markUnknown": "Merk som ukjent",
+  "pendingImports.review.unknownConfirmTitle": "Merke som ukjent?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Elementet flyttes til Ignorerte importer. Ingen fil blir flyttet, omdøpt eller slettet, og det kan fortsatt matches senere.",
+  "pendingImports.review.resolvedElsewhere":
+    "Noen andre har allerede løst dette elementet. Køen er oppdatert.",
+  "pendingImports.review.shortcuts": "Hurtigtaster",
+  "pendingImports.review.shortcutItem": "Hopp over / forrige",
+  "pendingImports.review.shortcutCandidate": "Kandidat",
+  "pendingImports.review.shortcutAccept": "Godta",
+  "pendingImports.review.shortcutUnknown": "Ukjent",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidat {{current}} av {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Å knytte dette elementet til en tittel krever tillatelsen «{{permission}}» i dette biblioteket. Du kan hoppe over det eller merke det som ukjent.",
+  "pendingImports.review.evidence.pathId": "ID-en i banen stemmer: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Året stemmer: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Året avviker: {{candidate}}, filen sier {{file}}",
+  "pendingImports.review.evidence.scanResult": "Funnet av skanningen",
+  "pendingImports.reason.episode_lookup_failed":
+    "Tittelen er kjent, men episoden kunne ikke identifiseres",
+  "pendingImports.reason.no_metadata_search_results":
+    "Metadatasøket ga ingen resultater",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Metadatasøket ga kandidater, men ingen kunne godtas automatisk",
+  "pendingImports.reason.metadata_search_failed":
+    "Metadatasøket mislyktes under skanningen",
   "settings.lifecycleExecutionReason.playbackHold":
     "Holdt tilbake: denne tittelen spilles av på en medieserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":

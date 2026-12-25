@@ -4724,6 +4724,43 @@ const nl: LocaleDictionary = {
   "dashboard.sourceImports": "imports",
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexers",
+  "dashboard.sourceJobs": "taken",
+  "dashboard.sourceCatalogSources": "catalogusbronnen",
+  "dashboard.sourceSystem": "systeem",
+  "dashboard.ops.queueTitle": "Heeft jou nodig",
+  "dashboard.ops.queueEmpty": "Er wacht niets op jou.",
+  "dashboard.ops.groupBroken": "Defect",
+  "dashboard.ops.groupWaiting": "Wacht op een beslissing",
+  "dashboard.ops.servicesFailing": "Achtergronddiensten met fouten",
+  "dashboard.ops.servicesFailingHint":
+    "Hun laatste ronde is mislukt. Ze proberen het vanzelf opnieuw.",
+  "dashboard.ops.rootsUnreachable": "Rootmappen die niet reageren",
+  "dashboard.ops.rootsUnreachableHint":
+    "De vrije ruimte kon niet worden gelezen. Mogelijk is de koppeling weggevallen.",
+  "dashboard.ops.sourcesFailing": "Catalogusbronnen met fouten",
+  "dashboard.ops.sourcesFailingHint":
+    "De laatste synchronisatie of vergelijking is mislukt.",
+  "dashboard.ops.jobsFailed": "Mislukte taken",
+  "dashboard.ops.jobsFailedHint":
+    "Langlopende taken die zijn mislukt en die niemand heeft gesloten.",
+  "dashboard.ops.scansFailed": "Mislukte bibliotheekscans",
+  "dashboard.ops.scansFailedHint": "De meest recente scan is mislukt.",
+  "dashboard.ops.jobsPaused": "Gepauzeerde taken",
+  "dashboard.ops.jobsPausedHint": "Ze wachten tot iemand ze hervat.",
+  "dashboard.ops.pendingImportsHint":
+    "Mappen en bestanden die een scan niet aan een titel kon koppelen.",
+  "dashboard.ops.uncertainOffers": "Onzeker aanbod",
+  "dashboard.ops.uncertainOffersHint":
+    "Aanbod dat de vergelijking niet met zekerheid kon koppelen, van {{total}} vergeleken.",
+  "dashboard.ops.runningTitle": "Nu bezig",
+  "dashboard.ops.runningEmpty": "Er loopt nu niets.",
+  "dashboard.ops.progressOf": "{{done}} van {{total}}",
+  "dashboard.ops.stalled": "Geen voortgang sinds {{age}}",
+  "dashboard.ops.queuedJobs": "Taken in de wachtrij",
+  "dashboard.ops.partialError": "Dit onderdeel kon niet worden gelezen.",
+  "dashboard.ops.retryPart": "Opnieuw proberen: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Alleen de eerste {{count}} catalogusbronnen worden gecontroleerd.",
   "dashboard.pluginUpdateCount": "{{count}} plugin-updates",
   "dashboard.pluginUpdateCountOne": "1 plugin-update",
   "dashboard.pluginBreaking": "Incompatibel",
@@ -13754,6 +13791,58 @@ const nl: LocaleDictionary = {
     "Bestanden gebruiken communityseizoenen",
   "pendingImports.layoutChoice.failed":
     "Opslaan van de bibliotheeknummering mislukt.",
+  "pendingImports.review.start": "Eén voor één nalopen",
+  "pendingImports.review.backToList": "Terug naar de lijst",
+  "pendingImports.review.position": "{{current}} van {{total}} nalopen",
+  "pendingImports.review.skip": "Overslaan",
+  "pendingImports.review.dossierTitle": "Dossier van het bestand",
+  "pendingImports.review.queuedSince": "In de wachtrij sinds",
+  "pendingImports.review.scannerRead": "Wat de scan heeft gelezen",
+  "pendingImports.review.readQuery": "Zoektekst",
+  "pendingImports.review.readPathId": "Id in het pad",
+  "pendingImports.review.scannerSearches": "Zoekopdrachten van de scan",
+  "pendingImports.review.attemptNoResults": "geen resultaten",
+  "pendingImports.review.attemptResultsOne": "1 resultaat",
+  "pendingImports.review.attemptResultsOther": "{{count}} resultaten",
+  "pendingImports.review.titleQuestion": "Welke titel is dit?",
+  "pendingImports.review.episodeQuestion": "Welke aflevering is dit?",
+  "pendingImports.review.otherQuestion": "Een ander soort beslissing",
+  "pendingImports.review.otherHelp":
+    "Dit item vraagt om een beslissing over de map of de nummering, niet over de identiteit. Dat gebeurt in de lijst.",
+  "pendingImports.review.showInList": "In de lijst tonen",
+  "pendingImports.review.scannerSuggestion": "Suggestie van de scan",
+  "pendingImports.review.noSuggestion":
+    "De scan heeft geen suggestie voor dit bestand.",
+  "pendingImports.review.acceptSuggestion": "Suggestie accepteren",
+  "pendingImports.review.chooseOther": "Andere afleveringen kiezen",
+  "pendingImports.review.markUnknown": "Als onbekend markeren",
+  "pendingImports.review.unknownConfirmTitle": "Als onbekend markeren?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Het item gaat naar Genegeerde imports. Er wordt geen bestand verplaatst, hernoemd of verwijderd, en het kan later nog worden gematcht.",
+  "pendingImports.review.resolvedElsewhere":
+    "Iemand anders heeft dit item al opgelost. De wachtrij is vernieuwd.",
+  "pendingImports.review.shortcuts": "Sneltoetsen",
+  "pendingImports.review.shortcutItem": "Overslaan / vorige",
+  "pendingImports.review.shortcutCandidate": "Kandidaat",
+  "pendingImports.review.shortcutAccept": "Accepteren",
+  "pendingImports.review.shortcutUnknown": "Onbekend",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidaat {{current}} van {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Voor het koppelen van dit item aan een titel is in deze bibliotheek de machtiging ‘{{permission}}’ nodig. Je kunt het overslaan of als onbekend markeren.",
+  "pendingImports.review.evidence.pathId": "Id in het pad komt overeen: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Jaar komt overeen: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Jaar wijkt af: {{candidate}}, het bestand zegt {{file}}",
+  "pendingImports.review.evidence.scanResult": "Gevonden door de scan",
+  "pendingImports.reason.episode_lookup_failed":
+    "De titel is bekend, maar de aflevering kon niet worden bepaald",
+  "pendingImports.reason.no_metadata_search_results":
+    "Het zoeken naar metadata leverde geen resultaten op",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Het zoeken naar metadata leverde kandidaten op, maar geen ervan kon automatisch worden geaccepteerd",
+  "pendingImports.reason.metadata_search_failed":
+    "Het zoeken naar metadata is mislukt tijdens de scan",
   "settings.lifecycleExecutionReason.playbackHold":
     "Aangehouden: deze titel wordt afgespeeld op een mediaserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":

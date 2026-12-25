@@ -5105,6 +5105,44 @@ const pl: LocaleDictionary = {
   "dashboard.sourceImports": "importy",
   "dashboard.sourcePlugins": "wtyczki",
   "dashboard.sourceIndexers": "indeksery",
+  "dashboard.sourceJobs": "zadania",
+  "dashboard.sourceCatalogSources": "źródła katalogu",
+  "dashboard.sourceSystem": "system",
+  "dashboard.ops.queueTitle": "Czeka na ciebie",
+  "dashboard.ops.queueEmpty": "Nic na ciebie nie czeka.",
+  "dashboard.ops.groupBroken": "Nie działa",
+  "dashboard.ops.groupWaiting": "Czeka na decyzję",
+  "dashboard.ops.servicesFailing": "Usługi w tle z błędami",
+  "dashboard.ops.servicesFailingHint":
+    "Ich ostatni przebieg się nie powiódł. Same ponawiają próbę.",
+  "dashboard.ops.rootsUnreachable": "Foldery główne nie odpowiadają",
+  "dashboard.ops.rootsUnreachableHint":
+    "Nie udało się odczytać wolnego miejsca. Zasób może być odmontowany.",
+  "dashboard.ops.sourcesFailing": "Źródła katalogu z błędami",
+  "dashboard.ops.sourcesFailingHint":
+    "Ostatnia synchronizacja lub porównanie nie powiodło się.",
+  "dashboard.ops.jobsFailed": "Nieudane zadania",
+  "dashboard.ops.jobsFailedHint":
+    "Długotrwałe zadania, które się nie powiodły i których nikt nie zamknął.",
+  "dashboard.ops.scansFailed": "Nieudane skanowania biblioteki",
+  "dashboard.ops.scansFailedHint":
+    "Ostatnie skanowanie zakończyło się niepowodzeniem.",
+  "dashboard.ops.jobsPaused": "Wstrzymane zadania",
+  "dashboard.ops.jobsPausedHint": "Czekają, aż ktoś je wznowi.",
+  "dashboard.ops.pendingImportsHint":
+    "Foldery i pliki, których skanowanie nie zdołało powiązać z tytułem.",
+  "dashboard.ops.uncertainOffers": "Niepewne oferty",
+  "dashboard.ops.uncertainOffersHint":
+    "Oferty, których porównanie nie zdołało pewnie dopasować. Porównano łącznie: {{total}}.",
+  "dashboard.ops.runningTitle": "Trwa teraz",
+  "dashboard.ops.runningEmpty": "Nic teraz nie trwa.",
+  "dashboard.ops.progressOf": "{{done}} z {{total}}",
+  "dashboard.ops.stalled": "Brak postępu od {{age}}",
+  "dashboard.ops.queuedJobs": "Zadania w kolejce",
+  "dashboard.ops.partialError": "Nie udało się odczytać tej części.",
+  "dashboard.ops.retryPart": "Ponów: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Sprawdzane są tylko pierwsze źródła katalogu (maksymalnie {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} aktualizacji wtyczek",
   "dashboard.pluginUpdateCount.one": "{{count}} aktualizacja wtyczki",
   "dashboard.pluginUpdateCount.few": "{{count}} aktualizacje wtyczek",
@@ -14226,6 +14264,60 @@ const pl: LocaleDictionary = {
     "Pliki używają sezonów społecznościowych",
   "pendingImports.layoutChoice.failed":
     "Nie udało się zapisać numeracji biblioteki.",
+  "pendingImports.review.start": "Sprawdzaj po kolei",
+  "pendingImports.review.backToList": "Wróć do listy",
+  "pendingImports.review.position": "Sprawdzanie {{current}} z {{total}}",
+  "pendingImports.review.skip": "Pomiń",
+  "pendingImports.review.dossierTitle": "Dossier pliku",
+  "pendingImports.review.queuedSince": "W kolejce od",
+  "pendingImports.review.scannerRead": "Co odczytało skanowanie",
+  "pendingImports.review.readQuery": "Szukany tekst",
+  "pendingImports.review.readPathId": "Identyfikator w ścieżce",
+  "pendingImports.review.scannerSearches":
+    "Wyszukiwania wykonane przez skanowanie",
+  "pendingImports.review.attemptNoResults": "brak wyników",
+  "pendingImports.review.attemptResultsOne": "1 wynik",
+  "pendingImports.review.attemptResultsOther": "Wyniki: {{count}}",
+  "pendingImports.review.titleQuestion": "Który to tytuł?",
+  "pendingImports.review.episodeQuestion": "Który to odcinek?",
+  "pendingImports.review.otherQuestion": "Inny rodzaj decyzji",
+  "pendingImports.review.otherHelp":
+    "Ta pozycja wymaga decyzji o folderze lub numeracji, a nie o tożsamości. Rozwiązuje się ją na liście.",
+  "pendingImports.review.showInList": "Pokaż na liście",
+  "pendingImports.review.scannerSuggestion": "Sugestia skanowania",
+  "pendingImports.review.noSuggestion":
+    "Skanowanie nie ma sugestii dla tego pliku.",
+  "pendingImports.review.acceptSuggestion": "Przyjmij sugestię",
+  "pendingImports.review.chooseOther": "Wybierz inne odcinki",
+  "pendingImports.review.markUnknown": "Oznacz jako nieznane",
+  "pendingImports.review.unknownConfirmTitle": "Oznaczyć jako nieznane?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Pozycja trafi do Zignorowanych importów. Żaden plik nie zostanie przeniesiony, przemianowany ani usunięty, a pozycję nadal można później dopasować.",
+  "pendingImports.review.resolvedElsewhere":
+    "Ktoś inny już rozwiązał tę pozycję. Kolejka została odświeżona.",
+  "pendingImports.review.shortcuts": "Skróty klawiszowe",
+  "pendingImports.review.shortcutItem": "Pomiń / poprzednia",
+  "pendingImports.review.shortcutCandidate": "Kandydat",
+  "pendingImports.review.shortcutAccept": "Przyjmij",
+  "pendingImports.review.shortcutUnknown": "Nieznane",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandydat {{current}} z {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Przypisanie tego elementu do tytułu wymaga w tej bibliotece uprawnienia „{{permission}}”. Możesz go pominąć lub oznaczyć jako nieznany.",
+  "pendingImports.review.evidence.pathId":
+    "Identyfikator w ścieżce się zgadza: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Rok się zgadza: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Rok się różni: {{candidate}}, plik podaje {{file}}",
+  "pendingImports.review.evidence.scanResult": "Znalezione przez skanowanie",
+  "pendingImports.reason.episode_lookup_failed":
+    "Tytuł jest znany, ale nie udało się ustalić odcinka",
+  "pendingImports.reason.no_metadata_search_results":
+    "Wyszukiwanie metadanych nie zwróciło wyników",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Wyszukiwanie metadanych zwróciło kandydatów, ale żadnego nie można było przyjąć automatycznie",
+  "pendingImports.reason.metadata_search_failed":
+    "Wyszukiwanie metadanych nie powiodło się podczas skanowania",
   "settings.lifecycleExecutionReason.playbackHold":
     "Zatrzymane: ten tytuł jest odtwarzany na serwerze multimediów.",
   "settings.lifecycleExecutionReason.playbackUnknown":

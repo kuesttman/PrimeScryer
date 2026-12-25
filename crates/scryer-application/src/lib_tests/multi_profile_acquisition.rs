@@ -665,6 +665,7 @@ struct SeriesPackFixture {
     added: ProfileSlot,
     episode_ids: Vec<String>,
     submissions: Arc<TrackingDownloadSubmissionRepo>,
+    download_client: Arc<StubDownloadClient>,
     media_files: Arc<MockMediaFileRepo>,
     wanted: Arc<TrackingAcquisitionScopeStateRepo>,
     indexer: Arc<TrackingIndexerClient>,
@@ -762,8 +763,9 @@ async fn series_profiles_fixture_with_alias(
     let indexer = Arc::new(indexer.stamping_indexer_ids());
     let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let download_client = Arc::new(StubDownloadClient::default().with_unique_job_ids());
     let (app, user, _, repos) = bootstrap_acquisition_tracking_with_profiles(
-        Arc::new(StubDownloadClient::default().with_unique_job_ids()),
+        download_client.clone(),
         submissions.clone(),
         Arc::new(TrackingPendingReleaseRepo::default()),
         wanted.clone(),
@@ -888,6 +890,7 @@ async fn series_profiles_fixture_with_alias(
         added,
         episode_ids,
         submissions,
+        download_client,
         media_files: repos.media_files,
         wanted,
         indexer,
@@ -2705,4 +2708,940 @@ async fn a_main_only_rss_season_pack_is_grabbed() {
         submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
         vec![pack.to_string()]
     );
+}
+
+const RELEASE_PACK_S01: &str = "Mapped.Reef.S01.COMPLETE.1080p.WEB-DL-GRP";
+const RELEASE_PACK_S02: &str = "Mapped.Reef.S02.COMPLETE.1080p.WEB-DL-GRP";
+
+fn four_episode_release_bridge() -> scryer_domain::NumberingBridge {
+    let mut bridge = psc77_release_bridge();
+    for (index, season) in bridge.seasons.iter_mut().enumerate() {
+        let start = if index == 0 { 1 } else { 3 };
+        season.episode_count = Some(2);
+        season.ranges[0].community_episode_end = Some(2);
+        season.ranges[0].tvdb_episode_start = start;
+        season.ranges[0].tvdb_episode_end = Some(start + 1);
+    }
+    bridge
+}
+
+async fn mapped_release_pack_fixture(script: SeasonPackScript, added: bool) -> SeriesPackFixture {
+    series_profiles_fixture(SeriesProfilesSetup {
+        name: "Mapped Reef",
+        main_profile: cutoff_projection_test_profile("p1080", "1080P"),
+        added_profile: added.then(|| cutoff_projection_test_profile("added1080", "1080P")),
+        seasons: 1,
+        main_wants: &whole_series(1),
+        added_wants: if added { &[(1, 3), (1, 4)] } else { &[] },
+        indexer: TrackingIndexerClient {
+            scripted_season_packs: Some(script),
+            ..TrackingIndexerClient::default().reporting_routed_indexers_fired()
+        },
+    })
+    .await
+}
+
+async fn install_release_bridge(app: &AppUseCase, title_id: &str) {
+    app.services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(title_id, Some(&four_episode_release_bridge()))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn release_season_pack_submits_only_the_projected_missing_episodes() {
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    fixture.app.run_background_acquisition_cycle_once().await;
+    assert_eq!(
+        query_scopes(&fixture.indexer)
+            .await
+            .into_iter()
+            .filter(|(_, episode)| episode.is_none())
+            .collect::<Vec<_>>(),
+        [(None, None), (Some(1), None), (Some(2), None)],
+    );
+    let mut expected = fixture.episode_ids[2..].to_vec();
+    expected.sort_unstable();
+    let rows = fixture.submissions.store.lock().await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].scope,
+        SubmissionScope::EpisodeSet {
+            episode_ids: expected
+        }
+    );
+    assert_eq!(rows[0].source_title.as_deref(), Some(RELEASE_PACK_S02));
+}
+
+#[tokio::test]
+async fn release_season_pack_ignores_an_unmonitored_projection() {
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .set_episodes_monitored(&fixture.episode_ids[2..], false)
+        .await
+        .unwrap();
+    fixture.app.run_background_acquisition_cycle_once().await;
+    let calls = query_scopes(&fixture.indexer).await;
+    assert!(calls.contains(&(Some(1), None)));
+    assert!(!calls.contains(&(Some(2), None)));
+    assert!(fixture.submissions.store.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn release_season_pack_converges_independently_when_the_bridge_arrives() {
+    let fixture = mapped_release_pack_fixture(Arc::new(Mutex::new(HashMap::new())), false).await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+    app.run_background_acquisition_cycle_once().await;
+    assert_eq!(
+        query_scopes(&fixture.indexer).await,
+        [
+            (None, None),
+            (Some(1), None),
+            (Some(1), Some(1)),
+            (Some(1), Some(1)),
+            (Some(1), Some(2)),
+            (Some(1), Some(2)),
+            (Some(1), Some(3)),
+            (Some(1), Some(3)),
+            (Some(1), Some(4)),
+            (Some(1), Some(4)),
+        ]
+    );
+    install_release_bridge(&app, &fixture.title.id).await;
+    fixture.indexer.searches.lock().await.clear();
+    app.run_background_acquisition_cycle_once().await;
+    assert_eq!(query_scopes(&fixture.indexer).await, [(Some(2), None)]);
+    let key = crate::acquisition::convergence::convergence_scope_key(
+        &SubmissionScope::EpisodeSet {
+            episode_ids: fixture.episode_ids[2..].to_vec(),
+        },
+        &fixture.title.id,
+    )
+    .unwrap();
+    assert!(!coverage.indexers_for_scope(&key).await.is_empty());
+
+    fixture.indexer.searches.lock().await.clear();
+    app.run_background_acquisition_cycle_once().await;
+    assert!(query_scopes(&fixture.indexer).await.is_empty());
+}
+
+#[tokio::test]
+async fn failed_release_pack_cooldown_does_not_cover_the_release_scope() {
+    let fixture = mapped_release_pack_fixture(Arc::new(Mutex::new(HashMap::new())), false).await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_blocklist_repo(blocklist.clone())
+            .with_scope_indexer_coverage_store(coverage.clone())
+    });
+    app.services
+        .workflow
+        .blocklist_repo
+        .block(&NewBlocklistEntry {
+            title_id: fixture.title.id.clone(),
+            release_name: RELEASE_PACK_S02.into(),
+            indexer_id: String::new(),
+            info_hash: None,
+            reason: None,
+        })
+        .await
+        .unwrap();
+
+    app.run_background_acquisition_cycle_once().await;
+    let calls = query_scopes(&fixture.indexer).await;
+    assert!(calls.contains(&(Some(1), None)));
+    assert!(!calls.contains(&(Some(2), None)));
+    assert!(
+        !coverage
+            .recorded()
+            .await
+            .iter()
+            .any(|(scope, ..)| scope.starts_with("episode_set:"))
+    );
+
+    blocklist.entries.lock().await[0].created_at = "2000-01-01T00:00:00Z".into();
+    fixture.indexer.searches.lock().await.clear();
+    app.run_background_acquisition_cycle_once().await;
+    assert_eq!(query_scopes(&fixture.indexer).await, [(Some(2), None)]);
+}
+
+#[tokio::test]
+async fn literal_season_pack_gets_the_first_attempt_before_release_season_pack() {
+    let scripts = Arc::new(Mutex::new(HashMap::from([
+        (1, vec![RELEASE_PACK_S01.into()]),
+        (2, vec![RELEASE_PACK_S02.into()]),
+    ])));
+    let fixture = mapped_release_pack_fixture(scripts, false).await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let client = Arc::new(StubDownloadClient::default());
+    client
+        .set_submit_error(Some(StubSubmitError::Repository(
+            "synthetic failure".into(),
+        )))
+        .await;
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_download_client(client.clone()));
+    app.run_background_acquisition_cycle_once().await;
+    assert!(
+        query_scopes(&fixture.indexer)
+            .await
+            .contains(&(Some(1), None))
+    );
+    assert!(
+        !query_scopes(&fixture.indexer)
+            .await
+            .contains(&(Some(2), None))
+    );
+
+    client.set_submit_error(None).await;
+    fixture.indexer.searches.lock().await.clear();
+    app.run_background_acquisition_cycle_once().await;
+    assert!(
+        query_scopes(&fixture.indexer)
+            .await
+            .contains(&(Some(2), None))
+    );
+}
+
+#[tokio::test]
+async fn release_season_pack_occupancy_is_local_to_the_profile() {
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
+        true,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .extend(
+            fixture.episode_ids[2..]
+                .iter()
+                .map(|episode_id| TitleMediaFile {
+                    id: Id::new().0,
+                    title_id: fixture.title.id.clone(),
+                    file_path: format!("/synthetic/{episode_id}.mkv"),
+                    size_bytes: 1_024,
+                    episode_id: Some(episode_id.clone()),
+                    role: crate::MediaFileRole::Primary,
+                    profile_slot: ProfileSlot::main(),
+                    ..TitleMediaFile::default()
+                }),
+        );
+    fixture.app.run_background_acquisition_cycle_once().await;
+    assert_eq!(
+        query_scopes(&fixture.indexer)
+            .await
+            .iter()
+            .filter(|query| **query == (Some(2), None))
+            .count(),
+        1,
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        [RELEASE_PACK_S02]
+    );
+}
+
+#[tokio::test]
+async fn release_pack_budget_leaves_the_ninth_title_due_for_next_cycle() {
+    let fixture = mapped_release_pack_fixture(Arc::new(Mutex::new(HashMap::new())), false).await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage));
+    let catalog = &app.services.catalog.shows;
+    let template = catalog
+        .list_episodes_for_title(&fixture.title.id)
+        .await
+        .unwrap();
+    let collection = catalog
+        .list_collections_for_title(&fixture.title.id)
+        .await
+        .unwrap()
+        .remove(0);
+    install_release_bridge(&app, &fixture.title.id).await;
+    let user = test_admin_user();
+    for index in 1..=8 {
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: format!("Mapped Reef {index}"),
+                    monitored: true,
+                    facet: MediaFacet::Series,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let season = catalog
+            .create_collection(Collection {
+                id: Id::new().0,
+                title_id: title.id.clone(),
+                ..collection.clone()
+            })
+            .await
+            .unwrap();
+        for episode in &template {
+            let episode = catalog
+                .create_episode(Episode {
+                    id: Id::new().0,
+                    title_id: title.id.clone(),
+                    collection_id: Some(season.id.clone()),
+                    ..episode.clone()
+                })
+                .await
+                .unwrap();
+            // The missing-scope double derives its targets from these rows.
+            fixture
+                .wanted
+                .upsert_acquisition_scope_state(&AcquisitionScopeState {
+                    episode_id: Some(episode.id.clone()),
+                    collection_id: Some(season.id.clone()),
+                    season_number: episode.season_number.clone(),
+                    episode_number: episode.episode_number.clone(),
+                    media_type: "episode".to_string(),
+                    title_facet: Some("series".to_string()),
+                    ..movie_wanted_row(&title, ProfileSlot::main())
+                })
+                .await
+                .unwrap();
+        }
+        install_release_bridge(&app, &title.id).await;
+    }
+
+    app.run_background_acquisition_cycle_once().await;
+    let first = std::mem::take(&mut *fixture.indexer.searches.lock().await);
+    let asked = first
+        .iter()
+        .filter(|query| query.season == Some(2) && query.episode.is_none())
+        .map(|query| query.query.as_str())
+        .collect::<HashSet<_>>();
+    assert_eq!(asked.len(), 8);
+    app.run_background_acquisition_cycle_once().await;
+    let calls = fixture.indexer.searches.lock().await;
+    let release_queries = calls
+        .iter()
+        .filter(|query| query.season == Some(2) && query.episode.is_none())
+        .collect::<Vec<_>>();
+    assert_eq!(release_queries.len(), 1);
+    assert!(!asked.contains(release_queries[0].query.as_str()));
+}
+
+async fn assert_release_pack_was_not_searched(
+    fixture: &SeriesPackFixture,
+    coverage: &RecordingScopeIndexerCoverageRepo,
+) {
+    assert!(
+        !query_scopes(&fixture.indexer)
+            .await
+            .contains(&(Some(2), None))
+    );
+    assert!(
+        !coverage
+            .recorded()
+            .await
+            .iter()
+            .any(|(scope, ..)| scope.starts_with("episode_set:"))
+    );
+}
+
+async fn mark_release_pack_download(
+    fixture: &SeriesPackFixture,
+    submission: &DownloadSubmission,
+    state: TrackedDownloadState,
+) {
+    let mut queue = fixture.download_client.queue_items.lock().await;
+    queue.clear();
+    if state == TrackedDownloadState::Downloading {
+        queue.push(queue_history_fixture_item(
+            &submission.download_client_item_id,
+            DownloadQueueState::Downloading,
+            Utc::now().timestamp(),
+        ));
+    }
+    drop(queue);
+    fixture.submissions.tracked_states.lock().await.insert(
+        download_submission_key(submission),
+        state.as_str().to_string(),
+    );
+    // The next cycle must read this state, not the previous cycle's cached view.
+    fixture
+        .app
+        .runtime
+        .acquisition
+        .download_submission_guards
+        .invalidate_client_snapshots();
+}
+
+#[tokio::test]
+async fn active_literal_pack_does_not_converge_the_release_pack() {
+    let scripts = Arc::new(Mutex::new(HashMap::from([
+        (1, vec![RELEASE_PACK_S01.into()]),
+        (2, vec![RELEASE_PACK_S02.into()]),
+    ])));
+    let fixture = mapped_release_pack_fixture(scripts, false).await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+
+    app.run_background_acquisition_cycle_once().await;
+    let literal = fixture.submissions.store.lock().await[0].clone();
+    assert!(matches!(literal.scope, SubmissionScope::Collection { .. }));
+    assert_eq!(literal.source_title.as_deref(), Some(RELEASE_PACK_S01));
+    mark_release_pack_download(&fixture, &literal, TrackedDownloadState::Downloading).await;
+    for row in fixture.wanted.store.lock().await.iter_mut() {
+        row.status = AcquisitionScopeStatus::Wanted;
+    }
+    fixture.indexer.searches.lock().await.clear();
+
+    app.run_background_acquisition_cycle_once().await;
+    assert_release_pack_was_not_searched(&fixture, &coverage).await;
+
+    // Model the client's settled import with only the first half landed.
+    mark_release_pack_download(&fixture, &literal, TrackedDownloadState::Imported).await;
+    fixture
+        .media_files
+        .store
+        .lock()
+        .await
+        .extend(
+            fixture.episode_ids[..2]
+                .iter()
+                .map(|episode_id| TitleMediaFile {
+                    id: Id::new().0,
+                    title_id: fixture.title.id.clone(),
+                    episode_id: Some(episode_id.clone()),
+                    file_path: format!("/synthetic/{episode_id}.mkv"),
+                    size_bytes: 1_024,
+                    role: crate::MediaFileRole::Primary,
+                    ..Default::default()
+                }),
+        );
+    app.run_background_acquisition_cycle_once().await;
+    assert!(
+        query_scopes(&fixture.indexer)
+            .await
+            .contains(&(Some(2), None))
+    );
+    let rows = fixture.submissions.store.lock().await;
+    let translated = rows
+        .iter()
+        .find(|row| row.source_title.as_deref() == Some(RELEASE_PACK_S02))
+        .unwrap();
+    let mut episode_ids = fixture.episode_ids[2..].to_vec();
+    episode_ids.sort_unstable();
+    assert_eq!(
+        translated.scope,
+        SubmissionScope::EpisodeSet { episode_ids }
+    );
+}
+
+#[tokio::test]
+async fn active_single_episode_blocks_the_release_pack_until_failure() {
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+    let single = DownloadSubmission {
+        download_id: scryer_domain::download_identity::DownloadId::new(),
+        title_id: fixture.title.id.clone(),
+        purpose: crate::DownloadSubmissionPurpose::Standard,
+        facet: "series".into(),
+        download_client_id: Some("primary".into()),
+        download_client_type: "nzbget".into(),
+        download_client_item_id: "active-single".into(),
+        source_hint: None,
+        source_provider_id: None,
+        source_provider_name: None,
+        source_kind: Some(DownloadSourceKind::NzbUrl),
+        source_title: Some("Mapped.Reef.S01E03.1080p.WEB-DL-GRP".into()),
+        info_hash: None,
+        release_size_bytes: None,
+        request_signature: None,
+        scope: SubmissionScope::Episode {
+            episode_id: fixture.episode_ids[2].clone(),
+        },
+        release_listing_json: None,
+        profile_slot: ProfileSlot::main(),
+    };
+    fixture
+        .submissions
+        .record_submission(single.clone())
+        .await
+        .unwrap();
+    mark_release_pack_download(&fixture, &single, TrackedDownloadState::Downloading).await;
+
+    app.run_background_acquisition_cycle_once().await;
+    assert_release_pack_was_not_searched(&fixture, &coverage).await;
+
+    mark_release_pack_download(&fixture, &single, TrackedDownloadState::Failed).await;
+    app.run_background_acquisition_cycle_once().await;
+    assert!(
+        query_scopes(&fixture.indexer)
+            .await
+            .contains(&(Some(2), None))
+    );
+}
+
+#[tokio::test]
+async fn release_pack_skips_a_projection_with_one_paused_or_unmonitored_episode() {
+    for paused in [false, true] {
+        let fixture =
+            mapped_release_pack_fixture(Arc::new(Mutex::new(HashMap::new())), false).await;
+        let mut bridge = four_episode_release_bridge();
+        bridge.seasons.remove(0);
+        let season = &mut bridge.seasons[0];
+        season.episode_count = Some(3);
+        season.ranges[0].community_episode_end = Some(3);
+        season.ranges[0].tvdb_episode_start = 2;
+        let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+        let app = fixture.app.with_test_overrides(|builder| {
+            builder.with_scope_indexer_coverage_store(coverage.clone())
+        });
+        app.services
+            .catalog
+            .shows
+            .replace_anime_numbering_bridge(&fixture.title.id, Some(&bridge))
+            .await
+            .unwrap();
+        let episode_id = &fixture.episode_ids[2];
+        if paused {
+            fixture
+                .wanted
+                .store
+                .lock()
+                .await
+                .iter_mut()
+                .find(|row| row.episode_id.as_ref() == Some(episode_id))
+                .unwrap()
+                .status = AcquisitionScopeStatus::Paused;
+        } else {
+            app.services
+                .catalog
+                .shows
+                .set_episodes_monitored(std::slice::from_ref(episode_id), false)
+                .await
+                .unwrap();
+        }
+
+        app.run_background_acquisition_cycle_once().await;
+        assert_release_pack_was_not_searched(&fixture, &coverage).await;
+
+        if paused {
+            fixture
+                .wanted
+                .store
+                .lock()
+                .await
+                .iter_mut()
+                .find(|row| row.episode_id.as_ref() == Some(episode_id))
+                .unwrap()
+                .status = AcquisitionScopeStatus::Wanted;
+        } else {
+            app.services
+                .catalog
+                .shows
+                .set_episodes_monitored(std::slice::from_ref(episode_id), true)
+                .await
+                .unwrap();
+        }
+        app.run_background_acquisition_cycle_once().await;
+        assert!(
+            query_scopes(&fixture.indexer)
+                .await
+                .contains(&(Some(2), None))
+        );
+    }
+}
+
+#[tokio::test]
+async fn whole_series_pack_skips_the_release_pack_in_the_same_cycle() {
+    let complete = "Mapped.Reef.Complete.Series.1080p.WEB-DL-GRP";
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Mapped Reef",
+        main_profile: cutoff_projection_test_profile("p1080", "1080P"),
+        added_profile: None,
+        seasons: 2,
+        main_wants: &whole_series(2),
+        added_wants: &[],
+        indexer: TrackingIndexerClient::default().with_title_pack_titles([complete.into()]),
+    })
+    .await;
+    // The release season must be outside the two literal catalog seasons.
+    let mut bridge = four_episode_release_bridge();
+    bridge.seasons[1].index = 3;
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&fixture.title.id, Some(&bridge))
+        .await
+        .unwrap();
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+    assert_eq!(query_scopes(&fixture.indexer).await, [(None, None)]);
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        [complete]
+    );
+}
+
+/// The indexer is asked for the release season once, and each quality profile
+/// judges the answer: a pack main refuses still reaches the added profile.
+#[tokio::test]
+async fn both_profiles_judge_one_release_season_pack_answer() {
+    let script = Arc::new(Mutex::new(HashMap::from([(
+        2,
+        vec![RELEASE_PACK_S02.into()],
+    )])));
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Mapped Reef",
+        main_profile: single_tier_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &[(1, 3), (1, 4)],
+        added_wants: &[(1, 3), (1, 4)],
+        indexer: TrackingIndexerClient {
+            scripted_season_packs: Some(script),
+            ..TrackingIndexerClient::default().reporting_routed_indexers_fired()
+        },
+    })
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    assert_eq!(
+        query_scopes(&fixture.indexer)
+            .await
+            .iter()
+            .filter(|query| **query == (Some(2), None))
+            .count(),
+        1,
+    );
+    let mut episode_ids = fixture.episode_ids[2..].to_vec();
+    episode_ids.sort_unstable();
+    let rows = fixture.submissions.store.lock().await;
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].profile_slot, fixture.added);
+    assert_eq!(rows[0].source_title.as_deref(), Some(RELEASE_PACK_S02));
+    assert_eq!(rows[0].scope, SubmissionScope::EpisodeSet { episode_ids });
+}
+
+/// A release pack already in the download client, whoever added it, keeps its
+/// own episodes from being searched one by one, and only those.
+#[tokio::test]
+async fn an_already_active_release_pack_suppresses_only_its_episodes() {
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into()],
+        )]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let mut active = queue_history_fixture_item(
+        "added-outside-scryer",
+        DownloadQueueState::Downloading,
+        Utc::now().timestamp(),
+    );
+    active.title_name = RELEASE_PACK_S02.into();
+    active.is_scryer_origin = false;
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .push(active);
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    assert_eq!(
+        query_scopes(&fixture.indexer).await,
+        [
+            (None, None),
+            (Some(1), None),
+            (Some(2), None),
+            (Some(1), Some(1)),
+            (Some(1), Some(1)),
+            (Some(1), Some(2)),
+            (Some(1), Some(2)),
+        ]
+    );
+    assert!(fixture.submissions.store.lock().await.is_empty());
+    let decisions = fixture.wanted.release_decisions.lock().await;
+    assert!(
+        decisions.iter().any(|decision| {
+            decision.release_title == RELEASE_PACK_S02
+                && decision.decision_code
+                    == crate::acquisition_release_search::ReleaseAutoDecisionCode::AlreadyActive
+                        .as_str()
+        }),
+        "{decisions:?}"
+    );
+}
+
+/// Two catalog seasons wanted under two quality profiles, each with a release
+/// season projected into it when `bridged`.
+async fn two_season_release_pack_fixture(bridged: bool) -> SeriesPackFixture {
+    let wants = whole_series(2);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Mapped Reef",
+        main_profile: cutoff_projection_test_profile("p1080", "1080P"),
+        added_profile: Some(cutoff_projection_test_profile("added1080", "1080P")),
+        seasons: 2,
+        main_wants: &wants,
+        added_wants: &wants,
+        indexer: TrackingIndexerClient {
+            scripted_season_packs: Some(Arc::new(Mutex::new(HashMap::new()))),
+            ..TrackingIndexerClient::default().reporting_routed_indexers_fired()
+        },
+    })
+    .await;
+    if !bridged {
+        return fixture;
+    }
+    // The release seasons must be outside the two literal catalog seasons.
+    let mut bridge = four_episode_release_bridge();
+    for (season, index) in bridge.seasons.iter_mut().zip([3, 4]) {
+        season.index = index;
+        season.ranges[0].tvdb_season = index - 2;
+        season.ranges[0].tvdb_episode_start = 3;
+        season.ranges[0].tvdb_episode_end = Some(4);
+    }
+    fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .replace_anime_numbering_bridge(&fixture.title.id, Some(&bridge))
+        .await
+        .unwrap();
+    fixture
+}
+
+/// Every season and quality profile of a walk shares one read of the title's
+/// pauses. The converged cycle is the one measured: it judges no indexer
+/// answer and submits nothing, so nothing else asks for them.
+#[tokio::test]
+async fn a_walk_reads_the_titles_pauses_once_for_all_its_release_packs() {
+    let fixture = two_season_release_pack_fixture(true).await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = fixture
+        .app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage));
+    app.run_background_acquisition_cycle_once().await;
+    let calls = query_scopes(&fixture.indexer).await;
+    for season in [3, 4] {
+        assert!(calls.contains(&(Some(season), None)), "{calls:?}");
+    }
+
+    fixture.indexer.searches.lock().await.clear();
+    fixture.wanted.paused_scope_reads.lock().await.clear();
+    app.run_background_acquisition_cycle_once().await;
+
+    assert!(query_scopes(&fixture.indexer).await.is_empty());
+    assert_eq!(
+        *fixture.wanted.paused_scope_reads.lock().await,
+        std::slice::from_ref(&fixture.title.id)
+    );
+}
+
+/// The walk's one coverage read answers for its release packs too: a converged
+/// title spends as many reads with them as without.
+#[tokio::test]
+async fn converged_release_packs_add_no_coverage_read() {
+    let mut reads = Vec::new();
+    for bridged in [false, true] {
+        let fixture = two_season_release_pack_fixture(bridged).await;
+        let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+        let app = fixture.app.with_test_overrides(|builder| {
+            builder.with_scope_indexer_coverage_store(coverage.clone())
+        });
+        app.run_background_acquisition_cycle_once().await;
+        assert_eq!(
+            coverage
+                .recorded()
+                .await
+                .iter()
+                .any(|(scope, ..)| scope.starts_with("episode_set:")),
+            bridged
+        );
+
+        fixture.indexer.searches.lock().await.clear();
+        let before = coverage.list_calls();
+        app.run_background_acquisition_cycle_once().await;
+        assert!(query_scopes(&fixture.indexer).await.is_empty());
+        reads.push(coverage.list_calls() - before);
+    }
+    assert_eq!(reads[0], reads[1]);
+}
+
+/// Another edition of a release pack that is already downloading is not
+/// grabbed beside it, however eligible it is on its own.
+#[tokio::test]
+async fn an_already_active_release_pack_holds_its_other_editions() {
+    let other_edition = "Mapped.Reef.S02.COMPLETE.1080p.WEB-DL-ALT";
+    let fixture = mapped_release_pack_fixture(
+        Arc::new(Mutex::new(HashMap::from([(
+            2,
+            vec![RELEASE_PACK_S02.into(), other_edition.into()],
+        )]))),
+        false,
+    )
+    .await;
+    install_release_bridge(&fixture.app, &fixture.title.id).await;
+    let mut active = queue_history_fixture_item(
+        "added-outside-scryer",
+        DownloadQueueState::Downloading,
+        Utc::now().timestamp(),
+    );
+    active.title_name = RELEASE_PACK_S02.into();
+    active.is_scryer_origin = false;
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .push(active);
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let decisions = fixture.wanted.release_decisions.lock().await;
+    for (release, code) in [
+        (
+            RELEASE_PACK_S02,
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::AlreadyActive,
+        ),
+        (
+            other_edition,
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::Eligible,
+        ),
+    ] {
+        assert!(
+            decisions.iter().any(|decision| {
+                decision.release_title == release && decision.decision_code == code.as_str()
+            }),
+            "{release}: {decisions:?}"
+        );
+    }
+    assert!(fixture.submissions.store.lock().await.is_empty());
+    let calls = query_scopes(&fixture.indexer).await;
+    assert!(calls.contains(&(Some(1), Some(2))), "{calls:?}");
+    assert!(
+        !calls
+            .iter()
+            .any(|(_, episode)| matches!(episode, Some(3 | 4))),
+        "{calls:?}"
+    );
+}
+
+/// An operator's search may override the title's monitoring, never an
+/// episode's: a pack reaching into an unmonitored episode is not asked for.
+#[tokio::test]
+async fn interactive_release_pack_never_takes_an_unmonitored_episode() {
+    for respect_title_monitoring in [true, false] {
+        let fixture = mapped_release_pack_fixture(
+            Arc::new(Mutex::new(HashMap::from([(
+                2,
+                vec![RELEASE_PACK_S02.into()],
+            )]))),
+            false,
+        )
+        .await;
+        let mut bridge = four_episode_release_bridge();
+        bridge.seasons.remove(0);
+        let season = &mut bridge.seasons[0];
+        season.episode_count = Some(3);
+        season.ranges[0].community_episode_end = Some(3);
+        season.ranges[0].tvdb_episode_start = 2;
+        let shows = &fixture.app.services.catalog.shows;
+        shows
+            .replace_anime_numbering_bridge(&fixture.title.id, Some(&bridge))
+            .await
+            .unwrap();
+        let unmonitored = &fixture.episode_ids[2];
+        shows
+            .set_episodes_monitored(std::slice::from_ref(unmonitored), false)
+            .await
+            .unwrap();
+        let walk = || {
+            crate::acquisition::workflow::run_interactive_title_acquisition_walk_with_monitoring(
+                &fixture.app,
+                &fixture.title.id,
+                None,
+                None,
+                respect_title_monitoring,
+                crate::domain_events::DomainEventActor::system(),
+                tokio_util::sync::CancellationToken::new(),
+                |_| {},
+            )
+        };
+
+        walk().await.unwrap();
+        assert!(
+            !query_scopes(&fixture.indexer)
+                .await
+                .contains(&(Some(2), None))
+        );
+        assert!(fixture.submissions.store.lock().await.is_empty());
+
+        shows
+            .set_episodes_monitored(std::slice::from_ref(unmonitored), true)
+            .await
+            .unwrap();
+        walk().await.unwrap();
+        assert_eq!(
+            submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+            [RELEASE_PACK_S02]
+        );
+    }
 }

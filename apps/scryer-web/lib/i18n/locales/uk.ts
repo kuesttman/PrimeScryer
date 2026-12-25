@@ -5058,6 +5058,43 @@ const uk: LocaleDictionary = {
   "dashboard.sourceImports": "імпорти",
   "dashboard.sourcePlugins": "плагіни",
   "dashboard.sourceIndexers": "індексатори",
+  "dashboard.sourceJobs": "завдання",
+  "dashboard.sourceCatalogSources": "джерела каталогу",
+  "dashboard.sourceSystem": "система",
+  "dashboard.ops.queueTitle": "Потребує вашої уваги",
+  "dashboard.ops.queueEmpty": "На вас нічого не чекає.",
+  "dashboard.ops.groupBroken": "Не працює",
+  "dashboard.ops.groupWaiting": "Очікує рішення",
+  "dashboard.ops.servicesFailing": "Фонові служби зі збоями",
+  "dashboard.ops.servicesFailingHint":
+    "Останній прохід завершився помилкою. Служби повторять спробу самі.",
+  "dashboard.ops.rootsUnreachable": "Кореневі папки не відповідають",
+  "dashboard.ops.rootsUnreachableHint":
+    "Не вдалося прочитати вільне місце. Можливо, том не змонтовано.",
+  "dashboard.ops.sourcesFailing": "Джерела каталогу зі збоями",
+  "dashboard.ops.sourcesFailingHint":
+    "Остання синхронізація або порівняння завершилися помилкою.",
+  "dashboard.ops.jobsFailed": "Завдання зі збоєм",
+  "dashboard.ops.jobsFailedHint":
+    "Тривалі завдання, які завершилися помилкою і які ніхто не закрив.",
+  "dashboard.ops.scansFailed": "Невдалі сканування бібліотеки",
+  "dashboard.ops.scansFailedHint": "Останнє сканування завершилося помилкою.",
+  "dashboard.ops.jobsPaused": "Призупинені завдання",
+  "dashboard.ops.jobsPausedHint": "Чекають, доки хтось їх відновить.",
+  "dashboard.ops.pendingImportsHint":
+    "Папки й файли, які сканування не змогло прив'язати до тайтлу.",
+  "dashboard.ops.uncertainOffers": "Неясні пропозиції",
+  "dashboard.ops.uncertainOffersHint":
+    "Пропозиції, які порівняння не змогло впевнено зіставити. Усього порівняно: {{total}}.",
+  "dashboard.ops.runningTitle": "Виконується зараз",
+  "dashboard.ops.runningEmpty": "Зараз нічого не виконується.",
+  "dashboard.ops.progressOf": "{{done}} із {{total}}",
+  "dashboard.ops.stalled": "Немає поступу вже {{age}}",
+  "dashboard.ops.queuedJobs": "Завдання в черзі",
+  "dashboard.ops.partialError": "Не вдалося прочитати цю частину.",
+  "dashboard.ops.retryPart": "Повторити: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Перевіряються лише перші джерела каталогу (не більше {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} оновлень плагінів",
   "dashboard.pluginUpdateCount.one": "{{count}} оновлення плагіна",
   "dashboard.pluginUpdateCount.few": "{{count}} оновлення плагінів",
@@ -14135,6 +14172,59 @@ const uk: LocaleDictionary = {
     "Файли використовують спільнотні сезони",
   "pendingImports.layoutChoice.failed":
     "Не вдалося зберегти нумерацію бібліотеки.",
+  "pendingImports.review.start": "Перевіряти по одному",
+  "pendingImports.review.backToList": "Назад до списку",
+  "pendingImports.review.position": "Перевірка {{current}} з {{total}}",
+  "pendingImports.review.skip": "Пропустити",
+  "pendingImports.review.dossierTitle": "Досьє файлу",
+  "pendingImports.review.queuedSince": "У черзі з",
+  "pendingImports.review.scannerRead": "Що прочитало сканування",
+  "pendingImports.review.readQuery": "Текст пошуку",
+  "pendingImports.review.readPathId": "Ідентифікатор у шляху",
+  "pendingImports.review.scannerSearches": "Пошуки, виконані скануванням",
+  "pendingImports.review.attemptNoResults": "немає результатів",
+  "pendingImports.review.attemptResultsOne": "1 результат",
+  "pendingImports.review.attemptResultsOther": "Результатів: {{count}}",
+  "pendingImports.review.titleQuestion": "Який це тайтл?",
+  "pendingImports.review.episodeQuestion": "Який це епізод?",
+  "pendingImports.review.otherQuestion": "Інший вид рішення",
+  "pendingImports.review.otherHelp":
+    "Цьому елементу потрібне рішення щодо папки або нумерації, а не щодо ідентифікації. Воно ухвалюється у списку.",
+  "pendingImports.review.showInList": "Показати у списку",
+  "pendingImports.review.scannerSuggestion": "Пропозиція сканування",
+  "pendingImports.review.noSuggestion":
+    "Сканування не має пропозиції для цього файлу.",
+  "pendingImports.review.acceptSuggestion": "Прийняти пропозицію",
+  "pendingImports.review.chooseOther": "Вибрати інші епізоди",
+  "pendingImports.review.markUnknown": "Позначити як невідомий",
+  "pendingImports.review.unknownConfirmTitle": "Позначити як невідомий?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Елемент перейде до розділу «Ігноровані імпорти». Жоден файл не переміщується, не перейменовується й не видаляється, і елемент можна буде зіставити пізніше.",
+  "pendingImports.review.resolvedElsewhere":
+    "Хтось інший уже розв'язав цей елемент. Чергу оновлено.",
+  "pendingImports.review.shortcuts": "Комбінації клавіш",
+  "pendingImports.review.shortcutItem": "Пропустити / попередній",
+  "pendingImports.review.shortcutCandidate": "Кандидат",
+  "pendingImports.review.shortcutAccept": "Прийняти",
+  "pendingImports.review.shortcutUnknown": "Невідомий",
+  "pendingImports.review.candidateAnnouncement":
+    "Кандидат {{current}} з {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Щоб зіставити цей елемент із тайтлом, у цій бібліотеці потрібен дозвіл «{{permission}}». Його можна пропустити або позначити як невідомий.",
+  "pendingImports.review.evidence.pathId":
+    "Ідентифікатор у шляху збігається: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Рік збігається: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Рік відрізняється: {{candidate}}, у файлі {{file}}",
+  "pendingImports.review.evidence.scanResult": "Знайдено скануванням",
+  "pendingImports.reason.episode_lookup_failed":
+    "Тайтл відомий, але епізод не вдалося визначити",
+  "pendingImports.reason.no_metadata_search_results":
+    "Пошук метаданих не дав результатів",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Пошук метаданих повернув кандидатів, але жодного не вдалося прийняти автоматично",
+  "pendingImports.reason.metadata_search_failed":
+    "Пошук метаданих завершився помилкою під час сканування",
   "settings.lifecycleExecutionReason.playbackHold":
     "Затримано: цей тайтл відтворюється на медіасервері.",
   "settings.lifecycleExecutionReason.playbackUnknown":

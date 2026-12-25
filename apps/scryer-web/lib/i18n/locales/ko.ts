@@ -4741,6 +4741,42 @@ const ko: LocaleDictionary = {
   "dashboard.sourceImports": "가져오기",
   "dashboard.sourcePlugins": "플러그인",
   "dashboard.sourceIndexers": "인덱서",
+  "dashboard.sourceJobs": "작업",
+  "dashboard.sourceCatalogSources": "카탈로그 소스",
+  "dashboard.sourceSystem": "시스템",
+  "dashboard.ops.queueTitle": "확인이 필요함",
+  "dashboard.ops.queueEmpty": "기다리는 항목이 없습니다.",
+  "dashboard.ops.groupBroken": "고장",
+  "dashboard.ops.groupWaiting": "결정 대기 중",
+  "dashboard.ops.servicesFailing": "실패 중인 백그라운드 서비스",
+  "dashboard.ops.servicesFailingHint":
+    "마지막 실행이 실패했습니다. 자동으로 다시 시도합니다.",
+  "dashboard.ops.rootsUnreachable": "응답하지 않는 루트 폴더",
+  "dashboard.ops.rootsUnreachableHint":
+    "여유 공간을 읽을 수 없습니다. 마운트가 끊겼을 수 있습니다.",
+  "dashboard.ops.sourcesFailing": "실패 중인 카탈로그 소스",
+  "dashboard.ops.sourcesFailingHint": "마지막 동기화 또는 비교가 실패했습니다.",
+  "dashboard.ops.jobsFailed": "실패한 작업",
+  "dashboard.ops.jobsFailedHint":
+    "실패한 뒤 아무도 닫지 않은 장기 실행 작업입니다.",
+  "dashboard.ops.scansFailed": "실패한 라이브러리 스캔",
+  "dashboard.ops.scansFailedHint": "가장 최근 스캔이 실패로 끝났습니다.",
+  "dashboard.ops.jobsPaused": "일시 중지된 작업",
+  "dashboard.ops.jobsPausedHint": "누군가 다시 시작할 때까지 기다립니다.",
+  "dashboard.ops.pendingImportsHint":
+    "스캔이 타이틀에 연결하지 못한 폴더와 파일입니다.",
+  "dashboard.ops.uncertainOffers": "불확실한 제공 항목",
+  "dashboard.ops.uncertainOffersHint":
+    "비교한 {{total}}개 중 확실하게 매칭하지 못한 제공 항목입니다.",
+  "dashboard.ops.runningTitle": "지금 실행 중",
+  "dashboard.ops.runningEmpty": "실행 중인 항목이 없습니다.",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "{{age}} 동안 진행 없음",
+  "dashboard.ops.queuedJobs": "대기열에 있는 작업",
+  "dashboard.ops.partialError": "이 부분을 읽을 수 없습니다.",
+  "dashboard.ops.retryPart": "다시 시도: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "처음 {{count}}개의 카탈로그 소스만 확인합니다.",
   "dashboard.pluginUpdateCount": "플러그인 업데이트 {{count}}개",
   "dashboard.pluginUpdateCountOne": "플러그인 업데이트 1개",
   "dashboard.pluginBreaking": "호환 불가",
@@ -13389,6 +13425,57 @@ const ko: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "파일이 커뮤니티 시즌을 사용함",
   "pendingImports.layoutChoice.failed":
     "라이브러리 번호 체계를 저장하지 못했습니다.",
+  "pendingImports.review.start": "하나씩 검토",
+  "pendingImports.review.backToList": "목록으로 돌아가기",
+  "pendingImports.review.position": "{{total}}개 중 {{current}}번째 검토 중",
+  "pendingImports.review.skip": "건너뛰기",
+  "pendingImports.review.dossierTitle": "파일 상세 자료",
+  "pendingImports.review.queuedSince": "대기열 등록 시각",
+  "pendingImports.review.scannerRead": "스캔이 읽은 내용",
+  "pendingImports.review.readQuery": "검색어",
+  "pendingImports.review.readPathId": "경로에 있는 ID",
+  "pendingImports.review.scannerSearches": "스캔이 수행한 검색",
+  "pendingImports.review.attemptNoResults": "결과 없음",
+  "pendingImports.review.attemptResultsOne": "결과 1개",
+  "pendingImports.review.attemptResultsOther": "결과 {{count}}개",
+  "pendingImports.review.titleQuestion": "어떤 타이틀인가요?",
+  "pendingImports.review.episodeQuestion": "어떤 에피소드인가요?",
+  "pendingImports.review.otherQuestion": "다른 종류의 결정",
+  "pendingImports.review.otherHelp":
+    "이 항목은 식별이 아니라 폴더 또는 번호 매기기에 대한 결정이 필요합니다. 목록에서 해결합니다.",
+  "pendingImports.review.showInList": "목록에서 보기",
+  "pendingImports.review.scannerSuggestion": "스캔 제안",
+  "pendingImports.review.noSuggestion": "이 파일에 대한 스캔 제안이 없습니다.",
+  "pendingImports.review.acceptSuggestion": "제안 수락",
+  "pendingImports.review.chooseOther": "다른 에피소드 선택",
+  "pendingImports.review.markUnknown": "알 수 없음으로 표시",
+  "pendingImports.review.unknownConfirmTitle": "알 수 없음으로 표시할까요?",
+  "pendingImports.review.unknownConfirmDescription":
+    "항목이 무시한 가져오기로 이동합니다. 파일은 이동, 이름 변경 또는 삭제되지 않으며 나중에 다시 일치시킬 수 있습니다.",
+  "pendingImports.review.resolvedElsewhere":
+    "다른 사용자가 이미 이 항목을 해결했습니다. 대기열을 새로 고쳤습니다.",
+  "pendingImports.review.shortcuts": "키보드 단축키",
+  "pendingImports.review.shortcutItem": "건너뛰기 / 이전",
+  "pendingImports.review.shortcutCandidate": "후보",
+  "pendingImports.review.shortcutAccept": "수락",
+  "pendingImports.review.shortcutUnknown": "알 수 없음",
+  "pendingImports.review.candidateAnnouncement":
+    "후보 {{current}}/{{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "이 항목을 타이틀에 연결하려면 이 라이브러리에서 ‘{{permission}}’ 권한이 필요합니다. 건너뛰거나 알 수 없음으로 표시할 수 있습니다.",
+  "pendingImports.review.evidence.pathId": "경로의 ID 일치: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "연도 일치: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "연도 다름: {{candidate}}, 파일에는 {{file}}",
+  "pendingImports.review.evidence.scanResult": "스캔에서 발견",
+  "pendingImports.reason.episode_lookup_failed":
+    "타이틀은 알려져 있지만 에피소드를 식별할 수 없습니다",
+  "pendingImports.reason.no_metadata_search_results":
+    "메타데이터 검색 결과가 없습니다",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "메타데이터 검색에서 후보를 찾았지만 자동으로 수락할 수 있는 후보가 없습니다",
+  "pendingImports.reason.metadata_search_failed":
+    "스캔 중 메타데이터 검색에 실패했습니다",
   "settings.lifecycleExecutionReason.playbackHold":
     "보류: 이 타이틀이 미디어 서버에서 재생 중입니다.",
   "settings.lifecycleExecutionReason.playbackUnknown":

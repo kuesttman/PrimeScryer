@@ -5085,6 +5085,44 @@ const hu: LocaleDictionary = {
   "dashboard.sourceImports": "importálás",
   "dashboard.sourcePlugins": "bővítmény",
   "dashboard.sourceIndexers": "indexelő",
+  "dashboard.sourceJobs": "feladat",
+  "dashboard.sourceCatalogSources": "katalógusforrás",
+  "dashboard.sourceSystem": "rendszer",
+  "dashboard.ops.queueTitle": "Önre vár",
+  "dashboard.ops.queueEmpty": "Semmi sem vár Önre.",
+  "dashboard.ops.groupBroken": "Hibás",
+  "dashboard.ops.groupWaiting": "Döntésre vár",
+  "dashboard.ops.servicesFailing": "Hibás háttérszolgáltatások",
+  "dashboard.ops.servicesFailingHint":
+    "A legutóbbi futásuk sikertelen volt. Maguktól újrapróbálkoznak.",
+  "dashboard.ops.rootsUnreachable": "Nem válaszoló gyökérmappák",
+  "dashboard.ops.rootsUnreachableHint":
+    "A szabad terület nem olvasható. Lehet, hogy a csatolás nem érhető el.",
+  "dashboard.ops.sourcesFailing": "Hibás katalógusforrások",
+  "dashboard.ops.sourcesFailingHint":
+    "A legutóbbi szinkronizálás vagy összevetés sikertelen volt.",
+  "dashboard.ops.jobsFailed": "Sikertelen feladatok",
+  "dashboard.ops.jobsFailedHint":
+    "Hosszan futó feladatok, amelyek sikertelenek voltak, és senki sem zárta le őket.",
+  "dashboard.ops.scansFailed": "Sikertelen könyvtár-átvizsgálások",
+  "dashboard.ops.scansFailedHint": "A legutóbbi átvizsgálás hibával végződött.",
+  "dashboard.ops.jobsPaused": "Szüneteltetett feladatok",
+  "dashboard.ops.jobsPausedHint":
+    "Addig várnak, amíg valaki nem folytatja őket.",
+  "dashboard.ops.pendingImportsHint":
+    "Mappák és fájlok, amelyeket az átvizsgálás nem tudott címhez kapcsolni.",
+  "dashboard.ops.uncertainOffers": "Bizonytalan ajánlatok",
+  "dashboard.ops.uncertainOffersHint":
+    "Ajánlatok, amelyeket az összevetés nem tudott biztosan párosítani. Összevetve összesen: {{total}}.",
+  "dashboard.ops.runningTitle": "Most fut",
+  "dashboard.ops.runningEmpty": "Semmi sem fut.",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "Nincs előrehaladás {{age}} óta",
+  "dashboard.ops.queuedJobs": "Sorban álló feladatok",
+  "dashboard.ops.partialError": "Ezt a részt nem sikerült beolvasni.",
+  "dashboard.ops.retryPart": "Újra: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "A rendszer csak az első {{count}} katalógusforrást ellenőrzi.",
   "dashboard.pluginUpdateCount": "{{count}} bővítményfrissítés",
   "dashboard.pluginUpdateCountOne": "1 bővítményfrissítés",
   "dashboard.pluginBreaking": "Inkompatibilis",
@@ -14111,6 +14149,59 @@ const hu: LocaleDictionary = {
     "A fájlok a közösségi évadokat követik",
   "pendingImports.layoutChoice.failed":
     "Nem sikerült menteni a könyvtár számozását.",
+  "pendingImports.review.start": "Ellenőrzés egyenként",
+  "pendingImports.review.backToList": "Vissza a listához",
+  "pendingImports.review.position": "Ellenőrzés: {{current}} / {{total}}",
+  "pendingImports.review.skip": "Kihagyás",
+  "pendingImports.review.dossierTitle": "A fájl dossziéja",
+  "pendingImports.review.queuedSince": "Sorban áll ekkortól",
+  "pendingImports.review.scannerRead": "Amit az átvizsgálás kiolvasott",
+  "pendingImports.review.readQuery": "Keresett szöveg",
+  "pendingImports.review.readPathId": "Azonosító az útvonalban",
+  "pendingImports.review.scannerSearches": "Az átvizsgálás keresései",
+  "pendingImports.review.attemptNoResults": "nincs találat",
+  "pendingImports.review.attemptResultsOne": "1 találat",
+  "pendingImports.review.attemptResultsOther": "{{count}} találat",
+  "pendingImports.review.titleQuestion": "Melyik cím ez?",
+  "pendingImports.review.episodeQuestion": "Melyik epizód ez?",
+  "pendingImports.review.otherQuestion": "Másfajta döntés",
+  "pendingImports.review.otherHelp":
+    "Ez az elem mappára vagy számozásra vonatkozó döntést igényel, nem azonosítást. A listában oldható meg.",
+  "pendingImports.review.showInList": "Megjelenítés a listában",
+  "pendingImports.review.scannerSuggestion": "Az átvizsgálás javaslata",
+  "pendingImports.review.noSuggestion":
+    "Az átvizsgálásnak nincs javaslata ehhez a fájlhoz.",
+  "pendingImports.review.acceptSuggestion": "Javaslat elfogadása",
+  "pendingImports.review.chooseOther": "Más epizódok választása",
+  "pendingImports.review.markUnknown": "Megjelölés ismeretlenként",
+  "pendingImports.review.unknownConfirmTitle": "Megjelöli ismeretlenként?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Az elem a Figyelmen kívül hagyott importálások közé kerül. Egyetlen fájl sem lesz áthelyezve, átnevezve vagy törölve, és az elem később is egyeztethető.",
+  "pendingImports.review.resolvedElsewhere":
+    "Valaki más már megoldotta ezt az elemet. A sor frissült.",
+  "pendingImports.review.shortcuts": "Billentyűparancsok",
+  "pendingImports.review.shortcutItem": "Kihagyás / előző",
+  "pendingImports.review.shortcutCandidate": "Jelölt",
+  "pendingImports.review.shortcutAccept": "Elfogadás",
+  "pendingImports.review.shortcutUnknown": "Ismeretlen",
+  "pendingImports.review.candidateAnnouncement":
+    "Jelölt: {{current}} / {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Az elem címhez rendeléséhez ebben a könyvtárban a(z) „{{permission}}” jogosultság szükséges. Kihagyhatja, vagy megjelölheti ismeretlenként.",
+  "pendingImports.review.evidence.pathId":
+    "Az útvonalbeli azonosító egyezik: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Az év egyezik: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Az év eltér: {{candidate}}, a fájl szerint {{file}}",
+  "pendingImports.review.evidence.scanResult": "Az átvizsgálás találta",
+  "pendingImports.reason.episode_lookup_failed":
+    "A cím ismert, de az epizódot nem sikerült azonosítani",
+  "pendingImports.reason.no_metadata_search_results":
+    "A metaadat-keresés nem adott találatot",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "A metaadat-keresés adott jelölteket, de egyiket sem lehetett automatikusan elfogadni",
+  "pendingImports.reason.metadata_search_failed":
+    "A metaadat-keresés az átvizsgálás közben meghiúsult",
   "settings.lifecycleExecutionReason.playbackHold":
     "Visszatartva: ez a cím éppen lejátszás alatt van egy médiaszerveren.",
   "settings.lifecycleExecutionReason.playbackUnknown":

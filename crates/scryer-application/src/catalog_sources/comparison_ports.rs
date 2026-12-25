@@ -578,6 +578,16 @@ pub struct ComparisonState {
     pub counts: Option<VerdictCounts>,
 }
 
+/// The comparison state of one source's active snapshot, read for a list of
+/// sources at once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceComparisonState {
+    /// The source.
+    pub source_id: String,
+    /// The state of its active snapshot's comparison.
+    pub state: ComparisonState,
+}
+
 /// One comparison row of a page, with the offer's text fields.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ComparisonRow {
@@ -732,6 +742,19 @@ pub trait CatalogComparisonRepository: Send + Sync {
     /// Sets the active snapshot's comparison to `pending`; a running round
     /// ends at its next compare-and-set.
     async fn request_recompute(&self, source_id: &str) -> AppResult<RecomputeOutcome>;
+
+    /// Whether the catalog recorded numbering changes not yet settled: an
+    /// episode created or a numbering bridge changed. Reads only.
+    async fn has_numbering_changes(&self) -> AppResult<bool>;
+
+    /// Settles the recorded numbering changes in batches, each in one
+    /// transaction: sets to `pending` the comparison of every active snapshot
+    /// with an offer the changes can move, and forgets the changes. Only
+    /// comparisons that are `complete` or `running` are written: a `pending`
+    /// one reads the new numbering anyway, and a `failed` one waits for the
+    /// operator or a new snapshot. Decisions stay stored and the next round
+    /// applies them again. Answers the ids of the sources asked again.
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>>;
 }
 
 /// The operator's decisions (DOMAIN-MODEL section 8, "Decidir").
@@ -793,6 +816,15 @@ pub trait CatalogComparisonReadRepository: Send + Sync {
         request: ComparisonPageRequest,
         disabled_facets: &[MediaFacet],
     ) -> AppResult<ComparisonPage>;
+
+    /// The comparison state of each listed source's active snapshot: one
+    /// statement for the list, read from the snapshots alone, with no
+    /// comparison row. A source with no active snapshot, or that does not
+    /// exist, is absent, and the order is not part of the contract.
+    async fn comparison_states(
+        &self,
+        source_ids: &[String],
+    ) -> AppResult<Vec<SourceComparisonState>>;
 }
 
 #[cfg(test)]

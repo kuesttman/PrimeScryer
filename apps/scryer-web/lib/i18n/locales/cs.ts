@@ -1954,6 +1954,43 @@ const cs: LocaleDictionary = {
   "dashboard.sourceImports": "importy",
   "dashboard.sourcePlugins": "pluginy",
   "dashboard.sourceIndexers": "indexery",
+  "dashboard.sourceJobs": "úlohy",
+  "dashboard.sourceCatalogSources": "zdroje katalogu",
+  "dashboard.sourceSystem": "systém",
+  "dashboard.ops.queueTitle": "Čeká na vás",
+  "dashboard.ops.queueEmpty": "Nic na vás nečeká.",
+  "dashboard.ops.groupBroken": "Nefunguje",
+  "dashboard.ops.groupWaiting": "Čeká na rozhodnutí",
+  "dashboard.ops.servicesFailing": "Služby na pozadí s chybou",
+  "dashboard.ops.servicesFailingHint":
+    "Jejich poslední průchod selhal. Zkoušejí to znovu samy.",
+  "dashboard.ops.rootsUnreachable": "Kořenové složky neodpovídají",
+  "dashboard.ops.rootsUnreachableHint":
+    "Volné místo se nepodařilo přečíst. Připojení může být nedostupné.",
+  "dashboard.ops.sourcesFailing": "Zdroje katalogu s chybou",
+  "dashboard.ops.sourcesFailingHint":
+    "Poslední synchronizace nebo porovnání selhalo.",
+  "dashboard.ops.jobsFailed": "Neúspěšné úlohy",
+  "dashboard.ops.jobsFailedHint":
+    "Dlouho běžící úlohy, které selhaly a nikdo je nezavřel.",
+  "dashboard.ops.scansFailed": "Neúspěšná prohledání knihovny",
+  "dashboard.ops.scansFailedHint": "Poslední prohledání skončilo chybou.",
+  "dashboard.ops.jobsPaused": "Pozastavené úlohy",
+  "dashboard.ops.jobsPausedHint": "Čekají, až je někdo obnoví.",
+  "dashboard.ops.pendingImportsHint":
+    "Složky a soubory, které se při prohledání nepodařilo přiřadit k titulu.",
+  "dashboard.ops.uncertainOffers": "Nejisté nabídky",
+  "dashboard.ops.uncertainOffersHint":
+    "Nabídky, které porovnání nedokázalo spolehlivě přiřadit. Porovnáno celkem: {{total}}.",
+  "dashboard.ops.runningTitle": "Právě běží",
+  "dashboard.ops.runningEmpty": "Nic neběží.",
+  "dashboard.ops.progressOf": "{{done}} z {{total}}",
+  "dashboard.ops.stalled": "Bez pokroku už {{age}}",
+  "dashboard.ops.queuedJobs": "Úlohy ve frontě",
+  "dashboard.ops.partialError": "Tuto část se nepodařilo načíst.",
+  "dashboard.ops.retryPart": "Zkusit znovu: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Kontrolují se jen první zdroje katalogu (nejvýše {{count}}).",
   "dashboard.pluginUpdateCount": "Aktualizací pluginů: {{count}}",
   "dashboard.pluginUpdateCountOne": "1 aktualizace pluginu",
   "dashboard.pluginBreaking": "Nekompatibilní",
@@ -11331,6 +11368,58 @@ const cs: LocaleDictionary = {
   "pendingImports.layoutChoice.community": "Soubory používají komunitní řady",
   "pendingImports.layoutChoice.failed":
     "Číslování knihovny se nepodařilo uložit.",
+  "pendingImports.review.start": "Kontrolovat po jednom",
+  "pendingImports.review.backToList": "Zpět na seznam",
+  "pendingImports.review.position": "Kontrola {{current}} z {{total}}",
+  "pendingImports.review.skip": "Přeskočit",
+  "pendingImports.review.dossierTitle": "Podklady k souboru",
+  "pendingImports.review.queuedSince": "Ve frontě od",
+  "pendingImports.review.scannerRead": "Co kontrola přečetla",
+  "pendingImports.review.readQuery": "Hledaný text",
+  "pendingImports.review.readPathId": "ID v cestě",
+  "pendingImports.review.scannerSearches": "Vyhledávání provedená kontrolou",
+  "pendingImports.review.attemptNoResults": "žádné výsledky",
+  "pendingImports.review.attemptResultsOne": "1 výsledek",
+  "pendingImports.review.attemptResultsOther": "Výsledků: {{count}}",
+  "pendingImports.review.titleQuestion": "Který titul to je?",
+  "pendingImports.review.episodeQuestion": "Která epizoda to je?",
+  "pendingImports.review.otherQuestion": "Jiný druh rozhodnutí",
+  "pendingImports.review.otherHelp":
+    "Tato položka vyžaduje rozhodnutí o složce nebo číslování, ne o identitě. Řeší se v seznamu.",
+  "pendingImports.review.showInList": "Zobrazit v seznamu",
+  "pendingImports.review.scannerSuggestion": "Návrh kontroly",
+  "pendingImports.review.noSuggestion":
+    "Kontrola nemá pro tento soubor žádný návrh.",
+  "pendingImports.review.acceptSuggestion": "Přijmout návrh",
+  "pendingImports.review.chooseOther": "Vybrat jiné epizody",
+  "pendingImports.review.markUnknown": "Označit jako neznámé",
+  "pendingImports.review.unknownConfirmTitle": "Označit jako neznámé?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Položka se přesune do Ignorovaných importů. Žádný soubor se nepřesouvá, nepřejmenovává ani nemaže a položku lze přiřadit později.",
+  "pendingImports.review.resolvedElsewhere":
+    "Tuto položku už vyřešil někdo jiný. Fronta byla obnovena.",
+  "pendingImports.review.shortcuts": "Klávesové zkratky",
+  "pendingImports.review.shortcutItem": "Přeskočit / předchozí",
+  "pendingImports.review.shortcutCandidate": "Kandidát",
+  "pendingImports.review.shortcutAccept": "Přijmout",
+  "pendingImports.review.shortcutUnknown": "Neznámé",
+  "pendingImports.review.candidateAnnouncement":
+    "Kandidát {{current}} z {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Přiřazení této položky k titulu vyžaduje v této knihovně oprávnění „{{permission}}“. Můžete ji přeskočit nebo označit jako neznámou.",
+  "pendingImports.review.evidence.pathId": "ID v cestě souhlasí: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Rok souhlasí: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Rok se liší: {{candidate}}, soubor uvádí {{file}}",
+  "pendingImports.review.evidence.scanResult": "Nalezeno kontrolou",
+  "pendingImports.reason.episode_lookup_failed":
+    "Titul je známý, ale epizodu se nepodařilo určit",
+  "pendingImports.reason.no_metadata_search_results":
+    "Vyhledávání metadat nevrátilo žádné výsledky",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Vyhledávání metadat vrátilo kandidáty, ale žádného nebylo možné přijmout automaticky",
+  "pendingImports.reason.metadata_search_failed":
+    "Vyhledávání metadat během kontroly selhalo",
   "settings.lifecycleExecutionReason.playbackHold":
     "Pozdrženo: tento titul se přehrává na mediálním serveru.",
   "settings.lifecycleExecutionReason.playbackUnknown":

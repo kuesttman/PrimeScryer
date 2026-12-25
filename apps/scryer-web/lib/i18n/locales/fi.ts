@@ -5061,6 +5061,43 @@ const fi: LocaleDictionary = {
   "dashboard.sourceImports": "tuonnit",
   "dashboard.sourcePlugins": "liitännäiset",
   "dashboard.sourceIndexers": "hakupalvelut",
+  "dashboard.sourceJobs": "tehtävät",
+  "dashboard.sourceCatalogSources": "luettelolähteet",
+  "dashboard.sourceSystem": "järjestelmä",
+  "dashboard.ops.queueTitle": "Tarvitsee sinua",
+  "dashboard.ops.queueEmpty": "Mikään ei odota sinua.",
+  "dashboard.ops.groupBroken": "Rikki",
+  "dashboard.ops.groupWaiting": "Odottaa päätöstä",
+  "dashboard.ops.servicesFailing": "Taustapalveluissa virheitä",
+  "dashboard.ops.servicesFailingHint":
+    "Viimeisin kierros epäonnistui. Ne yrittävät itse uudelleen.",
+  "dashboard.ops.rootsUnreachable": "Juurikansiot eivät vastaa",
+  "dashboard.ops.rootsUnreachableHint":
+    "Vapaata tilaa ei voitu lukea. Liitos voi olla alhaalla.",
+  "dashboard.ops.sourcesFailing": "Luettelolähteissä virheitä",
+  "dashboard.ops.sourcesFailingHint":
+    "Viimeisin synkronointi tai vertailu epäonnistui.",
+  "dashboard.ops.jobsFailed": "Epäonnistuneet tehtävät",
+  "dashboard.ops.jobsFailedHint":
+    "Pitkäkestoiset tehtävät, jotka epäonnistuivat ja joita kukaan ei ole kuitannut.",
+  "dashboard.ops.scansFailed": "Epäonnistuneet kirjaston tarkistukset",
+  "dashboard.ops.scansFailedHint": "Viimeisin tarkistus päättyi virheeseen.",
+  "dashboard.ops.jobsPaused": "Keskeytetyt tehtävät",
+  "dashboard.ops.jobsPausedHint": "Ne odottavat, kunnes joku jatkaa niitä.",
+  "dashboard.ops.pendingImportsHint":
+    "Kansiot ja tiedostot, joita tarkistus ei voinut liittää nimikkeeseen.",
+  "dashboard.ops.uncertainOffers": "Epävarmat tarjoukset",
+  "dashboard.ops.uncertainOffersHint":
+    "Tarjoukset, joita vertailu ei voinut yhdistää varmasti. Verrattu yhteensä: {{total}}.",
+  "dashboard.ops.runningTitle": "Käynnissä nyt",
+  "dashboard.ops.runningEmpty": "Mikään ei ole käynnissä.",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "Ei edistystä: {{age}}",
+  "dashboard.ops.queuedJobs": "Jonossa olevat tehtävät",
+  "dashboard.ops.partialError": "Tätä osaa ei voitu lukea.",
+  "dashboard.ops.retryPart": "Yritä uudelleen: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "Vain ensimmäiset luettelolähteet tarkistetaan (enintään {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} liitännäisen päivitystä",
   "dashboard.pluginUpdateCountOne": "1 liitännäisen päivitys",
   "dashboard.pluginBreaking": "Rikkova",
@@ -14058,6 +14095,58 @@ const fi: LocaleDictionary = {
     "Tiedostot käyttävät yhteisön kausia",
   "pendingImports.layoutChoice.failed":
     "Kirjaston numeroinnin tallentaminen epäonnistui.",
+  "pendingImports.review.start": "Käy läpi yksi kerrallaan",
+  "pendingImports.review.backToList": "Takaisin luetteloon",
+  "pendingImports.review.position": "Läpikäynti: {{current}} / {{total}}",
+  "pendingImports.review.skip": "Hyppää yli",
+  "pendingImports.review.dossierTitle": "Tiedoston tiedot",
+  "pendingImports.review.queuedSince": "Jonossa alkaen",
+  "pendingImports.review.scannerRead": "Mitä tarkistus luki",
+  "pendingImports.review.readQuery": "Hakuteksti",
+  "pendingImports.review.readPathId": "Tunniste polussa",
+  "pendingImports.review.scannerSearches": "Tarkistuksen tekemät haut",
+  "pendingImports.review.attemptNoResults": "ei tuloksia",
+  "pendingImports.review.attemptResultsOne": "1 tulos",
+  "pendingImports.review.attemptResultsOther": "{{count}} tulosta",
+  "pendingImports.review.titleQuestion": "Mikä nimike tämä on?",
+  "pendingImports.review.episodeQuestion": "Mikä jakso tämä on?",
+  "pendingImports.review.otherQuestion": "Toisenlainen päätös",
+  "pendingImports.review.otherHelp":
+    "Tämä kohde vaatii kansiota tai numerointia koskevan päätöksen, ei tunnistusta. Se ratkaistaan luettelossa.",
+  "pendingImports.review.showInList": "Näytä luettelossa",
+  "pendingImports.review.scannerSuggestion": "Tarkistuksen ehdotus",
+  "pendingImports.review.noSuggestion":
+    "Tarkistuksella ei ole ehdotusta tälle tiedostolle.",
+  "pendingImports.review.acceptSuggestion": "Hyväksy ehdotus",
+  "pendingImports.review.chooseOther": "Valitse muut jaksot",
+  "pendingImports.review.markUnknown": "Merkitse tuntemattomaksi",
+  "pendingImports.review.unknownConfirmTitle": "Merkitäänkö tuntemattomaksi?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Kohde siirtyy ohitettuihin tuonteihin. Yhtään tiedostoa ei siirretä, nimetä uudelleen eikä poisteta, ja kohteen voi yhdistää myöhemmin.",
+  "pendingImports.review.resolvedElsewhere":
+    "Joku muu on jo ratkaissut tämän kohteen. Jono päivitettiin.",
+  "pendingImports.review.shortcuts": "Pikanäppäimet",
+  "pendingImports.review.shortcutItem": "Hyppää yli / edellinen",
+  "pendingImports.review.shortcutCandidate": "Ehdokas",
+  "pendingImports.review.shortcutAccept": "Hyväksy",
+  "pendingImports.review.shortcutUnknown": "Tuntematon",
+  "pendingImports.review.candidateAnnouncement":
+    "Ehdokas {{current}} / {{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "Tämän kohteen yhdistäminen nimikkeeseen vaatii tässä kirjastossa oikeuden ”{{permission}}”. Voit hypätä sen yli tai merkitä sen tuntemattomaksi.",
+  "pendingImports.review.evidence.pathId": "Polun tunniste täsmää: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Vuosi täsmää: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Vuosi poikkeaa: {{candidate}}, tiedostossa {{file}}",
+  "pendingImports.review.evidence.scanResult": "Tarkistuksen löytämä",
+  "pendingImports.reason.episode_lookup_failed":
+    "Nimike tunnetaan, mutta jaksoa ei voitu tunnistaa",
+  "pendingImports.reason.no_metadata_search_results":
+    "Metatietohaku ei palauttanut tuloksia",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Metatietohaku palautti ehdokkaita, mutta yhtäkään ei voitu hyväksyä automaattisesti",
+  "pendingImports.reason.metadata_search_failed":
+    "Metatietohaku epäonnistui tarkistuksen aikana",
   "settings.lifecycleExecutionReason.playbackHold":
     "Pidätetty: tätä nimikettä toistetaan mediapalvelimella.",
   "settings.lifecycleExecutionReason.playbackUnknown":

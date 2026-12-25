@@ -621,4 +621,12 @@ impl CatalogComparisonRepository for CatalogSourceStore {
         })
         .await
     }
+
+    async fn has_numbering_changes(&self) -> AppResult<bool> {
+        self.numbering_changes_recorded().await
+    }
+
+    async fn settle_numbering_changes(&self) -> AppResult<Vec<String>> {
+        self.settle_recorded_changes().await
+    }
 }

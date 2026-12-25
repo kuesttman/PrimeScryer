@@ -4819,6 +4819,42 @@ const ja: LocaleDictionary = {
   "dashboard.sourceImports": "インポート",
   "dashboard.sourcePlugins": "プラグイン",
   "dashboard.sourceIndexers": "インデクサー",
+  "dashboard.sourceJobs": "ジョブ",
+  "dashboard.sourceCatalogSources": "カタログソース",
+  "dashboard.sourceSystem": "システム",
+  "dashboard.ops.queueTitle": "対応が必要",
+  "dashboard.ops.queueEmpty": "対応待ちの項目はありません。",
+  "dashboard.ops.groupBroken": "故障中",
+  "dashboard.ops.groupWaiting": "判断待ち",
+  "dashboard.ops.servicesFailing": "失敗しているバックグラウンドサービス",
+  "dashboard.ops.servicesFailingHint":
+    "前回の実行に失敗しました。自動で再試行されます。",
+  "dashboard.ops.rootsUnreachable": "応答しないルートフォルダ",
+  "dashboard.ops.rootsUnreachableHint":
+    "空き容量を読み取れませんでした。マウントが切れている可能性があります。",
+  "dashboard.ops.sourcesFailing": "失敗しているカタログソース",
+  "dashboard.ops.sourcesFailingHint": "前回の同期または比較に失敗しました。",
+  "dashboard.ops.jobsFailed": "失敗したジョブ",
+  "dashboard.ops.jobsFailedHint":
+    "失敗したまま誰も閉じていない長時間ジョブです。",
+  "dashboard.ops.scansFailed": "失敗したライブラリスキャン",
+  "dashboard.ops.scansFailedHint": "直近のスキャンが失敗で終わりました。",
+  "dashboard.ops.jobsPaused": "一時停止中のジョブ",
+  "dashboard.ops.jobsPausedHint": "誰かが再開するまで待機します。",
+  "dashboard.ops.pendingImportsHint":
+    "スキャンでタイトルに紐付けられなかったフォルダとファイルです。",
+  "dashboard.ops.uncertainOffers": "不確定なオファー",
+  "dashboard.ops.uncertainOffersHint":
+    "比較した {{total}} 件のうち、確実に一致させられなかったオファーです。",
+  "dashboard.ops.runningTitle": "実行中",
+  "dashboard.ops.runningEmpty": "実行中のものはありません。",
+  "dashboard.ops.progressOf": "{{done}} / {{total}}",
+  "dashboard.ops.stalled": "{{age}} の間、進捗がありません",
+  "dashboard.ops.queuedJobs": "順番待ちのジョブ",
+  "dashboard.ops.partialError": "この部分を読み込めませんでした。",
+  "dashboard.ops.retryPart": "再試行: {{part}}",
+  "dashboard.ops.sourcesCapped":
+    "カタログソースは最初の {{count}} 件のみ確認されます。",
   "dashboard.pluginUpdateCount": "{{count}} 件のプラグイン更新",
   "dashboard.pluginUpdateCountOne": "1 件のプラグイン更新",
   "dashboard.pluginBreaking": "互換性なし",
@@ -13739,6 +13775,58 @@ const ja: LocaleDictionary = {
     "ファイルはコミュニティのシーズンを使用",
   "pendingImports.layoutChoice.failed":
     "ライブラリの番号付けを保存できませんでした。",
+  "pendingImports.review.start": "1 件ずつ確認",
+  "pendingImports.review.backToList": "一覧に戻る",
+  "pendingImports.review.position": "{{total}} 件中 {{current}} 件目を確認中",
+  "pendingImports.review.skip": "スキップ",
+  "pendingImports.review.dossierTitle": "ファイルの詳細資料",
+  "pendingImports.review.queuedSince": "キューに入った日時",
+  "pendingImports.review.scannerRead": "スキャンが読み取った内容",
+  "pendingImports.review.readQuery": "検索テキスト",
+  "pendingImports.review.readPathId": "パス内の ID",
+  "pendingImports.review.scannerSearches": "スキャンが行った検索",
+  "pendingImports.review.attemptNoResults": "結果なし",
+  "pendingImports.review.attemptResultsOne": "1 件の結果",
+  "pendingImports.review.attemptResultsOther": "{{count}} 件の結果",
+  "pendingImports.review.titleQuestion": "これはどのタイトルですか？",
+  "pendingImports.review.episodeQuestion": "これはどのエピソードですか？",
+  "pendingImports.review.otherQuestion": "別の種類の判断",
+  "pendingImports.review.otherHelp":
+    "この項目に必要なのはフォルダーまたは番号付けの判断で、識別の判断ではありません。一覧で解決します。",
+  "pendingImports.review.showInList": "一覧で表示",
+  "pendingImports.review.scannerSuggestion": "スキャンの候補",
+  "pendingImports.review.noSuggestion":
+    "このファイルに対するスキャンの候補はありません。",
+  "pendingImports.review.acceptSuggestion": "候補を採用",
+  "pendingImports.review.chooseOther": "別のエピソードを選択",
+  "pendingImports.review.markUnknown": "不明としてマーク",
+  "pendingImports.review.unknownConfirmTitle": "不明としてマークしますか？",
+  "pendingImports.review.unknownConfirmDescription":
+    "この項目は「無視したインポート」に移動します。ファイルの移動、名前変更、削除は行われず、後から一致させることもできます。",
+  "pendingImports.review.resolvedElsewhere":
+    "この項目は他のユーザーがすでに解決しました。キューを更新しました。",
+  "pendingImports.review.shortcuts": "キーボードショートカット",
+  "pendingImports.review.shortcutItem": "スキップ / 前へ",
+  "pendingImports.review.shortcutCandidate": "候補",
+  "pendingImports.review.shortcutAccept": "採用",
+  "pendingImports.review.shortcutUnknown": "不明",
+  "pendingImports.review.candidateAnnouncement":
+    "候補 {{current}}/{{total}}: {{name}}",
+  "pendingImports.review.titlePermissionMissing":
+    "この項目をタイトルに関連付けるには、このライブラリで「{{permission}}」の権限が必要です。スキップするか、不明としてマークできます。",
+  "pendingImports.review.evidence.pathId": "パス内の ID が一致: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "年が一致: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "年が異なります: {{candidate}}（ファイルでは {{file}}）",
+  "pendingImports.review.evidence.scanResult": "スキャンで検出",
+  "pendingImports.reason.episode_lookup_failed":
+    "タイトルは判明していますが、エピソードを特定できませんでした",
+  "pendingImports.reason.no_metadata_search_results":
+    "メタデータ検索で結果が見つかりませんでした",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "メタデータ検索で候補が見つかりましたが、自動的に採用できるものはありませんでした",
+  "pendingImports.reason.metadata_search_failed":
+    "スキャン中のメタデータ検索に失敗しました",
   "settings.lifecycleExecutionReason.playbackHold":
     "保留: このタイトルはメディアサーバーで再生中です。",
   "settings.lifecycleExecutionReason.playbackUnknown":

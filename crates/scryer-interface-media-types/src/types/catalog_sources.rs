@@ -11,7 +11,7 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::comparison_ports::{
     ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
-    RecomputeOutcome, VerdictCounts,
+    RecomputeOutcome, SourceComparisonState, VerdictCounts,
 };
 use scryer_application::catalog_sources::{
     CatalogReviewDecision, CatalogSnapshot, CatalogSource, ComparisonStatus, MatchCandidate,
@@ -220,6 +220,29 @@ pub struct CatalogSourcePagePayload {
     pub items: Vec<CatalogSourcePayload>,
     /// Cursor of the next page, or null on the last page.
     pub next_cursor: Option<String>,
+    /// The comparison state of the active snapshot of each source of the
+    /// page, read in one statement for the page and only when selected. A
+    /// source with no active snapshot has no entry.
+    pub comparisons: Vec<CatalogSourceComparisonPayload>,
+}
+
+/// The comparison state of one catalog source's active snapshot, listed
+/// with a page of sources.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogSourceComparisonPayload {
+    /// ID of the source.
+    pub source_id: ID,
+    /// The comparison state of its active snapshot.
+    pub comparison: CatalogComparisonStatePayload,
+}
+
+impl CatalogSourceComparisonPayload {
+    pub fn from_domain(state: SourceComparisonState) -> Self {
+        Self {
+            source_id: ID::from(state.source_id),
+            comparison: CatalogComparisonStatePayload::from_domain(state.state),
+        }
+    }
 }
 
 /// How many entries of a snapshot one reason rejected or redacted.
