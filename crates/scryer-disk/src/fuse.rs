@@ -23,7 +23,7 @@
 
 use std::collections::HashSet;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 use super::reading::{EntryKind, is_cross_device_error};
@@ -38,11 +38,10 @@ pub(crate) struct FuseTurns {
 
 #[derive(Debug, Default)]
 struct Naming {
-    /// The FUSE mounts, by device, on which someone has the turn.
+    /// The FUSE mounts, by device, on which a move has the turn.
     taken: HashSet<u64>,
-    /// How many are doing it without having asked what the filesystem is, as
-    /// nobody had a turn when they began.
-    unasked: usize,
+    /// How many are doing it in [`Disk::take_name`], on any filesystem.
+    others: usize,
 }
 
 impl FuseTurns {
@@ -51,11 +50,11 @@ impl FuseTurns {
     }
 }
 
-/// The one turn at putting something at a name on a FUSE mount. It covers the
-/// whole mount rather than the name: a folder can be spelled more than one
-/// way, by a link, a bind mount or its case, and its device is the same by all
-/// of them. Held through the call, so one the mount is slow to answer keeps
-/// the others on that mount waiting.
+/// The one turn at moving onto a free name on a FUSE mount, during which nobody
+/// else puts anything there. It covers the whole mount rather than the name: a
+/// folder can be spelled more than one way, by a link, a bind mount or its
+/// case, and its device is the same by all of them. Held through the rename,
+/// so one the mount is slow to answer keeps the others on that mount waiting.
 #[must_use]
 pub(crate) struct MountTurn<'a> {
     turns: &'a FuseTurns,
@@ -69,13 +68,27 @@ impl Drop for MountTurn<'_> {
     }
 }
 
-/// Counted in [`Naming::unasked`] until dropped.
-struct Unasked<'a>(&'a FuseTurns);
+/// Counted in [`Naming::others`] until dropped.
+struct Other<'a>(&'a FuseTurns);
 
-impl Drop for Unasked<'_> {
+impl Drop for Other<'_> {
     fn drop(&mut self) {
-        self.0.now().unasked -= 1;
+        self.0.now().others -= 1;
         self.0.let_go.notify_all();
+    }
+}
+
+/// How many links in a row Linux follows before it gives up.
+const MOST_LINKS: usize = 40;
+
+fn too_many_links() -> io::Error {
+    #[cfg(unix)]
+    {
+        io::Error::from_raw_os_error(libc::ELOOP)
+    }
+    #[cfg(not(unix))]
+    {
+        io::Error::other("too many links in a row")
     }
 }
 
@@ -87,8 +100,7 @@ impl Disk {
     ///
     /// Probes: one `statfs` of the folder, and on a FUSE mount one read of
     /// it. Callers ask only after a rename found no exclusive one there,
-    /// before a copy that stands in for a move, or while another call has a
-    /// turn.
+    /// before a copy that stands in for a move, or while a move has a turn.
     pub(crate) fn fuse_mount_of(&self, path: &Path) -> io::Result<Option<u64>> {
         let folder = match path.parent() {
             Some(parent) if !parent.is_empty() => parent,
@@ -110,55 +122,98 @@ impl Disk {
             return Ok(None);
         };
         let turns = &self.inner.fuse_turns;
-        let wait_while = |now, busy: fn(&Naming, u64) -> bool| {
-            let waiting = turns.let_go.wait_while(now, |now| {
-                let busy = busy(now, device);
-                if busy {
-                    self.call("fuse_turn_wait", || ());
-                }
-                busy
-            });
-            waiting.unwrap_or_else(PoisonError::into_inner)
-        };
-        let mut now = wait_while(turns.now(), |now, device| now.taken.contains(&device));
-        // Taken before the wait for the others, so that none begins unasked
-        // from here on.
+        let mut now = self.wait_while(turns.now(), |now| now.taken.contains(&device));
+        // Taken before the wait for the others, so that none begins on this
+        // mount from here on.
         now.taken.insert(device);
-        drop(wait_while(now, |now, _| now.unasked > 0));
+        drop(self.wait_while(now, |now| now.others > 0));
         Ok(Some(MountTurn { turns, device }))
+    }
+
+    fn wait_while<'a>(
+        &'a self,
+        now: MutexGuard<'a, Naming>,
+        busy: impl Fn(&Naming) -> bool,
+    ) -> MutexGuard<'a, Naming> {
+        let waiting = self.inner.fuse_turns.let_go.wait_while(now, |now| {
+            let busy = busy(now);
+            if busy {
+                self.call("fuse_turn_wait", || ());
+            }
+            busy
+        });
+        waiting.unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Makes `call`, named `operation`, which puts something at the name
     /// `dest`, replacing what is there or not. It never falls between the read
     /// of a name and the rename onto it of [`Self::rename_onto_free_name`],
-    /// which would replace what it put there: on the mount of such a move it
-    /// takes its own turn. Every backend call that can do that to a name a
-    /// move may want goes through here. Making a folder does not: no file is
-    /// renamed over one, and one made since a folder's own move read the name
-    /// is still empty, as what goes in it waits.
+    /// which would replace what it put there: it waits for a move on the same
+    /// mount to end, and a move that comes later waits for it. Every backend
+    /// call that can do that to a name a move may want goes through here.
+    /// Making a folder does not: no file is renamed over one, and one made
+    /// since a folder's own move read the name is still empty, as what goes in
+    /// it waits. Nor does making the hidden file a write is staged in: nothing
+    /// is moved onto a name of that kind.
     ///
-    /// Probes: none while nobody has a turn, which is always where no FUSE
-    /// mount is moved on. Otherwise what [`Self::turn_on_fuse`] asks, and a
-    /// type that cannot be read is a failure with `call` not made.
+    /// `follows` says that `call` makes a file through a link at `dest`, and so
+    /// at the name the link leads to, which can be on another mount.
+    ///
+    /// Probes: none while no move has a turn, which is always where no FUSE
+    /// mount is moved on. Otherwise what [`Self::fuse_mount_of`] asks, after
+    /// what [`Self::made_through_links`] reads for one that `follows`. What
+    /// cannot be read is a failure with `call` not made.
     pub(crate) fn take_name<T>(
         &self,
         operation: &'static str,
         dest: &Path,
+        follows: bool,
         call: impl FnOnce() -> io::Result<T>,
     ) -> io::Result<T> {
         let turns = &self.inner.fuse_turns;
-        let unasked = {
-            let mut now = turns.now();
-            now.taken.is_empty().then(|| {
-                now.unasked += 1;
-                Unasked(turns)
+        let begin = |mut now: MutexGuard<'_, Naming>| {
+            now.others += 1;
+            Other(turns)
+        };
+        let now = turns.now();
+        let _other = if now.taken.is_empty() {
+            Some(begin(now))
+        } else {
+            // Asked with the lock let go: a filesystem can be slow to answer.
+            drop(now);
+            let mount = match follows {
+                true => self.fuse_mount_of(&self.made_through_links(dest)?)?,
+                false => self.fuse_mount_of(dest)?,
+            };
+            mount.map(|device| {
+                begin(self.wait_while(turns.now(), |now| now.taken.contains(&device)))
             })
         };
-        let _turn = match unasked {
-            Some(_) => None,
-            None => self.turn_on_fuse(dest)?,
-        };
         self.call(operation, call)
+    }
+
+    /// The name at which opening `path` to create a file makes it, following
+    /// the links at its end as the open does. Links that lead back to each
+    /// other are the error the open would give.
+    ///
+    /// Probes: one read of `path`, links not followed, and for each link one of
+    /// the link and one of the name it leads to.
+    fn made_through_links(&self, path: &Path) -> io::Result<PathBuf> {
+        let backend = &self.inner.backend;
+        let mut at = path.to_path_buf();
+        for _ in 0..=MOST_LINKS {
+            match self.call("lstat", || backend.lstat(&at)) {
+                Ok(there) if there.kind == EntryKind::Symlink => {}
+                Ok(_) => return Ok(at),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(at),
+                Err(error) => return Err(error),
+            }
+            let leads_to = self.call("read_link", || backend.read_link(&at))?;
+            // From the link's own folder; an absolute one stands alone.
+            at.pop();
+            at.push(leads_to);
+        }
+        Err(too_many_links())
     }
 
     /// Moves `source` onto `dest` by a plain rename, once `dest` reads as

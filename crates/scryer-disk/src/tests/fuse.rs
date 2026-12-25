@@ -461,6 +461,97 @@ fn what_takes_a_free_name_loses_to_a_move_under_way() {
     assert_eq!(replaced, Vec::<&str>::new());
 }
 
+/// What creates a file through a link at its name makes it where the link
+/// leads, which can be the name a move on another filesystem's mount is
+/// taking: a subtitle of a local library linked to one missing on the mount.
+#[cfg(unix)]
+#[test]
+fn a_file_created_through_a_link_waits_for_a_move_onto_the_name_it_leads_to() {
+    use std::os::unix::fs::symlink;
+    fn opens(disk: &Disk, to: &Path, open: Open) -> Result<(), DiskError> {
+        let mut file = disk.open_blocking(to, open)?;
+        std::io::Write::write_all(&mut file, b"other").unwrap();
+        Ok(())
+    }
+    let every: [(&str, Puts); 3] = [
+        ("write", |disk, _, to| {
+            disk.write_blocking(to, b"other", Replace::Allowed, Access::Default)
+        }),
+        ("create", |disk, _, to| opens(disk, to, Open::create())),
+        ("create or keep", |disk, _, to| {
+            opens(disk, to, Open::create_or_keep())
+        }),
+    ];
+    let mut lost = Vec::new();
+    for shape in ["absolute", "relative", "chain"] {
+        for (what, put) in every {
+            let mount = Mount::new(true);
+            std::fs::create_dir(mount.path("Show")).unwrap();
+            std::fs::create_dir(mount.path(LOCAL)).unwrap();
+            let (dest, link) = (mount.path("Show/one.mkv"), mount.path("local/one.srt"));
+            match shape {
+                "absolute" => symlink(&dest, &link).unwrap(),
+                "relative" => symlink("../Show/one.mkv", &link).unwrap(),
+                _ => {
+                    std::fs::create_dir(mount.path("local/deeper")).unwrap();
+                    symlink("deeper/next.srt", &link).unwrap();
+                    symlink("../../Show/one.mkv", mount.path("local/deeper/next.srt")).unwrap();
+                }
+            }
+            during_a_move(&mount, move |disk| put(disk, &link, &link))
+                .unwrap_or_else(|error| panic!("{shape}, {what}: {error:?}"));
+            if std::fs::read(&dest).unwrap() != b"other" {
+                lost.push(format!("{shape}, {what}"));
+            }
+        }
+    }
+    assert_eq!(lost, Vec::<String>::new());
+}
+
+/// Links that lead back to each other are an error, as the open makes them,
+/// and hold nobody up.
+#[cfg(unix)]
+#[test]
+fn a_file_created_through_a_loop_of_links_is_an_error() {
+    let mount = Mount::new(true);
+    std::fs::create_dir(mount.path("Show")).unwrap();
+    std::fs::create_dir(mount.path(LOCAL)).unwrap();
+    let (one, two) = (mount.path("local/one.srt"), mount.path("local/two.srt"));
+    std::os::unix::fs::symlink("two.srt", &one).unwrap();
+    std::os::unix::fs::symlink("one.srt", &two).unwrap();
+    let error = during_a_move(&mount, move |disk| {
+        disk.write_blocking(&one, b"other", Replace::Allowed, Access::Default)
+    })
+    .expect_err("the links lead nowhere");
+    assert_eq!(io::Error::from(error).raw_os_error(), Some(libc::ELOOP));
+    assert_eq!(mount.disk.calls("fuse_turn_wait"), 0);
+}
+
+/// Only a move makes the others ask where they are, not a write that waited
+/// for one.
+#[test]
+fn a_write_that_waited_for_a_move_makes_nobody_ask() {
+    let mount = Mount::new(true);
+    std::fs::create_dir(mount.path("Show")).unwrap();
+    let from = mount.holds("in/other.mkv", b"other");
+    let to = mount.path("Show/one.mkv");
+    let elsewhere = mount.holds("local/one.nfo", b"");
+    let (cloud, asked) = (mount.cloud.clone(), Arc::new(Mutex::new(None)));
+    let answer = asked.clone();
+    during_a_move(&mount, move |disk| {
+        let on = disk.clone();
+        *cloud.before_rename.lock().unwrap() = Some(Box::new(move || {
+            let before = on.calls("fuse_device");
+            on.write_blocking(&elsewhere, b"", Replace::Allowed, Access::Default)
+                .unwrap();
+            *answer.lock().unwrap() = Some(on.calls("fuse_device") - before);
+        }));
+        disk.move_replacing_blocking(&from, &to).map(drop)
+    })
+    .unwrap();
+    assert_eq!(*asked.lock().unwrap(), Some(0));
+}
+
 /// The two renames an upgrade in place makes: the old file goes aside, which
 /// frees its name, and the new one takes that name. A move that read the name
 /// as free in between must not replace the new file.
@@ -549,8 +640,12 @@ fn a_name_is_taken_without_asking_what_the_filesystem_is() {
         .unwrap();
     disk.write_atomic_blocking(&at("atomic"), b"", Replace::Allowed, Access::Default)
         .unwrap();
+    disk.write_blocking(&at("written"), b"", Replace::Allowed, Access::Default)
+        .unwrap();
     disk.open_blocking(&at("opened"), Open::create()).unwrap();
-    assert_eq!(disk.calls("fuse_device"), 0);
+    for asked in ["fuse_device", "lstat", "read_link"] {
+        assert_eq!(disk.calls(asked), 0, "{asked}");
+    }
 }
 
 const SOURCE: &str = "/srv/fixture-media/in/sample.mkv";

@@ -509,6 +509,12 @@ impl Open {
         self.writes() && self.mode != OpenMode::WriteExisting
     }
 
+    /// Whether that file is made where a link at the name leads. An exclusive
+    /// create refuses a link as a name already held.
+    fn creates_through_links(self) -> bool {
+        self.creates() && self.follow_links && self.mode != OpenMode::CreateNew
+    }
+
     fn verb(self) -> DiskVerb {
         if self.writes() {
             DiskVerb::Write
@@ -1538,7 +1544,9 @@ impl Disk {
         dest: &Path,
     ) -> Result<MoveOutcome, DiskError> {
         self.judge_write(dest.parent(), DiskVerb::Move, dest)?;
-        let result = self.take_name("rename", dest, || self.inner.backend.rename(source, dest));
+        let result = self.take_name("rename", dest, false, || {
+            self.inner.backend.rename(source, dest)
+        });
         self.inner.cache.evict_subtree(&key_of(source));
         self.inner.cache.evict_subtree(&key_of(dest));
         result
@@ -1645,7 +1653,9 @@ impl Disk {
         let backend = &self.inner.backend;
         let result = match link {
             Link::Hard => self.hard_link_unclassified(source, dest),
-            Link::Symbolic => self.take_name("symlink", dest, || backend.symlink(source, dest)),
+            Link::Symbolic => {
+                self.take_name("symlink", dest, false, || backend.symlink(source, dest))
+            }
         };
         self.inner.cache.evict(&key_of(dest));
         match result {
@@ -1940,7 +1950,7 @@ impl Disk {
     pub fn open_blocking(&self, path: &Path, open: Open) -> Result<std::fs::File, DiskError> {
         let opened = || self.inner.backend.open(path, open);
         let result = match open.creates() {
-            true => self.take_name("open", path, opened),
+            true => self.take_name("open", path, open.creates_through_links(), opened),
             false => self.call("open", opened),
         };
         if open.writes() {
@@ -2141,7 +2151,9 @@ impl Disk {
         access: Access,
     ) -> Result<(), DiskError> {
         self.judge_write(path.parent(), DiskVerb::Write, path)?;
-        let result = self.take_name("write", path, || {
+        // An exclusive create refuses a link instead.
+        let follows = replace == Replace::Allowed;
+        let result = self.take_name("write", path, follows, || {
             self.inner.backend.write(path, bytes, replace, access)
         });
         self.inner.cache.evict(&key_of(path));
@@ -2317,9 +2329,9 @@ impl Disk {
     /// says.
     fn land(&self, staged: &Path, dest: &Path, replace: Replace) -> Result<(), Unmoved> {
         match replace {
-            Replace::Allowed => {
-                Ok(self.take_name("rename", dest, || self.inner.backend.rename(staged, dest))?)
-            }
+            Replace::Allowed => Ok(self.take_name("rename", dest, false, || {
+                self.inner.backend.rename(staged, dest)
+            })?),
             Replace::Never => self.rename_exclusive(staged, dest),
         }
     }
@@ -2328,7 +2340,7 @@ impl Disk {
     /// tells a different volume from a filesystem without links.
     fn hard_link_unclassified(&self, source: &Path, dest: &Path) -> io::Result<()> {
         let linked = || self.inner.backend.hard_link(source, dest);
-        let result = self.take_name("hard_link", dest, linked);
+        let result = self.take_name("hard_link", dest, false, linked);
         self.note_hard_link(source, dest, &result);
         result
     }
@@ -2390,7 +2402,7 @@ impl Disk {
         if read(&self.inner.volumes).lacks_exclusive_rename(dest) {
             return None;
         }
-        match self.take_name("rename_no_replace", dest, || {
+        match self.take_name("rename_no_replace", dest, false, || {
             self.inner.backend.rename_no_replace(source, dest)
         }) {
             Err(error) if error.kind() == io::ErrorKind::Unsupported => {
