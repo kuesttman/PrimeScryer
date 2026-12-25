@@ -125,6 +125,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0004_catalog_decision_targets.sql"
         ),
     },
+    PsMigration {
+        version: 5,
+        description: "catalog_numbering_changes",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0005_catalog_numbering_changes.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0005_catalog_numbering_changes.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.
