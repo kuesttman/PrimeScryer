@@ -1744,12 +1744,15 @@ impl HttpEngine {
         let (progress, renewed) = {
             let mut inner = self.inner.lock().await;
             let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == job_id) else {
+                // Removed while it ran; nothing left to record against.
                 return Ok(false);
             };
             let Some(slot) = job.files.get_mut(index) else {
                 return Ok(false);
             };
             let finishes = file.complete && !slot.complete;
+            // The progress file carries bytes only; a new final name goes
+            // into the document.
             let renamed = slot.final_path != file.final_path
                 || slot.partial_path != file.partial_path
                 || slot.catalog_partial_identity != file.catalog_partial_identity
@@ -1780,6 +1783,8 @@ impl HttpEngine {
                 )
             }
         };
+        // A successor loads the queue only after every worker here has
+        // stopped, so a final checkpoint during shutdown still belongs here.
         match progress {
             Some(progress) => {
                 self.store.save_progress(job_id, &progress).await?;
