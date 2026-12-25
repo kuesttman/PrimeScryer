@@ -5187,8 +5187,10 @@ const el: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Ποσοστό των στοιχείων που διάβασε η τελευταία σάρωση και δεν έμειναν χωρίς αντιστοίχιση.",
   "dashboard.ops.coverageNone": "Δεν υπάρχει ακόμα ολοκληρωμένη σάρωση.",
+  "dashboard.ops.coverageUnmatchedOnly": "Χωρίς αντιστοίχιση: {{unmatched}}",
   "dashboard.ops.partialError":
     "Δεν ήταν δυνατή η ανάγνωση αυτού του τμήματος.",
+  "dashboard.ops.retryPart": "Επανάληψη: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Ελέγχονται μόνο οι πρώτες {{count}} πηγές καταλόγου.",
   "dashboard.pluginUpdateCount": "{{count}} ενημερώσεις πρόσθετων",

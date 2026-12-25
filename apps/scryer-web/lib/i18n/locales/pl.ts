@@ -5145,7 +5145,9 @@ const pl: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Odsetek elementów odczytanych przez ostatnie skanowanie, które nie zostały bez dopasowania.",
   "dashboard.ops.coverageNone": "Brak ukończonego skanowania.",
+  "dashboard.ops.coverageUnmatchedOnly": "Bez dopasowania: {{unmatched}}",
   "dashboard.ops.partialError": "Nie udało się odczytać tej części.",
+  "dashboard.ops.retryPart": "Ponów: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Sprawdzane są tylko pierwsze źródła katalogu (maksymalnie {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} aktualizacji wtyczek",

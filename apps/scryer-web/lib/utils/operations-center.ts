@@ -47,15 +47,56 @@ export type OpsLatestRun = {
   status: string;
   startedAt: string;
   completedAt: string | null;
+};
+
+/** The newest finished run of a scan job, with the counts it stored. */
+export type OpsCompletedScanRun = {
+  jobKey: string;
+  completedAt: string | null;
   summaryJson: unknown;
 };
 
-export type OpsJobsData = {
-  services: { key: string; state: string }[];
+/**
+ * Job activity every signed-in user may read: the server lists a system
+ * settings manager every run and anyone else their own.
+ */
+export type OpsActivityData = {
   activeJobRuns: OpsActiveRun[];
   failedJobRuns: OpsFailedRun[];
-  latestJobRuns: OpsLatestRun[];
 };
+
+/** What only a system settings manager may read. */
+export type OpsSystemData = {
+  services: { key: string; state: string }[];
+  /** The most recent run of each scheduled job, whatever its state. */
+  latestJobRuns: OpsLatestRun[];
+  /**
+   * The newest finished run of each scan job. A scan now running, or a newer
+   * one that failed, is in `latestJobRuns` and does not replace these.
+   */
+  completedScanRuns: OpsCompletedScanRun[];
+};
+
+export type OpsPermissions = {
+  manageSystemSettings: boolean;
+  manageCatalogSettings: boolean;
+};
+
+export type OpsRead = "activity" | "system" | "catalog";
+
+/**
+ * The reads the block makes for a viewer. Activity is always read. The reads
+ * a permission guards are made only with that permission, each as its own
+ * request, so a refusal of one can never cost the viewer the activity they
+ * are allowed to see.
+ */
+export function opsReads(permissions: OpsPermissions): OpsRead[] {
+  return [
+    "activity",
+    ...(permissions.manageSystemSettings ? (["system"] as const) : []),
+    ...(permissions.manageCatalogSettings ? (["catalog"] as const) : []),
+  ];
+}
 
 export type OpsStorageRoot = {
   path: string;
@@ -83,6 +124,39 @@ export type OpsCatalogData = {
   capped: boolean;
 };
 
+/** One page of catalog sources as the server lists it. */
+export type OpsCatalogSourcesPage = {
+  items: Omit<OpsCatalogSource, "comparison">[];
+  nextCursor: string | null;
+  /** The comparison state of the sources that have an active list. */
+  comparisons: {
+    sourceId: string;
+    comparison: NonNullable<OpsCatalogSource["comparison"]>;
+  }[];
+};
+
+/**
+ * The sources of a page, each with its comparison state. A source the page
+ * lists no state for stays in the list without one.
+ */
+export function opsCatalogFromPage(
+  page: OpsCatalogSourcesPage | null | undefined,
+): OpsCatalogData {
+  const states = new Map(
+    (page?.comparisons ?? []).map((entry) => [
+      entry.sourceId,
+      entry.comparison,
+    ]),
+  );
+  return {
+    sources: (page?.items ?? []).map((source) => ({
+      ...source,
+      comparison: states.get(source.id) ?? null,
+    })),
+    capped: Boolean(page?.nextCursor),
+  };
+}
+
 export type OpsAttentionData = {
   pendingImports: OpsFacetCounts;
   pendingRequests: number;
@@ -91,8 +165,9 @@ export type OpsAttentionData = {
 
 export type OpsInput = {
   attention: OpsAttentionData | null;
-  jobs: OpsJobsData | null;
-  storage: OpsStorageRoot[] | null;
+  activity: OpsActivityData | null;
+  system: OpsSystemData | null;
+  storage: readonly OpsStorageRoot[] | null;
   catalog: OpsCatalogData | null;
   isFacetVisible: (facet: Facet) => boolean;
 };
@@ -153,7 +228,6 @@ const SCAN_JOB_FACET: Readonly<Record<string, Facet>> = {
 };
 
 const RUNNING_STATUSES = new Set(["DISCOVERING", "RUNNING", "CANCELLING"]);
-const FINISHED_SCAN_STATUSES = new Set(["COMPLETED", "WARNING"]);
 
 function item(
   kind: OpsQueueKind,
@@ -216,10 +290,11 @@ function catalogSourceFailing(source: OpsCatalogSource): boolean {
 export function buildOpsQueue(input: OpsInput): OpsQueueItem[] {
   const broken: OpsQueueItem[] = [];
   const waiting: OpsQueueItem[] = [];
-  const { attention, jobs, storage, catalog, isFacetVisible } = input;
+  const { attention, activity, system, storage, catalog, isFacetVisible } =
+    input;
 
-  if (jobs) {
-    const failing = jobs.services.filter(
+  if (system) {
+    const failing = system.services.filter(
       (service) => service.state === "FAILING",
     );
     if (failing.length > 0) {
@@ -268,8 +343,8 @@ export function buildOpsQueue(input: OpsInput): OpsQueueItem[] {
     }
   }
 
-  if (jobs) {
-    const failedScans = [...newestScanRunByFacet(jobs.latestJobRuns)].filter(
+  if (system) {
+    const failedScans = [...newestScanRunByFacet(system.latestJobRuns)].filter(
       ([facet, run]) => run.status === "FAILED" && isFacetVisible(facet),
     );
     if (failedScans.length > 0) {
@@ -287,17 +362,19 @@ export function buildOpsQueue(input: OpsInput): OpsQueueItem[] {
         }),
       );
     }
+  }
 
-    if (jobs.failedJobRuns.length > 0) {
-      const capped = jobs.failedJobRuns.length >= OPS_FAILED_JOBS_LIMIT;
-      const newest = [...jobs.failedJobRuns].sort(
+  if (activity) {
+    if (activity.failedJobRuns.length > 0) {
+      const capped = activity.failedJobRuns.length >= OPS_FAILED_JOBS_LIMIT;
+      const newest = [...activity.failedJobRuns].sort(
         (left, right) => timeOf(right.completedAt) - timeOf(left.completedAt),
       )[0];
       broken.push(
         item(
           "jobsFailed",
           "broken",
-          capped ? OPS_FAILED_JOBS_LIMIT - 1 : jobs.failedJobRuns.length,
+          capped ? OPS_FAILED_JOBS_LIMIT - 1 : activity.failedJobRuns.length,
           {
             capped,
             subjects: newest
@@ -315,7 +392,9 @@ export function buildOpsQueue(input: OpsInput): OpsQueueItem[] {
       );
     }
 
-    const paused = jobs.activeJobRuns.filter((run) => run.status === "PAUSED");
+    const paused = activity.activeJobRuns.filter(
+      (run) => run.status === "PAUSED",
+    );
     if (paused.length > 0) {
       waiting.push(
         item("jobsPaused", "waiting", paused.length, {
@@ -421,11 +500,12 @@ function usableProgress(
 
 /** What is running now, and whether the services and roots answer. */
 export function buildOpsRunning(
-  jobs: OpsJobsData | null,
-  storage: OpsStorageRoot[] | null,
+  activity: OpsActivityData | null,
+  system: OpsSystemData | null,
+  storage: readonly OpsStorageRoot[] | null,
   nowMs: number,
 ): OpsRunning {
-  const active = (jobs?.activeJobRuns ?? [])
+  const active = (activity?.activeJobRuns ?? [])
     .filter((run) => RUNNING_STATUSES.has(run.status))
     // Work people wait for leads; the order within each group is the server's.
     .map((run, index) => ({ run, index }))
@@ -455,12 +535,13 @@ export function buildOpsRunning(
   return {
     runs,
     moreRuns: Math.max(0, active.length - runs.length),
-    queued: (jobs?.activeJobRuns ?? []).filter((run) => run.status === "QUEUED")
-      .length,
-    services: jobs
+    queued: (activity?.activeJobRuns ?? []).filter(
+      (run) => run.status === "QUEUED",
+    ).length,
+    services: system
       ? {
-          total: jobs.services.length,
-          failing: jobs.services.filter(
+          total: system.services.length,
+          failing: system.services.filter(
             (service) => service.state === "FAILING",
           ).length,
         }
@@ -506,17 +587,19 @@ function scanCounts(summary: unknown): OpsScanCounts | null {
 
 /**
  * What the newest finished scan of each visible facet read and left
- * unmatched. The counts are the scan's own summary, not a recount.
+ * unmatched. The counts are the scan's own summary, not a recount. They come
+ * from the finished runs alone, so a scan now running, or a newer one that
+ * failed, leaves the last finished counts in place.
  */
 export function buildOpsCoverage(
-  jobs: OpsJobsData | null,
+  system: OpsSystemData | null,
   visibleFacets: readonly Facet[],
 ): OpsCoverage[] {
-  if (!jobs) return [];
+  if (!system) return [];
   const newest = new Map<Facet, NonNullable<OpsCoverage["scan"]>>();
-  for (const run of jobs.latestJobRuns) {
+  for (const run of system.completedScanRuns) {
     const facet = SCAN_JOB_FACET[run.jobKey];
-    if (!facet || !FINISHED_SCAN_STATUSES.has(run.status)) continue;
+    if (!facet) continue;
     const counts = scanCounts(run.summaryJson);
     if (!counts) continue;
     const current = newest.get(facet);
@@ -531,14 +614,26 @@ export function buildOpsCoverage(
 }
 
 /**
+ * Whether the unmatched items can be read as a part of the scanned ones. A
+ * summary that left more unmatched than it read counts two different things,
+ * and no share or "of" can be stated from it.
+ */
+export function opsScanCountsAreAPart(counts: OpsScanCounts): boolean {
+  return counts.unmatched <= counts.scanned;
+}
+
+/**
  * Share of the scanned items the scan did not leave unmatched, in percent with
  * one decimal. It rounds down, so anything left unmatched keeps it below 100.
- * Null when the scan read nothing.
+ * Null when the scan read nothing, or when its counts are not a part of a
+ * whole.
  */
 export function opsIdentifiedPercent(counts: OpsScanCounts): number | null {
-  if (counts.scanned <= 0) return null;
-  const identified = Math.max(0, counts.scanned - counts.unmatched);
-  return Math.floor((identified / counts.scanned) * 1000) / 10;
+  if (counts.scanned <= 0 || !opsScanCountsAreAPart(counts)) return null;
+  return (
+    Math.floor(((counts.scanned - counts.unmatched) / counts.scanned) * 1000) /
+    10
+  );
 }
 
 export type OpsAttentionArea = "system" | "jobs" | "catalogSources" | "imports";

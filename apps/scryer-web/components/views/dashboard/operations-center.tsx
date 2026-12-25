@@ -30,6 +30,7 @@ import { formatCompactAge } from "@/lib/utils/dashboard";
 import type { DashboardPanelState } from "@/lib/utils/dashboard-refresh";
 import {
   opsIdentifiedPercent,
+  opsScanCountsAreAPart,
   type OpsCoverage,
   type OpsQueueItem,
   type OpsQueueKind,
@@ -39,8 +40,13 @@ import {
 } from "@/lib/utils/operations-center";
 import { buildViewPath } from "@/lib/utils/routing";
 
-/** The reads the block is made of; each loads, fails and retries on its own. */
-export type OperationsPart = "attention" | "jobs" | "storage" | "catalog";
+/**
+ * The reads the block is made of; each loads, fails and retries on its own.
+ * `jobs` is the activity every viewer may read; `system` is what system
+ * settings management guards.
+ */
+export type OperationsPart =
+  "attention" | "jobs" | "system" | "storage" | "catalog";
 
 export type OperationsCenterProps = {
   queue: OpsQueueItem[];
@@ -57,6 +63,7 @@ export type OperationsCenterProps = {
 const PART_ORDER: readonly OperationsPart[] = [
   "attention",
   "jobs",
+  "system",
   "storage",
   "catalog",
 ];
@@ -65,6 +72,7 @@ const PART_ORDER: readonly OperationsPart[] = [
 const PART_LABEL_KEYS: Readonly<Record<OperationsPart, string>> = {
   attention: "pendingImports.title",
   jobs: "jobs.title",
+  system: "activity.jobs.services.title",
   storage: "dashboard.storage",
   catalog: "settings.catalogSources",
 };
@@ -313,6 +321,7 @@ function PartError({
   className?: string;
 }) {
   const t = useTranslate();
+  const name = t(PART_LABEL_KEYS[part]);
   return (
     <div
       role="alert"
@@ -321,9 +330,7 @@ function PartError({
         className,
       )}
     >
-      <span className="font-semibold text-[var(--scry-ink2)]">
-        {t(PART_LABEL_KEYS[part])}
-      </span>
+      <span className="font-semibold text-[var(--scry-ink2)]">{name}</span>
       <span
         className="min-w-0 text-[var(--scry-danger-text)]"
         title={state.error ?? undefined}
@@ -335,6 +342,8 @@ function PartError({
         size="sm"
         variant="secondary"
         className="ml-auto h-7 px-2 text-[12px]"
+        // Several parts can fail at once: each button says which it retries.
+        aria-label={t("dashboard.ops.retryPart", { part: name })}
         disabled={state.loading}
         onClick={() => onRetry(part)}
       >
@@ -555,6 +564,7 @@ function Running({
 }: Pick<OperationsCenterProps, "running" | "parts" | "onRetry">) {
   const t = useTranslate();
   const jobs = parts.jobs;
+  const system = parts.system;
   const storage = parts.storage;
   const activityPath = buildViewPath("activity");
   const systemPath = buildViewPath("system");
@@ -642,19 +652,31 @@ function Running({
               value={running.queued.toLocaleString()}
             />
           ) : null}
-          {running.services && running.services.total > 0 ? (
-            <RailLine
-              to={systemPath}
-              tone={running.services.failing > 0 ? "danger" : "ok"}
-              label={t("activity.jobs.services.title")}
-              valueTone={running.services.failing > 0 ? "danger" : undefined}
-              value={t("dashboard.healthCount", {
-                healthy: running.services.total - running.services.failing,
-                total: running.services.total,
-              })}
-            />
-          ) : null}
         </>
+      ) : null}
+
+      {firstLoad(system) ? (
+        <Skeleton className="my-1.5 h-4 w-3/4 rounded" aria-hidden="true" />
+      ) : null}
+      {system?.error ? (
+        <PartError
+          part="system"
+          state={system}
+          onRetry={onRetry}
+          className="py-1.5"
+        />
+      ) : null}
+      {system?.ready && running.services && running.services.total > 0 ? (
+        <RailLine
+          to={systemPath}
+          tone={running.services.failing > 0 ? "danger" : "ok"}
+          label={t("activity.jobs.services.title")}
+          valueTone={running.services.failing > 0 ? "danger" : undefined}
+          value={t("dashboard.healthCount", {
+            healthy: running.services.total - running.services.failing,
+            total: running.services.total,
+          })}
+        />
       ) : null}
 
       {firstLoad(storage) ? (
@@ -697,6 +719,11 @@ function CoverageRow({ entry }: { entry: OpsCoverage }) {
   const percent = entry.scan ? opsIdentifiedPercent(entry.scan) : null;
   const label = t(definition.navLabelKey);
   const hasUnmatched = Boolean(entry.scan && entry.scan.unmatched > 0);
+  // A summary that left more unmatched than it read is not a part of a
+  // whole: the line then states the unmatched count alone, with no share.
+  const countsAreAPart = Boolean(
+    entry.scan && opsScanCountsAreAPart(entry.scan),
+  );
 
   return (
     <Link
@@ -739,12 +766,16 @@ function CoverageRow({ entry }: { entry: OpsCoverage }) {
       ) : null}
       <span className="mt-1 flex min-w-0 items-baseline gap-2 text-[11.5px] leading-snug text-[var(--scry-muted)]">
         <span className="min-w-0">
-          {entry.scan
-            ? t("dashboard.ops.coverageLine", {
-                unmatched: entry.scan.unmatched.toLocaleString(),
-                scanned: entry.scan.scanned.toLocaleString(),
-              })
-            : t("dashboard.ops.coverageNone")}
+          {!entry.scan
+            ? t("dashboard.ops.coverageNone")
+            : countsAreAPart
+              ? t("dashboard.ops.coverageLine", {
+                  unmatched: entry.scan.unmatched.toLocaleString(),
+                  scanned: entry.scan.scanned.toLocaleString(),
+                })
+              : t("dashboard.ops.coverageUnmatchedOnly", {
+                  unmatched: entry.scan.unmatched.toLocaleString(),
+                })}
         </span>
         {entry.scan ? (
           <span className="ml-auto">
@@ -761,10 +792,11 @@ function Coverage({
   parts,
 }: Pick<OperationsCenterProps, "coverage" | "parts">) {
   const t = useTranslate();
-  const jobs = parts.jobs;
-  // The failed read is already named under "Running now"; with no facet to
+  // The scans' counts are part of what system settings management guards.
+  // Its failed read is already named under "Running now"; with no facet to
   // show there is nothing to head either.
-  if (!jobs || jobs.error || (jobs.ready && coverage.length === 0)) {
+  const system = parts.system;
+  if (!system || system.error || (system.ready && coverage.length === 0)) {
     return null;
   }
   return (
@@ -773,7 +805,7 @@ function Coverage({
       title={t("dashboard.ops.coverageTitle")}
       hint={t("dashboard.ops.coverageHint")}
     >
-      {jobs.ready ? (
+      {system.ready ? (
         coverage.map((entry) => <CoverageRow key={entry.facet} entry={entry} />)
       ) : (
         <div className="flex flex-col gap-2 py-1.5" aria-hidden="true">

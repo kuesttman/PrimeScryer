@@ -5100,7 +5100,9 @@ const fi: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Osuus viimeisimmän tarkistuksen lukemista kohteista, jotka eivät jääneet täsmäämättä.",
   "dashboard.ops.coverageNone": "Ei vielä valmista tarkistusta.",
+  "dashboard.ops.coverageUnmatchedOnly": "Täsmäämättä jäi: {{unmatched}}",
   "dashboard.ops.partialError": "Tätä osaa ei voitu lukea.",
+  "dashboard.ops.retryPart": "Yritä uudelleen: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Vain ensimmäiset luettelolähteet tarkistetaan (enintään {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} liitännäisen päivitystä",

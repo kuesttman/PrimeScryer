@@ -4866,7 +4866,10 @@ const pt_BR: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Parcela dos itens lidos pela última verificação que não ficou sem correspondência.",
   "dashboard.ops.coverageNone": "Nenhuma verificação concluída ainda.",
+  "dashboard.ops.coverageUnmatchedOnly":
+    "{{unmatched}} itens ficaram sem correspondência",
   "dashboard.ops.partialError": "Não foi possível ler esta parte.",
+  "dashboard.ops.retryPart": "Tentar novamente: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Só as primeiras {{count}} fontes de catálogo são verificadas.",
   "dashboard.pluginUpdateCount": "{{count}} atualizações de plugins",

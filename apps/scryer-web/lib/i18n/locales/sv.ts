@@ -5095,7 +5095,9 @@ const sv: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Andel av objekten som den senaste genomsökningen läste och inte lämnade omatchade.",
   "dashboard.ops.coverageNone": "Ingen slutförd genomsökning än.",
+  "dashboard.ops.coverageUnmatchedOnly": "{{unmatched}} objekt blev omatchade",
   "dashboard.ops.partialError": "Den här delen kunde inte läsas.",
+  "dashboard.ops.retryPart": "Försök igen: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Endast de första {{count}} katalogkällorna kontrolleras.",
   "dashboard.pluginUpdateCount": "{{count}} pluginuppdateringar",

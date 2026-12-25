@@ -5097,7 +5097,9 @@ const uk: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Частка елементів, прочитаних останнім скануванням, які не залишилися без зіставлення.",
   "dashboard.ops.coverageNone": "Завершених сканувань ще немає.",
+  "dashboard.ops.coverageUnmatchedOnly": "Не зіставлено: {{unmatched}}",
   "dashboard.ops.partialError": "Не вдалося прочитати цю частину.",
+  "dashboard.ops.retryPart": "Повторити: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Перевіряються лише перші джерела каталогу (не більше {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} оновлень плагінів",

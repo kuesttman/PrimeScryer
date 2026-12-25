@@ -8,23 +8,25 @@ import {
   buildOpsQueue,
   buildOpsRunning,
   opsAttention,
+  opsCatalogFromPage,
   opsIdentifiedPercent,
+  opsReads,
+  opsScanCountsAreAPart,
   type OpsActiveRun,
+  type OpsActivityData,
   type OpsInput,
-  type OpsJobsData,
+  type OpsSystemData,
 } from "./operations-center.ts";
 
 const NOW = Date.parse("2026-12-25T10:00:00Z");
 const everyFacet = () => true;
 
-function jobs(patch: Partial<OpsJobsData> = {}): OpsJobsData {
-  return {
-    services: [],
-    activeJobRuns: [],
-    failedJobRuns: [],
-    latestJobRuns: [],
-    ...patch,
-  };
+function activity(patch: Partial<OpsActivityData> = {}): OpsActivityData {
+  return { activeJobRuns: [], failedJobRuns: [], ...patch };
+}
+
+function system(patch: Partial<OpsSystemData> = {}): OpsSystemData {
+  return { services: [], latestJobRuns: [], completedScanRuns: [], ...patch };
 }
 
 function input(patch: Partial<OpsInput> = {}): OpsInput {
@@ -34,7 +36,8 @@ function input(patch: Partial<OpsInput> = {}): OpsInput {
       pendingRequests: 0,
       manualImports: 0,
     },
-    jobs: jobs(),
+    activity: activity(),
+    system: system(),
     storage: [],
     catalog: { sources: [], capped: false },
     isFacetVisible: everyFacet,
@@ -68,11 +71,7 @@ test("broken things lead, then decisions, each with its own count", () => {
         pendingRequests: 4,
         manualImports: 2,
       },
-      jobs: jobs({
-        services: [
-          { key: "TITLE_HYDRATION", state: "FAILING" },
-          { key: "WANTED_WALK", state: "IDLE" },
-        ],
+      activity: activity({
         activeJobRuns: [run({ id: "p", status: "PAUSED" })],
         failedJobRuns: [
           {
@@ -82,13 +81,18 @@ test("broken things lead, then decisions, each with its own count", () => {
             completedAt: "2026-12-21T08:56:01Z",
           },
         ],
+      }),
+      system: system({
+        services: [
+          { key: "TITLE_HYDRATION", state: "FAILING" },
+          { key: "WANTED_WALK", state: "IDLE" },
+        ],
         latestJobRuns: [
           {
             jobKey: "BACKGROUND_LIBRARY_REFRESH_ANIME",
             status: "FAILED",
             startedAt: "2026-12-25T08:00:00Z",
             completedAt: "2026-12-25T08:01:00Z",
-            summaryJson: null,
           },
         ],
       }),
@@ -148,14 +152,13 @@ test("a hidden facet leaves the queue and the coverage", () => {
         pendingRequests: 0,
         manualImports: 0,
       },
-      jobs: jobs({
+      system: system({
         latestJobRuns: [
           {
             jobKey: "LIBRARY_SCAN_ANIME",
             status: "FAILED",
             startedAt: "2026-12-25T08:00:00Z",
             completedAt: null,
-            summaryJson: null,
           },
         ],
       }),
@@ -168,7 +171,8 @@ test("a hidden facet leaves the queue and the coverage", () => {
 test("a part that was not read adds nothing and breaks nothing", () => {
   const queue = buildOpsQueue(
     input({
-      jobs: null,
+      activity: null,
+      system: null,
       storage: null,
       catalog: null,
       attention: {
@@ -195,7 +199,9 @@ test("a full page of failed jobs is a floor, not a total", () => {
       completedAt: `2026-12-2${index % 5}T08:00:00Z`,
     }),
   );
-  const [item] = buildOpsQueue(input({ jobs: jobs({ failedJobRuns }) }));
+  const [item] = buildOpsQueue(
+    input({ activity: activity({ failedJobRuns }) }),
+  );
   assert.equal(item?.count, OPS_FAILED_JOBS_LIMIT - 1);
   assert.equal(item?.capped, true);
   assert.equal(item?.subjects.length, 1);
@@ -204,21 +210,19 @@ test("a full page of failed jobs is a floor, not a total", () => {
 test("a failed scan stops counting once a later scan of the facet succeeds", () => {
   const queue = buildOpsQueue(
     input({
-      jobs: jobs({
+      system: system({
         latestJobRuns: [
           {
             jobKey: "LIBRARY_SCAN_SERIES",
             status: "FAILED",
             startedAt: "2026-12-24T08:00:00Z",
             completedAt: "2026-12-24T08:01:00Z",
-            summaryJson: null,
           },
           {
             jobKey: "BACKGROUND_LIBRARY_REFRESH_SERIES",
             status: "COMPLETED",
             startedAt: "2026-12-25T08:00:00Z",
             completedAt: "2026-12-25T08:01:00Z",
-            summaryJson: { scanned: 10, unmatched: 0 },
           },
         ],
       }),
@@ -280,8 +284,8 @@ test("running splits active, queued and paused runs and caps the list", () => {
     run({ id: "g" }),
   ];
   const running = buildOpsRunning(
-    jobs({
-      activeJobRuns: active,
+    activity({ activeJobRuns: active }),
+    system({
       services: [
         { key: "A", state: "IDLE" },
         { key: "B", state: "FAILING" },
@@ -305,7 +309,7 @@ test("running splits active, queued and paused runs and caps the list", () => {
 });
 
 test("running reports nothing it was not given", () => {
-  const running = buildOpsRunning(null, null, NOW);
+  const running = buildOpsRunning(null, null, null, NOW);
   assert.deepEqual(running, {
     runs: [],
     moreRuns: 0,
@@ -319,13 +323,14 @@ test("a scan is stalled only after its progress stops for the whole window", () 
   const fresh = new Date(NOW - OPS_STALL_AFTER_MS + 1000).toISOString();
   const old = new Date(NOW - OPS_STALL_AFTER_MS - 1000).toISOString();
   const running = buildOpsRunning(
-    jobs({
+    activity({
       activeJobRuns: [
         run({ id: "fresh", libraryScanProgress: { updatedAt: fresh } }),
         run({ id: "old", libraryScanProgress: { updatedAt: old } }),
         run({ id: "none" }),
       ],
     }),
+    null,
     null,
     NOW,
   );
@@ -341,13 +346,14 @@ test("a scan is stalled only after its progress stops for the whole window", () 
 
 test("progress without a usable total is not shown as a fraction", () => {
   const running = buildOpsRunning(
-    jobs({
+    activity({
       activeJobRuns: [
         run({ id: "a", progress: { done: 5, total: null } }),
         run({ id: "b", progress: { done: 5, total: 0 } }),
         run({ id: "c", progress: { done: 12, total: 10 } }),
       ],
     }),
+    null,
     null,
     NOW,
   );
@@ -359,33 +365,20 @@ test("progress without a usable total is not shown as a fraction", () => {
 
 test("coverage reads the newest finished scan of each visible facet", () => {
   const coverage = buildOpsCoverage(
-    jobs({
-      latestJobRuns: [
+    system({
+      completedScanRuns: [
         {
           jobKey: "LIBRARY_SCAN_MOVIES",
-          status: "COMPLETED",
-          startedAt: "2026-12-20T08:00:00Z",
           completedAt: "2026-12-20T09:00:00Z",
           summaryJson: { scanned: 5, unmatched: 5 },
         },
         {
           jobKey: "BACKGROUND_LIBRARY_REFRESH_MOVIES",
-          status: "WARNING",
-          startedAt: "2026-12-25T08:00:00Z",
           completedAt: "2026-12-25T08:07:00Z",
           summaryJson: { scanned: 10704, unmatched: 130, skipped: 10574 },
         },
         {
-          jobKey: "BACKGROUND_LIBRARY_REFRESH_SERIES",
-          status: "RUNNING",
-          startedAt: "2026-12-25T09:59:00Z",
-          completedAt: null,
-          summaryJson: null,
-        },
-        {
           jobKey: "HOUSEKEEPING",
-          status: "COMPLETED",
-          startedAt: "2026-12-25T09:59:00Z",
           completedAt: "2026-12-25T09:59:30Z",
           summaryJson: { scanned: 1, unmatched: 1 },
         },
@@ -407,14 +400,72 @@ test("coverage reads the newest finished scan of each visible facet", () => {
   assert.deepEqual(buildOpsCoverage(null, ["MOVIE"]), []);
 });
 
-test("coverage ignores a summary without both counts", () => {
+// The newest run of a scan job is the one in flight, or the one that just
+// failed; the counts belong to the last one that finished. Reading them from
+// the newest run blanked the coverage for as long as a scan ran.
+test("coverage keeps the last finished scan while a newer one runs or after it fails", () => {
   const coverage = buildOpsCoverage(
-    jobs({
+    system({
       latestJobRuns: [
         {
+          jobKey: "LIBRARY_SCAN_MOVIES",
+          status: "RUNNING",
+          startedAt: "2026-12-25T09:58:00Z",
+          completedAt: null,
+        },
+        {
+          jobKey: "LIBRARY_SCAN_SERIES",
+          status: "FAILED",
+          startedAt: "2026-12-25T09:00:00Z",
+          completedAt: "2026-12-25T09:01:00Z",
+        },
+        {
           jobKey: "LIBRARY_SCAN_ANIME",
-          status: "COMPLETED",
-          startedAt: "2026-12-25T08:00:00Z",
+          status: "CANCELLED",
+          startedAt: "2026-12-25T09:30:00Z",
+          completedAt: "2026-12-25T09:31:00Z",
+        },
+      ],
+      completedScanRuns: [
+        {
+          jobKey: "LIBRARY_SCAN_MOVIES",
+          completedAt: "2026-12-24T08:07:00Z",
+          summaryJson: { scanned: 100, unmatched: 10 },
+        },
+        {
+          jobKey: "LIBRARY_SCAN_SERIES",
+          completedAt: "2026-12-23T08:07:00Z",
+          summaryJson: { scanned: 40, unmatched: 0 },
+        },
+      ],
+    }),
+    ["MOVIE", "SERIES", "ANIME"],
+  );
+  assert.deepEqual(coverage, [
+    {
+      facet: "MOVIE",
+      scan: {
+        scanned: 100,
+        unmatched: 10,
+        completedAt: "2026-12-24T08:07:00Z",
+      },
+    },
+    {
+      facet: "SERIES",
+      scan: { scanned: 40, unmatched: 0, completedAt: "2026-12-23T08:07:00Z" },
+    },
+    // Anime never finished a scan: the cancelled run offers no counts.
+    { facet: "ANIME", scan: null },
+  ]);
+  assert.equal(opsIdentifiedPercent(coverage[0]!.scan!), 90);
+});
+
+test("coverage ignores a summary without both counts", () => {
+  const coverage = buildOpsCoverage(
+    system({
+      completedScanRuns: [
+        {
+          jobKey: "LIBRARY_SCAN_ANIME",
           completedAt: "2026-12-25T08:07:00Z",
           summaryJson: { scanned: "283", unmatched: 9 },
         },
@@ -429,8 +480,116 @@ test("the identified share never rounds a gap away", () => {
   assert.equal(opsIdentifiedPercent({ scanned: 10704, unmatched: 130 }), 98.7);
   assert.equal(opsIdentifiedPercent({ scanned: 100000, unmatched: 1 }), 99.9);
   assert.equal(opsIdentifiedPercent({ scanned: 283, unmatched: 0 }), 100);
-  assert.equal(opsIdentifiedPercent({ scanned: 5, unmatched: 9 }), 0);
+  assert.equal(opsIdentifiedPercent({ scanned: 5, unmatched: 5 }), 0);
   assert.equal(opsIdentifiedPercent({ scanned: 0, unmatched: 0 }), null);
+});
+
+test("more unmatched than scanned is not a share of anything", () => {
+  const counts = { scanned: 5, unmatched: 9 };
+  assert.equal(opsScanCountsAreAPart(counts), false);
+  assert.equal(opsIdentifiedPercent(counts), null);
+  assert.equal(opsScanCountsAreAPart({ scanned: 5, unmatched: 5 }), true);
+  assert.equal(opsScanCountsAreAPart({ scanned: 0, unmatched: 0 }), true);
+});
+
+// A member's own runs are listed by `activeJobRuns`. They were read in one
+// request with fields that refuse anyone without system settings management,
+// and the refusal took the runs away with it.
+test("a viewer without system settings still gets the activity they may see", () => {
+  assert.deepEqual(
+    opsReads({ manageSystemSettings: false, manageCatalogSettings: false }),
+    ["activity"],
+  );
+  assert.deepEqual(
+    opsReads({ manageSystemSettings: true, manageCatalogSettings: false }),
+    ["activity", "system"],
+  );
+  assert.deepEqual(
+    opsReads({ manageSystemSettings: false, manageCatalogSettings: true }),
+    ["activity", "catalog"],
+  );
+
+  const own = activity({
+    activeJobRuns: [
+      run({ id: "search", jobKey: "ACQUISITION_SEARCH", longRunning: true }),
+      run({ id: "held", status: "PAUSED" }),
+      run({ id: "next", status: "QUEUED" }),
+    ],
+    failedJobRuns: [
+      {
+        id: "f",
+        jobKey: "TRANSCODE",
+        displayName: "Transcode",
+        completedAt: "2026-12-25T09:00:00Z",
+      },
+    ],
+  });
+  const running = buildOpsRunning(own, null, null, NOW);
+  assert.deepEqual(
+    running.runs.map((entry) => entry.id),
+    ["search"],
+  );
+  assert.equal(running.queued, 1);
+  // What the permission guards is unknown, not zero.
+  assert.equal(running.services, null);
+  assert.deepEqual(
+    buildOpsQueue(input({ activity: own, system: null })).map((item) => [
+      item.kind,
+      item.count,
+    ]),
+    [
+      ["jobsFailed", 1],
+      ["jobsPaused", 1],
+    ],
+  );
+  assert.deepEqual(buildOpsCoverage(null, ["MOVIE"]), []);
+});
+
+test("a source the page lists no comparison for stays in the list", () => {
+  const catalog = opsCatalogFromPage({
+    items: [
+      {
+        id: "a",
+        name: "A",
+        lastSyncAt: "2026-12-25T08:00:00Z",
+        lastSyncOutcome: "FAILED",
+      },
+      {
+        id: "b",
+        name: "B",
+        lastSyncAt: "2026-12-25T08:00:00Z",
+        lastSyncOutcome: "ACTIVATED",
+      },
+    ],
+    nextCursor: "B",
+    comparisons: [
+      {
+        sourceId: "b",
+        comparison: {
+          status: "COMPLETE",
+          counts: { uncertain: 3, total: 20 },
+        },
+      },
+      // A state for a source the page does not list is ignored.
+      { sourceId: "z", comparison: { status: "FAILED", counts: null } },
+    ],
+  });
+  assert.equal(catalog.capped, true);
+  assert.deepEqual(
+    catalog.sources.map((source) => [source.id, source.comparison]),
+    [
+      ["a", null],
+      ["b", { status: "COMPLETE", counts: { uncertain: 3, total: 20 } }],
+    ],
+  );
+  assert.deepEqual(
+    buildOpsQueue(input({ catalog })).map((item) => [item.kind, item.count]),
+    [
+      ["sourcesFailing", 1],
+      ["uncertainOffers", 3],
+    ],
+  );
+  assert.deepEqual(opsCatalogFromPage(null), { sources: [], capped: false });
 });
 
 test("the header counts what the queue adds, by area, without double counting", () => {
@@ -441,7 +600,7 @@ test("the header counts what the queue adds, by area, without double counting", 
         pendingRequests: 4,
         manualImports: 2,
       },
-      jobs: jobs({ services: [{ key: "A", state: "FAILING" }] }),
+      system: system({ services: [{ key: "A", state: "FAILING" }] }),
       catalog: {
         capped: false,
         sources: [

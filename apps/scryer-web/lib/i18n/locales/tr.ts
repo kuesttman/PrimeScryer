@@ -5013,7 +5013,9 @@ const tr: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Son taramanın okuduğu öğelerden eşleşmemiş bırakmadıklarının oranı.",
   "dashboard.ops.coverageNone": "Henüz tamamlanmış tarama yok.",
+  "dashboard.ops.coverageUnmatchedOnly": "{{unmatched}} öğe eşleşmedi",
   "dashboard.ops.partialError": "Bu bölüm okunamadı.",
+  "dashboard.ops.retryPart": "Yeniden dene: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Yalnızca ilk {{count}} katalog kaynağı denetlenir.",
   "dashboard.pluginUpdateCount": "{{count}} eklenti güncellemesi",

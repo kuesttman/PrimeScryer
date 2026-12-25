@@ -11862,7 +11862,9 @@ const ru: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Доля элементов, прочитанных последним сканированием, которые не остались без сопоставления.",
   "dashboard.ops.coverageNone": "Завершённых сканирований пока нет.",
+  "dashboard.ops.coverageUnmatchedOnly": "Не сопоставлено: {{unmatched}}",
   "dashboard.ops.partialError": "Не удалось прочитать эту часть.",
+  "dashboard.ops.retryPart": "Повторить: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Проверяются только первые источники каталога (не более {{count}}).",
   "dashboard.pluginUpdateCount": "Обновления плагинов: {{count}}",

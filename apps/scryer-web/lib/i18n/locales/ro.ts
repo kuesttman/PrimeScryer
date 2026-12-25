@@ -5167,7 +5167,9 @@ const ro: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Ponderea elementelor citite de ultima scanare care nu au rămas fără potrivire.",
   "dashboard.ops.coverageNone": "Nicio scanare finalizată încă.",
+  "dashboard.ops.coverageUnmatchedOnly": "Rămase fără potrivire: {{unmatched}}",
   "dashboard.ops.partialError": "Această parte nu a putut fi citită.",
+  "dashboard.ops.retryPart": "Reîncearcă: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Sunt verificate doar primele surse de catalog (cel mult {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} de actualizări de pluginuri",

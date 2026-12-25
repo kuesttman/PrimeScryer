@@ -4875,7 +4875,10 @@ const de: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Anteil der Einträge, die der letzte Scan gelesen und nicht ohne Zuordnung gelassen hat.",
   "dashboard.ops.coverageNone": "Noch kein abgeschlossener Scan.",
+  "dashboard.ops.coverageUnmatchedOnly":
+    "{{unmatched}} Einträge blieben nicht zugeordnet",
   "dashboard.ops.partialError": "Dieser Teil konnte nicht gelesen werden.",
+  "dashboard.ops.retryPart": "Erneut versuchen: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Nur die ersten {{count}} Katalogquellen werden geprüft.",
   "dashboard.pluginUpdateCount": "{{count}} Plugin-Updates",

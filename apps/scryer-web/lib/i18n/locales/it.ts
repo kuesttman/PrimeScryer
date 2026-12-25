@@ -4857,7 +4857,10 @@ const it: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Quota degli elementi letti dall'ultima scansione che non sono rimasti senza corrispondenza.",
   "dashboard.ops.coverageNone": "Nessuna scansione completata finora.",
+  "dashboard.ops.coverageUnmatchedOnly":
+    "{{unmatched}} elementi sono rimasti senza corrispondenza",
   "dashboard.ops.partialError": "Non è stato possibile leggere questa parte.",
+  "dashboard.ops.retryPart": "Riprova: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Vengono controllate solo le prime {{count}} fonti del catalogo.",
   "dashboard.pluginUpdateCount": "{{count}} aggiornamenti dei plugin",

@@ -5095,7 +5095,9 @@ const sr: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Удео ставки које је последње скенирање прочитало и које нису остале неупарене.",
   "dashboard.ops.coverageNone": "Још нема завршеног скенирања.",
+  "dashboard.ops.coverageUnmatchedOnly": "Остало неупарено: {{unmatched}}",
   "dashboard.ops.partialError": "Овај део није могао да се прочита.",
+  "dashboard.ops.retryPart": "Покушај поново: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Проверавају се само први извори каталога (највише {{count}}).",
   "dashboard.pluginUpdateCount": "{{count}} ажурирања додатака",

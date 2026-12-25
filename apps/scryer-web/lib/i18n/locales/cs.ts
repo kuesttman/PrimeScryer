@@ -1993,7 +1993,9 @@ const cs: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Podíl položek, které poslední prohledání přečetlo a nenechalo nepřiřazené.",
   "dashboard.ops.coverageNone": "Zatím žádné dokončené prohledání.",
+  "dashboard.ops.coverageUnmatchedOnly": "Nepřiřazeno: {{unmatched}}",
   "dashboard.ops.partialError": "Tuto část se nepodařilo načíst.",
+  "dashboard.ops.retryPart": "Zkusit znovu: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Kontrolují se jen první zdroje katalogu (nejvýše {{count}}).",
   "dashboard.pluginUpdateCount": "Aktualizací pluginů: {{count}}",

@@ -5125,7 +5125,9 @@ const hu: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "A legutóbbi átvizsgálás által beolvasott elemek azon hányada, amely nem maradt párosítatlan.",
   "dashboard.ops.coverageNone": "Még nincs befejezett átvizsgálás.",
+  "dashboard.ops.coverageUnmatchedOnly": "Párosítatlan maradt: {{unmatched}}",
   "dashboard.ops.partialError": "Ezt a részt nem sikerült beolvasni.",
+  "dashboard.ops.retryPart": "Újra: {{part}}",
   "dashboard.ops.sourcesCapped":
     "A rendszer csak az első {{count}} katalógusforrást ellenőrzi.",
   "dashboard.pluginUpdateCount": "{{count}} bővítményfrissítés",

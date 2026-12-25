@@ -5046,7 +5046,9 @@ const en: LocaleDictionary = {
   "dashboard.ops.coverageHint":
     "Share of the items the last scan read that it did not leave unmatched.",
   "dashboard.ops.coverageNone": "No finished scan yet.",
+  "dashboard.ops.coverageUnmatchedOnly": "{{unmatched}} items left unmatched",
   "dashboard.ops.partialError": "This part could not be read.",
+  "dashboard.ops.retryPart": "Retry: {{part}}",
   "dashboard.ops.sourcesCapped":
     "Only the first {{count}} catalog sources are checked.",
   "dashboard.pluginUpdateCount": "{{count}} plugin updates",

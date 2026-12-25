@@ -7,7 +7,7 @@ export type DashboardPanelKey =
   | "queue"
   // The operations block's own reads.
   | "opsJobs"
-  | "opsStorage"
+  | "opsSystem"
   | "opsCatalog";
 export type DashboardPanelState = {
   loading: boolean;
@@ -40,7 +40,7 @@ export function initialDashboardPanelStates(): DashboardPanelStates {
       "recent",
       "queue",
       "opsJobs",
-      "opsStorage",
+      "opsSystem",
       "opsCatalog",
     ].map((key) => [key, { loading: true, ready: false, error: null }]),
   ) as DashboardPanelStates;

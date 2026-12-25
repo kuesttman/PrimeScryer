@@ -510,6 +510,8 @@ export function DashboardContainer() {
     panels,
     overview,
     refreshOverview,
+    storageRoots,
+    refreshStorage,
   });
   const refreshOperations = operations.refreshOperations;
 
