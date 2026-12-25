@@ -3152,6 +3152,7 @@ async fn exercise_catalog_http_offer_imports(
         OfferImportScenario::ForeignEpisodeFile
         | OfferImportScenario::UnpromotedEpisodeFile
         | OfferImportScenario::CompetingPrimary
+        | OfferImportScenario::PromotedEpisodeWithAdditional
         | OfferImportScenario::DifferentDestinationBytes
         | OfferImportScenario::MissingDestinationFile => {
             Box::pin(check_occupied_offer_destination(&fixture, scenario)).await
