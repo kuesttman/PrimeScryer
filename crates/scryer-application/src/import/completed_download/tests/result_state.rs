@@ -347,6 +347,86 @@ fn pass_result(
     }
 }
 
+#[tokio::test]
+async fn psc77_failed_numbering_read_retries_completed_import_verification() {
+    for visible_source_without_artifact in [false, true] {
+        let release = "Fixture.Show.S02E05.1080p.WEB-DL";
+        let filename = format!("{release}.mkv");
+        let source = tempfile::tempdir().unwrap();
+        if visible_source_without_artifact {
+            let path = source.path().join("Fixture.Show.S02E05.720p.WEB-DL.mkv");
+            std::fs::File::create(path)
+                .unwrap()
+                .set_len(60 * 1024 * 1024)
+                .unwrap();
+        }
+        let mut td = build_tracked_download("title-1", "series", release);
+        let completed =
+            build_completed_download(release, source.path().to_str().unwrap(), Some("series"));
+        let shows = test_show_repository(
+            vec![build_collection("season-1", "title-1", "1")],
+            vec![build_episode(
+                "translated",
+                "title-1",
+                "season-1",
+                "1",
+                "18",
+                None,
+            )],
+        );
+        shows
+            .replace_anime_numbering_bridge(
+                "title-1",
+                Some(&crate::lib_tests::psc77_release_bridge()),
+            )
+            .await
+            .unwrap();
+        shows
+            .fail_next_numbering_read
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let app = build_app_with_show_repository(
+            vec![build_title("title-1", "Fixture Show", MediaFacet::Series)],
+            shows,
+            Arc::new(TestImportArtifactRepo {
+                artifacts: Arc::new(Mutex::new(vec![build_artifact(
+                    "dl-1",
+                    "translated",
+                    &filename,
+                )])),
+            }),
+            TestAppRepositories {
+                download_client: Arc::new(NullDownloadClient),
+                download_client_configs: Arc::new(NullDownloadClientConfigRepository),
+                download_submissions: Arc::new(
+                    crate::null_repositories::NullDownloadSubmissionRepository,
+                ),
+                settings: Arc::new(crate::null_repositories::NullSettingsRepository),
+            },
+        );
+        let result = pass_result(ImportDecision::Imported, None, release, &["translated"]);
+        assert!(
+            !apply_import_result_with_completed(
+                &app,
+                &mut td,
+                result.clone(),
+                0,
+                Some(&completed),
+                None,
+            )
+            .await
+        );
+        assert_eq!(td.state, TrackedDownloadState::ImportPending);
+        assert!(td.import_execution_retry.is_some());
+        assert_eq!(td.stalled_import_passes, 0);
+
+        assert!(
+            apply_import_result_with_completed(&app, &mut td, result, 0, Some(&completed), None,)
+                .await
+        );
+        assert_eq!(td.state, TrackedDownloadState::Imported);
+    }
+}
+
 /// Runs one pass the way the executor measures it: successes read before and
 /// after the pass records `recorded`, then the pass result applied with that
 /// progress. Returns the progress and whether the download verified.

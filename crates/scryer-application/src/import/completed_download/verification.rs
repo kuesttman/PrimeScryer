@@ -276,7 +276,7 @@ async fn verify_import_outcome_with_mode(
     );
     let reads = TitleCatalogReads::new(td.title_id.as_deref().unwrap_or_default());
     let source_video_units =
-        visible_source_episode_units_with_reads(app, td, &artifacts, completed, &reads).await;
+        visible_source_episode_units_with_reads(app, td, &artifacts, completed, &reads).await?;
     // A retry may have moved part of the source before it was interrupted, so
     // the units its artifacts record for this download's sources count as
     // source units alongside the visible files. That only widens what must
@@ -384,7 +384,7 @@ async fn verify_import_outcome_with_mode(
             _ => false,
         };
 
-    match expected_episode_units_with_release_evidence(app, td, release_evidence, &reads).await {
+    match expected_episode_units_with_release_evidence(app, td, release_evidence, &reads).await? {
         ExpectedEpisodeResolution::Resolved(expected_episode_units) => {
             let expected_episode_units = if matches!(
                 mode,
@@ -611,7 +611,9 @@ pub(super) async fn expected_episode_units(
     td: &TrackedDownload,
 ) -> ExpectedEpisodeResolution {
     let reads = TitleCatalogReads::new(td.title_id.as_deref().unwrap_or_default());
-    expected_episode_units_with_release_evidence(app, td, None, &reads).await
+    expected_episode_units_with_release_evidence(app, td, None, &reads)
+        .await
+        .unwrap()
 }
 
 async fn expected_episode_units_with_release_evidence(
@@ -619,9 +621,9 @@ async fn expected_episode_units_with_release_evidence(
     td: &TrackedDownload,
     release_evidence: Option<&crate::import_workflow::ReleaseEvidence>,
     reads: &TitleCatalogReads,
-) -> ExpectedEpisodeResolution {
+) -> AppResult<ExpectedEpisodeResolution> {
     let Some(title_id) = td.title_id.as_deref() else {
-        return ExpectedEpisodeResolution::Unresolved;
+        return Ok(ExpectedEpisodeResolution::Unresolved);
     };
     let Some(title) = app
         .services
@@ -632,22 +634,17 @@ async fn expected_episode_units_with_release_evidence(
         .ok()
         .flatten()
     else {
-        return ExpectedEpisodeResolution::Unresolved;
+        return Ok(ExpectedEpisodeResolution::Unresolved);
     };
 
-    if let Some(evidence) = release_evidence {
-        match crate::import_workflow::expected_episode_ids_from_verified_pack_with_reads(
-            app, &title, evidence, reads,
-        )
-        .await
-        {
-            Ok(Some(expected)) => return ExpectedEpisodeResolution::Resolved(expected),
-            Ok(None) => {}
-            Err(error) => {
-                tracing::warn!(%error, %title_id, "failed to verify completed download pack scope");
-                return ExpectedEpisodeResolution::Unresolved;
-            }
-        }
+    if let Some(evidence) = release_evidence
+        && let Some(expected) =
+            crate::import_workflow::expected_episode_ids_from_verified_pack_with_reads(
+                app, &title, evidence, reads,
+            )
+            .await?
+    {
+        return Ok(ExpectedEpisodeResolution::Resolved(expected));
     }
 
     if let Some(scope) = release_evidence.and_then(crate::import_workflow::ReleaseEvidence::scope)
@@ -656,16 +653,16 @@ async fn expected_episode_units_with_release_evidence(
         )
         .await
     {
-        return ExpectedEpisodeResolution::Resolved(expected);
+        return Ok(ExpectedEpisodeResolution::Resolved(expected));
     }
 
     let Some(release_title) = expected_episode_release_title(td, release_evidence) else {
-        return ExpectedEpisodeResolution::NotApplicable;
+        return Ok(ExpectedEpisodeResolution::NotApplicable);
     };
     let parse_context = crate::build_release_parse_context(&title, None, None, td.facet.as_deref());
     let parsed = crate::parse_release_metadata_for_target(&release_title, &parse_context);
     let Some(ep_meta) = parsed.episode.as_ref() else {
-        return ExpectedEpisodeResolution::NotApplicable;
+        return Ok(ExpectedEpisodeResolution::NotApplicable);
     };
     let expected_lookup_count = if ep_meta.season.is_some() && !ep_meta.episode_numbers.is_empty() {
         ep_meta
@@ -696,15 +693,15 @@ async fn expected_episode_units_with_release_evidence(
         0
     };
 
-    let numbering = verification_numbering(app, &title, reads).await;
+    let numbering = verification_numbering(app, &title, reads).await?;
     let episodes = resolve_verification_episodes(app, &title, &parsed, numbering.as_ref()).await;
 
     if episodes.is_empty() {
-        return ExpectedEpisodeResolution::Unresolved;
+        return Ok(ExpectedEpisodeResolution::Unresolved);
     }
 
     if expected_lookup_count > 0 && episodes.len() < expected_lookup_count {
-        return ExpectedEpisodeResolution::Unresolved;
+        return Ok(ExpectedEpisodeResolution::Unresolved);
     }
 
     let all_expected_episode_ids = episodes
@@ -728,10 +725,10 @@ async fn expected_episode_units_with_release_evidence(
         && ep_meta.absolute_episode_numbers.is_empty()
         && ep_meta.special_absolute_episode_numbers.is_empty()
     {
-        return ExpectedEpisodeResolution::AtLeastOne(expected_episode_ids);
+        return Ok(ExpectedEpisodeResolution::AtLeastOne(expected_episode_ids));
     }
 
-    ExpectedEpisodeResolution::Resolved(expected_episode_ids)
+    Ok(ExpectedEpisodeResolution::Resolved(expected_episode_ids))
 }
 
 /// The release name used to derive the expected episode units when the
@@ -941,20 +938,21 @@ async fn verification_numbering(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     reads: &TitleCatalogReads,
-) -> Option<VerificationNumbering> {
+) -> AppResult<Option<VerificationNumbering>> {
     if !scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
         .admits_bridge_source(scryer_domain::NumberingBridgeSource::TmdbRelease)
     {
-        return None;
+        return Ok(None);
     }
-    let bridge = reads
+    let Some(bridge) = reads
         .anime_numbering_bridge(app)
-        .await
-        .ok()
-        .flatten()
-        .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease)?;
-    let episodes = reads.episodes(app).await.ok()?;
-    Some((bridge, episodes))
+        .await?
+        .filter(|bridge| bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease)
+    else {
+        return Ok(None);
+    };
+    let episodes = reads.episodes(app).await?;
+    Ok(Some((bridge, episodes)))
 }
 
 async fn resolve_verification_episodes(
@@ -1024,7 +1022,9 @@ pub(super) async fn visible_source_episode_units(
     completed: Option<&CompletedDownload>,
 ) -> SourceVideoEpisodeResolution {
     let reads = TitleCatalogReads::new(td.title_id.as_deref().unwrap_or_default());
-    visible_source_episode_units_with_reads(app, td, artifacts, completed, &reads).await
+    visible_source_episode_units_with_reads(app, td, artifacts, completed, &reads)
+        .await
+        .unwrap()
 }
 
 async fn visible_source_episode_units_with_reads(
@@ -1033,13 +1033,13 @@ async fn visible_source_episode_units_with_reads(
     artifacts: &[crate::ImportArtifact],
     completed: Option<&CompletedDownload>,
     reads: &TitleCatalogReads,
-) -> SourceVideoEpisodeResolution {
+) -> AppResult<SourceVideoEpisodeResolution> {
     let completed_lookup;
     let completed = match completed {
         Some(completed) => completed,
         None => {
             let Some(found) = find_completed_download(app, td, None).await else {
-                return SourceVideoEpisodeResolution::Unavailable;
+                return Ok(SourceVideoEpisodeResolution::Unavailable);
             };
             completed_lookup = found;
             &completed_lookup
@@ -1047,7 +1047,7 @@ async fn visible_source_episode_units_with_reads(
     };
 
     let Some(title_id) = td.title_id.as_deref() else {
-        return SourceVideoEpisodeResolution::Unavailable;
+        return Ok(SourceVideoEpisodeResolution::Unavailable);
     };
     let Some(title) = app
         .services
@@ -1058,7 +1058,7 @@ async fn visible_source_episode_units_with_reads(
         .ok()
         .flatten()
     else {
-        return SourceVideoEpisodeResolution::Unavailable;
+        return Ok(SourceVideoEpisodeResolution::Unavailable);
     };
 
     let path = std::path::Path::new(&completed.dest_dir);
@@ -1066,13 +1066,13 @@ async fn visible_source_episode_units_with_reads(
     let files = match crate::import_workflow::find_video_files(path, filter_samples) {
         Ok(files) => files,
         Err(_) => {
-            return artifact_source_episode_units(artifacts)
-                .unwrap_or(SourceVideoEpisodeResolution::Unavailable);
+            return Ok(artifact_source_episode_units(artifacts)
+                .unwrap_or(SourceVideoEpisodeResolution::Unavailable));
         }
     };
     if files.is_empty() {
-        return artifact_source_episode_units(artifacts)
-            .unwrap_or(SourceVideoEpisodeResolution::NoVisibleVideos);
+        return Ok(artifact_source_episode_units(artifacts)
+            .unwrap_or(SourceVideoEpisodeResolution::NoVisibleVideos));
     }
 
     let parse_context = crate::build_release_parse_context(&title, None, None, td.facet.as_deref());
@@ -1107,7 +1107,7 @@ async fn visible_source_episode_units_with_reads(
     let numbering = if unmapped_files.is_empty() {
         None
     } else {
-        verification_numbering(app, &title, reads).await
+        verification_numbering(app, &title, reads).await?
     };
     for file in unmapped_files {
         let file_name = file
@@ -1122,7 +1122,7 @@ async fn visible_source_episode_units_with_reads(
                 source = %completed.name,
                 "verify_import: visible source video did not parse to an episode"
             );
-            return SourceVideoEpisodeResolution::Unmapped;
+            return Ok(SourceVideoEpisodeResolution::Unmapped);
         }
         let episodes =
             resolve_verification_episodes(app, &title, &parsed, numbering.as_ref()).await;
@@ -1133,15 +1133,15 @@ async fn visible_source_episode_units_with_reads(
                 source = %completed.name,
                 "verify_import: visible source video did not resolve to catalog episodes"
             );
-            return SourceVideoEpisodeResolution::Unmapped;
+            return Ok(SourceVideoEpisodeResolution::Unmapped);
         }
         units.extend(episodes.into_iter().map(|episode| episode.id));
     }
 
     if units.is_empty() {
-        SourceVideoEpisodeResolution::NoVisibleVideos
+        Ok(SourceVideoEpisodeResolution::NoVisibleVideos)
     } else {
-        SourceVideoEpisodeResolution::Resolved(units)
+        Ok(SourceVideoEpisodeResolution::Resolved(units))
     }
 }
 

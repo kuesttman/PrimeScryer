@@ -263,6 +263,7 @@ impl TitleRepository for TestTitleRepo {
 
 #[derive(Default)]
 struct TestShowRepo {
+    fail_next_numbering_read: std::sync::atomic::AtomicBool,
     numbering_bridges: Mutex<HashMap<String, scryer_domain::NumberingBridge>>,
     collections: Arc<Mutex<Vec<Collection>>>,
     episodes: Arc<Mutex<Vec<Episode>>>,
@@ -275,6 +276,12 @@ impl ShowRepository for TestShowRepo {
         &self,
         title_id: &str,
     ) -> AppResult<Option<scryer_domain::NumberingBridge>> {
+        if self
+            .fail_next_numbering_read
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("numbering read failed".into()));
+        }
         Ok(self.numbering_bridges.lock().await.get(title_id).cloned())
     }
 
@@ -1819,17 +1826,32 @@ fn build_app_with_import_artifact_repository_and_repositories(
     import_artifacts: Arc<dyn ImportArtifactRepository>,
     repositories: TestAppRepositories,
 ) -> AppUseCase {
+    let shows = test_show_repository(collections, episodes);
+    build_app_with_show_repository(titles, shows, import_artifacts, repositories)
+}
+
+fn test_show_repository(collections: Vec<Collection>, episodes: Vec<Episode>) -> Arc<TestShowRepo> {
+    Arc::new(TestShowRepo {
+        fail_next_numbering_read: Default::default(),
+        numbering_bridges: Mutex::default(),
+        collections: Arc::new(Mutex::new(collections)),
+        episodes: Arc::new(Mutex::new(episodes)),
+        series_movie_links: Arc::new(Mutex::new(Vec::new())),
+    })
+}
+
+fn build_app_with_show_repository(
+    titles: Vec<Title>,
+    shows: Arc<TestShowRepo>,
+    import_artifacts: Arc<dyn ImportArtifactRepository>,
+    repositories: TestAppRepositories,
+) -> AppUseCase {
     let services = AppServices::builder(
         Arc::new(TestTitleRepo {
             titles: Arc::new(Mutex::new(titles)),
             fail_matching: false,
         }),
-        Arc::new(TestShowRepo {
-            numbering_bridges: Mutex::default(),
-            collections: Arc::new(Mutex::new(collections)),
-            episodes: Arc::new(Mutex::new(episodes)),
-            series_movie_links: Arc::new(Mutex::new(Vec::new())),
-        }),
+        shows,
         Arc::new(NullUserRepository),
         Arc::new(TestIndexerConfigRepo),
         Arc::new(NullIndexerClient),
