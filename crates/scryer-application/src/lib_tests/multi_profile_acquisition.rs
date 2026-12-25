@@ -3407,15 +3407,15 @@ async fn an_already_active_release_pack_suppresses_only_its_episodes() {
 
     fixture.app.run_background_acquisition_cycle_once().await;
 
-    let mut calls = query_scopes(&fixture.indexer).await;
-    calls.dedup();
     assert_eq!(
-        calls,
+        query_scopes(&fixture.indexer).await,
         [
             (None, None),
             (Some(1), None),
             (Some(2), None),
             (Some(1), Some(1)),
+            (Some(1), Some(1)),
+            (Some(1), Some(2)),
             (Some(1), Some(2)),
         ]
     );
