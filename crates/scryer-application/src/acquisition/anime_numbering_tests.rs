@@ -271,7 +271,7 @@ fn translation_rebuilds_complete_absolute_coordinates() {
     let episodes = official_episodes(true);
     let mut parsed = parsed(Some(4), &[20, 19]);
 
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &episodes,
@@ -297,7 +297,7 @@ fn translation_clears_incomplete_absolute_coordinates() {
     parsed.absolute_episode_numbers = vec![20, 19];
     parsed.special_absolute_episode_numbers = vec![20];
 
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &episodes,
@@ -320,7 +320,7 @@ fn translation_clears_inconsistent_absolute_coordinates() {
     episodes[55].absolute_number = Some("55".to_string());
     let mut parsed = parsed(Some(4), &[20, 19]);
 
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &episodes,
@@ -1346,7 +1346,7 @@ fn explicit_bounds_outrank_completion_flags() {
 
     let mut translated = whole_pack(Some(3), &[1, 2]);
     translated.release_type = ParsedEpisodeReleaseType::MultiEpisode;
-    translate_parsed_episode_numbering(
+    translate_episode_fixture(
         &bridge(),
         &title(SERIES_NAME),
         &official_episodes(true),
@@ -2605,7 +2605,7 @@ mod contested_community_index {
         assert_eq!(resolution, NumberingResolution::Unchanged);
 
         // Through the lane entry point the parse is left exactly as released.
-        let resolution = translate_parsed_episode_numbering(
+        let resolution = translate_episode_fixture(
             &contested_bridge(),
             &title(CONTESTED_SERIES_NAME),
             &episodes,
@@ -3025,7 +3025,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
     let mut episodes = vec![candidate, literal];
     let posted = NaiveDate::from_ymd_opt(2026, 1, 2);
     assert!(matches!(
-        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
         NumberingResolution::Unchanged
     ));
     assert_eq!(release.season, Some(2));
@@ -3045,14 +3045,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
         episodes[0].title = Some(episode_title.into());
         release.raw = Some(format!("{series_name} S02E01"));
         assert_matches!(
-            translate_parsed_episode_numbering(
-                &bridge,
-                &title,
-                &episodes,
-                &mut release,
-                &[],
-                posted
-            ),
+            translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
             NumberingResolution::Unchanged
         );
     }
@@ -3061,7 +3054,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
     episodes[1].title = Some("Lantern".into());
     release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
     assert_matches!(
-        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted),
+        translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted),
         NumberingResolution::Unchanged
     );
     episodes[1].title = None;
@@ -3069,7 +3062,7 @@ fn tmdb_release_order_keeps_a_literal_collision_without_distinct_episode_evidenc
     episodes[0].title = Some("The Lantern Returns".into());
     release.raw = Some(format!("{SERIES_NAME} S02E01 The Lantern Returns"));
     assert_eq!(
-        translate_parsed_episode_numbering(&bridge, &title, &episodes, &mut release, &[], posted)
+        translate_episode_fixture(&bridge, &title, &episodes, &mut release, &[], posted)
             .resolved()
             .unwrap()
             .episode_ids,
@@ -3160,4 +3153,17 @@ fn community_and_alternate_orders_translate_missing_literal_episodes() {
             (1, &[17][..])
         );
     }
+}
+
+// These hand-built identities carry their fixture text in the raw field.
+fn translate_episode_fixture(
+    bridge: &AnimeNumberingBridge,
+    title: &Title,
+    episodes: &[Episode],
+    parsed: &mut ParsedEpisodeMetadata,
+    variants: &[String],
+    date: Option<NaiveDate>,
+) -> NumberingResolution {
+    let raw = parsed.raw.clone().unwrap_or_default();
+    translate_parsed_episode_numbering(bridge, title, episodes, parsed, &raw, variants, date)
 }

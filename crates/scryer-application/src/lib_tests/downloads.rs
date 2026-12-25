@@ -32589,3 +32589,80 @@ async fn psc77_manual_preview_uses_episode_title_evidence_to_override_a_literal_
         assert_eq!(suggested, [Some(expected.to_string())], "{suffix}");
     }
 }
+
+#[tokio::test]
+async fn psc77_import_collision_uses_the_file_title_and_the_release_scope() {
+    for (item, named, recorded, pack) in [
+        ("psc77-named-scoped", true, true, false),
+        ("psc77-named-unscoped", true, false, false),
+        ("psc77-literal-unscoped", false, false, false),
+        ("psc77-named-pack", true, true, true),
+    ] {
+        let (fixture, submissions) = fail_closed_pack_fixture_with_submissions().await;
+        let catalog = psc77_import_catalog(&fixture).await;
+        let literal = create_pack_episode_in_season(
+            &fixture.app,
+            &fixture.user,
+            &fixture.title.id,
+            2,
+            5,
+            None,
+            "standard",
+        )
+        .await;
+        let expected = if named { &catalog[17] } else { &literal };
+        let name = if named { ".The.Amber.Gate" } else { "" };
+        let file = format!("Fail.Closed.Pack.S02E05{name}.1080p.WEB-DL.H264-GRP");
+        let release = if pack {
+            "Fail.Closed.Pack.S01E18-E19.1080p.WEB-DL.H264-GRP"
+        } else if recorded {
+            "Fail.Closed.Pack.S02E05.1080p.WEB-DL.H264-GRP"
+        } else {
+            &file
+        };
+        if recorded {
+            let scope = if pack {
+                SubmissionScope::EpisodeSet {
+                    episode_ids: vec![catalog[17].id.clone(), catalog[18].id.clone()],
+                }
+            } else {
+                SubmissionScope::Episode {
+                    episode_id: expected.id.clone(),
+                }
+            };
+            record_pack_identity_submission(&submissions, &fixture.title.id, item, release, scope)
+                .await;
+        }
+        let source_dir = tempfile::tempdir().unwrap();
+        write_pack_video(source_dir.path(), &format!("{file}.mkv"));
+        if pack {
+            write_pack_video(
+                source_dir.path(),
+                "Fail.Closed.Pack.S01E19.1080p.WEB-DL.H264-GRP.mkv",
+            );
+        }
+        let completed =
+            series_pack_completed_download(item, &fixture.title.id, release, source_dir.path());
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        let result = crate::import::import::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &completed,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{item}: {result:?}"
+        );
+        let mut expected_ids = vec![expected.id.clone()];
+        if pack {
+            expected_ids.push(catalog[18].id.clone());
+        }
+        expected_ids.sort_unstable();
+        let mut actual_ids = result.episode_ids;
+        actual_ids.sort_unstable();
+        assert_eq!(actual_ids, expected_ids, "{item}");
+    }
+}

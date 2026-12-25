@@ -367,41 +367,26 @@ pub(crate) async fn expected_episode_ids_from_verified_pack(
     }))
 }
 
-async fn build_episode_pack_import_plan(
-    app: &AppUseCase,
+fn build_episode_pack_import_plan(
+    numbering_catalog: &ImportNumberingCatalog,
     title: &scryer_domain::Title,
     release_evidence: &ReleaseEvidence,
     source_root: &Path,
     video_files: &[ImportVideoFile],
     expected_episode_ids: Option<&HashSet<String>>,
     reference_date: Option<chrono::NaiveDate>,
-) -> AppResult<Option<EpisodePackImportPlan>> {
-    let catalog_episodes = app
-        .services
-        .catalog
-        .shows
-        .list_episodes_for_title(&title.id)
-        .await?;
-    // Members of a pack are frequently named in a numbering the catalog does
-    // not follow — the community's per-cour numbering for anime, a TVDB
-    // alternate order for an ordinary series. Loaded once for the whole pack;
-    // `None` for every title the catalog stores no bridge for, which leaves
-    // pack planning byte-for-byte as it was.
-    let anime_numbering_bridge = app
-        .services
-        .catalog
-        .shows
-        .get_anime_numbering_bridge(&title.id)
-        .await?;
+) -> Option<EpisodePackImportPlan> {
+    let catalog_episodes = &numbering_catalog.episodes;
+    let anime_numbering_bridge = numbering_catalog.bridge.as_ref();
     let pack = match verified_episode_pack(
         release_evidence,
         title,
-        &catalog_episodes,
-        anime_numbering_bridge.as_ref(),
+        catalog_episodes,
+        anime_numbering_bridge,
         expected_episode_ids,
         reference_date,
     ) {
-        EpisodePackVerification::NotPack => return Ok(None),
+        EpisodePackVerification::NotPack => return None,
         EpisodePackVerification::Verified(pack) => pack,
         EpisodePackVerification::Unresolved => {
             let mut plan = EpisodePackImportPlan::default();
@@ -416,7 +401,7 @@ async fn build_episode_pack_import_plan(
                     },
                 );
             }
-            return Ok(Some(plan));
+            return Some(plan);
         }
     };
     let expected_episode_ids = pack.exact_episode_ids.as_ref().or(expected_episode_ids);
@@ -438,8 +423,8 @@ async fn build_episode_pack_import_plan(
                 title,
                 source_root,
                 source_path,
-                &catalog_episodes,
-                anime_numbering_bridge.as_ref(),
+                catalog_episodes,
+                anime_numbering_bridge,
                 reference_date,
                 Some(&pack),
             )
@@ -455,7 +440,7 @@ async fn build_episode_pack_import_plan(
                 title,
                 &pack,
                 source_path,
-                &catalog_episodes,
+                catalog_episodes,
                 expected_episode_ids,
             ) {
                 ScopedPackMemberReconciliation::Resolved(episode_id) => catalog_episodes
@@ -478,7 +463,7 @@ async fn build_episode_pack_import_plan(
         drafts.push(draft);
     }
 
-    resolve_ambiguous_pack_numbering(&mut drafts, &catalog_episodes, expected_episode_ids);
+    resolve_ambiguous_pack_numbering(&mut drafts, catalog_episodes, expected_episode_ids);
     hold_duplicate_pack_episode_mappings(&mut drafts);
 
     let mut plan = EpisodePackImportPlan::default();
@@ -487,7 +472,7 @@ async fn build_episode_pack_import_plan(
         plan.members
             .insert(video_file.physical.clone(), disposition);
     }
-    Ok(Some(plan))
+    Some(plan)
 }
 
 enum ScopedPackMemberReconciliation {
@@ -977,10 +962,12 @@ fn translate_pack_member_numbering(
     let Some(bridge) = anime_numbering_bridge else {
         return Ok(None);
     };
+    let single_title;
     let variants = if parsed_stem.normalized_title_variants.is_empty() {
-        vec![parsed_stem.normalized_title.clone()]
+        single_title = [parsed_stem.normalized_title.clone()];
+        &single_title[..]
     } else {
-        parsed_stem.normalized_title_variants.clone()
+        &parsed_stem.normalized_title_variants
     };
     let mut translated = identity.clone();
     let resolution = crate::anime_numbering::translate_parsed_episode_numbering(
@@ -988,7 +975,8 @@ fn translate_pack_member_numbering(
         title,
         catalog,
         &mut translated,
-        &variants,
+        &parsed_stem.raw_title,
+        variants,
         reference_date,
     );
     match resolution {

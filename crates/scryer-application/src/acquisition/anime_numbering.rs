@@ -1757,12 +1757,12 @@ pub(crate) fn translate_release_numbering(
         let Some(parsed_episode) = parsed.episode.as_mut() else {
             return NumberingResolution::Unchanged;
         };
-        translate_episode_numbering_with_release_text(
+        translate_parsed_episode_numbering(
             bridge,
             title,
             episodes,
             parsed_episode,
-            Some(&parsed.raw_title),
+            &parsed.raw_title,
             &variants,
             reference_date,
         )
@@ -1789,38 +1789,14 @@ pub(crate) fn translate_release_numbering(
     resolution
 }
 
-/// The same translation against a bare episode parse, for the import lane —
-/// which resolves identity from an episode metadata block (a file stem's or a
-/// release name's) rather than from a whole parsed release.
-///
-/// The facet gate lives in the caller here: import resolves the bridge from
-/// the title first and only reaches this function for an anime title that has
-/// one.
+/// Translate an episode identity with the text of the file or release from
+/// which that identity was parsed.
 pub(crate) fn translate_parsed_episode_numbering(
     bridge: &AnimeNumberingBridge,
     title: &Title,
     episodes: &[Episode],
     parsed: &mut ParsedEpisodeMetadata,
-    parsed_title_variants: &[String],
-    reference_date: Option<NaiveDate>,
-) -> NumberingResolution {
-    translate_episode_numbering_with_release_text(
-        bridge,
-        title,
-        episodes,
-        parsed,
-        None,
-        parsed_title_variants,
-        reference_date,
-    )
-}
-
-fn translate_episode_numbering_with_release_text(
-    bridge: &AnimeNumberingBridge,
-    title: &Title,
-    episodes: &[Episode],
-    parsed: &mut ParsedEpisodeMetadata,
-    release_text: Option<&str>,
+    release_text: &str,
     parsed_title_variants: &[String],
     reference_date: Option<NaiveDate>,
 ) -> NumberingResolution {
@@ -1832,7 +1808,7 @@ fn translate_episode_numbering_with_release_text(
         title,
         episodes,
         parsed,
-        release_text,
+        release_text: Some(release_text),
         parsed_title_variants,
         reference_date,
         forced_alternate_numbering: title_forces_alternate_numbering(title),

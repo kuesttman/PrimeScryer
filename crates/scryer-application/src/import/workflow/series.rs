@@ -139,8 +139,17 @@ async fn import_series_download(
     let mut imported_episode_ids: Vec<String> = Vec::new();
     let mut attributed_episode_ids: Vec<String> = Vec::new();
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
+    let numbering_catalog = if offer_episodes.is_none() {
+        let shows = &app.services.catalog.shows;
+        ImportNumberingCatalog {
+            episodes: shows.list_episodes_for_title(&title.id).await?,
+            bridge: shows.get_anime_numbering_bridge(&title.id).await?,
+        }
+    } else {
+        ImportNumberingCatalog::default()
+    };
     let expected_episode_ids = if offer_episodes.is_none() {
-        expected_episode_ids_for_completed_download(app, title, release_evidence).await
+        expected_episode_ids_for_completed_download(app, title, release_evidence, &numbering_catalog).await
     } else {
         None
     };
@@ -153,7 +162,7 @@ async fn import_series_download(
         })
     } else {
         build_episode_pack_import_plan(
-        app,
+        &numbering_catalog,
         title,
         release_evidence,
         source_root,
@@ -165,7 +174,6 @@ async fn import_series_download(
             .completed_at
             .map(|completed_at| completed_at.date_naive()),
     )
-        .await?
     };
     // `video_files` came from `discover_video_files(dir, true)`: samples are already
     // excluded, so this is the count Sonarr's `OtherVideoFiles` rule wants.
@@ -201,6 +209,7 @@ async fn import_series_download(
             &quality_profile,
             nfo_enabled,
             expected_episode_ids.as_ref(),
+            &numbering_catalog,
             pack_plan
                 .as_ref()
                 .and_then(|plan| plan.disposition_for(source_video.path())),
@@ -994,10 +1003,17 @@ mod aggregate_episode_import_outcome_tests {
     }
 }
 
+#[derive(Default)]
+struct ImportNumberingCatalog {
+    episodes: Vec<scryer_domain::Episode>,
+    bridge: Option<scryer_domain::NumberingBridge>,
+}
+
 async fn expected_episode_ids_for_completed_download(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     release_evidence: &ReleaseEvidence,
+    numbering_catalog: &ImportNumberingCatalog,
 ) -> Option<HashSet<String>> {
     if let Some(scope) = release_evidence.scope()
         && let Some(ids) =
@@ -1007,7 +1023,7 @@ async fn expected_episode_ids_for_completed_download(
         return Some(ids);
     }
     let release_title = release_evidence.release_title(None)?;
-    expected_episode_ids_from_release_title(app, title, &release_title).await
+    expected_episode_ids_from_release_title(app, title, &release_title, numbering_catalog).await
 }
 /// The episodes a grab's submission scope names outright, used by the import
 /// gate and completion verification when no stronger pack proof applies.
@@ -1043,11 +1059,25 @@ async fn expected_episode_ids_from_release_title(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     release_title: &str,
+    numbering_catalog: &ImportNumberingCatalog,
 ) -> Option<HashSet<String>> {
-    let parsed = normalize_release_title_signal(parse_release_metadata(release_title));
+    let tmdb_release_order = numbering_catalog.bridge.as_ref().is_some_and(|bridge| {
+        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+    });
+    let parsed = normalize_release_title_signal(if tmdb_release_order {
+        parse_import_release_for_title(release_title, title)
+    } else {
+        parse_release_metadata(release_title)
+    });
     let ep_meta = parsed.episode.as_ref()?;
-    let season = ep_meta.season.unwrap_or(1).to_string();
-    let mut episodes = resolve_target_episodes(app, title, ep_meta, &season).await;
+    let mut episodes = if tmdb_release_order {
+        resolve_target_episodes_with_numbering(app, title, &parsed, ep_meta, numbering_catalog, None)
+            .await
+            .0
+    } else {
+        let season = ep_meta.season.unwrap_or(1).to_string();
+        resolve_target_episodes(app, title, ep_meta, &season).await
+    };
 
     if episodes.is_empty() {
         None
@@ -1689,6 +1719,7 @@ async fn import_single_episode_file(
     quality_profile: &crate::QualityProfile,
     nfo_enabled: bool,
     expected_episode_ids: Option<&HashSet<String>>,
+    numbering_catalog: &ImportNumberingCatalog,
     planned_disposition: Option<&PlannedEpisodeMemberDisposition>,
     video_file_count: usize,
     a_video_names_an_episode: bool,
@@ -1785,7 +1816,14 @@ async fn import_single_episode_file(
             || episode.air_date.is_some()
             || episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
     };
-    let file_evidence = file_episode_evidence_for_title(source_video, title);
+    let identity_path = if numbering_catalog.bridge.as_ref().is_some_and(|bridge| {
+        bridge.source == scryer_domain::NumberingBridgeSource::TmdbRelease
+    }) {
+        parse_video
+    } else {
+        source_video
+    };
+    let file_evidence = file_episode_evidence_for_title(identity_path, title);
     let identity_episode = file_evidence
         .as_ref()
         .and_then(|evidence| {
@@ -1793,32 +1831,30 @@ async fn import_single_episode_file(
                 .episode
                 .as_ref()
                 .filter(|episode| episode_is_resolvable(episode))
-                .map(|episode| (episode, evidence.normalized_title_variants.as_slice()))
+                .map(|episode| (episode, evidence))
         })
         .or_else(|| {
             parsed
                 .episode
                 .as_ref()
                 .filter(|episode| episode_is_resolvable(episode))
-                .map(|episode| (episode, parsed.normalized_title_variants.as_slice()))
+                .map(|episode| (episode, &parsed))
         });
     let (target_episodes, uses_catalog_identity) = if let Some(episodes) = planned_episodes {
         // The verified-pack preflight resolves member identity from catalog
         // episodes. Parsed metadata remains release evidence only.
         (episodes, true)
-    } else if let Some((ep_meta, title_variants)) = identity_episode {
+    } else if let Some((ep_meta, identity_release)) = identity_episode {
         // A file that positively identifies itself wins identity resolution.
         // The expected-scope gate below then holds it when that identity is not
         // part of the grabbed release. Acquisition is only an ambiguity
         // fallback; it never overwrites contradictory file evidence.
-        let season = ep_meta.season.unwrap_or(1);
-        let season_str = season.to_string();
         let (resolved_episodes, numbering) = resolve_target_episodes_with_numbering(
             app,
             title,
+            identity_release,
             ep_meta,
-            &season_str,
-            title_variants,
+            numbering_catalog,
             file_reference_date(source_video),
         )
         .await;
@@ -2684,12 +2720,12 @@ pub(crate) fn build_rename_tokens(
 /// no stored numbering bridge, so every other import keeps today's behaviour.
 /// The returned resolution is `Ambiguous` when the release name has several
 /// equally-good readings; the caller holds the file rather than picking one.
-pub(crate) async fn resolve_target_episodes_with_numbering(
+async fn resolve_target_episodes_with_numbering(
     app: &AppUseCase,
     title: &scryer_domain::Title,
+    release: &crate::ParsedReleaseMetadata,
     ep_meta: &crate::ParsedEpisodeMetadata,
-    season_str: &str,
-    parsed_title_variants: &[String],
+    catalog: &ImportNumberingCatalog,
     reference_date: Option<chrono::NaiveDate>,
 ) -> (
     Vec<scryer_domain::Episode>,
@@ -2697,43 +2733,20 @@ pub(crate) async fn resolve_target_episodes_with_numbering(
 ) {
     use crate::anime_numbering::NumberingResolution;
 
-    let literal = || resolve_target_episodes(app, title, ep_meta, season_str);
-
-    let bridge = match app
-        .services
-        .catalog
-        .shows
-        .get_anime_numbering_bridge(&title.id)
-        .await
-    {
-        Ok(bridge) => bridge,
-        Err(error) => {
-            tracing::warn!(
-                error = %error,
-                title_id = %title.id,
-                "import: anime numbering bridge lookup failed; using literal numbering"
-            );
-            None
-        }
-    };
-    let Some(bridge) = bridge else {
+    let season = ep_meta.season.unwrap_or(1).to_string();
+    let literal = || resolve_target_episodes(app, title, ep_meta, &season);
+    let Some(bridge) = catalog.bridge.as_ref() else {
         return (literal().await, NumberingResolution::Unchanged);
     };
-    let catalog_episodes = app
-        .services
-        .catalog
-        .shows
-        .list_episodes_for_title(&title.id)
-        .await
-        .unwrap_or_default();
-
+    let catalog_episodes = &catalog.episodes;
     let mut translated = ep_meta.clone();
     let resolution = crate::anime_numbering::translate_parsed_episode_numbering(
-        &bridge,
+        bridge,
         title,
-        &catalog_episodes,
+        catalog_episodes,
         &mut translated,
-        parsed_title_variants,
+        &release.raw_title,
+        &release.normalized_title_variants,
         reference_date,
     );
 
@@ -2741,15 +2754,14 @@ pub(crate) async fn resolve_target_episodes_with_numbering(
         NumberingResolution::Resolved(candidate) => {
             // The winning candidate was validated against these very episodes,
             // so its ids need no second lookup.
+            let by_id: HashMap<_, _> = catalog_episodes
+                .iter()
+                .map(|episode| (episode.id.as_str(), episode))
+                .collect();
             let episodes: Vec<_> = candidate
                 .episode_ids
                 .iter()
-                .filter_map(|episode_id| {
-                    catalog_episodes
-                        .iter()
-                        .find(|episode| &episode.id == episode_id)
-                        .cloned()
-                })
+                .filter_map(|id| by_id.get(id.as_str()).copied().cloned())
                 .collect();
             if episodes.is_empty() {
                 return (literal().await, NumberingResolution::Unchanged);
