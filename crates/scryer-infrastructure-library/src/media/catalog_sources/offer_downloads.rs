@@ -257,12 +257,13 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                 // The transaction owns only an advisory lock. Import writes
                 // use the ordinary store connections and are committed normally.
                 let mut tx = pool.begin().await.map_err(offer_lock_error)?;
-                let locked: bool =
-                    sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
-                        .bind("primescryer.offer-import")
-                        .fetch_one(&mut *tx)
-                        .await
-                        .map_err(offer_lock_error)?;
+                let locked: bool = sqlx::query_scalar(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended(current_schema() || $1, 0))",
+                )
+                .bind("primescryer.offer-import")
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(offer_lock_error)?;
                 Ok(locked.then(|| Box::new(tx) as Box<dyn Send>))
             }
             StoreDatastore::Sqlite { pool, .. } => {

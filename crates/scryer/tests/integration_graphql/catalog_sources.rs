@@ -2059,6 +2059,117 @@ async fn housekeeping_applies_history_retention_only_to_closed_offer_downloads()
 }
 
 #[tokio::test]
+async fn offer_import_refusals_keep_the_download_bytes() {
+    use scryer_application::catalog_sources::offer_downloads::{
+        OFFER_COMPLETION_PARAMETER, OfferDownloadAdmission, OfferDownloadReservation,
+        OfferDownloadTarget,
+    };
+    use scryer_application::error_reasons::import::{
+        OFFER_EPISODE_MISSING, OFFER_FACET_DISABLED, OFFER_LINK_MISSING, OFFER_TITLE_MISSING,
+    };
+    use scryer_domain::{CompletedDownload, download_identity::DownloadId};
+
+    let harness = Harness::new(films(1), true).await;
+    seed_typed_settings_definitions(&harness.ctx).await;
+    harness.add_movie("offer-movie", "Fixture Film", 2001).await;
+    harness
+        .add_title("offer-show", "Fixture Show", 2001, MediaFacet::Series)
+        .await;
+    let source = harness
+        .create(json!({
+            "name": "Offer import refusal fixture", "origin": "URL", "url": harness.source_url()
+        }))
+        .await;
+    let source_id = source["id"].as_str().unwrap();
+    harness.data(
+        "mutation($id: ID!) { configureCatalogSourceAcquisition(id: $id, enabled: true, connections: 1) { id } }",
+        json!({"id": source_id}),
+    ).await;
+    let sync = harness
+        .data(
+            "mutation($id: ID!) { syncCatalogSource(id: $id) { snapshotId } }",
+            json!({"id": source_id}),
+        )
+        .await;
+    let snapshot = sync["syncCatalogSource"]["snapshotId"].as_str().unwrap();
+    harness
+        .wait_for_snapshot(source_id, snapshot, "ACTIVE")
+        .await;
+    let offer = sqlx::query_scalar::<_, String>(
+        "SELECT id FROM ps_catalog_offers WHERE snapshot_id = ? LIMIT 1",
+    )
+    .bind(snapshot)
+    .fetch_one(harness.ctx.db.pool())
+    .await
+    .unwrap();
+    let repository = harness.runtime.offer_downloads.as_ref().unwrap();
+    let candidates = repository
+        .offer_download_candidates(&[offer])
+        .await
+        .unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let source_file = directory.path().join("Unrelated.Title.S05E19.mkv");
+    let bytes = b"fixture source bytes";
+    tokio::fs::write(&source_file, bytes).await.unwrap();
+    harness.set_disabled_facets(r#"["movie"]"#).await;
+
+    for (target, reason) in [
+        (None, OFFER_LINK_MISSING),
+        (Some(("removed-title", Vec::new())), OFFER_TITLE_MISSING),
+        (
+            Some(("offer-show", vec!["removed-episode".to_owned()])),
+            OFFER_EPISODE_MISSING,
+        ),
+        (Some(("offer-movie", Vec::new())), OFFER_FACET_DISABLED),
+    ] {
+        let download_id = if let Some((title_id, episodes)) = target {
+            let target = OfferDownloadTarget::new(title_id.to_owned(), episodes).unwrap();
+            let reservation =
+                OfferDownloadReservation::new(candidates[0].offer.clone(), target).unwrap();
+            let OfferDownloadAdmission::Created(id) = repository
+                .reserve_offer_download(reservation, chrono::Utc::now())
+                .await
+                .unwrap()
+            else {
+                panic!("fixture request was not saved");
+            };
+            repository
+                .finish_offer_download(id, None, chrono::Utc::now())
+                .await
+                .unwrap();
+            id
+        } else {
+            DownloadId::new()
+        };
+        let completed = CompletedDownload {
+            client_type: "http".into(),
+            client_id: "fixture-http".into(),
+            download_client_item_id: download_id.to_string(),
+            download_id: Some(download_id.to_string()),
+            name: "Unrelated Title".into(),
+            release_name: Some("Unrelated Title S05E19".into()),
+            dest_dir: source_file.to_string_lossy().into_owned(),
+            category: None,
+            size_bytes: None,
+            completed_at: None,
+            parameters: vec![(OFFER_COMPLETION_PARAMETER.into(), "1".into())],
+            posted_file_names: Vec::new(),
+            subtitle_paths: Vec::new(),
+            client_job_protocol: None,
+        };
+        let result = tokio::time::timeout(
+            crate::common::WAIT_UNTIL_TIMEOUT,
+            scryer_application::import_completed_download(&harness.app, &harness.actor, &completed),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(result.reason_code.as_deref(), Some(reason));
+        assert_eq!(tokio::fs::read(&source_file).await.unwrap(), bytes);
+    }
+}
+
+#[tokio::test]
 async fn offer_download_refuses_a_disabled_facet_after_syncing_a_fixture_playlist() {
     let harness = Harness::new(films(1), true).await;
     seed_typed_settings_definitions(&harness.ctx).await;

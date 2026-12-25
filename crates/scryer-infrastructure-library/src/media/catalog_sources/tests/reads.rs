@@ -207,6 +207,62 @@ async fn closed_offer_transfer_keeps_the_original_import_target(harness: &Harnes
     );
 }
 
+async fn offer_import_lock_excludes_another_store(
+    first: &super::super::CatalogSourceStore,
+    second: &super::super::CatalogSourceStore,
+) {
+    let id = scryer_domain::download_identity::DownloadId::new();
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let guard = first
+            .try_lock_offer_import(id)
+            .await
+            .unwrap()
+            .expect("first claim");
+        assert!(second.try_lock_offer_import(id).await.unwrap().is_none());
+        drop(guard);
+        // PostgreSQL rolls back a dropped transaction on its connection.
+        // Wait on the lock itself so the test works before and after rollback.
+        loop {
+            if let Some(_guard) = second.try_lock_offer_import(id).await.unwrap() {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the first guard released its claim");
+}
+
+#[tokio::test]
+async fn sqlite_file_offer_import_lock_excludes_another_store() {
+    let directory = tempfile::tempdir().unwrap();
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(directory.path().join("fixture.db"))
+        .create_if_missing(true);
+    let first = sqlx::SqlitePool::connect_with(options.clone())
+        .await
+        .unwrap();
+    let second = sqlx::SqlitePool::connect_with(options).await.unwrap();
+    let store = |pool| {
+        super::super::CatalogSourceStore::new(super::super::StoreDatastore::sqlite(
+            pool,
+            std::sync::Arc::new(tokio::sync::Mutex::new(())),
+        ))
+    };
+    offer_import_lock_excludes_another_store(&store(first), &store(second)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_offer_import_lock_excludes_another_store() {
+    let Some(harness) = Harness::postgres("offer_import_lock").await else {
+        return;
+    };
+    let other = super::super::CatalogSourceStore::new(harness.datastore.clone());
+    offer_import_lock_excludes_another_store(&harness.store, &other).await;
+    harness.finish().await;
+}
+
 async fn history_prunes_only_old_closed_offer_requests(harness: &Harness) {
     let source = harness.source("src-a", "Synthetic source").await;
     active_with(harness, &source.id, "snapshot-a", &["Example Film (2024)"]).await;
