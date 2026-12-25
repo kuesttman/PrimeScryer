@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use super::*;
+use crate::catalog_sources::CatalogNumberingChanges;
 use crate::catalog_sources::compare::ComparePolicy;
 use crate::catalog_sources::comparison_ports::{
     BatchWriteOutcome, ComparisonBatch, ComparisonBatchWrite, ComparisonRound, PendingComparison,
@@ -68,6 +69,13 @@ impl CatalogComparisonRepository for Untouched {
 
     async fn request_recompute(&self, _: &str) -> AppResult<RecomputeOutcome> {
         self.note("request_recompute")
+    }
+
+    async fn sources_affected_by_numbering(
+        &self,
+        _: &CatalogNumberingChanges,
+    ) -> AppResult<Vec<String>> {
+        self.note("sources_affected_by_numbering")
     }
 }
 
@@ -337,4 +345,17 @@ async fn a_store_error_is_passed_on_without_an_event() {
     assert_eq!(error.validation_reason(), None);
     assert_eq!(store.calls(), vec!["decide_offer"]);
     assert!(events.0.lock().expect("lock").is_empty());
+}
+
+#[tokio::test]
+async fn a_pass_without_numbering_changes_never_reaches_the_store() {
+    let (service, store, _) = service();
+    let mut changes = CatalogNumberingChanges::default();
+    changes.episodes_created("title-1", []);
+    assert!(changes.is_empty());
+
+    let requested = service.recompute_affected(&changes).await.expect("nothing to ask");
+
+    assert!(requested.is_empty());
+    assert!(store.calls().is_empty(), "{:?}", store.calls());
 }

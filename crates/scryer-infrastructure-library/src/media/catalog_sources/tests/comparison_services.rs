@@ -36,6 +36,7 @@ use crate::media::catalog_local_facts::CatalogLocalFactsStore;
 use crate::media::titles::store::TitleStore;
 use crate::queries::sql_runtime::{SqlArg, SqlRow};
 
+mod numbering_changes;
 mod p0;
 
 on_both_engines_with_catalog!(

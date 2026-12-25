@@ -27,6 +27,7 @@ use super::domain::{
     CatalogReviewDecision, DECISION_PAGE, MAX_TITLE_CHARS, MatchVerdict, OFFER_PAGE, OfferKey,
     PageLimits, ReviewDecision, check_id, check_text,
 };
+use super::numbering_changes::CatalogNumberingChanges;
 use super::refusal::{self, CatalogRefusal};
 use super::runtime_ports::{CatalogClock, CatalogSourceEvent, CatalogSourceEvents};
 use crate::{AppError, AppResult, RefusalFact};
@@ -143,6 +144,37 @@ impl CatalogComparisonService {
             RecomputeOutcome::NotFound => Err(not_found()),
             RecomputeOutcome::Archived => Err(refused(refusal::ARCHIVED)),
         }
+    }
+
+    /// Requests one recompute of each source with an offer the numbering
+    /// changes of a hydration pass can move, and answers their ids. Without
+    /// changes nothing is read; without an affected source nothing is
+    /// written. Decisions stay stored and the next round applies them again.
+    /// A source whose request fails does not hold back the others; the first
+    /// failure is returned after all were asked.
+    pub async fn recompute_affected(
+        &self,
+        changes: &CatalogNumberingChanges,
+    ) -> AppResult<Vec<String>> {
+        if changes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let affected = self
+            .ports
+            .comparisons
+            .sources_affected_by_numbering(changes)
+            .await?;
+        let mut requested = Vec::with_capacity(affected.len());
+        let mut failure = None;
+        for source_id in affected {
+            match self.ports.comparisons.request_recompute(&source_id).await {
+                Ok(RecomputeOutcome::Requested) => requested.push(source_id),
+                // Archived or emptied since the read: nothing to compare.
+                Ok(_) => {}
+                Err(error) => failure = failure.or(Some(error)),
+            }
+        }
+        failure.map_or(Ok(requested), Err)
     }
 
     /// Decides on an offer key, replacing any earlier decision on it, and
