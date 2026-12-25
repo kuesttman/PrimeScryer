@@ -23,7 +23,8 @@
 //!    on both its columns, and the episodes an `accept` names, by the primary
 //!    key of `episodes`. For listed series with missing literal pairs, up
 //!    to two additional reads: TMDB release bridges by title primary key,
-//!    then translated episodes using the same indexed number lookup;
+//!    then translated episodes using the same indexed number lookup, only
+//!    when an indexed probe finds no standard episode in the literal season;
 //! 6. the files of film titles, by `idx_media_files_title_path_size`;
 //! 7. the files of those episodes, by `idx_file_episode_map_episode`.
 //!
@@ -519,42 +520,69 @@ fn title_imdb_sql(ids: usize) -> String {
 /// the title ids and every season spelling again for the `IN` lists (see
 /// [`Reader::fetch_listed`]).
 fn numbered_episodes_sql(wanted: usize) -> String {
+    let rows = values_rows(wanted, "({}, {}, {}, {}, {}, {}, {})");
     numbered_episode_lookup_sql(
         &format!(
-            "VALUES {}",
-            values_rows(wanted, "({}, {}, {}, {}, {}, {}, {})")
+            "wanted(title_id, season_0, season_1, season_2, episode_0, episode_1, episode_2)
+                 AS (VALUES {rows})"
         ),
         wanted,
+        "",
+        "",
     )
 }
 
-/// Read 5d: the same indexed lookup as 5a, with its wanted rows packed into
-/// one bind so even a full batch fits in one statement on both engines.
+/// Read 5d: seek the translated pair while ruling out a regular literal season.
+/// Both sets of spellings travel in the same JSON bind. PostgreSQL keeps the
+/// existence test as an indexed probe instead of planning a catalog-wide
+/// anti-join. The literal-season predicate uses both episode index columns.
 fn translated_episodes_sql(wanted: usize, postgres: bool) -> String {
-    let expand = if postgres {
-        "jsonb_array_elements"
+    let (expand, literal_season, subquery_end) = if postgres {
+        (
+            "jsonb_array_elements",
+            "= ANY(ARRAY[w.literal_0, w.literal_1, w.literal_2])",
+            " OFFSET 0",
+        )
     } else {
-        "json_each"
+        (
+            "json_each",
+            "IN (w.literal_0, w.literal_1, w.literal_2)",
+            "",
+        )
     };
     numbered_episode_lookup_sql(
         &format!(
-            "SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, \
-             value ->> 4, value ->> 5, value ->> 6 FROM {expand}({{}})"
+            "wanted AS (SELECT value ->> 0 AS title_id,
+             value ->> 1 AS season_0, value ->> 2 AS season_1, value ->> 3 AS season_2,
+             value ->> 4 AS episode_0, value ->> 5 AS episode_1, value ->> 6 AS episode_2,
+             value ->> 7 AS literal_0, value ->> 8 AS literal_1, value ->> 9 AS literal_2
+             FROM {expand}({{}}))"
         ),
         wanted,
+        ", CAST(w.literal_0 AS BIGINT) AS literal_season",
+        &format!(
+            " AND NOT EXISTS (SELECT 1 FROM episodes literal
+             WHERE literal.title_id = w.title_id
+             AND literal.season_number {literal_season}
+             AND literal.episode_type = 'standard'{subquery_end})"
+        ),
     )
 }
 
-fn numbered_episode_lookup_sql(wanted_rows: &str, wanted: usize) -> String {
+fn numbered_episode_lookup_sql(
+    wanted_cte: &str,
+    wanted: usize,
+    extra_columns: &str,
+    extra_filter: &str,
+) -> String {
     format!(
-        "WITH wanted(title_id, season_0, season_1, season_2, \
-         episode_0, episode_1, episode_2) AS ({wanted_rows}) \
-         SELECT ep.id, ep.title_id, ep.season_number, ep.episode_number \
+        "WITH {wanted_cte} \
+         SELECT ep.id, ep.title_id, ep.season_number, ep.episode_number{extra_columns} \
          FROM wanted w CROSS JOIN episodes ep \
          WHERE ep.title_id IN ({}) AND ep.season_number IN ({}) \
          AND ep.title_id = w.title_id \
          AND ep.season_number IN (w.season_0, w.season_1, w.season_2) \
-         AND ep.episode_number IN (w.episode_0, w.episode_1, w.episode_2)",
+         AND ep.episode_number IN (w.episode_0, w.episode_1, w.episode_2){extra_filter}",
         placeholders(wanted),
         placeholders(wanted * NUMBER_SPELLINGS)
     )
@@ -1107,6 +1135,7 @@ fn sorted<T: Ord>(values: impl IntoIterator<Item = T>) -> Vec<T> {
 }
 
 type EpisodeKey = (String, i64, i64);
+type TranslatedEpisodeKey = (EpisodeKey, i64);
 
 async fn read_numbered_episodes(
     reader: &mut Reader,
@@ -1128,24 +1157,26 @@ async fn read_numbered_episodes(
 }
 
 // At most the listed form candidates plus one accepted title per episode
-// offer. One JSON bind plus the title and season spellings for the index.
+// offer. One JSON bind (including the literal season) plus the title and
+// destination season spellings for the index.
 const _: () = assert!(
     1 + LOCAL_FACTS_BATCH_MAX * (TITLES_PER_KEY_CAP + 1) * (1 + NUMBER_SPELLINGS) <= 32_766
 );
 
 async fn read_translated_episode_rows(
     reader: &mut Reader,
-    keys: &BTreeSet<EpisodeKey>,
-) -> AppResult<BTreeMap<EpisodeKey, Vec<EpisodeRow>>> {
+    keys: &BTreeSet<TranslatedEpisodeKey>,
+) -> AppResult<BTreeMap<TranslatedEpisodeKey, Vec<EpisodeRow>>> {
     if keys.is_empty() {
         return Ok(BTreeMap::new());
     }
     let spellings = keys
         .iter()
-        .map(|(title_id, season, episode)| {
+        .map(|((title_id, season, episode), literal_season)| {
             let [s0, s1, s2] = number_spellings(*season);
             let [e0, e1, e2] = number_spellings(*episode);
-            [title_id.clone(), s0, s1, s2, e0, e1, e2]
+            let [l0, l1, l2] = number_spellings(*literal_season);
+            [title_id.clone(), s0, s1, s2, e0, e1, e2, l0, l1, l2]
         })
         .collect::<Vec<_>>();
     let mut args = vec![SqlArg::Json(
@@ -1158,7 +1189,18 @@ async fn read_translated_episode_rows(
             .map(move |row| SqlArg::Text(row[column].clone()))
     }));
     let sql = translated_episodes_sql(keys.len(), reader.is_postgres());
-    group_numbered_episodes(&reader.fetch(&sql, &args).await?)
+    let mut translated = BTreeMap::<TranslatedEpisodeKey, Vec<EpisodeRow>>::new();
+    for row in &reader.fetch(&sql, &args).await? {
+        let episode = EpisodeRow::read(row)?;
+        if let (Some(season), Some(number)) = (episode.season_number, episode.episode_number) {
+            let literal_season = row.i64("literal_season")?;
+            translated
+                .entry(((episode.title_id.clone(), season, number), literal_season))
+                .or_default()
+                .push(episode);
+        }
+    }
+    Ok(translated)
 }
 
 fn group_numbered_episodes(rows: &[SqlRow]) -> AppResult<BTreeMap<EpisodeKey, Vec<EpisodeRow>>> {
@@ -1217,32 +1259,28 @@ async fn read_translated_episodes(
             Some((
                 key,
                 (
-                    id.clone(),
-                    i64::from(catalog_season),
-                    i64::from(catalog_episode),
+                    (
+                        id.clone(),
+                        i64::from(catalog_season),
+                        i64::from(catalog_episode),
+                    ),
+                    *season,
                 ),
             ))
         })
         .collect::<Vec<_>>();
-    let translated_keys = pairs
-        .iter()
-        .map(|(_, key)| key)
-        .filter(|key| !numbered.contains_key(*key))
-        .cloned()
-        .collect();
+    // The literal-season guard is required even if another offer loaded
+    // the destination as its own literal episode.
+    let translated_keys = pairs.iter().map(|(_, key)| key.clone()).collect();
     let translated_rows = read_translated_episode_rows(reader, &translated_keys).await?;
     Ok(pairs
         .into_iter()
-        .filter_map(|(release, catalog)| {
-            match numbered
-                .get(&catalog)
-                .or_else(|| translated_rows.get(&catalog))?
-                .as_slice()
-            {
+        .filter_map(
+            |(release, catalog)| match translated_rows.get(&catalog)?.as_slice() {
                 [episode] => Some((release.clone(), episode.clone())),
                 _ => None,
-            }
-        })
+            },
+        )
         .collect())
 }
 

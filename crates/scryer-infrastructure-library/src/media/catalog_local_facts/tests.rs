@@ -176,6 +176,8 @@ on_both_engines!(
     psc77d_unusable_bridges_keep_the_previous_outcome,
     psc77d_bridge_reads_are_batched,
     psc77d_unreadable_bridge_fails_the_batch,
+    psc77d_standard_literal_season_blocks_translation,
+    psc77d_translated_lookup_uses_episode_indexes,
 );
 
 /// The batch reads in one transaction: a title removed by another connection
@@ -1812,7 +1814,6 @@ async fn psc77d_release_pairs_use_catalog_ids_and_literal_priority(datastore: St
     add_episode(&datastore, "ep-1-18", id, "1", "18").await;
     add_episode(&datastore, "ep-1-19", id, "1", "19").await;
     add_episode(&datastore, "ep-1-20", id, "1", "20").await;
-    add_episode(&datastore, "ep-2-7", id, "02", "007").await;
     link_file(&datastore, "file-harbor", "ep-1-18").await;
     link_file(&datastore, "file-harbor", "ep-1-20").await;
     psc77d_write_bridge(
@@ -1827,7 +1828,6 @@ async fn psc77d_release_pairs_use_catalog_ids_and_literal_priority(datastore: St
     let requests = [
         plain(episode(&harbor, 2, 5, None)),
         plain(episode(&harbor, 2, 6, None)),
-        plain(episode(&harbor, 2, 7, None)),
         accepted(episode(&harbor, 2, 5, None), id, Some("ep-1-3")),
     ];
     let facts = collect(&datastore, &requests).await;
@@ -1838,7 +1838,6 @@ async fn psc77d_release_pairs_use_catalog_ids_and_literal_priority(datastore: St
     for ((request, facts), (verdict, target, decision)) in requests.iter().zip(&facts).zip([
         (MatchVerdict::Owned, "ep-1-18", None),
         (MatchVerdict::Missing, "ep-1-19", None),
-        (MatchVerdict::Missing, "ep-2-7", None),
         (MatchVerdict::Missing, "ep-1-3", Some(decision)),
     ]) {
         let outcome = compare(&request.offer, facts, decision, &CATALOG_COMPARE_V3);
@@ -1854,6 +1853,61 @@ async fn psc77d_release_pairs_use_catalog_ids_and_literal_priority(datastore: St
         (1, 18)
     );
     assert_eq!(translated.release_numbers, Some((2, 5)));
+
+    add_episode(&datastore, "ep-2-7", id, "02", "007").await;
+    let literal = plain(episode(&harbor, 2, 7, None));
+    let facts = collect(&datastore, &[literal]).await;
+    let outcome = compare(&literal.offer, &facts[0], None, &CATALOG_COMPARE_V3);
+    assert_eq!(outcome.verdict, MatchVerdict::Missing);
+    assert_eq!(outcome.target_episode_id.as_deref(), Some("ep-2-7"));
+}
+
+async fn psc77d_standard_literal_season_blocks_translation(datastore: StoreDatastore) {
+    let id = "series-harbor";
+    seed_every_read(&datastore).await;
+    add_episode(&datastore, "ep-1-24", id, "1", "24").await;
+    psc77d_write_bridge(
+        &datastore,
+        id,
+        NumberingBridgeSource::TmdbRelease,
+        serde_json::to_string(&[psc77d_season()]).unwrap(),
+    )
+    .await;
+    let harbor = form("Harbor Lights");
+    let release = plain(episode(&harbor, 2, 11, None));
+    let catalog = plain(episode(&harbor, 1, 24, None));
+    let store = CatalogLocalFactsStore::new(datastore.clone());
+
+    for (kind, expected_verdict, expected_target) in [
+        (None, MatchVerdict::Missing, Some("ep-1-24")),
+        (Some("special"), MatchVerdict::Missing, Some("ep-1-24")),
+        (Some("standard"), MatchVerdict::Uncertain, None),
+    ] {
+        if let Some(kind) = kind {
+            run(
+                &datastore,
+                "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+                 VALUES ({}, {}, {}, '002', '1', '2026-01-01T00:00:00Z')
+                 ON CONFLICT (id) DO UPDATE SET episode_type = excluded.episode_type",
+                vec![SqlArg::Text("ep-2-1".into()), SqlArg::Text(id.into()), SqlArg::Text(kind.into())],
+            )
+            .await;
+        }
+        let single = collect(&datastore, &[release]).await;
+        let (batch, count) = store.collect_counted(&[release, catalog]).await.unwrap();
+        assert_eq!(single[0], batch[0], "literal season with {kind:?}");
+        // Three form reads, titles, literal pairs, file links, and both
+        // bridge reads even when another offer loads the target.
+        assert_eq!(count, 8, "literal season with {kind:?}");
+        let outcome = compare(&release.offer, &batch[0], None, &CATALOG_COMPARE_V3);
+        assert_eq!(
+            outcome.verdict, expected_verdict,
+            "literal season with {kind:?}"
+        );
+        assert_eq!(outcome.target_episode_id.as_deref(), expected_target);
+        let literal = compare(&catalog.offer, &batch[1], None, &CATALOG_COMPARE_V3);
+        assert_eq!(literal.target_episode_id.as_deref(), Some("ep-1-24"));
+    }
 }
 
 async fn psc77d_unusable_bridges_keep_the_previous_outcome(datastore: StoreDatastore) {
@@ -2699,6 +2753,54 @@ async fn assert_plan(
     }
 }
 
+async fn psc77d_translated_lookup_uses_episode_indexes(datastore: StoreDatastore) {
+    seed_every_read(&datastore).await;
+    let postgres = matches!(datastore, StoreDatastore::Postgres { .. });
+    let sql = translated_episodes_sql(2, postgres);
+    let values = [
+        r#"[["series-harbor","1","01","001","18","018","0018","2","02","002"],["series-beacon","1","01","001","19","019","0019","2","02","002"]]"#,
+        "series-harbor",
+        "series-beacon",
+        "1",
+        "1",
+        "01",
+        "01",
+        "001",
+        "001",
+    ];
+    assert_plan(
+        &datastore,
+        "translated episode and literal season probes",
+        &sql,
+        &values,
+        &Expected {
+            sqlite: &[
+                ("ep", "idx_episodes_title (title_id=? AND season_number=?)"),
+                (
+                    "literal",
+                    "idx_episodes_title (title_id=? AND season_number=?)",
+                ),
+            ],
+            postgres: &[("idx_episodes_title", "season_number")],
+        },
+    )
+    .await;
+    if postgres {
+        let sql = inline(&sql, &values);
+        for (planner, settings) in POSTGRES_PLANNERS {
+            let plan = explain(&datastore, &sql, settings).await;
+            let scans = index_conditions(&plan, "idx_episodes_title");
+            assert_eq!(scans.len(), 2, "{planner}: {plan:#?}");
+            for conditions in scans {
+                assert!(
+                    conditions.iter().any(|line| line.contains("title_id")),
+                    "{planner}: {plan:#?}"
+                );
+            }
+        }
+    }
+}
+
 async fn every_read_uses_its_index(datastore: StoreDatastore) {
     seed_every_read(&datastore).await;
     let ds = &datastore;
@@ -2849,21 +2951,6 @@ async fn every_read_uses_its_index(datastore: StoreDatastore) {
         &Expected {
             sqlite: &[("x", "idx_title_external_ids_title_id (title_id=?)")],
             postgres: &[("idx_title_external_ids_title_id", "title_id")],
-        },
-    )
-    .await;
-    assert_plan(
-        ds,
-        "translated episodes by number",
-        &translated_episodes_sql(2, matches!(datastore, StoreDatastore::Postgres { .. })),
-        &[
-            r#"[["series-harbor","1","01","001","18","018","0018"],["series-beacon","1","01","001","19","019","0019"]]"#,
-            "series-harbor", "series-beacon",
-            "1", "1", "01", "01", "001", "001",
-        ],
-        &Expected {
-            sqlite: &[("ep", "idx_episodes_title (title_id=? AND season_number=?)")],
-            postgres: &[("idx_episodes_title", "season_number")],
         },
     )
     .await;
