@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
 use scryer_application::{
-    AppResult, EpisodeLayoutWrite, EpisodeUpdate, EpisodeWrite, LibraryProbeRepository,
-    LibraryProbeSignature, LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository,
-    PendingImportStatus, ShowRepository, TitleMetadataUpdate, TitleRepository,
+    AppResult, EpisodeLayoutWrite, EpisodeMerge, EpisodeUpdate, EpisodeWrite,
+    LibraryProbeRepository, LibraryProbeSignature, LibraryScanUnmatchedItem,
+    LibraryScanUnmatchedItemRepository, PendingImportStatus, ShowRepository, TitleMetadataUpdate,
+    TitleRepository,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, Episode, EpisodeLayout,
@@ -221,6 +222,20 @@ impl Catalog {
         }
     }
 
+    /// Merge episode 2 of every title into episode 1; each merge must say
+    /// whether the row `went`.
+    async fn merge_every(&self, went: bool) {
+        for id in TITLES {
+            let retired = self
+                .shows
+                .merge_episodes(id, &[merge_of_second(id)])
+                .await
+                .expect("merge episodes");
+            let expected = went.then(|| episode_id(id, 2));
+            assert_eq!(retired, Vec::from_iter(expected), "{id}");
+        }
+    }
+
     async fn hydrate_every(&self, content_status: &str) {
         for id in TITLES {
             self.titles
@@ -298,6 +313,13 @@ fn expect_episode_not_found(result: AppResult<()>) {
 
 fn episode_id(title_id: &str, number: u32) -> String {
     format!("{title_id}-e{number}")
+}
+
+fn merge_of_second(title_id: &str) -> EpisodeMerge {
+    EpisodeMerge {
+        from: episode_id(title_id, 2),
+        into: episode_id(title_id, 1),
+    }
 }
 
 fn episode(title_id: &str, number: u32) -> Episode {
@@ -536,6 +558,40 @@ async fn numbering_writes_retry_only_the_waiting_title(datastore: StoreDatastore
     catalog
         .expect_nothing("there is no episode to remove")
         .await;
+}
+
+/// Folding a doubled episode into the one that stays frees the number the old
+/// row claimed. A merge that finds nothing left to fold changes nothing.
+async fn a_merge_retries_only_the_waiting_title(datastore: StoreDatastore) {
+    let catalog = Catalog::new(datastore).await;
+    for id in TITLES {
+        for number in [1, 2] {
+            catalog
+                .shows
+                .create_episode(episode(id, number))
+                .await
+                .expect("create episode");
+        }
+    }
+    catalog.sign_all().await;
+    catalog.merge_every(true).await;
+    catalog.expect_retry("merge").await;
+    catalog.merge_every(false).await;
+    catalog.expect_nothing("merge again").await;
+}
+
+#[tokio::test]
+async fn sqlite_a_merge_retries_only_the_waiting_title() {
+    a_merge_retries_only_the_waiting_title(sqlite_datastore().await).await;
+}
+
+#[tokio::test]
+async fn postgres_a_merge_retries_only_the_waiting_title() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    a_merge_retries_only_the_waiting_title(schema.datastore()).await;
+    schema.drop_schema().await;
 }
 
 #[tokio::test]

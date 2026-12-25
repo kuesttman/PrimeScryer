@@ -411,3 +411,64 @@ async fn postgres_a_batch_deletion_takes_the_episodes_before_the_signature() {
     )
     .await;
 }
+
+/// A title edit that leaves Community takes the title, its episodes and then
+/// the signature. A merge takes the episodes and then the signature: while the
+/// two wait for the same episode, the signature is free, and both go through.
+#[tokio::test]
+async fn postgres_a_merge_and_a_title_edit_do_not_deadlock() {
+    let Some(schema) = postgres_schema().await else {
+        return;
+    };
+    let catalog = catalog_stored_backwards(&schema, 2).await;
+    catalog
+        .tag_every(&["scryer:library-numbering:community"])
+        .await;
+    catalog
+        .shows
+        .apply_episode_layouts(WAITING, "community", &[], &[], &[2, 1].map(layout_of))
+        .await
+        .expect("lay out episodes");
+    catalog.sign(WAITING).await;
+
+    let (mut gate, gate_pid) = postgres_gate(&schema.pool).await;
+    sqlx::query("SELECT id FROM episodes WHERE id = $1 FOR UPDATE")
+        .bind(episode_id(WAITING, 1))
+        .execute(&mut *gate)
+        .await
+        .unwrap();
+    let titles = catalog.titles.clone();
+    let edit = tokio::spawn(async move {
+        titles
+            .update_metadata(
+                WAITING,
+                Some("Synthetic Renamed Show".to_string()),
+                None,
+                Some(Vec::new()),
+                None,
+            )
+            .await
+    });
+    let edit_pid = postgres_waiter(&schema.pool, &[gate_pid]).await;
+    let shows = catalog.shows.clone();
+    let merge = tokio::spawn(async move {
+        shows
+            .merge_episodes(WAITING, &[merge_of_second(WAITING)])
+            .await
+    });
+    postgres_waiter(&schema.pool, &[gate_pid, edit_pid]).await;
+    let signatures =
+        sqlx::query("SELECT 1 FROM library_probe_signatures WHERE title_id = $1 FOR UPDATE NOWAIT")
+            .bind(WAITING)
+            .fetch_all(&mut *gate)
+            .await
+            .expect("neither waiting write holds the signature");
+    assert_eq!(signatures.len(), 1);
+    gate.commit().await.unwrap();
+
+    let (edited, merged) = (settled(edit).await, settled(merge).await);
+    assert_eq!(edited.expect("edit title").name, "Synthetic Renamed Show");
+    assert_eq!(merged.expect("merge episodes"), [episode_id(WAITING, 2)]);
+    assert!(!catalog.signed(WAITING).await);
+    schema.drop_schema().await;
+}
