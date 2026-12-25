@@ -14226,6 +14226,56 @@ const pl: LocaleDictionary = {
     "Pliki używają sezonów społecznościowych",
   "pendingImports.layoutChoice.failed":
     "Nie udało się zapisać numeracji biblioteki.",
+  "pendingImports.review.start": "Sprawdzaj po kolei",
+  "pendingImports.review.backToList": "Wróć do listy",
+  "pendingImports.review.position": "Sprawdzanie {{current}} z {{total}}",
+  "pendingImports.review.skip": "Pomiń",
+  "pendingImports.review.dossierTitle": "Dossier pliku",
+  "pendingImports.review.queuedSince": "W kolejce od",
+  "pendingImports.review.scannerRead": "Co odczytało skanowanie",
+  "pendingImports.review.readQuery": "Szukany tekst",
+  "pendingImports.review.readPathId": "Identyfikator w ścieżce",
+  "pendingImports.review.scannerSearches":
+    "Wyszukiwania wykonane przez skanowanie",
+  "pendingImports.review.attemptNoResults": "brak wyników",
+  "pendingImports.review.attemptResultsOne": "1 wynik",
+  "pendingImports.review.attemptResultsOther": "Wyniki: {{count}}",
+  "pendingImports.review.titleQuestion": "Który to tytuł?",
+  "pendingImports.review.episodeQuestion": "Który to odcinek?",
+  "pendingImports.review.otherQuestion": "Inny rodzaj decyzji",
+  "pendingImports.review.otherHelp":
+    "Ta pozycja wymaga decyzji o folderze lub numeracji, a nie o tożsamości. Rozwiązuje się ją na liście.",
+  "pendingImports.review.showInList": "Pokaż na liście",
+  "pendingImports.review.scannerSuggestion": "Sugestia skanowania",
+  "pendingImports.review.noSuggestion":
+    "Skanowanie nie ma sugestii dla tego pliku.",
+  "pendingImports.review.acceptSuggestion": "Przyjmij sugestię",
+  "pendingImports.review.chooseOther": "Wybierz inne odcinki",
+  "pendingImports.review.markUnknown": "Oznacz jako nieznane",
+  "pendingImports.review.unknownConfirmTitle": "Oznaczyć jako nieznane?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Pozycja trafi do Zignorowanych importów. Żaden plik nie zostanie przeniesiony, przemianowany ani usunięty, a pozycję nadal można później dopasować.",
+  "pendingImports.review.resolvedElsewhere":
+    "Ktoś inny już rozwiązał tę pozycję. Kolejka została odświeżona.",
+  "pendingImports.review.shortcuts": "Skróty klawiszowe",
+  "pendingImports.review.shortcutItem": "Pomiń / poprzednia",
+  "pendingImports.review.shortcutCandidate": "Kandydat",
+  "pendingImports.review.shortcutAccept": "Przyjmij",
+  "pendingImports.review.shortcutUnknown": "Nieznane",
+  "pendingImports.review.evidence.pathId":
+    "Identyfikator w ścieżce się zgadza: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Rok się zgadza: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Rok się różni: {{candidate}}, plik podaje {{file}}",
+  "pendingImports.review.evidence.scanResult": "Znalezione przez skanowanie",
+  "pendingImports.reason.episode_lookup_failed":
+    "Tytuł jest znany, ale nie udało się ustalić odcinka",
+  "pendingImports.reason.no_metadata_search_results":
+    "Wyszukiwanie metadanych nie zwróciło wyników",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Wyszukiwanie metadanych zwróciło kandydatów, ale żadnego nie można było przyjąć automatycznie",
+  "pendingImports.reason.metadata_search_failed":
+    "Wyszukiwanie metadanych nie powiodło się podczas skanowania",
   "settings.lifecycleExecutionReason.playbackHold":
     "Zatrzymane: ten tytuł jest odtwarzany na serwerze multimediów.",
   "settings.lifecycleExecutionReason.playbackUnknown":

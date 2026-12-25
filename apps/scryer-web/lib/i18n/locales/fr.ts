@@ -14026,6 +14026,55 @@ const fr: LocaleDictionary = {
     "Les fichiers utilisent les saisons communautaires",
   "pendingImports.layoutChoice.failed":
     "Échec de l'enregistrement de la numérotation de la bibliothèque.",
+  "pendingImports.review.start": "Vérifier un par un",
+  "pendingImports.review.backToList": "Retour à la liste",
+  "pendingImports.review.position": "Vérification {{current}} sur {{total}}",
+  "pendingImports.review.skip": "Passer",
+  "pendingImports.review.dossierTitle": "Dossier du fichier",
+  "pendingImports.review.queuedSince": "Dans la file depuis",
+  "pendingImports.review.scannerRead": "Ce que l'analyse a lu",
+  "pendingImports.review.readQuery": "Texte recherché",
+  "pendingImports.review.readPathId": "Identifiant dans le chemin",
+  "pendingImports.review.scannerSearches": "Recherches faites par l'analyse",
+  "pendingImports.review.attemptNoResults": "aucun résultat",
+  "pendingImports.review.attemptResultsOne": "1 résultat",
+  "pendingImports.review.attemptResultsOther": "{{count}} résultats",
+  "pendingImports.review.titleQuestion": "De quel titre s'agit-il ?",
+  "pendingImports.review.episodeQuestion": "De quel épisode s'agit-il ?",
+  "pendingImports.review.otherQuestion": "Autre type de décision",
+  "pendingImports.review.otherHelp":
+    "Cet élément demande une décision de dossier ou de numérotation, pas d'identité. Il se résout dans la liste.",
+  "pendingImports.review.showInList": "Afficher dans la liste",
+  "pendingImports.review.scannerSuggestion": "Suggestion de l'analyse",
+  "pendingImports.review.noSuggestion":
+    "L'analyse n'a aucune suggestion pour ce fichier.",
+  "pendingImports.review.acceptSuggestion": "Accepter la suggestion",
+  "pendingImports.review.chooseOther": "Choisir d'autres épisodes",
+  "pendingImports.review.markUnknown": "Marquer comme inconnu",
+  "pendingImports.review.unknownConfirmTitle": "Marquer comme inconnu ?",
+  "pendingImports.review.unknownConfirmDescription":
+    "L'élément passe dans Importations ignorées. Aucun fichier n'est déplacé, renommé ni supprimé, et il pourra encore être associé plus tard.",
+  "pendingImports.review.resolvedElsewhere":
+    "Quelqu'un d'autre a déjà résolu cet élément. La file a été actualisée.",
+  "pendingImports.review.shortcuts": "Raccourcis clavier",
+  "pendingImports.review.shortcutItem": "Passer / précédent",
+  "pendingImports.review.shortcutCandidate": "Candidat",
+  "pendingImports.review.shortcutAccept": "Accepter",
+  "pendingImports.review.shortcutUnknown": "Inconnu",
+  "pendingImports.review.evidence.pathId":
+    "L'identifiant du chemin correspond : {{id}}",
+  "pendingImports.review.evidence.yearMatch": "L'année correspond : {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "L'année diffère : {{candidate}}, le fichier indique {{file}}",
+  "pendingImports.review.evidence.scanResult": "Trouvé par l'analyse",
+  "pendingImports.reason.episode_lookup_failed":
+    "Le titre est connu, mais l'épisode n'a pas pu être identifié",
+  "pendingImports.reason.no_metadata_search_results":
+    "La recherche de métadonnées n'a renvoyé aucun résultat",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "La recherche de métadonnées a renvoyé des candidats, mais aucun n'a pu être accepté automatiquement",
+  "pendingImports.reason.metadata_search_failed":
+    "La recherche de métadonnées a échoué pendant l'analyse",
   "settings.lifecycleExecutionReason.playbackHold":
     "En attente : ce titre est en cours de lecture sur un serveur multimédia.",
   "settings.lifecycleExecutionReason.playbackUnknown":

@@ -14111,6 +14111,55 @@ const hu: LocaleDictionary = {
     "A fájlok a közösségi évadokat követik",
   "pendingImports.layoutChoice.failed":
     "Nem sikerült menteni a könyvtár számozását.",
+  "pendingImports.review.start": "Ellenőrzés egyenként",
+  "pendingImports.review.backToList": "Vissza a listához",
+  "pendingImports.review.position": "Ellenőrzés: {{current}} / {{total}}",
+  "pendingImports.review.skip": "Kihagyás",
+  "pendingImports.review.dossierTitle": "A fájl dossziéja",
+  "pendingImports.review.queuedSince": "Sorban áll ekkortól",
+  "pendingImports.review.scannerRead": "Amit az átvizsgálás kiolvasott",
+  "pendingImports.review.readQuery": "Keresett szöveg",
+  "pendingImports.review.readPathId": "Azonosító az útvonalban",
+  "pendingImports.review.scannerSearches": "Az átvizsgálás keresései",
+  "pendingImports.review.attemptNoResults": "nincs találat",
+  "pendingImports.review.attemptResultsOne": "1 találat",
+  "pendingImports.review.attemptResultsOther": "{{count}} találat",
+  "pendingImports.review.titleQuestion": "Melyik cím ez?",
+  "pendingImports.review.episodeQuestion": "Melyik epizód ez?",
+  "pendingImports.review.otherQuestion": "Másfajta döntés",
+  "pendingImports.review.otherHelp":
+    "Ez az elem mappára vagy számozásra vonatkozó döntést igényel, nem azonosítást. A listában oldható meg.",
+  "pendingImports.review.showInList": "Megjelenítés a listában",
+  "pendingImports.review.scannerSuggestion": "Az átvizsgálás javaslata",
+  "pendingImports.review.noSuggestion":
+    "Az átvizsgálásnak nincs javaslata ehhez a fájlhoz.",
+  "pendingImports.review.acceptSuggestion": "Javaslat elfogadása",
+  "pendingImports.review.chooseOther": "Más epizódok választása",
+  "pendingImports.review.markUnknown": "Megjelölés ismeretlenként",
+  "pendingImports.review.unknownConfirmTitle": "Megjelöli ismeretlenként?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Az elem a Figyelmen kívül hagyott importálások közé kerül. Egyetlen fájl sem lesz áthelyezve, átnevezve vagy törölve, és az elem később is egyeztethető.",
+  "pendingImports.review.resolvedElsewhere":
+    "Valaki más már megoldotta ezt az elemet. A sor frissült.",
+  "pendingImports.review.shortcuts": "Billentyűparancsok",
+  "pendingImports.review.shortcutItem": "Kihagyás / előző",
+  "pendingImports.review.shortcutCandidate": "Jelölt",
+  "pendingImports.review.shortcutAccept": "Elfogadás",
+  "pendingImports.review.shortcutUnknown": "Ismeretlen",
+  "pendingImports.review.evidence.pathId":
+    "Az útvonalbeli azonosító egyezik: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Az év egyezik: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Az év eltér: {{candidate}}, a fájl szerint {{file}}",
+  "pendingImports.review.evidence.scanResult": "Az átvizsgálás találta",
+  "pendingImports.reason.episode_lookup_failed":
+    "A cím ismert, de az epizódot nem sikerült azonosítani",
+  "pendingImports.reason.no_metadata_search_results":
+    "A metaadat-keresés nem adott találatot",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "A metaadat-keresés adott jelölteket, de egyiket sem lehetett automatikusan elfogadni",
+  "pendingImports.reason.metadata_search_failed":
+    "A metaadat-keresés az átvizsgálás közben meghiúsult",
   "settings.lifecycleExecutionReason.playbackHold":
     "Visszatartva: ez a cím éppen lejátszás alatt van egy médiaszerveren.",
   "settings.lifecycleExecutionReason.playbackUnknown":

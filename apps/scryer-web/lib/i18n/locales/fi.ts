@@ -14058,6 +14058,54 @@ const fi: LocaleDictionary = {
     "Tiedostot käyttävät yhteisön kausia",
   "pendingImports.layoutChoice.failed":
     "Kirjaston numeroinnin tallentaminen epäonnistui.",
+  "pendingImports.review.start": "Käy läpi yksi kerrallaan",
+  "pendingImports.review.backToList": "Takaisin luetteloon",
+  "pendingImports.review.position": "Läpikäynti: {{current}} / {{total}}",
+  "pendingImports.review.skip": "Hyppää yli",
+  "pendingImports.review.dossierTitle": "Tiedoston tiedot",
+  "pendingImports.review.queuedSince": "Jonossa alkaen",
+  "pendingImports.review.scannerRead": "Mitä tarkistus luki",
+  "pendingImports.review.readQuery": "Hakuteksti",
+  "pendingImports.review.readPathId": "Tunniste polussa",
+  "pendingImports.review.scannerSearches": "Tarkistuksen tekemät haut",
+  "pendingImports.review.attemptNoResults": "ei tuloksia",
+  "pendingImports.review.attemptResultsOne": "1 tulos",
+  "pendingImports.review.attemptResultsOther": "{{count}} tulosta",
+  "pendingImports.review.titleQuestion": "Mikä nimike tämä on?",
+  "pendingImports.review.episodeQuestion": "Mikä jakso tämä on?",
+  "pendingImports.review.otherQuestion": "Toisenlainen päätös",
+  "pendingImports.review.otherHelp":
+    "Tämä kohde vaatii kansiota tai numerointia koskevan päätöksen, ei tunnistusta. Se ratkaistaan luettelossa.",
+  "pendingImports.review.showInList": "Näytä luettelossa",
+  "pendingImports.review.scannerSuggestion": "Tarkistuksen ehdotus",
+  "pendingImports.review.noSuggestion":
+    "Tarkistuksella ei ole ehdotusta tälle tiedostolle.",
+  "pendingImports.review.acceptSuggestion": "Hyväksy ehdotus",
+  "pendingImports.review.chooseOther": "Valitse muut jaksot",
+  "pendingImports.review.markUnknown": "Merkitse tuntemattomaksi",
+  "pendingImports.review.unknownConfirmTitle": "Merkitäänkö tuntemattomaksi?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Kohde siirtyy ohitettuihin tuonteihin. Yhtään tiedostoa ei siirretä, nimetä uudelleen eikä poisteta, ja kohteen voi yhdistää myöhemmin.",
+  "pendingImports.review.resolvedElsewhere":
+    "Joku muu on jo ratkaissut tämän kohteen. Jono päivitettiin.",
+  "pendingImports.review.shortcuts": "Pikanäppäimet",
+  "pendingImports.review.shortcutItem": "Hyppää yli / edellinen",
+  "pendingImports.review.shortcutCandidate": "Ehdokas",
+  "pendingImports.review.shortcutAccept": "Hyväksy",
+  "pendingImports.review.shortcutUnknown": "Tuntematon",
+  "pendingImports.review.evidence.pathId": "Polun tunniste täsmää: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Vuosi täsmää: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Vuosi poikkeaa: {{candidate}}, tiedostossa {{file}}",
+  "pendingImports.review.evidence.scanResult": "Tarkistuksen löytämä",
+  "pendingImports.reason.episode_lookup_failed":
+    "Nimike tunnetaan, mutta jaksoa ei voitu tunnistaa",
+  "pendingImports.reason.no_metadata_search_results":
+    "Metatietohaku ei palauttanut tuloksia",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Metatietohaku palautti ehdokkaita, mutta yhtäkään ei voitu hyväksyä automaattisesti",
+  "pendingImports.reason.metadata_search_failed":
+    "Metatietohaku epäonnistui tarkistuksen aikana",
   "settings.lifecycleExecutionReason.playbackHold":
     "Pidätetty: tätä nimikettä toistetaan mediapalvelimella.",
   "settings.lifecycleExecutionReason.playbackUnknown":

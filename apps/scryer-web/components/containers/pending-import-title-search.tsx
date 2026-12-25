@@ -1,8 +1,14 @@
+import type { Ref } from "react";
+import { Check, ScanSearch, TriangleAlert } from "lucide-react";
+
 import { TitlePoster } from "@/components/title-poster";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { PendingImportItem } from "@/lib/types";
+import type { CandidateEvidence } from "@/lib/pending-import-review";
+import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 export type MetadataSearchResult = {
@@ -39,7 +45,78 @@ export type PendingImportTitleSearchProps = {
     result: MetadataSearchResult,
     options?: { attachToExistingTitle?: boolean },
   ) => void;
+  /** Review mode: the candidate Enter accepts. Not set in the list. */
+  highlightedIndex?: number;
+  /** Review mode: the facts shown with each candidate. */
+  evidenceFor?: (result: MetadataSearchResult) => CandidateEvidence[];
+  searchInputRef?: Ref<HTMLInputElement>;
 };
+
+/** Shortcut key shown beside the control it triggers. */
+export const REVIEW_KBD_CLASS =
+  "rounded-md border border-border bg-muted px-1.5 py-0.5 font-[family-name:var(--font-code)] text-[11px] leading-none text-muted-foreground";
+
+// A reason is a sentence, not a tag: on a narrow screen it wraps inside the
+// candidate instead of running past its edge.
+const EVIDENCE_BADGE_CLASS =
+  "max-w-full shrink justify-start whitespace-normal text-left [&>svg]:shrink-0";
+
+function CandidateEvidenceBadge({ evidence }: { evidence: CandidateEvidence }) {
+  const t = useTranslate();
+  switch (evidence.kind) {
+    case "PATH_ID":
+      return (
+        <Badge
+          tone="positive"
+          className={EVIDENCE_BADGE_CLASS}
+          data-evidence={evidence.kind}
+        >
+          <Check aria-hidden="true" />
+          {t("pendingImports.review.evidence.pathId", {
+            id: `${evidence.source.toUpperCase()} ${evidence.value}`,
+          })}
+        </Badge>
+      );
+    case "YEAR_MATCH":
+      return (
+        <Badge
+          tone="positive"
+          className={EVIDENCE_BADGE_CLASS}
+          data-evidence={evidence.kind}
+        >
+          <Check aria-hidden="true" />
+          {t("pendingImports.review.evidence.yearMatch", {
+            year: evidence.year,
+          })}
+        </Badge>
+      );
+    case "YEAR_DIFFERS":
+      return (
+        <Badge
+          tone="warning"
+          className={EVIDENCE_BADGE_CLASS}
+          data-evidence={evidence.kind}
+        >
+          <TriangleAlert aria-hidden="true" />
+          {t("pendingImports.review.evidence.yearDiffers", {
+            candidate: evidence.candidateYear,
+            file: evidence.fileYear,
+          })}
+        </Badge>
+      );
+    case "SCAN_RESULT":
+      return (
+        <Badge
+          tone="info"
+          className={EVIDENCE_BADGE_CLASS}
+          data-evidence={evidence.kind}
+        >
+          <ScanSearch aria-hidden="true" />
+          {t("pendingImports.review.evidence.scanResult")}
+        </Badge>
+      );
+  }
+}
 
 /** Metadata title search for one pending import, with its match actions. */
 export function PendingImportTitleSearch({
@@ -53,14 +130,20 @@ export function PendingImportTitleSearch({
   onSearchQueryChange,
   onSearchYearChange,
   onResolve,
+  highlightedIndex,
+  evidenceFor,
+  searchInputRef,
 }: PendingImportTitleSearchProps) {
   const t = useTranslate();
+  const reviewing = highlightedIndex !== undefined;
 
   return (
     <>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Input
           id={`pending-import-search-query-${item.id}`}
+          ref={searchInputRef}
+          aria-keyshortcuts={reviewing ? "S" : undefined}
           className="min-w-0 flex-1"
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
@@ -143,13 +226,21 @@ export function PendingImportTitleSearch({
       ) : null}
 
       <div className="space-y-3">
-        {searchResults.map((result) => {
+        {searchResults.map((result, index) => {
           const alreadyInLibrary = Boolean(result.existingTitleId);
+          const highlighted = reviewing && index === highlightedIndex;
+          const evidence = evidenceFor?.(result) ?? [];
 
           return (
             <div
               key={`${item.id}-${result.smgId ?? result.tvdbId ?? result.name}`}
-              className="flex gap-3 rounded-lg border border-border bg-card/40 p-3"
+              className={cn(
+                "flex gap-3 rounded-lg border border-border bg-card/40 p-3",
+                reviewing && "flex-wrap sm:flex-nowrap",
+                highlighted &&
+                  "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.08)]",
+              )}
+              aria-current={highlighted ? "true" : undefined}
               data-ui="pending-import-search-result"
               data-pending-import-id={item.id}
               data-tvdb-id={result.tvdbId ?? ""}
@@ -164,6 +255,11 @@ export function PendingImportTitleSearch({
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
+                  {reviewing && index < 9 ? (
+                    <kbd className={REVIEW_KBD_CLASS} aria-hidden="true">
+                      {index + 1}
+                    </kbd>
+                  ) : null}
                   <span className="font-medium text-foreground">
                     {result.name}
                   </span>
@@ -196,8 +292,26 @@ export function PendingImportTitleSearch({
                     {result.overview}
                   </p>
                 ) : null}
+                {evidence.length > 0 ? (
+                  <div
+                    className="flex flex-wrap gap-1.5 pt-1"
+                    data-ui="pending-import-candidate-evidence"
+                  >
+                    {evidence.map((entry) => (
+                      <CandidateEvidenceBadge
+                        key={entry.kind}
+                        evidence={entry}
+                      />
+                    ))}
+                  </div>
+                ) : null}
               </div>
-              <div className="flex flex-none items-start">
+              <div
+                className={cn(
+                  "flex flex-none items-start",
+                  reviewing && "w-full sm:w-auto",
+                )}
+              >
                 <Button
                   type="button"
                   size="sm"
@@ -210,6 +324,10 @@ export function PendingImportTitleSearch({
                       : "pending-import-search-match"
                   }
                   variant={alreadyInLibrary ? "secondary" : "default"}
+                  className={
+                    reviewing ? "h-11 w-full sm:h-8 sm:w-auto" : undefined
+                  }
+                  aria-keyshortcuts={highlighted ? "Enter" : undefined}
                   onClick={() =>
                     void onResolve(
                       result,

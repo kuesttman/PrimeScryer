@@ -109,8 +109,7 @@ export type CandidateEvidence =
   | { kind: "PATH_ID"; source: PathExternalId["source"]; value: string }
   | { kind: "YEAR_MATCH"; year: number }
   | { kind: "YEAR_DIFFERS"; candidateYear: number; fileYear: number }
-  | { kind: "SCAN_RESULT" }
-  | { kind: "IN_LIBRARY" };
+  | { kind: "SCAN_RESULT" };
 
 type EvidenceItem = {
   path: string;
@@ -125,7 +124,6 @@ type EvidenceCandidate = {
   tmdbId?: number | null;
   imdbId?: string | null;
   externalIds?: Array<{ source: string; value: string }>;
-  existingTitleId?: string | null;
 };
 
 function candidateExternalIds(candidate: EvidenceCandidate): PathExternalId[] {
@@ -193,10 +191,6 @@ export function candidateEvidence(
     item.searchAttempts.some((attempt) => attempt.topResults.includes(label))
   ) {
     evidence.push({ kind: "SCAN_RESULT" });
-  }
-
-  if (candidate.existingTitleId) {
-    evidence.push({ kind: "IN_LIBRARY" });
   }
 
   return evidence;
@@ -296,7 +290,8 @@ export function reviewKeyAction(
   if (event.key === "Escape") {
     return { type: "EXIT" };
   }
-  if (event.key === "/") {
+  // "/" belongs to the global search in the header; the review uses S.
+  if (event.key === "s" || event.key === "S") {
     return { type: "FOCUS_SEARCH" };
   }
   if (event.key === "ArrowDown") {

@@ -14159,6 +14159,54 @@ const sv: LocaleDictionary = {
     "Filerna använder gemenskapens säsonger",
   "pendingImports.layoutChoice.failed":
     "Det gick inte att spara bibliotekets numrering.",
+  "pendingImports.review.start": "Granska en i taget",
+  "pendingImports.review.backToList": "Tillbaka till listan",
+  "pendingImports.review.position": "Granskar {{current}} av {{total}}",
+  "pendingImports.review.skip": "Hoppa över",
+  "pendingImports.review.dossierTitle": "Filens dossier",
+  "pendingImports.review.queuedSince": "I kön sedan",
+  "pendingImports.review.scannerRead": "Vad genomsökningen läste",
+  "pendingImports.review.readQuery": "Söktext",
+  "pendingImports.review.readPathId": "ID i sökvägen",
+  "pendingImports.review.scannerSearches": "Genomsökningens sökningar",
+  "pendingImports.review.attemptNoResults": "inga resultat",
+  "pendingImports.review.attemptResultsOne": "1 resultat",
+  "pendingImports.review.attemptResultsOther": "{{count}} resultat",
+  "pendingImports.review.titleQuestion": "Vilken titel är det här?",
+  "pendingImports.review.episodeQuestion": "Vilket avsnitt är det här?",
+  "pendingImports.review.otherQuestion": "En annan sorts beslut",
+  "pendingImports.review.otherHelp":
+    "Det här objektet behöver ett beslut om mapp eller numrering, inte om identitet. Det löses i listan.",
+  "pendingImports.review.showInList": "Visa i listan",
+  "pendingImports.review.scannerSuggestion": "Genomsökningens förslag",
+  "pendingImports.review.noSuggestion":
+    "Genomsökningen har inget förslag för den här filen.",
+  "pendingImports.review.acceptSuggestion": "Godkänn förslaget",
+  "pendingImports.review.chooseOther": "Välj andra avsnitt",
+  "pendingImports.review.markUnknown": "Markera som okänd",
+  "pendingImports.review.unknownConfirmTitle": "Markera som okänd?",
+  "pendingImports.review.unknownConfirmDescription":
+    "Objektet flyttas till Ignorerade importer. Ingen fil flyttas, byter namn eller tas bort, och det kan fortfarande matchas senare.",
+  "pendingImports.review.resolvedElsewhere":
+    "Någon annan har redan löst det här objektet. Kön har uppdaterats.",
+  "pendingImports.review.shortcuts": "Kortkommandon",
+  "pendingImports.review.shortcutItem": "Hoppa över / föregående",
+  "pendingImports.review.shortcutCandidate": "Kandidat",
+  "pendingImports.review.shortcutAccept": "Godkänn",
+  "pendingImports.review.shortcutUnknown": "Okänd",
+  "pendingImports.review.evidence.pathId": "ID:t i sökvägen stämmer: {{id}}",
+  "pendingImports.review.evidence.yearMatch": "Året stämmer: {{year}}",
+  "pendingImports.review.evidence.yearDiffers":
+    "Året avviker: {{candidate}}, filen säger {{file}}",
+  "pendingImports.review.evidence.scanResult": "Hittad av genomsökningen",
+  "pendingImports.reason.episode_lookup_failed":
+    "Titeln är känd, men avsnittet kunde inte identifieras",
+  "pendingImports.reason.no_metadata_search_results":
+    "Metadatasökningen gav inga resultat",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Metadatasökningen gav kandidater, men ingen kunde godkännas automatiskt",
+  "pendingImports.reason.metadata_search_failed":
+    "Metadatasökningen misslyckades under genomsökningen",
   "settings.lifecycleExecutionReason.playbackHold":
     "Kvarhållen: titeln spelas upp på en medieserver.",
   "settings.lifecycleExecutionReason.playbackUnknown":

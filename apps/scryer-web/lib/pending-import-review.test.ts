@@ -168,13 +168,11 @@ test("candidate evidence lists the facts that bear on it, strongest first", () =
       year: 2019,
       tmdbId: 86807,
       tvdbId: "",
-      existingTitleId: "title-9",
     }),
     [
       { kind: "PATH_ID", source: "tmdb", value: "86807" },
       { kind: "YEAR_MATCH", year: 2019 },
       { kind: "SCAN_RESULT" },
-      { kind: "IN_LIBRARY" },
     ],
   );
   assert.deepEqual(
@@ -263,9 +261,11 @@ test("keys map to review actions", () => {
     index: 2,
   });
   assert.deepEqual(reviewKeyAction({ key: "Enter" }, idle), { type: "ACCEPT" });
-  assert.deepEqual(reviewKeyAction({ key: "/" }, idle), {
+  assert.deepEqual(reviewKeyAction({ key: "s" }, idle), {
     type: "FOCUS_SEARCH",
   });
+  // "/" opens the global search in the header, so the review never takes it.
+  assert.equal(reviewKeyAction({ key: "/" }, idle), null);
   assert.deepEqual(reviewKeyAction({ key: "u" }, idle), {
     type: "MARK_UNKNOWN",
   });
