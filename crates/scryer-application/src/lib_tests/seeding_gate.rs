@@ -2242,6 +2242,62 @@ async fn host_cleanup_retains_a_single_file_payload_whose_size_changed_since_imp
     assert_eq!(client.deleted_requests.lock().await.len(), 1);
 }
 
+#[tokio::test]
+async fn ordinary_http_completed_cleanup_removes_the_owned_file_and_entry() {
+    let client = Arc::new(StubDownloadClient {
+        remove_history_item_on_delete: true,
+        ..Default::default()
+    });
+    let (mut app, user, _) = bootstrap_with_torrent_clients(client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "Fixture HTTP", "http").await;
+    let title = movie_title(&app, &user, "Fixture Film").await;
+    let tracked = tracked_for(
+        &config.id,
+        "http",
+        "ordinary-http-job",
+        &title,
+        TrackedDownloadState::Imported,
+        true,
+    );
+    client
+        .history_items
+        .lock()
+        .await
+        .push(tracked.client_item.clone());
+    let (_root, payload) = host_payload_fixture(&app, &user, &client, &tracked).await;
+    let file = payload.join("movie.mkv");
+    client.completed_downloads.lock().await[0].dest_dir = file.display().to_string();
+    record_sized_file_import_ownership(&mut app, &tracked, &file, Some(5)).await;
+    assert_eq!(tokio::fs::read(&file).await.unwrap(), b"media");
+    client
+        .delete_requires_absent_paths
+        .lock()
+        .await
+        .push(file.clone());
+
+    let cleanup = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        &app,
+        &tracked,
+        tracked.state,
+        None,
+    )
+    .await;
+
+    assert_eq!(cleanup.outcome, TerminalDownloadCleanupOutcome::Removed);
+    assert!(!file.exists());
+    assert!(client.history_items.lock().await.is_empty());
+    assert_eq!(
+        *client.deleted_requests.lock().await,
+        vec![(
+            Some(config.id),
+            None,
+            "ordinary-http-job".into(),
+            true,
+            false
+        )]
+    );
+}
+
 // Native deletion intent is checkpointed before the request goes out. Only a
 // request that actually reached the client (marker written after it answered)
 // lets a later entry absence count as a completed native deletion; a crash in

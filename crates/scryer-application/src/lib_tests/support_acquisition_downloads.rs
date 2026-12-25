@@ -3046,6 +3046,7 @@ pub(super) struct StubDownloadClient {
     pub(super) recent_completed_downloads: Arc<Mutex<Option<Vec<CompletedDownload>>>>,
     pub(super) deleted_items: Arc<Mutex<Vec<(String, bool)>>>,
     pub(super) remove_queue_item_on_delete: bool,
+    pub(super) remove_history_item_on_delete: bool,
     /// With `remove_queue_item_on_delete`, keep a cancelled job listed under
     /// its id as a failed history row, the way Weaver archives it.
     pub(super) keep_cancelled_in_history: bool,
@@ -3206,6 +3207,13 @@ impl StubDownloadClient {
             .lock()
             .await
             .push((id.to_string(), is_history));
+        if self.remove_history_item_on_delete && is_history {
+            self.history_items.lock().await.retain(|item| {
+                !(item.download_client_item_id == id
+                    && client_id.is_none_or(|client| client == item.client_id)
+                    && client_type.is_none_or(|kind| kind == item.client_type))
+            });
+        }
         if self.remove_queue_item_on_delete && !is_history {
             let matches = |item: &DownloadQueueItem| {
                 item.download_client_item_id == id
