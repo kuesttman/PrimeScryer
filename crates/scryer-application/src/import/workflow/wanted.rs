@@ -855,6 +855,9 @@ async fn execute_resolved_episode_import(
         origin,
         operator_intent: manual_replacement,
         incumbent_rows: crate::import_decide::IncumbentRows::Episodes(&existing_incumbents),
+        retained_offer_file_id: retained_incumbent
+            .as_ref()
+            .map(|incumbent| incumbent.media_file.id.as_str()),
         scope_label: "this episode",
     };
     let plan = match crate::import_decide::decide_import(app, &decision_input).await {
