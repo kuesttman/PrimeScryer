@@ -3429,6 +3429,9 @@ async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_
         client.clone(),
         vec![synthetic_direct_nab_indexer_config("idx-a", "newznab")],
     );
+    let scope_states = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let app = app
+        .with_test_overrides(|services| services.with_acquisition_scope_states(scope_states));
     let title = app
         .add_title(
             &user,
@@ -3484,7 +3487,7 @@ async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_
         .await
         .unwrap();
     let wanted_episode = wanted_episode.unwrap();
-    let wanted = app.new_wanted_state_view(
+    let mut wanted = app.new_wanted_state_view(
         &title,
         "episode",
         Some(wanted_episode.id.clone()),
@@ -3525,6 +3528,21 @@ async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_
     );
     client.calls.lock().await.clear();
 
+    wanted.status = AcquisitionScopeStatus::Grabbed;
+    wanted.grabbed_release = Some(
+        serde_json::json!({
+            "title": release_title,
+            "grabbed_at": "2026-12-01T00:00:00Z"
+        })
+        .to_string(),
+    );
+    app.services
+        .workflow
+        .acquisition_scope_states
+        .upsert_acquisition_scope_state(&wanted)
+        .await
+        .unwrap();
+
     let start = app
         .start_interactive_release_search(
             &user,
@@ -3552,7 +3570,23 @@ async fn psc77_wanted_and_interactive_search_dispatch_release_numbers_and_score_
     assert_eq!(
         result.coverage_scope,
         Some(SubmissionScope::Episode {
-            episode_id: wanted_episode.id
+            episode_id: wanted_episode.id.clone()
         })
+    );
+    let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+    app.evaluate_search_results_for_subject_with_reads(
+        &title,
+        &subject,
+        vec![result.clone()],
+        true,
+        &reads,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        reads
+            .cached_anime_numbering_bridge()
+            .map(|bridge| bridge.source),
+        Some(scryer_domain::NumberingBridgeSource::TmdbRelease),
     );
 }

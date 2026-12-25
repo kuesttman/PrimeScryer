@@ -219,6 +219,20 @@ pub(crate) struct ParkedReleaseFacts {
     pub language: crate::AudioLanguageRank,
 }
 
+async fn scoring_numbering_bridge(
+    app: &AppUseCase,
+    title: &Title,
+    reads: &crate::acquisition::title_reads::TitleCatalogReads,
+) -> Option<scryer_domain::NumberingBridge> {
+    if title.facet == scryer_domain::MediaFacet::Movie
+        || !scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+            .admits_bridge_source(scryer_domain::NumberingBridgeSource::TmdbRelease)
+    {
+        return None;
+    }
+    reads.anime_numbering_bridge(app).await.unwrap_or_default()
+}
+
 /// Score a release Scryer knows only as a title and a size.
 ///
 /// Pure and synchronous: the caller supplies the catalog rows and the resolved
@@ -914,7 +928,7 @@ impl AppUseCase {
         catalog_collections: &[scryer_domain::Collection],
         reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> Vec<crate::admission::QueuedRelease> {
-        submissions
+        let mut claims = submissions
             .iter()
             .filter(|submission| {
                 crate::acquisition::acquisition::submission_scope_intersects(
@@ -935,12 +949,21 @@ impl AppUseCase {
                     .source_title
                     .as_deref()
                     .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string)?;
+                    .filter(|value| !value.is_empty())?;
+                Some((submission, release_title))
+            })
+            .peekable();
+        let numbering_bridge = if claims.peek().is_some() {
+            scoring_numbering_bridge(self, title, reads).await
+        } else {
+            None
+        };
+        claims
+            .map(|(submission, release_title)| {
                 let facts = score_parked_release_title(
-                    reads.cached_anime_numbering_bridge(),
+                    numbering_bridge.as_ref(),
                     title,
-                    &release_title,
+                    release_title,
                     // The size the release announced at grab time. A queued
                     // release scored without it carries no size term while the
                     // candidate beside it does, so any candidate in a larger
@@ -960,7 +983,7 @@ impl AppUseCase {
                 // same release being fetched twice.
                 let held_for_profile = (submission.profile_slot != context.profile_slot)
                     .then(|| submission.profile_slot.clone());
-                Some(crate::admission::QueuedRelease {
+                crate::admission::QueuedRelease {
                     held_for_profile,
                     missing_history: false,
                     // The job is still in the client's working queue, the same
@@ -971,8 +994,8 @@ impl AppUseCase {
                     ),
                     history_cutoff_reached: false,
                     release_group: facts.release_group.clone(),
-                    release_key: crate::admission::release_key(&release_title),
-                    title: release_title,
+                    release_key: crate::admission::release_key(release_title),
+                    title: release_title.to_string(),
                     covers: match &submission.scope {
                         crate::SubmissionScope::Episode { episode_id } => vec![episode_id.clone()],
                         crate::SubmissionScope::EpisodeSet { episode_ids } => episode_ids.clone(),
@@ -987,7 +1010,7 @@ impl AppUseCase {
                     revision: facts.revision,
                     language: facts.language,
                     score: facts.score,
-                })
+                }
             })
             .collect()
     }
@@ -1108,6 +1131,11 @@ impl AppUseCase {
                 claims.push((state, record));
             }
         }
+        let numbering_bridge = if claims.is_empty() {
+            None
+        } else {
+            scoring_numbering_bridge(self, title, reads).await
+        };
         Ok(claims
             .into_iter()
             .map(|(state, record)| {
@@ -1118,7 +1146,7 @@ impl AppUseCase {
                     record.release_listing_json.as_deref(),
                 );
                 let facts = score_parked_release_title(
-                    reads.cached_anime_numbering_bridge(),
+                    numbering_bridge.as_ref(),
                     title,
                     &record.title,
                     None,
